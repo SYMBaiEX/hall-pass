@@ -69,8 +69,11 @@ struct Session {
     expires: Instant,
 }
 impl Grant {
+    pub(super) fn disconnect(&self) {
+        self.valid.store(false, Ordering::Release)
+    }
     fn expired(&self) -> &'static str {
-        self.valid.store(false, Ordering::Release);
+        self.disconnect();
         "Spotify session expired. Sign in again."
     }
     pub fn current(&self) -> bool {
@@ -109,6 +112,9 @@ impl Grant {
             session.expires =
                 Instant::now() + Duration::from_secs(token.expires_in.min(3600).saturating_sub(20));
             session.token = token;
+        }
+        if !self.current() {
+            return Err(self.expired());
         }
         Ok(format!("Bearer {}", session.token.access_token))
     }
@@ -175,7 +181,7 @@ impl Login {
                 ("response_type", "code"),
                 ("redirect_uri", &redirect),
                 ("state", &state),
-                ("scope", "user-read-playback-state playlist-read-private playlist-read-collaborative playlist-modify-private"),
+                ("scope", "user-read-playback-state user-modify-playback-state playlist-read-private playlist-read-collaborative playlist-modify-private"),
                 ("code_challenge_method", "S256"),
                 ("code_challenge", &challenge),
             ],
@@ -272,6 +278,75 @@ impl Login {
         }))
     }
 }
+const NO_MAC: &str = "Start Spotify on this Mac and select this computer as the playback device.";
+fn local_device<'a>(devices: &'a serde_json::Value, host: &str) -> Result<&'a str> {
+    let mut matching = devices["devices"]
+        .as_array()
+        .ok_or(NO_MAC)?
+        .iter()
+        .filter(|d| !host.is_empty() && d["type"] == "Computer" && d["name"] == host);
+    let device = matching.next().ok_or(NO_MAC)?;
+    if matching.next().is_some() || device["is_restricted"] != false {
+        return Err(NO_MAC);
+    }
+    device["id"]
+        .as_str()
+        .filter(|s| !s.is_empty())
+        .ok_or(NO_MAC)
+}
+fn play_body(id: &str, track: bool, list: Option<&str>) -> Result<serde_json::Value> {
+    use serde_json::json;
+    if !valid(id) || list.is_some_and(|s| !valid(s)) {
+        return Err("Invalid Spotify selection.");
+    }
+    let uri = format!("spotify:track:{id}");
+    Ok(match (track, list) {
+        (true, Some(context)) => {
+            json!({"context_uri":format!("spotify:playlist:{context}"),"offset":{"uri":uri},"position_ms":0})
+        }
+        (true, None) => json!({"uris":[uri]}),
+        (false, _) => json!({"context_uri":format!("spotify:playlist:{id}")}),
+    })
+}
+impl Grant {
+    pub(super) fn start_track(&self, id: &str, track: bool, list: Option<&str>) -> Result<()> {
+        if super::offline() {
+            return Err(NO_MAC);
+        }
+        let body = play_body(id, track, list)?;
+        let output = std::process::Command::new("/usr/sbin/scutil")
+            .args(["--get", "ComputerName"])
+            .output()
+            .map_err(|_| NO_MAC)?;
+        let host = String::from_utf8_lossy(&output.stdout);
+        let devices = fetch(self, "/devices")?;
+        let device = local_device(&devices, host.trim())?;
+        let endpoint = Url::parse_with_params(
+            "https://api.spotify.com/v1/me/player/play",
+            [("device_id", device)],
+        )
+        .map_err(|_| NO_MAC)?;
+        let response = agent()
+            .put(endpoint.as_str())
+            .header("Authorization", self.bearer()?)
+            .header("Content-Type", "application/json")
+            .send(body.to_string())
+            .map_err(|e| match e {
+                ureq::Error::StatusCode(401) => self.expired(),
+                ureq::Error::StatusCode(403) => {
+                    "Spotify requires Premium and playback permission to start a new track."
+                }
+                ureq::Error::StatusCode(404) => NO_MAC,
+                ureq::Error::StatusCode(429) => "Spotify is busy. Try again later.",
+                _ => "Spotify couldn’t start this selection. Check your connection.",
+            })?;
+        if !response.status().is_success() {
+            return Err(NO_MAC);
+        }
+        Ok(())
+    }
+}
+
 pub struct Context {
     pub playlist: Option<String>,
     pub queue: Vec<Track>,
@@ -534,12 +609,39 @@ mod tests {
         assert!(!other.current());
     }
     #[test]
+    fn playback_targets_only_one_matching_mac() {
+        let mac = json!({"name":"Desk","type":"Computer","is_restricted":false,"id":"local"});
+        let phone = json!({"name":"Desk","type":"Smartphone","is_restricted":false,"id":"phone","is_active":true});
+        assert_eq!(
+            local_device(&json!({"devices":[phone,mac]}), "Desk").unwrap(),
+            "local"
+        );
+        assert!(local_device(&json!({"devices":[mac,mac]}), "Desk").is_err());
+        assert!(local_device(&json!({"devices":[phone]}), "Desk").is_err());
+        assert!(local_device(&json!({"devices":[mac]}), "Other").is_err());
+        let id = "0000000000000000000001";
+        let single = play_body(id, true, None).unwrap();
+        assert_eq!(single["uris"][0], format!("spotify:track:{id}"));
+        let song = play_body(id, true, Some(FLOW)).unwrap();
+        assert_eq!(song["offset"]["uri"], single["uris"][0]);
+        assert_eq!(
+            song["context_uri"],
+            play_body(FLOW, false, None).unwrap()["context_uri"]
+        );
+        assert!(play_body("bad", false, None).is_err());
+    }
+    #[test]
     fn hosted_pkce_and_library_metadata() {
         let (session, url) = Login::start(CLIENT.into()).unwrap();
         let params: std::collections::HashMap<_, _> = url.query_pairs().collect();
         assert_eq!(params["redirect_uri"], HOSTED);
         assert_eq!(params["code_challenge_method"], "S256");
         assert_eq!(params["state"].len(), 43);
+        assert!(
+            params["scope"]
+                .split_whitespace()
+                .any(|s| s == "user-modify-playback-state")
+        );
         assert!(!url.as_str().contains(&session.verifier));
         assert!(!params.contains_key("client_secret"));
         let track = item(

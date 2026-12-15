@@ -359,7 +359,11 @@ impl Player {
                         action(Login),
                         false,
                     ))
-                    .child(txt("Library, search and playback", ty::META, c.soft)),
+                    .child(txt(
+                        "Library and search · Premium for playback",
+                        ty::META,
+                        c.soft,
+                    )),
             )
         } else {
             body = body.child(txt(
@@ -406,6 +410,15 @@ impl Player {
                     txt(format!("Add tracks to {}", target.name), ty::META, c.soft).truncate(),
                 );
             }
+        }
+        if self.service == Some(Service::Spotify) && self.playback.state == State::Closed {
+            body = body.child(row().child(button(
+                cx,
+                "Start in background",
+                "headphones",
+                act(Action::StartBackground),
+                false,
+            )));
         }
         if let Some(message) = self.transport_notice() {
             body = body.child(txt(message, ty::CONTROL, c.soft))

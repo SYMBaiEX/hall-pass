@@ -1,6 +1,6 @@
 # Hall Pass verification
 
-December 15, 2026 · Hall Pass 0.1.11 (13) · Apple Silicon macOS · Rust 1.100.1 · GPUI 0.3.0
+December 15, 2026 · Hall Pass 0.1.12 (14) · Apple Silicon macOS · Rust 1.100.1 · GPUI 0.3.0
 
 ## Learning loop
 
@@ -79,6 +79,8 @@ The [music scenario](../src/ui/smoke/player.rs) captures the expanded and collap
 The [bridge tests](../src/ui/music.rs) execute the JavaScript against local test players. They check command dispatch, optional fields, time units and playlist paging. A separate check compiles the Apple Music artwork script. The [Spotify tests](../src/ui/music/spotify.rs) cover playlist link parsing, callback validation and matching the active song to a queue.
 
 A separate network test fetched and decoded all four public study covers. The native matrix checked library navigation, the study shelf, plugin removal and installation, and selecting a sample track and returning to the mini player. In an opt-in live check, Spotify returned through the hosted callback and both the native PKCE exchange and in-memory session renewal succeeded. Library and track search each returned ten results. The first page of Flow State returned twenty tracks. That check issued no playback or playlist modification requests. A separate live test on 0.1.10 started a full Flow State track and confirmed the same ID after pausing. Spotify’s Web API reported a different edition. The 0.1.11 bridge tests use a test player for repeated explicit Play and Pause commands. The native music scenario taps the active row three times in rapid succession and checks that the mini player remains paused.
+
+An authorized focus test reproduced the window switch with Spotify’s native playTrack command. With the targeted Web API request, Hall Pass stayed in front across six samples and Spotify for Mac reported the selected Flow State track playing. A test double verifies that polling and playback commands leave a closed app alone.
 
 ### Ambient background
 

@@ -1,14 +1,6 @@
 // JavaScript for Automation. Only the selected native client receives Apple Events.
 // The host supplies the bundle ID and one fixed verb as separate arguments.
-function readPlayer(app, verb, spotify, target, context) {
-    if (verb === "start") {
-        if (!spotify || !/^spotify:(playlist|track):[A-Za-z0-9]{22}$/.test(target))
-            return {state: "error"};
-        if (context) {
-            if (!/^spotify:playlist:[A-Za-z0-9]{22}$/.test(context)) return {state:"error"};
-            app.playTrack(target, {inContext:context});
-        } else app.playTrack(target);
-    }
+function readPlayer(app, verb, spotify) {
     if (verb === "play") app.play();
     if (verb === "pause") app.pause();
     if (verb === "next") app.nextTrack();
@@ -76,15 +68,13 @@ function run(args) {
     const url = workspace.URLForApplicationWithBundleIdentifier(id);
     if (!ObjC.unwrap(url.path)) return '{"state":"missing"}';
     const closed = Number($.NSRunningApplication.runningApplicationsWithBundleIdentifier(id).count) === 0;
-    if (verb === "open" || (closed && verb === "connect")) {
-        return workspace.openURL(url) ? '{"state":"opening"}' : '{"state":"error"}';
-    }
-    if (closed && verb !== "start") return '{"state":"closed"}';
+    // Selection, polling and every transport action must leave closed apps alone.
+    if (closed) return '{"state":"closed"}';
     try {
         if (verb === "playlist" && id === "com.apple.Music") {
             return JSON.stringify(playlistPage(Application(id), Number(args[2])));
         }
-        return JSON.stringify(readPlayer(Application(id), verb, id === "com.spotify.client", args[2], args[3]));
+        return JSON.stringify(readPlayer(Application(id), verb, id === "com.spotify.client"));
     } catch (e) {
         return e.errorNumber === -1743 || String(e).includes("-1743")
             ? '{"state":"denied"}' : '{"state":"error"}';

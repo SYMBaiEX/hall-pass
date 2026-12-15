@@ -17,6 +17,7 @@ pub enum Action {
     Unpin(usize),
     Current,
     Add,
+    StartBackground,
     Flow,
     #[cfg(target_os = "macos")]
     Fetch(usize),
@@ -86,7 +87,9 @@ impl Browser {
         #[cfg(target_os = "macos")]
         {
             self.cancel_login();
-            self.grant = None;
+            if let Some(grant) = self.grant.take() {
+                grant.disconnect()
+            }
         }
     }
     pub fn previous(&mut self) {
@@ -406,7 +409,14 @@ impl Browser {
 #[cfg(target_os = "macos")]
 impl Player {
     pub(super) fn transport_notice(&self) -> Option<&'static str> {
+        if let Some(text) = self.start_notice {
+            return Some(text);
+        }
         match (self.service, &self.playback.state) {
+            (Some(Service::Spotify), State::Closed) => {
+                Some("Spotify is closed. Start it in the background to play here.")
+            }
+            (Some(Service::Spotify), State::Opening) => Some("Connecting to Spotify…"),
             (Some(Service::Apple), State::Playing) => {
                 Some("Pause Apple Music before starting Spotify.")
             }
@@ -422,11 +432,22 @@ impl Player {
             _ => None,
         }
     }
+    fn library_connected(&self) -> bool {
+        let connected = self.browser.grant.as_ref().is_some_and(|g| g.current());
+        #[cfg(feature = "visual-tests")]
+        let connected = connected || std::env::var_os("HALL_PASS_SMOKE").is_some();
+        connected
+    }
     pub(super) fn can_start_spotify(&self) -> bool {
-        spotify_transport_available()
+        self.library_connected()
+            && spotify_transport_available()
             && !matches!(
                 (self.service, &self.playback.state),
-                (Some(Service::Apple), State::Playing) | (Some(Service::Spotify), State::Missing)
+                (Some(Service::Apple), State::Playing)
+                    | (
+                        Some(Service::Spotify),
+                        State::Missing | State::Closed | State::Denied | State::Opening
+                    )
             )
     }
 }
@@ -533,6 +554,11 @@ impl Hall {
             Action::Add | Action::Flow | Action::Paste if offline() => {
                 browser.notice =
                     Some("Offline mode is on. Spotify playlists need an internet connection.");
+            }
+            Action::StartBackground
+                if service == Some(Service::Spotify) && player.playback.state == State::Closed =>
+            {
+                self.music(Control::Command(Verb::LaunchBackground), w, cx)
             }
             Action::Add => cx.open_url(SHARE),
             #[cfg(target_os = "macos")]
@@ -730,38 +756,41 @@ fn tracks(items: &[Track], offset: usize, compact: bool) -> Div {
 impl Player {
     pub fn recommendation(&self, cx: &Cx) -> Div {
         let c = colors();
+        let action = if cfg!(target_os = "macos") {
+            Action::Flow
+        } else {
+            Action::Add
+        };
         col()
             .flex_none()
-            .gap(px(space::XS))
+            .gap(px(space::SM))
             .child(rule())
             .child(
-                row()
-                    .gap(px(space::XS))
+                tap(cx, "Browse Hall Pass: Flow State", act(action))
+                    .flex()
+                    .items_center()
+                    .gap(px(12.))
+                    .p(px(10.))
+                    .rounded(px(look().corner(12.)))
+                    .bg(material::fill(Level::Well))
+                    .hover(|v| v.bg(rgb(c.hover)))
                     .child(
                         img(cover::record())
-                            .size(px(48.))
-                            .rounded(px(look().corner(9.))),
+                            .size(px(44.))
+                            .rounded(px(look().corner(8.))),
                     )
-                    .child(col().child(title(NAME, ty::BODY)).child(txt(
-                        "Recommended study playlist on Spotify",
-                        ty::META,
-                        c.soft,
-                    ))),
+                    .child(
+                        col()
+                            .flex_1()
+                            .min_w_0()
+                            .child(title(NAME, ty::BODY).truncate())
+                            .child(txt("Recommended · Spotify", ty::META, c.soft)),
+                    )
+                    .child(icon("chevron-right", mark::SMALL, c.soft)),
             )
-            .child(
-                row()
-                    .gap(px(space::SM))
-                    .child(button(
-                        cx,
-                        "Add our playlist",
-                        "external-link",
-                        act(Action::Add),
-                        false,
-                    ))
-                    .when(cfg!(target_os = "macos"), |r| {
-                        r.child(link(cx, "Study playlists", act(Action::Moods)))
-                    }),
-            )
+            .when(cfg!(target_os = "macos"), |v| {
+                v.child(row().child(link(cx, "All study playlists", act(Action::Moods))))
+            })
     }
     pub fn playlist_panel(&self, cx: &Cx) -> Div {
         let b = &self.browser;
@@ -782,6 +811,8 @@ impl Player {
                     cx,
                     if b.from_shelf {
                         "Back to playlists"
+                    } else if b.from_studio {
+                        "Back to library"
                     } else {
                         "Back to player"
                     },
@@ -811,8 +842,28 @@ impl Player {
                         false,
                     ));
                 }
+                if self.service == Some(Service::Spotify) && self.playback.state == State::Closed {
+                    controls = controls.child(button(
+                        cx,
+                        "Start in background",
+                        "headphones",
+                        act(Action::StartBackground),
+                        false,
+                    ));
+                }
                 if page.id == FLOW {
-                    controls = controls.child(link(cx, "Add our playlist", act(Action::Add)))
+                    controls = controls.child(
+                        tap(cx, "Add our playlist in Spotify", act(Action::Add))
+                            .flex()
+                            .items_center()
+                            .gap(px(5.))
+                            .py(px(6.))
+                            .text_size(px(ty::CONTROL as f32))
+                            .text_color(rgb(c.soft))
+                            .hover(|v| v.text_color(rgb(c.accent)))
+                            .child("Add our playlist in Spotify")
+                            .child(icon("external-link", mark::SMALL, c.soft)),
+                    )
                 }
                 if self.ready() && self.service == Some(Service::Spotify) {
                     panel = panel.child(
@@ -840,14 +891,17 @@ impl Player {
                     ))
                 } else if b.pending.is_some() {
                     body = body.child(txt("Waiting for Spotify…", ty::CONTROL, c.soft))
-                } else if page.items.is_empty() {
-                    let signed = b.grant.as_ref().is_some_and(|g| g.current());
+                } else if page.items.is_empty() || !self.library_connected() {
+                    let signed = self.library_connected();
+                    if !signed {
+                        body=body.child(txt("Browse tracks with Spotify. Playing a new selection here requires Premium.",ty::META,c.soft));
+                    }
                     body = body.child(row().child(button(
                         cx,
                         if signed {
                             "Retry tracks"
                         } else {
-                            "Sign in to see tracks"
+                            "Sign in with Spotify"
                         },
                         "list-music",
                         act(Action::Fetch(page.offset)),
@@ -975,7 +1029,7 @@ impl Player {
                         } else {
                             body = body
                             .child(txt(
-                                if signed {"Connected to Spotify"}else{"Connect playback, queue and your Spotify library, including private playlist editing."},
+                                if signed {"Connected to Spotify"}else{"Connect your library and queue. Starting new tracks requires Spotify Premium."},
                                 ty::CONTROL,
                                 c.soft,
                             ))

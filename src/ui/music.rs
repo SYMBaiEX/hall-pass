@@ -60,8 +60,7 @@ pub(super) enum Verb {
         track: bool,
         context: Option<[u8; 22]>,
     },
-    Connect,
-    Open,
+    LaunchBackground,
     Status,
     Previous,
     SetPlaying(bool),
@@ -121,7 +120,7 @@ impl Playback {
         let name = service.name();
         match self.state {
             State::Opening => format!("Connecting to {name}…"),
-            State::Closed => format!("Open {name}"),
+            State::Closed => format!("{name} is closed"),
             State::Missing => format!("{name} isn’t installed"),
             State::Denied => "Allow access in Automation".into(),
             State::Error => format!("Can’t reach {name}"),
@@ -166,23 +165,24 @@ fn send(service: Service, command: Verb) -> Playback {
         };
     }
     // Use a fixed program with separate arguments, never interpolate track metadata.
-    let mut target = String::new();
-    let mut list = String::new();
     let verb = match command {
-        Verb::Start { id, track, context } => {
-            target = format!(
-                "spotify:{}:{}",
-                if track { "track" } else { "playlist" },
-                String::from_utf8_lossy(&id)
-            );
-            if let Some(id) = context {
-                list = format!("spotify:playlist:{}", String::from_utf8_lossy(&id))
-            }
-            "start"
+        // Never send a track URI to the native app. Spotify brings its window
+        // forward when it receives playTrack, even without activation flags.
+        Verb::Start { .. } | Verb::Status => "status",
+        Verb::LaunchBackground => {
+            let started = std::process::Command::new("/usr/bin/open")
+                .args(["-g", "-j", "-b", service.bundle()])
+                .status()
+                .is_ok_and(|s| s.success());
+            return Playback {
+                state: if started {
+                    State::Opening
+                } else {
+                    State::Error
+                },
+                ..Default::default()
+            };
         }
-        Verb::Connect => "connect",
-        Verb::Status => "status",
-        Verb::Open => "open",
         Verb::Previous => "previous",
         Verb::SetPlaying(true) => "play",
         Verb::SetPlaying(false) => "pause",
@@ -196,8 +196,6 @@ fn send(service: Service, command: Verb) -> Playback {
             include_str!("player.js"),
             service.bundle(),
             verb,
-            &target,
-            &list,
         ])
         .output()
         .ok()
@@ -240,6 +238,7 @@ pub(super) struct Player {
     events: Option<events::Events>,
     #[cfg(target_os = "macos")]
     selected: Option<(String, String)>,
+    start_notice: Option<&'static str>,
     browser: playlist::Browser,
     mini: mini::Mini,
     sampled: Instant,
@@ -322,6 +321,7 @@ impl Player {
             events: None,
             #[cfg(target_os = "macos")]
             selected: None,
+            start_notice: None,
             browser: playlist::Browser::default(),
             mini: mini::Mini::new(w, cx),
             sampled: Instant::now(),
@@ -366,6 +366,7 @@ impl Player {
         self.service = service;
         self.busy = false;
         self.commands.clear();
+        self.start_notice = None;
         #[cfg(target_os = "macos")]
         {
             self.events = None;
@@ -537,7 +538,7 @@ impl Hall {
                 p.cover.clear(cx);
                 p.sources = false;
                 p.reset(Some(service), cx);
-                Verb::Connect
+                Verb::Status
             }
             Control::Disconnect => {
                 p.cover.clear(cx);
@@ -581,6 +582,12 @@ impl Hall {
             .get_or_insert_with(|| events::Events::new(service))
             .signal
             .clone();
+        p.start_notice = None;
+        #[cfg(target_os = "macos")]
+        if matches!(command, Verb::Start { .. }) {
+            p.start_notice = Some("Starting playback on this Mac…");
+            cx.notify();
+        }
         p.revision += 1;
         p.busy = true;
         let revision = p.revision;
@@ -589,9 +596,46 @@ impl Hall {
         cx.spawn_in(w, async move |this, cx| {
             let mut verb = command;
             loop {
-                let playback = cx
+                #[cfg(target_os = "macos")]
+                let grant = if matches!(verb, Verb::Start { .. }) {
+                    this.update(cx, |s, _| s.player.browser.grant.clone())
+                        .ok()
+                        .flatten()
+                } else {
+                    None
+                };
+                let (playback, notice) = cx
                     .background_executor()
-                    .spawn(async move { send(service, verb) })
+                    .spawn(async move {
+                        #[cfg(target_os = "macos")]
+                        if let Verb::Start { id, track, context } = verb {
+                            #[cfg(feature = "visual-tests")]
+                            if std::env::var_os("HALL_PASS_SMOKE").is_some() {
+                                return (send(service, verb), None);
+                            }
+                            let before = send(service, Verb::Status);
+                            if !before.ready() {
+                                return (before, None);
+                            }
+                            let Some(grant) = grant else {
+                                return (before, Some("Sign in to Spotify to start a track."));
+                            };
+                            let result = grant.start_track(
+                                &String::from_utf8_lossy(&id),
+                                track,
+                                context
+                                    .as_ref()
+                                    .map(|v| String::from_utf8_lossy(v))
+                                    .as_deref(),
+                            );
+                            if let Err(message) = result {
+                                return (before, Some(message));
+                            }
+                            // Acknowledgement precedes the desktop metadata change.
+                            std::thread::sleep(Duration::from_millis(180));
+                        }
+                        (send(service, verb), None::<&'static str>)
+                    })
                     .await;
                 #[cfg(feature = "visual-tests")]
                 let mut playback = playback;
@@ -604,7 +648,10 @@ impl Hall {
                         return false;
                     }
                     #[cfg(target_os = "macos")]
-                    if let Verb::Start { id, track, context } = verb {
+                    if let Verb::Start { id, track, context } = verb
+                        && notice.is_none()
+                        && playback.ready()
+                    {
                         p.selected = context.filter(|_| track).map(|list| {
                             (
                                 String::from_utf8_lossy(&id).into_owned(),
@@ -627,6 +674,9 @@ impl Hall {
                         return true;
                     }
                     p.busy = false;
+                    if verb != Verb::Status || !playback.ready() {
+                        p.start_notice = notice;
+                    }
                     #[cfg(target_os = "macos")]
                     if verb == Verb::Status
                         && p.selected
@@ -819,16 +869,14 @@ impl Hall {
                     "Install Spotify for Mac, then choose Spotify here again.".into()
                 }
                 State::Missing => "Apple Music isn’t available on this Mac.".into(),
-                State::Closed => format!("Open {name} to sign in or choose your playlist."),
+                State::Closed => format!("{name} is closed. You can still browse playlists."),
                 State::Denied => format!(
                     "Allow Hall Pass to control {name} in System Settings → Privacy & Security → Automation. Then choose {name} again."
                 ),
                 State::Error => format!(
                     "Check that {name} is open and signed in, then select it above to retry."
                 ),
-                State::Opening => {
-                    "Sign in through the music app. Allow Automation if macOS asks.".into()
-                }
+                State::Opening => "Connecting to the player…".into(),
                 State::Idle => format!("Choose a song or playlist in {name} to start."),
                 _ => p.playback.label(service),
             };
@@ -855,23 +903,20 @@ impl Hall {
                                 ))
                             },
                         )
-                        .when(
-                            !matches!(p.playback.state, State::Missing | State::Opening),
-                            |r| {
-                                r.child(button(
-                                    cx,
-                                    &format!("Open {name}"),
-                                    "external-link",
-                                    Act::Music(Control::Command(Verb::Open)),
-                                    false,
-                                ))
-                            },
-                        )
+                        .when(p.playback.state == State::Closed, |r| {
+                            r.child(button(
+                                cx,
+                                "Start in background",
+                                "headphones",
+                                Act::Music(Control::Command(Verb::LaunchBackground)),
+                                false,
+                            ))
+                        })
                         .child(link(cx, "Disconnect", Act::Music(Control::Disconnect))),
                 );
         } else {
             panel = panel.child(txt(if cfg!(target_os="macos") {
-                "Choose a Mac app for playback controls, or open Spotify library to sign in and browse your music."
+                "Choose a player to control what’s already playing on this Mac."
             } else {"Choose a web player to open in your browser. Playback controls are available on Mac."},ty::CONTROL,c.soft).flex_none());
         }
         if let Some(notice) = p.browser.notice() {
@@ -915,7 +960,7 @@ impl Hall {
                 .hover(|v| v.bg(rgb(c.hover)))
                 .when(!narrow, |v| {
                     v.child(icon(
-                        if p.ready() {
+                        if p.playback.state == State::Playing {
                             "audio-lines"
                         } else {
                             "headphones"
@@ -1004,42 +1049,26 @@ mod tests {
     use std::process::Command;
 
     #[test]
-    fn playlist_commands_use_the_existing_player() {
-        let js = [
-            "(function(){",
-            include_str!("player.js"),
-            r#"
-          let calls = [];
-          const client = {
-              playTrack(uri,opts) {calls.push([uri,opts?.inContext]);},
-              pause(){calls.push("pause")},
-              playerState(){return "stopped"}
-          };
-          const playlist="spotify:playlist:5DFfo2cy4jdgz6F6RZuOJy";
-          const song="spotify:track:0000000000000000000001";
-          readPlayer(client,"start",true,song,playlist);
-          readPlayer(client,"pause",true);
-          readPlayer(client,"start",true,playlist);
-          readPlayer(client,"start",false,song);
-          readPlayer(client,"start",true,"bad");
-          return JSON.stringify(calls);
-        })()"#,
-        ]
-        .join("\n");
-        let output = Command::new("/usr/bin/osascript")
+    fn closed_spotify_stays_closed_until_explicit_launch() {
+        let js=[ "(function(){",include_str!("player.js"),r#"
+        const ObjC={import(){},unwrap(v){return v}};
+        const $={NSWorkspace:{sharedWorkspace:{URLForApplicationWithBundleIdentifier(){return {path:"installed"}}}},NSRunningApplication:{runningApplicationsWithBundleIdentifier(){return {count:0}}}};
+        function Application(){throw Error("Application launched unexpectedly")}
+        return JSON.stringify(["connect","status","play","pause","start","previous","next"].map(v=>JSON.parse(run(["com.spotify.client",v])).state));
+        })()"#].join("
+");
+        let out = Command::new("/usr/bin/osascript")
             .args(["-l", "JavaScript", "-e", &js])
             .output()
             .unwrap();
-        assert!(output.status.success());
-        let calls: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
-        let list = format!("spotify:playlist:{}", super::playlist::FLOW);
+        assert!(
+            out.status.success(),
+            "{}",
+            String::from_utf8_lossy(&out.stderr)
+        );
         assert_eq!(
-            calls,
-            serde_json::json!([
-                ["spotify:track:0000000000000000000001", list],
-                "pause",
-                [list, null]
-            ])
+            serde_json::from_slice::<Vec<String>>(&out.stdout).unwrap(),
+            vec!["closed"; 7]
         );
     }
 
