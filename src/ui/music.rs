@@ -1,10 +1,12 @@
-//! Session-only native music remote. No sign-in tokens or listening history
+//! Native music remote. No sign-in tokens or listening history
 //! enter the learner profile. Choosing a player is the only way to start it.
 use super::*;
 use serde::Deserialize;
 mod cover;
 #[cfg(target_os = "macos")]
 mod events;
+#[cfg(target_os = "macos")]
+mod keychain;
 mod mini;
 mod moods;
 #[cfg(target_os = "macos")]
@@ -249,6 +251,10 @@ pub(super) struct Player {
 }
 
 impl Player {
+    #[cfg(target_os = "macos")]
+    pub(super) fn restore_spotify(&mut self, w: &mut Window, cx: &mut Cx) {
+        self.browser.connect(true, w, cx)
+    }
     #[cfg(feature = "visual-tests")]
     pub fn sample(&self) -> (Option<Service>, bool, &str) {
         (
@@ -544,6 +550,8 @@ impl Hall {
                 p.cover.clear(cx);
                 p.sources = false;
                 p.reset(None, cx);
+                #[cfg(target_os = "macos")]
+                p.browser.forget(cx);
                 return;
             }
             Control::Browse(playlist::Action::Back) => {

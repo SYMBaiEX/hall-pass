@@ -64,6 +64,9 @@ pub(super) struct Browser {
     pub(super) from_studio: bool,
     shelf: moods::Shelf,
     from_shelf: bool,
+    storage_error: Option<&'static str>,
+    #[cfg(target_os = "macos")]
+    forgetting: bool,
     notice: Option<&'static str>,
     pending: Option<Arc<AtomicBool>>,
     queue: Vec<Track>,
@@ -135,7 +138,11 @@ impl Browser {
         flag
     }
     pub fn notice(&self) -> Option<&'static str> {
-        self.notice
+        #[cfg(target_os = "macos")]
+        if let Some(t) = self.grant.as_ref().and_then(|g| g.warning()) {
+            return Some(t);
+        }
+        self.notice.or(self.storage_error)
     }
     pub fn visible(&self) -> bool {
         !matches!(self.view, View::Player | View::Queue)
@@ -292,23 +299,67 @@ impl Browser {
         }
     }
     pub(super) fn login(&mut self, w: &mut Window, cx: &mut Cx) {
-        if self.signing_in.is_some() || offline() {
+        self.connect(false, w, cx)
+    }
+    pub(super) fn forget(&mut self, cx: &mut Cx) {
+        self.storage_error = None;
+        if self.forgetting || std::env::var_os("HALL_PASS_SMOKE").is_some() {
             return;
         }
-        let Some((login, url)) = spotify::client_id().and_then(spotify::Login::start) else {
-            self.notice = Some("Couldn’t start Spotify sign-in. Try again.");
+        let Some(client) = spotify::client_id() else {
             return;
+        };
+        self.forgetting = true;
+        cx.spawn(async move |this, cx| {
+            let result = cx
+                .background_executor()
+                .spawn(async move { keychain::Slot::for_client(&client).clear() })
+                .await;
+            let _ = this.update(cx, |s, cx| {
+                let b = &mut s.player.browser;
+                b.forgetting = false;
+                b.storage_error = result.err();
+                if let Err(t) = result
+                    && !s.plugins.music
+                {
+                    s.settings.error = t.into()
+                }
+                cx.notify()
+            });
+        })
+        .detach()
+    }
+    pub(super) fn connect(&mut self, restore: bool, w: &mut Window, cx: &mut Cx) {
+        if self.signing_in.is_some() || self.forgetting || offline() {
+            return;
+        }
+        let Some(client) = spotify::client_id() else {
+            return;
+        };
+        let login = if restore {
+            None
+        } else {
+            let Some((login, url)) = spotify::Login::start(client.clone()) else {
+                self.notice = Some("Couldn’t start Spotify sign-in. Try again.");
+                return;
+            };
+            cx.open_url(url.as_str());
+            Some(login)
         };
         let cancel = Arc::new(AtomicBool::new(false));
         self.signing_in = Some(cancel.clone());
         self.notice = None;
-        cx.open_url(url.as_str());
         cx.notify();
         cx.spawn_in(w, async move |this, cx| {
             let guard = cancel.clone();
             let result = cx
                 .background_executor()
-                .spawn(async move { login.finish(cancel) })
+                .spawn(async move {
+                    match login {
+                        Some(l) => l.finish(cancel, true).map(Some),
+                        None => spotify::restore(client),
+                    }
+                })
                 .await;
             let _ = cx.update(|w, cx| {
                 this.update(cx, |s, cx| {
@@ -323,8 +374,11 @@ impl Browser {
                     b.signing_in = None;
                     cx.notify();
                     match result {
+                        Err(reason) if restore => b.storage_error = Some(reason),
                         Err(reason) => b.notice = Some(reason),
-                        Ok(grant) => {
+                        Ok(None) => {}
+                        Ok(Some(grant)) => {
+                            b.storage_error = None;
                             b.grant = Some(grant);
                             b.notice = None;
                             // Resume only the currently visible surface, even after navigation.
@@ -880,15 +934,11 @@ impl Player {
                     );
                 }
                 panel = panel.child(controls);
-                if let Some(text) = self.transport_notice().or(b.notice) {
+                if let Some(text) = self.transport_notice().or(b.notice()) {
                     body = body.child(txt(text, ty::META, c.soft))
                 }
                 if b.signing_in.is_some() {
-                    body = body.child(txt(
-                        "Finish signing in with Spotify in your browser…",
-                        ty::CONTROL,
-                        c.soft,
-                    ))
+                    body = body.child(txt("Connecting to Spotify…", ty::CONTROL, c.soft))
                 } else if b.pending.is_some() {
                     body = body.child(txt("Waiting for Spotify…", ty::CONTROL, c.soft))
                 } else if page.items.is_empty() || !self.library_connected() {
@@ -1009,7 +1059,7 @@ impl Player {
                 body = body.child(tracks(&page.rows, page.offset, false))
             }
             _ => {
-                if let Some(notice) = b.notice {
+                if let Some(notice) = b.notice() {
                     body = body.child(
                         txt(notice, ty::CONTROL, c.soft)
                             .id("playlist-status")
@@ -1021,11 +1071,7 @@ impl Player {
                     if !offline() && spotify::client_id().is_some() {
                         let signed = b.grant.as_ref().is_some_and(|g| g.current());
                         if b.signing_in.is_some() {
-                            body = body.child(txt(
-                                "Finish signing in with Spotify in your browser…",
-                                ty::CONTROL,
-                                c.soft,
-                            ))
+                            body = body.child(txt("Connecting to Spotify…", ty::CONTROL, c.soft))
                         } else {
                             body = body
                             .child(txt(

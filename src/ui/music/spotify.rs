@@ -1,5 +1,6 @@
 //! No account is required for public links. Optional playback context uses
-//! PKCE with a one-shot loopback callback and a session-only grant.
+//! PKCE with a one-shot loopback callback and a device-local refresh token.
+use super::keychain::{SAVE_ERROR, Slot};
 use super::playlist::Track;
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
 use serde::Deserialize;
@@ -53,7 +54,30 @@ pub fn client_id() -> Option<String> {
         .map(|s| s.trim().to_owned())
         .filter(|s| s.len() == 32 && s.bytes().all(|b| b.is_ascii_hexdigit()))
 }
+pub fn restore(client: String) -> Result<Option<Arc<Grant>>> {
+    let slot = Slot::for_client(&client);
+    let Some(refresh) = slot.load()? else {
+        return Ok(None);
+    };
+    // Defer network access until the first library request.
+    Ok(Some(Arc::new(Grant {
+        client,
+        slot: Some(slot),
+        saved: AtomicBool::new(true),
+        valid: AtomicBool::new(true),
+        session: std::sync::Mutex::new(Session {
+            expires: Instant::now(),
+            token: Token {
+                access_token: String::new(),
+                refresh_token: Some(refresh),
+                expires_in: 0,
+            },
+        }),
+    })))
+}
 pub struct Grant {
+    slot: Option<Slot>,
+    saved: AtomicBool,
     valid: AtomicBool,
     client: String,
     session: std::sync::Mutex<Session>,
@@ -69,6 +93,25 @@ struct Session {
     expires: Instant,
 }
 impl Grant {
+    pub fn warning(&self) -> Option<&'static str> {
+        (self.current() && self.slot.is_some() && !self.saved.load(Ordering::Acquire))
+            .then_some(SAVE_ERROR)
+    }
+    fn renew(&self, session: &mut Session, mut token: Token) {
+        if token.refresh_token.as_deref().is_none_or(str::is_empty) {
+            token.refresh_token = session.token.refresh_token.take();
+        }
+        if let (Some(slot), Some(value)) = (&self.slot, token.refresh_token.as_deref())
+            && (!self.saved.load(Ordering::Acquire)
+                || session.token.refresh_token.as_deref() != Some(value))
+        {
+            self.saved
+                .store(slot.save(value, || self.current()), Ordering::Release);
+        }
+        session.expires =
+            Instant::now() + Duration::from_secs(token.expires_in.min(3600).saturating_sub(20));
+        session.token = token;
+    }
     pub(super) fn disconnect(&self) {
         self.valid.store(false, Ordering::Release)
     }
@@ -89,29 +132,40 @@ impl Grant {
             let Some(refresh) = session.token.refresh_token.as_deref() else {
                 return Err(self.expired());
             };
-            let bytes = agent()
+            let mut response = agent()
                 .post("https://accounts.spotify.com/api/token")
+                .config()
+                .http_status_as_error(false)
+                .build()
                 .send_form([
                     ("grant_type", "refresh_token"),
                     ("refresh_token", refresh),
                     ("client_id", self.client.as_str()),
                 ])
-                .map_err(|e| match e {
-                    ureq::Error::StatusCode(400 | 401) => self.expired(),
-                    _ => "Can’t renew Spotify access. Check your connection and retry.",
-                })?
+                .map_err(|_| "Can’t renew Spotify access. Check your connection and retry.")?;
+            let status = response.status();
+            let bytes = response
                 .body_mut()
                 .with_config()
                 .limit(32_768)
                 .read_to_vec()
                 .map_err(|_| FAILED)?;
-            let mut token: Token = serde_json::from_slice(&bytes).map_err(|_| FAILED)?;
-            if token.refresh_token.is_none() {
-                token.refresh_token = session.token.refresh_token.take()
+            if !status.is_success() {
+                if status.as_u16() == 400
+                    && serde_json::from_slice::<serde_json::Value>(&bytes)
+                        .is_ok_and(|v| v["error"] == "invalid_grant")
+                {
+                    if let Some(slot) = &self.slot {
+                        slot.invalidate(&self.valid);
+                    }
+                    return Err(self.expired());
+                }
+                return Err("Can’t renew Spotify access. Try again later.");
             }
-            session.expires =
-                Instant::now() + Duration::from_secs(token.expires_in.min(3600).saturating_sub(20));
-            session.token = token;
+            self.renew(
+                &mut session,
+                serde_json::from_slice(&bytes).map_err(|_| FAILED)?,
+            );
         }
         if !self.current() {
             return Err(self.expired());
@@ -198,7 +252,7 @@ impl Login {
             url,
         ))
     }
-    pub fn finish(self, cancel: Arc<AtomicBool>) -> Result<Arc<Grant>> {
+    pub fn finish(self, cancel: Arc<AtomicBool>, persist: bool) -> Result<Arc<Grant>> {
         let start = Instant::now();
         let code = loop {
             if cancel.load(Ordering::Relaxed) || start.elapsed() > Duration::from_secs(120) {
@@ -267,7 +321,16 @@ impl Login {
             .read_to_vec()
             .map_err(|_| FAILED)?;
         let token: Token = serde_json::from_slice(&bytes).map_err(|_| FAILED)?;
+        let slot = persist.then(|| Slot::for_client(&self.client));
+        let saved = slot.as_ref().is_some_and(|k| {
+            token
+                .refresh_token
+                .as_deref()
+                .is_some_and(|v| k.save(v, || !cancel.load(Ordering::Acquire)))
+        });
         Ok(Arc::new(Grant {
+            slot,
+            saved: AtomicBool::new(saved),
             valid: AtomicBool::new(true),
             client: self.client,
             session: std::sync::Mutex::new(Session {
@@ -591,8 +654,49 @@ mod tests {
     use super::*;
     use serde_json::json;
     #[test]
+    #[ignore = "uses a disposable macOS Keychain item"]
+    fn keychain_restore_rotate_and_logout() {
+        const CHILD: &str = "HALL_PASS_KEYCHAIN_TEST_PID";
+        let Ok(pid) = std::env::var(CHILD) else {
+            let pid = std::process::id();
+            let client = format!("fixture-{pid}");
+            let key = Slot::for_client(&client);
+            assert!(restore(client.clone()).unwrap().is_none());
+            assert!(key.save("original", || true));
+            // A fresh process must be able to restore without any shared state.
+            let result = std::process::Command::new(std::env::current_exe().unwrap())
+                .args(["--ignored", "keychain_restore_rotate_and_logout"])
+                .env(CHILD, pid.to_string())
+                .status();
+            let removed = restore(client).unwrap().is_none();
+            key.clear().unwrap();
+            assert!(result.unwrap().success() && removed);
+            return;
+        };
+        let client = format!("fixture-{}", pid.parse::<u32>().unwrap());
+        let key = Slot::for_client(&client);
+        let grant = restore(client.clone()).unwrap().unwrap();
+        let mut session = grant.session.lock().unwrap();
+        assert!(session.token.access_token.is_empty() && session.expires <= Instant::now());
+        let token = |refresh: Option<&str>| Token {
+            access_token: "temporary".into(),
+            expires_in: 3600,
+            refresh_token: refresh.map(String::from),
+        };
+        grant.renew(&mut session, token(None));
+        assert!(session.token.refresh_token.as_deref() == Some("original"));
+        grant.renew(&mut session, token(Some("rotated")));
+        assert!(key.load().unwrap().as_deref() == Some("rotated"));
+        grant.disconnect();
+        key.clear().unwrap();
+        grant.renew(&mut session, token(Some("late")));
+        assert!(restore(client).unwrap().is_none());
+    }
+    #[test]
     fn missing_refresh_grant_invalidates_all_views() {
         let grant = Arc::new(Grant {
+            slot: None,
+            saved: AtomicBool::new(false),
             client: String::new(),
             valid: AtomicBool::new(true),
             session: std::sync::Mutex::new(Session {
@@ -725,7 +829,7 @@ mod tests {
                 .success()
         );
         let grant = session
-            .finish(Arc::new(AtomicBool::new(false)))
+            .finish(Arc::new(AtomicBool::new(false)), false)
             .expect("Spotify authorization");
         println!("PKCE exchange succeeded");
         grant.session.lock().unwrap().expires = Instant::now();

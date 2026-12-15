@@ -482,6 +482,10 @@ impl Hall {
             }
         })
         .detach();
+        #[cfg(target_os = "macos")]
+        if view.plugins.music && !offline() && std::env::var_os("HALL_PASS_SMOKE").is_none() {
+            view.player.restore_spotify(w, cx)
+        }
         if !offline() && remote().is_some() {
             view.sync(cx)
         }

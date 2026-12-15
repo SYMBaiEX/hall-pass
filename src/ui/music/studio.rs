@@ -122,6 +122,7 @@ impl Hall {
         let grant = b.grant.clone().filter(|g| g.current());
         if matches!(cmd, Logout) {
             b.reset();
+            b.forget(cx);
             studio.clear_images(cx);
             *studio = Studio::default();
             return;
@@ -342,11 +343,7 @@ impl Player {
                 ),
             );
         } else if self.browser.signing_in.is_some() {
-            body = body.child(txt(
-                "Finish signing in with Spotify in your browser…",
-                ty::CONTROL,
-                c.soft,
-            ))
+            body = body.child(txt("Connecting to Spotify…", ty::CONTROL, c.soft))
         } else if !offline() && spotify::client_id().is_some() {
             body = body.child(
                 row()

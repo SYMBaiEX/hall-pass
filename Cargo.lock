@@ -2860,7 +2860,7 @@ dependencies = [
 
 [[package]]
 name = "hall-pass"
-version = "0.1.12"
+version = "0.1.13"
 dependencies = [
  "anyhow",
  "base64 0.22.1",
@@ -2886,6 +2886,7 @@ dependencies = [
  "rquickjs",
  "rusqlite",
  "schemars",
+ "security-framework",
  "semver",
  "serde",
  "serde_json",

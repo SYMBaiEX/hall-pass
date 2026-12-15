@@ -1,6 +1,6 @@
 # Hall Pass verification
 
-December 15, 2026 · Hall Pass 0.1.12 (14) · Apple Silicon macOS · Rust 1.100.1 · GPUI 0.3.0
+December 15, 2026 · Hall Pass 0.1.13 (15) · Apple Silicon macOS · Rust 1.100.1 · GPUI 0.3.0
 
 ## Learning loop
 
@@ -73,6 +73,8 @@ The [navigation scenario](../src/ui/smoke/flow.rs) opens [Find](screens/finder.p
 The same scenario hides the [wide sidebar](screens/sidebar-collapsed.png) by keyboard, clicks the magnifying glass, dismisses Find and clicks the panel button to reopen the sidebar. At minimum size it checks the [drawer](screens/sidebar-drawer.png), dismissal and selecting a destination. The appearance check also saves and reloads a collapsed preference.
 
 ### Study music
+
+On macOS, run `cargo test --release --locked --bin hall-pass keychain -- --ignored` to exercise isolated disposable Keychain items. The tests cover creation, replacement, recovery without a cached access token, refresh with and without rotation, deletion and a late renewal after logout. They use synthetic values and make no Spotify requests.
 
 The [music scenario](../src/ui/smoke/player.rs) captures the expanded and collapsed controls at 1320 × 890, 840 × 540 and 480 × 440 in all seven themes. It exercises hover, keyboard focus, Enter, Space, clicking pause and dismissing the panel. Frames include [playing](screens/music-player.png), paused, disconnected, long text, [missing artwork](screens/narrow-music.png), missing metadata and a [matching queue](screens/music-queue.png). The navigation scenario tests both simulated clients, skip controls, [Apple playlist browsing](screens/music-playlist.png), Spotify’s offline state, Back and disconnect.
 
