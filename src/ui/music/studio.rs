@@ -163,8 +163,8 @@ impl Hall {
                     return;
                 }
                 if let Some(item) = studio.items.get(i) {
-                    b.view = View::Embed(item.id.clone());
                     b.from_studio = true;
+                    b.open_tracks(item.id.clone(), item.name.clone(), 0, false, w, cx);
                 }
                 return;
             }
@@ -252,7 +252,9 @@ impl Hall {
                     return;
                 };
                 if matches!(cmd, Play(_)) {
-                    Request::Play(item.id.clone(), item.track)
+                    let item = item.clone();
+                    self.start_spotify(&item.id, item.track, None, w, cx);
+                    return;
                 } else if let Some(target) = &studio.target {
                     Request::Append(target.id.clone(), item.id.clone())
                 } else {
@@ -383,7 +385,7 @@ impl Player {
                 if offline() {
                     "Spotify is offline."
                 } else {
-                    "Study picks · Preview a mix or open it in Spotify."
+                    "Study picks · Listen with Spotify for Mac."
                 },
                 ty::CONTROL,
                 c.soft,
@@ -424,6 +426,9 @@ impl Player {
                 );
             }
         }
+        if let Some(message) = self.transport_notice() {
+            body = body.child(txt(message, ty::CONTROL, c.soft))
+        }
         if let Some(t) = if s.busy {
             Some("Waiting for Spotify…")
         } else {
@@ -462,25 +467,29 @@ impl Player {
                         .truncate(),
                 )
                 .child(txt(item.detail.clone(), ty::META, c.soft).truncate());
-            r = r.child(
-                tap(
-                    cx,
-                    format!(
-                        "{} {}",
-                        if item.track { "Play" } else { "Browse" },
-                        item.name
-                    ),
-                    action(if item.track { Play(i) } else { Browse(i) }),
-                )
-                .flex()
-                .flex_1()
-                .min_w_0()
-                .rounded(px(6.))
-                .hover(|v| v.bg(rgb(c.hover)))
-                .child(text),
-            );
-            if connected {
-                r = r.child(tool(cx, "Play on Spotify Connect", "play", Play(i)))
+            if item.track && !self.can_start_spotify() {
+                r = r.child(text);
+            } else {
+                r = r.child(
+                    tap(
+                        cx,
+                        format!(
+                            "{} {}",
+                            if item.track { "Play" } else { "Browse" },
+                            item.name
+                        ),
+                        action(if item.track { Play(i) } else { Browse(i) }),
+                    )
+                    .flex()
+                    .flex_1()
+                    .min_w_0()
+                    .rounded(px(6.))
+                    .hover(|v| v.bg(rgb(c.hover)))
+                    .child(text),
+                );
+            }
+            if self.can_start_spotify() {
+                r = r.child(tool(cx, "Play in Spotify", "play", Play(i)))
             }
             if item.track && s.target.is_some() && connected {
                 r = r.child(tool(cx, "Add to created playlist", "list-plus", Add(i)))

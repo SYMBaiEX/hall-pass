@@ -52,6 +52,12 @@ pub(super) enum Control {
 
 #[derive(Clone, Copy, PartialEq)]
 pub(super) enum Verb {
+    #[cfg(target_os = "macos")]
+    Start {
+        id: [u8; 22],
+        track: bool,
+        context: Option<[u8; 22]>,
+    },
     Connect,
     Open,
     Status,
@@ -126,7 +132,12 @@ fn send(service: Service, command: Verb) -> Playback {
             } else {
                 State::Playing
             },
+            id: match command {
+                Verb::Start { id, .. } => String::from_utf8_lossy(&id).into_owned(),
+                _ => String::new(),
+            },
             title: match command {
+                Verb::Start { .. } => "Evening light",
                 Verb::Next => "Evening light",
                 Verb::Previous => "First light",
                 _ => "Courtyard in winter",
@@ -140,11 +151,23 @@ fn send(service: Service, command: Verb) -> Playback {
             } else {
                 String::new()
             },
-            ..Default::default()
         };
     }
     // Use a fixed program with separate arguments, never interpolate track metadata.
+    let mut target = String::new();
+    let mut list = String::new();
     let verb = match command {
+        Verb::Start { id, track, context } => {
+            target = format!(
+                "spotify:{}:{}",
+                if track { "track" } else { "playlist" },
+                String::from_utf8_lossy(&id)
+            );
+            if let Some(id) = context {
+                list = format!("spotify:playlist:{}", String::from_utf8_lossy(&id))
+            }
+            "start"
+        }
         Verb::Connect => "connect",
         Verb::Status => "status",
         Verb::Open => "open",
@@ -160,6 +183,8 @@ fn send(service: Service, command: Verb) -> Playback {
             include_str!("player.js"),
             service.bundle(),
             verb,
+            &target,
+            &list,
         ])
         .output()
         .ok()
@@ -179,6 +204,16 @@ fn send(_: Service, _: Verb) -> Playback {
     }
 }
 
+#[cfg(target_os = "macos")]
+fn spotify_transport_available() -> bool {
+    #[cfg(feature = "visual-tests")]
+    if std::env::var("HALL_PASS_SMOKE").as_deref() == Ok("music")
+        && home().join(".test-profile").is_file()
+    {
+        return true;
+    }
+    !offline()
+}
 pub(super) struct Player {
     pub open: bool,
     focus: FocusHandle,
@@ -204,6 +239,11 @@ impl Player {
             self.playback.state == State::Playing,
             &self.playback.title,
         )
+    }
+    #[cfg(feature = "visual-tests")]
+    pub fn sample_spotify(&mut self) {
+        self.browser.sample_spotify();
+        self.playback.id = format!("{:022}", 0);
     }
     #[cfg(feature = "visual-tests")]
     pub fn playlist_sample(&self) -> (bool, usize) {
@@ -386,6 +426,36 @@ impl Hall {
         cx.notify();
     }
 
+    #[cfg(target_os = "macos")]
+    fn start_spotify(
+        &mut self,
+        id: &str,
+        track: bool,
+        context: Option<&str>,
+        w: &mut Window,
+        cx: &mut Cx,
+    ) {
+        let Ok(id) = id.as_bytes().try_into() else {
+            return;
+        };
+        let context = context.and_then(|s| s.as_bytes().try_into().ok());
+        let p = &mut self.player;
+        if !spotify_transport_available()
+            || p.busy
+            || (p.service == Some(Service::Apple) && p.playback.state == State::Playing)
+        {
+            return;
+        }
+        if p.service != Some(Service::Spotify) {
+            p.cover.clear(cx);
+            p.browser.changed_track();
+            p.playback = Playback::default();
+            p.service = Some(Service::Spotify);
+        }
+        p.sources = false;
+        self.music(Control::Command(Verb::Start { id, track, context }), w, cx);
+    }
+
     pub fn music(&mut self, control: Control, w: &mut Window, cx: &mut Cx) {
         if !self.plugins.music {
             return;
@@ -473,9 +543,7 @@ impl Hall {
                     }
                     p.busy = false;
                     let changed = !p.playback.same_track(&playback);
-                    let redraw = changed
-                        || p.playback.state != playback.state
-                        || p.open && p.playback != playback;
+                    let redraw = p.open || changed || p.playback.state != playback.state;
                     if changed || !playback.ready() {
                         p.browser.changed_track();
                     }
@@ -500,7 +568,7 @@ impl Hall {
                 verb = Verb::Status;
                 loop {
                     cx.background_executor()
-                        .timer(Duration::from_secs(if fast { 2 } else { 6 }))
+                        .timer(Duration::from_millis(if fast { 650 } else { 3000 }))
                         .await;
                     if !matches!(
                         this.update(cx, |s, _| s.player.revision == revision),
@@ -815,6 +883,46 @@ impl Hall {
 mod tests {
     use super::{Playback, Service, State};
     use std::process::Command;
+
+    #[test]
+    fn playlist_commands_use_the_existing_player() {
+        let js = [
+            "(function(){",
+            include_str!("player.js"),
+            r#"
+          let calls = [];
+          const client = {
+              playTrack(uri,opts) {calls.push([uri,opts?.inContext]);},
+              playpause(){calls.push("toggle")},
+              playerState(){return "stopped"}
+          };
+          const playlist="spotify:playlist:5DFfo2cy4jdgz6F6RZuOJy";
+          const song="spotify:track:0000000000000000000001";
+          readPlayer(client,"start",true,song,playlist);
+          readPlayer(client,"toggle",true);
+          readPlayer(client,"start",true,playlist);
+          readPlayer(client,"start",false,song);
+          readPlayer(client,"start",true,"bad");
+          return JSON.stringify(calls);
+        })()"#,
+        ]
+        .join("\n");
+        let output = Command::new("/usr/bin/osascript")
+            .args(["-l", "JavaScript", "-e", &js])
+            .output()
+            .unwrap();
+        assert!(output.status.success());
+        let calls: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+        let list = format!("spotify:playlist:{}", super::playlist::FLOW);
+        assert_eq!(
+            calls,
+            serde_json::json!([
+                ["spotify:track:0000000000000000000001", list],
+                "toggle",
+                [list, null]
+            ])
+        );
+    }
 
     #[test]
     fn native_bridge_uses_only_the_requested_transport_command() {

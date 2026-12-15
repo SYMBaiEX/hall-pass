@@ -395,7 +395,7 @@ impl Player {
                 v.child(chip(cx, "Up next", expanded, act(Action::Queue)).aria_expanded(expanded))
             })
             .when(!queue, |v| {
-                v.child(link(cx, "Flow State", act(Action::Preview)))
+                v.child(link(cx, "Flow State", act(Action::Flow)))
             });
         col()
             .gap(px(gap))

@@ -740,8 +740,6 @@ impl Render for Hall {
         smoke::FOREGROUND.set(smoke::FOREGROUND.get() + 1);
         Viewport::update(w.viewport_size());
         reset_ids();
-        #[cfg(target_os = "macos")]
-        self.player.sync_embed(w);
         let extent = self
             .sidebar
             .extent(w, self.p.reduce_motion || cx.reduce_motion(), cx);

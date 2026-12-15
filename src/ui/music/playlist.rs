@@ -17,7 +17,11 @@ pub enum Action {
     Unpin(usize),
     Current,
     Add,
-    Preview,
+    Flow,
+    #[cfg(target_os = "macos")]
+    Fetch(usize),
+    #[cfg(target_os = "macos")]
+    Play(Option<usize>),
     Paste,
     Queue,
     ApplePage(usize),
@@ -50,7 +54,8 @@ pub(super) enum View {
     Loading,
     Page(Page),
     Queue,
-    Embed(String),
+    #[cfg(target_os = "macos")]
+    Tracks(SpotifyTracks),
 }
 #[derive(Default)]
 pub(super) struct Browser {
@@ -64,8 +69,6 @@ pub(super) struct Browser {
     queue_at: Option<Instant>,
     #[cfg(target_os = "macos")]
     pub(super) grant: Option<Arc<spotify::Grant>>,
-    #[cfg(target_os = "macos")]
-    mounted: std::cell::Cell<bool>,
 }
 impl Drop for Browser {
     fn drop(&mut self) {
@@ -82,6 +85,7 @@ impl Browser {
         }
     }
     pub fn previous(&mut self) {
+        self.cancel();
         #[cfg(target_os = "macos")]
         if self.from_studio {
             self.from_studio = false;
@@ -127,6 +131,34 @@ impl Browser {
     }
     pub fn visible(&self) -> bool {
         !matches!(self.view, View::Player | View::Queue)
+    }
+    #[cfg(feature = "visual-tests")]
+    pub fn sample_spotify(&mut self) {
+        assert!(home().join(".test-profile").is_file());
+        self.view = View::Tracks(SpotifyTracks {
+            id: FLOW.into(),
+            name: "Study session · Sample".into(),
+            offset: 0,
+            more: false,
+            items: [
+                "Courtyard in winter",
+                "Evening light",
+                "First light",
+                "Rain on the glass",
+                "Interlude",
+                "Night train",
+            ]
+            .iter()
+            .enumerate()
+            .map(|(i, &name)| spotify::Item {
+                id: format!("{i:022}"),
+                name: name.into(),
+                detail: "Hall Pass sample session".into(),
+                track: true,
+                art: String::new(),
+            })
+            .collect(),
+        });
     }
     #[cfg(feature = "visual-tests")]
     pub fn sample_queue(&mut self) {
@@ -230,65 +262,121 @@ fn apple(offset: usize) -> Option<Page> {
 }
 
 pub(super) const WIDTH: f32 = 400.;
-const TOP: f32 = 50.;
-const BASE: f32 = 48.;
+
 pub(super) const PAD: f32 = 12.;
 pub(super) fn available_height() -> f32 {
     // Stay clear of the title bar, including native macOS traffic lights.
     viewport().height - layout::STUDY_BAR - space::XS - layout::HEADER
 }
-fn height(embedded: bool) -> f32 {
-    let maximum = available_height().min(550.);
-    // Spotify switches to its compact player below the full list height.
-    if embedded && maximum < TOP + 352. + BASE {
-        TOP + 152. + BASE
-    } else {
-        maximum
+#[cfg(target_os = "macos")]
+pub(super) struct SpotifyTracks {
+    id: String,
+    name: String,
+    offset: usize,
+    items: Vec<spotify::Item>,
+    more: bool,
+}
+#[cfg(target_os = "macos")]
+impl Browser {
+    pub(super) fn open_tracks(
+        &mut self,
+        id: String,
+        name: String,
+        offset: usize,
+        authorize: bool,
+        w: &mut Window,
+        cx: &mut Cx,
+    ) {
+        self.cancel();
+        self.notice = None;
+        self.view = View::Tracks(SpotifyTracks {
+            id: id.clone(),
+            name,
+            offset,
+            items: vec![],
+            more: false,
+        });
+        let grant = self.grant.clone().filter(|g| g.library && g.current());
+        let login = if grant.is_none() {
+            if !authorize {
+                return;
+            }
+            let Some((session, url)) =
+                spotify::client_id().and_then(|s| spotify::Login::start(s, true))
+            else {
+                self.notice = Some("Couldn’t start Spotify sign-in. Try again.");
+                return;
+            };
+            cx.open_url(url.as_str());
+            Some(session)
+        } else {
+            None
+        };
+        let token = Arc::new(AtomicBool::new(false));
+        self.pending = Some(token.clone());
+        cx.spawn_in(w, async move |this, cx| {
+            let cancel = token.clone();
+            let result = cx.background_executor().spawn(async move {
+                let grant = match login {
+                    Some(login) => login.finish(cancel)?,
+                    None => grant.ok_or("Sign in again.")?,
+                };
+                let response = grant.request(spotify::Request::Tracks(id,offset));
+                Ok::<_, &'static str>((grant,response))
+            }).await;
+            let _ = this.update(cx, |s,cx| {
+                let b = &mut s.player.browser;
+                if token.load(Ordering::Relaxed) { return }
+                let View::Tracks(page) = &mut b.view else { return };
+                b.pending = None;
+                match result {
+                    Err(reason) => b.notice = Some(reason),
+                    Ok((grant,response)) => {
+                        b.grant = Some(grant);
+                        match response {
+                            Ok(spotify::Reply::Page(items,more)) => {
+                                if items.is_empty() {
+                                    b.notice = Some("No playable tracks on this page.")
+                                }
+                                page.items = items;
+                                page.more = more;
+                            }
+                            _ => {
+                                b.notice = Some("Spotify couldn’t share these tracks. You can still try playing the playlist.")
+                            }
+                        }
+                    }
+                }
+                cx.notify();
+            });
+        }).detach();
     }
 }
-
 #[cfg(target_os = "macos")]
 impl Player {
-    // Always detach when a page, service, or panel changes, including Escape.
-    pub fn sync_embed(&self, w: &Window) {
-        use raw_window_handle::{HasWindowHandle, RawWindowHandle};
-        unsafe extern "C" {
-            fn hp_playlist(
-                host: *mut std::ffi::c_void,
-                key: *const std::ffi::c_char,
-                x: f64,
-                y: f64,
-                width: f64,
-                height: f64,
-            );
-        }
-        if !self.browser.mounted.get() && !matches!(self.browser.view, View::Embed(_)) {
-            return;
-        }
-        let Ok(handle) = HasWindowHandle::window_handle(w) else {
-            return;
-        };
-        let RawWindowHandle::AppKit(host) = handle.as_raw() else {
-            return;
-        };
-        let id = match &self.browser.view {
-            View::Embed(id) if self.open && !offline() => std::ffi::CString::new(id.as_str()).ok(),
+    pub(super) fn transport_notice(&self) -> Option<&'static str> {
+        match (self.service, &self.playback.state) {
+            (Some(Service::Apple), State::Playing) => {
+                Some("Pause Apple Music before starting Spotify.")
+            }
+            (Some(Service::Spotify), State::Denied) => {
+                Some("Allow Spotify control in System Settings → Privacy & Security → Automation.")
+            }
+            (Some(Service::Spotify), State::Missing) => {
+                Some("Install Spotify for Mac to play music.")
+            }
+            (Some(Service::Spotify), State::Error) => {
+                Some("Open Spotify and check your connection before retrying.")
+            }
             _ => None,
-        };
-        self.browser.mounted.set(id.is_some());
-        let top = viewport().height - layout::STUDY_BAR - space::XS - height(true) + TOP;
-        // SAFETY: GPUI owns this NSView throughout main-thread render. The
-        // synchronous native method copies the strictly validated identifier.
-        unsafe {
-            hp_playlist(
-                host.ns_view.as_ptr(),
-                id.as_ref().map_or(std::ptr::null(), |s| s.as_ptr()),
-                (space::MD + PAD) as f64,
-                top as f64,
-                (WIDTH - 2. * PAD) as f64,
-                (height(true) - TOP - BASE) as f64,
-            )
         }
+    }
+    pub(super) fn can_start_spotify(&self) -> bool {
+        spotify_transport_available()
+            && !matches!(
+                (self.service, &self.playback.state),
+                (Some(Service::Apple), State::Playing) | (Some(Service::Spotify), State::Missing)
+            )
     }
 }
 
@@ -297,6 +385,21 @@ impl Hall {
         let player = &mut self.player;
         let service = player.service;
         let browser = &mut player.browser;
+        #[cfg(target_os = "macos")]
+        if let Action::Play(index) = action {
+            if let View::Tracks(page) = &browser.view {
+                let list = page.id.clone();
+                if let Some(i) = index {
+                    if let Some(item) = page.items.get(i) {
+                        let id = item.id.clone();
+                        self.start_spotify(&id, true, Some(&list), w, cx);
+                    }
+                } else {
+                    self.start_spotify(&list, false, None, w, cx)
+                }
+            }
+            return;
+        }
         browser.cancel();
         browser.notice = None;
         match action {
@@ -317,10 +420,17 @@ impl Hall {
             Action::Pick(_) | Action::Pin if offline() => {
                 browser.notice = Some("Spotify playlists require an internet connection.");
             }
+            #[cfg(target_os = "macos")]
             Action::Pick(i) => {
-                if let Some((id, _, _)) = browser.shelf.item(i) {
+                if let Some((id, name, _)) = browser.shelf.item(i) {
                     browser.from_shelf = true;
-                    browser.view = View::Embed(id.to_owned());
+                    browser.open_tracks(id.to_owned(), name.to_owned(), 0, false, w, cx);
+                }
+            }
+            #[cfg(target_os = "macos")]
+            Action::Fetch(n) => {
+                if let View::Tracks(page) = &browser.view {
+                    browser.open_tracks(page.id.clone(), page.name.clone(), n, true, w, cx)
                 }
             }
             #[cfg(target_os = "macos")]
@@ -369,13 +479,13 @@ impl Hall {
                     View::Queue
                 }
             }
-            Action::Add | Action::Preview | Action::Paste if offline() => {
+            Action::Add | Action::Flow | Action::Paste if offline() => {
                 browser.notice =
                     Some("Offline mode is on. Spotify playlists need an internet connection.");
             }
             Action::Add => cx.open_url(SHARE),
             #[cfg(target_os = "macos")]
-            Action::Preview => browser.view = View::Embed(FLOW.into()),
+            Action::Flow => browser.open_tracks(FLOW.into(), NAME.into(), 0, false, w, cx),
             #[cfg(target_os = "macos")]
             Action::Paste => {
                 if let Some(id) = cx
@@ -383,7 +493,7 @@ impl Hall {
                     .and_then(|v| v.text())
                     .and_then(|s| spotify::playlist_id(&s))
                 {
-                    browser.view = View::Embed(id)
+                    browser.open_tracks(id, "Spotify playlist".into(), 0, false, w, cx)
                 } else {
                     browser.notice = Some(
                         "Copy a Spotify playlist link, then try again. Song and album links won’t work here.",
@@ -461,10 +571,10 @@ impl Hall {
                             Ok((grant, response))
                         })
                         .await;
-                    let _ = this.update(cx, |s, cx| {
-                        if token.load(Ordering::Relaxed) {
-                            return;
-                        }
+                    let _ =
+                        cx.update(|w, cx| {
+                            this.update(cx, |s, cx| {
+                        if token.load(Ordering::Relaxed) { return; }
                         let browser = &mut s.player.browser;
                         browser.pending = None;
                         browser.view = View::Choose;
@@ -474,7 +584,7 @@ impl Hall {
                                 browser.queue = context.queue;
                                 browser.queue_at = Some(Instant::now());
                                 if let Some(id) = context.playlist {
-                                    browser.view = View::Embed(id)
+                                    browser.open_tracks(id,"Spotify playlist".into(),0,false,w,cx)
                                 } else {
                                     browser.notice =
                                         Some("Spotify couldn’t identify a playlist for this track.")
@@ -487,7 +597,8 @@ impl Hall {
                             }
                         }
                         cx.notify()
-                    });
+                    })
+                        });
                 })
                 .detach();
             }
@@ -600,65 +711,146 @@ impl Player {
         let name = match &b.view {
             View::Moods => "Study playlists",
             View::Page(page) => &page.name,
-            View::Embed(id) if id == FLOW => NAME,
-            View::Embed(id) => b
-                .shelf
-                .index(id)
-                .and_then(|i| b.shelf.item(i))
-                .map_or("Spotify playlist", |p| p.1),
+            #[cfg(target_os = "macos")]
+            View::Tracks(page) => &page.name,
             _ => "Current playlist",
         };
-        let embedded = matches!(b.view, View::Embed(_));
-        let limit = px(height(embedded) - 2. * PAD - 2.);
-        let mut panel = col()
-            .max_h(limit)
-            .when(embedded, |v| v.h(limit))
-            .gap(px(6.))
-            .child(
-                row()
-                    .gap(px(space::XS))
-                    .flex_none()
-                    .child(small(
-                        cx,
-                        if b.from_shelf {
-                            "Back to playlists"
-                        } else {
-                            "Back to player"
-                        },
-                        "arrow-left",
-                        Action::Back,
-                    ))
-                    .child(
-                        title(name.to_string(), ty::ROW_TITLE)
-                            .min_w_0()
-                            .flex_1()
-                            .truncate(),
-                    )
-                    .child(self.close_button(cx)),
-            );
+        let limit = px(available_height().min(550.) - 2. * PAD - 2.);
+        let mut panel = col().max_h(limit).gap(px(6.)).child(
+            row()
+                .gap(px(space::XS))
+                .flex_none()
+                .child(small(
+                    cx,
+                    if b.from_shelf {
+                        "Back to playlists"
+                    } else {
+                        "Back to player"
+                    },
+                    "arrow-left",
+                    Action::Back,
+                ))
+                .child(
+                    title(name.to_string(), ty::ROW_TITLE)
+                        .min_w_0()
+                        .flex_1()
+                        .truncate(),
+                )
+                .child(self.close_button(cx)),
+        );
         let mut body = col().gap(px(space::SM)).flex_none();
         match &b.view {
             View::Moods => body = b.shelf.list(cx, b.notice),
-            View::Embed(id) => {
-                let url = format!("https://open.spotify.com/playlist/{id}");
-                return panel
-                    .child(col().flex_1().justify_center().child(txt(
-                        "If the playlist won’t load, check your connection or open it in Spotify.",
-                        ty::CONTROL,
-                        c.soft,
-                    )))
-                    .child(
+            #[cfg(target_os = "macos")]
+            View::Tracks(page) => {
+                let mut controls = row().gap(px(8.)).flex_none().flex_wrap();
+                if self.can_start_spotify() {
+                    controls = controls.child(button(
+                        cx,
+                        "Play playlist",
+                        "play",
+                        act(Action::Play(None)),
+                        false,
+                    ));
+                }
+                if page.id == FLOW {
+                    controls = controls.child(link(cx, "Add our playlist", act(Action::Add)))
+                }
+                if self.ready() && self.service == Some(Service::Spotify) {
+                    panel = panel.child(
+                        row()
+                            .gap(px(6.))
+                            .flex_none()
+                            .child(
+                                txt(self.playback.label(Service::Spotify), ty::META, c.soft)
+                                    .min_w_0()
+                                    .flex_1()
+                                    .truncate(),
+                            )
+                            .child(self.transport(cx, true)),
+                    );
+                }
+                panel = panel.child(controls);
+                if let Some(text) = self.transport_notice().or(b.notice) {
+                    body = body.child(txt(text, ty::META, c.soft))
+                }
+                if b.pending.is_some() {
+                    body = body.child(txt("Waiting for Spotify…", ty::CONTROL, c.soft))
+                } else if page.items.is_empty() {
+                    let signed = b.grant.as_ref().is_some_and(|g| g.current() && g.library);
+                    body = body.child(row().child(button(
+                        cx,
+                        if signed {
+                            "Retry tracks"
+                        } else {
+                            "Sign in to see tracks"
+                        },
+                        "list-music",
+                        act(Action::Fetch(page.offset)),
+                        false,
+                    )));
+                }
+                for (i, item) in page.items.iter().enumerate() {
+                    let current = self.service == Some(Service::Spotify)
+                        && self.playback.id.rsplit(':').next() == Some(&item.id);
+                    let label = col()
+                        .min_w_0()
+                        .flex_1()
+                        .child(
+                            txt(
+                                item.name.clone(),
+                                ty::CONTROL,
+                                if current { c.accent } else { c.ink },
+                            )
+                            .truncate(),
+                        )
+                        .child(txt(item.detail.clone(), ty::META, c.soft).truncate());
+                    if self.can_start_spotify() {
+                        body = body.child(
+                            tap(
+                                cx,
+                                format!("Play {} by {}", item.name, item.detail),
+                                act(Action::Play(Some(i))),
+                            )
+                            .flex()
+                            .items_center()
+                            .flex_none()
+                            .gap(px(10.))
+                            .p(px(7.))
+                            .rounded(px(9.))
+                            .when(current, |v| v.bg(material::fill(Level::Selected)))
+                            .hover(|v| v.bg(rgb(c.hover)))
+                            .child(icon(
+                                if current { "audio-lines" } else { "play" },
+                                mark::SMALL,
+                                c.soft,
+                            ))
+                            .child(label),
+                        )
+                    } else {
+                        body = body.child(label.flex_none())
+                    }
+                }
+                if page.more || page.offset > 0 {
+                    body = body.child(
                         row()
                             .justify_between()
-                            .when(id == FLOW, |r| {
-                                r.child(txt("Save with + in Spotify", ty::META, c.soft))
-                                    .child(link(cx, "Add our playlist", act(Action::Add)))
+                            .when(page.offset > 0, |v| {
+                                v.child(link(
+                                    cx,
+                                    "Previous",
+                                    act(Action::Fetch(page.offset.saturating_sub(20))),
+                                ))
                             })
-                            .when(id != FLOW, |r| {
-                                r.child(link(cx, "Study playlists", act(Action::Moods)))
-                                    .child(link(cx, "Open in Spotify", Act::Link(url)))
+                            .when(page.more, |v| {
+                                v.child(link(
+                                    cx,
+                                    "More tracks",
+                                    act(Action::Fetch(page.offset + 20)),
+                                ))
                             }),
                     );
+                }
             }
             View::Loading => {
                 body = body.child(txt("Waiting for the music service…", ty::CONTROL, c.soft))
@@ -744,6 +936,8 @@ impl Player {
                     "playlist-tracks",
                     match &b.view {
                         View::Page(page) => page.offset,
+                        #[cfg(target_os = "macos")]
+                        View::Tracks(page) => page.offset,
                         _ => 0,
                     },
                 ))
@@ -811,7 +1005,7 @@ mod tests {
         assert!(browser.expire_queue() && !browser.queue_open());
         browser.queue = queue();
         browser.queue_at = Some(Instant::now());
-        browser.view = View::Embed(super::FLOW.into());
+        browser.view = View::Moods;
         browser.changed_track();
         assert!(!browser.has_queue() && browser.visible());
     }

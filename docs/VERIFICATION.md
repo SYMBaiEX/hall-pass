@@ -1,6 +1,6 @@
 # Hall Pass verification
 
-December 15, 2026 · Hall Pass 0.1.9 (11) · Apple Silicon macOS · Rust 1.100.1 · GPUI 0.3.0
+December 15, 2026 · Hall Pass 0.1.10 (12) · Apple Silicon macOS · Rust 1.100.1 · GPUI 0.3.0
 
 ## Learning loop
 
@@ -47,7 +47,7 @@ HALL_PASS_COMPACT=1 ./scripts/smoke.sh engineering
 
 ### Results
 
-- Formatting, Clippy, 84 Rust tests and eight catalog tests passed. The grader suite exercises a wrong answer, a correction, a repeated pass and profile restoration across all eight paths, Field Notes and the starter. The CLI-only and desktop builds export the same v1 module schema.
+- Formatting, Clippy, 85 Rust tests and eight catalog tests passed. The grader suite exercises a wrong answer, a correction, a repeated pass and profile restoration across all eight paths, Field Notes and the starter. The CLI-only and desktop builds export the same v1 module schema.
 - The release check ran all 919 reference solutions in a signed app copied outside the checkout. It verified official discovery, validated the catalog, installed two local modules and found them from a new process. A fixture with a pinned remote package failed with the expected offline error.
 - The native GPUI scenario ran at normal and compact (1030 × 640) sizes. Each run used a clean profile and two launches. The first Python pass crossed from 145 to 175 XP and level 2. The repeated pass left the total at 175. The final profile had 13 submissions, 10 distinct passes, two completed courses, one project, two certificates and nine of 45 medals. Screenshots show this test profile. A new learner starts with no XP.
 
@@ -78,7 +78,7 @@ The [music scenario](../src/ui/smoke/player.rs) captures the expanded and collap
 
 The [bridge tests](../src/ui/music.rs) execute the JavaScript against local test players. They check command dispatch, optional fields, time units and playlist paging. A separate check compiles the Apple Music artwork script. The [Spotify tests](../src/ui/music/spotify.rs) cover playlist link parsing, callback validation and matching the active song to a queue.
 
-A separate network test fetched and decoded all four public study covers. The native matrix also checked the music library, study shelf and plugin removal and installation. In a separate online check, the public **Hall Pass: Flow State** playlist loaded inside a native Hall Pass window at 1320 × 890 and 480 × 440. Escape returned to the player. The offline matrix uses no personal accounts. In an opt-in live check, Spotify returned through the hosted callback and the native PKCE exchange succeeded. Library and track search each returned ten results. The check issued no playback or playlist modification requests. Live playlist creation, editing and Spotify Connect playback remain unverified.
+A separate network test fetched and decoded all four public study covers. The native matrix checked library navigation, the study shelf, plugin removal and installation, and selecting a sample track and returning to the mini player. In an opt-in live check, Spotify returned through the hosted callback and the native PKCE exchange succeeded. Library and track search each returned ten results. The first page of Flow State returned twenty tracks. That check issued no playback or playlist modification requests. The bridge tests cover playlists, individual tracks and pause using a test player.
 
 ### Ambient background
 

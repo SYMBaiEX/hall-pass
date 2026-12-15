@@ -1,6 +1,14 @@
 // JavaScript for Automation. Only the selected native client receives Apple Events.
 // The host supplies the bundle ID and one fixed verb as separate arguments.
-function readPlayer(app, verb, spotify) {
+function readPlayer(app, verb, spotify, target, context) {
+    if (verb === "start") {
+        if (!spotify || !/^spotify:(playlist|track):[A-Za-z0-9]{22}$/.test(target))
+            return {state: "error"};
+        if (context) {
+            if (!/^spotify:playlist:[A-Za-z0-9]{22}$/.test(context)) return {state:"error"};
+            app.playTrack(target, {inContext:context});
+        } else app.playTrack(target);
+    }
     if (verb === "toggle") app.playpause();
     if (verb === "next") app.nextTrack();
     if (verb === "previous") app.previousTrack();
@@ -70,12 +78,12 @@ function run(args) {
     if (verb === "open" || (closed && verb === "connect")) {
         return workspace.openURL(url) ? '{"state":"opening"}' : '{"state":"error"}';
     }
-    if (closed) return '{"state":"closed"}';
+    if (closed && verb !== "start") return '{"state":"closed"}';
     try {
         if (verb === "playlist" && id === "com.apple.Music") {
             return JSON.stringify(playlistPage(Application(id), Number(args[2])));
         }
-        return JSON.stringify(readPlayer(Application(id), verb, id === "com.spotify.client"));
+        return JSON.stringify(readPlayer(Application(id), verb, id === "com.spotify.client", args[2], args[3]));
     } catch (e) {
         return e.errorNumber === -1743 || String(e).includes("-1743")
             ? '{"state":"denied"}' : '{"state":"error"}';

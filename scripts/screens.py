@@ -25,6 +25,7 @@ def captures(evidence, matrix):
     yield "workspace-settings", player / "music-settings.png"
     yield "music", player / "music-0-1320-off.png"
     yield "narrow-moods", player / "music-0-480-moods.png"
+    yield "spotify-tracks", player / "music-0-1320-tracks.png"
     yield "music-library", player / "music-0-1320-library.png"
     yield "music-player", player / "music-0-1320-hover.png"
     yield "narrow-music", player / "music-1-480-plain.png"

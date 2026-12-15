@@ -1,7 +1,6 @@
 [package]
 name = "hall-pass"
-version = "0.1.9"
-build = "src/ui/music/build.rs"
+version = "0.1.10"
 edition = "2024"
 license = "MIT"
 description = "An offline programming and computer science academy built with GPUI"
@@ -37,12 +36,9 @@ png = "0.18"
 printpdf = { optional = true, version="0.7",default-features=false}
 tempfile = "3"
 [target.'cfg(target_os = "macos")'.dependencies]
-raw-window-handle = {version = "0.6", optional = true}
 getrandom = {version = "0.4", optional = true}
 objc2-app-kit = { optional = true, version = "0.3.2", default-features = false, features = ["std", "NSWorkspace", "NSAccessibility"] }
 
-[build-dependencies]
-cc = "1"
 
 [profile.dev]
 debug = 0
@@ -52,5 +48,5 @@ strip = "symbols"
 
 [features]
 default = ["desktop"]
-desktop = ["dep:raw-window-handle", "dep:getrandom", "dep:objc2-app-kit", "dep:gpui", "dep:gpui_platform", "dep:gpui-component", "dep:gpui-kit-assets", "dep:pulldown-cmark", "dep:image", "dep:open", "dep:printpdf", "dep:mermaid-rs-renderer", "dep:resvg"]
+desktop = ["dep:getrandom", "dep:objc2-app-kit", "dep:gpui", "dep:gpui_platform", "dep:gpui-component", "dep:gpui-kit-assets", "dep:pulldown-cmark", "dep:image", "dep:open", "dep:printpdf", "dep:mermaid-rs-renderer", "dep:resvg"]
 visual-tests = ["desktop", "gpui_platform/test-support"]

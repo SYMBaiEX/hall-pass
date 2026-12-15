@@ -4,7 +4,7 @@ An offline learning app for computer science, programming, engineering and gener
 
 ![Default dashboard with the current lesson, weekly activity and chapter shortcuts](docs/screens/home.png)
 
-[Hall Pass Labs](https://hallpasslabs.com) · [Watch a study session](docs/screens/interactions.mp4) · [Explore the workspace](docs/screens/code.png) · [Customize Hall Pass](docs/DESIGN.md) · [Before and after](docs/GALLERY.md)
+[Try a browser lesson](https://hallpasslabs.com/learn) · [Explore all 919 lessons](https://hallpasslabs.com/curriculum) · [Watch a study session](docs/screens/interactions.mp4) · [Explore the workspace](docs/screens/code.png) · [Customize Hall Pass](docs/DESIGN.md) · [Before and after](docs/GALLERY.md)
 
 ## Start learning
 
@@ -50,9 +50,9 @@ The bottom bar shows today’s XP and your streak. Wider windows also show lesso
 
 Select the disc icon for [Study playlists](docs/screens/narrow-moods.png). Choose Flow State, Peaceful Piano, Deep Focus or Intense Studying. **Add our playlist** opens [Hall Pass: Flow State](https://open.spotify.com/playlist/5DFfo2cy4jdgz6F6RZuOJy) in Spotify for you to save. **Pin from clipboard** adds a public playlist to this Mac.
 
-Choose **Spotify library** or expand the mini player to open the [music library](docs/screens/music-library.png). **Sign in with Spotify** opens Spotify’s authorization page. Approved accounts can browse saved playlists, search for tracks, create a private playlist, add search results to the latest playlist they created and copy links. Spotify controls access to shared links. Full playback requires Premium and an active Spotify Connect device. The registered app currently uses [Spotify’s limited Personal tier](https://developer.spotify.com/personal/documentation/web-api/concepts/access-tiers).
+Choose **Spotify library** or expand the mini player to open the [music library](docs/screens/music-library.png). **Sign in with Spotify** opens Spotify’s authorization page. Approved accounts can browse saved playlists, search for tracks, create a private playlist, add search results to the latest playlist they created and copy links. Spotify controls access to shared links. Playback uses Spotify for Mac and may require Premium. The registered app currently uses [Spotify’s limited Personal tier](https://developer.spotify.com/personal/documentation/web-api/concepts/access-tiers).
 
-**View current playlist** shows [Apple Music tracks](docs/screens/music-playlist.png) or asks Spotify to identify the playlist. A public Spotify link works as a fallback. Embedded previews have separate controls and private playlists may be unavailable. **Up next** only appears for a recent queue matching the current song. See [Spotify sign-in and privacy](docs/ARCHITECTURE.md#optional-spotify-lookup).
+**View current playlist** shows [Apple Music tracks](docs/screens/music-playlist.png) or asks Spotify to identify the playlist. Open [a Spotify playlist](docs/screens/spotify-tracks.png) and sign in to see available tracks. Select a song to play it in context or use **Play playlist**. Both use the same Spotify for Mac session as the mini player. If Spotify withholds a list, you can still try playing the playlist. **Up next** only appears for a recent queue matching the current song. See [Spotify sign-in and privacy](docs/ARCHITECTURE.md#optional-spotify-lookup).
 
 To remove or restore the built-in music plugin, open [Settings → Workspace → Interface plugins](docs/screens/workspace-settings.png). Removing it disconnects the player and keeps your pinned links and study stats.
 

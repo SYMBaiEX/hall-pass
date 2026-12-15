@@ -126,7 +126,7 @@ impl Login {
                 ("response_type", "code"),
                 ("redirect_uri", &redirect),
                 ("state", &state),
-                ("scope", if library {"user-read-playback-state user-modify-playback-state playlist-read-private playlist-read-collaborative playlist-modify-private"} else {"user-read-playback-state"}),
+                ("scope", if library {"user-read-playback-state playlist-read-private playlist-read-collaborative playlist-modify-private"} else {"user-read-playback-state"}),
                 ("code_challenge_method", "S256"),
                 ("code_challenge", &challenge),
             ],
@@ -306,7 +306,7 @@ pub enum Request {
     Search(String, usize),
     Create(String),
     Append(String, String),
-    Play(String, bool),
+    Tracks(String, usize),
 }
 pub enum Reply {
     Page(Vec<Item>, bool),
@@ -420,26 +420,16 @@ impl Grant {
                     Err(FAILED)
                 };
             }
-            Request::Play(id, track) if valid(&id) => {
-                let body = if track {
-                    json!({"uris":[format!("spotify:track:{id}")]})
-                } else {
-                    json!({"context_uri":format!("spotify:playlist:{id}")})
-                };
-                let res = client
-                    .put(format!("{base}/me/player/play"))
-                    .header("Authorization", auth)
-                    .header("Content-Type", "application/json")
-                    .send(body.to_string())
-                    .map_err(fail)?;
-                return if res.status().is_success() {
-                    Ok(Reply::Message(
-                        "Playback requested on your active Spotify device.",
+            Request::Tracks(id, offset) if valid(&id) => (
+                client
+                    .get(format!(
+                        "{base}/playlists/{id}/items?limit=20&offset={offset}"
                     ))
-                } else {
-                    Err(FAILED)
-                };
-            }
+                    .header("Authorization", auth)
+                    .call()
+                    .map_err(fail)?,
+                3,
+            ),
             _ => return Err(FAILED),
         };
         let data = response
@@ -457,7 +447,20 @@ impl Grant {
             .as_array()
             .ok_or(FAILED)?
             .iter()
-            .filter_map(|v| item(v, kind == 1))
+            .filter_map(|v| {
+                if kind == 3 {
+                    let entry = v.get("item").or_else(|| v.get("track"))?;
+                    if entry["type"] != "track"
+                        || entry["is_local"] == true
+                        || entry["is_playable"] == false
+                    {
+                        return None;
+                    }
+                    item(entry, true)
+                } else {
+                    item(v, kind == 1)
+                }
+            })
             .collect();
         Ok(Reply::Page(items, page["next"].is_string()))
     }
@@ -563,6 +566,7 @@ mod tests {
         for request in [
             Request::Library(0),
             Request::Search("instrumental piano".into(), 0),
+            Request::Tracks(FLOW.into(), 0),
         ] {
             let Reply::Page(items, _) = grant.request(request).expect("Spotify page") else {
                 panic!("Page expected")

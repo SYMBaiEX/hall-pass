@@ -111,6 +111,24 @@ pub(super) fn start(w: &Window, cx: &mut Cx) {
                 );
                 capture(cx, &format!("{tag}-library")).await;
                 key(cx, "escape");
+                this.update(cx, |s, cx| {
+                    s.player.sample_spotify();
+                    cx.notify()
+                })
+                .unwrap();
+                capture(cx, &format!("{tag}-tracks")).await;
+                music(cx, Control::Browse(Action::Play(Some(1))));
+                cx.background_executor()
+                    .timer(Duration::from_millis(130))
+                    .await;
+                this.update(cx, |s, _| {
+                    assert!(s.player.browser_visible());
+                    assert_eq!(s.player.sample().2, "Evening light");
+                })
+                .unwrap();
+                key(cx, "escape");
+                this.update(cx, |s, _| assert_eq!(s.player.sample().2, "Evening light"))
+                    .unwrap();
                 music(cx, Control::Sources);
                 key(cx, "escape");
                 this.update(cx, |s, _| {
