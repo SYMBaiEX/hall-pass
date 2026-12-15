@@ -64,6 +64,7 @@ pub(super) struct Browser {
     pub(super) from_studio: bool,
     shelf: moods::Shelf,
     from_shelf: bool,
+    pub(super) preference_error: bool,
     pub(super) storage_error: Option<&'static str>,
     #[cfg(target_os = "macos")]
     forgetting: bool,
@@ -144,7 +145,9 @@ impl Browser {
         if let Some(t) = self.grant.as_ref().and_then(|g| g.warning()) {
             return Some(t);
         }
-        self.notice.or(self.storage_error)
+        self.notice.or(self.storage_error).or(self
+            .preference_error
+            .then_some("Couldn’t save the player choice for next time."))
     }
     pub fn visible(&self) -> bool {
         !matches!(self.view, View::Player | View::Queue)

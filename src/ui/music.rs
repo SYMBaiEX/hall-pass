@@ -447,6 +447,15 @@ impl Player {
 }
 
 impl Hall {
+    #[cfg(target_os = "macos")]
+    pub(super) fn resume_music_remote(&mut self, w: &mut Window, cx: &mut Cx) {
+        if self.plugins.restores_spotify() {
+            // Local observation only. Library authorization waits for the panel.
+            self.player.service = Some(Service::Spotify);
+            self.music(Control::Command(Verb::Status), w, cx);
+        }
+    }
+
     pub fn close_player(&mut self, w: &mut Window, cx: &mut Cx) {
         self.player.open = false;
         self.player.sources = false;
@@ -498,6 +507,9 @@ impl Hall {
             p.browser.changed_track();
             p.playback = Playback::default();
             p.service = Some(Service::Spotify);
+            if !self.plugins.remember_spotify(true) {
+                p.browser.preference_error = true;
+            }
         }
         p.sources = false;
         self.music(Control::Command(Verb::Start { id, track, context }), w, cx);
@@ -526,6 +538,10 @@ impl Hall {
                     w.focus(&p.focus, cx);
                     p.open = true;
                     p.mini.start_timer(w, cx);
+                    #[cfg(target_os = "macos")]
+                    if p.service == Some(Service::Spotify) {
+                        p.browser.restore(w, cx)
+                    }
                     p.load_cover(cx);
                 }
                 return;
@@ -544,6 +560,8 @@ impl Hall {
                 p.cover.clear(cx);
                 p.sources = false;
                 p.reset(Some(service), cx);
+                p.browser.preference_error =
+                    !self.plugins.remember_spotify(service == Service::Spotify);
                 #[cfg(target_os = "macos")]
                 if service == Service::Spotify {
                     p.browser.restore(w, cx)
@@ -554,6 +572,7 @@ impl Hall {
                 p.cover.clear(cx);
                 p.sources = false;
                 p.reset(None, cx);
+                p.browser.preference_error = !self.plugins.remember_spotify(false);
                 return;
             }
             Control::Browse(playlist::Action::Back) => {
@@ -649,6 +668,7 @@ impl Hall {
                     .await;
                 #[cfg(feature = "visual-tests")]
                 let mut playback = playback;
+                let playback_closed = playback.state == State::Closed;
                 let poll = !matches!(playback.state, State::Missing | State::Denied);
                 let mut queued = None;
                 let fast = verb != Verb::Status || playback.state == State::Opening;
@@ -674,7 +694,9 @@ impl Hall {
                         && matches!(verb, Verb::SetPlaying(_) | Verb::Status)
                     {
                         playback.id = p.playback.id.clone();
-                        playback.title = p.playback.title.clone();
+                        if !p.playback.title.is_empty() {
+                            playback.title = p.playback.title.clone();
+                        }
                         if verb == Verb::Status && p.ready() {
                             return true;
                         }
@@ -748,7 +770,9 @@ impl Hall {
                     let Ok(visible) = cx.update(|w, _| w.is_visible()) else {
                         return;
                     };
-                    let interval = if fast {
+                    let interval = if playback_closed {
+                        8000
+                    } else if fast {
                         230
                     } else if !visible {
                         8000

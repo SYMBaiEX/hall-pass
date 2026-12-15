@@ -42,7 +42,7 @@ Each row of five medals goes from Bronze to Master. Read the next goal above the
 
 The bottom bar shows today’s XP and your streak. Wider windows also show lessons passed today and how much XP you need for the next level.
 
-1. On macOS, open [Study music](docs/screens/music.png) at the lower left and choose **Spotify** or **Apple Music**. Choosing a player checks its status without opening its window. If the app is closed, choose **Start in background**.
+1. On macOS, open [Study music](docs/screens/music.png) at the lower left and choose **Spotify** or **Apple Music**. Choosing Spotify or starting a song from its library remembers that player on this Mac. Next launch, the study bar reads the current song without opening Spotify or starting playback. Choosing Apple Music, disconnecting or removing Study music clears that preference. If the app is closed, choose **Start in background**.
 2. Allow Hall Pass to control that app if macOS asks. You can change this later under **System Settings → Privacy & Security → Automation**.
 3. Select the song in the bottom bar to open the [mini player](docs/screens/music-player.png). Hover over the cover or Tab to the controls to pause, resume or skip. When paused, the controls stay visible. Select the service name to switch players or **Disconnect**. Disconnecting leaves your music running.
 
@@ -134,6 +134,7 @@ The [standalone registry scaffold](registry/README.md) includes a PR template, c
 ## Contribute
 
 - [Architecture and platform limits](docs/ARCHITECTURE.md)
+- [Academic experience audit and proposed pilot](docs/ACADEMIC-EXPERIENCE.md)
 - [Design tokens and components](docs/DESIGN.md)
 - [Test procedure and learning-loop audit](docs/VERIFICATION.md)
 - [MIT license](LICENSE) and [third-party notices](THIRD_PARTY.md)

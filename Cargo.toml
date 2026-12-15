@@ -1,6 +1,6 @@
 [package]
 name = "hall-pass"
-version = "0.1.13"
+version = "0.1.14"
 edition = "2024"
 license = "MIT"
 description = "An offline programming and computer science academy built with GPUI"

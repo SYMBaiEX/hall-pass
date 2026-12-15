@@ -482,6 +482,8 @@ impl Hall {
             }
         })
         .detach();
+        #[cfg(target_os = "macos")]
+        view.resume_music_remote(w, cx);
         if !offline() && remote().is_some() {
             view.sync(cx)
         }

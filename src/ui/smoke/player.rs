@@ -9,6 +9,40 @@ pub(super) fn start(w: &Window, cx: &mut Cx) {
                 .unwrap()
         };
         let music = |cx: &mut AsyncWindowContext, a| act(cx, Act::Music(a));
+        #[cfg(target_os = "macos")]
+        {
+            use music::Service;
+            let marker = home().join("resume-music");
+            if !marker.exists() {
+                assert!(!plugins::Plugins::load().restores_spotify());
+                music(cx, Control::Select(Service::Spotify));
+                assert!(plugins::Plugins::load().restores_spotify());
+                std::fs::write(marker, "restart").unwrap();
+                cx.update(|_, cx| cx.quit()).unwrap();
+                return;
+            }
+            for _ in 0..80 {
+                if this.update(cx, |s, _| s.player.sample().1).unwrap() {
+                    break;
+                }
+                cx.background_executor()
+                    .timer(Duration::from_millis(50))
+                    .await;
+            }
+            this.update(cx, |s, _| {
+                assert_eq!(
+                    s.player.sample(),
+                    (Some(Service::Spotify), true, "Courtyard in winter")
+                );
+                assert!(!s.player.open);
+            })
+            .unwrap();
+            music(cx, Control::Select(Service::Apple));
+            assert!(!plugins::Plugins::load().restores_spotify());
+            music(cx, Control::Select(Service::Spotify));
+            music(cx, Control::Disconnect);
+            assert!(!plugins::Plugins::load().restores_spotify());
+        }
         let state = |cx: &mut AsyncWindowContext, name: &str| {
             this.update(cx, |v, cx| v.player.example(name, cx)).unwrap()
         };
@@ -161,12 +195,16 @@ pub(super) fn start(w: &Window, cx: &mut Cx) {
         act(cx, Act::Settings(Change::Tab(2)));
         capture(cx, "music-settings").await;
         act(cx, Act::Settings(Change::Toggle));
+        #[cfg(target_os = "macos")]
+        music(cx, Control::Select(music::Service::Spotify));
         act(cx, Act::Settings(Change::InstallMusic(false)));
         this.update(cx, |s, _| assert!(!s.plugins.music && !s.player.open))
             .unwrap();
         capture(cx, "music-uninstalled").await;
         act(cx, Act::Settings(Change::InstallMusic(true)));
         this.update(cx, |s, _| assert!(s.plugins.music)).unwrap();
+        #[cfg(target_os = "macos")]
+        assert!(!plugins::Plugins::load().restores_spotify());
         std::fs::write(home().join("complete"), "music").unwrap();
         println!("Verified study music in seven themes at full, compact and minimum size");
         cx.update(|_, cx| cx.quit()).unwrap()

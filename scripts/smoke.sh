@@ -26,7 +26,7 @@ if [ -n "${HALL_PASS_BUNDLE:-}" ]; then
   cd "$HALL_PASS_HOME"
 fi
 passes=(first restart)
-case "$HALL_PASS_SMOKE" in resize|ambient|music|navigation) passes=(first);; esac
+case "$HALL_PASS_SMOKE" in resize|ambient|navigation) passes=(first);; music) if [[ "$(uname -s)" != Darwin ]]; then passes=(first); fi;; esac
 for pass in "${passes[@]}"; do
   PATH=/usr/bin:/bin "$run"
 done
