@@ -17,7 +17,7 @@ nav,footer{height:76px;gap:clamp(14px,3vw,48px);color:#aaa;font-size:15px;font-w
 .repo,dialog button{gap:8px;border-radius:99px;background:#1c1c1c;border:1px solid #323232;box-shadow:inset 0 1px #ffffff12;padding:7px 17px;color:#ddd}
 .hero{position:relative;padding:clamp(64px,7vw,110px) 0 80px;isolation:isolate}
 .label{gap:10px;font-size:14px;font-weight:500;color:#ccc}
-i{width:8px;height:8px;border-radius:50%;background:#ffbb60;box-shadow:0 0 12px #ffac4677}
+i{width:8px;height:8px;border-radius:50%;background:#ffbb60}
 h1,h2{font-size:clamp(58px,6.6vw,90px);letter-spacing:-.042em;line-height:1.01;font-weight:600;margin:22px 0}
 .lead,.split p:not(.label),#start p{color:#afafaf;font-size:clamp(17px,1.4vw,20px);letter-spacing:-.012em;line-height:1.55;max-width:46ch}
 .lead{text-wrap:balance;max-width:min(46ch,47%)}
