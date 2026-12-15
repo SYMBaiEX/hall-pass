@@ -4,7 +4,7 @@ const params = new URLSearchParams(location.search);
 history.replaceState(null, '', location.pathname);
 const state = params.get('state');
 const code = params.get('code');
-if (/^[A-Za-z0-9_-]{43}$/.test(state ?? '') &&
+if (location.pathname === "/spotify/callback" && /^[A-Za-z0-9_-]{43}$/.test(state ?? '') &&
     (params.has('error') || (code && code.length <= 4096))) {
     const reply = new URL('http://127.0.0.1:51763/callback');
     reply.searchParams.set('state', state);

@@ -78,7 +78,7 @@ The [music scenario](../src/ui/smoke/player.rs) captures the expanded and collap
 
 The [bridge tests](../src/ui/music.rs) execute the JavaScript against local test players. They check command dispatch, optional fields, time units and playlist paging. A separate check compiles the Apple Music artwork script. The [Spotify tests](../src/ui/music/spotify.rs) cover playlist link parsing, callback validation and matching the active song to a queue.
 
-A separate network test fetched and decoded all four public study covers. The native matrix also checked the music library, study shelf and plugin removal and installation. In a separate online check, the public **Hall Pass: Flow State** playlist loaded inside a native Hall Pass window at 1320 × 890 and 480 × 440. Escape returned to the player. The tests used no personal accounts. Live account playback, saving a playlist, macOS Automation prompts and optional Spotify authorization were outside that check.
+A separate network test fetched and decoded all four public study covers. The native matrix also checked the music library, study shelf and plugin removal and installation. In a separate online check, the public **Hall Pass: Flow State** playlist loaded inside a native Hall Pass window at 1320 × 890 and 480 × 440. Escape returned to the player. The offline matrix uses no personal accounts. In an opt-in live check, Spotify returned through the hosted callback and the native PKCE exchange succeeded. Library and track search each returned ten results. The check issued no playback or playlist modification requests. Live playlist creation, editing and Spotify Connect playback remain unverified.
 
 ### Ambient background
 

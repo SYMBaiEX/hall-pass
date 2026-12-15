@@ -16,6 +16,7 @@ jobs:
         run: |
           node --check website/app.js
           node --check music-auth/return.js
+          node scripts/check-callback.mjs
           sh website/sync.sh
           test -s website/public/media/home.png
       - name: Verify curriculum and registry

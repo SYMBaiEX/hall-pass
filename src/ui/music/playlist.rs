@@ -340,21 +340,27 @@ impl Hall {
                 let token = Arc::new(AtomicBool::new(false));
                 browser.pending = Some(token.clone());
                 browser.shelf.loading = true;
-                cx.spawn_in(w,async move |this,cx| {
-                    let lookup=id.clone();
-                    let title=cx.background_executor().spawn(async move {moods::metadata(&lookup).map(|v|v.0)}).await;
-                    let _=this.update(cx,|s,cx| {
-                        if token.load(Ordering::Relaxed){return}
-                        let b=&mut s.player.browser;
-                        b.pending=None;
-                        b.shelf.loading=false;
-                        b.notice=Some(match title {
-                            Some(name)=>b.shelf.save(id,name),
-                            None=>"Couldn’t read this playlist. Check the link and try a public playlist.",
+                cx.spawn_in(w, async move |this, cx| {
+                    let lookup = id.clone();
+                    let title = cx
+                        .background_executor()
+                        .spawn(async move { moods::metadata(&lookup).map(|v| v.0) })
+                        .await;
+                    let _ = this.update(cx, |s, cx| {
+                        if token.load(Ordering::Relaxed) {
+                            return;
+                        }
+                        let b = &mut s.player.browser;
+                        b.pending = None;
+                        b.shelf.loading = false;
+                        b.notice = Some(match title {
+                            Some(name) => b.shelf.save(id, name),
+                            None => "Couldn’t read this playlist. Try a public link.",
                         });
                         cx.notify()
                     });
-                }).detach();
+                })
+                .detach();
             }
             Action::Queue if browser.has_queue() => {
                 browser.view = if browser.queue_open() {

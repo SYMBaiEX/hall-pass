@@ -176,9 +176,12 @@ impl Login {
                     } else {
                         "Connection cancelled. Return to Hall Pass."
                     };
+                    let msg = format!(
+                        r#"<!doctype html><html lang="en"><meta charset="utf-8"><title>Hall Pass · Study music</title><script>history.replaceState(null,"","/done")</script><style>body{{background:#101011;color:#eee;font:17px system-ui;margin:18vh auto;max-width:26em;padding:2em}}p{{color:#ccc}}</style><h1>Hall Pass</h1><p>{msg}</p></html>"#
+                    );
                     let _ = write!(
                         conn,
-                        "HTTP/1.1 200 OK\r\nReferrer-Policy: no-referrer\r\nContent-Type: text/plain\r\nCache-Control: no-store\r\nConnection: close\r\nContent-Length: {}\r\n\r\n{}",
+                        "HTTP/1.1 200 OK\r\nReferrer-Policy: no-referrer\r\nContent-Type: text/html; charset=utf-8\r\nCache-Control: no-store\r\nConnection: close\r\nContent-Length: {}\r\n\r\n{}",
                         msg.len(),
                         msg
                     );
@@ -539,5 +542,33 @@ mod tests {
             .playlist
             .is_none()
         );
+    }
+
+    #[test]
+    #[ignore = "opens Spotify consent and reads playlists and search results"]
+    fn live_account_read_only() {
+        assert!(!super::super::offline());
+        let (session, url) = Login::start(CLIENT.into(), true).unwrap();
+        assert!(
+            std::process::Command::new("/usr/bin/open")
+                .args(["-a", "Google Chrome", url.as_str()])
+                .status()
+                .unwrap()
+                .success()
+        );
+        let grant = session
+            .finish(Arc::new(AtomicBool::new(false)))
+            .expect("Spotify authorization");
+        println!("PKCE exchange succeeded");
+        for request in [
+            Request::Library(0),
+            Request::Search("instrumental piano".into(), 0),
+        ] {
+            let Reply::Page(items, _) = grant.request(request).expect("Spotify page") else {
+                panic!("Page expected")
+            };
+            assert!(!items.is_empty());
+            println!("Received {} results", items.len());
+        }
     }
 }

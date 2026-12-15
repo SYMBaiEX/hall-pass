@@ -207,6 +207,18 @@ impl Hall {
                     "Playlist name"
                 };
                 let field = cx.new(|cx| InputState::new(w, cx).placeholder(hint));
+                if studio.tab == Tab::Search {
+                    cx.subscribe_in(&field, w, |s, _, ev: &InputEvent, w, cx| {
+                        if matches!(ev, InputEvent::PressEnter { .. })
+                            && s.player.open
+                            && matches!(s.player.browser.view, View::Studio)
+                            && s.player.studio.tab == Tab::Search
+                        {
+                            s.act(action(Submit), w, cx);
+                        }
+                    })
+                    .detach();
+                }
                 field.update(cx, |s, cx| s.focus(w, cx));
                 studio.input = Some(field);
                 return;
@@ -338,7 +350,7 @@ impl Player {
             .grant
             .as_ref()
             .is_some_and(|g| g.library && g.current());
-        let wide = viewport().width >= 760.;
+        let wide = viewport().width >= 760. && playlist::available_height() >= 385.;
         let mut body = col().gap(px(10.)).flex_none();
         if connected {
             body = body.child(
@@ -398,6 +410,13 @@ impl Player {
                             false,
                         )),
                 );
+            }
+            if new {
+                body = body.child(txt(
+                    "Create a private playlist in Spotify, then search for tracks to add.",
+                    ty::META,
+                    c.soft,
+                ));
             }
             if !new && let Some(target) = &s.target {
                 body = body.child(

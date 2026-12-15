@@ -8,4 +8,4 @@ for page in home code paths practice awards market; do
 done
 cp ../docs/screens/interactions.mp4 media/
 mkdir -p public
-cp -R index.html style.css app.js media public/
+cp -R robots.txt index.html style.css app.js media public/

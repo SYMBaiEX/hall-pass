@@ -607,7 +607,13 @@ impl Hall {
                     .child(div().flex_1())
                     .when(true, |v| {
                         #[cfg(target_os = "macos")]
-                        let v = v.child(studio::expand(cx));
+                        let v = v.child(link(
+                            cx,
+                            "Spotify library",
+                            Act::Music(Control::Browse(playlist::Action::Studio(
+                                studio::Command::Open,
+                            ))),
+                        ));
                         v
                     })
                     .child(p.close_button(cx)),
@@ -678,7 +684,7 @@ impl Hall {
                 );
         } else {
             panel = panel.child(txt(if cfg!(target_os="macos") {
-                "Choose a Mac app to sign in and pick a playlist. Allow Automation to see the current track and control playback here."
+                "Choose a Mac app for playback controls, or open Spotify library to sign in and browse your music."
             } else {"Choose a web player to open in your browser. Playback controls are available on Mac."},ty::CONTROL,c.soft).flex_none());
         }
         if let Some(notice) = p.browser.notice() {
