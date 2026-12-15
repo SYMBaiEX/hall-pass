@@ -14,7 +14,7 @@ jobs:
           persist-credentials: false
       - name: Verify site and media
         run: |
-          node --check website/app.js
+          for file in website/*.js; do node --check "$file"; done
           node --check music-auth/return.js
           node scripts/check-callback.mjs
           sh website/sync.sh

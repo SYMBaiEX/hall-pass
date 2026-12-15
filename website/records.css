@@ -1,0 +1,27 @@
+@font-face{font-family:Alegreya;src:url(/media/Alegreya.ttf);font-display:swap}
+.record,.how{display:grid;grid-template-columns: .9fr 1.1fr;gap:8vw;padding:clamp(56px,8vw,130px) 0;align-items:center;border-bottom:1px solid var(--line)}
+h1,h2,h3{letter-spacing:-.052em;line-height:1.06;font-weight:600}
+h1{font-size:clamp(46px,6vw,88px);margin:20px 0}
+h2{font-size:clamp(34px,3.6vw,56px);margin:15px 0 30px}
+h3{font-size:24px;letter-spacing:-.03em}
+main p:not(.eyebrow){font-size:clamp(16px,1.3vw,19px);line-height:1.65;color:var(--muted);margin:14px 0 26px}
+.record figure{container-type:inline-size;padding:clamp(16px,3vw,42px);padding-bottom:18px;border:1px solid #373737;border-radius:24px;background:radial-gradient(ellipse at 70% -50%,#494846,transparent 76%),#131313}
+.paper{position:relative;aspect-ratio:297/210;background:#f8f6ef;color:#1b1d22;box-shadow:0 12px 26px #0009;display:flex;flex-direction:column;align-items:flex-start;padding:10cqw;font:3cqw/1.45 Alegreya,Georgia,serif}
+.paper:before{position:absolute;content:"";inset:3.6cqw;border:.7cqw double #977333}
+.paper strong{font-size:5.8cqw;font-weight:400;margin:3cqw 0}
+.paper div,.paper em,.paper small{color:#886228}
+.paper em{font-size:5cqw;margin-bottom:2cqw;font-style:normal}
+.paper b{font-size:4cqw;font-weight:400}
+.paper small{margin-top:auto}
+figcaption{display:flex;align-items:center;justify-content:space-between;font:12px var(--mono);color:var(--muted);gap:10px;margin-top:22px;flex-wrap:wrap}
+select{font:14px var(--sans);color:var(--ink);padding:8px;border-radius:9px;border:1px solid #404040;background:var(--panel);max-width:100%}
+.how img{border-radius:16px;border:1px solid #414141}
+ol{padding:0;list-style:none;counter-reset:step}
+li{counter-increment:step;padding:28px 0 4px 58px;position:relative}
+li+li,details{border-top:1px solid var(--line)}
+li:before{content:counter(step,decimal-leading-zero);font:15px var(--mono);color:var(--accent);position:absolute;left:0;top:32px}
+.distinction{max-width:760px;margin:clamp(54px,8vw,122px) auto}
+summary{cursor:pointer;padding:22px 0;font-size:19px;letter-spacing:-.02em}
+.privacy h3{margin-top:44px}
+.privacy a{color:var(--ink);text-decoration:underline;text-underline-offset:4px}
+@media(max-width:800px){.record,.how{grid-template-columns:1fr;gap:36px}.record figure{max-width:580px;width:100%}.how ol{margin:0}}

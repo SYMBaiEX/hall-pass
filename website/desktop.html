@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#090909">
+<title>Hall Pass for Mac — Desktop guide and installation</title>
+<meta name="description" content="Build Hall Pass for Apple Silicon, explore the native workspace and learn how to back up your courses and progress.">
+<link rel="canonical" href="https://hallpasslabs.com/desktop">
+<meta property="og:image" content="https://hallpasslabs.com/media/code.png">
+<link rel="icon" href="/media/AppIcon.svg">
+<link rel="stylesheet" href="/base.css">
+<link rel="stylesheet" href="/desktop.css">
+<script defer src="/shell.js"></script>
+<script defer src="/desktop.js"></script>
+</head>
+<body>
+<header id="site-header"></header>
+<main id="main">
+<section class="mac wrap">
+<div class="mac-copy">
+<img src="/media/AppIcon.svg" width="86" height="86" alt="">
+<h1>Hall Pass<br>for Mac</h1>
+<p>Read the lesson, edit your code and run the tests in one window. All 919 lessons work offline, from your first program to your final project.</p>
+<div class="mac-actions">
+<a href="#install" class="btn btn-primary">Installation guide ↓</a>
+<a href="https://github.com/SYMBaiEX/hall-pass" class="btn">View source ↗</a>
+</div>
+</div>
+<figure class="mac-preview">
+<a href="/media/code.png" aria-label="Open the full size desktop screenshot"><img src="/media/code.png" width="1320" height="890" alt="Python editor and binary search lesson"></a>
+<figcaption>
+<div role="group" aria-label="Preview the Mac app">
+<button aria-pressed="true" data-image="code">Editor</button>
+<button aria-pressed="false" data-image="sidebar-collapsed">Dashboard</button>
+<button aria-pressed="false" data-image="practice">Practice</button>
+<button aria-pressed="false" data-image="certificates">Certificates</button>
+</div></figcaption></figure>
+</section>
+<section class="details wrap">
+<p class="eyebrow">Workspace guide</p>
+<h2>Make room for focus.</h2>
+<div class="tools">
+<article>
+<div class="crop search"><img src="/media/finder.png" loading="lazy" alt="Search results for binary search in Hall Pass"></div>
+<h3>Jump to a lesson</h3>
+<p>Press <kbd>⌘ K</kbd> and type a topic, course or page. Use the arrow keys to choose a result, then press Return.</p>
+</article>
+<article>
+<div class="crop settings"><img src="/media/settings.png" loading="lazy" alt="Seven theme previews and custom accent controls"></div>
+<h3>Set up your reading space</h3>
+<p>Press <kbd>⌘ ,</kbd> to choose a theme, change type size or move your editor to the left. Your settings stay on this Mac.</p>
+</article>
+<article>
+<div class="crop music"><img src="/media/music-player.png" loading="lazy" alt="The mini player showing sample album artwork and playback controls"></div>
+<h3>Keep music close</h3>
+<p>Control Apple Music or Spotify from the study bar. You can remove the music plugin in Workspace settings. Music services may need a connection.</p>
+</article>
+</div>
+</section>
+<section id="install">
+<div class="guide wrap">
+<div><p class="eyebrow">Installation guide</p>
+<h2>Build from<br> source.</h2>
+<p>The Mac build is tested on Apple Silicon. The first build needs an internet connection to download dependencies.</p>
+<a href="/learn" class="detail-link">Try a browser lesson instead →</a></div>
+<ol>
+<li><h3>Check your tools</h3>
+<p>Install Apple’s Command Line Tools and a current stable version of <a href="https://www.rust-lang.org/tools/install">Rust ↗</a>. If you need the Apple tools, run this in Terminal and follow the installer.</p>
+<div class="snippet"><code>xcode-select --install</code></div>
+</li>
+<li><h3>Build and open Hall Pass</h3>
+<p>In Terminal, start in a folder where you keep projects. The build script checks the bundled lessons and signs the app locally.</p>
+<div class="snippet"><code>git clone https://github.com/SYMBaiEX/hall-pass.git
+cd hall-pass
+./scripts/package.sh
+open "dist/Hall Pass.app"</code></div>
+<p>Once the build finishes, you can move <strong>Hall Pass.app</strong> from the <strong>dist</strong> folder to Applications.</p>
+</li>
+<li><h3>Run your first assignment</h3>
+<p>Choose <strong>Start learning</strong> on the dashboard. Read the example and try the task. Use <kbd>⌘ Return</kbd> to check your draft and <kbd>⇧ ⌘ Return</kbd> to submit.</p>
+</li>
+</ol>
+</div>
+</section>
+<section id="backup" class="guide wrap">
+<div><p class="eyebrow">Local storage</p><h2>Take your<br> work with you.</h2></div>
+<div>
+<h3>Back up a profile</h3>
+<p>Quit Hall Pass. In Finder press <kbd>⇧ ⌘ G</kbd>, paste this path and press Return. Copy the entire Hall Pass folder to a private backup location.</p>
+<div class="snippet"><code>~/Library/Application Support/Hall Pass</code></div>
+<h3>Restore on another Mac</h3>
+<p>With the app closed, back up any existing profile first. Restore the saved folder at the same path before opening Hall Pass. The files include notes, drafts, submissions and imported courses.</p>
+<a class="detail-link" href="/privacy">How Hall Pass handles your data →</a>
+</div>
+</section>
+</main>
+<footer id="site-footer"></footer>
+</body></html>

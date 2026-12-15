@@ -1,1 +1,1 @@
-{"buildCommand":"sh sync.sh","outputDirectory":"public"}
+{"cleanUrls":true,"buildCommand":"sh sync.sh","outputDirectory":"public"}

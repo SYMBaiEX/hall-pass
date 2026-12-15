@@ -1,0 +1,65 @@
+#main{overflow:clip}
+.atlas,.workbench,.field-flex{display:grid;align-items:center;grid-template-columns:46% 54%}
+.atlas{padding-block:clamp(40px,4vw,68px) 44px}
+.opening{position:relative;z-index:1}
+.atlas h1,.study h2,#field h2{margin:20px 0 26px;font-size:clamp(44px,5.92vw,82px);font-weight:600;line-height:.99;letter-spacing:-.068em}
+.dek,.notes p,.steps button span{color:var(--muted);font-size:clamp(16px,1.36vw,19px);line-height:1.58;max-width:43ch}
+.hero-actions,.tour-head,.instrument figcaption{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.hero-actions{margin-top:32px}
+.instrument{margin:0;position:relative;isolation:isolate}
+#sphere{display:block;width:113%;aspect-ratio:1.25;margin:-4% -6.5% -3%;touch-action:pan-y}
+.instrument figcaption{justify-content:center;gap:18px;position:relative}
+.instrument button{width:39px;height:39px;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:50%;font-size:19px;cursor:pointer}
+#subject{display:flex;align-items:center;justify-content:center;gap:14px;font-size:14px;min-width:238px}
+#subject small{font:12px monospace;color:var(--accent)}
+.instrument button:hover,.instrument a:hover,.notes a{color:var(--accent)}
+.instrument button:active{transform:scale(.95)}
+.index-strip{border-block:1px solid var(--line);display:grid;grid-template-columns:repeat(4,1fr);padding-block:32px}
+.index-strip a{display:flex;align-items:center;gap:12px;color:var(--muted);font-size:15px;justify-content:center;padding:0 6px}
+.index-strip b{font-weight:500;color:var(--ink);font-size:clamp(27px,3vw,42px);line-height:1;letter-spacing:-.055em;font-variant-numeric:tabular-nums}
+.index-strip a+a{border-left:1px solid var(--line)}
+.index-strip a:hover b{color:var(--accent)}
+.study,.field-flex{padding-block:clamp(65px,8.5vw,136px)}
+.study h2,#field h2{font-size:clamp(40px,4.4vw,66px);letter-spacing:-.055em;line-height:1.06}
+.tour-head{justify-content:space-between;margin-bottom:32px;align-items:flex-end}
+.tour-head h2{margin-bottom:0}
+.workbench{grid-template-columns:29% 67%;gap:4%}
+.steps button{display:block;color:var(--muted);font-size:clamp(17px,1.45vw,21px);font-weight:540;letter-spacing:-.025em;text-align:left;padding:18px 0;width:100%;border:none;border-top:1px solid var(--line);background:none;cursor:pointer}
+.steps button::before{content:'+';float:right;color:var(--muted)}
+.steps button[aria-pressed=true]::before{content:'−';color:var(--accent)}
+.steps button[aria-pressed=true],.steps button:hover{color:var(--ink)}
+.steps button span{display:block;margin-top:12px;font-size:16px;font-weight:400;letter-spacing:0}
+.steps button[aria-pressed=false] span{display:none}
+#enlarge{position:relative;background:linear-gradient(155deg,#353535,#141414 72%);border-radius:28px;border:1px solid #454545;padding:10px;cursor:zoom-in}
+#enlarge img{width:100%;height:auto;display:block;border-radius:18px}
+#enlarge span{position:absolute;bottom:24px;right:24px;background:#111;border:1px solid #555;border-radius:50%;padding:5px 12px;font-size:21px}
+#field{background:linear-gradient(110deg,#141414,var(--bg));border-top:1px solid var(--line)}
+.field-flex{align-items:start}
+.notes article+article{border-top:1px solid var(--line);margin-top:26px;padding-top:26px}
+.notes h3{margin:0 0 6px;font-weight:520;font-size:23px;letter-spacing:-.04em}
+.notes p{max-width:57ch;font-size:17px}
+.notes a{display:inline-block;margin-top:14px}
+dialog[aria-label="Desktop tour preview"]{background:transparent;border:0;max-width:98vw;padding:8px;margin:auto}
+dialog::backdrop{background:#080808f5}
+#viewer>*{display:block;max-width:93vw;max-height:80vh;border-radius:18px}
+dialog form{text-align:right;margin-bottom:10px}
+@media(max-width:1000px){
+.index-strip a{flex-direction:column}
+.instrument figcaption{gap:6px}
+.workbench{grid-template-columns:35% 62%;gap:3%}
+}
+@media(max-width:800px){
+.atlas,.workbench,.field-flex{display:flex;flex-direction:column;align-items:stretch;gap:32px}
+.atlas h1{font-size:clamp(39px,11vw,76px)}
+.atlas{padding-bottom:28px}
+.instrument{width:min(100%,480px);margin:auto}
+.instrument button{width:36px;height:36px}
+#subject{min-width:0;font-size:13px;gap:7px}
+.index-strip{grid-template-columns:1fr 1fr;row-gap:28px}
+.index-strip a{font-size:13px;gap:7px}
+.index-strip a:nth-child(3){border:none}
+#enlarge{order:-1;padding:6px}
+.steps button{padding:14px 0}
+.tour-head{gap:20px}
+}
+@media(max-width:395px){.hero-actions .btn{width:100%}#subject small{display:none}}

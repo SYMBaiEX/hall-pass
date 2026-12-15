@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Privacy — Hall Pass Labs</title>
+<meta name="description" content="Where your desktop profile and web practice progress are stored.">
+<link rel="canonical" href="https://hallpasslabs.com/privacy">
+<link rel="icon" href="/media/AppIcon.svg"><link rel="stylesheet" href="/base.css"><link rel="stylesheet" href="/records.css">
+<script defer src="/shell.js"></script><script defer src="/records.js"></script>
+</head><body><header id="site-header"></header><main class="wrap" id="main">
+
+<section class="distinction privacy"><p class="eyebrow">Hall Pass Labs</p><h1>Privacy</h1>
+<h3>Browser practice</h3><p>We store the last lesson you opened and the IDs of lessons you marked complete in this browser. Your answers stay in the page. Reloading clears unfinished work. There is no Hall Pass account or automatic sync with the Mac app.</p>
+<p>This site loads lessons, fonts and media from Hall Pass Labs. Vercel hosts it and receives normal web requests, including your IP address and requested URLs. Course links can include a lesson ID.</p>
+<button class="btn" id="clear">Clear browser progress</button><p role="status" id="report"></p>
+<h3>Desktop profile</h3><p>The Mac app stores progress, settings, drafts, notes and certificates in your user Library under Application Support → Hall Pass. Back up that folder before moving to another Mac. Clearing browser progress leaves it untouched.</p>
+<h3>Optional music</h3><p>If you choose Spotify or Apple Music, Hall Pass asks the Mac app for playback information. Spotify sign-in opens Spotify’s own authorization screen. The callback at auth.hallpasslabs.com receives a temporary code and state, then returns them to Hall Pass on your Mac. The hosting provider may see these request parameters. The app exchanges the code directly with Spotify using a verifier held on your Mac.</p>
+<p>Sign out or disconnect to clear the local session. You can also <a href="https://www.spotify.com/account/apps/">remove Spotify access</a>. Pinned playlist links remain on your Mac until you unpin them. The desktop plugin can be removed from Settings → Workspace.</p>
+<h3>Source and questions</h3><p>Review the <a href="https://github.com/SYMBaiEX/hall-pass/blob/main/docs/ARCHITECTURE.md">storage and playback documentation</a>. When reporting a problem, keep personal records and authorization details out of public issues.</p></section>
+</main><footer id="site-footer"></footer></body></html>
