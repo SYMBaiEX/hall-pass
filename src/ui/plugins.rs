@@ -36,6 +36,8 @@ impl Hall {
                 self.close_player(w, cx)
             }
             self.music(music::Control::Disconnect, w, cx);
+            #[cfg(target_os = "macos")]
+            self.player.forget_spotify(cx);
         }
         self.plugins = next;
         self.settings.error.clear();

@@ -141,6 +141,7 @@ impl Hall {
 
         let req = match cmd {
             Open => {
+                b.restore(w, cx);
                 studio.tab = Tab::Picks;
                 studio.next = false;
                 studio.offset = 0;
@@ -343,7 +344,7 @@ impl Player {
                 ),
             );
         } else if self.browser.signing_in.is_some() {
-            body = body.child(txt("Connecting to Spotify…", ty::CONTROL, c.soft))
+            body = body.child(txt(self.browser.connecting_message(), ty::CONTROL, c.soft))
         } else if !offline() && spotify::client_id().is_some() {
             body = body.child(
                 row()
@@ -575,7 +576,9 @@ impl Player {
                     .child(playlist::small(cx, "Mini player", "shrink", Action::Back))
                     .child(title("Spotify", ty::ROW_TITLE))
                     .child(div().flex_1())
-                    .when(connected, |v| v.child(link(cx, "Sign out", action(Logout))))
+                    .when(connected || self.browser.storage_error.is_some(), |v| {
+                        v.child(link(cx, "Sign out", action(Logout)))
+                    })
                     .child(self.close_button(cx)),
             )
             .child(

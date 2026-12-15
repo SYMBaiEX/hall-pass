@@ -56,7 +56,7 @@ Choose **Spotify library** or expand the mini player to open the [music library]
 
 To remove or restore the built-in music plugin, open [Settings → Workspace → Interface plugins](docs/screens/workspace-settings.png). Removing it disconnects the player and keeps your pinned links and study stats.
 
-Hall Pass stores only the Spotify refresh token in the local macOS Keychain. **Sign out**, **Disconnect** or removing the plugin deletes it. If Keychain access is denied, the app can only keep a new sign-in until you quit. Hall Pass never writes music credentials or listening history into your profile. On other platforms the choices open the web players. Music services may need a subscription or internet access. Lessons still work offline.
+Hall Pass stores only the Spotify refresh token in the local macOS Keychain. **Disconnect player** stops the remote and keeps your sign-in. Choose **Spotify library → Sign out** or remove the plugin to delete the saved sign-in. If Keychain access is denied, the app can only keep a new sign-in until you quit. Hall Pass never writes music credentials or listening history into your profile. On other platforms the choices open the web players. Music services may need a subscription or internet access. Lessons still work offline.
 
 ## Set up your workspace
 

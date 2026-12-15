@@ -64,9 +64,11 @@ pub(super) struct Browser {
     pub(super) from_studio: bool,
     shelf: moods::Shelf,
     from_shelf: bool,
-    storage_error: Option<&'static str>,
+    pub(super) storage_error: Option<&'static str>,
     #[cfg(target_os = "macos")]
     forgetting: bool,
+    #[cfg(target_os = "macos")]
+    restoring: bool,
     notice: Option<&'static str>,
     pending: Option<Arc<AtomicBool>>,
     queue: Vec<Track>,
@@ -329,7 +331,22 @@ impl Browser {
         })
         .detach()
     }
-    pub(super) fn connect(&mut self, restore: bool, w: &mut Window, cx: &mut Cx) {
+    pub(super) fn restore(&mut self, w: &mut Window, cx: &mut Cx) {
+        if self.grant.is_none()
+            && self.storage_error.is_none()
+            && std::env::var_os("HALL_PASS_SMOKE").is_none()
+        {
+            self.connect(true, w, cx)
+        }
+    }
+    pub(super) fn connecting_message(&self) -> &'static str {
+        if self.restoring {
+            "Connecting to Spotify…"
+        } else {
+            "Finish signing in with Spotify in your browser…"
+        }
+    }
+    fn connect(&mut self, restore: bool, w: &mut Window, cx: &mut Cx) {
         if self.signing_in.is_some() || self.forgetting || offline() {
             return;
         }
@@ -347,6 +364,7 @@ impl Browser {
             Some(login)
         };
         let cancel = Arc::new(AtomicBool::new(false));
+        self.restoring = restore;
         self.signing_in = Some(cancel.clone());
         self.notice = None;
         cx.notify();
@@ -424,6 +442,8 @@ impl Browser {
         let Some(grant) = self.grant.clone().filter(|g| g.current()) else {
             if authorize {
                 self.login(w, cx)
+            } else {
+                self.restore(w, cx)
             }
             return;
         };
@@ -938,7 +958,7 @@ impl Player {
                     body = body.child(txt(text, ty::META, c.soft))
                 }
                 if b.signing_in.is_some() {
-                    body = body.child(txt("Connecting to Spotify…", ty::CONTROL, c.soft))
+                    body = body.child(txt(b.connecting_message(), ty::CONTROL, c.soft))
                 } else if b.pending.is_some() {
                     body = body.child(txt("Waiting for Spotify…", ty::CONTROL, c.soft))
                 } else if page.items.is_empty() || !self.library_connected() {
@@ -1071,7 +1091,7 @@ impl Player {
                     if !offline() && spotify::client_id().is_some() {
                         let signed = b.grant.as_ref().is_some_and(|g| g.current());
                         if b.signing_in.is_some() {
-                            body = body.child(txt("Connecting to Spotify…", ty::CONTROL, c.soft))
+                            body = body.child(txt(b.connecting_message(), ty::CONTROL, c.soft))
                         } else {
                             body = body
                             .child(txt(

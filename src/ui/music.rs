@@ -252,8 +252,8 @@ pub(super) struct Player {
 
 impl Player {
     #[cfg(target_os = "macos")]
-    pub(super) fn restore_spotify(&mut self, w: &mut Window, cx: &mut Cx) {
-        self.browser.connect(true, w, cx)
+    pub(super) fn forget_spotify(&mut self, cx: &mut Cx) {
+        self.browser.forget(cx)
     }
     #[cfg(feature = "visual-tests")]
     pub fn sample(&self) -> (Option<Service>, bool, &str) {
@@ -544,14 +544,16 @@ impl Hall {
                 p.cover.clear(cx);
                 p.sources = false;
                 p.reset(Some(service), cx);
+                #[cfg(target_os = "macos")]
+                if service == Service::Spotify {
+                    p.browser.restore(w, cx)
+                }
                 Verb::Status
             }
             Control::Disconnect => {
                 p.cover.clear(cx);
                 p.sources = false;
                 p.reset(None, cx);
-                #[cfg(target_os = "macos")]
-                p.browser.forget(cx);
                 return;
             }
             Control::Browse(playlist::Action::Back) => {
@@ -920,7 +922,11 @@ impl Hall {
                                 false,
                             ))
                         })
-                        .child(link(cx, "Disconnect", Act::Music(Control::Disconnect))),
+                        .child(link(
+                            cx,
+                            "Disconnect player",
+                            Act::Music(Control::Disconnect),
+                        )),
                 );
         } else {
             panel = panel.child(txt(if cfg!(target_os="macos") {
