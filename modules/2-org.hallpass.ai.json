@@ -1,0 +1,2025 @@
+{
+  "format": 1,
+  "id": "org.hallpass.ai",
+  "version": "1.1.0",
+  "requires": "^0.1.3",
+  "title": "Artificial Intelligence",
+  "description": "Predict a storm, build a search engine and train an agent. Start with arithmetic and finish by auditing what a frontier model can actually do. The Python exercises use small local data sets. If loops or functions are new, take Python from Scratch in Full-Stack Development before the first project.",
+  "category": "AI",
+  "author": "Hall Pass",
+  "license": "MIT",
+  "difficulty": "Mixed",
+  "prerequisites": [],
+  "minutes": 313,
+  "objectives": [
+    "Choose a target, fit a line, then decide whether it generalizes to new data. No calculus required.",
+    "Choose a threshold for a fictional weather station, implement a scorer and audit missed alarms.",
+    "Compare learned rules with neural layers. Trace a prediction forward and propagate an error backward.",
+    "Follow tokens into attention, compare generation strategies and distinguish pretraining from adaptation.",
+    "Rank a pocket library, reject unsupported requests and measure retrieval before adding a generator.",
+    "Model sequential decisions. Calculate returns, compare policies and update a value estimate using experience.",
+    "Compare two observation sites. Learn from partial feedback and quantify the price of exploration.",
+    "Distinguish task performance from generality and autonomy. Design an evaluation that can challenge an ambitious claim.",
+    "Build a paired evaluation report from synthetic trial logs. Decide whether a candidate meets an explicit release rule."
+  ],
+  "tags": [
+    "Machine Learning Foundations",
+    "Build a Storm Alert",
+    "Inside a Neural Network",
+    "Transformers and Generative AI",
+    "Build a Local Retriever",
+    "Reinforcement Learning",
+    "Build a Bandit Learner",
+    "Agents and Superintelligence",
+    "Audit a Model Release"
+  ],
+  "published": "2026-12-15",
+  "revised": "2026-12-15",
+  "certificate": true,
+  "courses": [
+    {
+      "id": "ml-first",
+      "title": "Machine Learning Foundations",
+      "description": "Choose a target, fit a line, then decide whether it generalizes to new data. No calculus required.",
+      "section": "Prediction and evidence",
+      "project": false,
+      "chapters": [
+        {
+          "id": "ml-first-from-rules-to-data",
+          "title": "From rules to data",
+          "lessons": [
+            {
+              "id": "ml-first-what-makes-a-system-learn",
+              "title": "What makes a system learn?",
+              "body": "A weather station can sound a bell when pressure is below a cutoff. A person could set the threshold, or a program could try thresholds on past days and keep the one that made the fewest errors. Both systems make decisions. The second learns a parameter from examples.\nA model is the rule plus its fitted parameters. Training changes them. Inference applies them to a new input.\n\nA parameter is a setting in the rule. Here it is the pressure cutoff, measured in hectopascals (hPa). The recorded label for each day says whether a storm occurred.",
+              "example": "Compare two cutoffs on the same historical days.\nAt 995 hPa the rule misses three storms.\nAt 998 hPa it misses one storm but adds four false alarms.\nWhich errors matter most depends on the training objective.",
+              "exercise": {
+                "id": "ml-first-what-makes-a-system-learn",
+                "kind": "pick",
+                "task": "The station needs a cutoff for next season. Which action trains its model?",
+                "solution": "Choosing a cutoff using last year's labeled storms",
+                "hint": "Look for the action that changes a future decision.",
+                "feedback": "The training step uses past outcomes to choose a rule. Taking a new measurement alone does not fit anything.",
+                "xp": 10,
+                "options": [
+                  "Choosing a cutoff using last year's labeled storms",
+                  "Ringing the bell with a fixed cutoff",
+                  "Reading today's pressure"
+                ]
+              },
+              "sources": [
+                {
+                  "url": "https://developers.google.com/machine-learning/intro-to-ml/what-is-ml",
+                  "checked": "2026-12-15"
+                }
+              ]
+            },
+            {
+              "id": "ml-first-build-one-training-row",
+              "title": "Build one training row",
+              "body": "For supervised learning, a feature is an input available at prediction time. The label is the outcome you want to predict. The time boundary matters. A perfect clue collected after the event can make a useless model look brilliant in testing.\n\nPair the information the station had at noon with what actually happened over the next six hours. You can build this row after 18:00. In use, only the first part of that row is available at noon.",
+              "example": "At noon predict the next six hours of rain.\n11:55 humidity = 78%\nRain from noon to 18:00 = 4 mm",
+              "exercise": {
+                "id": "ml-first-build-one-training-row",
+                "kind": "pick",
+                "task": "Choose the feature and label in that order.",
+                "solution": "11:55 humidity, later rainfall",
+                "hint": "What could the station read before it made its prediction?",
+                "feedback": "The latest available humidity belongs on the input side. The subsequent rainfall is the answer used to evaluate that prediction.",
+                "xp": 10,
+                "options": [
+                  "11:55 humidity, later rainfall",
+                  "Later rainfall, later rainfall",
+                  "Later rainfall, 11:55 humidity"
+                ]
+              },
+              "sources": [
+                {
+                  "url": "https://developers.google.com/machine-learning/intro-to-ml/what-is-ml",
+                  "checked": "2026-12-15"
+                }
+              ]
+            },
+            {
+              "id": "ml-first-three-questions-for-one-table",
+              "title": "Three questions for one table",
+              "body": "Regression predicts a number such as millimeters of rain. Classification picks from categories such as dry, drizzle or storm. Clustering groups similar rows without being handed the desired category for each row. Clusters need interpretation before anyone names them.\n\nThe same wind and temperature readings could help predict tomorrow’s rainfall amount, identify a storm category or group days by similarity. Decide which question matters before choosing a technique.",
+              "example": "A station stores temperature and wind speed.\nThere are no weather labels in its archive.",
+              "exercise": {
+                "id": "ml-first-three-questions-for-one-table",
+                "kind": "pick",
+                "task": "Find naturally similar kinds of days before labeling them. Which approach fits?",
+                "solution": "Clustering",
+                "hint": "No answers have been supplied yet.",
+                "feedback": "Clustering can discover structure in input measurements. A cluster number is an identifier, with no guarantee it corresponds to a real storm.",
+                "xp": 10,
+                "options": [
+                  "Clustering",
+                  "Predicting tomorrow's rainfall by regression",
+                  "Supervised classification"
+                ]
+              },
+              "sources": [
+                {
+                  "url": "https://developers.google.com/machine-learning/intro-to-ml/what-is-ml",
+                  "checked": "2026-12-15"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "ml-first-math-in-small-steps",
+          "title": "Math in small steps",
+          "lessons": [
+            {
+              "id": "ml-first-a-constant-to-beat",
+              "title": "A constant to beat",
+              "body": "A baseline is a simple competitor. With squared error, the mean of the training labels is the best single constant. Add the labels and divide by their count. Freeze that result before comparing it with a more complex model on fresh examples.\n\nSquared error multiplies the prediction error by itself. On labels 1 and 3, always guessing 1 costs 0 + 4 = 4 in total. Guessing their mean, 2, costs just 1 + 1 = 2. The day you are forecasting cannot enter that average.",
+              "example": "Training rain in mm → 2, 4, 9\nNext day observed   → 17",
+              "exercise": {
+                "id": "ml-first-a-constant-to-beat",
+                "kind": "answer",
+                "task": "What number would the constant model have predicted before the next day?",
+                "solution": "5",
+                "hint": "Leave 17 out of the sum.",
+                "feedback": "The training total is 15 over three days. Using the next day to improve the baseline would leak information.",
+                "xp": 10
+              },
+              "sources": [
+                {
+                  "url": "https://developers.google.com/machine-learning/crash-course/linear-regression",
+                  "checked": "2026-12-15"
+                }
+              ]
+            },
+            {
+              "id": "ml-first-turn-measurements-into-a-score",
+              "title": "Turn measurements into a score",
+              "body": "A vector is an ordered list of numbers. To compute a dot product, multiply matching entries and sum. A linear model adds a bias, a fixed offset. A negative weight means increasing just that feature lowers the prediction.\n\nRead the centered dot as “multiply each pair and add.” If the features are wind then rain, the weights must follow that same order. Weights [3, 1] on inputs [2, 4] contribute 3 × 2 + 1 × 4 = 10 before adding the bias.",
+              "example": "Inputs x  = [4, 3]\nWeights w = [2, -1]\nBias b    = 5\nPrediction = w · x + b",
+              "exercise": {
+                "id": "ml-first-turn-measurements-into-a-score",
+                "kind": "answer",
+                "task": "Use the weights in the order shown. What prediction does the model make after adding the bias?",
+                "solution": "10",
+                "hint": "Start with 2 × 4 and subtract 1 × 3. Add the bias last.",
+                "feedback": "The dot product is 8 − 3 = 5. The bias raises it to 10. Swapping feature order without changing weights would change the meaning.",
+                "xp": 10
+              },
+              "sources": [
+                {
+                  "url": "https://developers.google.com/machine-learning/crash-course/linear-regression",
+                  "checked": "2026-12-15"
+                }
+              ],
+              "primer": "Each weight multiplies the input in the same position. Suppose inputs are `[5, 2]`, weights are `[1, −3]` and bias is 4. The products are 5 and −6. Their sum is −1, so the prediction is 3. If the second input changes to −2, the second product becomes positive because `(−3) × (−2) = 6`."
+            },
+            {
+              "id": "ml-first-fit-a-sensor-by-hand",
+              "title": "Fit a sensor by hand",
+              "body": "A field sensor reports raw readings x. A reference instrument gives the true values y. For one feature, the model is a straight line. The weight controls how much the prediction changes with each step of x. The bias is its value at x = 0.\n\nRead ŷ as “predicted y.” Adjust bias first because changing the weight has no effect at x = 0. Then compare successive readings. A weight of 1 means each step to the right adds 1 to the prediction. Check every row before submitting.",
+              "example": "x      0   1   2\ny      1   3   5\nŷ = weight × x + bias",
+              "exercise": {
+                "id": "ml-first-fit-a-sensor-by-hand",
+                "kind": "line",
+                "task": "Set the weight and bias so the predicted line passes through every reference reading.",
+                "solution": "2,1",
+                "hint": "Use the first point for the bias. Then find the change in y as x moves from 0 to 1.",
+                "feedback": "An offset of 1 aligns the first point. A slope of 2 adds just enough for both remaining points. Zero training loss here says nothing about a reading of 100.",
+                "xp": 20
+              },
+              "sources": [
+                {
+                  "url": "https://developers.google.com/machine-learning/crash-course/linear-regression",
+                  "checked": "2026-12-15"
+                }
+              ],
+              "primer": "Read the row at x=0 first, because `weight×0` is always 0 and the prediction there equals the bias. Then compare neighboring x values. Suppose rows are x 0,1,2 and y 2,5,8. The bias is 2. Each x step raises y by 3, so the weight is 3. Finally check `3x+2` against every row."
+            },
+            {
+              "id": "ml-first-measure-error-without-cancellation",
+              "title": "Measure error without cancellation",
+              "body": "A residual here is prediction minus observation. Residuals with opposite signs can cancel, so a mean residual near zero can hide large mistakes. Mean squared error (MSE) averages their squares. A residual twice as large costs four times as much.\n\nFor residuals of −3 and +3 the mean error is zero, yet the MSE is (9 + 9) / 2 = 9. Divide by the number of predictions so that duplicating all the rows leaves the MSE unchanged.",
+              "example": "Predicted      3   8   5\nObserved       5   6   4\nResidual      −2  +2  +1",
+              "exercise": {
+                "id": "ml-first-measure-error-without-cancellation",
+                "kind": "answer",
+                "task": "What is the MSE for these three predictions?",
+                "solution": "3",
+                "hint": "Square each residual separately before averaging.",
+                "feedback": "The squares are 4, 4 and 1. Their mean is 3 in squared units. The signed mean would have been only one third.",
+                "xp": 10
+              },
+              "sources": [
+                {
+                  "url": "https://developers.google.com/machine-learning/crash-course/linear-regression",
+                  "checked": "2026-12-15"
+                }
+              ],
+              "primer": "In a row-labeled table, entries in the same column belong to one case. Suppose the residual row shows 4, −1 and −2 for three cases. Use those signed residuals directly. Their squares are 16, 1 and 4. Add the squares to get 21, then divide by 3 cases. The mean squared error is 7. Do not cancel signs before squaring."
+            }
+          ]
+        },
+        {
+          "id": "ml-first-training-and-generalization",
+          "title": "Training and generalization",
+          "lessons": [
+            {
+              "id": "ml-first-walk-downhill",
+              "title": "Walk downhill",
+              "body": "Loss measures how costly a prediction is. Freeze every parameter except the weight w. Its gradient is the slope of loss as w increases. A negative slope means a small move to the right decreases loss. A positive slope favors moving left.\n\nFor this bowl, L = (w − 3)². Use the supplied slope 2 × (w − 3). The learning rate scales the step. Subtracting a negative step increases the weight.",
+              "example": "w = 1, gradient = −4\nLearning rate = 0.25\nnew w = old w − rate × gradient",
+              "exercise": {
+                "id": "ml-first-walk-downhill",
+                "kind": "answer",
+                "task": "Starting at w = 1, take one gradient step at rate 0.25. Enter the new weight.",
+                "solution": "2",
+                "hint": "Subtracting a negative quantity increases the weight.",
+                "feedback": "The update adds 1, taking the weight closer to 3. Loss falls from 4 to 1.",
+                "xp": 10
+              },
+              "sources": [
+                {
+                  "url": "https://developers.google.com/machine-learning/crash-course/linear-regression/gradient-descent",
+                  "checked": "2026-12-15"
+                }
+              ],
+              "primer": "In `new = old − step`, keep the sign of the step until the final subtraction. Suppose the old value is 6, the rate is 0.2 and the gradient is −5. Their product gives a step of −1. Subtracting gives `6 − (−1) = 7`, a move to the right."
+            },
+            {
+              "id": "ml-first-choose-a-step-size",
+              "title": "Choose a step size",
+              "body": "A large step can overshoot the lowest point. On the same quadratic bowl, a learning rate of 1 moves w from 1 to 5 and back to 1 forever. A repeated loss can indicate oscillation even when gradients remain large.\n\nThe minimum occurs at w = 3, where the loss is zero. For each trial start fresh at w = 5. Compare the new distance from 3 after one step.",
+              "example": "L = (w − 3)²\nGradient at w = 5 is +4\nTry rates 0.25 and 1.5.",
+              "exercise": {
+                "id": "ml-first-choose-a-step-size",
+                "kind": "pick",
+                "task": "Starting from 5, which rate brings w closer to 3 after one update?",
+                "solution": "0.25",
+                "hint": "Compute 5 minus four times each rate.",
+                "feedback": "The smaller rate lands at 4, one unit from the minimum. The larger lands at −1, twice as far from the minimum as the starting point.",
+                "xp": 10,
+                "options": [
+                  "Both move equally close",
+                  "1.5",
+                  "0.25"
+                ]
+              },
+              "sources": [
+                {
+                  "url": "https://developers.google.com/machine-learning/crash-course/linear-regression/gradient-descent",
+                  "checked": "2026-12-15"
+                }
+              ],
+              "primer": "Closer to a target means smaller absolute distance, regardless of side. Suppose the target is 10. The distance from 7 is `abs(7 - 10) = 3`. The distance from 11 is `abs(11 - 10) = 1`. So 11 is closer even though it overshot the target."
+            },
+            {
+              "id": "ml-first-count-optimizer-updates",
+              "title": "Count optimizer updates",
+              "body": "An epoch is one pass through a training set. In mini-batch training, you average gradients over a few examples before each update. A larger batch gives fewer updates per pass. Whether that improves the model is an empirical question.\n\nCount batches in one pass first. For 12 examples in batches of 4 there are 3 updates per pass. Some data sets leave a smaller last batch. Here all batches are full.",
+              "example": "48 examples per epoch\n8 examples per batch\n3 epochs, one update per batch",
+              "exercise": {
+                "id": "ml-first-count-optimizer-updates",
+                "kind": "answer",
+                "task": "How many times will the optimizer change the weights during all three passes through the data?",
+                "solution": "18",
+                "hint": "Count batches in one pass, then multiply by the number of passes.",
+                "feedback": "There are six batches per epoch. Three passes yield 18 updates, despite seeing 144 example presentations.",
+                "xp": 10
+              },
+              "sources": [
+                {
+                  "url": "https://developers.google.com/machine-learning/crash-course/linear-regression/gradient-descent",
+                  "checked": "2026-12-15"
+                }
+              ],
+              "primer": "With 20 examples in batches of 5, one full pass uses `20 ÷ 5 = 4` batches. If each batch causes one update, four passes give `4 × 4 = 16` updates. This division works exactly because the batches are full. With a leftover batch, check whether the training rule includes it."
+            },
+            {
+              "id": "ml-first-keep-tomorrow-out-of-training",
+              "title": "Keep tomorrow out of training",
+              "body": "Use training data to fit weights, validation data to choose between models, and an untouched test set to estimate the selected model's performance. A future forecast needs a chronological split. Fitting even a simple average across all dates lets future observations influence development.\n\nSuppose a pressure reading is missing in May. If you fill it with the January–September mean, a storm in September can change a value used to train the model. Estimate the fill value from January–June and reuse that value in the later months.",
+              "example": "January–June   training\nJuly–August    validation\nSeptember      test",
+              "exercise": {
+                "id": "ml-first-keep-tomorrow-out-of-training",
+                "kind": "order",
+                "task": "Order these steps for one honest comparison.",
+                "solution": "Split dates~Fit candidates on training months~Choose using validation loss~Report the frozen model on September",
+                "hint": "Reserve the last month before fitting anything.",
+                "feedback": "September is held out for one final estimate. Neighboring months can share weather patterns. Repeatedly choosing the best September score would make September part of development.",
+                "xp": 10,
+                "options": [
+                  "Fit candidates on training months",
+                  "Split dates",
+                  "Report the frozen model on September",
+                  "Choose using validation loss"
+                ]
+              },
+              "sources": [
+                {
+                  "url": "https://developers.google.com/machine-learning/crash-course/overfitting/dividing-datasets",
+                  "checked": "2026-12-15"
+                }
+              ]
+            },
+            {
+              "id": "ml-first-review-the-learning-curves",
+              "title": "Review the learning curves",
+              "body": "A flexible model can memorize peculiarities of the training period. When training error keeps falling but validation error rises, consider stopping earlier. Select by the metric that estimates deployment performance, then test once.\n\nA checkpoint saves the model at a particular step. A widening gap in which validation loss rises while training loss falls is a warning sign of overfitting. Choose among the saved copies using the lowest validation MSE.",
+              "example": "Epoch     Train MSE    Validation MSE\n  2          8               9\n  5          3               5\n  9          1               8",
+              "exercise": {
+                "id": "ml-first-review-the-learning-curves",
+                "kind": "answer",
+                "task": "Which checkpoint should you carry forward? Enter its epoch.",
+                "solution": "5",
+                "hint": "Look for the smallest value in the right column.",
+                "feedback": "Epoch 5 wins on validation data. A single split still has uncertainty, so preserve the time ranges when you report this result.",
+                "xp": 10
+              },
+              "sources": [
+                {
+                  "url": "https://developers.google.com/machine-learning/crash-course/overfitting/dividing-datasets",
+                  "checked": "2026-12-15"
+                }
+              ],
+              "primer": "MSE stands for mean squared error. Compare predictions 5 and 6 with actual readings 4 and 9. Subtract each prediction from its reading to get errors −1 and 3. Squaring gives 1 and 9. Average those squares to get `(1 + 9) / 2 = 5`. An error of zero stays zero."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "storm-watch",
+      "title": "Build a Storm Alert",
+      "description": "Choose a threshold for a fictional weather station, implement a scorer and audit missed alarms.",
+      "section": "Prediction and evidence",
+      "project": true,
+      "chapters": [
+        {
+          "id": "storm-watch-decisions-and-costs",
+          "title": "Decisions and costs",
+          "lessons": [
+            {
+              "id": "storm-watch-threshold-a-forecast",
+              "title": "Threshold a forecast",
+              "body": "A classifier outputs a storm score between 0 and 1. The station raises an alert when the score reaches a threshold. Lowering the threshold admits more days. The scores remain unchanged. A false positive is an unnecessary alert and a false negative is a missed storm.\n\nEach column is one day. A label of 1 means storm and 0 means dry. A score of 0.70 clears a 0.60 cutoff. To interpret it as a 70% chance, first check whether roughly seven out of ten similar forecasts come true.",
+              "example": "Scores    .90  .70  .60  .20  .10\nStorm?      1    0    1    1    0\nAlert if score ≥ .60",
+              "exercise": {
+                "id": "storm-watch-threshold-a-forecast",
+                "kind": "answer",
+                "task": "Apply the inclusive 0.60 cutoff to all five scores. How many alerts would the station send before the outcomes were known?",
+                "solution": "3",
+                "hint": "Include the day exactly on the boundary.",
+                "feedback": "Three days meet the rule. Two are storms and one is dry. The .20 storm is missed.",
+                "xp": 10
+              },
+              "sources": [
+                {
+                  "url": "https://developers.google.com/machine-learning/crash-course/classification/thresholding",
+                  "checked": "2026-12-15"
+                }
+              ],
+              "primer": "A decimal can omit its leading zero. The scores `.5`, `0.5` and `.50` all mean fifty hundredths. For a rule requiring at least fifty hundredths, compare 49, 50 and 51 hundredths. Equality qualifies, so the middle and last readings both clear this cutoff."
+            },
+            {
+              "id": "storm-watch-price-a-false-alarm",
+              "title": "Price a false alarm",
+              "body": "Give each false alert a cost of 1 and each missed storm a cost of 5. Compare thresholds on validation days, keeping this cost rule fixed. These illustrative costs are assumptions about this station, so document them alongside your choice.\n\nUse the same five days as before. At 0.60 the station alerts on the first three days. Day two is a false alert and day four is a miss, so the cost is 1 + 5 = 6.",
+              "example": "Threshold    False alerts    Misses\n  .60             1              1\n  .20             1              0\n  .90             0              2",
+              "exercise": {
+                "id": "storm-watch-price-a-false-alarm",
+                "kind": "pick",
+                "task": "Which threshold minimizes total cost on this table alone?",
+                "solution": "0.20",
+                "hint": "Multiply the last column by 5 and add the middle column.",
+                "feedback": "Costs in table order are 6, 1 and 10. A cutoff of .20 adds the storm on day four. Day five is still quiet. Changing the cost of a miss could change the preferred cutoff.",
+                "xp": 10,
+                "options": [
+                  "0.60",
+                  "0.20",
+                  "0.90"
+                ]
+              },
+              "sources": [
+                {
+                  "url": "https://developers.google.com/machine-learning/crash-course/classification/thresholding",
+                  "checked": "2026-12-15"
+                }
+              ]
+            },
+            {
+              "id": "storm-watch-precision-versus-recall",
+              "title": "Precision versus recall",
+              "body": "Precision asks how many alerts were justified. Recall asks how many real storms were caught. Both share the number of true positives in the numerator, but their denominators answer different questions.\n\nCall a correctly alerted storm a hit. Precision equals hits divided by alerts. Recall equals hits divided by actual storms. If a denominator is zero, that fraction is undefined. Here both denominators are positive.",
+              "example": "Of 10 real storms, the station caught 8.\nIt issued 16 alerts in total.\nPrecision = 8 / 16 = 50%",
+              "exercise": {
+                "id": "storm-watch-precision-versus-recall",
+                "kind": "answer",
+                "task": "What is recall as a whole percentage? Enter the number alone.",
+                "solution": "80",
+                "hint": "Use actual storms as the denominator.",
+                "feedback": "Eight of ten true events were caught. A system can have strong recall while wasting effort on false alarms.",
+                "xp": 10
+              },
+              "sources": [
+                {
+                  "url": "https://developers.google.com/machine-learning/crash-course/classification/accuracy-precision-recall",
+                  "checked": "2026-12-15"
+                }
+              ],
+              "primer": "A fraction has two jobs. The numerator is the count being compared, and the denominator is the whole group it is compared against. If 6 of 15 bicycles are red, the numerator is 6, the denominator is 15, the proportion is `6/15 = 0.4`, and the percentage is 40%. Knowing which group belongs underneath prevents precision and recall from being swapped."
+            }
+          ]
+        },
+        {
+          "id": "storm-watch-implement-and-check",
+          "title": "Implement and check",
+          "lessons": [
+            {
+              "id": "storm-watch-program-the-alert-rule",
+              "title": "Program the alert rule",
+              "body": "A Python function accepts inputs and returns a result. In the starter, replace the fixed answer with a comparison. The operator >= includes an exact tie. The checks call your function on either side of the cutoff and at equality.\n\nKeep the function header. Indent the line beginning with `return` by four spaces. The result goes back to the caller. The supplied checks print each result for you. Run compares those lines with the expected output. Submit records a passing solution.",
+              "example": "Cutoff 0.7\n0.69 → quiet\n0.70 → alert\n0.94 → alert",
+              "exercise": {
+                "id": "storm-watch-program-the-alert-rule",
+                "kind": "py",
+                "task": "Return `True` when score is at least cutoff and `False` otherwise. Both inputs range from 0 to 1 inclusive.",
+                "solution": "def alert(score, cutoff):\n    return score >= cutoff",
+                "hint": "Compare score with cutoff directly. The comparison produces a Boolean value.",
+                "feedback": "The threshold is a parameter. Hard-coding 0.60 would fail the high-cutoff check.",
+                "xp": 30,
+                "starter": "def alert(score, cutoff):\n    return False",
+                "expected": "True\nFalse\nTrue\nTrue\nTrue\nFalse\nFalse",
+                "tests": "print(alert(.6, .6))\nprint(alert(.7, .8))\nprint(alert(.3, .2))\nprint(alert(0, 0))\nprint(alert(1, 1))\nprint(alert(0, 1))\nprint(alert(.49, .50))"
+              },
+              "sources": [
+                {
+                  "url": "https://developers.google.com/machine-learning/crash-course/classification/accuracy-precision-recall",
+                  "checked": "2026-12-15"
+                }
+              ],
+              "primer": "In Python a comparison produces a value. If `level` is 7, the comparison `level < 5` produces `False`, while `level < 9` produces `True`. The words `True` and `False` begin with capitals. You can save a comparison result in a variable such as `is_small = level < 9` and return that variable."
+            },
+            {
+              "id": "storm-watch-write-the-cost-function",
+              "title": "Write the cost function",
+              "body": "The runner supplies paired scores and labels, with 1 for a storm. Python's zip visits matching entries together. Increment cost once for a false alert or five times for a miss. A correct decision adds nothing.\n\nThe two lists have the same length. In each loop, `s` is a score and `y` is the actual outcome for that day. The line `total += 1` adds one to the running total. The return after the loop also handles a log with no rows.",
+              "example": "Truth:     [1, 0, 0]\nPredicted: [0, 1, 0]\nOne missed event and one false alarm incur costs.",
+              "exercise": {
+                "id": "storm-watch-write-the-cost-function",
+                "kind": "py",
+                "task": "Charge 5 for each missed storm. Keep the existing cost of 1 per false alert. Count scores equal to the cutoff as alerts. Return 0 for empty lists. The two input lists have equal length.",
+                "solution": "def cost(scores, labels, cutoff):\n    total = 0\n    for s, y in zip(scores, labels):\n        if s >= cutoff and y == 0:\n            total += 1\n        if s < cutoff and y == 1:\n            total += 5\n    return total",
+                "hint": "A miss is a score below the cutoff paired with label 1. Keep the test inside the loop.",
+                "feedback": "The .6 cutoff incurs one false alert and one miss. Lowering it to .2 catches the missed storm on these days. The empty log should incur no cost.",
+                "xp": 30,
+                "starter": "def cost(scores, labels, cutoff):\n    total = 0\n    for s, y in zip(scores, labels):\n        if s >= cutoff and y == 0:\n            total += 1\n        # Handle a miss here\n    return total",
+                "expected": "6\n1\n0\n10\n10\n1\n1",
+                "tests": "scores = [.9, .7, .6, .2, .1]\nlabels = [1, 0, 1, 1, 0]\nprint(cost(scores, labels, .6))\nprint(cost(scores, labels, .2))\nprint(cost([], [], .2))\nprint(cost(scores, labels, .9))\nprint(cost([.1, .2], [1, 1], 1))\nprint(cost([.3, .3], [1, 0], .3))\nprint(cost([0, 1], [0, 1], 0))"
+              },
+              "sources": [
+                {
+                  "url": "https://developers.google.com/machine-learning/crash-course/classification/accuracy-precision-recall",
+                  "checked": "2026-12-15"
+                }
+              ],
+              "primer": "Classify each paired day in words before coding. The decision is alert when the score reaches cutoff, otherwise quiet. A miss needs both a quiet decision and an actual storm. For instance, cutoff .5, score .3, label 1 means quiet plus storm, so it is a miss. Inside the loop, test those two conditions together and add the miss charge once."
+            },
+            {
+              "id": "storm-watch-choose-a-cutoff",
+              "title": "Select the operating point",
+              "body": "The station can now score any proposed cutoff. Choose the lowest-cost option on the validation days. If two cutoffs cost the same, the higher one can only reduce or preserve the number of alerts. The station prefers that option.\n\nThe supplied `cost(scores, labels, cutoff)` returns the total charge. Keep the best cutoff and cost together as you scan. The special value `None` marks the absence of a decision. Treat a day with score 0 as real data.",
+              "example": "Two scores [0.8, 0.4], labels [1, 0]\nCutoff 0.4 costs 1.\nCutoffs 0.6 and 0.8 both cost 0.\nThe higher tied cutoff is 0.8.",
+              "exercise": {
+                "id": "storm-watch-choose-a-cutoff",
+                "kind": "py",
+                "task": "Return the cheapest candidate cutoff. Break ties toward the higher cutoff. Return `None` for no days or no candidates. The score and label lists have equal length. Candidates can repeat and arrive in any order.",
+                "solution": "def select_cutoff(scores, labels, candidates):\n    if not scores:\n        return None\n    best = None\n    best_cost = None\n    for cutoff in candidates:\n        charge = cost(scores, labels, cutoff)\n        if best is None or charge < best_cost or (charge == best_cost and cutoff > best):\n            best, best_cost = cutoff, charge\n    return best",
+                "hint": "Accept the first candidate. Replace it when cost falls or when cost stays equal and the cutoff rises. Use `best is None` so a cutoff of zero remains valid.",
+                "feedback": "The minimum cost on the five validation days is 1. Testing this choice on a later season checks whether it travels beyond these examples.",
+                "xp": 30,
+                "starter": "def select_cutoff(scores, labels, candidates):\n    if not scores:\n        return None\n    best = None\n    best_cost = None\n    for cutoff in candidates:\n        charge = cost(scores, labels, cutoff)\n        # Decide whether to keep this candidate\n    return best",
+                "tests": "# Add 0.0 so negative zero prints the same as zero.\ndef show(value):\n    print(None if value is None else 0.0 + float(value))\n\nshow(select_cutoff([.9,.7,.6,.2,.1], [1,0,1,1,0], [.6,.2,.9]))\nshow(select_cutoff([.8,.4], [1,0], [.8,.6,.4]))\nshow(select_cutoff([.8,.4], [1,0], [.4,.6,.8,.8]))\nshow(select_cutoff([], [], [.4]))\nshow(select_cutoff([.4], [0], []))\nshow(select_cutoff([0], [1], [0,1]))\nshow(select_cutoff([.1], [0], [.15]))",
+                "expected": "0.2\n0.8\n0.8\nNone\nNone\n0.0\n0.15",
+                "files": {
+                  "helpers": "def cost(scores, labels, cutoff):\n    total = 0\n    for s, y in zip(scores, labels):\n        if s >= cutoff and y == 0:\n            total += 1\n        if s < cutoff and y == 1:\n            total += 5\n    return total"
+                }
+              },
+              "sources": [
+                {
+                  "url": "https://developers.google.com/machine-learning/crash-course/classification/thresholding",
+                  "checked": "2026-12-15"
+                },
+                {
+                  "url": "https://developers.google.com/machine-learning/crash-course/classification/accuracy-precision-recall",
+                  "checked": "2026-12-15"
+                }
+              ],
+              "primer": "Suppose cutoffs 0.9, 0.2 and 0.5 have costs 6, 4 and 4 in scan order. Keep 0.9 first, then switch to 0.2 when cost falls. The next cost ties, so the higher cutoff 0.5 wins. Save the cost alongside its cutoff. Before the first candidate, a value of `None` means there is no cost to compare yet."
+            },
+            {
+              "id": "storm-watch-audit-a-quiet-season",
+              "title": "Audit a quiet season",
+              "body": "Now evaluate a frozen cutoff on a new season. With rare events, a model can look accurate while never catching a storm. Always compare it with the simplest baseline and include the event count.\n\nFor this season, count correct dry days as well as correct storm alerts when you compute accuracy. Recall focuses just on the two days with storms. With no alerts there is no precision fraction to report.",
+              "example": "100 days, 2 storms, no alerts.\nAccuracy = correct decisions / all days.",
+              "exercise": {
+                "id": "storm-watch-audit-a-quiet-season",
+                "kind": "pick",
+                "task": "The station issues no alerts in a 100-day season with two storms. Which report correctly pairs overall accuracy with storm recall?",
+                "solution": "98% accuracy and 0% recall",
+                "hint": "All dry days were classified correctly. Count the storms that triggered an alert.",
+                "feedback": "The system tied an always-dry baseline and missed both events. Precision has a zero denominator here. Report it as undefined or state the chosen convention.",
+                "xp": 10,
+                "options": [
+                  "98% accuracy and 98% recall",
+                  "98% accuracy and 0% recall",
+                  "The model catches both storms"
+                ]
+              },
+              "sources": [
+                {
+                  "url": "https://developers.google.com/machine-learning/crash-course/classification/accuracy-precision-recall",
+                  "checked": "2026-12-15"
+                }
+              ],
+              "primer": "Separate the two denominators. In a quiet 50-day season with 3 storms, all 47 dry days are called correctly because no alert is ever issued. Accuracy is `47/50`. Storm recall counts only real storms, and 0 of the 3 were caught, so recall is `0/3`. Subtracting storms from all days is the hidden first step."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "neural",
+      "title": "Inside a Neural Network",
+      "description": "Compare learned rules with neural layers. Trace a prediction forward and propagate an error backward.",
+      "section": "Neural networks and generative models",
+      "project": false,
+      "chapters": [
+        {
+          "id": "neural-beyond-straight-lines",
+          "title": "Beyond straight lines",
+          "lessons": [
+            {
+              "id": "neural-trace-a-decision-tree",
+              "title": "Trace a decision tree",
+              "body": "Decision trees learn questions that split rows into smaller groups. Each leaf holds a prediction. To classify one row, follow only the branches its features select. A two-level tree can describe a bounded interval with two thresholds.\n\nRead these rules from the top down. A reading of exactly 5 fails the first strict comparison and passes the second. A fitted tree can learn both the cutoffs and the prediction at each leaf from labeled rows.",
+              "example": "If temperature < 5 → cold\nOtherwise if temperature < 20 → mild\nOtherwise → hot",
+              "exercise": {
+                "id": "neural-trace-a-decision-tree",
+                "kind": "pick",
+                "task": "Where does a reading of exactly 20 end up?",
+                "solution": "Hot",
+                "hint": "Compare 19.9 with 20 using the second rule. Does the symbol < include a value equal to its cutoff?",
+                "feedback": "The reading fails both tests. Check thresholds with values just below, at and above each boundary.",
+                "xp": 10,
+                "options": [
+                  "Mild",
+                  "Cold",
+                  "Hot"
+                ]
+              },
+              "sources": [
+                {
+                  "url": "https://developers.google.com/machine-learning/decision-forests/decision-trees",
+                  "checked": "2026-12-15"
+                }
+              ],
+              "primer": "A strict `<` excludes the boundary value. Imagine tickets costing less for age under 12, standard for age under 65, and free otherwise. A person aged exactly 65 is not under 65, so the second branch fails and the otherwise branch applies. Trace equality carefully instead of treating “close to” the boundary as inside it."
+            },
+            {
+              "id": "neural-from-score-to-probability",
+              "title": "From score to probability",
+              "body": "A linear score can be negative or larger than one. The sigmoid function maps a score to a number between zero and one, useful for binary prediction. A score of zero sits halfway. Good probability estimates also need calibration checks.\n\nRead σ as “sigmoid” and `exp(t)` as the exponential of t. It grows with t and equals 1 at zero. A calibrated model that forecasts 0.8 on 100 similar cases should see roughly 80 successes.",
+              "example": "σ(z) = 1 / (1 + exp(−z))\nz = 2 × temperature − 10\nexp(0) = 1",
+              "exercise": {
+                "id": "neural-from-score-to-probability",
+                "kind": "answer",
+                "task": "For which temperature is the predicted probability 0.5?",
+                "solution": "5",
+                "hint": "Set the score z to zero and solve for temperature.",
+                "feedback": "At 5, the two terms cancel. A fitted model can still be poorly calibrated if its 50% forecasts come true far less often.",
+                "xp": 10
+              },
+              "sources": [
+                {
+                  "url": "https://developers.google.com/machine-learning/crash-course/logistic-regression/sigmoid-function",
+                  "checked": "2026-12-15"
+                }
+              ],
+              "primer": "To find when an expression such as `4x − 8` is zero, undo the operations in reverse order. Add 8 to both sides, giving `4x = 8`, then divide by 4, giving `x = 2`. Check by substituting 2 into the original expression. The result is `4 × 2 − 8 = 0`."
+            },
+            {
+              "id": "neural-make-a-bend-with-relu",
+              "title": "Make a bend with ReLU",
+              "body": "An affine rule multiplies inputs by weights and adds a bias. Stacking two such rules still gives a straight line in one variable. For example, doubling x and adding 1, then tripling the result, gives 6x + 3.\n\nA rectified linear unit (ReLU) keeps the larger of zero and its input. Its slope changes at zero, making a bend. Here two units bend at x = 2. Evaluate each separately before adding them.",
+              "example": "h₁ = max(0, x − 2)\nh₂ = max(0, 2 − x)\ny  = h₁ + h₂",
+              "exercise": {
+                "id": "neural-make-a-bend-with-relu",
+                "kind": "answer",
+                "task": "When x = −1, what is y?",
+                "solution": "3",
+                "hint": "Only the second unit survives the clipping.",
+                "feedback": "The output is the distance from 2. A single straight line cannot model that V shape on both sides.",
+                "xp": 10
+              },
+              "sources": [
+                {
+                  "url": "https://developers.google.com/machine-learning/crash-course/neural-networks",
+                  "checked": "2026-12-15"
+                }
+              ],
+              "primer": "Evaluate `max(0, expression)` by computing expression first, then choosing the larger of 0 and that result. For `x = 1`, `x − 4` is −3, so `max(0, −3)` is 0. In the opposite direction, `4 − x` is 3, so `max(0, 3)` is 3. Then add the separate responses."
+            }
+          ]
+        },
+        {
+          "id": "neural-shapes-and-gradients",
+          "title": "Shapes and gradients",
+          "lessons": [
+            {
+              "id": "neural-count-trainable-parameters",
+              "title": "Count trainable parameters",
+              "body": "A dense layer connects each input to every output. Every output has its own weight vector and one bias. A layer mapping 2 inputs to 3 outputs has 2 × 3 + 3 = 9 parameters. Batch size affects the work done, but the same parameters serve every row.\n\nImagine a table with one row of weights per output and one column per feature. Add one bias per row of that table. Applying the layer to a dozen examples gives a dozen rows of outputs, all computed with the same table.",
+              "example": "12 examples in one batch\n4 features per example\n5 output units, each with a bias",
+              "exercise": {
+                "id": "neural-count-trainable-parameters",
+                "kind": "answer",
+                "task": "How many distinct parameters does this layer learn?",
+                "solution": "25",
+                "hint": "Count the weights and biases for one unit and multiply by five.",
+                "feedback": "Each unit needs four weights and one bias. All twelve examples reuse those 25 numbers.",
+                "xp": 10
+              },
+              "sources": [
+                {
+                  "url": "https://developers.google.com/machine-learning/crash-course/neural-networks",
+                  "checked": "2026-12-15"
+                }
+              ]
+            },
+            {
+              "id": "neural-implement-a-forward-pass",
+              "title": "Implement a forward pass",
+              "body": "A hidden unit can be a reusable Python function. For each input x, subtract a threshold before applying ReLU. Sum responses at thresholds 0 and 2. Past the second threshold both units rise, making the output increase twice as quickly.\n\nThe same helper evaluates two different inputs. At x = 2 the shifted unit receives exactly zero. Just above 2 both units contribute. Use the supplied checks to inspect values at those boundaries.",
+              "example": "x = 3\nUnit A sees 3 and returns 3.\nUnit B sees 3 − 2 and returns 1.\nThe combined signal is 4.",
+              "exercise": {
+                "id": "neural-implement-a-forward-pass",
+                "kind": "py",
+                "task": "Complete network so it sums relu(x) and relu(x − 2). Verify all three input regions.",
+                "solution": "def relu(z):\n    return max(0, z)\n\ndef network(x):\n    return relu(x) + relu(x - 2)",
+                "hint": "Change the return expression inside network. Call the helper twice.",
+                "feedback": "The second unit remains off below 2. At 4 both contribute, giving 4 + 2 = 6.",
+                "xp": 30,
+                "starter": "def relu(z):\n    return max(0, z)\n\ndef network(x):\n    return relu(x)",
+                "expected": "0.0\n0.0\n1.0\n2.0\n2.5\n6.0",
+                "tests": "# Add 0.0 so negative zero prints the same as zero.\nfor x in [-1, 0, 1, 2, 2.25, 4]:\n    print(0.0 + float(network(x)))"
+              },
+              "sources": [
+                {
+                  "url": "https://developers.google.com/machine-learning/crash-course/neural-networks",
+                  "checked": "2026-12-15"
+                }
+              ],
+              "primer": "A function call produces a value that can participate in arithmetic. If `double(x)` returns 2x, then `double(3) + double(3 − 1)` means `6 + 4`, or 10. In the same way, compute each shifted input, call the helper on each one, and add the two returned values inside `network`. Naming the two results first can make the steps visible."
+            },
+            {
+              "id": "neural-follow-the-chain-rule",
+              "title": "Follow the chain rule",
+              "body": "Backpropagation computes how much a change at each intermediate node would change the final loss. Along a single path, multiply local rates of change. At a branch, sum contributions from all outgoing paths. The optimizer uses these gradients after the backward pass.\n\nFor example, a path that doubles a change and then triples it contributes a factor of 6. If another path contributes −1, the combined factor is 5. In this challenge there is only one path. Follow it from the loss back through y, then h, then w.",
+              "example": "x = 3, h = w × x, y = 2 × h\nLoss gradient at y = −4\nLocal factors back to w are 2 and 3.",
+              "exercise": {
+                "id": "neural-follow-the-chain-rule",
+                "kind": "pick",
+                "task": "What is the loss gradient at w?",
+                "solution": "−24",
+                "hint": "Multiply the incoming gradient by both local factors.",
+                "feedback": "The product is −4 × 2 × 3 = −24. A small increase in w would reduce this loss locally.",
+                "xp": 10,
+                "options": [
+                  "−4",
+                  "24",
+                  "−24",
+                  "−9"
+                ]
+              },
+              "sources": [
+                {
+                  "url": "https://developers.google.com/machine-learning/crash-course/neural-networks/backpropagation",
+                  "checked": "2026-12-15"
+                }
+              ]
+            },
+            {
+              "id": "neural-a-silent-hidden-unit",
+              "title": "A silent hidden unit",
+              "body": "For negative inputs, the slope of ReLU is zero. A training signal passing through a strictly negative ReLU input gets multiplied by zero. If a unit sees only negative inputs across the training set, its incoming weights receive no gradient from that loss path.\n\nThe pre-activation is the weighted sum before clipping. Above zero a unit passes changes through with slope 1. At the bend the two slopes disagree. For our next exercise we choose 0 at the bend.",
+              "example": "Pre-activation = −3\nIncoming loss gradient = 7\nInput feature = 5",
+              "exercise": {
+                "id": "neural-a-silent-hidden-unit",
+                "kind": "answer",
+                "task": "What is the gradient contribution to this input weight?",
+                "solution": "0",
+                "hint": "Insert the local activation slope between the two factors.",
+                "feedback": "The path contributes 7 × 0 × 5 = 0. Another branch could still contribute to a shared weight.",
+                "xp": 10
+              },
+              "sources": [
+                {
+                  "url": "https://developers.google.com/machine-learning/crash-course/neural-networks/backpropagation",
+                  "checked": "2026-12-15"
+                }
+              ],
+              "primer": "A weight gradient includes the feature because `z = w × x` changes by `x` whenever `w` changes by one unit. Suppose the loss gradient arriving at the unit is 4 and x is 2. When the unit is active, its slope is 1, giving a contribution of `4 × 1 × 2 = 8`."
+            },
+            {
+              "id": "neural-train-a-hidden-unit",
+              "title": "Train one hidden unit",
+              "body": "Predict with one weight and no bias. Let z = weight × x and let the prediction be ReLU(z). Use half the squared prediction error as loss. The half cancels the factor of two from differentiating a square. The slope at the output is therefore prediction minus target.\n\nTrace this signal backward. Multiply by the ReLU slope, then by x. Subtract the learning rate times that gradient from the old weight. An inactive unit gets no update even when the target is large.",
+              "example": "w = 2, x = 3, target = 5, rate = 0.1\nPrediction = 6, output slope = 1\nWeight gradient = 1 × 1 × 3 = 3\nNext weight = 2 − 0.1 × 3 = 1.7",
+              "exercise": {
+                "id": "neural-train-a-hidden-unit",
+                "kind": "py",
+                "task": "Return the updated weight after one step. Use slope 0 at and below z = 0 and slope 1 above it. Inputs and weights may be negative. Keep the result unrounded.",
+                "solution": "def step(weight, x, target, rate):\n    z = weight * x\n    if z <= 0:\n        return weight\n    return weight - rate * (z - target) * x",
+                "hint": "If z is zero or negative, return the old weight. On the active branch, multiply `(z - target)` by `x` before scaling by the rate.",
+                "feedback": "The product decides whether the unit is active. Two negative factors can make z positive. Omitting the input factor would even reverse the update for negative x.",
+                "xp": 30,
+                "starter": "def step(weight, x, target, rate):\n    z = weight * x\n    return weight",
+                "tests": "# Add 0.0 so negative zero prints the same as zero.\nfor case in [(2,3,5,.1), (2,-1,3,.5), (0,2,9,.1),\n             (-2,-3,5,.1), (1,2,6,.25), (1,1,3,0), (2,3,6,.1)]:\n    print(0.0 + round(float(step(*case)), 8))",
+                "expected": "1.7\n2.0\n0.0\n-1.7\n3.0\n1.0\n2.0"
+              },
+              "sources": [
+                {
+                  "url": "https://developers.google.com/machine-learning/crash-course/neural-networks",
+                  "checked": "2026-12-15"
+                },
+                {
+                  "url": "https://developers.google.com/machine-learning/crash-course/neural-networks/backpropagation",
+                  "checked": "2026-12-15"
+                }
+              ],
+              "primer": "A negative gradient means a small increase in weight would reduce loss. With weight 2, input 1 and target 5, the active unit predicts 2. The gradient is `(2 − 5) × 1 × 1 = −3`. With learning rate 0.1, subtracting the negative step gives `2 − 0.1 × (−3) = 2.3`."
+            }
+          ]
+        },
+        {
+          "id": "neural-images-and-model-review",
+          "title": "Images and model review",
+          "lessons": [
+            {
+              "id": "neural-slide-a-shared-filter",
+              "title": "Slide a shared filter",
+              "body": "Image models often slide one small grid of weights over many patches. In the cross-correlation convention used by many libraries, multiply corresponding entries and sum without flipping the filter. Reusing weights makes the same local feature detectable at many positions.\n\nRead the two columns as left and right. The first filter row computes the difference 5 − 2. Use the same left-minus-right operation on the second row and combine both results. A constant patch would give zero.",
+              "example": "Patch       Filter\n 5   2        1  −1\n 4   1        1  −1",
+              "exercise": {
+                "id": "neural-slide-a-shared-filter",
+                "kind": "answer",
+                "task": "With zero bias, what output does this patch produce?",
+                "solution": "6",
+                "hint": "Add the left column and subtract the right.",
+                "feedback": "The filter measures horizontal contrast. It produces 9 − 3 = 6 here and zero on a uniform patch.",
+                "xp": 10
+              },
+              "sources": [
+                {
+                  "url": "https://d2l.ai/chapter_convolutional-neural-networks/conv-layer.html",
+                  "checked": "2026-12-15"
+                }
+              ],
+              "primer": "Multiply each patch entry by the filter entry in the same position, then add those products. With patch rows `[2, 3]` and `[4, 5]`, and each filter row `[1, −1]`, the first row contributes `2 − 3 = −1` and the second `4 − 5 = −1`. The combined output is −2."
+            },
+            {
+              "id": "neural-review-a-regularized-model",
+              "title": "Review a regularized model",
+              "body": "L2 regularization adds a cost for large weights to the training objective. It can encourage a simpler fit even if training errors rise. Keep the distinction between the training objective and the metric used to compare performance on fresh inputs.\n\nSquare the weights separately, then add their squares. The coefficient scales how much that sum matters. With strength zero the objective is just MSE. Report the unpenalized validation MSE when the goal is accurate predictions.",
+              "example": "Objective = MSE + 0.5 × sum of squared weights\nMSE = 2\nWeights = [3, 1], no bias penalty",
+              "exercise": {
+                "id": "neural-review-a-regularized-model",
+                "kind": "answer",
+                "task": "For these two weights and MSE of 2, what total objective does training minimize at the displayed parameter values?",
+                "solution": "7",
+                "hint": "Square the two weights before adding.",
+                "feedback": "The penalty is 0.5 × (9 + 1) = 5. Adding the data loss gives 7. Use held-out data to assess whether the penalty helped.",
+                "xp": 10
+              },
+              "sources": [
+                {
+                  "url": "https://developers.google.com/machine-learning/crash-course/overfitting/regularization",
+                  "checked": "2026-12-15"
+                }
+              ],
+              "primer": "Suppose MSE is 3, strength is 0.25, and weights are `[2, −2]`. Their squares are 4 and 4, summing to 8. The penalty is `0.25 × 8 = 2`, and the objective is `3 + 2 = 5`. The two weights cancel when added together, but each still contributes to the penalty."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "transformers",
+      "title": "Transformers and Generative AI",
+      "description": "Follow tokens into attention, compare generation strategies and distinguish pretraining from adaptation.",
+      "section": "Neural networks and generative models",
+      "project": false,
+      "chapters": [
+        {
+          "id": "transformers-representing-language",
+          "title": "Representing language",
+          "lessons": [
+            {
+              "id": "transformers-count-tokens-by-rule",
+              "title": "Count tokens by rule",
+              "body": "Tokenization turns text into pieces that a model can index. Pieces can be words, bytes or subwords. Different vocabularies can encode identical text at different costs. Here, consume the longest available piece at each step in a deliberately small vocabulary.\n\nStart at the left edge. After consuming a piece, only the unconsumed letters remain eligible. Count one token per piece. A different tokenizer could split the same letters differently.",
+              "example": "Vocabulary → sun, set, s, un, sets\nExample → suns becomes [sun, s]",
+              "exercise": {
+                "id": "transformers-count-tokens-by-rule",
+                "kind": "answer",
+                "task": "How many tokens does sunsets require under this rule?",
+                "solution": "2",
+                "hint": "After taking sun, look for the longest remaining piece.",
+                "feedback": "The greedy split is [sun, sets]. A real tokenizer also handles whitespace and text outside this tiny vocabulary.",
+                "xp": 10
+              },
+              "sources": [
+                {
+                  "url": "https://www.tensorflow.org/text/guide/tokenizers",
+                  "checked": "2026-12-15"
+                }
+              ],
+              "primer": "Longest-match tokenization is greedy at the current left edge. With vocabulary `a, ab, bc, c` and text `abc`, compare the pieces that start there. Both `a` and `ab` fit, so take `ab`. Only `c` then remains, giving two tokens. Do not look back or rearrange pieces after consuming one."
+            },
+            {
+              "id": "transformers-look-up-an-embedding",
+              "title": "Look up an embedding",
+              "body": "A token ID is an address. Its numerical distance from another ID carries no guaranteed meaning. An embedding table maps each ID to a learned vector. In the example, compare vectors with a dot product. For unit vectors that also gives cosine similarity.\n\nA unit vector has length 1. Its coordinates’ squares sum to 1. Here the first query coordinate is zero, so each score depends only on the second coordinate. Rank from highest to lowest.",
+              "example": "Query = [0, 1]\nID 41   harbor = [0, 1]\nID 42   forest = [1, 0]\nID 98   tide   = [0.6, 0.8]",
+              "exercise": {
+                "id": "transformers-look-up-an-embedding",
+                "kind": "pick",
+                "task": "Which item scores second by dot product?",
+                "solution": "Tide",
+                "hint": "Only the second component contributes.",
+                "feedback": "Scores are 1, 0 and 0.8. Semantic similarity depends on learned coordinates and the task that shaped them.",
+                "xp": 10,
+                "options": [
+                  "Tide",
+                  "Harbor",
+                  "Forest"
+                ]
+              },
+              "sources": [
+                {
+                  "url": "https://developers.google.com/machine-learning/crash-course/embeddings/embedding-space",
+                  "checked": "2026-12-15"
+                }
+              ],
+              "primer": "A dot product multiplies matching coordinates and adds those products. For `[2, 3] · [4, 5]`, compute `2 × 4 = 8` and `3 × 5 = 15`, then add to get 23. A zero coordinate removes its paired product because multiplying by zero gives zero. After scoring every vector, place the scores in decreasing order."
+            }
+          ]
+        },
+        {
+          "id": "transformers-self-attention",
+          "title": "Self-attention",
+          "lessons": [
+            {
+              "id": "transformers-route-information-to-a-token",
+              "title": "Route information to a token",
+              "body": "Self-attention lets each position combine useful information from other positions. A query describes what this position seeks. Keys are compared with the query. Values carry the information to be combined. In scaled dot-product attention, divide the dot product by the square root of key dimension before normalizing.\n\nThe key dimension is the number of coordinates in one key. Read √4 as the positive number whose square is 4. First sum the matching products, then divide once. This score can still be greater than 1.",
+              "example": "Query q = [2, 0, 2, 0]\nKey k = [3, 1, 1, 0]\nKey dimension = 4",
+              "exercise": {
+                "id": "transformers-route-information-to-a-token",
+                "kind": "answer",
+                "task": "Calculate the scaled score q · k / √4.",
+                "solution": "4",
+                "hint": "The dot product includes two nonzero products.",
+                "feedback": "The raw score is 6 + 2 = 8. Dividing by 2 gives 4. Scores must still be normalized across allowed positions.",
+                "xp": 10
+              },
+              "sources": [
+                {
+                  "url": "https://arxiv.org/abs/1706.03762v7",
+                  "checked": "2026-12-15"
+                }
+              ],
+              "primer": "For query `[1, 2]` and key `[3, 4]`, the matching products are 3 and 8. Their sum is 11. There are two entries per key, so the scale divisor is √2, about 1.414. Dividing 11 by this number gives about 7.78. Retain the full precision of √2 until rounding the result."
+            },
+            {
+              "id": "transformers-normalize-attention",
+              "title": "Normalize attention",
+              "body": "Softmax exponentiates each score and divides by the sum of all exponentials. The resulting weights are positive and add to one. The output is a weighted sum of value vectors. Try one value coordinate at a time.\n\nFor scores of zero and zero, the exponentials are 1 and 1, giving equal weights. The example below already supplies the exponentials. Divide each by their sum before multiplying by the corresponding value.",
+              "example": "Exponentials → 1, 3\nValues       → 2, 10\nOutput = (1/4) × 2 + (3/4) × 10",
+              "exercise": {
+                "id": "transformers-normalize-attention",
+                "kind": "answer",
+                "task": "Using the supplied exponentials and the paired values, compute one output coordinate of the attention layer.",
+                "solution": "8",
+                "hint": "Use the larger weight for 10.",
+                "feedback": "The contributions are 0.5 and 7.5. The weighted average lies between the two input values.",
+                "xp": 10
+              },
+              "sources": [
+                {
+                  "url": "https://arxiv.org/abs/1706.03762v7",
+                  "checked": "2026-12-15"
+                }
+              ]
+            },
+            {
+              "id": "transformers-keep-the-next-token-hidden",
+              "title": "Keep the next token hidden",
+              "body": "A decoder trained to predict the next token must block information from future tokens. A causal mask prevents attention to positions later than the query position. The current position remains visible. Positional information helps distinguish different orders of the same tokens.\n\nNormalize using only visible scores. Otherwise a future score could still change the denominator. Several attention heads can learn different mixtures. A transformer block combines those mixtures and applies a small neural network separately at each position. Residual connections add earlier representations back into the result.",
+              "example": "Positions   1     2     3     4\nTokens     fog   over  the    bay\nUse the representation at 2 to predict 3.",
+              "exercise": {
+                "id": "transformers-keep-the-next-token-hidden",
+                "kind": "pick",
+                "task": "Which positions may the second token attend to?",
+                "solution": "1 and 2",
+                "hint": "Exclude the target itself and anything beyond it.",
+                "feedback": "The representation at position 2 sees fog and over. Full access to the would-be answer could make training loss misleadingly low.",
+                "xp": 10,
+                "options": [
+                  "1 and 2",
+                  "1, 2 and 3",
+                  "Only 1",
+                  "All four"
+                ]
+              },
+              "sources": [
+                {
+                  "url": "https://arxiv.org/abs/1706.03762v7",
+                  "checked": "2026-12-15"
+                }
+              ]
+            },
+            {
+              "id": "transformers-mask-an-attention-row",
+              "title": "Keep a future token out",
+              "body": "Compute one coordinate of the attention output. Each visible position contributes a positive factor, already exponentiated, and a value. Sum the factor times the value for visible positions. Divide by the sum of those same factors.\n\nUse a visible count in Python. A prefix of length 2 contains indices 0 and 1. The slice `values[:2]` ends just before index 2. A future value might be zero and still leak information if its factor enters the denominator.",
+              "example": "Factors [1, 3, 100], values [2, 10, 0]\nVisible count 2\nNumerator = 1 × 2 + 3 × 10 = 32\nDenominator = 1 + 3 = 4\nResult = 8",
+              "exercise": {
+                "id": "transformers-mask-an-attention-row",
+                "kind": "py",
+                "task": "Return the weighted average across the first `visible` positions. Return `None` when there are none. Both lists have the same length, all factors are positive, and visible ranges from zero to that length.",
+                "solution": "def attend(factors, values, visible):\n    total = weight = 0\n    for i in range(visible):\n        total += factors[i] * values[i]\n        weight += factors[i]\n    return total / weight if weight else None",
+                "hint": "Loop over `range(visible)`. Keep separate totals for weighted values and factors. Only divide when the denominator is positive.",
+                "feedback": "Adding a hidden factor to either total allows future information into the prediction. Multiplying every visible factor by the same constant leaves the weighted average unchanged.",
+                "xp": 30,
+                "starter": "def attend(factors, values, visible):\n    total = weight = 0\n    for i in range(visible):\n        pass\n    return None",
+                "tests": "# Add 0.0 so negative zero prints the same as zero.\nfor case in [([1,3,100],[2,10,0],2), ([2,6],[2,10],2),\n             ([3,9],[-2,99],1), ([1,2],[4,-2],2),\n             ([2],[2],0), ([],[],0), ([2,1],[1,2],2),\n             ([2,1,3,100],[2,5,5,99],3)]:\n    answer = attend(*case)\n    print(None if answer is None else 0.0 + round(float(answer), 8))",
+                "expected": "8.0\n8.0\n-2.0\n0.0\nNone\nNone\n1.33333333\n4.0"
+              },
+              "sources": [
+                {
+                  "url": "https://arxiv.org/abs/1706.03762v7",
+                  "checked": "2026-12-15"
+                }
+              ],
+              "primer": "Suppose visible factors are 2 and 5 with values 4 and 6. Keep two running sums. The first pair gives weighted total `2 × 4 = 8` and weight 2. The next changes those to `8 + 5 × 6 = 38` and `2 + 5 = 7`. The final average `38/7` lies between 4 and 6."
+            },
+            {
+              "id": "transformers-budget-attention-memory",
+              "title": "Budget attention memory",
+              "body": "A dense attention head compares each query to every key. A naïve implementation materializes an n by n matrix. Modern kernels can avoid storing that full matrix, although the number of dense pairwise comparisons still grows quadratically.\n\nFor example, 3 positions give 3 rows of 3 scores. Doubling length to 6 gives 36 scores. This count covers one dense score matrix. A cache of keys and values stores vectors per token and has a different memory cost.",
+              "example": "Initial length   128 tokens\nNew length       512 tokens\nAssume a full square matrix.",
+              "exercise": {
+                "id": "transformers-budget-attention-memory",
+                "kind": "answer",
+                "task": "By what factor does the number of entries grow?",
+                "solution": "16",
+                "hint": "Both dimensions grow by the same factor.",
+                "feedback": "The new side is four times longer. The area grows by 4 × 4 = 16. This is a count of conceptual entries, not a device memory benchmark.",
+                "xp": 10
+              },
+              "sources": [
+                {
+                  "url": "https://arxiv.org/abs/1706.03762v7",
+                  "checked": "2026-12-15"
+                }
+              ],
+              "primer": "Use the length ratio instead of multiplying large squares. If length grows from n to 5n, entries grow from `n²` to `(5n)² = 25n²`, so the factor is 25. The length ratio itself is 5. Square that ratio to compare one square matrix with another. This shortcut avoids depending on the original number of tokens."
+            }
+          ]
+        },
+        {
+          "id": "transformers-training-and-sampling",
+          "title": "Training and sampling",
+          "lessons": [
+            {
+              "id": "transformers-generate-one-step-at-a-time",
+              "title": "Generate one step at a time",
+              "body": "A next-token model produces a distribution for each prefix. Greedy decoding chooses the largest probability immediately. Sampling instead draws from the distribution. A sequence probability multiplies conditional probabilities, so the highest-probability first token can lead to a weaker complete sequence.\n\nFor example, if C starts one quarter of sequences and half of those end immediately, then C followed by end has probability 0.25 × 0.5 = 0.125. Compare the two complete paths below in the same way.",
+              "example": "First step   A = .6, B = .4\nSecond step  P(end after A) = .2\n             P(end after B) = .9",
+              "exercise": {
+                "id": "transformers-generate-one-step-at-a-time",
+                "kind": "pick",
+                "task": "Which two-token sequence has the higher probability?",
+                "solution": "B then end",
+                "hint": "Compare .6 × .2 with .4 × .9.",
+                "feedback": "B then end has probability .36 versus .12 for A then end. Greedy decoding would have begun with A.",
+                "xp": 10,
+                "options": [
+                  "A then end",
+                  "They are equal",
+                  "B then end"
+                ]
+              },
+              "sources": [
+                {
+                  "url": "https://developers.google.com/machine-learning/crash-course/llm/transformers",
+                  "checked": "2026-12-15"
+                }
+              ],
+              "primer": "Take 100 days, of which 40 are cloudy. If 70% of the cloudy days also have rain, that means `40 × 0.7 = 28` days have both. The probability of both events is `0.4 × 0.7 = 0.28`. A conditional probability describes the smaller group formed by the first event."
+            },
+            {
+              "id": "transformers-trace-preference-training",
+              "title": "Trace preference training",
+              "body": "One published recipe for instruction following starts from a pretrained model. Demonstrations teach the response format. Human comparisons then train a reward model. A policy optimizer adjusts the assistant toward preferred responses. Other approaches can use preferences without a separate reward model.\n\nPretraining teaches a broad prediction task using a large collection of examples. Fine-tuning updates that model on a more focused set. In this 2022 example the policy is the rule for generating replies. The reward model estimates reviewers’ preferences, which can differ from factual accuracy.",
+              "example": "Study the InstructGPT pipeline from 2022.\nA preference label ranks two candidate answers.",
+              "exercise": {
+                "id": "transformers-trace-preference-training",
+                "kind": "order",
+                "task": "Place the stages of this particular recipe in order.",
+                "solution": "Start with a pretrained model~Fine-tune on demonstrations~Fit a reward model to comparisons~Optimize the policy against that reward",
+                "hint": "Comparisons supply the training signal for the reward model.",
+                "feedback": "The reward model approximates preferences. High reward alone does not establish factual correctness or agreement with every user.",
+                "xp": 10,
+                "options": [
+                  "Optimize the policy against that reward",
+                  "Fit a reward model to comparisons",
+                  "Start with a pretrained model",
+                  "Fine-tune on demonstrations"
+                ]
+              },
+              "sources": [
+                {
+                  "url": "https://arxiv.org/abs/2203.02155",
+                  "checked": "2026-12-15"
+                }
+              ]
+            },
+            {
+              "id": "transformers-compare-generation-mechanisms",
+              "title": "Compare generation mechanisms",
+              "body": "A diffusion model can learn to reverse a gradual corruption process. During training, known noise is added to an example at a sampled time step. In one common formulation, the network predicts that noise. A sampler can start with random noise and progressively recover structure.\n\nImagine saving a clean image, the random disturbance added to it and the step number. The saved disturbance gives a target for the predictor. During sampling the original clean image is unavailable. The sampler uses the predictions to update the grid.",
+              "example": "A sampler starts with a grid of noise.\nEach step estimates how to reduce corruption.",
+              "exercise": {
+                "id": "transformers-compare-generation-mechanisms",
+                "kind": "pick",
+                "task": "What distinguishes this sampler from a left-to-right text decoder?",
+                "solution": "It repeatedly refines a noisy sample",
+                "hint": "Think about which part of the sample changes on each iteration.",
+                "feedback": "Denoising can update many positions at once. The training objective and sampling process differ from autoregressive generation.",
+                "xp": 10,
+                "options": [
+                  "It repeatedly refines a noisy sample",
+                  "It must append one word per step",
+                  "It retrieves a finished image from a table"
+                ]
+              },
+              "sources": [
+                {
+                  "url": "https://arxiv.org/abs/2006.11239v2",
+                  "checked": "2026-12-15"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "library-search",
+      "title": "Build a Local Retriever",
+      "description": "Rank a pocket library, reject unsupported requests and measure retrieval before adding a generator.",
+      "section": "Neural networks and generative models",
+      "project": true,
+      "chapters": [
+        {
+          "id": "library-search-build-an-index",
+          "title": "Build an index",
+          "lessons": [
+            {
+              "id": "library-search-tokenize-library-cards",
+              "title": "Tokenize library cards",
+              "body": "Retrieval-augmented generation supplies selected passages to a generator at inference time. Build the retrieval half locally using distinct words as a baseline. In Python, lower() folds case for this English example, split() breaks on whitespace and set() removes duplicates.\n\nRun the same sequence for a query and a passage. The set remembers which words appeared. It discards order and frequency. This simple rule treats “fog map” and “map fog” as identical for search.",
+              "example": "\"Rain RAIN\".lower().split()  # ['rain', 'rain']\nset([\"rain\", \"rain\"])        # {'rain'}",
+              "exercise": {
+                "id": "library-search-tokenize-library-cards",
+                "kind": "py",
+                "task": "Normalize case before splitting. The checks sort your sets for consistent output. Inputs here contain no punctuation.",
+                "solution": "def words(text):\n    return set(text.lower().split())",
+                "hint": "Call lower() on the string before turning it into a list.",
+                "feedback": "Repeated mentions should not inflate this overlap score. Token rules must be consistent for queries and documents.",
+                "xp": 30,
+                "starter": "def words(text):\n    return set(text.split())",
+                "expected": "['fog', 'map']\n[]\n['tide']\n[]\n['a', 'b']\n['map']",
+                "tests": "print(sorted(words(\"Fog FOG map\")))\nprint(sorted(words(\"\")))\nprint(sorted(words(\"Tide\")))\nprint(sorted(words(\"  \\t\\n\")))\nprint(sorted(words(\"A\\ta\\nB b \")))\nprint(sorted(words(\"map map map\")))"
+              },
+              "sources": [
+                {
+                  "url": "https://arxiv.org/abs/2005.11401v4",
+                  "checked": "2026-12-15"
+                }
+              ]
+            },
+            {
+              "id": "library-search-rank-passages-by-overlap",
+              "title": "Rank passages by overlap",
+              "body": "A simple retrieval score counts the distinct shared terms between query and passage. Python's & computes a set intersection. Use len() to count it. This baseline misses synonyms, so treat a zero score as a signal to check coverage.\n\nCount each shared word once even when a passage repeats it. For an empty set the intersection is empty, so the score is zero.",
+              "example": "Query: {soil, sun, water}\nNote:  {soil, water, pot}\nShared words: soil and water → score 2",
+              "exercise": {
+                "id": "library-search-rank-passages-by-overlap",
+                "kind": "py",
+                "task": "Replace the final line with the size of the intersection.",
+                "solution": "def score(query, passage):\n    q = set(query.lower().split())\n    p = set(passage.lower().split())\n    return len(q & p)",
+                "hint": "The union counts words present on either side. Keep only words present on both sides.",
+                "feedback": "The third check uses different words for related ideas. A semantic retriever may help, but evaluate it on held-out queries.",
+                "xp": 30,
+                "starter": "def score(query, passage):\n    q = set(query.lower().split())\n    p = set(passage.lower().split())\n    return 0",
+                "expected": "2\n1\n0\n0\n0\n2",
+                "tests": "print(score(\"fog map\", \"Fog and map\"))\nprint(score(\"map map\", \"map\"))\nprint(score(\"harbor\", \"port\"))\nprint(score(\"\", \"map\"))\nprint(score(\"fog\", \"\"))\nprint(score(\"A A B C\", \"c B B D\"))"
+              },
+              "sources": [
+                {
+                  "url": "https://arxiv.org/abs/2005.11401v4",
+                  "checked": "2026-12-15"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "library-search-test-the-retriever",
+          "title": "Test the retriever",
+          "lessons": [
+            {
+              "id": "library-search-return-evidence-or-abstain",
+              "title": "Return evidence or abstain",
+              "body": "The app should cite a passage only when there is some evidence. The starter computes scores in document order and finds the best. A list's index method returns the first matching position. Define a fallback for zero scores and empty libraries.\n\nEach score counts distinct query terms that also occur in the document. For the query “red map”, both “Red red” and “map” score one. The first document wins the tie at index 0. Keep this index distinct from a best **score** of zero, which means there is no overlap.",
+              "example": "Scores [1, 3, 3] → index 1 wins the tie.\nScores [0, 0, 0] → no evidence.",
+              "exercise": {
+                "id": "library-search-return-evidence-or-abstain",
+                "kind": "py",
+                "task": "Return the zero-based index of the first highest-scoring document. Return `None` if the library is empty or if no document shares a term with the query.",
+                "solution": "def retrieve(query, docs):\n    q = set(query.lower().split())\n    scores = [len(q & set(d.lower().split())) for d in docs]\n    best = max(scores, default=0)\n    return scores.index(best) if best else None",
+                "hint": "A positive best value selects scores.index(best). Avoid searching the empty list.",
+                "feedback": "Both zero overlap and no documents lead to abstention. An overlap still needs a separate check that the passage supports the proposed answer.",
+                "xp": 30,
+                "starter": "def retrieve(query, docs):\n    q = set(query.lower().split())\n    scores = [len(q & set(d.lower().split())) for d in docs]\n    best = max(scores, default=0)\n    return None",
+                "expected": "1\n0\nNone\nNone\nNone\n0\n1",
+                "tests": "docs = [\"map\", \"fog map\"]\nprint(retrieve(\"fog map\", docs))\nprint(retrieve(\"map\", docs))\nprint(retrieve(\"sun\", docs))\nprint(retrieve(\"map\", []))\nprint(retrieve(\"\", docs))\nprint(retrieve(\"fog\", [\"FOG\"]))\nprint(retrieve(\"fog\", [\"\", \"fog\", \"fog\"]))"
+              },
+              "sources": [
+                {
+                  "url": "https://arxiv.org/abs/2005.11401v4",
+                  "checked": "2026-12-15"
+                }
+              ]
+            },
+            {
+              "id": "library-search-return-two-passages",
+              "title": "Rank a pair of passages",
+              "body": "A single passage can miss part of a question. Keep up to two distinct document indices for the next stage. Reuse the supplied `score(query, passage)`, which counts distinct shared words.\n\nTo break ties consistently, sort pairs of the form `(-points, index)`. Python sorts pairs first by the first value and then by the second. Negating a high score puts it first while the smaller index still wins a tie.",
+              "example": "Query \"fog map\"\nDocuments [\"fog\", \"map\", \"map fog\", \"sun\"]\nScores [1, 1, 2, 0]\nTop two indices [2, 0]",
+              "exercise": {
+                "id": "library-search-return-two-passages",
+                "kind": "py",
+                "task": "Return a list of up to two indices with positive scores. Rank by decreasing score, then increasing index. Return an empty list if nothing matches. Two identical texts at different indices are separate documents.",
+                "solution": "def top_two(query, docs):\n    ranked = []\n    for index, passage in enumerate(docs):\n        points = score(query, passage)\n        if points:\n            ranked.append((-points, index))\n    ranked.sort()\n    return [index for _, index in ranked[:2]]",
+                "hint": "Use `enumerate(docs)` to get index and passage. Add only matches, sort the pairs, and collect indices from the slice `[:2]`.",
+                "feedback": "The result has a fixed upper bound. A smaller result tells the next stage there was less evidence. A duplicate passage can use both slots under this policy.",
+                "xp": 30,
+                "starter": "def top_two(query, docs):\n    ranked = []\n    for index, passage in enumerate(docs):\n        points = score(query, passage)\n        # Add matching documents\n    return []",
+                "tests": "print(top_two(\"fog map\", [\"fog\",\"map\",\"map fog\",\"sun\"]))\nprint(top_two(\"map\", []))\nprint(top_two(\"\", [\"map\"]))\nprint(top_two(\"sun\", [\"map\", \"SUN\"]))\nprint(top_two(\"fog\", [\"fog\", \"fog\", \"FOG\"]))\nprint(top_two(\"fog map sea\", [\"sea\", \"map fog sea\", \"fog sea\"]))\nprint(top_two(\"sky\", [\"sea\"]))",
+                "expected": "[2, 0]\n[]\n[]\n[1]\n[0, 1]\n[1, 2]\n[]",
+                "files": {
+                  "helpers": "def score(query, passage):\n    q = set(query.lower().split())\n    p = set(passage.lower().split())\n    return len(q & p)"
+                }
+              },
+              "sources": [
+                {
+                  "url": "https://arxiv.org/abs/2005.11401v4",
+                  "checked": "2026-12-15"
+                }
+              ],
+              "primer": "Suppose the score and index pairs are `(3, 4)`, `(3, 1)` and `(1, 0)`. Negating scores and sorting gives `[(-3, 1), (-3, 4), (-1, 0)]`. The equal scores leave the smaller index first. To recover an index from a sorted pair, read its second entry. For example, `(-3, 1)[1]` gives 1."
+            },
+            {
+              "id": "library-search-separate-search-from-generation",
+              "title": "Separate search from generation",
+              "body": "Give each held-out question one gold passage. Count hits whenever the gold ID appears among the first two retrieved IDs. This hit rate measures retrieval alone. A downstream model could still invent a claim after seeing the right source.\n\nA reviewer selects a known supporting passage, called the gold passage, for each question. Award at most one hit per question, even if the ID repeats. Divide the number of hits by the number of questions, including any unanswered ones.",
+              "example": "Question   Top two   Gold\nA          4, 8       8\nB          1, 2       3\nC          3, 5       3\nD          9, 4       9",
+              "exercise": {
+                "id": "library-search-separate-search-from-generation",
+                "kind": "answer",
+                "task": "Enter the top-two hit rate as a whole percentage.",
+                "solution": "75",
+                "hint": "Mark a hit for A even though its gold passage is second.",
+                "feedback": "Three of four questions found the gold passage. Inspect B's missing terms before adjusting any generation settings.",
+                "xp": 10
+              },
+              "sources": [
+                {
+                  "url": "https://arxiv.org/abs/2005.11401v4",
+                  "checked": "2026-12-15"
+                }
+              ],
+              "primer": "Read one question row at a time and ask whether its gold ID appears anywhere in that row’s top-two list. Suppose five questions have 2 matches in their top two. The hit count is 2 because each question contributes at most one hit. Divide by all 5 questions, giving `2/5 = 0.4`, and report 40%. A missing or wrong result still belongs in the denominator."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "rl",
+      "title": "Reinforcement Learning",
+      "description": "Model sequential decisions. Calculate returns, compare policies and update a value estimate using experience.",
+      "section": "Learning through action",
+      "project": false,
+      "chapters": [
+        {
+          "id": "rl-actions-and-returns",
+          "title": "Actions and returns",
+          "lessons": [
+            {
+              "id": "rl-define-the-decision-loop",
+              "title": "Define the decision loop",
+              "body": "An agent observes its environment and picks an action according to a policy. The environment produces a reward and a new observation. A greenhouse controller chooses how long to run the heater. That changes both the energy bill and tomorrow's growing conditions.\n\nA policy is a rule for choosing actions from observations. Reward is one number describing an outcome. A learning agent tries to do well across many steps. A small energy saving now could lead to a much larger growth loss tomorrow.",
+              "example": "Observation    temperature, humidity\nAction         minutes of heating\nReward         growth points − energy cost",
+              "exercise": {
+                "id": "rl-define-the-decision-loop",
+                "kind": "pick",
+                "task": "After the controller selects 10 minutes, which quantity is feedback about the result?",
+                "solution": "Growth points minus energy cost",
+                "hint": "The environment supplies a scalar after the action.",
+                "feedback": "Reward is the optimization signal. If the grower forgets to include energy cost, a high reward can coincide with a very expensive harvest.",
+                "xp": 10,
+                "options": [
+                  "The list of possible actions",
+                  "The selected duration",
+                  "Growth points minus energy cost"
+                ]
+              },
+              "sources": [
+                {
+                  "url": "https://spinningup.openai.com/en/latest/spinningup/rl_intro.html",
+                  "checked": "2026-12-15"
+                }
+              ]
+            },
+            {
+              "id": "rl-what-makes-a-state-useful",
+              "title": "What makes a state useful?",
+              "body": "A Markov state contains enough information that earlier history adds no predictive power for the next state and reward given the action. An observation can be incomplete. A heater that stays warm after shutoff creates hidden state if the controller sees only room temperature.\n\nHold the action fixed and compare two rooms with the same sensor reading. If the history of heating helps predict which room will be warmer a minute later, the reading alone leaves out useful information. A second sensor can make that information available at decision time.",
+              "example": "Both rooms read 20°C.\nA has a hot radiator. B has a cold one.\nBoth heaters are switched off.",
+              "exercise": {
+                "id": "rl-what-makes-a-state-useful",
+                "kind": "pick",
+                "task": "Which measurement captures stored heat that can affect the next temperature even after shutoff?",
+                "solution": "Radiator temperature",
+                "hint": "Find a variable with a physical effect on the next temperature.",
+                "feedback": "Radiator temperature captures stored heat. This resolves the stated ambiguity, although other hidden variables may still matter.",
+                "xp": 10,
+                "options": [
+                  "Today's room number",
+                  "Radiator temperature",
+                  "The number of available actions"
+                ]
+              },
+              "sources": [
+                {
+                  "url": "https://spinningup.openai.com/en/latest/spinningup/rl_intro.html",
+                  "checked": "2026-12-15"
+                }
+              ]
+            },
+            {
+              "id": "rl-discount-future-rewards",
+              "title": "Discount future rewards",
+              "body": "Return sums rewards along an episode. A discount factor γ weights each later reward by another factor of γ. The immediate reward has weight one. With γ near one, later outcomes matter more than they do with a small discount.\n\nAn episode is one run of the task. Read γ as “gamma.” A reward two steps in the future gets two factors of gamma. With gamma 0.5 each extra step halves the contribution of a reward of fixed size.",
+              "example": "Rewards in order → 2, 4, 8\nγ = 0.5\nG = 2 + γ × 4 + γ² × 8",
+              "exercise": {
+                "id": "rl-discount-future-rewards",
+                "kind": "answer",
+                "task": "Starting immediately before the first reward, what return G do these three rewards give at γ = 0.5?",
+                "solution": "6",
+                "hint": "The three weights are 1, 0.5 and 0.25.",
+                "feedback": "The three contributions equal 2 each. With no discount the same episode would have returned 14.",
+                "xp": 10
+              },
+              "sources": [
+                {
+                  "url": "https://spinningup.openai.com/en/latest/spinningup/rl_intro.html",
+                  "checked": "2026-12-15"
+                }
+              ],
+              "primer": "The exponent counts how many times gamma is multiplied. If rewards are 1, 2, 3 and γ is .5, the return is `1 + .5 × 2 + .5 × .5 × 3`. Compute `.5 × 2 = 1` and `.5 × .5 × 3 = .75`, then add for 2.75. Writing the repeated multiplication out makes γ² concrete."
+            },
+            {
+              "id": "rl-value-a-stochastic-policy",
+              "title": "Value a stochastic policy",
+              "body": "An action value Q estimates expected return after a particular action, followed by a policy. A state value V averages those Q values using the policy's probabilities. A policy need not always select its best current action.\n\nRead π as “pi,” the policy. A stochastic policy chooses using probabilities. If the two actions were equally likely, V would be their ordinary mean. Here multiply each action value by its own probability, then add.",
+              "example": "Q(heat) = 8, Q(wait) = 4\nπ(heat) = .75, π(wait) = .25",
+              "exercise": {
+                "id": "rl-value-a-stochastic-policy",
+                "kind": "answer",
+                "task": "What state value V does the policy assign when it chooses heat three quarters of the time and waits otherwise?",
+                "solution": "7",
+                "hint": "Weight each return by how often the policy selects it.",
+                "feedback": "The terms are 6 and 1. A greedy policy would choose heat here, changing the average at this decision.",
+                "xp": 10
+              },
+              "sources": [
+                {
+                  "url": "https://spinningup.openai.com/en/latest/spinningup/rl_intro.html",
+                  "checked": "2026-12-15"
+                }
+              ],
+              "primer": "A probability-weighted value multiplies each outcome by how often the policy chooses it, then adds. Suppose one action is worth 10 with probability .6 and another is worth 2 with probability .4. Their contributions are `10 × .6 = 6` and `2 × .4 = .8`, so V is 6.8. The probabilities should sum to 1 before averaging."
+            }
+          ]
+        },
+        {
+          "id": "rl-bootstrapping",
+          "title": "Bootstrapping",
+          "lessons": [
+            {
+              "id": "rl-build-a-q-learning-target",
+              "title": "Build a Q-learning target",
+              "body": "A one-step Q-learning update combines an observed reward with the best estimated next action value. Using an estimate to improve another estimate is called bootstrapping. At a true terminal state, there is no next action to value.\n\nFor instance, if the next values are 2 and 6, use 6 regardless of how frequently the agent has tried that action. The target estimates what the current action could earn if you followed the best estimated option afterward.",
+              "example": "Reward = 1, γ = .5\nNext action values = [2, 8, 4]\nTarget = reward + γ × max(next values)",
+              "exercise": {
+                "id": "rl-build-a-q-learning-target",
+                "kind": "answer",
+                "task": "Compute the target for this nonterminal transition.",
+                "solution": "5",
+                "hint": "Select the largest next value before discounting.",
+                "feedback": "The best estimated continuation contributes 4. The target would fall to 1 if the episode had ended.",
+                "xp": 10
+              },
+              "sources": [
+                {
+                  "url": "https://www.gatsby.ucl.ac.uk/~dayan/papers/cjch.pdf",
+                  "checked": "2026-12-15"
+                }
+              ]
+            },
+            {
+              "id": "rl-move-halfway-toward-evidence",
+              "title": "Move halfway toward evidence",
+              "body": "A learning rate α controls how far an estimate moves toward a one-step target. Start at Q = 2. The immediate reward is 4 and the largest next estimate is 4. With a discount of .5 the learning target is 6. The exercise asks you to stop partway there.\n\nRead α as “alpha.” At zero you keep the old estimate. At one you replace it with the target. Adjust the rate in tenths. Check how much of the gap closes at each setting.",
+              "example": "Target = 4 + .5 × 4 = 6\nNew Q = 2 + α × (6 − 2)",
+              "exercise": {
+                "id": "rl-move-halfway-toward-evidence",
+                "kind": "rate",
+                "task": "Adjust α until the updated estimate equals 4.00.",
+                "solution": "0.5",
+                "hint": "The desired move is 2 and the full gap is 4.",
+                "feedback": "A learning rate of .5 incorporates half of the observed gap. The requested estimate of 4 differs from the learning target of 6.",
+                "xp": 20
+              },
+              "sources": [
+                {
+                  "url": "https://www.gatsby.ucl.ac.uk/~dayan/papers/cjch.pdf",
+                  "checked": "2026-12-15"
+                }
+              ],
+              "primer": "The update first measures the whole gap from old to target, then adds only the fraction α of that gap. Suppose old is 10, target is 6, and α is 0.25. The gap is −4, one quarter is −1, so the new value is 9. To reverse the process, compare the desired movement with the whole gap."
+            },
+            {
+              "id": "rl-handle-the-end-of-an-episode",
+              "title": "Handle the end of an episode",
+              "body": "A terminal transition should not bootstrap. Otherwise arbitrary next-state values can flow into an episode that already ended. A time limit in an ongoing task is different. This function gets a flag specifically for true termination.\n\nBootstrapping means using an estimate of later rewards to build the target for this step. Imagine recording a continuing thermostat task for just one hour. When the recording stops, the building still needs heat. If the next state is available, its estimated value still belongs in the target for that ongoing task.",
+              "example": "Reward 2, next estimate 8\nContinuing: 2 + 0.5 × 8 = 6\nTerminal:   2",
+              "exercise": {
+                "id": "rl-handle-the-end-of-an-episode",
+                "kind": "py",
+                "task": "Return the target for this transition. For a true terminal flag return just the reward. Otherwise add half of `future`, which already contains the largest next action value.",
+                "solution": "def target(reward, future, terminal):\n    if terminal:\n        return reward\n    return reward + 0.5 * future",
+                "hint": "Put the early return before the current return statement.",
+                "feedback": "The terminal test uses a large future value to make an accidental bootstrap visible. The nonterminal checks retain the original formula.",
+                "xp": 30,
+                "starter": "def target(reward, future, terminal):\n    return reward + 0.5 * future",
+                "expected": "2.0\n5.0\n0.0\n0.0\n-7.0\n-1.5\n0.5",
+                "tests": "# Add 0.0 so negative zero prints the same as zero.\nfor case in [(2,100,True), (1,8,False), (-1,2,False),\n             (0,1000000,True), (-7,-5,True), (1,-5,False), (.5,0,False)]:\n    print(0.0 + float(target(*case)))"
+              },
+              "sources": [
+                {
+                  "url": "https://www.gatsby.ucl.ac.uk/~dayan/papers/cjch.pdf",
+                  "checked": "2026-12-15"
+                }
+              ]
+            },
+            {
+              "id": "rl-update-action-values",
+              "title": "Learn from a short log",
+              "body": "A target tells you where to move. A value table stores how far you have moved so far. Each log entry gives the chosen action, reward, best future estimate and a true termination flag. Treat each future estimate as already recorded. The supplied `target` function handles the discount and termination.\n\nUse a dictionary to store the latest value for each action. A new action starts with value zero. On a repeat, start from its most recent value. Process the records in their original order. The learning rate ranges from 0 through 1. For example, a rate of 0.25 closes one quarter of the gap to the goal on each update.",
+              "example": "Rate 0.5, action \"heat\" twice\nFirst target 4 moves Q from 0 to 2.\nSecond target 0 moves Q from 2 to 1.",
+              "exercise": {
+                "id": "rl-update-action-values",
+                "kind": "py",
+                "task": "Return a dictionary of observed actions and their final values. Move each chosen action by `rate * (goal - old)`. Keep unchosen actions unchanged. Include observed actions even at rate 0. Empty input returns an empty dictionary.",
+                "solution": "def learn(log, rate):\n    values = {}\n    for action, reward, future, done in log:\n        goal = target(reward, future, done)\n        old = values.get(action, 0)\n        values[action] = old + rate * (goal - old)\n    return values",
+                "hint": "Read the current estimate with `values.get(action, 0)`. Assign the updated estimate to `values[action]` inside the loop.",
+                "feedback": "A terminal record can still change a stored estimate. Only its future term disappears. Reversing the two heating records changes the final estimate.",
+                "xp": 30,
+                "starter": "def learn(log, rate):\n    values = {}\n    for action, reward, future, done in log:\n        goal = target(reward, future, done)\n        # Update this action\n    return values",
+                "tests": "# Add 0.0 so negative zero prints the same as zero.\na = (\"heat\", 2, 4, False)\nb = (\"heat\", 0, 100, True)\nc = (\"wait\", -1, 8, True)\nfor log, rate in [([a,b],.5),([b,a],.5),([],1),([a,c,b],.5),([a],0),([a,c],1),\n                  ([a,b],.25),([a,c],.125)]:\n    values = learn(log, rate)\n    print(sorted((k, 0.0 + float(v)) for k,v in values.items()))",
+                "expected": "[('heat', 1.0)]\n[('heat', 2.0)]\n[]\n[('heat', 1.0), ('wait', -0.5)]\n[('heat', 0.0)]\n[('heat', 4.0), ('wait', -1.0)]\n[('heat', 0.75)]\n[('heat', 0.5), ('wait', -0.125)]",
+                "files": {
+                  "helpers": "def target(reward, future, terminal):\n    if terminal:\n        return reward\n    return reward + 0.5 * future"
+                }
+              },
+              "sources": [
+                {
+                  "url": "https://www.gatsby.ucl.ac.uk/~dayan/papers/cjch.pdf",
+                  "checked": "2026-12-15"
+                }
+              ],
+              "primer": "A dictionary lookup only reads the current value. It does not store the replacement. Imagine `stock = {\"lamp\": 3}`. Read `old = stock.get(\"lamp\", 0)`, compute `new = old + 2`, which is 5, then write `stock[\"lamp\"] = new`. Missing keys use the default only for that calculation. The same read, calculate, write pattern applies to every repeated action."
+            }
+          ]
+        },
+        {
+          "id": "rl-learning-a-policy",
+          "title": "Learning a policy",
+          "lessons": [
+            {
+              "id": "rl-compute-an-advantage",
+              "title": "Compute an advantage",
+              "body": "Policy gradient methods adjust action probabilities. An advantage estimate tells whether an action did better or worse than the baseline for that state. In an actor–critic system the actor selects actions and the critic estimates value.\n\nImagine an action returns 5. In a difficult state where the policy usually earns 2, that result is 3 above baseline. In an easy state where the policy usually earns 9, it is 4 below. A positive return can still be a disappointing result.",
+              "example": "Estimated action return = 12\nEstimated state value = 15\nAdvantage = return − baseline",
+              "exercise": {
+                "id": "rl-compute-an-advantage",
+                "kind": "pick",
+                "task": "What sign does this action's advantage have?",
+                "solution": "Negative",
+                "hint": "Compare the estimated return of 12 with the state baseline of 15. The sign depends on their difference.",
+                "feedback": "The estimate is −3. A simple policy gradient update would tend to reduce this action's probability at that state.",
+                "xp": 10,
+                "options": [
+                  "Positive",
+                  "Zero",
+                  "Negative"
+                ]
+              },
+              "sources": [
+                {
+                  "url": "https://spinningup.openai.com/en/latest/spinningup/rl_intro3.html",
+                  "checked": "2026-12-15"
+                }
+              ]
+            },
+            {
+              "id": "rl-review-a-learning-pipeline",
+              "title": "Review a learning pipeline",
+              "body": "A deep Q-network approximates action values with a neural network. Consecutive observations often look nearly identical. Experience replay stores transitions and samples across them, reducing the short-term correlations seen by a batch optimizer. A batch can include observations from several runs. Calculate a target for each sampled transition, then compare it with the network’s current prediction.",
+              "example": "Record format → (state, action, reward, next state, terminal)",
+              "exercise": {
+                "id": "rl-review-a-learning-pipeline",
+                "kind": "order",
+                "task": "Order one training iteration that adds the current transition to the buffer before drawing a batch.",
+                "solution": "Collect a transition~Append it to the replay buffer~Sample a batch from the buffer~Compute targets and prediction errors~Update network weights",
+                "hint": "The batch must exist before you can compute its loss.",
+                "feedback": "A sampled batch can mix old and recent experience. Replay does not guarantee independence or that every relevant state was ever visited.",
+                "xp": 10,
+                "options": [
+                  "Compute targets and prediction errors",
+                  "Update network weights",
+                  "Sample a batch from the buffer",
+                  "Collect a transition",
+                  "Append it to the replay buffer"
+                ]
+              },
+              "sources": [
+                {
+                  "url": "https://arxiv.org/abs/1312.5602",
+                  "checked": "2026-12-15"
+                }
+              ],
+              "primer": "A transition is a record of one decision and what happened next. Suppose a robot stores 20 steps moving down one corridor, then 8 steps turning in another. Drawing a few stored records from both runs can put a turn and a straight move into the same training batch. Consecutive steps alone might show only straight moves."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "bandit",
+      "title": "Build a Bandit Learner",
+      "description": "Compare two observation sites. Learn from partial feedback and quantify the price of exploration.",
+      "section": "Learning through action",
+      "project": true,
+      "chapters": [
+        {
+          "id": "bandit-learn-from-partial-feedback",
+          "title": "Learn from partial feedback",
+          "lessons": [
+            {
+              "id": "bandit-estimate-site-quality",
+              "title": "Estimate site quality",
+              "body": "A telescope can observe from one of two sites each night. The nightly reward is 1 for a clear image and 0 otherwise. You only see the reward at the chosen site. In this simplified bandit, today's choice does not change tomorrow's sky.\n\nAdd the clear nights and divide by visits to that site. Three clear images in five visits would give 0.6. A site with fewer visits can appear better simply because its early results were lucky.",
+              "example": "One digit per visit. A clear image earns 1.\nSite A → 1, 0, 1, 1\nSite B → 1, 1\n\nCross-check with a third site.\nSite C → 0, 1, 0 gives (0 + 1 + 0) / 3 = 1/3.",
+              "exercise": {
+                "id": "bandit-estimate-site-quality",
+                "kind": "pick",
+                "task": "Which site has the higher sample mean?",
+                "solution": "B",
+                "hint": "Compare the fraction of successes, even though sample sizes differ.",
+                "feedback": "A averages .75 and B averages 1. Two observations leave substantial uncertainty about B's true clear-sky rate.",
+                "xp": 10,
+                "options": [
+                  "A",
+                  "They tie",
+                  "B"
+                ]
+              },
+              "sources": [
+                {
+                  "url": "https://tor-lattimore.com/downloads/book/book.pdf",
+                  "checked": "2026-12-15"
+                }
+              ]
+            },
+            {
+              "id": "bandit-update-a-running-mean",
+              "title": "Update a running mean",
+              "body": "You can update a site's estimate without storing its history. Given old mean m and count n, add the prediction error divided by the new count. Starting with n = 0 makes the first observation become the estimate.\n\nRecover the old total as n × m. After the next visit, the total becomes n × m + reward and the count becomes n + 1. Dividing gives the same mean as the update below. If the new reward equals the old mean, the prediction error vanishes and the estimate stays put.",
+              "example": "Four visits, three clear nights. Mean = 0.75.\nThe fifth night is cloudy and pays 0.\nThree successes in five visits give 0.60.",
+              "exercise": {
+                "id": "bandit-update-a-running-mean",
+                "kind": "py",
+                "task": "Use m + (reward − m) / (n + 1) to update the estimate. Return the new mean.",
+                "solution": "def update(mean, count, reward):\n    return mean + (reward - mean) / (count + 1)",
+                "hint": "Use the old count plus one in the denominator.",
+                "feedback": "The effect of a single new observation shrinks as the sample grows. This simple mean assumes historical rewards remain relevant.",
+                "xp": 30,
+                "starter": "def update(mean, count, reward):\n    return mean",
+                "expected": "1.0\n0.5\n0.66666667\n0.6\n0.0\n1.0\n0.27272727",
+                "tests": "# Add 0.0 so negative zero prints the same as zero.\nfor case in [(0,0,1), (1,1,0), (.5,2,1), (.75,4,0), (0,3,0), (1,10,1), (.2,10,1)]:\n    print(0.0 + round(float(update(*case)), 8))"
+              },
+              "sources": [
+                {
+                  "url": "https://tor-lattimore.com/downloads/book/book.pdf",
+                  "checked": "2026-12-15"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "bandit-explore-and-evaluate",
+          "title": "Explore and evaluate",
+          "lessons": [
+            {
+              "id": "bandit-implement-exploration",
+              "title": "Implement exploration",
+              "body": "An ε-greedy agent usually selects the higher estimated reward. On an exploration step it selects a uniformly random site, which may also be the current favorite. Pass in the coin draw and random site so the behavior stays reproducible.\n\nRead ε as “epsilon,” the probability of exploring. Draw uniformly from 0 inclusive to 1 exclusive. Independently supply a random site with equal chances for A and B. This exercise uses epsilon 0.2. There is no need to draw more random numbers.",
+              "example": "Draw 0.12 → explore\nDraw 0.20 → exploit\nEquality belongs to the second branch.",
+              "exercise": {
+                "id": "bandit-implement-exploration",
+                "kind": "py",
+                "task": "Explore when draw is strictly below 0.2. Return random_site then. Otherwise choose the higher estimate and break ties in favor of A.",
+                "solution": "def choose(a, b, draw, random_site):\n    if draw < 0.2:\n        return random_site\n    return \"A\" if a >= b else \"B\"",
+                "hint": "Add an early return. A draw of exactly 0.2 should use the estimates.",
+                "feedback": "With two sites and a unique favorite, that favorite is selected 80% + 10% = 90% of the time on average.",
+                "xp": 30,
+                "starter": "def choose(a, b, draw, random_site):\n    return \"A\" if a >= b else \"B\"",
+                "expected": "B\nA\nB\nA\nA\nB\nB",
+                "tests": "print(choose(.8,.2,.1,\"B\"))\nprint(choose(.8,.2,.2,\"B\"))\nprint(choose(.2,.8,.9,\"A\"))\nprint(choose(.4,.4,.8,\"B\"))\nprint(choose(0,1,0,\"A\"))\nprint(choose(.5,.5,.199,\"B\"))\nprint(choose(.3,.8,.2,\"A\"))"
+              },
+              "sources": [
+                {
+                  "url": "https://tor-lattimore.com/downloads/book/book.pdf",
+                  "checked": "2026-12-15"
+                }
+              ]
+            },
+            {
+              "id": "bandit-run-the-telescope",
+              "title": "Run the telescope",
+              "body": "Combine the supplied `choose` and `update` functions. Each simulated night supplies an exploration draw, a random site and one observed reward for the site you select. Keep a separate mean and count for each site. Begin with both means and counts at zero.\n\nFirst select a site. Use its old count to calculate its new mean. Only then increment its count. The other site has no observation that night. Return the letters of the chosen sites in order.",
+              "example": "Night 1 explores B and gets 1. Means A=0, B=1.\nNight 2 exploits B and gets 0. Means A=0, B=0.5.\nNight 3 exploits B. The record is \"BBB\".",
+              "exercise": {
+                "id": "bandit-run-the-telescope",
+                "kind": "py",
+                "task": "Return the string of site choices, one letter per night. Use `choose(a, b, draw, random_site)` and `update(mean, count, reward)`. A reward is 0 or 1. Return the empty string if there are no nights.",
+                "solution": "def observe(nights):\n    means = {\"A\": 0, \"B\": 0}\n    counts = {\"A\": 0, \"B\": 0}\n    history = \"\"\n    for draw, random_site, reward in nights:\n        site = choose(means[\"A\"], means[\"B\"], draw, random_site)\n        means[site] = update(means[site], counts[site], reward)\n        counts[site] += 1\n        history += site\n    return history",
+                "hint": "Create a string with `history = \"\"`. Append each choice with `history += site`. Pass only that site’s old count to the update.",
+                "feedback": "Learning from a zero reward is different from getting no observation. Exploration can change the next greedy decision even when the next draw is far above the exploration cutoff.",
+                "xp": 30,
+                "starter": "def observe(nights):\n    means = {\"A\": 0, \"B\": 0}\n    counts = {\"A\": 0, \"B\": 0}\n    history = \"\"\n    for draw, random_site, reward in nights:\n        # Choose, learn and record\n        pass\n    return history",
+                "tests": "b = (0, \"B\", 1)\na = (.1, \"A\", 1)\ncloud = (.9, \"A\", 0)\nclear = (.2, \"B\", 1)\nfor nights in [[], [clear], [b,cloud,cloud], [b,a,cloud,clear],\n               [cloud,b,cloud,a,clear], [b,b,cloud,a,clear], [a,cloud,b,clear],\n               [b,b,a,cloud], [a,a,cloud,b,clear]]:\n    print(repr(observe(nights)))",
+                "expected": "''\n'A'\n'BBB'\n'BAAB'\n'ABBAA'\n'BBBAA'\n'AABB'\n'BBAA'\n'AAABB'",
+                "files": {
+                  "helpers": "def update(mean, count, reward):\n    return mean + (reward - mean) / (count + 1)\n\ndef choose(a, b, draw, random_site):\n    if draw < 0.2:\n        return random_site\n    return \"A\" if a >= b else \"B\""
+                }
+              },
+              "sources": [
+                {
+                  "url": "https://tor-lattimore.com/downloads/book/book.pdf",
+                  "checked": "2026-12-15"
+                }
+              ],
+              "primer": "For each night, keep the choice, the learning update, and the history write separate. Imagine the choice is A, its old mean is 1, old count is 2, and reward is 0. First update A to 1 + (0 − 1) / 3 = 2/3, then make its count 3, and finally append `A`. Site B remains untouched because no reward was observed there."
+            },
+            {
+              "id": "bandit-measure-regret-in-simulation",
+              "title": "Measure regret in simulation",
+              "body": "For a simulated world with known reward probabilities, expected regret for a fixed action sequence is the sum of gaps from the best site's mean. You usually lack these ground-truth probabilities in a live deployment.\n\nIf a site produces clear images 0.1 less often than the best site, choosing it for five nights gives an expected shortfall of 0.5 images. An expected count can be fractional. A particular run still yields a whole number of images.",
+              "example": "True means → A .8, B .5\nFixed choices → 10 nights at A, 4 at B",
+              "exercise": {
+                "id": "bandit-measure-regret-in-simulation",
+                "kind": "answer",
+                "task": "How many expected clear images are lost versus always choosing A?",
+                "solution": "1.2",
+                "hint": "Each night at B costs .8 − .5 in expected reward.",
+                "feedback": "Four suboptimal choices each cost .3 on average. This calculation uses expected rewards, so the realized shortfall can differ.",
+                "xp": 10
+              },
+              "sources": [
+                {
+                  "url": "https://tor-lattimore.com/downloads/book/book.pdf",
+                  "checked": "2026-12-15"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "frontier",
+      "title": "Agents and Superintelligence",
+      "description": "Distinguish task performance from generality and autonomy. Design an evaluation that can challenge an ambitious claim.",
+      "section": "Frontier systems and evaluation",
+      "project": false,
+      "chapters": [
+        {
+          "id": "frontier-inspect-an-agent",
+          "title": "Inspect an agent",
+          "lessons": [
+            {
+              "id": "frontier-separate-model-and-environment",
+              "title": "Separate model and environment",
+              "body": "An agent can combine a model with a controller, tools and observations. A model's request to retrieve a document is a proposed action. The controller decides whether to run it. The returned document is new evidence that can inform the next decision.\n\nAssume the catalog covers every map in the archive, all dates are known and results are ordered oldest first. A single earliest record can answer that scoped question. With incomplete coverage, qualify the answer or ask for more evidence.",
+              "example": "Goal → identify the archive's oldest map.\nAvailable tool → local catalog lookup.",
+              "exercise": {
+                "id": "frontier-separate-model-and-environment",
+                "kind": "order",
+                "task": "Starting with the model’s proposed lookup, order the steps that produce a verifiable answer about the oldest map.",
+                "solution": "Propose a lookup~Check its arguments~Run the catalog lookup~Read the returned date~Answer with the record ID",
+                "hint": "A request cannot supply its own result.",
+                "feedback": "An observable record ID lets a reader verify the date. A model can still misread the result, so evaluate the completed task.",
+                "xp": 10,
+                "options": [
+                  "Propose a lookup",
+                  "Answer with the record ID",
+                  "Run the catalog lookup",
+                  "Check its arguments",
+                  "Read the returned date"
+                ]
+              },
+              "sources": [
+                {
+                  "url": "https://arxiv.org/abs/2210.03629v3",
+                  "checked": "2026-12-15"
+                }
+              ],
+              "primer": "Suppose a local shelf index lists books from 1980 onward. Its first entry is dated 1982. That record supports “earliest book in this index.” A book from 1975 could still be on the shelf, since the index excludes that period. The coverage of the lookup sets the scope of the answer."
+            },
+            {
+              "id": "frontier-bound-the-loop",
+              "title": "Bound the loop",
+              "body": "Give an agent a stopping rule, a budget and an explicit outcome for insufficient evidence. For a local library agent, a repeated empty lookup with identical arguments supplies no new evidence if the index is unchanged.\n\nA call spends one unit even if it returns no record. With budget left, different search terms might help. Once the budget is spent, record which evidence is missing and stop.",
+              "example": "Budget → 3 calls\nCalls → 3 identical empty results\nIndex → static snapshot",
+              "exercise": {
+                "id": "frontier-bound-the-loop",
+                "kind": "pick",
+                "task": "The third search returned no match and used the last call. Which response follows the agent’s stopping rule?",
+                "solution": "Stop and report insufficient evidence",
+                "hint": "An empty result only describes this search of this snapshot.",
+                "feedback": "A bounded loop limits waste. The agent can tell the reader what it checked without claiming exhaustive knowledge.",
+                "xp": 10,
+                "options": [
+                  "Infer that the map never existed",
+                  "Stop and report insufficient evidence",
+                  "Repeat the same call indefinitely"
+                ]
+              },
+              "sources": [
+                {
+                  "url": "https://arxiv.org/abs/2210.03629v3",
+                  "checked": "2026-12-15"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "frontier-measure-capability",
+          "title": "Measure capability",
+          "lessons": [
+            {
+              "id": "frontier-separate-depth-breadth-and-autonomy",
+              "title": "Separate depth, breadth and autonomy",
+              "body": "A proposed framework for artificial general intelligence distinguishes the level of performance from the breadth of tasks. Autonomy describes how independently a system operates. A narrow tool may vastly outperform people in one task with a human directing every step.\n\nFor a claim about superintelligence across many domains, specify the range of tasks, the human reference group, the scoring rule and how much help was allowed. Record each separately. The proposed framework is a vocabulary for comparing evidence.",
+              "example": "A solver beats expert players on one board game.\nA human starts every match. No other tasks were evaluated.",
+              "exercise": {
+                "id": "frontier-separate-depth-breadth-and-autonomy",
+                "kind": "pick",
+                "task": "Given the human-started matches and the range of tasks evaluated, which claim about the solver can the team defend?",
+                "solution": "Strong evidence on this game only",
+                "hint": "Separate the tested domain from claims about other domains.",
+                "feedback": "Superintelligence across domains would require much broader evidence. A proposed taxonomy is a way to frame questions, not a universally accepted certification.",
+                "xp": 10,
+                "options": [
+                  "Strong evidence on this game only",
+                  "The solver can independently plan real projects",
+                  "General superintelligence has been demonstrated"
+                ]
+              },
+              "sources": [
+                {
+                  "url": "https://arxiv.org/abs/2311.02462v5",
+                  "checked": "2026-12-15"
+                }
+              ]
+            },
+            {
+              "id": "frontier-read-a-time-horizon",
+              "title": "Read a time horizon",
+              "body": "A task-completion horizon uses the time human experts take as a measure of task difficulty. At the 50% horizon, a fitted model predicts successful completion on half of comparable tasks. The measured horizon depends on the benchmark, agent setup and fitting procedure.\n\nRead the duration as the typical effort for a human expert. It says nothing directly about how long an agent ran. This curve is fictional and its entries describe groups of tasks. One successful run cannot establish the horizon.",
+              "example": "Illustrative fitted curve\nHuman duration     1 h    3 h    8 h\nAgent success      80%    50%    20%",
+              "exercise": {
+                "id": "frontier-read-a-time-horizon",
+                "kind": "answer",
+                "task": "On the fitted curve, what duration of human expert work corresponds to a 50% predicted agent success rate? Enter hours.",
+                "solution": "3",
+                "hint": "Read the duration column corresponding to half success.",
+                "feedback": "Three hours describes human effort on tasks of this difficulty. It does not specify the agent's runtime or how long it can operate unattended.",
+                "xp": 10
+              },
+              "sources": [
+                {
+                  "url": "https://arxiv.org/abs/2503.14499v4",
+                  "checked": "2026-12-15"
+                }
+              ],
+              "primer": "In a table pairing durations with success rates, read down one column at a time. The upper entry names the human duration and the lower entry gives the predicted success for that duration. If columns were `2 h` over `70%` and `6 h` over `50%`, the 50% point would be 6 h."
+            },
+            {
+              "id": "frontier-ask-what-a-score-hides",
+              "title": "Ask what a score hides",
+              "body": "An overall accuracy is weighted by the number of examples in each group. If common tasks dominate, an improvement on them may mask worse performance elsewhere. Report results by group and predefine how groups are weighted.\n\nA pooled score gives every task one vote. A group average gives each group one vote. Convert the fraction solved in each group into a percentage before averaging the two percentages.",
+              "example": "Group       Solved    Total\nCommon        90       90\nUnusual        2       10\nOverall       92      100",
+              "exercise": {
+                "id": "frontier-ask-what-a-score-hides",
+                "kind": "answer",
+                "task": "What percentage results when the two groups receive equal weight? Enter the number alone.",
+                "solution": "60",
+                "hint": "Average the two percentages rather than pooling the successes.",
+                "feedback": "Common accuracy is 100% and unusual accuracy is 20%. Their mean is 60%. Both summaries can be accurate while answering different questions.",
+                "xp": 10
+              },
+              "sources": [
+                {
+                  "url": "https://arxiv.org/abs/2211.09110v2",
+                  "checked": "2026-12-15"
+                }
+              ],
+              "primer": "Equal group weight means first turn each group into its own rate, then average those rates. Suppose one group solves 4 of 5 and another solves 1 of 4. Their rates are 80% and 25%, so the group average is (80 + 25) / 2 = 52.5%. The pooled rate would combine all successes and trials before dividing."
+            },
+            {
+              "id": "frontier-compare-groups",
+              "title": "Compare two accuracy summaries",
+              "body": "Suppose a report shows accuracy by task family. A pooled score adds successes and divides by total attempts. A macro average takes the mean of the family fractions. The gap tells you how much the report depends on the mix of tasks.\n\nIn this audit, a group with no trials has no measured rate. Flag the whole comparison as incomplete. Counting that group as either perfect or failed would insert an invented observation.",
+              "example": "Families (3 of 3) and (0 of 1)\nPooled = 3 / 4 = 0.75\nMacro = (1 + 0) / 2 = 0.5",
+              "exercise": {
+                "id": "frontier-compare-groups",
+                "kind": "py",
+                "task": "Return a pair of fractions `(pooled, macro)` for a list of `(solved, total)` counts. Return `None` for an empty list or any zero total. Counts are whole numbers with 0 ≤ solved ≤ total.",
+                "solution": "def compare(groups):\n    if not groups:\n        return None\n    solved = trials = rates = 0\n    for wins, count in groups:\n        if not count:\n            return None\n        solved += wins\n        trials += count\n        rates += wins / count\n    return solved / trials, rates / len(groups)",
+                "hint": "Track total successes, total trials and the sum of per-group fractions separately. Check each denominator before dividing.",
+                "feedback": "Pooling is sensitive to family sizes. The macro average gives a single rare case as much influence as a large family when that case is the only example in its group.",
+                "xp": 30,
+                "starter": "def compare(groups):\n    if not groups:\n        return None\n    solved = trials = rates = 0\n    for wins, count in groups:\n        # Check coverage, then add this family\n        pass\n    return None",
+                "tests": "# Add 0.0 so negative zero prints the same as zero.\nfor groups in [[(90,90),(2,10)], [], [(4,5),(0,0)], [(0,10)], [(1,1)],\n               [(2,3),(0,1),(3,6)], [(0,0),(1,2)]]:\n    pair = compare(groups)\n    print(None if pair is None else tuple(0.0 + round(float(x),8) for x in pair))",
+                "expected": "(0.92, 0.6)\nNone\nNone\n(0.0, 0.0)\n(1.0, 1.0)\n(0.5, 0.38888889)\nNone"
+              },
+              "sources": [
+                {
+                  "url": "https://arxiv.org/abs/2211.09110v2",
+                  "checked": "2026-12-15"
+                }
+              ],
+              "primer": "For pooled accuracy, add every success to one total and every trial to another. For the macro average, divide within each family first. For families `(2, 2)` and `(1, 4)`, pooling gives `3/6 = 0.5`. The family rates are 1 and 0.25, so their average is `(1 + 0.25)/2 = 0.625`."
+            }
+          ]
+        },
+        {
+          "id": "frontier-evidence-and-limits",
+          "title": "Evidence and limits",
+          "lessons": [
+            {
+              "id": "frontier-check-provenance",
+              "title": "Check provenance",
+              "body": "A fluent explanation can invent a citation. A reviewer should compare each material claim with the linked evidence, confirm its date and check which population or version it covers. An evaluation records what was tested under a particular setup.\n\nA change of release or audience breaks the link between the reported result and a broader claim. Ask for the original scoring rubric and reproduce the comparison before citing the number.",
+              "example": "Fictional claim → v3 solves 95% of legal research requests.\nFictional source → v2 solved 19 of 20 arithmetic prompts.",
+              "exercise": {
+                "id": "frontier-check-provenance",
+                "kind": "pick",
+                "task": "Which review action would resolve the gap between the reported score and the new claim?",
+                "solution": "Reject the inference and request a matched evaluation",
+                "hint": "Compare both the model version and task domain.",
+                "feedback": "The cited score concerns a different model and a different task. Matching percentages cannot bridge that gap.",
+                "xp": 10,
+                "options": [
+                  "Accept it because the number is identical",
+                  "Average the version numbers",
+                  "Reject the inference and request a matched evaluation"
+                ]
+              },
+              "sources": [
+                {
+                  "url": "https://www.nist.gov/publications/artificial-intelligence-risk-management-framework-generative-artificial-intelligence",
+                  "checked": "2026-12-15"
+                }
+              ]
+            },
+            {
+              "id": "frontier-review-the-strongest-claim",
+              "title": "Review the strongest claim",
+              "body": "An evaluation is informative only within the conditions it probes. A test can miss uncommon failures or capabilities that need a different prompting strategy. Keep the system version, task sample, tools and stopping rule together when reporting results.\n\nFor example, a suite written entirely in English cannot measure reliability on French questions. Even perfect performance on the sampled tasks leaves unmeasured populations and rare events open.",
+              "example": "200 bounded tasks, one agent configuration\nNo failures observed in the selected suite",
+              "exercise": {
+                "id": "frontier-review-the-strongest-claim",
+                "kind": "pick",
+                "task": "Which finding can the team report from the 200 tested tasks without making assumptions about future requests?",
+                "solution": "Zero observed failures under those conditions",
+                "hint": "Distinguish observed frequency from a universal guarantee.",
+                "feedback": "Broader claims need different tasks, replications and scrutiny of the evaluation itself. A finite sample cannot rule out every rare failure.",
+                "xp": 10,
+                "options": [
+                  "Guaranteed success on all future tasks",
+                  "Zero observed failures under those conditions",
+                  "The agent has no undiscovered capabilities"
+                ]
+              },
+              "sources": [
+                {
+                  "url": "https://arxiv.org/abs/2305.15324v2",
+                  "checked": "2026-12-15"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "model-audit",
+      "title": "Audit a Model Release",
+      "description": "Build a paired evaluation report from synthetic trial logs. Decide whether a candidate meets an explicit release rule.",
+      "section": "Frontier systems and evaluation",
+      "project": true,
+      "chapters": [
+        {
+          "id": "model-audit-compare-matched-trials",
+          "title": "Compare matched trials",
+          "lessons": [
+            {
+              "id": "model-audit-freeze-the-experiment",
+              "title": "Freeze the experiment",
+              "body": "Your archive has two retrieval assistants. A fair comparison holds the task list, scoring rubric, tool budget and document snapshot fixed. Record every condition that differs so you can distinguish a change in model quality from a change in setup.\n\nIf one independent attempt succeeds half the time, then two attempts both fail only one quarter of the time. Accepting either success would raise the reported rate to 75% even with the same system.",
+              "example": "Version A → one attempt per task\nVersion B → best of five attempts per task",
+              "exercise": {
+                "id": "model-audit-freeze-the-experiment",
+                "kind": "pick",
+                "task": "What should change before attributing the gap to the model alone?",
+                "solution": "Equalize the attempt budgets",
+                "hint": "Extra attempts can improve a score even with an unchanged model.",
+                "feedback": "If the goal is to compare complete products instead, different budgets may be legitimate. Report their costs alongside quality.",
+                "xp": 10,
+                "options": [
+                  "Give B an easier task set",
+                  "Delete all unsuccessful attempts",
+                  "Equalize the attempt budgets"
+                ]
+              },
+              "sources": [
+                {
+                  "url": "https://arxiv.org/abs/2211.09110v2",
+                  "checked": "2026-12-15"
+                }
+              ]
+            },
+            {
+              "id": "model-audit-count-wins-and-losses",
+              "title": "Count wins and losses",
+              "body": "Paired results show what changed on the same tasks. A win means only the candidate solved the task. A regression means only the baseline solved it. Ties count toward neither. Each pair is (baseline, candidate), with 1 for success.\n\nUse a stable task identifier to align the two reports before making pairs. These supplied pairs are already aligned. For no matched tasks both counters start and finish at zero.",
+              "example": "Old [0, 1, 1], new [1, 1, 0]\nOne win, one tie, one loss.",
+              "exercise": {
+                "id": "model-audit-count-wins-and-losses",
+                "kind": "py",
+                "task": "Add the missing regression counter. Keep ties out of both totals.",
+                "solution": "def changes(pairs):\n    wins = losses = 0\n    for old, new in pairs:\n        if new > old:\n            wins += 1\n        elif new < old:\n            losses += 1\n    return wins, losses",
+                "hint": "Use elif new < old inside the loop.",
+                "feedback": "The first batch shows net improvement but still contains a regression. Inspecting the affected examples can reveal an important failure mode.",
+                "xp": 30,
+                "starter": "def changes(pairs):\n    wins = losses = 0\n    for old, new in pairs:\n        if new > old:\n            wins += 1\n    return wins, losses",
+                "expected": "(2, 1)\n(0, 0)\n(0, 2)\n(0, 0)\n(2, 0)\n(0, 1)",
+                "tests": "print(changes([(0,1),(1,0),(0,1),(1,1)]))\nprint(changes([(0,0),(1,1)]))\nprint(changes([(1,0),(1,0)]))\nprint(changes([]))\nprint(changes([(0,1),(0,1)]))\nprint(changes([(1,1),(0,0),(1,0)]))"
+              },
+              "sources": [
+                {
+                  "url": "https://arxiv.org/abs/2211.09110v2",
+                  "checked": "2026-12-15"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "model-audit-release-decision",
+          "title": "Release decision",
+          "lessons": [
+            {
+              "id": "model-audit-show-sampling-uncertainty",
+              "title": "Show sampling uncertainty",
+              "body": "For independent binary trials with similar success probabilities, a rough standard error of a sample proportion is √(p × (1 − p) / n). It describes sampling variation under that model. Correlated questions or systematic scoring errors need additional analysis.\n\nHere p is one observed success fraction and n is the number of trials. Take the square root last. Near 0 or 1 this approximation can be misleading. The formula describes one rate. A paired change also depends on which tasks switched outcomes.",
+              "example": "Observed success p = .5\nTrials n = 100\nApproximate standard error = √(.25 / 100)",
+              "exercise": {
+                "id": "model-audit-show-sampling-uncertainty",
+                "kind": "answer",
+                "task": "Enter the standard error as a decimal.",
+                "solution": "0.05",
+                "hint": "Find the number whose square is .0025.",
+                "feedback": "The standard error is five percentage points. Quadrupling the number of independent trials would roughly halve it. A paired difference needs its own uncertainty calculation.",
+                "xp": 10
+              },
+              "sources": [
+                {
+                  "url": "https://arxiv.org/abs/2211.09110v2",
+                  "checked": "2026-12-15"
+                }
+              ],
+              "primer": "A square root asks which nonnegative number multiplied by itself gives the inside value. Calculate inside the radical first. For example, with p = 0.4 and n = 25, the inside is 0.4 × 0.6 / 25 = 0.0096. Then √(0.0096) is about 0.098 because 0.098 × 0.098 is close to 0.0096."
+            },
+            {
+              "id": "model-audit-enforce-the-release-rule",
+              "title": "Enforce the release rule",
+              "body": "The team counts each task once. A higher score is one win, a lower score is one regression and a tie counts for neither. A large improvement cannot cancel two small losses. The third field marks priority tasks. Any loss on those vetoes the release, even if wins outnumber regressions. Keep this policy independent of any one model’s results.",
+              "example": "10 → 20, 7 → 6, 4 → 3   One win and two regressions. Reject.\n2 → 3, 5 → 6, 9 → 1     Two wins beat one regression. Check priority before accepting.",
+              "exercise": {
+                "id": "model-audit-enforce-the-release-rule",
+                "kind": "py",
+                "task": "Return `True` only when wins exceed regressions and no priority task regressed. Scores are integers. Each entry is `(baseline, candidate, priority)`. Reject empty input. A priority failure shared by both builds is a tie.",
+                "solution": "def qualifies(rows):\n    gain = 0\n    for old, new, priority in rows:\n        if new < old:\n            if priority:\n                return False\n            gain -= 1\n        elif new > old:\n            gain += 1\n    return gain > 0",
+                "hint": "Use a running count. Increment for improvement, decrement for regression, and stop on a priority loss.",
+                "feedback": "The first two batches have the same win count. Only the second passes. The last two distinguish counting tasks from summing score changes.",
+                "xp": 30,
+                "starter": "def qualifies(rows):\n    gain = 0\n    for old, new, priority in rows:\n        gain += new - old\n    return gain > 0",
+                "expected": "False\nTrue\nFalse\nFalse\nFalse\nFalse\nFalse\nTrue\nFalse\nTrue",
+                "tests": "wins = [(0,1,False),(0,1,True)]\nprint(qualifies(wins + [(1,0,True)]))\nprint(qualifies(wins + [(1,0,False)]))\nprint(qualifies([(1,1,True)]))\nprint(qualifies([]))\nprint(qualifies([(1,0,True)] + wins))\nprint(qualifies([(1,0,False)]))\nprint(qualifies([(0,1,True),(1,0,False)]))\nprint(qualifies([(0,0,True)] + wins))\nprint(qualifies([(2,9,False),(3,2,False),(7,6,False)]))\nprint(qualifies([(5,6,False),(1,2,True),(8,0,False)]))"
+              },
+              "sources": [
+                {
+                  "url": "https://arxiv.org/abs/2211.09110v2",
+                  "checked": "2026-12-15"
+                }
+              ],
+              "primer": "A flag can remember whether an event ever occurred in a series. Suppose a bus arrived late on Monday, then on time on Tuesday and Wednesday. For the question “Was it late at least once?” the flag starts false, becomes true on Monday and stays true. Replacing its value every day would answer only for Wednesday."
+            },
+            {
+              "id": "model-audit-write-the-decision-record",
+              "title": "Write the decision record",
+              "body": "Close the audit with a decision that others can reproduce. Include the exact model builds, scoring rule, data snapshot, budget, observed regressions and unresolved uncertainty. Name the next experiment that could change the decision.\n\nA preregistered rule is written down before reviewing the results. Preserve the original decision record even if the team later revises the rule. A new rule should be checked on fresh tasks.",
+              "example": "Trial 17 • identical tasks and budgets\n4 wins, 1 regression on a priority task\nRelease only if wins exceed regressions\nand no priority task regressed.",
+              "exercise": {
+                "id": "model-audit-write-the-decision-record",
+                "kind": "pick",
+                "task": "In trial 17, wins outnumber regressions but one priority task regressed. Which decision follows the rule recorded before testing?",
+                "solution": "Hold the release and reproduce the priority failure",
+                "hint": "Both requirements must hold at once.",
+                "feedback": "The candidate fails one explicit criterion. Preserve this trial, examine the failed example, then retest a revision on fresh held-out work.",
+                "xp": 10,
+                "options": [
+                  "Ship because the net score rose by three",
+                  "Hold the release and reproduce the priority failure",
+                  "Change the gate after seeing the results"
+                ]
+              },
+              "sources": [
+                {
+                  "url": "https://arxiv.org/abs/2211.09110v2",
+                  "checked": "2026-12-15"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

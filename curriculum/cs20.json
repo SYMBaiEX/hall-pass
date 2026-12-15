@@ -1,0 +1,261 @@
+{
+  "courses": [
+    {
+      "id": "cs20-seminar",
+      "section": "Neural networks lab",
+      "title": "Backpropagation From First Principles",
+      "description": "Build a neural network with two layers in pure Python, check its gradients and measure how well it predicts a new target.",
+      "project": false,
+      "chapters": [
+        {
+          "id": "cs20-graphs-and-forward-passes",
+          "title": "Computational Graphs and Forward Passes",
+          "lessons": [
+            {
+              "id": "cs20-computational-graph-chain-rule",
+              "title": "Computational Graphs and the Chain Rule",
+              "body": "Imagine changing one input by a tiny amount. The derivative dw/dx tells you the local slope of the output w as that input x changes. A slope of −3 near a point means an increase of 0.001 in x changes w by about −0.003 there.\n\nA computational graph names each intermediate value. In the chain x → u → v → w, compute the values from left to right. Each edge has a local slope. Adding a constant leaves slope 1, multiplying by a constant gives that constant as the slope, and squaring a value t gives slope 2t. Use each slope at the value you just computed.\n\nBackpropagation visits the graph in reverse. Multiply the local slopes along the path to find the effect of x on w. This is the chain rule.\n\n$$\\frac{dw}{dx}=\\frac{dw}{dv}\\frac{dv}{du}\\frac{du}{dx}$$\n\nWhen the same input feeds two branches, add their contributions. If u = x² and w = u + 3x, then dw/dx = 2x + 3. The extra 3 comes from the direct path to w.",
+              "example": "Worked graph calculation\nx = 0.5\nu = x^2 = 0.25\nv = 3u + 1 = 1.75\nw = (v - 2)^2 = 0.0625\ndw/dv = 2(v - 2) = -0.5\ndv/du = 3\ndu/dx = 2x = 1.0\nproduct = -0.5 * 3 * 1.0 = -1.5",
+              "exercise": {
+                "id": "cs20-chain-rule-derivative",
+                "kind": "answer",
+                "task": "For u=x^2, v=3u+1, and w=(v-2)^2, compute dw/dx at x=1.5. Give the unitless value rounded to one decimal place.",
+                "hint": "Evaluate v first, then multiply the three local derivatives rather than expanding the whole polynomial.",
+                "feedback": "At x = 1.5, u = 2.25 and v = 7.75. The local slopes in reverse order are 11.5, 3 and 3. Their product is 103.5.",
+                "solution": "103.5",
+                "xp": 20
+              },
+              "sources": [
+                {
+                  "url": "https://cs231n.github.io/optimization-2/",
+                  "revision": "Stanford CS231n · The chain rule and backward flow",
+                  "checked": "2026-12-15"
+                }
+              ]
+            },
+            {
+              "id": "cs20-two-layer-forward-pass",
+              "title": "A Forward Pass Through Two Layers",
+              "body": "The logistic classifier used a weighted sum plus a bias. Here several hidden units each compute their own sum. This operation is called an affine transformation. With n inputs and m hidden units, W1 has n rows of m weights. Input i contributes x[i] × W1[i][j] to hidden unit j. Sum those contributions and add b1[j] once. Save the resulting list as z1.\n\n$$z_1=xW_1+b_1$$\n\nApply a rectified linear unit (ReLU) to each entry. It keeps positive values and replaces everything else with zero. This bend at zero lets the network respond differently on either side. Without a bend, composing two affine layers would give another affine transformation.\n\n$$h_j=\\max(0,z_{1j})$$\n\nFeed those m activations to the second layer. For k outputs, W2 has m rows and k columns and b2 has k entries. Keep every final value, even a negative one. This regression model predicts numbers on an unrestricted scale. Saving z1 and h alongside the prediction lets you check every intermediate value before working backward.\n\n$$\\hat y=hW_2+b_2$$",
+              "example": "x = [2, 1]\nW1 = [[1, -1], [0.5, 1]], b1 = [0.25, 0.5]\nz1[0] = 2 × 1 + 1 × 0.5 + 0.25 = 2.75\nz1[1] = 2 × (−1) + 1 × 1 + 0.5 = −0.5\nh = [2.75, 0]\nW2 = [[2], [-1]], b2 = [0.75]\nout = [2.75 × 2 + 0 × (−1) + 0.75] = [6.25]",
+              "exercise": {
+                "id": "cs20-forward-pass-py",
+                "kind": "py",
+                "task": "Implement forward_pass(x, W1, b1, W2, b2) for one input vector. Compute the affine hidden values, their ReLU activations and the linear outputs. Return a dictionary with three list values keyed by 'z1', 'h' and 'out'. Inputs have compatible, nonempty shapes. Preserve the arguments and support any positive number of inputs, hidden units and outputs.",
+                "hint": "Use three nested loop stages. First accumulate each z1 entry, then gate it, then accumulate each output entry.",
+                "feedback": "Correct solutions preserve exact list shapes and leave negative hidden preactivations at zero in h. The output must remain linear.",
+                "solution": "def forward_pass(x, W1, b1, W2, b2):\n    z1 = []\n    for j in range(len(b1)):\n        total = b1[j]\n        for i in range(len(x)):\n            total += x[i] * W1[i][j]\n        z1.append(total)\n    h = []\n    for value in z1:\n        if value > 0:\n            h.append(value)\n        else:\n            h.append(0.0)\n    out = []\n    for k in range(len(b2)):\n        total = b2[k]\n        for j in range(len(h)):\n            total += h[j] * W2[j][k]\n        out.append(total)\n    return {'z1': z1, 'h': h, 'out': out}",
+                "starter": "def forward_pass(x, W1, b1, W2, b2):\n    return {'z1': [0.0], 'h': [0.0], 'out': [0.0]}",
+                "tests": "r1 = forward_pass([1.0, 2.0], [[0.5, -1.0], [1.5, 2.0]], [0.25, -0.5], [[2.0], [-0.5]], [0.75])\nprint(r1['z1'] == [3.75, 2.5])\nprint(r1['h'] == [3.75, 2.5])\nprint(r1['out'] == [7.0])\nr2 = forward_pass([1.0, -2.0], [[0.5, -1.0], [1.5, 2.0]], [0.25, -0.5], [[2.0], [-0.5]], [0.75])\nprint(r2['h'] == [0.0, 0.0])\nprint(r2['out'] == [0.75])\nr3 = forward_pass([2.0], [[1.0, -2.0]], [0.5, 1.0], [[1.0, 2.0], [3.0, -1.0]], [0.5, -0.5])\nprint(r3['z1'] == [2.5, -3.0])\nprint(r3['out'] == [3.0, 4.5])\nv = [1.0, -2.0, 0.5]\na, b = [0.5], [-2.0, 0.5]\nw = [[1.0], [0.5], [2.0]]\nu = [[-2.0, 1.0]]\nresult = forward_pass(v, w, a, u, b)\nprint(result == {'z1': [1.5], 'h': [1.5], 'out': [-5.0, 2.0]})\nprint(v == [1.0, -2.0, 0.5] and a == [0.5] and b == [-2.0, 0.5])\nprint(w == [[1.0], [0.5], [2.0]] and u == [[-2.0, 1.0]])\nprint(forward_pass([2], [[-1]], [2], [[3]], [-1]) == {'z1':[0], 'h':[0], 'out':[-1]})",
+                "expected": "True\nTrue\nTrue\nTrue\nTrue\nTrue\nTrue\nTrue\nTrue\nTrue\nTrue",
+                "xp": 45
+              },
+              "sources": [
+                {
+                  "url": "https://cs231n.github.io/neural-networks-1/",
+                  "revision": "Stanford CS231n · Network layers and activations",
+                  "checked": "2026-12-15"
+                }
+              ],
+              "primer": "Read `W1[i][j]` as the weight connecting input i to hidden unit j. With one input x = [3], weights `[[2, 4]]`, and bias `[1, −1]`, hidden preactivations are 3 × 2 + 1 = 7 and 3 × 4 − 1 = 11. Apply ReLU to each before the next layer. For output k, multiply each hidden activation h[j] by `W2[j][k]`, add those products, then add `b2[k]`."
+            }
+          ]
+        },
+        {
+          "id": "cs20-training-and-failure",
+          "title": "Training, Checking, and Failure",
+          "lessons": [
+            {
+              "id": "cs20-manual-backpropagation",
+              "title": "Manual Backpropagation Through Two Layers",
+              "body": "Keep one output and one scalar target y. Start by repeating the forward pass in this editor. Write pred for the single number in out. Squared loss measures the prediction error in either direction. Its slope with respect to pred, called delta here, carries the sign of the error.\n\n$$L=(\\hat y-y)^2$$\n\n$$\\delta=\\frac{dL}{d\\hat y}=2(\\hat y-y)$$\n\nA gradient contains one slope per parameter. Apply the chain rule one coordinate at a time. For example, a small increase in an output weight first changes the prediction in proportion to its hidden input, then changes loss in proportion to delta. Multiply those two slopes. To find a particular slope, hold all other parameters fixed. The output uses h[j] × W2[j][0], so dW2[j][0] is h[j] × delta. Adding the output bias has slope 1, so db2[0] is delta even when every hidden unit is inactive.\n\nGoing back one more step, the slope with respect to h[j] is W2[j][0] × delta. ReLU passes this value through when z1[j] is positive and blocks it when negative. At exactly zero the slopes from the two sides differ. We choose zero there. Call this gated signal dz[j].\n\nThe hidden bias adds directly, so db1[j] = dz[j]. Each incoming weight multiplies one input, so dW1[i][j] = x[i] × dz[j]. Each gradient keeps the shape of its parameter. Use the original weights throughout this calculation.",
+              "example": "x = [0.5, -2], y = 2\nW1 = [[0, 0], [1, -1]], b1 = [0, 0]\nW2 = [[1.5], [1.5]], b2 = [0]\nz1 = [-2, 2], h = [0, 2], pred = 3\nloss = (3 − 2)² = 1, delta = 2\ndW2 = [[0], [4]], db2 = [2]\nSignals before the ReLU gate = [3, 3]\ndb1 = dz = [0, 3]\ndW1 = [[0, 1.5], [0, -6]]",
+              "exercise": {
+                "id": "cs20-manual-backprop-py",
+                "kind": "py",
+                "task": "Implement backward_pass(x, y, W1, b1, W2, b2) for one input vector and a scalar target. W1 has one row per input, b1 one entry per hidden unit, W2 one row per hidden unit with one entry each, and b2 one entry. Return a dictionary keyed by 'loss' (a number), 'dW1', 'db1', 'dW2' and 'db2' (lists shaped like their parameters). Use squared loss and zero slope for ReLU at zero.",
+                "hint": "Recompute z1 and h first. Start with delta equal to twice the prediction error, then move through W2, through the ReLU gate, and finally into W1.",
+                "feedback": "A correct implementation blocks inactive hidden units but still computes db2. Shape mismatches usually mean a row and column were transposed.",
+                "solution": "def backward_pass(x, y, W1, b1, W2, b2):\n    z1 = []\n    for j in range(len(b1)):\n        total = b1[j]\n        for i in range(len(x)):\n            total += x[i] * W1[i][j]\n        z1.append(total)\n    h = [v if v > 0 else 0.0 for v in z1]\n    pred = b2[0]\n    for j in range(len(h)):\n        pred += h[j] * W2[j][0]\n    loss = (pred - y) ** 2\n    delta = 2 * (pred - y)\n    dW2 = [[h[j] * delta] for j in range(len(h))]\n    db2 = [delta]\n    dz1 = []\n    for j in range(len(h)):\n        hidden_signal = delta * W2[j][0]\n        dz1.append(hidden_signal if z1[j] > 0 else 0.0)\n    dW1 = []\n    for i in range(len(x)):\n        row = []\n        for j in range(len(dz1)):\n            row.append(x[i] * dz1[j])\n        dW1.append(row)\n    db1 = list(dz1)\n    return {'loss': loss, 'dW1': dW1, 'db1': db1, 'dW2': dW2, 'db2': db2}",
+                "starter": "def backward_pass(x, y, W1, b1, W2, b2):\n    return {'loss': 0.0, 'dW1': [], 'db1': [], 'dW2': [], 'db2': []}",
+                "tests": "g = backward_pass([1.0, -1.0], 1.0, [[0.5, 1.0], [1.0, -0.5]], [0.25, -0.25], [[1.5], [2.0]], [0.5])\nprint(g['loss'] == 4.0)\nprint(g['dW2'] == [[0.0], [5.0]])\nprint(g['db2'] == [4.0])\nprint(g['dW1'] == [[0.0, 8.0], [0.0, -8.0]])\nprint(g['db1'] == [0.0, 8.0])\nb = backward_pass([2.0], 0.0, [[-0.5]], [1.0], [[4.0]], [1.0])\nprint(b['dW1'] == [[0.0]] and b['db2'] == [2.0])\na = backward_pass([3.0], 0.0, [[0.5]], [0.5], [[-1.0]], [1.0])\nprint(a['dW1'] == [[6.0]] and a['dW2'] == [[-4.0]])\ng = backward_pass([1, 2], 2, [[-1], [-2]], [0], [[3]], [-1])\nprint(g == {'loss':9, 'dW1':[[0],[0]], 'db1':[0], 'dW2':[[0]], 'db2':[-6]})\ng = backward_pass([1, 2], 3, [[1, 3, -1], [2, -1, 0]], [-1, 2, 1], [[1], [-2], [2]], [1])\nprint(g['loss'] == 16 and g['db2'] == [-8])\nprint(g['dW2'] == [[-32], [-24], [0]] and g['db1'] == [-8, 16, 0])\nprint(g['dW1'] == [[-8, 16, 0], [-16, 32, 0]])",
+                "expected": "True\nTrue\nTrue\nTrue\nTrue\nTrue\nTrue\nTrue\nTrue\nTrue\nTrue",
+                "xp": 50
+              },
+              "sources": [
+                {
+                  "url": "https://cs231n.github.io/optimization-2/",
+                  "revision": "Stanford CS231n · The chain rule and backward flow",
+                  "checked": "2026-12-15"
+                }
+              ],
+              "primer": "Build gradients as mirror images of the parameter arrays. If `dz` is `[2, −1]` and x is `[3, 4]`, then `dW1[0][0] = 3 × 2 = 6` and `dW1[1][1] = 4 × −1 = −4`. The first index chooses the input row, the second chooses the hidden unit. Compute every entry from the original forward values."
+            },
+            {
+              "id": "cs20-gradient-checking",
+              "title": "Gradient Checking With Finite Differences",
+              "body": "You can check a gradient by slightly changing a weight and measuring what happens to the loss. Collect all nine parameters in a list called theta. To test coordinate i, copy the list twice. Add a small positive step eps to entry i in one copy and subtract it in the other. The two losses are separated by two steps. Here eᵢ means a vector that selects just that coordinate.\n\n$$g_i=\\frac{L(\\theta+\\epsilon e_i)-L(\\theta-\\epsilon e_i)}{2\\epsilon}$$\n\nThe centered slope cancels some approximation error on a smooth curve. An extremely small step can lose accuracy when subtracting nearly equal numbers. A large one can cross a bend in ReLU. Start with eps = 0.00001 and compare each slope against its backpropagation result at the original weights. Here we measure the largest absolute gap because all the examples use small values on similar scales.\n\nAt the bend itself the left and right slopes can differ. For ReLU alone at zero the centered slope is (eps − 0) / (2 × eps) = 0.5, while our backward rule gives zero. A mismatch there calls for checking the preactivations and repeating the test away from the bend.",
+              "example": "Check L(t) = t² at t = 2 with eps = 0.00001\nL(2 + eps) = 4.0000400001\nL(2 − eps) = 3.9999600001\nGap = 0.0000800000\nCentered slope = 0.00008 / 0.00002 = 4\nAnalytic slope = 2 × 2 = 4\nFloating point arithmetic can leave a tiny gap.",
+              "exercise": {
+                "id": "cs20-gradient-check-py",
+                "kind": "py",
+                "task": "Implement gradient_check(x, y, theta, eps, tol) for two inputs, two ReLU units and one linear output with squared loss. The two rows of W1 are theta[0:2] and theta[2:4]. Next come b1 at [4:6], the two output weights at [6:8] and the output bias at [8]. Return (max_error, numeric, analytic). Both lists have nine slopes in that same order. Use central differences of size eps and zero ReLU slope at zero for the analytic calculation. Return the largest absolute gap unchanged. Keep tol in the signature for callers. Only the caller compares max_error < tol. Do not clamp, round or replace the error with a Boolean. Leave theta unchanged.",
+                "hint": "Write small helpers for forward value, loss, and analytic gradient. Copy theta before perturbing one coordinate, and restore no shared mutable state.",
+                "feedback": "Check each coordinate even when the maximum error is small. At a bend the two perturbations can activate different branches. An observed discrepancy there can be genuine.",
+                "solution": "def gradient_check(x, y, theta, eps, tol):\n    def forward_value(values):\n        z1 = []\n        for j in range(2):\n            z1.append(values[4 + j] + x[0] * values[j] + x[1] * values[2 + j])\n        h = [v if v > 0 else 0.0 for v in z1]\n        pred = values[8] + h[0] * values[6] + h[1] * values[7]\n        return z1, h, pred\n\n    def loss_value(values):\n        return (forward_value(values)[2] - y) ** 2\n\n    z1, h, pred = forward_value(theta)\n    delta = 2 * (pred - y)\n    dz = []\n    for j in range(2):\n        signal = delta * theta[6 + j]\n        dz.append(signal if z1[j] > 0 else 0.0)\n    analytic = [\n        x[0] * dz[0], x[0] * dz[1],\n        x[1] * dz[0], x[1] * dz[1],\n        dz[0], dz[1],\n        h[0] * delta, h[1] * delta,\n        delta\n    ]\n    numeric = []\n    for i in range(len(theta)):\n        plus = list(theta)\n        minus = list(theta)\n        plus[i] += eps\n        minus[i] -= eps\n        slope = (loss_value(plus) - loss_value(minus)) / (2 * eps)\n        numeric.append(slope)\n    max_error = 0.0\n    for i in range(len(theta)):\n        max_error = max(max_error, abs(numeric[i] - analytic[i]))\n    return max_error, numeric, analytic",
+                "starter": "def gradient_check(x, y, theta, eps, tol):\n    return 999.0, [0.0], [0.0]",
+                "tests": "theta = [0.5, 1.0, 1.0, -0.5, 0.25, -0.25, 1.5, 2.0, 0.5]\ne1, n1, a1 = gradient_check([1.0, -1.0], 1.0, theta, 0.00001, 0.000001)\nprint(len(n1) == 9)\nprint(len(a1) == 9)\nprint(a1 == [0.0, 8.0, 0.0, -8.0, 0.0, 8.0, 0.0, 5.0, 4.0])\nprint(e1 < 0.000001)\ne2, n2, a2 = gradient_check([1.0, -0.75], 1.0, theta, 0.00001, 0.000001)\nprint(e2 > 0.000001)\ne3, n3, a3 = gradient_check([-0.5, 1.0], 0.5, theta, 0.00001, 0.000001)\nprint(e3 < 0.000001)\nprint(len(n3) == 9)\ndef close(a,b):\n    return len(a)==len(b) and all(abs(i-j) < 1e-7 for i,j in zip(a,b))\nprint(close(n1,a1))\nprint(close(a2,[0,7,0,-5.25,0,7,0,3.9375,3.5]))\nprint(close(n2,[2.62501125,7,-1.968756328125,-5.25,2.62501125,7,0,3.9375,3.5]))\nprint(abs(e2 - 2.62501125) < 1e-7)\ne4, n4, a4 = gradient_check([2.0,0.0],1.0,theta,0.0001,0.01)\nprint(close(n4,[29.25,39,0,0,14.625,19.5,12.1875,17.0625,9.75]) and close(a4,n4))\nprint(theta == [0.5, 1.0, 1.0, -0.5, 0.25, -0.25, 1.5, 2.0, 0.5])\n# A loose tolerance changes the caller's verdict, never the slopes.\nloose, numeric, analytic = gradient_check([1.0, -0.75], 1.0, theta, 0.00001, 3.0)\nprint(abs(loose - e2) < 1e-7 and loose < 3.0 and close(numeric,n2) and close(analytic,a2))",
+                "expected": "True\nTrue\nTrue\nTrue\nTrue\nTrue\nTrue\nTrue\nTrue\nTrue\nTrue\nTrue\nTrue\nTrue",
+                "xp": 55
+              },
+              "sources": [
+                {
+                  "url": "https://cs231n.github.io/neural-networks-3/",
+                  "revision": "Stanford CS231n · Checking gradients and tracking training",
+                  "checked": "2026-12-15"
+                }
+              ],
+              "primer": "Imagine storing two weights and a bias as `[3, 7, 2]`. The slice `[0:2]` includes indices 0 and 1, while index 2 holds the bias. Perturbing index 1 by 0.01 gives copies `[3, 7.01, 2]` and `[3, 6.99, 2]`. Compare their numerical slope with the analytic slope for the second weight."
+            },
+            {
+              "id": "cs20-deterministic-training-generalization",
+              "title": "When Better Training Makes a New Prediction Worse",
+              "body": "Imagine fitting the pair (1, 2). After training, a network that predicts 2 there has zero training loss. Yet a constant predictor of 2 and a rule that doubles its input would both fit perfectly. They disagree at 1.25. One training point cannot identify which rule will work elsewhere.\n\nA trace records what happened over successive updates. For this retrospective study, fix the data order, initial parameters, update count, learning rate and rounding rule. Save the starting state, then save the new parameters and loss after each step. Copy the parameters at each step so later updates cannot overwrite earlier evidence.\n\nAfter training, replay each saved state on an input that was excluded from the updates. Compare its squared error with training error at the same step. A falling training loss alongside rising error on the shifted input shows that the improvement failed to transfer to that particular example.\n\nThe example uses one hidden ReLU, a linear output, both weights initially 1 and both biases 0. Each update subtracts 0.05 times the corresponding squared loss gradient, rounding the updated parameters and stored losses to ten decimals. At step one, both weights are 1.1 and both biases are 0.1.",
+              "example": "Fit (1, 2). Replay on (1.25, 1.45).\nStep    Train loss     Shifted loss\n0       1.0000000000   0.0400000000\n1       0.3364000000   0.0742562500\n2       0.0836592223   0.3612684113\n3       0.0162828682   0.6147807390\n\nAt step 1 the shifted prediction is\n1.1 × (1.1 × 1.25 + 0.1) + 0.1 = 1.7225.\nIts error squared is (1.7225 − 1.45)² = 0.07425625.",
+              "exercise": {
+                "id": "cs20-diagnostic-protocol-order",
+                "kind": "order",
+                "task": "Order the steps in this retrospective study. The shifted example becomes available only after training has finished.",
+                "hint": "Reproducibility must come before measurements, and optimization evidence must exist before transfer can be compared with it.",
+                "feedback": "The correct sequence controls the experiment, observes training, measures new inputs, and only then interprets generalization.",
+                "options": [
+                  "Replay saved states on the shifted example",
+                  "Fix the data order, initial weights and training settings",
+                  "Compare the two losses at matching steps",
+                  "Save the starting state and record losses and weights during training"
+                ],
+                "solution": "Fix the data order, initial weights and training settings~Save the starting state and record losses and weights during training~Replay saved states on the shifted example~Compare the two losses at matching steps",
+                "xp": 25
+              },
+              "sources": [
+                {
+                  "url": "https://cs231n.github.io/neural-networks-3/",
+                  "revision": "Stanford CS231n · Checking gradients and tracking training",
+                  "checked": "2026-12-15"
+                }
+              ],
+              "primer": "If you store a list in a trace and later change that same list, the trace can appear to change retroactively. Suppose `p = [2, 1]` and `saved = p.copy()`. After `p[0] = 5`, the independent copy still holds `[2, 1]`. For a flat list of numbers this preserves the earlier state for comparison."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "cs20-project",
+      "section": "Neural networks lab",
+      "title": "Learning Rate Investigation and Reproduction Report",
+      "description": "Run an independent deterministic learning rate study in pure Python and defend its reproduction with numerical evidence.",
+      "project": true,
+      "chapters": [
+        {
+          "id": "cs20-independent-learning-rate-study",
+          "title": "Independent Learning Rate Study",
+          "lessons": [
+            {
+              "id": "cs20-learning-rate-investigation",
+              "title": "Build the Deterministic Learning Rate Investigation",
+              "body": "How far should one update move? Shrink the previous network to one input, one hidden ReLU and one output. For a single number x, call the hidden sum z, the hidden activation h and the prediction pred. The four entries in p are w1, b1, w2 and b2.\n\n$$\\hat y=w_2\\max(0,w_1x+b_1)+b_2$$\n\nFor each example, delta = 2 × (pred − y). The output weight gets delta × h and its bias gets delta. To work back to the input, let dz = delta × w2 when z is positive and zero otherwise. The input weight gets dz × x and its bias gets dz. Compare these four derivatives with central differences before you train. Even a correct implementation can show a gap at z = 0.\n\nThe dataset loss is the sum of squared errors divided by the sample count. Its gradient is the average of the individual gradients. In a full batch update, first compute all contributions using the same current parameters. For each key subtract lr × summed gradient / sample count. Then round that new value to ten decimal places with Python's round. Compute the next loss using these stored parameters. Keep intermediate derivatives and the finite difference check unrounded.\n\nThe first set of rate comparisons fits only (1, 2). Restart from both weights equal to 1 and both biases equal to 0 each time. A step can pass the minimum and make things worse. If every input gives a negative z, only the output bias moves in this model. A test with mixed signs can catch a missing gate.",
+              "example": "Fit (1, 2) with rate 0.05.\nInitially z = 1, h = 1, pred = 1, loss = 1.\ndelta = −2 and dz = −2.\nIn order w1, b1, w2, b2, gradients are (−2, −2, −2, −2).\nUpdated values are (1.1, 0.1, 1.1, 0.1).\npred = 1.1 × (1.1 + 0.1) + 0.1 = 1.42.\ntrace = [1.0, 0.3364]\n\nFor a batch containing (1, 2) and (−1, 1),\nthe second row initially contributes (0, 0, 0, −2).\nThe mean gradient is (−1, −1, −1, −2).",
+              "exercise": {
+                "id": "cs20-learning-rate-study-py",
+                "kind": "py",
+                "task": "Implement all six functions in the starter. Preserve arguments throughout. Assume equal nonempty sample lists, positive eps and nonnegative step counts.\n\nforward_scalar returns (pred, z, h). loss_dataset returns mean squared error. analytic_gradients returns the four single-example derivatives in a dictionary with the same keys as p. check_gradient returns the largest absolute difference from the four central differences using eps.\n\ntrain returns {'params': final_copy, 'trace': losses}. Start with an unchanged copy of initial. Include its loss and the loss after every simultaneous full batch update. Round each updated parameter and each stored loss to ten decimal places.\n\ncompare_learning_rates returns a list of (rate, final training loss) tuples in input order, including duplicates. Restart each run with w1 = w2 = 1 and b1 = b2 = 0. Use TRAIN_X and TRAIN_Y unchanged.",
+                "hint": "Write forward_scalar and analytic_gradients first because every later function depends on them. Never mutate the dictionary passed as initial.",
+                "feedback": "Correct work reproduces the exact one step losses, leaves steps zero unchanged, learns only b2 when ReLU is inactive, and passes a finite difference check away from the kink.",
+                "solution": "TRAIN_X = [1.0]\nTRAIN_Y = [2.0]\n\ndef forward_scalar(x, p):\n    z = p['w1'] * x + p['b1']\n    h = z if z > 0 else 0.0\n    pred = p['w2'] * h + p['b2']\n    return pred, z, h\n\ndef loss_dataset(xs, ys, p):\n    total = 0.0\n    for i in range(len(xs)):\n        pred, z, h = forward_scalar(xs[i], p)\n        total += (pred - ys[i]) ** 2\n    return total / len(xs)\n\ndef analytic_gradients(x, y, p):\n    pred, z, h = forward_scalar(x, p)\n    delta = 2 * (pred - y)\n    dz = delta * p['w2'] if z > 0 else 0.0\n    return {'w1': dz * x, 'b1': dz, 'w2': delta * h, 'b2': delta}\n\ndef train(initial, xs, ys, lr, steps):\n    params = dict(initial)\n    trace = [round(loss_dataset(xs, ys, params), 10)]\n    keys = ['w1', 'b1', 'w2', 'b2']\n    for step in range(steps):\n        sums = {'w1': 0.0, 'b1': 0.0, 'w2': 0.0, 'b2': 0.0}\n        for i in range(len(xs)):\n            grad = analytic_gradients(xs[i], ys[i], params)\n            for key in keys:\n                sums[key] += grad[key]\n        for key in keys:\n            params[key] -= lr * sums[key] / len(xs)\n            params[key] = round(params[key], 10)\n        trace.append(round(loss_dataset(xs, ys, params), 10))\n    return {'params': params, 'trace': trace}\n\ndef compare_learning_rates(lrs, steps):\n    results = []\n    for lr in lrs:\n        initial = {'w1': 1.0, 'b1': 0.0, 'w2': 1.0, 'b2': 0.0}\n        run = train(initial, TRAIN_X, TRAIN_Y, lr, steps)\n        results.append((lr, run['trace'][-1]))\n    return results\n\ndef check_gradient(x, y, p, eps):\n    keys = ['w1', 'b1', 'w2', 'b2']\n    analytic = analytic_gradients(x, y, p)\n    worst = 0.0\n    for key in keys:\n        plus = dict(p)\n        minus = dict(p)\n        plus[key] += eps\n        minus[key] -= eps\n        numeric = (loss_dataset([x], [y], plus) - loss_dataset([x], [y], minus)) / (2 * eps)\n        worst = max(worst, abs(numeric - analytic[key]))\n    return worst",
+                "starter": "TRAIN_X = [1.0]\nTRAIN_Y = [2.0]\n\ndef forward_scalar(x, p):\n    return 0.0, 0.0, 0.0\n\ndef loss_dataset(xs, ys, p):\n    return 0.0\n\ndef analytic_gradients(x, y, p):\n    return {'w1': 0.0, 'b1': 0.0, 'w2': 0.0, 'b2': 0.0}\n\ndef train(initial, xs, ys, lr, steps):\n    return {'params': dict(initial), 'trace': [0.0]}\n\ndef compare_learning_rates(lrs, steps):\n    return [(lr, 0.0) for lr in lrs]\n\ndef check_gradient(x, y, p, eps):\n    return 999.0",
+                "tests": "p0 = {'w1': 1.0, 'b1': 0.0, 'w2': 1.0, 'b2': 0.0}\nr = train(p0, [1.0], [2.0], 0.1, 1)\nprint(r['trace'] == [1.0, 0.0144])\nprint(round(r['params']['w1'], 6) == 1.2)\nprint(round(r['params']['b2'], 6) == 0.2)\nz = train(p0, [1.0], [2.0], 0.1, 0)\nprint(z['trace'] == [1.0])\nprint(z['params'] == p0)\nn = train(p0, [-1.0], [1.0], 0.1, 1)\nprint(n['trace'] == [1.0, 0.64])\nprint(compare_learning_rates([0.05, 0.1, 0.2, 0.3], 1) == [(0.05, 0.3364), (0.1, 0.0144), (0.2, 0.8464), (0.3, 4.4944)])\nprint(check_gradient(1.0, 2.0, p0, 0.00001) < 0.000001)\nprint(p0 == {'w1':1.0, 'b1':0.0, 'w2':1.0, 'b2':0.0} and z['params'] is not p0)\np = {'w1':-0.5, 'b1':0.75, 'w2':1.25, 'b2':0.125}\nsaved = dict(p)\nprint(forward_scalar(2, p) == (0.125, -0.25, 0))\nprint(analytic_gradients(1, 2, p) == {'w1':-3.90625, 'b1':-3.90625, 'w2':-0.78125, 'b2':-3.125})\nprint(analytic_gradients(1.5, 1, p) == {'w1':0, 'b1':0, 'w2':0, 'b2':-1.75})\nprint(loss_dataset([1,2,-2],[2,1,3],p) == 1.2265625)\nmany = train(p, [1,2,-2], [2,1,3], 0.07, 3)\nprint(many['trace'] == [1.2265625,0.6887724283,0.3656414465,0.0980269791])\nprint(many['params'] == {'w1':-0.3317237701,'b1':1.0680769211,'w2':1.3997914169,'b2':0.4435432969})\nprint(compare_learning_rates([0.025,0.075,0.025],3) == [(0.025,0.2169763987),(0.075,0.0000356683),(0.025,0.2169763987)])\nprint(compare_learning_rates([],2) == [])\nprint(abs(check_gradient(0.0,1.0,p0,0.00001) - 0.999995) < 1e-7)\nprint(p == saved)",
+                "expected": "True\nTrue\nTrue\nTrue\nTrue\nTrue\nTrue\nTrue\nTrue\nTrue\nTrue\nTrue\nTrue\nTrue\nTrue\nTrue\nTrue\nTrue\nTrue",
+                "xp": 70
+              },
+              "sources": [
+                {
+                  "url": "https://cs231n.github.io/neural-networks-3/",
+                  "revision": "Stanford CS231n · Checking gradients and tracking training",
+                  "checked": "2026-12-15"
+                }
+              ],
+              "primer": "A central difference estimates how one parameter changes the loss. Change only that parameter up by `eps` and down by `eps`, keeping the others fixed, then divide the loss difference by `2 × eps`. If `(p − 3)²` at `p = 1` uses `eps = 0.1`, the values are `3.61` and `4.41`, giving `(3.61 − 4.41) ÷ 0.2 = −4`. Restore the original before testing the next parameter."
+            }
+          ]
+        },
+        {
+          "id": "cs20-reproduction-report-chapter",
+          "title": "Reproduction Report",
+          "lessons": [
+            {
+              "id": "cs20-transfer-probe",
+              "title": "Measure Transfer at a New Input",
+              "body": "Your first rate study optimized one point. Start a fresh experiment with a different training pair, (0.75, 1.25). Reserve (1.25, 1.45) for evaluation only. Predict which of the rates 0.04, 0.08, 0.16 and 0.32 will have the smallest training loss after one step and which will have the smallest shifted loss. Record your expectation before you run the comparison.\n\nThe read-only network file supplies a working version of the previous trainer. Its functions are already available. Call train with explicit data lists for the new experiment. The last trace entry measures training fit. Pass the returned parameters to loss_dataset with the shifted pair to get a second measurement of the same model. Calling train a second time on that pair would change what you are testing.\n\nRun the checks and record the first four results for your report. Then choose one additional positive rate under 0.32. Temporarily print the result of calling probe with that rate alone and three steps. Read the extra row in Actual, record it and remove the print before submitting. Only the graded rows should remain. This extra run changes two settings, so compare it to the initial state and avoid attributing its effect to the rate alone.",
+              "example": "Zero steps, either rate\nInitial prediction on x = 0.75 is 0.75.\nTraining loss = (0.75 − 1.25)² = 0.25.\nInitial prediction on x = 1.25 is 1.25.\nShifted loss = (1.25 − 1.45)² = 0.04.\nprobe([0.12, 0.02], 0) returns\n[(0.12, 0.25, 0.04), (0.02, 0.25, 0.04)]",
+              "sources": [
+                {
+                  "url": "https://scikit-learn.org/stable/common_pitfalls.html",
+                  "revision": "scikit-learn 1.10.0 · data leakage",
+                  "checked": "2026-12-15"
+                }
+              ],
+              "exercise": {
+                "id": "cs20-ex-transfer-probe",
+                "kind": "py",
+                "xp": 40,
+                "task": "Implement probe(rates, steps). For each rate start with w1 = w2 = 1 and b1 = b2 = 0. Train on (0.75, 1.25) for exactly steps updates, then evaluate those weights on (1.25, 1.45). Return a list of (rate, final training loss, shifted loss) tuples in input order. Preserve duplicates, support zero steps and an empty list, and round both losses to ten decimals. Record a separate three-step trial for the report.",
+                "hint": "Pass [0.75] and [1.25] as the two training lists. The shifted evaluation uses [1.25] and [1.45]. Read the final training loss with trace[-1].",
+                "feedback": "Each row measures one set of weights twice. Looking at the shifted losses to choose a rate makes this a validation comparison. You would need further untouched observations to estimate performance after that choice.",
+                "files": {
+                  "network": "TRAIN_X = [1.0]\nTRAIN_Y = [2.0]\n\ndef forward_scalar(x, p):\n    z = p['w1'] * x + p['b1']\n    h = z if z > 0 else 0.0\n    pred = p['w2'] * h + p['b2']\n    return pred, z, h\n\ndef loss_dataset(xs, ys, p):\n    total = 0.0\n    for i in range(len(xs)):\n        pred, z, h = forward_scalar(xs[i], p)\n        total += (pred - ys[i]) ** 2\n    return total / len(xs)\n\ndef analytic_gradients(x, y, p):\n    pred, z, h = forward_scalar(x, p)\n    delta = 2 * (pred - y)\n    dz = delta * p['w2'] if z > 0 else 0.0\n    return {'w1': dz * x, 'b1': dz, 'w2': delta * h, 'b2': delta}\n\ndef train(initial, xs, ys, lr, steps):\n    params = dict(initial)\n    trace = [round(loss_dataset(xs, ys, params), 10)]\n    keys = ['w1', 'b1', 'w2', 'b2']\n    for step in range(steps):\n        sums = {'w1': 0.0, 'b1': 0.0, 'w2': 0.0, 'b2': 0.0}\n        for i in range(len(xs)):\n            grad = analytic_gradients(xs[i], ys[i], params)\n            for key in keys:\n                sums[key] += grad[key]\n        for key in keys:\n            params[key] -= lr * sums[key] / len(xs)\n            params[key] = round(params[key], 10)\n        trace.append(round(loss_dataset(xs, ys, params), 10))\n    return {'params': params, 'trace': trace}\n\ndef compare_learning_rates(lrs, steps):\n    results = []\n    for lr in lrs:\n        initial = {'w1': 1.0, 'b1': 0.0, 'w2': 1.0, 'b2': 0.0}\n        run = train(initial, TRAIN_X, TRAIN_Y, lr, steps)\n        results.append((lr, run['trace'][-1]))\n    return results\n\ndef check_gradient(x, y, p, eps):\n    keys = ['w1', 'b1', 'w2', 'b2']\n    analytic = analytic_gradients(x, y, p)\n    worst = 0.0\n    for key in keys:\n        plus = dict(p)\n        minus = dict(p)\n        plus[key] += eps\n        minus[key] -= eps\n        numeric = (loss_dataset([x], [y], plus) - loss_dataset([x], [y], minus)) / (2 * eps)\n        worst = max(worst, abs(numeric - analytic[key]))\n    return worst"
+                },
+                "starter": "def probe(rates, steps):\n    return []",
+                "solution": "def probe(rates, steps):\n    rows = []\n    for rate in rates:\n        initial = {'w1':1.0, 'b1':0.0, 'w2':1.0, 'b2':0.0}\n        result = train(initial, [0.75], [1.25], rate, steps)\n        shifted = loss_dataset([1.25], [1.45], result['params'])\n        rows.append((rate, result['trace'][-1], round(shifted, 10)))\n    return rows",
+                "tests": "for row in probe([0.04, 0.08, 0.16, 0.32], 1):\n    print(row)\nprint(probe([0.12, 0.02], 0) == [(0.12,0.25,0.04),(0.02,0.25,0.04)])\nrates = [0.08,0.04,0.08]\nprint(probe(rates,3) == [(0.08,0.0016810622,0.1381726934),(0.04,0.0385444536,0.0316567113),(0.08,0.0016810622,0.1381726934)])\nprint(rates == [0.08,0.04,0.08])\nprint(probe([], 5) == [])",
+                "expected": "(0.04, 0.1392222656, 0.0018211556)\n(0.08, 0.05880625, 0.01423249)\n(0.16, 0.0009, 0.20903184)\n(0.32, 0.3844, 1.41324544)\nTrue\nTrue\nTrue\nTrue"
+              },
+              "primer": "`xs` and `ys` are parallel lists. The first x pairs only with the first y. If `xs = [2, 4]` and `ys = [5, 9]`, the rows are `(2, 5)` and `(4, 9)`. A one-row experiment therefore uses one number in each list. Passing a list of pairs is a different data shape."
+            },
+            {
+              "id": "cs20-learning-rate-reproduction-report",
+              "title": "Revise and Defend the Reproduction Report",
+              "body": "A reviewer wants to reproduce your result and decide how much to trust it. Start by reconstructing one update from the previous lab. For the training pair (0.75, 1.25) the initial error is −0.5, so delta is −1. Both weights initially equal 1, so the gradients in order w1, b1, w2, b2 are (−0.75, −1, −0.75, −1). You can verify one row by hand before quoting the rest.\n\nState the expectation you recorded, then report all four rows from the comparison. Identify the lowest loss in each column and compare both winners with the starting state. A claim about a winner needs the data, number of updates and metric. Distinguish the fixed one-step comparison from your additional three-step run.\n\nOnce the shifted result influences your decision, it serves as validation evidence. A stronger study would choose settings on validation data, freeze them and evaluate once on an untouched test set. Carry that distinction into the graduation project, where the recommendation also has to fit a daily staffing limit.",
+              "example": "Hand check for rate 0.08 after one step\nw1 = w2 = 1 + 0.08 × 0.75 = 1.06\nb1 = b2 = 0.08\nShifted prediction = 1.06 × (1.06 × 1.25 + 0.08) + 0.08\n                   = 1.5693\nShifted loss = (1.5693 − 1.45)² = 0.01423249\nThis improved on the starting 0.04.\nThe other three rows decide whether it won.",
+              "exercise": {
+                "id": "cs20-reproduction-report-portfolio",
+                "kind": "portfolio",
+                "task": "Write a reproduction report in at least four paragraphs and 160 words. Give your original prediction, exact settings, training and shifted losses for rates 0.04, 0.08, 0.16 and 0.32 after one update, and both losses for your additional rate after three updates. Defend or revise your prediction with the observed ranking. Name a limit and design a follow-up evaluation. If you saw the results first, disclose it. Self-assess each criterion before submitting.",
+                "hint": "Each measured row is ordered as rate, training loss, shifted loss. Check the two columns separately. If your notes are incomplete, return to the transfer lab and rerun the comparison.",
+                "feedback": "Strong reports separate reproducibility details from interpretation. The central surprise is that rate 0.16 fits training best while rate 0.04 transfers best in this one step probe.",
+                "options": [
+                  "I state my prediction or prior knowledge, the model, both pairs, initial parameters, update and rounding rules.",
+                  "I report both losses for all four one-step rates and for my additional rate after three steps.",
+                  "I compare each winner with its starting loss and explain how the evidence affects my prediction.",
+                  "I explain one limit and propose an experiment with separate validation and test observations."
+                ],
+                "solution": "I expected the rate that fit the training point best to give the lowest shifted loss too. I trained one ReLU unit with a linear output on (0.75, 1.25) and reserved (1.25, 1.45) for comparison. Each run started with both weights equal to 1 and both biases zero. I subtracted the rate times the squared error gradient from all four parameters simultaneously. I rounded updated parameters and recorded losses to ten decimal places.\n\nThe starting training and shifted losses were 0.25 and 0.04. After one update, the rates and their two losses in that order were (0.04, 0.1392222656, 0.0018211556), (0.08, 0.05880625, 0.01423249), (0.16, 0.0009, 0.20903184) and (0.32, 0.3844, 1.41324544).\n\nRate 0.16 cut training loss from 0.25 to 0.0009 but made the shifted error larger. Rate 0.04 gave the smallest shifted loss, well below the starting 0.04. I reject my prediction for this experiment. A larger step improves one fit at the expense of the other in the comparison between these two rates.\n\nI also tried 0.03 for three updates. The training loss of 0.0667041809 and shifted loss of 0.0101289771 both improved on initialization. I changed both the step count and the rate, so this run cannot isolate the effect of either choice.\n\nOne shifted input cannot establish how often this ranking holds. I would repeat the full grid at one and three steps on a larger training set, choose the rate and duration on separate validation pairs and measure the chosen model once on new test pairs.",
+                "xp": 70,
+                "min_words": 160
+              },
+              "sources": [
+                {
+                  "url": "https://scikit-learn.org/stable/common_pitfalls.html",
+                  "revision": "scikit-learn 1.10.0 · data leakage",
+                  "checked": "2026-12-15"
+                }
+              ],
+              "primer": "The update rule subtracts the gradient. When the gradient is negative, subtracting it adds. Suppose a parameter is `3`, its gradient is `−4` and the rate is `0.1`. The update is `3 − 0.1 × (−4) = 3 + 0.4 = 3.4`. If the gradient were `4` instead, the same rule would give `3 − 0.4 = 2.6`."
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "assets": []
+}

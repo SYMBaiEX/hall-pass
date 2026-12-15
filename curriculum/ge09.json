@@ -1,0 +1,246 @@
+{
+  "courses": [
+    {
+      "id": "ge09-seminar",
+      "section": "Language, literature and composition",
+      "title": "Close Reading, Meter and the Craft of Argument",
+      "description": "Examine original prose and verse, then revise an interpretation under pressure from contrary evidence.",
+      "project": false,
+      "chapters": [
+        {
+          "id": "ge09-making-meaning",
+          "title": "Close Reading and Literary Voice",
+          "lessons": [
+            {
+              "id": "ge09-close-reading-story",
+              "title": "Reading an Image as a Decision",
+              "body": "What fits in a shoebox? In Text A the first answer is a whole town. A close reading begins by noticing what you have to reconsider when the next line arrives. For an instant the town might be a toy. Then the threads and the verb “mended” invite you to imagine a fabric surface. By A4, even the material has become uncertain.\n\nBuild an interpretation by asking how a second detail changes the first. Underline a verb, identify who or what performs it and try a substitution. Would the story change if Mara *stored* the map after a storm? Storage might suggest protection. Mending also implies damage. Test your explanation against details it would struggle to account for.",
+              "example": "A1  “Mara kept the town in a shoebox,”\nA2  “each street reduced to a blue thread.”\n\n“Kept” can suggest ownership or safekeeping.\n“Reduced” makes the town portable, but the\nthinness of the thread makes it vulnerable.",
+              "exercise": {
+                "id": "ge09-close-reading-story-ex",
+                "kind": "pick",
+                "task": "Which reading best accounts for both the timing in A3 and the contrast in A4?",
+                "hint": "Find the word that indicates frequency. Then check which material forgets.",
+                "feedback": "“Every” makes the repair recurrent. A4 gives memory to water and forgetfulness to paper, so each repair leaves the problem open.",
+                "solution": "Mara must renew the record because storms recur and paper cannot hold what water remembers.",
+                "xp": 30,
+                "options": [
+                  "Mara preserves a fixed record because paper outlasts every flood.",
+                  "Mara makes a single repair that ends the need for a map.",
+                  "Mara must renew the record because storms recur and paper cannot hold what water remembers.",
+                  "Mara’s careful workmanship teaches the water to forget the town."
+                ]
+              },
+              "assets": [
+                "ge09-town"
+              ],
+              "primer": "Personification gives a human action or capacity to something nonhuman. If a sentence says “the rain interrogated the windows,” rain is not literally asking questions. The verb suggests pressure, repetition or intrusion. Test the reading against nearby details. If windows rattle all night, intrusion fits better than gentle protection."
+            },
+            {
+              "id": "ge09-meter-voice",
+              "title": "Meter as a Pressure on Voice",
+              "body": "Meter is a pattern of expected beats. The way a particular reader speaks a line can depart from it. In a regular **iamb**, a weak syllable is followed by a strong position. Four such pairs make iambic tetrameter. Mark the positions first, then ask whether the words fit them easily.\n\nIn Text B, try the reading below and then lean more heavily on “bright” in B3. That extra emphasis can make the flash of light stand out from the even motion of the rain. A useful interpretation distinguishes the regular pattern from a choice of performance.\n\nAt B5 the speaker says “I” for the first time. Listen for what happens when the same regular movement carries an image of injury in B6.",
+              "example": "One metrical reading of B1\nthe RAIN | cor RECTS | the ROOF | all NIGHT\n\nEach vertical bar ends a pair.\nThe verb “corrects” reaches a strong position,\nas if the weather were carefully editing a page.",
+              "exercise": {
+                "id": "ge09-meter-voice-ex",
+                "kind": "answer",
+                "task": "In B6, “and wear the weather like a scar,” count strong positions using alternating weak and strong syllables starting weak. Count “weather” as two syllables. Enter only the number.",
+                "hint": "Number the syllables in order. In this reading, even positions are strong.",
+                "feedback": "“and WEAR | the WEA | ther LIKE | a SCAR” gives four strong positions. A spoken performance could soften “like” while the underlying pattern remains audible.",
+                "solution": "4",
+                "xp": 25
+              },
+              "assets": [
+                "ge09-jar"
+              ],
+              "primer": "A syllable is a spoken beat within a word. Two beats can fall in the same word, as in `lan-tern`. For the invented line `the lantern swings at dusk`, mark `the LAN tern SWINGS at DUSK`. Counting every second syllable starting with LAN gives three strong positions. The pattern continues across spaces."
+            },
+            {
+              "id": "ge09-translation-registers",
+              "title": "Translation Choices Between Registers",
+              "body": "A literary translation can preserve the event while changing the voice. **Register** describes choices of vocabulary and phrasing that make a voice sound conversational, formal or technical. An ordinary verb used in a surprising way can be harder to translate than a rare word.\n\nTry separating the work into three decisions. Who acts? Which words carry the image? How would a speaker of the target language usually describe the event? Now compare two versions against the purpose of this translation. A description for a flood report might explain what happened to a building. A literary version might give the river an appetite.\n\nThe gloss below the task’s original French line supplies all the language knowledge needed.",
+              "example": "Original line\nLa cloche a bu la nuit, puis le matin s’est tu.\n\nA  The bell drank the night, then morning fell silent.\nB  The bell absorbed the darkness and dawn grew quiet.\n\n“Drank” gives the bell a body. “Absorbed” could\ndescribe a material and loses that bodily image.",
+              "exercise": {
+                "id": "ge09-translation-registers-ex",
+                "kind": "pick",
+                "task": "Preserve the active subject, the everyday eating verb and the contrast in this original line. Which version fits all three aims?\n\nLa rivière a mangé l’école, mais les élèves ont chanté.\nGloss — the river / ate / the school / but / the pupils / sang.",
+                "hint": "Check the grammatical subject and conjunction as well as the main verb.",
+                "feedback": "Only the active river eating the school with a contrasting “but” preserves all three choices. The passive construction keeps appetite but places the building first.",
+                "solution": "The river ate the school, but the pupils sang.",
+                "xp": 30,
+                "options": [
+                  "The river ate the school, but the pupils sang.",
+                  "The river inundated the school, but the pupils sang.",
+                  "The school was eaten by the river, but the pupils sang.",
+                  "The river ate the school because the pupils sang."
+                ]
+              },
+              "primer": "In an active description of an action, the subject performs it. Compare “The wind scattered the papers” with “The papers were scattered by the wind.” The actor stays the same in both. The grammatical subject changes from the wind to the papers. Identify who acts, which verb describes the action and who or what receives it."
+            }
+          ]
+        },
+        {
+          "id": "ge09-building-argument",
+          "title": "Argument, Quotation and Revision",
+          "lessons": [
+            {
+              "id": "ge09-quotation-integration",
+              "title": "Integrating Quotations Into Argument",
+              "body": "An isolated quotation asks your reader to invent the connection to your claim. A **signal phrase** introduces the speaker or situation so that a short quotation fits inside your own sentence. Add a local reference such as (A4) to let a reader check it.\n\nUse a claim-first drafting exercise. Start with an interpretation, choose a passage that complicates it, and give the passage a lead-in. Study one word or construction from the passage you have just introduced. Then explain how that detail changes the larger argument.\n\nThis is one drafting method. During exploration you might discover a quotation first and build your claim afterward.",
+              "example": "Draft\nMara loves the town. “Water remembers” (A4).\n\nRevision\nThe narrator makes the paper record unreliable.\nIn explaining Mara’s repairs, the narrator says\n“paper forgets what water remembers” (A4).\nThe parallel verbs give the flood a power that\nthe map lacks. Preservation requires repeated care.",
+              "exercise": {
+                "id": "ge09-quotation-integration-ex",
+                "kind": "order",
+                "task": "Arrange the steps in the claim-first drafting exercise above, ending with the significance of the textual detail.",
+                "hint": "Choose the passage before writing its lead-in. Explain a detail before drawing a larger conclusion.",
+                "feedback": "This sequence gives the reader a claim to test, locates the evidence, examines a specific word and then shows what the observation changes.",
+                "solution": "Draft a claim that interprets rather than summarizes~Select a quotation that can pressure the claim~Introduce the quotation with context and a signal phrase~Analyze specific words after the quotation~Connect the analysis back to the larger argument",
+                "xp": 35,
+                "options": [
+                  "Analyze specific words after the quotation",
+                  "Connect the analysis back to the larger argument",
+                  "Draft a claim that interprets rather than summarizes",
+                  "Introduce the quotation with context and a signal phrase",
+                  "Select a quotation that can pressure the claim"
+                ]
+              },
+              "assets": [
+                "ge09-town"
+              ]
+            },
+            {
+              "id": "ge09-revision-workshop",
+              "title": "Revision Workshop · Testing a Draft",
+              "body": "Revision starts where evidence makes your first idea uncomfortable. Suppose Mara uses the map to escape. What would that explain about the shoebox? What would it leave unexplained about the timing of repairs?\n\nA **counterreading** offers a rival account of the same words. Give it its best evidence. Then decide which part of your original interpretation survives. In your draft, mark each sentence as a claim, a detail or an explanation. If several details follow one another without explanation, select one word to examine closely. If a claim outruns its evidence, narrow it.\n\nUse only A1–A6 for this workshop so you can practice arguing from a limited passage. Finish with a note naming the idea you changed and the detail that changed it.",
+              "example": "Fictional workshop draft\n“Mara likes maps because they make her feel safe.”\n\nTry the opposite.\n“Every storm” (A3) suggests recurring damage.\n\nPossible revision\nMara can make the town small enough to handle.\nShe cannot guarantee that it will stay intact.\n\nWhat changed?\nThe revision separates control of scale from\ncontrol of the weather.",
+              "exercise": {
+                "id": "ge09-revision-workshop-ex",
+                "kind": "portfolio",
+                "task": "Write 250–350 words, including a final revision note, on A1–A6. Test the view that the map is mainly an escape from the town. Analyze at least two details with line labels. Explain a change to your original claim.",
+                "hint": "Ask whether “useful” and “fiction” point in the same direction. What does the brother do after speaking?",
+                "feedback": "Check that a reader can locate both details, see why escape is plausible and identify exactly how a competing detail changed the final claim.",
+                "solution": "Mara’s shoebox offers a small, private version of a place she cannot control. That sounds like an escape. I think the story makes a sharper distinction between the pleasure of reducing a town to size and the work of keeping track of its changes.\n\nThere is real appeal in the first possibility. Mara “kept the town in a shoebox” (A1), as if she could close the lid and decide when to see it again. The word “reduced” (A2) even makes a street sound like a problem she has solved. A thread can be wound onto a spool. A road cannot.\n\nYet time in the box follows time outside. She repairs her map “after every storm” (A3). The little word “every” lets the weather set the schedule of her work. The very next line gives water a memory and gives paper the capacity to forget (A4). A perfect retreat would let Mara keep the same streets for as long as she pleased. Here the medium that promises permanence keeps failing her.\n\nHer brother’s description of the map as “a useful fiction” (A5) leaves room for both readings. He acknowledges an invention and immediately finds a use for it by circling an orchard with ash (A6). The passage never tells us why he wants that orchard marked. It does show the map becoming a surface on which somebody else can make a claim.\n\nRevision note. I began by calling the map an escape from the town. The repeated repairs changed my mind about that word. What Mara briefly escapes is the town’s scale. Its weather and another person’s interests still reach her.",
+                "xp": 60,
+                "options": [
+                  "I defend an interpretation of the map using only A1–A6.",
+                  "I cite at least two passages by line and explain the effect of specific words.",
+                  "I make a plausible case for escape and weigh evidence against it.",
+                  "I name the earlier claim and the evidence that prompted a revision."
+                ],
+                "min_words": 250,
+                "max_words": 350
+              },
+              "assets": [
+                "ge09-town"
+              ],
+              "primer": "Suppose a story reads, “The gate stood open. I waited for a sign.” A claim might be that the speaker hesitates despite having a way out. “Stood open” establishes the opportunity, while “waited” delays action. If your first claim blamed a locked gate, the word “open” gives you a specific reason to revise."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ge09-project",
+      "section": "Language, literature and composition",
+      "title": "Independent Comparative Critical Essay Studio",
+      "description": "Choose a question, assemble a comparative argument from two original texts and explain how your interpretation changed.",
+      "project": true,
+      "chapters": [
+        {
+          "id": "ge09-project-studio",
+          "title": "Independent Comparative Essay Studio",
+          "lessons": [
+            {
+              "id": "ge09-project-comparative-design",
+              "title": "Designing a Comparative Question",
+              "body": "Comparison starts with a question that each work can answer differently. The story and poem share images of thread and water. Ask who gets to handle the thread. A2 uses a passive construction, “each street reduced,” that leaves the maker unstated. In B2 the rain itself “threads” silver through a pine. A grammatical difference can become a question about who makes the record.\n\nA **thesis** proposes an answer that evidence can challenge. Try testing the one you choose against the last two lines of each work. If the comparison is about who speaks or acts, track changes in subject. If it concerns rhythm, explain the effect of a repeated beat or an interruption.",
+              "example": "Shared detail — thread in A2 and B2.\nQuestion — Who does the work of making a record?\nMethod — Track the subjects of verbs in the story.\nThen listen for the shift to “I” in the poem.\nTest — Does each ending fit the first impression?",
+              "exercise": {
+                "id": "ge09-project-comparative-design-ex",
+                "kind": "pick",
+                "task": "Which working thesis offers both a shared question and a specific formal contrast that a close reading can test?",
+                "hint": "Find a comparison that tells you which narrative actions and which feature of verse to examine.",
+                "feedback": "Mending and teaching can be traced across A3 and A12. The rhythm carrying “wear” and “scar” in B6 gives the second half of that thesis a formal test.",
+                "solution": "The story shifts from mending to teaching, while the poem’s four-beat lines carry the work of recording weather into the speaker’s body.",
+                "xp": 35,
+                "options": [
+                  "Both works associate water with writing, as shown by their recurrent words about language.",
+                  "The story shifts from mending to teaching, while the poem’s four-beat lines carry the work of recording weather into the speaker’s body.",
+                  "The story includes an orchard and the poem a pine, so the settings differ.",
+                  "Both works end with a speaker, which makes the story and poem equally successful."
+                ]
+              },
+              "assets": [
+                "ge09-town",
+                "ge09-jar"
+              ],
+              "primer": "Form means how a text is built, including sentence shape, speaker, sound, repetition and line length. A formal contrast is a difference in those building methods. Suppose one text says “The door was opened” without naming an agent, while another says “I opened the door.” Both describe opening, and the second assigns responsibility directly."
+            },
+            {
+              "id": "ge09-project-evidence-matrix",
+              "title": "Testing Evidence Before Drafting",
+              "body": "An evidence table can help you notice patterns before you settle on a thesis. Put one passage from each work in a row. In a third column, state why the pairing matters. If your reason is only “both mention a tree,” look for verbs, sound patterns or a shift in perspective that might explain the comparison.\n\nSometimes you want a reproducible count before an interpretation. Specify exactly which words qualify, whether a neighboring line counts and how to handle repeated matches. Someone else should be able to reproduce your count while disagreeing with your interpretation.\n\nThe narrow rule in the exercise will overlook meaningful echoes such as “threads” in B2. Keep a separate list of those omissions before turning your count into a claim.",
+              "example": "A practice rule for one row\nEach line must contain “thread” or “threads”.\n\nA2 and B2 pass. A2 gives a noun, B2 a verb.\nA2 and B5 fail even though “stitches” in B5\ninvites a comparison. The rule limits the count.",
+              "exercise": {
+                "id": "ge09-project-evidence-matrix-ex",
+                "kind": "answer",
+                "task": "Each line of a qualifying pair must itself contain one word from each list. List 1 is water, rain or current. List 2 is remembers, corrects, spell or made. Ignore case and punctuation. How many pairs qualify among A4/B1, A5/B6, A12/B7 and A2/B8? Enter only the number.",
+                "hint": "Mark the two lists separately on each line. Both lines must pass before you count a pair.",
+                "feedback": "A4/B1 and A12/B7 both pass, giving 2. “Weather” in B6 and “thread” in A2 might matter in an essay, but neither appears in the specified lists.",
+                "solution": "2",
+                "xp": 40
+              },
+              "assets": [
+                "ge09-town",
+                "ge09-jar"
+              ],
+              "primer": "Try a different rule. Each line must name both a color and an animal. “Blue bird” and “red fox” pass together. “Blue sky” and “red fox” fail together because the first line has no animal. Check each line on its own before combining the two decisions into one result for the pair."
+            },
+            {
+              "id": "ge09-project-final-essay",
+              "title": "Final Comparative Essay With Revision",
+              "body": "Choose a question about how the two texts work. Use both from the beginning. In one paragraph, you might place a narrative action beside a line of verse and ask what changes when a repeated action becomes a regular sound. In another, the endings might upset that initial comparison.\n\nWhen you have a working answer, find the line most likely to overturn it. Imagine a reader who builds a different interpretation from that line. Let the objection change the scope of your argument, your selection of quotations or the way you explain a formal feature.\n\nUse the original texts attached here as your entire archive. A citation such as (B5) identifies the fifth line of the poem. Conclude with a short note showing a real change in your reasoning.",
+              "example": "Draft claim — The poem records a private injury.\nProblem — Morning asks a question in B7.\nRevision — A private mark becomes a possible reply.\nNext test — Does the jar in B8 reveal what happened\nor only show that something has been removed?",
+              "exercise": {
+                "id": "ge09-project-final-essay-ex",
+                "kind": "portfolio",
+                "task": "Write 450–650 words comparing Text A and Text B, including a final revision note. Use at least six distinct line labels in total and discuss both works. Explain how prose and meter shape the comparison. Test one assumption against contrary evidence and describe what changed.",
+                "hint": "Choose a common action such as counting. Whose count can be trusted? What does the rhythm of a count add?",
+                "feedback": "Check each citation against the attached texts. A convincing revision explains how a difficult line altered the draft’s reasoning. A count of references alone cannot establish that the comparison works.",
+                "solution": "Who can keep a record when the weather keeps changing it? In the story, Mara shares that task with forces and people she cannot direct. In the poem, a speaker seems to take the task into a single body. Yet a regular beat and a succession of actions give these two records a curious property. Each can reach another person precisely because it remains incomplete.\n\nThe story first makes the problem one of size. Mara “kept the town in a shoebox” (A1), and a street becomes “a blue thread” (A2). The passive “reduced” leaves us to supply the hand at work. The poem takes a similar thread and turns it into a verb. Rain “threads its silver through the pine” (B2). Silver could be a glint of light or a fine material passing through a needle. Weather has already taken over the work I was ready to assign to a human hand.\n\nThere is a difference in how long we can expect the work to last. Mara repairs her map “after every storm” (A3). In the space of three words the story can cover years of labor. A reader of the poem has to move through the work one beat at a time. In “The rain corrects the roof all night” (B1), I hear a steady alternation landing on “rain,” the end of “corrects,” “roof” and “night.” The last stress seems to promise an end. Then the next line begins with “and,” carrying the work across that boundary.\n\nAt first I took the poem’s turn to the body as a withdrawal from this shared world. The speaker counts stitches in the dark (B5) and will “wear the weather like a scar” (B6). The repeated opening sound of “wear” and “weather” draws them close enough to suggest that the mark has become part of the person speaking. In the story, by comparison, even a brother who calls the map a “fiction” (A5) can add a mark to it (A6).\n\nBut what can another person actually read? Mara draws a road out of the valley (A9), only to fold it beneath her tongue (A10). An escape route has become almost impossible to share. In the poem, morning might ask what rain made (B7), and the speaker has an answer ready. An “emptied jar” (B8) gives a questioner something to hold. The difference between “empty” and “emptied” is the trace of an action. Something happened to the contents, even if we cannot recover them.\n\nThe road and jar change the stakes of keeping a record. A town map can contract into a secret. A bodily memory can find an outward form. The story’s changing scale and the poem’s measured movement toward an answer both give us ways to imagine sharing an experience without restoring everything it once contained.\n\nRevision note. I first called the story public and the poem private. Testing that division against the hidden road and the offered jar made me shift from who owns a record to what another reader can still learn from it.",
+                "xp": 70,
+                "options": [
+                  "The essay advances an original comparative claim that requires evidence from both local texts",
+                  "At least six exact line references across the two texts are integrated and analyzed",
+                  "The essay explains how prose and verse forms create different meanings rather than only comparing themes",
+                  "The revision note identifies a tested assumption and describes a specific evidence based change"
+                ],
+                "min_words": 450,
+                "max_words": 650
+              },
+              "assets": [
+                "ge09-town",
+                "ge09-jar"
+              ],
+              "primer": "Prose usually moves through sentences whose length and order are chosen freely. Meter adds a repeating pattern of strong positions. To compare them, describe what each method makes noticeable. A long prose sentence can delay closure, while four steady beats can make the same journey feel controlled. Tie the effect to exact words or counted beats."
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "assets": [
+    {
+      "id": "ge09-town",
+      "caption": "Text A · The Town in the Box · Original Hall Pass fiction",
+      "data": "**A1** Mara kept the town in a shoebox,\n\n**A2** each street reduced to a blue thread.\n\n**A3** She mended the map after every storm\n\n**A4** because paper forgets what water remembers.\n\n**A5** Her brother called it a useful fiction\n\n**A6** and circled the orchard with ash.\n\n**A7** At dawn the bells counted nobody home,\n\n**A8** yet every door unlatched from inside.\n\n**A9** Mara drew a road out of the valley,\n\n**A10** then folded it beneath her tongue.\n\n**A11** When the river entered the schoolroom,\n\n**A12** she taught the current to spell her name.",
+      "kind": "text"
+    },
+    {
+      "id": "ge09-jar",
+      "caption": "Text B · An Emptied Jar · Original Hall Pass verse",
+      "data": "**B1** The rain corrects the roof all night\n\n**B2** and threads its silver through the pine.\n\n**B3** Each needle writes a brief bright line,\n\n**B4** then hides the thread it calls design.\n\n**B5** I count the stitches in the dark\n\n**B6** and wear the weather like a scar.\n\n**B7** If morning asks what rain has made,\n\n**B8** I answer with an emptied jar.",
+      "kind": "text"
+    }
+  ]
+}

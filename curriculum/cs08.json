@@ -1,0 +1,554 @@
+{
+  "courses": [
+    {
+      "id": "cs08-data-privacy-reliability",
+      "title": "Data, Privacy and Reliable Services",
+      "section": "Data systems",
+      "description": "Model a lending library, write a SQLite report and use Python to test atomic transfers, replay, access decisions and retention rules.",
+      "project": false,
+      "chapters": [
+        {
+          "id": "cs08-model-storage",
+          "title": "Data models and storage",
+          "lessons": [
+            {
+              "id": "cs08-relational-shape",
+              "title": "Shape tables around facts and keys",
+              "body": "A community library tracks members and the tools they borrow. Each member has an ID that stays the same even when their display name changes. If every loan stores a copy of that name, a correction can leave two spellings. Deleting the last loan might erase the only copy of a member’s details.\n\nPut the name in the members table and the ID in the loans table. A primary key identifies one row. An enforced foreign key can require each loan’s member ID to exist in the members table. SQLite applications must check that foreign key enforcement is enabled on their connection. The next query exercise assumes consistent sample data.\n\nThe later Python labs use loops, dictionaries and exceptions. Review those topics in Full-Stack Development if you need a refresher.",
+              "example": "Copied design\nloan l7 | member m2 | member_name Bea | item i4\nloan l8 | member m2 | member_name Bea | item i9\n\nBea renames to Beatriz. Updating only l7 leaves two spellings.\n\nFact-centered design\nmembers: m2 | Beatriz\nloans:   l7 | m2 | i4\n         l8 | m2 | i9\n\nOne key now owns the name. Both loans gain the correction by reference, not by editing two copies.",
+              "assets": [],
+              "sources": [
+                {
+                  "url": "https://www.sqlite.org/foreignkeys.html",
+                  "checked": "2026-12-15",
+                  "revision": "Updated 2026-12-05"
+                }
+              ],
+              "exercise": {
+                "id": "cs08-ex-relational-anomaly",
+                "kind": "pick",
+                "xp": 15,
+                "task": "A tool library stores the member's display name inside every loan row. When a member changes that name, staff must remember to edit many rows. Which concrete problem does a fact-centered relational design primarily prevent?",
+                "options": [
+                  "An update anomaly caused by copied mutable facts",
+                  "A loss of sort order inside every index page",
+                  "A requirement that transactions become unnecessary",
+                  "A syntax error whenever text appears twice"
+                ],
+                "solution": "An update anomaly caused by copied mutable facts",
+                "hint": "Ask what happens when one copy of the same real-world fact is changed and another copy is missed.",
+                "feedback": "Copying a mutable fact creates multiple competing versions. Keeping the fact once and referencing it by key makes the update local and prevents inconsistent copies.",
+                "starter": "",
+                "expected": ""
+              }
+            },
+            {
+              "id": "cs08-sql-pipeline",
+              "title": "Read SQL joins and aggregates as a pipeline",
+              "body": "The library needs a report including every member. Start with `members m`. Here `m` is a short name for the table. A `LEFT JOIN` adds matching loan rows. When there are no matches for a member, it keeps one row with NULL in each loan column.\n\nA loan is active when `l.returned_day IS NULL`. Put that condition alongside the member ID match in `ON`. A later `WHERE` test sees a different set of rows. A member with no loans still passes the null test. A member with only returned loans loses every row. Those returned loans already matched by ID, so the join never made an empty row.\n\nGroup by member ID and name. Two people may share a name. `COUNT(l.id)` counts matched loan IDs, while `COUNT(*)` also counts the empty row. Use `ORDER BY` to set the final display order.",
+              "example": "Member   Loan history       Active matches\nm7 Ana   l1 active, l2 back l1\nm8 Eli   l3 back            none\nm9 Sol   no loans           none\n\nAfter matching on both member ID and activity,\neach unmatched member keeps a row with a NULL loan ID.\nCOUNT(loan ID) gives Ana 1, Eli 0 and Sol 0.",
+              "assets": [],
+              "sources": [
+                {
+                  "url": "https://www.sqlite.org/lang_select.html",
+                  "checked": "2026-12-15",
+                  "revision": "Updated 2026-12-05"
+                },
+                {
+                  "url": "https://www.sqlite.org/lang_aggfunc.html",
+                  "checked": "2026-12-15",
+                  "revision": "Updated 2025-11-13"
+                }
+              ],
+              "exercise": {
+                "id": "cs08-ex-sql-active-loans",
+                "kind": "sql",
+                "xp": 25,
+                "task": "Return two columns, `name` and `active_loans`, with one row per member. Count loans with a NULL `returned_day`, including zero counts. Sort by member name, then member ID, both ascending. The checker displays comma-separated values.",
+                "starter": "SELECT m.name, COUNT(*) AS active_loans\nFROM members m\nJOIN loans l ON l.member_id = m.id\nGROUP BY m.id, m.name\nORDER BY m.name",
+                "tests": "CREATE TABLE members(id TEXT PRIMARY KEY, name TEXT NOT NULL);\nCREATE TABLE loans(id TEXT PRIMARY KEY, member_id TEXT NOT NULL, item_id TEXT NOT NULL, due_day INTEGER NOT NULL, returned_day INTEGER);\nINSERT INTO members VALUES ('m1','Ada'),('m2','Bea'),('m3','Cy'),\n('m4','Dee'),('m5','Ada');\nINSERT INTO loans VALUES\n('l1','m1','i1',10,NULL),\n('l2','m1','i2',11,12),\n('l3','m2','i3',10,NULL),\n('l4','m2','i4',11,NULL),\n('l5','m4','i5',10,7);",
+                "expected": "Ada,1\nAda,0\nBea,2\nCy,0\nDee,0\n--- second ---\nMia,0\nNoel,1",
+                "solution": "SELECT m.name, COUNT(l.id) AS active_loans\nFROM members m\nLEFT JOIN loans l\n  ON l.member_id = m.id AND l.returned_day IS NULL\nGROUP BY m.id, m.name\nORDER BY m.name, m.id",
+                "hint": "Preserve every member first, then make the active-loan predicate part of the join rather than a later filter.",
+                "feedback": "Cy has no loans. Dee has only a returned loan. Both receive zero because neither has a matching active loan. Grouping by ID keeps the two members named Ada separate.",
+                "files": {
+                  "second": "CREATE TABLE members(id TEXT PRIMARY KEY, name TEXT NOT NULL);\nCREATE TABLE loans(id TEXT PRIMARY KEY, member_id TEXT NOT NULL, item_id TEXT NOT NULL, due_day INTEGER NOT NULL, returned_day INTEGER);\nINSERT INTO members VALUES ('m9','Mia'),('m3','Noel'); INSERT INTO loans VALUES ('L1','m9','b1',5,2),('L2','m3','b1',8,NULL);"
+                }
+              }
+            },
+            {
+              "id": "cs08-pages-indexes",
+              "title": "Pages and B-tree indexes organize access",
+              "body": "Databases rarely read one row at a time from disk. They transfer fixed-size pages, often a few kilobytes each, because a page-sized read amortizes positioning and operating-system overhead. A row therefore shares its page with neighbors. If a 4096-byte page is only 75 percent usable and each row costs 128 bytes including slot overhead, only 24 rows fit. Capacity arithmetic is approximate, but it quickly reveals when a table scan becomes thousands of page reads.\n\nA B-tree index adds a balanced navigation structure over sorted keys. Interior pages hold separators that guide the search downward, while leaf pages hold entries in key order. The tree height grows slowly because each interior page can point to many children. A common error is to create an index on a column and assume every query becomes cheap. Indexes help when the query can use their sorted prefix and selectivity. They also cost writes because inserts and updates must maintain them. Selectivity describes how few rows match. A scan can be cheaper if nearly all rows match.",
+              "example": "Page arithmetic for 1,001 rows\nusable bytes per page = 4096 * 0.75 = 3072\nrows per page = floor(3072 / 128) = 24\npages = ceil(1001 / 24) = 42\n41 full pages hold 984 rows. The last holds 17.\n\nIf a selective lookup touches root, one interior page and one leaf, it may read about 3 index pages plus the row page instead of scanning 42 table pages. The saving depends on selectivity, not merely on the presence of an index.",
+              "assets": [
+                "cs08-asset-btree-pages"
+              ],
+              "sources": [
+                {
+                  "url": "https://15445.courses.cs.cmu.edu/",
+                  "revision": "CMU 15-445 · Fall 2026",
+                  "checked": "2026-12-15"
+                }
+              ],
+              "exercise": {
+                "id": "cs08-ex-page-capacity",
+                "kind": "answer",
+                "xp": 15,
+                "task": "A table has 12,001 fixed-size rows. Each row occupies 128 bytes including overhead. Pages are 4096 bytes, but only 75 percent of each page is usable for rows. Assuming no partial row spans a page, how many whole data pages are required? Enter a number of pages as a bare integer.",
+                "solution": "501",
+                "hint": "First compute usable bytes per page, then floor the rows per page before dividing the row count.",
+                "feedback": "Each page holds 3,072 / 128 = 24 rows. Five hundred pages hold 12,000 rows. The last row needs one additional page, so the total is 501."
+              },
+              "primer": "Suppose a page has 20 bytes and one quarter must stay empty. Only 20 × 0.75 = 15 bytes are available. Four-byte items fit three per page because the remaining three bytes cannot hold another. To store seven items, fill two pages with three each. The last item needs a third page."
+            },
+            {
+              "id": "cs08-storage-engines",
+              "title": "Storage engines choose different write paths",
+              "body": "Two families of storage design appear repeatedly in data systems. A page-oriented B-tree usually updates rows in place within a page structure, so reads can navigate directly to a small key range. The cost is that random updates may touch scattered pages, and space management becomes more complex as pages split or merge. A log-structured merge tree instead treats recent writes as an append-oriented stream. The write first becomes durable in a commit log, then enters an in-memory table. When that table fills, it is flushed as a sorted run, and background compaction merges overlapping runs.\n\nB-trees often favor predictable point reads and ordered traversal. LSM trees often favor high write throughput and sequential disk activity, but reads may need to inspect several runs even with compaction. A Bloom filter can rule out runs that definitely lack a key. A common error is evaluating only average throughput. Tail latency, write amplification, compaction pressure and recovery behavior can matter more. Choose by workload, consistency needs and operational capacity rather than by benchmark slogans.\n\nTail latency describes delays among the slowest requests. Write amplification compares the total bytes written internally with the bytes the client requested. Repeated compaction can increase both.",
+              "example": "A write-heavy sensor service receives 40,000 small inserts per second.\n\nB-tree behavior\nrandom keys may update many separate leaf pages.\n\nLSM behavior\n1. append each batch to the commit log\n2. insert into the memory table\n3. flush one sorted run after the memory threshold\n4. compact runs later\n\nThe LSM shifts some cost into compaction. If compaction falls behind, reads inspect more runs and tail latency rises.",
+              "assets": [
+                "cs08-asset-btree-pages"
+              ],
+              "sources": [
+                {
+                  "url": "https://15445.courses.cs.cmu.edu/",
+                  "revision": "CMU 15-445 · Fall 2026",
+                  "checked": "2026-12-15"
+                }
+              ],
+              "exercise": {
+                "id": "cs08-ex-lsm-write-order",
+                "kind": "order",
+                "xp": 20,
+                "task": "Follow one write through the example LSM design. Order its log entry, insertion into memory, flush and later compaction of that run.",
+                "options": [
+                  "Flush a sorted run when memory fills",
+                  "Append the write to the commit log",
+                  "Compact overlapping runs in the background",
+                  "Place it in the memory table"
+                ],
+                "solution": "Append the write to the commit log~Place it in the memory table~Flush a sorted run when memory fills~Compact overlapping runs in the background",
+                "hint": "Durability comes before the mutable in-memory structure, and compaction is a later maintenance step.",
+                "feedback": "The commit log makes the write recoverable before it enters memory. Filled memory becomes a sorted run, and compaction later merges runs to bound read and space amplification."
+              }
+            }
+          ]
+        },
+        {
+          "id": "cs08-durability-transactions",
+          "title": "Transactions, isolation and recovery",
+          "lessons": [
+            {
+              "id": "cs08-acid-transactions",
+              "title": "Transactions make multi-step writes atomic",
+              "body": "Transfer 30 credits from one account to another. Losing the credit after recording only the debit would shrink the total. Atomicity requires both changes to succeed together or neither to take effect.\n\nACID also includes consistency, isolation and durability. Consistency means a valid transition preserves rules such as the total balance. Isolation controls interference from concurrent operations. Durability protects committed changes across a restart.\n\nModel the change in Python. Signal a rejected request with `raise ValueError(\"invalid transfer\")`. The checks catch that exception. Validate first, then use `dict(accounts)` to make an independent copy. With integer balances a shallow copy suffices. This models an all-or-nothing update in memory. It provides no crash recovery.",
+              "example": "Start: Ada 80, Bea 40. Transfer 50.\n\nUnsafe sequence\nsubtract 50 from Ada\ncrash before adding to Bea\nresult totals 70 instead of 120\n\nAtomic sequence\nvalidate amount and balance\nprepare debit and credit as one unit\ncommit both or roll back both\n\nFor a smaller valid transfer of 20, the committed state is Ada 60 and Bea 60. The important property is not the arithmetic itself. It is that observers never see a durable state containing only one side.",
+              "assets": [],
+              "sources": [
+                {
+                  "url": "https://15445.courses.cs.cmu.edu/",
+                  "revision": "CMU 15-445 · Fall 2026",
+                  "checked": "2026-12-15"
+                }
+              ],
+              "exercise": {
+                "id": "cs08-ex-py-atomic-transfer",
+                "kind": "py",
+                "xp": 30,
+                "task": "Return a new balances dictionary after transferring a positive integer amount. Raise `ValueError` for missing accounts, insufficient funds, nonpositive amounts or amounts that are not integers. Booleans are invalid. A valid transfer to the same account leaves the balance unchanged. Preserve the input on success and failure.",
+                "starter": "def transfer(accounts, source, target, amount):\n    if source not in accounts or target not in accounts:\n        raise ValueError('unknown account')\n    updated = dict(accounts)\n    updated[source] -= amount\n    return updated",
+                "tests": "def trial(source, target, amount):\n    accounts = {'a': 100, 'b': 50}\n    before = dict(accounts)\n    try:\n        result = transfer(accounts, source, target, amount)\n        print(sorted(result.items()), result is not accounts, accounts == before)\n    except ValueError:\n        print('error', accounts == before)\n\nfor case in [('a','b',30), ('b','a',51), ('a','b',0),\n             ('a','b',-10), ('a','missing',10), ('missing','a',1),\n             ('a','b',1.5), ('a','b',True), ('b','a',50), ('a','a',10)]:\n    trial(*case)",
+                "expected": "[('a', 70), ('b', 80)] True True\nerror True\nerror True\nerror True\nerror True\nerror True\nerror True\nerror True\n[('a', 150), ('b', 0)] True True\n[('a', 100), ('b', 50)] True True",
+                "solution": "def transfer(accounts, source, target, amount):\n    if source not in accounts or target not in accounts:\n        raise ValueError('unknown account')\n    if type(amount) is not int or amount <= 0 or accounts[source] < amount:\n        raise ValueError('invalid transfer')\n    updated = dict(accounts)\n    updated[source] -= amount\n    updated[target] += amount\n    return updated",
+                "hint": "Check membership before reading either balance. In Python a boolean is a subclass of int. To require an ordinary integer use `type(amount) is int`. Validate before copying.",
+                "feedback": "Validating first prevents partial mutation. Copying the dictionary means a failed call cannot expose a debit without its matching credit, which is the application-level meaning of atomicity."
+              },
+              "primer": "Python treats `bool` as a subclass of `int`, so `isinstance(True, int)` is true even though `True` is not a valid integer amount here. An exact type test such as `type(amount) is int` accepts 12 and rejects both `True` and 2.5. Perform that test before arithmetic so an invalid value cannot alter the copied balances."
+            },
+            {
+              "id": "cs08-isolation-anomalies",
+              "title": "Isolation levels expose different anomalies",
+              "body": "Transactions may be individually correct and still interfere when they run concurrently. Isolation describes which intermediate states one transaction may observe from another. A dirty read observes uncommitted work. A non-repeatable read occurs when rereading the same row returns a different committed value within one transaction. A phantom occurs when a repeated predicate search sees newly committed rows. Write skew is subtler. Two transactions read a shared invariant, make disjoint updates that each look valid, and together violate the invariant.\n\nStronger isolation prevents more anomalies but usually requires more locking, validation or retry work. The SQL standard names levels such as read committed, repeatable read and serializable, though database implementations differ in exactly how those labels map to mechanisms. The common error is assuming serializable means every transaction executes in the real-time order in which requests arrived. It means the outcome is equivalent to some serial execution, not necessarily a particular wall-clock order. Sometimes a constraint, explicit lock or atomic compare-and-update is clearer than raising the global isolation level.",
+              "example": "Invariant: at least one specialist must remain on duty.\n\nInitial rows\nRae on duty\nJules on duty\n\nTransaction A reads both rows and approves Rae off duty.\nTransaction B reads both rows and approves Jules off duty.\nEach writes one of the two rows that both read.\nBoth commit, leaving zero specialists on duty.\n\nThis is write skew because each transaction made a decision from the same invariant but changed disjoint data. A serial execution would have let only one approval succeed.",
+              "assets": [],
+              "sources": [
+                {
+                  "url": "https://15445.courses.cs.cmu.edu/",
+                  "revision": "CMU 15-445 · Fall 2026",
+                  "checked": "2026-12-15"
+                }
+              ],
+              "exercise": {
+                "id": "cs08-ex-isolation-write-skew",
+                "kind": "pick",
+                "xp": 20,
+                "task": "Two managers concurrently read that two emergency responders are on duty. Each approves a different responder's request to leave, each check still sees two responders, and both transactions commit. Zero responders remain. Which anomaly is this?",
+                "options": [
+                  "Dirty read",
+                  "Non-repeatable read",
+                  "Write skew",
+                  "Lost update"
+                ],
+                "solution": "Write skew",
+                "hint": "Focus on disjoint writes whose correctness depended on a shared invariant rather than on one transaction overwriting another.",
+                "feedback": "This is write skew. Each transaction read the same staffing invariant and updated a different row. Individually plausible writes combined to violate the invariant."
+              }
+            },
+            {
+              "id": "cs08-wal-recovery",
+              "title": "Write-ahead logs make recovery repeatable",
+              "body": "A system may change a page in memory before writing the page to disk. A write-ahead log records enough information to recover changes. The relevant log records must reach durable storage before the changed page can. In this synchronous model a commit is acknowledged only after its commit record is durable.\n\nWork through a simplified recovery protocol. Start at a clean checkpoint with no active transactions. Scan the log and classify transactions by their commit records. First redo any missing committed changes. Then undo any incomplete changes already written to disk. Finish by recording a fresh checkpoint. The examples use separate pages for the two transactions.\n\nThe distinction matters because a crash might lose a committed change from memory or leave an unfinished change on disk. Real engines differ in checkpoint strategy and which changes they replay.",
+              "example": "Log fragment\n100 checkpoint\n101 T1 update page P, balance 90\n102 T1 commit\n103 T2 update page Q, count 7\n104 crash\n\nRecovery finds T1 committed and T2 incomplete.\nIt redoes T1 on P if P is older than log record 101.\nIt undoes any visible T2 effect on Q.\nT2 is absent after recovery even though its update record exists, because existence in the log is not a commit.",
+              "assets": [
+                "cs08-asset-wal-recovery"
+              ],
+              "sources": [
+                {
+                  "url": "https://15445.courses.cs.cmu.edu/",
+                  "revision": "CMU 15-445 · Fall 2026",
+                  "checked": "2026-12-15"
+                }
+              ],
+              "exercise": {
+                "id": "cs08-ex-wal-recovery-order",
+                "kind": "order",
+                "xp": 20,
+                "task": "Order the recovery steps for this classroom protocol. Begin from its clean checkpoint and finish by recording the restored state.",
+                "options": [
+                  "Undo effects of incomplete transactions",
+                  "Scan the log from the last checkpoint",
+                  "Write a fresh checkpoint after consistency is restored",
+                  "Identify committed and incomplete transactions",
+                  "Redo effects of committed transactions"
+                ],
+                "solution": "Scan the log from the last checkpoint~Identify committed and incomplete transactions~Redo effects of committed transactions~Undo effects of incomplete transactions~Write a fresh checkpoint after consistency is restored",
+                "hint": "You must know transaction outcomes before deciding what to redo or undo.",
+                "feedback": "Recovery scans and classifies log records first. Redo restores committed work that may not have reached pages, undo removes incomplete work, and only then is a fresh checkpoint meaningful."
+              }
+            },
+            {
+              "id": "cs08-pipeline-idempotency",
+              "title": "Pipelines need replayable, idempotent writes",
+              "body": "A data pipeline moves records through extraction, transformation and loading steps. Failures are normal, so practical systems retry. Retrying a non-idempotent write can duplicate charges, counts or messages. The difficult truth is that exactly-once delivery across independent systems is generally not something a network can promise. Instead, pipelines often use at-least-once delivery plus idempotent processing. Each event carries a stable identifier, and the consumer records which identifiers it has already applied.\n\nIdempotency means repeating the same operation has the same final effect as applying it once. That property must include edge cases such as events arriving twice in one batch, events already seen from an earlier batch, and interleavings caused by retries. A common error is using the event payload hash as an identifier when two legitimate events can have identical payloads. Another error is recording an event before applying its effect without making the pair atomic, which can lose work after a crash. Use a set for fast membership checks. Keep a separate list for the order of newly applied IDs. The resulting balance can be negative in this arithmetic model.",
+              "example": "Batch from a delivery retry\n('n4', credit 12), ('n5', debit 5), ('n4', credit 12)\n\nStarting balance 30 and empty seen set\napply n4 -> balance 42\napply n5 -> balance 37\nignore repeated n4 -> balance remains 37\n\nIf n4 had already appeared in an earlier batch, even its first occurrence in this batch must be ignored. The identifier, not the position in the file, carries the deduplication meaning.",
+              "assets": [],
+              "sources": [],
+              "exercise": {
+                "id": "cs08-ex-py-idempotent-events",
+                "kind": "py",
+                "xp": 30,
+                "task": "Implement `apply_events(balance, seen, events)`. `seen` is a list of previously applied event ids, and each event is `(event_id, delta)`. Return `(new_balance, sorted_seen_ids, applied_ids)`, applying each unseen event once in input order and ignoring duplicates whether they appear in `seen` or later in the same batch.",
+                "starter": "def apply_events(balance, seen, events):\n    applied = []\n    all_seen = list(seen)\n    for event_id, delta in events:\n        balance += delta\n        all_seen.append(event_id)\n        applied.append(event_id)\n    return balance, sorted(all_seen), applied",
+                "tests": "print(apply_events(100, [], [('e1', 25), ('e2', -40)]))\nprint(apply_events(100, ['e1'], [('e1', 25), ('e2', -40)]))\nprint(apply_events(0, [], []))\nprint(apply_events(10, [], [('x', 5), ('x', 5), ('y', -3)]))\nprint(apply_events(7, ['y'], [('x', 1), ('y', 2), ('x', 1)]))\nprint(apply_events(1, ['b','b'], [('z',2),('a',2),('z',2)]))\nprint(apply_events(1, [], [('z',-4)]))",
+                "expected": "(85, ['e1', 'e2'], ['e1', 'e2'])\n(60, ['e1', 'e2'], ['e2'])\n(0, [], [])\n(12, ['x', 'y'], ['x', 'y'])\n(8, ['x', 'y'], ['x'])\n(5, ['a', 'b', 'z'], ['z', 'a'])\n(-3, ['z'], ['z'])",
+                "solution": "def apply_events(balance, seen, events):\n    seen_set = set(seen)\n    applied = []\n    for event_id, delta in events:\n        if event_id in seen_set:\n            continue\n        seen_set.add(event_id)\n        balance += delta\n        applied.append(event_id)\n    return balance, sorted(seen_set), applied",
+                "hint": "Convert the incoming history into a set before the loop, then add each event only when it is first applied.",
+                "feedback": "The set represents all previously applied identifiers. Checking before mutation makes duplicates harmless, and returning the sorted history makes replay state deterministic."
+              },
+              "primer": "A set supports fast membership tests. Suppose the initial set is `{'b'}` and the arriving IDs are `a`, `b`, `a`. Add the first `a` to the set immediately. The next two IDs are already present. Record the arrivals you accepted in a separate list. Sorting the set at the end gives all known IDs in order."
+            }
+          ]
+        },
+        {
+          "id": "cs08-service-engineering",
+          "title": "Engineering and operating services",
+          "lessons": [
+            {
+              "id": "cs08-design-tradeoffs",
+              "title": "Make service tradeoffs explicit",
+              "body": "Software design is often framed as choosing the best architecture, but engineering work is usually choosing which costs are acceptable. A synchronous write to a remote service gives immediate confirmation and couples availability to the network. A local outbox accepts writes offline and synchronizes later, but requires durable queues, stable identifiers and reconciliation rules. Strong consistency can simplify user-visible behavior while increasing coordination cost. Eventual consistency can improve availability while pushing conflict handling into the design.\n\nA useful design note states the workload, invariants, failure modes and rejected alternatives in plain language. Numbers matter. A service with 200 writes per minute has different options from one with 40,000 per second, and a five-minute outage has a different meaning for a personal archive than for emergency dispatch. The common error is hiding a tradeoff inside a slogan such as scalable or cloud native. An explicit decision record names what is optimized, what is sacrificed and which evidence would cause the decision to be revisited. This habit improves review because teammates can challenge assumptions instead of guessing them.",
+              "example": "Field inventory client\n800 stock adjustments per day\nnetwork absent for up to 3 hours\ninventory count must never silently disappear\n\nRejected design\nsend every adjustment synchronously and fail closed.\nThis is simple but stops field work.\n\nChosen design\nwrite each adjustment to a durable local outbox.\nassign a client-generated event id.\nsync with retries and let the server deduplicate.\n\nThe sacrifice is that central reports lag behind field reality.",
+              "assets": [],
+              "sources": [],
+              "exercise": {
+                "id": "cs08-ex-design-offline-outbox",
+                "kind": "pick",
+                "xp": 20,
+                "task": "A field service must keep accepting inventory adjustments during three-hour network outages, must never silently lose a locally accepted adjustment, and may reconcile central reports later. Which design best fits those stated priorities?",
+                "options": [
+                  "A durable local outbox with unique event ids and idempotent server merging",
+                  "Direct synchronous writes that reject every adjustment while offline",
+                  "In-memory buffering that is fast but disappears when the device restarts",
+                  "Blind overwrites of remote rows using only the item name"
+                ],
+                "solution": "A durable local outbox with unique event ids and idempotent server merging",
+                "hint": "The requirements demand durability during outages and safe retry when connectivity returns.",
+                "feedback": "A durable outbox preserves accepted work locally. Stable identifiers and idempotent merging make retries safe, while accepting delayed central visibility matches the stated tradeoff."
+              }
+            },
+            {
+              "id": "cs08-testing-invariants",
+              "title": "Test invariants and edges, not just happy paths",
+              "body": "A test suite earns trust when it checks the properties that make a system meaningful. For a lending service, one such invariant is that the same item cannot have two active loans. Another is that every loan refers to a known item. These are stronger targets than merely asserting that a typical checkout prints success. Invariant tests remain useful when implementation details change, while brittle tests that mirror internal line-by-line behavior often fail without revealing a real defect.\n\nGood edge selection comes from the model. Empty inputs, duplicate identifiers, boundary values, unknown references and repeated events are not exotic trivia. They are the places where assumptions meet reality. A common error is adding many random inputs without shrinking or preserving failures. Deterministic examples are easier to diagnose, and a small table of cases can be more valuable than a thousand uncontrolled samples. Ask which state transitions should be impossible. Once a defect is found, keep a regression test that would have caught it, because memory is not a reliable control.\n\nA duplicate loan ID is invalid even if one loan was returned. An unknown item is invalid regardless of return status. Check every rule independently, including when two active loans name the same unknown item. Day zero is valid. A return on day zero closes a loan.",
+              "example": "Loans\nl1 item i1 active\nl2 item i1 active\nl3 item i9 active\n\nInvariant reasoning\ni1 appears in two active loans -> double-booked\ni9 is absent from the item table -> unknown-item\n\nA happy-path checkout test misses both defects because each row is syntactically valid. The useful output is a sorted violation list such as\n['double-booked', 'unknown-item']\nso callers can compare exact behavior rather than depending on discovery order.",
+              "assets": [],
+              "sources": [],
+              "exercise": {
+                "id": "cs08-ex-py-loan-invariants",
+                "kind": "py",
+                "xp": 30,
+                "task": "Implement `check_loans(loans, items)`. Each loan is `(loan_id, item_id, member_id, due_day, returned_day)`, with `returned_day` equal to `None` for an active loan. Return a sorted list of unique violation codes among `duplicate-loan`, `unknown-item`, `double-booked` and `negative-day`. Negative `due_day` or `returned_day` is invalid.",
+                "starter": "def check_loans(loans, items):\n    codes = set()\n    seen = set()\n    for loan_id, item_id, member_id, due_day, returned_day in loans:\n        if loan_id in seen:\n            codes.add('duplicate-loan')\n        seen.add(loan_id)\n    return sorted(codes)",
+                "tests": "print(check_loans([], []))\nprint(check_loans([('l1', 'i1', 'm1', 5, None)], ['i1']))\nprint(check_loans([('l1', 'i9', 'm1', 5, None)], ['i1']))\nprint(check_loans([('l1', 'i1', 'm1', 5, None), ('l2', 'i1', 'm2', 6, None)], ['i1']))\nprint(check_loans([('l1', 'i1', 'm1', 5, None), ('l1', 'i2', 'm2', 6, 7)], ['i1', 'i2']))\nprint(check_loans([('l1', 'i1', 'm1', -1, None)], ['i1']))\nprint(check_loans([('a','x','p',0,0), ('b','x','p',2,None)], ['x']))\nprint(check_loans([('a','x','p',2,-1)], ['x']))\nprint(check_loans([('a','x','p',2,None), ('a','x','p',-1,None)], []))",
+                "expected": "[]\n[]\n['unknown-item']\n['double-booked']\n['duplicate-loan']\n['negative-day']\n[]\n['negative-day']\n['double-booked', 'duplicate-loan', 'negative-day', 'unknown-item']",
+                "solution": "def check_loans(loans, items):\n    item_set = set(items)\n    codes = set()\n    loan_ids = set()\n    active_items = set()\n    for loan_id, item_id, member_id, due_day, returned_day in loans:\n        if loan_id in loan_ids:\n            codes.add('duplicate-loan')\n        loan_ids.add(loan_id)\n        if item_id not in item_set:\n            codes.add('unknown-item')\n        if due_day < 0 or (returned_day is not None and returned_day < 0):\n            codes.add('negative-day')\n        if returned_day is None:\n            if item_id in active_items:\n                codes.add('double-booked')\n            active_items.add(item_id)\n    return sorted(codes)",
+                "hint": "Track loan identifiers and currently active item identifiers in separate sets as you scan once.",
+                "feedback": "Each invariant has a distinct mechanical check. Returning sorted unique codes makes the result deterministic and avoids reporting the same class of defect repeatedly."
+              },
+              "primer": "An active loan is one whose return marker is None. Suppose two rows name the same item, one active and one returned on day zero. They are not double-booked because only the active row currently holds the item. Test that rule separately from whether the item exists and whether a day is negative, so one row can contribute several independent violation codes."
+            },
+            {
+              "id": "cs08-release-deployment",
+              "title": "Releases should be repeatable and reversible",
+              "body": "Cloud deployment is sometimes presented as copying code to a server. Reliable deployment is better understood as promoting a known artifact through controlled stages. Build once so the bits tested are the bits released. Deploy first to a small canary or limited environment, then observe health and business metrics. Promotion is a decision, and rollback should be a planned operation rather than a panic-driven rewrite. Immutable artifacts make this possible because rolling back means selecting a prior artifact, not reconstructing one from memory.\n\nThe technique is broader than any single cloud vendor. Configuration should be explicit, secrets should be injected through controlled mechanisms, and migrations need forward and backward compatibility analysis. A common error is treating a green deploy pipeline as proof that users are safe. A pipeline can pass while latency doubles or a small customer segment loses data. A small first rollout limits how many users encounter a defect and gives the team a chance to stop. The operational discipline continues after promotion by recording what was observed and what action was taken.",
+              "example": "Release candidate rc-18\n\n1. build artifact rc-18 once\n2. deploy to 5 percent of service instances\n3. observe for 20 minutes\n   error rate rises from 0.2 percent to 2.1 percent\n   checkout completion falls from 97 percent to 91 percent\n4. stop promotion and restore artifact rc-17\n5. record the failing trace identifiers and decision\n\nThe artifact is not rebuilt during rollback. The evidence attaches to one exact release candidate.",
+              "assets": [],
+              "sources": [],
+              "exercise": {
+                "id": "cs08-ex-release-order",
+                "kind": "order",
+                "xp": 20,
+                "task": "Order these release actions for a cautious progressive deployment.",
+                "options": [
+                  "Compare health and business metrics",
+                  "Build one immutable artifact",
+                  "Record the outcome and evidence",
+                  "Deploy it to a small canary",
+                  "Promote or roll back deliberately"
+                ],
+                "solution": "Build one immutable artifact~Deploy it to a small canary~Compare health and business metrics~Promote or roll back deliberately~Record the outcome and evidence",
+                "hint": "You need evidence from a limited exposure before making the fleet-wide decision.",
+                "feedback": "Building once preserves artifact identity. Canary exposure produces evidence, the evidence drives promotion or rollback, and recording closes the operational loop."
+              }
+            },
+            {
+              "id": "cs08-reliability-budgets",
+              "title": "Reliability targets are budgets, not slogans",
+              "body": "A service level objective turns reliability into an explicit measurable target. Saying a service should be available is vague. Saying 99.9 percent of valid requests should succeed over a rolling 30-day window defines both the measurement and the tolerance for failure. The complement of the target is an error budget. A time-based objective instead measures the fraction of time the system works. These give different results if an outage coincides with a rush of requests. Keep the unit fixed throughout a calculation.\n\nThe budget is not a goal to spend. It is shared evidence for balancing change and stability. If half the budget disappears in one risky migration, the team should tighten rollout controls before adding more change. A common error is reporting only averages. A service can meet an average latency target while a small fraction of users experiences severe tail latency. Replicating components can reduce single points of failure, but correlated defects, bad configuration and operator error still occur. Reliable operation combines measurement, capacity, rollback discipline and honest incident review.",
+              "example": "A 30-day window has 30 * 24 * 60 = 43,200 minutes.\n\nFor a 99.5 percent target\nallowed failure fraction = 0.005\nbudget = 43,200 * 0.005 = 216 minutes\n\nIf incidents consume 150 minutes, 66 minutes remain in this simplified model. That does not make another 66 minutes desirable. It means the next risky change should be weighed against the remaining tolerance and the pattern of user impact.",
+              "assets": [],
+              "sources": [],
+              "exercise": {
+                "id": "cs08-ex-error-budget",
+                "kind": "answer",
+                "xp": 15,
+                "task": "Using a simplified minute-based model, how many minutes of complete unavailability are allowed in a 30-day window by a 99.9 percent availability objective? Round to one decimal place and enter only the number of minutes.",
+                "solution": "43.2",
+                "hint": "Compute the total minutes in 30 days, then multiply by the failure fraction 0.001.",
+                "feedback": "Thirty days contain 43,200 minutes. The complement of 99.9 percent is 0.1 percent, or 0.001, giving 43.2 minutes."
+              },
+              "primer": "Percent means parts per hundred. A 98 percent success objective permits 2 percent failure, written as the decimal fraction 0.02. In a 1,000-minute window the failure budget is `1000 × 0.02 = 20` minutes. First subtract the success percentage from 100, then divide by 100 before multiplying by the window length."
+            }
+          ]
+        },
+        {
+          "id": "cs08-security-privacy",
+          "title": "Security, privacy and stewardship",
+          "lessons": [
+            {
+              "id": "cs08-crypto-boundaries",
+              "title": "Cryptography is a boundary, not a hiding place",
+              "body": "Cryptographic tools provide specific guarantees, and confusing them weakens a design. A cryptographic hash is a one-way fixed-size digest of input bytes. Encryption is reversible by someone holding the correct key. A digital signature uses asymmetric keys so a verifier can check authenticity without holding the signing secret. Password verification is a special case because human passwords are guessable. A verifier stores a password hash using an individual random salt and a configurable work factor. The salt distinguishes records even when passwords coincide. The work factor deliberately increases the cost of each computation.\n\nThese mechanisms do not solve authorization, consent or key custody by themselves. If every service and operator can read the same key, encryption may be little more than packaging. Keys need ownership, rotation, access control and audit. A common error is inventing a bespoke construction because the details look simple. Small mistakes in randomness, comparison, encoding or key reuse can destroy the intended guarantee, so production systems should use vetted libraries and protocols. The concept-level design question is safer and more useful. Identify what guarantee is needed, who may hold which secret, and what happens when a key or device is lost.",
+              "example": "Three different needs\n\nfile integrity after download\nuse a cryptographic digest and compare with a trusted digest.\n\nprivate note at rest\nuse authenticated encryption with a protected key.\n\nproof that a release notice came from the maintainer\nverify a digital signature using the maintainer's public key.\n\nUsing the same encrypted password store for login would miss the point. Login verification should not need the ability to recover the user's password.",
+              "assets": [],
+              "sources": [
+                {
+                  "url": "https://pages.nist.gov/800-63-4/sp800-63b.html",
+                  "checked": "2026-12-15",
+                  "revision": "SP 800-63B-4 §3.1.1.2 · page dated 2025-08-26"
+                }
+              ],
+              "exercise": {
+                "id": "cs08-ex-password-concept",
+                "kind": "pick",
+                "xp": 15,
+                "task": "A service must verify member passwords without being able to recover them. Which concept is the appropriate defensive design?",
+                "options": [
+                  "A salted, deliberately slow password-hashing function",
+                  "Reversible encryption with one shared application key",
+                  "A fast unsalted general-purpose digest",
+                  "Base64 encoding followed by truncation"
+                ],
+                "solution": "A salted, deliberately slow password-hashing function",
+                "hint": "Choose the primitive designed for low-entropy human secrets and one-way verification.",
+                "feedback": "Password verification should be one-way and resistant to offline guessing. Salt makes equal passwords produce different stored values, and deliberate work raises guessing cost."
+              }
+            },
+            {
+              "id": "cs08-least-privilege",
+              "title": "Least privilege limits the blast radius",
+              "body": "Least privilege means a person, service or job receives only the capabilities needed for a defined task, for only as long as needed. The principle applies before any cryptographic control. A reporting worker that only reads aggregated statistics should not hold permission to export member contact details. A deployment role may need to restart a service but not read user records. Narrow scopes reduce accidental misuse, limit damage from compromised credentials and make audit logs easier to interpret.\n\nA practical permission check should match explicit grants rather than infer power from broad roles or wildcards. Wildcards are occasionally convenient, but they fail open when new resources are added because yesterday's broad grant suddenly covers tomorrow's sensitive table. The common error is checking only whether someone is staff. Job family is not a substitute for action and resource. Central evaluation is easier to review, but the policy data itself must still express precise action-resource pairs. Least privilege is iterative. Start narrow, observe legitimate denials, and expand deliberately with an owner and expiry where possible.",
+              "example": "Grant table\nlibrarian | checkout | tools\nmember    | read     | own-profile\n\nA member asking to read the own-profile resource is allowed.\nA member asking to check out tools is denied even though the member role is real.\nA librarian asking to read member-notes is denied because no exact grant exists.\n\nThe denial is not a workflow failure. It is evidence that authority is bounded and must be expanded through a reviewed grant rather than guessed by the service.",
+              "assets": [],
+              "sources": [],
+              "exercise": {
+                "id": "cs08-ex-py-least-privilege",
+                "kind": "py",
+                "xp": 25,
+                "task": "Implement `allowed(grants, roles, action, resource)`. `grants` contains `(role, action, resource)` triples and `roles` contains the caller's roles. Return `True` only when an exact triple matches one caller role, the requested action and the requested resource. Do not treat empty roles or missing grants as authority.",
+                "starter": "def allowed(grants, roles, action, resource):\n    return bool(roles) and bool(grants)",
+                "tests": "grants = [('librarian', 'checkout', 'tools'), ('member', 'read', 'own-profile')]\nprint(allowed(grants, ['librarian'], 'checkout', 'tools'))\nprint(allowed(grants, ['member'], 'checkout', 'tools'))\nprint(allowed(grants, ['librarian'], 'read', 'member-notes'))\nprint(allowed(grants, ['member'], 'read', 'own-profile'))\nprint(allowed(grants, [], 'read', 'own-profile'))\nprint(allowed([], ['member'], 'read', 'own-profile'))\nprint(allowed(grants, ['member','librarian'], 'read', 'tools'))\nprint(allowed(grants, ['guest','member'], 'read', 'own-profile'))\nprint(allowed(grants, ['member'], 'delete', 'own-profile'))\nprint(allowed([('member','read','*')], ['member'], 'read', 'own-profile'))",
+                "expected": "True\nFalse\nFalse\nTrue\nFalse\nFalse\nFalse\nTrue\nFalse\nFalse",
+                "solution": "def allowed(grants, roles, action, resource):\n    role_set = set(roles)\n    for role, grant_action, grant_resource in grants:\n        if role in role_set and grant_action == action and grant_resource == resource:\n            return True\n    return False",
+                "hint": "Loop over exact triples and require all three fields to agree with the request.",
+                "feedback": "Authority comes from a precise grant, not from merely having a role. Exact matching keeps unrelated actions and resources outside the caller's power."
+              },
+              "primer": "Imagine a desk with two permissions, `('editor', 'read', 'notice')` and `('editor', 'write', 'draft')`. Does the editor have permission to write a notice? Each word appears somewhere, yet no single entry contains all three in the required positions. Compare one complete entry at a time."
+            },
+            {
+              "id": "cs08-consent-retention-capstone",
+              "title": "Capstone: retention, consent and minimization",
+              "body": "A fictional library keeps support tickets, marketing records and tax records for different purposes. It requires current consent for marketing. A support receipt provides no such permission. The day limits below are invented for practice. They do not establish real retention requirements.\n\nTrack the age of each record as `now_day - created_day`. The last permitted day is inclusive. For marketing, check consent even if the record is new. Unknown purposes have no retention allowance under this policy.\n\nReturn decisions only. A real removal plan would also have to account for logs, backups, exports and derived tables. Write down where each copy lives and how its expiry is verified.\n\nInputs use boolean consent and integer days with no future dates. Return exactly `\"keep\"` or `\"delete\"` as the action for each record.",
+              "example": "Fictional register extract\nr4 | support  | consent yes | created day 200\nr5 | marketing| consent no  | created day 200\nr6 | tax      | consent no  | created day 200\n\nPolicy ages are measured as now minus created.\nsupport limit 30, marketing limit 90 with consent required, tax limit 365\n\nAt day 230, r4 is exactly at its support boundary and remains.\nAt day 231, r4 is beyond the boundary and is deleted.\nr5 is deleted immediately because consent is absent.\nr6 follows its fictional 365-day rule rather than marketing consent.",
+              "assets": [
+                "cs08-asset-consent-flow"
+              ],
+              "sources": [],
+              "exercise": {
+                "id": "cs08-ex-py-retention-capstone",
+                "kind": "py",
+                "xp": 40,
+                "task": "Implement `retention_actions(records, now_day)`. Each record is `(record_id, purpose, consent, created_day)`. Return a list of `(record_id, action)` in input order. Keep `support` records through age 30, keep `marketing` records through age 90 only while consent is true, and keep `tax` records through age 365 regardless of consent. Delete exactly at the first age beyond the relevant limit. Unknown purposes must be deleted.",
+                "starter": "def retention_actions(records, now_day):\n    actions = []\n    for record_id, purpose, consent, created_day in records:\n        age = now_day - created_day\n        if purpose == 'support' and age < 30:\n            action = 'keep'\n        elif purpose == 'marketing' and age < 90:\n            action = 'keep'\n        elif purpose == 'tax' and age < 365:\n            action = 'keep'\n        else:\n            action = 'delete'\n        actions.append((record_id, action))\n    return actions",
+                "tests": "print(retention_actions([('r1', 'support', True, 100)], 130))\nprint(retention_actions([('r1', 'support', True, 100)], 131))\nprint(retention_actions([('m1', 'marketing', True, 100)], 190))\nprint(retention_actions([('m2', 'marketing', False, 100)], 110))\nprint(retention_actions([('t1', 'tax', False, 100)], 465))\nprint(retention_actions([('t1', 'tax', False, 100)], 466))\nprint(retention_actions([('x1', 'unknown', True, 100)], 101))\nprint(retention_actions([], 90))\nprint(retention_actions([('z','marketing',True,9), ('b','support',False,99), ('a','marketing',False,100)], 100))",
+                "expected": "[('r1', 'keep')]\n[('r1', 'delete')]\n[('m1', 'keep')]\n[('m2', 'delete')]\n[('t1', 'keep')]\n[('t1', 'delete')]\n[('x1', 'delete')]\n[]\n[('z', 'delete'), ('b', 'keep'), ('a', 'delete')]",
+                "solution": "def retention_actions(records, now_day):\n    actions = []\n    limits = {'support': 30, 'marketing': 90, 'tax': 365}\n    for record_id, purpose, consent, created_day in records:\n        age = now_day - created_day\n        if purpose not in limits:\n            action = 'delete'\n        elif purpose == 'marketing' and not consent:\n            action = 'delete'\n        elif age <= limits[purpose]:\n            action = 'keep'\n        else:\n            action = 'delete'\n        actions.append((record_id, action))\n    return actions",
+                "hint": "Use inclusive boundary comparisons, and handle missing marketing consent before considering age.",
+                "feedback": "The rule keeps records through the stated final day and deletes only beyond it. Marketing also requires current consent, while tax follows its independent limit in this fictional policy."
+              },
+              "primer": "The phrase through age 5 includes age 5 itself. Ages 0 through 5 are acceptable and age 6 is the first rejected age, so the numerical test is `age <= 5`. Using `age < 5` would wrongly reject the boundary case. When several conditions apply, such as consent and age, each must pass before the record is kept."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "cs08-offline-lending-service",
+      "title": "Guided Project: Offline Lending Service",
+      "section": "Applied project",
+      "description": "Build and test a small offline lending service core with explicit commands, atomic state changes, replayable events and privacy-aware export.",
+      "project": true,
+      "chapters": [
+        {
+          "id": "cs08-project-foundations",
+          "title": "Project foundations",
+          "lessons": [
+            {
+              "id": "cs08-project-service-contract",
+              "title": "Define the service contract before the storage",
+              "body": "The project is an offline core for a community tool-lending service. It has no network, graphical interface or external dependency. Instead, it exposes small deterministic functions that can be tested in memory. This is a useful engineering pattern because the service contract can be verified before storage engines or deployment details are introduced. The first contract decision is command shape. A command must either parse completely into a normalized tuple or fail without changing state.\n\nThe supported commands are intentionally small. `ADD_MEMBER m1 Ari yes` records a member and contact consent. `ADD_ITEM i7 Wrench` records a lendable item. `CHECKOUT l1 i7 m1 14` creates loan `l1` due on day 14. `RETURN l1 21` closes that loan on day 21. Normalization lowercases command names and converts yes or no to a boolean. Days must be nonnegative integers. A common error is partial parsing, where a function accepts a line, mutates state and only then notices a bad final field. Parsing first and applying later gives the project a transaction-like boundary even before a database exists.\n\nUse `line.split()` so repeated spaces are harmless. Each ID, name or title is one nonempty token without whitespace. There is no quoting syntax. For example, `ADD_ITEM i2 Hand_saw` is valid. Writing `Hand saw` would introduce an extra field. Require uppercase commands and lowercase consent. In the result replace underscores with hyphens. A day token consists of one to nine ASCII digits, with leading zeros allowed. Python’s `str.isascii()` and `str.isdecimal()` together check the alphabet before conversion.",
+              "example": "Input line\nADD_MEMBER m9 Noor no\n\nParsing reasoning\nsplit into 4 fields\ncommand name becomes add-member\nmember id remains m9\ndisplay name remains Noor\nconsent text no becomes False\n\nResult\n('add-member', 'm9', 'Noor', False)\n\nBy contrast, the malformed line\nRETURN l9 -2\nmust fail before any state transition because negative service days are outside the contract.",
+              "assets": [],
+              "sources": [],
+              "exercise": {
+                "id": "cs08-ex-py-project-parse",
+                "kind": "py",
+                "xp": 30,
+                "task": "Implement `parse_command(line)` for exactly these forms: `ADD_MEMBER id name yes|no`, `ADD_ITEM id title`, `CHECKOUT loan item member due_day`, and `RETURN loan day`. IDs, names and titles are single whitespace-free tokens. Ignore surrounding whitespace and accept repeated separators. Return normalized lowercase command tuples such as `('return', 'l1', 21)`. Raise `ValueError` for malformed arity, unknown commands, negative or noninteger days, or invalid consent text.",
+                "starter": "def parse_command(line):\n    parts = line.split()\n    if len(parts) == 3 and parts[0] == 'ADD_ITEM':\n        return ('add-item', parts[1], parts[2])\n    # Add the remaining command forms and validate the fields.\n    raise ValueError('unknown command')",
+                "tests": "def trial(line):\n    try:\n        print(parse_command(line))\n    except ValueError:\n        print('error')\n\ntrial('ADD_MEMBER m1 Ari yes')\ntrial('ADD_ITEM i7 Wrench')\ntrial('CHECKOUT l1 i7 m1 14')\ntrial('RETURN l1 21')\ntrial('RETURN l1 -1')\ntrial('ADD_MEMBER m1 Ari maybe')\ntrial('')\ntrial(' ADD_MEMBER   m9 Noor no  ')\ntrial('RETURN l1 000')\ntrial('CHECKOUT l2 i7 m1 999999999')\nfor line in ['RETURN','RETURN l1 2 extra','RETURN l1 1_0','RETURN l1 1.5',\n             'CHECKOUT l1 i7 m1 -2','ADD_MEMBER m1 Ari YES','RENEW l1 10',\n             'return l1 2','RETURN l1 1000000000','RETURN l1 +1']:\n    trial(line)\ntrial('ADD_ITEM i1 Hand saw')\ntrial('ADD_MEMBER m2 Ava Lee yes')\ntrial('ADD_ITEM\\ti1  Hand_saw')\ntrial('CHECKOUT l3 i1 m2 ٣')",
+                "expected": "('add-member', 'm1', 'Ari', True)\n('add-item', 'i7', 'Wrench')\n('checkout', 'l1', 'i7', 'm1', 14)\n('return', 'l1', 21)\nerror\nerror\nerror\n('add-member', 'm9', 'Noor', False)\n('return', 'l1', 0)\n('checkout', 'l2', 'i7', 'm1', 999999999)\nerror\nerror\nerror\nerror\nerror\nerror\nerror\nerror\nerror\nerror\nerror\nerror\n('add-item', 'i1', 'Hand_saw')\nerror",
+                "solution": "def parse_command(line):\n    def day(text):\n        if not (1 <= len(text) <= 9 and text.isascii() and text.isdecimal()):\n            raise ValueError('bad day')\n        return int(text)\n\n    parts = line.split()\n    if len(parts) == 4 and parts[0] == 'ADD_MEMBER':\n        if parts[3] not in ('yes', 'no'):\n            raise ValueError('bad consent')\n        return ('add-member', parts[1], parts[2], parts[3] == 'yes')\n    if len(parts) == 3 and parts[0] == 'ADD_ITEM':\n        return ('add-item', parts[1], parts[2])\n    if len(parts) == 5 and parts[0] == 'CHECKOUT':\n        return ('checkout', parts[1], parts[2], parts[3], day(parts[4]))\n    if len(parts) == 3 and parts[0] == 'RETURN':\n        return ('return', parts[1], day(parts[2]))\n    raise ValueError('malformed command')",
+                "hint": "Check the number of fields before indexing. Use the same day validation function for checkout and return. Invalid text should raise ValueError.",
+                "feedback": "Exact arity prevents extra or missing fields from being interpreted accidentally. Normalized tuples give later service code a stable contract, while invalid lines fail before state mutation."
+              },
+              "primer": "Arity means the number of fields required. Suppose `ADD_CARD id color` accepts either red or blue. A vertical bar between alternatives in a specification means choose one. The input `ADD_CARD c3 red` has three fields. If the output calls for lowercase and hyphens, the command name becomes `add-card`. Keep the other fields separate."
+            },
+            {
+              "id": "cs08-project-checkout-state",
+              "title": "Apply checkout as one atomic state transition",
+              "body": "The service state is a small nested dictionary. `items` maps item ids to titles, `members` maps member ids to consent booleans, and `loans` maps loan ids to tuples of item, member and due day. Checkout changes this state only when every precondition holds. The member and item must exist, the loan id must be unused, the item must not already be active, and the due day must be nonnegative. If any rule fails, the caller's original state must remain untouched.\n\nThis mirrors transaction design even though the implementation is in memory. Validate first, construct a successor state, then return it. Copying is not inefficiency here. It is a clear correctness device that makes failure behavior easy to test. A common error is mutating `loans` before checking whether the item is already booked. An exception may escape, but the caller still observes the inserted loan through the shared dictionary. Copy the three nested dictionaries separately. Their values here are immutable, so no deeper copying is needed. The project can now test error cases by inspecting the original input, which is exactly the kind of edge behavior a storage-backed implementation must preserve later.\n\nThe parser has already supplied an integer due day. A member’s contact preference does not affect borrowing. Copy all three dictionaries on success and leave the original untouched in every case.\n\nIn this step the service has taken checkouts only. No loan has been returned yet, so `loans` contains every ID ever issued. Once returns begin, a separate record must preserve those IDs. The next exercise rebuilds that record from events.",
+              "example": "State before checkout\nitems  {'i2': 'Drill'}\nmembers{'m3': False, 'm4': True}\nloans  {'l8': ('i2', 'm3', 9)}\n\nAttempt\ncheckout l9 i2 m4 12\n\nReasoning\nm4 exists and i2 exists\nl9 is new\nbut i2 already appears in active loan l8\n\nResult\nraise ValueError and the original loans dictionary still contains only l8. Checking that l9 is absent tests the failure path.",
+              "assets": [],
+              "sources": [],
+              "exercise": {
+                "id": "cs08-ex-py-project-checkout",
+                "kind": "py",
+                "xp": 35,
+                "task": "Implement `checkout(state, loan_id, item_id, member_id, due_day)`. Validate that member and item exist, the loan id is unused, the item is not already active, and the due day is nonnegative. Return a copied successor state on success. Raise `ValueError` and leave the input state unchanged on failure.",
+                "starter": "def checkout(state, loan_id, item_id, member_id, due_day):\n    state['loans'][loan_id] = (item_id, member_id, due_day)\n    if item_id not in state['items'] or member_id not in state['members']:\n        raise ValueError('unknown reference')\n    if due_day < 0:\n        raise ValueError('bad day')\n    return state",
+                "tests": "def trial(state, loan_id, item_id, member_id, due_day):\n    try:\n        result = checkout(state, loan_id, item_id, member_id, due_day)\n        print('ok', result['loans'])\n    except ValueError:\n        print('error', state['loans'])\n\ntrial({'items': {'i1': 'Hammer'}, 'members': {'m1': True}, 'loans': {}}, 'l1', 'i1', 'm1', 14)\ntrial({'items': {'i1': 'Hammer'}, 'members': {'m1': True}, 'loans': {}}, 'l1', 'bad', 'm1', 14)\ntrial({'items': {'i1': 'Hammer'}, 'members': {'m1': True}, 'loans': {'l0': ('i1', 'm1', 3)}}, 'l1', 'i1', 'm1', 14)\ntrial({'items': {'i1': 'Hammer'}, 'members': {'m1': True}, 'loans': {}}, 'l1', 'i1', 'm1', -1)\ntrial({'items': {'i1': 'Hammer'}, 'members': {'m1': True}, 'loans': {'l1': ('i1', 'm1', 3)}}, 'l1', 'i1', 'm1', 14)\ns = {'items':{'i':'Hammer','j':'Drill'}, 'members':{'m':False},\n     'loans':{'l':('i','m',1)}}\ntrial(s,'x','j','missing',1)\ntrial(s,'l','j','m',1)\ns = {'items':{'i':'Hammer','j':'Drill'}, 'members':{'m':False},\n     'loans':{'l':('i','m',1)}}\ntry:\n    out = checkout(s,'n','j','m',0)\n    print(sorted(out['loans'].items()))\n    print(all(out[k] is not s[k] for k in s), 'n' not in s['loans'])\n    print(out['items'] == s['items'], out['members'] == s['members'])\nexcept ValueError:\n    print('error')",
+                "expected": "ok {'l1': ('i1', 'm1', 14)}\nerror {}\nerror {'l0': ('i1', 'm1', 3)}\nerror {}\nerror {'l1': ('i1', 'm1', 3)}\nerror {'l': ('i', 'm', 1)}\nerror {'l': ('i', 'm', 1)}\n[('l', ('i', 'm', 1)), ('n', ('j', 'm', 0))]\nTrue True\nTrue True",
+                "solution": "def checkout(state, loan_id, item_id, member_id, due_day):\n    if item_id not in state['items'] or member_id not in state['members']:\n        raise ValueError('unknown reference')\n    if loan_id in state['loans']:\n        raise ValueError('duplicate loan')\n    active_items = {loan[0] for loan in state['loans'].values()}\n    if item_id in active_items or due_day < 0:\n        raise ValueError('invalid checkout')\n    updated = {\n        'items': dict(state['items']),\n        'members': dict(state['members']),\n        'loans': dict(state['loans'])\n    }\n    updated['loans'][loan_id] = (item_id, member_id, due_day)\n    return updated",
+                "hint": "Compute the set of already active item ids before copying, then insert into the copied loans mapping only after every check passes.",
+                "feedback": "All preconditions are checked before mutation. The returned state is a copy, so failures cannot leak partial loans into the caller's original dictionary."
+              },
+              "primer": "Suppose `plan = {'rooms': {'A': 2}}`. After `copy = plan.copy()`, both outer dictionaries still point to the same rooms dictionary. Editing it changes what both plans show. Give the copy its own inner dictionary with `copy['rooms'] = plan['rooms'].copy()` before editing room A. Now compare the original and revised plans."
+            }
+          ]
+        },
+        {
+          "id": "cs08-project-recovery-release",
+          "title": "Recovery and privacy-aware release",
+          "lessons": [
+            {
+              "id": "cs08-project-event-log",
+              "title": "Replay the project event log deterministically",
+              "body": "A tool library restarts with an empty active-loan dictionary and an ordered list of events. Read from the beginning. Each event ID identifies one operation. The same operation can arrive several times, so skip any event whose ID has already appeared. Do this before checking the loan.\n\nA loan ID identifies one borrowing from checkout to return. Keep every issued loan ID in a separate set. A new checkout event that reuses a loan ID means the log is inconsistent. Raise `ValueError` even if the previous loan has closed. Returning an item frees the item for another checkout under a new loan ID. It never frees the old ID.\n\nUse the active dictionary to check for a second checkout of an item still on loan. On return, remove the matching active loan if present. A return for a missing loan changes nothing here. Event shapes, member and item references and due days have already been checked. The return day from the command is omitted because the active-loan report needs only the loan ID.\n\nThis log records service operations. A database engine’s write-ahead log has a different job, recovering storage changes after a crash.",
+              "example": "Event    Action\nr1       checkout l4 i3 m8 day 9\nr2       return l4\nr1       same checkout delivered again\nr3       checkout l5 i3 m2 day 10\n\nAfter r2 the active dictionary is empty.\nThe repeated r1 changes nothing.\nr3 can use item i3 because it is available.\n\nActive loans\n{'l5': ('i3', 'm2', 10)}\n\nIssued loan IDs\n{'l4', 'l5'}\n\nA later checkout under l4 would raise ValueError.\nThat ID already belongs to a closed loan.",
+              "assets": [],
+              "sources": [],
+              "exercise": {
+                "id": "cs08-ex-py-project-replay",
+                "kind": "py",
+                "xp": 35,
+                "task": "Implement `replay_loans(events)`. Events are `(event_id, 'checkout', loan_id, item_id, member_id, due_day)` or `(event_id, 'return', loan_id)`. Process them in order. Skip repeated event IDs first. Raise `ValueError` if a fresh checkout reuses any previously issued loan ID, including a closed one, or borrows an item still on loan. A return closes an active loan and otherwise does nothing. Return a dictionary mapping each active loan ID to `(item_id, member_id, due_day)`.",
+                "starter": "def replay_loans(events):\n    loans = {}\n    for event in events:\n        if event[1] == 'checkout':\n            loans[event[2]] = (event[3], event[4], event[5])\n        elif event[1] == 'return':\n            loans.pop(event[2], None)\n    return loans",
+                "tests": "first = ('e1','checkout','l1','i1','m1',10)\nother = ('e2','checkout','l2','i2','m2',11)\nclose = ('e3','return','l1')\nreuse_id = ('e4','checkout','l1','i3','m2',13)\nborrow_item = ('e5','checkout','l3','i1','m2',14)\nfor events in [[], [other,first], [first,first],\n               [first,close], [first,close,first],\n               [first,close,reuse_id], [first,reuse_id],\n               [('e9','return','missing'), first],\n               [first,borrow_item], [first,close,first,borrow_item],\n               [first,other,close,close,borrow_item,close]]:\n    try:\n        print(sorted(replay_loans(events).items()))\n    except ValueError:\n        print('error')",
+                "expected": "[]\n[('l1', ('i1', 'm1', 10)), ('l2', ('i2', 'm2', 11))]\n[('l1', ('i1', 'm1', 10))]\n[]\n[]\nerror\nerror\n[('l1', ('i1', 'm1', 10))]\nerror\n[('l3', ('i1', 'm2', 14))]\n[('l2', ('i2', 'm2', 11)), ('l3', ('i1', 'm2', 14))]",
+                "solution": "def replay_loans(events):\n    loans = {}\n    seen_events = set()\n    issued = set()\n    for event in events:\n        event_id, action, loan_id = event[:3]\n        if event_id in seen_events:\n            continue\n        seen_events.add(event_id)\n        if action == 'checkout':\n            item_id, member_id, due_day = event[3:]\n            if loan_id in issued:\n                raise ValueError('duplicate loan')\n            if any(loan[0] == item_id for loan in loans.values()):\n                raise ValueError('item still on loan')\n            issued.add(loan_id)\n            loans[loan_id] = (item_id, member_id, due_day)\n        else:\n            loans.pop(loan_id, None)\n    return loans",
+                "hint": "Keep a set of seen event IDs, a set of issued loan IDs and a dictionary of active loans. To check an item, inspect the first field of each active loan tuple.",
+                "feedback": "A repeated event is harmless. A different event trying to issue the same loan ID is a conflict. Remembering issued IDs after returns prevents accidental reuse while allowing the same tool to circulate again."
+              },
+              "primer": "Event IDs and loan IDs answer different questions. The event ID protects the replay from processing the same delivery twice. The loan ID protects the history of borrowing. Imagine `d4` checkout `x2`, then `d4` again. The second delivery is ignored before any loan rule runs. If a new event `d5` later uses `x2` after closure, the reuse is invalid because `x2` remains in issued history."
+            },
+            {
+              "id": "cs08-project-privacy-snapshot",
+              "title": "Ship a tested privacy-aware snapshot export",
+              "body": "The final feature gives a manager one row per member. Look up the fuller member profiles in the supplied dictionary. These profiles add a name and optional contact details to the earlier checkout model. The loans dictionary has exactly the shape returned by replay. Every entry is active.\n\nFirst count loans by member ID. Next walk the member IDs in ascending string order, including people with no loans. Copy a nonempty contact only when the export requests it and the member’s permission is the boolean `True`. Missing permission, text such as `\"yes\"`, missing contact and empty contact all produce `\"withheld\"`.\n\nThe synthetic fields are strings without vertical bars or newlines. The report uses a vertical bar between fields. It still identifies people, so it is appropriate only for the stated purpose.",
+              "example": "Input members\nm2 Bea | consent False\nm1 Ari | consent True | ari@example.test\n\nActive loans\nl8 references m1\nl9 references m1\n\nWhen contact is requested, sorted export rows are\nmember|m1|Ari|ari@example.test|2\nmember|m2|Bea|withheld|0\n\nAri's two active loans are counted because they are operational state. Bea's contact is withheld because absence of consent overrides the exporter's desire for a complete-looking file.",
+              "assets": [
+                "cs08-asset-consent-flow"
+              ],
+              "sources": [],
+              "exercise": {
+                "id": "cs08-ex-py-project-export",
+                "kind": "py",
+                "xp": 40,
+                "task": "Implement `safe_export(members, loans, include_contact)`. Members map ids to dictionaries with `name`, optional `contact` and optional `contact_consent`. Loans map ids to `(item_id, member_id, due_day)`. Return sorted rows formatted `member|id|name|contact_or_withheld|active_count`. Include contact only when `include_contact` is true and consent is explicitly true, count active loans per member, and use `withheld` otherwise.",
+                "starter": "def safe_export(members, loans, include_contact):\n    rows = []\n    for member_id in sorted(members):\n        member = members[member_id]\n        if include_contact:\n            contact = member.get('contact', '')\n        else:\n            contact = 'withheld'\n        rows.append('member|' + member_id + '|' + member['name'] + '|' + contact + '|0')\n    return rows",
+                "tests": "members = {\n    'm2': {'name': 'Bea', 'contact': 'bea@example.test', 'contact_consent': False},\n    'm1': {'name': 'Ari', 'contact': 'ari@example.test', 'contact_consent': True}\n}\nloans = {'l2': ('i2', 'm1', 8), 'l1': ('i1', 'm1', 7)}\nprint(safe_export(members, loans, True))\nprint(safe_export(members, loans, False))\nprint(safe_export({}, {}, True))\nprint(safe_export({'m3': {'name': 'Cye', 'contact': 'cye@example.test'}}, {}, True))\nextra = {'z': {'name':'Ann','contact_consent':True},\n         'b': {'name':'Zed','contact_consent':'yes','contact':'text'},\n         'a': {'name':'Sam','contact_consent':True,'contact':''}}\nprint(safe_export(extra, {'l1': ('i','b',2)}, True))",
+                "expected": "['member|m1|Ari|ari@example.test|2', 'member|m2|Bea|withheld|0']\n['member|m1|Ari|withheld|2', 'member|m2|Bea|withheld|0']\n[]\n['member|m3|Cye|withheld|0']\n['member|a|Sam|withheld|0', 'member|b|Zed|withheld|1', 'member|z|Ann|withheld|0']",
+                "solution": "def safe_export(members, loans, include_contact):\n    counts = {}\n    for loan in loans.values():\n        member_id = loan[1]\n        counts[member_id] = counts.get(member_id, 0) + 1\n    rows = []\n    for member_id in sorted(members):\n        member = members[member_id]\n        if include_contact and member.get('contact_consent') is True:\n            contact = member.get('contact') or 'withheld'\n        else:\n            contact = 'withheld'\n        count = str(counts.get(member_id, 0))\n        rows.append('member|' + member_id + '|' + member['name'] + '|' + contact + '|' + count)\n    return rows",
+                "hint": "Count loans in a separate pass, then require both the export flag and explicit consent before copying any contact value.",
+                "feedback": "The export is deterministic because member ids are sorted and loan counts are aggregated first. Contact appears only when both purpose and consent allow it, so missing consent fails closed."
+              },
+              "primer": "Python truthiness is broader than the boolean `True`. A nonempty string such as `'yes'` is truthy, so `if consent:` would accept it. Compare with `is True` when the contract requires the actual boolean. Test contact text separately because an empty string is not usable. For example consent `'yes'` with a real address still leads to withholding."
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "assets": [
+    {
+      "id": "cs08-asset-btree-pages",
+      "kind": "diagram",
+      "caption": "A compact page and B-tree navigation diagram used in the storage lessons.",
+      "data": "Root separators    20     45     70\n\nFour child pages, by key range\n  first            below 20\n  second           20 to 44\n  third            45 to 69\n  fourth           70 or above\n\nKey 52 goes to the third child."
+    },
+    {
+      "id": "cs08-asset-wal-recovery",
+      "kind": "diagram",
+      "caption": "The write-ahead logging and crash recovery path used in recovery discussions.",
+      "data": "Before a page can reach disk\n  make its update log record durable\n\nBefore acknowledging commit\n  make the commit record durable\n\nExample crash recovery\n  read log from a clean checkpoint\n  classify finished and unfinished work\n  redo missing committed changes\n  undo persisted incomplete changes\n  record a fresh checkpoint"
+    },
+    {
+      "id": "cs08-asset-consent-flow",
+      "kind": "diagram",
+      "caption": "A privacy data-flow sketch connecting purpose, retention and export decisions.",
+      "data": "member\n  |\n  v\ncollect only needed fields --> purpose record\n  |                                |\n  v                                v\nservice store <--- retention --- deletion job\n  |\n  +--> report uses minimum fields\n       consent absent means contact withheld"
+    }
+  ]
+}

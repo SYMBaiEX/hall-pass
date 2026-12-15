@@ -1,0 +1,516 @@
+use super::lesson::block;
+use super::{navigation_tokens as nav, *};
+fn step(cx: &Cx, label: &str, v: String, minus: String, plus: String) -> Div {
+    row()
+        .gap(px(space::SM))
+        .child(txt(label.to_owned(), ty::BODY, colors().ink).flex_1())
+        .child(chip(cx, "−", false, Act::Input(minus)))
+        .child(mono(v).w(px(layout::STEP_VALUE)).text_center())
+        .child(chip(cx, "+", false, Act::Input(plus)))
+}
+fn pair(s: &str) -> (i32, i32) {
+    s.split_once(',')
+        .and_then(|(x, y)| Some((x.parse().ok()?, y.parse().ok()?)))
+        .unwrap_or_default()
+}
+impl Hall {
+    // Main and Tests occupy the first two slots. Keep every named file's
+    // index stable when a learner resizes the window after running tests.
+    pub(super) fn on_results_tab(&self, e: &Exercise) -> bool {
+        e.code() && self.tab == e.files.len() + 2
+    }
+
+    pub(super) fn code(&self, e: &Exercise, height: f32, result: Option<Div>, cx: &Cx) -> Div {
+        let ext = e.kind.as_str();
+        let modern = look().modern();
+        let width = nav::work_width() - 2. * nav::inset(nav::work_width());
+        let results = self.on_results_tab(e);
+        let setup = if ext == "sql" { "Setup" } else { "Tests" };
+        let files = std::iter::once(setup.to_owned())
+            .chain(e.files.keys().map(|file| format!("{file}.{ext}")));
+        let grouped = !e.files.is_empty()
+            && (nav::work_width() < 760.
+                || nav::work_height() < 550.
+                || e.files.len() > 2
+                || (modern
+                    && e.files.keys().map(|f| f.len() + 14).sum::<usize>() as f32 * 8. + 370.
+                        > width));
+        let file_tab = |name: &str, symbol: &str, index| {
+            if modern {
+                surfaces::tab(
+                    cx,
+                    name,
+                    if width < 415. { "" } else { symbol },
+                    self.tab == index,
+                    Act::File(index),
+                    true,
+                )
+            } else {
+                chip(cx, name, self.tab == index, Act::File(index))
+            }
+        };
+        let mut tabs = row()
+            .gap(px(space::XS))
+            .when(!modern, |v| v.flex_wrap())
+            .child(file_tab(&format!("main.{ext}"), "file-code", 0));
+        let mut caption = None;
+        if grouped {
+            let choices = files
+                .enumerate()
+                .map(|(i, filename)| {
+                    let active = self.tab == i + 1;
+                    if active {
+                        caption = Some(format!("{filename}  ·  Read only"));
+                    }
+                    (filename, active, Act::File(i + 1))
+                })
+                .collect();
+            tabs = tabs.child(action_menu(
+                cx,
+                "reference-files",
+                format!("{setup} & files"),
+                choices,
+            ));
+        } else {
+            for (i, filename) in files.enumerate() {
+                let label = if modern {
+                    if self.tab == i + 1 {
+                        caption = Some(format!("{filename}  ·  Read only"));
+                    }
+                    filename
+                } else {
+                    format!("{filename} · read only")
+                };
+                tabs = tabs.child(file_tab(&label, "lock", i + 1));
+            }
+        }
+        tabs = tabs.child(file_tab("Results", "list-checks", e.files.len() + 2));
+        let selected = if grouped {
+            if results { 2 } else { self.tab.min(1) }
+        } else {
+            self.tab
+        };
+        let shell = |body: Div| {
+            if modern {
+                surfaces::panel(
+                    "source-tabs",
+                    tabs,
+                    selected,
+                    body,
+                    colors().code_surface,
+                    self.p.reduce_motion || cx.reduce_motion(),
+                )
+            } else {
+                col().min_w_0().gap(px(space::SM)).child(tabs).child(body)
+            }
+        };
+        if results {
+            let body = result.unwrap_or_else(|| {
+                txt(
+                    "Run your code to see test results here.",
+                    ty::BODY,
+                    colors().soft,
+                )
+                .p(px(space::MD))
+            });
+            return shell(body);
+        }
+        let mut v = col()
+            .min_w_0()
+            .gap(px(space::SM))
+            .when(modern && self.tab != 0, |v| v.p(px(space::SM)));
+        if let Some(name) = caption {
+            v = v.child(txt(name, ty::CONTROL, colors().lilac));
+        }
+        if ext == "sql" && !e.files.is_empty() && (self.tab > 0 || nav::work_height() >= 480.) {
+            v = v.child(txt(
+                "One query runs on each dataset. Compare the rows in Setup and the other files.",
+                ty::META,
+                colors().soft,
+            ));
+        }
+        shell(if self.tab == 0 {
+            v.child(surfaces::editor(&self.editor, height))
+        } else if self.tab == 1 {
+            v.child(block(&format!(
+                "{}\n\nExpected output\n{}",
+                if e.tests.is_empty() {
+                    "Compare standard output"
+                } else {
+                    &e.tests
+                },
+                e.expected
+            )))
+        } else {
+            v.child(block(
+                e.files
+                    .values()
+                    .nth(self.tab - 2)
+                    .map(|s| s.as_str())
+                    .unwrap_or(""),
+            ))
+        })
+    }
+    pub(super) fn lab(&self, e: &Exercise, cx: &Cx) -> Div {
+        let input = self.entry.read(cx).value();
+        let s = input.as_str();
+        let mut v = col().min_w_0().gap(px(space::SM));
+        let kind = e.kind.as_str();
+        match kind {
+            "pick" => {
+                for (i, o) in e.options.iter().enumerate() {
+                    v = v.child(
+                        tap(cx, o.clone(), Act::Input(o.clone()))
+                            .min_w_0()
+                            .rounded(px(look().corner(radius::CARD)))
+                            .border_1()
+                            .border_color(rgb(if o == s {
+                                colors().accent
+                            } else {
+                                colors().edge
+                            }))
+                            .bg(rgb(if o == s {
+                                colors().selected
+                            } else {
+                                colors().panel
+                            }))
+                            .hover(|v| v.border_color(rgb(colors().lilac)))
+                            .p(px(look().space(space::MD)))
+                            .child(
+                                row()
+                                    .gap(px(space::SM))
+                                    .child(jewel(o == s, false, mark::MEDIUM as f32))
+                                    .child(
+                                        txt(
+                                            format!("{}   {}", (b'A' + i as u8) as char, o),
+                                            if self.p.large {
+                                                ty::READING_LARGE
+                                            } else {
+                                                ty::READING
+                                            },
+                                            colors().ink,
+                                        )
+                                        .flex_1()
+                                        .min_w_0(),
+                                    ),
+                            ),
+                    )
+                }
+            }
+            "order" => {
+                v = v.child(txt(
+                    "Select each step in order. Select it again to remove it.",
+                    ty::CONTROL,
+                    colors().soft,
+                ));
+                let mut opts = s
+                    .split('~')
+                    .filter(|s| e.options.iter().any(|o| o == s))
+                    .collect::<Vec<_>>();
+                for (i, o) in opts.iter().enumerate() {
+                    let mut rem = opts.clone();
+                    rem.remove(i);
+                    v = v.child(chip(
+                        cx,
+                        &format!("{}.   {o}", i + 1),
+                        true,
+                        Act::Input(rem.join("~")),
+                    ))
+                }
+                v = v.child(rule());
+                for o in &e.options {
+                    if !opts.contains(&o.as_str()) {
+                        opts.push(o);
+                        v = v.child(chip(cx, o, false, Act::Input(opts.join("~"))));
+                        opts.pop();
+                    }
+                }
+            }
+            "hash" | "sig" | "mine" | "answer" => {
+                v = v.child(Input::new(&self.entry).aria_label("Answer"));
+                if kind == "hash" || kind == "mine" {
+                    let digest = if kind == "hash" {
+                        hash(s)
+                    } else {
+                        hash(&format!("block:7:{s}"))
+                    };
+                    let mut label = col().gap(px(space::XS)).child(cap("LIVE DIGEST"));
+                    let original = hash("Hall Pass");
+                    let chunk = if nav::work_width() < 450. { 16 } else { 32 };
+                    for i in (0..digest.len()).step_by(chunk) {
+                        let line = &digest[i..i + chunk];
+                        let changes = line
+                            .bytes()
+                            .enumerate()
+                            .filter(|(j, b)| {
+                                if kind == "mine" {
+                                    i + j < 2
+                                } else {
+                                    original.as_bytes()[i + j] != *b
+                                }
+                            })
+                            .map(|(j, _)| {
+                                (
+                                    j..j + 1,
+                                    HighlightStyle {
+                                        color: Some(rgb(colors().accent).into()),
+                                        ..Default::default()
+                                    },
+                                )
+                            })
+                            .collect::<Vec<_>>();
+                        label = label.child(
+                            div()
+                                .text_color(rgb(colors().lilac))
+                                .text_size(px(ty::ANSWER as f32))
+                                .font_family(look().mono())
+                                .child(StyledText::new(line.to_owned()).with_highlights(changes)),
+                        )
+                    }
+                    v = v.child(
+                        card()
+                            .gap(px(space::SM))
+                            .p(px(look().space(if nav::work_width() < 510. {
+                                space::SM
+                            } else {
+                                space::LG
+                            })))
+                            .child(label),
+                    );
+                    if kind == "mine" {
+                        let n = s.parse::<u32>().unwrap_or(0);
+                        v = v.child(row().gap(px(space::XS)).children(
+                            [1, 10, 100].into_iter().map(|k| {
+                                chip(
+                                    cx,
+                                    &format!("+{k}"),
+                                    false,
+                                    Act::Input(n.saturating_add(k).to_string()),
+                                )
+                            }),
+                        ))
+                    } else {
+                        v = v.child(txt(
+                            "Highlighted digits differ from the original hash.",
+                            ty::CONTROL,
+                            colors().soft,
+                        ))
+                    }
+                } else if kind == "sig" {
+                    let r = evaluate(e, s);
+                    v = v.child(tag(
+                        "shield-check",
+                        r.output,
+                        if r.pass {
+                            colors().green
+                        } else {
+                            colors().soft
+                        },
+                    ))
+                }
+            }
+            "circuit" | "pair" => {
+                let two = kind == "pair";
+                let gates: &[&str] = if two {
+                    &["H0", "X0", "Z0", "H1", "X1", "Z1", "CX"]
+                } else {
+                    &["H", "X", "Z"]
+                };
+                let mut seq = s.split_whitespace().collect::<Vec<_>>();
+                seq.pop();
+                let mut g = row().gap(px(space::XS)).flex_wrap();
+                if s.len() < 177 {
+                    for gate in gates {
+                        g = g.child(chip(
+                            cx,
+                            gate,
+                            false,
+                            Act::Input(format!("{s} {gate}").trim().into()),
+                        ))
+                    }
+                }
+                v = v
+                    .child(g.child(chip(cx, "Undo", false, Act::Input(seq.join(" ")))))
+                    .child(block(&format!(
+                        "{}   {}",
+                        if two { "|00⟩" } else { "|0⟩" },
+                        s.replace(' ', " → ")
+                    )))
+                    .child(
+                        row()
+                            .justify_between()
+                            .child(txt("Basis   ·   Amplitude", ty::CONTROL, colors().soft))
+                            .child(txt("Probability", ty::CONTROL, colors().soft)),
+                    );
+                if let Some(probs) = quantum(s, two) {
+                    for (i, a) in probs.into_iter().enumerate() {
+                        let p = a * a;
+                        let n = if two { 2 } else { 1 };
+                        v = v.child(
+                            row()
+                                .gap(px(space::SM))
+                                .child(mono(format!("|{i:0n$b}⟩   {a:+.4}")))
+                                .child(div().flex_1().child(bar(
+                                    (p * 1000.).round() as usize,
+                                    1000,
+                                    a >= 0.,
+                                )))
+                                .child(
+                                    mono(format!("{:.1}%", p * 100.))
+                                        .w(px(layout::PERCENT))
+                                        .text_right(),
+                                ),
+                        )
+                    }
+                }
+            }
+            "utxo" | "locks" => {
+                let choices: &[&str] = if kind == "locks" {
+                    &["A", "B", "C"]
+                } else {
+                    &["3", "5", "8", "11"]
+                };
+                let mut line = row().gap(px(space::SM));
+                for &c in choices {
+                    let mut set = s
+                        .split('+')
+                        .filter(|o| choices.contains(o))
+                        .collect::<Vec<_>>();
+                    let selected = set.contains(&c);
+                    if selected {
+                        set.retain(|x| x != &c)
+                    } else {
+                        set.push(c)
+                    }
+                    line = line.child(
+                        tap(cx, c, Act::Input(set.join("+")))
+                            .flex_1()
+                            .p(px(look().space(if nav::work_width() < 510. {
+                                space::SM
+                            } else {
+                                space::LG
+                            })))
+                            .rounded(px(look().corner(radius::CARD)))
+                            .border_1()
+                            .border_color(rgb(if selected {
+                                colors().accent
+                            } else {
+                                colors().edge
+                            }))
+                            .bg(rgb(if selected {
+                                colors().selected
+                            } else {
+                                colors().panel
+                            }))
+                            .child(title(c, ty::CARD_TITLE).text_center()),
+                    )
+                }
+                v = v.child(line).child(mono(evaluate(e, s).output))
+            }
+            "tlv" => {
+                let mut grid = row().gap(px(space::XS)).flex_wrap();
+                for (i, byte) in "07 00 03 00 aa bb cc 08 00 01 00 ff"
+                    .split_whitespace()
+                    .enumerate()
+                {
+                    grid = grid.child(
+                        col()
+                            .gap(px(space::TINY))
+                            .items_center()
+                            .child(txt(i.to_string(), ty::META, colors().soft))
+                            .child(chip(
+                                cx,
+                                byte,
+                                s == i.to_string(),
+                                Act::Input(i.to_string()),
+                            )),
+                    )
+                }
+                v = v.child(grid)
+            }
+            "line" | "votes" => {
+                let votes = kind == "votes";
+                let (x, y) = pair(s);
+                let (a, b, tick) = if votes { (0, 100, 5) } else { (-5, 5, 1) };
+                let adjust = |n: i32, delta: i32| n.saturating_add(delta).clamp(a, b);
+                let label = |n| {
+                    if votes {
+                        format!("{n}%")
+                    } else {
+                        format!("{n}")
+                    }
+                };
+                v = v
+                    .child(step(
+                        cx,
+                        if votes { "First round" } else { "Weight" },
+                        label(x),
+                        format!("{},{y}", adjust(x, -tick)),
+                        format!("{},{y}", adjust(x, tick)),
+                    ))
+                    .child(step(
+                        cx,
+                        if votes { "Second round" } else { "Bias" },
+                        label(y),
+                        format!("{x},{}", adjust(y, -tick)),
+                        format!("{x},{}", adjust(y, tick)),
+                    ));
+                if votes {
+                    v = v.child(bar(x.max(0) as usize, 100, true)).child(bar(
+                        y.max(0) as usize,
+                        100,
+                        false,
+                    ))
+                } else {
+                    for (i, t) in [1, 3, 5].into_iter().enumerate() {
+                        v = v.child(
+                            row()
+                                .justify_between()
+                                .flex_wrap()
+                                .gap(px(space::XS))
+                                .child(mono(format!("x = {i}")))
+                                .child(mono(format!("Target   {t}")))
+                                .child(mono(format!(
+                                    "Prediction   {}",
+                                    x as i64 * i as i64 + y as i64
+                                ))),
+                        )
+                    }
+                }
+                v = v.child(block(&evaluate(e, s).output))
+            }
+            "pods" | "rate" => {
+                let rate = kind == "rate";
+                let n = if rate {
+                    (s.parse::<f64>().unwrap_or(0.) * 10.).round() as i32
+                } else {
+                    s.parse::<i32>().unwrap_or(1)
+                };
+                let value = |n: i32| {
+                    if rate {
+                        format!("{:.1}", n.clamp(0, 10) as f64 / 10.)
+                    } else {
+                        n.clamp(1, 8).to_string()
+                    }
+                };
+                v = v
+                    .child(step(
+                        cx,
+                        if rate {
+                            "Learning rate α"
+                        } else {
+                            "Desired replicas"
+                        },
+                        value(n),
+                        value(n.saturating_sub(1)),
+                        value(n.saturating_add(1)),
+                    ))
+                    .child(bar(n.max(0) as usize, if rate { 10 } else { 8 }, true))
+                    .child(block(&evaluate(e, s).output))
+            }
+            _ => {}
+        }
+        v
+    }
+}
+use hall_pass::grade::hash;

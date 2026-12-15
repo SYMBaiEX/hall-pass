@@ -1,0 +1,60 @@
+{
+  "format": 1,
+  "id": "org.hallpass.general",
+  "version": "1.2.0",
+  "requires": "^0.1.3",
+  "title": "General Education",
+  "description": "Explore science, society and the arts. Work with field observations, original texts and local datasets to make arguments and revise them against evidence.",
+  "author": "Hall Pass Contributors",
+  "license": "MIT",
+  "category": "General Education",
+  "difficulty": "Mixed",
+  "tags": [
+    "Science",
+    "Humanities",
+    "Society",
+    "Arts"
+  ],
+  "objectives": [
+    "Evaluate quantitative claims and sources",
+    "Compare explanations across science, history and society",
+    "Defend a decision with evidence and acknowledge uncertainty",
+    "Create and critique an accessible public exhibit",
+    "Write and revise an argument with precise source references",
+    "Test a measurement model, quantify uncertainty and present a defensible result"
+  ],
+  "prerequisites": [],
+  "minutes": 2870,
+  "published": "2026-12-15",
+  "revised": "2026-12-15",
+  "dependencies": {},
+  "certificate": true,
+  "parts": [
+    "ge01",
+    "ge02",
+    "ge03",
+    "ge04",
+    "ge05",
+    "ge00",
+    "ge06",
+    "ge07",
+    "ge08",
+    "ge09",
+    "ge10",
+    "ge11"
+  ],
+  "media": [
+    {
+      "id": "ge05-intervals",
+      "kind": "wav",
+      "file": "intervals.wav",
+      "caption": "Six one-second beats. Hear 220 Hz, 330 Hz, then both together. The next three beats play 220 Hz, 440 Hz, then that pair together. The second pair spans an octave."
+    },
+    {
+      "id": "ge11-motif",
+      "kind": "wav",
+      "file": "motif.wav",
+      "caption": "Original rhythm study · 6 seconds. Three two-second phrases repeat short, short, long at 330 Hz. The beats last half, half and one second. A pure tone gives way to a brighter tone, then a hollow tone with only odd harmonics."
+    }
+  ]
+}

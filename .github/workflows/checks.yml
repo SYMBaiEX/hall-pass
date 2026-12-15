@@ -1,0 +1,29 @@
+name: Check Hall Pass
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify site and media
+        run: |
+          node --check website/app.js
+          node --check music-auth/return.js
+          sh website/sync.sh
+          test -s website/public/media/home.png
+      - name: Verify curriculum and registry
+        run: |
+          python3 -B scripts/assemble.py --check
+          python3 -B scripts/inventory.py --check
+          cd registry
+          python3 -B catalog.py check
+          python3 -B -m unittest -q
+      - name: Check Rust formatting
+        run: cargo fmt --check

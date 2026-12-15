@@ -1,0 +1,190 @@
+{
+  "courses": [
+    {
+      "id": "cs17-seminar",
+      "section": "offline transit software stewardship",
+      "title": "Maintaining a Python Transit Timetable Package",
+      "description": "Build judgment about contracts, boundary evidence, migration, compatibility, patch review, and release discipline for a small offline timetable package.",
+      "project": false,
+      "chapters": [
+        {
+          "id": "cs17-contracts-and-boundaries",
+          "title": "Contracts and Boundary Evidence",
+          "lessons": [
+            {
+              "id": "cs17-time-contracts",
+              "title": "Specify Time as a Package Contract",
+              "body": "Why do small timetable utilities become fragile as soon as a second feature uses them? The usual cause is an implied representation rather than a contract. A minute count is easy to compute, yet a package must state which strings are accepted, which values are returned, and which errors callers may rely on.\n\nTreat the boundary as the design. The canonical value is an integer in the inclusive range 0 through 1439. The accepted text form is exactly two ASCII hour digits, a colon and two ASCII minute digits. Conversion is m = 60h + n, with h at most 23 and n at most 59. That derivation explains why a one digit hour is not merely a smaller notation. It is outside the promised form. In Python, `isinstance(True, int)` is true. A rule that excludes Boolean times can use `type(value) is int`. Pair `isascii()` with `isdigit()` for text fields because Unicode includes other digit characters.\n\nThe pitfall is confusing flexibility with compatibility. Accepting every plausible string feels helpful, but it hides malformed data and makes every later migration harder because nobody can tell which behavior was actually promised.",
+              "example": "A query at 06:05 starts at 6*60 + 5 = 365.\n06:05 trip R4 at Cedar     include\n06:04 trip R5 at Pine      exclude\n06:05 trip R2 at Pine      include\n\nOrder by minute, trip, then stop.\nWith limit 1 return [(365, 'R2', 'Pine')].\n'6:05' is missing a digit. Raise ValueError.",
+              "exercise": {
+                "id": "cs17-time-contracts-exercise",
+                "kind": "py",
+                "task": "Implement `parse_minutes(text)` for exactly HH:MM with ASCII digits, hours 00–23 and minutes 00–59. Return whole minutes after midnight. Raise ValueError for anything else.\n\nIn `next_departures(rows,after,limit)`, each row is a dictionary with an integer time from 0 through 1439 and string trip and stop labels. The same range applies to after. Limit must be a nonnegative integer. Exclude Booleans from all integer inputs. Raise ValueError on any invalid field even if the limit is zero or the row would be filtered out.\n\nReturn (time, trip, stop) tuples with time at least after. Sort the list by those fields in order and then cap it at limit.",
+                "hint": "Reject the shape of the text before checking its numeric range. Build tuples first and sort only at the end.",
+                "feedback": "A correct solution treats the lower query boundary as inclusive, rejects malformed shapes before numeric conversion, and never confuses an empty result with invalid input.",
+                "starter": "def parse_minutes(text):\n    return -1\n\n\ndef next_departures(rows, after, limit):\n    return []\n",
+                "tests": "rows = [\n    {'time': 360, 'trip': 'H1', 'stop': 'Elm'},\n    {'time': 420, 'trip': 'H2', 'stop': 'Elm'},\n    {'time': 390, 'trip': 'X1', 'stop': 'Oak'},\n]\nprint(parse_minutes('00:00'))\nprint(parse_minutes('23:59'))\nprint(next_departures(rows, 360, 2))\nprint(next_departures(rows, 421, 5))\nprint(next_departures(rows, 0, 0))\nfor bad in ['24:00', '7:05', '12:60']:\n    try:\n        parse_minutes(bad)\n    except ValueError:\n        print('bad', bad)\ndef bad_call(fn, *args):\n    try:\n        fn(*args)\n    except ValueError:\n        return True\n    return False\n\nprint([bad_call(parse_minutes,x) for x in\n       [' 1:00','10: 1','00-00','０２:０５',123]])\nprint([bad_call(next_departures,[],a,k) for a,k in\n       [(False,2),(0,True),(-1,0),(1440,1),(0,-1)]])\nprint([bad_call(next_departures,[dict(rows[0],time=x)],360,0)\n       for x in (True, 1440, -1, '100')])\nprint(bad_call(next_departures,[{'time':0}],0,1))\ntie = [dict(rows[0],trip=t,stop=s) for t,s in\n       [('Z','A'),('A','Z'),('A','B')]]\nprint(next_departures(tie,360,2))",
+                "expected": "0\n1439\n[(360, 'H1', 'Elm'), (390, 'X1', 'Oak')]\n[]\n[]\nbad 24:00\nbad 7:05\nbad 12:60\n[True, True, True, True, True]\n[True, True, True, True, True]\n[True, True, True, True]\nTrue\n[(360, 'A', 'B'), (360, 'A', 'Z')]",
+                "solution": "def parse_minutes(text):\n    if not isinstance(text, str) or not text.isascii():\n        raise ValueError('time must be text')\n    parts = text.split(':')\n    if len(parts) != 2:\n        raise ValueError('time must use two fields')\n    hour_text, minute_text = parts\n    if len(hour_text) != 2 or len(minute_text) != 2:\n        raise ValueError('time must use fixed width fields')\n    if not hour_text.isdigit() or not minute_text.isdigit():\n        raise ValueError('time must use digits')\n    hour = int(hour_text)\n    minute = int(minute_text)\n    if hour > 23 or minute > 59:\n        raise ValueError('time out of range')\n    return hour * 60 + minute\n\n\ndef next_departures(rows, after, limit):\n    if type(after) is not int or not 0 <= after <= 1439:\n        raise ValueError('after out of range')\n    if type(limit) is not int or limit < 0:\n        raise ValueError('limit must be nonnegative')\n    matches = []\n    for row in rows:\n        time = row.get('time')\n        trip = row.get('trip')\n        stop = row.get('stop')\n        if type(time) is not int or not 0 <= time <= 1439:\n            raise ValueError('row time out of range')\n        if not isinstance(trip, str) or not isinstance(stop, str):\n            raise ValueError('row labels must be text')\n        if time >= after:\n            matches.append((time, trip, stop))\n    return sorted(matches)[:limit]\n",
+                "xp": 30
+              },
+              "primer": "Python’s `isdigit()` recognizes digits beyond the ten ASCII characters. For example, `\"１２\".isdigit()` is true, yet `\"１２\".isascii()` is false. Conversely, `\"AB\".isascii()` is true even though neither letter is a digit. A format restricted to ASCII digits needs both properties. Check the text before converting it to a number."
+            },
+            {
+              "id": "cs17-boundary-evidence",
+              "title": "Choose Boundary Tests That Prove Behavior",
+              "body": "When is a test suite evidence rather than a ritual? Timetable code has sharp edges because midnight is both an ordinary value and the lowest value, the final minute is the upper edge, and an empty table is legal even when it is uninteresting. A suite that samples only the middle of the day can pass while every boundary is wrong.\n\nA useful boundary set is derived from the contract. First enumerate independent dimensions such as numeric range, input shape, emptiness, ordering, and inclusive comparison. Then choose one witness for each edge of each dimension. This is more disciplined than adding many similar rows. If the contract says a query includes its lower bound, the exact equality case is mandatory. If malformed input is promised to raise an error, the suite must observe that error rather than merely avoid crashing.\n\nThe pitfall is confusing coverage volume with coverage information. Twenty ordinary rows often contain less evidence than four rows placed exactly where the implementation is most likely to branch incorrectly.",
+              "example": "Boundary catalog extract\n\nlower edge 0\nupper edge 1439\nempty input\nmalformed text\ninclusive comparison\nduplicate ordering",
+              "exercise": {
+                "id": "cs17-boundary-evidence-exercise",
+                "kind": "pick",
+                "task": "A timetable accepts integer minutes from 0 through 1439, permits an empty table and rejects malformed clock text. A query includes departures exactly at its lower bound. Which small test set covers all four promises?",
+                "hint": "Look for witnesses chosen because the contract creates edges, not because the rows look realistic.",
+                "feedback": "Querying a midnight departure with a lower bound of 0 checks both the smallest legal minute and equality. A strict greater-than comparison would wrongly omit that departure. The remaining cases check the upper edge, an empty table and the promised error.",
+                "options": [
+                  "Query midnight at lower bound 0, test minute 1439, an empty table and malformed text",
+                  "A typical noon departure repeated with three different trip names",
+                  "Only the largest valid time because every smaller value behaves alike",
+                  "A random sample of valid rows with no malformed or empty input"
+                ],
+                "solution": "Query midnight at lower bound 0, test minute 1439, an empty table and malformed text",
+                "xp": 20
+              }
+            }
+          ]
+        },
+        {
+          "id": "cs17-evolution-and-release",
+          "title": "Migration Compatibility and Release Judgment",
+          "lessons": [
+            {
+              "id": "cs17-version-migration",
+              "title": "Migrate Data Without Widening the Contract",
+              "body": "How can a package evolve without making old data invisible? A migration is successful only when old records gain a canonical representation and new records keep their meaning. The dangerous temptation is to accept every mixture of fields and guess which one matters. That turns compatibility into ambiguity.\n\nIn this studio format, version one stores HHMM as four digits of text, while version two stores an integer minute count. Split hours from minutes and check each before conversion. Otherwise 0765 silently becomes 485, the same time as 0805. A range check on the total alone cannot tell them apart. For version one the derivation is hour digits times sixty plus minute digits. For version two the value is already canonical and only needs validation. The output shape is fixed as schema, trip, stop, and time. A row containing both time forms is rejected because the package cannot know which form the author intended.\n\nThe pitfall is silent precedence. Choosing the new field whenever both appear seems convenient, but it conceals conflicting evidence. Compatibility should preserve legitimate old data, not erase the difference between a valid legacy row and a contradictory row.\n\nValidate the row labels first. Reject rows with both time fields or neither. Otherwise convert the valid field to a minute value.\n\n```mermaid\nflowchart TD\nA[Check time fields] --> B[Only hhmm]\nA --> C[Only time]\nA --> D[Both or neither]\nB --> E[Check both clock fields]\nC --> F[Check integer minute]\nD --> G[Reject row]\nE --> H[Build canonical row]\nF --> H\n```",
+              "example": "Legacy H1 at Elm, hhmm='0605'\n6*60 + 5 = 365\nNew H9 at Pine, time=725\nNo clock conversion is needed.\n\nBoth forms produce schema 2 rows.\nBoth fields in one row mean ValueError.",
+              "exercise": {
+                "id": "cs17-version-migration-exercise",
+                "kind": "py",
+                "task": "Implement migrate_rows(rows). Each input row is a dictionary with nonempty string trip and stop values plus exactly one time representation. Legacy rows use hhmm as exactly four ASCII digits HHMM (hours 00–23 and minutes 00–59). New rows use time as an integer from 0 through 1439, excluding Booleans. Ignore extra fields such as schema. Keep input order and leave source rows unchanged. Return a list of canonical dictionaries with keys schema, trip, stop, and time in that insertion order, where schema is always 2. Raise ValueError for malformed, missing, out of range, or contradictory representations.",
+                "hint": "Check that exactly one time field exists. Validate both clock components separately and build fresh dictionaries in the requested key order.",
+                "feedback": "A correct migration accepts valid data from either version, converts legacy compact text numerically, and rejects rows that contain both representations because precedence would hide a conflict.",
+                "starter": "def migrate_rows(rows):\n    return []\n",
+                "tests": "v1 = [\n    {'trip': 'H1', 'stop': 'Elm', 'hhmm': '0605'},\n    {'trip': 'H2', 'stop': 'Elm', 'hhmm': '0000'},\n    {'trip': 'H3', 'stop': 'Elm', 'hhmm': '2359'},\n]\nv2 = [{'trip': 'X1', 'stop': 'Oak', 'time': 725}]\n\ndef rejects(row):\n    try:\n        migrate_rows([row])\n    except ValueError:\n        return True\n    return False\n\nprint(migrate_rows(v1))\nprint(migrate_rows(v2))\nprint(rejects({'trip': 'B1', 'stop': 'Elm', 'hhmm': '2400'}))\nprint(rejects({'trip': 'B2', 'stop': 'Elm', 'time': 1440}))\nprint(rejects({'trip': 'B3', 'stop': 'Elm', 'time': 60, 'hhmm': '0100'}))\nprint(rejects({'trip': 'B4', 'stop': 'Elm', 'hhmm': '0100'}))\nsource = [{'trip':'T','stop':'Elm','hhmm':'0123'},\n          {'trip':'U','stop':'Pine','time':83}]\nbefore = [dict(r) for r in source]\ncanonical = migrate_rows(source)\nprint([r['time'] for r in canonical])\nprint(migrate_rows(canonical) == canonical and before == source)\nbase = {'trip':'V','stop':'Oak'}\nbad = [base, dict(base,hhmm='1260'), dict(base,time=False),\n       dict(base,hhmm='１２５９'), dict(base,hhmm='930'),\n       dict(base,time=1,hhmm='0001'), dict(base,time=0,stop=''),\n       dict(base,hhmm='17ab'), dict(base,time=0,trip='')]\nprint([rejects(b) for b in bad])",
+                "expected": "[{'schema': 2, 'trip': 'H1', 'stop': 'Elm', 'time': 365}, {'schema': 2, 'trip': 'H2', 'stop': 'Elm', 'time': 0}, {'schema': 2, 'trip': 'H3', 'stop': 'Elm', 'time': 1439}]\n[{'schema': 2, 'trip': 'X1', 'stop': 'Oak', 'time': 725}]\nTrue\nTrue\nTrue\nFalse\n[83, 83]\nTrue\n[True, True, True, True, True, True, True, True, True]",
+                "solution": "def migrate_rows(rows):\n    migrated = []\n    for row in rows:\n        if not isinstance(row, dict):\n            raise ValueError('row must be a dictionary')\n        trip = row.get('trip')\n        stop = row.get('stop')\n        if not isinstance(trip, str) or not trip:\n            raise ValueError('trip must be nonempty text')\n        if not isinstance(stop, str) or not stop:\n            raise ValueError('stop must be nonempty text')\n        has_old = 'hhmm' in row\n        has_new = 'time' in row\n        if has_old == has_new:\n            raise ValueError('need exactly one time representation')\n        if has_new:\n            minute_value = row['time']\n            if type(minute_value) is not int:\n                raise ValueError('time must be an integer')\n        else:\n            text = row['hhmm']\n            if not isinstance(text, str) or len(text) != 4:\n                raise ValueError('hhmm must be four digits')\n            if not text.isascii() or not text.isdigit():\n                raise ValueError('hhmm must be digits')\n            hour, minute = int(text[:2]), int(text[2:])\n            if hour > 23 or minute > 59:\n                raise ValueError('invalid clock time')\n            minute_value = hour * 60 + minute\n        if not 0 <= minute_value <= 1439:\n            raise ValueError('time out of range')\n        migrated.append({\n            'schema': 2,\n            'trip': trip,\n            'stop': stop,\n            'time': minute_value,\n        })\n    return migrated\n",
+                "xp": 35
+              },
+              "primer": "In Python, `\"age\" in row` tests whether the dictionary contains the key. For `row = {\"age\": 0}`, that test succeeds even though `if row[\"age\"]` would treat zero as false. When a format allows zero, inspect which fields are present before interpreting the values they contain."
+            },
+            {
+              "id": "cs17-flawed-patch-review",
+              "title": "Review a Flawed Boundary Patch",
+              "body": "A reviewer needs a witness that distinguishes a patch from the public contract. Imagine a different change, where a developer caps the number of results before sorting. Ask for one departure from an unsorted pair with times 480 and 360. The documented order returns 360. Capping first leaves only 480. Both approaches agree on an already sorted pair, so that test would miss the regression.\n\nUse the same reasoning to review the proposed lower-bound change below. Assume an outer function has already validated the input. Trace each comparison in the loop, including one minute before and one minute after the requested time. Decide whether those tests alone settle the question. A good review includes the smallest counterexample, the required result and a regression test a future maintainer can run.",
+              "example": "Patch claimed to make the lower bound inclusive\n\ndef next_departures(rows, after, limit):\n    out = []\n    for r in rows:\n        if r['time'] > after:\n            item = (r['time'], r['trip'], r['stop'])\n            out.append(item)\n    return sorted(out)[:limit]",
+              "exercise": {
+                "id": "cs17-flawed-patch-review-exercise",
+                "kind": "pick",
+                "task": "Assume all arguments have been validated. A query should return a sorted list of (time, trip, stop) tuples at or after the requested minute, capped at the limit. Which behavior in the patch breaks this contract?",
+                "hint": "Test the exact equality case mentally before considering style or performance.",
+                "feedback": "The decisive issue is semantic. The strict comparison rejects equality, so the patch fails the only case that distinguishes inclusive from exclusive behavior.",
+                "options": [
+                  "It sorts the matches before applying the result limit",
+                  "It creates a fresh result list instead of mutating rows",
+                  "It rejects a departure exactly at the requested boundary",
+                  "It returns tuples rather than a list of dictionaries"
+                ],
+                "solution": "It rejects a departure exactly at the requested boundary",
+                "xp": 20
+              }
+            },
+            {
+              "id": "cs17-integrated-release-lab",
+              "title": "Run an Integrated Offline Release Lab",
+              "body": "Which release step can be safely improvised? In an offline package, the answer is none of the steps that protect public meaning. A release is not a bundle of files. It is a claim that contracts, old data, compatibility behavior, and known fixtures still agree.\n\nA reliable lab separates evidence generation from release approval. The contract is frozen first so tests cannot quietly drift with the implementation. The clean fixture run creates a trusted output file. The migration test compares the same journeys from a mixed file against that output. A previous reader that supports canonical rows must be able to read the migration output too. A test suite can only show that its particular fixtures work. Only after every gate passes does tagging become meaningful.\n\nThe derivation is dependency based. A tag summarizes evidence, so it cannot precede evidence. Compatibility requires migrated output, so it cannot precede migration. Migration tests require a stable contract, so they cannot precede the freeze. The pitfall is treating green tests as a single undifferentiated signal. A release lab should show which promise each gate protects.",
+              "example": "Release lab packet\n\nclean fixture result PASS\nmixed version fixture result PASS\nprevious reader check PASS\ntagged only after all gates",
+              "exercise": {
+                "id": "cs17-integrated-release-lab-exercise",
+                "kind": "order",
+                "task": "Order the release gates. The clean run produces the reference that the mixed-data test consumes. The previous reader then consumes the mixed-data result. Freeze the contract and changelog inputs before running any gate.",
+                "hint": "Ask which artifact each step consumes. The tag is a summary and cannot create evidence.",
+                "feedback": "The safe order stabilizes meaning first, proves current and migrated behavior next, checks the older consumer, and only then records a release tag.",
+                "options": [
+                  "Run compatibility checks against the previous reader",
+                  "Freeze the public contract and changelog inputs",
+                  "Tag the release only after every gate passes",
+                  "Run contract tests on clean fixtures",
+                  "Run migration tests with mixed version data"
+                ],
+                "solution": "Freeze the public contract and changelog inputs~Run contract tests on clean fixtures~Run migration tests with mixed version data~Run compatibility checks against the previous reader~Tag the release only after every gate passes",
+                "xp": 25
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "cs17-project",
+      "section": "offline transit software stewardship",
+      "title": "Independent Service Span Audit Feature",
+      "description": "Design, implement, test, and revise an original offline timetable feature using the migration and contract discipline from the seminar.",
+      "project": true,
+      "chapters": [
+        {
+          "id": "cs17-independent-feature",
+          "title": "Design and Build the Feature",
+          "lessons": [
+            {
+              "id": "cs17-service-span-feature",
+              "title": "Implement a Mixed Version Service Span Audit",
+              "body": "Can a small feature prove that the earlier discipline transferred? The independent feature here is a service span audit. For each stop it reports how many departures occur inside an inclusive window, the first and last departure, and the largest gap between consecutive departures. It is useful because a stop can have many departures and still leave riders with one long service hole.\n\nThe design starts with a compatibility decision. Input rows may use either the legacy hhmm representation or the canonical integer time representation. Validation and conversion therefore happen before analysis. The audit derivation groups canonical times by stop, filters to start <= time <= end, sorts each group, and compares adjacent values. With times t1 through tn, the gaps are t2 - t1 through tn - t(n-1). A single event has no adjacent pair, so its maximum gap is defined as zero rather than treated as an error.\n\nThe pitfall is allowing analysis convenience to weaken validation. Sorting can hide disorder in source data, but it must not hide malformed times, contradictory rows, or an inverted window.",
+              "example": "Cedar rows in input order\ntrip C, time=540\ntrip D, hhmm='0800'\ntrip E, time=500\nFor window [480,540], sorted times are 480,500,540.\nAdjacent gaps are 20 and 40.\nReturn [('Cedar', 3, 480, 540, 40)].",
+              "exercise": {
+                "id": "cs17-service-span-feature-exercise",
+                "kind": "py",
+                "task": "Implement these functions from a blank project.\n\n1. `canon_rows(rows)` accepts dictionaries with nonempty string trip and stop labels plus exactly one time field. Legacy `hhmm` uses four ASCII digits HHMM, hours 00–23 and minutes 00–59. New `time` is an integer from 0 through 1439. Ignore unrelated fields. Return fresh dictionaries in input order with keys schema (value 2), trip, stop and time in that order.\n2. `coverage_audit(rows,start,end)` validates the entire input before filtering. Bounds are integer minutes from 0 through 1439 with start ≤ end. Exclude Booleans from integer inputs and raise ValueError for all invalid inputs in either function.\n3. Keep all departures in the inclusive window, even duplicates. Return (stop, count, first, last, max_gap) tuples for stops with at least one match, sorted by stop. Take the largest adjacent gap between ordered times, or zero for one event.",
+                "hint": "Reuse one validation path for both representations. Group first, sort each stop group, and derive gaps only from adjacent sorted values.",
+                "feedback": "A correct implementation separates canonicalization from analysis, treats both window ends as inclusive, preserves duplicate events, and reports stops deterministically.",
+                "starter": "def canon_rows(rows):\n    return []\n\n\ndef coverage_audit(rows, start, end):\n    return []\n",
+                "tests": "mixed = [\n    {'trip': 'H1', 'stop': 'Elm', 'hhmm': '0600'},\n    {'trip': 'H1', 'stop': 'Elm', 'hhmm': '0640'},\n    {'trip': 'H2', 'stop': 'Elm', 'time': 420},\n    {'trip': 'X1', 'stop': 'Oak', 'hhmm': '0559'},\n    {'trip': 'X2', 'stop': 'Oak', 'time': 390},\n    {'trip': 'X3', 'stop': 'Oak', 'hhmm': '0730'},\n]\n\ndef rejects(row):\n    try:\n        canon_rows([row])\n    except ValueError:\n        return True\n    return False\n\nprint(coverage_audit(mixed, 360, 450))\nprint(coverage_audit(mixed, 390, 390))\nprint(coverage_audit([], 0, 1439))\nprint(canon_rows([{'trip': 'H9', 'stop': 'Pine', 'hhmm': '0000'}]))\nprint(rejects({'trip': 'B1', 'stop': 'Pine', 'hhmm': '2400'}))\nprint(rejects({'trip': 'B2', 'stop': 'Pine', 'time': 1439}))\nsource = [{'trip':'T','stop':'Elm','hhmm':'0123'},\n          {'trip':'U','stop':'Pine','time':83}]\nbefore = [dict(r) for r in source]\ncanonical = canon_rows(source)\nprint([r['time'] for r in canonical])\nprint(canon_rows(canonical) == canonical and before == source)\nbase = {'trip':'V','stop':'Oak'}\nbad = [base, dict(base,hhmm='1260'), dict(base,time=False),\n       dict(base,hhmm='１２５９'), dict(base,hhmm='930'),\n       dict(base,time=1,hhmm='0001'), dict(base,time=0,stop=''),\n       dict(base,hhmm='17ab'), dict(base,time=0,trip='')]\nprint([rejects(b) for b in bad])\ndups = [dict(base,time=t) for t in (100,60,100,90)]\nprint(coverage_audit(dups,60,100))\nprint(coverage_audit(dups,100,100))\ndef invalid(rows,start,end):\n    try:\n        coverage_audit(rows,start,end)\n    except ValueError:\n        return True\n    return False\nprint([invalid([],s,t) for s,t in\n       [(9,8),(-1,3),(1,1440),(0,False),(True,1)]])\nprint(invalid([dict(base,hhmm='0859'),dict(base,hhmm='0060')],500,600))\nlate_gap = [dict(trip='Z1',stop='Z',time=60),\n            dict(trip='A1',stop='A',time=73),\n            dict(trip='Z2',stop='Z',time=61),\n            dict(trip='Z3',stop='Z',time=91)]\nprint(coverage_audit(late_gap,60,91))",
+                "expected": "[('Elm', 3, 360, 420, 40), ('Oak', 2, 390, 450, 60)]\n[('Oak', 1, 390, 390, 0)]\n[]\n[{'schema': 2, 'trip': 'H9', 'stop': 'Pine', 'time': 0}]\nTrue\nFalse\n[83, 83]\nTrue\n[True, True, True, True, True, True, True, True, True]\n[('Oak', 4, 60, 100, 30)]\n[('Oak', 2, 100, 100, 0)]\n[True, True, True, True, True]\nTrue\n[('A', 1, 73, 73, 0), ('Z', 3, 60, 91, 30)]",
+                "solution": "def canon_rows(rows):\n    canonical = []\n    for row in rows:\n        if not isinstance(row, dict):\n            raise ValueError('row must be a dictionary')\n        trip = row.get('trip')\n        stop = row.get('stop')\n        if not isinstance(trip, str) or not trip:\n            raise ValueError('trip must be nonempty text')\n        if not isinstance(stop, str) or not stop:\n            raise ValueError('stop must be nonempty text')\n        has_old = 'hhmm' in row\n        has_new = 'time' in row\n        if has_old == has_new:\n            raise ValueError('need exactly one time representation')\n        if has_new:\n            minute_value = row['time']\n            if type(minute_value) is not int:\n                raise ValueError('time must be an integer')\n        else:\n            text = row['hhmm']\n            if not isinstance(text, str) or len(text) != 4:\n                raise ValueError('hhmm must be four digits')\n            if not text.isascii() or not text.isdigit():\n                raise ValueError('hhmm must be digits')\n            hour, minute = int(text[:2]), int(text[2:])\n            if hour > 23 or minute > 59:\n                raise ValueError('invalid clock time')\n            minute_value = hour * 60 + minute\n        if not 0 <= minute_value <= 1439:\n            raise ValueError('time out of range')\n        canonical.append({\n            'schema': 2,\n            'trip': trip,\n            'stop': stop,\n            'time': minute_value,\n        })\n    return canonical\n\n\ndef coverage_audit(rows, start, end):\n    if type(start) is not int or type(end) is not int:\n        raise ValueError('window bounds must be integers')\n    if not 0 <= start <= 1439 or not 0 <= end <= 1439:\n        raise ValueError('window bounds out of range')\n    if start > end:\n        raise ValueError('window is inverted')\n    grouped = {}\n    for row in canon_rows(rows):\n        if start <= row['time'] <= end:\n            grouped.setdefault(row['stop'], []).append(row['time'])\n    report = []\n    for stop in sorted(grouped):\n        times = sorted(grouped[stop])\n        gaps = []\n        for index in range(1, len(times)):\n            gaps.append(times[index] - times[index - 1])\n        max_gap = max(gaps) if gaps else 0\n        report.append((stop, len(times), times[0], times[-1], max_gap))\n    return report\n",
+                "xp": 70
+              },
+              "primer": "Suppose a stop has departures at minutes 12, 12 and 18. Sorting keeps all three departures. Their adjacent gaps are `12 − 12 = 0` and `18 − 12 = 6`. Converting the times to a set would erase one departure. Although the largest gap would still be 6, the reported count would be wrong."
+            }
+          ]
+        },
+        {
+          "id": "cs17-revision-record",
+          "title": "Test Assumptions and Revise",
+          "lessons": [
+            {
+              "id": "cs17-evidence-based-revision",
+              "title": "Revise the Design Record from Evidence",
+              "body": "What evidence should change a design rather than merely decorate it? A design record becomes useful when it states an assumption narrowly enough that a test can challenge it. In timetable software the most dangerous assumptions often concern days. A service window inside one clock day is simple, but real transit service can continue after midnight while still belonging to the previous service day.\n\nRevision begins with a faithful record of what was believed, what input was used, and what output was observed. The observed output must be concrete enough for another reader to repeat the reasoning. Only then should the design change. For example, discovering that a window ending at the final minute cannot represent early morning service is evidence for an explicit service day model. It is not evidence for silently accepting times beyond 1439, because that would destroy the established contract.\n\nThe pitfall is writing a retrospective story in which every decision was correct. A convincing record admits a wrong assumption, preserves the failed expectation, and explains exactly why the revised rule is safer.",
+              "example": "Harbor shuttle packet\n\n06:45 Pier\n07:15 Pier\n07:50 Pier\n23:40 Pier\n00:10 Pier next calendar day\n\nThe last two departures serve the same night shift.\nAudit departures at a single stop.",
+              "exercise": {
+                "id": "cs17-evidence-based-revision-exercise",
+                "kind": "portfolio",
+                "task": "Write four or more paragraphs as your own design and revision record for a service span audit in a new setting. Use the Harbor shuttle packet. Audit one stop at a time. The current audit accepts only same-day windows and returns (stop, count, first, last, largest adjacent gap), using zero for a lone departure. Your record must state an initial assumption, test it with concrete boundary inputs, report observed results, revise one design decision because of evidence, and transfer the audit rule to a school shuttle or campus shuttle scenario. Use the four rubric statements to self-review. Do not copy the worked submission.",
+                "hint": "Make one assumption falsifiable before revising it. Include exact minute values or exact observed counts so the evidence can be checked.",
+                "feedback": "Strong work separates belief, observation, design change, and transfer. Weak work only says that tests passed or copies the example without applying the reasoning to a new setting.",
+                "options": [
+                  "The record states one original assumption and the exact test input that challenged it",
+                  "The report includes observed output values rather than only claiming that tests passed",
+                  "The revision names one design decision that changed and explains why the evidence required it",
+                  "I give at least four paragraphs and test my revised rule on new shuttle times at one stop."
+                ],
+                "solution": "The first design assumed that every audit window could be closed inside one clock day. Under that assumption the Harbor shuttle could be represented by choosing a start minute, an end minute, and the ordinary inclusive comparison. The important boundary input was the packet containing Pier events at 23:40 and at 00:10 on the next calendar day. In minute form the first event is 1420. The second event is 10, but it is not earlier in service order.\n\nA same day test window from 1380 through 1439 observed only the 1420 event. The observed count was therefore 1, the first and last values were both 1420, and the maximum gap was 0. That output was internally correct under the old contract, yet it was operationally misleading because the 00:10 shuttle belonged to the same service span. The test did not fail because of arithmetic. It exposed a modeling assumption.\n\nThe revised design keeps canonical clock minutes inside the range 0 through 1439 but adds a service day offset for analysis. Events after midnight receive a time coordinate equal to their clock minute plus 1440 when they belong to the prior service day. This change preserves validation while representing order honestly. I rejected the weaker revision of accepting raw values above 1439 because that would blur input validation with analysis and would make old malformed data look valid.\n\nFor a campus shuttle, consider two departures from North Library, one at 23:50 and one at 00:20 on the next calendar day. Both serve the same night shift. I assign coordinates 1430 and 1460, then report two events and a 30-minute maximum gap at that stop. If the night shift identifier is missing, the new audit should flag the row for review. The clock value alone cannot establish which shift it belongs to.",
+                "xp": 60
+              },
+              "primer": "A reading of 00:05 is minute 5 on its own day. On a timeline starting the previous midnight, it is minute `1440 + 5 = 1445`. A departure at 23:55 the previous day is minute 1435. Their gap is ten minutes. Day information determines whether those clock readings belong in the same report."
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "assets": []
+}

@@ -1,0 +1,644 @@
+{
+  "courses": [
+    {
+      "id": "cs03-mathematics-of-computation",
+      "title": "Mathematics of Computation",
+      "section": "Mathematical Foundations",
+      "description": "Build the mathematics used in computational data analysis, from functions, calculus and linear algebra through probability, uncertainty and information.",
+      "project": false,
+      "chapters": [
+        {
+          "id": "cs03-chapter-functions-change",
+          "title": "Functions, Graphs, and Limits",
+          "lessons": [
+            {
+              "id": "cs03-lesson-functions-inputs-outputs",
+              "title": "Functions as Input-Output Machines",
+              "body": "A function is a rule that assigns exactly one output to each allowed input. The inputs form the **domain**, and the outputs actually reached form the **range**, also called the image. The codomain names the allowed outputs, which can include values the function never reaches. A rule taking whole numbers to whole numbers by doubling has no odd numbers in its image. This idea matters in computation because programs often behave like functions. A measurement, text fragment or vector goes in, and a deterministic result comes out.\n\nA graph shows the same rule geometrically. Each input chooses a horizontal position, and the output chooses the height. When functions are composed, the output of one becomes the input of the next. In `f(g(x))`, evaluate `g(x)` first, then apply `f`.\n\nA common error is treating `f(x + 1)` as `f(x) + 1`. Those expressions usually differ because the addition happens before the function is applied. Contrast this with ordinary multiplication, where distributing over addition is valid. Functions are rules, not automatically linear operations.\n\nIn ordinary algebra `4x` means `4 × x`, while `x^2` means `x × x`. Python spells those operations `4 * x` and `x ** 2`. Parentheses in `h(4)` call the function h with input 4.",
+              "example": "Let f(x)=2x+3 and g(x)=x^2.\n\nFor f(g(2)), first evaluate g(2)=4.\nThen f(4)=2*4+3=11.\n\nReversing the order gives g(f(2)).\nSince f(2)=7, g(f(2))=49.\nThe two compositions differ, so order matters.",
+              "assets": [],
+              "sources": [
+                {
+                  "url": "https://ocw.mit.edu/courses/18-01sc-single-variable-calculus-fall-2010/",
+                  "checked": "2026-12-15",
+                  "revision": "MIT OpenCourseWare · Fall 2010"
+                }
+              ],
+              "exercise": {
+                "id": "cs03-exercise-function-composition",
+                "kind": "answer",
+                "task": "Let h(x)=4x+5. Compute h(h(0)). Enter the exact number.",
+                "solution": "25",
+                "hint": "Evaluate the inner h first, then use that output as the next input.",
+                "feedback": "The inner value is h(0)=5. Applying h again gives h(5)=4*5+5=25. Composition works from the inside outward.",
+                "xp": 10
+              }
+            },
+            {
+              "id": "cs03-lesson-python-functions-first-steps",
+              "title": "Writing Small Python Functions",
+              "body": "Python functions package a computation so it can be tested with many inputs. Use `def name(parameters):` followed by an indented block. A `return` statement sends a value back to the caller and ends the function. Small pure functions are easiest to reason about because their output depends only on their arguments.\n\nPrinting and returning are different. `print` displays text for a person, while `return` produces a value that another expression can use. A grader calls your function and prints the returned value, so returning early or only printing can hide the result.\n\nIndentation is part of Python syntax. Lines inside the function must align, and later test calls must not be indented. A common algebra error inside code is reversing a ratio. For a slope, the vertical change belongs in the numerator and the horizontal change in the denominator. Unlike a mathematical fraction, code also needs an explicit decision for division by zero.\n\nA point `(x, y)` lists the horizontal coordinate first. Moving from (1, 3) to (5, 11) changes x by 4 and y by 8. The slope tells you how much y changes per unit of x. Python `/` produces a floating-point number such as `2.0`. Use the special value `None` when a slope is undefined. A horizontal line instead has a defined slope of zero.",
+              "example": "def rise_over_run(x1, y1, x2, y2):\n    return (y2 - y1) / (x2 - x1)\n\nFor the points (1, 3) and (5, 11),\nthe rise is 11 - 3 = 8 and the run is 5 - 1 = 4.\nThe returned slope is 8 / 4 = 2.0.\n\nThe function returns a value. A separate print call can display it.",
+              "assets": [],
+              "sources": [
+                {
+                  "url": "https://ocw.mit.edu/courses/18-01sc-single-variable-calculus-fall-2010/",
+                  "checked": "2026-12-15",
+                  "revision": "MIT OpenCourseWare · Fall 2010"
+                },
+                {
+                  "url": "https://docs.python.org/3.15/tutorial/controlflow.html",
+                  "checked": "2026-12-15",
+                  "revision": "Python 3.15.3"
+                }
+              ],
+              "exercise": {
+                "id": "cs03-exercise-python-slope",
+                "kind": "py",
+                "task": "Write slope(x1, y1, x2, y2), returning the slope through the two points as a float for these small coordinates. If the x coordinates are equal, return None. Do not print inside the function.",
+                "starter": "def slope(x1, y1, x2, y2):\n    if x1 == x2:\n        return 0\n    return (y1 - y2) / (x2 - x1)",
+                "tests": "print(slope(0, 0, 2, 6))\nprint(slope(2, 5, 6, 5))\nprint(slope(3, -1, 1, 5))\nprint(slope(4, 2, 4, 9))\nprint(slope(-2, 1, 0, -3))\nprint(slope(0, 1, 4, 3))\nprint(slope(0, 2, 0, 2))",
+                "expected": "3.0\n0.0\n-3.0\nNone\n-2.0\n0.5\nNone",
+                "solution": "def slope(x1, y1, x2, y2):\n    if x1 == x2:\n        return None\n    return (y2 - y1) / (x2 - x1)",
+                "hint": "Keep both differences in the same point order, and handle equal x coordinates before dividing.",
+                "feedback": "The slope is rise over run, `(y2 - y1) / (x2 - x1)`. Returning None for a vertical line avoids division by zero, while the signed differences preserve uphill and downhill direction.",
+                "xp": 15
+              }
+            },
+            {
+              "id": "cs03-lesson-graphs-average-rates",
+              "title": "Graphs and Average Rates of Change",
+              "body": "A graph turns pairs of inputs and outputs into shape. When the horizontal axis is time, steepness describes how quickly the measured quantity changes. Between two points, the **average rate of change** is the slope of the secant line through them. Its formula is `(f(b) - f(a)) / (b - a)`.\n\nUnits make the meaning clear. If `f(t)` is measured in liters and `t` in minutes, the rate is liters per minute. Subtracting the output values first and the input values in the opposite order creates a sign error. Using matching order preserves direction.\n\nA common mistake is treating the average rate as the rate at every instant. A curve can rise slowly at first and quickly later while still having one fixed average over the interval. The secant slope summarizes the whole interval. Instantaneous change is a separate idea that appears when the interval shrinks.\n\n$$m=\\frac{y_2-y_1}{x_2-x_1},\\quad x_2\\ne x_1$$",
+              "example": "A cyclist's distance in meters is s(t)=10t+0.5t^2, with t in seconds.\n\nAt t=2, s(2)=20+2=22.\nAt t=6, s(6)=60+18=78.\n\nThe average rate from 2 to 6 seconds is\n(78-22)/(6-2)=56/4=14 meters per second.\n\nAt each endpoint the speed can differ from this average.",
+              "assets": [
+                "cs03-asset-function-grid"
+              ],
+              "sources": [
+                {
+                  "url": "https://ocw.mit.edu/courses/18-01sc-single-variable-calculus-fall-2010/",
+                  "checked": "2026-12-15",
+                  "revision": "MIT OpenCourseWare · Fall 2010"
+                }
+              ],
+              "exercise": {
+                "id": "cs03-exercise-average-rate",
+                "kind": "answer",
+                "task": "A tank contains V(t)=20+3t^2 liters after t minutes. Enter the exact average rate of change from t=2 to t=8, in liters per minute. Enter the number alone.",
+                "solution": "30",
+                "hint": "Evaluate V at both endpoints, subtract in matching order, then divide by the elapsed minutes.",
+                "feedback": "V(2)=32 and V(8)=212. The change is 180 liters over 6 minutes, so the average rate is 30 liters per minute.",
+                "xp": 10
+              },
+              "primer": "The small numbers in `x₁` and `x₂` label two observations. At minute 1 a tank holds 7 litres. At minute 4 it holds 13. Pair 1 with 7 and 4 with 13. A gain of 6 over 3 minutes means an average of 2 litres per minute."
+            },
+            {
+              "id": "cs03-lesson-limits-approaching-values",
+              "title": "Limits as Approaching Values",
+              "body": "A **limit** describes the value a function approaches as its input approaches a point. The function does not need to be defined at that point. This distinction is essential in computation because many useful quantities begin as ratios that would otherwise become `0/0`.\n\nWhen substitution gives `0/0`, the expression may still simplify. Factoring or cancelling common terms can reveal the trend nearby. For a two-sided limit, values approached from the left and right must agree. If they disagree, the ordinary limit does not exist even though each one-sided limit may exist.\n\nA common error is saying that `0/0` means the limit is automatically undefined. That form is only a signal to investigate. Another error is confusing the limit with the function value. A graph can have a hole at a point while the surrounding curve still clearly approaches one height.\n\nTo factor a difference of squares, multiply out `(x - a)(x + a)`. The middle terms cancel, leaving `x^2 - a^2`. You may cancel a shared factor in a fraction only where that factor is nonzero.",
+              "example": "Consider (x^2-9)/(x-3) as x approaches 3.\n\nFor x not equal to 3,\n(x^2-9)/(x-3)=(x-3)(x+3)/(x-3)=x+3.\n\nAs x approaches 3, x+3 approaches 6.\nThe original expression is undefined at x=3, but its limit is 6.",
+              "assets": [],
+              "sources": [
+                {
+                  "url": "https://ocw.mit.edu/courses/18-01sc-single-variable-calculus-fall-2010/",
+                  "checked": "2026-12-15",
+                  "revision": "MIT OpenCourseWare · Fall 2010"
+                }
+              ],
+              "exercise": {
+                "id": "cs03-exercise-limit-cancellation",
+                "kind": "pick",
+                "task": "What is the two-sided limit of (x^2 - 4)/(x - 2) as x approaches 2?",
+                "options": [
+                  "0",
+                  "2",
+                  "4",
+                  "The limit does not exist"
+                ],
+                "solution": "4",
+                "hint": "Factor the numerator and compare values near 2 rather than substituting 2 immediately.",
+                "feedback": "Since x^2 - 4=(x-2)(x+2), the expression equals x+2 for x not equal to 2. Nearby values approach 4.",
+                "xp": 10
+              },
+              "primer": "For `(x² − 36)/(x − 6)`, multiply out `(x − 6)(x + 6)`. The terms 6x and −6x cancel. At x = 5.9 the fraction simplifies to 11.9, and at x = 6.1 to 12.1. Both sides approach 12, although the original division fails exactly at 6."
+            }
+          ]
+        },
+        {
+          "id": "cs03-chapter-differentiation-accumulation",
+          "title": "Derivatives, Gradients, and Accumulation",
+          "lessons": [
+            {
+              "id": "cs03-lesson-derivatives-tangent-slopes",
+              "title": "Derivatives as Tangent Slopes",
+              "body": "A derivative measures instantaneous change. Start with the average rate over a small interval, `(f(x+h)-f(x))/h`, and ask what happens as `h` approaches zero. If that limit exists, it is the derivative `f'(x)`. Geometrically, secant lines through nearby points settle toward the tangent line.\n\nThis construction matters whenever data represents motion, growth or cost. A derivative is local. It describes the tendency at one input rather than the overall change across a wide interval.\n\nKeep h nonzero while simplifying. Factor h out of the numerator and cancel it against the denominator before taking the limit. Another is treating derivative and average rate as interchangeable. They are related, but not identical. The average uses two separated points, while the derivative is the limiting slope as those points merge. The tangent line touches the local direction of the curve without requiring the curve itself to be straight.\n\nRead `f′(x)` as “f prime at x.” In the example, `(3 + h)^2` means `(3 + h)(3 + h)`. Multiplying the two factors gives `9 + 3h + 3h + h^2`, which explains the term `6h`.\n\n$$f'(x)=\\lim_{h\\to 0}\\frac{f(x+h)-f(x)}{h}$$",
+              "example": "For f(x)=x^2 at x=3,\n\n(f(3+h)-f(3))/h\n= ((3+h)^2-9)/h\n= (9+6h+h^2-9)/h\n= 6+h.\n\nAs h approaches 0, the slope approaches 6.\nThus f'(3)=6.\n\nThe tangent slope is exact even though it came from approximating secants.",
+              "assets": [
+                "cs03-asset-secant-tangent"
+              ],
+              "sources": [
+                {
+                  "url": "https://ocw.mit.edu/courses/18-01sc-single-variable-calculus-fall-2010/",
+                  "checked": "2026-12-15",
+                  "revision": "MIT OpenCourseWare · Fall 2010"
+                }
+              ],
+              "exercise": {
+                "id": "cs03-exercise-derivative-at-point",
+                "kind": "answer",
+                "task": "For f(x)=2x^2+3x, use the derivative or its limiting slope definition to find f'(4). Enter the exact number.",
+                "solution": "19",
+                "hint": "The difference quotient simplifies to 4x+2h+3 before h approaches zero.",
+                "feedback": "The derivative is 4x+3 because the term 2h vanishes in the limit. At x=4, f'(4)=16+3=19.",
+                "xp": 15
+              },
+              "primer": "For `g(x) = 3x² + x`, move from 1 to `1 + h`. The new value is `3(1 + 2h + h²) + 1 + h`. Subtract the old value 4 to leave `7h + 3h²`. Dividing by nonzero h gives `7 + 3h`. As h shrinks toward zero, this approaches 7."
+            },
+            {
+              "id": "cs03-lesson-derivative-rules",
+              "title": "Derivative Rules with Meaning",
+              "body": "Limit calculations are powerful but repetitive. Derivative rules compress those calculations into reliable algebra. The power rule says the derivative of `x^n` is `n*x^(n-1)` for the positive integer exponents in these polynomials. Constants multiplying a function multiply its derivative, and derivatives add across sums. A standalone constant has derivative zero because it does not change.\n\nThese rules are not magic shortcuts. Each comes from the same difference quotient used to define the derivative. They let attention move from algebra manipulation to interpretation, such as how quickly a cost or error changes.\n\nA common error is lowering the exponent but forgetting to multiply by the original exponent. Another is treating every constant as zero, including a coefficient like `5x^3`. The coefficient 5 remains attached to the derivative of `x^3`. Contrast that with the separate constant term 7, which disappears because its graph is horizontal.\n\n$$\\frac{d}{dx}x^n=nx^{n-1}\\quad(n=1,2,\\ldots)$$",
+              "example": "Let g(x)=4x^3-5x+9.\n\nThe derivative of 4x^3 is 12x^2.\nThe derivative of -5x is -5.\nThe derivative of 9 is 0.\n\nSo g'(x)=12x^2-5.\nAt x=-1, g'(-1)=12-5=7.\n\nA negative input does not make the derivative negative here because x^2 is positive.",
+              "assets": [],
+              "sources": [
+                {
+                  "url": "https://ocw.mit.edu/courses/18-01sc-single-variable-calculus-fall-2010/",
+                  "checked": "2026-12-15",
+                  "revision": "MIT OpenCourseWare · Fall 2010"
+                }
+              ],
+              "exercise": {
+                "id": "cs03-exercise-power-rule",
+                "kind": "answer",
+                "task": "Let f(x)=5x^3-4x+7. Find f'(2). Enter the exact number.",
+                "solution": "56",
+                "hint": "Differentiate each term first, then substitute x=2.",
+                "feedback": "The derivative is 15x^2-4. At x=2 this is 15*4-4=56. The constant term 7 contributes zero.",
+                "xp": 10
+              },
+              "primer": "In `7x² − 2x + 6` each term contributes its own slope. The slope of `x²` is `2x`, so seven times that is `14x`. The slope of `−2x` is −2. The final 6 never changes. Together the slope is `14x − 2`."
+            },
+            {
+              "id": "cs03-lesson-gradient-direction",
+              "title": "Gradients Point Uphill",
+              "body": "A function of several variables can change at different rates in different directions. The **gradient** collects its partial derivatives into a vector. For `f(x,y)`, the gradient is `(∂f/∂x, ∂f/∂y)`, where each partial derivative treats the other variable as fixed. The symbol ∂ signals this one-variable-at-a-time change. For a single-variable function we use the ordinary derivative df/dx.\n\nA vector here is an ordered pair of numbers. The first measures change along x, the second along y. For the smooth functions here, a nonzero gradient points toward the steepest local increase per unit distance. A sufficiently small step opposite that direction decreases the function. A zero gradient gives no preferred direction and can occur at a maximum, a minimum or neither.\n\nA common error is differentiating both variables at once instead of holding one fixed. Another is assuming the gradient points toward a minimum. It points toward increase, so minimization moves opposite to it. Contrast a single number derivative with this vector. One-dimensional slope has only sign and size, while a gradient also encodes direction in a multidimensional input space.\n\n$$\\nabla f=\\left(\\frac{\\partial f}{\\partial x},\\frac{\\partial f}{\\partial y}\\right)$$",
+              "example": "Let f(x,y)=x^2+2y^2.\n\nHolding y fixed, ∂f/∂x=2x.\nHolding x fixed, ∂f/∂y=4y.\n\nAt (1,2), the gradient is (2,8).\nThe uphill direction is mostly in the positive y direction.\nA small step along (-2,-8) descends.\nFor example, at (0.98, 1.92) the value is\n0.9604 + 7.3728 = 8.3332, down from 9.",
+              "assets": [],
+              "sources": [
+                {
+                  "url": "https://ocw.mit.edu/courses/18-02sc-multivariable-calculus-fall-2010/",
+                  "checked": "2026-12-15",
+                  "revision": "MIT OpenCourseWare · Fall 2010"
+                }
+              ],
+              "exercise": {
+                "id": "cs03-exercise-gradient-vector",
+                "kind": "pick",
+                "task": "For f(x,y)=x^2+3y, which vector is the gradient at the point (2,4)?",
+                "options": [
+                  "(2, 12)",
+                  "(4, 3)",
+                  "(-4, -3)",
+                  "(3, 4)"
+                ],
+                "solution": "(4, 3)",
+                "hint": "Differentiate with respect to x while y is fixed, then differentiate with respect to y while x is fixed.",
+                "feedback": "The partial derivatives are 2x and 3. At x=2 they form (4,3), the direction of steepest increase.",
+                "xp": 10
+              },
+              "primer": "For `g(x,y) = 4x + y²`, freeze y at 5. Now `g(x,5) = 4x + 25` has slope 4 along x. Freeze x at 1 instead. Then `g(1,y) = 4 + y²` has slope `2y` along y, giving 10 at y = 5. The gradient there is (4, 10)."
+            },
+            {
+              "id": "cs03-lesson-integration-accumulation",
+              "title": "Integration as Accumulation",
+              "body": "Integration accumulates many small contributions. If a nonnegative function gives height and the horizontal axis gives width, each thin rectangle approximates a small amount of area. Adding those rectangles estimates the total. As the rectangles become thinner, the estimate approaches the definite integral.\n\nA left-endpoint approximation divides `[a,b]` into `n` equal widths, `(b-a)/n`. For rectangle `i`, the sample input is `a+i*width` and the height is the function there. A loop can add each height before multiplying by the width, because every rectangle shares that width.\n\nA common error is using the right endpoint when a left-endpoint rule was requested. Another is multiplying by width inside some iterations but not others. The order of multiplication does not matter mathematically, but inconsistent application does. Contrast approximation with exact integration. Rectangles are computational and finite, while the definite integral is their limiting value.\n\nA closed interval `[a, b]` includes its two endpoints. A loop over `range(n)` uses the rectangle positions 0 through n − 1. The update `total += x * x` abbreviates `total = total + x * x`.",
+              "example": "Approximate the area under f(x)=x^2 on [1,2] with 2 left rectangles.\n\nwidth=(2-1)/2=0.5\nleft inputs: 1 and 1.5\nheights: 1 and 2.25\n\narea estimate = 0.5*(1+2.25)=1.625\n\nThe exact area is larger because these rectangles leave small gaps under the rising curve.",
+              "assets": [],
+              "sources": [
+                {
+                  "url": "https://ocw.mit.edu/courses/18-01sc-single-variable-calculus-fall-2010/",
+                  "checked": "2026-12-15",
+                  "revision": "MIT OpenCourseWare · Fall 2010"
+                },
+                {
+                  "url": "https://docs.python.org/3.15/tutorial/controlflow.html",
+                  "checked": "2026-12-15",
+                  "revision": "Python 3.15.3"
+                }
+              ],
+              "exercise": {
+                "id": "cs03-exercise-left-sum",
+                "kind": "py",
+                "task": "Write left_sum(a, b, n), returning the left-endpoint rectangle approximation to the integral of f(x)=x*x from a to b for a <= b. Use a positive integer n and equal widths. Return a float. If a equals b, the result must be 0.0.",
+                "starter": "def left_sum(a, b, n):\n    width = (b - a) / n\n    total = 0.0\n    for i in range(n):\n        x = a + (i + 1) * width\n        total += x * x\n    return total * width",
+                "tests": "print(left_sum(0, 3, 3))\nprint(left_sum(0, 2, 4))\nprint(left_sum(1, 3, 4))\nprint(left_sum(0, 1, 1))\nprint(left_sum(2, 2, 5))\nprint(left_sum(-2, 1, 3))\nprint(left_sum(2, 5, 1))",
+                "expected": "5.0\n1.75\n6.75\n0.0\n0.0\n5.0\n12.0",
+                "solution": "def left_sum(a, b, n):\n    width = (b - a) / n\n    total = 0.0\n    for i in range(n):\n        x = a + i * width\n        total += x * x\n    return total * width",
+                "hint": "The first rectangle uses x=a, so index i should add i widths rather than i+1 widths.",
+                "feedback": "The left endpoint of rectangle i is a+i*width. Summing x*x at those endpoints and multiplying once by width gives the requested approximation, including zero width when a equals b.",
+                "xp": 20
+              }
+            },
+            {
+              "id": "cs03-lesson-definite-integrals-net-area",
+              "title": "Exact Integrals and Net Area",
+              "body": "The Fundamental Theorem of Calculus connects accumulation with antiderivatives. For the continuous functions here, if `F'(x)=f(x)`, then the definite integral of `f` from `a` to `b` is `F(b)-F(a)`. This turns many exact area and accumulation problems into endpoint evaluation.\n\nThe result is **net signed area**. Portions below the horizontal axis count negatively. If total geometric area is required, the sign structure must be examined separately. Computational applications often use signed accumulation, such as net displacement or net profit, so the sign is meaningful rather than a defect.\n\nA common error is evaluating only the upper endpoint. The lower endpoint must also be subtracted because accumulation starts there. Another error is assuming an antiderivative is unique without a constant. Adding a constant to `F` does not change the difference, since it cancels. Contrast this exact method with rectangle approximation. One gives a limit exactly, while the other approaches it numerically.\n\nAn antiderivative is a function whose derivative gives the original function. For a term `x^n` with a nonnegative integer exponent, try `x^(n+1)/(n+1)`. The power rule returns the original term. For example, differentiating `x^3 / 3` gives `x^2`. Work one term at a time and keep constant multipliers.",
+              "example": "Integrate 3x^2+2 from 0 to 2.\n\nAn antiderivative is F(x)=x^3+2x.\nF(2)=8+4=12.\nF(0)=0.\n\nThe integral is 12-0=12.\n\nAdding 5 to F would add 5 at both endpoints, so it cancels in the subtraction.",
+              "assets": [],
+              "sources": [
+                {
+                  "url": "https://ocw.mit.edu/courses/18-01sc-single-variable-calculus-fall-2010/",
+                  "checked": "2026-12-15",
+                  "revision": "MIT OpenCourseWare · Fall 2010"
+                }
+              ],
+              "exercise": {
+                "id": "cs03-exercise-exact-integral",
+                "kind": "answer",
+                "task": "Evaluate the exact definite integral of 2x+1 from x=1 to x=3. Enter the number.",
+                "solution": "10",
+                "hint": "Use the antiderivative x^2+x and subtract its value at the lower endpoint.",
+                "feedback": "An antiderivative is x^2+x. At 3 it is 12 and at 1 it is 2, so the accumulated net area is 12-2=10.",
+                "xp": 10
+              },
+              "primer": "An antiderivative of `6x + 7` is `3x² + 7x`. Check by differentiating. Twice 3 gives the 6 in `6x`, and the slope of `7x` is 7. Between 2 and 3 the accumulated change is `(27 + 21) − (12 + 14) = 22`."
+            }
+          ]
+        },
+        {
+          "id": "cs03-chapter-linear-algebra",
+          "title": "Vectors, Matrices, and Systems",
+          "lessons": [
+            {
+              "id": "cs03-lesson-vectors-dot-products",
+              "title": "Vectors and Dot Products",
+              "body": "A vector is an ordered list of components. It can represent position, features in a dataset, forces or weights. Vectors of the same length add component by component, and multiplication by a number scales every component. This structure lets many quantities be manipulated at once.\n\nThe **dot product** multiplies corresponding components and adds the results. For `u=(u1,u2,u3)` and `v=(v1,v2,v3)`, it is `u1*v1+u2*v2+u3*v3`. The result is a scalar, not a vector. Geometrically it measures alignment. For two nonzero vectors, a positive dot product indicates an angle below 90 degrees, zero a right angle and a negative value an angle above 90 degrees. The zero vector has no direction and has dot product zero with every vector.\n\nA common error is adding each vector first and then multiplying the sums. That is a different expression. Another is expecting a vector output because the inputs were vectors. Contrast the dot product with componentwise multiplication. The latter produces another vector, while the dot product collapses the products into one useful summary.\n\n$$\\mathbf{u}\\cdot\\mathbf{v}=\\sum_{i=1}^{n} u_i v_i$$\n\nRead the large sigma as “add these products,” starting with the first pair and ending with the nth.",
+              "example": "For u=[2,0,-1] and v=[5,3,4],\n\nu·v = 2*5 + 0*3 + (-1)*4\n    = 10 + 0 - 4\n    = 6.\n\nThe answer is positive, so the vectors have some alignment.\nIt is not [10,0,-4]. That list is only the pairwise products before summing.",
+              "assets": [],
+              "sources": [
+                {
+                  "url": "https://ocw.mit.edu/courses/18-06sc-linear-algebra-fall-2011/",
+                  "checked": "2026-12-15",
+                  "revision": "MIT OpenCourseWare · Fall 2011"
+                }
+              ],
+              "exercise": {
+                "id": "cs03-exercise-dot-product",
+                "kind": "answer",
+                "task": "Compute the dot product of [4,-1,2] and [3,5,-2]. Enter the exact number.",
+                "solution": "3",
+                "hint": "Multiply matching positions first, then add the three products.",
+                "feedback": "The products are 12, -5 and -4. Their sum is 3, so the dot product is positive but small.",
+                "xp": 10
+              }
+            },
+            {
+              "id": "cs03-lesson-python-vectors",
+              "title": "Reusable Vector Functions in Python",
+              "body": "Python lists can represent vectors when every component uses the same position meaning. The first component is index zero, the second is index one, and so on. A dot product function can loop over those positions, multiply corresponding entries and accumulate the result.\n\nStarting the total at zero makes empty input naturally produce zero. For nonempty vectors, each iteration updates the total with `total += u[i] * v[i]`. This pattern appears throughout numerical computing because it is explicit, efficient enough for small data and easy to test.\n\nA common error is summing each vector separately and multiplying or adding those sums. That loses the correspondence between positions. Another error is returning the list of pairwise products instead of their sum. Contrast a reusable function with one printed calculation. The function can be checked on normal, negative, zero and empty inputs. Those edge cases expose assumptions that a single hand calculation often hides.\n\nThe built-in `sum(values)` adds all the numbers in one list. A dot product needs pairwise multiplication first, so `sum(u) + sum(v)` in the starter gives a different calculation. Preserve fractional components when multiplying.",
+              "example": "For [1,3] and [2,4], the position products are 1*2=2 and 3*4=12.\nTheir sum is 14.\n\nA loop version starts with total=0.\nAfter index 0, total=2.\nAfter index 1, total=14.\n\nThe function returns 14 rather than printing it directly.",
+              "assets": [],
+              "sources": [
+                {
+                  "url": "https://ocw.mit.edu/courses/18-06sc-linear-algebra-fall-2011/",
+                  "checked": "2026-12-15",
+                  "revision": "MIT OpenCourseWare · Fall 2011"
+                },
+                {
+                  "url": "https://docs.python.org/3.15/tutorial/controlflow.html",
+                  "checked": "2026-12-15",
+                  "revision": "Python 3.15.3"
+                }
+              ],
+              "exercise": {
+                "id": "cs03-exercise-python-dot",
+                "kind": "py",
+                "task": "Write dot(u, v), returning the dot product of two same-length numeric lists. The vectors may be empty. Do not print inside the function.",
+                "starter": "def dot(u, v):\n    return sum(u) + sum(v)",
+                "tests": "print(dot([1, 2, 3], [4, 5, 6]))\nprint(dot([2, -1], [3, 4]))\nprint(dot([], []))\nprint(dot([0, 0], [7, 9]))\nprint(dot([-2, 5], [3, -1]))\nprint(dot([0.25, 2.0], [2, -1]))",
+                "expected": "32\n2\n0\n0\n-11\n-1.5",
+                "solution": "def dot(u, v):\n    total = 0\n    for i in range(len(u)):\n        total += u[i] * v[i]\n    return total",
+                "hint": "Use the index to multiply matching positions, then accumulate those products.",
+                "feedback": "A dot product preserves positional correspondence. The loop forms each product u[i]*v[i] and adds it, while the initial zero correctly handles empty vectors.",
+                "xp": 15
+              }
+            },
+            {
+              "id": "cs03-lesson-matrices-transformations",
+              "title": "Matrices as Transformations",
+              "body": "A matrix is a rectangular array of numbers, but computationally it is more than a table. A matrix can transform a vector. Each output component is the dot product of one matrix row with the input vector. This is why matrices represent rotations, scalings, projections and feature weighting.\n\nFor a two-by-two matrix, the first row computes the new x component and the second row computes the new y component. The transformation is linear, meaning it preserves addition and scaling of vectors. That property makes matrix behavior predictable across a whole space rather than only at isolated points.\n\nA common error is multiplying corresponding entries element by element. Another is using columns where rows are required in matrix-vector multiplication. Contrast the matrix as a static array with the matrix as an action. The entries look passive, but multiplication turns them into a rule that moves every input vector. Diagramming what happens to `(1,0)` and `(0,1)` reveals that action quickly.\n\nIf there are two rows of length three, the input needs three components and the output has two. Start a fresh sum for each row. A row with zero entries has a dot product of zero with an empty vector.",
+              "example": "Apply the matrix\n[[2,0],\n [0,1]]\nto the vector [3,4].\n\nFirst row dot input:  2*3+0*4=6\nSecond row dot input: 0*3+1*4=4\n\nThe output is [6,4].\nThe x direction doubled while the y direction stayed unchanged.",
+              "assets": [
+                "cs03-asset-matrix-map"
+              ],
+              "sources": [
+                {
+                  "url": "https://ocw.mit.edu/courses/18-06sc-linear-algebra-fall-2011/",
+                  "checked": "2026-12-15",
+                  "revision": "MIT OpenCourseWare · Fall 2011"
+                },
+                {
+                  "url": "https://docs.python.org/3.15/tutorial/controlflow.html",
+                  "checked": "2026-12-15",
+                  "revision": "Python 3.15.3"
+                }
+              ],
+              "exercise": {
+                "id": "cs03-exercise-mat-vec",
+                "kind": "py",
+                "task": "Write mat_vec(matrix, vector), returning the matrix-vector product as a list. Each matrix row has the same length as vector. An empty matrix must return an empty list.",
+                "starter": "def mat_vec(matrix, vector):\n    result = []\n    for row in matrix:\n        result.append(sum(row) * sum(vector))\n    return result",
+                "tests": "print(mat_vec([[1, 0], [0, 1]], [3, 4]))\nprint(mat_vec([[2, 0], [0, 3]], [1, -2]))\nprint(mat_vec([[0, 1], [1, 0]], [5, 7]))\nprint(mat_vec([[1, 2], [3, 4]], [2, 1]))\nprint(mat_vec([[1, 2, 3]], [1, 1, 1]))\nprint(mat_vec([], [1, 2]))\nprint(mat_vec([[], []], []))\nprint(mat_vec([[0, 2, 1], [1, 0, -1]], [2, 3, 5]))",
+                "expected": "[3, 4]\n[2, -6]\n[7, 5]\n[4, 10]\n[6]\n[]\n[0, 0]\n[11, -3]",
+                "solution": "def mat_vec(matrix, vector):\n    result = []\n    for row in matrix:\n        total = 0\n        for i in range(len(vector)):\n            total += row[i] * vector[i]\n        result.append(total)\n    return result",
+                "hint": "Treat every row as a vector and compute its dot product with the input vector.",
+                "feedback": "Each output entry is one row dotted with the input. The nested loop multiplies matching positions, so rows act as linear measurement rules rather than independent sums.",
+                "xp": 20
+              },
+              "primer": "A matrix acts like a list of shopping lists. If two goods cost 4 and 7 each, the row `[2, 1]` costs 8 + 7 = 15. A second row `[0, 3]` costs 21. The ordered results are `[15, 21]`. Each row gets its own total."
+            },
+            {
+              "id": "cs03-lesson-solving-linear-systems",
+              "title": "Systems of Linear Equations",
+              "body": "A linear system asks which values satisfy several equations at once. Each equation is a constraint, and the solution lies where all constraints agree. In matrix thinking, rows encode those constraints and elimination reorganizes them without changing the solution set.\n\nValid row operations include swapping equations, multiplying an equation by a nonzero number, and adding a multiple of one equation to another. After one variable is eliminated, back-substitution recovers the others. Substitution into every original equation is a necessary check because arithmetic mistakes can produce values that satisfy only one constraint.\n\nWhen replacing one row with a sum of rows, update both sides of that equation and keep the other row. Keeping an independent constraint lets you solve for the other variable. Another is stopping after finding one coordinate. Contrast systematic elimination with guessing. Guessing may succeed for small integers but scales poorly and gives no certainty. A row method records why each transformed system has the same solution as the original.",
+              "example": "Solve x+y=5 and x-y=1.\n\nAdd the equations:\n2x=6, so x=3.\n\nSubstitute into x+y=5:\n3+y=5, so y=2.\n\nCheck the second equation:\n3-2=1, as required.\n\nThe pair (3,2) satisfies both constraints, not just one.",
+              "assets": [],
+              "sources": [
+                {
+                  "url": "https://ocw.mit.edu/courses/18-06sc-linear-algebra-fall-2011/",
+                  "checked": "2026-12-15",
+                  "revision": "MIT OpenCourseWare · Fall 2011"
+                }
+              ],
+              "exercise": {
+                "id": "cs03-exercise-system-method-order",
+                "kind": "order",
+                "task": "Arrange the reliable elimination method for solving 2x+y=7 and x-y=2.",
+                "options": [
+                  "Back-substitute to find the remaining variable",
+                  "Write the equations as aligned rows",
+                  "Check the solution in both original equations",
+                  "Eliminate one variable using a valid row combination"
+                ],
+                "solution": "Write the equations as aligned rows~Eliminate one variable using a valid row combination~Back-substitute to find the remaining variable~Check the solution in both original equations",
+                "hint": "First represent the constraints clearly, then reduce them before recovering and verifying values.",
+                "feedback": "Adding the equations gives 3x = 9. Substituting x = 3 into x − y = 2 gives y = 1. The checks are 2 × 3 + 1 = 7 and 3 − 1 = 2.",
+                "xp": 10
+              }
+            }
+          ]
+        },
+        {
+          "id": "cs03-chapter-probability-inference",
+          "title": "Probability, Inference, and Uncertainty",
+          "lessons": [
+            {
+              "id": "cs03-lesson-probability-counting",
+              "title": "Probability from Counting",
+              "body": "Probability quantifies uncertainty with numbers between zero and one. When a finite set of outcomes is equally likely, the probability of an event is the number of favorable outcomes divided by the total number of outcomes. The complete list of possible outcomes is the sample space.\n\nCounting must match the actual experiment. With two distinguishable dice, `(1,6)` and `(6,1)` are different outcomes even though both sum to seven. Treating each sum as equally likely is a common mistake. The sums are events built from many underlying outcomes, and they do not all have the same count.\n\nAnother common error is adding probabilities for overlapping events without removing double-counted outcomes. Contrast exact counting with simulation. Simulation can estimate a probability from repeated trials, but exact enumeration gives the ideal value when symmetry and equal likelihood truly hold. Real data often lack that symmetry, so later lessons introduce inference from observed frequencies.",
+              "example": "Two independent fair six-sided dice have\n6 × 6 = 36 equally likely ordered outcomes.\n\nThe sum 8 can occur as\n(2,6), (3,5), (4,4), (5,3), (6,2).\n\nThere are 5 favorable outcomes.\nP(sum 8)=5/36, approximately 0.1389.\n\nThe sum 8 is less likely than the sum 7 because it has fewer ordered representations.",
+              "assets": [],
+              "sources": [
+                {
+                  "url": "https://ocw.mit.edu/courses/18-05-introduction-to-probability-and-statistics-spring-2022/",
+                  "checked": "2026-12-15",
+                  "revision": "MIT OpenCourseWare · Spring 2022"
+                }
+              ],
+              "exercise": {
+                "id": "cs03-exercise-dice-probability",
+                "kind": "answer",
+                "task": "Two distinguishable fair six-sided dice numbered 1 through 6 are rolled independently. Enter the probability that their sum is 7 as a decimal rounded to four places.",
+                "solution": "0.1667",
+                "hint": "Count ordered pairs whose entries add to 7, then divide by 36.",
+                "feedback": "There are six favorable ordered pairs, from (1,6) through (6,1). The probability is 6/36=1/6, which rounds to 0.1667.",
+                "xp": 10
+              },
+              "primer": "Two fair spinners independently show 1, 2 or 3. Of nine equally likely ordered pairs, only (1, 2) and (2, 1) sum to 3. The other seven give a different sum, with probability 7/9, or 0.77777… with sevens repeating. To round to four decimal places, inspect the fifth digit. Since 7 exceeds 5, round the fourth digit up to get 0.7778."
+            },
+            {
+              "id": "cs03-lesson-conditional-probability-bayes",
+              "title": "Conditional Probability and Bayesian Inference",
+              "body": "Conditional probability narrows the set of possibilities. Read `P(A|B)` as “the probability of A given B.” In an equally weighted collection, count cases satisfying both A and B, then divide by the number satisfying B. This requires at least one B case.\n\nImagine an image sorter looking for meteors. The fraction of all frames with meteors is the prior probability. The sorter can flag both true meteors and unrelated bright streaks. To estimate the fraction of flagged frames that contain meteors, count both sources of flags. Bayes’ rule expresses this reversal as `P(A|B) = P(B|A) × P(A) / P(B)`.\n\nA common mix-up is dividing by the number of meteors. That gives the fraction of meteors detected. A reviewer opening a flagged frame needs a different denominator, the total number of flagged frames.\n\n$$P(A\\mid B)=\\frac{P(A\\cap B)}{P(B)},\\quad P(B)>0$$\n\nThe upright bar means “given.” The numerator counts probability shared by both events. The denominator restricts attention to the cases where B happens.",
+              "example": "A collection has 5,000 frames.\n1% contain meteors, giving 50 meteor frames.\n80% of these are flagged, giving 40 flags.\n10% of 4,950 other frames also trigger flags.\nThat adds 495 flags.\n\nOut of 535 flags, 40 contain meteors.\n40 / 535 = 0.0748 to four decimal places.",
+              "assets": [],
+              "sources": [
+                {
+                  "url": "https://ocw.mit.edu/courses/18-05-introduction-to-probability-and-statistics-spring-2022/",
+                  "checked": "2026-12-15",
+                  "revision": "MIT OpenCourseWare · Spring 2022"
+                }
+              ],
+              "exercise": {
+                "id": "cs03-exercise-bayes-screening",
+                "kind": "answer",
+                "task": "Of 10,000 frames, 2% contain a meteor. The sorter flags 90% of meteor frames and 8% of the other frames. Choose a flagged frame uniformly at random. Enter the probability it contains a meteor as a decimal rounded to four places.",
+                "solution": "0.1867",
+                "hint": "First split the 10,000 frames into meteor frames and other frames. Apply the two flag rates separately. Divide genuine meteor flags by all flags.",
+                "feedback": "Of 200 meteor frames, 180 received flags. Of 9,800 other frames, 784 received flags. The requested probability is 180 / (180 + 784), or 0.1867 rounded to four decimal places.",
+                "xp": 20
+              },
+              "primer": "Imagine 1000 images. Of 100 containing a tower, 80 get flagged. Of the other 900, a tenth are flagged by mistake, adding 90. A reviewer choosing uniformly among the flags has 170 possibilities. The share with towers is 80 ÷ 170, about 0.4706."
+            },
+            {
+              "id": "cs03-lesson-variance-and-spread",
+              "title": "Variance Measures Spread",
+              "body": "A mean summarizes center but hides spread. Variance measures how far values typically sit from their mean by squaring each deviation and averaging those squares. Population variance divides by `n`, the number of values. Squaring makes positive and negative deviations contribute without cancellation and emphasizes large deviations.\n\nThe units of variance are squared units. If the data are measured in seconds, variance is seconds squared. Taking the square root gives standard deviation, which returns to the original units and is often easier to interpret.\n\nA common error is averaging deviations without squaring them. Signed deviations around the mean cancel toward zero, so spread disappears. Another error is dividing by `n-1` when population variance was requested. That divisor belongs to a particular sample-estimation convention. Contrast variance with range. The range uses only the extremes, while variance uses every value. Both can be useful, but they answer different questions about variability.\n\nCompute the mean with `sum(values) / len(values)` after checking for an empty input. For each value, store the difference from that mean. Use `difference * difference` or `difference ** 2` to square it. Keep full precision until the final division.",
+              "example": "For the population values [1,3,5], the mean is 3.\n\nSquared deviations:\n(1-3)^2=4\n(3-3)^2=0\n(5-3)^2=4\n\nPopulation variance=(4+0+4)/3=8/3,\napproximately 2.6667.\n\nThe variance is not zero even though the signed deviations sum to zero.",
+              "assets": [],
+              "sources": [
+                {
+                  "url": "https://ocw.mit.edu/courses/18-05-introduction-to-probability-and-statistics-spring-2022/",
+                  "checked": "2026-12-15",
+                  "revision": "MIT OpenCourseWare · Spring 2022"
+                },
+                {
+                  "url": "https://docs.python.org/3.15/tutorial/controlflow.html",
+                  "checked": "2026-12-15",
+                  "revision": "Python 3.15.3"
+                }
+              ],
+              "exercise": {
+                "id": "cs03-exercise-population-variance",
+                "kind": "py",
+                "task": "Write variance(values), returning the population variance of a nonempty numeric list. Return None for an empty list. Use division by n, not n-1, and do not print inside the function.",
+                "starter": "def variance(values):\n    if len(values) == 0:\n        return 0\n    mean = sum(values) / len(values)\n    total = 0.0\n    for x in values:\n        total += x - mean\n    return total / len(values)",
+                "tests": "print(variance([2, 4, 4, 4, 5, 5, 7, 9]))\nprint(variance([3]))\nprint(variance([0, 10]))\nprint(variance([-2, 0, 2]))\nprint(variance([1.5, 2.5]))\nprint(variance([]))\nprint(variance([4, 4, 4, 4]))\nprint(variance([-1, 0, 2, 3]))",
+                "expected": "4.0\n0.0\n25.0\n2.6666666666666665\n0.25\nNone\n0.0\n2.5",
+                "solution": "def variance(values):\n    if len(values) == 0:\n        return None\n    mean = sum(values) / len(values)\n    total = 0.0\n    for x in values:\n        difference = x - mean\n        total += difference * difference\n    return total / len(values)",
+                "hint": "Square each deviation before adding it, and divide by the number of values.",
+                "feedback": "Population variance averages squared deviations. Squaring prevents cancellation, while the empty-list guard avoids division by zero and communicates that no variance exists.",
+                "xp": 15
+              }
+            },
+            {
+              "id": "cs03-lesson-sampling-uncertainty",
+              "title": "Sampling Uncertainty and Standard Error",
+              "body": "A sample mean is not the same as the population mean. Repeated random samples from the same population produce different sample means. The standard error describes how much those means typically vary. For independent observations with population standard deviation `sigma`, the standard error of the mean is `sigma/sqrt(n)`.\n\nThis formula explains why larger samples give more stable estimates. Quadrupling `n` halves the standard error rather than eliminating it. The uncertainty concerns the mean, not the spread of individual measurements. Individual values can remain highly variable even when their average is precise.\n\nA common error is dividing by `n` instead of `sqrt(n)`. Another is assuming a large sample repairs biased sampling. Averaging reduces random noise, not systematic exclusion or measurement bias. Contrast standard deviation with standard error. Standard deviation describes spread among observations. Standard error describes uncertainty in an estimated mean. Keeping those roles separate prevents overconfident conclusions from noisy data.\n\nThe square root `sqrt(n)` is the nonnegative number whose square is n. For example, `sqrt(25) = 5` because `5 × 5 = 25`.",
+              "example": "A gauge has independent measurement standard deviation sigma=9 grams.\nFor n=25 measurements, the standard error is\n9/sqrt(25)=9/5=1.8 grams.\n\nIncreasing to 100 measurements would give\n9/sqrt(100)=0.9 grams.\n\nThe individual readings did not become less variable. The mean became more stable.",
+              "assets": [],
+              "sources": [
+                {
+                  "url": "https://ocw.mit.edu/courses/18-05-introduction-to-probability-and-statistics-spring-2022/",
+                  "checked": "2026-12-15",
+                  "revision": "MIT OpenCourseWare · Spring 2022"
+                }
+              ],
+              "exercise": {
+                "id": "cs03-exercise-standard-error",
+                "kind": "answer",
+                "task": "Repeated independent measurements have population standard deviation 12 milligrams. Enter the exact standard error of the mean for 36 measurements, in milligrams.",
+                "solution": "2",
+                "hint": "Divide sigma by the square root of the sample size, not by the sample size itself.",
+                "feedback": "The square root of 36 is 6, so the standard error is 12/6=2 milligrams. Averaging reduces random uncertainty by a square-root factor.",
+                "xp": 10
+              }
+            }
+          ]
+        },
+        {
+          "id": "cs03-chapter-information-data",
+          "title": "Information, Compression, and Data Analysis",
+          "lessons": [
+            {
+              "id": "cs03-lesson-information-bits",
+              "title": "Information in Bits",
+              "body": "Information theory measures how much surprise an outcome carries. An event with positive probability `p` has information content `log2(1/p)` bits. A certain event carries no surprise, while a rare event carries many bits because learning it rules out many alternatives.\n\nBits are additive for independent events. If two independent events each carry three bits, learning both carries six. This additive structure is why logarithms appear. Multiplying probabilities becomes adding information.\n\nA common error is treating probability itself as information. High probability means low surprise, so the relationship is inverse. Another error is using base-ten logarithms when bits are requested. Base two matches binary yes-or-no distinctions. Contrast the information of one outcome with entropy. Information content describes a particular event, while entropy averages surprise over the whole distribution. That distinction becomes important when designing compression codes.\n\nA base-two logarithm answers “Which exponent on 2 gives this number?” The number 8 is `2 × 2 × 2`, so `log2(8) = 3`. One event with probability 1/8 therefore carries three bits.\n\n$$I(p)=-\\log_2 p$$",
+              "example": "A fair eight-sided die has outcome probability 1/8.\n\ninformation=log2(1/(1/8))\n          =log2(8)\n          =3 bits.\n\nRolling two independent fair eight-sided dice carries\n3+3=6 bits before either result is known.\n\nThis measures surprise, not the physical size of the dice.",
+              "assets": [],
+              "sources": [
+                {
+                  "url": "https://ocw.mit.edu/courses/6-441-information-theory-spring-2016/",
+                  "checked": "2026-12-15",
+                  "revision": "MIT OpenCourseWare · Spring 2016"
+                }
+              ],
+              "exercise": {
+                "id": "cs03-exercise-information-bits",
+                "kind": "answer",
+                "task": "An event has probability 1/16. Enter its information content in bits as an exact number.",
+                "solution": "4",
+                "hint": "Use log base two of the reciprocal of the probability.",
+                "feedback": "The reciprocal of 1/16 is 16, and log2(16)=4. The outcome carries four bits of surprise.",
+                "xp": 10
+              }
+            },
+            {
+              "id": "cs03-lesson-entropy-and-codes",
+              "title": "Entropy and Compression Limits",
+              "body": "Entropy is the expected information content of a probability distribution. For probabilities `p1,p2,...`, it is the sum of `pi*log2(1/pi)`. The unit is bits per symbol. High entropy means outcomes are hard to predict. Low entropy means some outcomes dominate and long messages can often be represented compactly.\n\nIn a binary prefix code no codeword begins with another complete codeword. This lets a decoder know when to stop reading each symbol. For example, 0, 10 and 11 work because seeing a leading 1 requires reading one more bit. The average length of any such single-symbol code is at least the symbol entropy. Grouping independent symbols into blocks can bring the per-symbol average closer to that bound. A zero-probability symbol contributes zero to entropy.\n\nA common error is averaging the bits without weighting them by probability. Rare symbols matter less often, so they should not contribute equally. Another is confusing bits with nats, which use natural logarithms. Contrast fixed-length coding with entropy coding. Fixed length is simple but wasteful when probabilities are uneven. Entropy coding adapts length to frequency and exposes the mathematical reason compression works.\n\n$$H=\\sum_{i:\\,p_i>0}p_i\\log_2\\frac{1}{p_i}$$\n\nSkip outcomes of zero probability when adding the terms. They contribute zero in the limit.",
+              "example": "A source emits symbols with probabilities\n1/2, 1/4, 1/4.\n\nTheir information contents are 1, 2 and 2 bits.\nEntropy=(1/2)*1+(1/4)*2+(1/4)*2\n      =0.5+0.5+0.5\n      =1.5 bits per symbol.\n\nUse 0, 10 and 11 respectively. This code\naverages exactly 1.5 bits per symbol.",
+              "assets": [
+                "cs03-asset-entropy-code"
+              ],
+              "sources": [
+                {
+                  "url": "https://ocw.mit.edu/courses/6-441-information-theory-spring-2016/",
+                  "checked": "2026-12-15",
+                  "revision": "MIT OpenCourseWare · Spring 2016"
+                }
+              ],
+              "exercise": {
+                "id": "cs03-exercise-entropy-distribution",
+                "kind": "answer",
+                "task": "A source emits four symbols with probabilities 1/2, 1/4, 1/8 and 1/8. Enter the entropy in bits per symbol as an exact decimal.",
+                "solution": "1.75",
+                "hint": "Weight each outcome's information content by its probability before adding.",
+                "feedback": "The contributions are 0.5, 0.5, 0.375 and 0.375 bits. Their sum is 1.75 bits per symbol.",
+                "xp": 15
+              },
+              "primer": "The symbol `∑` means add a list of similar terms. For probabilities `1/4, 1/4, 1/4, 1/4`, each outcome has `log2(4)=2` bits of surprise. The sum is four copies of `(1/4)×2`, so `H=4×(1/4)×2=2` bits per symbol. Each probability weights its own surprise."
+            },
+            {
+              "id": "cs03-lesson-compression-tradeoffs",
+              "title": "Compression, Repetition, and Lossless Limits",
+              "body": "Lossless compression must permit exact recovery. A run-length code records the count and symbol for each run. A prefix code can exploit unequal probabilities. Both need an unambiguous decoding rule.\n\nThere are eight possible three-bit inputs. There are only seven shorter binary strings, counting the empty string, the two one-bit strings and the four two-bit strings. A reversible mapping cannot fit eight different inputs into seven distinct outputs. More generally, n bits give `2^n` inputs and only `2^n − 1` shorter strings.\n\nFor a two-symbol source, two one-bit codewords already use the shortest possible lengths for a prefix code encoding one symbol at a time. Giving a rare symbol two bits would raise the average. To benefit from skew, try coding blocks of symbols or using a larger alphabet.",
+              "example": "A run-length code turns aaaaabbc into 5a2b1c.\nFor abababab it needs 1a1b1a1b1a1b1a1b.\n\nNow try one-symbol prefix codes.\nA occurs 75% of the time and B occurs 25%.\nA = 0 and B = 1 cost 1 bit per symbol.\nA = 0 and B = 10 average\n0.75 × 1 + 0.25 × 2 = 1.25 bits.",
+              "assets": [],
+              "sources": [
+                {
+                  "url": "https://ocw.mit.edu/courses/6-441-information-theory-spring-2016/",
+                  "checked": "2026-12-15",
+                  "revision": "MIT OpenCourseWare · Spring 2016"
+                }
+              ],
+              "exercise": {
+                "id": "cs03-exercise-compression-strategy",
+                "kind": "pick",
+                "task": "A source emits 0 with probability 0.9 and 1 with probability 0.1. Encode each symbol on its own using a binary prefix code. Which choice gives the smallest expected number of bits per symbol?",
+                "options": [
+                  "Encode 0 as 0 and 1 as 10",
+                  "Encode 0 as 0 and 1 as 1",
+                  "Encode 0 as 10 and 1 as 0",
+                  "Encode 0 as 00 and 1 as 11"
+                ],
+                "solution": "Encode 0 as 0 and 1 as 1",
+                "hint": "For each choice multiply the length of the codeword for 0 by 0.9 and the length for 1 by 0.1, then add.",
+                "feedback": "The four average lengths are 1.1, 1, 1.9 and 2 bits per symbol. A one-bit code for each outcome wins. Grouping symbols into blocks would change the problem.",
+                "xp": 10
+              },
+              "primer": "In a prefix code, no complete codeword can be the start of a longer one. With `1`, `01` and `00`, read `0100` as `01` followed by `00`. Try adding `0` to that table. The decoder would need to decide whether to stop at the first bit or keep reading. That breaks the prefix rule."
+            },
+            {
+              "id": "cs03-lesson-cumulative-data-analysis",
+              "title": "Cumulative Analysis of a Sensor Record",
+              "body": "A useful data analysis combines several simple quantities rather than relying on one number. A sensor record can be represented as pairs `(time, temperature)`. The mean summarizes center, population variance summarizes spread, and the endpoint secant slope summarizes average change per unit time. A threshold proportion estimates how often the sensor was hot.\n\nThese measures answer different questions. Two records can share a mean while one is stable and the other fluctuates. A high endpoint rate can coexist with substantial intermediate variation. Edge cases also matter. An empty record has no meaningful statistics, while a single reading or repeated endpoint timestamps produce no measurable elapsed change.\n\nA common error is dividing temperature change by the number of readings instead of elapsed time. Another is using sample variance when the task defines population variance. Contrast a compact summary with the raw series. The summary is computationally convenient, but it compresses away detail. Good analysis names exactly what each statistic captures and what it cannot capture.\n\nUse `readings[-1]` for the final pair in a nonempty list. The denominator for the rate is the difference in endpoint times. The denominator for the hot fraction is the number of readings. The tests round each component to six decimal places before comparison to allow small differences in floating-point calculations.",
+              "example": "For readings [(1,10),(3,14),(5,18)],\n\nmean=(10+14+18)/3=14.\nvariance=((10-14)^2+(14-14)^2+(18-14)^2)/3=32/3.\nendpoint rate=(18-10)/(5-1)=2 per time unit.\n\nIf the hot threshold is 15, only one of three readings qualifies.\nThe hot fraction is 1/3.\n\nEach statistic answers a different question about the same record.",
+              "assets": [],
+              "sources": [
+                {
+                  "url": "https://ocw.mit.edu/courses/18-05-introduction-to-probability-and-statistics-spring-2022/",
+                  "checked": "2026-12-15",
+                  "revision": "MIT OpenCourseWare · Spring 2022"
+                },
+                {
+                  "url": "https://docs.python.org/3.15/tutorial/controlflow.html",
+                  "checked": "2026-12-15",
+                  "revision": "Python 3.15.3"
+                }
+              ],
+              "exercise": {
+                "id": "cs03-exercise-sensor-summary",
+                "kind": "py",
+                "task": "Write `summarize_sensor(readings)`. Each pair holds time and temperature in nondecreasing time order. Return a list of four numbers in order — mean temperature, population variance, endpoint change in temperature per unit time, fraction of readings at least 25.0. Use zero for the rate if the endpoint times coincide or there is only one reading. Return four zeros for empty input. Keep full precision in the function.",
+                "starter": "def summarize_sensor(readings):\n    if len(readings) == 0:\n        return [0.0, 0.0, 0.0, 0.0]\n    # Find the mean and the fraction at or above 25.\n    # Use the mean to calculate population variance.\n    # Check elapsed time before computing the rate.\n    return [0.0, 0.0, 0.0, 0.0]",
+                "tests": "def check(rows):\n    result = summarize_sensor(rows)\n    print(isinstance(result, list), [round(float(x), 6) for x in result])\ncheck([(0, 20.0), (2, 22.0), (4, 26.0), (6, 30.0)])\ncheck([(3, 18.0)])\ncheck([(-2, 10.0), (0, 14.0), (2, 12.0)])\ncheck([(0, 25.0), (1, 25.0)])\ncheck([(0, 25.0), (0, 30.0)])\ncheck([])\ncheck([(0, 30.0), (1, 20.0), (8, 24.0)])",
+                "expected": "True [24.5, 14.75, 1.666667, 0.5]\nTrue [18.0, 0.0, 0.0, 0.0]\nTrue [12.0, 2.666667, 0.5, 0.0]\nTrue [25.0, 0.0, 0.0, 1.0]\nTrue [27.5, 6.25, 0.0, 1.0]\nTrue [0.0, 0.0, 0.0, 0.0]\nTrue [24.666667, 16.888889, -0.75, 0.333333]",
+                "solution": "def summarize_sensor(readings):\n    if len(readings) == 0:\n        return [0.0, 0.0, 0.0, 0.0]\n    total = 0.0\n    for reading in readings:\n        total += reading[1]\n    mean = total / len(readings)\n    squared = 0.0\n    for reading in readings:\n        difference = reading[1] - mean\n        squared += difference * difference\n    variance = squared / len(readings)\n    if len(readings) < 2:\n        rate = 0.0\n    else:\n        first = readings[0]\n        last = readings[-1]\n        elapsed = last[0] - first[0]\n        if elapsed == 0:\n            rate = 0.0\n        else:\n            rate = (last[1] - first[1]) / elapsed\n    hot = 0\n    for reading in readings:\n        if reading[1] >= 25.0:\n            hot += 1\n    hot_fraction = hot / len(readings)\n    return [mean, variance, rate, hot_fraction]",
+                "hint": "Compute mean first, use n for population variance, use elapsed time for rate, and include values exactly equal to 25.0 in the hot fraction.",
+                "feedback": "The correct summary keeps the definitions separate. Population variance divides by n, the endpoint rate divides by elapsed time, and the threshold uses at least rather than strictly greater. Explicit empty and single-reading cases prevent accidental division by zero.",
+                "xp": 30
+              },
+              "primer": "Each pair keeps positions in order. For `reading=(4,20)`, `reading[0]` is time 4 and `reading[1]` is temperature 20. In the list `[(1,12),(3,15)]`, the elapsed time is `readings[-1][0]-readings[0][0]`, which is `3-1=2`. The endpoint temperature change is `15-12=3`. Use position 0 for times and position 1 for temperatures."
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "assets": [
+    {
+      "id": "cs03-asset-function-grid",
+      "kind": "diagram",
+      "caption": "A function graph pairs each input with one height.",
+      "data": "y\n^\n|          *\n|       *\n|    *\n| *\n+----------------> x\n  -2  0  2  4  6"
+    },
+    {
+      "id": "cs03-asset-secant-tangent",
+      "kind": "diagram",
+      "caption": "A secant uses two points, while a tangent describes local direction.",
+      "data": "y\n^\n|             B\n|          .\n|       .\n|    A-------   secant\n|     .   /\n|      T/       tangent\n+----------------> x"
+    },
+    {
+      "id": "cs03-asset-matrix-map",
+      "kind": "diagram",
+      "caption": "Matrix rows turn an input vector into output components.",
+      "data": "matrix rows        effect on input\n[2 1] [x]   x' = 2x + y\n[1 3] [y]   y' = x + 3y\n\n(1,0) -> (2,1)\n(0,1) -> (1,3)"
+    },
+    {
+      "id": "cs03-asset-entropy-code",
+      "kind": "diagram",
+      "caption": "Likely symbols carry less surprise and deserve shorter codes.",
+      "data": "symbol   probability   surprisal\nA        1/2           1 bit\nB        1/4           2 bits\nC        1/8           3 bits\nD        1/8           3 bits\nlikely symbols deserve shorter codes"
+    }
+  ]
+}

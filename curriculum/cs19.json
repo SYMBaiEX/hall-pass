@@ -1,0 +1,302 @@
+{
+  "courses": [
+    {
+      "id": "cs19-seminar",
+      "section": "Applied Machine Learning",
+      "title": "Classification Without Data Leakage",
+      "description": "Build numeric parsing, grouped splitting, preprocessing, logistic optimization, evaluation, and ablation skills without external packages.",
+      "project": false,
+      "chapters": [
+        {
+          "id": "cs19-data-and-leakage",
+          "title": "Numeric Records and Honest Separation",
+          "lessons": [
+            {
+              "id": "cs19-grouped-records",
+              "title": "Parse Records and Split by Group",
+              "body": "A random split of individual rows looks easy, so why can it exaggerate accuracy? In many measurements several rows come from the same device, school or session. Those rows share noise and hidden context. When related rows appear in both partitions, the model indirectly rehearses the test cases.\n\nA group split places every row with a selected group label into the holdout and keeps all remaining rows for training. The operation is deterministic and preserves row order within each partition. Parsing must convert numeric fields once and retain the group and target exactly. A tuple such as $$(x_1,x_2,g,y)$$ keeps the record compact.\n\nThe pitfall is choosing test groups after inspecting performance. That makes the split part of model selection and weakens the meaning of unseen data. Choose the grouping rule from the structure of measurement, then keep it fixed. If groups have very different sizes, report which groups were held out rather than hiding that choice.\n\nThe examples use a simple table with no quoted fields or embedded commas. In `text.strip().splitlines()[1:]` the first operation trims the outer whitespace, the second separates lines and the slice skips the header. A blank line among records has no fields. Skip it before unpacking. Group names are text, so the group `01` must stay distinct from `1`.",
+              "example": "age,score,session,label\n18.0,64.0,R,0\n20.0,77.0,S,1\n19.0,70.0,R,1\n21.0,82.0,T,1\n\nHolding out session R gives two training rows and two test rows.",
+              "exercise": {
+                "id": "cs19-parse-group-py",
+                "kind": "py",
+                "task": "Write `parse_records(text)` for a header followed by valid comma-separated rows, without surrounding spaces in fields. Skip blank lines. Return a list of (float, float, group string, integer label) tuples in input order. `group_split(rows, test_groups)` returns two new lists (train, test). Send each row whose group is in the supplied set to test. Preserve order within both lists. Empty input produces no rows.",
+                "hint": "Split each nonblank comma separated line after the header. Test membership with the in operator and append to only one output list.",
+                "feedback": "A correct solution preserves input order and never copies a group into both partitions. If your tuple fields are strings, check where the float and integer conversions occur.",
+                "solution": "def parse_records(text):\n    rows = []\n    for line in text.strip().splitlines()[1:]:\n        if not line.strip():\n            continue\n        a, b, group, label = line.split(',')\n        rows.append((float(a), float(b), group, int(label)))\n    return rows\n\ndef group_split(rows, test_groups):\n    train = []\n    test = []\n    for row in rows:\n        if row[2] in test_groups:\n            test.append(row)\n        else:\n            train.append(row)\n    return train, test",
+                "xp": 35,
+                "starter": "def parse_records(text):\n    return []\n\ndef group_split(rows, test_groups):\n    return [], []",
+                "tests": "data = \"\"\"age,score,group,label\n19.0,71.0,A,1\n22.0,66.0,B,0\n20.5,73.5,A,1\n18.5,69.0,C,0\n21.0,80.0,B,1\n\"\"\"\nrows = parse_records(data)\nprint(len(rows))\nprint(rows[:1])\ntrain, test = group_split(rows, {'B'})\nprint(len(train), len(test))\nprint([r[2] for r in train])\nprint([r[2] for r in test])\nprint(group_split([], {'A'}))\nprint(parse_records(''))\nprint(parse_records('x,y,g,label\\n'))\nextra = parse_records('x,y,g,label\\n1,2,01,0\\n\\n-2,0.5,1,1\\n3,0,01,1')\nprint(extra)\nprint(group_split(extra, {'1','01'}))\nprint(group_split(extra, {'01'}))\nprint(group_split(extra, set()))\nprint(extra)",
+                "expected": "5\n[(19.0, 71.0, 'A', 1)]\n3 2\n['A', 'A', 'C']\n['B', 'B']\n([], [])\n[]\n[]\n[(1.0, 2.0, '01', 0), (-2.0, 0.5, '1', 1), (3.0, 0.0, '01', 1)]\n([], [(1.0, 2.0, '01', 0), (-2.0, 0.5, '1', 1), (3.0, 0.0, '01', 1)])\n([(-2.0, 0.5, '1', 1)], [(1.0, 2.0, '01', 0), (3.0, 0.0, '01', 1)])\n([(1.0, 2.0, '01', 0), (-2.0, 0.5, '1', 1), (3.0, 0.0, '01', 1)], [])\n[(1.0, 2.0, '01', 0), (-2.0, 0.5, '1', 1), (3.0, 0.0, '01', 1)]"
+              },
+              "sources": [
+                {
+                  "url": "https://scikit-learn.org/stable/common_pitfalls.html",
+                  "revision": "scikit-learn 1.10.0 · data leakage",
+                  "checked": "2026-12-15"
+                }
+              ],
+              "primer": "In `(x₁, x₂, g, y)`, the subscripts distinguish the two readings. For a line `22.5,71.0,M,1`, splitting at commas produces four strings in header order. Python’s `float(\"22.5\")` converts the first to a decimal value and `int(\"1\")` converts the last to a whole number. The group stays a string, giving `(22.5, 71.0, \"M\", 1)`."
+            },
+            {
+              "id": "cs19-preprocessing-order",
+              "title": "Freeze Preprocessing Before Evaluation",
+              "body": "When two recording units have very different ranges, even a simple average can reveal information about the held-out unit. First choose the test groups. Split the raw records and compute each feature's center and scale using only the training rows. Save these constants with the model. Apply exactly those values to training and evaluation rows alike.\n\nFor each column j, compute the mean and the population standard deviation over n training rows. The denominator here is n because the goal is to rescale this batch. We are not estimating an unbiased population variance from a sample.\n\n$$\\mu_j=\\frac{1}{n}\\sum_i x_{ij},\\qquad s_j=\\sqrt{\\frac{1}{n}\\sum_i(x_{ij}-\\mu_j)^2}$$\n\nSubtract the mean and divide by the spread. Where the training spread is zero, use one as the divisor. That sends all training values of a constant column to zero. A different later value can still have a nonzero transformed value.\n\n$$x'_{ij}=\\frac{x_{ij}-\\mu_j}{s_j}$$\n\nDo not update either constant when an evaluation value looks unusual. A surprising measurement is evidence about the incoming data. Refitting on it changes the experiment.",
+              "example": "Training scores are 10, 14, and 18.\nThe mean is 14 and the population spread is about 3.266.\nA test score of 22 becomes roughly 2.449.\nThe test mean is never used in that calculation.",
+              "exercise": {
+                "id": "cs19-pipeline-order",
+                "kind": "order",
+                "task": "Arrange the stages of this grouped evaluation. Decide which observations can affect the fitted means, spreads and weights before evaluating the classifier.",
+                "hint": "Anything learned from rows belongs after the split, and anything learned at all belongs only to training rows.",
+                "feedback": "The key dependency is that group membership is fixed before statistics are estimated. Transforming test rows is safe only after the training statistics have been frozen.",
+                "solution": "Choose group labels for the holdout before touching feature statistics~Split rows into training and holdout partitions~Fit means and standard deviations on training rows only~Transform both partitions with the frozen training statistics~Train and evaluate the classifier without refitting preprocessing",
+                "xp": 15,
+                "options": [
+                  "Transform both partitions with the frozen training statistics",
+                  "Choose group labels for the holdout before touching feature statistics",
+                  "Train and evaluate the classifier without refitting preprocessing",
+                  "Fit means and standard deviations on training rows only",
+                  "Split rows into training and holdout partitions"
+                ]
+              },
+              "sources": [
+                {
+                  "url": "https://scikit-learn.org/stable/common_pitfalls.html",
+                  "revision": "scikit-learn 1.10.0 · data leakage",
+                  "checked": "2026-12-15"
+                }
+              ],
+              "primer": "The subscript j names one feature column, and i names one row. Σ means add the values it describes. For column values 2, 4 and 6, compute μ = (2 + 4 + 6) / 3 = 4. The squared deviations are 4, 0 and 4. Their mean is 8/3, and s is its square root. The transformed value for 2 is negative because 2 lies below μ."
+            },
+            {
+              "id": "cs19-fit-scaler",
+              "title": "Keep one scale for both batches",
+              "body": "Training rows include two measurements, a group and a label. Only the first two positions become features. A common bug is fitting a single average across the whole matrix. A temperature reading and a resistance reading have different units. Each needs its own mean and spread.\n\nUse `row[j]` to collect a single feature across all training rows. Average that column. Compute the average squared distance from the mean and take its square root with `math.sqrt`. The result is nonnegative. If the result is zero, store 1.0 as its replacement divisor.\n\nTransform another batch by subtracting each stored mean and dividing by the corresponding stored divisor. A later batch can be empty. It can also have a value that differs from a constant training column. In that case the transformed value is the difference from the original constant. Neither case requires another call to fit.",
+              "example": "Training features    [1, 7], [5, 7]\nColumn means         [3, 7]\nSquared deviations   [4, 0], [4, 0]\nPopulation spread    [2, 0]\nStored divisor       [2, 1]\n\nLater input [7, 4] becomes [(7−3)/2, (4−7)/1].\nResult      [2, −3]",
+              "exercise": {
+                "id": "cs19-ex-scaler",
+                "kind": "py",
+                "xp": 30,
+                "task": "Write `fit_scaler(rows)` for a nonempty batch of (x1, x2, group, label) tuples. Return a pair of two-element lists (means, divisors). Use population spreads and replace zero by 1.0. Write `transform(rows, means, spreads)` to return a new list of two-feature lists using the supplied divisors. Preserve order and inputs. Empty transform input gives an empty list. The tests round to six places.",
+                "starter": "import math\n\ndef fit_scaler(rows):\n    return [0,0], [1,1]\n\ndef transform(rows, means, spreads):\n    return []",
+                "solution": "import math\n\ndef fit_scaler(rows):\n    count = len(rows)\n    means = [0.0, 0.0]\n    for row in rows:\n        means[0] += row[0]\n        means[1] += row[1]\n    means = [value / count for value in means]\n    variances = [0.0, 0.0]\n    for row in rows:\n        variances[0] += (row[0] - means[0]) ** 2\n        variances[1] += (row[1] - means[1]) ** 2\n    spreads = []\n    for variance in variances:\n        spread = math.sqrt(variance / count)\n        spreads.append(spread if spread else 1.0)\n    return means, spreads\n\ndef transform(rows, means, spreads):\n    return [[(row[0] - means[0]) / spreads[0], (row[1] - means[1]) / spreads[1]] for row in rows]",
+                "tests": "def show(xs):\n    return [round(float(v), 6) for v in xs]\nfor rows in [[(1,5,'A',1), (3,5,'B',0)],\n             [(2,1,'B',1)], [(0,-1,'C',0),(4,1,'C',1),(5,3,'A',0)]]:\n    original = rows[:]\n    m, s = fit_scaler(rows)\n    print(show(m), show(s))\n    print([show(x) for x in transform([(6,2,'H',1)], m, s)])\n    print(rows == original)\nprint(transform([], [1,2], [1,1]))\nprint([show(x) for x in transform([(3,1,'A',1),(6,3,'B',0)], [0,2], [3,1])])",
+                "hint": "Use the row count for the denominator in both averages. Create a new list for each transformed pair.",
+                "feedback": "Centering each column independently preserves unit differences. A frozen divisor of one keeps a constant column usable even when a new value turns up.",
+                "expected": "[2.0, 5.0] [1.0, 1.0]\n[[4.0, -3.0]]\nTrue\n[2.0, 1.0] [1.0, 1.0]\n[[4.0, 1.0]]\nTrue\n[3.0, 1.0] [2.160247, 1.632993]\n[[1.38873, 0.612372]]\nTrue\n[]\n[[1.0, -1.0], [2.0, 1.0]]"
+              },
+              "sources": [
+                {
+                  "url": "https://scikit-learn.org/stable/common_pitfalls.html",
+                  "revision": "scikit-learn 1.10.0 · data leakage",
+                  "checked": "2026-12-15"
+                }
+              ],
+              "primer": "A column means the same position in every row. For rows `[2, 10]` and `[6, 20]`, the first column is 2 and 6, while the second is 10 and 20. Their means are 4 and 15. Treat each column separately because averaging all four numbers would mix unlike measurements. Use that same column position when transforming later rows."
+            }
+          ]
+        },
+        {
+          "id": "cs19-model-and-measurement",
+          "title": "Optimization and Evidence",
+          "lessons": [
+            {
+              "id": "cs19-stable-logistic",
+              "title": "Make Logistic Prediction Numerically Stable",
+              "body": "A binary classifier predicts which of two outcomes to expect. The positive class is the one labeled 1. Logistic regression assigns a weight to each feature and adds a bias, the score at zero input. In a dot product, multiply corresponding entries and add the products. The score z can be any real number. A sigmoid converts it to a number between zero and one.\n\n$$z=b+\\sum_j w_jx_j \\qquad p=\\sigma(z)=\\frac{1}{1+e^{-z}}$$\n\nWith score zero the model assigns equal probability to both outcomes. A positive score favors class 1. The function is increasing. A large negative score would ask the direct formula to compute a huge positive exponential and can cause overflow.\n\nWhen z is nonnegative use the formula above. For negative z multiply numerator and denominator by the same positive term to obtain the expression below. Python's local `math.exp` computes the exponential. In either branch its argument is zero or negative.\n\n$$\\sigma(z)=\\frac{e^z}{1+e^z}$$\n\nFloating-point limits can round tiny probabilities to zero and large ones to one. For a classification decision this is usually harmless. Taking the logarithm of a rounded zero would fail. The gradient in the next lesson avoids that step.",
+              "example": "Weights [2, −1], input [0.5, 2], bias 0.5\nz = 2 × 0.5 − 1 × 2 + 0.5 = −0.5\nexp(−0.5) ≈ 0.60653\np ≈ 0.60653 / 1.60653 ≈ 0.37754\n\nThe bundled Python floats give 1.0 at z = 800 and\n0.0 at z = −800. Neither branch computes exp(800).",
+              "exercise": {
+                "id": "cs19-stable-sigmoid-py",
+                "kind": "py",
+                "task": "Implement `sigmoid(z)` using the stable formulas and `predict_proba(weights, bias, row)` for equal-length sequences. Return the sigmoid of the dot product plus bias. With no features the bias supplies the whole score. Handle both signs at extreme magnitudes. Keep full precision inside both functions.",
+                "hint": "Branch on whether z is negative. In each branch exponentiate a number that is never positive.",
+                "feedback": "The implementation should not call exp with a positive argument. If a moderate input is wrong, check the dot product ordering before checking the sigmoid algebra.",
+                "solution": "import math\n\ndef sigmoid(z):\n    if z >= 0.0:\n        e = math.exp(-z)\n        return 1.0 / (1.0 + e)\n    e = math.exp(z)\n    return e / (1.0 + e)\n\ndef predict_proba(weights, bias, row):\n    z = bias\n    for weight, value in zip(weights, row):\n        z += weight * value\n    return sigmoid(z)",
+                "xp": 30,
+                "starter": "def sigmoid(z):\n    return 0.0\n\ndef predict_proba(weights, bias, row):\n    return 0.0",
+                "tests": "print(round(sigmoid(0.0), 6))\nprint(sigmoid(800.0) == 1.0)\nprint(sigmoid(-800.0) < 1e-300)\nprint(round(predict_proba([0.5, -0.25], 0.1, [2.0, 4.0]), 6))\nprint(round(predict_proba([-1.0], 0.0, [0.0]), 6))\nprint(predict_proba([1000.0], 0.0, [1000.0]) == 1.0)\nprint(round(sigmoid(-1.5), 6), round(sigmoid(1.5), 6))\nprint(round(predict_proba([], -1.25, []), 6))\nprint(round(predict_proba([3,-1], -2, [0.5,1]), 6))\nprint(sigmoid(-800) >= 0)",
+                "expected": "0.5\nTrue\nTrue\n0.524979\n0.5\nTrue\n0.182426 0.817574\n0.2227\n0.182426\nTrue"
+              },
+              "sources": [
+                {
+                  "url": "https://developers.google.com/machine-learning/crash-course/logistic-regression/sigmoid-function",
+                  "revision": "Google ML Crash Course · 2026-11-06",
+                  "checked": "2026-12-15"
+                }
+              ],
+              "primer": "A fraction stays unchanged when its numerator and denominator are multiplied by the same nonzero amount. For z = −2, the direct form is 1 / (1 + e^2). Multiplying both parts by e^−2 gives e^−2 / (e^−2 + 1). Numerically that is about 0.1353 / 1.1353 = 0.1192, and no positive exponent is needed."
+            },
+            {
+              "id": "cs19-gradient-descent",
+              "title": "Derive and Apply the Logistic Gradient",
+              "body": "A prediction p that is close to the wrong end of the interval should be costly. Binary cross-entropy charges −log(p) for a positive observation and −log(1−p) for a negative one. Here log is the natural logarithm. The loss and its probability derivative for 0 < p < 1 are\n\n$$\\ell=-y\\log p-(1-y)\\log(1-p),\\qquad\\frac{\\partial\\ell}{\\partial p}=\\frac{p-y}{p(1-p)}$$\n\nThe sigmoid's slope is p times (1−p). Multiplying by that slope cancels the denominator, so the loss derivative with respect to z is p−y. Each weight changes z in proportion to its feature. An increment of one in bias adds one directly to z.\n\n$$\\frac{\\partial L}{\\partial w_j}=\\frac{1}{n}\\sum_i(p_i-y_i)x_{ij},\\qquad\\frac{\\partial L}{\\partial b}=\\frac{1}{n}\\sum_i(p_i-y_i)$$\n\nCompute predictions for all n training examples before changing a parameter. Accumulate the feature products and the errors, then divide each sum by n. Subtract the learning rate times the corresponding mean gradient. A positive gradient means a small decrease in that parameter reduces loss locally. A negative gradient asks for an increase.\n\nIn code, reset gradient sums at every step. Keep the updated parameters for the next step. Use the error directly without taking a logarithm. This also handles probabilities rounded to zero or one.",
+              "example": "Start w = 0 and b = 0. Learning rate = 0.4.\n\n x    y    p     error   error × x\n 2    1    0.5   −0.5      −1\n−1    0    0.5    0.5      −0.5\n\nWeight gradient = (−1 − 0.5) / 2 = −0.75\nBias gradient = (−0.5 + 0.5) / 2 = 0\nNew w = 0 − 0.4 × (−0.75) = 0.3. Bias stays zero.",
+              "exercise": {
+                "id": "cs19-gradient-answer",
+                "kind": "answer",
+                "task": "Use weight 0.5 and bias −0.1. For (x, y) equal to (1, 1) and (−1, 0), compute the mean weight gradient before any update. Use σ(0.4) ≈ 0.59868766 and σ(−0.6) ≈ 0.35434369. Enter the signed decimal rounded to four places, using an ordinary minus sign.",
+                "hint": "The probabilities are sigmoid(0.4) and sigmoid(-0.6). Multiply each error by its x value before averaging.",
+                "feedback": "The two products are approximately −0.40131234 and −0.35434369. Their mean is −0.377828015. The second input reverses the sign of its positive error.",
+                "solution": "-0.3778",
+                "xp": 20
+              },
+              "sources": [
+                {
+                  "url": "https://developers.google.com/machine-learning/crash-course/logistic-regression/loss-regularization",
+                  "revision": "Google ML Crash Course · 2026-05-12",
+                  "checked": "2026-12-15"
+                }
+              ]
+            },
+            {
+              "id": "cs19-precision-ablation",
+              "title": "Measure Errors and Ablate Features",
+              "body": "A true positive (TP) is a positive prediction with label 1. A false positive (FP) is a positive prediction with label 0. A false negative (FN) is an omitted positive. Precision asks what fraction of positive predictions were right. Recall asks what fraction of positive labels we found.\n\n$$\\mathrm{precision}=\\frac{TP}{TP+FP},\\qquad\\mathrm{recall}=\\frac{TP}{TP+FN}$$\n\nFor this project, define an individual metric as zero if its own denominator is zero. Thus a classifier that never predicts 1 can have high accuracy on a mostly negative batch but zero recall when it misses every positive.\n\nAn ablation measures what changes when you remove one component. For a feature comparison, drop the same column everywhere, then fit the preprocessing and classifier again. Removing a column from evaluation inputs alone would leave mismatched dimensions. Keep the original records unchanged so both experiments see the same labels and groups.\n\nUse zero-based column numbers. With a list of lists, copying the outer list alone leaves the inner rows shared. Build every row anew. Small datasets can swing substantially. Interpret the comparison within its measured split.",
+              "example": "If predictions produce TP 3, FP 1, and FN 2,\nprecision is 0.75 and recall is 0.6.\nRemoving column one from [4, 7, 9] leaves [4, 9].\nThe same column must vanish from every row.",
+              "exercise": {
+                "id": "cs19-metrics-ablation-py",
+                "kind": "py",
+                "task": "Return `(precision, recall)` as floats from `precision_recall(y_true, y_pred)` on equal-length binary sequences. Use 0.0 for each undefined metric. Implement `remove_column(matrix, index)` for a list of lists and a nonnegative zero-based index. Return fresh rows without that column. Keep a row unchanged in value if it lacks that index. Keep the input intact and handle empty sequences.",
+                "hint": "Count only exact equality between one values for true positives. Build each output row with a comprehension that skips the selected index.",
+                "feedback": "A correct result distinguishes false positives from false negatives. Mutation bugs are visible when one matrix is reused for several ablations, so construct fresh rows.",
+                "solution": "def precision_recall(y_true, y_pred):\n    tp = 0\n    fp = 0\n    fn = 0\n    for truth, pred in zip(y_true, y_pred):\n        if truth == 1 and pred == 1:\n            tp += 1\n        elif truth == 0 and pred == 1:\n            fp += 1\n        elif truth == 1 and pred == 0:\n            fn += 1\n    precision = tp / (tp + fp) if tp + fp else 0.0\n    recall = tp / (tp + fn) if tp + fn else 0.0\n    return precision, recall\n\ndef remove_column(matrix, index):\n    result = []\n    for row in matrix:\n        result.append([value for j, value in enumerate(row) if j != index])\n    return result",
+                "xp": 30,
+                "starter": "def precision_recall(y_true, y_pred):\n    return 0.0, 0.0\n\ndef remove_column(matrix, index):\n    return matrix",
+                "tests": "print(precision_recall([1, 0, 1, 1], [1, 0, 0, 1]))\nprint(precision_recall([0, 0], [1, 1]))\nprint(precision_recall([], []))\nprint(remove_column([[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]], 1))\nprint(remove_column([[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]], 0))\nprint(remove_column([[1.0]], 0))\nprint(precision_recall([0,1,1,0], [1,1,1,1]))\nprint(precision_recall([1,1], [0,0]))\nprint(remove_column([], 0))\na = [[2,3], [], [6]]\nb = remove_column(a, 1)\nprint(a, b)\nprint(len(b) == 3 and all(u is not v for u,v in zip(a,b)))",
+                "expected": "(1.0, 0.6666666666666666)\n(0.0, 0.0)\n(0.0, 0.0)\n[[1.0, 3.0], [4.0, 6.0]]\n[[2.0, 3.0], [5.0, 6.0]]\n[[]]\n(0.5, 1.0)\n(0.0, 0.0)\n[]\n[[2, 3], [], [6]] [[2], [], [6]]\nTrue"
+              },
+              "primer": "A shallow copy of a list still points to the same inner rows. Suppose `grid = [[4], [7]]`. Assigning `other = grid[:]` and changing `other[0][0]` also changes the first value in `grid`. For numeric rows, `[row[:] for row in grid]` gives each copy its own inner lists, even for empty rows."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "cs19-project",
+      "section": "Applied Machine Learning",
+      "title": "Compare Models on New Recording Units",
+      "description": "Compare a logistic classifier with a constant rule on held-out recordings. Build your own later-day test and measure what changes when a sensor input is removed.",
+      "project": true,
+      "chapters": [
+        {
+          "id": "cs19-project-integration",
+          "title": "Build and Judge the Complete Pipeline",
+          "lessons": [
+            {
+              "id": "cs19-end-to-end-comparison",
+              "title": "Train Once and Compare on Unseen Rows",
+              "body": "This program connects the pieces into one reproducible experiment. The numeric packets in the starter are fictional. Treat groups A and B as training data, group C as an internal check and group U in the separate packet as a later evaluation. Group U contributes neither preprocessing statistics nor parameter updates.\n\nReuse `parse_records` and call the splitting helper `split_groups` in this file. Return two lists of complete records. Rebuild the two-column scaler and transformation from the earlier lab. `labels(rows)` extracts just the last field of each record in order. The matrix passed to `train_logistic` contains only the two transformed features. Weights and bias all start at 0.0.\n\nAt each step, use the stable sigmoid to predict all rows. Accumulate the two feature gradients and the bias gradient at those fixed weights. Divide by the number of rows and subtract the supplied learning rate times each mean gradient. Return a pair containing the two weights and the scalar bias. `predict` converts a probability of at least 0.5 to label 1, otherwise 0. `evaluate` transforms the supplied records with the frozen constants, predicts and returns (precision, recall). Keep the earlier zero-denominator convention.\n\nThe control predicts the most common training label on every later row. If the training labels tie, choose 0. Keep that control independent of the internal and later label frequencies. The tests replace the two text constants with a second packet to exercise this rule. Read the current values on each call.\n\nFor the project comparison use 500 full batches at rate 0.5. Keep the returned parameters at full precision. The test display rounds numeric values. Once you have seen the later result, any changes based on it turn that packet into development data.",
+              "example": "Training labels [0, 1, 1] give majority 1.\nLater labels [1, 0, 0, 1] contain two positives.\nThe constant rule predicts [1, 1, 1, 1].\nIt has TP 2, FP 2, FN 0, precision 0.5 and recall 1.\n\nA fitted model giving scores [0.9, 0.1, 0.2, 0.5]\nwould predict [1, 0, 0, 1], including the exact boundary.",
+              "exercise": {
+                "id": "cs19-complete-pipeline-py",
+                "kind": "py",
+                "task": "Implement all starter functions. Use the stated helper contracts, two training-only population spreads, zero initialization, stable sigmoid and simultaneous mean-gradient updates. `train_logistic` accepts arbitrary nonnegative step counts and rates, returning (two weights, bias). In `run_comparison()` read TRAIN_TEXT, reserve C, train 500 steps at 0.5, and evaluate both C and UNSEEN_TEXT. Return (internal metrics, later metrics, majority later metrics, weight pair, bias). Metrics are (precision, recall). Use threshold ≥ 0.5 and resolve training-majority ties to 0.",
+                "hint": "Write small helpers in the order data flows. The scaler sees only rows outside group C, while the independent unseen rows are transformed with those same frozen constants.",
+                "feedback": "The strongest check is traceability. Metrics of 1.0 are plausible for this separable packet, but they are credible only when group C and the unseen packet never influence means, spreads, weights, or bias.",
+                "solution": "import math\n\nTRAIN_TEXT = \"\"\"x1,x2,group,label\n0.0,0.0,A,0\n0.2,0.1,A,0\n0.1,-0.1,B,0\n1.0,1.0,A,1\n1.2,0.8,B,1\n0.9,1.1,B,1\n0.3,0.2,C,0\n1.1,0.9,C,1\n\"\"\"\n\nUNSEEN_TEXT = \"\"\"x1,x2,group,label\n0.1,0.2,U,0\n0.4,0.1,U,0\n0.8,0.7,U,1\n1.0,0.8,U,1\n\"\"\"\n\ndef parse_records(text):\n    rows = []\n    for line in text.strip().splitlines()[1:]:\n        if line.strip():\n            a, b, group, label = line.split(',')\n            rows.append((float(a), float(b), group, int(label)))\n    return rows\n\ndef split_groups(rows, test_groups):\n    train = []\n    test = []\n    for row in rows:\n        if row[2] in test_groups:\n            test.append(row)\n        else:\n            train.append(row)\n    return train, test\n\ndef fit_scaler(rows):\n    count = len(rows)\n    means = [0.0, 0.0]\n    for row in rows:\n        means[0] += row[0]\n        means[1] += row[1]\n    means = [value / count for value in means]\n    variances = [0.0, 0.0]\n    for row in rows:\n        variances[0] += (row[0] - means[0]) ** 2\n        variances[1] += (row[1] - means[1]) ** 2\n    spreads = []\n    for variance in variances:\n        spread = math.sqrt(variance / count)\n        spreads.append(spread if spread else 1.0)\n    return means, spreads\n\ndef transform(rows, means, spreads):\n    return [[(row[0] - means[0]) / spreads[0], (row[1] - means[1]) / spreads[1]] for row in rows]\n\ndef labels(rows):\n    return [row[3] for row in rows]\n\ndef sigmoid(z):\n    if z >= 0.0:\n        e = math.exp(-z)\n        return 1.0 / (1.0 + e)\n    e = math.exp(z)\n    return e / (1.0 + e)\n\ndef train_logistic(features, targets, steps, rate):\n    weights = [0.0, 0.0]\n    bias = 0.0\n    count = len(targets)\n    for _ in range(steps):\n        grad = [0.0, 0.0]\n        grad_bias = 0.0\n        for row, target in zip(features, targets):\n            error = sigmoid(bias + weights[0] * row[0] + weights[1] * row[1]) - target\n            grad[0] += error * row[0]\n            grad[1] += error * row[1]\n            grad_bias += error\n        weights[0] -= rate * grad[0] / count\n        weights[1] -= rate * grad[1] / count\n        bias -= rate * grad_bias / count\n    return weights, bias\n\ndef predict(weights, bias, row):\n    probability = sigmoid(bias + weights[0] * row[0] + weights[1] * row[1])\n    return 1 if probability >= 0.5 else 0\n\ndef precision_recall(y_true, y_pred):\n    tp = fp = fn = 0\n    for truth, pred in zip(y_true, y_pred):\n        if truth == 1 and pred == 1:\n            tp += 1\n        elif truth == 0 and pred == 1:\n            fp += 1\n        elif truth == 1 and pred == 0:\n            fn += 1\n    precision = tp / (tp + fp) if tp + fp else 0.0\n    recall = tp / (tp + fn) if tp + fn else 0.0\n    return precision, recall\n\ndef evaluate(rows, means, spreads, weights, bias):\n    features = transform(rows, means, spreads)\n    predictions = [predict(weights, bias, row) for row in features]\n    return precision_recall(labels(rows), predictions)\n\ndef run_comparison():\n    rows = parse_records(TRAIN_TEXT)\n    train_rows, internal_rows = split_groups(rows, {'C'})\n    means, spreads = fit_scaler(train_rows)\n    weights, bias = train_logistic(transform(train_rows, means, spreads), labels(train_rows), 500, 0.5)\n    internal = evaluate(internal_rows, means, spreads, weights, bias)\n    unseen_rows = parse_records(UNSEEN_TEXT)\n    unseen = evaluate(unseen_rows, means, spreads, weights, bias)\n    majority = 1 if sum(labels(train_rows)) * 2 > len(train_rows) else 0\n    majority_predictions = [majority for _ in unseen_rows]\n    majority_unseen = precision_recall(labels(unseen_rows), majority_predictions)\n    return internal, unseen, majority_unseen, (weights[0], weights[1]), bias",
+                "xp": 70,
+                "starter": "TRAIN_TEXT = \"\"\"x1,x2,group,label\n0.0,0.0,A,0\n0.2,0.1,A,0\n0.1,-0.1,B,0\n1.0,1.0,A,1\n1.2,0.8,B,1\n0.9,1.1,B,1\n0.3,0.2,C,0\n1.1,0.9,C,1\n\"\"\"\n\nUNSEEN_TEXT = \"\"\"x1,x2,group,label\n0.1,0.2,U,0\n0.4,0.1,U,0\n0.8,0.7,U,1\n1.0,0.8,U,1\n\"\"\"\n\ndef parse_records(text):\n    return []\n\ndef split_groups(rows, test_groups):\n    return [], []\n\ndef fit_scaler(rows):\n    return [0.0, 0.0], [1.0, 1.0]\n\ndef transform(rows, means, spreads):\n    return []\n\ndef labels(rows):\n    return []\n\ndef sigmoid(z):\n    return 0.0\n\ndef train_logistic(features, targets, steps, rate):\n    return [0.0, 0.0], 0.0\n\ndef predict(weights, bias, row):\n    return 0\n\ndef precision_recall(y_true, y_pred):\n    return 0.0, 0.0\n\ndef evaluate(rows, means, spreads, weights, bias):\n    return 0.0, 0.0\n\ndef run_comparison():\n    return (0.0, 0.0), (0.0, 0.0), (0.0, 0.0), (0.0, 0.0), 0.0",
+                "tests": "def rounded(values):\n    return [round(float(v),6) for v in values]\ndef view(result):\n    print([rounded(pair) for pair in result[:3]])\n    print(rounded(result[3]), round(float(result[4]),6))\n\nrows = parse_records(TRAIN_TEXT)\nprint(len(rows), len(split_groups(rows, {'C'})[1]))\nview(run_comparison())\nprint(round(sigmoid(-1),6), sigmoid(-900) == 0.0)\nprint(predict([0,0],0,[2,2]), predict([1,1],-3,[1,1]))\nprint(rounded(precision_recall([1,0,1],[1,1,0])))\nfor steps in (0,1,3):\n    w,b = train_logistic([[2,1],[-1,0],[0,2]], [1,0,1], steps, 0.3)\n    print(rounded(w), round(float(b),6))\nTRAIN_TEXT = \"\"\"x1,x2,group,label\n1,4,A,0\n2,4,B,1\n3,4,B,1\n8,15,C,0\n0,12,C,1\n\"\"\"\nUNSEEN_TEXT = \"\"\"x1,x2,group,label\n0,8,U,0\n2,4,U,1\n4,1,U,0\n\"\"\"\nview(run_comparison())",
+                "expected": "8 2\n[[1.0, 1.0], [1.0, 1.0], [0.0, 0.0]]\n[3.198117, 3.217727] -0.133575\n0.268941 True\n1 0\n[0.5, 0.5]\n[0.0, 0.0] 0.0\n[0.15, 0.15] 0.05\n[0.37613, 0.369221] 0.100229\n[[0.0, 0.0], [0.5, 1.0], [0.333333, 1.0]]\n[6.267836, 0.0] 3.550725"
+              },
+              "sources": [
+                {
+                  "url": "https://scikit-learn.org/stable/common_pitfalls.html",
+                  "revision": "scikit-learn 1.10.0 · data leakage",
+                  "checked": "2026-12-15"
+                }
+              ],
+              "primer": "Preserve row order when separating features from labels. For example, the model might receive `[[0.2, 1.1], [0.7, 0.4]]` and targets `[0, 1]`. The first pair of readings belongs to target 0. Reversing only the feature rows still leaves two rows and two labels, but now both examples teach the wrong association."
+            },
+            {
+              "id": "cs19-unseen-evidence",
+              "title": "Read an Unseen Comparison Without Overclaiming",
+              "body": "What does a perfect score on a tiny unseen packet actually establish? It shows that this fitted pipeline, under this preprocessing and threshold, classified those rows correctly. It does not prove broad field performance. The honest claim is bounded by sample size, construction of the groups, and similarity between unseen rows and future rows.\n\nA majority baseline is useful because it exposes hollow improvement. When the baseline predicts no positive rows, its precision and recall are both zero under the stated empty denominator convention. Logistic regression can outperform it either because features genuinely help or because the unseen packet is unusually easy. Comparing both models on identical rows keeps the test fair.\n\nA distribution shift means the new rows were generated under conditions unlike the training rows. Freezing the original transformation is still correct because refitting would contaminate the evaluation. The pitfall is treating disagreement as automatic proof that the model is broken. First inspect split identity, preprocessing constants, class balance, and whether the comparison rows were truly independent.\n\nAll four later rows in this example share recording unit U. Holding U out gives a comparison on one new unit. It does not establish statistical independence between its readings. For a stronger check, reserve more recording units before fitting and report results separately by unit.",
+              "example": "Model results on the same four unseen rows\nlogistic precision 1.0 recall 1.0\nmajority precision 0.0 recall 0.0\nThe result supports a bounded local comparison.\nIt does not support a universal accuracy claim.",
+              "exercise": {
+                "id": "cs19-evidence-pick",
+                "kind": "pick",
+                "task": "Choose the strongest conclusion supported when logistic regression scores precision 1.0 and recall 1.0 on four rows from one held-out group while a majority baseline scores zero for both metrics.",
+                "hint": "Prefer a bounded claim about the exact comparison over broad claims about deployment or causation.",
+                "feedback": "The evidence is real but narrow. Perfect small sample metrics support comparison on those rows, while broader claims require additional independent evaluation.",
+                "solution": "On these four unseen rows the feature based pipeline outperformed the baseline, but broader performance remains untested",
+                "xp": 20,
+                "options": [
+                  "The features caused perfect classification in every future dataset",
+                  "The model is ready for unrestricted use because the baseline failed",
+                  "On these four unseen rows the feature based pipeline outperformed the baseline, but broader performance remains untested",
+                  "The unseen rows must have leaked because logistic regression performed well"
+                ]
+              },
+              "sources": [
+                {
+                  "url": "https://scikit-learn.org/stable/common_pitfalls.html",
+                  "revision": "scikit-learn 1.10.0 · data leakage",
+                  "checked": "2026-12-15"
+                }
+              ]
+            },
+            {
+              "id": "cs19-ablation-workbench",
+              "title": "Run a controlled feature comparison",
+              "body": "The next report asks you to invent your own recording-unit study. First build a local way to test it. The read-only `pipeline.py` supplies the previous Python helpers. They accept exactly two feature columns. You can simulate removing one column by setting its values to zero in all three partitions before fitting. The constant column centers to zero, receives no weight update and contributes nothing to the score. This works here because you refit the scaler and linear model after masking every value. Feeding a trained model a zero at evaluation time would instead ask how it responds to one particular reading.\n\nParse both strings, mask the requested column and separate C from the early data. Fit on the remaining early rows with 500 steps and rate 0.5. Predict each held-out row and keep raw counts of true positives, false positives and false negatives. Compare with the majority training label, resolving ties to zero.\n\nAfter this exercise passes, use it for the transfer report. In your own draft define `mine` and `later` as triple-quoted strings with the same header and your own data. Add the two print calls in the example and press Run. The extra output intentionally differs from the exercise checks. Copy your results from Actual into your report. Delete the two temporary calls before submitting again. The included packet is only for checking the function.\n\nTo check the preprocessing constants, inspect `fit_scaler(split_groups(parse_records(mine), {'C'})[0])`. Changing C alone should leave that result unchanged. All these steps run locally.",
+              "example": "print(study(mine, later, None))\nprint(study(mine, later, 1))\n\nExample result format\n((2, 1, 0), (4, 2, 1), (0, 0, 5))\n\nThe middle triple means four true positives,\ntwo false positives and one missed positive.\nLater precision is 4/6 and recall is 4/5.",
+              "exercise": {
+                "id": "cs19-ex-ablation-study",
+                "kind": "py",
+                "xp": 45,
+                "files": {
+                  "pipeline": "import math\n\ndef parse_records(text):\n    rows = []\n    for line in text.strip().splitlines()[1:]:\n        if line.strip():\n            a, b, group, label = line.split(',')\n            rows.append((float(a), float(b), group, int(label)))\n    return rows\n\ndef split_groups(rows, test_groups):\n    train = []\n    test = []\n    for row in rows:\n        if row[2] in test_groups:\n            test.append(row)\n        else:\n            train.append(row)\n    return train, test\n\ndef fit_scaler(rows):\n    count = len(rows)\n    means = [0.0, 0.0]\n    for row in rows:\n        means[0] += row[0]\n        means[1] += row[1]\n    means = [value / count for value in means]\n    variances = [0.0, 0.0]\n    for row in rows:\n        variances[0] += (row[0] - means[0]) ** 2\n        variances[1] += (row[1] - means[1]) ** 2\n    spreads = []\n    for variance in variances:\n        spread = math.sqrt(variance / count)\n        spreads.append(spread if spread else 1.0)\n    return means, spreads\n\ndef transform(rows, means, spreads):\n    return [[(row[0] - means[0]) / spreads[0], (row[1] - means[1]) / spreads[1]] for row in rows]\n\ndef labels(rows):\n    return [row[3] for row in rows]\n\ndef sigmoid(z):\n    if z >= 0.0:\n        e = math.exp(-z)\n        return 1.0 / (1.0 + e)\n    e = math.exp(z)\n    return e / (1.0 + e)\n\ndef train_logistic(features, targets, steps, rate):\n    weights = [0.0, 0.0]\n    bias = 0.0\n    count = len(targets)\n    for _ in range(steps):\n        grad = [0.0, 0.0]\n        grad_bias = 0.0\n        for row, target in zip(features, targets):\n            error = sigmoid(bias + weights[0] * row[0] + weights[1] * row[1]) - target\n            grad[0] += error * row[0]\n            grad[1] += error * row[1]\n            grad_bias += error\n        weights[0] -= rate * grad[0] / count\n        weights[1] -= rate * grad[1] / count\n        bias -= rate * grad_bias / count\n    return weights, bias\n\ndef predict(weights, bias, row):\n    probability = sigmoid(bias + weights[0] * row[0] + weights[1] * row[1])\n    return 1 if probability >= 0.5 else 0\n\ndef precision_recall(y_true, y_pred):\n    tp = fp = fn = 0\n    for truth, pred in zip(y_true, y_pred):\n        if truth == 1 and pred == 1:\n            tp += 1\n        elif truth == 0 and pred == 1:\n            fp += 1\n        elif truth == 1 and pred == 0:\n            fn += 1\n    precision = tp / (tp + fp) if tp + fp else 0.0\n    recall = tp / (tp + fn) if tp + fn else 0.0\n    return precision, recall\n\ndef evaluate(rows, means, spreads, weights, bias):\n    features = transform(rows, means, spreads)\n    predictions = [predict(weights, bias, row) for row in features]\n    return precision_recall(labels(rows), predictions)"
+                },
+                "task": "Write `study(early, later, drop)` for two valid text tables with headers. Reserve early group C. The remaining training set is nonempty. Drop None, 0 or 1 means use both features, zero the first, or zero the second respectively. Fit with the original settings. Return three (TP, FP, FN) tuples in order for the model on C, the model on later rows, and the majority rule on later rows. Empty evaluation sets have three zero counts each.",
+                "starter": "def study(early, later, drop):\n    return ((0,0,0), (0,0,0), (0,0,0))",
+                "solution": "def study(early, later, drop):\n    def mask(rows):\n        return [(0 if drop == 0 else a, 0 if drop == 1 else b, g, y)\n                for a,b,g,y in rows]\n    train, hold = split_groups(mask(parse_records(early)), {'C'})\n    new = mask(parse_records(later))\n    means, spreads = fit_scaler(train)\n    weights, bias = train_logistic(transform(train, means, spreads), labels(train), 500, 0.5)\n    guess = int(sum(labels(train))*2 > len(train))\n    def counts(rows, fixed=False):\n        tp = fp = fn = 0\n        for x, y in zip(transform(rows, means, spreads), labels(rows)):\n            pred = guess if fixed else predict(weights, bias, x)\n            if pred and y:\n                tp += 1\n            elif pred:\n                fp += 1\n            elif y:\n                fn += 1\n        return (tp, fp, fn)\n    return counts(hold), counts(new), counts(new, True)",
+                "tests": "first = \"\"\"x1,x2,group,label\n0,3,A,0\n1,4,A,1\n2,0,B,0\n6,5,B,1\n4,6,C,1\n0,2,C,0\"\"\"\nnext_day = \"\"\"x1,x2,group,label\n1,4,D,1\n0,3,D,1\n4,0,D,0\n6,2,D,0\n5,6,D,1\"\"\"\nfor column in (None, 0, 1):\n    print(study(first, next_day, column))\nprint(study(first + '\\n3,5,B,1', next_day, None))\nprint(study('x1,x2,group,label\\n3,5,B,1', 'x1,x2,group,label', 0))\n# These boundary cases distinguish differences in fitting\n# that the first dataset can hide after thresholding.\nedge_early = \"\"\"x1,x2,group,label\n8,4,A,0\n4,6,A,1\n2,8,B,1\n8,1,B,0\n9,6,C,1\n0,2,C,1\n0,5,C,1\"\"\"\nedge_later = \"\"\"x1,x2,group,label\n7,4,D,1\n4,2,D,1\n8,8,D,0\n5,8,D,0\"\"\"\nprint(study(edge_early, edge_later, None))",
+                "hint": "Use `drop == 0` explicitly. Python treats column number zero as false in a truth test. Transform every sample using the same statistics before calling predict.",
+                "feedback": "The holdout and later counts can shift differently when a feature disappears. The majority rule only sees labels, so its predictions remain the same across a feature ablation. If the last table disagrees, check that only A and B contribute to the scaler, weight updates and training majority. Even a small score change can cross the cutoff.",
+                "expected": "((1, 0, 0), (2, 1, 1), (0, 0, 3))\n((1, 0, 0), (2, 0, 1), (0, 0, 3))\n((1, 0, 0), (1, 2, 2), (0, 0, 3))\n((1, 0, 0), (2, 1, 1), (3, 2, 0))\n((0, 0, 0), (0, 0, 0), (0, 0, 0))\n((2, 0, 1), (0, 1, 2), (0, 0, 2))"
+              },
+              "sources": [
+                {
+                  "url": "https://scikit-learn.org/stable/common_pitfalls.html",
+                  "revision": "scikit-learn 1.10.0 · data leakage",
+                  "checked": "2026-12-15"
+                }
+              ]
+            },
+            {
+              "id": "cs19-transfer-report",
+              "title": "Revise and Defend a Transfer Study",
+              "body": "Can two readings distinguish a stable sensor (0) from a drifted one (1)? Create a fictional instrument study where each feature represents a reading available before the calibration label. Decide which feature to remove before you see the later scores. State why you think it matters.\n\nUse at least 12 early rows from units A, B and C, including both labels in the training set. Reserve C. Use 12 additional observations from a later day on unit D. Do not duplicate earlier records to create that packet. Write the data as two tables with the same headers as the workbench. Include them in your report so a reader can repeat the comparison. The numbers come from your design, so any observed effect is limited to this simulated study.\n\nReturn to the previous code exercise to run your study before writing. Compare the two-feature model and one ablation under the same frozen split, 500 steps, rate 0.5 and decision cutoff 0.5. Run the constant baseline too. Compute precision and recall from the counts. If a denominator is zero, report the convention explicitly.\n\nTest at least four assumptions before drawing conclusions. Compare parsed order with the table. Perturb only C to check training statistics. Probe both extreme scores. Inspect which labels set the baseline. Revise your code, data or claim based on the checks. Describe what changed and why. Distinguish a change that resolves a genuine error from a redesign motivated by later scores. The latter needs a fresh evaluation.\n\nThe format checker cannot assess data quality or reasoning. Mark each rubric item only when the evidence appears in your response.",
+              "example": "Revision evidence\nInitial split placed unit M in both partitions.\nThe split was corrected before fitting.\nRechecked precision changed from 1.0 to 0.75.\nThe final claim uses only the corrected pipeline.",
+              "exercise": {
+                "id": "cs19-transfer-portfolio",
+                "kind": "portfolio",
+                "task": "Write an original technical report of at least 170 words in four or more paragraphs, including two complete sensor tables. Provide the split, training statistics, settings, later confusion counts, precision and recall for both fitted models and the majority rule. Explain a revision prompted by four concrete assumption checks. End with a bounded decision and mark each item in the self-review rubric.",
+                "hint": "Use short tables of numeric rows and exact metric counts. State what changed after a failed or confirmed assumption test rather than merely listing generic limitations.",
+                "feedback": "A convincing report is narrow, inspectable, and revised from evidence. It does not claim deployment readiness, and it makes clear which rows influenced fitting and which rows were reserved for the final comparison.",
+                "solution": "I used two synthetic readings, voltage drop and resistance change in instrument units, to classify a sensor as stable (0) or drifted (1). I reserved unit C for an internal check and kept the later unit D separate. I chose to remove voltage in a second fit because I expected the resistance signal to suffice.\n\nEarly recording table\nx1,x2,group,label\n1,4,A,0\n2,2,A,0\n4,6,A,1\n6,5,A,1\n2,3,B,0\n3,1,B,0\n3,5,B,1\n5,6,B,1\n2,5,C,1\n3,2,C,0\n6,3,C,1\n1,4,C,0\n\nLater recording table\nx1,x2,group,label\n1,2,D,0\n2,5,D,1\n2,3,D,0\n3,1,D,0\n4,4,D,1\n5,2,D,0\n2,6,D,1\n6,4,D,1\n4,3,D,0\n3,5,D,1\n6,5,D,1\n4,6,D,0\n\nI checked the first and last parsed early rows against the table. The eight A and B rows gave means of 3.25 and 4.0 and population spreads of about 1.56125 and 1.73205. Replacing C's first reading with 900 left both pairs unchanged. In the stable sigmoid, scores of −900 and 900 returned zero and one. Finally, counting training labels gave four positives among eight, so the control predicted zero throughout.\n\nBoth fits used 500 steps at rate 0.5 from zero and a cutoff of 0.5. The full model found both positives on C without a false alarm. It found all six later positives with two false alarms and no misses. Its later precision was 6/8 or 0.75 and recall was 6/6 or 1. Zeroing voltage in every partition before refitting left one miss on C. On D the reduced model produced four true positives, one false positive and two misses. Precision was 4/5 or 0.8 and recall was 4/6 or about 0.667. The majority rule had no true or false positives and six misses. Its recall was zero and its undefined precision was recorded as zero by convention.\n\nI revised my initial description of the baseline as useless after checking the tie rule. The baseline correctly identified six stable readings. Its inability to flag drift reflects both the label balance and that fixed rule. For a follow-up prioritizing fewer misses, I would carry the two-feature version forward despite the additional false alarm. One simulated later unit cannot establish performance across other instruments.",
+                "xp": 60,
+                "options": [
+                  "I include all observations from early units A, B and C and twelve later records from D.",
+                  "The report demonstrates with explicit statements or calculations that preprocessing constants and model parameters were fitted only on training rows.",
+                  "I compare TP, FP, FN, precision and recall for the full model, refitted ablation and majority baseline.",
+                  "The report describes at least four tested assumptions, explains a concrete revision caused by testing, and ends with a bounded evidence based transfer decision."
+                ],
+                "min_words": 170
+              },
+              "sources": [
+                {
+                  "url": "https://scikit-learn.org/stable/common_pitfalls.html",
+                  "revision": "scikit-learn 1.10.0 · data leakage",
+                  "checked": "2026-12-15"
+                }
+              ],
+              "primer": "Give each reading a reason to vary before assigning numbers. Suppose drift raises a typical reading from 4.0 to 4.5, and ordinary measurement variation can add or subtract 0.4. A stable sensor could read 4.3, and a drifted one could read 4.2. Overlap makes one threshold imperfect even when the two groups differ on average."
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "assets": []
+}

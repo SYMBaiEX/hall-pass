@@ -1,0 +1,365 @@
+//! Device-local appearance. Keep this separate from coursework and XP.
+use super::*;
+use serde::{Deserialize, Serialize};
+use std::path::Path;
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Scheme {
+    #[default]
+    Default,
+    Hall,
+    Paper,
+    Grove,
+    Glacier,
+    Iris,
+    Midnight,
+}
+impl Scheme {
+    pub const ALL: [Self; 7] = [
+        Self::Default,
+        Self::Hall,
+        Self::Paper,
+        Self::Grove,
+        Self::Glacier,
+        Self::Iris,
+        Self::Midnight,
+    ];
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Default => "Default",
+            Self::Hall => "Blue",
+            Self::Paper => "Parchment",
+            Self::Grove => "Evergreen",
+            Self::Glacier => "Glacier",
+            Self::Iris => "Iris",
+            Self::Midnight => "High contrast",
+        }
+    }
+}
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Corners {
+    #[default]
+    Auto,
+    Soft,
+    Square,
+}
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Style {
+    #[default]
+    Classic,
+    Studio,
+    Terminal,
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Appearance {
+    pub scheme: Scheme,
+    pub accent: Option<u32>,
+    pub style: Style,
+    pub corners: Corners,
+    pub compact: bool,
+    pub texture: bool,
+    pub backgrounds: ambient::Backgrounds,
+    pub leading: u8,
+    pub editor: u8,
+    pub reading: u8,
+    pub reverse: bool,
+    pub primers: bool,
+    pub serif: bool,
+    pub chapters: u8,
+    pub rewards: bool,
+    pub overview: bool,
+    pub sidebar_collapsed: bool,
+    pub xp_bar: bool,
+    pub dots: bool,
+}
+impl Default for Appearance {
+    fn default() -> Self {
+        Self {
+            scheme: Scheme::default(),
+            corners: Corners::Auto,
+            accent: None,
+            style: Style::Classic,
+            compact: false,
+            texture: true,
+            backgrounds: ambient::Backgrounds::default(),
+            leading: 155,
+            editor: 14,
+            reading: 49,
+            reverse: false,
+            primers: true,
+            serif: false,
+            chapters: layout::CHAPTER_COLUMNS as u8,
+            rewards: true,
+            overview: true,
+            sidebar_collapsed: false,
+            xp_bar: true,
+            dots: true,
+        }
+    }
+}
+impl Appearance {
+    pub fn glow(self) -> ambient::Glow {
+        self.backgrounds.get(self.scheme)
+    }
+    pub fn with_glow(mut self, glow: ambient::Glow) -> Self {
+        self.backgrounds.set(self.scheme, glow);
+        self
+    }
+    pub fn modern(self) -> bool {
+        self.scheme == Scheme::Default
+    }
+    pub fn mono(self) -> &'static str {
+        if self.modern() {
+            ty::TECH
+        } else {
+            ty::MONO_FONT
+        }
+    }
+    pub fn flat(self) -> bool {
+        self.modern() || self.style != Style::Classic
+    }
+    fn load(path: &Path) -> anyhow::Result<Self> {
+        if !path.try_exists()? {
+            return Ok(Self::default());
+        }
+        let a: Self = serde_json::from_slice(&hall_pass::read(path)?)?;
+        anyhow::ensure!(
+            (1..=3).contains(&a.chapters)
+                && [135, 155, 180].contains(&a.leading)
+                && [13, 14, 16, 18].contains(&a.editor)
+                && [42, 49, 56].contains(&a.reading)
+                && a.backgrounds.valid()
+                && a.accent.is_none_or(|c| c <= tokens::color::RGB_MAX),
+            "Unsupported display value"
+        );
+        Ok(a)
+    }
+    fn save(self, path: &Path) -> anyhow::Result<()> {
+        atomic(path, &serde_json::to_vec_pretty(&self)?)
+    }
+    pub fn display(self) -> &'static str {
+        match self.style {
+            Style::Classic if self.modern() => ty::SANS,
+            Style::Classic => ty::DISPLAY_FONT,
+            Style::Studio => {
+                if cfg!(target_os = "macos") {
+                    ".SystemUIFont"
+                } else if cfg!(target_os = "windows") {
+                    "Segoe UI"
+                } else {
+                    "DejaVu Sans"
+                }
+            }
+            Style::Terminal => self.mono(),
+        }
+    }
+    pub fn corner(self, base: f32) -> f32 {
+        match self.corners {
+            Corners::Soft => return base * 2.,
+            Corners::Square => return 2.,
+            Corners::Auto => {}
+        }
+        match self.style {
+            Style::Classic if self.modern() => base * 1.85,
+            Style::Classic => base,
+            Style::Studio => base + 5.,
+            Style::Terminal => 2.,
+        }
+    }
+    pub fn space(self, base: f32) -> f32 {
+        if self.compact { base * 0.75 } else { base }
+    }
+    pub fn share(self) -> f32 {
+        self.reading as f32 / 100.
+    }
+}
+pub(super) struct Settings {
+    pub a: Appearance,
+    pub open: bool,
+    pub tab: usize,
+    pub error: String,
+    pub focus: FocusHandle,
+    before: Option<FocusHandle>,
+    pub(super) hex: Entity<InputState>,
+    pub(super) glow_hex: Entity<InputState>,
+}
+impl Settings {
+    pub fn new(w: &mut Window, cx: &mut Cx) -> Self {
+        let (a, error) = match Appearance::load(&home().join("appearance.json")) {
+            Ok(a) => (a, String::new()),
+            Err(e) => (
+                Appearance::default(),
+                format!("Using defaults. Could not read appearance.json ({e})."),
+            ),
+        };
+        tokens::install(a, cx);
+        Self {
+            a,
+            open: false,
+            tab: 0,
+            error,
+            focus: cx.focus_handle(),
+            before: None,
+            glow_hex: cx.new(|cx| InputState::new(w, cx).placeholder("#DCDCDC")),
+            hex: cx.new(|cx| InputState::new(w, cx).placeholder("#8EC5FC")),
+        }
+    }
+}
+#[derive(Clone)]
+pub(super) enum Change {
+    InstallMusic(bool),
+    Toggle,
+    Tab(usize),
+    Apply(Appearance),
+    Hex,
+    GlowHex,
+    Reset,
+}
+
+fn parse_hex(text: &str) -> Option<u32> {
+    let raw = text.trim();
+    let raw = raw.strip_prefix('#').unwrap_or(raw);
+    (raw.len() == 6 && raw.bytes().all(|v| v.is_ascii_hexdigit()))
+        .then(|| u32::from_str_radix(raw, 16).ok())
+        .flatten()
+}
+impl Hall {
+    pub(super) fn customize(&mut self, change: Change, w: &mut Window, cx: &mut Cx) {
+        let settings = &mut self.settings;
+        let next = match change {
+            Change::InstallMusic(value) => return self.set_music_installed(value, w, cx),
+            Change::Toggle => {
+                settings.open = !settings.open;
+                if settings.open {
+                    settings.before = w.focused(cx);
+                    w.focus(&settings.focus, cx);
+                } else if let Some(handle) = settings.before.take() {
+                    w.focus(&handle, cx)
+                } else {
+                    w.focus(&self.focus, cx)
+                }
+                return;
+            }
+            Change::Tab(idx) => {
+                settings.error.clear();
+                settings.tab = idx;
+                return;
+            }
+            Change::Apply(value) => value,
+            Change::GlowHex => {
+                let Some(color) = parse_hex(&settings.glow_hex.read(cx).value()) else {
+                    settings.error = "Enter a six-digit glow color, such as #DCDCDC.".into();
+                    return;
+                };
+                settings.a.with_glow(ambient::Glow {
+                    color: Some(color),
+                    ..settings.a.glow()
+                })
+            }
+            Change::Hex => {
+                let Some(accent) = parse_hex(&settings.hex.read(cx).value()) else {
+                    settings.error = "Use six hex digits, for example #8EC5FC.".into();
+                    return;
+                };
+                Appearance {
+                    accent: Some(accent),
+                    ..settings.a
+                }
+            }
+            Change::Reset => {
+                self.p.large = false;
+                self.p.reduce_motion = false;
+                self.save();
+                Appearance::default()
+            }
+        };
+        if next.primers != self.settings.a.primers || matches!(change, Change::Reset) {
+            self.primer_open = None;
+        }
+        self.settings.error = match next.save(&home().join("appearance.json")) {
+            Ok(()) => String::new(),
+            Err(e) => format!("Preview only. Could not save appearance ({e})."),
+        };
+        if self.settings.a.scheme != next.scheme
+            || self.settings.a.glow() != next.glow()
+            || matches!(change, Change::Reset | Change::GlowHex)
+        {
+            self.settings
+                .glow_hex
+                .update(cx, |s, cx| s.set_value("", w, cx));
+        }
+        self.settings.a = next;
+        self.settings.hex.update(cx, |s, cx| s.set_value("", w, cx));
+        tokens::install(next, cx);
+        ambient::release_stale(&colors(), w);
+        figure::invalidate();
+        w.refresh();
+    }
+}
+mod panel;
+
+#[cfg(test)]
+mod tests {
+    use super::{Appearance, Scheme, parse_hex};
+    #[test]
+    fn settings_do_not_depend_on_progress() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("Learner α").join("appearance.json");
+        assert_eq!(Appearance::load(&path).unwrap(), Appearance::default());
+        let a = Appearance {
+            scheme: Scheme::Grove,
+            accent: Some(122),
+            reading: 56,
+            reverse: true,
+            ..Appearance::default()
+        };
+        a.save(&path).unwrap();
+        assert_eq!(Appearance::load(&path).unwrap(), a);
+        std::fs::write(&path, r#"{"scheme":"paper"}"#).unwrap();
+        assert_eq!(
+            Appearance::load(&path).unwrap(),
+            Appearance {
+                scheme: Scheme::Paper,
+                ..Appearance::default()
+            }
+        );
+        for bad in [
+            r#"{"scheme":"future"}"#,
+            r#"{"editor":250}"#,
+            r#"{"reading":0}"#,
+            "{",
+        ] {
+            std::fs::write(&path, bad).unwrap();
+            assert!(Appearance::load(&path).is_err());
+            assert_eq!(std::fs::read_to_string(&path).unwrap(), bad);
+        }
+        assert!(!path.with_file_name("progress.json").exists());
+    }
+    #[test]
+    fn theme_order_and_existing_choices() {
+        assert_eq!(Scheme::ALL[0], Appearance::default().scheme);
+        assert_eq!(Scheme::ALL[0].label(), "Default");
+        assert_eq!(Scheme::ALL[1].label(), "Blue");
+        let old: Appearance = serde_json::from_str(r#"{"scheme":"hall","compact":true}"#).unwrap();
+        assert_eq!(old.scheme, Scheme::Hall);
+        assert!(!old.modern() && old.compact);
+        assert_eq!(serde_json::to_value(old).unwrap()["scheme"], "hall");
+        for scheme in Scheme::ALL {
+            let a = Appearance { scheme, ..old };
+            assert_eq!(
+                serde_json::from_slice::<Appearance>(&serde_json::to_vec(&a).unwrap()).unwrap(),
+                a
+            );
+        }
+    }
+    #[test]
+    fn hex_input_is_exact() {
+        for bad in ["", "##abcdef", "aaaaa", "rrggbb", "1111111", "-fffff"] {
+            assert_eq!(parse_hex(bad), None);
+        }
+        assert_eq!(parse_hex(" #00fFaA "), Some(65450));
+    }
+}

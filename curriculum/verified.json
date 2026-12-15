@@ -1,0 +1,74 @@
+{
+  "org.hallpass.chain": {
+    "sha256": "6db5faccb37007f48c6a733fb008ecc5e2f53f5b0b47e095d2184ca4bb32fc6f",
+    "verified": "GPUI + restart 2026-12-15",
+    "lessons": 117,
+    "programs": 27,
+    "writing": 0,
+    "output_lines": 192,
+    "xp": 1780
+  },
+  "org.hallpass.ai": {
+    "sha256": "36ecb6379abde4b2398115ee209a625c2ba709a863eaa02be5bef424e3feea39",
+    "verified": "GPUI + restart 2026-12-15",
+    "lessons": 72,
+    "programs": 18,
+    "writing": 0,
+    "output_lines": 129,
+    "xp": 1100
+  },
+  "org.hallpass.quantum": {
+    "sha256": "1feeb165fa2c1d8dfd3382f478383af1c076b783bb15050fc3ee7193ced6298d",
+    "verified": "GPUI + restart 2026-12-15",
+    "lessons": 51,
+    "programs": 7,
+    "writing": 0,
+    "output_lines": 61,
+    "xp": 780
+  },
+  "org.hallpass.web": {
+    "sha256": "93027f670d21846e1594b9bd82403cc78892dd3ede563693f57e424bf2ead9c8",
+    "verified": "GPUI + restart 2026-12-15",
+    "lessons": 151,
+    "programs": 95,
+    "writing": 0,
+    "output_lines": 506,
+    "xp": 3440
+  },
+  "org.hallpass.vibe-coding": {
+    "sha256": "9e1e690ec65b1eb3be71f6d297fb513fe28afc9911d1cbce91a0604810517a08",
+    "verified": "GPUI + restart 2026-12-15",
+    "lessons": 22,
+    "programs": 6,
+    "writing": 0,
+    "output_lines": 33,
+    "xp": 340
+  },
+  "org.hallpass.agentic-engineering": {
+    "sha256": "8340f75de848e79bd046cb35f7c48596fb0af0a1314a1d06c0c84da729ac1d44",
+    "verified": "GPUI + restart 2026-12-15",
+    "lessons": 40,
+    "programs": 15,
+    "writing": 0,
+    "output_lines": 133,
+    "xp": 755
+  },
+  "org.hallpass.cs": {
+    "sha256": "4f897fe1c4d4e897f099ecb5032eddc14625ccb3c1f4a92752d4705963ad4bbf",
+    "verified": "GPUI + restart 2026-12-15",
+    "lessons": 304,
+    "programs": 147,
+    "writing": 13,
+    "output_lines": 1350,
+    "xp": 7755
+  },
+  "org.hallpass.general": {
+    "sha256": "b8c4e3daf957d3de08acd80d8aa193ac92db2e3a69784c1fbf042303cce4f698",
+    "verified": "GPUI + restart 2026-12-15",
+    "lessons": 162,
+    "programs": 0,
+    "writing": 18,
+    "output_lines": 0,
+    "xp": 4090
+  }
+}

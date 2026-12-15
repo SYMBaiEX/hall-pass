@@ -1,0 +1,277 @@
+[
+  {
+    "key": "cs11",
+    "text": "Proof workshop. Prove divisibility and parity by contrapositive, quantify a counterexample, write a rigorous induction, loop invariants with termination, and a correctness proof for binary search on a half-open interval. Unseen final proof on a different algorithm. Code checks are finite probes, never proofs. Own curriculum/cs11.json via isolated staging. Teach before assessment. Supply reproducible examples, boundary checks, a written defense and an independent project. Original offline material only.",
+    "labels": {
+      "phase": "depth",
+      "unit": "cs11"
+    },
+    "noSync": true
+  },
+  {
+    "key": "cs12",
+    "text": "Linear algebra and numerical methods for learning. From vectors to bases and rank, project onto a line, derive normal equations in two dimensions, detect collinearity and floating point cancellation, derive a multivariable gradient, check it with finite differences. Independent polynomial fit and residual analysis. Own curriculum/cs12.json via isolated staging. Teach before assessment. Supply reproducible examples, boundary checks, a written defense and an independent project. Original offline material only.",
+    "labels": {
+      "phase": "depth",
+      "unit": "cs12"
+    },
+    "noSync": true
+  },
+  {
+    "key": "cs13",
+    "text": "Statistical inference and reproducible experiments. Sampling design, exact permutation test by enumeration, resampling and confidence intervals, power and multiple comparisons, holdout discipline. Build a paired evaluation, then independently design and defend a different experiment with original small data. Own curriculum/cs13.json via isolated staging. Teach before assessment. Supply reproducible examples, boundary checks, a written defense and an independent project. Original offline material only.",
+    "labels": {
+      "phase": "depth",
+      "unit": "cs13"
+    },
+    "noSync": true
+  },
+  {
+    "key": "cs14",
+    "text": "Systems lab. Build a byte-addressable machine with tiny assembly, call stack, bounded memory allocator, ownership invariants, use traces to compare locality and measure cost. Independent allocator design challenge. Pure Python hardware model, no shell. Own curriculum/cs14.json via isolated staging. Teach before assessment. Supply reproducible examples, boundary checks, a written defense and an independent project. Original offline material only.",
+    "labels": {
+      "phase": "depth",
+      "unit": "cs14"
+    },
+    "noSync": true
+  },
+  {
+    "key": "cs15",
+    "text": "Distributed systems lab. Build a deterministic discrete event simulator, schedule competing workers, measure speedup and makespan, replicate records under delay, retry duplicates, model failures and recover. Independent systems design project with a new workload and a latency budget. Own curriculum/cs15.json via isolated staging. Teach before assessment. Supply reproducible examples, boundary checks, a written defense and an independent project. Original offline material only.",
+    "labels": {
+      "phase": "depth",
+      "unit": "cs15"
+    },
+    "noSync": true
+  },
+  {
+    "key": "cs16",
+    "text": "Implement persistent data systems in Python. Encode sorted pages and range lookup, split a full leaf, transaction log, crash recovery and idempotent replay, retention and privacy report. Independent local storage engine project with a novel query. Pure in-memory byte/list model. Own curriculum/cs16.json via isolated staging. Teach before assessment. Supply reproducible examples, boundary checks, a written defense and an independent project. Original offline material only.",
+    "labels": {
+      "phase": "depth",
+      "unit": "cs16"
+    },
+    "noSync": true
+  },
+  {
+    "key": "cs17",
+    "text": "Software studio. Build and maintain an original offline Python transit timetable package. Specify contracts, boundary tests, migration, compatibility, review a flawed patch, run an integrated release lab. End with a real independent feature project, design record, tests and revision. No import of sibling files. Own curriculum/cs17.json via isolated staging. Teach before assessment. Supply reproducible examples, boundary checks, a written defense and an independent project. Original offline material only.",
+    "labels": {
+      "phase": "depth",
+      "unit": "cs17"
+    },
+    "noSync": true
+  },
+  {
+    "key": "cs18",
+    "text": "Interactive graphics and inclusive design. Implement homogeneous 2D transforms, clipping, rasterization, compositing, text alternative and keyboard interaction model. Independent visualization project with simulated usability trials and an accessibility critique. Pure Python output as small text grids. Own curriculum/cs18.json via isolated staging. Teach before assessment. Supply reproducible examples, boundary checks, a written defense and an independent project. Original offline material only.",
+    "labels": {
+      "phase": "depth",
+      "unit": "cs18"
+    },
+    "noSync": true
+  },
+  {
+    "key": "cs19",
+    "text": "Applied ML from scratch in Python. Build a small classification pipeline from raw numeric records, split by group, fit preprocessing only on training data, implement stable logistic prediction, derive and run gradient descent, evaluate with precision/recall and ablation. Independent unseen dataset model comparison. No packages. Own curriculum/cs19.json via isolated staging. Teach before assessment. Supply reproducible examples, boundary checks, a written defense and an independent project. Original offline material only.",
+    "labels": {
+      "phase": "depth",
+      "unit": "cs19"
+    },
+    "noSync": true
+  },
+  {
+    "key": "cs20",
+    "text": "Neural networks lab. Work from computational graph and chain rule through a two-layer forward pass, manual backpropagation, gradient checking, deterministic training with diagnostic traces and generalization failure. End with an independent learning-rate investigation and reproduction report. Pure Python. Own curriculum/cs20.json via isolated staging. Teach before assessment. Supply reproducible examples, boundary checks, a written defense and an independent project. Original offline material only.",
+    "labels": {
+      "phase": "depth",
+      "unit": "cs20"
+    },
+    "noSync": true
+  },
+  {
+    "key": "ge06",
+    "text": "Scientific reasoning laboratory. Original measured-style physical observations (explicitly simulated) for spring oscillation and energy. Calibration, dimensions, units, uncertainty propagation, linearization, fit, residual plots and a transfer investigation on a different dataset. Finish a full lab report. No equipment. Own curriculum/ge06.json via isolated staging. Teach before assessment. Supply reproducible examples, boundary checks, a written defense and an independent project. Original offline material only.",
+    "labels": {
+      "phase": "depth",
+      "unit": "ge06"
+    },
+    "noSync": true
+  },
+  {
+    "key": "ge07",
+    "text": "Earth science and chemistry lab. Model conservation in a watershed using a fictional data packet. Units, dissolved matter, dilution, mixing, physical chemistry, maps, seasonal energy, astronomy and model uncertainty. Finish a research report contrasting mechanisms. No experiments on people or biological work. Own curriculum/ge07.json via isolated staging. Teach before assessment. Supply reproducible examples, boundary checks, a written defense and an independent project. Original offline material only.",
+    "labels": {
+      "phase": "depth",
+      "unit": "ge07"
+    },
+    "noSync": true
+  },
+  {
+    "key": "ge08",
+    "text": "Comparative history and civic institutions. Close read substantial original, explicitly fictional primary-style sources from two societies after an industrial shift. Maps, chronology, corroboration, missing voices, institutional comparison and conflicting accounts. Final independent historiographic essay with citations to the local packet and counterargument. Own curriculum/ge08.json via isolated staging. Teach before assessment. Supply reproducible examples, boundary checks, a written defense and an independent project. Original offline material only.",
+    "labels": {
+      "phase": "depth",
+      "unit": "ge08"
+    },
+    "noSync": true
+  },
+  {
+    "key": "ge09",
+    "text": "Language, literature and composition. Author an original short story and verse, close reading, meter and voice, translation choices between registers, argument, quotation integration, revision workshop, final independent comparative critical essay using local line references. Include genuine draft and revision material. Own curriculum/ge09.json via isolated staging. Teach before assessment. Supply reproducible examples, boundary checks, a written defense and an independent project. Original offline material only.",
+    "labels": {
+      "phase": "depth",
+      "unit": "ge09"
+    },
+    "noSync": true
+  },
+  {
+    "key": "ge10",
+    "text": "Economics, sociology and policy. Original local data on allocating city library hours across neighborhoods. Quantitative tradeoffs, budget, opportunity cost, distribution, confounding, social perspectives, ethical argument, stakeholder consultation by contrasting fictional letters. Final independent policy memo with uncertainty. Own curriculum/ge10.json via isolated staging. Teach before assessment. Supply reproducible examples, boundary checks, a written defense and an independent project. Original offline material only.",
+    "labels": {
+      "phase": "depth",
+      "unit": "ge10"
+    },
+    "noSync": true
+  },
+  {
+    "key": "ge11",
+    "text": "Visual and performing arts studio. Create and analyze a short original rhythmic score and textual floor plan. Proportion, motifs, narrative, performance choices, multimodal accessibility, critique. Finish an independent exhibit or performance design with script and revision responding to a new constraint. Own curriculum/ge11.json via isolated staging. Teach before assessment. Supply reproducible examples, boundary checks, a written defense and an independent project. Original offline material only.",
+    "labels": {
+      "phase": "depth",
+      "unit": "ge11"
+    },
+    "noSync": true
+  },
+  {
+    "key": "studio",
+    "text": "Add offline GPUI portfolio writing, explicit self-assessment and draft restoration. Own UI wiring. Coordinate with core and integration tests.",
+    "labels": {
+      "phase": "depth",
+      "unit": "studio"
+    },
+    "noSync": true
+  },
+  {
+    "key": "core",
+    "text": "Implement portfolio exercise content contract, structural checks, shared validation, registry and tests. Own Rust domain and Python registry only.",
+    "labels": {
+      "phase": "depth",
+      "unit": "core"
+    },
+    "noSync": true
+  },
+  {
+    "key": "bridge",
+    "text": "Build a self-contained AI developer graduation project and practical pathway. Own cs21 section with novel data, assessed in code and writing.",
+    "labels": {
+      "phase": "depth",
+      "unit": "bridge"
+    },
+    "noSync": true
+  },
+  {
+    "key": "integration",
+    "text": "Integrate coursework, exportable work samples and verification. Check all offline under simulated isolation and rebuild package.",
+    "labels": {
+      "phase": "depth",
+      "unit": "integration"
+    },
+    "noSync": true
+  },
+  {
+    "key": "check-math",
+    "text": "Review cs11, cs12, cs13 against local source and course prerequisites. Check solution logic, alternatives, rubric alignment and project scope. Record concrete findings and decisions.",
+    "labels": {
+      "phase": "depth",
+      "unit": "check-math"
+    },
+    "needs": [
+      {
+        "key": "cs11"
+      },
+      {
+        "key": "cs12"
+      },
+      {
+        "key": "cs13"
+      }
+    ],
+    "noSync": true
+  },
+  {
+    "key": "check-systems",
+    "text": "Review cs14, cs15, cs16, cs17, cs18 against local source and course prerequisites. Check solution logic, alternatives, rubric alignment and project scope. Record concrete findings and decisions.",
+    "labels": {
+      "phase": "depth",
+      "unit": "check-systems"
+    },
+    "needs": [
+      {
+        "key": "cs14"
+      },
+      {
+        "key": "cs15"
+      },
+      {
+        "key": "cs16"
+      },
+      {
+        "key": "cs17"
+      },
+      {
+        "key": "cs18"
+      }
+    ],
+    "noSync": true
+  },
+  {
+    "key": "check-models",
+    "text": "Review cs19, cs20, bridge against local source and course prerequisites. Check solution logic, alternatives, rubric alignment and project scope. Record concrete findings and decisions.",
+    "labels": {
+      "phase": "depth",
+      "unit": "check-models"
+    },
+    "needs": [
+      {
+        "key": "cs19"
+      },
+      {
+        "key": "cs20"
+      },
+      {
+        "key": "bridge"
+      }
+    ],
+    "noSync": true
+  },
+  {
+    "key": "check-society",
+    "text": "Review ge06, ge07, ge08, ge09, ge10, ge11 against local source and course prerequisites. Check solution logic, alternatives, rubric alignment and project scope. Record concrete findings and decisions.",
+    "labels": {
+      "phase": "depth",
+      "unit": "check-society"
+    },
+    "needs": [
+      {
+        "key": "ge06"
+      },
+      {
+        "key": "ge07"
+      },
+      {
+        "key": "ge08"
+      },
+      {
+        "key": "ge09"
+      },
+      {
+        "key": "ge10"
+      },
+      {
+        "key": "ge11"
+      }
+    ],
+    "noSync": true
+  }
+]

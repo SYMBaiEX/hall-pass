@@ -1,0 +1,402 @@
+{
+  "courses": [
+    {
+      "id": "cs21-dawn-dispatch",
+      "title": "Dawn Dispatch",
+      "section": "AI Developer Graduation Project",
+      "description": "Build a bike-share decision aid in Python, train a model, compete against a simple rule and defend your own feature on later mornings. All 48 fictional observations and evaluation tools are included.",
+      "project": true,
+      "chapters": [
+        {
+          "id": "cs21-contracts",
+          "title": "Operational constraints",
+          "lessons": [
+            {
+              "id": "cs21-morning-ledger",
+              "title": "Decide what the dispatcher can know",
+              "body": "At 6 a.m. a bike-share dispatcher can inspect two hubs before commuters arrive. Which hubs deserve a closer look? Build **Dawn Dispatch**, a local Python application that orders these checks. The dispatcher makes the decision. The program never moves bikes or issues orders.\n\nOpen `history.py`. Hall Pass loads this read-only data before your code. Each fictional observation is a tuple `(day, hub, bikes, outs, ins, y)`. The first two fields identify one morning at one hub. The next three are facts available at six. They count bikes present now, departures on a prior comparable morning and returns on that prior morning. The label `y` is 1 if the hub was empty at any point from six through nine under the ordinary routine, otherwise 0. Including today's actual departures as an input would reveal the future. This error is called leakage.\n\nKeep entire mornings together. Fit the model on days 1–6 and use days 7–9 to choose settings. Days 10–12 are reserved for a later audit. Future requests have only the first five fields. No labels enter the prediction interface. The historical outcomes describe what happened under the old routine. They cannot establish how many shortages a new action would prevent.\n\nExpect lists or tuples of records. Reject a bad batch with `raise ValueError(\"bad row\")` before returning any split. Use `type(v) is int` when a count must exclude Boolean values. Each exercise starts independently. Keep your working functions for the later build.",
+              "example": "Record    (4, 'bay', 2, 5, 1, 1)\nAt six    (4, 'bay', 2, 5, 1)\nAt nine   y = 1\n\nWith (8, 'bay', 6, 4, 2, 0) there are two mornings.\nDay 4 goes to training. Day 8 goes to validation.\nA second row for bay on day 4 invalidates the batch,\neven if its counts differ.",
+              "assets": [
+                "cs21-timeline"
+              ],
+              "sources": [
+                {
+                  "url": "https://scikit-learn.org/stable/common_pitfalls.html",
+                  "checked": "2026-12-15",
+                  "revision": "scikit-learn 1.10.0 · data leakage"
+                }
+              ],
+              "exercise": {
+                "id": "cs21-ex-morning-ledger",
+                "kind": "py",
+                "task": "Implement `partition(rows)`. Each record must be a six-item tuple. Require an integer day 1–9, a hub in `HUBS`, integer counts 0–10 and an integer label 0 or 1. Exclude Booleans. Raise `ValueError(\"bad row\")` for any violation or repeated (day, hub). Return a pair of new lists, training then validation, each sorted by day then hub. Allow empty and partial batches. Leave the input unchanged.",
+                "hint": "Check shape before unpacking. Track pairs in a set. Sort copies of the two groups.",
+                "feedback": "A repeated hub on a different day is expected. Repeating the same hub and day would count that outcome twice. A chronological split keeps the later mornings out of the fitted weights. A valid rejection has the exact message “bad row” for every kind of violation.",
+                "xp": 35,
+                "files": {
+                  "history": "# Fictional mornings. Each row records\n# (day, hub, bikes_at_6, prior_departures, prior_returns, empty_by_9).\nHUBS = ('arch', 'bay', 'mill', 'pier')\nCUTS = (0.30, 0.45, 0.60, 0.75)\nTRAIN = (\n    (1, 'arch', 3, 7, 2, 1), (1, 'bay', 7, 4, 2, 0),\n    (1, 'mill', 2, 3, 5, 0), (1, 'pier', 2, 6, 4, 1),\n    (2, 'arch', 5, 6, 3, 0), (2, 'bay', 2, 6, 2, 1),\n    (2, 'mill', 8, 5, 1, 0), (2, 'pier', 3, 5, 7, 1),\n    (3, 'arch', 5, 8, 2, 1), (3, 'bay', 3, 4, 2, 0),\n    (3, 'mill', 6, 4, 4, 0), (3, 'pier', 5, 3, 2, 0),\n    (4, 'arch', 6, 7, 6, 0), (4, 'bay', 1, 5, 2, 1),\n    (4, 'mill', 4, 3, 3, 0), (4, 'pier', 4, 8, 6, 1),\n    (5, 'arch', 1, 2, 4, 0), (5, 'bay', 5, 4, 2, 0),\n    (5, 'mill', 3, 6, 1, 1), (5, 'pier', 7, 8, 6, 0),\n    (6, 'arch', 4, 7, 4, 1), (6, 'bay', 7, 2, 2, 0),\n    (6, 'mill', 5, 8, 3, 0), (6, 'pier', 3, 5, 5, 1),\n)\nVALID = (\n    (7, 'arch', 6, 6, 3, 0), (7, 'bay', 3, 5, 4, 1),\n    (7, 'mill', 3, 5, 2, 1), (7, 'pier', 8, 7, 2, 0),\n    (8, 'arch', 3, 4, 3, 0), (8, 'bay', 6, 5, 1, 0),\n    (8, 'mill', 7, 4, 2, 0), (8, 'pier', 1, 4, 6, 1),\n    (9, 'arch', 4, 7, 1, 1), (9, 'bay', 2, 3, 3, 0),\n    (9, 'mill', 8, 6, 4, 0), (9, 'pier', 6, 9, 6, 1),\n)"
+                },
+                "starter": "def partition(rows):\n    return [], []",
+                "solution": "def partition(rows):\n    early, late = [], []\n    seen = set()\n    for row in rows:\n        if type(row) is not tuple or len(row) != 6:\n            raise ValueError(\"bad row\")\n        day, hub, bikes, outs, ins, label = row\n        if any(type(v) is not int for v in (day, bikes, outs, ins, label)):\n            raise ValueError(\"bad row\")\n        if day < 1 or day > 9 or hub not in HUBS or label not in (0, 1):\n            raise ValueError(\"bad row\")\n        if any(v < 0 or v > 10 for v in (bikes, outs, ins)):\n            raise ValueError(\"bad row\")\n        if (day, hub) in seen:\n            raise ValueError(\"bad row\")\n        seen.add((day, hub))\n        if day <= 6:\n            early.append(row)\n        else:\n            late.append(row)\n    return sorted(early), sorted(late)",
+                "tests": "print(partition([]))\nprint(partition([VALID[1], TRAIN[-1], TRAIN[0], VALID[0]]))\nrecords = list(reversed(TRAIN + VALID))\nleft, right = partition(records)\nprint(left == list(TRAIN), right == list(VALID))\nprint(records == list(reversed(TRAIN + VALID)))\nfor invalid in [TRAIN[0], (0,'arch',1,1,1,1),\n                (10,'bay',1,1,1,0), (8,'old',1,1,1,1),\n                (8,'mill',2,None,2,1), (4,'pier',-1,0,0,1),\n                (4,'pier',5,11,0,0), (4,'pier',5,2,11,0),\n                (3,'mill',3,2,1,True), (3,'mill',3,2,1,2),\n                (2,'mill',2,2,2), [3,'mill',3,1,2,1],\n                (1,'arch',5,1,2,0), (3,'bay',1,2.0,0,1)]:\n    try:\n        partition([TRAIN[0], invalid])\n        print('accepted')\n    except ValueError as exc:\n        print('rejected' if str(exc) == 'bad row' else 'wrong error message')\nprint(partition([(9,'pier',10,0,0,0), (1,'mill',0,10,10,1)]))",
+                "expected": "([], [])\n([(1, 'arch', 3, 7, 2, 1), (6, 'pier', 3, 5, 5, 1)], [(7, 'arch', 6, 6, 3, 0), (7, 'bay', 3, 5, 4, 1)])\nTrue True\nTrue\nrejected\nrejected\nrejected\nrejected\nrejected\nrejected\nrejected\nrejected\nrejected\nrejected\nrejected\nrejected\nrejected\nrejected\n([(1, 'mill', 0, 10, 10, 1)], [(9, 'pier', 10, 0, 0, 0)])"
+              },
+              "primer": "Python gives Booleans their own exact type. `type(True) is int` is false because the exact type is `bool`, while `type(3) is int` is true. Therefore exact type checks admit plain integer counts and exclude `True` and `False`. This matters because `True` can behave numerically as 1 in arithmetic."
+            },
+            {
+              "id": "cs21-balance-rule",
+              "title": "Give the model a rival",
+              "body": "Before training anything, write a decision rule the desk could use with a pencil. Project the closing balance as `bikes + ins - outs`, using the prior morning's traffic. A zero or negative projection earns a review. A negative balance measures the size of the forecast shortfall. No physical station can hold a negative number of bikes.\n\nThe desk has a separate capacity each morning. A queue is a list of `(day, hub)` pairs ordered by day, then by priority within the day. Sort the lowest balance first, breaking ties by ascending hub name. Leave spare slots unused if no other hub qualifies. Python compares tuples from left to right. Sorting pairs `(balance, hub)` implements both rules at once.\n\nThis control has a weakness. Five departures could happen before five returns even if the projected closing balance is positive. The observed label tracks any empty moment during the shift. A useful learned model might catch this mismatch. We will charge both methods for misses and unnecessary reviews using the same budget.",
+              "example": "Day 14      Bikes   Out   In   Balance\narch            2     5    1       −2\npier            3     3    0        0\nmill            1     4    1       −2\n\nCapacity 1 selects arch before mill by name.\nCapacity 3 selects arch, mill and pier.\nDay 15 begins with its own full capacity.",
+              "assets": [],
+              "sources": [],
+              "exercise": {
+                "id": "cs21-ex-balance-rule",
+                "kind": "py",
+                "task": "Write `baseline(requests, capacity)`. Requests are unique five-field records `(day, hub, bikes, outs, ins)` in any order. For each day select up to the nonnegative integer capacity from balances at most zero. Return a list of (day, hub) pairs in day order, then lowest balance first, then ascending hub name. Return an empty list for no requests or capacity zero. Keep inputs unchanged.",
+                "hint": "Use a dictionary of candidate lists by day. Slice each sorted list separately before adding its pairs to the result.",
+                "feedback": "The baseline spends separate daily budgets and includes a projected zero balance. Filtering after choosing the wrong end of a sorted list can quietly sacrifice a shortage for a healthy hub.",
+                "xp": 35,
+                "files": {
+                  "history": "# Fictional mornings. Each row records\n# (day, hub, bikes_at_6, prior_departures, prior_returns, empty_by_9).\nHUBS = ('arch', 'bay', 'mill', 'pier')\nCUTS = (0.30, 0.45, 0.60, 0.75)\nTRAIN = (\n    (1, 'arch', 3, 7, 2, 1), (1, 'bay', 7, 4, 2, 0),\n    (1, 'mill', 2, 3, 5, 0), (1, 'pier', 2, 6, 4, 1),\n    (2, 'arch', 5, 6, 3, 0), (2, 'bay', 2, 6, 2, 1),\n    (2, 'mill', 8, 5, 1, 0), (2, 'pier', 3, 5, 7, 1),\n    (3, 'arch', 5, 8, 2, 1), (3, 'bay', 3, 4, 2, 0),\n    (3, 'mill', 6, 4, 4, 0), (3, 'pier', 5, 3, 2, 0),\n    (4, 'arch', 6, 7, 6, 0), (4, 'bay', 1, 5, 2, 1),\n    (4, 'mill', 4, 3, 3, 0), (4, 'pier', 4, 8, 6, 1),\n    (5, 'arch', 1, 2, 4, 0), (5, 'bay', 5, 4, 2, 0),\n    (5, 'mill', 3, 6, 1, 1), (5, 'pier', 7, 8, 6, 0),\n    (6, 'arch', 4, 7, 4, 1), (6, 'bay', 7, 2, 2, 0),\n    (6, 'mill', 5, 8, 3, 0), (6, 'pier', 3, 5, 5, 1),\n)\nVALID = (\n    (7, 'arch', 6, 6, 3, 0), (7, 'bay', 3, 5, 4, 1),\n    (7, 'mill', 3, 5, 2, 1), (7, 'pier', 8, 7, 2, 0),\n    (8, 'arch', 3, 4, 3, 0), (8, 'bay', 6, 5, 1, 0),\n    (8, 'mill', 7, 4, 2, 0), (8, 'pier', 1, 4, 6, 1),\n    (9, 'arch', 4, 7, 1, 1), (9, 'bay', 2, 3, 3, 0),\n    (9, 'mill', 8, 6, 4, 0), (9, 'pier', 6, 9, 6, 1),\n)"
+                },
+                "starter": "def baseline(requests, capacity):\n    return []",
+                "solution": "def baseline(requests, capacity):\n    days = {}\n    for day, hub, bikes, outs, ins in requests:\n        balance = bikes + ins - outs\n        if balance <= 0:\n            days.setdefault(day, []).append((balance, hub))\n    queue = []\n    for day in sorted(days):\n        for balance, hub in sorted(days[day])[:capacity]:\n            queue.append((day, hub))\n    return queue",
+                "tests": "requests = [(4,'pier',1,4,0), (2,'mill',5,1,0),\n            (4,'bay',2,5,0), (2,'pier',1,3,2),\n            (4,'arch',0,8,2), (4,'mill',2,1,0)]\noriginal = requests[:]\nfor k in (0, 1, 2, 6):\n    print(baseline(requests, k))\nprint(baseline([], 2))\nprint(baseline([row[:5] for row in VALID], 2))\nprint(requests == original)",
+                "expected": "[]\n[(2, 'pier'), (4, 'arch')]\n[(2, 'pier'), (4, 'arch'), (4, 'bay')]\n[(2, 'pier'), (4, 'arch'), (4, 'bay'), (4, 'pier')]\n[]\n[(7, 'mill'), (9, 'arch')]\nTrue"
+              },
+              "primer": "Python orders tuples by comparing corresponding positions. For same-day pairs `(balance, hub)`, smaller balances come first. If `(-1, 'mill')` and `(-1, 'arch')` tie on balance, `'arch'` comes first alphabetically. A pair `(0, 'bay')` follows both because 0 is greater than −1. Apply capacity after this ordering."
+            }
+          ]
+        },
+        {
+          "id": "cs21-model",
+          "title": "Training and dispatch",
+          "lessons": [
+            {
+              "id": "cs21-train-model",
+              "title": "Fit a risk score from scratch",
+              "body": "We need one score for each hub morning. Logistic regression uses a weighted sum `z` of known inputs. For our main model the input vector is `[1, bikes / 10, outs / 10, ins / 10]`. The initial 1 supplies the intercept. Dividing by the known upper limit keeps the three counts on similar scales. The training function should accept any positive vector length.\n\nThe predicted risk is the sigmoid of z. For nonnegative z use `1 / (1 + exp(-z))`. For negative z multiply the numerator and denominator by `exp(z)` to get `exp(z) / (1 + exp(z))`. Each branch avoids taking an exponential of a large positive value. Python's standard `math` module is local.\n\nTo minimize average binary cross-entropy, each observation contributes `(p - y) * x[j]` to the derivative for weight j. Accumulate these using the same weights across a whole batch. After processing every observation, divide each sum by the batch size and subtract 0.8 times that mean from its weight. Updating during accumulation would give later observations a different model.\n\nA step is one full batch. Start from zero for each fit. The application will use 160 steps, without regularization or randomization. There is no need to pick a probability cutoff while fitting.\n\n## Optional gradient check\n\nCan the CS20 numerical check find a sign or averaging error here? In the same editor, try the last line of the starter after implementing fit. The diagnostic uses just two records. It compares a single update at fixed weights with the slope of the **mean** logistic loss. For a row with score z and label y, the following rearrangement of binary cross-entropy avoids taking the logarithm of a rounded probability.\n\n$$\\ell(z,y)=\\max(z,0)-yz+\\log(1+e^{-|z|})$$\n\nCall the mean loss L. At the weights w after one batch, perturb just one coordinate by ε = 0.00001 in opposite directions. Subtract the two losses and divide by 2ε. Compare that slope with the change in the same weight from step one to step two, measured as (old − new) / 0.8.\n\nFor the supplied pair the largest absolute gap should be below 0.0000001. A large discrepancy suggests checking the sign, batch denominator and update order. A very small perturbation can amplify rounding errors. Agreement at one point cannot establish that every input is handled correctly. The check is for practice. Comment out the call again before submitting.",
+              "example": "One sample has x = [1, 0.25] and y = 1.\nZero weights produce z = 0 and p = 0.5.\nThe error is 0.5 − 1 = −0.5.\nGradient contributions are −0.5 and −0.125.\nOne update gives [0.4, 0.1].\nThe new z is 0.425, moving the score above 0.5.",
+              "assets": [],
+              "sources": [
+                {
+                  "url": "https://developers.google.com/machine-learning/crash-course/logistic-regression/sigmoid-function",
+                  "checked": "2026-12-15",
+                  "revision": "Google ML Crash Course · 2026-11-06"
+                },
+                {
+                  "url": "https://developers.google.com/machine-learning/crash-course/logistic-regression/loss-regularization",
+                  "checked": "2026-12-15",
+                  "revision": "Google ML Crash Course · 2026-05-12"
+                }
+              ],
+              "exercise": {
+                "id": "cs21-ex-train-model",
+                "kind": "py",
+                "task": "Write `probability(weights, x)` and `fit(pairs, steps)`. Return a stable sigmoid of the dot product, including at ±1000. Training receives a nonempty sequence of (vector, binary label) pairs with equal vector lengths and a nonnegative integer step count. Return a new list of weights using the batch rule above. Include no extra intercept. Keep full precision and leave the input unchanged. Tests round only when printing.",
+                "hint": "Build a fresh zero gradient for each step. Use one probability per observation and update the weights only after the inner loop finishes.",
+                "feedback": "The balanced two-row test has zero mean error at the intercept on its first step. The second feature still changes. A zero-step run checks initialization, and extreme scores check both exponential branches.",
+                "xp": 45,
+                "files": {
+                  "history": "# Fictional mornings. Each row records\n# (day, hub, bikes_at_6, prior_departures, prior_returns, empty_by_9).\nHUBS = ('arch', 'bay', 'mill', 'pier')\nCUTS = (0.30, 0.45, 0.60, 0.75)\nTRAIN = (\n    (1, 'arch', 3, 7, 2, 1), (1, 'bay', 7, 4, 2, 0),\n    (1, 'mill', 2, 3, 5, 0), (1, 'pier', 2, 6, 4, 1),\n    (2, 'arch', 5, 6, 3, 0), (2, 'bay', 2, 6, 2, 1),\n    (2, 'mill', 8, 5, 1, 0), (2, 'pier', 3, 5, 7, 1),\n    (3, 'arch', 5, 8, 2, 1), (3, 'bay', 3, 4, 2, 0),\n    (3, 'mill', 6, 4, 4, 0), (3, 'pier', 5, 3, 2, 0),\n    (4, 'arch', 6, 7, 6, 0), (4, 'bay', 1, 5, 2, 1),\n    (4, 'mill', 4, 3, 3, 0), (4, 'pier', 4, 8, 6, 1),\n    (5, 'arch', 1, 2, 4, 0), (5, 'bay', 5, 4, 2, 0),\n    (5, 'mill', 3, 6, 1, 1), (5, 'pier', 7, 8, 6, 0),\n    (6, 'arch', 4, 7, 4, 1), (6, 'bay', 7, 2, 2, 0),\n    (6, 'mill', 5, 8, 3, 0), (6, 'pier', 3, 5, 5, 1),\n)\nVALID = (\n    (7, 'arch', 6, 6, 3, 0), (7, 'bay', 3, 5, 4, 1),\n    (7, 'mill', 3, 5, 2, 1), (7, 'pier', 8, 7, 2, 0),\n    (8, 'arch', 3, 4, 3, 0), (8, 'bay', 6, 5, 1, 0),\n    (8, 'mill', 7, 4, 2, 0), (8, 'pier', 1, 4, 6, 1),\n    (9, 'arch', 4, 7, 1, 1), (9, 'bay', 2, 3, 3, 0),\n    (9, 'mill', 8, 6, 4, 0), (9, 'pier', 6, 9, 6, 1),\n)",
+                  "gradient": "# Optional CS20-style numerical check. No audit data used.\ndef check_update(fit_fn):\n    from math import exp, log1p\n    rows = [([1, 0.5], 1), ([1, 0], 0)]\n    def mean_loss(weights):\n        total = 0.0\n        for x, y in rows:\n            z = sum(a * b for a, b in zip(weights, x))\n            total += max(z, 0) - y * z + log1p(exp(-abs(z)))\n        return total / len(rows)\n\n    before = fit_fn(rows, 1)\n    after = fit_fn(rows, 2)\n    eps = 0.00001\n    gap = 0.0\n    for j in range(2):\n        plus, minus = list(before), list(before)\n        plus[j] += eps\n        minus[j] -= eps\n        numeric = (mean_loss(plus) - mean_loss(minus)) / (2 * eps)\n        implied = (before[j] - after[j]) / 0.8\n        gap = max(gap, abs(numeric - implied))\n        print('weight', j, 'numeric', numeric, 'from update', implied)\n    print('Largest gap', gap)"
+                },
+                "starter": "from math import exp\n\ndef probability(weights, x):\n    return 0.5\n\ndef fit(pairs, steps):\n    return [0.0] * len(pairs[0][0])\n\n# Optional. Uncomment for Run, then restore the comment.\n# check_update(fit)",
+                "solution": "from math import exp\n\ndef probability(weights, x):\n    z = sum(w * v for w, v in zip(weights, x))\n    if z >= 0:\n        return 1 / (1 + exp(-z))\n    return exp(z) / (1 + exp(z))\n\ndef fit(pairs, steps):\n    weights = [0.0] * len(pairs[0][0])\n    for _ in range(steps):\n        gradient = [0.0] * len(weights)\n        for x, y in pairs:\n            error = probability(weights, x) - y\n            for j, v in enumerate(x):\n                gradient[j] += error * v\n        for j in range(len(weights)):\n            weights[j] -= 0.8 * gradient[j] / len(pairs)\n    return weights",
+                "tests": "pairs = [([1, 0.5], 1), ([1, 0], 0)]\nprint(probability([1000], [1]), probability([1000], [-1]))\nprint(round(probability([1, -2, 4], [1, 0.5, 0.25]), 6))\nfor steps in (0, 1, 2, 20):\n    print([round(w, 6) for w in fit(pairs, steps)])\nprint([round(w, 6) for w in fit([([1],0)], 4)])\ndata = [([1, b/10, o/10, r/10], y) for _,_,b,o,r,y in TRAIN]\nprint([round(w, 6) for w in fit(data, 160)])\nprint(pairs == [([1, 0.5], 1), ([1, 0], 0)])",
+                "expected": "1.0 0.0\n0.731059\n[0.0, 0.0]\n[0.0, 0.1]\n[-0.004999, 0.197501]\n[-0.32662, 1.707346]\n[-1.200652]\n[-0.566864, -4.336786, 3.634189, 0.11178]\nTrue"
+              },
+              "primer": "Imagine that two examples contribute gradients 0.6 and −0.2 for one weight. Their sum is 0.4 and their mean is 0.2. At learning rate 0.5, the update subtracts 0.1. Use the original weights for both predictions. Changing them after the first example would give the second example a different model."
+            },
+            {
+              "id": "cs21-rank-queue",
+              "title": "Turn scores into a daily worklist",
+              "body": "A risk score and an inspection decision answer different questions. A hub's score can exceed the desk's cutoff and still lose a slot to two higher scores. Keep that distinction visible when debugging a missed event.\n\nAccept scores as triples `(day, hub, probability)`. A score equal to the cutoff qualifies. Compare the unrounded values. A display might show 0.60 for 0.5999999 even though the smaller score is below the cutoff. Rank by descending probability, then ascending hub name. Reversing an ordinary tuple sort would reverse the name tie-break as well. Sorting by `(-p, hub)` keeps the two directions distinct.\n\nTreat capacity as a ceiling. A morning with just one qualifying hub should use one slot even when more are available. Keep each day's ordering so a dispatcher can start at the first name.",
+              "example": "Day 31 at a cutoff of 0.60\npier  0.60    bay  0.60    mill  0.82    arch  0.59\n\nEligible in priority order    mill, bay, pier\nCapacity 2                    mill, bay\n\nPier met the cutoff but lost the tie.\nArch never qualified.",
+              "assets": [],
+              "sources": [
+                {
+                  "url": "https://scikit-learn.org/stable/modules/classification_threshold.html",
+                  "checked": "2026-12-15",
+                  "revision": "scikit-learn 1.10.0 · thresholds"
+                }
+              ],
+              "exercise": {
+                "id": "cs21-ex-rank-queue",
+                "kind": "py",
+                "task": "Implement `dispatch(scores, cut, capacity)` for unique day and hub pairs in any order. Return the list of (day, hub) pairs by ascending day, highest qualifying score first and name ascending on exact ties. Use the inclusive cutoff and at most the given nonnegative capacity each day. Do not change the input. Empty input returns an empty list.",
+                "hint": "Process candidates per day and sort a temporary list of negative scores paired with hub names.",
+                "feedback": "A deterministic tie rule lets staff reproduce a morning queue. Keeping the original score precision also prevents a display decision from quietly changing who gets reviewed.",
+                "xp": 35,
+                "files": {
+                  "history": "# Fictional mornings. Each row records\n# (day, hub, bikes_at_6, prior_departures, prior_returns, empty_by_9).\nHUBS = ('arch', 'bay', 'mill', 'pier')\nCUTS = (0.30, 0.45, 0.60, 0.75)\nTRAIN = (\n    (1, 'arch', 3, 7, 2, 1), (1, 'bay', 7, 4, 2, 0),\n    (1, 'mill', 2, 3, 5, 0), (1, 'pier', 2, 6, 4, 1),\n    (2, 'arch', 5, 6, 3, 0), (2, 'bay', 2, 6, 2, 1),\n    (2, 'mill', 8, 5, 1, 0), (2, 'pier', 3, 5, 7, 1),\n    (3, 'arch', 5, 8, 2, 1), (3, 'bay', 3, 4, 2, 0),\n    (3, 'mill', 6, 4, 4, 0), (3, 'pier', 5, 3, 2, 0),\n    (4, 'arch', 6, 7, 6, 0), (4, 'bay', 1, 5, 2, 1),\n    (4, 'mill', 4, 3, 3, 0), (4, 'pier', 4, 8, 6, 1),\n    (5, 'arch', 1, 2, 4, 0), (5, 'bay', 5, 4, 2, 0),\n    (5, 'mill', 3, 6, 1, 1), (5, 'pier', 7, 8, 6, 0),\n    (6, 'arch', 4, 7, 4, 1), (6, 'bay', 7, 2, 2, 0),\n    (6, 'mill', 5, 8, 3, 0), (6, 'pier', 3, 5, 5, 1),\n)\nVALID = (\n    (7, 'arch', 6, 6, 3, 0), (7, 'bay', 3, 5, 4, 1),\n    (7, 'mill', 3, 5, 2, 1), (7, 'pier', 8, 7, 2, 0),\n    (8, 'arch', 3, 4, 3, 0), (8, 'bay', 6, 5, 1, 0),\n    (8, 'mill', 7, 4, 2, 0), (8, 'pier', 1, 4, 6, 1),\n    (9, 'arch', 4, 7, 1, 1), (9, 'bay', 2, 3, 3, 0),\n    (9, 'mill', 8, 6, 4, 0), (9, 'pier', 6, 9, 6, 1),\n)"
+                },
+                "starter": "def dispatch(scores, cut, capacity):\n    return []",
+                "solution": "def dispatch(scores, cut, capacity):\n    days = {}\n    for day, hub, p in scores:\n        if p >= cut:\n            days.setdefault(day, []).append((-p, hub))\n    queue = []\n    for day in sorted(days):\n        for neg_p, hub in sorted(days[day])[:capacity]:\n            queue.append((day, hub))\n    return queue",
+                "tests": "rows = [(9, 'pier', .75), (8, 'mill', .60),\n        (9, 'bay', .75), (8, 'arch', .5999999),\n        (9, 'arch', .81), (8, 'bay', .92)]\noriginal = rows[:]\nfor k in (0, 1, 2, 5):\n    print(dispatch(rows, .60, k))\nprint(dispatch(rows, .95, 1))\nprint(dispatch([], .30, 3))\nprint(dispatch([(1,'mill',.44),(1,'pier',.440001)],.30,1))\nprint(rows == original)",
+                "expected": "[]\n[(8, 'bay'), (9, 'arch')]\n[(8, 'bay'), (8, 'mill'), (9, 'arch'), (9, 'bay')]\n[(8, 'bay'), (8, 'mill'), (9, 'arch'), (9, 'bay'), (9, 'pier')]\n[]\n[]\n[(1, 'pier')]\nTrue"
+              },
+              "primer": "Suppose two items both score 6, with names Elm and Oak. A third, Ash, scores 2. Sorting by the negative score first gives −6, −6, −2. Alphabetical comparison breaks the tie as Elm then Oak. Reversing a list already sorted by positive score and name would also reverse those two names."
+            }
+          ]
+        },
+        {
+          "id": "cs21-decisions",
+          "title": "Policy costs and reliability",
+          "lessons": [
+            {
+              "id": "cs21-choose-policy",
+              "title": "Select a policy using validation costs",
+              "body": "The dispatcher assigns four cost units to missing a hub that ran out, and one to spending a review on a hub that stayed stocked. These weights express a fictional operational preference. Correct reviews and correct omissions cost zero. If the desk changes its priorities, this selection may change too.\n\nJoin predictions and outcomes by `(day, hub)`. A row with y = 1 outside the queue is a miss. A row with y = 0 inside it is wasted effort. Evaluate a cutoff only after applying the capacity limit. Counting all above-cutoff risks as reviews would give the model staff it does not have.\n\nRun `dispatch` from the read-only selection helper for each value in `CUTS`. Compare validation costs at the actual daily capacity. On equal cost choose the largest cutoff, a fixed tie rule favoring stricter eligibility. You can minimize the pair `(cost, -cut)`. Keep the resulting cutoff fixed through the final evaluation. A lower cost on data used to select the policy can overstate performance on future mornings.",
+              "example": "One morning has capacity 1.\n\nHub    Score    Empty?\narch    0.68       0\nmill    0.55       1\n\nAt 0.45, arch wins the only slot.\nOne wasted review and one miss cost 5.\nAt 0.75 neither qualifies.\nOne miss costs 4, so this morning favors 0.75.",
+              "assets": [],
+              "sources": [
+                {
+                  "url": "https://scikit-learn.org/stable/modules/classification_threshold.html",
+                  "checked": "2026-12-15",
+                  "revision": "scikit-learn 1.10.0 · thresholds"
+                },
+                {
+                  "url": "https://scikit-learn.org/stable/common_pitfalls.html",
+                  "checked": "2026-12-15",
+                  "revision": "scikit-learn 1.10.0 · data leakage"
+                }
+              ],
+              "exercise": {
+                "id": "cs21-ex-choose-policy",
+                "kind": "py",
+                "task": "Implement `tally(rows, queue)` returning (misses, wasted reviews, total cost) and `choose(rows, scores, capacity)` returning (best cutoff, cost). Rows have six fields ending in the outcome. Scores are (day, hub, probability) triples for those same keys in any order. Queue entries are unique (day, hub) pairs. Use `CUTS`, `dispatch` and the stated higher-cutoff tie rule. An empty batch costs zero at every cutoff.",
+                "hint": "Convert the queue to a set for membership checks. Take the third value from tally for each candidate and retain its associated cutoff.",
+                "feedback": "Capacity changes which errors are possible. With no review slots, every cutoff produces identical misses, so the highest cutoff wins. This makes the result reproducible even when the desk cannot act. In the first two-hub check, raising the cutoff from 0.45 to 0.60 drops the positive hub at 0.45 and keeps the negative one. The cost rises from 1 to 5.",
+                "xp": 40,
+                "files": {
+                  "history": "# Fictional mornings. Each row records\n# (day, hub, bikes_at_6, prior_departures, prior_returns, empty_by_9).\nHUBS = ('arch', 'bay', 'mill', 'pier')\nCUTS = (0.30, 0.45, 0.60, 0.75)\nTRAIN = (\n    (1, 'arch', 3, 7, 2, 1), (1, 'bay', 7, 4, 2, 0),\n    (1, 'mill', 2, 3, 5, 0), (1, 'pier', 2, 6, 4, 1),\n    (2, 'arch', 5, 6, 3, 0), (2, 'bay', 2, 6, 2, 1),\n    (2, 'mill', 8, 5, 1, 0), (2, 'pier', 3, 5, 7, 1),\n    (3, 'arch', 5, 8, 2, 1), (3, 'bay', 3, 4, 2, 0),\n    (3, 'mill', 6, 4, 4, 0), (3, 'pier', 5, 3, 2, 0),\n    (4, 'arch', 6, 7, 6, 0), (4, 'bay', 1, 5, 2, 1),\n    (4, 'mill', 4, 3, 3, 0), (4, 'pier', 4, 8, 6, 1),\n    (5, 'arch', 1, 2, 4, 0), (5, 'bay', 5, 4, 2, 0),\n    (5, 'mill', 3, 6, 1, 1), (5, 'pier', 7, 8, 6, 0),\n    (6, 'arch', 4, 7, 4, 1), (6, 'bay', 7, 2, 2, 0),\n    (6, 'mill', 5, 8, 3, 0), (6, 'pier', 3, 5, 5, 1),\n)\nVALID = (\n    (7, 'arch', 6, 6, 3, 0), (7, 'bay', 3, 5, 4, 1),\n    (7, 'mill', 3, 5, 2, 1), (7, 'pier', 8, 7, 2, 0),\n    (8, 'arch', 3, 4, 3, 0), (8, 'bay', 6, 5, 1, 0),\n    (8, 'mill', 7, 4, 2, 0), (8, 'pier', 1, 4, 6, 1),\n    (9, 'arch', 4, 7, 1, 1), (9, 'bay', 2, 3, 3, 0),\n    (9, 'mill', 8, 6, 4, 0), (9, 'pier', 6, 9, 6, 1),\n)",
+                  "selection": "def dispatch(scores, cut, capacity):\n    days = {}\n    for day, hub, p in scores:\n        if p >= cut:\n            days.setdefault(day, []).append((-p, hub))\n    queue = []\n    for day in sorted(days):\n        for neg_p, hub in sorted(days[day])[:capacity]:\n            queue.append((day, hub))\n    return queue"
+                },
+                "starter": "def tally(rows, queue):\n    return 0, 0, 0\n\ndef choose(rows, scores, capacity):\n    return CUTS[0], 0",
+                "solution": "def tally(rows, queue):\n    selected = set(queue)\n    missed = wasted = 0\n    for day, hub, *counts, y in rows:\n        if (day, hub) in selected:\n            wasted += 1 - y\n        else:\n            missed += y\n    return (missed, wasted, 4 * missed + wasted)\n\ndef choose(rows, scores, capacity):\n    def cost(cut):\n        queue = dispatch(scores, cut, capacity)\n        return tally(rows, queue)[2]\n    cut = min(CUTS, key=lambda c: (cost(c), -c))\n    return cut, cost(cut)",
+                "tests": "print(tally([], []))\nprint(tally(VALID, [(7,'bay'), (8,'arch')]))\nprint(tally(VALID, []))\ndef check(ps, ys, capacity):\n    scores = [(1, h, p) for h, p in zip(HUBS, ps)]\n    rows = [(1, h, 1, 1, 1, y) for h, y in zip(HUBS, ys)]\n    print(choose(rows, scores[::-1], capacity))\ncheck([.45, .60], [1,0], 2)\ncheck([.92,.67,.55], [0,1,1], 1)\ncheck([.50,.65], [0,0], 2)\ncheck([.7,.6], [1,1], 0)\ncheck([.30,.29], [1,0], 2)\ncheck([.60,.59], [1,0], 2)\ncheck([.2,.1], [1,0], 1)\nprint(choose([], [], 2))",
+                "expected": "(0, 0, 0)\n(4, 1, 17)\n(5, 0, 20)\n(0.45, 1)\n(0.75, 9)\n(0.75, 0)\n(0.75, 8)\n(0.3, 0)\n(0.6, 0)\n(0.75, 4)\n(0.75, 0)"
+              },
+              "primer": "Python compares tuples from left to right. To prefer a larger cutoff after a cost tie, store its negative. Suppose two tied candidates form `(4, -0.30)` and `(4, -0.60)`. The first items tie at 4, and `-0.60` is smaller than `-0.30`, so the pair representing cutoff 0.60 wins."
+            },
+            {
+              "id": "cs21-audit-slices",
+              "title": "Locate misses and check the risk estimates",
+              "body": "The desk needs to know where the system misses a shortage. For each hub, report the number of observed mornings, the number that ran out and the number of those that received no review. Use every observation, including those below the cutoff. A hub with no shortages still contributes evidence.\n\nAlso compare mean predicted risk to the observed fraction of empty mornings. Their difference equals the average of `p - y` in that hub. A positive gap means the model predicted more shortages on average than occurred. A negative gap means the observed frequency was higher. A model can have an average gap near zero yet produce unreliable individual scores. Two opposing errors can cancel.\n\nThe test window is short. A single event changes an observed three-day rate by one third. Treat a large gap as a prompt for investigation. To check calibration more seriously, collect more mornings and compare outcome frequencies in score ranges. Do not re-fit using the audit labels.\n\nUse the day and hub pair to join each probability with its outcome before grouping by hub. Equal list lengths alone do not guarantee matching order.",
+              "example": "Three mornings at one hub\nRisk        0.80   0.60   0.10\nObserved       1      0      1\nSelected     yes    yes     no\n\nTwo empty mornings, one missed.\nMean predicted risk is 1.50 / 3 = 0.50.\nObserved fraction is 2 / 3.\nThe signed gap is about −0.167.",
+              "assets": [],
+              "sources": [
+                {
+                  "url": "https://scikit-learn.org/stable/modules/calibration.html",
+                  "checked": "2026-12-15",
+                  "revision": "scikit-learn 1.10.0 · calibration"
+                }
+              ],
+              "exercise": {
+                "id": "cs21-ex-audit-slices",
+                "kind": "py",
+                "task": "Implement `diagnose(rows, scores, queue)`. Use the same unique keys and formats as the policy lesson. Return a list of tuples (hub, mornings, empty mornings, missed empty mornings, signed mean gap), sorted by hub. Compute gaps over all mornings for that hub at full precision. Include hubs with zero empty mornings and return an empty list when no rows exist.",
+                "hint": "Index scores by (day, hub). For each row accumulate a count, the label, the unselected positive indicator and the signed residual. Divide only after grouping.",
+                "feedback": "Averages over reviewed rows alone would hide omitted shortages. The shuffled fixtures also show why joining by position can make one hub look reliable at another hub's expense.",
+                "xp": 40,
+                "files": {
+                  "history": "# Fictional mornings. Each row records\n# (day, hub, bikes_at_6, prior_departures, prior_returns, empty_by_9).\nHUBS = ('arch', 'bay', 'mill', 'pier')\nCUTS = (0.30, 0.45, 0.60, 0.75)\nTRAIN = (\n    (1, 'arch', 3, 7, 2, 1), (1, 'bay', 7, 4, 2, 0),\n    (1, 'mill', 2, 3, 5, 0), (1, 'pier', 2, 6, 4, 1),\n    (2, 'arch', 5, 6, 3, 0), (2, 'bay', 2, 6, 2, 1),\n    (2, 'mill', 8, 5, 1, 0), (2, 'pier', 3, 5, 7, 1),\n    (3, 'arch', 5, 8, 2, 1), (3, 'bay', 3, 4, 2, 0),\n    (3, 'mill', 6, 4, 4, 0), (3, 'pier', 5, 3, 2, 0),\n    (4, 'arch', 6, 7, 6, 0), (4, 'bay', 1, 5, 2, 1),\n    (4, 'mill', 4, 3, 3, 0), (4, 'pier', 4, 8, 6, 1),\n    (5, 'arch', 1, 2, 4, 0), (5, 'bay', 5, 4, 2, 0),\n    (5, 'mill', 3, 6, 1, 1), (5, 'pier', 7, 8, 6, 0),\n    (6, 'arch', 4, 7, 4, 1), (6, 'bay', 7, 2, 2, 0),\n    (6, 'mill', 5, 8, 3, 0), (6, 'pier', 3, 5, 5, 1),\n)\nVALID = (\n    (7, 'arch', 6, 6, 3, 0), (7, 'bay', 3, 5, 4, 1),\n    (7, 'mill', 3, 5, 2, 1), (7, 'pier', 8, 7, 2, 0),\n    (8, 'arch', 3, 4, 3, 0), (8, 'bay', 6, 5, 1, 0),\n    (8, 'mill', 7, 4, 2, 0), (8, 'pier', 1, 4, 6, 1),\n    (9, 'arch', 4, 7, 1, 1), (9, 'bay', 2, 3, 3, 0),\n    (9, 'mill', 8, 6, 4, 0), (9, 'pier', 6, 9, 6, 1),\n)"
+                },
+                "starter": "def diagnose(rows, scores, queue):\n    return []",
+                "solution": "def diagnose(rows, scores, queue):\n    selected = set(queue)\n    p_by_key = {(day, hub): p for day, hub, p in scores}\n    groups = {}\n    for day, hub, *counts, y in rows:\n        p = p_by_key[(day, hub)]\n        g = groups.setdefault(hub, [0, 0, 0, 0.0])\n        g[0] += 1\n        g[1] += y\n        if y and (day, hub) not in selected:\n            g[2] += 1\n        g[3] += p - y\n    return [(h, n, positives, missed, residual / n)\n            for h, (n, positives, missed, residual) in sorted(groups.items())]",
+                "tests": "def show(rows, scores, queue):\n    for h, n, pos, miss, gap in diagnose(rows, scores, queue):\n        print(h, n, pos, miss, round(gap, 6))\nprint(diagnose([], [], []))\nrows = [(1,'pier',2,3,3,1), (2,'bay',8,4,1,0),\n        (1,'bay',4,2,2,0), (2,'pier',3,2,3,0),\n        (1,'arch',1,3,4,1)]\nscores = [(1,'arch',.61), (1,'bay',.7), (2,'bay',.1),\n          (2,'pier',.4), (1,'pier',.3)]\nshow(rows, scores, [(1,'arch'), (1,'bay')])\nprint('All held for manual review')\nshow(rows[::-1], scores, [])",
+                "expected": "[]\narch 1 1 0 -0.39\nbay 2 0 0 0.4\npier 2 1 1 -0.15\nAll held for manual review\narch 1 1 1 -0.39\nbay 2 0 0 0.4\npier 2 1 1 -0.15"
+              },
+              "primer": "First decide membership in the review queue by exact `(day, hub)` key. A missed empty morning has outcome 1 and its key absent from the queue. After labeling those misses compute the signed gap across all mornings. For risks 0.4 and 0.8 with outcomes 0 and 1, mean `p − y` is ((0.4 − 0) + (0.8 − 1)) / 2 = 0.1."
+            }
+          ]
+        },
+        {
+          "id": "cs21-independent",
+          "title": "Independent design and implementation",
+          "lessons": [
+            {
+              "id": "cs21-experiment-plan",
+              "title": "Propose your own dispatch feature",
+              "body": "Your independent assignment starts here. A feature is one additional number computed for each observation. A linear combination of the three existing counts can already be represented by their weights. Try a nonlinear signal with a clear operational explanation, such as a threshold or an interaction. Make your own choice. The later application accepts it as a function `extra(bikes, outs, ins)`.\n\nUse only these three counts, each an integer from 0 to 10. Return a finite plain integer or float in [0, 1], including at zero. If you choose an indicator, convert its Boolean to `int`. The feature must vary across the training rows. For a fixed input it must always give the same answer. Its code cannot inspect the label, hub, day or any other records.\n\nWrite a plan before opening the audit data or the model report. A plan recorded before the results helps distinguish a prediction from a story invented afterward. Compare the balance rule, the original model and the extended model. Changing one feature while holding the fitting procedure fixed is an ablation comparison. Each model gets its own cutoff selected by the same validation rule.\n\nYour proposal is assessed by you. Keep the submitted plan and use it in the final defense. If you have already seen the audit results, say so and present your claim as exploratory. Choose a criterion that could lead to rejection.",
+              "example": "One possible signal is overlap between heavy traffic\nin both directions. Scale outs × ins by 100.\n\nWith 8 departures and 5 returns it gives 0.40.\nWith 8 departures and no returns it gives 0.\nThe largest value is 10 × 10 / 100 = 1.\n\nThis could flag churn, but says nothing about timing.\nChoose a different mechanism or defend a new variation.",
+              "assets": [],
+              "sources": [
+                {
+                  "url": "https://scikit-learn.org/stable/common_pitfalls.html",
+                  "checked": "2026-12-15",
+                  "revision": "scikit-learn 1.10.0 · data leakage"
+                },
+                {
+                  "url": "https://scikit-learn.org/stable/modules/classification_threshold.html",
+                  "checked": "2026-12-15",
+                  "revision": "scikit-learn 1.10.0 · thresholds"
+                }
+              ],
+              "exercise": {
+                "id": "cs21-ex-experiment-plan",
+                "kind": "portfolio",
+                "task": "Write a plan of at least 160 words in four or more paragraphs. State the staff decision and information boundary. Design an original feature with a formula, rationale, bounds and two worked inputs. Freeze the three-way comparison, split, costs, capacity and acceptance rule before seeing audit outcomes. Describe one way your idea could fail and how staff will handle missing counts. Mark each rubric item only when the text contains its evidence.",
+                "hint": "A clear rejection rule names a measured quantity, the direction it must move and what you will do on a tie. Include a zero-count example.",
+                "feedback": "The reference proposal shows one defensible mechanism. An original hypothesis can disagree with it. The saved plan tells a later reader what you expected before the labels were visible.",
+                "xp": 45,
+                "options": [
+                  "I name the user, decision, time boundary and excluded future information.",
+                  "I give my feature formula, bounds and two calculated examples.",
+                  "I freeze the split, comparators, daily capacity, costs and decision rule.",
+                  "I describe a failure mode and a manual response to missing counts."
+                ],
+                "solution": "At six the desk can inspect two hubs, then decide whether any movement is justified. I want to flag a burst of departures early enough to arrive before most returns. Only opening stock and the prior comparable morning's two traffic counts are available. I will exclude the current morning's trip record and outcome.\n\nMy feature is max(0, outs − bikes) divided by 10. It measures exposure if departures arrive before returns. A hub with 3 bikes, 7 departures and 6 returns scores 0.4 even though the projected closing balance is positive. With 5 bikes and zero departures it scores zero. Counts from zero through ten keep the clipped difference within the same bounds, so division places the result in the unit interval.\n\nI will compare the balance rule with the base and extended logistic models. Both train for 160 batch steps on days 1–6. Each selects a cutoff on days 7–9 under the two-slot constraint. Days 10–12 decide the comparison. A missed empty morning costs four units and an unnecessary review costs one. I will retain the extension only if it strictly reduces cost against both rivals without increasing misses against either. A tie favors the simpler system.\n\nThe hypothesis fails if most returns arrive before the rush. I will inspect the missed rows for that possibility while acknowledging that these records omit timing. A missing count triggers manual checking before any recommendation. No score directly dispatches a truck.",
+                "min_words": 160
+              },
+              "primer": "An interaction means that the effect of one input depends on another. Suppose a light turns on only in rain after dark. Rain changes the output from 0 to 1 at night, yet during daylight it has no effect. A fixed weight for rain alone cannot represent both changes in the same weighted sum."
+            },
+            {
+              "id": "cs21-assemble",
+              "title": "Build the application from a blank editor",
+              "body": "The desk wants one call that accepts training history, a separate validation window, unlabeled requests and a staffing budget. Start with a blank file. You have the historical rows, `HUBS` and `CUTS` in the history tab. No implementation is supplied. You may revisit your drafts, but design the boundaries yourself. Use only local Python. The tests supply the arguments. Do not read from the console.\n\nA historical record is `(day, hub, bikes, outs, ins, y)`. Requests omit y. Assume well-formed, unique keys within each batch and nonempty training and validation batches. The three counts are integers in 0–10. Use the arguments even when the read-only history contains a larger sample.\n\nUse inputs `[1, bikes/10, outs/10, ins/10]`. If the optional feature is present, call it with the three unscaled counts and append its result. Build vectors identically for every split. The feature is a function supplied by the caller. A test may pass a different feature on the next call. Never append the label.\n\nStart from zero weights. Run 160 full-batch logistic steps at rate 0.8. Each weight loses 0.8 times the batch mean of `(p - y) * x[j]`, using sigmoid probabilities from the same starting weights for that step. Predict validation scores. For each candidate in `CUTS`, take probabilities at least that large, ranked highest first then by ascending name, up to capacity per day. Minimize four times misses plus wasted reviews. Break cost ties toward the larger cutoff. Score requests using the same fitted weights and the chosen cutoff.\n\nThis is a reproducibility test. The next stage evaluates a separate copy of the fixed method with your own feature. Keep this draft as a stand-alone application you can inspect and change.",
+              "example": "Interface example using hypothetical fitted scores\n\nDaily capacity 1\nValidation costs for 0.30, 0.45, 0.60, 0.75\n                   6     2     2     4\nChoose 0.60 on the tie.\n\nDay 18    bay 0.70, mill 0.80\nDay 19    arch 0.57\nResult    (0.60, 2, [(18, 'mill')])\n\nThe second result is the validation cost.\nThe desk has no outcome labels for days 18 or 19.",
+              "assets": [
+                "cs21-pipeline"
+              ],
+              "sources": [
+                {
+                  "url": "https://developers.google.com/machine-learning/crash-course/logistic-regression/sigmoid-function",
+                  "checked": "2026-12-15",
+                  "revision": "Google ML Crash Course · 2026-11-06"
+                },
+                {
+                  "url": "https://developers.google.com/machine-learning/crash-course/logistic-regression/loss-regularization",
+                  "checked": "2026-12-15",
+                  "revision": "Google ML Crash Course · 2026-05-12"
+                },
+                {
+                  "url": "https://scikit-learn.org/stable/common_pitfalls.html",
+                  "checked": "2026-12-15",
+                  "revision": "scikit-learn 1.10.0 · data leakage"
+                },
+                {
+                  "url": "https://scikit-learn.org/stable/modules/classification_threshold.html",
+                  "checked": "2026-12-15",
+                  "revision": "scikit-learn 1.10.0 · thresholds"
+                }
+              ],
+              "exercise": {
+                "id": "cs21-ex-assemble",
+                "kind": "py",
+                "task": "Implement `advise(train, valid, requests, capacity, feature=None)` end to end. Return a tuple (chosen cutoff, validation cost, queue). Queue is a list of (day, hub) pairs ordered by day then review priority. Keep full precision, leave inputs unchanged and use the supplied nonnegative capacity in both phases. Empty requests still require a fitted policy. Do not print inside the application.",
+                "hint": "Choose small internal interfaces for feature extraction, training, prediction, queue selection and evaluation. Test the smallest batch before the full history. Python's `math.exp` is available.",
+                "feedback": "The tests vary capacity, feature, training history and even the presence of requests. A model that silently fits the global training set or chooses the cutoff on requests breaks the application's input contract. The last two comparisons are sensitive to the step count. An extra or missing update can change the validation cutoff.",
+                "xp": 85,
+                "files": {
+                  "history": "# Fictional mornings. Each row records\n# (day, hub, bikes_at_6, prior_departures, prior_returns, empty_by_9).\nHUBS = ('arch', 'bay', 'mill', 'pier')\nCUTS = (0.30, 0.45, 0.60, 0.75)\nTRAIN = (\n    (1, 'arch', 3, 7, 2, 1), (1, 'bay', 7, 4, 2, 0),\n    (1, 'mill', 2, 3, 5, 0), (1, 'pier', 2, 6, 4, 1),\n    (2, 'arch', 5, 6, 3, 0), (2, 'bay', 2, 6, 2, 1),\n    (2, 'mill', 8, 5, 1, 0), (2, 'pier', 3, 5, 7, 1),\n    (3, 'arch', 5, 8, 2, 1), (3, 'bay', 3, 4, 2, 0),\n    (3, 'mill', 6, 4, 4, 0), (3, 'pier', 5, 3, 2, 0),\n    (4, 'arch', 6, 7, 6, 0), (4, 'bay', 1, 5, 2, 1),\n    (4, 'mill', 4, 3, 3, 0), (4, 'pier', 4, 8, 6, 1),\n    (5, 'arch', 1, 2, 4, 0), (5, 'bay', 5, 4, 2, 0),\n    (5, 'mill', 3, 6, 1, 1), (5, 'pier', 7, 8, 6, 0),\n    (6, 'arch', 4, 7, 4, 1), (6, 'bay', 7, 2, 2, 0),\n    (6, 'mill', 5, 8, 3, 0), (6, 'pier', 3, 5, 5, 1),\n)\nVALID = (\n    (7, 'arch', 6, 6, 3, 0), (7, 'bay', 3, 5, 4, 1),\n    (7, 'mill', 3, 5, 2, 1), (7, 'pier', 8, 7, 2, 0),\n    (8, 'arch', 3, 4, 3, 0), (8, 'bay', 6, 5, 1, 0),\n    (8, 'mill', 7, 4, 2, 0), (8, 'pier', 1, 4, 6, 1),\n    (9, 'arch', 4, 7, 1, 1), (9, 'bay', 2, 3, 3, 0),\n    (9, 'mill', 8, 6, 4, 0), (9, 'pier', 6, 9, 6, 1),\n)"
+                },
+                "starter": "# Write your complete implementation here.\n# Only the history data and constants are supplied.",
+                "solution": "from math import exp\n\ndef probability(weights, x):\n    z = sum(w * v for w, v in zip(weights, x))\n    if z >= 0:\n        return 1 / (1 + exp(-z))\n    return exp(z) / (1 + exp(z))\n\ndef fit(pairs, steps):\n    weights = [0.0] * len(pairs[0][0])\n    for _ in range(steps):\n        gradient = [0.0] * len(weights)\n        for x, y in pairs:\n            error = probability(weights, x) - y\n            for j, v in enumerate(x):\n                gradient[j] += error * v\n        for j in range(len(weights)):\n            weights[j] -= 0.8 * gradient[j] / len(pairs)\n    return weights\n\ndef dispatch(scores, cut, capacity):\n    days = {}\n    for day, hub, p in scores:\n        if p >= cut:\n            days.setdefault(day, []).append((-p, hub))\n    queue = []\n    for day in sorted(days):\n        for neg_p, hub in sorted(days[day])[:capacity]:\n            queue.append((day, hub))\n    return queue\n\ndef tally(rows, queue):\n    selected = set(queue)\n    missed = wasted = 0\n    for day, hub, *counts, y in rows:\n        if (day, hub) in selected:\n            wasted += 1 - y\n        else:\n            missed += y\n    return (missed, wasted, 4 * missed + wasted)\n\ndef choose(rows, scores, capacity):\n    def cost(cut):\n        queue = dispatch(scores, cut, capacity)\n        return tally(rows, queue)[2]\n    cut = min(CUTS, key=lambda c: (cost(c), -c))\n    return cut, cost(cut)\n\ndef diagnose(rows, scores, queue):\n    selected = set(queue)\n    p_by_key = {(day, hub): p for day, hub, p in scores}\n    groups = {}\n    for day, hub, *counts, y in rows:\n        p = p_by_key[(day, hub)]\n        g = groups.setdefault(hub, [0, 0, 0, 0.0])\n        g[0] += 1\n        g[1] += y\n        if y and (day, hub) not in selected:\n            g[2] += 1\n        g[3] += p - y\n    return [(h, n, positives, missed, residual / n)\n            for h, (n, positives, missed, residual) in sorted(groups.items())]\n\ndef inputs(rows):\n    return [row[:5] for row in rows]\n\ndef vector(row, feature):\n    day, hub, bikes, outs, ins = row\n    x = [1.0, bikes / 10, outs / 10, ins / 10]\n    if feature is not None:\n        x.append(feature(bikes, outs, ins))\n    return x\n\ndef model(train, valid, capacity, feature):\n    pairs = [(vector(row[:5], feature), row[5]) for row in train]\n    weights = fit(pairs, 160)\n    def predict(requests):\n        return [(r[0], r[1], probability(weights, vector(r, feature)))\n                for r in requests]\n    cut, cost = choose(valid, predict(inputs(valid)), capacity)\n    return cut, cost, predict\n\ndef advise(train, valid, requests, capacity, feature=None):\n    cut, cost, predict = model(train, valid, capacity, feature)\n    return cut, cost, dispatch(predict(requests), cut, capacity)",
+                "tests": "if 'advise' not in globals():\n    print('Define advise to run the application checks.')\nelse:\n    def square(b, o, r):\n        return (o/10)**2\n    def crowded(b, o, r):\n        return float(b < 5 and o > r)\n    requests = [(24,'arch',5,3,5), (23,'pier',2,3,2),\n                (23,'bay',2,3,2), (24,'mill',2,7,3)]\n    original = requests[:]\n    for k in (0, 1, 2):\n        print(advise(TRAIN, VALID, requests, k))\n    print(advise(TRAIN, VALID, [], 2, square))\n    print(advise(TRAIN, VALID, requests, 2, crowded))\n    print(advise(TRAIN, VALID, requests, 2, square))\n    print(requests == original)\n    tiny = [(1,'bay',0,7,2,1),(1,'mill',9,2,1,0)]\n    print(advise(tiny, [(2,'mill',2,4,2,1)], requests, 2))\n    print(advise(tiny, [(2,'mill',2,4,2,0)], requests, 2))\n    # These cases are close to different cutoffs after 160 updates.\n    for second, probe in [((2,3,1), (2,4,7)), ((1,2,1), (6,3,10))]:\n        sample = [(1,'arch',1,1,1,0),(1,'bay',*second,1)]\n        held = [(2,'mill',*probe,1)]\n        print(advise(sample, held, [(3,'mill',*probe)], 1))",
+                "expected": "(0.75, 20, [])\n(0.45, 8, [(24, 'mill')])\n(0.45, 0, [(24, 'mill')])\n(0.45, 0, [])\n(0.3, 1, [(23, 'bay'), (23, 'pier'), (24, 'mill')])\n(0.45, 0, [(24, 'mill')])\nTrue\n(0.75, 0, [(24, 'mill')])\n(0.75, 1, [(24, 'mill')])\n(0.75, 0, [(3, 'mill')])\n(0.45, 0, [(3, 'mill')])"
+              },
+              "primer": "A function can be passed to another function as an argument. Suppose `bonus` refers to a function that doubles its input. Then `bonus(3)` gives 6. If the caller supplied `None`, there is no function to call. A function that returns zero still supplies a real feature value to keep."
+            }
+          ]
+        },
+        {
+          "id": "cs21-field",
+          "title": "Audit and written defense",
+          "lessons": [
+            {
+              "id": "cs21-field-trial",
+              "title": "Implement and audit your extension",
+              "body": "Use the feature from your written plan. This is the first exercise with audit labels. Commit to the formula before opening `audit.py`. The records cover three more fictional mornings under the original routine. They are visible for reproducibility. Treat the first evaluation as the test of your plan. Further changes after viewing results are exploratory.\n\nThe read-only `system.py` runs the fixed comparison so that every feature faces the same baseline. `advise(TRAIN, VALID, complete, capacity, feature)` returns cutoff, validation cost and queue. A request is a tuple `(day, hub, bikes, outs, ins)`. A missing count arrives as `None`. Zero is a real count. A separate desk handles missing records manually, outside the review capacity. Pass only complete records to the model. The desk may supply new hub names. Its requests have unique day and hub keys.\n\nIn `main.py` write your feature and a service function that protects it from missing data. Add two checks of your own using `assert`. One should exercise your feature and one should exercise the manual path. Keep these checks with the implementation. The tests can check general properties, but only your review can establish the originality and relevance of your feature.\n\nFor your evidence run, temporarily remove the leading `#` before `evidence(extra)` in the starter. Press Run. The added report deliberately produces more text than the expected checks. Read Actual and save the balance, base and extended results. The four values after each hub are mornings, positives, misses and signed mean gap. For each error the report shows day, hub, rounded risk, eligibility and actual label. Use the eligibility flag computed at full precision. A displayed 0.45 could mask a value just below 0.45. An eligible hub missing from the queue lost a slot.\n\nCopy the five numbers on the extended outcome line into `CLAIM` as a tuple. Comment out the evidence call again before submitting. The checks compare your claim to the current run. Record a literal tuple rather than computing it again. A feature that performs poorly can still pass the checks. Changing a design to hide a loss would undermine the comparison.",
+              "example": "Illustrative evidence only\nExtended cut, validation cost, misses, waste, cost\n(0.6, 3, 1, 2, 6)\n\nRecord the whole tuple, including the first two values.\nThe final 6 equals 4 × 1 + 2.\n\nRequests (15, 'a', 0, 2, 3) and (15, 'b', 1, None, 0)\nOnly a can be scored. The manual list is [(15, 'b')].\nWith capacity zero the manual list stays the same.",
+              "assets": [
+                "cs21-pipeline"
+              ],
+              "sources": [
+                {
+                  "url": "https://scikit-learn.org/stable/common_pitfalls.html",
+                  "checked": "2026-12-15",
+                  "revision": "scikit-learn 1.10.0 · data leakage"
+                },
+                {
+                  "url": "https://scikit-learn.org/stable/modules/calibration.html",
+                  "checked": "2026-12-15",
+                  "revision": "scikit-learn 1.10.0 · calibration"
+                }
+              ],
+              "exercise": {
+                "id": "cs21-ex-field-trial",
+                "kind": "py",
+                "task": "Implement `extra(bikes, outs, ins)` as your original deterministic, bounded training feature. Return an int or float from 0 to 1 for all count triples in 0–10, varying on TRAIN. Write `service(requests, capacity, feature)` returning (model queue, sorted manual pairs) using the feature argument and the fixed helper. Preserve inputs. Route missing counts to manual review. Include two personal assertions, record the five-number `CLAIM` from the evidence run and submit without extra prints.",
+                "hint": "Use `None in row[2:]` to detect missing counts. Pass every other row, including zeros, through the supplied application. Keep `CLAIM` as literal observed numbers so you can detect a later change.",
+                "feedback": "An unsuccessful hypothesis can earn full credit. The checker tests the input domain, repeated calls, training variation, the declared outcome and routing with two different features. Explain your own boundary tests and the result in the defense. Self-review the two original assertions and the literal claim. Matching output cannot verify how they were written.",
+                "xp": 75,
+                "files": {
+                  "history": "# Fictional mornings. Each row records\n# (day, hub, bikes_at_6, prior_departures, prior_returns, empty_by_9).\nHUBS = ('arch', 'bay', 'mill', 'pier')\nCUTS = (0.30, 0.45, 0.60, 0.75)\nTRAIN = (\n    (1, 'arch', 3, 7, 2, 1), (1, 'bay', 7, 4, 2, 0),\n    (1, 'mill', 2, 3, 5, 0), (1, 'pier', 2, 6, 4, 1),\n    (2, 'arch', 5, 6, 3, 0), (2, 'bay', 2, 6, 2, 1),\n    (2, 'mill', 8, 5, 1, 0), (2, 'pier', 3, 5, 7, 1),\n    (3, 'arch', 5, 8, 2, 1), (3, 'bay', 3, 4, 2, 0),\n    (3, 'mill', 6, 4, 4, 0), (3, 'pier', 5, 3, 2, 0),\n    (4, 'arch', 6, 7, 6, 0), (4, 'bay', 1, 5, 2, 1),\n    (4, 'mill', 4, 3, 3, 0), (4, 'pier', 4, 8, 6, 1),\n    (5, 'arch', 1, 2, 4, 0), (5, 'bay', 5, 4, 2, 0),\n    (5, 'mill', 3, 6, 1, 1), (5, 'pier', 7, 8, 6, 0),\n    (6, 'arch', 4, 7, 4, 1), (6, 'bay', 7, 2, 2, 0),\n    (6, 'mill', 5, 8, 3, 0), (6, 'pier', 3, 5, 5, 1),\n)\nVALID = (\n    (7, 'arch', 6, 6, 3, 0), (7, 'bay', 3, 5, 4, 1),\n    (7, 'mill', 3, 5, 2, 1), (7, 'pier', 8, 7, 2, 0),\n    (8, 'arch', 3, 4, 3, 0), (8, 'bay', 6, 5, 1, 0),\n    (8, 'mill', 7, 4, 2, 0), (8, 'pier', 1, 4, 6, 1),\n    (9, 'arch', 4, 7, 1, 1), (9, 'bay', 2, 3, 3, 0),\n    (9, 'mill', 8, 6, 4, 0), (9, 'pier', 6, 9, 6, 1),\n)",
+                  "audit": "# Subsequent audit mornings under the same routine.\nTEST = (\n    (10, 'arch', 5, 6, 2, 0), (10, 'bay', 2, 4, 3, 1),\n    (10, 'mill', 5, 8, 1, 1), (10, 'pier', 3, 7, 6, 1),\n    (11, 'arch', 1, 3, 3, 0), (11, 'bay', 5, 4, 2, 0),\n    (11, 'mill', 7, 7, 1, 0), (11, 'pier', 3, 4, 5, 1),\n    (12, 'arch', 5, 8, 4, 1), (12, 'bay', 3, 7, 2, 0),\n    (12, 'mill', 2, 5, 3, 1), (12, 'pier', 6, 7, 9, 0),\n)",
+                  "system": "def baseline(requests, capacity):\n    days = {}\n    for day, hub, bikes, outs, ins in requests:\n        balance = bikes + ins - outs\n        if balance <= 0:\n            days.setdefault(day, []).append((balance, hub))\n    queue = []\n    for day in sorted(days):\n        for balance, hub in sorted(days[day])[:capacity]:\n            queue.append((day, hub))\n    return queue\n\nfrom math import exp\n\ndef probability(weights, x):\n    z = sum(w * v for w, v in zip(weights, x))\n    if z >= 0:\n        return 1 / (1 + exp(-z))\n    return exp(z) / (1 + exp(z))\n\ndef fit(pairs, steps):\n    weights = [0.0] * len(pairs[0][0])\n    for _ in range(steps):\n        gradient = [0.0] * len(weights)\n        for x, y in pairs:\n            error = probability(weights, x) - y\n            for j, v in enumerate(x):\n                gradient[j] += error * v\n        for j in range(len(weights)):\n            weights[j] -= 0.8 * gradient[j] / len(pairs)\n    return weights\n\ndef dispatch(scores, cut, capacity):\n    days = {}\n    for day, hub, p in scores:\n        if p >= cut:\n            days.setdefault(day, []).append((-p, hub))\n    queue = []\n    for day in sorted(days):\n        for neg_p, hub in sorted(days[day])[:capacity]:\n            queue.append((day, hub))\n    return queue\n\ndef tally(rows, queue):\n    selected = set(queue)\n    missed = wasted = 0\n    for day, hub, *counts, y in rows:\n        if (day, hub) in selected:\n            wasted += 1 - y\n        else:\n            missed += y\n    return (missed, wasted, 4 * missed + wasted)\n\ndef choose(rows, scores, capacity):\n    def cost(cut):\n        queue = dispatch(scores, cut, capacity)\n        return tally(rows, queue)[2]\n    cut = min(CUTS, key=lambda c: (cost(c), -c))\n    return cut, cost(cut)\n\ndef diagnose(rows, scores, queue):\n    selected = set(queue)\n    p_by_key = {(day, hub): p for day, hub, p in scores}\n    groups = {}\n    for day, hub, *counts, y in rows:\n        p = p_by_key[(day, hub)]\n        g = groups.setdefault(hub, [0, 0, 0, 0.0])\n        g[0] += 1\n        g[1] += y\n        if y and (day, hub) not in selected:\n            g[2] += 1\n        g[3] += p - y\n    return [(h, n, positives, missed, residual / n)\n            for h, (n, positives, missed, residual) in sorted(groups.items())]\n\ndef inputs(rows):\n    return [row[:5] for row in rows]\n\ndef vector(row, feature):\n    day, hub, bikes, outs, ins = row\n    x = [1.0, bikes / 10, outs / 10, ins / 10]\n    if feature is not None:\n        x.append(feature(bikes, outs, ins))\n    return x\n\ndef model(train, valid, capacity, feature):\n    pairs = [(vector(row[:5], feature), row[5]) for row in train]\n    weights = fit(pairs, 160)\n    def predict(requests):\n        return [(r[0], r[1], probability(weights, vector(r, feature)))\n                for r in requests]\n    cut, cost = choose(valid, predict(inputs(valid)), capacity)\n    return cut, cost, predict\n\ndef advise(train, valid, requests, capacity, feature=None):\n    cut, cost, predict = model(train, valid, capacity, feature)\n    return cut, cost, dispatch(predict(requests), cut, capacity)\n\ndef trial(feature):\n    cut, cost, predict = model(TRAIN, VALID, 2, feature)\n    scores = predict(inputs(TEST))\n    queue = dispatch(scores, cut, 2)\n    outcome = (cut, cost, *tally(TEST, queue))\n    return outcome, queue, scores\n\ndef evidence(feature):\n    rule = baseline(inputs(TEST), 2)\n    print('Balance rule', tally(TEST, rule), rule)\n    for name, f in [('Base', None), ('Extended', feature)]:\n        outcome, queue, scores = trial(f)\n        print(name, 'cut, validation cost, misses, waste, cost')\n        print(outcome)\n        print('Queue', queue)\n        for h, n, positives, misses, gap in diagnose(TEST, scores, queue):\n            print(h, n, positives, misses, 'gap', round(gap, 3))\n        for day, hub, p in scores:\n            y = next(r[-1] for r in TEST if r[:2] == (day, hub))\n            if bool(y) != ((day, hub) in queue):\n                print(day, hub, 'risk', round(p, 3), 'eligible', p >= outcome[0], 'actual', y)\n"
+                },
+                "starter": "def extra(bikes, outs, ins):\n    return 0.0\n\ndef service(requests, capacity, feature):\n    return [], []\n\n# Add and keep two assertions here.\n# Uncomment this one line for the evidence run.\n# evidence(extra)\nCLAIM = None",
+                "solution": "def extra(bikes, outs, ins):\n    return max(0, outs - bikes) / 10\n\ndef service(requests, capacity, feature):\n    valid = []\n    manual = []\n    for row in requests:\n        if None in row[2:]:\n            manual.append(row[:2])\n        else:\n            valid.append(row)\n    _, _, queue = advise(TRAIN, VALID, valid, capacity, feature)\n    return queue, sorted(manual)\n\nCLAIM = (0.45, 0, 3, 2, 14)\n\nassert extra(3, 7, 6) == 0.4\nassert service([(15, 'pier', 1, None, 3)], 0, extra) == ([], [(15, 'pier')])",
+                "tests": "xs = [(b, o, r) for b in range(11)\n      for o in range(11) for r in range(11)]\nvalues = [extra(*x) for x in xs]\nprint('bounded', all(type(v) in (int,float) and 0 <= v <= 1 for v in values))\nprint('repeatable', values == [extra(*x) for x in xs[::-1]][::-1])\nprint('varies on training', len({extra(*r[2:5]) for r in TRAIN}) > 1)\nprint('claim', CLAIM == trial(extra)[0])\nfor k in (0, 1, 2):\n    good = inputs(VALID)\n    gaps = [(8,'north',1,None,3), (7,'south',None,1,3),\n            (9,'west',2,3,None)]\n    def flag(b,o,r):\n        if None in (b,o,r):\n            raise ValueError('missing count reached the model')\n        return float(b < 5 and o > r)\n    for f in (extra, flag):\n        target = advise(TRAIN, VALID, good, k, f)[2]\n        print('service', service(gaps + good, k, f) ==\n              (target, [(7,'south'), (8,'north'), (9,'west')]))\nzeros = [(13,'arch',0,2,0), (13,'mill',2,0,0)]\nprint('zeros', service(zeros, 2, extra) == (advise(TRAIN, VALID, zeros, 2, extra)[2], []))\nprint(service([], 2, extra))\nprint(service([(12,'bay',0,None,0)], 2, extra))\nbatch = [(27,'north',0,0,0), (26,'pier',None,2,5), (26,'bay',1,5,3)]\nsaved_batch = batch[:]\nservice(batch, 1, extra)\nprint('requests preserved', batch == saved_batch)",
+                "expected": "bounded True\nrepeatable True\nvaries on training True\nclaim True\nservice True\nservice True\nservice True\nservice True\nservice True\nservice True\nzeros True\n([], [])\n([], [(12, 'bay')])\nrequests preserved True"
+              },
+              "primer": "`None` marks a missing count, while zero is a real count. Python treats both as false in a truth test, so use `value is None` to detect missing data. For `(9, 'north', 0, 2, 3)`, zero bikes is complete. Replacing that zero with `None` makes the row manual."
+            },
+            {
+              "id": "cs21-defense",
+              "title": "Defend a launch decision",
+              "body": "Prepare a decision memo to the dispatcher. Your evidence comes from the prior trial. If needed, return to the saved draft and run `evidence(extra)` again without changing the design. A new result after tuning against the audit outcomes must be labeled exploratory. State whether the recorded acceptance rule held.\n\nReport the balance rule, base model and extension under two slots per day. Give validation cost and cutoff for each fitted model. Audit cost combines missed shortages and wasted reviews. Check the arithmetic. A single cost number alone hides which type of failure a change introduced.\n\nTrace a specific miss. Consult the full-precision eligibility flag beside the rounded risk. A positive row below cutoff is a scoring problem under this policy. A positive at or above cutoff that lost a slot is a capacity or ranking problem. The remedies are different. Use one hub's counts and signed gap as a diagnostic. Three mornings per hub are thin evidence, even if the cost difference looks large. Any comparison concerns this synthetic replay. It cannot tell us how a changed dispatch decision would affect actual bike availability.\n\nRecommend a bounded next step. For a shadow trial, staff can see predictions alongside the existing routine without letting those scores determine actions. Name a signal that would stop the trial and the person who acts on it. Explain how to recover if inputs disappear. Include the results of the two original checks from your code. Mark each rubric item only after verifying the corresponding evidence in your own report.",
+              "example": "Suppose a watched hub scored 0.71 with cutoff 0.60.\nTwo other hubs scored 0.92 and 0.80 that day.\nWith two slots the watched hub loses.\nLowering the cutoff to 0.50 leaves its rank unchanged.\n\nA defensible follow-up could test a third inspection slot\non fresh mornings and record the extra staffing cost.",
+              "assets": [],
+              "sources": [
+                {
+                  "url": "https://scikit-learn.org/stable/common_pitfalls.html",
+                  "checked": "2026-12-15",
+                  "revision": "scikit-learn 1.10.0 · data leakage"
+                },
+                {
+                  "url": "https://scikit-learn.org/stable/modules/calibration.html",
+                  "checked": "2026-12-15",
+                  "revision": "scikit-learn 1.10.0 · calibration"
+                }
+              ],
+              "exercise": {
+                "id": "cs21-ex-defense",
+                "kind": "portfolio",
+                "task": "Submit at least 200 words in four or more paragraphs. Compare your actual three policy results with your prior rule. Include your formula and two original test outcomes. Reconstruct one specific failure and interpret one hub's signed gap with its sample size. Defend a release, shadow trial or rejection. State a fallback, an owner, a stop condition and what new evidence might change your decision. Self-assess each criterion explicitly.",
+                "hint": "Put the three cost calculations next to each other. Use the score and outcome in the error report to identify a miss. Distinguish a failed proposal from a failed application.",
+                "feedback": "The model memo gives one worked decision for the reference feature. Your own figures and conclusion may differ. A defensible report ties every claim to the recorded run and clearly separates measured evidence from the next experiment.",
+                "xp": 60,
+                "options": [
+                  "I compare all three audit costs, both fitted cutoffs and validation costs against my prior rule.",
+                  "I give my own feature formula and report two reproducible boundary tests.",
+                  "I trace one failure and interpret a signed hub gap with its sample size.",
+                  "I defend a bounded decision with a fallback, owner, stop condition and new evidence."
+                ],
+                "solution": "I would keep the current desk routine and test the simpler model in shadow only. I added max(0, outs − bikes) divided by 10 as an estimate of early exposure. My plan required lower cost than both alternatives without increasing misses. The extension tied the base model, so I reject the extra feature for now.\n\nAt two checks per day, each fitted model chose 0.45 and cost zero on days 7–9. The audit on days 10–12 was much harder. The balance rule missed four shortages and wasted one review, costing 17. Each fitted model missed three and wasted two, costing 14 each. Neither model's success during selection carried over to the later mornings.\n\nOn day 10 the extended model gave bay a risk near 0.528, above its cutoff. Pier and mill took both slots. Lowering the cutoff alone could not rescue bay. On day 11 pier scored only 0.333 and ran out. Across just three mornings pier ran out twice and was missed once. The extended model's signed gap there was about −0.197. It underestimated the observed frequency in this small sample. Three observations do not justify a permanent adjustment.\n\nI checked that three bikes and seven prior departures give 0.4 even with six returns. My second test passed a missing departure count for pier with no available review slots. Pier stayed on the manual list and the model queue stayed empty.\n\nThe duty dispatcher should route incomplete inputs to manual review and suspend the shadow run if any incomplete record reaches the scorer. I would collect another month of mornings under the existing routine, log timing and review costs and compare misses by hub before authorizing a wider trial. The replay gives no estimate of shortages a truck could prevent.",
+                "min_words": 200
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "assets": [
+    {
+      "id": "cs21-timeline",
+      "kind": "diagram",
+      "caption": "Information available at prediction time and after observation.",
+      "data": "06:00   Opening stock + prior traffic\n        ↓\n        Score hubs → order reviews\n        ↓\n09:00   Record whether each hub ran empty\n\nDays 1–6   Fit weights         24 rows\nDays 7–9   Select policy       12 rows\nDays 10–12 Audit once          12 rows"
+    },
+    {
+      "id": "cs21-pipeline",
+      "kind": "diagram",
+      "caption": "Two branches for the dispatcher and the manual desk.",
+      "data": "Morning requests\n  ├─ Missing count → manual desk\n  └─ Complete → feature vector\n                   ↓\n              Fitted weights\n                   ↓\n              Probability ≥ cutoff?\n                   ↓ if yes\n              Rank by day, risk and name\n                   ↓\n              Staff review within capacity\n\nLater, join all outcomes by (day, hub)."
+    }
+  ]
+}

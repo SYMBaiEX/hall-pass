@@ -1,0 +1,1021 @@
+use super::*;
+use std::collections::BTreeSet;
+
+const PER_PAGE: usize = 8;
+fn back(cx: &Cx, label: &str, action: Act) -> Stateful<Div> {
+    tap(cx, label.to_owned(), action)
+        .flex()
+        .items_center()
+        .self_start()
+        .max_w_full()
+        .gap(px(space::XS))
+        .child(icon("arrow-left", mark::SMALL, colors().soft))
+        .text_color(rgb(colors().soft))
+        .text_size(px(ty::CONTROL as f32))
+        .hover(|s| s.text_color(rgb(colors().accent)))
+        .child(div().min_w_0().child(label.to_owned()))
+}
+
+// Each tile has a real width before GPUI measures its text. In particular,
+// flex-basis:0 on a multiline description can lose its intrinsic height.
+fn tile_rows(tiles: impl IntoIterator<Item = Stateful<Div>>, columns: usize) -> Vec<Div> {
+    let gap = look().space(space::MD);
+    let width = (viewport().inner() - gap * (columns - 1) as f32) / columns as f32;
+    let mut tiles = tiles.into_iter().peekable();
+    let mut rows = Vec::new();
+    while tiles.peek().is_some() {
+        let strip = div()
+            .flex()
+            .items_stretch()
+            .gap(px(gap))
+            .children(tiles.by_ref().take(columns).map(|t| t.w(px(width))));
+        #[cfg(feature = "visual-tests")]
+        let strip =
+            strip.on_children_prepainted(|tiles, _, _| smoke::resize::remember_tiles(tiles));
+        rows.push(strip);
+    }
+    rows
+}
+fn intro(heading: &str, subtitle: &str) -> Div {
+    col()
+        .gap(px(space::XS))
+        .child(title(heading.to_owned(), ty::PAGE))
+        .child(
+            txt(subtitle.to_owned(), ty::READING, colors().soft).max_w(px(layout::SUMMARY_WIDTH)),
+        )
+}
+impl Hall {
+    pub(super) fn find(&self, _cx: &Cx) -> Div {
+        div().child(
+            row()
+                .items_center()
+                .gap(px(space::XS))
+                .bg(material::fill(Level::Well))
+                .border_1()
+                .border_color(rgb(colors().strong_edge))
+                .id("search-field")
+                .hover(|v| v.border_color(rgb(colors().selected_edge)))
+                .in_focus(|v| v.border_color(rgb(colors().accent)))
+                .px(px(space::SM))
+                .rounded(px(look().corner(radius::CONTROL)))
+                .h(px(layout::SEARCH))
+                .child(icon("search", mark::MEDIUM, colors().soft))
+                .child(
+                    Input::new(&self.search)
+                        .appearance(false)
+                        .cleanable(true)
+                        .aria_label(match self.page {
+                            Page::Paths => "Search paths",
+                            Page::Courses | Page::Map(_) => "Search courses and lessons",
+                            Page::Practice => "Search exercises",
+                            _ => "Search marketplace",
+                        }),
+                ),
+        )
+    }
+    pub(super) fn query(&self, cx: &Cx) -> String {
+        self.search.read(cx).value().trim().to_lowercase()
+    }
+    pub fn paths(&self, cx: &Cx) -> Div {
+        let q = self.query(cx);
+        let results = self.results(cx);
+        let mut paths = Vec::new();
+        for m in &self.lib.modules {
+            let hits = results
+                .iter()
+                .filter(|r| r.path.id == m.id)
+                .collect::<Vec<_>>();
+            let Some(first) = hits.first() else { continue };
+            let path = m.path();
+            let n = self.p.count(m, &path);
+            let count_projects = m.courses.iter().filter(|c| c.project).count();
+            let details = if q.is_empty() {
+                format!(
+                    "{}  ·  {}  ·  {}",
+                    count(m.courses.len() - count_projects, "course", "courses"),
+                    count(count_projects, "project", "projects"),
+                    count(path.len(), "lesson", "lessons")
+                )
+            } else {
+                format!(
+                    "{}  ·  {}",
+                    count(hits.len(), "match", "matches"),
+                    first.hit.map_or(&first.course.title, |l| &l.title)
+                )
+            };
+            let label = if n == path.len() {
+                "Review"
+            } else if n > 0 {
+                "Continue"
+            } else {
+                "Explore"
+            };
+            let (symbol, color) = emblem(&m.id);
+            let tile = tap(
+                cx,
+                format!("{label} {} · {details}", m.title),
+                Act::BrowsePath(m.id.clone()),
+            )
+            .flex()
+            .flex_col()
+            .min_w_0()
+            .justify_between()
+            .gap(px(space::SM))
+            .bg(material::fill(if n > 0 && n < path.len() {
+                Level::Selected
+            } else {
+                Level::Panel
+            }))
+            .border_1()
+            .shadow(material::contact())
+            .border_color(rgb(mix(colors().edge, color, 12)))
+            .rounded(px(look().corner(radius::CARD)))
+            .hover(move |h| h.border_color(rgb(color)).bg(rgb(colors().hover)))
+            .px(px(look().space(space::LG)))
+            .py(px(look().space(space::SM)))
+            .child(
+                row()
+                    .gap(px(space::SM))
+                    .child(
+                        col()
+                            .flex_1()
+                            .min_w_0()
+                            .gap(px(space::TINY))
+                            .child(title(m.title.clone(), ty::ROW_TITLE))
+                            .child(txt(details, ty::CONTROL, colors().soft)),
+                    )
+                    .when(look().modern(), |v| v.child(artwork::subject(&m.id, 110.)))
+                    .when(!look().modern(), |v| {
+                        v.child(icon(symbol, mark::PATH, color))
+                    }),
+            )
+            .child(
+                row()
+                    .gap(px(space::MD))
+                    .when(n > 0, |v| {
+                        v.child(txt(
+                            format!("{}% complete", n * 100 / path.len()),
+                            ty::META,
+                            colors().soft,
+                        ))
+                        .child(div().flex_1().min_w_0().child(bar(n, path.len(), true)))
+                    })
+                    .when(n == 0, |v| {
+                        v.child(
+                            txt(
+                                if q.is_empty() {
+                                    format!("Start with {}", m.courses[0].title)
+                                } else {
+                                    m.difficulty.clone()
+                                },
+                                ty::META,
+                                colors().soft,
+                            )
+                            .min_w_0()
+                            .flex_1(),
+                        )
+                    })
+                    .child(tag("arrow-right", label, colors().ink)),
+            );
+            paths.push(tile)
+        }
+        let mut page = col()
+            .gap(px(look().space(space::MD)))
+            .child(
+                row()
+                    .justify_between()
+                    .flex_wrap()
+                    .gap(px(space::SM))
+                    .child(title("Learning paths", ty::PAGE))
+                    .child(button(
+                        cx,
+                        "CS & AI study plan",
+                        "route",
+                        Act::Go(Page::Plan),
+                        false,
+                    )),
+            )
+            .child(
+                row()
+                    .gap(px(space::MD))
+                    .child(self.find(cx).min_w_0().flex_1())
+                    .child(
+                        link(
+                            cx,
+                            if q.is_empty() {
+                                "All courses"
+                            } else {
+                                "Matching courses"
+                            },
+                            Act::SearchCourses(q),
+                        )
+                        .flex_none(),
+                    ),
+            );
+        if paths.is_empty() {
+            page = page.child(self.no_matches(cx));
+        }
+        page.children(tile_rows(
+            paths,
+            viewport().columns(layout::PATH_TILE_MIN, 2),
+        ))
+    }
+
+    pub fn map(&self, id: &str, cx: &Cx) -> Div {
+        let Some(m) = self.lib.modules.iter().find(|m| m.id == id) else {
+            return self.paths(cx);
+        };
+        let lessons = m.path();
+        let done = self.p.count(m, &lessons);
+        let next = lessons
+            .iter()
+            .find(|l| m.uid(l) == self.p.active && !self.p.done(m, l))
+            .or_else(|| lessons.iter().find(|l| !self.p.done(m, l)))
+            .unwrap_or(&lessons[0]);
+        let action = if done == lessons.len() {
+            "Review path"
+        } else if done > 0 || m.uid(next) == self.p.active {
+            "Continue path"
+        } else {
+            "Start path"
+        };
+        let mut heading = col()
+            .gap(px(space::SM))
+            .child(self.back_to(cx, "All paths", Page::Paths))
+            .child(
+                row()
+                    .justify_between()
+                    .gap(px(space::SM))
+                    .flex_wrap()
+                    .child(title(m.title.clone(), ty::PAGE).min_w_0().max_w_full())
+                    .child(button(
+                        cx,
+                        action,
+                        "play",
+                        Act::Go(Page::Study(m.uid(next))),
+                        true,
+                    )),
+            )
+            .child(txt(
+                format!(
+                    "{done} of {} lessons  ·  {} min  ·  {}  ·  {}  ·  v{}",
+                    lessons.len(),
+                    m.minutes,
+                    m.difficulty,
+                    m.author,
+                    m.version
+                ),
+                ty::CONTROL,
+                colors().soft,
+            ))
+            .child(
+                txt(m.description.clone(), ty::BODY, colors().soft)
+                    .max_w(px(layout::SUMMARY_WIDTH)),
+            );
+        if !m.prerequisites.is_empty() {
+            heading = heading.child(txt(
+                format!("Prerequisites   {}", m.prerequisites.join(" · ")),
+                ty::CONTROL,
+                colors().soft,
+            ))
+        }
+        col()
+            .gap(px(look().space(space::LG)))
+            .child(heading)
+            .child(self.catalog_list(cx, true))
+    }
+
+    fn back_to(&self, cx: &Cx, label: &str, page: Page) -> Stateful<Div> {
+        let (text, act) = match self.trail.last().map(|v| &v.page) {
+            Some(Page::Courses) => ("Back to courses", Act::Back),
+            Some(Page::Paths) => ("All paths", Act::Back),
+            Some(Page::Home) => ("Dashboard", Act::Back),
+            Some(Page::Practice) => ("Practice", Act::Back),
+            Some(Page::Shop) => ("Marketplace", Act::Back),
+            Some(Page::Study(_)) => ("Back to lesson", Act::Back),
+            Some(Page::Plan) => ("Study plan", Act::Back),
+            Some(Page::Map(_)) => (label, Act::Back),
+            _ => (label, Act::Go(page)),
+        };
+        back(cx, text, act)
+    }
+    pub fn courses(&self, cx: &Cx) -> Div {
+        col()
+            .gap(px(space::MD))
+            .child(
+                row()
+                    .justify_between()
+                    .flex_wrap()
+                    .gap(px(space::SM))
+                    .child(title("Courses", ty::PAGE))
+                    .child(link(cx, "Explore paths", Act::Go(Page::Paths))),
+            )
+            .child(self.catalog_list(cx, false))
+    }
+    fn no_matches(&self, cx: &Cx) -> Div {
+        card()
+            .gap(px(space::SM))
+            .p(px(space::LG))
+            .child(title("No matches", ty::ROW_TITLE))
+            .child(txt(
+                "Try another topic or remove your filters.",
+                ty::BODY,
+                colors().soft,
+            ))
+            .child(
+                row()
+                    .gap(px(space::SM))
+                    .child(button(
+                        cx,
+                        "Clear filters",
+                        "rotate-ccw",
+                        Act::ClearFilters,
+                        false,
+                    ))
+                    .child(link(cx, "Marketplace", Act::Go(Page::Shop))),
+            )
+    }
+    fn catalog_list(&self, cx: &Cx, scoped: bool) -> Div {
+        use discovery::{Kind, Status};
+        let results = self.results(cx);
+        let selected = self.selection;
+        let all = results.len();
+        let mut controls = row().flex_wrap().gap(px(space::XS));
+        if !scoped {
+            let mut items = vec![(
+                "All paths".into(),
+                self.category.is_empty(),
+                Act::Category(String::new()),
+            )];
+            let mut label = "All paths".to_owned();
+            for m in &self.lib.modules {
+                let active = m.id == self.category;
+                if active {
+                    label = m.title.clone();
+                }
+                items.push((m.title.clone(), active, Act::Category(m.id.clone())));
+            }
+            controls = controls.child(action_menu(cx, "course-paths", label, items));
+        }
+        let statuses = [
+            (Status::All, "All progress"),
+            (Status::New, "Not started"),
+            (Status::Started, "In progress"),
+            (Status::Complete, "Completed"),
+            (Status::Saved, "Bookmarked"),
+        ];
+        let label = statuses
+            .iter()
+            .find(|(status, _)| *status == selected.status)
+            .unwrap()
+            .1;
+        controls = controls.child(action_menu(
+            cx,
+            "course-progress",
+            label.into(),
+            statuses
+                .into_iter()
+                .map(|(status, name)| {
+                    (
+                        name.to_owned(),
+                        status == selected.status,
+                        Act::Status(status),
+                    )
+                })
+                .collect(),
+        ));
+        let kinds = row().gap(px(space::TINY)).children(
+            [
+                (Kind::All, "All"),
+                (Kind::Courses, "Courses"),
+                (Kind::Projects, "Projects"),
+            ]
+            .map(|(kind, name)| chip(cx, name, kind == selected.kind, Act::Kind(kind))),
+        );
+        let clear = selected.kind != Kind::All
+            || selected.status != Status::All
+            || !self.category.is_empty()
+            || !self.query(cx).is_empty();
+        let mut page_view = col().gap(px(space::SM));
+        if viewport().inner() >= 890. {
+            page_view = page_view.child(
+                row()
+                    .gap(px(space::MD))
+                    .child(self.find(cx).flex_1().min_w_0())
+                    .child(controls)
+                    .child(kinds),
+            )
+        } else {
+            page_view = page_view.child(self.find(cx)).child(
+                row()
+                    .gap(px(space::SM))
+                    .flex_wrap()
+                    .justify_between()
+                    .child(controls)
+                    .child(kinds),
+            )
+        }
+        if all == 0 {
+            return page_view.child(self.no_matches(cx));
+        }
+        self.page_of(cx, all, clear, page_view, |slice| {
+            let mut list = card().overflow_hidden();
+            for (i, r) in results[slice].iter().enumerate() {
+                if i > 0 {
+                    list = list.child(rule())
+                }
+                list = list.child(self.course_row(cx, r, scoped))
+            }
+            list
+        })
+    }
+    fn page_of(
+        &self,
+        cx: &Cx,
+        all: usize,
+        clear: bool,
+        mut page_view: Div,
+        render: impl FnOnce(std::ops::Range<usize>) -> Div,
+    ) -> Div {
+        let selected = self.selection;
+        let pages = all.div_ceil(PER_PAGE);
+        let page = selected.page.min(pages.saturating_sub(1));
+        let start = page * PER_PAGE;
+        let end = (start + PER_PAGE).min(all);
+        let pager = || {
+            row()
+                .gap(px(space::XS))
+                .when(page > 0, |v| {
+                    v.child(
+                        button(
+                            cx,
+                            "",
+                            "chevron-left",
+                            Act::Results(page.saturating_sub(1)),
+                            false,
+                        )
+                        .aria_label("Previous page"),
+                    )
+                })
+                .child(action_menu(
+                    cx,
+                    "course-pages",
+                    format!("Page {} of {pages}", page + 1),
+                    (0..pages)
+                        .map(|n| {
+                            (
+                                format!(
+                                    "{} – {}  ·  Page {}",
+                                    n * PER_PAGE + 1,
+                                    ((n + 1) * PER_PAGE).min(all),
+                                    n + 1
+                                ),
+                                page == n,
+                                Act::Results(n),
+                            )
+                        })
+                        .collect(),
+                ))
+                .when(page + 1 < pages, |v| {
+                    v.child(
+                        button(cx, "", "chevron-right", Act::Results(page + 1), false)
+                            .aria_label("Next page"),
+                    )
+                })
+        };
+        page_view = page_view.child(
+            row()
+                .gap(px(space::SM))
+                .justify_between()
+                .flex_wrap()
+                .child(
+                    row()
+                        .gap(px(space::SM))
+                        .child(txt(
+                            format!(
+                                "{}–{end} of {all} {}",
+                                start + 1,
+                                if self.page == Page::Practice {
+                                    "exercises"
+                                } else {
+                                    "results"
+                                }
+                            ),
+                            ty::CONTROL,
+                            colors().soft,
+                        ))
+                        .when(clear, |v| {
+                            v.child(
+                                button(cx, "Clear", "x", Act::ClearFilters, false)
+                                    .aria_label("Clear filters"),
+                            )
+                        }),
+                )
+                .when(pages > 1, |v| v.child(pager())),
+        );
+        page_view.child(render(start..end)).when(pages > 1, |v| {
+            v.child(
+                row()
+                    .justify_end()
+                    .when(page > 0, |v| {
+                        v.child(link(cx, "Previous page", Act::Results(page - 1)))
+                    })
+                    .gap(px(space::MD))
+                    .when(page + 1 < pages, |v| {
+                        v.child(button(
+                            cx,
+                            "Next page",
+                            "arrow-right",
+                            Act::Results(page + 1),
+                            false,
+                        ))
+                    }),
+            )
+        })
+    }
+    fn course_row(&self, cx: &Cx, r: &discovery::Match<'_>, scoped: bool) -> Div {
+        let (m, c) = (r.path, r.course);
+        let (symbol, color) = emblem(&m.id);
+        let context = if scoped { &c.section } else { &m.title };
+        let info = format!(
+            "{}  ·  {}  ·  {}",
+            context,
+            course_label(m, c),
+            count(r.total, "lesson", "lessons")
+        );
+        let syllabus = Act::Go(Page::Syllabus(m.id.clone(), c.id.clone()));
+        let next = r.hit.unwrap_or(r.next);
+        let action = if r.hit.is_some() {
+            "Open lesson"
+        } else if r.completed == r.total {
+            "Review"
+        } else if r.started {
+            "Continue"
+        } else {
+            "Start"
+        };
+        let mut details = col()
+            .min_w_0()
+            .flex_1()
+            .gap(px(space::TINY))
+            .child(title(c.title.clone(), ty::SMALL_TITLE))
+            .child(txt(info.clone(), ty::META, colors().soft));
+        if let Some(l) = r.hit {
+            details = details.child(txt(
+                format!("Lesson  ·  {}", l.title),
+                ty::CONTROL,
+                colors().accent,
+            ))
+        }
+        let name = tap(
+            cx,
+            format!("View syllabus · {} · {info}", c.title),
+            syllabus,
+        )
+        .flex()
+        .items_center()
+        .gap(px(space::MD))
+        .min_w_0()
+        .flex_1()
+        .when(viewport().inner() > 530., |v| {
+            v.child(
+                material::surface(row(), Level::Well)
+                    .size(px(layout::CALL_TO_ACTION))
+                    .justify_center()
+                    .flex_none()
+                    .border_color(rgb(mix(colors().edge, color, 22)))
+                    .rounded(px(look().corner(radius::CHIP)))
+                    .child(icon(
+                        if c.project { "hammer" } else { symbol },
+                        mark::LARGE,
+                        color,
+                    )),
+            )
+        })
+        .child(details)
+        .when(viewport().inner() > 900., |v| {
+            v.child(txt("Syllabus", ty::CONTROL, colors().soft))
+        })
+        .child(icon("chevron-right", mark::SMALL, colors().soft));
+        let progress = row()
+            .gap(px(space::MD))
+            .child(
+                col()
+                    .gap(px(space::XXS))
+                    .w(px(layout::COURSE_PROGRESS))
+                    .child(material::number(
+                        format!("{} / {} done", r.completed, r.total),
+                        ty::META,
+                        if r.completed == r.total {
+                            colors().green
+                        } else {
+                            colors().soft
+                        },
+                    ))
+                    .child(bar(r.completed, r.total, true)),
+            )
+            .child(
+                row().justify_end().w(px(135.)).child(
+                    button(
+                        cx,
+                        action,
+                        if r.hit.is_some() {
+                            "arrow-right"
+                        } else if r.completed == r.total {
+                            "rotate-ccw"
+                        } else {
+                            "play"
+                        },
+                        Act::Go(Page::Study(m.uid(next))),
+                        false,
+                    )
+                    .when(r.started && r.completed < r.total, |v| {
+                        v.border_color(rgb(colors().selected_edge))
+                    })
+                    .aria_label(format!("{action} · {}", next.title)),
+                ),
+            );
+        let line = if viewport().inner() < 740. {
+            col()
+                .gap(px(space::SM))
+                .child(name.flex_none())
+                .child(progress.justify_between())
+        } else {
+            row().gap(px(space::XL)).child(name).child(progress)
+        };
+        line.px(px(look().space(space::LG)))
+            .py(px(look().space(space::SM)))
+            .when(r.started && r.completed < r.total, |v| {
+                v.bg(material::fill(Level::Tile))
+            })
+            .hover(|h| h.bg(rgb(colors().hover)))
+    }
+    fn categories(&self, extra: bool) -> BTreeSet<String> {
+        let mut cats = self
+            .lib
+            .modules
+            .iter()
+            .map(|m| m.category.clone())
+            .collect::<BTreeSet<_>>();
+        if extra {
+            cats.extend(self.catalog.entries.iter().map(|e| e.category.clone()))
+        }
+        cats
+    }
+    pub(super) fn subject_menu(&self, cx: &Cx, extra: bool) -> impl IntoElement + use<> {
+        let all = "All subjects";
+        let label = if self.category.is_empty() {
+            all.to_owned()
+        } else {
+            self.category.clone()
+        };
+        let items = std::iter::once((
+            all.into(),
+            self.category.is_empty(),
+            Act::Category(String::new()),
+        ))
+        .chain(
+            self.categories(extra)
+                .into_iter()
+                .map(|c| (c.clone(), self.category == c, Act::Category(c))),
+        )
+        .collect();
+        action_menu(cx, "subjects", label, items)
+    }
+    pub(super) fn category_bar(&self, cx: &Cx, extra: bool) -> Div {
+        let cats = self.categories(extra);
+        row()
+            .flex_wrap()
+            .gap(px(space::XS))
+            .child(chip(
+                cx,
+                "All subjects",
+                self.category.is_empty(),
+                Act::Category(String::new()),
+            ))
+            .children(
+                cats.into_iter()
+                    .map(|c| chip(cx, &c, self.category == c, Act::Category(c.clone()))),
+            )
+    }
+    pub fn syllabus(&self, id: &str, course: &str, cx: &Cx) -> Div {
+        let Some(m) = self.lib.modules.iter().find(|m| m.id == id) else {
+            return self.courses(cx);
+        };
+        let Some(c) = m.courses.iter().find(|c| c.id == course) else {
+            return self.map(id, cx);
+        };
+        let ls = c.lessons();
+        let next = ls.iter().find(|l| !self.p.done(m, l)).unwrap_or(&ls[0]);
+        let n = self.p.count(m, &ls);
+        let mut v = col()
+            .gap(px(look().space(space::LG)))
+            .child(
+                row()
+                    .justify_between()
+                    .flex_wrap()
+                    .gap(px(space::XS))
+                    .child(self.back_to(cx, &m.title, Page::Map(id.into())))
+                    .when(
+                        !self
+                            .trail
+                            .last()
+                            .is_some_and(|v| matches!(v.page, Page::Map(_))),
+                        |v| v.child(link(cx, "View path", Act::Go(Page::Map(id.into())))),
+                    ),
+            )
+            .child(intro(&c.title, &c.description))
+            .child(
+                row()
+                    .justify_between()
+                    .flex_wrap()
+                    .gap(px(space::SM))
+                    .child(
+                        txt(
+                            format!(
+                                "{} chapters    ·    {n} of {} lessons completed",
+                                c.chapters.len(),
+                                ls.len()
+                            ),
+                            ty::BODY,
+                            colors().soft,
+                        )
+                        .max_w_full()
+                        .min_w_0(),
+                    )
+                    .child(button(
+                        cx,
+                        if n == ls.len() {
+                            "Review"
+                        } else if n == 0 {
+                            "Start learning"
+                        } else {
+                            "Continue learning"
+                        },
+                        "play",
+                        Act::Go(Page::Study(m.uid(next))),
+                        true,
+                    )),
+            )
+            .child(bar(n, ls.len(), true));
+        let compact = viewport().inner() < 720.;
+        let padding = look().space(if compact { space::MD } else { space::LG });
+        for (i, h) in c.chapters.iter().enumerate() {
+            let mut panel = card().overflow_hidden().child(
+                row()
+                    .px(px(padding))
+                    .py(px(space::SM))
+                    .gap(px(space::SM))
+                    .child(
+                        title(format!("{}.   {}", i + 1, h.title), ty::CARD_TITLE)
+                            .min_w_0()
+                            .flex_1(),
+                    )
+                    .child(
+                        txt(
+                            count(h.lessons.len(), "lesson", "lessons"),
+                            ty::CONTROL,
+                            colors().soft,
+                        )
+                        .flex_none(),
+                    ),
+            );
+            for (j, l) in h.lessons.iter().enumerate() {
+                let kind = || txt(l.exercise.label().to_owned(), ty::CONTROL, colors().soft);
+                let name = txt(
+                    format!("{}.{}    {}", i + 1, j + 1, l.title),
+                    ty::READING,
+                    colors().ink,
+                );
+                panel = panel.child(rule()).child(
+                    tap(cx, l.title.clone(), Act::Go(Page::Study(m.uid(l))))
+                        .px(px(padding))
+                        .py(px(space::SM))
+                        .hover(|s| s.bg(rgb(colors().hover)))
+                        .child(
+                            row()
+                                .gap(px(space::SM))
+                                .child(jewel(
+                                    self.p.done(m, l),
+                                    l.id == next.id,
+                                    mark::SMALL as f32,
+                                ))
+                                .child(
+                                    col()
+                                        .min_w_0()
+                                        .flex_1()
+                                        .child(name)
+                                        .when(compact, |v| v.child(kind())),
+                                )
+                                .when(!compact, |v| v.child(kind().flex_none()))
+                                .child(
+                                    txt(format!("{} XP", l.exercise.xp), ty::META, colors().xp())
+                                        .flex_none(),
+                                ),
+                        ),
+                )
+            }
+            v = v.child(panel)
+        }
+        v
+    }
+    pub fn filtered(&self, cx: &Cx) -> Vec<String> {
+        practice::queue(
+            &self.lib,
+            &self.p,
+            &self.query(cx),
+            &self.category,
+            &self.filter,
+        )
+    }
+    pub fn practice(&self, cx: &Cx) -> Div {
+        let list = self.filtered(cx);
+        let filter_buttons = practice::FILTERS.into_iter().map(|name| {
+            let label = if name.is_empty() { "All" } else { name };
+            chip(cx, label, name == self.filter, Act::Filter(name.into()))
+        });
+        let description = "Missed exercises return immediately. Successful reviews come back after 1, 2, 4, 8, 16 and then 30 days.";
+        let wide = look().modern()
+            && viewport().inner() >= 840.
+            && viewport().height >= layout::COMPACT_HEIGHT;
+        let view = col()
+            .gap(px(look().space(space::MD)))
+            .child(intro("Practice queue", description))
+            .child(if wide {
+                row()
+                    .gap(px(space::XS))
+                    .child(self.find(cx).flex_1().min_w_0())
+                    .child(self.subject_menu(cx, false))
+            } else {
+                self.find(cx)
+            })
+            .child(if wide {
+                row().child(
+                    row()
+                        .flex_wrap()
+                        .p(px(space::TINY))
+                        .gap(px(space::TINY))
+                        .rounded(px(look().corner(radius::CONTROL)))
+                        .when(pills(), |v| v.rounded_full())
+                        .bg(material::fill(Level::Frame))
+                        .children(filter_buttons),
+                )
+            } else if viewport().inner() < 740. || viewport().height < layout::COMPACT_HEIGHT {
+                let all = "All exercises";
+                let label = if self.filter.is_empty() {
+                    all.into()
+                } else {
+                    self.filter.clone()
+                };
+                let choices = practice::FILTERS
+                    .into_iter()
+                    .map(|name| {
+                        (
+                            if name.is_empty() { all } else { name }.to_owned(),
+                            self.filter == name,
+                            Act::Filter(name.into()),
+                        )
+                    })
+                    .collect();
+                row()
+                    .gap(px(space::XS))
+                    .flex_wrap()
+                    .child(self.subject_menu(cx, false))
+                    .child(action_menu(cx, "exercises", label, choices))
+            } else {
+                col()
+                    .gap(px(space::SM))
+                    .child(self.category_bar(cx, false))
+                    .child(
+                        row()
+                            .gap(px(space::XS))
+                            .flex_wrap()
+                            .children(filter_buttons),
+                    )
+            });
+        if list.is_empty() {
+            return view.child(
+                card()
+                    .p(px(space::LG))
+                    .gap(px(space::SM))
+                    .child(title("Nothing in this queue yet", ty::CARD_TITLE))
+                    .child(txt(
+                        "Try another subject or return to all exercises.",
+                        ty::BODY,
+                        colors().soft,
+                    ))
+                    .child(row().child(button(
+                        cx,
+                        "Clear filters",
+                        "rotate-ccw",
+                        Act::ClearFilters,
+                        false,
+                    ))),
+            );
+        }
+        let clear =
+            !self.filter.is_empty() || !self.category.is_empty() || !self.query(cx).is_empty();
+        self.page_of(cx, list.len(), clear, view, |range| {
+            let mut queue = col()
+                .gap(px(if look().modern() {
+                    layout::RULE
+                } else {
+                    look().space(space::MD)
+                }))
+                .when(look().modern() && !list.is_empty(), |v| {
+                    v.bg(rgb(colors().edge))
+                        .border_1()
+                        .border_color(rgb(colors().strong_edge))
+                        .overflow_hidden()
+                        .rounded(px(look().corner(radius::CONTROL)))
+                });
+            for key in list[range].iter().cloned() {
+                let (m, c, _, l) = self.lib.lookup(&key).unwrap();
+                let status = if self.p.due(m, l) {
+                    "Review due"
+                } else if self.p.done(m, l) {
+                    "Completed"
+                } else if self.p.started(m, l) {
+                    "Continue"
+                } else {
+                    "Start"
+                };
+                let mut meta = format!("{}   ·   {}", c.title, l.exercise.label());
+                if self.filter == "History"
+                    && let Some((_, d, ok)) =
+                        self.p.history.iter().rev().find(|(k, _, _)| k == &key)
+                {
+                    let result = match (*ok, l.exercise.portfolio()) {
+                        (true, true) => "Self-assessed",
+                        (true, false) => "Pass",
+                        (false, _) => "Retry",
+                    };
+                    meta += &format!("   ·   {d}   ·   {result}")
+                }
+                queue = queue.child(
+                    tap(
+                        cx,
+                        format!("{status} · {}", l.title),
+                        Act::Go(Page::Study(key)),
+                    )
+                    .rounded(px(look().corner(radius::CONTROL)))
+                    .border_1()
+                    .border_color(rgb(colors().edge))
+                    .bg(material::fill(Level::Frame))
+                    .when(!look().modern(), |v| {
+                        v.hover(|v| v.border_color(rgb(colors().accent)))
+                    })
+                    .when(look().modern(), |v| {
+                        v.rounded(px(0.))
+                            .border_0()
+                            .hover(|v| v.bg(rgb(colors().hover)))
+                    })
+                    .py(px(if look().modern() {
+                        space::XS
+                    } else {
+                        space::SM
+                    }))
+                    .px(px(look().space(space::LG)))
+                    .child(
+                        row()
+                            .gap(px(look().space(space::MD)))
+                            .child(jewel(
+                                self.p.done(m, l),
+                                self.p.due(m, l),
+                                mark::SMALL as f32,
+                            ))
+                            .child(
+                                col()
+                                    .flex_1()
+                                    .min_w_0()
+                                    .child(title(
+                                        l.title.clone(),
+                                        if look().modern() {
+                                            ty::BODY
+                                        } else {
+                                            ty::ROW_TITLE
+                                        },
+                                    ))
+                                    .child(txt(meta, ty::META, colors().soft)),
+                            )
+                            .child(
+                                txt(
+                                    status,
+                                    ty::CONTROL,
+                                    match status {
+                                        "Completed" => colors().green,
+                                        "Review due" => colors().flame,
+                                        "Continue" => colors().ink,
+                                        _ => colors().soft,
+                                    },
+                                )
+                                .flex_none(),
+                            )
+                            .child(icon("chevron-right", mark::MEDIUM, colors().soft)),
+                    ),
+                )
+            }
+            queue
+        })
+    }
+}

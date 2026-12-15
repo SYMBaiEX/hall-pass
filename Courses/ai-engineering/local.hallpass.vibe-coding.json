@@ -1,0 +1,762 @@
+{
+  "format": 1,
+  "id": "local.hallpass.vibe-coding",
+  "version": "1.0.0",
+  "requires": "^0.1",
+  "author": "Hall Pass Contributors",
+  "license": "MIT",
+  "category": "AI",
+  "published": "2026-12-15",
+  "revised": "2026-12-15",
+  "certificate": true,
+  "dependencies": {},
+  "assets": [
+    {
+      "id": "desk",
+      "caption": "Night Desk • local project map",
+      "data": "Night Desk\n├── seats.js     availability and waitlist rules\n├── seats.test   examples from the box office\n├── poster.svg   the star chart in the lobby\n└── labels.js    visitor-facing wording\n\nAll visits and booking records are fictional.",
+      "kind": "diagram"
+    },
+    {
+      "id": "trace",
+      "caption": "Replayed conversation • candidate 17",
+      "data": "YOU        \"Make capacity work.\"\nASSISTANT  \"I raised the limit to 99.\"\nCHECK      2 seats left, group of 3 → accepted\nDESK       \"Groups must stay together.\"\n\nThe transcript is fixed. You decide what to ask next.",
+      "kind": "diagram"
+    },
+    {
+      "id": "rules",
+      "caption": "Box office decision • revision B",
+      "data": "One show has a fixed number of seats.\nA guest requests a positive whole number.\nAn exact fit is welcome. No split groups.\nPlace larger groups on the waitlist.\nKeep the original capacity unchanged.",
+      "kind": "diagram"
+    },
+    {
+      "id": "preview",
+      "caption": "Preview contract • Night Desk release 1",
+      "data": "The function only previews a decision.\nNo reservations are written.\n\nInput     capacity, booked, requested\n          All are whole numbers.\n          0 ≤ booked ≤ capacity\nInvalid   requested ≤ 0\nBook      requested fits all remaining seats\nWaitlist  otherwise\n\nOutput    decision and free seats after preview\nA rejected request leaves the count unchanged.",
+      "kind": "diagram"
+    }
+  ],
+  "courses": [
+    {
+      "id": "vibe-coding",
+      "title": "Vibe Coding from Scratch",
+      "section": "From request to review",
+      "description": "Practice giving an assistant a job it can finish. Use the ticket desk at a small planetarium to learn when to ask a question, inspect code or reject a change.",
+      "project": false,
+      "chapters": [
+        {
+          "id": "brief",
+          "title": "Ask for a small change",
+          "lessons": [
+            {
+              "id": "loose-request",
+              "title": "A confident answer can miss the job",
+              "body": "**Vibe coding** starts with a description of how software should feel or behave. An assistant proposes a change, then you try it. The first draft can help you discover a missing rule.\n\nYou run Night Desk, a planetarium booking tool. Read the scripted exchange below. Every exercise here uses local examples. **Run** checks your attempt, and **Submit** records a result. You can retry without buying credits or connecting a model.",
+              "example": "A useful follow-up for a different problem\n“Keep the show time fixed. Warn visitors who arrive late.”",
+              "assets": [
+                "trace"
+              ],
+              "sources": [
+                {
+                  "url": "https://code.claude.com/docs/en/best-practices",
+                  "checked": "2026-12-15",
+                  "revision": "Claude Code · verification and context"
+                }
+              ],
+              "exercise": {
+                "id": "check-loose-request",
+                "kind": "pick",
+                "task": "In the exchange below, what decision do you need from the box office before another patch?",
+                "options": [
+                  "Which color should the button be?",
+                  "Should an oversized group wait or be turned away?",
+                  "Would a limit of 100 be simpler?"
+                ],
+                "solution": "Should an oversized group wait or be turned away?",
+                "hint": "The desk ruled out splitting a group. Two outcomes still fit.",
+                "feedback": "Both waiting and refusal keep a group together. The operator needs to choose a policy before the assistant implements it.",
+                "xp": 10
+              }
+            },
+            {
+              "id": "scope",
+              "title": "Keep one rule in view",
+              "body": "A **prompt** is the message you give the assistant. State the goal and one or two things the change must preserve. Add an example a visitor could verify.\n\nThe desk has chosen a waitlist. An assistant could also suggest refreshing the lobby poster or replacing the booking system. A clear boundary makes those extra changes easy to decline.",
+              "example": "Goal   Show a warning for late entry.\nLimit  Leave the printed ticket unchanged.\nCheck  Entry at 8:05 for an 8:00 show → warning.",
+              "assets": [
+                "rules"
+              ],
+              "sources": [
+                {
+                  "url": "https://docs.github.com/en/copilot/concepts/prompting-and-context/prompt-engineering",
+                  "checked": "2026-12-15",
+                  "revision": "GitHub · examples and specific instructions"
+                }
+              ],
+              "exercise": {
+                "id": "check-scope",
+                "kind": "pick",
+                "task": "Which prompt changes only the group decision and preserves the existing seat limit?",
+                "options": [
+                  "Fix booking and redesign the seats view.",
+                  "Make the capacity large enough for any group.",
+                  "At the current limit, waitlist groups that cannot fit. Leave capacity unchanged. Test 3 guests with 2 seats."
+                ],
+                "solution": "At the current limit, waitlist groups that cannot fit. Leave capacity unchanged. Test 3 guests with 2 seats.",
+                "hint": "Find a concrete case with the limit held fixed.",
+                "feedback": "The third brief gives an action, a boundary and a check. It also leaves the visual design alone.",
+                "xp": 10
+              }
+            },
+            {
+              "id": "acceptance",
+              "title": "Pick the example that separates two rules",
+              "body": "**Acceptance criteria** are observations that decide whether a feature works. Two plausible answers may agree on easy cases. Look for one where they disagree.\n\nRule A accepts a group **smaller than** the number of free seats. Rule B accepts a group **up to and including** that number.",
+              "example": "Free 5, group 4 → both accept\nFree 5, group 6 → both waitlist",
+              "assets": [],
+              "sources": [
+                {
+                  "url": "https://docs.github.com/en/copilot/concepts/prompting-and-context/prompt-engineering",
+                  "checked": "2026-12-15",
+                  "revision": "GitHub · examples and specific instructions"
+                }
+              ],
+              "exercise": {
+                "id": "check-acceptance",
+                "kind": "answer",
+                "task": "With 7 free seats, what one group size will tell A and B apart? Enter the number.",
+                "solution": "7",
+                "hint": "Look at the boundary between 6 and 8.",
+                "feedback": "Only an exact fit separates the rules. That single example catches a comparison error.",
+                "xp": 10
+              }
+            },
+            {
+              "id": "examples",
+              "title": "Teach by showing a contrast",
+              "body": "An assistant can infer a pattern from a few examples in the prompt. This is called **few-shot prompting**. Include a case that rules out a tempting shortcut. Keep the labels and input order consistent.\n\nSuppose your brief includes only successes. A patch that always accepts groups would pass every example.",
+              "example": "Free | Group | Decision\n   6 |     1 | book\n   6 |     6 | book",
+              "assets": [],
+              "sources": [
+                {
+                  "url": "https://docs.github.com/en/copilot/concepts/prompting-and-context/prompt-engineering",
+                  "checked": "2026-12-15",
+                  "revision": "GitHub · examples and specific instructions"
+                }
+              ],
+              "exercise": {
+                "id": "check-examples",
+                "kind": "pick",
+                "task": "Which example adds the missing behavior while agreeing with the desk policy?",
+                "options": [
+                  "6 free, 7 guests → waitlist",
+                  "6 free, 5 guests → book",
+                  "6 free, 6 guests → waitlist"
+                ],
+                "solution": "6 free, 7 guests → waitlist",
+                "hint": "Find a valid group that cannot fit.",
+                "feedback": "The new example forces the assistant to handle the other outcome. Keep another example out of the prompt for an independent test.",
+                "xp": 10
+              }
+            }
+          ]
+        },
+        {
+          "id": "focus",
+          "title": "Supply useful context",
+          "lessons": [
+            {
+              "id": "select-files",
+              "title": "Give the assistant a map",
+              "body": "**Context** means the information available for this request. Include the relevant code and evidence from its callers or tests. Start with a map of the project and request more only if a particular question remains.\n\nFor this job a failing check already shows the expected wording. You need the rule and its existing checks to explain the failure.",
+              "example": "For a typo in a button, start with labels.js.\nFor a wrong star color, start with poster.svg.",
+              "assets": [
+                "desk"
+              ],
+              "sources": [
+                {
+                  "url": "https://www.anthropic.com/research/effective-context-engineering-for-ai-agents",
+                  "checked": "2026-12-15",
+                  "revision": "Anthropic · 2025-09-29"
+                },
+                {
+                  "url": "https://openai.com/index/harness-engineering/",
+                  "checked": "2026-12-15",
+                  "revision": "OpenAI · 2026-02-11"
+                }
+              ],
+              "exercise": {
+                "id": "check-select-files",
+                "kind": "pick",
+                "task": "Which two files should you share first for a wrong booking decision?",
+                "options": [
+                  "labels.js and poster.svg",
+                  "seats.js and seats.test",
+                  "seats.test and poster.svg"
+                ],
+                "solution": "seats.js and seats.test",
+                "hint": "Choose one file that computes the result and one that checks it.",
+                "feedback": "The rule and the test show actual and intended behavior without irrelevant artwork.",
+                "xp": 10
+              }
+            },
+            {
+              "id": "budget",
+              "title": "Leave room for an answer",
+              "body": "A model processes **tokens**, pieces of text whose boundaries depend on its tokenizer. A context window limits how much information a request can use. Here our teaching model counts both input and generated output against one limit.\n\nReserve answer space first. Count the task, instructions, examples and files against the remainder. Counts in this lab are supplied, so no tokenizer is needed.",
+              "example": "Window     900 tokens\nAnswer     200 reserved\nTask       100\nFiles      up to 600",
+              "assets": [],
+              "sources": [
+                {
+                  "url": "https://www.anthropic.com/research/effective-context-engineering-for-ai-agents",
+                  "checked": "2026-12-15",
+                  "revision": "Anthropic · 2025-09-29"
+                }
+              ],
+              "exercise": {
+                "id": "check-budget",
+                "kind": "answer",
+                "task": "A 1,600-token window must hold 350 tokens of output, 150 of instructions and 200 of tests. How many tokens remain for code?",
+                "solution": "900",
+                "hint": "Start with 1,600 and subtract each reservation once.",
+                "feedback": "350 + 150 + 200 leaves 900. Adding a long directory listing would displace something useful.",
+                "xp": 10
+              }
+            },
+            {
+              "id": "privacy",
+              "title": "Make a tiny reproduction",
+              "body": "A **fixture** is sample data that makes a test repeatable. A fictional group size and the free-seat count can reproduce a capacity bug. A real guest list adds privacy risk and makes the prompt harder to review.\n\nKeep sensitive material out of model inputs and exercise logs. Give the assistant only the access its current task requires.",
+              "example": "Report     “The last family cannot book.”\nFixture    2 seats, 2 visitors\nExpected   book",
+              "assets": [],
+              "sources": [
+                {
+                  "url": "https://code.claude.com/docs/en/security",
+                  "checked": "2026-12-15",
+                  "revision": "Claude Code · permissions and review"
+                },
+                {
+                  "url": "https://modelcontextprotocol.io/specification/2026-07-28",
+                  "checked": "2026-12-15",
+                  "revision": "MCP · 2026-07-28"
+                }
+              ],
+              "exercise": {
+                "id": "check-privacy",
+                "kind": "pick",
+                "task": "A family booking fails when only four seats remain. Which input is enough to reproduce the exact-fit bug?",
+                "options": [
+                  "A full export of all guest profiles",
+                  "The last month of email receipts",
+                  "A synthetic show with 4 free seats and 4 guests"
+                ],
+                "solution": "A synthetic show with 4 free seats and 4 guests",
+                "hint": "Which facts change the comparison?",
+                "feedback": "An artificial exact fit exercises the same rule and keeps guest details private.",
+                "xp": 10
+              }
+            },
+            {
+              "id": "prompt-sequence",
+              "title": "Build a reviewable prompt",
+              "body": "A useful brief identifies the behavior first, then the boundaries, evidence and requested response. The order here follows Night Desk’s review template. Other projects can use a different order.\n\nAsk for an explanation of the failing case and a proposed patch small enough to inspect. A named response format makes missing evidence easier to spot.",
+              "example": "1. Desired behavior\n2. Allowed change\n3. Example\n4. Requested evidence",
+              "assets": [],
+              "sources": [
+                {
+                  "url": "https://docs.github.com/en/copilot/concepts/prompting-and-context/prompt-engineering",
+                  "checked": "2026-12-15",
+                  "revision": "GitHub · examples and specific instructions"
+                },
+                {
+                  "url": "https://code.claude.com/docs/en/best-practices",
+                  "checked": "2026-12-15",
+                  "revision": "Claude Code · verification and context"
+                }
+              ],
+              "exercise": {
+                "id": "check-prompt-sequence",
+                "kind": "order",
+                "task": "Arrange the four parts of the prompt using the Night Desk template.",
+                "options": [
+                  "3 seats and 3 guests must book",
+                  "Show the diff and the test result",
+                  "Book groups that fit and waitlist the rest",
+                  "Edit only the comparison in seats.js"
+                ],
+                "solution": "Book groups that fit and waitlist the rest~Edit only the comparison in seats.js~3 seats and 3 guests must book~Show the diff and the test result",
+                "hint": "Place the desired result before the edit boundary.",
+                "feedback": "The brief gives a success condition, a scope limit, a boundary example and a way to verify the answer.",
+                "xp": 15
+              }
+            }
+          ]
+        },
+        {
+          "id": "patch",
+          "title": "Read and repair a patch",
+          "lessons": [
+            {
+              "id": "prompt-card",
+              "title": "Write a prompt the simulator can replay",
+              "body": "Try a tiny **prompt simulator**. Change the message between quotes in the editor and press Run. The helper looks for three phrases anywhere in your sentence. It simulates how an incomplete brief can lead to a bad proposal. A real language model can interpret many phrasings and may respond differently on a retry.\n\nIn JavaScript a **function** groups instructions under a name. Here the function already works. Edit only the message after `return`.",
+              "example": "Example phrase     “waitlist overflow”\nSimulated effect   large groups waitlist\nStill missing      the edit boundary and equality rule",
+              "assets": [],
+              "sources": [
+                {
+                  "url": "https://docs.github.com/en/copilot/concepts/prompting-and-context/prompt-engineering",
+                  "checked": "2026-12-15",
+                  "revision": "GitHub · examples and specific instructions"
+                }
+              ],
+              "exercise": {
+                "id": "check-prompt-card",
+                "kind": "js",
+                "task": "Write a sentence containing all three control phrases, `keep capacity`, `allow exact fit` and `waitlist overflow`. Run it once with a phrase missing to see which behavior changes. The helper ignores capitalization.",
+                "files": {
+                  "assistant": "function simulate(check) {\n  const words = brief().toLowerCase()\n  if (check === \"capacity\") {\n    return words.includes(\"keep capacity\") ? \"unchanged\" : \"raised\"\n  }\n  if (check === \"fit\") {\n    return words.includes(\"allow exact fit\") ? \"book\" : \"waitlist\"\n  }\n  return words.includes(\"waitlist overflow\") ? \"waitlist\" : \"split\"\n}"
+                },
+                "starter": "function brief() {\n  return \"Please keep capacity.\"\n}",
+                "tests": "console.log(\"limit\", JSON.stringify(simulate(\"capacity\")))\nconsole.log(\"equal\", JSON.stringify(simulate(\"fit\")))\nconsole.log(\"large\", JSON.stringify(simulate(\"overflow\")))",
+                "expected": "limit \"unchanged\"\nequal \"book\"\nlarge \"waitlist\"",
+                "solution": "function brief() {\n  return \"Keep capacity, allow exact fit and waitlist overflow.\"\n}",
+                "hint": "Keep your entire message inside one pair of quotes. Check each phrase against the helper.",
+                "feedback": "The three checks are independent. The fixture verifies the presence of phrases and demonstrates their effects. Real assistants still need executable acceptance tests.",
+                "xp": 15
+              }
+            },
+            {
+              "id": "read-js",
+              "title": "Predict before you press Run",
+              "body": "A **function call** supplies values in the order written inside the parentheses. In `decide(free, group)`, the first number is free seats and the second is group size. A condition inside `if` decides whether the first return happens. A return hands an answer back and ends the call.\n\nThe assistant sent this draft. Follow the comparison exactly, even when the result disagrees with the brief.",
+              "example": "function decide(free, group) {\n  if (group < free) return \"book\"\n  return \"waitlist\"\n}\n\ndecide(5, 2)  → \"book\"",
+              "assets": [],
+              "sources": [
+                {
+                  "url": "https://code.claude.com/docs/en/best-practices",
+                  "checked": "2026-12-15",
+                  "revision": "Claude Code · verification and context"
+                }
+              ],
+              "exercise": {
+                "id": "check-read-js",
+                "kind": "pick",
+                "task": "What does this draft return for `decide(4, 4)`?",
+                "options": [
+                  "book",
+                  "waitlist",
+                  "4"
+                ],
+                "solution": "waitlist",
+                "hint": "The symbol `<` asks if the left side is strictly smaller.",
+                "feedback": "Four is equal to four. The condition fails and control moves to the second return. You have reproduced the defect.",
+                "xp": 10
+              }
+            },
+            {
+              "id": "patch-compare",
+              "title": "Repair the exact fit",
+              "body": "A comparison can change an entire policy. In JavaScript `<` means strictly below, and `<=` means below or equal. A small **patch** is the change between the old code and your new code.\n\nThe helper tab holds tests the editor runs after your code. The test names identify the scenarios. Expected values come from the desk policy. Actual values come from your function.",
+              "example": "2 < 2    → false\n2 <= 2   → true\n3 <= 2   → false",
+              "assets": [],
+              "sources": [
+                {
+                  "url": "https://code.claude.com/docs/en/best-practices",
+                  "checked": "2026-12-15",
+                  "revision": "Claude Code · verification and context"
+                }
+              ],
+              "exercise": {
+                "id": "check-patch-compare",
+                "kind": "js",
+                "task": "Fix `decide(free, group)` so exact fits book, smaller groups book and oversized groups waitlist. Inputs are whole numbers, `free` is nonnegative and `group` is positive. Run the draft first, then edit one comparison and submit.",
+                "files": {},
+                "starter": "function decide(free, group) {\n  if (group < free) return \"book\"\n  return \"waitlist\"\n}",
+                "tests": "console.log(\"room\", JSON.stringify(decide(7, 3)))\nconsole.log(\"last\", JSON.stringify(decide(7, 7)))\nconsole.log(\"large\", JSON.stringify(decide(7, 8)))\nconsole.log(\"full\", JSON.stringify(decide(0, 1)))",
+                "expected": "room \"book\"\nlast \"book\"\nlarge \"waitlist\"\nfull \"waitlist\"",
+                "solution": "function decide(free, group) {\n  if (group <= free) return \"book\"\n  return \"waitlist\"\n}",
+                "hint": "Only the case named last should fail in the draft. Which operator includes equality?",
+                "feedback": "Changing one comparison admits exact fits without increasing capacity or admitting oversized groups.",
+                "xp": 25
+              }
+            },
+            {
+              "id": "read-diff",
+              "title": "Read what the assistant changed",
+              "body": "A **diff** describes an edit. A line beginning with a minus sign is removed and a line beginning with a plus sign is added. In Git, `git diff` ordinarily compares tracked working changes with the staging area. `git diff --staged` shows what is queued for the next commit against the current commit.\n\nThe assistant below reports that all tests pass. Read the two changed files before accepting that claim. This is a printed example. No Git installation is needed.",
+              "example": "seats.js\n- if (group < free) return \"book\"\n+ if (group <= free) return \"book\"\n\nseats.test\n- check(decide(0, 1), \"waitlist\")\n+ check(decide(4, 1), \"book\")",
+              "assets": [],
+              "sources": [
+                {
+                  "url": "https://git-scm.com/docs/git-diff",
+                  "checked": "2026-12-15",
+                  "revision": "git-diff · 2.56.0"
+                },
+                {
+                  "url": "https://code.claude.com/docs/en/best-practices",
+                  "checked": "2026-12-15",
+                  "revision": "Claude Code · verification and context"
+                }
+              ],
+              "exercise": {
+                "id": "check-read-diff",
+                "kind": "pick",
+                "task": "Which review comment preserves the intended fix and the existing coverage?",
+                "options": [
+                  "Keep the comparison fix and restore the zero-seat check.",
+                  "Accept both changes since the tests pass.",
+                  "Restore the strict comparison and keep the new test."
+                ],
+                "solution": "Keep the comparison fix and restore the zero-seat check.",
+                "hint": "Which case disappeared from the test suite?",
+                "feedback": "The change to the test removes protection when no seats remain. Keep that check and add the exact-fit case separately.",
+                "xp": 10
+              }
+            }
+          ]
+        },
+        {
+          "id": "review",
+          "title": "Verify and iterate",
+          "lessons": [
+            {
+              "id": "test-the-test",
+              "title": "Test a test with a deliberate mistake",
+              "body": "A **regression test** protects a behavior after a fix. Try it against a version you know is wrong. A check that passes both versions provides little protection against that particular bug.\n\nJavaScript can pass a function into another function. Here `check(candidate)` receives a version of the booking rule. Calling `candidate(6, 2)` runs it. Use `===` to compare its answer with the required string.",
+              "example": "function hasRoom(candidate) {\n  return candidate(6, 2) === \"book\"\n}\n// Both versions pass this interior case.",
+              "assets": [],
+              "sources": [
+                {
+                  "url": "https://developers.openai.com/api/docs/guides/evaluation-best-practices",
+                  "checked": "2026-12-15",
+                  "revision": "OpenAI · evaluation design"
+                }
+              ],
+              "exercise": {
+                "id": "check-test-the-test",
+                "kind": "js",
+                "task": "Change the check to test a positive exact fit. Return `true` if the candidate books that group and `false` if it refuses. Do not modify the candidates.",
+                "files": {
+                  "candidates": "function checkCase(name) {\n  if (name === \"closed\") return check(() => \"waitlist\")\n  if (name === \"strict\") {\n    return check((free, group) => group < free ? \"book\" : \"waitlist\")\n  }\n  return check((free, group) => group <= free ? \"book\" : \"waitlist\")\n}"
+                },
+                "starter": "function check(candidate) {\n  return candidate(6, 2) === \"book\"\n}",
+                "tests": "console.log(\"fixed\", JSON.stringify(checkCase(\"fixed\")))\nconsole.log(\"old\", JSON.stringify(checkCase(\"strict\")))\nconsole.log(\"rejects\", JSON.stringify(checkCase(\"closed\")))",
+                "expected": "fixed true\nold false\nrejects false",
+                "solution": "function check(candidate) {\n  return candidate(6, 6) === \"book\"\n}",
+                "hint": "Choose the same positive number for free and group.",
+                "feedback": "The fixed candidate accepts an exact fit, while the old comparison rejects it. The third candidate catches a check that always reports success.",
+                "xp": 25
+              }
+            },
+            {
+              "id": "debug-followup",
+              "title": "Write a useful follow-up",
+              "body": "When a patch fails, give the assistant a **minimal reproduction**. Include the exact input, actual output and required output. Preserve the cases that already work. Ask for a diagnosis tied to the observed behavior.\n\nAfter two attempts with the same failure, pause. Look for a wrong assumption or missing input before spending another attempt.",
+              "example": "Revision 08\nInput     0 free, 1 guest\nExpected  waitlist\nActual    book\nPassing   1 free, 1 guest → book",
+              "assets": [],
+              "sources": [
+                {
+                  "url": "https://code.claude.com/docs/en/best-practices",
+                  "checked": "2026-12-15",
+                  "revision": "Claude Code · verification and context"
+                }
+              ],
+              "exercise": {
+                "id": "check-debug-followup",
+                "kind": "pick",
+                "task": "Which follow-up gives a reviewer the narrowest reproducible problem?",
+                "options": [
+                  "Try a different model and regenerate everything.",
+                  "Make the code look more professional.",
+                  "With zero seats, decide(0,1) books instead of waitlisting. Trace that branch and preserve decide(1,1)."
+                ],
+                "solution": "With zero seats, decide(0,1) books instead of waitlisting. Trace that branch and preserve decide(1,1).",
+                "hint": "Can someone reproduce the failure from the message alone?",
+                "feedback": "The message ties a specific failure to a branch and protects a known success.",
+                "xp": 10
+              }
+            },
+            {
+              "id": "checkpoint",
+              "title": "Recover a working checkpoint",
+              "body": "A **checkpoint** is a known version plus evidence of what worked there. Keep your own unrelated edits outside an experiment. If a generated patch breaks several behaviors, compare against that known version and reapply the smallest useful part.\n\nA successful test belongs to a particular version. A later edit makes the earlier test report incomplete evidence.",
+              "example": "Revision A    all checks passed\nRevision B    one small fix, checks passed\nRevision C    whole file rewritten, checks failed",
+              "assets": [],
+              "sources": [
+                {
+                  "url": "https://www.anthropic.com/research/effective-harnesses-for-long-running-agents",
+                  "checked": "2026-12-15",
+                  "revision": "Anthropic · 2025-11-26"
+                }
+              ],
+              "exercise": {
+                "id": "check-checkpoint",
+                "kind": "order",
+                "task": "You want to recover the useful fix from B while preserving a separate change to the poster. Order the recovery steps.",
+                "options": [
+                  "Rerun the booking checks on the restored code",
+                  "Review the retained patch and the saved poster edit together",
+                  "Set aside the unrelated poster edit",
+                  "Return only the booking code to B"
+                ],
+                "solution": "Set aside the unrelated poster edit~Return only the booking code to B~Rerun the booking checks on the restored code~Review the retained patch and the saved poster edit together",
+                "hint": "Secure the independent work before restoring anything. Verify the restored code before review.",
+                "feedback": "A scoped restore leaves unrelated work available. Fresh results show which revision they describe.",
+                "xp": 15
+              }
+            },
+            {
+              "id": "ready",
+              "title": "Decide whether to accept the patch",
+              "body": "A successful demonstration can hide a failed check. Before accepting an assistant’s report, compare the exact revision, scope and required cases. Ask a human to approve changes that affect real visitors or persistent data.\n\nThe planetarium requires a correct exact fit, an overflow check and a zero-seat check on the same candidate.",
+              "example": "Candidate D     exact ✓   overflow ✓   zero ?\nCandidate C     exact ✓   overflow ✓   zero ✓\nD changed the full-show branch after C.",
+              "assets": [],
+              "sources": [
+                {
+                  "url": "https://code.claude.com/docs/en/best-practices",
+                  "checked": "2026-12-15",
+                  "revision": "Claude Code · verification and context"
+                },
+                {
+                  "url": "https://developers.openai.com/api/docs/guides/evaluation-best-practices",
+                  "checked": "2026-12-15",
+                  "revision": "OpenAI · evaluation design"
+                }
+              ],
+              "exercise": {
+                "id": "check-ready",
+                "kind": "pick",
+                "task": "What remains before candidate D can go to human review?",
+                "options": [
+                  "Use C’s zero-seat result.",
+                  "Run D’s zero-seat check and inspect its change.",
+                  "Count two passing checks as full coverage."
+                ],
+                "solution": "Run D’s zero-seat check and inspect its change.",
+                "hint": "The untested branch is the one that changed.",
+                "feedback": "Evidence from C cannot establish the behavior of D. The reviewer needs a current result and a visible diff.",
+                "xp": 10
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "preview",
+      "title": "Build a Booking Preview",
+      "section": "Guided project",
+      "description": "Turn a product request into a small feature. Inspect an assistant’s proposal, fix its decision logic and test a sequence of visitor requests. Each step starts with a local snapshot.",
+      "project": true,
+      "chapters": [
+        {
+          "id": "preview-design",
+          "title": "Specify the preview",
+          "lessons": [
+            {
+              "id": "preview-plan",
+              "title": "Make one promise at a time",
+              "body": "The desk now wants to preview the seats remaining after a group arrives. A preview lets staff explore a decision without changing a live reservation. A visitor who cannot fit should never cause a negative count.\n\nRead the new contract. For each exercise the editor starts from a snapshot. You can repeat a step independently.",
+              "example": "Capacity 12, already booked 8, request 2\nBefore    12 − 8 = 4\nPreview   book, 2 free",
+              "assets": [
+                "preview"
+              ],
+              "sources": [
+                {
+                  "url": "https://docs.github.com/en/copilot/concepts/prompting-and-context/prompt-engineering",
+                  "checked": "2026-12-15",
+                  "revision": "GitHub · examples and specific instructions"
+                }
+              ],
+              "exercise": {
+                "id": "check-preview-plan",
+                "kind": "answer",
+                "task": "The room holds 18, 13 seats are already booked and 6 guests request entry. How many seats should the preview show as free afterward?",
+                "solution": "5",
+                "hint": "First find the space before the request. A group larger than that goes on the waitlist.",
+                "feedback": "Five seats are free before the request. The group cannot fit, so all five stay available.",
+                "xp": 15
+              }
+            },
+            {
+              "id": "preview-scope",
+              "title": "Choose a proposal with a safe boundary",
+              "body": "The assistant offers three designs. A **pure function** computes a return value from its inputs without writing to a database, changing its inputs or sending messages. A pure preview is easy to run twice with the same input and compare.\n\nThe visitor desk must be able to ask “what if?” without creating a booking.",
+              "example": "preview(9, 3, 2)  → [\"book\",4]\npreview(9, 3, 2)  → [\"book\",4]",
+              "assets": [
+                "preview"
+              ],
+              "sources": [
+                {
+                  "url": "https://code.claude.com/docs/en/security",
+                  "checked": "2026-12-15",
+                  "revision": "Claude Code · permissions and review"
+                }
+              ],
+              "exercise": {
+                "id": "check-preview-scope",
+                "kind": "pick",
+                "task": "Which proposal implements a repeatable preview?",
+                "options": [
+                  "Return a decision and count from the supplied numbers.",
+                  "Reserve the seats, then undo the reservation.",
+                  "Store the new count in a shared variable on every preview."
+                ],
+                "solution": "Return a decision and count from the supplied numbers.",
+                "hint": "Would another staff member see a change while you preview?",
+                "feedback": "Computing a pair from three numbers leaves the live system untouched.",
+                "xp": 10
+              }
+            },
+            {
+              "id": "free-seats",
+              "title": "Fix the assistant’s reversed subtraction",
+              "body": "Name the two quantities before reviewing the arithmetic. **Capacity** counts every seat. **Booked** counts the occupied seats. The remaining space is the difference. An assistant confused the two names in the draft.\n\nRead the test result for a full show first. Then check a partly filled one.",
+              "example": "capacity = 10\nbooked   = 4\nfree     = 6",
+              "assets": [],
+              "sources": [
+                {
+                  "url": "https://code.claude.com/docs/en/best-practices",
+                  "checked": "2026-12-15",
+                  "revision": "Claude Code · verification and context"
+                }
+              ],
+              "exercise": {
+                "id": "check-free-seats",
+                "kind": "js",
+                "task": "Correct `freeSeats(capacity, booked)` for valid inputs. The count must be zero when full and equal to capacity when empty.",
+                "files": {},
+                "starter": "function freeSeats(capacity, booked) {\n  return booked - capacity\n}",
+                "tests": "console.log(\"full\", JSON.stringify(freeSeats(8, 8)))\nconsole.log(\"empty\", JSON.stringify(freeSeats(8, 0)))\nconsole.log(\"partial\", JSON.stringify(freeSeats(18, 13)))\nconsole.log(\"tiny\", JSON.stringify(freeSeats(1, 0)))",
+                "expected": "full 0\nempty 8\npartial 5\ntiny 1",
+                "solution": "function freeSeats(capacity, booked) {\n  return capacity - booked\n}",
+                "hint": "The larger quantity belongs on the left side of the subtraction.",
+                "feedback": "A full show masks the reversed operands. The empty and partial cases expose them.",
+                "xp": 25
+              }
+            }
+          ]
+        },
+        {
+          "id": "preview-delivery",
+          "title": "Join the pieces and test them",
+          "lessons": [
+            {
+              "id": "preview-logic",
+              "title": "Return a decision and a count",
+              "body": "A JavaScript **array** groups values between square brackets. Our first item is a decision and the second is the number of seats left. A **guard clause** returns early when a request is invalid.\n\nThe read-only helper now supplies a tested version of `freeSeats`. The draft accepts zero and negative requests, and it spends capacity on a waitlisted group.",
+              "example": "if (requested <= 0) return [\"invalid\", free]\n// Following lines only see positive requests.",
+              "assets": [
+                "preview"
+              ],
+              "sources": [
+                {
+                  "url": "https://code.claude.com/docs/en/best-practices",
+                  "checked": "2026-12-15",
+                  "revision": "Claude Code · verification and context"
+                }
+              ],
+              "exercise": {
+                "id": "check-preview-logic",
+                "kind": "js",
+                "task": "Repair `preview`. Return `[\"invalid\", free]` for zero or negative requests, `[\"waitlist\", free]` if too large, or `[\"book\", free - requested]` otherwise. Use the supplied helper.",
+                "files": {
+                  "seats": "function freeSeats(capacity, booked) {\n  return capacity - booked\n}"
+                },
+                "starter": "function preview(capacity, booked, requested) {\n  const free = freeSeats(capacity, booked)\n  if (requested > free) return [\"waitlist\", free - requested]\n  return [\"book\", free - requested]\n}",
+                "tests": "console.log(\"zero\", JSON.stringify(preview(8, 2, 0)))\nconsole.log(\"negative\", JSON.stringify(preview(9, 2, -1)))\nconsole.log(\"full\", JSON.stringify(preview(6, 6, 1)))\nconsole.log(\"large\", JSON.stringify(preview(6, 4, 4)))\nconsole.log(\"exact\", JSON.stringify(preview(6, 4, 2)))\nconsole.log(\"room\", JSON.stringify(preview(6, 3, 1)))",
+                "expected": "zero [\"invalid\",6]\nnegative [\"invalid\",7]\nfull [\"waitlist\",0]\nlarge [\"waitlist\",2]\nexact [\"book\",0]\nroom [\"book\",2]",
+                "solution": "function preview(capacity, booked, requested) {\n  const free = freeSeats(capacity, booked)\n  if (requested <= 0) return [\"invalid\", free]\n  if (requested > free) return [\"waitlist\", free]\n  return [\"book\", free - requested]\n}",
+                "hint": "Return before doing any subtraction for a request that cannot book.",
+                "feedback": "The two early exits keep the count unchanged. Only the booking branch subtracts the group size.",
+                "xp": 30
+              }
+            },
+            {
+              "id": "run-queue",
+              "title": "Simulate a line of visitors",
+              "body": "A **loop** visits each request in order. In JavaScript `for (const n of requests)` gives you one number at a time. A variable declared with `let` can be updated. The expression `result[0]` reads the first item in an array because positions start at zero.\n\nHere you are simulating a whole line on scratch paper. Carry a running count only inside the function. The read-only file provides the completed preview.",
+              "example": "capacity  5, booked  1\nrequest   3 → book      → 4 booked\nrequest   2 → waitlist  → 4 booked\nrequest   1 → book      → 5 booked",
+              "assets": [],
+              "sources": [
+                {
+                  "url": "https://code.claude.com/docs/en/best-practices",
+                  "checked": "2026-12-15",
+                  "revision": "Claude Code · verification and context"
+                }
+              ],
+              "exercise": {
+                "id": "check-run-queue",
+                "kind": "js",
+                "task": "Finish `simulate`. For each request call `preview`. Increase `booked` by `n` only if the first item of its result equals `\"book\"`. Return the final number of free seats. A waitlisted group must leave room for the next visitor.",
+                "files": {
+                  "preview": "function preview(capacity, booked, requested) {\n  const free = capacity - booked\n  if (requested <= 0) return [\"invalid\", free]\n  if (requested > free) return [\"waitlist\", free]\n  return [\"book\", free - requested]\n}"
+                },
+                "starter": "function simulate(capacity, booked, requests) {\n  for (const n of requests) {\n    const result = preview(capacity, booked, n)\n    booked = booked + n\n  }\n  return capacity - booked\n}",
+                "tests": "console.log(\"quiet\", JSON.stringify(simulate(12, 5, [])))\nconsole.log(\"oversize\", JSON.stringify(simulate(8, 5, [4,1])))\nconsole.log(\"bad\", JSON.stringify(simulate(6, 4, [0,-3,1])))\nconsole.log(\"last\", JSON.stringify(simulate(7, 0, [4,3,1])))\nconsole.log(\"mixed\", JSON.stringify(simulate(10, 2, [7,2,1])))",
+                "expected": "quiet 7\noversize 2\nbad 1\nlast 0\nmixed 0",
+                "solution": "function simulate(capacity, booked, requests) {\n  for (const n of requests) {\n    const result = preview(capacity, booked, n)\n    if (result[0] === \"book\") booked = booked + n\n  }\n  return capacity - booked\n}",
+                "hint": "Put an if condition directly in front of the line that adds guests.",
+                "feedback": "Only accepted groups occupy seats. A failed group does not block a later group that fits.",
+                "xp": 35
+              }
+            },
+            {
+              "id": "preview-ship",
+              "title": "Write a handoff the next person can use",
+              "body": "A useful handoff records the exact candidate, behavior, checks and remaining uncertainty. A local simulation can establish the seat arithmetic. It cannot establish that two real kiosks will coordinate changes at the same instant.\n\nAll replies, checks and data in this project are local. You can repeat the exercises after changing your approach.",
+              "example": "Candidate N12\nPreview tests     6 / 6\nLine simulations  5 / 5\nLive kiosk tests  none",
+              "assets": [],
+              "sources": [
+                {
+                  "url": "https://www.anthropic.com/research/effective-harnesses-for-long-running-agents",
+                  "checked": "2026-12-15",
+                  "revision": "Anthropic · 2025-11-26"
+                },
+                {
+                  "url": "https://www.anthropic.com/research/demystifying-evals-for-ai-agents",
+                  "checked": "2026-12-15",
+                  "revision": "Anthropic · 2026-01-09"
+                }
+              ],
+              "exercise": {
+                "id": "check-preview-ship",
+                "kind": "pick",
+                "task": "Which handoff matches the evidence and keeps a human in control?",
+                "options": [
+                  "The simulator passed, so switch every kiosk to N12.",
+                  "N12 passed all eleven local cases. Review the diff before integration. Concurrent kiosks remain untested.",
+                  "The assistant reports a perfect booking system. No review is needed."
+                ],
+                "solution": "N12 passed all eleven local cases. Review the diff before integration. Concurrent kiosks remain untested.",
+                "hint": "Report what the evidence actually covers. Name the next decision.",
+                "feedback": "Your preview and queue simulation have evidence behind them. A reviewer can now evaluate integration risks without confusing test results with a live rollout.",
+                "xp": 20
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "title": "Vibe Coding",
+  "difficulty": "Beginner",
+  "minutes": 125,
+  "description": "Direct an AI coding assistant through a planetarium booking fix. Write a brief, challenge its assumptions, repair a patch and run the checks yourself. All assistant replies are scripted for offline practice.",
+  "tags": [
+    "AI-assisted coding",
+    "Prompt engineering",
+    "JavaScript",
+    "Debugging",
+    "Code review",
+    "Tests",
+    "Git"
+  ],
+  "prerequisites": [],
+  "objectives": [
+    "Translate an informal request into a testable prompt with concrete examples.",
+    "Choose the smallest useful repository context and ask for missing decisions.",
+    "Read a JavaScript patch, reproduce a bug and write a regression check.",
+    "Test a small feature against simulated assistant proposals before accepting it."
+  ]
+}

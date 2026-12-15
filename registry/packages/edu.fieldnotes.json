@@ -1,0 +1,277 @@
+{
+  "format": 1,
+  "id": "edu.fieldnotes",
+  "version": "1.0.0",
+  "requires": "^0.1",
+  "title": "Field Notes",
+  "description": "Turn a week of rain gauge readings into a report. Track missing days, calibrate a second gauge and check the results in JavaScript and SQL.",
+  "author": "Hall Pass Contributors",
+  "license": "MIT",
+  "category": "Data Science",
+  "difficulty": "Beginner",
+  "tags": [
+    "Data quality",
+    "JavaScript",
+    "SQLite",
+    "Statistics"
+  ],
+  "objectives": [
+    "Separate missing observations from measured zeros",
+    "Fit a linear calibration and compute a mean",
+    "Check how many readings support a published result"
+  ],
+  "prerequisites": [
+    "Read basic JavaScript functions and SELECT queries"
+  ],
+  "minutes": 40,
+  "published": "2026-12-15",
+  "revised": "2026-12-15",
+  "dependencies": {},
+  "assets": [
+    {
+      "id": "log",
+      "kind": "diagram",
+      "caption": "North garden · synthetic daily rainfall in millimetres",
+      "data": "Day   Mon  Tue  Wed  Thu  Fri  Sat  Sun\nRain    0    4    —    2    6    0    0\n\n—   The logger lost power that day."
+    },
+    {
+      "id": "memo",
+      "kind": "text",
+      "caption": "Field notebook · calibration bench",
+      "data": "A second gauge reports ticks. At 0, 1 and 2 ticks, the reference instrument reads 1, 3 and 5 mm respectively. Use the fitted line only within the tested interval."
+    }
+  ],
+  "certificate": true,
+  "courses": [
+    {
+      "id": "observations",
+      "title": "Read a weather log",
+      "section": "Measurement",
+      "description": "Count valid samples, report their mean and calibrate a second gauge.",
+      "project": false,
+      "chapters": [
+        {
+          "id": "sampling",
+          "title": "Missing days",
+          "lessons": [
+            {
+              "id": "outage",
+              "title": "A day without a reading",
+              "body": "On Monday a volunteer found a dry gauge. On Wednesday the logger had no power. The Monday zero is evidence of a dry day. The Wednesday gap tells us nothing about how much rain fell. Preserve the difference when you copy the log into a database.",
+              "example": "Dry day → 0 mm\nNo reading → NULL",
+              "assets": [
+                "log"
+              ],
+              "exercise": {
+                "id": "encode-gap",
+                "kind": "pick",
+                "task": "Which pair belongs in the Monday and Wednesday rows, in that order?",
+                "options": [
+                  "NULL and 0",
+                  "0 and 0",
+                  "0 and NULL"
+                ],
+                "solution": "0 and NULL",
+                "hint": "Which day has a confirmed measurement?",
+                "feedback": "Monday contributes to the sample count. Wednesday stays unknown until another source supplies a reading.",
+                "xp": 10
+              }
+            },
+            {
+              "id": "coverage",
+              "title": "Count the observations",
+              "body": "Coverage compares the number of usable observations with the number you planned. If a four-day trip yields three measurements, coverage is 3 out of 4. Count each dry day once. Skip the gaps.",
+              "assets": [
+                "log"
+              ],
+              "exercise": {
+                "id": "north-count",
+                "kind": "answer",
+                "task": "How many of the seven days at North have a measurement? Enter the count.",
+                "solution": "6",
+                "hint": "Subtract the number of gaps from seven.",
+                "feedback": "Three dry days and three wet days give six measurements. The gap accounts for the seventh day.",
+                "xp": 10
+              }
+            },
+            {
+              "id": "sample-mean",
+              "title": "Rain per observed day",
+              "body": "The arithmetic mean divides a sum by the number of observations that contributed. For readings 2, 0 and 4 mm, that is 6 ÷ 3 = 2 mm. A missing day contributes to neither the sum nor the count. Label the result so readers know which days it describes.",
+              "assets": [
+                "log"
+              ],
+              "sources": [
+                {
+                  "url": "https://www.itl.nist.gov/div898/handbook/eda/section3/eda351.htm",
+                  "checked": "2026-12-15",
+                  "revision": "NIST/SEMATECH e-Handbook, §1.3.5.1"
+                }
+              ],
+              "exercise": {
+                "id": "north-mean",
+                "kind": "answer",
+                "task": "What is the mean at North in mm per observed day? Enter only the number.",
+                "solution": "2",
+                "hint": "The recorded rainfall totals 12 mm. How many measurements did you count?",
+                "feedback": "12 ÷ 6 = 2 mm per observed day. A full-week mean would require information about Wednesday.",
+                "xp": 15
+              }
+            }
+          ]
+        },
+        {
+          "id": "calibration",
+          "title": "Calibrate a second gauge",
+          "lessons": [
+            {
+              "id": "ticks",
+              "title": "Convert ticks to millimetres",
+              "body": "A spare instrument sends ticks. A line of the form y = weight × x + bias converts ticks x into millimetres y. The bias is the reading at zero ticks. The weight is the change for each extra tick. A rising series of 4, 7, 10 would use weight 3 and bias 4.",
+              "assets": [
+                "memo"
+              ],
+              "exercise": {
+                "id": "bench-fit",
+                "kind": "line",
+                "task": "Adjust the weight and bias to match all three bench measurements. Aim for zero mean squared error.",
+                "solution": "2,1",
+                "hint": "Set the bias using the first sample. Subtract consecutive readings to get the weight.",
+                "feedback": "The fitted line is y = 2x + 1. Matching the calibration points does not establish accuracy beyond two ticks.",
+                "xp": 20
+              }
+            },
+            {
+              "id": "comparison",
+              "title": "Prepare the second log",
+              "body": "The South gauge stores raw ticks with a gap marker. First identify the gaps, since applying the calibration to a gap treated as zero would invent a 1 mm observation. Check units before combining records. Keep a copy of the raw log for later review.",
+              "example": "South raw    0, 1, —, 2\nSouth mm     1, 3, —, 5",
+              "exercise": {
+                "id": "prepare-log",
+                "kind": "order",
+                "task": "Put the stages in order. Each stage uses the result of the previous stage.",
+                "options": [
+                  "Average the converted measurements",
+                  "Tag gaps in the raw ticks",
+                  "Report that mean with its sample count",
+                  "Convert the remaining ticks to mm"
+                ],
+                "solution": "Tag gaps in the raw ticks~Convert the remaining ticks to mm~Average the converted measurements~Report that mean with its sample count",
+                "hint": "Identify gaps before using the conversion equation.",
+                "feedback": "Filtering before calibration keeps the gap unknown. Reporting the sample count gives readers a way to judge coverage.",
+                "xp": 15
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "garden-report",
+      "title": "Build a garden rain report",
+      "section": "Analysis",
+      "description": "Clean the North data, summarize both gardens in SQLite and choose a defensible headline.",
+      "project": true,
+      "chapters": [
+        {
+          "id": "preparation",
+          "title": "Clean and group the samples",
+          "lessons": [
+            {
+              "id": "valid-readings",
+              "title": "Keep the zero days",
+              "body": "In JavaScript, both null and 0 fail a truthiness check. A loop that keeps a number only when it is truthy silently drops dry days. Test specifically for null. A for…of loop visits each item, and push adds a value to an array.",
+              "example": "const kept = []\nfor (const n of [0, 1, 2]) {\n  if (n !== 1) kept.push(n)\n}\n// kept is [0, 2]",
+              "assets": [
+                "log"
+              ],
+              "sources": [
+                {
+                  "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide/Loops_and_iteration",
+                  "checked": "2026-12-15",
+                  "revision": "MDN JavaScript Guide, for…of"
+                },
+                {
+                  "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Operators/Strict_equality",
+                  "checked": "2026-12-15",
+                  "revision": "MDN JavaScript Reference, strict equality"
+                }
+              ],
+              "exercise": {
+                "id": "keep-measurements",
+                "kind": "js",
+                "task": "Complete readings(days). Return a new array in input order without null entries. Keep all numbers, including zeros. The tests print each result as JSON.",
+                "files": {
+                  "north": "const north = [0, 4, null, 2, 6, 0, 0]"
+                },
+                "starter": "function readings(days) {\n  const kept = []\n  for (const mm of days) {\n    if (mm) kept.push(mm)\n  }\n  return kept\n}",
+                "tests": "console.log(JSON.stringify(readings(north)))\nconsole.log(JSON.stringify(readings([null, 0, null])))\nconsole.log(JSON.stringify(readings([null, null])))",
+                "expected": "[0,4,2,6,0,0]\n[0]\n[]",
+                "solution": "function readings(days) {\n  const kept = []\n  for (const mm of days) {\n    if (mm !== null) kept.push(mm)\n  }\n  return kept\n}",
+                "hint": "Replace the truthiness check with a strict comparison against null.",
+                "feedback": "The result retains all six observations. For a complete outage the function returns an empty array.",
+                "xp": 25
+              }
+            },
+            {
+              "id": "rollup",
+              "title": "Summarize both gardens",
+              "body": "Each garden has seven rows in rain(garden, mm). South has already been converted to mm. COUNT(*) counts every row. COUNT(mm) and AVG(mm) ignore NULL values. GROUP BY forms a separate group for each garden. ORDER BY makes the output reproducible.",
+              "example": "SELECT garden, SUM(mm)\nFROM rain\nGROUP BY garden\nORDER BY garden",
+              "sources": [
+                {
+                  "url": "https://www.sqlite.org/lang_aggfunc.html",
+                  "checked": "2026-12-15",
+                  "revision": "SQLite, built-in aggregate functions"
+                },
+                {
+                  "url": "https://www.sqlite.org/lang_select.html",
+                  "checked": "2026-12-15",
+                  "revision": "SQLite, GROUP BY and ORDER BY"
+                }
+              ],
+              "exercise": {
+                "id": "group-rain",
+                "kind": "sql",
+                "task": "Return the garden name, count of recorded measurements and mean rainfall in mm for each garden. Sort by garden name ascending.",
+                "starter": "SELECT garden, COUNT(*), AVG(mm)\nFROM rain\nGROUP BY garden\nORDER BY garden",
+                "tests": "CREATE TABLE rain(garden TEXT, mm INTEGER);\nINSERT INTO rain VALUES\n('North',0),('North',4),('North',NULL),('North',2),('North',6),('North',0),('North',0),\n('South',1),('South',3),('South',NULL),('South',5),('South',NULL),('South',NULL),('South',NULL);",
+                "solution": "SELECT garden, COUNT(mm), AVG(mm)\nFROM rain\nGROUP BY garden\nORDER BY garden",
+                "expected": "North,6,2\nSouth,3,3",
+                "hint": "Which argument makes COUNT ignore gaps?",
+                "feedback": "The North mean covers six days. South has the larger sample mean, based on just three days.",
+                "xp": 25
+              }
+            }
+          ]
+        },
+        {
+          "id": "reporting",
+          "title": "Interpret the report",
+          "lessons": [
+            {
+              "id": "headline",
+              "title": "Write the finding",
+              "body": "North has 12 mm of recorded rain over six days. South has 9 mm over three days. South has the higher observed daily mean. Missing readings could change the ranking of full-week totals. Keep the time interval and denominators visible.",
+              "example": "Garden     Observed days     Mean mm\nNorth               6/7           2\nSouth               3/7           3",
+              "exercise": {
+                "id": "publish-report",
+                "kind": "pick",
+                "task": "Which headline does the evidence support?",
+                "options": [
+                  "South received more rain over the full week",
+                  "Observed daily means were 2 mm over six days at North and 3 mm over three at South",
+                  "North had exactly one more dry day than South during the week"
+                ],
+                "solution": "Observed daily means were 2 mm over six days at North and 3 mm over three at South",
+                "hint": "Look for a claim limited to measured days.",
+                "feedback": "The headline reports both averages and their coverage. To compare full weeks, recover the gaps or state and justify a model for the missing data.",
+                "xp": 15
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

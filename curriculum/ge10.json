@@ -1,0 +1,248 @@
+{
+  "courses": [
+    {
+      "id": "ge10-seminar",
+      "section": "Allocating scarce public hours",
+      "title": "Library Hours, Budgets, and Fairness",
+      "description": "Learners use original fictional city data to compare budget tradeoffs, opportunity cost, distribution, confounded evidence, ethical claims, and stakeholder consultation in a library hours decision.",
+      "project": false,
+      "chapters": [
+        {
+          "id": "ge10-scarcity-evidence",
+          "title": "Scarcity and Evidence",
+          "lessons": [
+            {
+              "id": "ge10-budget-frontier",
+              "title": "A Budget Frontier for Library Hours",
+              "body": "How should a city divide library time when every hour opened in one place can close an hour somewhere else? In the fictional city of Valebrook, the library board has a weekly staffing budget of 13,286 dollars. An open hour costs 64 dollars in Northgate, 58 in Southmead, 60 in Riverton, 66 in Hillcrest, and 57 in Eastvale. The current schedule spends exactly the budget on 54, 38, 42, 48, and 34 weekly hours.\n\nLet N, S, R, H and E denote nonnegative weekly hours at the five branches in ledger order. For this planning exercise, allow fractions of an hour. The budget constraint is\n\n$64N+58S+60R+66H+57E\\le 13286$\n\nEquality marks the frontier. Spending less leaves money unallocated. Moving along it means sacrificing one use of money to gain another. If a cut releases more money than the added hour costs, total system hours can rise even though one neighborhood loses hours.\n\nA common pitfall is to treat the hour total as fixed when the real constraint is payroll dollars. Comparing hours before comparing prices hides the tradeoff.",
+              "example": "Valebrook weekly data\nNorthgate cost 64 current 54\nSouthmead cost 58 current 38\nRiverton cost 60 current 42\nHillcrest cost 66 current 48\nEastvale cost 57 current 34\nWorked demonstration\nCut Northgate by 4 hours\nReleased money is 4 x 64 = 256\nRiverton hour cost is 60\nAdded Riverton hours are 256 / 60 = 4.27\nSystem hours rise by 0.27",
+              "exercise": {
+                "id": "ge10-budget-frontier-exercise",
+                "kind": "answer",
+                "task": "Using the same Valebrook costs, suppose Hillcrest is cut by 6 weekly hours and every saved dollar is used for Southmead hours. Compute the added Southmead hours. Round the additional hours per week to two decimal places. Enter only the number.",
+                "hint": "First multiply the Hillcrest cut by its cost per hour, then divide the released money by the Southmead cost per hour.",
+                "feedback": "The cut releases 6 × 66 = 396 dollars. That buys 396 / 58 ≈ 6.83 hours at Southmead. The net system gain is only 0.83 hours because six hours were cut.",
+                "solution": "6.83",
+                "xp": 30
+              },
+              "assets": [
+                "ge10-ledger"
+              ],
+              "primer": "If an activity costs 30 dollars per hour, cutting two hours saves `2 × 30 = 60` dollars. A different activity costs 25 dollars per hour. With fractional hours allowed, those savings buy `60 / 25 = 2.4` hours. Check by multiplying the new hours by their own price to recover 60 dollars."
+            },
+            {
+              "id": "ge10-opportunity-cost",
+              "title": "Opportunity Cost on the Margin",
+              "body": "The board must assign its next small increment of funding. Which branch should receive it? Opportunity cost is the value of the best foregone alternative, not every alternative and not the money price alone. Valebrook analysts estimate extra visits per added hour as 34 in Northgate, 56 in Southmead, 31 in Riverton, 25 in Hillcrest, and 49 in Eastvale.\n\nAssume the forecast stays constant over the added hours and fractional hours are available. Because costs differ, compare marginal product per dollar. For a branch this ratio is extra visits per hour divided by cost per hour. Southmead gives 56/58 or 0.97 visits per dollar. Eastvale gives 49/57 or 0.86. Hillcrest gives only 25/66 or 0.38. If visits were the sole objective, Southmead is the best marginal use.\n\nThe derivation is simple but the objective is not. Visits are a proxy for benefit and may omit access, safety, learning, or the needs of residents who cannot travel. The pitfall is to optimize a measurable proxy and call the result fair without defending the proxy.",
+              "example": "Marginal evidence packet\nSouthmead cost 58 and added visits 56\nEastvale cost 57 and added visits 49\nAvailable money is 348\nSouthmead time is 348 / 58 = 6.00\nSouthmead visits are 6.00 x 56 = 336\nEastvale time is 348 / 57 = 6.11\nEastvale visits are (348 / 57) × 49 ≈ 299\nThe visit proxy favors Southmead",
+              "exercise": {
+                "id": "ge10-opportunity-cost-exercise",
+                "kind": "pick",
+                "task": "Valebrook proposes four Hillcrest hours at a cost of 264 dollars. Using V2 and divisible hours, what is the opportunity cost measured in visits?",
+                "hint": "Compute the return from each alternative use of the same 264 dollars. Which is largest?",
+                "feedback": "Southmead offers 264 × 56 / 58 ≈ 255 visits. Subtracting the 100 Hillcrest visits would measure the net difference between plans, a different quantity.",
+                "options": [
+                  "100 visits, the predicted Hillcrest increase",
+                  "About 155 visits, the gap between two forecasts",
+                  "About 255 visits, the best alternative return at Southmead",
+                  "About 227 visits, the return at the lowest hourly cost in Eastvale"
+                ],
+                "solution": "About 255 visits, the best alternative return at Southmead",
+                "xp": 20
+              },
+              "assets": [
+                "ge10-ledger"
+              ],
+              "primer": "Suppose you spend 50 tokens on a class. You could have rented a room for 20 tokens per hour with 6 visitors per hour. Allow partial hours. The same budget covers `50/20 = 2.5` hours and `2.5 × 6 = 15` visitors. That is the alternative’s entire return. Subtracting the class attendance would answer a separate question about the difference."
+            },
+            {
+              "id": "ge10-distribution-need",
+              "title": "Distribution, Need, and Utilization",
+              "body": "An efficient allocation can still be unequal in a way policy should not ignore. What comparison makes inequality visible? One useful measure is open hours per thousand residents, computed as weekly hours divided by population in thousands. Valebrook values are 1.42 in Northgate, 0.86 in Southmead, 1.45 in Riverton, 2.18 in Hillcrest, and 1.10 in Eastvale.\n\nRaw population parity is not the only standard. Need can differ because of income, transit access, crowded housing, disability, or broadband access. Suppose the board adopts a provisional adequacy benchmark of 1.25 weekly hours per thousand residents. A deficit is benchmark hours minus current hours, floored at zero for neighborhoods already above the benchmark. Apply the floor separately at each branch so that excess access in one neighborhood cannot cancel a shortfall elsewhere.\n\nThe pitfall is to treat the benchmark as a fact. It is a policy choice. Distribution analysis makes tradeoffs visible but does not decide the morally correct weight on need.",
+              "example": "Population data in thousands\nNorthgate 38\nSouthmead 44\nRiverton 29\nHillcrest 22\nEastvale 31\nWorked demonstration\nRiverton target is 29 x 1.25 = 36.25\nCurrent hours are 42\nDeficit is zero rather than negative\nNorthgate target is 38 x 1.25 = 47.50\nCurrent hours are 54\nNorthgate is 6.50 above target",
+              "exercise": {
+                "id": "ge10-distribution-need-exercise",
+                "kind": "answer",
+                "task": "Use V1 and a target of 1.25 weekly open hours per thousand residents. What is the combined current deficit in hours per week for Southmead and Eastvale? Enter only the number to two decimal places.",
+                "hint": "Compute each population target separately, subtract current hours, and then add only positive deficits.",
+                "feedback": "Southmead lacks 44 × 1.25 − 38 = 17 hours. Eastvale lacks 31 × 1.25 − 34 = 4.75. The combined gap is 21.75 hours per week.",
+                "solution": "21.75",
+                "xp": 30
+              },
+              "assets": [
+                "ge10-ledger"
+              ],
+              "primer": "Suppose 14,000 residents have 12 weekly library hours. There are 14 groups of a thousand. A goal of 1.5 hours for each group would require `14 × 1.5 = 21` hours total. Comparing this goal with the schedule gives `21 − 12 = 9` hours missing. A population column already expressed in thousands would show 14."
+            }
+          ]
+        },
+        {
+          "id": "ge10-interpretation-values",
+          "title": "Interpretation and Values",
+          "lessons": [
+            {
+              "id": "ge10-confounding-demand",
+              "title": "Confounding in Demand Evidence",
+              "body": "Southmead has 74 visits per open hour while Hillcrest has 36. Does that prove moving hours to Southmead will create more use? An extra hour may simply spread the same visits over a longer day. Visits per hour is an outcome produced by the schedule and by neighborhood conditions. Southmead may look crowded because it has fewer hours, while Hillcrest may have more space, parking, or daytime programs. The same number can reflect both demand and supply.\n\nConfounding occurs when a third factor influences both the allocation being compared and the outcome. Branch size can shape current hours and visits. Transit access can shape who can come. Program mix can attract different groups. Even weather or school calendars can matter. A naive comparison treats all differences as caused by open hours.\n\nUse this pilot protocol. Define the decision, compare baseline conditions, create a transparent test, analyze it with relevant comparisons, and state uncertainty. The pitfall is to demand perfect proof before acting. Policy often requires action under imperfect evidence, but uncertainty should alter the strength and reversibility of the recommendation.",
+              "example": "Fictional example for a pilot\nBefore — 100 visits over 2 hours, 50 per hour\nAfter  — 120 visits over 3 hours, 40 per hour\n\nTotal visits rise by 20 while visits per hour fall.\nIf a similar unchanged branch gains 15 visits,\nthe difference in changes is only 5 visits.\nThat estimate assumes comparable underlying trends.",
+              "exercise": {
+                "id": "ge10-confounding-demand-exercise",
+                "kind": "order",
+                "task": "Reconstruct the pilot protocol described above. Use baseline differences to select comparisons before changing the schedule.",
+                "hint": "Start with the decision and baseline differences. Create the comparison structure before changing the schedule, then interpret the pilot honestly.",
+                "feedback": "Baseline conditions inform the choice of comparison. A difference in changes can still reflect unusual events or diverging trends. Seeing a change at the pilot branch alone cannot establish its cause.",
+                "options": [
+                  "Run a small reversible schedule change",
+                  "Report effects with remaining uncertainty",
+                  "Compare baseline transit access and program mix",
+                  "Design comparison groups before the schedule change",
+                  "Define the outcome and the allocation decision"
+                ],
+                "solution": "Define the outcome and the allocation decision~Compare baseline transit access and program mix~Design comparison groups before the schedule change~Run a small reversible schedule change~Report effects with remaining uncertainty",
+                "xp": 25
+              },
+              "assets": [
+                "ge10-ledger"
+              ]
+            },
+            {
+              "id": "ge10-ethics-stakeholder-letters",
+              "title": "Ethical Argument and Stakeholder Letters",
+              "body": "Can a spreadsheet settle who deserves library time? The numbers help show who bears the costs of a decision. In Valebrook, one fictional letter from a Southmead home health aide says evening hours are the only realistic time her children can use homework help. She argues that need should count more than average income or historic branch size. A contrasting fictional letter from a Hillcrest retiree says the branch is a daytime refuge for isolated older residents and that cutting it would break a promise made when residents supported a renovation.\n\nThese claims are not noise around the real decision. They identify different goods, including equal opportunity, dignity, reliance, and community continuity. A strong ethical argument states the affected interests, explains the principle used to weigh them, and acknowledges the losing side. It also separates empirical claims from values. The aide's work schedule is empirical. The priority owed to urgent need is ethical.\n\nThe pitfall is false balance. Giving every stakeholder identical weight can hide differences in vulnerability, but dismissing a minority as merely selfish is also a failure of justification.",
+              "example": "Fictional workshop example\nL1 — “After my shift I reach Southmead at six.”\nObservation — One family reports an arrival time.\nValue — Prioritize access for people unable to\nattend at other times.\nTest — Will the added hours include homework help\nwhen the family can actually arrive?",
+              "exercise": {
+                "id": "ge10-ethics-stakeholder-letters-exercise",
+                "kind": "portfolio",
+                "task": "Write a 320 to 450 word ethical analysis of whether Valebrook should cut 6 weekly hours at Hillcrest and add exactly 6 at Southmead, leaving any surplus unspent. Use V1, L1 and L2 for this alternative to V4. Use at least three numeric facts, quote or closely paraphrase both fictional letters, distinguish empirical evidence from moral principles, and end with a concrete safeguard for the neighborhood losing hours. After writing, mark each rubric criterion as met only when the evidence appears in your essay.",
+                "hint": "Do not treat the two letters as votes. Identify what each one teaches about access, reliance, dignity, and continuity, then connect those values to the numerical allocation evidence.",
+                "feedback": "Strong essays neither reduce ethics to utilization nor ignore evidence. They make a defended tradeoff, name the burden imposed on the losing neighborhood, and use a safeguard to show that the burden was taken seriously.",
+                "options": [
+                  "The essay accurately uses at least three numeric facts from the Valebrook data.",
+                  "The essay distinguishes empirical claims from ethical principles in explicit language.",
+                  "The essay fairly represents both fictional letters and names the interests at stake.",
+                  "The essay defends a concrete allocation or safeguard while recognizing a cost to the losing side."
+                ],
+                "solution": "Valebrook should move six weekly hours from Hillcrest to Southmead, but it should protect a daytime core at Hillcrest and review the change after eight weeks. The moral case begins with access rather than branch tradition. Southmead has 44 thousand residents and only 38 weekly hours, or 0.86 hours per thousand residents. Hillcrest has 22 thousand residents and 48 hours, or 2.18 per thousand. The payroll numbers also matter. Six Hillcrest hours release 396 dollars, enough for approximately 6.83 Southmead hours at the stated costs. Under this six-hour proposal, the city leaves 48 dollars unspent each week.\n\nThe fictional Southmead letter shows that a formally open branch can be closed in practice to a worker who reports reaching Southmead at six. This is an empirical claim about schedules and a deeper ethical claim about equal opportunity. A library hour has different value when it is the only hour a family can use. The Hillcrest letter makes a different claim. The writer reports that members of a daytime walking group depend on the branch for companionship and recalls a promise of service protection. I would check that promise against the actual renovation record before relying on its scope. That claim concerns dignity, reliance, and trust, not simply the number of visits.\n\nThese principles do not yield identical weights for every preference. Equal opportunity should receive priority when a group faces a large access deficit. Yet reliance interests deserve respect because the city encouraged people to organize their lives around the branch. The evidence supports moving hours, since Southmead is below the provisional benchmark and Hillcrest remains above it after a modest reduction. The ethical cost is real because fewer Hillcrest daytime hours may weaken a refuge for isolated residents.\n\nValebrook should shift six hours for eight weeks, protect the walking group’s existing daytime slot, provide three two-hour evening sessions at Southmead, and measure attendance, turnaways, and the times users actually arrive. This respects the aide's claim about practical access and the retiree's claim about continuity. It also admits that the stakeholder letters identify values no utilization spreadsheet can settle by itself.",
+                "xp": 50,
+                "min_words": 320,
+                "max_words": 450
+              },
+              "assets": [
+                "ge10-ledger",
+                "ge10-letters"
+              ],
+              "primer": "When hours move between services with different prices, multiply each hour change by that service’s own cost before comparing money. Suppose closing 3 hours at 70 dollars releases 210 dollars, and opening 3 hours at 50 dollars costs 150 dollars. The surplus is 210−150 = 60 dollars. Equal hours can therefore carry unequal costs."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ge10-project",
+      "section": "Allocating scarce public hours",
+      "title": "Independent Library Hours Policy Memo",
+      "description": "Test a costed pilot against alternative forecasts and testimony from a fictional city, then apply your method to a mobile library.",
+      "project": true,
+      "chapters": [
+        {
+          "id": "ge10-project-evidence-design",
+          "title": "Project Evidence and Design",
+          "lessons": [
+            {
+              "id": "ge10-project-baseline",
+              "title": "Build the Decision Baseline",
+              "body": "How should a decision maker turn several methods into one testable plan? The first step is a baseline that separates accounting, distribution, and expected use. Accounting asks what the schedule costs. Distribution asks who receives time relative to population or need. Expected use asks what the marginal hour is likely to produce.\n\nIn the proposed Valebrook pilot, Hillcrest loses 5 weekly hours and Riverton loses 2. Southmead gains 6 and Eastvale gains 1. The total number of hours does not change, yet the payroll effect is not zero because branch costs differ. Calculate the payroll released and the payroll committed separately, multiplying each change by its own price. Distribution changes too. Southmead rises from 0.86 to 1.00 hours per thousand residents, while Hillcrest falls from 2.18 to 1.95.\n\nThis separation prevents a common pitfall. A plan can look cost neutral in hours but not dollars, or fair in dollars but uneven in access. Each layer answers a different question.",
+              "example": "Alternative calculation packet\nCut Northgate 2 hours\nReleased money is 2 x 64 = 128\nAdd Riverton 2 hours\nAdded cost is 2 x 60 = 120\nNet saving is 8 dollars per week\nTotal system hours do not change\nPilot accounting question\nCuts and additions may have equal hours\nThey can still have unequal dollar costs",
+              "exercise": {
+                "id": "ge10-project-baseline-exercise",
+                "kind": "answer",
+                "task": "For the proposed Valebrook pilot, Hillcrest loses 5 weekly hours and Riverton loses 2, while Southmead gains 6 and Eastvale gains 1. Use the original branch costs to compute the net weekly payroll saving. Report the saving in dollars to the nearest whole dollar. Enter only the number.",
+                "hint": "Compute savings from Hillcrest and Riverton first. Then subtract the cost of the added Southmead and Eastvale hours.",
+                "feedback": "The cuts release 450 dollars per week and the additions cost 405 dollars per week. Equal total hours do not imply equal payroll cost because the branches have different hourly staffing costs.",
+                "solution": "45",
+                "xp": 30
+              },
+              "assets": [
+                "ge10-ledger"
+              ],
+              "primer": "Add all money released by cuts in one subtotal, then add all money committed by increases in another. Suppose cuts release 180 + 120 = 300 dollars and additions cost 140 + 110 = 250 dollars. The net saving is 300−250 = 50 dollars. A negative result means added cost exceeds released money."
+            },
+            {
+              "id": "ge10-project-consultation",
+              "title": "Interpret Stakeholder Consultation",
+              "body": "Should the loudest response count as the public verdict? Consultation is evidence about reasons, not automatically evidence about population opinion. In Valebrook's fictional comment period, Hillcrest sent 92 comments and 80 opposed the pilot. Southmead sent 57 comments and 44 supported it. Hillcrest therefore produced 4.18 comments per thousand residents, while Southmead produced 1.30.\n\nThose rates show different engagement, not necessarily different underlying preference. People comment when they expect loss, have time, trust government, or belong to organized networks. Support can be quieter because beneficiaries are busy or uncertain. Nevertheless, the content of comments still matters. A Hillcrest comment may identify a daytime social use that aggregate visits miss. A Southmead comment may reveal that evening work schedules make nominal access useless.\n\nGood consultation records intensity, representativeness, and reasons separately. The pitfall is either counting comments as votes or discarding them because they are not a random survey. Both responses waste information.",
+              "example": "Fictional comment data\nHillcrest population 22 thousand\nHillcrest comments 92\nHillcrest oppose pilot 80\nSouthmead population 44 thousand\nSouthmead comments 57\nSouthmead support pilot 44\nWorked demonstration\nHillcrest rate is 92 / 22 = 4.18\nSouthmead rate is 57 / 44 = 1.30\nThese are comments per thousand residents\nThey do not estimate opinion shares citywide",
+              "exercise": {
+                "id": "ge10-project-consultation-exercise",
+                "kind": "pick",
+                "task": "Which use of L1–L3 is best supported, given how comments were collected?",
+                "hint": "Ask what self-selected comments can measure well. They can reveal reasons and implementation risks even when they cannot measure population opinion.",
+                "feedback": "Residents opted in and could submit repeated comments. L1 and L2 identify practical concerns for the pilot. Even a per-capita comment rate cannot measure the percentage of residents in favor.",
+                "options": [
+                  "Treat all 149 comments as a representative citywide vote",
+                  "Give Hillcrest extra weight because its residents commented more often",
+                  "Use the comments to identify reasons and risks while treating opinion breadth as uncertain",
+                  "Ignore every comment because the process was not random"
+                ],
+                "solution": "Use the comments to identify reasons and risks while treating opinion breadth as uncertain",
+                "xp": 25
+              },
+              "assets": [
+                "ge10-ledger",
+                "ge10-letters"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "ge10-project-judgment",
+          "title": "Independent Judgment",
+          "lessons": [
+            {
+              "id": "ge10-project-final-memo",
+              "title": "Write the Independent Policy Memo",
+              "body": "What should a board do when different kinds of evidence point in different directions? State a decision that could be implemented, including which hours move and who loses service. Use ledger V1 for costs and hours per thousand residents. The changes in V2 are forecasts. The current visits per hour measure something else.\n\nTo test a forecast, keep predicted losses fixed while reducing the benefit of added hours. If the expected gains are G and the losses are L, retaining a fraction f of gains gives f × G − L. The break-even fraction is L/G when G is positive. Explain what the changed estimate does to your recommendation.\n\nTest your proposal against L1–L3. Include an observation that would persuade you to stop or redesign it. Consider how moving visits between branches could inflate one branch’s apparent success.",
+              "example": "Independent fictional stress test\nPredicted gain = 200 visits. Loss = 120 visits.\nAt full forecast, the net is +80.\nAt half the gain and unchanged loss, net = −20.\nBreak-even fraction = 120 / 200 = 0.60.\nA pilot could test for displaced visits by\ntracking total use across all affected branches.",
+              "exercise": {
+                "id": "ge10-project-final-memo-exercise",
+                "kind": "portfolio",
+                "task": "Write an independent 500 to 700 word policy memo to the Valebrook library board, including the transfer note. Use V1–V4 and L1–L3. Recommend the pilot or a reversible alternative using budget, distribution, marginal visit, confounding, ethical, and consultation evidence. Before finalizing, test at least one quantitative assumption and revise either the scale or the implementation of your first recommendation. State uncertainty and monitoring measures. For the transfer note, use a fictional mobile library. Assume fractional hours, costs in dollars per hour and marginal visits per added hour. Use these figures for residents, current hours, cost and marginal visits.\n\nLakeside — 12,000 / 3 / 80 / 46\nMeadowview — 9,000 / 4 / 72 / 30\nOrchard — 15,000 / 4 / 75 / 40\n\n Explain which stop receives the first added dollar by the visit proxy and what distribution or confounding evidence could alter that choice.",
+                "hint": "Build the memo in layers. Start with the exact accounting result, then compare access per capita, stress the causal claim, represent stakeholder reasons, and finish with the mobile library transfer calculation.",
+                "feedback": "A convincing memo does not merely repeat the central estimate. It shows how sensitivity testing changed the recommendation, keeps uncertainty visible, respects both sides of the consultation, and transfers the method without pretending the proxy settles every value question.",
+                "options": [
+                  "The memo states a specific reversible allocation and computes its net budget effect correctly.",
+                  "The memo uses hours per capita and marginal visit evidence while explaining at least two confounders.",
+                  "The memo represents both fictional stakeholder positions without treating comment volume as a random survey.",
+                  "The memo reports uncertainty, describes a sensitivity test that changed the recommendation, and completes the mobile service transfer analysis."
+                ],
+                "solution": "Memo to the Valebrook library board\n\nThe board should approve a reversible eight-week pilot that moves 5 weekly hours from Hillcrest and 2 from Riverton to 6 hours in Southmead and 1 in Eastvale. I first drafted a larger permanent transfer, but sensitivity testing showed that the visit case depends heavily on untested marginal estimates. The revised recommendation is smaller, reversible, and paired with measurement.\n\nI would schedule three two-hour evening sessions at Southmead and use the added Eastvale hour on Saturday. The accounting case is favorable but modest. Cutting Hillcrest and Riverton releases 450 dollars per week. Adding Southmead and Eastvale hours costs 405 dollars, so the pilot saves 45 dollars per week while total system hours remain unchanged. Distribution improves. Southmead rises from 0.86 to 1.00 hours per thousand residents and Eastvale rises from 1.10 to 1.13. Hillcrest falls from 2.18 to 1.95 and Riverton from 1.45 to 1.38. Under the provisional benchmark of 1.25, Hillcrest and Riverton remain above adequacy while Southmead and Eastvale remain below it. The pilot therefore reduces inequity rather than claiming to eliminate it.\n\nThe central use estimate predicts 385 added weekly visits and 187 lost visits, for a net gain of 198. This is not causal proof. Southmead's high use may reflect crowding created by scarce hours. Hillcrest's lower use may reflect a larger building, different programs, easier parking, or a different age profile. Transit access, school calendars, and program mix can influence both the existing allocation and measured visits. These confounders mean that current visits per hour should guide a test rather than dictate a permanent answer.\n\nSensitivity testing changed my first recommendation. If Southmead marginal visits fall by 25 percent after the initial crowding is relieved and Eastvale falls by 10 percent, the expected net gain falls from 198 to about 109 visits. If all added-hour forecasts are only half correct, the net gain is only about 6 visits. The visit benefit disappears when realized gains fall below roughly 48.6 percent of forecast. Because plausible diminishing returns can erase much of the measured benefit, a permanent transfer is not justified by utilization alone. The distributional need still supports a bounded pilot.\n\nConsultation supports the same cautious design. The Southmead aide's fictional letter explains that evening access is practically different from nominal access because her work schedule determines when her children can arrive. The Hillcrest retiree's fictional letter identifies reliance, companionship, dignity, and trust given the reported renovation promise. The comment counts should not be treated as a citywide vote. Hillcrest produced 4.18 comments per thousand residents and Southmead produced 1.30, but the process was self-selected. The better use of consultation is to learn risks. The pilot should protect a predictable Hillcrest daytime core and place much of the Southmead addition in early evening hours.\n\nDuring the pilot the board should measure weekly visits across all five branches, visits by hour, people turned away for lack of space and program attendance. Count the same measures in the eight weeks before the change. A shift from Riverton to Southmead could otherwise look like new use. Results should compare the same hours before the pilot and similar nonpilot periods elsewhere. If Hillcrest loses essential daytime use or Southmead gains little after crowding is relieved, the board should revise or reverse the schedule. This uncertainty is a reason for measurement, not a reason to avoid deciding.\n\nTransfer note. For the fictional mobile library, marginal visits per dollar are 0.575 at Lakeside, 0.417 at Meadowview, and 0.533 at Orchard. Using visits per dollar gives Lakeside priority. Distribution points the same way because Lakeside has only 0.25 hours per thousand residents, compared with 0.44 in Meadowview and 0.27 in Orchard. Yet stop visibility, weather exposure, vehicle downtime, or nearby gathering places could confound the forecast. I would test one extra hour at Lakeside and compare it with a similar week. If service interruptions bring its return below 0.533 visits per dollar, I would reconsider Orchard.",
+                "xp": 70,
+                "min_words": 500,
+                "max_words": 700
+              },
+              "assets": [
+                "ge10-ledger",
+                "ge10-letters"
+              ],
+              "primer": "In the mobile library table, the first number counts individual residents. A sample row `Northstop — 10,000 / 5 / 70 / 35` gives 10 thousand residents and 5 hours, or 0.5 hours per thousand. Its last two entries mean 70 dollars per hour and 35 extra visits per added hour. Read V1 separately because its columns use a different order."
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "assets": [
+    {
+      "id": "ge10-ledger",
+      "caption": "Valebrook · Original fictional branch records",
+      "data": "**V1 · Staffing ledger.** Each row gives current weekly hours, hourly cost in dollars, and population in thousands.\n\n- Northgate — 54, 64, 38\n- Southmead — 38, 58, 44\n- Riverton — 42, 60, 29\n- Hillcrest — 48, 66, 22\n- Eastvale — 34, 57, 31\n\nWeekly payroll ceiling 13,286 dollars. Assume costs scale directly with hours. Fractional hours are allowed for planning. The board is considering 1.25 weekly hours per thousand residents as a minimum target.\n\n**V2 · Use data.** Each row gives current visits per open hour, then the analyst’s forecast change in weekly visits per hour added or cut. Additions increase visits and cuts reduce them in the central forecast. Assume constant rates for the pilot and no movement of visits between branches unless you are testing that assumption.\n\n- Northgate — 61, 34\n- Southmead — 74, 56\n- Riverton — 49, 31\n- Hillcrest — 36, 25\n- Eastvale — 68, 49\n\n**V3 · Context.** Southmead has 11,000 square feet and 24% of households lack broadband. Hillcrest has 19,000 square feet and 7% lack broadband. The city has no counts of unmet demand or time-specific effects.\n\n**V4 · Pilot.** Cut 5 weekly hours at Hillcrest and 2 at Riverton. Add 6 at Southmead and 1 at Eastvale. The board may choose which time slots to test.",
+      "kind": "text"
+    },
+    {
+      "id": "ge10-letters",
+      "caption": "Valebrook · Original fictional testimony",
+      "data": "**L1 · Southmead home health aide.** “After my shift I reach Southmead at six. If the doors close at five, the library is closed to us. Evenings are the only time my children can use homework help.”\n\n**L2 · Hillcrest retiree.** “Hillcrest is where my walking group meets during the day. Some of us might go a whole week without company otherwise. We were promised the renovation would protect service.”\n\n**L3 · Public feedback on V4.** In an open call, Hillcrest residents submitted 92 comments, 80 opposing the pilot. Southmead residents submitted 57, 44 supporting it. No random sample was drawn. The record does not identify repeat submissions, and the letters illustrate concerns without measuring their prevalence. No comment counts were supplied for the other branches.",
+      "kind": "text"
+    }
+  ]
+}

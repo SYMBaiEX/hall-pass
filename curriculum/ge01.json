@@ -1,0 +1,614 @@
+{
+  "courses": [
+    {
+      "id": "ge01-quantitative-evidence",
+      "title": "Quantitative Evidence and Scientific Judgment",
+      "section": "Quantitative Reasoning",
+      "description": "Build fluency from arithmetic and units through probability, statistics, study design, causal inference and evidence appraisal using offline numerical cases.",
+      "project": false,
+      "chapters": [
+        {
+          "id": "ge01-foundations-of-quantity",
+          "title": "Foundations of Quantity",
+          "lessons": [
+            {
+              "id": "ge01-arithmetic-with-meaning",
+              "title": "Arithmetic as a Model of Change",
+              "body": "You’re watching a water tank. A pump runs for a few minutes, then someone fills it once. How much water is left? Begin with a tank small enough to count on your fingers.\n\n## Follow the water\n\nA litre is a measure of how much water a container holds. We write L for litres. Start with 8 L. Take away 2 L and you have 6 L. Write this as `8 − 2 = 6`. The minus sign means take away. The equals sign says both sides are the same amount. Pour 1 L back in. A plus sign joins amounts, so `6 + 1 = 7`.\n\nStart again with 8 L. Now let the pump take 2 L **each minute** for three minutes. Count down from 8 to 6, then 4, then 2. The pump removed `2 + 2 + 2 = 6` litres. Multiplication counts equal groups. We write `2 × 3 = 6` and say “two times three.” Pour 1 L back in just once and you finish with 3 L.\n\n## Try your first check\n\nScroll this side to **Your task** below the example. Use **My notes** above for scratch work. On the other side enter just the final number, with no letters or commas. **Run** lets you check a guess. If you see **Try again**, use **Get a hint** and check which amount repeats. You can edit and run again. When it passes, **Submit** records the completion and earns points. Choose **Next** to continue.",
+              "example": "Start with 320 litres. Remove 14 each minute\nfor 12 minutes. Pour 30 back in once.\n\nBreak 12 into 10 minutes and 2 more.\n10 groups of 14 give 140. Two give 14 + 14 = 28.\nThe pump removes 140 + 28 = 168 litres.\n\nTake away 100, then 60, then 8.\n320 − 100 = 220\n220 − 60 = 160\n160 − 8 = 152\nAdd 30 once. 152 + 30 = 182 litres.\n\nCheck backwards. Remove the refill and return\nthe pumped water. 182 − 30 + 168 = 320.",
+              "assets": [],
+              "sources": [],
+              "exercise": {
+                "id": "ge01-tank-change-checkpoint",
+                "kind": "answer",
+                "task": "A water tank begins with 1280 litres. A pump removes 45 litres per minute for 12 minutes. Then 160 litres are added once. How many litres remain? Enter the number only, in litres.",
+                "solution": "900",
+                "hint": "Split the 12 minutes into 10 and 2. Ten groups of 45 give 450. Two more give 45 + 45. Take both amounts away from 1280 before adding the refill once.",
+                "feedback": "The pump removes 45 × 12 = 540 litres. Starting from 1280 and then adding 160 gives 1280 - 540 + 160 = 900 litres.",
+                "xp": 10
+              },
+              "primer": "Think of loose pencils, bundles of ten and boxes of ten bundles. One box holds a hundred pencils. Read 130 from right to left. The 0 counts loose pencils, the 3 counts bundles and the 1 counts boxes. That gives one hundred and three tens. To take 50 away, exchange the hundred for ten tens. That gives thirteen tens. Taking five tens away leaves eight tens, or 80. Check by adding 50 back to 80."
+            },
+            {
+              "id": "ge01-units-and-conversions",
+              "title": "Units Are Part of the Number",
+              "body": "A **unit** tells you what a number counts. One kilometre (km) is 1000 metres (m). The same road can be called 2 km or 2000 m. A larger unit takes fewer steps to cover the same road.\n\nDivision asks how many equal groups fit. If you can place 12 books into 3 equal stacks of 4, then `12 ÷ 3 = 4`. A slash means division too. Read `12/3` as “twelve divided by three.” For speed, `m/s` means metres **per second**, the distance covered in one second at that speed.\n\nThere are 60 seconds in a minute and 60 minutes in an hour. That makes `60 × 60 = 3600` seconds in one hour. Multiply the distance in one second by 3600 to find the distance in an hour. Then divide the metres by 1000 to count kilometres.\n\n## Read part of a kilometre\n\nThe dot in 1.25 separates whole units from parts. The first digit after it counts tenths and the next counts hundredths. So 1.25 km is 1 km plus 200 m plus 50 m. Dividing by 1000 shifts the dot three places left. From 1250.0 m you get 1.250 km. The final zero leaves the value unchanged.\n\nTo round a positive number to one decimal place, keep the tenths. If the next digit is 5 or more, increase the tenths by one. Here 1.25 rounds to 1.3 and 1.24 rounds to 1.2.",
+              "example": "Convert 12 m/s to km/h.\n\n10 groups of 3600 give 36000 m.\n2 more groups give 7200 m.\n36000 + 7200 = 43200 m in one hour.\n43200 ÷ 1000 = 43.2 km in one hour.\n\nCheck the leftover 200 m. Two tenths\nof a kilometre is exactly 200 m.",
+              "assets": [
+                "ge01-unit-ladder"
+              ],
+              "sources": [],
+              "exercise": {
+                "id": "ge01-speed-conversion-checkpoint",
+                "kind": "answer",
+                "task": "A sensor cart moves at 18 metres per second. Convert this speed to kilometres per hour. Round to one decimal place and enter the number only.",
+                "solution": "64.8",
+                "hint": "Multiply by 3600 seconds per hour, then divide by 1000 metres per kilometre.",
+                "feedback": "18 × 3600 = 64800 metres per hour. Dividing by 1000 gives 64.8 kilometres per hour.",
+                "xp": 12
+              },
+              "primer": "A minute lasts 60 seconds. Split a minute into ten equal parts. Each part lasts six seconds. In 2.5 minutes the dot separates the two whole minutes from five of those ten parts. Five parts make half a minute. The two minutes last 120 seconds. Half of 60 is 30. Together they last 150 seconds. The count gets larger because each second is a smaller unit."
+            },
+            {
+              "id": "ge01-rates-and-ratios",
+              "title": "Compare Rates on a Common Scale",
+              "body": "One printer starts earlier than another. How could you tell which is faster? Give both the same amount of time. A **rate** tells you how much happens per unit, such as pages per minute. A **ratio** compares two quantities by division.\n\nIf a printer produces 24 pages in 6 minutes, write the fraction `24/6`. The first number, called the numerator, counts pages. The second, called the denominator, counts minutes. Ask how many pages go into each minute at a steady rate. Because `6 × 4 = 24`, the answer is 4 pages per minute.\n\nThe example gives two printers different amounts of time. Find the rate of each, then use a shared time. If you are comparing totals, multiply the extra pages each minute by the number of minutes. Pick the matching option. You can change your choice by selecting another one before you submit.\n\nIf the division looks large, build groups. To divide 156 by 12, try ten groups of 12. Those use 120, leaving 36. Another three groups of 12 use the rest. Together that makes 13 groups.",
+              "example": "X prints 210 pages in 14 minutes.\n14 × 10 = 140. Another 14 × 5 = 70.\nSo 14 × 15 = 210. X prints 15 pages per minute.\n\nY prints 192 pages in 12 minutes.\n12 × 16 = 192. Y prints 16 per minute.\n\nY finishes 1 more page each minute.\nIn 20 minutes that gives Y a 20-page lead,\neven though X printed more in the first trial.",
+              "assets": [],
+              "sources": [],
+              "exercise": {
+                "id": "ge01-printer-rate-checkpoint",
+                "kind": "pick",
+                "task": "Printer A makes 240 pages in 15 minutes and B makes 330 in 22. At those steady rates, which printer completes more pages over the same 30 minutes, and by how many?",
+                "solution": "A by 30 pages",
+                "hint": "First compare pages per minute, then scale the difference to 30 minutes.",
+                "feedback": "A prints 16 pages per minute and B prints 15. In 30 minutes that gives 480 versus 450. Comparing the original totals would give B seven extra minutes.",
+                "xp": 12,
+                "options": [
+                  "B by 90 pages",
+                  "B by 30 pages",
+                  "A by 30 pages",
+                  "A by 1 page"
+                ]
+              }
+            },
+            {
+              "id": "ge01-algebra-unknowns",
+              "title": "Algebra Names the Unknown",
+              "body": "What if you know the final length of a spring and need to find what was hung from it? A letter can hold the place of an unknown number. Call the added mass in grams `x` and the final length in centimetres `L`. In a formula, `0.6x` is short for `0.6 × x`. Each extra gram adds six tenths of a centimetre.\n\nWork backwards. A spring starts at a fixed length, then stretches. Subtract that starting length from the final measurement to find the stretch. Divide the stretch by the amount each gram adds. Those two steps undo the addition and multiplication in reverse order.\n\nAn equation says two amounts are equal. If you subtract the same amount from both, they stay equal. Dividing both by the same nonzero number also keeps them equal. To divide decimals like `7.2/0.6`, count both amounts in tenths. The question becomes how many groups of 6 fit in 72.\n\nFinally, replace the letter with your proposed answer in the original formula. If it gives the measured length, you have checked the whole calculation.",
+              "example": "A spring gains 0.6 cm per gram of added mass x.\nLength in cm follows L = 9 + 0.6x.\nObserved length L = 16.2 cm.\n16.2 - 9 = 7.2\nx = 7.2/0.6 = 12 grams of added mass\nCheck: 9 + 0.6 × 12 = 16.2.",
+              "assets": [],
+              "sources": [],
+              "exercise": {
+                "id": "ge01-spring-unknown-checkpoint",
+                "kind": "answer",
+                "task": "A spring starts at 12 cm and stretches 0.4 cm per gram of added mass over this range. Its length in cm is L = 12 + 0.4x. For a measured length of 19.6 cm, what is the mass x in grams? Enter the number only.",
+                "solution": "19",
+                "hint": "Subtract 12 first because it is the starting length, then divide by 0.4.",
+                "feedback": "The extension is 19.6 − 12 = 7.6 cm. Divide by 0.4 cm per gram to recover 19 grams. Check by substituting 19 into the length model.",
+                "xp": 14
+              }
+            }
+          ]
+        },
+        {
+          "id": "ge01-visual-and-proportional-reasoning",
+          "title": "Visual and Proportional Reasoning",
+          "lessons": [
+            {
+              "id": "ge01-visual-scale-and-area",
+              "title": "Length, Area and Visual Scale",
+              "body": "Imagine covering a square with tiny square stickers. Each sticker is one millimetre (mm) across and one millimetre high. It covers one square millimetre, written mm². The **area** of the big square is the number of stickers that fit with no gaps or overlap.\n\nA square 3 mm across holds three stickers in each row and has three rows. Its area is `3 × 3 = 9` square millimetres. The raised 2 in `3²` means multiply 3 by itself. Doubling the side gives twice as many stickers per row and twice as many rows, making four times the area.\n\nTo compare areas, first calculate both in the same units. Then divide the larger by the smaller. The result tells how many times the smaller area fits into the larger by area alone. The matching units cancel, leaving a number called a dimensionless ratio. A drawing can exaggerate a difference if its side lengths are used to represent counts but the viewer compares the filled areas.\n\nTo turn a leftover fraction into a decimal, try making its denominator 100. One quarter is `1/4`. Multiply the top and bottom by 25 to get `25/100`. That is 25 hundredths, or 0.25.",
+              "example": "A small square has a side of 4 cm.\nIts area is 4 × 4 = 16 cm².\nA second square has a side of 6 cm.\nIts area is 6 × 6 = 36 cm².\n\n36 ÷ 16 gives two whole groups with 4 left.\n4/16 = 1/4 = 0.25 of another group.\nThe area ratio is 2.25.\n\nCheck by multiplying. 2.25 × 16 = 36.",
+              "assets": [],
+              "sources": [],
+              "exercise": {
+                "id": "ge01-scaled-icon-checkpoint",
+                "kind": "answer",
+                "task": "Square symbols on a map have sides of 4 mm and 10 mm. Divide the larger area by the smaller area. Enter the dimensionless ratio as a decimal.",
+                "solution": "6.25",
+                "hint": "Work in square millimetres before dividing.",
+                "feedback": "The areas are 16 and 100 square millimetres. Their ratio is 100/16 = 6.25, equivalently (10/4)² = 2.5².",
+                "xp": 12
+              }
+            },
+            {
+              "id": "ge01-percentages-and-bases",
+              "title": "Percentages Depend on Their Base",
+              "body": "Walk through an orchard with 100 baskets. If you set aside 30 baskets, you have set aside 30 **percent**, written 30%. Percent means out of 100. The same share can be written `30/100` or `0.30`. To write a percent as a decimal, divide the number before the % sign by 100. Move the decimal point two places left.\n\nThe **base** is the whole collection. To find 30% of 240 baskets, multiply 240 by 30 and divide by 100. That gives `7200/100 = 72` baskets. To find what is left, subtract those 72 from 240. You can also start from the remaining share, `100% − 30% = 70%`.\n\nTo go the other way, divide the part by the whole, then multiply by 100 to express the fraction as a percentage. The same 72 baskets can mean very different things at two orchards.",
+              "example": "Part/base = 72/160 = 0.45\nPercentage = 0.45 × 100 = 45%\nIf the same 72 were compared with a base of 300,\n72/300 = 0.24 = 24%.\nSame part, different base, different percentage.",
+              "assets": [],
+              "sources": [],
+              "exercise": {
+                "id": "ge01-harvest-percentage-checkpoint",
+                "kind": "answer",
+                "task": "A community orchard harvests 480 kilograms of fruit. Exactly 35 percent is sent to a market and the rest is stored. How many kilograms are stored? Enter the number only, in kilograms.",
+                "solution": "312",
+                "hint": "The stored share is 65 percent of the full 480 kilograms.",
+                "feedback": "If 35 percent is sent away, 65 percent remains. The stored amount is 0.65 × 480 = 312 kilograms.",
+                "xp": 12
+              }
+            },
+            {
+              "id": "ge01-percent-change-and-points",
+              "title": "Percentage Change Is Not a Percentage Point",
+              "body": "Percentage change compares a change with the original value. The formula is change divided by the original value, multiplied by one hundred. A percentage point is instead the direct arithmetic difference between two percentages. If a rate moves from 10 percent to 7 percent, it falls by 3 percentage points. Relative to its starting value, it falls by 30 percent because 3 is thirty percent of 10.\n\nThis contrast matters in public argument. A fall of 3 percentage points and a relative fall of 30 percent both describe this example. A relative fall of 3 percent would instead take 10 percent to 9.7 percent. A common error is to reverse the denominator by dividing by the later value. Another is to compare percentages without asking whether they measure the same population and period.\n\nAlways write both versions when precision matters. Include the starting and ending rates, the point difference and the relative change. They answer different but compatible questions.",
+              "example": "A recycling rate changes from 25% to 32%.\nPoint change = 32 - 25 = 7 percentage points\nRelative change = 7/25 × 100 = 28% increase\nThe increase is large relative to the original 25% base.",
+              "assets": [],
+              "sources": [],
+              "exercise": {
+                "id": "ge01-rate-drop-checkpoint",
+                "kind": "answer",
+                "task": "In a fictional workplace survey, the share of employees reporting weekly schedule conflicts falls from 8 percent to 6 percent. What is the relative decrease as a percentage of the original share? Round to one decimal place and enter the number only.",
+                "solution": "25.0",
+                "hint": "The point decrease is 2, but divide that change by the original 8 rather than the later 6.",
+                "feedback": "The change is 8 - 6 = 2 percentage points. Relative to the original value, 2/8 × 100 = 25 percent, written to one decimal as 25.0.",
+                "xp": 15
+              }
+            }
+          ]
+        },
+        {
+          "id": "ge01-probability-and-description",
+          "title": "Probability and Statistical Description",
+          "lessons": [
+            {
+              "id": "ge01-probability-as-frequency",
+              "title": "Probability as a Proportion of Cases",
+              "body": "The event is the result you care about, such as drawing a white token. Read `P(white)` as “the probability of drawing white.” A trial is one attempt. Selecting a token uniformly at random means each individual token has the same chance of being selected, even when some colors are more common.\n\nProbability assigns a number from zero to one to an event. In simple symmetric cases it is the count of favourable outcomes divided by the count of all equally likely outcomes. A probability of 0.4 does not mean an event will happen exactly four times in the next ten trials. It means that across many comparable trials we expect about forty percent, while short runs can deviate considerably.\n\nA common error is to treat a recent run as changing the physical odds when trials are independent. If a fair coin lands heads several times, the next toss is still equally likely to be heads or tails. Contrast independence with sampling without replacement. Removing an item from a small bag changes the composition and therefore changes later probabilities. Naming the sampling process is essential.\n\nProbabilities can also be written as percentages or fractions. One half, 0.5 and 50 percent are the same value. Exact fractions avoid premature rounding, but decimal answers are often easier to compare. Whatever form you use, state the event and the reference set of possible outcomes.",
+              "example": "A box holds 4 blue, 3 white and 1 grey token.\nTotal = 8 equally likely tokens\nP(white) = 3/8 = 0.375\nAfter a white token is removed and not replaced,\nthe next probability is 2/7 if the first draw was white.",
+              "assets": [],
+              "sources": [],
+              "exercise": {
+                "id": "ge01-token-probability-checkpoint",
+                "kind": "answer",
+                "task": "A bag holds 3 red, 5 blue and 2 green tokens. Each draw selects a uniformly random token, then replaces it and mixes the bag. The first three draws were blue. What is the probability that the next is blue? Enter a decimal.",
+                "solution": "0.5",
+                "hint": "Count the blue outcomes and divide by all ten equally likely outcomes.",
+                "feedback": "Each replacement restores all 10 tokens, including the 5 blue ones. After mixing, the next draw has probability 5/10 = 0.5. The previous draws do not deplete the bag.",
+                "xp": 10
+              }
+            },
+            {
+              "id": "ge01-conditional-probability",
+              "title": "Conditional Probability and Base Rates",
+              "body": "A part can be defective even if a machine misses it. A machine can also flag a good part. To judge a warning, ask **which group are we counting within?** A conditional probability is a fraction calculated inside that group.\n\nIn `P(flawed | flagged)`, read the upright bar as “given.” Keep only flagged parts. Of those, count how many are actually flawed. Put that count above the count of all flags. Turning the question around changes the denominator. `P(flagged | flawed)` measures how many of all the flawed parts the machine caught.\n\nStart with an imaginary shipment of 10,000 parts so small percentages give whole counts. Separate the flawed and good parts first. Apply each warning rate only to its own group. A warning on a good part is called a false alarm. Even a small false alarm rate can produce many warnings when most of the shipment is good.",
+              "example": "100 of 10,000 parts are flawed.\n95% of the 100 flawed parts trigger a warning.\n2% of the 9900 good parts trigger one too.\n9900 × 2 ÷ 100 = 198 false alarms.\n\nOf 95 + 198 = 293 warnings, 95 are real.\n95 ÷ 293 × 100 is about 32.42%.\nRounded to one decimal place this gives 32.4%.",
+              "assets": [],
+              "sources": [
+                {
+                  "url": "https://openstax.org/details/books/introductory-statistics-2e",
+                  "revision": "OpenStax Introductory Statistics 2e",
+                  "checked": "2026-12-15"
+                }
+              ],
+              "exercise": {
+                "id": "ge01-screen-base-rate-checkpoint",
+                "kind": "answer",
+                "task": "A fictional factory screen is applied to parts of which 2 percent are defective. It detects 90 percent of defective parts. It also flags 5 percent of nondefective parts. Among all flagged parts, what percent are actually defective? Round to one decimal place and enter the number only.",
+                "solution": "26.9",
+                "hint": "Use 10,000 imaginary parts. Find 2% of 10,000. Subtract that count from 10,000 to get the good group. Of those two groups, which gets the 90% rate and which gets 5%? Divide real warnings by all warnings before multiplying by 100.",
+                "feedback": "Per 10000 parts, 200 are defective and 180 are flagged. Of 9800 nondefective parts, 490 are falsely flagged. The posterior share is 180/(180 + 490) × 100 = 26.9 percent.",
+                "xp": 20
+              }
+            },
+            {
+              "id": "ge01-expected-value-and-variability",
+              "title": "Expected Value and Short-Run Variation",
+              "body": "Suppose a game pays 1 point on one turn and 5 on the next. Together that is 6 points over two turns. Sharing those points evenly gives `6 ÷ 2 = 3` per turn. We call this the mean, or arithmetic average. Neither turn had to pay exactly 3.\n\nFor an uncertain outcome you can calculate a long-run average called the **expected value**. Imagine 100 turns with the proportions in the example. A probability of 0.30 for a score of 3 gives 30 such turns, worth 90 points. Spread those points across all 100 turns and they contribute 0.90 points per turn.\n\nFor the short calculation multiply each possible score by its probability, then add. In the example `p` stands for probability. Check that the probabilities for the separate possibilities add to 1. To compare two games, also ask how low and how high each can go. A guaranteed score stays the same on every turn.",
+              "example": "Outcomes: 1 point with p=0.50,\n3 points with p=0.30, 8 points with p=0.20\nMean = 1×0.50 + 3×0.30 + 8×0.20\n= 0.50 + 0.90 + 1.60 = 3.00 points\nThe most likely outcome is not the mean.",
+              "assets": [],
+              "sources": [
+                {
+                  "url": "https://openstax.org/details/books/introductory-statistics-2e",
+                  "revision": "OpenStax Introductory Statistics 2e",
+                  "checked": "2026-12-15"
+                }
+              ],
+              "exercise": {
+                "id": "ge01-spinner-expectation-checkpoint",
+                "kind": "pick",
+                "task": "Choose between a guaranteed 2 points and a spinner paying 0, 2 or 6 with probabilities 0.50, 0.25 and 0.25. Which comparison holds?",
+                "solution": "Both average 2 points. Only the spinner can fall below 2.",
+                "hint": "Weight each score by its probability. Then inspect which scores each game can produce.",
+                "feedback": "The spinner mean is 0 + 0.5 + 1.5 = 2. Half its plays score zero. A guaranteed 2 has zero spread even though its mean matches.",
+                "xp": 14,
+                "options": [
+                  "The spinner averages less because zero is most common.",
+                  "Both average 2 points. Only the spinner can fall below 2.",
+                  "The spinner averages more because the three scores average 8/3.",
+                  "Both average 2 and have the same spread over individual plays."
+                ]
+              }
+            },
+            {
+              "id": "ge01-centre-mean-and-median",
+              "title": "Mean, Median and the Shape of Data",
+              "body": "The mean is the arithmetic balance point found by adding values and dividing by their count. The median is the middle value after sorting, or the average of the two middle values when the count is even. Both describe location, but they respond differently to extreme observations. One unusually large value can pull the mean upward while leaving the median nearly unchanged.\n\nChoosing a centre is therefore a modeling decision. For roughly symmetric data, the mean and median often agree. For skewed data, the median can better represent a typical case, while the mean remains useful when totals matter. A common error is to quote only the mean and imply that most observations sit near it. In skewed data, many observations can lie below the mean.\n\nContrast a typical value with a total allocation. If a fixed budget is divided equally, the mean is directly relevant even when most people receive less. Before interpreting a reported average, ask which kind of average it is, what units it carries and whether the distribution is symmetric, skewed or grouped into distinct clusters.\n\nWith an even number of observations there is a gap in the middle. In the sorted list 2, 4, 7, 9, cross out the first and last. The two left are 4 and 7. Halfway between them is `(4 + 7)/2 = 5.5`. Parentheses tell you to do the addition before dividing.",
+              "example": "Values: 9, 10, 11, 12, 44\nMean = (9+10+11+12+44)/5 = 17.2\nSorted median = 11\nThe single high value raises the mean by far more\nthan it moves the median.",
+              "assets": [],
+              "sources": [],
+              "exercise": {
+                "id": "ge01-median-centre-checkpoint",
+                "kind": "answer",
+                "task": "Six response times in milliseconds are 70, 12, 15, 22, 15 and 18. A transcription correction changes 70 to 700. What is the corrected median in milliseconds? Enter the number only.",
+                "solution": "16.5",
+                "hint": "Sort after correction. Which two values occupy the middle positions?",
+                "feedback": "The middle pair is 15 and 18. Their average is (15 + 18)/2 = 16.5 milliseconds. The large value 70 affects the mean more strongly than the median.",
+                "xp": 12
+              }
+            },
+            {
+              "id": "ge01-variation-and-standard-deviation",
+              "title": "Variation Around the Centre",
+              "body": "Two crews can both average five minutes per job. One might finish every job in five minutes while the other takes two minutes on some and eight on others. **Standard deviation** measures how spread out the times are in minutes.\n\nSubtract the mean from each time to find its deviation. A negative number describes a value below the mean. For a three-minute job and a mean of five, `3 − 5 = −2`. Square each deviation by multiplying it by itself. Two negative factors make a positive product, so `(−2) × (−2) = 4`. This keeps equally large deviations on opposite sides from cancelling.\n\nFor a complete population, add these squares and divide by the number of observations. This gives the variance. The square root, written `√` or `sqrt`, takes us back to the original units. It asks which nonnegative number multiplied by itself gives that variance. For 9 the answer is 3.\n\nUse the square root key on an offline calculator. If you see **Python lab**, you can also enter `print((8/3) ** 0.5)` and choose **Run experiment**. Here `/` divides and `** 0.5` takes a square root. Replace `8/3` with your own variance. Choose **Back to task** before entering the rounded answer.",
+              "example": "Times of 3, 5 and 7 minutes average 5.\nDeviations are −2, 0 and 2.\nSquares are 4, 0 and 4.\nVariance = (4 + 0 + 4) ÷ 3 = 8/3.\n\nThe square root is about 1.63299 minutes.\nFor two decimal places keep 1.63.\nThe next digit is 2, so leave the 3 alone.",
+              "assets": [],
+              "sources": [
+                {
+                  "url": "https://www.itl.nist.gov/div898/handbook/eda/section3/eda356.htm",
+                  "checked": "2026-12-15",
+                  "revision": "NIST/SEMATECH e-Handbook `1.3.5.6, Measures of Scale (sample formula, undated page)"
+                }
+              ],
+              "exercise": {
+                "id": "ge01-population-spread-checkpoint",
+                "kind": "answer",
+                "task": "Treating 4, 6, 8, 10 and 12 as a complete population, calculate the population standard deviation. Round to two decimal places and enter the number only.",
+                "solution": "2.83",
+                "hint": "Subtract the mean from each value, square the differences and average over all five observations before taking the square root.",
+                "feedback": "Deviations from 8 are -4, -2, 0, 2 and 4. Their squares sum to 40, so population variance is 40/5 = 8. The standard deviation is √8 ≈ 2.83.",
+                "xp": 18
+              }
+            }
+          ]
+        },
+        {
+          "id": "ge01-research-methods-and-causality",
+          "title": "Research Methods and Causal Inference",
+          "lessons": [
+            {
+              "id": "ge01-sampling-and-representation",
+              "title": "Sampling Decides Who the Evidence Represents",
+              "body": "The population is the whole group you want to describe. A sample is the smaller group you study. The list you can choose from is called a sampling frame. A random choice from a list of bus riders will still miss people who never ride the bus.\n\nA sample is evidence about a larger population only when the selection process connects the two. Random sampling gives every eligible member a known chance of selection. It does not guarantee a perfect sample in one draw, but it avoids systematic favoritism built into the procedure. Convenience sampling is easier yet can silently overrepresent people who are nearby, available, motivated or already supportive.\n\nCoverage and response are separate issues. A sampling frame can omit part of the population before anyone is contacted. Nonresponse can then distort the sample when people who answer differ from people who decline. A common error is to focus only on sample size. A large biased sample can be precisely wrong because it repeats the same omission many times.\n\nRepresentativeness is not a claim that the sample contains every demographic in exactly proportional numbers. It is a claim that the selection mechanism does not systematically distort the measured relationship. Compare the target population, frame, invited sample and responding sample. Each transition is a place where evidence can leak.",
+              "example": "Target: all 900 library members\nFrame: 720 members with current email\nInvited: 150 chosen at random from the frame\nResponses: 82\nThe result may represent email-listed responders,\nnot automatically all 900 members.",
+              "assets": [
+                "ge01-evidence-checklist"
+              ],
+              "sources": [
+                {
+                  "url": "https://openstax.org/details/books/introductory-statistics-2e",
+                  "revision": "OpenStax Introductory Statistics 2e",
+                  "checked": "2026-12-15"
+                }
+              ],
+              "exercise": {
+                "id": "ge01-sampling-design-checkpoint",
+                "kind": "pick",
+                "task": "A neighborhood group wants to estimate satisfaction with a proposed traffic circle among all households on twelve streets. Which sampling plan is strongest?",
+                "options": [
+                  "Randomly select households from a current list covering all twelve streets",
+                  "Survey the first forty people who attend a public meeting",
+                  "Collect responses through a link shared by supporters of the circle",
+                  "Ask households only on the two streets nearest the proposed circle"
+                ],
+                "solution": "Randomly select households from a current list covering all twelve streets",
+                "hint": "Look for complete coverage of the target population and a selection method not driven by enthusiasm or convenience.",
+                "feedback": "A current complete frame plus random selection gives every household a known chance of inclusion. Meeting attendees, supporter networks and the nearest streets are all likely to overrepresent particular views. Even a random invitation can leave bias if households with strong opinions reply more often.",
+                "xp": 15
+              }
+            },
+            {
+              "id": "ge01-experimental-design",
+              "title": "Experiments Isolate a Change",
+              "body": "Suppose a factory changes one page of its instructions. That change is the intervention. The number of mistakes on each finished kit is the outcome. To compare fairly, use chance to decide who gets each page. This is random assignment. Sampling decides who enters a study. Assignment decides which version each participant sees.\n\nAn experiment tests the effect of an intervention by creating comparison groups that differ systematically only in that intervention. Random assignment is central because it distributes both known and unknown influences across groups in expectation. A control or comparison condition shows what happens without the focal change, while identical measurement procedures reduce detection differences.\n\nA common error is to assign volunteers to the new condition and compare them with people who did not volunteer. Motivation then differs along with the treatment. Another error is changing several features at once and attributing the whole effect to just one feature. Blinding can be useful when knowledge of assignment might alter behavior or measurement, but it is not always possible or necessary.\n\nReplication and pre-registration strengthen interpretation because they make it harder to select only favorable results after the fact. Even a well-run experiment has a scope. The result applies most directly to the population, implementation and outcome actually studied. Generalization is a separate inference requiring additional reasoning or evidence.\n\nFor an ordering task, select the first step, then the next, until all are numbered. Run reports how many steps are correct from the start. To revise, select a numbered step to remove it, then build the sequence again from the last correct step.",
+              "example": "Question: does a revised label reduce sorting errors?\nRecruit 120 volunteers\nRandomly assign 60 to old label and 60 to revised label\nUse the same items, time limit and scoring rule\nCompare error counts\nVolunteer scope still limits generalization.",
+              "assets": [
+                "ge01-experiment-flow"
+              ],
+              "sources": [
+                {
+                  "url": "https://openstax.org/details/books/introductory-statistics-2e",
+                  "revision": "OpenStax Introductory Statistics 2e",
+                  "checked": "2026-12-15"
+                }
+              ],
+              "exercise": {
+                "id": "ge01-experiment-order-checkpoint",
+                "kind": "order",
+                "task": "Arrange the core design steps for testing whether a revised instruction sheet reduces assembly errors.",
+                "options": [
+                  "Measure errors with the same rule in both groups",
+                  "State the intervention and outcome before collecting data",
+                  "Randomly assign participants to instruction versions",
+                  "Compare groups and consider the study's scope"
+                ],
+                "solution": "State the intervention and outcome before collecting data~Randomly assign participants to instruction versions~Measure errors with the same rule in both groups~Compare groups and consider the study's scope",
+                "hint": "Define the test before assignment, then use identical measurement before interpretation.",
+                "feedback": "Prespecify outcomes before assignment. Randomization balances other influences on average, though a particular draw can still be uneven. A shared scoring rule makes errors comparable. Volunteer recruitment limits generalization.",
+                "xp": 18
+              }
+            },
+            {
+              "id": "ge01-confounding-and-causal-claims",
+              "title": "Association Is Not Automatically Cause",
+              "body": "Two variables can move together because one causes the other, because the causal direction is reversed, or because a third variable influences both. That third influence is a confounder when it is associated with both the supposed cause and the outcome. Observational comparisons are vulnerable because people or places often differ in many ways before any intervention occurs.\n\nA strong causal argument asks what the comparison would have looked like without the intervention. This counterfactual cannot be observed for the same unit at the same time, so designs approximate it through randomization, careful controls or credible natural comparisons. A common error is to adjust mechanically for every available variable. Adjusting for a consequence of the intervention can block part of the causal path and create a misleading estimate.\n\nContrast prediction with intervention. A variable can predict an outcome well without being a useful lever. Ice cream sales may predict hot-weather injuries because temperature drives both, yet banning ice cream would not remove the heat. Causal inference asks what would change if the world were actively altered.",
+              "example": "Towns with more fountains report more outdoor exercise.\nPossible confounder: population age or park investment\nReverse path: active residents may request more fountains.\nA causal test would change fountain access in comparable towns\nand measure the same outcome afterward.",
+              "assets": [
+                "ge01-evidence-checklist"
+              ],
+              "sources": [],
+              "exercise": {
+                "id": "ge01-confounder-checkpoint",
+                "kind": "pick",
+                "task": "Quiet-room users score higher on a focus test than colleagues who stay at their desks. Which finding suggests a pre-existing common cause of room use and higher scores?",
+                "options": [
+                  "The room blocks corridor noise, which helps users concentrate.",
+                  "Employees who score well later recommend the room to colleagues.",
+                  "Flexible schedules make it easier to book the room and allow longer uninterrupted work anywhere.",
+                  "A quieter room reduces interruptions during each session."
+                ],
+                "solution": "Flexible schedules make it easier to book the room and allow longer uninterrupted work anywhere.",
+                "hint": "Look for a factor that can influence both booking and focus before anyone enters the room.",
+                "feedback": "A flexible schedule opens two paths, one to booking and one to uninterrupted work. Noise reduction after entry could be how the room works. Later recommendations cannot explain earlier scores.",
+                "xp": 18
+              },
+              "primer": "A confounder comes before both the supposed cause and the outcome and can influence each of them. Suppose people who already sleep well choose morning exercise classes and also perform better on memory tests. Sleep quality is a pre-existing common cause. Evidence for it would connect sleep quality both to class choice and to test performance."
+            },
+            {
+              "id": "ge01-scientific-reasoning-and-falsifiability",
+              "title": "Scientific Claims Invite Tests",
+              "body": "Scientific reasoning treats explanations as provisional models that make observable predictions. A useful prediction should be specific enough that the evidence could count against it. If every possible result can be reinterpreted as support, the claim is not being tested. Falsifiability does not mean a claim must be false. It means the claim takes a risk by ruling something out.\n\nA common error is confirmation-only searching. Once people expect a result, they notice confirming cases and explain away exceptions. A better practice is to write down what outcome would weaken the claim before inspecting results. Another error is multiplying explanations after the fact without testing them. Flexibility can preserve a favored idea while draining it of predictive content.\n\nContrast a precise claim with a vague one. Saying the new label reduces sorting errors predicts direction and outcome. Saying the new label improves the user experience could mean almost anything. Scientific judgment also considers alternative explanations, replication and measurement quality. Evidence is strongest when independent attempts using sound methods converge rather than when one striking result is repeated rhetorically.",
+              "example": "Claim: high-contrast labels reduce sorting errors.\nRisky prediction: under the same items and time limit,\nerror rate will be lower with high-contrast labels.\nEvidence against it: equal or higher errors across repeated trials.\nVague version: high-contrast labels make sorting better somehow.",
+              "assets": [
+                "ge01-evidence-checklist"
+              ],
+              "sources": [],
+              "exercise": {
+                "id": "ge01-testable-prediction-checkpoint",
+                "kind": "pick",
+                "task": "Which prediction about a redesigned museum map gives a directional comparison that staff can test by counting requests at the help desk?",
+                "options": [
+                  "Visitors using the redesigned map will ask fewer location questions per hour than comparable visitors using the current map",
+                  "Visitors will rate the redesigned map higher for visual clarity than the current map",
+                  "Visitors with the new map will ask fewer questions than expected",
+                  "The number of requests per hour will vary across galleries with the new map"
+                ],
+                "solution": "Visitors using the redesigned map will ask fewer location questions per hour than comparable visitors using the current map",
+                "hint": "Choose the statement with a measurable outcome, comparison group and direction that evidence could contradict.",
+                "feedback": "Questions per hour gives a direction and a comparison that a count could contradict. A perception such as modernity could also be studied with a specified rating scale, population and comparison.",
+                "xp": 15
+              },
+              "primer": "A directional prediction names the measurement, the comparison and which way the measurement should move. For example, the completion rate will be higher for a short form than for a long form when both groups receive the same invitation. Higher is the direction. Equal or lower completion would count against the prediction."
+            }
+          ]
+        },
+        {
+          "id": "ge01-critical-appraisal",
+          "title": "Critical Appraisal of Evidence",
+          "lessons": [
+            {
+              "id": "ge01-misleading-charts",
+              "title": "Charts Can Distort Honest Data",
+              "body": "Read a bar chart as a set of rulers. The axis is the numbered scale beside the bars. Find the number where each bar begins, then subtract it from the number at the top. On a scale starting at 40, values 45 and 50 give visible heights of 5 and 10. The ink doubles even though the count only grew by five.\n\nA chart is an argument about what deserves visual attention. Even accurate numbers can mislead when the visual encoding changes their apparent importance. Truncated axes exaggerate small differences in bar charts because bar length no longer scales with value. Unequal time spacing can make growth look steady when observations are irregular. Dual axes can imply a relationship through arbitrary scale choices.\n\nA common error is to inspect only the plotted shape and skip the axes, labels and denominator. Another is to assume that a dramatic visual must represent a dramatic numerical change. The chart checklist gives a fast audit. Ask whether zero is meaningful, whether units are named, whether intervals are evenly spaced and whether area or color is doing more than the data justify. Absolute and relative views can both be informative, but switching between them without notice confuses scale.\n\nContrast clarification with deception. Not every nonzero axis is automatically dishonest, especially for trends where small variation matters. The test is whether design choices support accurate proportional judgment and whether the reader is clearly warned.",
+              "example": "Bar chart of defect rates:\n2023 rate 4.8%, 2024 rate 5.0%\nAxis from 4.7% to 5.1% makes the second bar\nlook many times taller.\nDifference is 0.2 percentage points,\nor 4.2% relative growth from the original rate.",
+              "assets": [
+                "ge01-chart-audit"
+              ],
+              "sources": [],
+              "exercise": {
+                "id": "ge01-chart-flaw-checkpoint",
+                "kind": "pick",
+                "task": "Monthly counts are 98, 101 and 104. Bars start at 95. A reader claims the last count tripled because of the bar heights. Which response fits?",
+                "options": [
+                  "Both tripled because tick marks were evenly spaced.",
+                  "The count rose by 6 percentage points because the difference is 6.",
+                  "The heights doubled because the count grew by twice the initial height.",
+                  "The heights tripled, while the count rose by about 6.1%."
+                ],
+                "solution": "The heights tripled, while the count rose by about 6.1%.",
+                "hint": "Calculate both heights above 95, then compare the count change to 98.",
+                "feedback": "Heights rise from 3 to 9. The counts grew by 6 on a base of 98. A zero baseline would preserve the count ratio.",
+                "xp": 14
+              }
+            },
+            {
+              "id": "ge01-evidence-quality-and-replication",
+              "title": "Evidence Has a Chain of Custody",
+              "body": "Evidence appraisal asks where numbers came from and what transformations they survived. A primary measurement, a cleaned dataset, a statistical summary and a headline are different objects. Each step can introduce selection, correction or interpretation. Strong appraisal follows the chain backward rather than treating the final sentence as self-authenticating.\n\nReplication matters because one result can arise from chance, local conditions or analytic choices. Independent replication is more informative than simply recalculating the same numbers. A common error is to treat statistical significance as a guarantee of practical importance. A tiny effect can be statistically detectable in a huge sample while having little consequence. Conversely, an imprecise result does not prove that no effect exists.\n\nUncertainty should travel with the estimate. Sample size, measurement error, missing data and model choices all affect confidence. Contrast certainty with disciplined confidence. Scientific conclusions often remain probabilistic but still actionable when the effect is large, replicated, measured well and robust to reasonable alternative explanations. The goal is calibrated trust rather than automatic acceptance or automatic cynicism.",
+              "example": "Headline: attention rose 40%\nTraceback shows baseline 5 interruptions/hour\nand later 3 interruptions/hour.\nActually interruptions fell by 40%.\nAttention itself was never directly measured.\nThe headline reversed the measured variable.",
+              "assets": [
+                "ge01-evidence-checklist"
+              ],
+              "sources": [],
+              "exercise": {
+                "id": "ge01-evidence-chain-checkpoint",
+                "kind": "order",
+                "task": "Begin by defining the target claim. Then follow the observations through collection, analysis and interpretation. Arrange the audit steps.",
+                "options": [
+                  "Check how the observations were selected and measured",
+                  "Inspect the calculation and uncertainty in the summary",
+                  "Identify exactly what population and outcome the claim concerns",
+                  "Compare the interpretation with alternative explanations and replication"
+                ],
+                "solution": "Identify exactly what population and outcome the claim concerns~Check how the observations were selected and measured~Inspect the calculation and uncertainty in the summary~Compare the interpretation with alternative explanations and replication",
+                "hint": "Start by defining the claim, then follow the data path before judging broader causal or scientific meaning.",
+                "feedback": "The claim's target must be clear before selection and measurement can be judged. Numerical summaries come next, followed by causal alternatives, robustness and whether independent evidence agrees.",
+                "xp": 16
+              },
+              "primer": "A desk log shows 30 calls over 10 hours. A summary says three calls per hour. A headline says three people needed help each hour. The division checks out. The headline changed the unit from calls to people. One person could have called more than once."
+            },
+            {
+              "id": "ge01-integrated-numerical-audit",
+              "title": "Apply the Full Audit to a Public Claim",
+              "body": "Real evidence questions rarely arrive labeled as unit conversion, percentage change, sampling or causal inference. They blend several steps. A disciplined audit separates them. First reconstruct the quantities and bases. Then inspect the comparison group and the chart. Finally decide what the numbers support and what remains uncertain. Numerical accuracy is necessary but not sufficient for a correct conclusion.\n\nConsider a fictional city report claiming that a return-cart program doubled bottle returns. Suppose weekly returns rose from 840 to 1260 after installation. The relative increase is fifty percent, not one hundred percent, because the gain is 420 on a base of 840. Even if the arithmetic had matched the headline, the before-after design would not prove the carts caused the rise. Weather, a festival, bottle deposits or outreach could have changed at the same time.\n\nThe common error is stopping at the first contradiction or the first confirmatory number. Strong reasoning states both what is wrong and what would improve the evidence. In this case, comparable neighborhoods, repeated weekly measurements and transparent chart scales would provide a better test.",
+              "example": "A different report compares 500 baseline returns\nwith 900 later returns.\nGain = 400\nRelative increase = 400/500 × 100 = 80%\nDoubling would require 1000 later returns.\nThe arithmetic check still does not establish causation.",
+              "assets": [
+                "ge01-chart-audit",
+                "ge01-evidence-checklist"
+              ],
+              "sources": [],
+              "exercise": {
+                "id": "ge01-public-claim-checkpoint",
+                "kind": "pick",
+                "task": "Weekly returns rose from 600 to 960 when carts arrived during a festival. The report credits the carts with doubling returns. Which correction fits both the counts and design?",
+                "solution": "Returns rose 60%. Compare similar festival weeks without carts to test their contribution.",
+                "hint": "Divide the gain by the earlier count. What else changed that week?",
+                "feedback": "The gain of 360 divided by 600 is 60%. Doubling requires 1,200. The festival could draw extra visitors, so timing alone cannot isolate the carts.",
+                "xp": 25,
+                "options": [
+                  "Returns rose 60%. Compare similar festival weeks without carts to test their contribution.",
+                  "Returns rose 37.5%. Compare similar festival weeks without carts.",
+                  "Returns rose 60%. Since carts came first, the gain measures their effect.",
+                  "Returns rose 160%. Adjusting for the festival would test the cause."
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ge01-guided-evidence-project",
+      "title": "Guided Project: Evaluate a Wayfinding Claim",
+      "section": "Applied Project",
+      "description": "Plan, analyze and critique a small offline study of whether redesigned library signs reduced wayfinding questions, ending with a precise quantitative checkpoint.",
+      "project": true,
+      "chapters": [
+        {
+          "id": "ge01-project-design",
+          "title": "Design the Investigation",
+          "lessons": [
+            {
+              "id": "ge01-project-question-and-measure",
+              "title": "Turn a Broad Claim into a Measurable Question",
+              "body": "This project uses a fictional but realistic case. A library installs redesigned signs and wants to know whether visitors can find rooms more easily. Broad claims such as better wayfinding are too flexible to test. Convert them into a measurable outcome, a comparison and a population. Possible outcomes include time to locate a room, wrong turns and questions asked at the help desk.\n\nOperational definitions make measurement repeatable. A wayfinding question might be defined as a visitor asking staff where a room, shelf category or service desk is located. General comments about signage would not count. The unit of observation might be one operating hour or one visitor session. A common error is choosing data merely because they are convenient, then later pretending they measure the original concept. Convenience can be acceptable if the limitation is explicit.\n\nContrast an outcome with an explanation. Fewer desk questions could reflect clearer signs, fewer visitors, more staff or changed room schedules. The measurement plan should therefore record contextual variables rather than assuming one cause in advance.",
+              "example": "Broad claim: signs improved navigation.\nMeasurable question: among visitors during comparable hours,\ndoes the mean number of location questions per operating hour\nfall after installation?\nContext records: attendance, events, staffing and closed rooms.",
+              "assets": [
+                "ge01-evidence-checklist"
+              ],
+              "sources": [],
+              "exercise": {
+                "id": "ge01-project-operational-checkpoint",
+                "kind": "pick",
+                "task": "The library wants the hourly workload from requests for directions. Which measure counts each qualifying request even when a visitor asks twice?",
+                "options": [
+                  "A staff-recorded count of visitor questions asking where a room, shelf category or service desk is located, per operating hour",
+                  "Unique visitors requesting directions per operating hour",
+                  "Mean visitor time to locate a room after asking directions",
+                  "All desk contacts divided by the number of visitor entries"
+                ],
+                "solution": "A staff-recorded count of visitor questions asking where a room, shelf category or service desk is located, per operating hour",
+                "hint": "Prefer a definition that states the behavior, recorder, inclusion rule and denominator.",
+                "feedback": "A count of qualifying questions per open hour measures demand at a consistent scale. A visitor can ask twice. Counting visitors or measuring travel time answers a different question.",
+                "xp": 15
+              },
+              "primer": "First decide whether one unit is an event or a person. If one passenger asks three platform questions and another passenger asks one, the event count is 4 questions. The distinct-person count is 2 passengers. Workload often depends on events, while the share of people who needed help depends on distinct people."
+            },
+            {
+              "id": "ge01-project-comparison-design",
+              "title": "Build the Strongest Feasible Comparison",
+              "body": "A before-after comparison is natural because the signs cannot be installed before they exist. Yet simple before-after data mix the sign change with every other change over time. Strengthen the design by choosing comparable days and hours, recording attendance and measuring for multiple periods on both sides. If another building or floor did not receive the signs, it can provide a partial comparison, though it is not automatically equivalent.\n\nRandom assignment is difficult for permanent signs, but design discipline still matters. Measurement staff should use the same counting rule throughout. Do not selectively drop busy days or unusual events after seeing results. A common error is to compare two calm pre-installation weeks with two event-heavy post-installation weeks and attribute all differences to signage. Another is changing the question-counting procedure at the same time as the signs.\n\nYour project plan should state the primary outcome, the comparison windows, inclusion rules and the contextual variables before analysis. This does not eliminate uncertainty. It makes the reasoning auditable and prevents quiet revision of the question.",
+              "example": "Stronger feasible plan:\nCount location questions per operating hour\nfor 8 matched weekdays before and 8 after.\nRecord attendance, events and staff hours.\nUse one written counting rule across all 16 days.\nKeep a nearby floor without new signs as context.",
+              "assets": [
+                "ge01-experiment-flow"
+              ],
+              "sources": [],
+              "exercise": {
+                "id": "ge01-project-design-order-checkpoint",
+                "kind": "order",
+                "task": "Order the planning steps for the strongest feasible offline comparison in the library sign project.",
+                "options": [
+                  "Use identical counting rules and record context on every included day",
+                  "Define the outcome and eligible operating hours in advance",
+                  "Compare question rates while reporting limitations",
+                  "Select comparable pre-installation and post-installation days"
+                ],
+                "solution": "Define the outcome and eligible operating hours in advance~Select comparable pre-installation and post-installation days~Use identical counting rules and record context on every included day~Compare question rates while reporting limitations",
+                "hint": "Define the test before choosing windows, then collect consistently before interpreting.",
+                "feedback": "The outcome and population frame must come first. Comparable windows and consistent measurement then support a limited but honest comparison.",
+                "xp": 16
+              },
+              "primer": "Inclusion rules state in advance which observations belong in the study. A traffic count might include every day with at least six observed hours and exclude days with a sensor failure. Applying that rule before looking at results prevents a busy or quiet day from being dropped merely because its value is inconvenient."
+            }
+          ]
+        },
+        {
+          "id": "ge01-project-analysis-and-report",
+          "title": "Analyze and Report the Evidence",
+          "lessons": [
+            {
+              "id": "ge01-project-data-analysis",
+              "title": "Normalize Before Comparing",
+              "body": "The fictional field notes record total questions and operating hours. Raw question totals are not enough because some days were open longer than others. Divide questions by operating hours to create comparable rates. Then summarize the pre-installation and post-installation periods.\n\nPool the hours within each period. A ten-hour day should count twice as much as a five-hour day when estimating workload per open hour. An unweighted average of daily rates would instead give the two days equal influence.\n\nA common error is to compare 74 with 54 directly and report a 27 percent drop. That ignores unequal denominators. Another error is to treat the relative decline as proof that signs caused it. Attendance, events, staffing and room closures still need scrutiny before causal language is justified.",
+              "example": "Suppose a different pilot had 84 questions in 42 hours before\nand 72 questions in 48 hours after.\nBefore rate = 84/42 = 2.00 per hour\nAfter rate = 72/48 = 1.50 per hour\nReduction = 0.50 per hour\nRelative reduction = 0.50/2.00 × 100 = 25%",
+              "assets": [],
+              "sources": [],
+              "exercise": {
+                "id": "ge01-project-relative-reduction-checkpoint",
+                "kind": "answer",
+                "task": "In the project data, the pre-installation period has 74 questions over 40 operating hours, and the post-installation period has 54 questions over 45 operating hours. First calculate each rate per hour, then calculate the relative reduction from the pre rate to the post rate. Round to one decimal place and enter the percentage number only.",
+                "solution": "35.1",
+                "hint": "Divide each question total by its own hours. Compare the drop in hourly rates with the earlier hourly rate.",
+                "feedback": "Pre and post rates are 1.85 and 1.20 questions per hour. The reduction is 0.65, and 0.65/1.85 × 100 ≈ 35.1 percent.",
+                "xp": 22
+              },
+              "primer": "Imagine two shifts. One gets 6 calls in 2 hours, the other 4 calls in 3 hours. Join the shift totals before dividing. There were 10 calls over 5 hours, or 2 per hour. The longer shift contributes three hours to the total."
+            },
+            {
+              "id": "ge01-project-independent-audit",
+              "title": "Write and Check Your Evidence Report",
+              "body": "Open **My notes** to draft the report. A rate per hour describes the work the desk handles over time. A rate per entry describes how often a question comes up relative to foot traffic. One visitor can enter more than once. Keep the word “entry” in any claim that uses the door counter.\n\nNow complete the independent portion. Draft a short report of five parts. State the question, describe the comparison, show both normalized rates, name at least two plausible confounders and finish with calibrated language. A calibrated conclusion might say that observed question rates fell after installation, while the design cannot isolate signage as the cause. That is narrower and more honest than claiming the signs worked.\n\nBefore the graded checkpoint, evaluate your draft against four questions. Did you use per-hour rates rather than raw totals? Did you distinguish absolute reduction from relative reduction? Did you mention uncertainty or scope? Did you reject causal certainty without ignoring the evidence entirely? If any answer is no, revise the draft. This self-evaluation is part of the project even though the checkpoint below grades one proposed conclusion.\n\nThe checkpoint uses one additional piece of context. Attendance rose from 1000 visitor entries before to 1350 after. Questions per entry may tell a different story from questions per operating hour. Calculate carefully and notice how the denominator changes the interpretation.",
+              "example": "Illustrative context with different numbers:\nBefore: 60 questions / 1200 visitors = 0.050 per visitor\nAfter: 55 questions / 1100 visitors = 0.050 per visitor\nQuestions per hour could fall while per-visitor rates stay flat\nif opening hours or attendance patterns changed.",
+              "assets": [
+                "ge01-evidence-checklist"
+              ],
+              "sources": [],
+              "exercise": {
+                "id": "ge01-project-final-checkpoint",
+                "kind": "pick",
+                "task": "Before the sign change, staff counted 74 questions over 40 hours and 1,000 entries. Afterward they counted 54 over 45 hours and 1,350 entries. Which sentence belongs in the report?",
+                "solution": "Questions fell 35.1% per hour and 45.9% per entry. Other changes could contribute.",
+                "hint": "Compare 74/40 with 54/45 and 74/1000 with 54/1350. What does each denominator measure?",
+                "feedback": "Hourly workload fell from 1.85 to 1.20, a 35.1% decline. Questions per entry fell from 0.074 to 0.040, a 45.9% decline. Both rates use the same counts. Changes in staffing or visitors could affect both. On the study route, take the habit of checking units into the observatory. You’ll soon tell Python which times to count once and which to repeat.",
+                "xp": 30,
+                "options": [
+                  "Questions fell 45.9% per hour and 35.1% per entry. Other changes could contribute.",
+                  "Questions fell 35.1% per hour and 45.9% per entry. Other changes could contribute.",
+                  "Questions fell 27.0% per hour and 45.9% per entry. The different windows explain the gap.",
+                  "Questions fell 35.1% per hour and 45.9% per entry. Agreement proves the signs worked."
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "assets": [
+    {
+      "id": "ge01-unit-ladder",
+      "kind": "diagram",
+      "caption": "A compact reminder of common metric and time conversion links.",
+      "data": "kilometre  ×1000  metre  ×100  centimetre\nhour       ×60    minute ×60   second\n\nConvert by multiplying by a fraction equal to 1.\nArrange the fraction so unwanted units cancel."
+    },
+    {
+      "id": "ge01-chart-audit",
+      "kind": "diagram",
+      "caption": "A reusable visual checklist for reading charts proportionally and skeptically.",
+      "data": "CHART AUDIT\n+-----------------------------+\n| zero meaningful?            |\n| units and denominator named?|\n| tick spacing uniform?       |\n| time gaps represented?      |\n| length area color honest?   |\n| comparison group visible?   |\n+-----------------------------+"
+    },
+    {
+      "id": "ge01-evidence-checklist",
+      "kind": "text",
+      "caption": "A reusable offline checklist for tracing a numerical or scientific claim.",
+      "data": "#### Evidence check\n\n1. What population and outcome does the claim concern?\n2. Who or what was selected, and who was missing?\n3. How exactly was the outcome measured?\n4. What is the denominator or base?\n5. How large is the effect in absolute and relative terms?\n6. What uncertainty or missing context remains?\n7. What comparison approximates the counterfactual?\n8. What alternative explanation has not been ruled out?\n9. Has the result been replicated independently?"
+    },
+    {
+      "id": "ge01-experiment-flow",
+      "kind": "diagram",
+      "caption": "A compact flow diagram showing the logic of a controlled comparison.",
+      "data": "define outcome\n      |\nrecruit eligible units\n      |\nrandom assignment\n   |           |\ncontrol     intervention\n   |           |\nsame measurement rule\n      |\ncompare within scope"
+    }
+  ]
+}

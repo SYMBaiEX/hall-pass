@@ -1,0 +1,654 @@
+{
+  "courses": [
+    {
+      "id": "cs02-discrete-structures",
+      "title": "Discrete Structures and Proof",
+      "section": "Mathematics",
+      "description": "Build logical precision, proof technique, counting skill and graph reasoning from school arithmetic and small Python programs.",
+      "project": false,
+      "chapters": [
+        {
+          "id": "cs02-logic-proof",
+          "title": "Logic and proof",
+          "lessons": [
+            {
+              "id": "cs02-propositions",
+              "title": "Propositions with definite truth values",
+              "body": "A **proposition** is a statement that is either true or false, even if we do not yet know which. `7 divides 28` is a proposition, while `x is large` is not because its truth depends on an unspecified x and on the meaning of large. This definiteness lets us calculate with logic much as arithmetic calculates with numbers.\n\nThe connective `not` reverses a truth value. A statement joined by `and` is true only when both parts are true. Parentheses group parts of an expression so you can evaluate each group first. In mathematics, `or` is inclusive, so `p or q` is true when both parts are true. An implication `if p then q` is false only when p is true and q is false. A common error is to treat implication as causation or as a two-way claim. It is only a one-way conditional. Contrast `if a number is divisible by 4 then it is even`, which is true, with its converse `if a number is even then it is divisible by 4`, which is false because 6 is a counterexample.",
+              "example": "Let p be true, q be false and r be true.\n\nnot q is true.\np and (not q) is true.\n(p and (not q)) or r is true.\n\nThe final result is true. The parentheses force\nthe conjunction to be evaluated before the or.",
+              "assets": [],
+              "sources": [
+                {
+                  "url": "https://ocw.mit.edu/courses/6-042j-mathematics-for-computer-science-spring-2015/",
+                  "checked": "2026-12-15",
+                  "revision": "MIT OpenCourseWare · Spring 2015"
+                }
+              ],
+              "exercise": {
+                "id": "cs02-ex-proposition-value",
+                "kind": "pick",
+                "task": "Suppose p is false, q is true and r is false. What is the truth value of `(p or q) and (not r)`?",
+                "options": [
+                  "True",
+                  "False",
+                  "Cannot be determined"
+                ],
+                "solution": "True",
+                "hint": "Evaluate the inner negation and the inclusive or before the final and.",
+                "feedback": "`p or q` is true because q is true. `not r` is true because r is false. The conjunction of two true propositions is true.",
+                "xp": 10
+              }
+            },
+            {
+              "id": "cs02-truth-tables",
+              "title": "Truth tables as exhaustive checks",
+              "body": "A truth table lists every assignment of truth values to the atomic propositions and then computes the compound statement in stages. With two independent atoms there are four assignments. With n atoms there are `2^n` assignments, because each atom doubles the number of rows. Exhaustion is the point. If two formulas agree in every row they are logically equivalent, but agreement on one row alone does not establish equivalence.\n\nWork column by column rather than trying to inspect the whole formula at once. A frequent error is to write rows in a random order and accidentally omit one. A reliable order counts in binary, with false as 0 and true as 1. Another error is treating `or` as exclusive. Compare `p or q` with `p xor q`. They differ exactly in the row where p and q are both true, so they are not interchangeable.\n\nThe symbol `^` in these mathematical formulas means “raised to a power.” For example, `2^3` means `2 × 2 × 2`. Use `2 ** 3` for that calculation in Python. Python reserves `^` for bitwise exclusive OR. In exclusive OR exactly one of two inputs must be true.",
+              "example": "List the four input pairs in order.\n\np false, q false gives OR false, XOR false.\np false, q true gives OR true, XOR true.\np true, q false gives OR true, XOR true.\np true, q true gives OR true, XOR false.\n\nFor p true and q false, (p or q) is true.\nSince not p is false, (p or q) and (not p)\nis false.",
+              "assets": [],
+              "sources": [
+                {
+                  "url": "https://ocw.mit.edu/courses/6-042j-mathematics-for-computer-science-spring-2015/",
+                  "checked": "2026-12-15",
+                  "revision": "MIT OpenCourseWare · Spring 2015"
+                }
+              ],
+              "exercise": {
+                "id": "cs02-ex-truth-row",
+                "kind": "pick",
+                "task": "In the row p = false and q = true, what is the truth value of `(p and q) or (not p)`?",
+                "options": [
+                  "true",
+                  "false",
+                  "undetermined"
+                ],
+                "solution": "true",
+                "hint": "First evaluate `p and q`, then evaluate `not p`, then apply the inclusive or.",
+                "feedback": "Since p is false, `p and q` is false. Since p is false, `not p` is true. False or true is true.",
+                "xp": 10
+              }
+            },
+            {
+              "id": "cs02-predicates-quantifiers",
+              "title": "Predicates, universals and existence",
+              "body": "A domain is the collection of allowed inputs. A predicate is a statement with a variable, such as `x^2 is even`. It becomes a proposition only when x is fixed or quantified. The universal claim `for every x, P(x)` says no member of the domain is an exception. The existential claim `there exists an x such that P(x)` says at least one member works.\n\nQuantifiers matter because proof obligations differ. Finding one success proves existence. Finding one exception refutes a universal claim. Checking a single case tells you little about other inputs unless you can show that the case represents all of them. Negation swaps the quantifier. The negation of `every sensor passed` is `some sensor failed`, not `every sensor failed`. That second statement is much stronger. Keep the domain visible as well. `Every even square is divisible by 4` means every square of an even integer, not every even number.",
+              "example": "Domain: shelf numbers 1, 2, 3, 4.\nP(x): shelf x is locked.\n\nIf shelf 3 is unlocked, then\n`every shelf is locked` is false.\nThe single exception x = 3 is enough.\n\nIf shelf 2 is locked, then\n`some shelf is locked` is true,\neven if shelves 1, 3 and 4 are unlocked.",
+              "assets": [
+                "cs02-quantifier-proof-map"
+              ],
+              "sources": [
+                {
+                  "url": "https://ocw.mit.edu/courses/6-042j-mathematics-for-computer-science-spring-2015/",
+                  "checked": "2026-12-15",
+                  "revision": "MIT OpenCourseWare · Spring 2015"
+                }
+              ],
+              "exercise": {
+                "id": "cs02-ex-negate-universal",
+                "kind": "pick",
+                "task": "A shelter has three cages. Which sentence is the exact logical negation of `Every cage is clean`?",
+                "options": [
+                  "Some cage is not clean",
+                  "No cage is clean",
+                  "No cage exists",
+                  "Some cage is clean"
+                ],
+                "solution": "Some cage is not clean",
+                "hint": "To refute a universal statement, only one exception is needed.",
+                "feedback": "The universal claim fails exactly when at least one cage fails to be clean. Claiming every cage is dirty says far more than the negation requires.",
+                "xp": 12
+              },
+              "primer": "Suppose the claim is “Every desk holds a map.” You look under each lid and find one empty desk. That lone exception defeats the claim even if all the other desks hold maps. Saying “No desk holds a map” would require checking every desk."
+            },
+            {
+              "id": "cs02-proof-counterexample",
+              "title": "Proofs and counterexamples have different jobs",
+              "body": "A proof of a universal claim must cover every allowed input, not merely the inputs we happened to test. Algebra often supplies that coverage because a variable can stand for every member of a domain. A counterexample has the opposite job. It is one concrete member satisfying the hypothesis but violating the conclusion.\n\nFor example, testing a formula at ten convenient values is evidence, not proof, unless those values exhaust the domain. The common error is confirmation sampling. Small values often hide the first failure, so search beyond them and vary parity, size and edge cases. Contrast the statements being proved. To disprove `for every positive n, Q(n)`, exhibit one positive n for which Q(n) is false. To prove it, a finite list is never enough when the domain is infinite.\n\nA prime is an integer greater than 1 whose only positive divisors are 1 and itself. To disprove primality for a value greater than 1, find two integers larger than 1 whose product equals it. A counterexample must also use an allowed input.",
+              "example": "Claim: for every positive integer n,\nn^2 + n is even.\n\nProof. Write n as either 2k or 2k + 1.\nIf n = 2k, then n^2 + n = 4k^2 + 2k.\nIf n = 2k + 1, then n^2 + n = 4k^2 + 6k + 2.\nBoth expressions are 2 times an integer.\nThus the claim holds for every positive n.\n\nThis is a proof by cases, not a sample.",
+              "assets": [],
+              "sources": [
+                {
+                  "url": "https://ocw.mit.edu/courses/6-042j-mathematics-for-computer-science-spring-2015/",
+                  "checked": "2026-12-15",
+                  "revision": "MIT OpenCourseWare · Spring 2015"
+                }
+              ],
+              "exercise": {
+                "id": "cs02-ex-first-counterexample",
+                "kind": "answer",
+                "task": "The claim `for every positive integer n, 2^n + 1 is prime` is false. Enter the smallest positive integer n that is a counterexample.",
+                "solution": "3",
+                "hint": "Begin at n = 1. For each input, double the previous power of two, add one and look for a nontrivial factorization of that result.",
+                "feedback": "For n = 1 the value is 3 and for n = 2 it is 5, both prime. For n = 3 the value is 9, which equals 3 times 3, so 3 is the first counterexample.",
+                "xp": 14
+              },
+              "primer": "A positive integer is a whole number above zero. A divisor fits a number exactly, leaving no remainder. Suppose someone claims `n + 7` is prime for every positive n. At n equal to one the result is eight. Since 2 × 4 = 8, eight fails the prime test."
+            },
+            {
+              "id": "cs02-proof-methods",
+              "title": "Direct, contrapositive and case proofs",
+              "body": "A direct proof assumes the hypothesis and moves forward algebraically until the conclusion appears. This is often the first method to try. When the conclusion is easier to negate than the hypothesis is to use, the contrapositive may be cleaner. The contrapositive of `if p then q` is `if not q then not p`. It is logically equivalent to the original implication.\n\nDo not confuse this with the converse `if q then p`, which need not be equivalent. Case analysis is different again. It partitions the hypothesis into exhaustive cases, such as even and odd, and proves the conclusion in each one. The common error in case analysis is leaving a gap. The cases need not be equal in size, but together they must cover every possibility. Choosing a proof method is strategic, while preserving logical equivalence is mandatory.",
+              "example": "Prove the contrapositive of:\nif n^2 is even then n is even.\n\nEquivalent form:\nif n is odd then n^2 is odd.\n\nLet n = 2k + 1. Then\nn^2 = 4k^2 + 4k + 1\n    = 2(2k^2 + 2k) + 1.\n\nSo n^2 is odd. The contrapositive is proved,\nand therefore the original implication is true.",
+              "assets": [],
+              "sources": [
+                {
+                  "url": "https://ocw.mit.edu/courses/6-042j-mathematics-for-computer-science-spring-2015/",
+                  "checked": "2026-12-15",
+                  "revision": "MIT OpenCourseWare · Spring 2015"
+                }
+              ],
+              "exercise": {
+                "id": "cs02-ex-contrapositive-start",
+                "kind": "pick",
+                "task": "To prove `if n^2 is divisible by 3 then n is divisible by 3` using the contrapositive, what should the proof assume?",
+                "options": [
+                  "n is not divisible by 3",
+                  "n^2 is divisible by 3",
+                  "n is divisible by 3",
+                  "n^2 is not divisible by 3"
+                ],
+                "solution": "n is not divisible by 3",
+                "hint": "Negate the conclusion of the original implication and aim for the negation of its hypothesis.",
+                "feedback": "Assume n is not divisible by 3. It leaves remainder 1 or 2. Squaring gives remainder 1 in either case because 1 × 1 = 1 and 2 × 2 = 4. The square therefore cannot be divisible by 3.",
+                "xp": 14
+              },
+              "primer": "Consider “If a ticket is a season pass, it admits its holder on Friday.” If a ticket cannot admit its holder on Friday, it cannot be a season pass. The reverse claim that every Friday ticket is a season pass would exclude ordinary day tickets without evidence."
+            },
+            {
+              "id": "cs02-induction",
+              "title": "Induction propagates one truth through the integers",
+              "body": "Mathematical induction proves a statement for an infinite ladder of integers. First verify the base case directly. Then, for an arbitrary integer k in the covered range, assume the statement at k and derive the statement at `k + 1`. The assumption for that fixed k is the induction hypothesis. If both parts succeed, every rung from the base upward is reached.\n\nThe common error is assuming the conclusion for every n inside the induction step. That is circular. In this form of induction, take an arbitrary k and assume its case while proving the next one. Choosing a specific number like 5 would prove only one transition. Another error is checking the wrong base. If the claim starts at n = 4, checking n = 1 says nothing useful. Induction is especially suited to sums, inequalities and recursively defined processes because each step explicitly uses the previous one. It is a proof method, not a pattern guess.\n\nRead the arrow as “implies.” For a claim starting at 1, proving that every true step carries you to the next one still leaves the first step to check.\n\n$$P(1),\\qquad P(k)\\Rightarrow P(k+1)$$",
+              "example": "Prove 1 + 3 + ... + (2n - 1) = n^2.\n\nBase n = 1: the left side is 1 and 1^2 = 1.\n\nAssume the formula at a fixed k. Then\n1 + 3 + ... + (2k - 1) = k^2.\nAdd the next odd number 2k + 1:\nk^2 + (2k + 1) = (k + 1)^2.\n\nThus the formula moves from k to k + 1.",
+              "assets": [],
+              "sources": [
+                {
+                  "url": "https://ocw.mit.edu/courses/6-042j-mathematics-for-computer-science-spring-2015/",
+                  "checked": "2026-12-15",
+                  "revision": "MIT OpenCourseWare · Spring 2015"
+                }
+              ],
+              "exercise": {
+                "id": "cs02-ex-induction-sequence",
+                "kind": "order",
+                "task": "Use the base-first presentation in the example. Arrange the steps of a proof by induction, taking k to be arbitrary in the stated range.",
+                "options": [
+                  "Prove the statement for k + 1 using that assumption",
+                  "Conclude that the statement holds for every covered integer",
+                  "Verify the base case",
+                  "Assume the statement for one fixed integer k"
+                ],
+                "solution": "Verify the base case~Assume the statement for one fixed integer k~Prove the statement for k + 1 using that assumption~Conclude that the statement holds for every covered integer",
+                "hint": "The ladder needs a first verified rung before a rule that moves from one rung to the next.",
+                "feedback": "The base case starts the chain. The fixed-k assumption and k+1 derivation create the propagation step, and only then does the universal conclusion follow.",
+                "xp": 16
+              },
+              "primer": "To expand `(k + 2)²`, write `(k + 2)(k + 2)`. Multiply each term in the first pair by both terms in the second. You have `k² + 2k + 2k + 4`. Joining the two matching terms gives `k² + 4k + 4`."
+            }
+          ]
+        },
+        {
+          "id": "cs02-sets-relations-functions",
+          "title": "Sets, relations and functions",
+          "lessons": [
+            {
+              "id": "cs02-python-functions",
+              "title": "Python functions as small mathematical machines",
+              "body": "Before using Python to check discrete structures, read the function syntax precisely. `def name(parameter):` begins a reusable rule. Indented lines form its body, and `return` sends one value back to the caller. A call such as `shift(5)` substitutes 5 for the parameter and evaluates the body. This closely matches mathematical function notation, but Python requires explicit punctuation and indentation.\n\nA pure function depends only on its inputs and returns a result without reading files, printing inside the calculation or changing outside state. That purity makes tests deterministic. The common error is using `print` where `return` is needed. Printing displays a value but does not pass it onward, so another function cannot use it as input. A second error is inconsistent indentation, which changes which lines belong to the function. In these exercises, small functions act like the mathematical objects being studied and `print` appears only in tests that display returned results.\n\nThe short definitions in the question each fit on one line. Python allows a single statement after the colon. When a function needs several lines, indent its body as in the example.",
+              "example": "def triple(x):\n    return 3 * x\n\ndef adjust(x):\n    return triple(x) + 2\n\nEvaluate adjust(4).\nFirst triple(4) returns 12.\nThen adjust adds 2 and returns 14.\n\nNo printed text is part of the calculation.\nThe returned value 14 is what a later call\nor test can compare.",
+              "assets": [],
+              "sources": [
+                {
+                  "url": "https://ocw.mit.edu/courses/6-042j-mathematics-for-computer-science-spring-2015/",
+                  "checked": "2026-12-15",
+                  "revision": "MIT OpenCourseWare · Spring 2015"
+                },
+                {
+                  "url": "https://docs.python.org/3.15/tutorial/controlflow.html",
+                  "checked": "2026-12-15",
+                  "revision": "Python 3.15.3"
+                }
+              ],
+              "exercise": {
+                "id": "cs02-ex-read-python-function",
+                "kind": "answer",
+                "task": "Consider `def double(x): return 2 * x` followed by `def shift(x): return double(x) - 3`. What integer is returned by `shift(5)`? Enter the integer.",
+                "solution": "7",
+                "hint": "Substitute 5 into shift, evaluate the inner call to double first, then subtract 3.",
+                "feedback": "`double(5)` returns 10. The outer function then computes `10 - 3`, so `shift(5)` returns 7.",
+                "xp": 10
+              }
+            },
+            {
+              "id": "cs02-set-operations",
+              "title": "Set operations remove duplication",
+              "body": "A set is determined by membership, not by order or repetition. `{oak, pine}` and `{pine, oak, oak}` are the same set. Union gathers elements appearing in either input, intersection keeps elements appearing in both, and difference keeps elements in the first set but not the second. These operations are ideal for deduplicating tags, course codes or survey responses.\n\nPython represents these ideas with `set(values)`. Conversion discards duplicates, so it can also hide whether duplicates were present. That is useful when membership is all that matters and harmful when multiplicity matters. A common counting error is adding the lengths of two lists and calling it the union size. Shared items are then counted twice, and repetitions inside one list may also inflate the count. After conversion to sets A and B, the corrected size is `len(A) + len(B) - len(A & B)`, a simple form of inclusion-exclusion. In this exercise, write a small pure function using Python sets.\n\nWrite `A & B` for intersection and `A | B` for union. The vertical bar is the union symbol in Python here. To return two counts together, write `return (first_count, second_count)`. A tuple keeps its members in that order.",
+              "example": "For field tags\na = ['elm','ash','ash','birch']\nb = ['ash','yew']\n\nset(a) is {elm, ash, birch}\nset(b) is {ash, yew}\nintersection size is 1\nunion size is 4\n\nThe pair of sizes is (1, 4). Notice that the\nrepeated ash in list a contributes only once.",
+              "assets": [
+                "cs02-set-operation-notes"
+              ],
+              "sources": [
+                {
+                  "url": "https://ocw.mit.edu/courses/6-042j-mathematics-for-computer-science-spring-2015/",
+                  "checked": "2026-12-15",
+                  "revision": "MIT OpenCourseWare · Spring 2015"
+                },
+                {
+                  "url": "https://docs.python.org/3.15/tutorial/datastructures.html",
+                  "checked": "2026-12-15",
+                  "revision": "Python 3.15.3"
+                }
+              ],
+              "exercise": {
+                "id": "cs02-py-set-shared-total",
+                "kind": "py",
+                "task": "Write `shared_and_total(a, b)` so it returns a tuple `(shared, total)`. Here `shared` is the number of distinct values appearing in both input lists, and `total` is the number of distinct values appearing in at least one input list. Both inputs contain strings. Repetitions inside a list must not affect either count.",
+                "starter": "def shared_and_total(a, b):\n    shared = 0\n    for x in a:\n        if x in b:\n            shared = shared + 1\n    total = len(a) + len(b) - shared\n    return (shared, total)",
+                "tests": "print(shared_and_total(['oak','pine','ash'], ['pine','birch']))\nprint(shared_and_total([], []))\nprint(shared_and_total(['a','a','b'], ['a']))\nprint(shared_and_total(['x','y'], ['m','n']))\nprint(shared_and_total([], ['A','A']))\nprint(shared_and_total(['A','a'], ['a','a','A']))",
+                "expected": "(1, 4)\n(0, 0)\n(1, 2)\n(0, 4)\n(0, 1)\n(2, 2)",
+                "solution": "def shared_and_total(a, b):\n    first = set(a)\n    second = set(b)\n    shared = len(first & second)\n    total = len(first | second)\n    return (shared, total)",
+                "hint": "Convert both lists to sets before counting, then use intersection for shared and union for total.",
+                "feedback": "Set conversion removes repeated entries. The intersection counts exactly the distinct common values, while the union counts each distinct value once no matter which list supplied it.",
+                "xp": 24
+              }
+            },
+            {
+              "id": "cs02-subsets-power-set",
+              "title": "Subsets and the power set",
+              "body": "A set A is a subset of B when every element of A also belongs to B. Membership and subsethood are different relations. For `S = {2, 4, 6}`, the number 2 is an element of S, while `{2}` is a subset of S. Writing `2 subset S` confuses an object with the package containing it.\n\nThe power set of S is the set of all subsets. Each element of S independently has two possibilities in a subset, either included or omitted. Therefore an n-element set has `2^n` subsets. This count includes the empty set and S itself. If a task asks for nonempty subsets, subtract one. The multiplication is exact even when the subset sizes differ widely. Contrast this with counting elements, which grows linearly. Power sets grow exponentially, so even modest n can produce a large collection.\n\n$$|\\mathcal{P}(S)|=2^{|S|}$$\n\nThe vertical bars count elements. The symbol on the left names the collection of all subsets of S, including the empty subset.",
+              "example": "Let T = {red, green, blue, black}.\nEach color is either absent or present in a\nsubset, giving 2^4 = 16 subsets total.\n\nThe empty selection is one of those subsets.\nThus the number of nonempty subsets is\n16 - 1 = 15.\n\nThe reasoning is independent of the objects'\nnames. Only the cardinality 4 matters.",
+              "assets": [
+                "cs02-set-operation-notes"
+              ],
+              "sources": [
+                {
+                  "url": "https://ocw.mit.edu/courses/6-042j-mathematics-for-computer-science-spring-2015/",
+                  "checked": "2026-12-15",
+                  "revision": "MIT OpenCourseWare · Spring 2015"
+                }
+              ],
+              "exercise": {
+                "id": "cs02-ex-nonempty-subsets",
+                "kind": "answer",
+                "task": "A course bundle may use any nonempty subset of the module set `{L, M, N}`. How many bundles are possible? Enter the number of bundles.",
+                "solution": "7",
+                "hint": "Count all subsets first, then remove the subset that selects no modules.",
+                "feedback": "Three independently optional modules create `2^3 = 8` subsets. One is empty and cannot form a bundle, leaving 7 nonempty bundles.",
+                "xp": 12
+              }
+            },
+            {
+              "id": "cs02-relations",
+              "title": "Relations as sets of ordered pairs",
+              "body": "A relation on a domain is a set of ordered pairs. Unlike a function, it may relate one input to several outputs or to none. Three properties are central. A relation is reflexive when every x is related to itself, symmetric whenever `(a, b)` requires `(b, a)`, and transitive whenever the chain `(a, b)` and `(b, c)` requires `(a, c)`.\n\nThe properties are independent. A relation can satisfy one without the others. Empty-looking cases also matter. If no chain exists, transitivity can hold vacuously because its hypothesis is never true. The common error is checking only pairs that are present and forgetting reflexivity, which quantifies over every domain element. When a and b differ, `(a, b)` and `(b, a)` are distinct pairs even when both are present. Equality is the familiar relation that has all three properties and is therefore an equivalence relation.\n\nIn `for a, b in pairs:` Python unpacks each pair into two names. The expression `all((x, x) in pairs for x in domain)` tests the membership of each required self-pair. It stops at the first failure. With nothing to check, `all` returns True.\n\nFor transitivity, compare every pair with every other pair, including itself. When the first ends where the second starts, check the shortcut. Once one required shortcut is missing, a later success cannot erase that failure.",
+              "example": "Domain {1,2}; relation R = {(1,1),(2,2)}.\n\nReflexive: yes. Both required self-pairs exist.\nSymmetric: yes. There is no off-diagonal pair\nwhose reverse could be missing.\nTransitive: yes. Every possible chain is just\na self-pair followed by itself.\n\nThus the result is (True, True, True).\nThe reasoning uses absence carefully rather\nthan treating silence as a failure.",
+              "assets": [],
+              "sources": [
+                {
+                  "url": "https://ocw.mit.edu/courses/6-042j-mathematics-for-computer-science-spring-2015/",
+                  "checked": "2026-12-15",
+                  "revision": "MIT OpenCourseWare · Spring 2015"
+                },
+                {
+                  "url": "https://docs.python.org/3.15/tutorial/datastructures.html",
+                  "checked": "2026-12-15",
+                  "revision": "Python 3.15.3"
+                },
+                {
+                  "url": "https://docs.python.org/3.15/builtins/functions.html",
+                  "checked": "2026-12-15",
+                  "revision": "Python 3.15.3"
+                }
+              ],
+              "exercise": {
+                "id": "cs02-py-relation-properties",
+                "kind": "py",
+                "task": "Write `relation_properties(domain, relation)` returning `(reflexive, symmetric, transitive)`. The domain is a list of integers. The relation is a list of two-element tuples such as `(1, 2)` with both integers drawn from this domain. Ignore repeated pairs. Use exact membership, including empty domains and relations.",
+                "starter": "def relation_properties(domain, relation):\n    reflexive = all((x, x) in relation for x in domain)\n    symmetric = all((b, a) in relation for a, b in relation)\n    transitive = True\n    return (reflexive, symmetric, transitive)",
+                "tests": "print(relation_properties([1,2], [(1,1),(2,2)]))\nprint(relation_properties([1,2], [(1,1)]))\nprint(relation_properties([1,2], [(1,2),(2,1),(1,1),(2,2)]))\nprint(relation_properties([1,2,3], [(1,2),(2,3)]))\nprint(relation_properties([], []))\nprint(relation_properties([1], []))\nprint(relation_properties([1,2], [(1,2)]))\nprint(relation_properties([1,2], [(1,2),(2,1)]))\nprint(relation_properties([1,2], [(1,1),(2,2),(1,2),(1,2)]))",
+                "expected": "(True, True, True)\n(False, True, True)\n(True, True, True)\n(False, False, False)\n(True, True, True)\n(False, True, True)\n(False, False, True)\n(False, True, False)\n(True, False, True)",
+                "solution": "def relation_properties(domain, relation):\n    pairs = set(relation)\n    reflexive = all((x, x) in pairs for x in domain)\n    symmetric = all((b, a) in pairs for a, b in pairs)\n    transitive = True\n    for a, b in pairs:\n        for c, d in pairs:\n            if b == c and (a, d) not in pairs:\n                transitive = False\n    return (reflexive, symmetric, transitive)",
+                "hint": "Store the relation as a set of pairs, then test every composition `(a,b)` followed by `(b,d)` for the required pair `(a,d)`.",
+                "feedback": "The self-pair test checks reflexivity across the entire domain. Reversing every pair checks symmetry, while examining every two-step chain checks transitivity. Using a set avoids duplicate pairs changing the outcome.",
+                "xp": 30
+              },
+              "primer": "Suppose the only connections are (5, 8) and (8, 5). You can go from 5 through 8 and back to 5. Transitivity would require (5, 5), even though you returned to your starting point. This relation has both directions but fails the shortcut test."
+            },
+            {
+              "id": "cs02-functions",
+              "title": "Functions, injective and surjective",
+              "body": "A function assigns each element of its domain exactly one output in the codomain. The codomain is the declared target, while the image is the set of outputs actually hit. A function is injective when distinct inputs never share an output. It is surjective when every codomain element is hit. A bijection has both properties.\n\nThe common error is inspecting only repeated outputs and forgetting unhit targets, or the reverse. A repeated input entry is not a violation if it gives the same output, but giving one input two different outputs is not a function at all. Contrast finite tables with formulas. On integers, doubling is injective because 2a = 2b implies a = b, but it is not surjective onto all integers because odd integers are not hit. These properties decide whether a process can be inverted and on what domain.",
+              "example": "Domain {1,2,3}, codomain {a,b,c}.\nDefine g(1)=b, g(2)=a and g(3)=c.\n\nAll three outputs are different, so g is\ninjective. Every target a, b and c is hit,\nso g is surjective. Therefore g is a\nbijection and can be inverted.\n\nIf the codomain were {a,b,c,d} instead,\nthe same table would not be surjective\nbecause d is never hit.",
+              "assets": [],
+              "sources": [
+                {
+                  "url": "https://ocw.mit.edu/courses/6-042j-mathematics-for-computer-science-spring-2015/",
+                  "checked": "2026-12-15",
+                  "revision": "MIT OpenCourseWare · Spring 2015"
+                }
+              ],
+              "exercise": {
+                "id": "cs02-ex-classify-function",
+                "kind": "pick",
+                "task": "A function f from `{1,2,3}` to `{a,b,c}` is defined by f(1)=a, f(2)=a and f(3)=b. Which classification is correct?",
+                "options": [
+                  "Neither injective nor surjective",
+                  "Injective but not surjective",
+                  "Surjective but not injective",
+                  "A bijection"
+                ],
+                "solution": "Neither injective nor surjective",
+                "hint": "Check both possible failures separately. Look for repeated outputs and unused codomain elements.",
+                "feedback": "The inputs 1 and 2 share output a, so f is not injective. The codomain element c is never hit, so f is not surjective.",
+                "xp": 14
+              },
+              "primer": "Imagine assigning two lockers, one each to Jo and Kit. Three lockers are available. Both people receive different lockers, so this assignment is injective. One locker remains unused, so the assignment is not surjective onto those three lockers. Check collisions and unused targets separately."
+            }
+          ]
+        },
+        {
+          "id": "cs02-modular-counting-recurrence",
+          "title": "Modular arithmetic, counting and recurrences",
+          "lessons": [
+            {
+              "id": "cs02-modular-arithmetic",
+              "title": "Modular arithmetic keeps remainders small",
+              "body": "For a positive modulus m, `a mod m` is the remainder when a is divided by m. Python writes this as `a % m`. Remainders can be added, subtracted and multiplied before reducing again, because only their residue class affects the final remainder. This explains clock arithmetic. Nine hours after 20 o'clock is 5 o'clock because `(20 + 9) % 24` is 5.\n\nFor powers, reducing at each multiplication prevents enormous intermediate integers. Python can handle large integers, but the modular method is clearer and keeps the stored residues small. This introductory loop runs once per unit of the exponent, so it still takes many steps for a large exponent. A common error is reducing only the base and then treating the exponent modulo m as well. Exponents do not reduce in the same way without extra theory. Another edge case is exponent zero, which gives `1 % m`. Even modulus 1 then gives 0. A small loop is enough here and makes every reduction visible.\n\nIn `for _ in range(3):` the loop runs three times. The underscore is a valid variable name. It signals that the body only needs repetition. For positive modulus 5, even `-2 % 5` is nonnegative. Its value is 3 since −2 equals −5 plus 3.",
+              "example": "Compute 7^5 mod 9 by reducing each step.\n\nstart        1\ntimes 7      7 mod 9 = 7\ntimes 7     49 mod 9 = 4\ntimes 7     28 mod 9 = 1\ntimes 7      7 mod 9 = 7\ntimes 7     49 mod 9 = 4\n\nThus 7^5 mod 9 is 4. The residue 1 at the\nmiddle step also reveals a repeating cycle.",
+              "assets": [],
+              "sources": [
+                {
+                  "url": "https://ocw.mit.edu/courses/6-042j-mathematics-for-computer-science-spring-2015/",
+                  "checked": "2026-12-15",
+                  "revision": "MIT OpenCourseWare · Spring 2015"
+                },
+                {
+                  "url": "https://docs.python.org/3.15/tutorial/controlflow.html",
+                  "checked": "2026-12-15",
+                  "revision": "Python 3.15.3"
+                }
+              ],
+              "exercise": {
+                "id": "cs02-py-mod-exp",
+                "kind": "py",
+                "task": "Write `mod_exp(base, exponent, modulus)` returning `base ** exponent` reduced modulo positive `modulus`, where `exponent` is a nonnegative integer. Use only integer arithmetic and handle exponent zero and modulus one correctly.",
+                "starter": "def mod_exp(base, exponent, modulus):\n    value = base ** exponent\n    return value - modulus",
+                "tests": "print(mod_exp(3, 0, 7))\nprint(mod_exp(2, 10, 7))\nprint(mod_exp(5, 3, 13))\nprint(mod_exp(9, 4, 5))\nprint(mod_exp(4, 5, 1))\nprint(mod_exp(2, 0, 1))\nprint(mod_exp(-2, 3, 5))\nprint(mod_exp(0, 9, 7))",
+                "expected": "1\n2\n8\n1\n0\n0\n2\n0",
+                "solution": "def mod_exp(base, exponent, modulus):\n    result = 1 % modulus\n    factor = base % modulus\n    for _ in range(exponent):\n        result = (result * factor) % modulus\n    return result",
+                "hint": "Begin with `1 % modulus`, reduce the base once, and reduce after every multiplication.",
+                "feedback": "After each multiplication, applying % keeps the stored result between zero and modulus − 1. The product before reduction can be larger. Initializing with `1 % modulus` handles both exponent zero and modulus one.",
+                "xp": 24
+              }
+            },
+            {
+              "id": "cs02-counting-principles",
+              "title": "Product, sum and overlap correction",
+              "body": "The product rule multiplies the number of first choices by the number of next choices when every first choice has the same number of continuations. If a license code has 5 letter choices and then 10 digit choices, there are 50 pairs. The sum rule counts disjoint alternatives by adding. A choice of one door among 3 or one window among 4 gives 7 openings when no item is both.\n\nThe common error is using addition when choices happen in sequence, or multiplication when alternatives exclude one another. Overlap is the next danger. When two groups share members, adding their sizes counts the intersection twice, so subtract it once. This inclusion-exclusion correction is `|A union B| = |A| + |B| - |A intersect B|`. Before computing, name the objects being counted and ask whether stages, alternatives or overlaps are present.\n\nVertical bars on both sides of a set name count its distinct elements. For example, `|A|` is 3 when A contains just oak, elm and fir.",
+              "example": "A workshop has 12 people using Linux,\n9 using macOS, and 4 using both.\n\nLinux or macOS users:\n12 + 9 - 4 = 17\n\nThe 4 dual users were counted once in 12\nand once in 9. Subtracting 4 restores a\nsingle count for each dual user.\n\nIf 30 people attend, then 30 - 17 = 13\nuse neither system.",
+              "assets": [
+                "cs02-set-operation-notes"
+              ],
+              "sources": [
+                {
+                  "url": "https://ocw.mit.edu/courses/6-042j-mathematics-for-computer-science-spring-2015/",
+                  "checked": "2026-12-15",
+                  "revision": "MIT OpenCourseWare · Spring 2015"
+                }
+              ],
+              "exercise": {
+                "id": "cs02-ex-inclusion-exclusion",
+                "kind": "answer",
+                "task": "In a cohort of 40 students, 22 study Python, 18 study algebra, and 9 study both. How many students study Python or algebra or both? Enter the number of students.",
+                "solution": "31",
+                "hint": "Add the two group sizes and correct the double-counted overlap once.",
+                "feedback": "The count is `22 + 18 - 9 = 31`. Subtracting 9 ensures the students in both groups are counted exactly once rather than twice.",
+                "xp": 14
+              }
+            },
+            {
+              "id": "cs02-permutations-combinations",
+              "title": "Order changes the count",
+              "body": "A permutation is an ordered selection. A combination is an unordered selection. The factorial symbol means multiplying the positive integers up to a number. For example, `4! = 4 × 3 × 2 × 1 = 24`. By convention `0! = 1`. Choosing a president, secretary and treasurer from people is ordered because swapping roles creates a different outcome. Choosing three committee members is unordered because the same three people form the same committee regardless of listing order.\n\nThe number of ways to choose k objects from n distinct objects without regard to order is the binomial coefficient `C(n,k) = n! / (k! * (n-k)!)`. Division by `k!` removes the internal orderings of the same selected set. A common error is using `n!` whenever the word choose appears, even though that counts arrangements of all n objects. Another is forgetting repetition rules. Here selections are without replacement. When independent selections happen in separate groups, multiply the separate combination counts after deciding each one.",
+              "example": "Choose 2 reviewers from 7 applicants.\n\nC(7,2) = 7! / (2!5!)\n       = (7 * 6) / 2\n       = 21\n\nThe pair Ada then Grace is the same\nunordered committee as Grace then Ada,\nso division by 2 removes the duplicate\nordering. If the two roles were distinct,\nthe count would instead be 7 * 6 = 42.",
+              "assets": [],
+              "sources": [
+                {
+                  "url": "https://ocw.mit.edu/courses/6-042j-mathematics-for-computer-science-spring-2015/",
+                  "checked": "2026-12-15",
+                  "revision": "MIT OpenCourseWare · Spring 2015"
+                }
+              ],
+              "exercise": {
+                "id": "cs02-ex-two-group-committee",
+                "kind": "answer",
+                "task": "A project team must contain exactly 3 analysts chosen from 8 analysts and exactly 2 interns chosen from 6 interns. How many unordered teams are possible? Enter the number of teams.",
+                "solution": "840",
+                "hint": "Compute `C(8,3)` and `C(6,2)` separately, then multiply because the two selections are independent.",
+                "feedback": "`C(8,3) = 56` and `C(6,2) = 15`. Each analyst group can pair with each intern group, so the product rule gives `56 * 15 = 840` teams.",
+                "xp": 18
+              },
+              "primer": "A workshop picks two speakers from four and one host from five other volunteers. Listing speakers in order gives 4 × 3 = 12 choices. Each pair appears twice, leaving six pairs. Each pair can work with any of the five hosts, giving 6 × 5 = 30 teams."
+            },
+            {
+              "id": "cs02-recurrence-iteration",
+              "title": "Recurrences define values step by step",
+              "body": "A recurrence defines a sequence using earlier values. It needs both a base value and a rule. For example, `a(0) = 1` and `a(n) = 3a(n-1) + 2` determine every later value exactly. Iterating the recurrence means starting at the base and applying the rule repeatedly. This mirrors how a savings balance, population model or retry counter evolves.\n\nA table is safer than mental arithmetic because it keeps the index attached to the value. The common error is off-by-one indexing, such as treating `a(1)` as the base when the base is `a(0)`. Another is adding the constant before multiplying when the rule says multiply first. Python makes iteration mechanical. Use a loop whose repetition count is n, and update one variable rather than storing every value. Edge cases matter. When n is zero the loop should run no times and return the base unchanged.\n\nThe notation `a(n)` names a term at position n. The expression `3a(n-1)` means three times the previous term. In Python use an explicit multiplication sign, as in `3 * previous`.",
+              "example": "Let b(0) = 2 and b(n) = 2b(n-1) + 1.\n\nb(0) = 2\nb(1) = 2*2 + 1 = 5\nb(2) = 2*5 + 1 = 11\nb(3) = 2*11 + 1 = 23\n\nEach output becomes the next input. If the\nloop is asked for b(0), it performs no\nupdates and returns 2.",
+              "assets": [],
+              "sources": [
+                {
+                  "url": "https://ocw.mit.edu/courses/6-042j-mathematics-for-computer-science-spring-2015/",
+                  "checked": "2026-12-15",
+                  "revision": "MIT OpenCourseWare · Spring 2015"
+                },
+                {
+                  "url": "https://docs.python.org/3.15/tutorial/controlflow.html",
+                  "checked": "2026-12-15",
+                  "revision": "Python 3.15.3"
+                }
+              ],
+              "exercise": {
+                "id": "cs02-py-recurrence-iterate",
+                "kind": "py",
+                "task": "Write `recurrence_value(n)` for the sequence `a(0)=1` and `a(n)=3*a(n-1)+2` when n is positive. The input n is any nonnegative integer. Return the exact integer value, including the correct base value at n=0.",
+                "starter": "def recurrence_value(n):\n    return 3 * n + 2",
+                "tests": "print(recurrence_value(0))\nprint(recurrence_value(1))\nprint(recurrence_value(2))\nprint(recurrence_value(3))\nprint(recurrence_value(5))\nprint(recurrence_value(8))",
+                "expected": "1\n5\n17\n53\n485\n13121",
+                "solution": "def recurrence_value(n):\n    value = 1\n    for _ in range(n):\n        value = 3 * value + 2\n    return value",
+                "hint": "Store the base value in a variable and apply the recurrence rule exactly n times.",
+                "feedback": "Starting with 1 preserves the base case. Each loop iteration replaces the previous term by three times itself plus two, so after n iterations the variable is `a(n)`.",
+                "xp": 22
+              }
+            },
+            {
+              "id": "cs02-recurrence-closed-form",
+              "title": "Closed forms still need proof",
+              "body": "Iterating a recurrence can suggest a closed form, a direct expression in n. For `a(0)=1` and `a(n)=3a(n-1)+2`, the values begin 1, 5, 17, 53. Adding 1 to each gives 2, 6, 18, 54, which are `2 * 3^n`. The conjecture is therefore `a(n)=2*3^n-1`.\n\nA pattern in the first few values is not yet a theorem. Induction can verify it. The base case agrees because `2*3^0-1=1`. If the formula holds at k, then `a(k+1)=3(2*3^k-1)+2=2*3^(k+1)-1`. The common error is confusing a useful guess with proof. Dropping the added 2 would change every term after the first. Here adding 1 transforms the recurrence into pure multiplication. Once proved, the closed form evaluates distant terms without iterating every intermediate value.",
+              "example": "Let c(0)=5 and c(n)=c(n-1)+4.\nGuess c(n)=5+4n.\n\nBase: c(0)=5+4*0=5.\nStep: if c(k)=5+4k, then\nc(k+1)=c(k)+4\n      =5+4k+4\n      =5+4(k+1).\n\nThus the closed form is proved by induction.\nThe pattern is simple, but the proof is what\nmakes it valid for every n.",
+              "assets": [],
+              "sources": [
+                {
+                  "url": "https://ocw.mit.edu/courses/6-042j-mathematics-for-computer-science-spring-2015/",
+                  "checked": "2026-12-15",
+                  "revision": "MIT OpenCourseWare · Spring 2015"
+                }
+              ],
+              "exercise": {
+                "id": "cs02-ex-closed-value",
+                "kind": "answer",
+                "task": "For `a(0)=1` and `a(n)=3*a(n-1)+2`, the proved closed form is `a(n)=2*3^n-1`. Use it to compute a(4). Enter the integer value.",
+                "solution": "161",
+                "hint": "Compute `3^4`, multiply by 2, then subtract 1.",
+                "feedback": "`3^4 = 81`, so `2*3^4 - 1 = 162 - 1 = 161`. This agrees with iterating 1, 5, 17, 53, 161.",
+                "xp": 14
+              },
+              "primer": "Exponentiation comes before multiplication, which comes before addition or subtraction. In the mathematical expression `5 × 2³ − 4`, first find `2 × 2 × 2 = 8`. Then multiply by 5 to get 40 and subtract 4 to get 36. Python writes this as `5 * 2 ** 3 - 4`."
+            }
+          ]
+        },
+        {
+          "id": "cs02-graphs-applications",
+          "title": "Graph representations and applications",
+          "lessons": [
+            {
+              "id": "cs02-graph-representations",
+              "title": "Adjacency lists describe finite graphs",
+              "body": "A graph consists of vertices and edges. In an undirected simple graph, an edge connects two distinct vertices and has no direction. An adjacency list stores, for each vertex, the vertices directly joined to it. This representation is compact when most possible edges are absent. An adjacency matrix instead uses a grid whose entry is 1 when an edge is present.\n\nThe degree of a vertex is the number of incident edges. In a simple undirected graph, that is the size of its neighbor set. Every edge contributes one to the degree of each endpoint, so the sum of degrees is twice the number of edges. This handshaking fact also implies that the number of odd-degree vertices is even. Common errors are adding an edge in only one direction, counting duplicate listings twice and dropping isolated vertices. In numbered graphs, vertices with no neighbors still need empty lists.\n\nUse `set()` to make an empty set. Calling `neighbors.add(2)` adds 2 once, even if a second record repeats it. The expression `[set() for _ in range(n)]` builds n separate sets. This compact loop is a list comprehension. Repeating a single set with `[set()] * n` would share one set across all vertices.\n\nTo prepare output, `sorted({3, 1})` creates the list `[1, 3]`. Apply sorted separately to each neighbor set. A reversed listing such as (2, 1) records the same undirected edge as (1, 2).",
+              "example": "Vertices 0,1,2,3 with edges (0,1),(1,2).\n\nadjacency list:\n0 -> 1\n1 -> 0,2\n2 -> 1\n3 -> empty\n\nDegrees are 1,2,1,0. Their sum is 4,\nwhich is twice the edge count 2.\nVertex 3 is isolated but still present.",
+              "assets": [
+                "cs02-graph-representation-map"
+              ],
+              "sources": [
+                {
+                  "url": "https://ocw.mit.edu/courses/6-042j-mathematics-for-computer-science-spring-2015/",
+                  "checked": "2026-12-15",
+                  "revision": "MIT OpenCourseWare · Spring 2015"
+                },
+                {
+                  "url": "https://docs.python.org/3.15/tutorial/datastructures.html",
+                  "checked": "2026-12-15",
+                  "revision": "Python 3.15.3"
+                },
+                {
+                  "url": "https://docs.python.org/3.15/builtins/functions.html",
+                  "checked": "2026-12-15",
+                  "revision": "Python 3.15.3"
+                }
+              ],
+              "exercise": {
+                "id": "cs02-py-adjacency-list",
+                "kind": "py",
+                "task": "Write `adjacency(n, edges)` for a simple undirected graph whose vertices are numbered 0 through n-1. Assume n is nonnegative and every pair has two distinct valid vertices. Return a list of n ascending neighbor lists. Repeated copies of an edge in `edges` must be counted only once, and isolated vertices must appear as empty lists.",
+                "starter": "def adjacency(n, edges):\n    graph = []\n    for _ in range(n):\n        graph.append([])\n    for a, b in edges:\n        graph[a].append(b)\n    return graph",
+                "tests": "print(adjacency(3, [(0,1),(1,2)]))\nprint(adjacency(2, []))\nprint(adjacency(4, [(0,1),(0,1),(2,3)]))\nprint(adjacency(1, []))\nprint(adjacency(0, []))\nprint(adjacency(5, [(3,0),(0,3),(0,2),(1,0)]))",
+                "expected": "[[1], [0, 2], [1]]\n[[], []]\n[[1], [0], [3], [2]]\n[[]]\n[]\n[[1, 2, 3], [0], [0], [0], []]",
+                "solution": "def adjacency(n, edges):\n    graph = [set() for _ in range(n)]\n    for a, b in edges:\n        graph[a].add(b)\n        graph[b].add(a)\n    return [sorted(neighbors) for neighbors in graph]",
+                "hint": "Use a set of neighbors for every vertex, insert each edge in both directions, then convert the sets to sorted lists.",
+                "feedback": "Neighbor sets remove duplicate edge listings, and inserting both directions models an undirected edge. Creating n entries preserves isolated vertices before the final sorted conversion.",
+                "xp": 26
+              },
+              "primer": "Picture a sheet for each station. If station 1 connects to station 4, write 4 on sheet 1 and 1 on sheet 4. A record of the reverse journey gives the same two entries. A station with no connections still gets a blank sheet."
+            },
+            {
+              "id": "cs02-degrees-connectivity",
+              "title": "Degrees reveal structure before traversal",
+              "body": "Degree information often detects data-entry mistakes before any path algorithm runs. In a simple undirected graph, the handshaking identity says the degree sum equals twice the edge count. If the sum is odd, something was recorded incorrectly because a real undirected graph cannot have that degree sequence. The number of odd-degree vertices must also be even.\n\nConnectivity is a separate property. A vertex can have positive degree yet remain disconnected from part of the graph, while an isolated vertex has degree zero. High degree does not guarantee reachability. The common error is treating these ideas as interchangeable. Degrees are local counts at vertices, but connectivity is global and concerns paths. Compare them as complementary diagnostics. Degree totals can flag inconsistencies but cannot establish the exact edge list, and traversal later determines what can actually be reached from a chosen start.",
+              "example": "Edges: ab, ac, bc, bd.\n\ndegree a = 2\ndegree b = 3\ndegree c = 2\ndegree d = 1\n\nDegree sum = 8 and edge count = 4,\nso 8 = 2*4 as required.\nOdd-degree vertices are b and d, exactly\ntwo vertices. Their even count is not a\ncoincidence; it follows from handshaking.",
+              "assets": [
+                "cs02-graph-representation-map"
+              ],
+              "sources": [
+                {
+                  "url": "https://ocw.mit.edu/courses/6-042j-mathematics-for-computer-science-spring-2015/",
+                  "checked": "2026-12-15",
+                  "revision": "MIT OpenCourseWare · Spring 2015"
+                }
+              ],
+              "exercise": {
+                "id": "cs02-ex-odd-degree-count",
+                "kind": "answer",
+                "task": "An undirected graph on vertices a,b,c,d,e has edges ab, ac, bc, bd and ce. How many vertices have odd degree? Enter the number of vertices.",
+                "solution": "4",
+                "hint": "List the five degrees first, and remember that edge ce contributes to both c and e.",
+                "feedback": "The degrees are a=2, b=3, c=3, d=1 and e=1. Thus b, c, d and e are odd, giving 4 odd-degree vertices.",
+                "xp": 14
+              },
+              "primer": "In an edge list with single-letter names, `pq` means one connection between p and q. Mark one tally next to each letter. For pq, qr and qs, the tallies at p, q, r and s are 1, 3, 1 and 1. Their sum is six, twice the number of edges."
+            },
+            {
+              "id": "cs02-breadth-first-search",
+              "title": "Breadth-first search measures fewest edges",
+              "body": "Breadth-first search explores a graph in layers. Start at distance zero, then visit all vertices one edge away, then all vertices two edges away, and so on. Because layers are processed in increasing distance, the first time a vertex is reached is a shortest path measured by number of edges. This differs from measuring geometric length or cost. Every edge here counts equally.\n\nThe algorithm must remember visited vertices. Without that memory, a cycle can send the search around forever. A common error is marking a vertex only after removing it from the queue. That permits duplicate insertions when two parents share a child. Mark it when it is first discovered. Disconnected targets are another edge case. They are never discovered, so the search should return a sentinel such as -1 rather than guessing. A list can act as a queue if an integer head index advances instead of repeatedly deleting the front.\n\nA queue processes items in arrival order. Start with `queue = [start]` and `head = 0`. Read `queue[head]`, then increase head by one. Append new discoveries at the end. Stop when head reaches the length of the queue.\n\nFor four vertices and start 2, `dist = [-1] * 4` creates four unvisited markers. Set `dist[2] = 0`. If 2 has an edge to 0, change the distances to `[1, -1, 0, -1]` before queuing 0. The vertex labels tell you where to look up a distance. Their numerical difference says nothing about path length.",
+              "example": "Edges: (0,1),(0,2),(1,3),(2,3),(3,4).\nStart at 0.\n\nlayer 0: 0\nlayer 1: 1,2\nlayer 2: 3\nlayer 3: 4\n\nAlthough two paths reach 3, both use two\nedges. The shortest distance from 0 to 4\nis 3 edges. BFS records each distance at\nfirst discovery.",
+              "assets": [
+                "cs02-graph-representation-map"
+              ],
+              "sources": [
+                {
+                  "url": "https://ocw.mit.edu/courses/6-042j-mathematics-for-computer-science-spring-2015/",
+                  "checked": "2026-12-15",
+                  "revision": "MIT OpenCourseWare · Spring 2015"
+                },
+                {
+                  "url": "https://docs.python.org/3.15/tutorial/controlflow.html",
+                  "checked": "2026-12-15",
+                  "revision": "Python 3.15.3"
+                },
+                {
+                  "url": "https://docs.python.org/3.15/tutorial/datastructures.html",
+                  "checked": "2026-12-15",
+                  "revision": "Python 3.15.3"
+                }
+              ],
+              "exercise": {
+                "id": "cs02-py-bfs-distance",
+                "kind": "py",
+                "task": "Write `distance(n, edges, start, target)` returning the fewest number of edges in an undirected path from start to target. Return 0 when they are the same vertex and -1 when target is unreachable. Use the same edge pairs as in the adjacency exercise. Assume n is positive, start and target are valid, and the vertices are numbered 0 through n-1.",
+                "starter": "def distance(n, edges, start, target):\n    graph = [set() for _ in range(n)]\n    for a, b in edges:\n        graph[a].add(b)\n        graph[b].add(a)\n    dist = [-1] * n\n    dist[start] = 0\n    queue = [start]\n    head = 0\n    # Visit the queue in order and record discoveries.\n    return dist[target]",
+                "tests": "print(distance(4, [(0,1),(1,2),(2,3)], 0, 3))\nprint(distance(4, [(0,1),(2,3)], 0, 3))\nprint(distance(3, [(0,1),(0,2)], 1, 2))\nprint(distance(5, [(0,1),(1,2),(0,3),(3,4)], 2, 4))\nprint(distance(2, [], 0, 0))\nprint(distance(4, [(3,0),(0,1),(1,2),(2,3)], 0, 3))\nprint(distance(5, [(0,1),(1,2),(2,0),(2,3)], 0, 4))\nprint(distance(1, [], 0, 0))",
+                "expected": "3\n-1\n2\n4\n0\n1\n-1\n0",
+                "solution": "def distance(n, edges, start, target):\n    graph = [set() for _ in range(n)]\n    for a, b in edges:\n        graph[a].add(b)\n        graph[b].add(a)\n    dist = [-1] * n\n    dist[start] = 0\n    queue = [start]\n    head = 0\n    while head < len(queue):\n        vertex = queue[head]\n        head = head + 1\n        for nxt in sorted(graph[vertex]):\n            if dist[nxt] == -1:\n                dist[nxt] = dist[vertex] + 1\n                queue.append(nxt)\n    return dist[target]",
+                "hint": "Build adjacency sets, keep a distance array initialized to -1, and mark each neighbor when it is first enqueued.",
+                "feedback": "BFS discovers vertices layer by layer, so first discovery gives the fewest edges. Unvisited vertices keep distance -1, which correctly represents unreachable targets.",
+                "xp": 32
+              }
+            },
+            {
+              "id": "cs02-network-audit-application",
+              "title": "Cumulative application: audit a depot network",
+              "body": "This final application combines several ideas from the course. A depot network is a finite graph. Its edge list can contain duplicates, so sets enforce the logical edge relation. Vertex degrees use counting and parity, while reachability uses breadth-first search. Tuples package the results as a function output.\n\nSuppose a planner asks four questions. How many depots are reachable from the control depot? How many of those are within a fixed hop limit? How many vertices have odd degree? How many distinct undirected edges are recorded? Each answer is small, but together they form a meaningful audit. The reachable count exposes isolation, the within-limit count measures service coverage, odd-degree parity checks structure, and the distinct edge count detects duplicate records. A common error is counting direct neighbors only. Coverage within two or three hops requires layered traversal, not a single adjacency lookup. Work deliberately from representation to traversal to counting.\n\nSeparate the stages in your implementation. First build neighbor sets. Next compute one distance per vertex. A distance of −1 must fail the reachability test before comparing with the hop limit. Finally sum every vertex’s degree, including vertices unreachable from start. Divide the sum by two using `//` to recover the number of distinct edges.",
+              "example": "Use n=4, edges (0,1),(1,2),(2,3),\nstart 0 and limit 2.\n\nEvery vertex is reachable, so count 4.\nDistances are 0,1,2,3, so 3 vertices are\nwithin 2 hops.\nDegrees are 1,2,2,1, giving 2 odd vertices.\nThere are 3 distinct edges.\n\nAudit tuple: (4, 3, 2, 3)\nThe tuple order matters because positions\nare the function's contract.",
+              "assets": [
+                "cs02-graph-representation-map"
+              ],
+              "sources": [
+                {
+                  "url": "https://ocw.mit.edu/courses/6-042j-mathematics-for-computer-science-spring-2015/",
+                  "checked": "2026-12-15",
+                  "revision": "MIT OpenCourseWare · Spring 2015"
+                },
+                {
+                  "url": "https://docs.python.org/3.15/tutorial/datastructures.html",
+                  "checked": "2026-12-15",
+                  "revision": "Python 3.15.3"
+                }
+              ],
+              "exercise": {
+                "id": "cs02-py-network-audit",
+                "kind": "py",
+                "task": "Write `audit_network(n, edges, start, limit)` returning `(reachable, within_limit, odd_degree, edge_count)`. Duplicate edge listings count once in this undirected simple graph. `reachable` counts vertices reachable from start, `within_limit` counts reachable vertices at most limit edges away, `odd_degree` counts vertices of odd degree, and `edge_count` counts distinct undirected edges. Assume positive n, valid distinct endpoints per edge, a valid start and a nonnegative integer limit. Include start at distance zero. Count degrees and edges across the entire graph, including disconnected components.",
+                "starter": "def audit_network(n, edges, start, limit):\n    neighbors = set()\n    for a, b in edges:\n        if a == start:\n            neighbors.add(b)\n    odd = len(edges) % 2\n    return (len(neighbors) + 1, len(neighbors) + 1, odd, len(edges))",
+                "tests": "print(audit_network(5, [(0,1),(0,2),(1,2),(2,3),(3,4)], 0, 2))\nprint(audit_network(4, [(0,1),(2,3)], 0, 1))\nprint(audit_network(3, [], 0, 0))\nprint(audit_network(3, [(0,1),(0,1),(1,2)], 2, 2))\nprint(audit_network(1, [], 0, 3))\nprint(audit_network(5, [(0,1),(1,0),(1,2),(3,4)], 1, 0))\nprint(audit_network(6, [(0,1),(1,2),(2,0),(3,4)], 5, 1))",
+                "expected": "(5, 4, 2, 5)\n(2, 2, 4, 2)\n(1, 1, 0, 0)\n(3, 3, 2, 2)\n(1, 1, 0, 0)\n(3, 1, 4, 3)\n(1, 1, 2, 4)",
+                "solution": "def audit_network(n, edges, start, limit):\n    graph = [set() for _ in range(n)]\n    for a, b in edges:\n        graph[a].add(b)\n        graph[b].add(a)\n\n    dist = [-1] * n\n    dist[start] = 0\n    queue = [start]\n    head = 0\n    while head < len(queue):\n        vertex = queue[head]\n        head = head + 1\n        for nxt in sorted(graph[vertex]):\n            if dist[nxt] == -1:\n                dist[nxt] = dist[vertex] + 1\n                queue.append(nxt)\n\n    reachable = 0\n    within_limit = 0\n    for d in dist:\n        if d != -1:\n            reachable = reachable + 1\n            if d <= limit:\n                within_limit = within_limit + 1\n\n    odd_degree = 0\n    degree_sum = 0\n    for neighbors in graph:\n        degree_sum = degree_sum + len(neighbors)\n        if len(neighbors) % 2 == 1:\n            odd_degree = odd_degree + 1\n\n    edge_count = degree_sum // 2\n    return (reachable, within_limit, odd_degree, edge_count)",
+                "hint": "First build duplicate-free adjacency sets. Then run BFS for distances and use degree sums for both parity and distinct edge count.",
+                "feedback": "Adjacency sets remove duplicate records and preserve isolated vertices. BFS gives exact hop distances, degree modulo 2 identifies odd vertices, and the handshaking identity recovers the number of distinct undirected edges.",
+                "xp": 40
+              },
+              "primer": "Suppose stop A connects to B and stop C connects to D, with no other routes. Starting at A, you can reach two stops including A itself. But when you count edges, include the C–D connection too. Reachability depends on a starting place. Total edges describe the entire graph."
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "assets": [
+    {
+      "id": "cs02-quantifier-proof-map",
+      "kind": "diagram",
+      "caption": "Proof obligations for universal and existential claims",
+      "data": "Claim form        enough to prove it\n-------------    ----------------------\nall x have P     check every x in domain\nsome x has P     exhibit one working x\n\nClaim form        enough to disprove it\n-------------    ----------------------\nall x have P     exhibit one failing x\nsome x has P     show every x fails"
+    },
+    {
+      "id": "cs02-set-operation-notes",
+      "kind": "text",
+      "caption": "Reusable notes on set operations and counting",
+      "data": "For finite sets A and B:\n\n- Union means in A or in B or in both.\n- Intersection means in both A and B.\n- Difference A - B means in A but not B.\n- Repetition and order do not change a set.\n- `|A union B| = |A| + |B| - overlap`.\n\nThe overlap correction is inclusion-exclusion for two sets. Use it only when the same objects may belong to both sides."
+    },
+    {
+      "id": "cs02-graph-representation-map",
+      "kind": "diagram",
+      "caption": "One graph shown as an edge list, adjacency list and matrix",
+      "data": "vertices a b c d\nedges ab ac bd\n\nadjacency list\na -> b c\nb -> a d\nc -> a\nd -> b\n\nmatrix rows a b c d\na 0 1 1 0\nb 1 0 0 1\nc 1 0 0 0\nd 0 1 0 0\n\ndegree sum = 6 = 2 * edge count"
+    }
+  ]
+}

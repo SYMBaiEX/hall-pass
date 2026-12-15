@@ -1,0 +1,218 @@
+[
+  {
+    "key": "learn01",
+    "text": "Walk from lesson 1 through 37 of the 751-lesson route as a new student. Identify specific untaught knowledge and write focused explanations and different worked examples for offline use. Deliver one review record per lesson in order. Scope from Quantitative Evidence and Scientific Judgment to Python from Scratch.",
+    "labels": {
+      "phase": "access",
+      "unit": "learn01"
+    },
+    "noSync": true
+  },
+  {
+    "key": "learn02",
+    "text": "Walk from lesson 38 through 75 of the 751-lesson route as a new student. Identify specific untaught knowledge and write focused explanations and different worked examples for offline use. Deliver one review record per lesson in order. Scope from Python from Scratch to The Physical and Living World.",
+    "labels": {
+      "phase": "access",
+      "unit": "learn02"
+    },
+    "noSync": true
+  },
+  {
+    "key": "learn03",
+    "text": "Walk from lesson 76 through 112 of the 751-lesson route as a new student. Identify specific untaught knowledge and write focused explanations and different worked examples for offline use. Deliver one review record per lesson in order. Scope from The Physical and Living World to Worlds, Peoples, and Institutions.",
+    "labels": {
+      "phase": "access",
+      "unit": "learn03"
+    },
+    "noSync": true
+  },
+  {
+    "key": "learn04",
+    "text": "Walk from lesson 113 through 150 of the 751-lesson route as a new student. Identify specific untaught knowledge and write focused explanations and different worked examples for offline use. Deliver one review record per lesson in order. Scope from Worlds, Peoples, and Institutions to Reading, Writing, and Making Meaning.",
+    "labels": {
+      "phase": "access",
+      "unit": "learn04"
+    },
+    "noSync": true
+  },
+  {
+    "key": "learn05",
+    "text": "Walk from lesson 151 through 187 of the 751-lesson route as a new student. Identify specific untaught knowledge and write focused explanations and different worked examples for offline use. Deliver one review record per lesson in order. Scope from Reading, Writing, and Making Meaning to Functional Programming.",
+    "labels": {
+      "phase": "access",
+      "unit": "learn05"
+    },
+    "noSync": true
+  },
+  {
+    "key": "learn06",
+    "text": "Walk from lesson 188 through 225 of the 751-lesson route as a new student. Identify specific untaught knowledge and write focused explanations and different worked examples for offline use. Deliver one review record per lesson in order. Scope from Functional Programming to Mathematics of Computation.",
+    "labels": {
+      "phase": "access",
+      "unit": "learn06"
+    },
+    "noSync": true
+  },
+  {
+    "key": "learn07",
+    "text": "Walk from lesson 226 through 262 of the 751-lesson route as a new student. Identify specific untaught knowledge and write focused explanations and different worked examples for offline use. Deliver one review record per lesson in order. Scope from Mathematics of Computation to Guided Project: Build a Tiny-8 Emulator.",
+    "labels": {
+      "phase": "access",
+      "unit": "learn07"
+    },
+    "noSync": true
+  },
+  {
+    "key": "learn08",
+    "text": "Walk from lesson 263 through 300 of the 751-lesson route as a new student. Identify specific untaught knowledge and write focused explanations and different worked examples for offline use. Deliver one review record per lesson in order. Scope from Guided Project: Build a Tiny-8 Emulator to Data Structures and Algorithms.",
+    "labels": {
+      "phase": "access",
+      "unit": "learn08"
+    },
+    "noSync": true
+  },
+  {
+    "key": "learn09",
+    "text": "Walk from lesson 301 through 337 of the 751-lesson route as a new student. Identify specific untaught knowledge and write focused explanations and different worked examples for offline use. Deliver one review record per lesson in order. Scope from Build a Route Finder to Reading an Industrial Archive.",
+    "labels": {
+      "phase": "access",
+      "unit": "learn09"
+    },
+    "noSync": true
+  },
+  {
+    "key": "learn10",
+    "text": "Walk from lesson 338 through 375 of the 751-lesson route as a new student. Identify specific untaught knowledge and write focused explanations and different worked examples for offline use. Deliver one review record per lesson in order. Scope from Reading an Industrial Archive to Operating Systems and Dependable Networks.",
+    "labels": {
+      "phase": "access",
+      "unit": "learn10"
+    },
+    "noSync": true
+  },
+  {
+    "key": "learn11",
+    "text": "Walk from lesson 376 through 413 of the 751-lesson route as a new student. Identify specific untaught knowledge and write focused explanations and different worked examples for offline use. Deliver one review record per lesson in order. Scope from Operating Systems and Dependable Networks to HTTP Clients and Servers.",
+    "labels": {
+      "phase": "access",
+      "unit": "learn11"
+    },
+    "noSync": true
+  },
+  {
+    "key": "learn12",
+    "text": "Walk from lesson 414 through 450 of the 751-lesson route as a new student. Identify specific untaught knowledge and write focused explanations and different worked examples for offline use. Deliver one review record per lesson in order. Scope from HTTP Clients and Servers to Data, Privacy and Reliable Services.",
+    "labels": {
+      "phase": "access",
+      "unit": "learn12"
+    },
+    "noSync": true
+  },
+  {
+    "key": "learn13",
+    "text": "Walk from lesson 451 through 488 of the 751-lesson route as a new student. Identify specific untaught knowledge and write focused explanations and different worked examples for offline use. Deliver one review record per lesson in order. Scope from Guided Project: Offline Lending Service to Capstone · The Night Shift.",
+    "labels": {
+      "phase": "access",
+      "unit": "learn13"
+    },
+    "noSync": true
+  },
+  {
+    "key": "learn14",
+    "text": "Walk from lesson 489 through 525 of the 751-lesson route as a new student. Identify specific untaught knowledge and write focused explanations and different worked examples for offline use. Deliver one review record per lesson in order. Scope from Capstone · The Night Shift to Graphics, Games and Human Interaction.",
+    "labels": {
+      "phase": "access",
+      "unit": "learn14"
+    },
+    "noSync": true
+  },
+  {
+    "key": "learn15",
+    "text": "Walk from lesson 526 through 563 of the 751-lesson route as a new student. Identify specific untaught knowledge and write focused explanations and different worked examples for offline use. Deliver one review record per lesson in order. Scope from Graphics, Games and Human Interaction to Reproducible Statistical Inference Studio.",
+    "labels": {
+      "phase": "access",
+      "unit": "learn15"
+    },
+    "noSync": true
+  },
+  {
+    "key": "learn16",
+    "text": "Walk from lesson 564 through 600 of the 751-lesson route as a new student. Identify specific untaught knowledge and write focused explanations and different worked examples for offline use. Deliver one review record per lesson in order. Scope from Reproducible Statistical Inference Studio to Machine Learning Foundations.",
+    "labels": {
+      "phase": "access",
+      "unit": "learn16"
+    },
+    "noSync": true
+  },
+  {
+    "key": "learn17",
+    "text": "Walk from lesson 601 through 638 of the 751-lesson route as a new student. Identify specific untaught knowledge and write focused explanations and different worked examples for offline use. Deliver one review record per lesson in order. Scope from Machine Learning Foundations to Reinforcement Learning.",
+    "labels": {
+      "phase": "access",
+      "unit": "learn17"
+    },
+    "noSync": true
+  },
+  {
+    "key": "learn18",
+    "text": "Walk from lesson 639 through 675 of the 751-lesson route as a new student. Identify specific untaught knowledge and write focused explanations and different worked examples for offline use. Deliver one review record per lesson in order. Scope from Reinforcement Learning to Backpropagation From First Principles.",
+    "labels": {
+      "phase": "access",
+      "unit": "learn18"
+    },
+    "noSync": true
+  },
+  {
+    "key": "learn19",
+    "text": "Walk from lesson 676 through 713 of the 751-lesson route as a new student. Identify specific untaught knowledge and write focused explanations and different worked examples for offline use. Deliver one review record per lesson in order. Scope from Backpropagation From First Principles to Engineer an Agent Harness.",
+    "labels": {
+      "phase": "access",
+      "unit": "learn19"
+    },
+    "noSync": true
+  },
+  {
+    "key": "learn20",
+    "text": "Walk from lesson 714 through 751 of the 751-lesson route as a new student. Identify specific untaught knowledge and write focused explanations and different worked examples for offline use. Deliver one review record per lesson in order. Scope from Engineer an Agent Harness to Dawn Dispatch.",
+    "labels": {
+      "phase": "access",
+      "unit": "learn20"
+    },
+    "noSync": true
+  },
+  {
+    "key": "theme",
+    "text": "Theme engine, settings and persistence",
+    "labels": {
+      "phase": "access",
+      "unit": "theme"
+    },
+    "noSync": true
+  },
+  {
+    "key": "start",
+    "text": "Zero-entry first lessons and student handoff",
+    "labels": {
+      "phase": "access",
+      "unit": "start"
+    },
+    "noSync": true
+  },
+  {
+    "key": "review",
+    "text": "Review and verify all 751 records, preserve stable credit",
+    "labels": {
+      "phase": "access",
+      "unit": "review"
+    },
+    "noSync": true
+  },
+  {
+    "key": "release",
+    "text": "Rebuild, offline tests, compact and full screenshots, upgrade and evidence",
+    "labels": {
+      "phase": "access",
+      "unit": "release"
+    },
+    "noSync": true
+  }
+]

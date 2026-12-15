@@ -1,0 +1,652 @@
+{
+  "courses": [
+    {
+      "id": "cs07-systems-course",
+      "title": "Operating Systems and Dependable Networks",
+      "section": "Systems",
+      "description": "Build a working mental model of processes, concurrency, memory, storage, networking and replication, then use it to reason about an end-to-end system trace.",
+      "project": false,
+      "chapters": [
+        {
+          "id": "cs07-processes",
+          "title": "Processes and Scheduling",
+          "lessons": [
+            {
+              "id": "cs07-process-anatomy",
+              "title": "A process is a protected workspace",
+              "body": "A program file is inert until the operating system creates a **process** to run it. The process receives a private virtual address space, a process control block, open-file state, credentials and at least one thread of execution. This packaging lets the kernel stop one program without corrupting another and lets it decide which program may use the CPU next.\n\nThe mechanism matters because isolation is not automatic merely because two programs are separate files. The kernel must save registers on a switch, enforce memory mappings and mediate device access through system calls. A common error is to call every running activity a process. A thread is an execution path inside a process, while the process is the protection and ownership boundary. Contrast this with a function call, which shares the caller's memory and has no independent kernel state.\n\nThe CPU executes instructions using a few fast storage locations called registers. One register, the program counter, tracks where to resume. The kernel is the privileged part of the operating system. It keeps a record for each process and uses a table to translate that process’s memory addresses into locations in physical memory.",
+              "example": "A shell starts editor process 418. The kernel gives it page table P7,\nfile table entries 0, 1, 2 and 9, and one thread in state READY.\nWhen the editor blocks for keyboard input, state changes to WAITING.\nThe CPU can run process 502 because its registers and mappings are\nindependent. The editor's open files remain recorded even while it is\nnot running.",
+              "assets": [
+                "cs07-asset-process-layers"
+              ],
+              "sources": [
+                {
+                  "url": "https://pages.cs.wisc.edu/~remzi/OSTEP/",
+                  "revision": "OSTEP · scheduling, concurrency and persistence",
+                  "checked": "2026-12-15"
+                }
+              ],
+              "exercise": {
+                "id": "cs07-process-anatomy-ex",
+                "kind": "pick",
+                "task": "A running program has its own page table, open-file table, credentials and saved execution state. Which operating-system object ties those resources together?",
+                "options": [
+                  "A process",
+                  "A file descriptor",
+                  "A network socket",
+                  "A page frame"
+                ],
+                "solution": "A process",
+                "hint": "Look for the object that represents ownership and protection, not merely one resource inside it.",
+                "feedback": "A process is the kernel-managed execution and protection context. A file descriptor, socket and page frame are resources that may belong to that context.",
+                "xp": 10
+              }
+            },
+            {
+              "id": "cs07-context-switch-cost",
+              "title": "Context switches buy sharing with overhead",
+              "body": "A **context switch** moves the CPU from the current thread to a runnable successor, for instance when the current thread blocks for input. The kernel saves the outgoing thread's registers and program counter, chooses a successor, restores that thread's state and often changes address-space mappings. Work done during the switch is necessary coordination, but it is not useful application computation.\n\nSmall switching costs matter because schedulers may switch thousands of times per second on a busy machine. Frequent switching improves responsiveness when one task blocks or uses its whole slice, yet excessive switching wastes cache locality and CPU time. A common mistake is to count only the saved instructions and forget indirect costs such as cache disturbance. Another mistake is to treat switching as free because it is measured in microseconds. Contrast a switch with an ordinary function call. A call stays inside one protection context, while a context switch changes which independent execution state the CPU resumes.",
+              "example": "During one busy second a kernel performs 16 context switches at\n1.25 milliseconds each. Switching time is 16 * 1.25 = 20 milliseconds.\nIf application threads receive 160 milliseconds of CPU in that second,\nthe direct switching overhead is 20 / 180 of the observed CPU use,\nabout 11.1 percent. The real cost can be higher because cache contents\nare disturbed, but 20 milliseconds is the measurable direct floor.",
+              "assets": [
+                "cs07-asset-process-layers"
+              ],
+              "sources": [],
+              "exercise": {
+                "id": "cs07-context-switch-ex",
+                "kind": "answer",
+                "task": "A kernel performs 40 context switches, and each switch costs 0.75 milliseconds of CPU time. How many milliseconds are spent switching? Enter the number rounded to one decimal place.",
+                "solution": "30.0",
+                "hint": "Multiply the number of switches by the cost of one switch.",
+                "feedback": "The direct overhead is 40 * 0.75 = 30.0 milliseconds. Context switches enable sharing, but the time spent in the kernel is unavailable to application code.",
+                "xp": 10
+              },
+              "primer": "A quarter of a millisecond is `0.25 ms`. Four events that each take this long use one millisecond altogether. Ten events take `10 × 0.25 = 2.5 ms`. If the problem already gives the number of switches, each switch counts as one event. Keep the same unit throughout."
+            },
+            {
+              "id": "cs07-round-robin-scheduler",
+              "title": "Round robin trades completion for responsiveness",
+              "body": "First-in-first-out scheduling is simple, but one long job can make every later job wait. **Round robin** limits each turn to a quantum. When the quantum expires, the unfinished job moves to the back of the ready queue and the next job receives the CPU. This usually worsens the completion time of the first long job while improving response time for short jobs.\n\nA precise simulation needs three ideas. Time advances by the smaller of the quantum and the remaining burst. A job that finishes leaves the queue. A job with work remaining rejoins behind jobs already waiting. A common error is to charge the full quantum even when a job finishes early. Another is to put the preempted job back at the front, which can starve later jobs. In this lesson's model every job is already present at time zero and the input order is the initial ready order. Contrast round robin with priority scheduling, where ordering depends on importance rather than rotation.\n\nA CPU burst is the amount of processor time a job needs before finishing or blocking. Here every job has a single burst. Ignore switching overhead. Use a Python list to simulate a queue with `pop(0)` to remove the head and `append` to add at the tail.",
+              "example": "Jobs X5 and Y1 are ready in that order, with quantum 2.\nX runs 0-2 and has 3 left. Y runs 2-3 and finishes.\nX runs 3-5 and has 1 left. X runs 5-6 and finishes.\nCompletion order is therefore Y at 3, then X at 6.\nFIFO would finish X at 5 and Y at 6, so Y waits much longer.",
+              "assets": [],
+              "sources": [
+                {
+                  "url": "https://pages.cs.wisc.edu/~remzi/OSTEP/",
+                  "revision": "OSTEP · scheduling, concurrency and persistence",
+                  "checked": "2026-12-15"
+                }
+              ],
+              "exercise": {
+                "id": "cs07-round-robin-ex",
+                "kind": "py",
+                "task": "Implement completion_times(jobs, quantum). Each job is a pair (name, burst), every job is ready at time zero, and the input order is the initial ready order. Return a list of (name, time) pairs in completion order using round robin. A job uses at most quantum time per turn and never uses time it does not need. Assume positive integer bursts and a positive integer quantum. Switching takes zero time.",
+                "starter": "def completion_times(jobs, quantum):\n    time = 0\n    done = []\n    for name, burst in jobs:\n        time += burst\n        done.append((name, time))\n    return done",
+                "tests": "print(completion_times([], 2))\nprint(completion_times([('A', 3)], 10))\nprint(completion_times([('A', 4), ('B', 2)], 2))\nprint(completion_times([('A', 2), ('B', 1), ('C', 3)], 2))\nprint(completion_times([('X', 2), ('Y', 3), ('Z', 1)], 2))\nprint(completion_times([('X', 6), ('Y', 3), ('Z', 5)], 2))",
+                "expected": "[]\n[('A', 3)]\n[('B', 4), ('A', 6)]\n[('A', 2), ('B', 3), ('C', 6)]\n[('X', 2), ('Z', 5), ('Y', 6)]\n[('Y', 9), ('X', 13), ('Z', 14)]",
+                "solution": "def completion_times(jobs, quantum):\n    ready = []\n    for name, burst in jobs:\n        ready.append([name, burst])\n    done = []\n    time = 0\n    while ready:\n        name, left = ready.pop(0)\n        run = min(quantum, left)\n        time += run\n        left -= run\n        if left == 0:\n            done.append((name, time))\n        else:\n            ready.append([name, left])\n    return done",
+                "hint": "Keep a mutable queue of [name, remaining] entries. After each slice, either record completion or append the entry to the back.",
+                "feedback": "The simulation advances by min(quantum, remaining), so exact-boundary and shorter final slices are handled. Requeueing unfinished work at the back is what makes the policy round robin rather than FIFO.",
+                "xp": 25
+              },
+              "primer": "Keep one clock for the whole schedule and a separate amount of work for each job. At time 7, a job with 2 milliseconds left receives a turn of up to 4 milliseconds. It runs for 2. The clock rises to 9 as the work falls to zero. Its finish time is 9, even though this turn lasted only 2."
+            },
+            {
+              "id": "cs07-priority-aging",
+              "title": "Priority needs aging to avoid starvation",
+              "body": "A priority scheduler chooses the most important runnable job first. In many systems a lower priority number means higher scheduling preference. Fixed priorities are useful for urgent interrupt handling or control work, but a steady stream of high-priority jobs can starve an ordinary job forever.\n\n**Aging** is the standard correction. When a ready job waits for a full accounting interval without running, its priority improves by a fixed amount. If aging can reach the highest priority and ties are resolved fairly, even a low-priority job can eventually run. Aging does not make priorities meaningless. Urgent work still starts first, but waiting converts patience into urgency. A common error is to improve priority for partial intervals, which makes the result depend on fractional timing the rule never promised. Another is to reverse the direction of the numbers. Contrast aging with a pure round robin scheduler. Round robin gives turns directly, while aging changes a preference value that a priority scheduler already uses.",
+              "example": "A job enters at priority 8. The rule is that every full 5 milliseconds\nof continuous waiting improves the priority by 1, and lower numbers\nare more important. After 10 milliseconds there are two full intervals.\nThe priority moves 8 -> 7 -> 6, so the final value is 6.\nAt 9 milliseconds only one full interval has elapsed, so it would be 7.",
+              "assets": [],
+              "sources": [],
+              "exercise": {
+                "id": "cs07-priority-aging-ex",
+                "kind": "answer",
+                "task": "A process enters the ready queue at priority 12. After every full 4 milliseconds of continuous waiting, its priority improves by 1. Lower numbers are more important. It waits 13 milliseconds without running. What is its final integer priority?",
+                "solution": "9",
+                "hint": "Count only complete 4-millisecond intervals, then subtract that count from 12.",
+                "feedback": "Thirteen milliseconds contains three full 4-millisecond intervals. Three improvements move priority 12 to 9. The extra millisecond is not a full aging interval.",
+                "xp": 10
+              },
+              "primer": "If a bell sounds every five minutes starting five minutes from now, it sounds at minutes 5 and 10 during a twelve-minute wait. The last two minutes do not complete a third interval. Integer division gives `12 // 5 = 2` complete intervals. The remainder `12 % 5 = 2` measures the extra minutes."
+            }
+          ]
+        },
+        {
+          "id": "cs07-concurrency",
+          "title": "Threads, Synchronization and Hazards",
+          "lessons": [
+            {
+              "id": "cs07-thread-sharing",
+              "title": "Threads share memory but not control state",
+              "body": "A process can contain several **threads**. They share the same virtual address space, heap, open files and process credentials, which makes cooperation cheap. Each thread still needs its own program counter, register state and stack so one thread can wait in a system call while another continues.\n\nThis division explains both the power and the danger of threads. Sharing a heap object is easy, but unsynchronized writes can interleave in surprising ways. Thread-private stacks are not a complete safety boundary because a pointer can expose a stack object to another thread. A common error is to assume each thread receives a private copy of global variables. They do not. Another is to treat thread-local storage as a lock. It reduces sharing but does not impose order when data truly is shared. Contrast threads with separate processes. Processes require explicit shared memory or messages, while ordinary threads begin with almost everything shared.",
+              "example": "Process 700 has threads T1 and T2. Both see heap object H and file\ndescriptor 6. T1's stack contains local variable x at virtual address\n0x7fff10, while T2 has a different stack region. If T1 blocks in read,\nthe kernel can run T2 after saving T1's program counter and registers.\nChanging a global counter from either thread changes the same counter.",
+              "assets": [
+                "cs07-asset-process-layers"
+              ],
+              "sources": [],
+              "exercise": {
+                "id": "cs07-thread-sharing-ex",
+                "kind": "pick",
+                "task": "Two threads belong to the same process. Which piece of state is normally private to each thread rather than shared through the process?",
+                "options": [
+                  "Its stack pointer",
+                  "The process heap",
+                  "The open-file table",
+                  "The process page table"
+                ],
+                "solution": "Its stack pointer",
+                "hint": "Separate execution requires separate control state even when memory is shared.",
+                "feedback": "Each thread needs its own stack pointer and register context. The heap, open-file table and process page table are normally shared by all threads in that process.",
+                "xp": 10
+              }
+            },
+            {
+              "id": "cs07-race-interleaving",
+              "title": "A race condition is an ordering bug",
+              "body": "An atomic action appears to happen in one indivisible step. In this model an increment such as `x += 1` takes three steps. A thread may read the old value, add one in a private register and write the result later. If two threads perform those steps concurrently, both can read the same starting value. Both then write the same incremented result, so one update is lost.\n\nThe bug is probabilistic because correct-looking runs often use a harmless ordering. Testing once does not prove absence of a race. The right mental model is a set of permitted interleavings, not a single mysterious failure. A common error is to believe that a one-line high-level statement is indivisible. Another is to add a delay and conclude the race is fixed when the delay only makes one ordering more likely. Contrast a race with a deterministic arithmetic error. The arithmetic error occurs in every schedule, while a race depends on which read and write occurs first. A mutex can make the whole read-modify-write sequence indivisible.",
+              "example": "Memory starts at 10. Schedule tokens mean read, add, write for A or B.\nIn ar aa br aw ba bw, A reads 10 and computes 11. B reads 10 before\nA writes. A writes 11, B computes 11 from its stale copy and writes 11.\nTwo logical increments produce memory 11, not 12.\nThe operations were individually correct. Their interleaving was not.",
+              "assets": [],
+              "sources": [
+                {
+                  "url": "https://pages.cs.wisc.edu/~remzi/OSTEP/",
+                  "revision": "OSTEP · scheduling, concurrency and persistence",
+                  "checked": "2026-12-15"
+                }
+              ],
+              "exercise": {
+                "id": "cs07-race-interleaving-ex",
+                "kind": "py",
+                "task": "Implement run_schedule(start, tokens). The tokens string contains space-separated two-character operations. The first character names the actor (a or b) and the second gives the operation (r, a or w). For example, aa adds 1 to thread a’s register and ba adds 1 to thread b’s register. For thread a or b, r copies shared memory into that thread's private register, a adds 1 to that register, and w writes the register back to shared memory. Both private registers start at zero. Return final memory.",
+                "starter": "def run_schedule(start, tokens):\n    memory = start\n    for token in tokens.split():\n        if token[1] == 'a':\n            memory += 1\n    return memory",
+                "tests": "print(run_schedule(5, ''))\nprint(run_schedule(0, 'ar aa aw'))\nprint(run_schedule(0, 'ar aa aw br ba bw'))\nprint(run_schedule(0, 'ar br aa ba aw bw'))\nprint(run_schedule(0, 'br ba bw ar aa aw'))\nprint(run_schedule(13, 'ar aa br ba ba bw aw'))\nprint(run_schedule(9, 'bw'))",
+                "expected": "5\n1\n2\n1\n2\n14\n0",
+                "solution": "def run_schedule(start, tokens):\n    memory = start\n    registers = {'a': 0, 'b': 0}\n    for token in tokens.split():\n        thread = token[0]\n        action = token[1]\n        if action == 'r':\n            registers[thread] = memory\n        elif action == 'a':\n            registers[thread] += 1\n        elif action == 'w':\n            memory = registers[thread]\n        else:\n            raise ValueError('unknown action')\n    return memory",
+                "hint": "Model the private register of each thread. The write copies the register, not the increment count, into memory.",
+                "feedback": "The overlapping schedule loses an update because both threads read before either writes. Keeping separate register state exposes why two add operations can produce only one visible increment.",
+                "xp": 25
+              },
+              "primer": "In this model, r copies memory into a register, a changes only that register, and w copies the register back. Suppose memory is 4. After ar, aa and aw, memory becomes 5. If br then occurs, it copies the current 5 into B’s register. A later ba and bw write 6."
+            },
+            {
+              "id": "cs07-deadlock-lock-order",
+              "title": "Deadlock is a cycle of waiting",
+              "body": "A mutex protects a critical section by allowing one holder at a time. Deadlock appears when threads form a cycle of ownership and waiting. Thread A may hold lock 1 and request lock 2 while thread B holds lock 2 and requests lock 1. Neither can make progress, and adding more retries without changing acquisition order does not remove the cycle.\n\nA practical prevention method is a global lock order. Assign every lock a unique rank. Request each lock at most once per update. Any thread that needs several locks acquires them in ascending rank and never requests a lower-ranked lock while holding a higher-ranked one. This rule prevents circular waiting because every directed wait edge points upward. A common error is to lock whichever object the code reaches first in each branch. Different branches can then choose different orders. Contrast deadlock with ordinary blocking. Ordinary blocking ends when the needed resource is released, while deadlock has no possible release because every participant waits inside the cycle.",
+              "example": "A transfer touches accounts 17 and 42. One thread locks 17 then 42.\nAnother locks 42 then 17. Under unlucky timing each holds one lock.\nA global rule sorts the account identifiers first. Both threads lock 17\nbefore 42. The second thread waits at its first lock, so it cannot\nhold 42 while waiting. The circular-wait shape is impossible.",
+              "assets": [],
+              "sources": [],
+              "exercise": {
+                "id": "cs07-deadlock-order-ex",
+                "kind": "order",
+                "task": "Put these steps for a multi-lock update into the order that prevents circular waiting.",
+                "options": [
+                  "Acquire higher-ranked locks in ascending order",
+                  "Release the locks after the critical section",
+                  "Assign every lock a numeric rank",
+                  "Acquire the lowest-ranked needed lock first"
+                ],
+                "solution": "Assign every lock a numeric rank~Acquire the lowest-ranked needed lock first~Acquire higher-ranked locks in ascending order~Release the locks after the critical section",
+                "hint": "The global order must exist before any thread can follow it.",
+                "feedback": "A fixed ranking creates one consistent acquisition direction. Threads take lower ranks before higher ranks and release them after the protected update, so no cycle of waiting edges can form.",
+                "xp": 15
+              },
+              "primer": "Ascending rank means lowest number first, and the order is fixed before any locking begins. If resources have ranks 2, 5 and 9, a thread needing 9 and 2 must lock 2 first, then 9. It must not lock 9 first merely because its program examined that resource earlier."
+            },
+            {
+              "id": "cs07-bounded-buffer",
+              "title": "Bounded buffers coordinate two kinds of waiting",
+              "body": "A bounded buffer connects producers that create work to consumers that remove it. The buffer needs mutual exclusion for its indices, but a mutex alone cannot express whether space or data exists. A classic design uses one count of empty slots and one count of full slots. A producer waits for an empty slot before inserting. A consumer waits for a full slot before removing.\n\nThe two waits are different directions of the same capacity constraint. If the buffer is empty, consumers must sleep even though the mutex is available. If it is full, producers must sleep. Waking one side after an operation is just as important as protecting the index arithmetic. A common error is to check the count once and then wait forever after a race changes it. A counting semaphore lets a producer reserve an empty slot before taking the mutex. With a condition variable, hold the mutex while checking capacity. A wait releases the mutex as it starts waiting and reacquires it before returning. Check capacity again in a loop after each wake-up. Contrast this with an unbounded queue. An unbounded queue can still run out of memory, but its synchronization does not represent a fixed capacity decision.",
+              "example": "Capacity is 3. Initially empty=3 and full=0. After two inserts,\nempty=1 and full=2. A consumer removes one item, so empty becomes 2\nand full becomes 1. If three more producers arrive, only two can insert\nimmediately. The third waits because empty reaches zero.\nThe mutex protects the update, while the counts represent availability.",
+              "assets": [],
+              "sources": [],
+              "exercise": {
+                "id": "cs07-bounded-buffer-ex",
+                "kind": "pick",
+                "task": "A bounded buffer has capacity 8. Its empty count starts at 8 and its full count starts at 0. When the buffer becomes completely full, what makes an arriving producer wait?",
+                "options": [
+                  "The empty count reaches zero",
+                  "The full count reaches zero",
+                  "The mutex disappears",
+                  "The consumer count becomes negative"
+                ],
+                "solution": "The empty count reaches zero",
+                "hint": "A producer needs space, so identify the count that represents space.",
+                "feedback": "A producer waits when no empty slot remains. In a full capacity-8 buffer the empty count is zero and the full count is eight.",
+                "xp": 10
+              },
+              "primer": "Suppose a shelf holds five boxes and three places are occupied. Two places remain available. A worker may still have to wait for the key while another worker rearranges the shelf. Getting the key changes who can touch the boxes. It does not change how many places are empty."
+            }
+          ]
+        },
+        {
+          "id": "cs07-memory-files",
+          "title": "Virtual Memory and Durable Files",
+          "lessons": [
+            {
+              "id": "cs07-page-translation",
+              "title": "Paging splits addresses into page and offset",
+              "body": "Virtual memory gives each process a private view of memory. The hardware and kernel divide virtual addresses into fixed-size pages and physical memory into frames of the same size. With a 4096-byte page, the low 12 bits are the byte offset within the page. The upper bits form the virtual page number, which the page table maps to a physical frame.\n\nTranslation preserves the offset. If virtual page 3 maps to frame 9, byte 20 of the virtual page becomes byte 20 of frame 9. This simple rule enables isolation, sparse address spaces and paging infrequently used data to storage. A common error is to multiply the offset by the frame number or add the frame number directly without scaling it by page size. Another is to treat page numbers as byte addresses. Contrast paging with segmentation. A segment can have variable length, while a page has one fixed granularity that makes free frames interchangeable.\n\n$$\\mathrm{address} = \\mathrm{frame} \\times \\mathrm{pageSize} + \\mathrm{offset}$$",
+              "example": "Page size is 4096 bytes. Decimal virtual address 8197 is\n2 * 4096 + 5, so its virtual page is 2 and its offset is 5.\nThe page table maps page 2 to frame 6.\nPhysical address = 6 * 4096 + 5 = 24581.\nThe offset stayed 5. Only the page or frame part changed.",
+              "assets": [
+                "cs07-asset-page-map"
+              ],
+              "sources": [
+                {
+                  "url": "https://pages.cs.wisc.edu/~remzi/OSTEP/",
+                  "revision": "OSTEP · scheduling, concurrency and persistence",
+                  "checked": "2026-12-15"
+                }
+              ],
+              "exercise": {
+                "id": "cs07-page-translation-ex",
+                "kind": "answer",
+                "task": "A machine uses 4096-byte pages. Decimal virtual address 12430 is in a virtual page mapped to physical frame 9. What is the decimal physical byte address? Enter an integer number of bytes.",
+                "solution": "37006",
+                "hint": "Take the remainder after dividing 12430 by 4096 to find the offset, then use frame * 4096 + offset.",
+                "feedback": "12430 = 3 * 4096 + 142, so the offset is 142. Frame 9 begins at 9 * 4096 = 36864, and adding offset 142 gives 37006.",
+                "xp": 15
+              },
+              "primer": "Start numbering pages and bytes at zero. With 16 bytes per page, byte 35 lies beyond two full pages. Subtract `2 × 16 = 32` to find its offset of 3. If the table points to frame 5, the first byte there is `5 × 16 = 80`. Moving three bytes in reaches address 83."
+            },
+            {
+              "id": "cs07-lru-replacement",
+              "title": "Least recently used replacement favors recency",
+              "body": "When memory is full, a new page can enter only after the kernel chooses a victim. **Least recently used** replacement evicts the page whose most recent use is farthest in the past. The policy exploits temporal locality, the observation that recently used data often will be used again soon.\n\nA hit does not merely report success. It refreshes recency, so the page becomes the newest item in the replacement order. A miss may evict the oldest entry when capacity is limited. A common error is to track insertion order instead of use order. That is first-in-first-out replacement, a different policy that can evict a frequently used page. Another edge case is zero capacity, where every reference is a fault because no page can be retained. Contrast LRU with an optimal oracle policy. The oracle uses future knowledge and is not implementable online, while LRU uses only observed history.",
+              "example": "References are 2,3,2,4,3 with capacity 2.\n2 faults. 3 faults. 2 hits and becomes newest.\n4 faults and evicts 3, the least recently used page.\n3 faults because it is no longer cached.\nTotal faults = 4. The hit on the second reference to 2 matters because\nit protects page 2 when page 4 arrives.",
+              "assets": [
+                "cs07-asset-page-map"
+              ],
+              "sources": [
+                {
+                  "url": "https://pages.cs.wisc.edu/~remzi/OSTEP/",
+                  "revision": "OSTEP · scheduling, concurrency and persistence",
+                  "checked": "2026-12-15"
+                }
+              ],
+              "exercise": {
+                "id": "cs07-lru-replacement-ex",
+                "kind": "py",
+                "task": "Implement lru_faults(pages, capacity). pages is a list of integer page references and capacity is a nonnegative integer frame count. Count a fault when a referenced page is not cached. On a hit, refresh that page as most recently used. On a fault with a full cache, evict the least recently used page. With zero capacity every reference faults.",
+                "starter": "def lru_faults(pages, capacity):\n    return len(pages)",
+                "tests": "print(lru_faults([], 2))\nprint(lru_faults([1, 1, 1], 1))\nprint(lru_faults([1, 2, 1, 2], 2))\nprint(lru_faults([1, 2, 3, 1, 4], 2))\nprint(lru_faults([1], 0))\nprint(lru_faults([1, 2, 3, 1, 4, 1, 2], 3))\nprint(lru_faults([2,3,2,4,2], 2))\nprint(lru_faults([4,4], 0))",
+                "expected": "0\n1\n2\n5\n1\n5\n3\n2",
+                "solution": "def lru_faults(pages, capacity):\n    cache = []\n    faults = 0\n    for page in pages:\n        if page in cache:\n            cache.remove(page)\n            cache.append(page)\n        else:\n            faults += 1\n            if capacity > 0:\n                if len(cache) == capacity:\n                    cache.pop(0)\n                cache.append(page)\n    return faults",
+                "hint": "Keep the cache ordered from least recently used at the front to most recently used at the back. Hits must move the page too.",
+                "feedback": "The list order records recency. Hits move pages to the back, full misses evict the front, and the zero-capacity branch never stores a page, matching the specified edge behavior.",
+                "xp": 25
+              },
+              "primer": "Imagine a list `['oak', 'elm', 'ash']` ordered from oldest use to newest. Accessing elm again calls for an updated order. Removing elm leaves oak and ash. Appending elm then gives `['oak', 'ash', 'elm']`. The same three entries remain available. Their order records a different history."
+            },
+            {
+              "id": "cs07-file-journal",
+              "title": "Files need metadata and crash recovery",
+              "body": "A file is more than a sequence of bytes. A directory entry connects a name to file metadata, often represented by an inode-like structure. That metadata records ownership, size, timestamps and pointers to data blocks. Updating several structures creates a crash-consistency problem. Power loss after only some writes reach disk can leave metadata pointing at missing or incorrect data.\n\nIn this redo journal, the intended change reaches durable storage in a log before its commit record. Durable means the data survives a power failure. A commit record then states that the log entry is complete. After the commit is durable, the system applies the change to the main file structure and marks the log space reusable once the main update is durable. Recovery replays committed entries and ignores incomplete ones. A common error is to update the main metadata first and the journal second. That order cannot describe an interrupted operation. Contrast journaling with simply rewriting an entire file. Rewriting can be correct for small files but expensive for large ones, while a journal records a bounded sequence of changes.",
+              "example": "A grow operation for report.dat needs a new block pointer and a size\nchange. The filesystem writes both intentions into journal entry 18,\nthen writes commit record 18. Power fails while copying the change to\nthe main inode. At recovery, entry 18 has a commit record, so it is\nreplayed. If power had failed before the commit record, the partial\nentry would be ignored instead.",
+              "assets": [],
+              "sources": [
+                {
+                  "url": "https://pages.cs.wisc.edu/~remzi/OSTEP/",
+                  "revision": "OSTEP · scheduling, concurrency and persistence",
+                  "checked": "2026-12-15"
+                }
+              ],
+              "exercise": {
+                "id": "cs07-file-journal-ex",
+                "kind": "order",
+                "task": "Order the steps in write-ahead journaling for one file-system update.",
+                "options": [
+                  "Apply the change to the main file structure",
+                  "Write the intended change to the journal",
+                  "Mark the journal entry reusable",
+                  "Write the journal commit record"
+                ],
+                "solution": "Write the intended change to the journal~Write the journal commit record~Apply the change to the main file structure~Mark the journal entry reusable",
+                "hint": "Recovery must know whether the journal entry is complete before the main structure is changed.",
+                "feedback": "The intention is logged first, the commit makes that intention countable as complete, the main update is applied afterward, and only then can the log space be reused.",
+                "xp": 15
+              }
+            }
+          ]
+        },
+        {
+          "id": "cs07-network-core",
+          "title": "Packets, Routing, Transport and Names",
+          "lessons": [
+            {
+              "id": "cs07-packet-layers",
+              "title": "Layering separates application meaning from delivery",
+              "body": "A packet crosses several layers because no single mechanism solves every networking problem. The application creates meaningful data such as an HTTP request. The transport layer adds end-to-end structure such as ports, sequence numbers or datagram boundaries. The internet layer adds source and destination addresses used across networks. The link layer frames bits for one local medium.\n\nEncapsulation means each layer treats the layer above as payload. Intermediate routers normally inspect internet-layer information, while the endpoints interpret transport and application data. A common error is to imagine that switches, routers and hosts all examine the same fields. They differ in how much of the nested packet they understand. Another is to equate layering with physical distance. Transport state is end-to-end even when thousands of links intervene. Contrast this nesting with a monolithic protocol. A monolith can be efficient for one setting, but layering lets applications, link technologies and routing evolve independently.\n\nA transport port identifies a service or socket at an endpoint. UDP carries separate messages and omits TCP’s byte numbering. The example uses UDP with an IPv4 header that has no optional fields.",
+              "example": "A 700-byte DNS response begins as application data. UDP adds 8 bytes\nof transport header, so the transport datagram is 708 bytes. IPv4 adds\n20 bytes, giving a 728-byte internet packet before the link header.\nA router forwarding the packet uses the destination internet address.\nIt does not need to understand the DNS question inside the payload.",
+              "assets": [
+                "cs07-asset-network-stack"
+              ],
+              "sources": [],
+              "exercise": {
+                "id": "cs07-packet-layers-ex",
+                "kind": "order",
+                "task": "Order the encapsulation steps performed by a sending host using TCP, a transport that numbers bytes to preserve order.",
+                "options": [
+                  "The internet layer adds network-wide source and destination addresses",
+                  "The link layer adds local framing and sends bits",
+                  "The application creates the message data",
+                  "The transport layer adds end-to-end ports and ordering information"
+                ],
+                "solution": "The application creates the message data~The transport layer adds end-to-end ports and ordering information~The internet layer adds network-wide source and destination addresses~The link layer adds local framing and sends bits",
+                "hint": "Start with meaning at the endpoint and move outward toward the local transmission medium.",
+                "feedback": "The sender wraps application data in transport information, then internet addressing, then link framing. Each outer layer carries the inner content as payload.",
+                "xp": 15
+              }
+            },
+            {
+              "id": "cs07-longest-prefix-routing",
+              "title": "Routers choose the longest matching prefix",
+              "body": "Internet routing tables rarely contain one entry for every possible address. They contain prefixes, which are contiguous blocks of addresses. An entry such as 10.1.2.0/24 matches addresses whose first 24 bits equal the prefix. Several entries can match the same destination, including a default route of length zero.\n\nThe forwarding rule is **longest-prefix match**. The router selects the matching entry with the greatest prefix length because it is the most specific applicable route. Tie behavior must be defined by the table implementation, so this lesson avoids ties. A common error is to scan the table in display order and stop at the first match. Table order is not the forwarding rule. Another is to compare textual prefixes, which fails because dotted decimal octets are not fixed-width strings. Contrast prefix routing with exact-match switching. Exact matches are simple but do not scale to the whole internet, while prefix aggregation lets one entry cover many destinations.\n\nEach of the four decimal parts of an IPv4 address is one byte, from 0 through 255. The starter folds those bytes into one 32-bit number in base 256. A right shift `x >> k` discards the last k bits. For a /12 route, keep the first byte and the high four bits of the second. Decimal 16 through 31 all start with binary 0001 in that byte.",
+              "example": "The table contains\n0.0.0.0/0 -> edge\n172.16.0.0/12 -> core\n172.20.0.0/16 -> vpn\nDestination 172.20.4.8 matches all three. Lengths are 0, 12 and 16.\nThe router chooses vpn because 16 is the longest matching length.\nDestination 172.31.4.8 matches only /12 and /0, so it chooses core.\n\nTo check the /12 route, remove 20 host bits from each 32-bit value.\n172.31.4.8  = 0xAC1F0408, shifted right by 20 gives 0xAC1.\n172.16.0.0 = 0xAC100000, shifted right by 20 gives 0xAC1.\n172.32.0.0 = 0xAC200000, shifted right by 20 gives 0xAC2.\nOnly the first destination shares those 12 bits with the route.",
+              "assets": [
+                "cs07-asset-network-stack"
+              ],
+              "sources": [],
+              "exercise": {
+                "id": "cs07-longest-prefix-ex",
+                "kind": "py",
+                "task": "Implement route(ip, routes). ip is a dotted IPv4 string. routes is a list of (prefix, bits, hop), where bits is from 0 to 32. Return the hop for the matching route with the greatest prefix length. Test tables contain no equal-length duplicate matches. Return None if no entry matches, including an empty table. Addresses and prefixes have four decimal octets in 0 through 255. Each prefix is a network address with all host bits zero.",
+                "starter": "def ip_to_int(text):\n    value = 0\n    for part in text.split('.'):\n        value = value * 256 + int(part)\n    return value\n\ndef route(ip, routes):\n    if routes:\n        return routes[0][2]\n    return None",
+                "tests": "routes = [('0.0.0.0', 0, 'R0'), ('10.0.0.0', 8, 'R8'), ('10.1.0.0', 16, 'R16'), ('10.1.2.0', 24, 'R24'), ('192.0.2.4', 32, 'HOST')]\nprint(route('10.1.2.9', routes))\nprint(route('10.1.3.9', routes))\nprint(route('192.0.0.1', routes))\nprint(route('192.0.2.4', routes))\nprint(route('172.31.2.1', [('172.16.0.0',12,'LAN'), ('0.0.0.0',0,'WAN')]))\nprint(route('172.32.0.0', [('172.16.0.0',12,'LAN')]))\nprint(route('10.1.2.3', []))",
+                "expected": "R24\nR16\nR0\nHOST\nLAN\nNone\nNone",
+                "solution": "def ip_to_int(text):\n    value = 0\n    for part in text.split('.'):\n        value = value * 256 + int(part)\n    return value\n\ndef route(ip, routes):\n    target = ip_to_int(ip)\n    best_hop = None\n    best_len = -1\n    for prefix, bits, hop in routes:\n        base = ip_to_int(prefix)\n        shift = 32 - bits\n        if (target >> shift) == (base >> shift) and bits > best_len:\n            best_hop = hop\n            best_len = bits\n    return best_hop",
+                "hint": "Convert both addresses to integers, shift away the host bits, compare the prefixes, and remember only the longest match so far.",
+                "feedback": "Shifting by 32 - bits compares exactly the prefix bits. Updating only when bits is greater than the best length implements longest-prefix match, including the length-zero default route and the length-32 host route.",
+                "xp": 30
+              },
+              "primer": "Practice with eight bits. To compare the first three, discard the last `8 − 3 = 5` bits. The strings `10100110` and `10111100` both leave `101`, while `10011100` leaves `100`. A prefix of length zero discards every bit. A full-width prefix keeps every bit. Apply the same subtraction at other widths."
+            },
+            {
+              "id": "cs07-tcp-reliability",
+              "title": "TCP creates order over an unreliable network",
+              "body": "The internet layer can drop, reorder or duplicate packets. TCP builds a byte stream on top by numbering bytes, acknowledging the next byte expected, retransmitting missing data and buffering out-of-order arrivals. A cumulative acknowledgement such as 1501 means every byte before 1501 has arrived and byte 1501 is the next missing byte.\n\nThis design allows the receiver to retain later data while still asking for the first gap. It also means one lost segment can prevent delivery to the application even when later segments are present. A common error is to say the acknowledgement names the highest byte received anywhere. It names the next contiguous byte expected. Another error is to treat retransmission as proof of network failure. A delayed acknowledgement can trigger a timeout even if the original data arrived. Contrast TCP with UDP. UDP exposes datagram loss and ordering to the application, while TCP hides those details behind a reliable ordered stream but adds state and retransmission delay.",
+              "example": "A sender numbers bytes from 1. Segment one carries 1-1500 and arrives.\nSegment two carries 1501-3000 and is lost. Segment three carries\n3001-4500 and arrives. The receiver may buffer segment three, but it\ncannot deliver it contiguously to the application. Its cumulative\nacknowledgement remains 1501, the first byte of the gap.",
+              "assets": [
+                "cs07-asset-network-stack"
+              ],
+              "sources": [
+                {
+                  "url": "https://www.rfc-editor.org/rfc/rfc9293.html",
+                  "revision": "RFC 9293 · August 2022",
+                  "checked": "2026-12-15"
+                }
+              ],
+              "exercise": {
+                "id": "cs07-tcp-reliability-ex",
+                "kind": "answer",
+                "task": "A TCP connection numbers bytes starting at 1. Three 1000-byte segments carry bytes 1-1000, 1001-2000 and 2001-3000. The first and third segments arrive, but the second is lost. What cumulative acknowledgement number does the receiver send? Enter the integer byte number.",
+                "solution": "1001",
+                "hint": "A cumulative acknowledgement is the next contiguous byte the receiver still needs.",
+                "feedback": "Bytes 1 through 1000 are contiguous, but byte 1001 is missing. The receiver therefore acknowledges 1001 even if it has buffered bytes 2001 through 3000.",
+                "xp": 15
+              },
+              "primer": "Imagine receiving numbered pages 1 through 4 and 7 through 8. A report of the next missing page says 5 because the consecutive run stops at 4. Receiving page 5 alone moves the gap to 6. Having page 8 tells you how far ahead you have seen, a different measurement."
+            },
+            {
+              "id": "cs07-dns-internet-infrastructure",
+              "title": "DNS names cross a network of networks",
+              "body": "The internet is not one centrally operated network. It is a collection of autonomous systems run by access providers, campuses, cloud operators and content networks. They interconnect through private peering, transit agreements and internet exchange points. Routing across these organizations follows policy as well as geography, so a physically short path is not always the selected network path.\n\nDNS hides much of this complexity behind names. A recursive resolver usually begins with a root server reference, follows a referral to the appropriate top-level-domain servers, then asks the authoritative name server for the domain. Caching stores the answer for its time to live, reducing repeated work. A common error is to believe the root server knows every final answer. It normally returns a referral. Another is to treat DNS as a single global database machine. It is distributed, hierarchical and heavily cached. Contrast a name lookup with IP forwarding. DNS finds information before or during connection setup, while routers forward packets after an address is known.",
+              "example": "In a private lab with its own root and a fictional .test delegation,\na resolver with an empty cache asks for www.example.test.\nThe root cannot supply the final address, but it refers the resolver to\nthe .test servers. Those servers refer it to the authoritative server\nfor example.test. The authoritative answer is address 203.0.113.20\nwith a TTL of 300 seconds. The resolver caches that answer and replies\nto the client.",
+              "assets": [
+                "cs07-asset-network-stack"
+              ],
+              "sources": [],
+              "exercise": {
+                "id": "cs07-dns-resolution-ex",
+                "kind": "order",
+                "task": "A recursive resolver has an empty cache and knows how to contact a root server. Assume ordinary referrals and a cacheable answer. Order the steps used to resolve a name through the DNS hierarchy.",
+                "options": [
+                  "The TLD server refers the resolver to the authoritative name server",
+                  "The resolver asks the authoritative server and caches the answer",
+                  "The resolver asks a root server",
+                  "The root server refers the resolver to the TLD servers"
+                ],
+                "solution": "The resolver asks a root server~The root server refers the resolver to the TLD servers~The TLD server refers the resolver to the authoritative name server~The resolver asks the authoritative server and caches the answer",
+                "hint": "The root and TLD servers guide the resolver downward rather than providing every final answer.",
+                "feedback": "Resolution descends the hierarchy. The root referral leads to the TLD, the TLD referral leads to the authoritative server, and the final answer can then be cached.",
+                "xp": 15
+              }
+            }
+          ]
+        },
+        {
+          "id": "cs07-distributed-core",
+          "title": "Clocks, Replication and Partitions",
+          "lessons": [
+            {
+              "id": "cs07-distributed-clocks",
+              "title": "Distributed order needs logical clocks",
+              "body": "Independent machines have physical clocks that drift and sometimes jump. Network delay also hides when a remote event occurred. Distributed systems therefore use logical clocks to preserve causal order rather than pretending every machine shares one perfect time.\n\nA Lamport clock is a counter. A process increments it before each local event and attaches it to every outgoing message. When a message arrives carrying timestamp `s` and the local clock is `c`, the receiver sets its clock to `max(c, s) + 1`. If event A can influence event B, then A receives a smaller logical time than B. The converse is not guaranteed, so equal or ordered counters do not prove causality by themselves. A common error is to set the clock to the message stamp without adding one. Another is to compare timestamps from unrelated events and claim one caused the other. Contrast logical time with wall-clock time. Wall-clock time is useful for expiration and measurement, while logical time is a causal bookkeeping device.\n\n~~~mermaid\nsequenceDiagram\n  A->>B: Message with logical time 7\n  B->>B: Advance past both clocks\n~~~",
+              "example": "Process Q has clock 4. It receives a message carrying Lamport stamp 9.\nThe receive rule computes max(4, 9) + 1 = 10.\nIf Q then performs a local event, the clock becomes 11.\nThe jump does not mean six physical seconds passed. It means Q has\nincorporated causal information that reached it in the message.",
+              "assets": [],
+              "sources": [],
+              "exercise": {
+                "id": "cs07-distributed-clocks-ex",
+                "kind": "answer",
+                "task": "A process has Lamport clock value 2 when it receives a message stamped 7. Using the rule max(local, stamp) + 1 for the receive event, what integer clock value does the process have immediately after that receive event? Enter the number of ticks.",
+                "solution": "8",
+                "hint": "Take the larger of 2 and 7, then add one for the receive event.",
+                "feedback": "max(2, 7) + 1 = 8. The receive event must occur after the sending event in the logical ordering, so the clock moves past the received stamp.",
+                "xp": 10
+              }
+            },
+            {
+              "id": "cs07-replication-quorum",
+              "title": "Quorums make copies overlap",
+              "body": "Replication stores data on several machines so one failure does not erase it or make every client wait. The central question is how many replicas must participate before an operation is considered successful. Let the cluster size be `N`, write acknowledgements be `W` and read replicas be `R`.\n\nIf `R + W > N`, then every read set intersects every write set in at least one replica. That intersection gives a protocol the opportunity to observe the latest write, though the full protocol still needs versioning or consensus to identify it. For the smallest strict majority write quorum, `W` is the smallest integer greater than `N / 2`. A common error is to believe quorum intersection alone magically discards stale copies. It only guarantees overlap. Another error is to use `R + W >= N`, forgetting that equality can leave disjoint sets. Contrast quorum replication with mirroring every operation to every replica. Full replication is simpler to reason about but less tolerant when any replica is slow or unavailable.\n\n$$R+W>N$$\n\nThe intersection guarantees a shared replica, but the reader still needs a way to compare versions. A replica may be stale or a writer may have stopped during an update. The inequality alone cannot promise the behavior of a single ordered copy.",
+              "example": "N=5 and W=3. To intersect every write set, the read set must satisfy\nR + 3 > 5. Thus R must be at least 3.\nA write using replicas 1,2,3 and a read using 3,4,5 intersect at 3.\nIf R were only 2, replicas 4 and 5 could be read while the write set\nwas 1,2,3, leaving no overlap.",
+              "assets": [
+                "cs07-asset-quorum-overlap"
+              ],
+              "sources": [],
+              "exercise": {
+                "id": "cs07-replication-quorum-ex",
+                "kind": "answer",
+                "task": "A cluster has N=7 replicas. Writes are acknowledged by W=4 replicas. Using the intersection rule R + W > N, what is the minimum integer number of read replicas R that guarantees overlap in the failure-free arithmetic model? Enter a count of replicas.",
+                "solution": "4",
+                "hint": "Solve R + 4 > 7 for the smallest whole number R.",
+                "feedback": "R + 4 must exceed 7, so R must be at least 4. Three read replicas could exactly avoid a four-replica write set, but four cannot.",
+                "xp": 15
+              }
+            },
+            {
+              "id": "cs07-partition-choice",
+              "title": "Partitions force an explicit consistency choice",
+              "body": "A network partition prevents some machines from exchanging messages even though each machine may still be running. Because messages can be delayed or lost, a remote machine generally cannot distinguish a crashed peer from an unreachable one. A linearizable service makes each operation appear to take effect at one instant between its start and finish. Suppose a write finishes on one side before a read starts on the other. If communication is cut, that reader cannot learn the new value. Under a partition a replicated register cannot guarantee both linearizability and successful completion of every read and write on both sides.\n\nSystems therefore make different choices. An availability-oriented service may accept writes in both halves and reconcile conflicts later. A consistency-oriented service requires a majority or another quorum and rejects writes in the minority. Neither choice is universally correct. A shopping cart might prefer acceptance and later merging, while a bank ledger usually must not create two divergent spending histories. A common error is to quote the CAP idea as saying a system must choose consistency or availability at all times. The hard choice arises during a partition. Contrast a partition with ordinary slow networking. Slowness may resolve, but a system cannot know when it will.",
+              "example": "Five replicas split into sides of three and two. A consensus protocol with one leader\non the larger side requires three acknowledgements per write. The three-replica side can\ncontinue. The two-replica side cannot form a majority and rejects\nwrites. After healing, there is still only one committed write history.\nIf both sides had accepted writes independently, account balance 100\ncould become 70 on one side and 40 on the other with no automatic\nsingle correct merge.",
+              "assets": [
+                "cs07-asset-quorum-overlap"
+              ],
+              "sources": [],
+              "exercise": {
+                "id": "cs07-partition-choice-ex",
+                "kind": "pick",
+                "task": "A bank ledger uses strict majority replication. During a partition, a minority side cannot contact the majority. Which behavior best preserves one linearizable ledger?",
+                "options": [
+                  "Reject writes on the minority side and report unavailability",
+                  "Accept writes on both sides and merge any balance later",
+                  "Guess the majority balance and continue locally",
+                  "Ignore the partition because retries eventually hide it"
+                ],
+                "solution": "Reject writes on the minority side and report unavailability",
+                "hint": "For one authoritative ledger, lack of quorum must be visible rather than hidden.",
+                "feedback": "Rejecting minority writes sacrifices availability on that side but prevents two independent ledger histories. Accepting or guessing writes can create financial conflicts that have no generally correct automatic merge.",
+                "xp": 15
+              }
+            },
+            {
+              "id": "cs07-end-to-end-trace",
+              "title": "Read an incident trace as one system",
+              "body": "Real incidents cross subsystem boundaries. A service may slow because processes are starved, because a lock convoy serializes threads, because memory pressure causes page faults, because TCP retransmits across a lossy path or because replication cannot reach quorum. Treating each metric in isolation leads to confident but wrong explanations.\n\nA trace is most useful when events keep their timestamps and kinds. The span tells whether there was enough time for a proposed cause. Counts of switches, faults and retries show which mechanism was active, but they still require interpretation. Many switches may be normal for an interactive workload, while a burst of retries after a routing change is more suspicious. A common error is to fix the first nonzero counter rather than compare timing and magnitude. Another is to average away a short critical interval. Contrast this trace view with a one-component simulator. A simulator helps isolate mechanisms, while an incident trace tests whether you can recognize several mechanisms operating together.",
+              "example": "Trace events in milliseconds are\n(0,'fault'), (12,'switch'), (20,'retransmit'), (28,'fault').\nSpan = 28 - 0 = 28.\nThere are 1 switch, 2 faults and 1 retransmit.\nThe report is span=28 switches=1 faults=2 retries=1.\nThe counts alone do not prove causality, but they organize where to\nlook next.",
+              "assets": [
+                "cs07-asset-process-layers",
+                "cs07-asset-network-stack"
+              ],
+              "sources": [],
+              "exercise": {
+                "id": "cs07-end-to-end-trace-ex",
+                "kind": "py",
+                "task": "Implement trace_health(trace). trace is a time-ordered list of (time, kind) integer and string pairs. Return exactly 'span=<last-first> switches=<switch count> faults=<fault count> retries=<retransmit count>'. Count only kinds 'switch', 'fault' and 'retransmit'. For an empty trace the span and all counts are zero.",
+                "starter": "def trace_health(trace):\n    total = len(trace)\n    return 'span=' + str(total) + ' switches=' + str(total) + ' faults=' + str(total) + ' retries=' + str(total)",
+                "tests": "print(trace_health([]))\nprint(trace_health([(10, 'switch')]))\nprint(trace_health([(0, 'fault'), (4, 'switch'), (9, 'fault')]))\nprint(trace_health([(3, 'retransmit'), (5, 'other'), (8, 'retransmit')]))\nprint(trace_health([(2, 'switch'), (2, 'fault'), (2, 'retransmit')]))\nprint(trace_health([(7,'other'),(9,'fault'),(13,'other')]))",
+                "expected": "span=0 switches=0 faults=0 retries=0\nspan=0 switches=1 faults=0 retries=0\nspan=9 switches=1 faults=2 retries=0\nspan=5 switches=0 faults=0 retries=2\nspan=0 switches=1 faults=1 retries=1\nspan=6 switches=0 faults=1 retries=0",
+                "solution": "def trace_health(trace):\n    switches = 0\n    faults = 0\n    retries = 0\n    for time, kind in trace:\n        if kind == 'switch':\n            switches += 1\n        elif kind == 'fault':\n            faults += 1\n        elif kind == 'retransmit':\n            retries += 1\n    if trace:\n        span = trace[-1][0] - trace[0][0]\n    else:\n        span = 0\n    return 'span=' + str(span) + ' switches=' + str(switches) + ' faults=' + str(faults) + ' retries=' + str(retries)",
+                "hint": "Initialize three counters independently, ignore unknown kinds, and compute the span only after checking whether the trace is empty.",
+                "feedback": "The function separates event kinds instead of counting every event in every category. It handles empty and single-event traces without negative or undefined spans and counts retransmissions as retries.",
+                "xp": 25
+              },
+              "primer": "Suppose three events happen at times 6, 6 and 11. Count both events at time 6 separately. To measure the span, subtract the first timestamp from the last, giving `11 − 6 = 5`. If a trace contains just one event, its first and last timestamps coincide and the span is zero."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "cs07-systems-simulator-project",
+      "title": "Guided Project: Cumulative Systems Simulator",
+      "section": "Systems Project",
+      "description": "Build a small deterministic simulator layer by layer, moving from CPU scheduling through memory and retransmission to a combined systems report.",
+      "project": true,
+      "chapters": [
+        {
+          "id": "cs07-simulator-build",
+          "title": "Build the simulator in verified stages",
+          "lessons": [
+            {
+              "id": "cs07-project-cpu",
+              "title": "Stage one: a deterministic CPU core",
+              "body": "A simulator is useful only when its time model is explicit. In this project every job is present at time zero, bursts are integers and the input order is the initial ready queue. The CPU runs round robin slices. Each output string records the half-open interval `start-end` and the job name.\n\nDeterminism matters more than realism at first. If two valid implementations produce different event orderings, no later memory or network layer can be tested reliably. Here ties are impossible because jobs enter the queue once in a fixed order and requeue only at the back. A common error is to emit one record per job rather than one record per slice. Another is to merge adjacent slices of the same job. Keeping them separate makes quantum boundaries visible and makes the exact-boundary case testable. Contrast this event trace with a final completion list. Completion times are useful statistics, but they hide how the CPU actually alternated among jobs.",
+              "example": "Jobs P3 and Q2 use quantum 2.\nP runs 0-2 and requeues with 1 left.\nQ runs 2-4 and finishes.\nP runs 4-5 and finishes.\nThe trace is ['0-2 P', '2-4 Q', '4-5 P'].\nNotice that Q contributes one slice, while P contributes two because\nits first slice did not finish the burst.",
+              "assets": [
+                "cs07-asset-process-layers"
+              ],
+              "sources": [],
+              "exercise": {
+                "id": "cs07-project-cpu-ex",
+                "kind": "py",
+                "task": "Implement cpu_trace(jobs, quantum). jobs is a list of (name, integer burst) pairs, all ready at time zero in input order. Return a list of strings 'start-end name', one for each round robin slice. A slice is the smaller of quantum and remaining burst. Assume positive integer bursts and a positive integer quantum. Switching takes zero time.",
+                "starter": "def cpu_trace(jobs, quantum):\n    result = []\n    time = 0\n    for name, burst in jobs:\n        result.append(str(time) + '-' + str(time + burst) + ' ' + name)\n        time += burst\n    return result",
+                "tests": "print(cpu_trace([], 2))\nprint(cpu_trace([('A', 3)], 5))\nprint(cpu_trace([('A', 4), ('B', 2)], 2))\nprint(cpu_trace([('A', 2), ('B', 1)], 2))\nprint(cpu_trace([('Q',5)], 2))",
+                "expected": "[]\n['0-3 A']\n['0-2 A', '2-4 B', '4-6 A']\n['0-2 A', '2-3 B']\n['0-2 Q', '2-4 Q', '4-5 Q']",
+                "solution": "def cpu_trace(jobs, quantum):\n    ready = []\n    for name, burst in jobs:\n        ready.append([name, burst])\n    result = []\n    time = 0\n    while ready:\n        name, left = ready.pop(0)\n        run = min(quantum, left)\n        result.append(str(time) + '-' + str(time + run) + ' ' + name)\n        time += run\n        left -= run\n        if left > 0:\n            ready.append([name, left])\n    return result",
+                "hint": "Store mutable remaining bursts in a queue. Append a trace entry before deciding whether the job requeues.",
+                "feedback": "The correct core records every slice, charges only the time actually used and requeues unfinished jobs behind the rest. Empty input and exact quantum completion therefore behave consistently.",
+                "xp": 30
+              },
+              "primer": "A job starts at time 6 with 5 units of work left and a turn limited to 3. Record 6 before changing the clock. The job uses 3 units, reaches time 9 and still needs 2. A second turn may start later if another job is waiting."
+            },
+            {
+              "id": "cs07-project-memory",
+              "title": "Stage two: add a small memory model",
+              "body": "The CPU trace says when work runs, but memory behavior often explains why real work slows. This stage adds a compact LRU model. The input is a list of page references and a frame count. The output is one character per reference, `H` for hit and `F` for fault. Returning a compact string keeps the final integrated report easy to compare.\n\nThe memory model is deliberately separate from the scheduler. It does not need job names because replacement depends on the sequence of references, not on which slice produced them. That separation is a useful systems habit. Small components with explicit inputs are easier to test than one large object with hidden state. A common error is to refresh recency only when a page enters the cache. Hits also count as uses. Another is to crash on zero frames instead of defining behavior. Here zero frames means no page can remain cached, so each reference faults. Contrast this trace with the numeric fault count alone. The positions of hits and faults reveal locality that the total hides.\n\nThe `traces.py` tab supplies the earlier stages. Hall Pass loads those functions before your code. You can call them directly.",
+              "example": "References 4,5,4,6 use two frames.\n4 is F. 5 is F. The second 4 is H and becomes most recent.\n6 is F and evicts 5.\nThe output is FFHF.\nWith the same references in one frame, the output would be FFFF\nbecause even the repeated 4 is evicted before reuse.",
+              "assets": [
+                "cs07-asset-page-map"
+              ],
+              "sources": [],
+              "exercise": {
+                "id": "cs07-project-memory-ex",
+                "kind": "py",
+                "task": "Keep the correct cpu_trace implementation and implement vm_trace(refs, frames). refs is a list of integer page references. Return a string with H for each hit and F for each fault under LRU replacement. With zero frames every reference is F.",
+                "starter": "def vm_trace(refs, frames):\n    return 'H' * len(refs)",
+                "tests": "print(cpu_trace([('A', 3), ('B', 1)], 2))\nprint(vm_trace([], 2))\nprint(vm_trace([1, 1, 1], 1))\nprint(vm_trace([1, 2, 1], 2))\nprint(vm_trace([1, 2, 3, 1], 2))\nprint(vm_trace([1], 0))\nprint(vm_trace([4,5,4,6,4],2))\nprint(vm_trace([8,8],0))",
+                "expected": "['0-2 A', '2-3 B', '3-4 A']\n\nFHH\nFFH\nFFFF\nF\nFFHFH\nFF",
+                "solution": "def vm_trace(refs, frames):\n    cache = []\n    marks = []\n    for page in refs:\n        if page in cache:\n            marks.append('H')\n            cache.remove(page)\n            cache.append(page)\n        else:\n            marks.append('F')\n            if frames > 0:\n                if len(cache) == frames:\n                    cache.pop(0)\n                cache.append(page)\n    return ''.join(marks)",
+                "hint": "Use list order as recency order and append one mark for every reference, including references that cannot be cached.",
+                "feedback": "The memory model now preserves hit positions and correctly refreshes recency. It also composes with the unchanged CPU function, which is the point of building the simulator in independent verified stages.",
+                "xp": 30,
+                "files": {
+                  "traces": "def cpu_trace(jobs, quantum):\n    ready = []\n    for name, burst in jobs:\n        ready.append([name, burst])\n    result = []\n    time = 0\n    while ready:\n        name, left = ready.pop(0)\n        run = min(quantum, left)\n        result.append(str(time) + '-' + str(time + run) + ' ' + name)\n        time += run\n        left -= run\n        if left > 0:\n            ready.append([name, left])\n    return result"
+                }
+              },
+              "primer": "Python's `join` inserts the chosen separator between successive pieces of text. With `marks = ['A', 'B', 'A']`, `'-'.join(marks)` gives `'A-B-A'`. Use the empty string as the separator to put the letters directly together. For an empty list the joined result is an empty string."
+            },
+            {
+              "id": "cs07-project-network",
+              "title": "Stage three: model retransmission cost",
+              "body": "The network layer of the simulator uses a deterministic loss pattern instead of randomness. Data is divided into chunks of at most `mtu` bytes. A pattern such as `LS` is read across all transmission attempts. `L` means the attempt is lost and the same chunk is tried again. `S` means success and the sender moves to the next chunk.\n\nDeterminism lets every edge be tested. A global attempt index matters because a loss consumes one pattern position even though it does not finish a chunk. The returned strings name the chunk number and result, so `1L` means the first chunk was lost on that attempt. A common error is to restart the pattern for every chunk. That describes independent per-chunk loss sequences, not the specified shared attempt stream. Another is to split zero bytes into one empty chunk. Here zero bytes produce no chunks. Contrast this model with a random simulation. Randomness can estimate distributions, but a fixed pattern is better for reproducing a bug and comparing implementations exactly.\n\nIn this exercise `mtu` is a positive integer payload limit. Real packet headers consume part of a link’s transmission budget. Here we omit those headers so a final partial chunk still costs a full attempt. Repeat the pattern cyclically with `attempt % len(pattern)`.\n\nThe `traces.py` tab supplies the earlier stages. Hall Pass loads those functions before your code. You can call them directly.",
+              "example": "length=30, mtu=10, pattern='SLS'. There are three chunks.\nAttempt positions cycle S,L,S,S,L,S.\nChunk 1 succeeds as 1S.\nChunk 2 is lost then succeeds as 2L,2S.\nChunk 3 starts at the next position and succeeds as 3S.\nTrace: ['1S', '2L', '2S', '3S'].\nThere were four transmission attempts for three successful chunks.",
+              "assets": [
+                "cs07-asset-network-stack"
+              ],
+              "sources": [],
+              "exercise": {
+                "id": "cs07-project-network-ex",
+                "kind": "py",
+                "task": "Keep the correct cpu_trace and vm_trace implementations, then implement transfer_trace(length, mtu, pattern). Split a nonnegative integer length into chunks of at most mtu bytes. Assume mtu is a positive integer. The pattern contains only L and S, includes at least one S and repeats cyclically across all transmission attempts. Return a list of strings '<chunk number><result>' where result is L or S. Include retransmissions. Zero length returns [].",
+                "starter": "def transfer_trace(length, mtu, pattern):\n    count = (length + mtu - 1) // mtu\n    return [str(chunk + 1) + 'S' for chunk in range(count)]",
+                "tests": "print(cpu_trace([('A', 2)], 5))\nprint(vm_trace([2, 2, 1], 2))\nprint(transfer_trace(0, 10, 'S'))\nprint(transfer_trace(5, 10, 'S'))\nprint(transfer_trace(20, 10, 'LS'))\nprint(transfer_trace(25, 10, 'SLS'))\nprint(transfer_trace(4, 2, 'LLS'))",
+                "expected": "['0-2 A']\nFHF\n[]\n['1S']\n['1L', '1S', '2L', '2S']\n['1S', '2L', '2S', '3S']\n['1L', '1L', '1S', '2L', '2L', '2S']",
+                "solution": "def transfer_trace(length, mtu, pattern):\n    chunks = (length + mtu - 1) // mtu\n    result = []\n    attempt = 0\n    for chunk in range(1, chunks + 1):\n        while True:\n            outcome = pattern[attempt % len(pattern)]\n            attempt += 1\n            result.append(str(chunk) + outcome)\n            if outcome == 'S':\n                break\n    return result",
+                "hint": "Use one attempt index outside the chunk loop. Increment it for losses as well as successes.",
+                "feedback": "The global attempt index makes losses consume pattern positions. The loop repeats a chunk until S, so retransmissions appear explicitly and zero-length input correctly emits no events.",
+                "xp": 30,
+                "files": {
+                  "traces": "def cpu_trace(jobs, quantum):\n    ready = []\n    for name, burst in jobs:\n        ready.append([name, burst])\n    result = []\n    time = 0\n    while ready:\n        name, left = ready.pop(0)\n        run = min(quantum, left)\n        result.append(str(time) + '-' + str(time + run) + ' ' + name)\n        time += run\n        left -= run\n        if left > 0:\n            ready.append([name, left])\n    return result\n\ndef vm_trace(refs, frames):\n    cache = []\n    marks = []\n    for page in refs:\n        if page in cache:\n            marks.append('H')\n            cache.remove(page)\n            cache.append(page)\n        else:\n            marks.append('F')\n            if frames > 0:\n                if len(cache) == frames:\n                    cache.pop(0)\n                cache.append(page)\n    return ''.join(marks)"
+                }
+              },
+              "primer": "For 17 bytes with a limit of 8, two full chunks leave one byte, which needs a third chunk. Suppose attempts repeat the pattern `LSS`. The first attempt loses chunk 1. The next sends chunk 1 successfully. Attempt three sends chunk 2. Attempt four wraps to L for chunk 3. Keep counting attempts even on losses."
+            },
+            {
+              "id": "cs07-project-integration",
+              "title": "Stage four: produce one systems report",
+              "body": "The final simulator does not merge the subsystem models into one confusing state machine. It composes their outputs. `simulate_system` calls the CPU, memory and transfer functions, extracts three measurements and applies quorum arithmetic. The report contains the final CPU time, number of memory faults, number of network transmission attempts and whether read and write sets are guaranteed to intersect.\n\nComposition is an important systems skill. A report can compare unlike mechanisms only because each component defines its units and edge cases first. CPU time is an integer trace endpoint, faults are a count of `F` marks, attempts are trace entries and quorum is a yes or no arithmetic fact. A common error is to count successful chunks rather than all transmission attempts. Losses cost work and must appear. Another is to use `>=` in the quorum test, although equality permits disjoint sets. Contrast the report with a dashboard of raw counters. The report is smaller, but every field traces back to an explicit model you can inspect.\n\nThe `traces.py` tab supplies the earlier stages. Hall Pass loads those functions before your code. You can call them directly.\n\nUse the earlier input contracts. Bursts, quantum and payload limit `mtu` are positive integers. Frame count and transfer length can be zero. A repeating pattern of `L` and `S` always contains at least one success.",
+              "example": "Jobs P2 finish at time 2. References 7,7 in one frame produce FH,\nso faults=1. A zero-length transfer has attempts=0. With N=5, R=3\nand W=3, R+W>N, so quorum=yes.\nReport: ['cpu=2', 'faults=1', 'attempts=0', 'quorum=yes'].\nEach value comes from a different layer, yet the tests can compare one\ndeterministic list.",
+              "assets": [
+                "cs07-asset-process-layers",
+                "cs07-asset-page-map",
+                "cs07-asset-network-stack",
+                "cs07-asset-quorum-overlap"
+              ],
+              "sources": [],
+              "exercise": {
+                "id": "cs07-project-integration-ex",
+                "kind": "py",
+                "task": "Complete the cumulative simulator. Keep correct cpu_trace, vm_trace and transfer_trace functions, then implement simulate_system(jobs, quantum, refs, frames, length, mtu, pattern, replicas, reads, writes). Return ['cpu=<final time>', 'faults=<fault count>', 'attempts=<all transfer attempts>', 'quorum=<yes or no>']. Use yes exactly when reads + writes > replicas. Use zero CPU time for no jobs. Count every attempt, including losses.",
+                "starter": "def simulate_system(jobs, quantum, refs, frames, length, mtu, pattern, replicas, reads, writes):\n    return ['cpu=0', 'faults=0', 'attempts=0', 'quorum=no']",
+                "tests": "print(simulate_system([('A', 3)], 5, [1], 1, 0, 10, 'S', 5, 3, 3))\nprint(simulate_system([], 2, [], 2, 0, 10, 'S', 5, 2, 3))\nprint(simulate_system([('A', 4), ('B', 2)], 2, [1, 2, 1], 2, 20, 10, 'LS', 7, 4, 4))\nprint(simulate_system([('Z', 1)], 1, [4], 0, 5, 10, 'S', 3, 1, 1))\nprint(simulate_system([('A', 5), ('B', 3)], 2, [1, 2, 1, 3, 1], 2, 21, 10, 'S', 4, 2, 2))\nprint(simulate_system([], 1, [4,5,4,6,4], 2, 5, 2, 'LLS', 5, 2, 4))",
+                "expected": "['cpu=3', 'faults=1', 'attempts=0', 'quorum=yes']\n['cpu=0', 'faults=0', 'attempts=0', 'quorum=no']\n['cpu=6', 'faults=2', 'attempts=4', 'quorum=yes']\n['cpu=1', 'faults=1', 'attempts=1', 'quorum=no']\n['cpu=8', 'faults=3', 'attempts=3', 'quorum=no']\n['cpu=0', 'faults=3', 'attempts=9', 'quorum=yes']",
+                "solution": "def simulate_system(jobs, quantum, refs, frames, length, mtu, pattern, replicas, reads, writes):\n    cpu = cpu_trace(jobs, quantum)\n    memory = vm_trace(refs, frames)\n    network = transfer_trace(length, mtu, pattern)\n    if cpu:\n        interval = cpu[-1].split(' ')[0]\n        final_time = int(interval.split('-')[1])\n    else:\n        final_time = 0\n    faults = memory.count('F')\n    attempts = len(network)\n    if reads + writes > replicas:\n        quorum = 'yes'\n    else:\n        quorum = 'no'\n    return ['cpu=' + str(final_time), 'faults=' + str(faults), 'attempts=' + str(attempts), 'quorum=' + quorum]",
+                "hint": "Derive each report field from an existing component. Parse the end of the final CPU slice and use strict inequality for quorum overlap.",
+                "feedback": "The integrated report reuses verified subsystem behavior instead of duplicating it. It handles empty CPU, memory and network traces, counts loss attempts as network work and applies strict quorum overlap.",
+                "xp": 40,
+                "files": {
+                  "traces": "def cpu_trace(jobs, quantum):\n    ready = []\n    for name, burst in jobs:\n        ready.append([name, burst])\n    result = []\n    time = 0\n    while ready:\n        name, left = ready.pop(0)\n        run = min(quantum, left)\n        result.append(str(time) + '-' + str(time + run) + ' ' + name)\n        time += run\n        left -= run\n        if left > 0:\n            ready.append([name, left])\n    return result\n\ndef vm_trace(refs, frames):\n    cache = []\n    marks = []\n    for page in refs:\n        if page in cache:\n            marks.append('H')\n            cache.remove(page)\n            cache.append(page)\n        else:\n            marks.append('F')\n            if frames > 0:\n                if len(cache) == frames:\n                    cache.pop(0)\n                cache.append(page)\n    return ''.join(marks)\n\ndef transfer_trace(length, mtu, pattern):\n    chunks = (length + mtu - 1) // mtu\n    result = []\n    attempt = 0\n    for chunk in range(1, chunks + 1):\n        while True:\n            outcome = pattern[attempt % len(pattern)]\n            attempt += 1\n            result.append(str(chunk) + outcome)\n            if outcome == 'S':\n                break\n    return result"
+                }
+              },
+              "primer": "A trace entry such as `'8-12 Maple'` has two space-separated parts. Calling `.split()` produces `['8-12', 'Maple']`. Splitting the first part on `'-'` gives `['8', '12']`. Both numbers are still text. Use `int('12')` if you need arithmetic. An empty trace has no last entry to split."
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "assets": [
+    {
+      "id": "cs07-asset-process-layers",
+      "kind": "diagram",
+      "caption": "The kernel-mediated boundary between user programs and hardware.",
+      "data": "+----------------------------+\n| user programs              |\n+----------------------------+\n| system call boundary       |\n+----------------------------+\n| kernel: scheduler memory   |\n|         files drivers      |\n+----------------------------+\n| CPU RAM devices            |\n+----------------------------+"
+    },
+    {
+      "id": "cs07-asset-network-stack",
+      "kind": "diagram",
+      "caption": "Nested packet responsibilities from application data to link framing.",
+      "data": "Sender adds one wrapper per step\n\n                         data\n                 [ TCP | data ]\n            [ IP | TCP | data ]\n   [ link | IP | TCP | data | trailer ]"
+    },
+    {
+      "id": "cs07-asset-page-map",
+      "kind": "diagram",
+      "caption": "A virtual page number maps to a frame while the offset is preserved.",
+      "data": "virtual address\n+---------+--------+\n| vpn     | offset |\n+---------+--------+\n    |        |\npage table  +------> byte in frame\n    v\nframe number"
+    },
+    {
+      "id": "cs07-asset-quorum-overlap",
+      "kind": "diagram",
+      "caption": "Read and write quorums intersect when R plus W exceeds N.",
+      "data": "Replica    1   2   3   4   5\nWrite      W   W   W   .   .\nRead       .   .   R   R   R\n                   ^\n             shared replica\n\n3 + 3 > 5"
+    }
+  ]
+}

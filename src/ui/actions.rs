@@ -1,0 +1,456 @@
+use super::*;
+impl Hall {
+    pub(super) fn sync(&mut self, cx: &mut Cx) {
+        if self.refresh {
+            return;
+        }
+        self.refresh = true;
+        cx.spawn(async move |this, cx| {
+            let r = cx
+                .background_executor()
+                .spawn(async { Registry::sync() })
+                .await;
+            this.update(cx, |s, cx| {
+                s.refresh = false;
+                match r {
+                    Ok(data) => {
+                        s.catalog = data;
+                        if s.page == Page::Shop {
+                            s.msg =
+                                "Catalog refreshed. Your installed courses are unchanged.".into()
+                        }
+                    }
+                    Err(e) => s.msg = format!("Using the last saved catalog • {e}"),
+                };
+                cx.notify()
+            })
+            .ok();
+        })
+        .detach();
+    }
+    fn execute(&mut self, submit: bool, cx: &mut Cx) {
+        if self.busy {
+            return;
+        }
+        let Some((_, _, _, l)) = self.lib.lookup(&self.p.active) else {
+            return;
+        };
+        if l.exercise.portfolio() {
+            self.check_portfolio(submit, cx);
+            return;
+        }
+        let e = l.exercise.clone();
+        let input = if e.code() {
+            self.editor.read(cx).value()
+        } else {
+            self.entry.read(cx).value()
+        }
+        .to_string();
+        self.busy = true;
+        self.submitting = submit;
+        self.report = None;
+        self.celebration = None;
+        self.show_solution = false;
+        self.epoch += 1;
+        let epoch = self.epoch;
+        cx.spawn(async move |this, cx| {
+            let (r, input) = cx
+                .background_executor()
+                .spawn(async move { (evaluate(&e, &input), input) })
+                .await;
+            this.update(cx, |s, cx| {
+                if epoch != s.epoch {
+                    return;
+                }
+                s.busy = false;
+                s.submitting = false;
+                s.finish_check(r, submit, &input, cx);
+            })
+            .ok();
+        })
+        .detach();
+    }
+    pub(super) fn finish_check(&mut self, r: Report, submit: bool, input: &str, cx: &mut Cx) {
+        let Some((m, _, _, l)) = self.lib.lookup(&self.p.active) else {
+            return;
+        };
+        let n = if submit {
+            let p = &mut self.p;
+            let before = r.pass.then(|| achievements::Achievements::from_profile(p));
+            let counts = (p.projects.len(), p.courses.len(), p.chests.len());
+            let xp = p.submit(m, l, r.pass, today());
+            if r.pass && (l.exercise.code() || l.exercise.portfolio()) {
+                p.record_portfolio(m, l, input);
+            }
+            self.celebration = before.and_then(|old| {
+                let milestone = if p.projects.len() > counts.0 {
+                    "Project complete"
+                } else if p.courses.len() > counts.1 {
+                    "Course complete"
+                } else if p.chests.len() > counts.2 {
+                    "Chapter complete"
+                } else {
+                    "Lesson complete"
+                };
+                celebration::Celebration::earned(xp, p, old, milestone)
+            });
+            if let Some(reward) = &self.celebration {
+                reward.schedule(cx);
+            }
+            xp
+        } else {
+            0
+        };
+        self.report = Some((r, submit, n));
+        self.save();
+        cx.notify();
+    }
+    pub(super) fn act(&mut self, a: Act, w: &mut Window, cx: &mut Cx) {
+        use Act::*;
+        if self.finder.open && !matches!(a, Finder | Pick(_) | SearchCourses(_)) {
+            return;
+        }
+        if self.settings.open && !matches!(a, Settings(_) | Motion | Large) {
+            return;
+        }
+        if matches!(a, Run(_) | File(_)) {
+            self.show_task = true;
+        }
+        if !matches!(a, Music(_)) && self.player.open {
+            self.close_player(w, cx);
+        }
+        if self.sidebar.drawer && !matches!(a, ToggleSidebar) {
+            self.toggle_sidebar(w, cx);
+        }
+        match a {
+            ToggleSidebar => self.toggle_sidebar(w, cx),
+            Music(control) => self.music(control, w, cx),
+            ShowTask(active) => self.show_task = active,
+            Settings(change) => self.customize(change, w, cx),
+            Primer => self.primer_open = Some(!self.primer_open.unwrap_or(look().primers)),
+            Bridge(i) => {
+                self.bridge = (self.bridge != Some(i)).then_some(i);
+                self.answer_visible = false;
+            }
+            BridgeAnswer => self.answer_visible = !self.answer_visible,
+            Go(page) => {
+                if let Page::Study(key) = &page
+                    && !matches!(self.page, Page::Study(_))
+                {
+                    let plan =
+                        self.page == Page::Plan || (self.page == Page::Home && self.p.in_plan);
+                    self.queue = if plan {
+                        self.plan_queue()
+                    } else if self.page == Page::Practice {
+                        self.p.begin_practice();
+                        self.filtered(cx)
+                    } else {
+                        Vec::new()
+                    };
+                    self.p.in_plan = plan && self.queue.contains(key);
+                }
+                self.go(page, w, cx)
+            }
+            Back => {
+                if let Some(visit) = self.trail.pop() {
+                    let prev = std::mem::take(&mut self.trail);
+                    if matches!(visit.page, Page::Study(_)) {
+                        if visit.practice {
+                            self.p.begin_practice();
+                        }
+                        self.queue = visit.queue;
+                        self.p.in_plan = visit.plan;
+                    }
+                    self.go(visit.page, w, cx);
+                    self.scroll.set_offset(visit.offset);
+                    self.trail = prev;
+                } else {
+                    self.go(Page::Home, w, cx)
+                }
+            }
+            Finder => self.toggle_finder(w, cx),
+            Pick(dest) => {
+                self.toggle_finder(w, cx);
+                if dest != self.page && matches!(dest, Page::Study(_)) {
+                    self.p.end_practice();
+                    self.queue.clear();
+                    self.p.in_plan = false;
+                }
+                self.go(dest, w, cx);
+            }
+            BrowsePath(id) => {
+                let query = self.query(cx);
+                self.go(Page::Map(id), w, cx);
+                self.clear_filters(query, w, cx);
+            }
+            SearchCourses(query) => {
+                if self.finder.open {
+                    self.toggle_finder(w, cx);
+                }
+                self.go(Page::Courses, w, cx);
+                self.clear_filters(query, w, cx);
+                self.search.update(cx, |s, cx| s.focus(w, cx));
+            }
+            ClearFilters => self.clear_filters(String::new(), w, cx),
+            Kind(kind) => {
+                self.selection.kind = kind;
+                self.reset_results();
+            }
+            Status(status) => {
+                self.selection.status = status;
+                self.reset_results();
+            }
+            Results(page) => {
+                self.reset_results();
+                self.selection.page = page;
+            }
+            Filter(x) => {
+                self.filter = x;
+                self.reset_results();
+            }
+            Category(x) => {
+                self.category = x;
+                self.reset_results();
+            }
+            Level(x) => {
+                self.difficulty = x;
+                self.reset_results();
+            }
+            Input(x) => {
+                if self.review.is_empty() {
+                    self.entry.update(cx, |s, cx| s.set_value(x.clone(), w, cx));
+                } else {
+                    self.writing
+                        .update(cx, |s, cx| s.set_value(x.clone(), w, cx));
+                }
+                self.changed(x, cx)
+            }
+            Review(index, met) => {
+                if let Some(mark) = self.review.get_mut(index) {
+                    *mark = Some(met);
+                    self.report = None;
+                    self.celebration = None;
+                    self.tab = 1;
+                }
+            }
+            ExportPortfolio => self.export_portfolio(cx),
+            ToggleGuide => self.show_guide = !self.show_guide,
+            GuideSection(i) => {
+                if !self.guide_sections.insert(i) {
+                    self.guide_sections.remove(&i);
+                }
+            }
+            Notebook => self.toggle_notebook(w, cx),
+            AppendDraft => {
+                if let Some(nb) = &self.notebook
+                    && !self.busy
+                    && self
+                        .lib
+                        .lookup(&self.p.active)
+                        .is_some_and(|(_, _, _, l)| l.exercise.kind == "py")
+                {
+                    let prior = nb.editor.read(cx).value();
+                    let draft = self.editor.read(cx).value();
+                    let (_, _, _, lesson) = self.lib.lookup(&self.p.active).unwrap();
+                    let own = lesson
+                        .exercise
+                        .files
+                        .values()
+                        .map(String::as_str)
+                        .chain(std::iter::once(draft.as_str()))
+                        .collect::<Vec<_>>()
+                        .join("\n");
+                    let next = if prior.is_empty() {
+                        own
+                    } else {
+                        format!("{prior}\n\n{own}")
+                    };
+                    nb.editor
+                        .update(cx, |editor, cx| editor.replace_all(next, w, cx));
+                }
+            }
+            Run(submit) if self.notebook.is_some() => {
+                if !submit {
+                    self.experiment(cx)
+                }
+            }
+            Run(submit) => self.execute(submit, cx),
+            Reset => {
+                if let Some((_, _, _, l)) = self.lib.lookup(&self.p.active) {
+                    let x = practice::initial(&l.exercise).to_owned();
+                    if l.exercise.portfolio() {
+                        if self.confirm != self.p.active
+                            && self.writing.read(cx).value().as_str() != x
+                        {
+                            self.confirm = self.p.active.clone();
+                            cx.notify();
+                            return;
+                        }
+                        self.writing
+                            .update(cx, |s, cx| s.set_value(x.clone(), w, cx));
+                    } else {
+                        self.entry.update(cx, |s, cx| s.set_value(x.clone(), w, cx));
+                        self.editor
+                            .update(cx, |s, cx| s.set_value(x.clone(), w, cx));
+                    }
+                    self.tab = 0;
+                    self.changed(x, cx)
+                }
+            }
+            Bookmark => {
+                if !self.p.bookmarks.remove(&self.p.active) {
+                    self.p.bookmarks.insert(self.p.active.clone());
+                }
+                self.save();
+            }
+            Notes => self.show_notes = !self.show_notes,
+            Hint => self.show_hint = !self.show_hint,
+            Solution => {
+                self.show_solution = !self.show_solution;
+                if !self.review.is_empty() {
+                    self.show_task = !self.show_solution;
+                }
+            }
+            Overview(n) => self.overview_tab = n,
+            File(n) => {
+                if !self.review.is_empty() {
+                    self.confirm.clear();
+                    self.show_solution = false;
+                    self.report = None;
+                    self.celebration = None;
+                }
+                self.tab = n;
+            }
+            Large => {
+                self.p.large = !self.p.large;
+                self.save();
+            }
+            Link(url) => {
+                if offline() {
+                    cx.write_to_clipboard(ClipboardItem::new_string(url));
+                    self.msg = "Offline mode · Source link copied for later.".to_owned()
+                } else {
+                    cx.open_url(&url)
+                }
+            }
+            Refresh => self.sync(cx),
+            OpenFolder => {
+                let _ = open::that_detached(local());
+            }
+            Dismiss => {
+                self.msg.clear();
+                self.confirm.clear()
+            }
+            Motion => {
+                self.p.reduce_motion = !self.p.reduce_motion;
+                self.save();
+            }
+            SaveName => {
+                self.p.name = self.name.read(cx).value().trim().chars().take(60).collect();
+                if self.save() {
+                    self.name
+                        .update(cx, |s, cx| s.set_value(self.p.name.clone(), w, cx));
+                    self.msg = "Profile saved on this device.".into();
+                }
+            }
+            Remove(id) => self.confirm = id,
+            ConfirmRemove(id) => {
+                self.confirm.clear();
+                if let Some(path) = self.lib.origins.get(&id)
+                    && path.parent() == Some(&local())
+                {
+                    let dest = home().join("Removed");
+                    let result = std::fs::create_dir_all(&dest).and_then(|_| {
+                        std::fs::rename(
+                            path,
+                            dest.join(format!(
+                                "{id}-{}.json",
+                                chrono::Local::now().timestamp_millis()
+                            )),
+                        )
+                    });
+                    self.msg = result
+                        .map(|_| "Moved to Removed. Progress retained.".into())
+                        .unwrap_or_else(|e| e.to_string());
+                    self.reload()
+                }
+            }
+            Install(n) => {
+                if self.working {
+                    return;
+                }
+                let Some(e) = self.catalog.entries.get(n).cloned() else {
+                    return;
+                };
+                self.working = true;
+                cx.spawn(async move |this, cx| {
+                    let data = cx
+                        .background_executor()
+                        .spawn(async move { e.fetch(&resources().join("registry")) })
+                        .await;
+                    this.update(cx, |v, cx| {
+                        v.working = false;
+                        v.install(data);
+                        cx.notify()
+                    })
+                    .ok();
+                })
+                .detach();
+            }
+            Template => {
+                let rx = cx.prompt_for_new_path(
+                    &dirs::document_dir().unwrap_or_else(home),
+                    Some("my-course.json"),
+                );
+                cx.spawn(async move |this, cx| {
+                    let Ok(Ok(Some(path)))=rx.await else {return};
+                    let result = if path.extension().is_some_and(|v| v=="json") {
+                        atomic(&path, include_bytes!("../../templates/starter.json"))
+                    } else {
+                        Err(anyhow::anyhow!("Use the .json file extension"))
+                    };
+                    this.update(cx, |s,cx| {
+                        s.msg=match result {
+                            Ok(()) => {
+                                cx.reveal_path(&path);
+                                "Starter saved. Edit the ID and lesson in a text editor, then choose Import module.".into()
+                            }
+                            Err(e) => e.to_string()
+                        };
+                        cx.notify()
+                    }).ok();
+                }).detach();
+            }
+            Import => {
+                let rx = cx.prompt_for_paths(PathPromptOptions {
+                    files: true,
+                    directories: false,
+                    multiple: false,
+                    prompt: Some("Import module".into()),
+                });
+                cx.spawn(async move |this, cx| {
+                    if let Ok(Ok(Some(paths))) = rx.await
+                        && let Some(p) = paths.first()
+                    {
+                        this.update(cx, |s, cx| {
+                            s.install(read(p));
+                            cx.notify()
+                        })
+                        .ok();
+                    }
+                })
+                .detach();
+            }
+            Export(id) => self.certificate(&id, cx),
+            SaveAsset(id, play) => self.save_asset(&id, play, cx),
+        }
+        cx.notify()
+    }
+    pub(super) fn install(&mut self, data: anyhow::Result<Vec<u8>>) {
+        self.reload();
+        self.msg = data
+            .and_then(|d| self.lib.install(&local(), &d))
+            .unwrap_or_else(|e| format!("Import failed • {e:#}"));
+        self.reload();
+    }
+}

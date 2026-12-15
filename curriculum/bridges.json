@@ -1,0 +1,74 @@
+[
+  {
+    "title": "Turn a short story into a calculation",
+    "explanation": "A box holds 14 crayons. Three children take two each, then someone returns one. Start with what you have. Draw 14 marks. Cross out two for the first child, two for the second and two for the third. You have eight marks left. Draw one more for the return. You finish with nine crayons.\n\nThe sign × means multiply. Here, 3 × 2 counts three equal groups of two. The same story fits on one line as 14 − (3 × 2) + 1 = 9. Work inside the parentheses first. The minus sign removes the whole group. The plus sign adds the one return. Python uses `*` for multiplication, so `14 - (3 * 2) + 1` describes the same calculation.",
+    "try_it": "A shelf starts with 17 cups. Four visitors take three cups each. Two cups come back in total. Write the calculation and find how many remain.",
+    "answer": "17 − (4 × 3) + 2 = 17 − 12 + 2 = 7 cups. If you counted eight returns, circle the words “in total.” Only the three cups per visitor repeat. To check, put back the 12 taken cups and remove the two returns. You should have 17 again."
+  },
+  {
+    "title": "Check how much a measurement can tell you",
+    "explanation": "A notebook says a ribbon measured 12 ± 2 centimetres. Read ± as “plus or minus.” Suppose the error is at most two centimetres in either direction. The shortest possible length is 12 − 2 = 10. The longest is 12 + 2 = 14. The interval from 10 to 14 includes both ends and everything between them.\n\nA second reading is 15 ± 2, giving 13 through 17. The recorded number went up. Could the length have stayed the same? Yes. A length of 13 fits both readings. Finding one shared value is enough to challenge a claim that the ribbon must have stretched. It also leaves open the possibility of a real change. Keep the reading, the possible lengths and your explanation separate.",
+    "try_it": "Two readings for the same ribbon are 8 ± 1 centimetres and 10 ± 1 centimetres. Can you defend the claim that it definitely grew?",
+    "answer": "The first range is 7 through 9. The second is 9 through 11. Both include 9, so the readings are compatible with an unchanged length. The recorded value rose by two centimetres. If the ranges look separate, mark every endpoint with a filled dot and check where the dots touch."
+  },
+  {
+    "title": "Follow a value through two function calls",
+    "explanation": "A function names a repeatable rule. Read `f(x)` as “apply the rule called f to the input x.” The letter x holds a place for the number you supply. For the rule `f(x) = 2x + 1`, the expression `2x` means two times x. In Python you would write `2 * x + 1` for the calculation.\n\nGive the rule 3. Wherever x occurs, use 3. The output is 2 × 3 + 1 = 7. A second rule, `g(x) = x − 2`, subtracts two. In `g(f(3))`, the inside call gives 7, so the outside call becomes `g(7)` and gives 5. Each call has its own input. The starting 3 stays available for a different calculation.",
+    "try_it": "Keep the two rules. Find `f(g(3))` and explain why reversing the calls changed the result.",
+    "answer": "First `g(3)` gives 3 − 2 = 1. Then `f(1)` gives 2 × 1 + 1 = 3. Here the subtraction happens before doubling, so its effect doubles too. If the parentheses get confusing, write a separate line for the inside call and replace that entire call with its answer."
+  },
+  {
+    "title": "Carry an error bound through a rate",
+    "explanation": "Suppose a clock shows 24 seconds for six complete turns of a wheel. You counted the turns exactly. The unit `s` stands for seconds, and the slash in `s/turn` means “per turn.” To find the average time for one turn, share the total equally among six turns. That gives 24 ÷ 6 = 4 seconds per turn.\n\nThe clock can be wrong by up to three seconds over the whole run. Try the two extreme totals. The fastest average is 21 ÷ 6 = 3.5 seconds per turn. The slowest is 27 ÷ 6 = 4.5. So the result is 4 ± 0.5 seconds per turn. Dividing by the exact count shrinks the error bound by the same factor as the time. A lab may instead give a standard uncertainty, which describes typical variation. Scale it the same way, but treat the result as a typical spread.",
+    "try_it": "Eight turns take 40 ± 2 seconds in total. Here ± gives the largest possible error. What are the average seconds per turn and the possible range for that average?",
+    "answer": "40 ÷ 8 = 5 seconds per turn. The total can be as short as 38 seconds or as long as 42. Dividing each by eight gives 4.75 through 5.25 seconds per turn, or 5 ± 0.25. If the decimals are hard to place, share two seconds among eight turns. Each gets a quarter of a second."
+  },
+  {
+    "title": "Find a rule that stays true at every step",
+    "explanation": "Imagine a machine reading a row of Xs and Os from left to right. Its job is to count occurrences of X. It starts at zero. Each step reads one letter, adds one for an X and leaves the count alone for an O. On the row `X O X`, its count after each step is 1, 1, 2.\n\nAn invariant is a statement that stays true whenever we check it. Here the count always equals the number of Xs in the part already read. Initially that part is empty. If the statement holds before a step, an X increases both numbers by one. An O changes neither. Those two cases cover every allowed symbol. This reasoning works for any finite row, even an empty one. The unread part gets shorter every step, so the machine must finish.",
+    "try_it": "Change the machine to add two for an X. On `O X X`, record the three counts and write an invariant for the changed machine.",
+    "answer": "The counts are 0, 2 and 4. After every step the count equals twice the number of Xs already read. It starts at twice zero. Each new X adds two and each O leaves the relationship intact. If stuck, put a second row of ordinary counts for X under your answers and compare the two rows."
+  },
+  {
+    "title": "Test a public claim against a fixed budget",
+    "explanation": "A council report says, “We kept spending steady after moving six hours of service.” A reader might imagine that another location gained six hours. Check what the record actually promises. An hour at the old location costs 10 credits. An hour at the new one costs 15. Removing six old hours frees 6 × 10 = 60 credits. Those credits buy 60 ÷ 15 = 4 hours at the new location.\n\nThe budget balances, yet two hours disappear. A conclusion about fairness needs more evidence. Four hours when the building is busy might serve more people than six quieter hours. A count of visits by time and location could help test that idea. Name what you kept fixed before saying that two plans are equal.",
+    "try_it": "A board redirects four shifts costing 9 credits each to a site charging 12 per shift. Check the claim “Same spending, same number of shifts.”",
+    "answer": "Four old shifts release 4 × 9 = 36 credits. Three new shifts cost 3 × 12 = 36. Spending stays the same and the new site receives one fewer shift than the old site lost. If unsure which price to divide by, ask how many groups of 12 you can buy with 36."
+  },
+  {
+    "title": "Trace a request when its reply goes missing",
+    "explanation": "A client is a program that asks another program, a server, to do something. The server can finish the work even if the reply never reaches the client. Imagine a print desk with four pages waiting. Request A adds three pages. The desk records seven pages and marks A complete. The reply goes missing, so the client sends A again.\n\nA request ID is a name that stays with one intended action. If the desk keeps its count and completed IDs together, it can see that A has already taken effect. It leaves seven pages waiting and confirms A. A new request B for three more pages would bring the count to ten. Equal page counts can belong to different jobs. Track the ID alongside the number.",
+    "try_it": "Start with two pages. The desk receives K for four pages, K again for four, then M for four. What count should appear after each message?",
+    "answer": "The counts are 6, 6 and 10. The first K adds four and records K. The second K is a retry. M is new, so it adds another four. If you got 14, make two columns headed “pages waiting” and “IDs already handled.” Check the second column before doing each addition."
+  },
+  {
+    "title": "Locate a value by counting from zero",
+    "explanation": "Imagine two rows of lockers, each three lockers wide. Their labels run across the top row as 0, 1, 2 and across the next as 3, 4, 5. These labels are addresses. A locker at address 4 might contain the number 9. Reading the locker gives 9. Putting a different number there leaves its address at 4.\n\nIn a computer, a flat list can store a grid in just this order. Number rows and columns from zero. To reach row 1, column 2, skip one full row of three items and move two more places. The address is 1 × 3 + 2 = 5. The position in a row is the column. In screen coordinates written as `(x, y)`, x gives the column and y the row.",
+    "try_it": "A two-row screen is four cells wide. Its flat list is `[8, 2, 6, 3, 7, 1, 5, 4]`. Which address and value correspond to `(x, y) = (2, 1)`?",
+    "answer": "The address is 1 × 4 + 2 = 6. The value at address 6 is 5. If you found another number, draw two rows of four. Write the addresses 0 through 7 above the values. Move down one row and right two places from the top left."
+  },
+  {
+    "title": "See when a row adds new information",
+    "explanation": "A matrix is a rectangular table of numbers. Each row can describe a tile pattern. Suppose the columns count red and blue tiles. One row is `[1, 2]` and another is `[3, 6]`. You can make the second pattern using three copies of the first. Both rows point in the same direction.\n\nTry subtracting three copies of the first row from the second, column by column. The red count gives 3 − 3 × 1 = 0. The blue count gives 6 − 3 × 2 = 0. The all-zero row shows that nothing new remains. The original two rows have rank one, meaning one independent direction. You can recover the original second row by adding back what you removed. This reversible step is the idea behind elimination.",
+    "try_it": "Keep `[1, 2]` as the first row and change the second to `[3, 7]`. Subtract three copies of the first. What remains and what is the rank?",
+    "answer": "The remainder is `[0, 1]` because 3 − 3 = 0 and 7 − 6 = 1. No multiple of `[1, 2]` gives `[0, 1]`. To get zero red tiles you would need zero copies, and then you get zero blue tiles too. The two rows supply two independent directions, so the rank is two."
+  },
+  {
+    "title": "Read a loss formula one example at a time",
+    "explanation": "A model is a rule for making predictions. Suppose it predicts 3 and 6 minutes for two waits. The actual waits were 2 and 8 minutes. Subtract each actual value from the matching prediction. The errors are 3 − 2 = 1 and 6 − 8 = −2. Squaring an error means multiplying it by itself. The squared errors are 1 and 4. Their mean is (1 + 4) ÷ 2 = 2.5. This loss measures the size of the mistakes without letting positive and negative errors cancel.\n\nThe shorthand `Σ (predictionᵢ − actualᵢ)²` tells you to add the squared errors. The little i labels a particular example. The raised 2 squares the whole difference. The Greek letter sigma, Σ, adds those results. To get the mean, divide the sum by the number of examples.",
+    "try_it": "Three predictions are 4, 7 and 5. The matching actual values are 6, 5 and 6. Find the mean squared error.",
+    "answer": "Subtract in matching pairs to get −2, 2 and −1. Multiply each by itself to get 4, 4 and 1. The sum is 9 and the mean is 9 ÷ 3 = 3. If you got a negative value, write the first square as (−2) × (−2). Two negative factors give a positive product."
+  },
+  {
+    "title": "Turn a vague request into a test",
+    "explanation": "An assistant proposes a change to a local filing tool. “Keep short names” sounds clear until a name lands exactly on the limit. Suppose the agreed rule is to accept a name with at most five letters. Read `length ≤ 5` as “length is less than or equal to five.” A four-letter name such as “Dune” passes. “Creek” also passes, and “Meadow” fails.\n\nAn acceptance test pairs an input with the result you expect before reviewing a proposed change. A rule written as `length < 5` would reject “Creek.” Testing only “Dune” and “Meadow” would miss that mistake. When an assistant reports success, look for the recorded input and observed result. If the decisive example is missing, ask for that evidence before accepting the change.",
+    "try_it": "The rule allows at most three saved notes. A proposed check permits saving when the count after saving is less than three. Choose one count that exposes the mistake.",
+    "answer": "Choose a final count of three. The agreed rule permits it. The proposed check rejects it because 3 < 3 is false. If you are unsure, compare final counts of two, three and four. Both rules agree at two and four. Three is the example to keep for the next review."
+  },
+  {
+    "title": "Choose what to inspect with limited time",
+    "explanation": "A librarian can inspect one returned book this morning. A model gives each book a score. A higher score means the model expects a greater chance of missing pages. Set a cutoff of 0.50, meaning a score of 0.50 or higher qualifies. Start with the highest qualifying score. Book A scores 0.80, B scores 0.65 and C scores 0.20. A and B qualify, but only A gets the slot.\n\nLater, a full check reveals that only B had missing pages. The librarian spent one review on an intact book and missed one damaged book. Suppose a wasted review costs one point and a miss costs three. The total cost is 1 + 3 = 4 points. Lowering the cutoff alone would still leave A first. The ranking, the cutoff and the available slots each affect the decision.",
+    "try_it": "With cutoff 0.50 and two slots, A scores 0.80, B scores 0.65 and C scores 0.20. Only C had missing pages. Which books received reviews and what did the decision cost?",
+    "answer": "A and B qualified and used both slots. Both were intact, so two reviews cost one point each. C was damaged and missed, adding three points. Total cost is 2 × 1 + 3 = 5. If stuck, cover the outcome while choosing the books. Then uncover it and compare your choices with what actually happened."
+  }
+]

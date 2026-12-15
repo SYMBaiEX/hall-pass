@@ -1,0 +1,686 @@
+{
+  "courses": [
+    {
+      "id": "cs01-from-calculation-to-programs",
+      "title": "From Calculation to Programs",
+      "section": "Computing History and Python Foundations",
+      "description": "Trace calculation across cultures while learning Python variables, data, branching, loops, lists, functions, errors, debugging and tests.",
+      "project": false,
+      "chapters": [
+        {
+          "id": "cs01-algorithms-before-machines",
+          "title": "Algorithms Before Machines",
+          "lessons": [
+            {
+              "id": "cs01-algorithms-across-cultures",
+              "title": "Algorithms across cultures",
+              "body": "You can test a program before writing any code. Imagine handing instructions to someone who can follow a rule exactly but cannot guess what you intended. Try “keep adding 3” on paper. Then try “start at zero and add 3 twice.” Only the second tells you when to put down the pencil.\n\nAn algorithm is a procedure with precise steps. The ones we will study are deterministic. Given the same starting values, or inputs, they take the same steps and produce the same answer, or output. A complete calculation also needs a way to stop for every allowed input.\n\nBabylonian scribes recorded base-sixty calculations on tablets. Chinese mathematicians arranged counting rods by place value. In the ninth century, al-Khwarizmi wrote rules for algebra. The word algorithm comes from a Latin form of his name.\n\nTry multiplying 23 by 14. Begin with zero and add 23 exactly fourteen times. This repeated action is a loop. Its changing total and the number of additions left form its state. A faster procedure can double quantities and combine the same fourteen copies in groups.\n\nFollow one calculation from its starting numbers through the steps to a result. When debugging, compare each step with a small example you can solve by hand.\n\n~~~mermaid\nflowchart LR\n  A[Inputs] --> B[Steps]\n  B --> C[Result]\n  C --> D[Check]\n~~~\n\nThe position of a digit can change its value. In 23 the 2 counts tens and the 3 counts ones. A base tells you how many units make one unit in the next position. In base sixty, one group of sixty and three ones represent sixty-three. Different ways of writing a number can support the same calculation.",
+              "example": "Compute 23 × 14 by doubling.\n\nTwo copies of 23 give 46.\nFour copies give 46 + 46 = 92.\nEight copies give 92 + 92 = 184.\n\n14 = 8 + 4 + 2\n23 × 14 = 184 + 92 + 46 = 322\n\nCheck by another grouping.\nTen copies give 230 and four give 92.\n230 + 92 = 322.",
+              "assets": [
+                "cs01-asset-computing-themes"
+              ],
+              "sources": [
+                {
+                  "url": "https://mathshistory.st-andrews.ac.uk/Biographies/Al-Khwarizmi/",
+                  "checked": "2026-12-15"
+                },
+                {
+                  "url": "https://mathshistory.st-andrews.ac.uk/HistTopics/Babylonian_mathematics/",
+                  "checked": "2026-12-15"
+                },
+                {
+                  "url": "https://mathshistory.st-andrews.ac.uk/HistTopics/Chinese_numerals/",
+                  "checked": "2026-12-15"
+                }
+              ],
+              "exercise": {
+                "id": "cs01-ex-algorithm-stopping-rule",
+                "kind": "pick",
+                "task": "A note for multiplying positive whole numbers says “Start at zero. Add the first number again and again until it feels like enough.” Which missing instruction would let two people reliably finish after the same number of additions?",
+                "options": [
+                  "A finite, unambiguous stopping rule",
+                  "A faster mechanical calculator",
+                  "A base-ten place value chart",
+                  "A larger collection of examples"
+                ],
+                "solution": "A finite, unambiguous stopping rule",
+                "hint": "Speed and notation do not tell the procedure when to finish.",
+                "feedback": "Use the second number as the number of additions. For 6 × 4, four additions of 6 give 6, 12, 18 and finally 24.",
+                "xp": 10
+              }
+            },
+            {
+              "id": "cs01-variables-and-values",
+              "title": "Variables name changing values",
+              "body": "A program is a set of instructions written in a language a computer can run. Here Python runs the code you edit in main.py together with the checks in the Tests tab. The checks supply the inputs. You can leave them as they are.\n\nA variable gives a value a name. Python reads `total = 40` by evaluating the right side first, then assigning that result to `total`. In `left = total - used` it looks up the two existing values, subtracts and saves the answer. A later change to `used` leaves that saved answer alone.\n\nA function gives a calculation a name so you can repeat it. Read `def left(total, used):` as “define left with two input names.” The parentheses enclose the parameters, a comma separates them and the colon opens the body. Start each line of the body four spaces in. The call `left(40, 7)` gives `total` the value 40 and `used` the value 7. The function then runs from top to bottom until `return` sends back its answer.\n\nA `#` outside a string begins a comment. Python ignores the rest of that line. The tests use `print` to display each answer on its own line. Run the provided code first. The first call displays 17, because the draft adds the five removed parts. Compare Actual with Expected, fix the calculation, run again and submit when they match. An extra print inside the function would add an extra line.",
+              "example": "def left(total, used):\n    result = total - used\n    return result\n\nprint(left(40, 7))  # displays 33\nprint(left(9, 2))   # displays 7\n\n# Python ignores text after a # on a line.\n# The calls start at the left margin because\n# they run outside the function.",
+              "assets": [],
+              "sources": [
+                {
+                  "url": "https://docs.python.org/3.15/tutorial/introduction.html",
+                  "checked": "2026-12-15",
+                  "revision": "Python 3.15.3"
+                },
+                {
+                  "url": "https://docs.python.org/3.15/tutorial/controlflow.html",
+                  "checked": "2026-12-15",
+                  "revision": "Python 3.15.3"
+                }
+              ],
+              "exercise": {
+                "id": "cs01-ex-variables-inventory",
+                "kind": "py",
+                "task": "Complete `remaining_inventory(total, used)` so it returns the number of parts left after `used` parts are removed from `total`. Assume both inputs are nonnegative integers and `used` never exceeds `total`. Do not print inside the function.",
+                "starter": "def remaining_inventory(total, used):\n    remaining = total + used\n    return remaining",
+                "tests": "print(remaining_inventory(12, 5))\nprint(remaining_inventory(0, 0))\nprint(remaining_inventory(9, 9))\nprint(remaining_inventory(100, 1))\nprint(remaining_inventory(8, 0))",
+                "expected": "7\n0\n0\n99\n8",
+                "solution": "def remaining_inventory(total, used):\n    remaining = total - used\n    return remaining",
+                "hint": "Removal reduces the starting amount. Use subtraction in the assignment.",
+                "feedback": "The starting inventory minus the consumed inventory is the inventory left. The edge cases work because subtracting zero leaves a value unchanged and subtracting everything leaves zero.",
+                "xp": 10
+              }
+            },
+            {
+              "id": "cs01-data-text-and-binary",
+              "title": "Data, text, and binary",
+              "body": "A whole number such as `10` has type int. A sequence of characters inside matching quotes, such as `'10'`, has type str and is called a string. Adding two strings joins them. Adding two integers adds their values. So `'2' + '3'` gives `'23'`, while `int('2') + int('3')` gives 5.\n\nAn index tells Python which character you want. Start counting from zero. For `bits = '1010'` the four positions are 0, 1, 2 and 3. The expression `bits[0]` returns the character `'1'`. Use `int(bits[0])` to turn it into the number 1. Trying index 4 goes past the end.\n\nA binary digit, or bit, can be 0 or 1. Starting on the right, its place is worth one, then two, then four, then eight. Each step to the left doubles the weight. Four bits make a nibble. Read the displayed bits from left to right and multiply them by 8, 4, 2 and 1. Python uses `*` for multiplication and performs it before addition.\n\nThe final test reads `type(value) is int` as a question about the type of the returned value. The answer is `True` for an integer and `False` for text.\n\nThe example below reads the same backwards, so it would hide a reversal. Try an extra check in **My notes** before editing. In `'0011'` the lit places are 2 and 1. Read it backwards and you would light 8 and 4 instead. Which position did the starter give the largest weight?",
+              "example": "bits = '0110'\nprint(bits[1])         # displays 1\nprint(int(bits[1]) * 4)  # displays 4\n\n# Compute the value one place at a time.\nvalue = 0 * 8\nvalue = value + 1 * 4\nvalue = value + 1 * 2\nvalue = value + 0 * 1\nprint(value)           # displays 6",
+              "assets": [],
+              "sources": [
+                {
+                  "url": "https://docs.python.org/3.15/tutorial/introduction.html",
+                  "checked": "2026-12-15",
+                  "revision": "Python 3.15.3"
+                },
+                {
+                  "url": "https://docs.python.org/3.15/builtins/functions.html",
+                  "checked": "2026-12-15",
+                  "revision": "Python 3.15.3"
+                }
+              ],
+              "exercise": {
+                "id": "cs01-ex-data-nibble-value",
+                "kind": "py",
+                "task": "Repair `nibble_value(bits)` for a string of exactly four binary digits. Return its decimal value as an integer. Practice indexing each position and converting its character with `int`. The checks grade the result, so review your indexing yourself.",
+                "starter": "def nibble_value(bits):\n    value = int(bits[3]) * 8\n    value = value + int(bits[2]) * 4\n    value = value + int(bits[1]) * 2\n    value = value + int(bits[0])\n    return value",
+                "tests": "print(nibble_value('0000'))\nprint(nibble_value('0001'))\nprint(nibble_value('1010'))\nprint(nibble_value('1111'))\nprint(nibble_value('1000'))\nprint(nibble_value('0100'))\nprint(nibble_value('0010'))\nprint(type(nibble_value('1100')) is int)",
+                "expected": "0\n1\n10\n15\n8\n4\n2\nTrue",
+                "solution": "def nibble_value(bits):\n    value = int(bits[0]) * 8\n    value = value + int(bits[1]) * 4\n    value = value + int(bits[2]) * 2\n    value = value + int(bits[3])\n    return value",
+                "hint": "Index zero is the leftmost character, so it must receive weight 8.",
+                "feedback": "The weights descend by powers of two from left to right. Correct indexing gives zero for all zeros and fifteen for all ones, which anchors both edges of a four-bit range.",
+                "xp": 15
+              }
+            },
+            {
+              "id": "cs01-counting-tools-and-representation",
+              "title": "Counting tools and representation",
+              "body": "An abacus, counting rods and knotted cords all represent quantities differently. Representation means encoding information in a physical arrangement. Calculation means applying a rule that changes that arrangement. The distinction is visible across cultures. Beads can be moved in a decimal frame, rods can be arranged in position, and Inca quipu cords could encode numerical records through knot placement.\n\nThe machine does not need to understand the meaning the way a person does. The human interpreter assigns meaning to positions, beads or knots. This separation later becomes central in computers, where memory patterns are only electrical states until instructions define how they are transformed.\n\nA common historical mistake is to call every recording device a calculator. Contrast storage with transformation. A quipu-like record can preserve a total, but a calculation requires an additional rule such as combining counts or redistributing beads.",
+              "example": "A frame represents 126. Add 38.\n\n6 + 8 = 14 units.\nKeep 4 units and carry 1 ten.\n2 + 3 + 1 = 6 tens.\nThe 1 hundred stays in place.\n\nRecord 1 hundred, 6 tens and 4 units.\nA reader decodes the arrangement as 164.",
+              "assets": [
+                "cs01-asset-computing-themes"
+              ],
+              "sources": [
+                {
+                  "url": "https://mathshistory.st-andrews.ac.uk/HistTopics/Inca_mathematics/",
+                  "checked": "2026-12-15"
+                }
+              ],
+              "exercise": {
+                "id": "cs01-ex-representation-process-order",
+                "kind": "order",
+                "task": "One person sets up the inputs and calculates on a bead frame. They record the final bead positions so a second person can read the result later. Order the stages of this procedure.",
+                "options": [
+                  "Interpret the arrangement as output",
+                  "Apply the chosen arithmetic rule",
+                  "Represent the input quantities",
+                  "Record the changed arrangement"
+                ],
+                "solution": "Represent the input quantities~Apply the chosen arithmetic rule~Record the changed arrangement~Interpret the arrangement as output",
+                "hint": "Nothing can be transformed before the inputs have a physical representation.",
+                "feedback": "Calculation begins with encoded inputs, applies a definite transformation and only then reads the resulting arrangement as output. Recording the changed state preserves the bridge between transformation and interpretation.",
+                "xp": 10
+              },
+              "primer": "A representation is a physical stand-in for information. Put three beans in a cup to represent three. Adding two beans is a calculation because the arrangement changes under a rule. The cup then holds five beans. A later reader counts them and decodes the arrangement as five, without needing to watch the addition happen."
+            }
+          ]
+        },
+        {
+          "id": "cs01-mechanisms-and-repetition",
+          "title": "Mechanisms, Tables, and Repetition",
+          "lessons": [
+            {
+              "id": "cs01-finite-differences",
+              "title": "Finite differences and calculating engines",
+              "body": "Picture a row of readings taken one minute apart. The time between readings is always the same. If the first two readings are 6 and 10, the change is `10 − 6 = 4`. If the next is 17, the next change is 7. The change in the changes is `7 − 4 = 3`. That last number is a second difference.\n\nA polynomial combines terms such as a constant, x, or x multiplied by itself. Printed tables of these values helped navigators and engineers avoid repeated arithmetic. Charles Babbage's Difference Engine design exploited a repeatable pattern called finite differences. For polynomial values at equal spacing, taking successive differences eventually gives a constant row. Once the starting value and initial differences are known, later table entries can be generated by addition alone.\n\nConsider values at equal spacing. First differences subtract each value from the next. Second differences subtract neighboring first differences. If the second difference is constant, extend it, add it to the last first difference, then add that result to the last table value.\n\nA common error is to extend the original sequence by repeating the last first difference. That works only for straight-line growth. The contrast is important because polynomial growth usually has changing first differences. Mechanical wheels are good at repeated addition, which is why this mathematical compression mattered.",
+              "example": "For x = 0, 1, 2, 3, evaluate x * x + x.\nValues are 0, 2, 6, 12.\nFirst differences are 2, 4, 6.\nSecond differences are 2, 2.\n\nKeep the second difference at 2.\nThe next first difference is 6 + 2 = 8.\nThe next value is 12 + 8 = 20.\nCheck at x = 4 by computing 4 * 4 + 4.",
+              "assets": [
+                "cs01-asset-computing-themes"
+              ],
+              "sources": [
+                {
+                  "url": "https://www.computerhistory.org/babbage/engines/",
+                  "checked": "2026-12-15"
+                }
+              ],
+              "exercise": {
+                "id": "cs01-ex-finite-difference-next",
+                "kind": "answer",
+                "task": "For equally spaced integer inputs, `x * x + 3 * x` produces the values 0, 4, 10 and 18 at x = 0, 1, 2 and 3. Using constant second differences, what is the next value at x = 4? Enter a unitless integer.",
+                "solution": "28",
+                "hint": "The first differences are 4, 6 and 8. Extend the constant second difference before updating the table value.",
+                "feedback": "The second difference is 2, so the next first difference is 8 + 2 = 10. Adding 10 to the last value gives 18 + 10 = 28.",
+                "xp": 15
+              }
+            },
+            {
+              "id": "cs01-conditionals-branching",
+              "title": "Conditionals choose a path",
+              "body": "A program can choose which instruction to run. A comparison returns one of two Boolean values, `True` or `False`. Read `x < 2` as less than two and `x <= 2` as less than or equal to two. The symbols `>` and `>=` point the other way. Use `==` to compare two values for equality and `=` to assign a value.\n\nAn `if` tests a condition. An `elif`, short for else if, is tried only when earlier branches failed. A final `else` covers every remaining value. Put a colon after each branch header. Line up the headers and indent their instructions another four spaces. Inside a function this means four spaces for the header and eight for its return line.\n\nIn the draft, zero and negative widths also pass the test for widths below ten. Decide which inputs need their own earlier check before the general rule runs.\n\n~~~mermaid\nflowchart TD\n  A[Read width] --> B{Positive?}\n  B -->|No| C[Unused]\n  B -->|Yes| D[Classify by width]\n~~~",
+              "example": "def supply(count):\n    if count < 0:\n        return 'invalid'\n    elif count == 0:\n        return 'empty'\n    else:\n        return 'ready'\n\nprint(supply(-2))  # invalid\nprint(supply(0))   # empty\nprint(supply(3))   # ready",
+              "assets": [],
+              "sources": [
+                {
+                  "url": "https://docs.python.org/3.15/tutorial/controlflow.html",
+                  "checked": "2026-12-15",
+                  "revision": "Python 3.15.3"
+                }
+              ],
+              "exercise": {
+                "id": "cs01-ex-conditionals-column-kind",
+                "kind": "py",
+                "task": "Complete `column_kind(width)` for an integer column width in a parts catalog. Return `'unused'` when `width` is zero or negative, `'counter'` for widths 1 through 9, `'carry'` when width is exactly 10, and `'register'` for widths greater than 10. Return exactly these lowercase strings.",
+                "starter": "def column_kind(width):\n    if width < 10:\n        return 'counter'\n    elif width == 10:\n        return 'carry'\n    else:\n        return 'register'",
+                "tests": "print(column_kind(0))\nprint(column_kind(4))\nprint(column_kind(10))\nprint(column_kind(12))\nprint(column_kind(-3))\nprint(column_kind(1))\nprint(column_kind(9))\nprint(column_kind(11))",
+                "expected": "unused\ncounter\ncarry\nregister\nunused\ncounter\ncounter\nregister",
+                "solution": "def column_kind(width):\n    if width <= 0:\n        return 'unused'\n    elif width < 10:\n        return 'counter'\n    elif width == 10:\n        return 'carry'\n    else:\n        return 'register'",
+                "hint": "First reject nonpositive widths, then compare the positive widths with ten.",
+                "feedback": "The first branch captures zero and negative values. Once those are excluded, widths below ten are counters, exactly ten is a carry column, and larger widths are registers.",
+                "xp": 15
+              }
+            },
+            {
+              "id": "cs01-loops-repeat-work",
+              "title": "Loops repeat a process",
+              "body": "Repetition is the heart of calculation. Python's `for` loop visits items in a sequence, and `range(1, turns + 1)` produces integer turn numbers from 1 through `turns`. The end of a range is excluded, which is why the upper bound must be one larger than the final desired value.\n\nAn accumulator is a variable that carries a result across repetitions. Start it at zero before the loop, update it inside the loop and return it afterward. Each pass must use the current loop variable rather than repeating the same addition. Indentation decides whether a statement is inside the loop.\n\nThe classic error is an off-by-one boundary. `range(1, turns)` feels natural but omits the final turn. Contrast the loop with a closed formula. Both can be correct, yet the loop makes the repeated state transitions visible and generalizes to processes without simple formulas.\n\nThe three dots in a sum stand for the intermediate terms. For example, `1 + 2 + ... + 5` includes both 3 and 4. In `range(4)` the omitted starting value defaults to 0, so the loop visits 0, 1, 2, 3.",
+              "example": "def running(turns):\n    total = 0\n    for turn in range(1, turns + 1):\n        total = total + turn\n    return total\n\n# For three turns, the total goes 0, 1, 3, 6.\n# For zero turns, range(1, 1) is empty.\n# Moving return under the loop would stop\n# the calculation on the very first turn.",
+              "assets": [],
+              "sources": [
+                {
+                  "url": "https://docs.python.org/3.15/tutorial/controlflow.html",
+                  "checked": "2026-12-15",
+                  "revision": "Python 3.15.3"
+                }
+              ],
+              "exercise": {
+                "id": "cs01-ex-loops-crank-steps",
+                "kind": "py",
+                "task": "Complete `total_crank_steps(turns)` so it returns `1 + 2 + ... + turns` for a nonnegative integer `turns`. Return 0 when `turns` is 0. Practice a loop and an accumulator. The tests check the returned sum.",
+                "starter": "def total_crank_steps(turns):\n    total = 0\n    for turn in range(1, turns):\n        total = total + turn\n    return total",
+                "tests": "print(total_crank_steps(0))\nprint(total_crank_steps(1))\nprint(total_crank_steps(4))\nprint(total_crank_steps(10))\nprint(total_crank_steps(50))",
+                "expected": "0\n1\n10\n55\n1275",
+                "solution": "def total_crank_steps(turns):\n    total = 0\n    for turn in range(1, turns + 1):\n        total = total + turn\n    return total",
+                "hint": "The end of `range` is excluded. Adjust the upper bound so the final turn is included.",
+                "feedback": "Adding one to the upper bound makes the loop include `turns`. Empty ranges still produce zero, so the nonnegative edge case needs no special branch.",
+                "xp": 15
+              }
+            },
+            {
+              "id": "cs01-accumulating-with-conditions",
+              "title": "Accumulators and doubling multiplication",
+              "body": "Think in pairs. Five groups of 11 contain two pairs of groups and one spare group. Set the spare 11 aside. Each pair holds 22, so the same total is now `11 + 2 × 22`. Repeat with just those two groups. This is why halving one count and doubling the size of a group work together.\n\nSome historical multiplication methods decompose one factor into powers of two. The same method works in Python with a `while` loop. Keep three pieces of state. `factor` is the part still being decomposed, `part` is the other input doubled for the current binary position, and `total` accumulates selected parts.\n\nThe expression `factor % 2` is the remainder after division by two. A remainder of 1 means the current power of two belongs in the decomposition, so `part` must be added. Then double `part` and halve `factor` with integer division `//`. The loop ends when no factor remains.\n\nA common error is adding `part` on every pass. That treats every binary digit as one and overcounts. Another error is halving before deciding whether to add, which loses the current bit. The loop invariant is the useful contrast. The original product equals `total + part * factor` after every complete update.\n\nA `while` loop checks its condition before every pass. With factor equal to 5, `5 // 2` counts two complete pairs and `5 % 2` leaves one over. The update must happen on even passes, too. Put only the addition inside the nested `if`. A starting factor of zero skips the loop entirely.",
+              "example": "Compute 11 × 5 by doubling.\n\nStart with total 0, part 11 and factor 5.\n5 is odd. Add 11, giving total 11.\nDouble the part to 22 and halve 5 to 2.\n2 is even. Keep total 11.\nDouble the part to 44 and halve 2 to 1.\n1 is odd. Add 44, giving total 55.\nHalving 1 gives 0. Stop.\n\nCheck that 11 × (4 + 1) = 55.",
+              "assets": [],
+              "sources": [
+                {
+                  "url": "https://docs.python.org/3.15/tutorial/introduction.html",
+                  "checked": "2026-12-15",
+                  "revision": "Python 3.15.3"
+                },
+                {
+                  "url": "https://docs.python.org/3.15/tutorial/controlflow.html",
+                  "checked": "2026-12-15",
+                  "revision": "Python 3.15.3"
+                }
+              ],
+              "exercise": {
+                "id": "cs01-ex-accumulator-doubling",
+                "kind": "py",
+                "task": "Complete `multiply_by_doubling(a, b)` for nonnegative integers. Use repeated doubling and integer halving. Add the current `part` only when the current binary digit of `b` is 1. Use `part + part` to double. The checks compare products, so trace your loop to verify the method.",
+                "starter": "def multiply_by_doubling(a, b):\n    total = 0\n    part = a\n    factor = b\n    while factor > 0:\n        total = total + part\n        part = part + part\n        factor = factor // 2\n    return total",
+                "tests": "print(multiply_by_doubling(0, 7))\nprint(multiply_by_doubling(1, 9))\nprint(multiply_by_doubling(13, 11))\nprint(multiply_by_doubling(25, 16))\nprint(multiply_by_doubling(12, 0))\nprint(multiply_by_doubling(7, 1))\nprint(multiply_by_doubling(17, 6))",
+                "expected": "0\n9\n143\n400\n0\n7\n102",
+                "solution": "def multiply_by_doubling(a, b):\n    total = 0\n    part = a\n    factor = b\n    while factor > 0:\n        if factor % 2 == 1:\n            total = total + part\n        part = part + part\n        factor = factor // 2\n    return total",
+                "hint": "Test the remainder before doubling and halving. Only an odd factor contributes the current part.",
+                "feedback": "The remainder test selects exactly the powers of two present in `b`. Doubling `part` moves to the next power, while integer halving discards the bit just examined. Zero works because no contribution is ever added.",
+                "xp": 20
+              },
+              "primer": "`factor % 2` tests the lowest binary digit of `factor`. Then `factor // 2` moves the next digit into the ones place, while doubling `part` matches the next place value. For 7 × 6, remainder 0 means skip 7. Double to 14 and halve 6 to 3. Remainder 1 adds 14. Double to 28 and halve to 1. Remainder 1 adds 28, making 42."
+            }
+          ]
+        },
+        {
+          "id": "cs01-stored-program-era",
+          "title": "Stored Programs, Memory, and Functions",
+          "lessons": [
+            {
+              "id": "cs01-punched-cards-to-stored-programs",
+              "title": "From external control to stored programs",
+              "body": "Nineteenth-century punched cards showed that patterns could control machinery. Jacquard looms used chained cards to select threads, while Babbage's unfinished Analytical Engine design imagined cards directing arithmetic. These systems separated a work process from its control pattern, but instructions were not yet ordinary data inside a fast electronic memory.\n\nENIAC, completed in 1945, calculated electronically but was initially configured through cables and switches. The 1945 EDVAC report popularized a stored-program design in which instructions and data share memory. Small experimental machines in the late 1940s, including the Manchester Baby, demonstrated electronic execution from storage.\n\nThe key contrast is external arrangement versus internal state. Rewiring changes the machine physically. Loading memory changes information that the machine itself can fetch, interpret and sometimes modify. A common oversimplification is claiming one inventor suddenly created the modern computer. The transition combined mathematical logic, engineering, wartime calculation needs and many teams.\n\nImagine memory as numbered boxes called cells. A command such as `ADD 5` uses 5 as the address of a box. Look up its contents before adding. In the example the worker is a temporary place for the running value. An instruction pointer is a separate marker that tells the machine which command to read next.",
+              "example": "Cells 7 and 5 hold the numbers 10 and 3.\n\nCell 0 holds COPY 7. Read 10 into the worker.\nCell 1 holds ADD 5. The worker now holds 13.\nCell 2 holds STORE 8. Write 13 to cell 8.\n\nThe instruction pointer tracks the next cell\ncontaining a command. The cells numbered by\nthose commands hold the data.",
+              "assets": [
+                "cs01-asset-computing-themes",
+                "cs01-asset-fetch-decode-execute"
+              ],
+              "sources": [
+                {
+                  "url": "https://www.computerhistory.org/babbage/engines/",
+                  "checked": "2026-12-15"
+                },
+                {
+                  "url": "https://www.computerhistory.org/timeline/computers/",
+                  "checked": "2026-12-15"
+                }
+              ],
+              "exercise": {
+                "id": "cs01-ex-stored-program-order",
+                "kind": "order",
+                "task": "Start from a machine controlled by cards or wiring. Then switch to a stored program. Order the steps of that transition, ending when the new machine runs its first instruction.",
+                "options": [
+                  "Place instructions and data in machine memory",
+                  "Fetch and execute the next instruction electronically",
+                  "Control machinery with punched holes or wired panels",
+                  "Write instructions in a form the machine can store"
+                ],
+                "solution": "Control machinery with punched holes or wired panels~Write instructions in a form the machine can store~Place instructions and data in machine memory~Fetch and execute the next instruction electronically",
+                "hint": "External control comes first. Encoding instructions must precede loading and executing them.",
+                "feedback": "Punched or wired control preceded the stored-program idea. Once instructions had a storable representation, they could share memory with data and be fetched electronically in sequence.",
+                "xp": 15
+              }
+            },
+            {
+              "id": "cs01-lists-model-memory",
+              "title": "Lists model memory",
+              "body": "A Python list is an ordered collection whose positions start at zero. In `cells = [4, 8, 15]`, the expression `cells[0]` is 4 and `cells[2]` is 15. This zero-based indexing resembles a simplified memory in which each numbered cell holds a value. `len(cells)` gives the number of cells.\n\nValid nonnegative indexes run from 0 through `len(cells) - 1`. Asking for `cells[len(cells)]` goes one position too far. A robust lookup checks both boundaries before indexing. The combined condition `0 <= address < len(cells)` reads naturally in Python and is true only inside the valid range.\n\nA common error is assuming memory always starts at position one. Another is returning the first cell whenever the request is difficult, which hides errors instead of reporting them. In this lesson, `-1` is an explicit sentinel meaning invalid address. Real machines have other conventions, but the boundary reasoning is the same.\n\nPython normally lets `cells[-1]` read the last item of a nonempty list. This memory model uses only nonnegative addresses, so reject negative numbers before using the brackets. A list of length three has addresses 0, 1 and 2.",
+              "example": "Worked example — cell lookup\n\ncells = [30, 31, 32]\n\naddress 2 is valid because 0 <= 2 < 3, so fetch returns 32.\naddress 5 is invalid because 5 is not below 3, so fetch returns -1.\n\nReasoning — the valid upper index is one less than the length.\nThese cells and addresses differ from the tests but exercise the\nsame boundary comparisons.",
+              "assets": [
+                "cs01-asset-fetch-decode-execute"
+              ],
+              "sources": [
+                {
+                  "url": "https://docs.python.org/3.15/tutorial/introduction.html",
+                  "checked": "2026-12-15",
+                  "revision": "Python 3.15.3"
+                }
+              ],
+              "exercise": {
+                "id": "cs01-ex-lists-fetch-cell",
+                "kind": "py",
+                "task": "Complete `fetch(cells, address)`. Assume an integer address and a list of nonnegative integers. Return the value at `address` when it is a valid zero-based index into `cells`. Return `-1` for any negative address or any address outside the list. Do not catch exceptions; use boundary checks.",
+                "starter": "def fetch(cells, address):\n    if len(cells) == 0:\n        return -1\n    return cells[0]",
+                "tests": "print(fetch([4, 8, 15], 0))\nprint(fetch([4, 8, 15], 2))\nprint(fetch([4, 8, 15], 3))\nprint(fetch([], 0))\nprint(fetch([7], -1))\nprint(fetch([9, 0, 7], 1))\nprint(fetch([11, 12, 13], -2))",
+                "expected": "4\n15\n-1\n-1\n-1\n0\n-1",
+                "solution": "def fetch(cells, address):\n    if 0 <= address < len(cells):\n        return cells[address]\n    return -1",
+                "hint": "Check lower and upper boundaries before indexing. Valid indexes stop at `len(cells) - 1`.",
+                "feedback": "The combined comparison accepts exactly the valid index range. Empty lists fail the test naturally, negative addresses are rejected, and the last occupied cell remains reachable.",
+                "xp": 15
+              }
+            },
+            {
+              "id": "cs01-functions-reusable-instructions",
+              "title": "Functions name reusable instructions",
+              "body": "A function packages a calculation behind a name. The line `def punched_columns(card_count, columns_per_card):` defines inputs called parameters. Calling the function supplies arguments, and `return` sends exactly one result back to the caller. Execution then continues where the call occurred.\n\nFunctions echo a central benefit of stored programs. A useful instruction sequence can be written once and reused with different data. They also make reasoning local. You can test `punched_columns` without worrying about how the caller will use the result.\n\nBeginners often print inside a function when the task requires a returned value. Printing displays text but does not hand a value to another calculation. Contrast `return total` with `print(total)`. A second common mistake is repeating multiplication logic in every caller rather than delegating to the helper. In the exercise, composition matters more than arithmetic difficulty.\n\nThe tests replace the helper for one final call. If it reports 19 columns and the reservation is 4, the caller should use that total and return 15. The check makes it possible to tell whether the two functions cooperate.",
+              "example": "Worked example — compose two calculations\n\ndef punched_columns(card_count, columns_per_card):\n    return card_count * columns_per_card\n\npunched_columns(4, 20) returns 80.\nIf 15 columns are reserved, the available count is 80 - 15 = 65.\n\nReasoning — the helper owns one narrow fact, namely cards times\ncolumns per card. The caller combines that result with reservation\npolicy. The inputs differ from the checked cases.",
+              "assets": [],
+              "sources": [
+                {
+                  "url": "https://docs.python.org/3.15/tutorial/controlflow.html",
+                  "checked": "2026-12-15",
+                  "revision": "Python 3.15.3"
+                }
+              ],
+              "exercise": {
+                "id": "cs01-ex-functions-available-columns",
+                "kind": "py",
+                "task": "Complete `available_columns(cards, columns_per_card, reserved)` so it calls `punched_columns` and subtracts `reserved` from the total. If the reservation exceeds the total, return 0 because available columns cannot be negative. All three inputs are nonnegative integers. Keep the calculation inside the functions and let the tests display the results.",
+                "starter": "def punched_columns(card_count, columns_per_card):\n    return card_count * columns_per_card\n\ndef available_columns(cards, columns_per_card, reserved):\n    total = punched_columns(cards, columns_per_card)\n    return total + reserved",
+                "tests": "print(available_columns(3, 80, 20))\nprint(available_columns(0, 80, 0))\nprint(available_columns(5, 12, 60))\nprint(available_columns(2, 10, 5))\nprint(available_columns(2, 10, 25))\ndef punched_columns(card_count, columns_per_card):\n    return 19\nprint(available_columns(2, 9, 4))",
+                "expected": "220\n0\n0\n15\n0\n15",
+                "solution": "def punched_columns(card_count, columns_per_card):\n    return card_count * columns_per_card\n\ndef available_columns(cards, columns_per_card, reserved):\n    total = punched_columns(cards, columns_per_card)\n    if reserved > total:\n        return 0\n    return total - reserved",
+                "hint": "The helper already computes the total. Compare the reservation with that total before subtracting.",
+                "feedback": "Composition keeps multiplication in one function and reservation policy in the caller. Subtraction is correct only when enough columns exist. Otherwise the availability floor is zero, and exact use of all columns also correctly returns zero.",
+                "xp": 15
+              },
+              "primer": "A helper can report the total stock while its caller handles a shortage. Suppose `stock()` returns 6 and a group already holds 8 reservations. Subtracting gives −2. That describes the shortage. The answer to “how many more places can I offer?” is zero."
+            },
+            {
+              "id": "cs01-errors-and-debugging",
+              "title": "Errors are evidence",
+              "body": "Programs fail in different ways. A syntax error means Python cannot parse the source. A name error means a variable or function name was used before being defined. A type error means an operation received an incompatible kind of value. An index error means a list position was outside the valid range. Each message is evidence about a different assumption.\n\nLogic errors are quieter because the program runs but produces the wrong result. Debugging begins by stating what should happen for a tiny input. Then compare that expectation with the actual output. Temporary `print` calls can expose the value of an index or accumulator, but they should support a question rather than create noise.\n\nA common loop bug is overwriting a result and continuing after the answer is already known. Contrast scanning for the first match with scanning for the last match. They differ mainly in whether the loop returns immediately. Read the code as a state machine and ask when each variable is allowed to change.\n\nThe last line of a Python traceback names the error. Check the line number above it. For example, `[4, 7][2]` raises IndexError because only positions 0 and 1 exist. A logic error instead leaves ordinary output for comparison. In this exercise `range(len(readings))` visits each legal nonnegative index in order.",
+              "example": "Worked example — first below zero\n\nreadings = [5, -4, -9]\n\nindex 0 holds 5, so continue.\nindex 1 holds -4, so the first negative index is 1.\nThe search should stop before reaching -9 at index 2.\n\nReasoning — returning immediately preserves the first match. If the\nloop merely records the match and continues, index 2 replaces the\nanswer. The list differs from the exercise tests.",
+              "assets": [
+                "cs01-asset-debug-loop"
+              ],
+              "sources": [
+                {
+                  "url": "https://docs.python.org/3.15/tutorial/controlflow.html",
+                  "checked": "2026-12-15",
+                  "revision": "Python 3.15.3"
+                },
+                {
+                  "url": "https://docs.python.org/3.15/tutorial/errors.html",
+                  "checked": "2026-12-15",
+                  "revision": "Python 3.15.3"
+                }
+              ],
+              "exercise": {
+                "id": "cs01-ex-debug-first-negative",
+                "kind": "py",
+                "task": "Complete `first_negative(readings)` so it returns the zero-based index of the first negative number in the list. Return `-1` when the list is empty or contains no negative number. Do not print inside the function.",
+                "starter": "def first_negative(readings):\n    position = -1\n    for index in range(len(readings)):\n        if readings[index] < 0:\n            position = index\n    return position",
+                "tests": "print(first_negative([]))\nprint(first_negative([4, 2, 0]))\nprint(first_negative([-3, 5]))\nprint(first_negative([7, -2, -8]))\nprint(first_negative([0, -1]))\nprint(first_negative([3, 2, 1, -5]))",
+                "expected": "-1\n-1\n0\n1\n1\n3",
+                "solution": "def first_negative(readings):\n    for index in range(len(readings)):\n        if readings[index] < 0:\n            return index\n    return -1",
+                "hint": "Once the first negative value is found, leave the function immediately instead of continuing the scan.",
+                "feedback": "Returning inside the loop preserves the earliest matching index. Falling through the loop means no negative value was seen, so `-1` is the correct sentinel.",
+                "xp": 20
+              }
+            }
+          ]
+        },
+        {
+          "id": "cs01-integrated-circuits-tradeoffs",
+          "title": "Integrated Circuits and Modern Tradeoffs",
+          "lessons": [
+            {
+              "id": "cs01-transistors-integrated-circuits",
+              "title": "Transistors and integrated circuits",
+              "body": "Vacuum tubes made electronic calculation possible but were large, hot and power-hungry. The transistor, demonstrated in 1947, offered a smaller solid-state switching device. Integrated circuits developed in the late 1950s placed multiple circuit elements on one piece of semiconductor material instead of connecting many separate packages. Microprocessors then put much of a processor on one chip in the early 1970s.\n\nIntegration did more than shrink equipment. Shorter connections reduced some delays, mass production repeated a design many times and lower power per function changed what machines could do. Yet integration also concentrated complexity and made measuring individual internal signals more difficult.\n\nA common simplification is to equate smaller automatically with better. The accurate contrast is a tradeoff among energy, speed, cost, heat, reliability and manufacturability. Engineers quantify those properties rather than relying on size alone. Even a simplified power calculation can expose why consolidation mattered.\n\nW stands for watt, a unit of power. One watt means one joule of energy per second. To compare two devices over the same time, first find the difference in their power use.",
+              "example": "Worked example — a fictional laboratory comparison\n\nSuppose a model has 80 switch packages\nat 0.015 W each. Their total is 80 x 0.015 = 1.2 W. An integrated\nimplementation uses 0.5 W. The saving is 1.2 - 0.5 = 0.7 W.\n\nReasoning — package count and per-package power are multiplied\nbefore comparison. These fictional training values differ from the\nexercise and are not presented as measurements of a real artifact.",
+              "assets": [
+                "cs01-asset-computing-themes"
+              ],
+              "sources": [
+                {
+                  "url": "https://www.computerhistory.org/siliconengine/timeline/",
+                  "checked": "2026-12-15"
+                },
+                {
+                  "url": "https://www.computerhistory.org/siliconengine/microprocessor-integrates-cpu-function-onto-a-single-chip/",
+                  "checked": "2026-12-15"
+                }
+              ],
+              "exercise": {
+                "id": "cs01-ex-integration-power-saving",
+                "kind": "answer",
+                "task": "In a fictional teaching comparison, a discrete control circuit uses 120 transistor packages drawing 0.02 W each, while an integrated implementation uses 0.8 W total. How many watts are saved by the integrated implementation? Enter a decimal number in watts, rounded to one decimal place.",
+                "solution": "1.6",
+                "hint": "Multiply package count by watts per package before subtracting the integrated total.",
+                "feedback": "The discrete implementation uses 120 x 0.02 = 2.4 W. Subtracting the integrated implementation's 0.8 W gives a saving of 1.6 W.",
+                "xp": 10
+              },
+              "primer": "In the power example, the lowercase x between two numbers stands for multiplication. Python uses `*`. In `6 x 0.5`, six lots of half a watt use three watts altogether. A letter in a formula like `3 * x` plays a different role. There it names an unknown quantity."
+            },
+            {
+              "id": "cs01-tests-protect-behavior",
+              "title": "Tests protect behavior",
+              "body": "A test is an executable comparison between expected and actual behavior. The smallest useful test names an input, predicts the output and checks the result after running the code. Edge cases are inputs at boundaries, such as empty lists, equal endpoints or zero. They matter because many incorrect programs handle ordinary inputs while failing at extremes.\n\nTests do not prove that every input works. They preserve examples of intended behavior and make regressions visible when code changes. This is especially important in a cumulative program, where one repair can accidentally disturb an older feature.\n\nA common mistake is changing code and expectations at the same time. Then a mismatch no longer identifies which side was wrong. Another mistake is testing only the final output while ignoring intermediate functions. Contrast random exploration with disciplined testing. Exploration may discover a bug, but a recorded check lets you verify that the same bug stays fixed.",
+              "example": "How many integers from 2 through 4?\n\nThe integers are 2, 3, 4. Expect 3.\nThe expression 4 - 2 returns 2.\nThat counts the gaps, leaving out one endpoint.\nTry 4 - 2 + 1. It returns 3.\n\nCheck the boundary too. From 4 through 4\nthere is one integer, and 4 - 4 + 1 gives 1.",
+              "assets": [
+                "cs01-asset-debug-loop"
+              ],
+              "sources": [
+                {
+                  "url": "https://docs.python.org/3.15/tutorial/errors.html",
+                  "checked": "2026-12-15",
+                  "revision": "Python 3.15.3"
+                }
+              ],
+              "exercise": {
+                "id": "cs01-ex-test-discipline-order",
+                "kind": "order",
+                "task": "Use a small reproducible input first. Predict its expected result before running it. Order the debugging steps through the final check for regressions.",
+                "options": [
+                  "Compare the first mismatch and isolate its cause",
+                  "Run the whole check set again",
+                  "Write the expected result for a small input",
+                  "Change one assumption or line at a time",
+                  "Run the program and record the actual result"
+                ],
+                "solution": "Write the expected result for a small input~Run the program and record the actual result~Compare the first mismatch and isolate its cause~Change one assumption or line at a time~Run the whole check set again",
+                "hint": "Expectation comes before observation, and broad reruns come after a narrow repair.",
+                "feedback": "A fixed expectation gives the run meaning. Comparing actual with expected identifies a cause, while small controlled edits and a full rerun reduce the chance of hiding or reintroducing errors.",
+                "xp": 10
+              }
+            },
+            {
+              "id": "cs01-modern-tradeoffs",
+              "title": "Modern tradeoffs are design choices",
+              "body": "Modern computers are fast because many layers cooperate. Memory caches reuse nearby data, processors schedule many instructions and storage technologies balance capacity against access time. None of these choices is free. Keeping a table in memory can avoid repeated work, but it consumes space that could hold something else. Recomputing saves space but spends time and energy.\n\nEnergy is a useful lens because it connects physical cost with logical operations. If each operation has an approximate energy cost, total cost is operations multiplied by energy per operation. Comparing two implementations requires counting both paths under the same workload.\n\nA common error is treating one metric as the whole design. A smaller table may be slower, while a faster path may use more memory or power. Another error is ignoring the workload. Caching one rare calculation differs from caching half a million repeated calculations. Good engineering states the tradeoff and the assumptions together.\n\nA joule (J) measures energy. Multiplying operations by joules per operation leaves joules. To check the decimals, read 0.000000005 J as five billionths of a joule. This model leaves out the energy needed to build and hold the table.",
+              "example": "Worked example — compare operation counts\n\nSuppose 200,000 recomputation operations are replaced by 20,000\nlookup operations. Each operation costs 0.000000005 J.\n\nRecompute cost is 200000 x 0.000000005 = 0.001 J.\nLookup cost is 20000 x 0.000000005 = 0.0001 J.\nSaving is 0.001 - 0.0001 = 0.0009 J.\n\nReasoning — the same per-operation cost applies to both paths.\nThese values differ from the exercise.",
+              "assets": [],
+              "sources": [
+                {
+                  "url": "https://ocw.mit.edu/courses/6-004-computation-structures-spring-2017/",
+                  "checked": "2026-12-15",
+                  "revision": "MIT OpenCourseWare · Spring 2017"
+                }
+              ],
+              "exercise": {
+                "id": "cs01-ex-tradeoff-energy-saving",
+                "kind": "answer",
+                "task": "During one demonstration, a recomputation path performs 500,000 operations. A table lookup path performs 50,000 operations for the same workload. Each operation uses 0.000000006 joules. How many joules are saved by using the table in one demonstration? Enter a decimal number of joules, rounded to four decimal places.",
+                "solution": "0.0027",
+                "hint": "Compute each path's energy separately, then subtract the lookup energy from the recomputation energy.",
+                "feedback": "Recomputation uses 500000 x 0.000000006 = 0.003 joules. Lookup uses 50000 x 0.000000006 = 0.0003 joules. The difference is 0.0027 joules.",
+                "xp": 15
+              },
+              "primer": "One millionth is 0.000001. If a lookup costs three millionths of a joule, 200 lookups cost 600 millionths. Divide 600 by a million to get 0.000600 J. That is 0.0006 to four decimal places. Counting in millionths first can make the zeros easier to track."
+            },
+            {
+              "id": "cs01-exhibit-prototype",
+              "title": "Build a small timeline exhibit",
+              "body": "A useful exhibit is structured data plus behavior. Here each entry is a list containing a year, a title and a category. Formatting reads fields by position. Counting scans the collection, compares one field and updates an accumulator. Those two small functions combine variables, types, indexing, conditionals, loops and functions.\n\nThe separator chosen for display is part of the output contract. If the contract uses spaces around a vertical bar, changing that spacing changes the result. Likewise, counting must begin at zero. Starting at one embeds the answer before any evidence is examined.\n\nA common error is comparing the year with the category because both are available through indexing. Position zero and position two have different meanings even though they live in the same list. Another error is treating an empty collection as a special failure. A count over no entries is simply zero. The tests include ordinary categories, an absent category and an empty exhibit so those assumptions stay visible.\n\nA list can contain smaller lists. Read `entries[1][0]` in two steps. Select the second record, then select its first field. Calling `str(1950)` produces the text `\"1950\"`, which you can join to another string with `+`. The loop `for entry in entries:` gives you one complete record per pass.",
+              "example": "Worked example — inspect two entries\n\nentries = [\n  [1880, 'ribbon counter', 'mechanical'],\n  [1950, 'memory drum', 'stored-program']\n]\n\nformat_entry(entries[1]) gives '1950 | memory drum'.\ncount_category(entries, 'mechanical') gives 1.\n\nReasoning — the formatting function uses positions 0 and 1. The\ncounter compares position 2 with the requested category. These\nfictional entries differ from the exhibit used in the tests.",
+              "assets": [
+                "cs01-asset-computing-themes",
+                "cs01-asset-debug-loop"
+              ],
+              "sources": [
+                {
+                  "url": "https://www.computerhistory.org/timeline/computers/",
+                  "checked": "2026-12-15"
+                },
+                {
+                  "url": "https://www.computerhistory.org/siliconengine/microprocessor-integrates-cpu-function-onto-a-single-chip/",
+                  "checked": "2026-12-15"
+                },
+                {
+                  "url": "https://docs.python.org/3.15/tutorial/controlflow.html",
+                  "checked": "2026-12-15",
+                  "revision": "Python 3.15.3"
+                },
+                {
+                  "url": "https://docs.python.org/3.15/tutorial/datastructures.html",
+                  "checked": "2026-12-15",
+                  "revision": "Python 3.15.3"
+                }
+              ],
+              "exercise": {
+                "id": "cs01-ex-exhibit-prototype",
+                "kind": "py",
+                "task": "Complete the two exhibit functions. `format_entry(entry)` must return the year, three-character separator `' | '`, and title as one string. `count_category(entries, category)` must count entries whose third field exactly equals `category`. Entries are lists of the form `[year, title, category]`.",
+                "starter": "def format_entry(entry):\n    return str(entry[0]) + ' | ' + entry[2]\n\ndef count_category(entries, category):\n    total = 1\n    for entry in entries:\n        if entry[0] == category:\n            total = total + 1\n    return total",
+                "tests": "exhibit = [\n    [1642, 'Pascal arithmetic machine', 'mechanical'],\n    [1804, 'Jacquard punched-card loom', 'control'],\n    [1948, 'Manchester Baby test run', 'stored-program'],\n    [1971, 'Intel 4004 microprocessor', 'integrated-circuit']\n]\nprint(format_entry(exhibit[0]))\nprint(format_entry(exhibit[3]))\nprint(count_category(exhibit, 'mechanical'))\nprint(count_category(exhibit, 'stored-program'))\nprint(count_category(exhibit, 'missing'))\nprint(count_category([], 'mechanical'))\nprint(count_category([[1,'One','x'], [2,'Two','X'], [3,'Two','x']], 'x'))",
+                "expected": "1642 | Pascal arithmetic machine\n1971 | Intel 4004 microprocessor\n1\n1\n0\n0\n2",
+                "solution": "def format_entry(entry):\n    return str(entry[0]) + ' | ' + entry[1]\n\ndef count_category(entries, category):\n    total = 0\n    for entry in entries:\n        if entry[2] == category:\n            total = total + 1\n    return total",
+                "hint": "Format positions zero and one, but count by comparing position two. Start the count at zero.",
+                "feedback": "The title is stored at index 1 and the category at index 2. A zero-initialized accumulator counts only observed matches, so missing categories and empty exhibits correctly produce zero.",
+                "xp": 30
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "cs01-guided-computing-history-exhibit",
+      "title": "Guided Project: Computing-History Exhibit",
+      "section": "Cumulative Project",
+      "description": "Build, validate, query, order-check and summarize a runnable offline computing-history exhibit using the Python foundations from the main course.",
+      "project": true,
+      "chapters": [
+        {
+          "id": "cs01-exhibit-data-and-queries",
+          "title": "Exhibit Data and Queries",
+          "lessons": [
+            {
+              "id": "cs01-exhibit-data-model",
+              "title": "Model trustworthy exhibit entries",
+              "body": "A project needs a data contract before it needs more features. In this exhibit an entry is a list of exactly three items. Position zero is an integer year, position one is a nonempty title string and position two is a nonempty category string. The contract lets every later function make one consistent interpretation of positions.\n\nPython's `isinstance(value, list)`, `isinstance(value, int)` and `isinstance(value, str)` test types. The string method `strip()` removes whitespace at the ends, which helps reject a title containing only spaces. Validation returns a boolean, either `True` or `False`, rather than stopping the program. The caller can then count or reject bad entries.\n\nA common error is checking only the length. Three values can still be the wrong types. Another is writing several nested branches when direct boolean expressions communicate the rule more clearly. Contrast validation with formatting. Validation answers whether data may enter the exhibit, while formatting assumes that the contract has already been satisfied.\n\nTest the outer type before calling `len`. The word `not` reverses a Boolean and `!=` means unequal. Combine two requirements with `and`. A method such as `title.strip()` runs on a particular string and returns its trimmed text. Compare that text with `\"\"` to detect a blank label.\n\nPython treats Boolean values as a special kind of integer for some operations. The stricter check `type(year) is int` requires a plain integer, so the Boolean `True` cannot stand in for year 1.",
+              "example": "Worked example — validate two records\n\n[1804, 'Jacquard loom', 'control'] passes because it has three\nitems, an integer year and two nonempty strings.\n\n['1804', 'Jacquard loom', 'control'] fails because the year is text,\nnot an integer, even though the digits look correct.\n\nReasoning — representation affects behavior. Later numeric ordering\ncannot rely on a string year. These inputs differ from the tests.",
+              "assets": [],
+              "sources": [
+                {
+                  "url": "https://docs.python.org/3.15/builtins/functions.html",
+                  "checked": "2026-12-15",
+                  "revision": "Python 3.15.3"
+                }
+              ],
+              "exercise": {
+                "id": "cs01-ex-project-valid-entry",
+                "kind": "py",
+                "task": "Complete `valid_entry(entry)`. Return `True` only when `entry` is a list of exactly three items, position zero is a plain integer (exclude Booleans), and positions one and two are strings that contain at least one non-whitespace character. Otherwise return `False`.",
+                "starter": "def valid_entry(entry):\n    if not isinstance(entry, list):\n        return False\n    return len(entry) == 3",
+                "tests": "print(valid_entry([1642, 'Pascal machine', 'mechanical']))\nprint(valid_entry([1642, '', 'mechanical']))\nprint(valid_entry(['1642', 'Pascal machine', 'mechanical']))\nprint(valid_entry([1642, 'Pascal machine']))\nprint(valid_entry([1642, '   ', 'mechanical']))\nprint(valid_entry('abc'))\nprint(valid_entry(None))\nprint(valid_entry([True,'A','x']))\nprint(valid_entry([1,'A','\\t']))\nprint(valid_entry([1,2,'x']))\nprint(valid_entry([1,'A',3]))\nprint(valid_entry([0,' Zero ',' x ']))\nprint(valid_entry([1,'A','x','extra']))",
+                "expected": "True\nFalse\nFalse\nFalse\nFalse\nFalse\nFalse\nFalse\nFalse\nFalse\nFalse\nTrue\nFalse",
+                "solution": "def valid_entry(entry):\n    if not isinstance(entry, list):\n        return False\n    if len(entry) != 3:\n        return False\n    if type(entry[0]) is not int:\n        return False\n    if not isinstance(entry[1], str):\n        return False\n    if not isinstance(entry[2], str):\n        return False\n    return entry[1].strip() != '' and entry[2].strip() != ''",
+                "hint": "Check for a list first, then check length and field types. Finally use `strip()` to reject whitespace-only strings.",
+                "feedback": "The function enforces both structure and meaning. The list and length checks prevent missing fields, type checks protect numeric and text operations, and stripping catches strings that are technically nonempty but carry no visible label.",
+                "xp": 20
+              },
+              "primer": "Python evaluates `and` from left to right. A false test stops the chain. Consider `isinstance(pair, list) and len(pair) == 2 and type(pair[0]) is int`. For `None` the first test stops evaluation before `len`. For `[]` the second stops it before indexing. With `[\"5\", 3]` the last test detects text."
+            },
+            {
+              "id": "cs01-exhibit-search-filter",
+              "title": "Filter the timeline",
+              "body": "Filtering builds a new list containing only items that pass a rule. Start with an empty result list, scan the original entries and append each matching title. This is different from changing the original exhibit. Preserving source data is useful when several questions will be asked of the same timeline.\n\nThe method `titles.append(entry[1])` adds one title to the end of the result. Because the scan follows input order, the result preserves chronological order when the input is already sorted. The comparison `entry[0] < cutoff` is strict, so an entry from the cutoff year itself is excluded.\n\nA common error is using `<=` without noticing that the boundary changed. Another is appending the whole entry when the contract asks only for titles. Contrast filtering with counting. Counting produces one integer, while filtering produces a new collection that can be displayed or processed further.",
+              "example": "Worked example — titles before 1700\n\nentries = [\n  [1500, 'sector compass', 'instrument'],\n  [1700, 'cipher clock', 'mechanical'],\n  [1690, 'star table', 'table']\n]\n\nThe result is ['sector compass', 'star table'].\n\nReasoning — strict comparison excludes the 1700 item. Input order\nis preserved rather than sorting the titles alphabetically. These\nfictional entries differ from the tests.",
+              "assets": [],
+              "sources": [
+                {
+                  "url": "https://docs.python.org/3.15/tutorial/datastructures.html",
+                  "checked": "2026-12-15",
+                  "revision": "Python 3.15.3"
+                }
+              ],
+              "exercise": {
+                "id": "cs01-ex-project-titles-before",
+                "kind": "py",
+                "task": "Complete `titles_before(entries, cutoff)` so it returns a new list of titles whose integer years are strictly earlier than `cutoff`, keeping duplicates and preserving the input list and its order. Entries use the project form `[year, title, category]`.",
+                "starter": "def titles_before(entries, cutoff):\n    titles = []\n    for entry in entries:\n        if entry[0] <= cutoff:\n            titles.append(entry[2])\n    return titles",
+                "tests": "entries = [\n    [1642, 'Pascal arithmetic machine', 'mechanical'],\n    [1804, 'Jacquard punched-card loom', 'control'],\n    [1948, 'Manchester Baby test run', 'stored-program'],\n    [1971, 'Intel 4004 microprocessor', 'integrated-circuit']\n]\nprint(titles_before(entries, 1900))\nprint(titles_before(entries, 1642))\nprint(titles_before([], 2000))\nprint(titles_before(entries, 1971))\nunsorted = [[9,'Z','x'], [3,'A','y'], [3,'A','y']]\nprint(titles_before(unsorted, 10))\nprint(unsorted)",
+                "expected": "['Pascal arithmetic machine', 'Jacquard punched-card loom']\n[]\n[]\n['Pascal arithmetic machine', 'Jacquard punched-card loom', 'Manchester Baby test run']\n['Z', 'A', 'A']\n[[9, 'Z', 'x'], [3, 'A', 'y'], [3, 'A', 'y']]",
+                "solution": "def titles_before(entries, cutoff):\n    titles = []\n    for entry in entries:\n        if entry[0] < cutoff:\n            titles.append(entry[1])\n    return titles",
+                "hint": "Use a strict `<` comparison and append the title field, not the category field.",
+                "feedback": "Strict inequality excludes entries from the cutoff year, while appending index 1 collects titles. An empty input simply leaves the new list empty.",
+                "xp": 20
+              }
+            }
+          ]
+        },
+        {
+          "id": "cs01-exhibit-verification-and-release",
+          "title": "Verification and Release",
+          "lessons": [
+            {
+              "id": "cs01-exhibit-order-testing",
+              "title": "Test chronological order",
+              "body": "A timeline exhibit must detect ordering mistakes before visitors see them. Since several events can share a year, equal neighboring years are acceptable. An error occurs only when an entry's year is strictly earlier than the year before it. The function returns the index of the first offending entry, which points to the place where evidence first breaks the contract.\n\nThis search uses neighboring pairs. Index zero has no predecessor, so scanning starts at one. For an empty or single-entry list, the loop has nothing to compare and the result is `-1`. These are not failures. They are cases where no ordering violation can exist.\n\nA common error is using `<=` and rejecting equal years. Another is returning the previous index rather than the current one. The current entry is the first place where the sequence is known to be wrong. Contrast this validation with sorting. Sorting rearranges data, while validation reports whether the supplied order already satisfies the rule.\n\nFor years 4, 4, 2, 1, the first two records tie. Index 2 is the first decrease. Stop there even though index 3 also decreases.",
+              "example": "Worked example — inspect a small sequence\n\nyears in entries — 1700, 1750, 1750, 1725\n\n1750 after 1700 is fine.\n1750 after 1750 is fine because ties are allowed.\n1725 after 1750 violates chronological order at index 3.\n\nReasoning — the first violation is reported where the decrease is\ndiscovered. No later entries need examination. These years differ\nfrom the tests.",
+              "assets": [
+                "cs01-asset-debug-loop"
+              ],
+              "sources": [
+                {
+                  "url": "https://docs.python.org/3.15/tutorial/datastructures.html",
+                  "checked": "2026-12-15",
+                  "revision": "Python 3.15.3"
+                }
+              ],
+              "exercise": {
+                "id": "cs01-ex-project-order-error",
+                "kind": "py",
+                "task": "Complete `first_order_error(entries)`. Return the zero-based index of the first entry whose year is strictly earlier than the preceding entry's year. Return `-1` if the list is empty, has one entry, or is already in nondecreasing year order. Equal neighboring years are allowed.",
+                "starter": "def first_order_error(entries):\n    for index in range(1, len(entries)):\n        if entries[index][0] <= entries[index - 1][0]:\n            return index - 1\n    return -1",
+                "tests": "print(first_order_error([]))\nprint(first_order_error([[1642, 'a', 'x']]))\nprint(first_order_error([[1642, 'a', 'x'], [1642, 'b', 'y']]))\nprint(first_order_error([[1804, 'a', 'x'], [1700, 'b', 'y']]))\nprint(first_order_error([[1600, 'a', 'x'], [1700, 'b', 'y'], [1650, 'c', 'z'], [1800, 'd', 'w']]))\nprint(first_order_error([[9,'A','x'], [8,'B','y'], [7,'C','z']]))",
+                "expected": "-1\n-1\n-1\n1\n2\n1",
+                "solution": "def first_order_error(entries):\n    for index in range(1, len(entries)):\n        if entries[index][0] < entries[index - 1][0]:\n            return index\n    return -1",
+                "hint": "Start at index one, compare strictly with `<`, and return the current index rather than its predecessor.",
+                "feedback": "Strict comparison permits equal years. Returning the current index identifies the first entry that is out of place, while empty and single-entry lists naturally fall through to `-1`.",
+                "xp": 20
+              }
+            },
+            {
+              "id": "cs01-final-computing-history-exhibit",
+              "title": "Run the computing-history exhibit",
+              "body": "The final exhibit combines the project's small contracts rather than introducing a new programming trick. Validation decides whether a record is trustworthy. Formatting turns a valid record into a readable line. Category counting and cutoff filtering answer visitor questions. Order checking protects chronology. A report ties these pieces together by counting entries, invalid records and distinct valid categories.\n\nIntegration changes the debugging question. Instead of asking whether one loop works, ask which contract a wrong output violates. If the report counts too many categories, inspect validation. If a title is missing, inspect the filter. If order is accepted incorrectly, inspect neighboring comparisons.\n\nA common error is duplicating slightly different validation logic in several functions. That lets the definitions drift apart. Reusing `valid_entry` keeps one source of truth. Another error is mutating the exhibit while producing a report. The report should observe the collection, not rewrite it. The checked edge cases include empty input, a whitespace-only title and normal historical entries.\n\nOnly `valid_entry` and `exhibit_report` need to accept malformed records. The four other helpers receive valid entries. Before indexing a field in the report, check the record. To count unique categories, keep a list. `if label not in categories:` asks whether the current label is new. Append it only in that case.\n\nBuild the report independently after repairing the smaller helpers. For an empty exhibit, the three counts are all zero. A title or category containing only whitespace fails validation. Compare valid category strings exactly as stored.\n\nUse **Tests · read only** to find the first mismatching line. A line that begins with `print(format_entry` points to the formatter. For the report, sketch three columns in **My notes** for rows seen, invalid rows and categories seen. Trace a small example before turning it into a loop. The number of rows is `len(entries)`. Convert each count to text with `str` before joining it to its label.",
+              "example": "Worked example — reason about a miniature report\n\nentries = [\n  [1900, 'tabulating clerk', 'work'],\n  ['1901', 'bad year', 'control'],\n  [1910, 'relay panel', 'control']\n]\n\nThere are 3 entries. One is invalid because its year is text.\nOnly 'work' and 'control' count as distinct valid categories.\nThe report is 'entries: 3 | invalid: 1 | categories: 2'.\n\nReasoning — invalid records count toward invalid but contribute no\ncategory. These fictional records differ from the checked data.",
+              "assets": [
+                "cs01-asset-computing-themes",
+                "cs01-asset-fetch-decode-execute",
+                "cs01-asset-debug-loop"
+              ],
+              "sources": [
+                {
+                  "url": "https://www.computerhistory.org/timeline/computers/",
+                  "checked": "2026-12-15"
+                },
+                {
+                  "url": "https://www.computerhistory.org/siliconengine/microprocessor-integrates-cpu-function-onto-a-single-chip/",
+                  "checked": "2026-12-15"
+                },
+                {
+                  "url": "https://docs.python.org/3.15/tutorial/datastructures.html",
+                  "checked": "2026-12-15",
+                  "revision": "Python 3.15.3"
+                }
+              ],
+              "exercise": {
+                "id": "cs01-ex-final-exhibit",
+                "kind": "py",
+                "task": "Complete the cumulative exhibit implementation. `valid_entry` accepts only a three-item list with a plain integer year (exclude Booleans) and two nonblank strings. Keep all input records unchanged. `format_entry` returns `'year | title'`. `count_category` counts exact category matches. `titles_before` returns titles strictly before a cutoff. `first_order_error` returns the index of the first entry whose year is lower than the previous year or `-1`. `exhibit_report(entries)` returns exactly `'entries: N | invalid: M | categories: C'`, counting distinct categories only among valid entries.",
+                "starter": "def valid_entry(entry):\n    return len(entry) == 3\n\ndef format_entry(entry):\n    return str(entry[0]) + ' | ' + entry[2]\n\ndef count_category(entries, category):\n    total = 1\n    for entry in entries:\n        if entry[2] == category:\n            total = total + 1\n    return total\n\ndef titles_before(entries, cutoff):\n    titles = []\n    for entry in entries:\n        if entry[0] <= cutoff:\n            titles.append(entry[1])\n    return titles\n\ndef first_order_error(entries):\n    for index in range(1, len(entries)):\n        if entries[index][0] <= entries[index - 1][0]:\n            return index - 1\n    return -1\n\ndef exhibit_report(entries):\n    invalid = 0\n    categories = []\n    # Scan the records, then build the report.\n    return ''",
+                "tests": "entries = [\n    [1642, 'Pascal arithmetic machine', 'mechanical'],\n    [1804, 'Jacquard punched-card loom', 'control'],\n    [1948, 'Manchester Baby test run', 'stored-program'],\n    [1971, 'Intel 4004 microprocessor', 'integrated-circuit']\n]\nprint(format_entry(entries[1]))\nprint(count_category(entries, 'control'))\nprint(count_category(entries, 'missing'))\nprint(titles_before(entries, 1900))\nprint(first_order_error(entries))\nprint(valid_entry([1948, 'Manchester Baby test run', 'stored-program']))\nprint(exhibit_report(entries))\nprint(exhibit_report([]))\nprint(exhibit_report([[1642, '   ', 'mechanical']]))\nmore = [[4,'Z','x'], [4,'Z','x'], [1,'A','X']]\nprint(count_category(more, 'x'))\nprint(first_order_error(more))\nprint(titles_before(more, 4))\nprint(exhibit_report(more))\nprint(more)\nprint(exhibit_report([[], 'abc', [False,'x','y'], [3,'z',' '], [2,8,'x'], [0,'M','z']]))\nprint(first_order_error([]))",
+                "expected": "1804 | Jacquard punched-card loom\n1\n0\n['Pascal arithmetic machine', 'Jacquard punched-card loom']\n-1\nTrue\nentries: 4 | invalid: 0 | categories: 4\nentries: 0 | invalid: 0 | categories: 0\nentries: 1 | invalid: 1 | categories: 0\n2\n2\n['A']\nentries: 3 | invalid: 0 | categories: 2\n[[4, 'Z', 'x'], [4, 'Z', 'x'], [1, 'A', 'X']]\nentries: 6 | invalid: 5 | categories: 1\n-1",
+                "solution": "def valid_entry(entry):\n    if not isinstance(entry, list):\n        return False\n    if len(entry) != 3:\n        return False\n    if type(entry[0]) is not int:\n        return False\n    if not isinstance(entry[1], str):\n        return False\n    if not isinstance(entry[2], str):\n        return False\n    return entry[1].strip() != '' and entry[2].strip() != ''\n\ndef format_entry(entry):\n    return str(entry[0]) + ' | ' + entry[1]\n\ndef count_category(entries, category):\n    total = 0\n    for entry in entries:\n        if entry[2] == category:\n            total = total + 1\n    return total\n\ndef titles_before(entries, cutoff):\n    titles = []\n    for entry in entries:\n        if entry[0] < cutoff:\n            titles.append(entry[1])\n    return titles\n\ndef first_order_error(entries):\n    for index in range(1, len(entries)):\n        if entries[index][0] < entries[index - 1][0]:\n            return index\n    return -1\n\ndef exhibit_report(entries):\n    invalid = 0\n    categories = []\n    for entry in entries:\n        if valid_entry(entry):\n            if entry[2] not in categories:\n                categories.append(entry[2])\n        else:\n            invalid = invalid + 1\n    return 'entries: ' + str(len(entries)) + ' | invalid: ' + str(invalid) + ' | categories: ' + str(len(categories))",
+                "hint": "Repair each small contract first, then make the report reuse `valid_entry` and collect each valid category only once.",
+                "feedback": "A visitor can now search the exhibit without changing the records. To check your understanding, explain why a blank title affects the invalid count but contributes no category. On the study route you’ll next ask how much confidence to place in a recorded measurement.",
+                "xp": 40
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "assets": [
+    {
+      "id": "cs01-asset-computing-themes",
+      "kind": "diagram",
+      "caption": "A compact thematic map from human algorithms to electronic integration. It is not a scaled timeline.",
+      "data": "ideas       mechanisms     electronics\n-----       ----------     -----------\nalgorithms  gearwheels     vacuum tubes\nnotation    punched cards  transistors\ntables      tabulators     microchips"
+    },
+    {
+      "id": "cs01-asset-fetch-decode-execute",
+      "kind": "diagram",
+      "caption": "A simplified stored-program control cycle.",
+      "data": "+--------+   fetch   +-----------+\n| memory | --------> | control   |\n+--------+           +-----------+\n    ^                     | decode\n    | store               v\n+--------+           +-----------+\n| result | <-------- | arithmetic|\n+--------+           +-----------+"
+    },
+    {
+      "id": "cs01-asset-debug-loop",
+      "kind": "text",
+      "caption": "A reusable offline debugging checklist.",
+      "data": "**Offline debugging loop**\n\n1. Write the smallest input that exposes the problem.\n2. State the expected result before running the code.\n3. Record the actual result without editing either side.\n4. Compare the first mismatch and inspect the state there.\n5. Change one assumption or line at a time.\n6. Rerun the whole check set, including edge cases."
+    }
+  ]
+}

@@ -1,0 +1,649 @@
+{
+  "courses": [
+    {
+      "id": "cs06-language-machines",
+      "title": "Languages, Machines, and Meaning",
+      "section": "Languages, Automata and Translation",
+      "description": "Design recognizers, derive syntax trees and use them to evaluate expressions. Explore which tasks a machine can decide and which ones defeat a universal algorithm.",
+      "project": false,
+      "chapters": [
+        {
+          "id": "cs06-foundations",
+          "title": "Computation as structured meaning",
+          "lessons": [
+            {
+              "id": "cs06-paradigms-values",
+              "title": "Four lenses on the same program",
+              "body": "A programming paradigm describes a way to organize a solution. Imperative code spells out steps that update state. Functional code combines expressions into new values. Declarative code describes a desired result. Object-oriented code groups data with operations on that data. A single language can support several styles.\n\nConsider a report that must preserve its original records. A pure transformation reads those records, returns a result and leaves the inputs untouched. It always gives the same output for the same inputs. Merely using `map` or `filter` does not guarantee purity. A mapped function could still change shared state.\n\nThe Python labs assume functions, loops, lists, dictionaries and recursion. The first coding exercise will show how a returned function can remember private state between calls.",
+              "example": "Input values: 3, 4, 6, 7\nGoal: sum the squares of even values\n\nImperative trace\n  total starts at 0\n  4 is even, so total becomes 16\n  6 is even, so total becomes 52\n\nFunctional reading\n  keep evens       -> 4, 6\n  square each      -> 16, 36\n  combine with sum -> 52\n\nThe result is the same, but the second reading has no shared variable whose current value must be mentally tracked.",
+              "assets": [],
+              "sources": [],
+              "exercise": {
+                "id": "cs06-paradigm-choice",
+                "kind": "pick",
+                "task": "A payroll report must transform a list of validated payment records into a summary without changing the original records. Which design most directly supports that requirement?",
+                "options": [
+                  "Build the summary with pure functions that return new values",
+                  "Update every payment record in place and share it globally",
+                  "Store all intermediate totals in one mutable user interface object",
+                  "Hide each calculation inside unrelated button event handlers"
+                ],
+                "solution": "Build the summary with pure functions that return new values",
+                "hint": "Look for the option that makes output depend only on input and explicitly rejects mutation of the source records.",
+                "feedback": "Pure functions preserve the original records and make the transformation repeatable. In-place mutation and hidden shared state make it harder to know which version of the data produced the report.",
+                "xp": 10
+              },
+              "primer": "Suppose a function receives a list of prices. If it replaces the first price with a discounted value, the caller sees the replacement too. If it computes a new number and returns it while leaving the list alone, the caller still sees every original price. Check both the returned result and the original input."
+            },
+            {
+              "id": "cs06-closures-capture",
+              "title": "Closures remember a private environment",
+              "body": "A closure is a function bundled with the variables it references from the scope where it was created. In Python an inner function can read such a variable after the outer function has returned. If the inner function assigns to it, the `nonlocal` declaration is needed so Python updates the captured variable instead of creating a local one.\n\nThe common error is to treat capture as a snapshot. A closure captures the variable binding, not merely its value at creation time, so later updates are visible to later calls. Contrast this with passing an explicit argument. An argument is supplied at each call, while a closure can carry private state across calls without placing that state in a global variable.\n\nWhen a function ends with `return tick`, its caller receives the function itself. Using `return tick()` instead would call it immediately and return the result. To change the outer binding from inside tick, write `nonlocal count` before the assignment.",
+              "example": "c = make_counter(3)\nc() -> 3 because count changes 0 to 3\nc() -> 6 because count changes 3 to 6\nd = make_counter(10)\nd() -> 10 in a separate environment\nc() -> 9 because c still owns its own count\n\nReasoning: each call to make_counter creates a fresh count cell. The returned tick function keeps that cell alive.",
+              "assets": [],
+              "sources": [],
+              "exercise": {
+                "id": "cs06-closure-counter-py",
+                "kind": "py",
+                "task": "Implement make_counter(step) so each returned function adds step to its own private count and returns the new count. Counts start at zero, and counters made by separate calls must not share state.",
+                "starter": "def make_counter(step):\n    count = 0\n    def tick():\n        return count + step\n    return tick",
+                "tests": "a = make_counter(2)\nprint(a())\nprint(a())\nb = make_counter(5)\nprint(b())\nprint(a())\nc = make_counter(-3)\nprint(c(), c())\np, q = make_counter(2), make_counter(2)\nprint(p(), p(), q(), p())\nprint(make_counter(0)())",
+                "expected": "2\n4\n5\n6\n-3 -6\n2 4 2 6\n0",
+                "solution": "def make_counter(step):\n    count = 0\n    def tick():\n        nonlocal count\n        count = count + step\n        return count\n    return tick",
+                "hint": "Reading count is not enough. The inner function must update the captured variable, so declare it nonlocal before assignment.",
+                "feedback": "The first counter advances 0 to 2 to 4. A second counter starts independently at 0 and returns 5. Calling the first again resumes at 4 and produces 6 because nonlocal updates the captured cell.",
+                "xp": 20
+              }
+            },
+            {
+              "id": "cs06-types-invariants",
+              "title": "Types are machine-checkable contracts",
+              "body": "A type describes a collection of values and the operations meaningful for those values. The type `int` supports arithmetic, while the type `str` supports concatenation and indexing as text. A type checker uses these contracts to reject combinations that cannot have a coherent meaning, often before the program runs. Dynamic languages still have types; the difference is mainly when violations are detected.\n\nA common error is confusing the type of a value with the truth of a value. The empty string is false in a Boolean context but remains a string, and zero remains an integer. Another confusion is treating a variable as permanently typed in Python. Python names can be rebound, although each value itself has a definite type. Types contrast with comments because they can be checked mechanically and repeatedly.\n\nA type rule may still permit an expression that fails at runtime. Both operands in integer division can have the expected type even when the divisor is zero. The guarantee depends on the specific errors the type system rules out.",
+              "example": "Expression being reviewed: str(port) + '/open'\n\nIf port is 8080, str(port) is the text '8080'.\nThe result is '8080/open'.\n\nIf the conversion is omitted, int + str has no shared arithmetic meaning.\nThe failure is not caused by 8080 being positive or by '/open' being nonempty.\nIt is caused by applying + across two incompatible kinds of value.",
+              "assets": [],
+              "sources": [],
+              "exercise": {
+                "id": "cs06-type-contract-pick",
+                "kind": "pick",
+                "task": "Which statement best describes the central guarantee a sound type checker tries to preserve?",
+                "options": [
+                  "Operations receive operands of the types their rules permit",
+                  "Programs always use less memory because values carry fewer labels",
+                  "Variables become immutable immediately after their first assignment",
+                  "Numeric values are rounded before any comparison is performed"
+                ],
+                "solution": "Operations receive operands of the types their rules permit",
+                "hint": "Focus on compatibility between an operation and its inputs, not on speed, mutation, or rounding.",
+                "feedback": "Typing is about meaningful combinations. A sound checker rejects operations whose operands cannot support them, although it does not by itself guarantee immutability, performance, or numerical rounding policy.",
+                "xp": 10
+              }
+            }
+          ]
+        },
+        {
+          "id": "cs06-regular-machines",
+          "title": "Finite memory and regular languages",
+          "lessons": [
+            {
+              "id": "cs06-dfa-recording",
+              "title": "Finite automata read once and remember a state",
+              "body": "A deterministic finite automaton reads its input one symbol at a time. At every moment it is in exactly one state. A transition table or transition diagram says which state follows each input symbol. After the final symbol, the machine accepts if its current state is an accepting state and rejects otherwise. It has no stack, no growing tape, and no way to inspect symbols again.\n\nThe important design skill is deciding what each state means. For parity, one state can mean an even number of target letters has been seen and another can mean odd. A common error is treating the machine as if it accepted because a desirable transition occurred in the middle. Acceptance is determined only at the end. Contrast this finite memory with an integer variable, which can remember an unbounded count.\n\nA DFA is a deterministic finite automaton. Here the worked trace and diagram accept even parity. The exercise keeps the transitions and changes which state accepts. An empty input leaves the machine in its start state.",
+              "example": "Machine meaning\n  q0 means an even number of a letters\n  q1 means an odd number\n  b never changes the state\n\nInput: aabbaa\n  start q0\n  a -> q1\n  a -> q0\n  b -> q0\n  b -> q0\n  a -> q1\n  a -> q0\n\nThe input ends in q0, so it is accepted for even parity.",
+              "assets": [
+                "cs06-dfa-even-a-diagram"
+              ],
+              "sources": [],
+              "exercise": {
+                "id": "cs06-dfa-count-accepted",
+                "kind": "answer",
+                "task": "A DFA over the alphabet a,b starts in an even state. Each a toggles between even and odd, while each b leaves the state unchanged. The odd state is the only accepting state. How many of these five complete strings are accepted: ab, baba, aaab, bb, bab? Enter the count as a whole number of strings.",
+                "solution": "3",
+                "hint": "Only a letters matter. Count whether each string contains an odd number of a letters, because b is a self-loop.",
+                "feedback": "The accepted strings are ab, aaab, and bab, for a total of 3. The strings baba and bb contain an even number of a letters and end in the rejecting even state.",
+                "xp": 10
+              },
+              "primer": "A machine has a designated starting state. Imagine a lamp that starts off, toggles on `x` and ignores `y`. Reading `xy` ends with the lamp on. For a separate input `y`, begin off again. That run ends off. Carrying state across the break would test a single longer string instead."
+            },
+            {
+              "id": "cs06-dfa-design",
+              "title": "Designing a machine from a requirement",
+              "body": "A finite automaton becomes reliable when every state has a precise meaning and every alphabet symbol has a transition from every state. Start by writing the alphabet, because input outside the alphabet cannot simply be ignored. Then choose states that remember exactly the information needed for the final decision. If two states produce the same acceptance decision for every possible remaining input, merging them preserves the recognized language.\n\nFor strings over a,b with an even number of a letters, two states suffice. Each b is a self-loop, and each a toggles parity. A common error is counting a letters in an integer variable. That algorithm can be correct in a programming language, but it is not finite-state because the count is unbounded. Contrast the direct state transition with a count. Parity needs only one bit of information even though the input length is unlimited.",
+              "example": "Requirement tested here: input alphabet is only a,b\n\nTrace for bbaba\n  start even\n  b keeps even\n  b keeps even\n  a moves to odd\n  b keeps odd\n  a moves to even\n  end even, so accept\n\nReasoning: only the parity of the a count matters.\nThe input bbaba has two a letters, and two is even.",
+              "assets": [
+                "cs06-dfa-even-a-diagram"
+              ],
+              "sources": [],
+              "exercise": {
+                "id": "cs06-dfa-even-a-py",
+                "kind": "py",
+                "task": "Implement accepts_even_a(text). Return True exactly when text contains only the characters a and b and the number of a characters is even. Empty text is valid because zero is even. Do not use imports.",
+                "starter": "def accepts_even_a(text):\n    return text.count('a') % 2 == 0",
+                "tests": "print(accepts_even_a(''))\nprint(accepts_even_a('abba'))\nprint(accepts_even_a('abc'))\nprint(accepts_even_a('aaa'))\nprint(accepts_even_a('bb'))\nprint(accepts_even_a('c'))\nprint(accepts_even_a('abxba'))\nprint(accepts_even_a('aabbaa'))",
+                "expected": "True\nTrue\nFalse\nFalse\nTrue\nFalse\nFalse\nTrue",
+                "solution": "def accepts_even_a(text):\n    state = 'even'\n    for ch in text:\n        if ch == 'a':\n            if state == 'even':\n                state = 'odd'\n            else:\n                state = 'even'\n        elif ch == 'b':\n            pass\n        else:\n            return False\n    return state == 'even'",
+                "hint": "Reject any character outside a,b immediately. For valid characters, track only the current parity state.",
+                "feedback": "Empty text and bb end in the even state. The string abba has two a letters, but abc is rejected because c is outside the alphabet. The machine uses two states rather than an unbounded count. Try the input c. It has an even number of a characters, so a parity-only check misses the invalid symbol.",
+                "xp": 20
+              },
+              "primer": "A count can ignore unexpected characters. Suppose a label is allowed to contain only `R` and `B`. The strings `BR` and `B?R` both contain one `R`. A counting test alone sees no difference. Checking each character against the permitted set reveals the question mark."
+            },
+            {
+              "id": "cs06-regular-expressions",
+              "title": "Regular expressions name regular languages",
+              "body": "A regular expression is a compact notation for a regular language. Literal symbols match themselves, concatenation means one part followed by another, the vertical bar means choice, parentheses group a subexpression, and a trailing star means zero or more repetitions of the preceding grouped expression. Regular expressions and finite automata have the same language power, although one notation may be clearer than the other.\n\nA common error is reading star as a shell-style wildcard for arbitrary text. In formal regular expressions, `a*` means only zero or more copies of `a`. Another error is forgetting grouping. `ab*` means one a followed by any number of b letters, while `(ab)*` repeats the two-letter block. Contrast this with a finite automaton diagram, where loops make repetition visible as transitions.\n\nCheck both directions. Every matched string must have the desired property, and every string with that property must match. In this question the entire string must match. Try short witnesses. Accept `ba` and `bbba`. Reject the empty string, `aaa`, `bb` and `abbaa`.",
+              "example": "Pattern: a(ba)*\nInput: ababa\n\nReasoning\n  first a matches the required initial a\n  remaining text is baba\n  split it as ba then ba\n  the grouped block ba repeated twice\n\nTherefore ababa matches.\nThe input aba also matches with one repetition,\nwhile ba fails because it lacks the initial a.",
+              "assets": [],
+              "sources": [],
+              "exercise": {
+                "id": "cs06-regex-odd-b-pick",
+                "kind": "pick",
+                "task": "Using formal regular-expression syntax over the alphabet a,b, which expression describes exactly the strings with an odd number of b letters?",
+                "options": [
+                  "a*ba*(ba*ba*)*",
+                  "(a|b)*b",
+                  "a*ba*",
+                  "(ab|ba)*"
+                ],
+                "solution": "a*ba*(ba*ba*)*",
+                "hint": "You need one mandatory b and then zero or more additional b letters in pairs, with any number of a letters around them.",
+                "feedback": "The prefix a*ba* allows one b with any surrounding a letters. Each repeated block adds two b letters with arbitrary a runs. Even a final run of a letters is covered, as in baa or abbbaa.",
+                "xp": 15
+              },
+              "primer": "A star allows zero or more copies of the immediately preceding symbol or group. In `xy*`, only y repeats, so `x` and `xyy` fit. In `(xy)*`, the whole pair repeats. Two copies give `xyxy`, and zero copies give the empty string. Mark the unit that repeats before trying examples."
+            },
+            {
+              "id": "cs06-regular-limits",
+              "title": "Where finite memory runs out",
+              "body": "Regular languages are exactly the languages recognized with fixed finite memory. They are excellent for tokens such as numbers, names, and punctuation. They are poorly suited to unlimited matching, such as requiring arbitrarily many opening markers to be balanced by the same number of closing markers. After a finite machine has used all its distinct states, two different counts must look alike to it.\n\nThis intuition is formalized by the pumping lemma for regular languages. A common error is thinking a language is nonregular merely because one attempted automaton failed. Nonregularity is a claim about every possible finite automaton, so a proof or well-established characterization is needed. The contrast is not finite input versus infinite input. Individual inputs are finite, but the language may demand memory that grows with input depth or count.",
+              "example": "Language candidate: strings of zero or more a letters\nfollowed by the same number of b letters\n\nConsider aaabbb. The a count and b count both equal 3.\nA fixed finite automaton cannot store arbitrary n.\nAfter enough leading a letters, some state must repeat.\nThe repeated part can be pumped, changing the a count\nwithout a matching change in the b count.\nThat intuition is the core of the standard nonregularity proof.",
+              "assets": [],
+              "sources": [],
+              "exercise": {
+                "id": "cs06-regular-limit-pick",
+                "kind": "pick",
+                "task": "Which language is not regular over the stated finite alphabet?",
+                "options": [
+                  "Binary strings whose length is divisible by three",
+                  "Strings over a and b with more a letters than b letters",
+                  "Strings over a and b containing the block abba",
+                  "Strings over a and b whose length is at most 1000"
+                ],
+                "solution": "Strings over a and b with more a letters than b letters",
+                "hint": "Ask which requirement needs unbounded numeric comparison rather than a fixed residue, a finite search pattern, or a finite length bound.",
+                "feedback": "Suppose prefixes of i and j copies of a, with i < j, reach the same state. Append i copies of b to both. The first string has equal counts and the second has more a letters. The machine must give the same answer for both, a contradiction. Fixed residues and bounded patterns need only finite memory.",
+                "xp": 15
+              },
+              "primer": "Suppose a machine has only three states but reads five opening symbols. It must enter some state twice because there are more reading steps than states. The symbols read between those two visits form a loop. Repeating that loop once more returns to the same state, so the machine cannot tell the original input from the pumped input. That loss of count is the memory limitation."
+            }
+          ]
+        },
+        {
+          "id": "cs06-grammars-stacks",
+          "title": "Grammars and pushdown structure",
+          "lessons": [
+            {
+              "id": "cs06-grammars-derivations",
+              "title": "Grammars generate trees, not just strings",
+              "body": "A context-free grammar has terminal symbols, nonterminal symbols, a start symbol, and production rules. A derivation replaces one nonterminal at a time according to a rule until only terminals remain. The replacements also imply a tree, and that tree explains structure. This is why grammars are more expressive for nested language than plain regular expressions.\n\nA common error is reading production rules as commands that execute in time. A rule such as `E -> E + T` is a generative fact about shape, not an instruction to add anything yet. Evaluation comes later. Another error is treating every derivation order as a different meaning. The parse tree matters more than whether the leftmost or rightmost nonterminal happened to be expanded first. Contrast a recognizer, which only answers yes or no, with a parser, which exposes structure.\n\nHere `num` is a terminal that stays in the final string. E and T are placeholders called nonterminals. A vertical bar separates alternative rules. A leftmost derivation always rewrites the first remaining placeholder.",
+              "example": "Grammar\n  E -> E + T | T\n  T -> num\n\nA leftmost derivation for num + num + num\n  E\n  E + T\n  E + T + T\n  T + T + T\n  num + T + T\n  num + num + T\n  num + num + num\n\nThe first two E expansions build a left-nested tree.\nThat shape is what gives repeated addition its grouping.",
+              "assets": [],
+              "sources": [
+                {
+                  "url": "https://web.stanford.edu/class/cs143/",
+                  "revision": "Stanford CS143 · compiler phases",
+                  "checked": "2026-12-15"
+                }
+              ],
+              "exercise": {
+                "id": "cs06-derivation-order",
+                "kind": "order",
+                "task": "For the grammar E -> E + T | T and T -> num, place these sentential forms in the only correct leftmost derivation order for the final string num + num.",
+                "options": [
+                  "T + T",
+                  "E",
+                  "num + num",
+                  "E + T",
+                  "num + T"
+                ],
+                "solution": "E~E + T~T + T~num + T~num + num",
+                "hint": "Start with E. Expand the leftmost nonterminal first, and turn each T into num only when that T is leftmost.",
+                "feedback": "The derivation begins E, expands to E + T, reduces the left E to T, then rewrites the two T symbols in left-to-right order until only terminals remain.",
+                "xp": 15
+              },
+              "primer": "A sentential form is any intermediate line in a derivation, even when it still contains placeholders. In the grammar `S -> AB`, `A -> a` and `B -> b`, one derivation is `S`, then `AB`, then `aB`, then `ab`. `AB` and `aB` are sentential forms. A leftmost derivation replaces `A` before `B` because `A` is farther left."
+            },
+            {
+              "id": "cs06-ambiguity-precedence",
+              "title": "Ambiguity is a property of grammars",
+              "body": "A grammar is ambiguous when at least one input has two distinct parse trees. The flat arithmetic rule `E -> E op E | num` is a classic example because it does not say whether multiplication groups more tightly than addition or whether repeated operators associate left or right. Ambiguity is not just inelegance. A compiler uses the tree to decide meaning, so two trees can yield two values.\n\nA common error is claiming an expression itself is ambiguous in isolation. Strictly, ambiguity is relative to a grammar. Another error is fixing the problem only in the evaluator while leaving the parser free to choose either tree. Precedence and associativity should be encoded in the grammar or resolved explicitly by parser rules. Contrast syntax with semantics. Syntax determines grouping, while semantics assigns values to an already chosen grouping.",
+              "example": "Expression under the flat grammar: 1 + 2 + 3\n\nTree A groups it as (1 + 2) + 3.\nTree B groups it as 1 + (2 + 3).\nFor addition the numeric result is 6 either way.\nThe grammar is still ambiguous because the trees differ.\n\nReplace + with subtraction and the grouping changes the value.\n(5 - 2) - 1 is 2, while 5 - (2 - 1) is 4.",
+              "assets": [],
+              "sources": [],
+              "exercise": {
+                "id": "cs06-ambiguity-count",
+                "kind": "answer",
+                "task": "Under the ambiguous grammar E -> E op E | num, with no precedence rule, how many distinct parse trees exist for the expression 2 + 3 * 4? Enter a whole number of parse trees.",
+                "solution": "2",
+                "hint": "One tree groups the addition first and the other groups the multiplication first.",
+                "feedback": "There are 2 trees. One has the shape (2 + 3) * 4 and the other has the shape 2 + (3 * 4). The flat grammar does not choose between them.",
+                "xp": 10
+              }
+            },
+            {
+              "id": "cs06-pda-stack",
+              "title": "A pushdown machine adds one stack",
+              "body": "A pushdown automaton extends a finite automaton with a stack. It can push symbols when nested structure opens and pop them when structure closes. This one unbounded last-in-first-out memory is enough for balanced parentheses and for the parse stacks used by many parsers. It is still restricted because only the top is directly available.\n\nA common error is treating the stack as a queue. The most recent unmatched opener must be closed first, so last-in-first-out behavior is essential. Another error is accepting merely because the counts of opening and closing symbols are equal. Order matters. The string `)(` has equal counts but is not balanced. Contrast a pushdown machine with a finite automaton. The finite machine cannot remember unbounded nesting depth, while the pushdown machine stores that depth explicitly.",
+              "example": "Input: (()())\n\nread (   push -> depth 1\nread (   push -> depth 2\nread )   pop  -> depth 1\nread (   push -> depth 2\nread )   pop  -> depth 1\nread )   pop  -> depth 0\n\nNo closing symbol arrived at depth zero,\nand the final depth is zero, so the input is balanced.\nEqual counts alone would not explain this trace.",
+              "assets": [
+                "cs06-pda-stack-trace"
+              ],
+              "sources": [],
+              "exercise": {
+                "id": "cs06-balanced-parens-py",
+                "kind": "py",
+                "task": "Implement `balanced(text)`. Ignore characters other than parentheses. Return True exactly when every close has a matching earlier open and no opens remain at the end. Empty input is balanced.",
+                "starter": "def balanced(text):\n    return text.count('(') == text.count(')')",
+                "tests": "print(balanced('()'))\nprint(balanced('(()())'))\nprint(balanced('())('))\nprint(balanced('(()'))\nprint(balanced(''))\nprint(balanced('a(b)c(d)e'))\nprint(balanced(')('))\nprint(balanced('text'))",
+                "expected": "True\nTrue\nFalse\nFalse\nTrue\nTrue\nFalse\nTrue",
+                "solution": "def balanced(text):\n    depth = 0\n    for ch in text:\n        if ch == '(':\n            depth = depth + 1\n        elif ch == ')':\n            if depth == 0:\n                return False\n            depth = depth - 1\n    return depth == 0",
+                "hint": "Use the depth as the height of the implicit stack. Reject immediately if a close would make the depth negative.",
+                "feedback": "Balanced input returns to depth zero without ever going below zero. The string `())(` has equal counts but reaches a close at depth zero, while `(()` ends with unfinished openings.",
+                "xp": 20
+              }
+            }
+          ]
+        },
+        {
+          "id": "cs06-meaning-limits",
+          "title": "Evaluation, generation, and computability",
+          "lessons": [
+            {
+              "id": "cs06-computability",
+              "title": "Computability starts with a precise machine",
+              "body": "A function or decision problem is computable when there is a finite description of a mechanical procedure that always finishes and gives the correct answer for every valid input. The exact machine model is less important than the precision. Turing machines, while simple, capture the same broad class of computations as ordinary general-purpose programming models. Finite automata and pushdown automata are weaker because their memory is restricted.\n\nA common error is confusing difficult with uncomputable. Factoring a large number may be expensive, but a naive finite algorithm exists. Another error is confusing a procedure that works on tested cases with an algorithm in the strict sense. Strict computability requires correct termination on every input in the stated domain. Contrast a decision procedure, which always answers yes or no, with a recognizer that may run forever on some negative cases.\n\nImagine an abstract machine with a finite program and unbounded working storage. A Turing machine can read or write one tape square and move its head on each step. The question is whether a procedure eventually stops for every input, without imposing a time limit. The next lesson explains why even a finite program description can raise an undecidable question.",
+              "example": "Problem: decide whether a finite list contains zero\n\nOne mechanical procedure\n  inspect each item from first to last\n  answer yes if a zero appears\n  answer no after the final item if none appeared\n\nFor input 4, 0, 9 it answers yes after two inspections.\nFor input 4, 5, 9 it inspects all three and answers no.\nThe procedure always halts because the input list is finite.",
+              "assets": [],
+              "sources": [],
+              "exercise": {
+                "id": "cs06-computable-pick",
+                "kind": "pick",
+                "task": "Which problem has a finite algorithm that always halts with the correct yes or no answer on every input in its domain?",
+                "options": [
+                  "Decide whether a finite parentheses string is balanced",
+                  "Decide for any given program and input whether the program halts",
+                  "Decide whether an arbitrary program eventually prints the digit 9",
+                  "Decide whether two arbitrary programs agree on all inputs"
+                ],
+                "solution": "Decide whether a finite parentheses string is balanced",
+                "hint": "Choose the problem whose procedure consumes one input character per step and never has to simulate arbitrary code.",
+                "feedback": "Balanced parentheses can be decided with a depth counter that always finishes after the finite input ends. The other choices concern arbitrary program behavior and are classic undecidable properties.",
+                "xp": 10
+              },
+              "primer": "Consider deciding whether a positive integer is even. There are infinitely many positive integers. One finite procedure handles any of them. Divide the given number by 2, inspect the remainder, answer yes when it is 0 and no when it is 1. Each individual calculation finishes without enumerating every possible input."
+            },
+            {
+              "id": "cs06-undecidability",
+              "title": "Some precise questions have no algorithm",
+              "body": "Undecidability is not a temporary lack of cleverness. The halting problem asks whether an arbitrary program halts on a given input, and no single mechanical procedure can answer correctly for every program-input pair. The proof uses self-reference. If such a perfect halt checker existed, one could construct a program that does the opposite of the checker’s prediction, causing a contradiction.\n\nA common error is thinking undecidable means no instance can ever be solved. Many individual programs obviously halt or obviously loop. The impossibility is a uniform algorithm that is correct on all cases. Another error is expecting longer testing to settle the question. Running a program can prove that it halts when it does, but silence for a million steps does not prove it will never halt. Contrast a heuristic, which may be useful but incomplete, with a total decision procedure.",
+              "example": "Assume H(program, input) always predicts halting correctly.\nDefine Twist(p) for a program description p.\n  If H(p, p) says yes, loop forever.\n  Otherwise halt immediately.\n\nGive Twist its own description.\n  If H predicts yes, Twist loops.\n  If H predicts no, Twist halts.\n\nEither answer contradicts the promise made by H.",
+              "assets": [],
+              "sources": [],
+              "exercise": {
+                "id": "cs06-halting-consequence-pick",
+                "kind": "pick",
+                "task": "Which statement correctly expresses the force of the halting problem result?",
+                "options": [
+                  "No algorithm can decide halting correctly for every program-input pair",
+                  "Running a program long enough can prove that it will never halt",
+                  "Undecidable means no individual input can ever be classified",
+                  "A sufficiently fast computer can make every undecidable problem decidable"
+                ],
+                "solution": "No algorithm can decide halting correctly for every program-input pair",
+                "hint": "The result is about one uniform procedure that must be correct on all cases, not about whether selected cases can be analyzed.",
+                "feedback": "The theorem rules out a universal, always correct halt decider. It does not prevent proving many particular programs halt or diverge, and speed alone does not remove the logical self-reference problem.",
+                "xp": 10
+              },
+              "primer": "A program can be represented by a string of characters. Consider a program P that counts the characters in any text. Supply its own written instructions as that text. P simply counts the characters. Feeding a program its own description is a choice of input. It need not create a recursive call."
+            },
+            {
+              "id": "cs06-evaluation-strategies",
+              "title": "Evaluation order chooses when work happens",
+              "body": "An evaluation strategy specifies when to compute a value. Python uses eager (strict) argument evaluation. It evaluates the arguments from left to right before entering a function body, even if the body ignores one. In a lazy call-by-need model, the first use of an argument triggers the work and later uses share the result. That difference matters when a calculation is expensive, has side effects, raises an exception or runs forever.\n\nHow parameters bind to objects is a separate question. Python passes arguments by assignment, also called call-by-sharing. A parameter and the caller’s name can refer to the same list. Appending to that list changes what the caller sees. Assigning a new list to the parameter changes only the local binding.\n\nOperator precedence determines the shape of an expression tree. Evaluation strategy determines when the nodes are computed.",
+              "example": "Function: choose(x, y) returns x\nCall: choose(10, expensive())\n\nEager trace\n  evaluate 10\n  evaluate expensive() before entering choose\n  only then use x\n\nLazy trace\n  remember expensive() as an unevaluated demand\n  body returns x, which is already 10\n  the demand is never forced\n\nThe language evaluation rule decides whether expensive work happens.\n\nPython object sharing\ndef mark(items):\n    items.append('seen')\n    items = ['local']\n\nlog = []\nmark(log)\nprint(log)  # ['seen']",
+              "assets": [],
+              "sources": [
+                {
+                  "url": "https://docs.python.org/3.15/reference/expressions.html#calls",
+                  "revision": "Python 3.15.3",
+                  "checked": "2026-12-15"
+                },
+                {
+                  "url": "https://docs.python.org/3.15/faq/programming.html#how-do-i-write-a-function-with-output-parameters-call-by-reference",
+                  "revision": "Python 3.15.3",
+                  "checked": "2026-12-15"
+                }
+              ],
+              "exercise": {
+                "id": "cs06-eager-python-pick",
+                "kind": "pick",
+                "task": "In ordinary Python, consider `def zero(x): return 0` and the call `zero(loop_forever())`. Assume loop_forever runs indefinitely without raising an exception. What follows from Python's argument evaluation strategy?",
+                "options": [
+                  "The argument is evaluated before the call, so the call does not return",
+                  "The unused argument is skipped, so the call returns 0",
+                  "The result depends on whether the argument value is immutable",
+                  "Python evaluates arguments only after the function body finishes"
+                ],
+                "solution": "The argument is evaluated before the call, so the call does not return",
+                "hint": "Python is eager. Decide whether the function body is reached before or after argument expressions finish.",
+                "feedback": "Python evaluates `loop_forever()` before entering `zero`, even though the parameter is unused. A lazy language could discard the unevaluated argument and return 0.",
+                "xp": 10
+              }
+            },
+            {
+              "id": "cs06-translation-application",
+              "title": "A translation pipeline preserves meaning",
+              "body": "A practical translator is a pipeline of small, checkable transformations. The lexer turns characters into tokens, the parser turns tokens into a syntax tree, semantic analysis checks names and types, and either an evaluator interprets the checked tree or a generator emits target code. Separating the stages localizes errors and prevents string manipulation from becoming the architecture.\n\nA common error is optimizing or generating code before meaning is fixed. If the tree is ambiguous or a variable is untyped, efficient output can simply be efficient nonsense. Another error is treating syntax and semantics as identical. Syntax says how parts are grouped, while semantics says what those grouped parts mean. The example translates a source expression into stack instructions. Tokens reveal structure, parsing gives precedence, checking validates operations, and generation preserves that same meaning in the target notation.",
+              "example": "Source rule: rate * hours + bonus\n\nlexer\n  rate, *, hours, +, bonus\n\nparser\n  +( *(rate, hours), bonus )\n\nsemantic check\n  all names are numeric\n  multiplication and addition are numeric operations\n\ngenerated stack code\n  LOAD rate\n  LOAD hours\n  MUL\n  LOAD bonus\n  ADD\n\nThe generated order follows the checked tree.",
+              "assets": [
+                "cs06-translation-pipeline"
+              ],
+              "sources": [
+                {
+                  "url": "https://web.stanford.edu/class/cs143/",
+                  "revision": "Stanford CS143 · compiler phases",
+                  "checked": "2026-12-15"
+                }
+              ],
+              "exercise": {
+                "id": "cs06-pipeline-order",
+                "kind": "order",
+                "task": "A small source expression is being translated into target instructions. Place these stages in the order that first establishes structure and meaning before output is produced.",
+                "options": [
+                  "Parse tokens into a tree",
+                  "Generate target code",
+                  "Scan characters into tokens",
+                  "Check names and types"
+                ],
+                "solution": "Scan characters into tokens~Parse tokens into a tree~Check names and types~Generate target code",
+                "hint": "Characters must become tokens before parsing. Generation should wait until the tree is structurally and semantically valid.",
+                "feedback": "Scanning produces tokens, parsing gives those tokens a tree, semantic checking validates the tree, and only then can generation preserve the intended meaning in target code.",
+                "xp": 15
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "cs06-tally-interpreter-project",
+      "title": "Guided Project: Build the Tally Interpreter",
+      "section": "Languages, Automata and Translation",
+      "description": "Build a small arithmetic interpreter stage by stage, from lexical analysis through parsing, evaluation, environments, checking, and stack-code generation.",
+      "project": true,
+      "chapters": [
+        {
+          "id": "cs06-project-front-end",
+          "title": "From characters to syntax trees",
+          "lessons": [
+            {
+              "id": "cs06-project-overview",
+              "title": "Tally: a tiny language with a whole pipeline",
+              "body": "Tally is a deliberately small expression language with integers, names, parentheses, addition, subtraction, multiplication, and integer division. Its small size lets every compiler stage remain visible. The source is first scanned into tokens, parsed into a tree built from Python tuples, checked, and finally executed through simple stack instructions.\n\nThe grammar gives multiplication and division higher precedence than addition and subtraction, and repeated operators associate to the left. A common project error is jumping straight to Python string evaluation. That hides the very skills being practiced and makes errors, precedence, names, and generation difficult to control. Each stage has a narrow input and output that you can test independently. Each lab starts fresh. The final workspace supplies reference stages for you to connect.\n\n~~~mermaid\nflowchart LR\n  S[Source] --> T[Tokens]\n  T --> A[Tree]\n  A --> C[Checked tree]\n  C --> B[Stack code]\n~~~",
+              "example": "Source: total + 2 * rate\n\nTokens\n  total, +, 2, *, rate\n\nTree shape\n  add\n    var total\n    mul\n      num 2\n      var rate\n\nThe multiplication sits below the addition,\nso precedence is represented by tree depth rather\nthan by a special case inside the evaluator.",
+              "assets": [
+                "cs06-translation-pipeline",
+                "cs06-tally-grammar-diagram"
+              ],
+              "sources": [],
+              "exercise": {
+                "id": "cs06-project-token-count",
+                "kind": "answer",
+                "task": "In Tally, whitespace is skipped and every number, name, operator, opening parenthesis, and closing parenthesis is one token. How many tokens are in the source `(hours + 2) * rate`? Enter a whole number of tokens.",
+                "solution": "7",
+                "hint": "Count the parentheses as tokens too, and count each complete name or number as one token.",
+                "feedback": "The tokens are opening parenthesis, hours, plus, 2, closing parenthesis, multiplication sign, and rate. That is 7 tokens; whitespace contributes none.",
+                "xp": 10
+              },
+              "primer": "A single token can span several characters. Read `box2 - 14` from left to right. The name starts with a letter and continues through the digit, giving `box2`. The minus sign stands alone. The two remaining digits form one number, `14`. Skipping spaces leaves three tokens."
+            },
+            {
+              "id": "cs06-project-lexer",
+              "title": "Turn characters into tokens",
+              "body": "A lexer scans characters from left to right and groups them into tokens. In Tally a number token is a maximal run of digits, and a name starts with a letter and continues with letters, digits, or underscores. Whitespace is skipped. Operators and parentheses are single-character tokens. Any other character is a lexical error because no token rule can consume it.\n\nThe phrase maximal run matters. Splitting on spaces is not lexing, because `12+price` contains three tokens even though it contains no spaces. A common error is recognizing a digit and consuming only one digit, leaving the rest of the number behind. Contrast lexing with parsing. The lexer knows spelling and token boundaries, but it does not know operator precedence or whether parentheses form a valid expression.\n\nIn this project source text is ASCII. Names start with a letter. For `a_1 + 3` you should return text tokens including the digit string `\"3\"`. Skipping whitespace does not combine neighboring tokens. A digit followed by a letter begins two separate tokens. A later parser decides whether their placement is legal.",
+              "example": "Source: 20 + count * 3\n\nScan reasoning\n  digit run 20       -> number token\n  spaces skipped\n  plus sign          -> operator token\n  letter run count   -> name token\n  multiplication sign -> operator token\n  digit run 3        -> number token\n\nResult\n  ['20', '+', 'count', '*', '3']\n\nNo precedence decision has been made yet.",
+              "assets": [
+                "cs06-tally-grammar-diagram"
+              ],
+              "sources": [
+                {
+                  "url": "https://web.stanford.edu/class/cs143/",
+                  "revision": "Stanford CS143 · compiler phases",
+                  "checked": "2026-12-15"
+                }
+              ],
+              "exercise": {
+                "id": "cs06-tally-lexer-py",
+                "kind": "py",
+                "task": "Implement lex(src) for Tally. Return a list of token strings. Group maximal digit runs as numbers and maximal letter-starting alphanumeric or underscore runs as names. Skip whitespace. Keep +, -, *, /, (, and ) as single-character tokens. Tests use valid input only, but your lexer may raise ValueError for any other character.",
+                "starter": "def lex(src):\n    return src.split()",
+                "tests": "print(lex('12+price'))\nprint(lex('7 * (qty+2)'))\nprint(lex(''))\nprint(lex('rate_2'))\nprint(lex(' 401 / x '))\nprint(lex('a_2-12/(Z+4)'))\nprint(lex('12x 3 4'))\nprint(lex(' \\t\\n '))",
+                "expected": "['12', '+', 'price']\n['7', '*', '(', 'qty', '+', '2', ')']\n[]\n['rate_2']\n['401', '/', 'x']\n['a_2', '-', '12', '/', '(', 'Z', '+', '4', ')']\n['12', 'x', '3', '4']\n[]",
+                "solution": "def lex(src):\n    tokens = []\n    i = 0\n    while i < len(src):\n        ch = src[i]\n        if ch.isspace():\n            i = i + 1\n        elif ch.isdigit():\n            j = i + 1\n            while j < len(src) and src[j].isdigit():\n                j = j + 1\n            tokens.append(src[i:j])\n            i = j\n        elif ch.isalpha():\n            j = i + 1\n            while j < len(src) and (src[j].isalnum() or src[j] == '_'):\n                j = j + 1\n            tokens.append(src[i:j])\n            i = j\n        elif ch in '+-*/()':\n            tokens.append(ch)\n            i = i + 1\n        else:\n            raise ValueError('unknown character')\n    return tokens",
+                "hint": "Use an index loop rather than split. When a digit or letter begins a token, advance a second index until the run ends.",
+                "feedback": "The scanner must consume complete numbers and names, which is why `12+price` becomes three tokens. Empty input produces an empty token list, and valid punctuation is emitted one character at a time.",
+                "xp": 25
+              },
+              "primer": "In the text `sky42+3`, start a scan at position 0. Letters and digits occupy positions 0 through 4. The plus sign at position 5 ends the name. Python’s slice `text[0:5]` returns `sky42` because the upper bound is excluded. Position 5 remains available for the next scan."
+            },
+            {
+              "id": "cs06-project-parser",
+              "title": "Recursive descent mirrors the grammar",
+              "body": "Recursive-descent parsing gives each grammar level a function. In Tally, `parse_expr` handles addition and subtraction, `parse_term` handles multiplication and division, and `parse_factor` handles numbers, names, and parenthesized expressions. The functions call one another in the same shape as the grammar, so precedence follows directly from the call structure.\n\nLoops inside `parse_expr` and `parse_term` make repeated operators associate to the left. For example, subtraction builds a new tree using the previous tree as its left child. A common error is writing a flat operator scan and then trying to repair precedence later. Contrast this with the lexer. The lexer only supplies tokens, while the parser consumes them in grammar order and returns a tree. The implementation uses an index plus nested functions, a direct use of closures and `nonlocal`.\n\nUse `pos` as the index of the next token. A helper `peek()` returns that token without consuming it, or `None` at the end. On an opening parenthesis, consume it, parse a whole expression, then consume the closing parenthesis. A leaf such as x becomes `(\"var\", \"x\")`. Numeric tokens contain only digits. All operators take two operands.",
+              "example": "Tokens for 10 - b * 2\n  10, -, b, *, 2\n\nReasoning\n  parse_expr asks parse_term for a left operand\n  parse_term returns num 10\n  parse_expr consumes minus\n  parse_term for the right side builds mul(var b, num 2)\n\nResulting tree\n  sub(num 10, mul(var b, num 2))\n\nMultiplication is deeper, so it binds more tightly.",
+              "assets": [
+                "cs06-tally-grammar-diagram"
+              ],
+              "sources": [
+                {
+                  "url": "https://web.stanford.edu/class/cs143/",
+                  "revision": "Stanford CS143 · compiler phases",
+                  "checked": "2026-12-15"
+                }
+              ],
+              "exercise": {
+                "id": "cs06-tally-parser-py",
+                "kind": "py",
+                "task": "Implement parse(tokens) for Tally. Return tuples of the form ('num', integer), ('var', name), or (operator_node, left, right), where operator_node is 'add', 'sub', 'mul', or 'div'. Multiplication and division bind tighter than addition and subtraction. Repeated operators associate left. Tests use complete valid token lists.",
+                "starter": "def parse(tokens):\n    if len(tokens) == 1 and tokens[0].isdigit():\n        return ('num', int(tokens[0]))\n    return ('raw', list(tokens))",
+                "tests": "print(parse(['7']))\nprint(parse(['2', '+', 'x', '*', '4']))\nprint(parse(['(', '2', '+', 'x', ')', '*', '4']))\nprint(parse(['total', '-', '5', '-', '1']))\nprint(parse(['24','/','3','*','2']))\nprint(parse(['(', '(', 'x', ')', ')']))\nprint(parse(['price_2']))",
+                "expected": "('num', 7)\n('add', ('num', 2), ('mul', ('var', 'x'), ('num', 4)))\n('mul', ('add', ('num', 2), ('var', 'x')), ('num', 4))\n('sub', ('sub', ('var', 'total'), ('num', 5)), ('num', 1))\n('mul', ('div', ('num', 24), ('num', 3)), ('num', 2))\n('var', 'x')\n('var', 'price_2')",
+                "solution": "def parse(tokens):\n    pos = 0\n\n    def peek():\n        if pos < len(tokens):\n            return tokens[pos]\n        return None\n\n    def parse_expr():\n        nonlocal pos\n        node = parse_term()\n        while peek() in ('+', '-'):\n            op = peek()\n            pos = pos + 1\n            right = parse_term()\n            tag = 'add' if op == '+' else 'sub'\n            node = (tag, node, right)\n        return node\n\n    def parse_term():\n        nonlocal pos\n        node = parse_factor()\n        while peek() in ('*', '/'):\n            op = peek()\n            pos = pos + 1\n            right = parse_factor()\n            tag = 'mul' if op == '*' else 'div'\n            node = (tag, node, right)\n        return node\n\n    def parse_factor():\n        nonlocal pos\n        tok = peek()\n        if tok is None:\n            raise ValueError('unexpected end')\n        if tok == '(':\n            pos = pos + 1\n            node = parse_expr()\n            if peek() != ')':\n                raise ValueError('missing closing parenthesis')\n            pos = pos + 1\n            return node\n        pos = pos + 1\n        if tok[0].isdigit():\n            return ('num', int(tok))\n        return ('var', tok)\n\n    result = parse_expr()\n    if pos != len(tokens):\n        raise ValueError('extra tokens')\n    return result",
+                "hint": "Write one nested function for each grammar level. Use nonlocal pos when consuming a token, and build each repeated operator node with the previous tree on the left.",
+                "feedback": "The correct parser represents precedence structurally. Multiplication appears beneath addition unless parentheses override it, and repeated subtraction nests left because each new node uses the prior node as its left child.",
+                "xp": 30
+              },
+              "primer": "Consider `['(', 'x', ')', '*', '3']` with the next unread position at 0. Reading `(` advances it to 1. A nested expression reads x and stops at position 2 because `)` cannot continue the expression. Its caller consumes the closing symbol, leaving position 3. A shared position lets the outer code resume at `*`."
+            }
+          ]
+        },
+        {
+          "id": "cs06-project-back-end",
+          "title": "Meaning, names, and types",
+          "lessons": [
+            {
+              "id": "cs06-project-evaluator",
+              "title": "An evaluator walks the syntax tree",
+              "body": "Evaluation is structural recursion over the syntax tree. A number node is already a value. A variable node looks up its name in an environment. An operator node evaluates its children, combines the two resulting integers, and returns that value. The evaluator does not need to reason about spaces or precedence because the lexer removed whitespace and the parser encoded the grouping.\n\nA common error is mixing lexical work into evaluation, such as inspecting characters in the original source. That duplicates responsibilities and usually breaks parentheses. Another error is reversing operands for subtraction or division, where order matters. Tally uses Python floor division for the `div` node, which rounds toward negative infinity. For example, −3 divided by 2 becomes −2. All divisors here are nonzero. Contrast the evaluator with the parser. The parser produces shape, while the evaluator gives that shape a result under a supplied environment.",
+              "example": "Tree\n  mul(add(num 4, var x), num 3)\nEnvironment\n  x is 5\n\nReasoning\n  evaluate add first because it is the left child\n  num 4 evaluates to 4\n  var x evaluates to 5\n  add yields 9\n  num 3 evaluates to 3\n  mul yields 27\n\nThe operator nodes are evaluated after their children.",
+              "assets": [],
+              "sources": [],
+              "exercise": {
+                "id": "cs06-tally-evaluator-py",
+                "kind": "py",
+                "task": "Implement eval_ast(node, env) for Tally trees. Number nodes return their integer. Variable nodes look up their name in the dictionary env. Operator nodes recursively evaluate left and right children, then apply addition, subtraction, multiplication, or Python integer floor division. Tests use valid nodes and defined variables.",
+                "starter": "def eval_ast(node, env):\n    if node[0] == 'num':\n        return node[1]\n    return 0",
+                "tests": "print(eval_ast(('num', 7), {}))\nprint(eval_ast(('add', ('num', 2), ('mul', ('var', 'x'), ('num', 4))), {'x': 3}))\nprint(eval_ast(('mul', ('add', ('num', 2), ('num', 3)), ('num', 4)), {}))\nprint(eval_ast(('div', ('num', 9), ('num', 2)), {}))\nprint(eval_ast(('div', ('sub', ('num', 1), ('num', 4)), ('num', 2)), {}))\nprint(eval_ast(('var', 'x'), {'x': -1}))",
+                "expected": "7\n14\n20\n4\n-2\n-1",
+                "solution": "def eval_ast(node, env):\n    tag = node[0]\n    if tag == 'num':\n        return node[1]\n    if tag == 'var':\n        return env[node[1]]\n    left = eval_ast(node[1], env)\n    right = eval_ast(node[2], env)\n    if tag == 'add':\n        return left + right\n    if tag == 'sub':\n        return left - right\n    if tag == 'mul':\n        return left * right\n    if tag == 'div':\n        return left // right\n    raise ValueError('unknown node')",
+                "hint": "Dispatch first on the node tag. For operator nodes, evaluate both children before applying the operation.",
+                "feedback": "The evaluator respects the tree. Multiplication beneath addition is performed first, parentheses already shaped the nested nodes, and floor division of 9 by 2 produces 4.",
+                "xp": 20
+              },
+              "primer": "An operator tuple stores its tag first, its left child second, and its right child third. For `('sub', ('num', 8), ('num', 3))`, `node[0]` is `'sub'`, `node[1]` is the left number node, and `node[2]` is the right number node. Evaluating the children gives 8 and 3, so subtraction means computing 8 − 3. The child positions preserve operand order."
+            },
+            {
+              "id": "cs06-project-environments",
+              "title": "Lexical environments give names a home",
+              "body": "An environment maps names to values or types. In a language with nested scopes, it is useful to represent the environment as a chain of frames. Lookup starts in the innermost frame and moves outward only when the name is absent. This makes shadowing precise. If `x` exists in both frames, the inner binding is the one visible to inner code.\n\nPython closures use the same general idea, although the language implementation optimizes how frames are stored. A common error is searching outward first, which reverses shadowing and makes a distant binding override a nearby one. Another error is copying a frame when only a reference chain is needed. Contrast dynamic lookup with lexical lookup. Dynamic lookup depends on the runtime call chain, while lexical lookup follows the structure where the code was written. Tally’s evaluator can use a single-frame chain now and still support nested scopes later.",
+              "example": "Frames are ordered innermost first\n  inner  x -> 2\n  outer  x -> 9, y -> 4\n\nlookup x\n  inspect inner first\n  x is present, so the answer is 2\n\nlookup y\n  y is absent in inner\n  continue outward\n  y is present in outer, so the answer is 4\n\nThe inner x shadows the outer x rather than replacing it.",
+              "assets": [],
+              "sources": [],
+              "exercise": {
+                "id": "cs06-frame-lookup-py",
+                "kind": "py",
+                "task": "Implement lookup(frames, name). The frames list is ordered from innermost to outermost. Return the value from the first frame containing name. Raise NameError if no frame contains it. Do not mutate any frame.",
+                "starter": "def lookup(frames, name):\n    if frames and name in frames[-1]:\n        return frames[-1][name]\n    raise NameError(name)",
+                "tests": "def show(frames, name):\n    try:\n        print(lookup(frames, name))\n    except NameError:\n        print('missing')\n\nouter = {'x': 9, 'y': 4}\ninner = {'x': 2}\nshow([inner, outer], 'x')\nshow([inner, outer], 'y')\nshow([{}, {'z': 6}], 'z')\nshow([{}, {}], 'z')\nshow([], 'x')\nframes = [{'x':0}, {'x':1}]\nshow(frames, 'x')\nprint(frames == [{'x':0}, {'x':1}])",
+                "expected": "2\n4\n6\nmissing\nmissing\n0\nTrue",
+                "solution": "def lookup(frames, name):\n    for frame in frames:\n        if name in frame:\n            return frame[name]\n    raise NameError(name)",
+                "hint": "Iterate through frames in their given order. Return immediately on the first hit instead of checking the last frame first.",
+                "feedback": "The innermost frame wins, so x is 2 rather than 9. Lookup continues outward for y and z, and raises NameError only after every frame has been checked.",
+                "xp": 15
+              },
+              "primer": "A dictionary can contain a key with value zero. In `{'level': 0}`, the test `'level' in frame` is true when `frame` names that dictionary, even though `if frame['level']` would skip the branch. A lookup needs to distinguish finding zero from failing to find any entry."
+            },
+            {
+              "id": "cs06-project-typecheck",
+              "title": "Check types before execution",
+              "body": "Tally’s parser builds an arithmetic tree. A type checker walks the same tree as the evaluator, but answers a different question. Is every input to this expression an integer? The checker can decide this without computing the value. It can accept the types of `3 / 0` even though execution would fail.\n\nA `('num', 2)` node has type `'int'`. A `('var', 'width')` node looks up the name `width` in a dictionary of type labels. If the name is absent, raise `NameError`. A label of `'other'` means the host supplied a noninteger value, so raise `TypeError` even if the entire tree is just that variable. Leave unrelated names alone.\n\nThe remaining nodes are `add`, `sub`, `mul` and `div`. Check the left child and then the right child recursively. Both must be integers. A failure deep inside a product must also stop the enclosing sum. This is the same checker the final interpreter will run before generating stack instructions.",
+              "example": "Type environment: {'width': 'int', 'ready': 'other'}\n\nTree: ('add', ('var', 'width'), ('num', 2))\nThe lookup for width succeeds and 2 is an integer.\nThe sum has type 'int'. The unused ready entry is harmless.\n\nTree: ('var', 'ready')\nThe name exists but has type 'other', so raise TypeError.\n\nTree: ('var', 'height')\nThe lookup fails, so raise NameError.",
+              "assets": [],
+              "sources": [],
+              "exercise": {
+                "id": "cs06-tally-typecheck-py",
+                "kind": "py",
+                "task": "Implement `typecheck(node, types)` for arithmetic trees with tags `num`, `var`, `add`, `sub`, `mul` and `div`. Return `'int'` for a valid expression. The dictionary maps names to `'int'` or `'other'`. Visit operands left to right. Raise `NameError` for an unknown name and `TypeError` for a referenced noninteger. Do not evaluate the arithmetic.",
+                "starter": "def typecheck(node, types):\n    return 'int'",
+                "tests": "def show(node):\n    types = {'x': 'int', 'flag': 'other'}\n    try:\n        print(typecheck(node, types))\n    except TypeError:\n        print('type error')\n    except NameError:\n        print('missing name')\n\nshow(('num', 2))\nshow(('var', 'x'))\nshow(('add', ('num', 2), ('var', 'x')))\nshow(('add', ('num', 2), ('var', 'flag')))\nshow(('var', 'flag'))\nshow(('var', 'absent'))\nshow(('mul', ('var', 'x'), ('sub', ('num', 3), ('var', 'flag'))))\nshow(('div', ('var', 'x'), ('sub', ('num', 3), ('num', 2))))\nshow(('div', ('num', 3), ('num', 0)))\nshow(('sub', ('var', 'absent'), ('var', 'flag')))\nshow(('add', ('var', 'flag'), ('var', 'absent')))",
+                "expected": "int\nint\nint\ntype error\ntype error\nmissing name\ntype error\nint\nint\nmissing name\ntype error",
+                "solution": "def typecheck(node, types):\n    tag = node[0]\n    if tag == 'num':\n        return 'int'\n    if tag == 'var':\n        if node[1] not in types:\n            raise NameError(node[1])\n        if types[node[1]] != 'int':\n            raise TypeError('Tally variables must be int')\n        return 'int'\n    left = typecheck(node[1], types)\n    right = typecheck(node[2], types)\n    if left != 'int' or right != 'int':\n        raise TypeError('arithmetic needs int operands')\n    return 'int'",
+                "hint": "Handle numbers and names first. Check both subtrees of each binary node in order and let their exceptions propagate.",
+                "feedback": "A valid leaf supplies an integer. Checking every referenced name and both children of every operation establishes that the full expression uses integer operands. A missing name and an unsuitable value give different errors.",
+                "xp": 25
+              },
+              "primer": "Suppose a parent function calls a left helper and then a right helper. If the first call raises an exception, control leaves the parent too unless it handles that exception. A second call on the next line never starts. Visit order therefore determines which error the caller observes when both helpers could fail."
+            }
+          ]
+        },
+        {
+          "id": "cs06-project-integration",
+          "title": "Generate and run stack code",
+          "lessons": [
+            {
+              "id": "cs06-project-codegen",
+              "title": "Code generation emits meaning in another form",
+              "body": "A code generator translates a checked syntax tree into target instructions. For a stack machine, constants use `PUSH`, variables use `LOAD`, and operators come after the instructions for their operands. This postfix order is easy to execute because operands are already on the stack when an operator arrives.\n\nGeneration is another structural recursion. A common error is emitting an operator before its children because that is the order in which text is often read. Stack code needs children first. For subtraction and division, operand order also matters. The left child must be pushed before the right child so the operator can pop right then left and compute left minus right. Contrast interpretation with generation. An interpreter computes a value immediately, while a generator produces a program that can be executed later, perhaps repeatedly or in a different runtime.",
+              "example": "Tree\n  add(mul(var y, num 2), num 5)\n\nGenerated code\n  LOAD y\n  PUSH 2\n  MUL\n  PUSH 5\n  ADD\n\nReasoning\n  the left child of ADD is the multiplication node\n  y and 2 must be present before MUL\n  the multiplication result remains on the stack\n  5 is pushed, then ADD combines the two operands",
+              "assets": [],
+              "sources": [
+                {
+                  "url": "https://web.stanford.edu/class/cs143/",
+                  "revision": "Stanford CS143 · compiler phases",
+                  "checked": "2026-12-15"
+                }
+              ],
+              "exercise": {
+                "id": "cs06-tally-codegen-py",
+                "kind": "py",
+                "task": "Implement compile_expr(node) for valid Tally arithmetic trees. Return a list of stack instruction strings. Use 'PUSH n' for numbers, 'LOAD name' for variables, and ADD, SUB, MUL, or DIV after the compiled left and right operands. Preserve operand order.",
+                "starter": "def compile_expr(node):\n    if node[0] == 'num':\n        return ['PUSH ' + str(node[1])]\n    return ['ADD']",
+                "tests": "print(compile_expr(('num', 7)))\nprint(compile_expr(('add', ('num', 2), ('num', 3))))\nprint(compile_expr(('mul', ('add', ('num', 2), ('num', 3)), ('num', 4))))\nprint(compile_expr(('sub', ('var', 'x'), ('num', 1))))\nprint(compile_expr(('div', ('num', 12), ('sub', ('var', 'x'), ('num', 3)))))",
+                "expected": "['PUSH 7']\n['PUSH 2', 'PUSH 3', 'ADD']\n['PUSH 2', 'PUSH 3', 'ADD', 'PUSH 4', 'MUL']\n['LOAD x', 'PUSH 1', 'SUB']\n['PUSH 12', 'LOAD x', 'PUSH 3', 'SUB', 'DIV']",
+                "solution": "def compile_expr(node):\n    tag = node[0]\n    if tag == 'num':\n        return ['PUSH ' + str(node[1])]\n    if tag == 'var':\n        return ['LOAD ' + node[1]]\n    code = compile_expr(node[1])\n    code = code + compile_expr(node[2])\n    if tag == 'add':\n        code.append('ADD')\n    elif tag == 'sub':\n        code.append('SUB')\n    elif tag == 'mul':\n        code.append('MUL')\n    elif tag == 'div':\n        code.append('DIV')\n    else:\n        raise ValueError('unknown node')\n    return code",
+                "hint": "Concatenate the compiled left child, then the compiled right child, then append the operator instruction.",
+                "feedback": "Postfix generation places operands before operators. The nested addition therefore emits PUSH 2, PUSH 3, ADD before the outer multiplication, and subtraction preserves x as the left operand.",
+                "xp": 25
+              },
+              "primer": "Lists combine with `+` in the order written. If `a = ['PUSH 8']` and `b = ['PUSH 3']`, the expression `a + b + ['SUB']` creates a three-entry list ending in `SUB`. Compare that with `[a, b]`, which contains two nested lists. A reader expecting individual instruction strings needs a flat sequence."
+            },
+            {
+              "id": "cs06-project-runtime",
+              "title": "Execute the generated stack program",
+              "body": "The generated instructions need a small runtime. A stack machine keeps a list of pending integers. `PUSH` appends a constant, `LOAD` appends a variable’s value from the environment, and an operator pops the right operand first, then the left operand. It pushes the result. After all instructions, a well-formed expression leaves exactly one value on the stack.\n\nPopping order is the central detail. Because a stack is last-in-first-out, the first pop retrieves the right operand even though the left operand was pushed earlier. A common error is reversing subtraction and division. Another error is treating the instruction list as text to evaluate rather than as data to interpret. Contrast this runtime with direct tree evaluation. Both preserve the same meaning, but the stack runtime executes a linear artifact that no longer contains tree structure. This separation is what makes the project a compiler-like pipeline rather than only a calculator.",
+              "example": "Instructions\n  LOAD x\n  PUSH 1\n  SUB\nEnvironment\n  x is 9\n\nTrace\n  LOAD x pushes 9       stack 9\n  PUSH 1                 stack 9, 1\n  SUB pops right 1\n  SUB pops left 9\n  pushes 8               stack 8\n\nReversing the operands would produce -8 instead.",
+              "assets": [],
+              "sources": [],
+              "exercise": {
+                "id": "cs06-stack-runtime-py",
+                "kind": "py",
+                "task": "Implement run_stack(code, env). Execute PUSH, LOAD, ADD, SUB, MUL, and DIV instructions on a list used as a stack. LOAD reads the named value from env. Operators pop the right operand first and then the left operand. DIV is integer floor division. Return the final sole stack value. Tests use valid generated code.",
+                "starter": "def run_stack(code, env):\n    return 0",
+                "tests": "print(run_stack(['PUSH 7'], {}))\nprint(run_stack(['PUSH 2', 'PUSH 3', 'ADD'], {}))\nprint(run_stack(['LOAD x', 'PUSH 1', 'SUB'], {'x': 9}))\nprint(run_stack(['PUSH 9', 'PUSH 2', 'DIV'], {}))\nprint(run_stack(['PUSH 2', 'PUSH 3', 'ADD', 'PUSH 4', 'MUL'], {}))\nprint(run_stack(['PUSH 1', 'PUSH 4', 'SUB', 'PUSH 2', 'DIV'], {}))\nprint(run_stack(['LOAD rate_2'], {'rate_2': 0}))",
+                "expected": "7\n5\n8\n4\n20\n-2\n0",
+                "solution": "def run_stack(code, env):\n    stack = []\n    for ins in code:\n        if ins.startswith('PUSH '):\n            stack.append(int(ins[5:]))\n        elif ins.startswith('LOAD '):\n            stack.append(env[ins[5:]])\n        else:\n            right = stack.pop()\n            left = stack.pop()\n            if ins == 'ADD':\n                stack.append(left + right)\n            elif ins == 'SUB':\n                stack.append(left - right)\n            elif ins == 'MUL':\n                stack.append(left * right)\n            elif ins == 'DIV':\n                stack.append(left // right)\n            else:\n                raise ValueError('unknown instruction')\n    if len(stack) != 1:\n        raise ValueError('stack did not finish with one value')\n    return stack[0]",
+                "hint": "Use append for push and pop for removal. Remember that the first value popped is the right operand.",
+                "feedback": "The stack machine preserves operand order by popping right then left. Nested compiled code leaves intermediate results on the stack, so the multiplication example correctly computes 5 times 4.",
+                "xp": 20
+              },
+              "primer": "Calling `.split()` on `'PUSH 12'` produces `['PUSH', '12']`. The second entry is still text until `int('12')` converts it. A single word like `'SUB'` produces a one-element list. Check the operation before trying to read a second word that may be absent."
+            },
+            {
+              "id": "cs06-project-final-pipeline",
+              "title": "Finish the Tally interpreter",
+              "body": "The final application connects every stage into `run(src, env)`. Source text becomes tokens, tokens become a syntax tree, the tree is type checked against integer types derived from the supplied values, generation emits stack code, and the runtime computes the answer. No stage needs to understand the internals of the others. Each consumes a narrow representation and produces the next one.\n\nThis is the same architecture used, at much greater scale, by real interpreters and compilers. A common final error is treating integration as copying one large function that special-cases every input. That loses the diagnostic strength of the pipeline. Another error is omitting the checker because the arithmetic tests happen to contain valid names. Checking matters when inputs change. Contrast the final pipeline with Python’s `eval`. The project exposes representation, precedence, checking, generation, and execution as inspectable steps, which is the educational point of building it.\n\nPython considers `True` an integer subclass. Tally keeps the two types distinct. Use `type(value) is int` to tell them apart, and `raise TypeError('expected an integer')` for a referenced value of the wrong type. The tests catch this exception and print a short label. Values in unrelated bindings do not affect the result. Floor division rounds down, so `(1 - 4) // 2` gives −2.\n\nThe `syntax` tab defines `lex` and `parse`. The `execution` tab supplies the arithmetic `typecheck`, `compile_expr` and `run_stack`. These functions are already loaded. Pass a dictionary mapping each variable name to `\"int\"` or `\"other\"` to `typecheck(tree, types)`. It visits only names in the tree. The tests use valid ASCII expressions with binary operators and nonzero divisors.",
+              "example": "Source: price * qty\nEnvironment: price is 6, qty is 3\n\nPipeline\n  lex      -> price, *, qty\n  parse    -> mul(var price, var qty)\n  check    -> both names are int\n  compile  -> LOAD price, LOAD qty, MUL\n  runtime  -> 6, 3, then 18\n\nThe final value is 18.\nEvery stage can be inspected or replaced independently.",
+              "assets": [
+                "cs06-translation-pipeline",
+                "cs06-tally-grammar-diagram"
+              ],
+              "sources": [],
+              "exercise": {
+                "id": "cs06-tally-full-pipeline-py",
+                "kind": "py",
+                "task": "Implement the complete Tally pipeline run(src, env). Lex and parse arithmetic source text, require every environment value used to be an int through a type check, compile to stack code, and execute that code. Return the integer result. Support whitespace, names, parentheses, +, -, *, and / with the project precedence rules. Use Python floor division, including for negative results. Only variables referenced in the expression must be integers. Raise TypeError when a referenced value is text or a boolean. All names are defined.",
+                "starter": "def run(src, env):\n    tokens = lex(src)\n    tree = parse(tokens)\n    # Check the types of referenced variables before running.\n    code = compile_expr(tree)\n    return run_stack(code, env)",
+                "tests": "print(run('2 + x * 4', {'x': 3}))\nprint(run('(2 + 3) * 4', {}))\nprint(run('total - 5 - 1', {'total': 8}))\nprint(run('9 / 2', {}))\nprint(run('   7   ', {}))\nprint(run('(2 - 9) / 2', {'unused': 'hi'}))\nprint(run('x+x*2', {'x': -4}))\nfor bad in [True, '5']:\n    try:\n        print(run('2 + x', {'x': bad}))\n    except TypeError:\n        print('wrong type')\nprint(run('24/3*2', {}))\nprint(run('cost_2 - 5', {'cost_2': 0}))\ntry:\n    print(run('ready', {'ready': False}))\nexcept TypeError:\n    print('wrong type')",
+                "expected": "14\n20\n2\n4\n7\n-4\n-12\nwrong type\nwrong type\n16\n-5\nwrong type",
+                "solution": "def run(src, env):\n    tokens = lex(src)\n    tree = parse(tokens)\n    types = {}\n    for name in env:\n        if type(env[name]) is int:\n            types[name] = 'int'\n        else:\n            types[name] = 'other'\n    typecheck(tree, types)\n    code = compile_expr(tree)\n    return run_stack(code, env)",
+                "hint": "Reuse the stages in order. Derive a type environment from env, check the parsed tree, then compile and execute instead of evaluating the source text directly.",
+                "feedback": "The integrated pipeline respects precedence, parentheses, left association, whitespace, variables, and integer division. It also demonstrates why separation matters because lexing, parsing, checking, generation, and execution each have one responsibility.",
+                "xp": 40,
+                "files": {
+                  "syntax": "def lex(src):\n    tokens = []\n    i = 0\n    while i < len(src):\n        ch = src[i]\n        if ch.isspace():\n            i = i + 1\n        elif ch.isdigit():\n            j = i + 1\n            while j < len(src) and src[j].isdigit():\n                j = j + 1\n            tokens.append(src[i:j])\n            i = j\n        elif ch.isalpha():\n            j = i + 1\n            while j < len(src) and (src[j].isalnum() or src[j] == '_'):\n                j = j + 1\n            tokens.append(src[i:j])\n            i = j\n        elif ch in '+-*/()':\n            tokens.append(ch)\n            i = i + 1\n        else:\n            raise ValueError('unknown character')\n    return tokens\n\ndef parse(tokens):\n    pos = 0\n\n    def peek():\n        if pos < len(tokens):\n            return tokens[pos]\n        return None\n\n    def parse_expr():\n        nonlocal pos\n        node = parse_term()\n        while peek() in ('+', '-'):\n            op = peek()\n            pos = pos + 1\n            right = parse_term()\n            tag = 'add' if op == '+' else 'sub'\n            node = (tag, node, right)\n        return node\n\n    def parse_term():\n        nonlocal pos\n        node = parse_factor()\n        while peek() in ('*', '/'):\n            op = peek()\n            pos = pos + 1\n            right = parse_factor()\n            tag = 'mul' if op == '*' else 'div'\n            node = (tag, node, right)\n        return node\n\n    def parse_factor():\n        nonlocal pos\n        tok = peek()\n        if tok is None:\n            raise ValueError('unexpected end')\n        if tok == '(':\n            pos = pos + 1\n            node = parse_expr()\n            if peek() != ')':\n                raise ValueError('missing closing parenthesis')\n            pos = pos + 1\n            return node\n        pos = pos + 1\n        if tok[0].isdigit():\n            return ('num', int(tok))\n        return ('var', tok)\n\n    result = parse_expr()\n    if pos != len(tokens):\n        raise ValueError('extra tokens')\n    return result",
+                  "execution": "def typecheck(node, types):\n    tag = node[0]\n    if tag == 'num':\n        return 'int'\n    if tag == 'var':\n        if node[1] not in types:\n            raise NameError(node[1])\n        if types[node[1]] != 'int':\n            raise TypeError('Tally variables must be int')\n        return 'int'\n    left = typecheck(node[1], types)\n    right = typecheck(node[2], types)\n    if left != 'int' or right != 'int':\n        raise TypeError('arithmetic needs int operands')\n    return 'int'\n\ndef compile_expr(node):\n    tag = node[0]\n    if tag == 'num':\n        return ['PUSH ' + str(node[1])]\n    if tag == 'var':\n        return ['LOAD ' + node[1]]\n    code = compile_expr(node[1])\n    code = code + compile_expr(node[2])\n    if tag == 'add':\n        code.append('ADD')\n    elif tag == 'sub':\n        code.append('SUB')\n    elif tag == 'mul':\n        code.append('MUL')\n    elif tag == 'div':\n        code.append('DIV')\n    else:\n        raise ValueError('unknown node')\n    return code\n\ndef run_stack(code, env):\n    stack = []\n    for ins in code:\n        if ins.startswith('PUSH '):\n            stack.append(int(ins[5:]))\n        elif ins.startswith('LOAD '):\n            stack.append(env[ins[5:]])\n        else:\n            right = stack.pop()\n            left = stack.pop()\n            if ins == 'ADD':\n                stack.append(left + right)\n            elif ins == 'SUB':\n                stack.append(left - right)\n            elif ins == 'MUL':\n                stack.append(left * right)\n            elif ins == 'DIV':\n                stack.append(left // right)\n            else:\n                raise ValueError('unknown instruction')\n    if len(stack) != 1:\n        raise ValueError('stack did not finish with one value')\n    return stack[0]"
+                }
+              },
+              "primer": "Think of a dictionary with `{'pen': 3, 'paper': 0}`. A separate availability dictionary might store `{'pen': 'in', 'paper': 'out'}`. Iterate with `for name, amount in stock.items()` and assign a label under the same name in the second dictionary. A later calculation can still use the original numbers."
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "assets": [
+    {
+      "id": "cs06-translation-pipeline",
+      "kind": "diagram",
+      "caption": "The translation pipeline used throughout the section.",
+      "data": "characters\n    |\n    v\n tokens --> syntax tree --> checked tree\n  lexer       parser         checker\n                              |\n              +---------------+\n              v\n     evaluator or target code"
+    },
+    {
+      "id": "cs06-dfa-even-a-diagram",
+      "kind": "diagram",
+      "caption": "Two-state parity automaton for valid strings over a and b.",
+      "data": "input alphabet: a b\n\neven --a--> odd\nodd  --a--> even\neven --b--> even\nodd  --b--> odd\n\nstart:  even\naccept: even"
+    },
+    {
+      "id": "cs06-pda-stack-trace",
+      "kind": "diagram",
+      "caption": "Last-in-first-out stack behavior for a balanced input.",
+      "data": "process: (())\n\nread (   push   stack: (\nread (   push   stack: ((\nread )   pop    stack: (\nread )   pop    stack: empty\nend              accept"
+    },
+    {
+      "id": "cs06-tally-grammar-diagram",
+      "kind": "diagram",
+      "caption": "The Tally expression grammar used in the guided project.",
+      "data": "expr   := term (('+' | '-') term)*\nterm   := factor (('*' | '/') factor)*\nfactor := number | name | '(' expr ')'\n\nQuoted symbols are literal tokens.\nAn unquoted * repeats the previous group.\nBinary operations at each level group left.\nWhitespace separates tokens but emits none."
+    }
+  ]
+}

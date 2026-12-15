@@ -1,0 +1,717 @@
+{
+  "courses": [
+    {
+      "id": "cs04-foundations",
+      "title": "Circuits, Numbers, and the Tiny-8 Machine",
+      "section": "Circuits and Systems",
+      "description": "Build the mental model that connects bits, gates, registers, memory, assembly, and safe ownership.",
+      "project": false,
+      "chapters": [
+        {
+          "id": "cs04-number-representation",
+          "title": "How numbers become bits",
+          "lessons": [
+            {
+              "id": "cs04-binary-place-values",
+              "title": "Binary place values",
+              "body": "A binary number is a positional numeral, just like a decimal number, but each place is worth a power of two rather than a power of ten. The rightmost bit is worth 1, the next 2, then 4, 8, and so on. Reading binary is therefore addition with selected powers of two. This matters because a wire inside digital hardware is normally interpreted as one of two voltage bands, so bits are the natural unit of information.\n\nA common error is reading the places in the wrong direction. The leftmost bit is the most significant bit, while the rightmost bit is the least significant bit. Another error is treating `10` as ten. In binary, `10` means one two and zero ones, so its decimal value is 2. By contrast, decimal `10` means one ten and zero ones. Always decide which base is being used before attaching meaning to digits.\n\nTo build the place values, start at the right with one and double it each time you move one place to the left. Leading zeros change the written width without changing the unsigned value.",
+              "example": "Convert binary 101011.\n\nplaces:   32 16 8 4 2 1\nbits:      1  0 1 0 1 1\nselected: 32 + 8 + 2 + 1\nresult:   43 in decimal\n\nReasoning: only the positions containing 1 contribute.\nThe zero positions contribute neither 16 nor 4.",
+              "assets": [
+                "cs04-asset-bit-values"
+              ],
+              "sources": [
+                {
+                  "url": "https://ocw.mit.edu/courses/6-004-computation-structures-spring-2017/",
+                  "checked": "2026-12-15",
+                  "revision": "MIT OpenCourseWare · Spring 2017"
+                }
+              ],
+              "exercise": {
+                "id": "cs04-ex-binary-conversion",
+                "kind": "answer",
+                "task": "Convert the binary numeral 110101 to decimal. Enter the decimal number with no prefix or units.",
+                "solution": "53",
+                "hint": "Write the powers 32, 16, 8, 4, 2, and 1 above the six bits, then add only the powers under a 1.",
+                "feedback": "The set bits select 32, 16, 4, and 1. Their sum is 32 + 16 + 4 + 1 = 53.",
+                "xp": 10
+              }
+            },
+            {
+              "id": "cs04-hex-byte-lanes",
+              "title": "Hexadecimal and byte lanes",
+              "body": "Hexadecimal is a compact notation for binary. One hexadecimal digit represents exactly four bits, so one byte is exactly two hexadecimal digits. The digits 0 through 9 have their usual values, while A through F represent ten through fifteen. Programmers use hexadecimal because long binary strings are difficult to scan, yet the bit grouping remains visible.\n\nA byte can hold 256 distinct patterns, from decimal 0 through 255. Writing `0x` before a numeral is a common notation meaning hexadecimal, not multiplication by anything. A frequent mistake is dropping the leading zero. The byte value decimal 10 is `0A` in two-digit hexadecimal, not merely `A`. The width matters when bytes are laid out in memory or packets. Another mistake is converting the whole byte to decimal first and then writing decimal digits. Convert each four-bit lane independently and concatenate the two results.\n\nUse `digits = '0123456789ABCDEF'`. Each index gives its corresponding hex character. For 47, `47 // 16` gives 2 and `47 % 16` gives 15. Joining `digits[2]` and `digits[15]` gives '2F'. The draft’s `[2:]` drops the first two characters of Python’s hex text. That alone does not add a leading zero or uppercase letters.",
+              "example": "Convert byte 0xB6 into binary and decimal.\n\nB = 1011 and 6 = 0110\nbinary  = 10110110\ndecimal = 128 + 32 + 16 + 4 + 2\n        = 182\n\nReasoning: each hex digit owns one fixed four-bit lane.\nConcatenating the lanes preserves the original byte width.",
+              "assets": [],
+              "sources": [
+                {
+                  "url": "https://ocw.mit.edu/courses/6-004-computation-structures-spring-2017/",
+                  "checked": "2026-12-15",
+                  "revision": "MIT OpenCourseWare · Spring 2017"
+                },
+                {
+                  "url": "https://docs.python.org/3.15/builtins/functions.html",
+                  "checked": "2026-12-15",
+                  "revision": "Python 3.15.3"
+                }
+              ],
+              "exercise": {
+                "id": "cs04-ex-byte-to-hex",
+                "kind": "py",
+                "task": "Implement byte_to_hex(n). For an integer n from 0 through 255, return its two-character uppercase hexadecimal representation without a 0x prefix.",
+                "starter": "def byte_to_hex(n):\n    return hex(n)[2:]",
+                "tests": "print(byte_to_hex(0))\nprint(byte_to_hex(10))\nprint(byte_to_hex(171))\nprint(byte_to_hex(255))\nprint(byte_to_hex(15))\nprint(byte_to_hex(16))\nprint(byte_to_hex(240))",
+                "expected": "00\n0A\nAB\nFF\n0F\n10\nF0",
+                "solution": "def byte_to_hex(n):\n    digits = '0123456789ABCDEF'\n    return digits[n // 16] + digits[n % 16]",
+                "hint": "The first digit is the high four-bit lane. Integer division by 16 selects it, and the remainder selects the low lane.",
+                "feedback": "Dividing by 16 separates the two four-bit lanes. Indexing a fixed digit string preserves uppercase letters and the leading zero.",
+                "xp": 20
+              },
+              "primer": "A byte can be split into two four-bit parts using division by 16. For decimal 60, `60 // 16 = 3` and `60 % 16 = 12`. In `digits = '0123456789ABCDEF'`, index 3 is `3` and index 12 is `C`. Writing them side by side gives `3C`, with the high lane first."
+            },
+            {
+              "id": "cs04-signed-wraparound",
+              "title": "Two's complement and wraparound",
+              "body": "Fixed-width hardware cannot store infinitely many integers. An eight-bit byte has only 256 patterns. Two's complement uses the same addition circuits for signed and unsigned values by assigning negative meanings to patterns whose most significant bit is 1. In eight bits, the signed range is -128 through 127. To negate a value, invert every bit and add one, discarding any carry beyond the width.\n\nArithmetic wraps modulo 256 at the byte boundary. Thus 127 + 1 becomes the bit pattern for -128, not the mathematical integer 128. This is called signed overflow when the sign changes in a way impossible for the intended signed operands. A common error is treating the leftmost bit as a separate sign digit. It is not merely a flag glued onto ordinary binary. Its place value is negative, worth -128 in an eight-bit signed byte. That negative place value is what makes the representation coherent.\n\nThis is a model of an eight-bit result. Python’s ordinary integers do not wrap automatically. Use `value % 256` to model the byte. To interpret that byte as signed, subtract 256 if it is 128 or larger. Negating −128 would require +128, outside the signed range. Inverting 10000000 and adding one gives 10000000 again. This special case overflows and wraps to −128.\n\n$$-2^{n-1}\\leq x\\leq 2^{n-1}-1$$\n\nHere n is the number of bits and x is a signed integer stored in that width.",
+              "example": "Interpret 10001011 as an eight-bit two's-complement value.\n\nUnsigned weight:   128 + 8 + 2 + 1 = 139\nNegative weight:  -128 + 8 + 2 + 1 = -117\n\nCheck by negating 117:\n01110101 -> invert 10001010 -> add 1 = 10001011\n\nReasoning: the leading bit contributes -128 rather than +128.",
+              "assets": [],
+              "sources": [
+                {
+                  "url": "https://ocw.mit.edu/courses/6-004-computation-structures-spring-2017/",
+                  "checked": "2026-12-15",
+                  "revision": "MIT OpenCourseWare · Spring 2017"
+                }
+              ],
+              "exercise": {
+                "id": "cs04-ex-twos-complement-value",
+                "kind": "answer",
+                "task": "Interpret the eight-bit pattern 11110110 as a two's-complement signed integer. Enter the decimal value.",
+                "solution": "-10",
+                "hint": "The leading bit contributes -128. Add the positive weights of the remaining set bits.",
+                "feedback": "The pattern means -128 + 64 + 32 + 16 + 4 + 2, which equals -10.",
+                "xp": 10
+              }
+            },
+            {
+              "id": "cs04-floating-point-tradeoffs",
+              "title": "Floating point is a binary approximation system",
+              "body": "Floating point represents a wide range of real-valued quantities with three conceptual parts. A sign records direction, an exponent selects a power-of-two scale, and a mantissa stores significant binary digits. In IEEE-754 binary32, the fields are 1 sign bit, 8 exponent bits, and 23 stored fraction bits. Normal values are usually interpreted as a leading 1 followed by the stored fraction. Special patterns represent infinities and values that are not numbers.\n\nThe crucial contrast with integers is that many simple decimal fractions have repeating binary expansions. Decimal 0.1 cannot be represented exactly in binary floating point, so the nearest representable value is used. Addition then rounds again. A common error is expecting decimal algebra to hold exactly because printed output often hides the difference. Use exact comparisons only when the algorithm is designed for exact binary fractions or integers. Otherwise compare within a tolerance appropriate to the units and scale.\n\nThe first place after a binary point means halves, then quarters, then eighths. The normal binary32 teaching example stores the exponent with a bias of 127. The exercise instead asks about binary64, commonly called double precision. The same repeating-fraction problem applies at both precisions.",
+              "example": "Write 5.5 as a normal IEEE-754 style binary value.\n\n5.5 decimal = 101.1 binary\nNormalize:  101.1 = 1.011 x 2^2\nsign:       0\nexponent:   2 + bias 127 = 129 = 10000001\nmantissa:   011 followed by zeros\n\nReasoning: normalization moves the binary point until one\nnonzero digit remains before it. The bias keeps exponents sortable\nas positive bit patterns.",
+              "assets": [],
+              "sources": [
+                {
+                  "url": "https://ocw.mit.edu/courses/6-004-computation-structures-spring-2017/",
+                  "checked": "2026-12-15",
+                  "revision": "MIT OpenCourseWare · Spring 2017"
+                },
+                {
+                  "url": "https://docs.python.org/3.15/tutorial/floatingpoint.html",
+                  "checked": "2026-12-15",
+                  "revision": "Python 3.15.3"
+                }
+              ],
+              "exercise": {
+                "id": "cs04-ex-float-meaning",
+                "kind": "pick",
+                "task": "In ordinary IEEE-754 double precision, which statement best describes the expression 0.1 + 0.2?",
+                "options": [
+                  "It is exact because Python uses decimal fractions",
+                  "It is a binary approximation, so the sum can differ slightly from 0.3",
+                  "It becomes exact whenever enough digits are printed",
+                  "It is unpredictable because floating point is random"
+                ],
+                "solution": "It is a binary approximation, so the sum can differ slightly from 0.3",
+                "hint": "Ask whether one tenth has a finite representation in base two.",
+                "feedback": "One tenth repeats in binary, so it is rounded before the addition. The arithmetic is deterministic, but it is not exact decimal arithmetic.",
+                "xp": 15
+              },
+              "primer": "To build a binary fraction, repeatedly double the decimal part. Write 1 when the result reaches at least 1, otherwise write 0, then keep only the new fractional part. For `0.3`, fractional parts begin `0.6, 0.2, 0.4, 0.8, 0.6`, so the cycle repeats. Finite binary storage must round such a value."
+            }
+          ]
+        },
+        {
+          "id": "cs04-logic-and-circuits",
+          "title": "Logic, gates, and physical signals",
+          "lessons": [
+            {
+              "id": "cs04-python-logic-prerequisite",
+              "title": "Boolean logic in Python",
+              "body": "Digital logic and Python conditions use the same three primitive Boolean operations. `and` is true only when both inputs are true, `or` is true when at least one input is true, and `not` reverses truth. Python evaluates `and` before `or`, so parentheses are essential when the intended grouping is nontrivial. Python also short-circuits, meaning it may stop evaluating an expression once the result is already determined.\n\nIt is easy to confuse the bitwise operators `&` and `|` with Boolean operators. Bitwise operators act independently on every binary digit of integers. For Boolean inputs they can produce the same truth values as and and or. They evaluate both sides, so they do not give the short-circuit behavior of Python’s logical operators. Another error is relying on precedence to communicate a safety condition. Write the predicate in the same shape as the physical rule, using explicit parentheses. That habit transfers directly to Boolean algebra and combinational circuit design.",
+              "example": "Rule: sound a workshop alarm when the door is open outside\nquiet hours, or when a person presses the manual override.\n\nPython shape:\n(door_open and not quiet_hours) or manual_override\n\nCheck door=True, quiet=True, override=True:\n(True and False) or True\nFalse or True\nTrue\n\nReasoning: quiet hours can suppress the door branch, but never\nthe independent manual override branch.",
+              "assets": [],
+              "sources": [
+                {
+                  "url": "https://ocw.mit.edu/courses/6-004-computation-structures-spring-2017/",
+                  "checked": "2026-12-15",
+                  "revision": "MIT OpenCourseWare · Spring 2017"
+                },
+                {
+                  "url": "https://docs.python.org/3.15/builtins/functions.html",
+                  "checked": "2026-12-15",
+                  "revision": "Python 3.15.3"
+                }
+              ],
+              "exercise": {
+                "id": "cs04-ex-boolean-alarm",
+                "kind": "py",
+                "task": "Implement alarm(door_open, quiet_hours, manual_override). Return true exactly when door_open is true and quiet_hours is false, or when manual_override is true.",
+                "starter": "def alarm(door_open, quiet_hours, manual_override):\n    return door_open and (not quiet_hours or manual_override)",
+                "tests": "print(alarm(True, False, False))\nprint(alarm(True, True, False))\nprint(alarm(False, True, True))\nprint(alarm(False, False, False))\nprint(alarm(False, False, True))\nprint(alarm(False, True, False))\nprint(alarm(True, False, True))\nprint(alarm(True, True, True))",
+                "expected": "True\nFalse\nTrue\nFalse\nTrue\nFalse\nTrue\nTrue",
+                "solution": "def alarm(door_open, quiet_hours, manual_override):\n    return (door_open and not quiet_hours) or manual_override",
+                "hint": "The override must be a separate branch of the or-expression, not a condition inside the door branch.",
+                "feedback": "The override works for either door state. Quiet hours affect only the door-open branch.",
+                "xp": 20
+              },
+              "primer": "Parentheses let you test a rule in pieces. With `student and (bus or train)`, decide whether either travel choice is true first. A traveler with `student=False` and `train=True` fails the whole rule regardless of the bus value. Changing the grouping to `(student and bus) or train` would let that same traveler pass."
+            },
+            {
+              "id": "cs04-gates-to-adders",
+              "title": "From gates to a binary adder",
+              "body": "A logic gate implements a Boolean function of one or more binary inputs. AND, OR, XOR, and NOT gates can be composed into larger combinational circuits, meaning circuits whose outputs depend only on the present inputs. Addition is built bitwise. A half adder adds two input bits and produces a sum bit plus a carry bit. A full adder also accepts a carry-in, allowing many one-bit stages to be chained into a ripple-carry adder.\n\nFor one bit position, the sum is `a XOR b XOR carry_in`. The carry-out is true when at least two of the three inputs are true. A frequent error is adding the carries as ordinary integers and allowing values larger than one inside a bit column. Each column remains binary and passes at most one carry to the next column. Another error is forgetting the initial carry-in. When it is zero, the first stage behaves like a half adder, but the same full-adder structure still applies.\n\nXOR of two bits is 1 exactly when the inputs differ. For three bits, the two XOR gates together return 1 for an odd number of ones. The carry is 1 for a total of two or three. Pass that carry to the next column on the left.",
+              "example": "Add 0111 and 0101 with initial carry-in 1.\n\n      0111\n    + 0101\n    +    1\n\nright to left column results:\n1+1+1 = 11 binary, write 1 carry 1\n1+0+1 = 10 binary, write 0 carry 1\n1+1+1 = 11 binary, write 1 carry 1\n0+0+1 = 01 binary, write 1 carry 0\n\nresult including final carry: 01101\n7 + 5 + 1 = 13, confirming the bit work.",
+              "assets": [
+                "cs04-asset-full-adder"
+              ],
+              "sources": [
+                {
+                  "url": "https://ocw.mit.edu/courses/6-004-computation-structures-spring-2017/",
+                  "checked": "2026-12-15",
+                  "revision": "MIT OpenCourseWare · Spring 2017"
+                }
+              ],
+              "exercise": {
+                "id": "cs04-ex-ripple-addition",
+                "kind": "answer",
+                "task": "Using binary column addition, compute 1011 + 0110 with an initial carry-in of 1. Enter the complete binary result, including the final carry bit if one is produced.",
+                "solution": "10010",
+                "hint": "Work from right to left and remember that three ones in a column produce sum 1 and carry 1.",
+                "feedback": "The operands represent 11 and 6, and the initial carry adds another 1. The decimal total 18 is binary 10010.",
+                "xp": 15
+              }
+            },
+            {
+              "id": "cs04-electronics-and-storage",
+              "title": "Voltage, transistors, and edge-triggered storage",
+              "body": "Logic values are abstractions over electrical behavior. In a common digital circuit family, a voltage near the supply is interpreted as 1 and a voltage near ground as 0, with a forbidden or uncertain region between them. Transistors act as electrically controlled switches. Networks of those switches implement gates. Real signals require nonzero time to change, and noise can matter when a signal sits near a threshold. Digital design hides most of that detail behind timing rules.\n\nCombinational logic cannot remember anything by itself. Registers use flip-flops, commonly edge-triggered storage elements, to capture an input value at a clock edge. Between edges the output can remain stable even when inputs change. A common error is imagining that a register continuously copies its input. That describes a transparent latch during its enabled interval, not an edge-triggered flip-flop. In the register model used in this course, the relevant event is the active clock edge and whether the load-enable control is asserted.",
+              "example": "Suppose a one-bit register starts with Q = 0.\n\nBefore edge:   D = 1, enable = 1\nAt rising edge: the input is sampled\nAfter edge:    Q = 1\nLater:         D changes to 0, no new edge occurs\nResult:        Q remains 1\n\nReasoning: the register copies at the active edge. Later input\nchanges do not rewrite Q until another enabled edge.",
+              "assets": [],
+              "sources": [
+                {
+                  "url": "https://ocw.mit.edu/courses/6-004-computation-structures-spring-2017/",
+                  "checked": "2026-12-15",
+                  "revision": "MIT OpenCourseWare · Spring 2017"
+                }
+              ],
+              "exercise": {
+                "id": "cs04-ex-edge-register",
+                "kind": "pick",
+                "task": "A one-bit edge-triggered register has Q = 0. Its data input D and load enable are both 1 and remain stable before and after the active rising edge. Q is the stored output. Use the ideal register model. What happens?",
+                "options": [
+                  "Q becomes 1 at the rising edge",
+                  "Q stays 0 until D returns to 0",
+                  "Q oscillates while the clock is high",
+                  "Q becomes 1 only after the clock falls"
+                ],
+                "solution": "Q becomes 1 at the rising edge",
+                "hint": "Focus on the active edge and the enable state at that instant.",
+                "feedback": "An enabled edge-triggered register samples D at the active edge. It does not need the clock to remain high afterward.",
+                "xp": 10
+              },
+              "primer": "An ideal clock switches between low and high. A rising edge is the instant the clock moves from low to high. Mark each such instant on a time line. For a register that loads on rising edges, check the enable signal at each mark. For instance, if enable is 0 there, the previous value stays in place."
+            }
+          ]
+        },
+        {
+          "id": "cs04-machine-core",
+          "title": "Registers, control, and the processor loop",
+          "lessons": [
+            {
+              "id": "cs04-registers-cpu-datapath",
+              "title": "Registers and the CPU datapath",
+              "body": "A processor is organized around a small number of fast registers and a datapath that moves values among them. Typical teaching registers include the program counter, instruction register, accumulator, and flags. The program counter names the next instruction address. The instruction register holds the instruction currently being interpreted. The accumulator is the working value for a simple arithmetic logic unit. Flags record facts such as zero or negative results.\n\nThe datapath contains wires, multiplexers, memory ports, and the arithmetic logic unit. Control logic selects which path is active during each step. A common error is treating the ALU as the whole processor. The ALU only calculates. It does not decide which instruction is next, which register should be written, or whether memory should receive a value. Another error is imagining simultaneous uncontrolled writes. In a synchronous design, registers capture selected values on clock edges, while control signals choose the sources and destinations.\n\nWe abbreviate program counter as PC, instruction register as IR, accumulator as A and arithmetic logic unit as ALU. A multiplexer selects one of several inputs. A load sends a value into a register. A store sends the selected register value toward memory.",
+              "example": "Follow an LDI 4 style operation on a simple accumulator machine.\n\nFetch result:   instruction bits reach IR\nDecode result:  control recognizes load-immediate\nDatapath:       operand 4 is routed to A write input\nClock edge:     A becomes 4 and flags are updated\n\nThe ALU is not required for this copy. That contrast shows why\ndecoding, routing, and storage are separate concerns.",
+              "assets": [],
+              "sources": [
+                {
+                  "url": "https://ocw.mit.edu/courses/6-004-computation-structures-spring-2017/",
+                  "checked": "2026-12-15",
+                  "revision": "MIT OpenCourseWare · Spring 2017"
+                }
+              ],
+              "exercise": {
+                "id": "cs04-ex-store-datapath",
+                "kind": "pick",
+                "task": "During a store-accumulator instruction, which datapath behavior is correct?",
+                "options": [
+                  "The accumulator value is routed to memory's data input",
+                  "The program counter is always copied into the accumulator",
+                  "The instruction register performs the arithmetic",
+                  "Memory writes its data directly into every register"
+                ],
+                "solution": "The accumulator value is routed to memory's data input",
+                "hint": "A store moves data from a register toward memory rather than calculating a new value.",
+                "feedback": "The control logic selects the accumulator as the memory write source. The ALU and instruction register do not become storage destinations for that write.",
+                "xp": 10
+              },
+              "primer": "Trace the source, operation and destination separately. Once `ADD 2` has been fetched and decoded, the arithmetic logic unit (ALU) combines the current accumulator value with the constant 2. For a starting value of 5, the result is 7. The accumulator receives that result at the clock edge. No separate data read from memory is needed."
+            },
+            {
+              "id": "cs04-fetch-decode-execute",
+              "title": "The instruction cycle",
+              "body": "Processors repeatedly perform a cycle often summarized as fetch, decode, and execute. Fetch reads the instruction bytes named by the program counter. Decode interprets fields such as opcode and operand. Execute performs the selected operation, which may use the ALU, inspect flags, access memory, or choose a jump target. A writeback or state-update phase then commits results to registers or memory. Real machines overlap or reorder pieces for performance, but the logical contract remains the same.\n\nTiny-8 uses one-byte instructions and a four-bit program counter. During fetch, the byte at PC enters the instruction register and PC normally advances by one. If the instruction is a taken jump, execution replaces that incremented PC with the operand address. This ordering explains why a jump back to its own address repeats forever. A common error is updating PC only once per program or assuming a branch erases the fetch that already happened. The cycle is repetitive, local, and state-driven.\n\nTiny-8 is the small practice processor we will build. The left hexadecimal digit of a byte is its opcode. The right digit is its operand. An opcode names the operation. An operand supplies the number or address it needs. In Tiny-8, hexadecimal 13 means opcode 1 with operand 3. Starting at address 15, advancing the four-bit PC by one wraps it to address zero.\n\nThree operations suffice for this trace. Opcode 1 (LDI) puts the operand in register A. Opcode 2 (ADD) adds the operand to A. Opcode 0 (HLT) stops the processor. So 0x13 loads 3 and 0x22 adds 2.\n\n~~~mermaid\nflowchart LR\n  F[Fetch] --> D[Decode]\n  D --> E[Execute]\n  E --> F\n~~~",
+              "example": "The three hexadecimal bytes are 0x13, 0x22, 0x00.\nLDI 3 loads 3. ADD 2 adds 2. HLT stops.\n\ncycle 1: fetch 13, PC moves 0->1, decode LDI, A becomes 3\ncycle 2: fetch 22, PC moves 1->2, decode ADD, A becomes 5\ncycle 3: fetch 00, PC moves 2->3, decode HLT, machine stops\n\nReasoning: every iteration begins from the current PC and the\nmachine state left by the previous instruction.",
+              "assets": [
+                "cs04-asset-fetch-cycle"
+              ],
+              "sources": [
+                {
+                  "url": "https://ocw.mit.edu/courses/6-004-computation-structures-spring-2017/",
+                  "checked": "2026-12-15",
+                  "revision": "MIT OpenCourseWare · Spring 2017"
+                }
+              ],
+              "exercise": {
+                "id": "cs04-ex-instruction-cycle-order",
+                "kind": "order",
+                "task": "Order the Tiny-8 instruction-cycle actions for one ordinary non-jump instruction.",
+                "options": [
+                  "Decode the opcode and operand",
+                  "Write results and flags or memory state",
+                  "Fetch the byte at PC into the instruction register",
+                  "Execute the selected operation",
+                  "Increment PC to the next byte"
+                ],
+                "solution": "Fetch the byte at PC into the instruction register~Increment PC to the next byte~Decode the opcode and operand~Execute the selected operation~Write results and flags or memory state",
+                "hint": "Fetch must occur before decode, and the normal next-PC value is prepared before execution.",
+                "feedback": "The machine first obtains the byte, prepares sequential flow, interprets the fields, performs the operation, and finally commits state changes.",
+                "xp": 15
+              }
+            },
+            {
+              "id": "cs04-memory-hierarchy",
+              "title": "Why memory is a hierarchy",
+              "body": "No single memory technology is simultaneously the fastest, largest, and least expensive per bit. Systems therefore arrange storage as a hierarchy. Registers sit closest to the execution units and hold only a few values. Caches hold recently or predictably used copies of memory. Main memory holds the active program and data. Persistent storage is much larger and retains information without power, but accesses cost far more time. The exact numbers vary by machine, while the tradeoff is stable.\n\nPrograms often benefit from locality. Temporal locality means a value used once is likely to be used again soon. Spatial locality means nearby addresses are often used together. A cache stores blocks rather than isolated bytes partly to exploit spatial locality. A common error is thinking cache makes every access fast. The first access to a block can still miss and wait for a lower level. Another error is treating memory as a flat uniform-cost array when reasoning about performance.",
+              "example": "Use a larger machine with aligned four-byte blocks.\nAssume the block stays cached during this loop.\nRead bytes 20, 21, 22, 23 in order.\n\nFirst access: the block containing address 20 is loaded\nNext accesses: nearby bytes are already in the same cached block\nLater revisit: temporal locality may keep the block available\n\nReasoning: the hardware moves useful neighborhoods, not just the\nsingle byte named by one instruction. Sequential layout makes this\nlocality visible and predictable.",
+              "assets": [
+                "cs04-asset-memory-ladder"
+              ],
+              "sources": [
+                {
+                  "url": "https://ocw.mit.edu/courses/6-004-computation-structures-spring-2017/",
+                  "checked": "2026-12-15",
+                  "revision": "MIT OpenCourseWare · Spring 2017"
+                }
+              ],
+              "exercise": {
+                "id": "cs04-ex-memory-order",
+                "kind": "order",
+                "task": "Order these storage levels from fastest typical access to slowest typical access.",
+                "options": [
+                  "Main memory",
+                  "CPU registers",
+                  "Flash storage",
+                  "L1 cache"
+                ],
+                "solution": "CPU registers~L1 cache~Main memory~Flash storage",
+                "hint": "Start closest to the execution units, then move outward toward larger persistent storage.",
+                "feedback": "Registers are part of the processor, cache is a small fast buffer, main memory is farther away, and flash is persistent but much slower to access.",
+                "xp": 10
+              }
+            }
+          ]
+        },
+        {
+          "id": "cs04-program-representation",
+          "title": "Assembly, layout, and ownership",
+          "lessons": [
+            {
+              "id": "cs04-tiny8-assembly-addressing",
+              "title": "The Tiny-8 instruction set and addressing",
+              "body": "Tiny-8 is an explicit toy instruction set used throughout this module. Memory has sixteen byte locations, numbered 0 through 15. Each instruction is one byte. The high four bits are the opcode and the low four bits are the operand. The accumulator A and flags Z and N are eight-bit and one-bit architectural state respectively. Arithmetic wraps modulo 256, and instructions that change A update Z and N.\n\nThe operations are `HLT`, `LDI k`, `ADD k`, `SUB k`, `LDA a`, `STA a`, `JMP a`, `JZ a`, and `JNZ a`, with opcodes 0 through 8. Immediate addressing embeds a small constant in the instruction, as in `LDI 3`. Direct addressing uses the operand as a memory address, as in `LDA 9`. Control-flow addressing uses the operand as the next PC when a jump is taken. A common error is confusing those roles because the same four-bit field is reused. Decode first, then interpret the operand according to that opcode.\n\nUse this mapping in every project step. Opcode 0 halts, 1 loads a constant, 2 adds a constant and 3 subtracts a constant. Opcode 4 loads from memory and 5 stores A into memory. Opcode 6 jumps, 7 jumps if Z is true and 8 jumps if Z is false. The four-bit operand ranges from 0 to 15. Z indicates zero and N indicates a high sign bit. Only Z participates in jumps.",
+              "example": "Assemble this program by hand.\n\nLDI 3\nADD 2\nSTA 6\nHLT\n\nopcode nibbles: 1    2    5    0\noperand nibbles:3    2    6    0\nmachine bytes:  0x13 0x22 0x56 0x00\n\nReasoning: the high nibble names the operation. Only after that\nchoice is known does the low nibble mean constant, memory address,\nor jump target.",
+              "assets": [
+                "cs04-asset-tiny8-card"
+              ],
+              "sources": [
+                {
+                  "url": "https://ocw.mit.edu/courses/6-004-computation-structures-spring-2017/",
+                  "checked": "2026-12-15",
+                  "revision": "MIT OpenCourseWare · Spring 2017"
+                }
+              ],
+              "exercise": {
+                "id": "cs04-ex-tiny8-encoding",
+                "kind": "pick",
+                "task": "Using the Tiny-8 opcode table, which byte encodes the assembly instruction JZ 5?",
+                "options": [
+                  "0x75",
+                  "0x57",
+                  "0x05",
+                  "0x7A"
+                ],
+                "solution": "0x75",
+                "hint": "JZ has opcode 7, and the high nibble is written before the operand nibble.",
+                "feedback": "Opcode 7 occupies the high four bits and operand 5 occupies the low four bits, producing 0x75.",
+                "xp": 10
+              },
+              "primer": "A nibble is four bits and corresponds to exactly one hexadecimal digit. Opcode `2` is binary `0010`, and operand `6` is binary `0110`. Placing the opcode first gives `00100110`, written `0x26`. This construction explains why the operation digit occupies the left hexadecimal position and the operand digit occupies the right."
+            },
+            {
+              "id": "cs04-memory-layout-alignment",
+              "title": "Byte layout, endianness, and alignment",
+              "body": "Memory is byte-addressable in the model used here. A multi-byte integer therefore needs a layout decision. Big-endian order stores the most significant byte at the lowest address, while little-endian order stores the least significant byte first. Neither order changes the mathematical value when the reader follows the same convention. Corrupt interpretation occurs when writer and reader disagree.\n\nLayout also includes padding. An application binary interface (ABI) gives compiled components shared layout rules. Many ABIs prefer or require a value to start at an address divisible by its natural size. Padding bytes preserve alignment but are not semantic data. A common error is adding field widths without checking alignment. Another is treating an offset as a count of elements rather than bytes. When laying out a record, write the offset, size, alignment, and meaning of each field. Then check that the first unused byte is exactly where the payload begins. This discipline matters in packets, files, registers, and emulator memory images.\n\nAn unsigned 16-bit integer is often written u16. Its two bytes occupy consecutive offsets. To align a two-byte field after one byte at offset 0, leave offset 1 as padding and use offsets 2 and 3. The next free byte is offset 4.",
+              "example": "Decode a big-endian u16 stored at offsets 2 and 3.\n\nmemory[2] = 0x09\nmemory[3] = 0x15\n\nvalue = 0x09 * 256 + 0x15\n      = 9 * 256 + 21\n      = 2325\n\nReasoning: big-endian order gives the first stored byte the larger\nplace value. A little-endian reader would instead compute 0x1509,\nwhich is a different value.",
+              "assets": [],
+              "sources": [
+                {
+                  "url": "https://ocw.mit.edu/courses/6-004-computation-structures-spring-2017/",
+                  "checked": "2026-12-15",
+                  "revision": "MIT OpenCourseWare · Spring 2017"
+                }
+              ],
+              "exercise": {
+                "id": "cs04-ex-layout-offset",
+                "kind": "answer",
+                "task": "A record starts at byte offset 0. It contains two magic bytes at offsets 0-1, two padding bytes, a four-byte timestamp aligned at offset 4, one flag byte, one padding byte, and a two-byte big-endian length. At which decimal byte offset does the payload begin?",
+                "solution": "12",
+                "hint": "List the end of each field: magic through 1, timestamp through 7, flag at 8, length at 10-11.",
+                "feedback": "The length field occupies offsets 10 and 11. The first unused byte, and therefore the payload start, is offset 12.",
+                "xp": 10
+              },
+              "primer": "An offset is a position counted from zero, while a size is a count of bytes. If a two-byte field occupies offsets 3 and 4, the next free offset is 5. A practice record with bytes at 0 and 1, padding at 2, and a two-byte field at 3 and 4 therefore has length 5."
+            },
+            {
+              "id": "cs04-allocation-safe-ownership",
+              "title": "Allocation, lifetime, and safe ownership",
+              "body": "Allocation reserves storage for a value. Lifetime is the interval during which that storage remains valid. Ownership is the discipline that says which part of a program is responsible for releasing or otherwise finishing with the storage. Aliases are additional names or references to the same allocation. Aliasing is not inherently wrong, but it becomes dangerous when one alias destroys or reuses storage while another still believes it is valid.\n\nPython hides most manual reclamation through reference management and garbage collection, yet the ownership idea remains important when handling buffers, files, emulation memory, or resources shared across function boundaries. In manual-memory languages, using storage after it is freed is a use-after-free error, and releasing it twice is a double-free error. A common misconception is that copying a pointer copies the owned object. It copies only the reference. Safe design chooses one owner, states when borrowing is allowed, invalidates aliases at release, and avoids recycling memory while readers may still observe it.",
+              "example": "Owner account buffer example:\n\n1. create allocates a 16-byte buffer\n2. checksum borrows the buffer but does not release it\n3. serialize borrows it next\n4. both borrowers finish and discard their aliases\n5. the owner releases the buffer once\n\nReasoning: borrowers may inspect the same allocation during its\nlifetime. Only the owner ends that lifetime. Copying the address\nwould not create a second independent buffer.",
+              "assets": [],
+              "sources": [
+                {
+                  "url": "https://docs.python.org/3.15/builtins/stdtypes.html",
+                  "checked": "2026-12-15",
+                  "revision": "Python 3.15.3"
+                }
+              ],
+              "exercise": {
+                "id": "cs04-ex-safe-owner",
+                "kind": "pick",
+                "task": "All borrowers have finished using a manually owned buffer. Which completion rule is safe?",
+                "options": [
+                  "Free the buffer once through its owner, then stop using all aliases",
+                  "Free every alias so memory is reclaimed quickly",
+                  "Keep using one alias after free if the address was copied",
+                  "Never free the buffer whenever any alias exists"
+                ],
+                "solution": "Free the buffer once through its owner, then stop using all aliases",
+                "hint": "Separate permission to borrow from responsibility to release.",
+                "feedback": "A single owner releases the allocation once. After release, every alias is stale and must not be used.",
+                "xp": 15
+              },
+              "primer": "Imagine a library record with two catalog entries that point to it. Correct the spelling in the record and both entries lead to the corrected spelling. An independently copied record would still show the old spelling. When tracing storage, draw a box for each allocation and an arrow for each name that refers to it."
+            },
+            {
+              "id": "cs04-application-packet-decode",
+              "title": "Application: decode an embedded sensor packet",
+              "body": "This application combines bytes, signed integers, endianness, layout, arithmetic, and validation. A sensor node emits an eight-byte packet. Byte 0 is the magic value `0xA7`. Byte 1 is a sequence number. Bytes 2 and 3 hold temperature in hundredths of a degree Celsius as a signed big-endian integer. Bytes 4 and 5 hold relative humidity in hundredths of a percent as an unsigned big-endian integer. Byte 6 is battery percentage. Byte 7 is the low eight bits of the sum of bytes 0 through 6.\n\nThe checksum is not encryption and cannot prove intent. It is a small integrity check that catches many accidental bit flips and framing mistakes. A common decoding error is treating the signed temperature as unsigned, which turns negative frost readings into enormous positive values. Another is validating after using the fields. Validate the framing first, then own a decoded immutable result. That ordering prevents partially trusted bytes from propagating through the rest of the program.\n\nPython `bytes` supplies integers from 0 to 255 when indexed. The slice `packet[:7]` contains the first seven bytes. Use `sum` to add them and `% 256` to keep only the low byte. In the starter, `high << 8` shifts the high byte eight places to the left. Combining the two parts with `|` gives the same result as `high * 256 + low`.\n\nA signed 16-bit field has 65,536 patterns. Values from 32,768 upward represent negative temperatures. Subtract 65,536 before dividing by 100. For example, bytes 0xFF and 0xFF represent −1 hundredth of a degree.",
+              "example": "Decode the field bytes 09 15 for temperature.\n\nbig-endian raw value:\n0x09 * 256 + 0x15 = 2325\nscale:\n2325 hundredths of a degree = 23.25 degrees C\n\nFor FF 06, the raw unsigned value is 65286. Because it is at\nleast 32768 in a signed 16-bit field, subtract 65536. The signed\nvalue is -250, or -2.5 degrees C.",
+              "assets": [],
+              "sources": [
+                {
+                  "url": "https://docs.python.org/3.15/builtins/stdtypes.html",
+                  "checked": "2026-12-15",
+                  "revision": "Python 3.15.3"
+                }
+              ],
+              "exercise": {
+                "id": "cs04-ex-packet-decoder",
+                "kind": "py",
+                "task": "Implement `decode_packet(packet)`. Inputs are exactly eight bytes and always begin with 0xA7. Return the string `\"BAD\"` on a checksum mismatch. Otherwise return (sequence, temperature_c, humidity_percent, battery), using ordinary division by 100 for the two fixed-point fields. No extra range checks are needed.",
+                "starter": "def decode_packet(packet):\n    sequence = packet[1]\n    raw_temp = (packet[2] << 8) | packet[3]\n    raw_humidity = (packet[4] << 8) | packet[5]\n    return (sequence, raw_temp / 100, raw_humidity / 100, packet[6])",
+                "tests": "print(decode_packet(bytes([167, 9, 9, 21, 17, 198, 87, 252])))\nprint(decode_packet(bytes([167, 1, 255, 6, 0, 0, 100, 17])))\nprint(decode_packet(bytes([167, 255, 0, 0, 39, 15, 0, 220])))\nprint(decode_packet(bytes([167, 9, 9, 21, 17, 198, 87, 0])))\nprint(decode_packet(bytes([167, 0, 128, 0, 39, 16, 50, 144])))\nprint(decode_packet(bytes([167, 1, 127, 255, 39, 16, 50, 143])))\nprint(decode_packet(bytes([167, 2, 255, 255, 39, 16, 50, 16])))",
+                "expected": "(9, 23.25, 45.5, 87)\n(1, -2.5, 0.0, 100)\n(255, 0.0, 99.99, 0)\nBAD\n(0, -327.68, 100.0, 50)\n(1, 327.67, 100.0, 50)\n(2, -0.01, 100.0, 50)",
+                "solution": "def decode_packet(packet):\n    if sum(packet[:7]) % 256 != packet[7]:\n        return 'BAD'\n    sequence = packet[1]\n    raw_temp = (packet[2] << 8) | packet[3]\n    if raw_temp >= 32768:\n        raw_temp -= 65536\n    raw_humidity = (packet[4] << 8) | packet[5]\n    return (sequence, raw_temp / 100, raw_humidity / 100, packet[6])",
+                "hint": "Check the low eight bits of the sum before decoding. Convert the temperature through two's complement when its sign bit is set.",
+                "feedback": "Validation rejects accidental corruption. The big-endian fields are reconstructed first, the temperature is interpreted as signed, and only then are the fixed-point values scaled.",
+                "xp": 30
+              },
+              "primer": "The low eight bits of a sum are the remainder after division by 256. For example, if bytes 0 through 6 sum to 300, compute `300 % 256 = 44`. A correct final checksum byte is 44. If the received final byte is 45, reject the packet before decoding temperature or humidity."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "cs04-tiny8-emulator-project",
+      "title": "Guided Project: Build a Tiny-8 Emulator",
+      "section": "Circuits and Systems",
+      "description": "Implement a byte-addressed instruction emulator in verified stages, from memory and decoding through control flow, assembly, inspection, and a final control program.",
+      "project": true,
+      "chapters": [
+        {
+          "id": "cs04-emulator-core",
+          "title": "Build the machine model",
+          "lessons": [
+            {
+              "id": "cs04-project-memory-reset",
+              "title": "Stage one: byte-addressed memory",
+              "body": "The emulator's memory is a small Python list of sixteen integers. Each element represents one byte, so valid stored values are 0 through 255. Keeping memory separate from the registers mirrors hardware. The accumulator and program counter are not hidden inside the memory list. Loading a program copies instruction bytes into consecutive addresses starting at a chosen address, normally zero.\n\nThis stage teaches an ownership boundary. The loader owns the memory image while it writes initial bytes. After loading, the CPU-stepping code may read instructions or data through defined operations. A common error is wrapping writes around the end of memory. Real machine memory does not silently become a circular list unless the architecture says so. For this project, callers supply programs that fit. Another error is storing negative integers or values above 255. Reduce incoming byte values modulo 256 so the model always contains byte-sized state.\n\nThe default argument `start=0` supplies a starting address when the caller omits it. The expression `[0] * 16` creates sixteen zeros. The loop `for index, byte in enumerate(program):` supplies a position and a value each time. Assign to `memory[start + index]` to change one cell. A value of −1 becomes byte 255 after reduction.",
+              "example": "Loading [0x13, 0x22, 0x00] at address 2 gives:\n\naddress: 0  1  2    3    4    5 ... 15\nvalue:   0  0  0x13 0x22 0x00 0 ... 0\n\nReasoning: addresses 0 and 1 remain zero because loading starts at\n2. Only three consecutive memory cells are owned by the copy.",
+              "assets": [],
+              "sources": [
+                {
+                  "url": "https://docs.python.org/3.15/builtins/functions.html",
+                  "checked": "2026-12-15",
+                  "revision": "Python 3.15.3"
+                },
+                {
+                  "url": "https://docs.python.org/3.15/builtins/stdtypes.html",
+                  "checked": "2026-12-15",
+                  "revision": "Python 3.15.3"
+                }
+              ],
+              "exercise": {
+                "id": "cs04-ex-project-memory",
+                "kind": "py",
+                "task": "Implement load_memory(program, start=0). Return a new list of sixteen zeros with the program bytes copied consecutively from start. Store each byte modulo 256. Test inputs always fit in memory.",
+                "starter": "def load_memory(program, start=0):\n    memory = [0] * 16\n    for index, byte in enumerate(program):\n        memory[(start + index + 1) % 16] = byte % 256\n    return memory",
+                "tests": "print(load_memory([0x14, 0x50, 0x00]))\nprint(load_memory([0x12, 0x30], 10))\nprint(load_memory([], 0))\nprint(load_memory([1, 2, 3], 13))\nprint(load_memory([-1, 256, 513], 13)[13:])\nfirst = load_memory([])\nfirst[0] = 3\nprint(load_memory([])[0])",
+                "expected": "[20, 80, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]\n[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 18, 48, 0, 0, 0, 0]\n[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]\n[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 2, 3]\n[255, 0, 1]\n0",
+                "solution": "def load_memory(program, start=0):\n    memory = [0] * 16\n    for index, byte in enumerate(program):\n        memory[start + index] = byte % 256\n    return memory",
+                "hint": "The first byte belongs exactly at start. Do not add an extra offset or wrap the index.",
+                "feedback": "The loader writes consecutive bytes and leaves all other cells at zero. Direct indexing makes the ownership and address mapping explicit.",
+                "xp": 20
+              },
+              "primer": "Python’s `enumerate` pairs each value with its position. For `['red', 'blue']` the pairs are `(0, 'red')` and `(1, 'blue')`. In `for index, color in enumerate(colors)` the two names receive different parts of each pair. Check the first and last positions by hand before using them to address another list."
+            },
+            {
+              "id": "cs04-project-decode",
+              "title": "Stage two: split opcode and operand",
+              "body": "Tiny-8 instructions are one byte, but that byte has two fields. The high nibble is the opcode and the low nibble is the operand. Integer division by 16 extracts the high nibble because each hexadecimal digit or nibble is worth sixteen times the next one. The remainder modulo 16 extracts the low nibble. Equivalently, shifting right by four exposes the high bits, while masking with `0x0F` keeps the low bits.\n\nA common error is reversing the two fields. The byte `0x56` means opcode 5 and operand 6, not opcode 6 and operand 5. Another is treating the operand as automatically signed or as an address before knowing the opcode. Decoding only separates fields. Interpretation happens afterward. That separation is important in hardware as well. The instruction register simply holds bits until control logic examines them and chooses what the operand means.\n\nSeparate the two fields even if the high nibble is reserved. The decoder takes any integer byte from 0 to 255. Deciding which opcodes execute is a later step.",
+              "example": "Decode byte 0x73.\n\n0x73 = 0111 0011 binary\nhigh nibble 0111 = 7\nlow nibble  0011 = 3\n\nresult: opcode 7, operand 3\n\nReasoning: shifting right four bits discards the low lane. Taking\nthe remainder modulo sixteen discards the high lane.",
+              "assets": [
+                "cs04-asset-tiny8-card"
+              ],
+              "sources": [
+                {
+                  "url": "https://docs.python.org/3.15/builtins/functions.html",
+                  "checked": "2026-12-15",
+                  "revision": "Python 3.15.3"
+                },
+                {
+                  "url": "https://docs.python.org/3.15/builtins/stdtypes.html",
+                  "checked": "2026-12-15",
+                  "revision": "Python 3.15.3"
+                }
+              ],
+              "exercise": {
+                "id": "cs04-ex-project-decode",
+                "kind": "py",
+                "task": "Implement decode_instruction(byte). Return a tuple (opcode, operand), where opcode is the high four bits and operand is the low four bits of byte.",
+                "starter": "def decode_instruction(byte):\n    return (byte % 16, byte // 16)",
+                "tests": "print(decode_instruction(0x00))\nprint(decode_instruction(0x14))\nprint(decode_instruction(0x56))\nprint(decode_instruction(0x8F))\nprint(decode_instruction(0x73))\nprint(decode_instruction(0xF0))\nprint(decode_instruction(0x0F))\nprint(decode_instruction(0xFF))",
+                "expected": "(0, 0)\n(1, 4)\n(5, 6)\n(8, 15)\n(7, 3)\n(15, 0)\n(0, 15)\n(15, 15)",
+                "solution": "def decode_instruction(byte):\n    return (byte // 16, byte % 16)",
+                "hint": "Divide by sixteen for the high lane and take the remainder for the low lane.",
+                "feedback": "The quotient selects the opcode nibble and the remainder selects the operand nibble. The tuple order matches architectural meaning rather than bit position alone.",
+                "xp": 15
+              },
+              "primer": "Each hexadecimal place counts groups of sixteen of the place to its right. `0x29` stands for `2 × 16 + 9`. Python’s `//` counts complete groups, so `0x29 // 16` gives 2. The `%` operator keeps the remainder, so `0x29 % 16` gives 9. Recombining those parts should reproduce the original value."
+            },
+            {
+              "id": "cs04-project-alu-flags",
+              "title": "Stage three: arithmetic and flags",
+              "body": "Tiny-8 arithmetic is eight-bit modular arithmetic. ADD and SUB combine the accumulator with their four-bit immediate operand, then keep only the low eight bits. The Z flag becomes true exactly when the resulting byte is zero. The N flag becomes true when bit seven is set, which is the sign bit under the two's-complement interpretation. Both are part of the observable machine state. Of the two, only Z is read by the conditional jumps defined here.\n\nA common error is testing the unbounded mathematical sum rather than the wrapped byte. For example, decimal 127 + 1 is mathematically 128, but in an eight-bit accumulator it is exactly the byte 128, whose sign bit is set. Another error is treating N as proof that a subtraction occurred. N describes the current bit pattern, not the operation that produced it. Compute the wrapped result first, then derive both flags from that result. This mirrors cheap hardware because the flags are simple tests on bus wires.",
+              "example": "Start A at 3 and execute SUB 5.\n\n3 − 5 = −2\nThe byte is −2 modulo 256, or 254.\nZ is false because the byte is nonzero.\nN is true because 254 is at least 128.\n\nADD 2 now produces 256 modulo 256, or 0.\nZ becomes true and N becomes false.",
+              "assets": [],
+              "sources": [
+                {
+                  "url": "https://docs.python.org/3.15/builtins/functions.html",
+                  "checked": "2026-12-15",
+                  "revision": "Python 3.15.3"
+                },
+                {
+                  "url": "https://docs.python.org/3.15/builtins/stdtypes.html",
+                  "checked": "2026-12-15",
+                  "revision": "Python 3.15.3"
+                }
+              ],
+              "exercise": {
+                "id": "cs04-ex-project-alu",
+                "kind": "py",
+                "task": "Implement `alu(a, operand, op)`. The starting byte a ranges from 0 to 255, the immediate operand from 0 to 15, and op is the string 'ADD' or 'SUB'. Return (result, z, n) with the wrapped unsigned byte and two Boolean flags.",
+                "starter": "def alu(a, operand, op):\n    if op == 'ADD':\n        result = a + operand\n    else:\n        result = a - operand\n    return (result, result == 0, result < 0)",
+                "tests": "print(alu(0, 0, 'ADD'))\nprint(alu(244, 12, 'ADD'))\nprint(alu(127, 1, 'ADD'))\nprint(alu(128, 1, 'SUB'))\nprint(alu(10, 15, 'SUB'))\nprint(alu(15, 15, 'SUB'))\nprint(alu(255, 2, 'ADD'))\nprint(alu(0, 1, 'SUB'))",
+                "expected": "(0, True, False)\n(0, True, False)\n(128, False, True)\n(127, False, False)\n(251, False, True)\n(0, True, False)\n(1, False, False)\n(255, False, True)",
+                "solution": "def alu(a, operand, op):\n    if op == 'ADD':\n        result = (a + operand) % 256\n    else:\n        result = (a - operand) % 256\n    return (result, result == 0, result >= 128)",
+                "hint": "Wrap before testing flags. Bit seven is set exactly when the byte is at least 128.",
+                "feedback": "Modulo 256 models the fixed-width accumulator. Z tests equality with zero, while N tests the high bit of the wrapped byte.",
+                "xp": 20
+              },
+              "primer": "A byte can hold only 0 through 255. After adding or subtracting, reduce the total with `% 256`. For 250+9, the total is 259, and 259%256 is 3. Z is false because 3 is nonzero. N is false because 3 is below 128. A result of 128 or more has bit seven set."
+            }
+          ]
+        },
+        {
+          "id": "cs04-emulator-system",
+          "title": "Run, inspect, and verify programs",
+          "lessons": [
+            {
+              "id": "cs04-project-control-flow",
+              "title": "Stage four: step control flow",
+              "body": "Control flow determines which instruction runs next. After each fetch, Tiny-8 normally increments the four-bit program counter. `JMP` replaces that next value unconditionally. `JZ` replaces it only when Z is true, while `JNZ` replaces it only when Z is false. Because memory has sixteen bytes, sequential PC advancement wraps modulo sixteen. Jump operands are absolute instruction addresses, not relative distances.\n\nThe emulator must update flags only for operations that write A, namely LDI, ADD, SUB, and LDA in this project. Stores, jumps, and halt do not alter flags. A common error is resetting Z and N every cycle. That destroys the very memory that conditional branches inspect. Another is forgetting that even HLT was fetched, so the normal PC increment has already occurred. Implementing one step at a time makes these state transitions visible and testable.\n\nThe line `a, pc, z, n, halted = 0, 0, True, False, False` assigns the five values in order. Read `opcode in (1, 2, 3, 4)` as a membership test for operations writing A. An instruction counts even when it leaves A unchanged. A step limit of zero leaves every initial value intact. Programs fit in sixteen cells and reach only defined opcodes. Opcode 0 ignores its operand.\n\nUse the high nibble as the opcode. For low nibble k, 1 loads k, 2 adds k, 3 subtracts k, 4 reads cell k and 5 stores A in cell k. The first four write A modulo 256 and update both flags. Opcode 6 jumps to k, 7 jumps to k if Z is true and 8 jumps to k if Z is false. Opcode 0 stops after advancing PC. Sequential PC wraps modulo 16.",
+              "example": "At address 0, byte 0x11 loads 1. At address 1, 0x64 jumps to 4.\n\nafter LDI:  PC = 1, A = 1\nafter JMP:  PC = 4\n\nThe bytes at addresses 2 and 3 are not executed on this path.\nReasoning: the jump target replaces the incremented PC rather than\nbeing added to it.",
+              "assets": [
+                "cs04-asset-fetch-cycle"
+              ],
+              "sources": [
+                {
+                  "url": "https://docs.python.org/3.15/builtins/stdtypes.html",
+                  "checked": "2026-12-15",
+                  "revision": "Python 3.15.3"
+                }
+              ],
+              "exercise": {
+                "id": "cs04-ex-project-step",
+                "kind": "py",
+                "task": "Implement run_steps(program, steps). Copy the list of at most 16 bytes into zero-filled memory at address zero, start with A=0, PC=0, Z=True, N=False, then execute at most steps Tiny-8 instructions. Return (A, PC, Z, N, halted). Implement opcodes 0 through 8 and stop early on HLT. Opcodes 9 through 15 are reserved for data. The programs never fetch those as instructions.",
+                "starter": "def run_steps(program, steps):\n    memory = [0] * 16\n    for index, byte in enumerate(program):\n        memory[index] = byte % 256\n    a, pc, z, n, halted = 0, 0, True, False, False\n    count = 0\n    while count < steps and not halted:\n        byte = memory[pc]\n        opcode, operand = byte // 16, byte % 16\n        next_pc = (pc + 1) % 16\n        if opcode == 0:\n            halted = True\n        elif opcode == 1:\n            a = operand\n        elif opcode == 2:\n            a = a + operand\n        elif opcode == 3:\n            a = a - operand\n        elif opcode == 4:\n            a = memory[operand]\n        elif opcode == 5:\n            memory[operand] = a\n        elif opcode == 6:\n            next_pc = operand\n        elif opcode == 7 and z:\n            next_pc = operand\n        elif opcode == 8 and not z:\n            next_pc = operand\n        if opcode in (1, 2, 3, 4):\n            z = a == 0\n            n = False\n        pc = next_pc\n        count += 1\n    return (a, pc, z, n, halted)",
+                "tests": "print(run_steps([0x14, 0x21, 0x00], 3))\nprint(run_steps([0x12, 0x34, 0x00], 3))\nprint(run_steps([0x11, 0x64, 0x12, 0x00, 0x13, 0x00], 4))\nprint(run_steps([0x10, 0x75, 0x12, 0x00, 0x00, 0x13, 0x00], 4))\nprint(run_steps([0x00], 0))\nprint(run_steps([0x60], 3))\nprint(run_steps([0x11, 0x5F, 0x10, 0x4F, 0x85, 0x00], 6))\nprint(run_steps([0x31, 0x21, 0x84, 0x00], 4))\nprint(run_steps([0x11, 0x74, 0x31, 0x00], 4))\nprint(run_steps([0x10] * 16, 16))\nprint(run_steps([0x4F, 0x85, 0x00, 0, 0, 0] + [0] * 9 + [128], 2))",
+                "expected": "(5, 3, False, False, True)\n(254, 3, False, True, True)\n(3, 6, False, False, True)\n(3, 7, False, False, True)\n(0, 0, True, False, False)\n(0, 0, True, False, False)\n(1, 6, False, False, True)\n(0, 4, True, False, True)\n(0, 4, True, False, True)\n(0, 0, True, False, False)\n(128, 5, False, True, False)",
+                "solution": "def run_steps(program, steps):\n    memory = [0] * 16\n    for index, byte in enumerate(program):\n        memory[index] = byte % 256\n    a, pc, z, n, halted = 0, 0, True, False, False\n    count = 0\n    while count < steps and not halted:\n        byte = memory[pc]\n        opcode, operand = byte // 16, byte % 16\n        next_pc = (pc + 1) % 16\n        if opcode == 0:\n            halted = True\n        elif opcode == 1:\n            a = operand\n        elif opcode == 2:\n            a = (a + operand) % 256\n        elif opcode == 3:\n            a = (a - operand) % 256\n        elif opcode == 4:\n            a = memory[operand]\n        elif opcode == 5:\n            memory[operand] = a\n        elif opcode == 6:\n            next_pc = operand\n        elif opcode == 7 and z:\n            next_pc = operand\n        elif opcode == 8 and not z:\n            next_pc = operand\n        if opcode in (1, 2, 3, 4):\n            z = a == 0\n            n = a >= 128\n        pc = next_pc\n        count += 1\n    return (a, pc, z, n, halted)",
+                "hint": "Wrap accumulator arithmetic modulo 256, and set N from bit seven only when A changes.",
+                "feedback": "The correct stepper preserves flags across stores and jumps, wraps arithmetic to one byte, replaces PC for jumps, and counts HLT as an executed instruction.",
+                "xp": 30
+              },
+              "primer": "Compute the ordinary next PC before interpreting a jump. Suppose PC is 5 and the fetched instruction is `JZ 9`. The ordinary next PC is 6. If Z is true, the jump replaces that saved value with 9. If Z is false, the saved 6 remains. The jump target is not added to 6."
+            },
+            {
+              "id": "cs04-project-assembler",
+              "title": "Stage five: assemble labels into bytes",
+              "body": "Assembly language is a thin symbolic layer over machine bytes. Mnemonics name opcodes, decimal operands name constants or addresses, and labels name instruction positions. Since every Tiny-8 instruction is one byte, a label's address is simply the number of instructions before it. A two-pass assembler is natural. The first pass records labels while ignoring label-only lines. The second pass encodes instructions now that every label address is known.\n\nThis forward-reference behavior matters because a jump may refer to a label later in the source. A common error is assembling in one pass and inventing a placeholder that is never repaired. Another is counting blank lines or comments as bytes. They are source formatting, not machine state. In this project, valid input lines may be `HLT`, an opcode followed by one operand, or a label ending in a colon optionally followed by an instruction. Semicolon comments and blank lines are ignored.\n\nA Python dictionary maps keys to values. For `codes = {'ADD': 2}` the lookup `codes['ADD']` returns 2. Assigning `labels[name] = address` records a new lookup. The call `labels.get(name)` returns None when no such label exists. A real label can point to zero, so check `is None` explicitly.\n\nIn the starter, `line.split(';', 1)[0]` keeps text before the first comment. The method `strip()` removes surrounding spaces. The word `continue` skips to the next line. Calling `split()` with no argument separates words at whitespace. Mnemonics ignore case. Labels keep their spelling.",
+              "example": "Assemble:\n\nagain: LDI 2\n       SUB 1\n       JNZ again\n\nPass one:\nagain = 0\ninstructions occupy addresses 0, 1, 2\n\nPass two bytes:\n0x12, 0x31, 0x80\n\nReasoning: SUB 1 is opcode 3 operand 1. JNZ is opcode 8 and the\nlabel operand is absolute address 0.",
+              "assets": [
+                "cs04-asset-tiny8-card"
+              ],
+              "sources": [
+                {
+                  "url": "https://docs.python.org/3.15/builtins/stdtypes.html",
+                  "checked": "2026-12-15",
+                  "revision": "Python 3.15.3"
+                }
+              ],
+              "exercise": {
+                "id": "cs04-ex-project-assembler",
+                "kind": "py",
+                "task": "Implement `assemble(lines)` for valid Tiny-8 lines. Support all nine instructions, comments beginning with a semicolon, empty lines and labels ending in colons. A label may appear by itself or before an instruction. Mnemonics ignore case. Labels are case-sensitive. Operands are decimal 0 through 15 or known labels. Encode HLT as zero. Return a list of integer bytes.",
+                "starter": "def assemble(lines):\n    codes = {'HLT': 0, 'LDI': 1, 'ADD': 2, 'SUB': 3, 'LDA': 4, 'STA': 5, 'JMP': 6, 'JZ': 7, 'JNZ': 8}\n    instructions = []\n    labels = {}\n    for line in lines:\n        text = line.split(';', 1)[0].strip()\n        if not text:\n            continue\n        if ':' in text:\n            label, text = text.split(':', 1)\n            labels[label.strip()] = len(instructions)\n            text = text.strip()\n            if not text:\n                continue\n        instructions.append(text)\n    output = []\n    for text in instructions:\n        parts = text.split()\n        op = parts[0].upper()\n        # Resolve the operand, then append a byte.\n    return output",
+                "tests": "print(assemble(['HLT']))\nprint(assemble(['LDI 3', 'ADD 2', 'HLT']))\nprint(assemble(['top: SUB 1', 'JNZ top', 'HLT']))\nprint(assemble(['LDA 9', 'STA 10', 'JMP 2']))\nprint(assemble(['; opening', 'jmp End', '  ', 'ldi 15 ; set', 'End:', 'HLT']))\nprint(assemble(['Start: JZ done', 'JNZ Start', 'done: HLT']))\nprint(assemble(['JMP x', 'X: HLT', 'x: LDA 15']))\nprint(assemble([]))",
+                "expected": "[0]\n[19, 34, 0]\n[49, 128, 0]\n[73, 90, 98]\n[98, 31, 0]\n[114, 128, 0]\n[98, 0, 79]\n[]",
+                "solution": "def assemble(lines):\n    codes = {'HLT': 0, 'LDI': 1, 'ADD': 2, 'SUB': 3, 'LDA': 4, 'STA': 5, 'JMP': 6, 'JZ': 7, 'JNZ': 8}\n    instructions = []\n    labels = {}\n    for line in lines:\n        text = line.split(';', 1)[0].strip()\n        if not text:\n            continue\n        if ':' in text:\n            label, text = text.split(':', 1)\n            labels[label.strip()] = len(instructions)\n            text = text.strip()\n            if not text:\n                continue\n        instructions.append(text)\n    output = []\n    for text in instructions:\n        parts = text.split()\n        op = parts[0].upper()\n        if op == 'HLT':\n            output.append(0)\n        else:\n            value = labels.get(parts[1])\n            if value is None:\n                value = int(parts[1])\n            output.append(codes[op] * 16 + value)\n    return output",
+                "hint": "A nibble belongs in the high half of the byte when multiplied by 16 before adding the operand.",
+                "feedback": "The two-pass structure resolves labels to instruction addresses, while opcode * 16 + operand places each field in the correct nibble.",
+                "xp": 30
+              },
+              "primer": "Read each opcode-table row as a mapping from mnemonic to number. The row for SUB supplies opcode 3. Encoding is place-value arithmetic. Multiply the opcode by 16, then add the operand. For `SUB 5`, this gives 3×16+5=53, written `0x35`. A label operand is first replaced by its recorded address before the same calculation."
+            },
+            {
+              "id": "cs04-project-disassembler",
+              "title": "Stage six: disassemble machine state",
+              "body": "A disassembler reverses the assembly encoding for inspection. It cannot recover labels or comments because those exist only in source, but it can recover mnemonic and operand fields. This is invaluable when an emulator behaves unexpectedly. Instead of staring at decimal memory, you can print the byte at PC as an instruction and compare the intended path with the actual path.\n\nBytes with opcode nibbles 9 through 15 are not valid Tiny-8 instructions in this project. A robust disassembler reports them as data using `DB` followed by the whole original byte in decimal. This is safer than guessing. A common error is printing operands in hexadecimal while assembly input uses decimal. That makes `LDA 10` appear as `LDA a`, which may not match the project syntax. Another error is decoding only low nibbles and forgetting that unknown opcodes must be handled explicitly. Debugging output should be exact, stable, and easy to compare in tests.\n\nOpcode 0 always prints HLT, even if the low nibble is nonzero. The dictionary maps numeric opcode keys to mnemonic text. Place a single space between a mnemonic and its operand. DB is a display convention for raw data. The assembler in this project accepts instructions only.",
+              "example": "Byte 0x5A:\n\nhigh nibble 5 -> STA\nlow nibble  A -> decimal 10\ntext          -> STA 10\n\nByte 0xF2:\nhigh nibble 15 has no instruction\nreport the whole byte as DB 242\n\nReasoning: field recovery depends on opcode validity. Data bytes\nmust not be forced into misleading mnemonics.",
+              "assets": [
+                "cs04-asset-tiny8-card"
+              ],
+              "sources": [
+                {
+                  "url": "https://docs.python.org/3.15/builtins/functions.html",
+                  "checked": "2026-12-15",
+                  "revision": "Python 3.15.3"
+                },
+                {
+                  "url": "https://docs.python.org/3.15/builtins/stdtypes.html",
+                  "checked": "2026-12-15",
+                  "revision": "Python 3.15.3"
+                }
+              ],
+              "exercise": {
+                "id": "cs04-ex-project-disassembler",
+                "kind": "py",
+                "task": "Implement disassemble(byte). Return Tiny-8 assembly text for opcodes 0 through 8, using decimal operands. HLT has no operand. For opcode nibbles 9 through 15, return DB followed by the complete original byte in decimal.",
+                "starter": "def disassemble(byte):\n    names = {0: 'HLT', 1: 'LDI', 2: 'ADD', 3: 'SUB', 4: 'LDA', 5: 'STA', 6: 'JMP', 7: 'JZ', 8: 'JNZ'}\n    opcode = byte // 16\n    operand = byte % 16\n    if opcode not in names:\n        return 'DB ' + str(byte)\n    if opcode == 0:\n        return 'HLT'\n    return names[opcode] + ' ' + hex(operand)",
+                "tests": "print(disassemble(0x00))\nprint(disassemble(0x14))\nprint(disassemble(0x31))\nprint(disassemble(0x4A))\nprint(disassemble(0xF2))\nprint(disassemble(0x0F))\nprint(disassemble(0x8F))\nprint(disassemble(0x90))\nprint(disassemble(0xFF))",
+                "expected": "HLT\nLDI 4\nSUB 1\nLDA 10\nDB 242\nHLT\nJNZ 15\nDB 144\nDB 255",
+                "solution": "def disassemble(byte):\n    names = {0: 'HLT', 1: 'LDI', 2: 'ADD', 3: 'SUB', 4: 'LDA', 5: 'STA', 6: 'JMP', 7: 'JZ', 8: 'JNZ'}\n    opcode = byte // 16\n    operand = byte % 16\n    if opcode not in names:\n        return 'DB ' + str(byte)\n    if opcode == 0:\n        return 'HLT'\n    return names[opcode] + ' ' + str(operand)",
+                "hint": "Use str(operand), not hex(operand), so decimal ten prints as 10.",
+                "feedback": "Valid opcodes become mnemonic plus decimal operand. Unknown opcodes are honestly reported as data bytes instead of invented instructions.",
+                "xp": 20
+              },
+              "primer": "The operand is a number even when its hexadecimal digit uses a letter. In `0x2C`, low digit C means twelve. Dividing gives opcode 2, and the remainder is decimal 12. `str(12)` produces the text `'12'`, so the display is `ADD 12`. Reserve `DB` for opcode nibbles outside 0 through 8."
+            },
+            {
+              "id": "cs04-project-control-program",
+              "title": "Final application: execute a countdown controller",
+              "body": "The final emulator integrates the earlier stages into one deterministic machine. It loads a program into sixteen bytes of memory, optionally overlays initial data bytes, then repeatedly fetches, decodes, executes, updates flags, and counts instructions. A maximum step count prevents accidental infinite loops from consuming unbounded time. Reaching that limit is not the same as halting, so the return value reports both facts separately.\n\nThe countdown controller is a real embedded-style pattern. Memory address 15 starts with a count supplied as data. The program loads it, subtracts one, loops while the result is nonzero, stores the final zero, and halts. This integrates direct addressing, arithmetic wraparound, flags, absolute jumps, memory ownership, and step limits. A common emulator defect is mutating the caller's original memory image or treating data as instructions indiscriminately. Tiny-8 is a von Neumann style toy, so bytes can serve either role depending on how control flow reaches them. The emulator simply follows the architectural rules without attaching intent.\n\nThe call `data.items()` produces address and value pairs from the dictionary. If program and data specify the same cell, use the data value. Check the supplied loop at its boundary. With a starting count of two, exactly seven steps store zero and reach the halt address. The eighth step fetches HLT. A starting count of zero first wraps to 255 because the example subtracts before testing.\n\nRebuild the execution loop from the instruction rules. For each fetched byte, compute the sequential PC before applying any jump. A step limit can interrupt a program at any point, including just before HLT.\n\nUse the high nibble as the opcode. For low nibble k, 1 loads k, 2 adds k, 3 subtracts k, 4 reads cell k and 5 stores A in cell k. The first four write A modulo 256 and update both flags. Opcode 6 jumps to k, 7 jumps to k if Z is true and 8 jumps to k if Z is false. Opcode 0 stops after advancing PC. Sequential PC wraps modulo 16.",
+              "example": "With memory[15] = 2, a countdown loop behaves like this:\n\nLDA 15  A becomes 2\nSUB 1   A becomes 1, Z false\nJZ end  not taken\nJMP 1   repeat\nSUB 1   A becomes 0, Z true\nJZ end  taken\nSTA 15  memory count becomes 0\nHLT     machine halts\n\nReasoning: the flags from SUB survive the jump instructions because\ncontrol-flow instructions do not write A.",
+              "assets": [
+                "cs04-asset-memory-ladder"
+              ],
+              "sources": [
+                {
+                  "url": "https://docs.python.org/3.15/builtins/stdtypes.html",
+                  "checked": "2026-12-15",
+                  "revision": "Python 3.15.3"
+                }
+              ],
+              "exercise": {
+                "id": "cs04-ex-project-execute",
+                "kind": "py",
+                "task": "Implement `execute(program, data, max_steps)`. The program is a list of at most 16 bytes. Copy it into zero-filled memory starting at address 0. The data argument is a dictionary of integer addresses and integer values, such as `{15: 3}`. Overlay each data value modulo 256 at its specified address (0 through 15). Keep inputs unchanged. Start with A=0, PC=0, Z=True and N=False. Run until HLT or the nonnegative step limit. Return (A, PC, halted, steps, memory15), counting the fetch of HLT. Opcode 0 halts for any operand. Bytes with high nibble 9 through 15 are data and never fetched as instructions.",
+                "starter": "def execute(program, data, max_steps):\n    memory = [0] * 16\n    for index, byte in enumerate(program):\n        memory[index] = byte % 256\n    for address, value in data.items():\n        memory[address] = value % 256\n    a, pc, z, n, halted, steps = 0, 0, True, False, False, 0\n    # Fetch at pc, advance, then apply the instruction.\n    # Stop after HLT or max_steps, whichever comes first.\n    return (a, pc, halted, steps, memory[15])",
+                "tests": "print(execute([0x14, 0x5F, 0x00], {}, 10))\nprint(execute([0x12, 0x34, 0x5F, 0x00], {}, 10))\nprint(execute([0x4F, 0x31, 0x75, 0x61, 0x00, 0x5F, 0x00], {15: 3}, 20))\nprint(execute([0x60], {}, 4))\nloop = [0x4F, 0x31, 0x75, 0x61, 0x00, 0x5F, 0x00]\nprint(execute(loop, {15: 2}, 7))\nprint(execute(loop, {15: 2}, 8))\nprint(execute(loop, {15: 0}, 2))\nprint(execute([0], {15: -1}, 0))\nprogram = [0x10, 0x21, 0x84, 0x00, 0x5F, 0x00]\ndata = {0: 0x13, 15: 260}\nprint(execute(program, data, 5))\nprint(program[0], data[15])\nprint(execute([0x4F, 0x21, 0x85, 0x00], {15: 255}, 4))\nprint(execute([0x11] * 16, {}, 16))\nprint(execute(loop, {15: 0}, 769))\nprint(execute(loop, {15: 0}, 770))",
+                "expected": "(4, 3, True, 3, 4)\n(254, 4, True, 4, 254)\n(0, 7, True, 11, 0)\n(0, 0, False, 4, 0)\n(0, 6, False, 7, 0)\n(0, 7, True, 8, 0)\n(255, 2, False, 2, 0)\n(0, 0, False, 0, 255)\n(4, 6, True, 5, 4)\n16 260\n(0, 4, True, 4, 255)\n(1, 0, False, 16, 17)\n(0, 6, False, 769, 0)\n(0, 7, True, 770, 0)",
+                "solution": "def execute(program, data, max_steps):\n    memory = [0] * 16\n    for index, byte in enumerate(program):\n        memory[index] = byte % 256\n    for address, value in data.items():\n        memory[address] = value % 256\n    a, pc, z, n, halted, steps = 0, 0, True, False, False, 0\n    while steps < max_steps and not halted:\n        byte = memory[pc]\n        opcode, operand = byte // 16, byte % 16\n        next_pc = (pc + 1) % 16\n        if opcode == 0:\n            halted = True\n        elif opcode == 1:\n            a = operand\n        elif opcode == 2:\n            a = (a + operand) % 256\n        elif opcode == 3:\n            a = (a - operand) % 256\n        elif opcode == 4:\n            a = memory[operand]\n        elif opcode == 5:\n            memory[operand] = a\n        elif opcode == 6:\n            next_pc = operand\n        elif opcode == 7 and z:\n            next_pc = operand\n        elif opcode == 8 and not z:\n            next_pc = operand\n        if opcode in (1, 2, 3, 4):\n            z = a == 0\n            n = a >= 128\n        pc = next_pc\n        steps += 1\n    return (a, pc, halted, steps, memory[15])",
+                "hint": "Reuse the decode, modular arithmetic, flag update, and jump replacement rules. Update flags only when A changes.",
+                "feedback": "The final machine wraps arithmetic, preserves flags through control flow, honors memory writes, counts every executed instruction, and distinguishes timeout from a true halt.",
+                "xp": 40
+              },
+              "primer": "A step is one fetch and execution. Suppose a two-step limit allows a load at address 0 and a jump at address 1. Even if the jump lands directly on HLT, no third fetch is allowed. Record which instructions actually ran and which address would have been fetched next."
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "assets": [
+    {
+      "id": "cs04-asset-bit-values",
+      "kind": "diagram",
+      "caption": "Binary place values for one byte",
+      "data": "bit position   7   6   5   4   3   2   1   0\nplace value  128  64  32  16   8   4   2   1\n\nunsigned byte: add selected place values\nsigned byte:   bit 7 contributes -128"
+    },
+    {
+      "id": "cs04-asset-full-adder",
+      "kind": "diagram",
+      "caption": "Full-adder truth table and equations",
+      "data": "a b cin | sum cout\n0 0 0   | 0   0\n0 0 1   | 1   0\n0 1 0   | 1   0\n0 1 1   | 0   1\n1 0 0   | 1   0\n1 0 1   | 0   1\n1 1 0   | 0   1\n1 1 1   | 1   1\n\nsum  = a XOR b XOR cin\ncout = at least two inputs are 1"
+    },
+    {
+      "id": "cs04-asset-fetch-cycle",
+      "kind": "diagram",
+      "caption": "Tiny-8 instruction cycle",
+      "data": "        +----------------+\n        | memory byte at |\n        |       PC       |\n        +-------+--------+\n                v\n          fetch into IR\n                v\n        PC <- PC + 1 mod 16\n                v\n        decode opcode+operand\n                v\n        execute operation\n                v\n   write A, memory, flags, or PC\n                v\n        repeat unless halted"
+    },
+    {
+      "id": "cs04-asset-memory-ladder",
+      "kind": "diagram",
+      "caption": "Conceptual memory hierarchy",
+      "data": "smaller, closer, faster\n\n+--------------------+\n| CPU registers      |\n+--------------------+\n| L1 cache           |\n+--------------------+\n| main memory        |\n+--------------------+\n| persistent storage |\n+--------------------+\n\nlarger, farther, slower"
+    },
+    {
+      "id": "cs04-asset-tiny8-card",
+      "kind": "text",
+      "caption": "Tiny-8 architecture reference",
+      "data": "Tiny-8 uses sixteen bytes of memory, addresses 0 through 15. Each instruction is one byte. The high nibble is the opcode, and the low nibble is the operand.\n\n| Opcode | Mnemonic | Meaning |\n| --- | --- | --- |\n| 0 | HLT | halt; operand ignored |\n| 1 | LDI k | A = immediate k |\n| 2 | ADD k | A = A + k, wrapped to 8 bits |\n| 3 | SUB k | A = A - k, wrapped to 8 bits |\n| 4 | LDA a | A = memory[a] |\n| 5 | STA a | memory[a] = A |\n| 6 | JMP a | PC = a |\n| 7 | JZ a | if Z is true, PC = a |\n| 8 | JNZ a | if Z is false, PC = a |\n\nLDI, ADD, SUB, and LDA update Z and N from the new accumulator byte. Z means the byte is zero. N means bit seven is set. At reset A=0, PC=0, Z=true, and N=false. Sequential PC advancement wraps modulo sixteen. HLT counts as an executed instruction after it is fetched."
+    }
+  ]
+}

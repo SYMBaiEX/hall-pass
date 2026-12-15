@@ -1,0 +1,556 @@
+{
+  "courses": [
+    {
+      "id": "cs09-graphics-games-interaction",
+      "title": "Graphics, Games and Human Interaction",
+      "section": "Graphics and Interaction",
+      "description": "Build the mathematical and human-centered foundations of interactive graphics, then apply them to a testable accessible visualization.",
+      "project": false,
+      "chapters": [
+        {
+          "id": "cs09-chapter-coordinate-spaces",
+          "title": "Coordinate spaces and transforms",
+          "lessons": [
+            {
+              "id": "cs09-lesson-coordinate-grids",
+              "title": "Why coordinate spaces disagree",
+              "body": "A game world measures positions in units that mean something to the simulation, such as meters or tiles. A screen measures positions in pixels, usually with the origin at the upper left and y increasing downward. These spaces disagree in scale, direction and origin, so a raw world coordinate is almost never a valid pixel coordinate.\n\nThe bridge is normalization. Subtract the world minimum, divide by the world span, then multiply by the pixel span. This converts a position into a fraction of the visible interval before giving it a screen size. If you scale the raw coordinate without subtracting the minimum, a negative world coordinate can land outside the panel even when the point is visible. A panel of width 800 has edges at 0 and 800. Its pixel indices run from 0 to 799.\n\nThe same idea appears when picking objects with a pointer, scrolling a map and drawing a graph. Contrast the two spaces whenever a result looks shifted or stretched. Ask which origin, span and axis direction each number belongs to.",
+              "example": "world x range: -10 to 10, screen width: 800\npoint x = -2\nratio = (-2 - (-10)) / (10 - (-10)) = 8/20 = 0.4\nscreen x = 0.4 * 800 = 320\nReasoning: subtracting -10 recenters the range at zero before scaling.",
+              "assets": [
+                "cs09-asset-transform-pipeline"
+              ],
+              "sources": [],
+              "exercise": {
+                "id": "cs09-ex-coordinate-grid",
+                "kind": "answer",
+                "task": "A world x range from -8 to 8 is drawn across a 640 pixel wide panel. Using normalized linear mapping with no margin, what integer screen x coordinate corresponds to world x = 4? Enter the number of pixels.",
+                "solution": "480",
+                "hint": "First find how far 4 is through the 16 unit world span, then multiply that fraction by 640.",
+                "feedback": "The point is 12 units above -8 in a span of 16, so its fraction is 12/16 = 0.75. Three quarters of 640 pixels is 480 pixels.",
+                "xp": 10
+              }
+            },
+            {
+              "id": "cs09-lesson-transform-translate-scale",
+              "title": "Translate, scale and flip deliberately",
+              "body": "A transform is a small coordinate pipeline. Translation moves the origin, scaling changes units and a flip accounts for y increasing downward on most screens. Order matters because each operation changes the meaning of the numbers passed to the next one. Moving a point before scaling is not the same as scaling first and then moving it.\n\nFor a world-to-screen transform, subtract the world minimum, divide by the world span and multiply by the pixel span. For the vertical axis use `ymax - y` rather than `y - ymin`, which makes larger world y values appear higher on screen. A common error is to copy the horizontal formula for y and forget the flip. The image then appears upside down even though every individual multiplication looks reasonable.\n\nContrast this pipeline with simply adding an offset. An offset only pans the view. It cannot fit a wide or narrow world into a fixed panel because it never changes the units.\n\n$$x_s=W\\frac{x-x_{\\min}}{x_{\\max}-x_{\\min}}$$",
+              "example": "world x: -5 to 15, width 200\nworld y: 0 to 10, height 100\npoint (5, 7.5)\nsx = (5 - (-5)) / 20 * 200 = 100\nsy = (10 - 7.5) / 10 * 100 = 25\nReasoning: x is halfway across, while y is one quarter down from the top.",
+              "assets": [
+                "cs09-asset-transform-pipeline"
+              ],
+              "sources": [],
+              "exercise": {
+                "id": "cs09-ex-transform-translate-scale",
+                "kind": "py",
+                "task": "Implement `world_to_screen(x, y)` for a world rectangle with x from -4 to 12 and y from -2 to 6. The panel is 320 by 240 pixels. Round each result to the nearest integer and return `(sx, sy)`. Measure continuous screen positions from the upper left before rounding. As world y increases, screen y decreases before rounding. Include both edges of each axis. The lower-right corner is (320, 240), even though the last pixel index is (319, 239). For half-integers use Python's round, which chooses the nearest even integer.",
+                "starter": "def world_to_screen(x, y):\n    width, height = 320, 240\n    return (round(x * width / 16), round(y * height / 8))",
+                "tests": "print(world_to_screen(-4, 6))\nprint(world_to_screen(12, -2))\nprint(world_to_screen(4, 2))\nprint(world_to_screen(0, 0))\nprint(world_to_screen(-3.875, 5.75))\nprint(world_to_screen(-3.625, 5.25))",
+                "expected": "(0, 0)\n(320, 240)\n(160, 120)\n(80, 180)\n(2, 8)\n(8, 22)",
+                "solution": "def world_to_screen(x, y):\n    xmin, xmax = -4, 12\n    ymin, ymax = -2, 6\n    width, height = 320, 240\n    sx = round((x - xmin) / (xmax - xmin) * width)\n    sy = round((ymax - y) / (ymax - ymin) * height)\n    return (sx, sy)",
+                "hint": "Normalize both axes after subtracting the appropriate world edge. Use `ymax - y` for the vertical numerator.",
+                "feedback": "Horizontal progress is measured from xmin, while vertical progress is measured downward from ymax. Dividing by each span creates fractions and multiplying by pixel dimensions completes the change of units.",
+                "xp": 20
+              },
+              "primer": "Imagine a world running from y = −3 to y = 9. Its height is 12. A point at y = 6 lies `9 − 6 = 3` units below the top, so its screen position is one quarter of the way down. On a 160-pixel panel that gives 40 pixels."
+            },
+            {
+              "id": "cs09-lesson-rotation-transform",
+              "title": "Rotation changes coordinates, not distances",
+              "body": "Rotation is the transform that turns a point around a center while preserving its distance from that center. In a y-up plane, a counterclockwise rotation by angle `t` uses `x2 = x cos(t) - y sin(t)` and `y2 = x sin(t) + y cos(t)`. At 90 degrees the cosine is zero and the sine is one, so `(x, y)` becomes `(-y, x)`.\n\nA common error is to apply this formula directly in a y-down screen space and then describe the visible result as counterclockwise. The mathematics is still correct in its own coordinate system, but the flipped vertical axis makes the motion appear clockwise on screen. Contrast the coordinate rule with the visual interpretation rather than assuming they are the same.\n\nAnother important contrast is rotation about the origin versus rotation about an object's center. For a local object rotation, first translate the point so the center is the origin, rotate, then translate back.",
+              "example": "Rotate (3, 1) by 90 degrees counterclockwise in y-up space.\ncos(90°) = 0 and sin(90°) = 1\nx2 = 3*0 - 1*1 = -1\ny2 = 3*1 + 1*0 = 3\nResult: (-1, 3). The distance from the origin stays sqrt(10).",
+              "assets": [],
+              "sources": [],
+              "exercise": {
+                "id": "cs09-ex-rotation-transform",
+                "kind": "pick",
+                "task": "In a y-up coordinate system, rotate the point `(1, 1)` by 90 degrees counterclockwise around the origin. Which point is the result?",
+                "options": [
+                  "(1, -1)",
+                  "(-1, 1)",
+                  "(1, 1)",
+                  "(-1, -1)"
+                ],
+                "solution": "(-1, 1)",
+                "hint": "At 90 degrees, cosine is zero and sine is one. Substitute those values into both rotation formulas.",
+                "feedback": "The x coordinate becomes `0 - 1`, and the y coordinate becomes `1 + 0`. The result is `(-1, 1)`, a quarter turn counterclockwise in y-up space.",
+                "xp": 10
+              },
+              "primer": "A 90-degree counterclockwise turn maps the positive x direction to positive y. It maps positive y to negative x. For a point two units right and three units up, the first movement becomes two units up and the second becomes three units left. Together these give the point `(−3, 2)` in an upward-y system."
+            },
+            {
+              "id": "cs09-lesson-inverse-picking",
+              "title": "Inverse transforms make picking possible",
+              "body": "Drawing maps world positions into pixels. Picking asks the inverse question. A pointer gives a pixel position, and the program must infer which world point or object it represents. This inverse transform is why the forward pipeline should be written down rather than improvised inside drawing code.\n\nTo invert the mapping, divide the pixel coordinate by the pixel span to obtain a fraction. Multiply by the world span and add the world origin. The vertical axis also needs the same flip used during drawing. After recovering a world point, compare it with object bounds, distances or shapes in world units. A common error is to test the pixel directly against world coordinates. That comparison mixes units and usually fails after resizing the window.\n\nContrast picking with hit tolerance. A perfect inverse finds the ideal point, while tolerance decides how close is close enough. Keep those ideas separate so a larger touch target does not distort the coordinate transform.\n\nRounding for display can map several nearby world points to the same screen position. The inverse recovers a representative point for a pointer location. Use the unrounded formulas for precise geometric calculations.",
+              "example": "panel: 600 x 300 pixels\nworld x: -4 to 8, world y: -2 to 4\npixel (300, 150)\nfractions are 0.5 and 0.5\nworld x = -4 + 0.5*12 = 2\nworld y = 4 - 0.5*6 = 1\nReasoning: y starts from the top world edge because screen y is downward.",
+              "assets": [
+                "cs09-asset-transform-pipeline"
+              ],
+              "sources": [],
+              "exercise": {
+                "id": "cs09-ex-inverse-picking",
+                "kind": "order",
+                "task": "Order the steps for converting a pointer pixel into a world point and deciding whether it hits a rectangular object.",
+                "options": [
+                  "Scale by the world span",
+                  "Normalize the pixel coordinates",
+                  "Add the world origin and flip y",
+                  "Test whether the point is inside the object"
+                ],
+                "solution": "Normalize the pixel coordinates~Scale by the world span~Add the world origin and flip y~Test whether the point is inside the object",
+                "hint": "First make the pixel position resolution independent. Only compare with object geometry after a world point exists.",
+                "feedback": "Normalization produces fractions, scaling converts those fractions to world units, and the origin plus flip completes the inverse mapping. The hit test is meaningful only after that conversion.",
+                "xp": 15
+              },
+              "primer": "Suppose `screen = 20 + 40u`, where `40u` means 40 times the fraction `u`. To recover that fraction from screen coordinate 30, undo the addition first. Subtract 20 to get 10, then divide by 40 to get 0.25. Check by moving forward again. Multiplying 0.25 by 40 and adding 20 returns 30."
+            }
+          ]
+        },
+        {
+          "id": "cs09-chapter-pixels-color",
+          "title": "Pixels, color and interpolation",
+          "lessons": [
+            {
+              "id": "cs09-lesson-rasterization",
+              "title": "Rasterization chooses pixel centers",
+              "body": "Rasterization converts continuous shapes into a finite grid of pixels. A triangle edge is mathematically exact, but a pixel either emits light or it does not. The usual teaching model tests the pixel center against the shape. If the center satisfies the inside test for every edge, the pixel belongs to the triangle.\n\nThis sampling decision explains aliasing. A thin diagonal edge crosses pixels gradually in the continuous world, yet the sampled image changes abruptly from one pixel row to the next. Supersampling and coverage estimates soften that stair-step by measuring or approximating partial coverage. They do not remove the underlying fact that the screen is discrete.\n\nA common error is to test a pixel corner rather than its center. That changes the sample by half a pixel along both axes. Separately, adjacent triangles need one consistent rule for samples exactly on their shared edge so that only one triangle owns them. Contrast continuous geometry with sampled visibility. Geometry can be exact even when the final raster is an approximation.",
+              "example": "Triangle with vertices (0,0), (2.8,0) and (0,2.8)\nInterior tests: x > 0, y > 0 and x + y < 2.8\n(0.5, 0.5) gives 1.0 and passes.\n(1.5, 0.5) gives 2.0 and passes.\n(2.5, 0.5) gives 3.0 and fails even though part of the pixel overlaps.",
+              "assets": [],
+              "sources": [],
+              "exercise": {
+                "id": "cs09-ex-rasterization-centers",
+                "kind": "pick",
+                "task": "In the standard pixel-center rasterization model, when is a pixel filled for a triangle?",
+                "options": [
+                  "When any corner of the pixel square touches the triangle",
+                  "When the pixel center satisfies all three edge tests",
+                  "When the triangle covers more than half the image",
+                  "When the pixel center satisfies any one edge test"
+                ],
+                "solution": "When the pixel center satisfies all three edge tests",
+                "hint": "A triangle is the intersection of three half-planes, and the sample location is the center of the pixel.",
+                "feedback": "Each edge defines a half-plane. The center must be inside all three half-planes to represent the triangle in that pixel under the basic sampling rule.",
+                "xp": 10
+              },
+              "primer": "Imagine a grid with rows and columns numbered from zero. Column 3 stretches from x = 3 to x = 4, so its middle is 3.5. Row 2 spans y = 2 to y = 3. Their square has center `(3.5, 2.5)`. The center one column to the right is `(4.5, 2.5)`."
+            },
+            {
+              "id": "cs09-lesson-color-luminance",
+              "title": "Color channels are not equally bright",
+              "body": "A screen color is often stored as red, green and blue channels encoded for display. Those encoded sRGB values are not linear light intensities. Before computing physical light energy or relative luminance, each channel is converted into linear form. The green channel then contributes far more to perceived luminance than red, and blue contributes much less.\n\nA common error is to average the three encoded channels and call the result brightness. That gives red, green and blue equal weight even though human vision does not. It also skips the nonlinear encoding conversion. The result can rank colors incorrectly, which matters when choosing text contrast or designing a visualization.\n\nContrast hue with luminance. Hue names the color family, while luminance describes how much light it appears to carry. Two colors with different hues can have similar luminance and therefore poor separation for small text. Accessible design uses luminance contrast plus redundant labels or shapes rather than hue alone.\n\nFor each integer channel `v` from 0 to 255, first compute `c = v / 255`. When `c <= 0.04045`, use `c / 12.92`. Otherwise use `((c + 0.055) / 1.055) ** 2.4`. In Python `**` raises to a power. Apply the weights only after converting each channel. For gray 128 the encoded fraction is about 0.502, yet its linear value is only about 0.216.",
+              "example": "For fully saturated yellow, linear red and green are 1 while blue is 0.\nY = 0.2126*1 + 0.7152*1 + 0.0722*0 = 0.9278\nA simple encoded average would be (255+255+0)/765 = 0.667.\nReasoning: the weighted linear model captures green's larger contribution to luminance.",
+              "assets": [],
+              "sources": [
+                {
+                  "url": "https://www.w3.org/TR/2024/REC-WCAG22-20241212/#dfn-relative-luminance",
+                  "revision": "WCAG 2.2, W3C Recommendation, 2024-12-12",
+                  "checked": "2026-12-15"
+                }
+              ],
+              "exercise": {
+                "id": "cs09-ex-color-luminance",
+                "kind": "py",
+                "task": "Implement `luminance01(r, g, b)` for 8-bit sRGB channels. Convert each channel to linear form with the standard sRGB transfer rule, then return `0.2126R + 0.7152G + 0.0722B`. Do not round inside the function; tests format the result.",
+                "starter": "def luminance01(r, g, b):\n    return (r + g + b) / 765",
+                "tests": "print(f\"{luminance01(255, 255, 255):.3f}\")\nprint(f\"{luminance01(0, 0, 0):.3f}\")\nprint(f\"{luminance01(255, 0, 0):.3f}\")\nprint(f\"{luminance01(0, 255, 0):.3f}\")\nprint(f\"{luminance01(0, 0, 255):.3f}\")\nprint(f\"{luminance01(255, 255, 0):.3f}\")\nprint(f\"{luminance01(128, 128, 128):.5f}\")\nprint(f\"{luminance01(10, 10, 10):.8f}\")\nprint(f\"{luminance01(11, 11, 11):.8f}\")\nprint(f\"{luminance01(50, 100, 200):.5f}\")",
+                "expected": "1.000\n0.000\n0.213\n0.715\n0.072\n0.928\n0.21586\n0.00303527\n0.00334654\n0.13963",
+                "solution": "def linear_channel(v):\n    c = v / 255\n    if c <= 0.04045:\n        return c / 12.92\n    return ((c + 0.055) / 1.055) ** 2.4\n\ndef luminance01(r, g, b):\n    red = linear_channel(r)\n    green = linear_channel(g)\n    blue = linear_channel(b)\n    return 0.2126 * red + 0.7152 * green + 0.0722 * blue",
+                "hint": "Write a small helper for one channel. Branch at 0.04045 before applying the power curve.",
+                "feedback": "Fully saturated primaries have linear channel values of zero or one, so their luminance values are exactly the weights. White sums to one because the three weights sum to one.",
+                "xp": 25
+              },
+              "primer": "A piecewise rule means choose exactly one branch after comparing `c` with 0.04045. For `v = 64`, `c = 64/255 ≈ 0.251`, so use the second branch. First add 0.055 to get 0.306, divide by 1.055 to get about 0.290, then raise to the power 2.4, giving about 0.051. Only then multiply by the channel weight, such as 0.2126 for red."
+            },
+            {
+              "id": "cs09-lesson-interpolation",
+              "title": "Interpolation fills the space between keys",
+              "body": "Animation, color ramps and sampled visualization all need values between recorded keys. Linear interpolation, often called lerp, uses `a + (b - a) * t`. When `t` is zero the result is exactly `a`; when it is one the result is exactly `b`. Values between zero and one move proportionally along the segment.\n\nA common error is reversing the weights as `a*t + b*(1-t)`. That swaps the endpoints, so the animation begins at the wrong value and travels backward. Another error is allowing `t` outside the zero-to-one interval when the design expects a clamped transition. Unclamped values extrapolate beyond the endpoints. Extrapolation is useful in prediction, but it is a different operation with different risk.\n\nContrast linear interpolation with easing. Lerp changes value at a constant rate in parameter space. Easing changes the shape of `t` first, creating acceleration or deceleration while preserving the same endpoints.",
+              "example": "lerp from 4 to 12 at t = 0.25\ndifference = 12 - 4 = 8\noffset = 8 * 0.25 = 2\nresult = 4 + 2 = 6\nReasoning: one quarter of the interval is added to the starting endpoint. At t = 1.5 the unclamped result would extrapolate to 16.",
+              "assets": [],
+              "sources": [],
+              "exercise": {
+                "id": "cs09-ex-interpolation-clamped",
+                "kind": "py",
+                "task": "Implement `lerp_clamped(a, b, t)`. Clamp `t` into the inclusive interval 0 to 1, then linearly interpolate from `a` to `b`. The function must work when `b` is smaller than `a` and when both endpoints are equal.",
+                "starter": "def lerp_clamped(a, b, t):\n    return a * t + b * (1 - t)",
+                "tests": "print(f\"{lerp_clamped(10, 20, 0.25):.2f}\")\nprint(f\"{lerp_clamped(10, 20, -1):.2f}\")\nprint(f\"{lerp_clamped(10, 20, 2):.2f}\")\nprint(f\"{lerp_clamped(20, 10, 0.5):.2f}\")\nprint(f\"{lerp_clamped(7, 7, 0.8):.2f}\")\nprint(f\"{lerp_clamped(8, 0, 0.25):.2f}\")",
+                "expected": "12.50\n10.00\n20.00\n15.00\n7.00\n6.00",
+                "solution": "def lerp_clamped(a, b, t):\n    if t < 0:\n        t = 0\n    elif t > 1:\n        t = 1\n    return a + (b - a) * t",
+                "hint": "Adjust `t` before using it. The standard formula starts at `a` and adds only the endpoint difference scaled by `t`.",
+                "feedback": "Clamping turns outside parameters into endpoint selections. The formula `a + (b - a) * t` preserves endpoints, supports descending ranges and handles equal endpoints naturally.",
+                "xp": 20
+              },
+              "primer": "Clamping means replacing a value outside an interval with the nearest endpoint before calculating. If `t = −0.2`, clamping makes it 0. If `t = 1.4`, clamping makes it 1. For `t = 0.4` from 10 toward 20, the difference is 10, the offset is 4, and the result is 14. Clamping changes only `t`, never the endpoints."
+            },
+            {
+              "id": "cs09-lesson-visualization-encoding",
+              "title": "Visualization encodes data into perception",
+              "body": "A visualization is a transform from data values into visual channels such as position, length, angle, area, luminance and hue. The channel choice changes what viewers can reliably compare. Position on a common scale and length along aligned bars support precise quantitative comparison much better than unrelated hues.\n\nA common error is to choose hue because it looks colorful. Hue is useful for separating categories, but it does not have a natural quantitative order for most viewers. It can also disappear under color vision deficiency or grayscale printing. Ordered data is usually clearer when encoded through position, length or carefully chosen luminance, with labels and shapes as redundant cues.\n\nContrast accuracy with emphasis. A visually striking encoding can still be a poor measurement tool. Good design starts from the question the viewer must answer, then chooses the least misleading channel that supports that judgment. Accessibility is part of that choice, not an optional layer added after the chart is finished.",
+              "example": "Temperatures: cold 8, mild 16, hot 32\nIf x = temperature * 10, positions are 80, 160 and 320.\nThe 160-pixel gap from mild to hot is twice the 80-pixel gap from cold to mild.\nReasoning: equal numerical differences map to equal distances. Random hues would label the categories but would not show that numerical relationship.",
+              "assets": [],
+              "sources": [],
+              "exercise": {
+                "id": "cs09-ex-visualization-encoding",
+                "kind": "pick",
+                "task": "Which encoding best preserves the ordering and spacing of quantitative temperature readings for most viewers?",
+                "options": [
+                  "Position along a labeled scale",
+                  "A different unrelated hue for every reading",
+                  "Random marker shapes with no scale",
+                  "Hue alone with no text labels"
+                ],
+                "solution": "Position along a labeled scale",
+                "hint": "Choose the channel that supports precise comparison and does not depend on color perception.",
+                "feedback": "Position on a labeled common scale preserves order and spacing. Unrelated hue, unlabeled shapes and color-only cues may decorate the display but do not reliably communicate quantitative differences.",
+                "xp": 10
+              }
+            }
+          ]
+        },
+        {
+          "id": "cs09-chapter-time-mechanics",
+          "title": "Time steps and game mechanics",
+          "lessons": [
+            {
+              "id": "cs09-lesson-time-steps",
+              "title": "Fixed time steps make simulation repeatable",
+              "body": "Real frames do not last exactly the same amount of time. If physics advances by whatever frame time happens to arrive, a fast machine and a slow machine can produce different worlds from the same input. A fixed time step separates simulation time from display time. The frame adds its elapsed seconds to an accumulator, and the simulation consumes whole fixed steps.\n\nA common error is to discard the leftover accumulator after running steps. That lost time accumulates as drift. Another error is running zero steps when the frame is short, then jumping directly to a large step later. Carrying the remainder preserves time while keeping every physics update the same size.\n\nContrast simulation time with render time. The simulation advances in deterministic chunks, while rendering may happen whenever the display refreshes. Rendering can interpolate between the previous and current states for smoothness without changing the authoritative simulation. This separation is central to reproducible games and testable simulations.",
+              "example": "fixed step = 0.03 seconds\nframe time = 0.07 seconds\naccumulator = 0.07\nrun step: remainder 0.04\nrun step: remainder 0.01\nstop because 0.01 < 0.03\nReasoning: two whole steps fit, and the leftover 0.01 second is carried into the next frame.",
+              "assets": [
+                "cs09-asset-timestep-accumulator"
+              ],
+              "sources": [],
+              "exercise": {
+                "id": "cs09-ex-time-step-count",
+                "kind": "answer",
+                "task": "A fixed-step simulation uses steps of 0.04 seconds. One frame contributes exactly 0.11 seconds to an empty accumulator. How many whole simulation steps run during that frame? Enter an integer.",
+                "solution": "2",
+                "hint": "Count how many times 0.04 can be subtracted from 0.11 before the remainder falls below 0.04.",
+                "feedback": "Two steps consume 0.08 seconds. The remaining 0.03 seconds is less than one step, so it stays in the accumulator for a later frame.",
+                "xp": 10
+              },
+              "primer": "An accumulator is running storage for a quantity. Each frame adds elapsed time, then the simulation subtracts one fixed step whenever enough time is present. With step 0.05 and accumulated 0.13, subtract once leaving 0.08 and twice leaving 0.03. Stop because 0.03 cannot buy another 0.05. The remaining 0.03 stays stored for the next frame."
+            },
+            {
+              "id": "cs09-lesson-semi-implicit-integration",
+              "title": "Integrate motion in the right order",
+              "body": "A simulation approximates continuous motion by repeatedly updating velocity and position. Semi-implicit Euler first applies acceleration to velocity, then uses that new velocity to move position. The update order is small in code but important in behavior. It generally preserves energy better than applying the old velocity to position, especially in oscillating systems.\n\nA common error is to multiply position change by the number of steps once and then update velocity once. That treats several small updates as one large update and misses the changing velocity inside the interval. Another error is updating position before velocity without realizing that this is a different integrator.\n\nContrast fixed-step integration with frame multiplication. Frame multiplication asks how far something moves in one displayed frame. Integration asks how a state evolves through repeated small changes. A fixed step makes replay easier. It can still be too large for the motion being simulated. Try halving the step and doubling the number of steps to compare estimates at the same elapsed time.\n\n$$v_{k+1}=v_k+a\\Delta t,\\qquad x_{k+1}=x_k+v_{k+1}\\Delta t$$",
+              "example": "pos=1, vel=2, acc=-1, dt=0.5, steps=2\nstep 1: vel = 2 + -1*0.5 = 1.5; pos = 1 + 1.5*0.5 = 1.75\nstep 2: vel = 1.5 - 0.5 = 1.0; pos = 1.75 + 1.0*0.5 = 2.25\nReasoning: each step uses the newly updated velocity.",
+              "assets": [
+                "cs09-asset-timestep-accumulator"
+              ],
+              "sources": [],
+              "exercise": {
+                "id": "cs09-ex-semi-implicit-motion",
+                "kind": "py",
+                "task": "Implement `step_motion(pos, vel, acc, dt, steps)` using semi-implicit Euler. For every step, first update velocity with `vel += acc * dt`, then update position with `pos += vel * dt`. Return `(pos, vel)`. Handle zero steps and negative acceleration.",
+                "starter": "def step_motion(pos, vel, acc, dt, steps):\n    pos = pos + vel * dt * steps\n    vel = vel + acc * dt\n    return (pos, vel)",
+                "tests": "p, v = step_motion(0, 0, 2, 0.5, 4)\nprint(f\"{p:.2f},{v:.2f}\")\np, v = step_motion(0, 0, 5, 0.5, 0)\nprint(f\"{p:.2f},{v:.2f}\")\np, v = step_motion(10, 0, -4, 0.5, 3)\nprint(f\"{p:.2f},{v:.2f}\")\np, v = step_motion(2, 3, 1, 0.25, 2)\nprint(f\"{p:.2f},{v:.2f}\")",
+                "expected": "5.00,4.00\n0.00,0.00\n4.00,-6.00\n3.69,3.50",
+                "solution": "def step_motion(pos, vel, acc, dt, steps):\n    for _ in range(steps):\n        vel += acc * dt\n        pos += vel * dt\n    return (pos, vel)",
+                "hint": "Use a loop. Velocity must change inside every step before the position update for that step.",
+                "feedback": "Semi-implicit Euler pairs each position move with the newest velocity. The loop also preserves edge cases naturally because zero steps leave both state values unchanged. In the first check the new velocities are 1, 2, 3 and 4. The position changes by half their sum, or 5. In the third, velocity falls by 2 each step, so the total change in position is −6.",
+                "xp": 25
+              },
+              "primer": "In `v_{k+1} = v_k + aΔt`, subscript `k` means before one step, `k+1` means after it, and adjacent `aΔt` means multiplication. If velocity is 6, acceleration −2, and `Δt` is 0.25, the velocity change is −0.5, so the new velocity is 5.5. The position update then moves using the newly computed 5.5."
+            },
+            {
+              "id": "cs09-lesson-original-mechanics",
+              "title": "Original mechanics are rules with tradeoffs",
+              "body": "A game mechanic is not just a theme. It is a rule that changes state, creates a decision and produces feedback. In a discarded maze prototype for Echo Garden, the player cannot see the whole maze directly. A pulse reveals nearby tiles, but the same pulse raises noise that attracts a roaming listener. The interesting decision comes from the tradeoff between information and risk.\n\nA common error is adding a resource or cooldown without changing the decision. If a pulse is free, the best move is to use it constantly and the mechanic collapses into a visual effect. If the cost is so high that using it is always wrong, the mechanic is decorative in the other direction. Contrast those failures with a tuned loop in which sometimes waiting, moving or pulsing is best.\n\nMechanics become testable when their state transitions are written as rules. Inputs, costs, cooldowns and outcomes can then be simulated without graphics. That makes balance and accessibility experiments possible before art exists.\n\nThe later project keeps the idea of a pulse and replaces the maze with a grid of plants. Here you are evaluating the prototype’s tradeoff. The maze and listener stay outside the implementation.",
+              "example": "Echo Garden draft numbers:\npulse cost: 2 calm\nnoise created: 3\nlistener investigates when noise reaches 5\nOne pulse is useful. Two pulses in the same area trigger investigation.\nReasoning: the numbers create a decision because information and danger rise together.",
+              "assets": [],
+              "sources": [],
+              "exercise": {
+                "id": "cs09-ex-original-mechanics",
+                "kind": "pick",
+                "task": "Which rule creates the strongest meaningful tradeoff for the Echo Garden pulse mechanic?",
+                "options": [
+                  "A ping reveals nearby tiles but increases noise that attracts the listener",
+                  "A ping reveals nearby tiles with no cost",
+                  "The player wins by pressing the ping key as quickly as possible",
+                  "All tiles remain visible after the first ping"
+                ],
+                "solution": "A ping reveals nearby tiles but increases noise that attracts the listener",
+                "hint": "Look for the option where the same action provides a benefit and a cost.",
+                "feedback": "The rule that raises noise couples information gain to risk, so timing and placement matter. The other options remove scarcity or reduce the mechanic to speed rather than judgment.",
+                "xp": 10
+              },
+              "primer": "A tradeoff means one choice helps one goal while costing another. A puzzle lets you spend a turn rotating a mirror to open a shortcut. If the shortcut saves four moves, your net saving is three. If it saves only one move, the turn spent rotating uses up the entire benefit."
+            }
+          ]
+        },
+        {
+          "id": "cs09-chapter-interaction-evaluation",
+          "title": "Interaction design and evaluation",
+          "lessons": [
+            {
+              "id": "cs09-lesson-interaction-design",
+              "title": "Interaction is input, state and feedback",
+              "body": "Interaction design connects what a person does to what the system state means and what feedback confirms. A key press is only an input event. The design decides whether it moves a cursor, toggles a mode or triggers an action. Feedback should make the resulting state visible, audible or otherwise perceivable in a form the player can use.\n\nA common error is treating feedback as decoration. A flash without a state change is noise, while a silent state change leaves the person uncertain. Another common error is overloading one control with incompatible meanings. If the same button pauses the game and confirms deletion, a slip can destroy progress. Contrast direct manipulation with command selection. Both can work, but each needs consistent mapping and clear recovery.\n\nGood interaction design also plans for interruption. Pause, undo, confirmation and remapping are not clutter. They are mechanisms that preserve agency when attention, motor control or the input device differs from the designer's first assumption.",
+              "example": "A menu uses one button for pause and another for delete.\nPressing pause changes state to paused and shows the text 'paused'.\nDelete asks for confirmation and can be undone from the log.\nReasoning: each input has one clear effect, feedback names the state, and recovery is available after a slip.",
+              "assets": [],
+              "sources": [],
+              "exercise": {
+                "id": "cs09-ex-interaction-recovery",
+                "kind": "pick",
+                "task": "Which design best supports recovery from slips for a destructive menu action?",
+                "options": [
+                  "A destructive action with immediate effect and no confirmation",
+                  "A destructive action with confirmation plus undo where possible",
+                  "A hidden gesture with no visible state",
+                  "One button shared by pause and delete"
+                ],
+                "solution": "A destructive action with confirmation plus undo where possible",
+                "hint": "Choose the option that both prevents an easy mistake and provides a path back after one occurs.",
+                "feedback": "Confirmation reduces accidental activation, while undo restores agency when prevention fails. Hidden gestures, missing state and overloaded controls increase the cost of a slip.",
+                "xp": 10
+              }
+            },
+            {
+              "id": "cs09-lesson-hci-evaluation",
+              "title": "HCI evaluation measures people doing tasks",
+              "body": "Human-computer interaction evaluation tests a design through use, not through the designer's confidence. Representative participants attempt representative tasks while researchers record completion, time, errors and observations. A think-aloud session can reveal why an interface is confusing, while a controlled comparison can measure whether one design is faster or less error-prone.\n\nA common error is counting only successful completions and ignoring the people who gave up. That makes a difficult interface look efficient. Another error is changing tasks between participants and then comparing times as if everyone performed the same work. Contrast formative evaluation with summative evaluation. Formative study finds problems early and guides redesign. Summative study measures performance against a defined benchmark later.\n\nSmall studies are useful for discovering severe problems, but they do not prove universal superiority. Report what was measured, who participated and what remains uncertain. Evaluation evidence should change the design rather than decorate a conclusion.",
+              "example": "Four completion times: 42, 48, 54 and 60 seconds\nmean = (42+48+54+60)/4 = 51 seconds\nTwo participants also needed help, which the mean does not show.\nReasoning: time is only one measure. Errors and assistance are separate evidence about usability.",
+              "assets": [],
+              "sources": [],
+              "exercise": {
+                "id": "cs09-ex-hci-evaluation-order",
+                "kind": "order",
+                "task": "Order a formative usability evaluation for a game menu. Pilot the instructions with a small group before recruiting for the main study.",
+                "options": [
+                  "Recruit the main group and run the same tasks",
+                  "Define representative tasks and measures",
+                  "Pilot with a separate small group and clarify instructions",
+                  "Analyze completion, time and errors before redesigning"
+                ],
+                "solution": "Define representative tasks and measures~Pilot with a separate small group and clarify instructions~Recruit the main group and run the same tasks~Analyze completion, time and errors before redesigning",
+                "hint": "The tasks and measures must exist before anyone can pilot or run them.",
+                "feedback": "A pilot checks whether the study itself is understandable. Consistent tasks then make observations comparable, and analysis should lead directly to redesign decisions.",
+                "xp": 15
+              },
+              "primer": "A pilot is a small rehearsal of the study procedure before formal data collection. Two helpers might follow the menu task while you watch for confusing instructions and broken logging. If they misunderstand a question, revise the wording before main participants begin. Pilot observations guide fixes and stay separate from the main evidence, because the procedure changed after rehearsal."
+            },
+            {
+              "id": "cs09-lesson-inclusive-interaction",
+              "title": "Inclusive design provides equivalent outcomes",
+              "body": "Disability-inclusive design asks which barriers are created by the interaction itself. A color-only cue excludes some colorblind players. A mouse-only puzzle excludes players using keyboards, switches or voice control. Fast flashing can be harmful, and rapid repeated input can exclude people with limited endurance or motor control. These are design barriers, not player failures.\n\nA common error is treating accessibility as a single colorblind mode. Sensory, motor and cognitive access needs overlap but are not interchangeable. Another error is providing an alternative that technically exists but is slower, weaker or missing information. Contrast accommodation with equivalence. An accommodation adds a workaround, while an equivalent alternative reaches the same outcome with comparable information and effort.\n\nUseful techniques include remappable input, text or shape redundancy, captions, visual sound cues, reduced motion, adjustable timing and clear focus order. The strongest test is use by people who rely on those alternatives, because a feature can look complete while still failing in practice.",
+              "example": "Original alarm cue: red border only.\nEquivalent cue: red border plus the label 'danger', a triangle icon and a short non-flashing animation.\nReasoning: color remains available, but meaning no longer depends on color perception or rapid visual attention.",
+              "assets": [],
+              "sources": [
+                {
+                  "url": "https://www.w3.org/TR/WCAG22/",
+                  "revision": "W3C · WCAG 2.2",
+                  "checked": "2026-12-15"
+                }
+              ],
+              "exercise": {
+                "id": "cs09-ex-inclusive-iteration",
+                "kind": "order",
+                "task": "Order the steps for improving an inaccessible interaction while preserving equivalent outcomes.",
+                "options": [
+                  "Test the alternative with people who rely on it",
+                  "Identify the barrier in the primary interaction",
+                  "Provide an equivalent alternative with the same outcome",
+                  "Iterate when timing or effort is unequal"
+                ],
+                "solution": "Identify the barrier in the primary interaction~Provide an equivalent alternative with the same outcome~Test the alternative with people who rely on it~Iterate when timing or effort is unequal",
+                "hint": "Name the access problem before choosing a solution, and treat unequal effort as a reason to iterate.",
+                "feedback": "Inclusive design starts with a concrete barrier. The alternative is then validated through use, and unequal timing or effort is evidence that the design still needs work.",
+                "xp": 15
+              }
+            }
+          ]
+        },
+        {
+          "id": "cs09-chapter-applied-visualization",
+          "title": "Application",
+          "lessons": [
+            {
+              "id": "cs09-lesson-accessible-sparkline-application",
+              "title": "Application: an accessible text sparkline",
+              "body": "This application combines coordinate normalization, interpolation, raster-like quantization and accessible encoding. A text sparkline resamples a numeric series to a requested number of output positions, maps each value into one of eight ordered symbols and returns a compact string. The symbols act like pixel intensities without requiring color vision or a graphical display.\n\nResampling uses the same interpolation idea as animation. Positions are spread evenly from the first input index to the last, including both endpoints. Quantization then maps normalized values into discrete symbol levels. A constant series is an important edge case because its data span is zero. Dividing by that span would fail, so the design chooses the middle level as a neutral representation.\n\nA common error is indexing the original series directly. That ignores positions between samples and drops the endpoint when the output count differs. Contrast this with the correct transform pipeline: resample in data index space, normalize in value space, then quantize into symbols.\n\nFor output index `i` and at least two samples, the input position is `i * (len(values) - 1) / (count - 1)`. Interpolate between the adjacent entries using the fractional part. At the last index take the last entry directly. A punctuation chart alone can be hard to hear with a screen reader. In an interface, also expose the numeric series with labels and units.",
+              "example": "series [0, 10, 0], count 5\nsampled values: 0, 5, 10, 5, 0\nnormalized levels: 0, 4, 7, 4, 0\nsymbols '.:-=+*#@' give '.+@+.'\nReasoning: interpolation supplies the midpoint values, while normalization and rounding choose symbol levels.",
+              "assets": [],
+              "sources": [],
+              "exercise": {
+                "id": "cs09-ex-accessible-sparkline",
+                "kind": "py",
+                "task": "Implement `text_sparkline(values, count)`. `values` is nonempty and `count` is positive. Resample linearly at evenly spaced positions including both endpoints. If `count` is 1, use the first value. If the input has a single value, repeat it for all output positions. Quantize each sampled value to a level from 0 through 7 using the characters `.:-=+*#@`, rounding normalized value times 7 to the nearest integer. If the sampled maximum equals the minimum, use level 3. Return the symbol string. Use Python's round for ties, so 2.5 rounds to 2 and 3.5 rounds to 4.",
+                "starter": "def text_sparkline(values, count):\n    chars = '.:-=+*#@'\n    out = ''\n    for i in range(count):\n        v = values[i % len(values)]\n        out += chars[int(abs(v)) % len(chars)]\n    return out",
+                "tests": "print(text_sparkline([0, 10], 5))\nprint(text_sparkline([10, 0], 5))\nprint(text_sparkline([4, 4, 4, 4], 3))\nprint(text_sparkline([2, 8, 5], 1))\nprint(text_sparkline([-10, 0, 10], 3))\nprint(text_sparkline([0, 100, 0], 5))\nprint(text_sparkline([7],4))\nprint(text_sparkline([1,99,3],2))\nprint(text_sparkline([0,5,14],3))",
+                "expected": ".-+*@\n@*+-.\n===\n=\n.+@\n.+@+.\n====\n.@\n.-@",
+                "solution": "def text_sparkline(values, count):\n    chars = '.:-=+*#@'\n    if count == 1:\n        sampled = [values[0]]\n    else:\n        sampled = []\n        last = len(values) - 1\n        for i in range(count):\n            pos = i * last / (count - 1)\n            left = int(pos)\n            frac = pos - left\n            if left >= last:\n                sampled.append(values[-1])\n            else:\n                a = values[left]\n                b = values[left + 1]\n                sampled.append(a + (b - a) * frac)\n    lo = min(sampled)\n    hi = max(sampled)\n    out = ''\n    for v in sampled:\n        if hi == lo:\n            level = 3\n        else:\n            level = round((v - lo) / (hi - lo) * 7)\n        out += chars[level]\n    return out",
+                "hint": "Create the resampled list first. Only normalize after checking whether the sampled range is zero.",
+                "feedback": "The implementation separates interpolation, normalization and quantization. Including endpoints preserves shape, interpolation supplies intermediate positions, and the constant-series branch avoids division by zero while choosing a neutral middle level.",
+                "xp": 30
+              },
+              "primer": "A fractional position lies between entries. In `[20, 30, 10]`, position 1.25 starts at index 1 with value 30 and moves a quarter of the way toward index 2 with value 10. The change across this whole interval is 10 − 30 = −20. A quarter of that is −5, so the sampled value is 30 − 5 = 25."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "cs09-echo-garden-project",
+      "title": "Guided Project: Echo Garden Simulation",
+      "section": "Guided Project",
+      "description": "Specify, implement and render an original pulse-propagation simulation as a testable accessible text component.",
+      "project": true,
+      "chapters": [
+        {
+          "id": "cs09-project-foundations",
+          "title": "Project foundations",
+          "lessons": [
+            {
+              "id": "cs09-lesson-project-contract",
+              "title": "Specify the simulation before coding",
+              "body": "Echo Garden is a small original simulation in which charged tiles bloom, release pulses and influence their neighbors. Before writing code, the project needs a contract. The contract names the state representation, input commands, update rules and observable outputs. It also names accessibility requirements as behavior that can be checked, not as vague intentions.\n\nA common error is writing goals such as making the game friendly or beautiful. Those goals may matter, but they cannot tell you whether a build passes. Contrast them with a testable statement such as every bloom is represented by a distinct symbol and a text row label as well as color. That statement can be checked in output. Another strong requirement is that all commands work from the keyboard and report edge or invalid-input feedback.\n\nA contract does not freeze creativity. It gives the creative work a shape. Once the state and outcomes are explicit, art, sound and difficulty can change without silently breaking the simulation or excluding players who rely on nonvisual information.",
+              "example": "Draft acceptance checks:\n1. A charge-3 bloom always discharges to charge 1 on the next tick.\n2. Every row begins with a text label such as r0.\n3. Symbols ., :, * and @ identify charge without color.\nReasoning: each check names observable output and can fail independently.",
+              "assets": [],
+              "sources": [],
+              "exercise": {
+                "id": "cs09-ex-project-contract",
+                "kind": "pick",
+                "task": "Which statement is a testable accessibility acceptance criterion for Echo Garden?",
+                "options": [
+                  "Every bloom is announced by shape and text as well as color",
+                  "The interface should feel friendly",
+                  "The garden should look modern",
+                  "The simulation should be fun for everyone"
+                ],
+                "solution": "Every bloom is announced by shape and text as well as color",
+                "hint": "Choose the statement that names observable redundant output rather than a subjective impression.",
+                "feedback": "The bloom announcement can be checked directly in the rendered output. Friendly, modern and fun are vague until they are translated into measurable behavior or evaluated with people.",
+                "xp": 10
+              }
+            },
+            {
+              "id": "cs09-lesson-pulse-cell-rules",
+              "title": "Implement the pulse cell rules",
+              "body": "Each Echo Garden tile stores a charge from 0 to 3. Charge 3 is a bloom. On the next tick a bloom releases its pulse and drops to charge 1, even if neighboring blooms are present. A non-blooming tile gains one charge when at least two orthogonal neighbors are blooming, up to the maximum of 3. Without enough pulse support, a nonzero tile decays by one charge and empty soil stays at zero.\n\nThe rule order matters. A common error is incrementing before checking for bloom. A tile already at charge 3 then remains at 3 forever because it cannot increase further. The discharge rule must come first. Contrast local rules with global behavior. Each cell uses only its own charge and a count of blooming neighbors, yet waves and stable patterns can emerge across the grid.\n\nThis lesson isolates the cell rule from neighbor counting. Passing `pulses` as a number makes the function small, deterministic and easy to test at edges such as maximum charge, zero charge and high neighbor counts.\n\nOrthogonal neighbors share a side with the tile. Count up, down, left and right, skipping any position outside the grid. A corner of a rectangular grid with multiple rows and columns has only two such neighbors.",
+              "example": "charge=2, pulses=2\nThe tile is not blooming, and support is sufficient.\nnext charge = min(3, 2+1) = 3\nOn the following tick that bloom discharges to 1 regardless of pulses.\nReasoning: bloom release has priority over growth.",
+              "assets": [
+                "cs09-asset-pulse-symbols"
+              ],
+              "sources": [],
+              "exercise": {
+                "id": "cs09-ex-pulse-cell-rules",
+                "kind": "py",
+                "task": "Implement `next_charge(charge, pulses)` for Echo Garden. If `charge` is 3, return 1. Otherwise, when `pulses` is at least 2, increase charge by 1 but never above 3. When pulse support is insufficient, decrease charge by 1 but never below 0.",
+                "starter": "def next_charge(charge, pulses):\n    if pulses >= 2 and charge < 3:\n        charge += 1\n    elif pulses < 2 and charge > 0:\n        charge -= 1\n    return charge",
+                "tests": "print(next_charge(3, 0))\nprint(next_charge(3, 4))\nprint(next_charge(0, 2))\nprint(next_charge(1, 2))\nprint(next_charge(2, 0))\nprint(next_charge(0, 0))\nprint(next_charge(2, 2))\nprint(next_charge(1, 1))\nprint(next_charge(2, 4))",
+                "expected": "1\n1\n1\n2\n1\n0\n3\n0\n3",
+                "solution": "def next_charge(charge, pulses):\n    if charge == 3:\n        return 1\n    if pulses >= 2:\n        return min(3, charge + 1)\n    return max(0, charge - 1)",
+                "hint": "Handle the bloom discharge before the growth and decay rules. Use `min` and `max` for the boundaries.",
+                "feedback": "Checking charge 3 first prevents blooms from becoming stuck. The growth and decay branches then cover every remaining state while clamping the result to the valid range.",
+                "xp": 20
+              }
+            }
+          ]
+        },
+        {
+          "id": "cs09-project-build-evaluate",
+          "title": "Build and integrate",
+          "lessons": [
+            {
+              "id": "cs09-lesson-accessible-rendering",
+              "title": "Render the garden as text",
+              "body": "The Echo Garden renderer turns numeric charges into a text display that remains meaningful without color. The charge levels use the ordered symbols `.`, `:`, `*` and `@`. Empty soil is quiet, while the bloom symbol is visually dense. Every row also receives a label such as `r0`, so a screen reader user or a player scanning text can refer to positions precisely.\n\nThe exercise uses symbols for a compact visual map. Some screen readers skip punctuation. A full interface should also expose each focused cell as words, such as “row 1, column 2, bloom,” and offer a numeric or spoken grid. Another error is relying on terminal color. Color can be an additional cue, but it cannot be the only carrier of state. Contrast decoration with redundancy. Decoration changes style, while redundancy provides the same information through another channel.\n\nThe renderer is pure. It takes rows of charges and returns a string. That makes it possible to test edge cases such as one row, one column and rectangular grids without running the whole simulation.",
+              "example": "charges [[0, 1], [2, 3]]\nrow 0 symbols: .:\nrow 1 symbols: *@\nrendered text:\nr0 .:\nr1 *@\nReasoning: labels identify rows and symbols carry charge independent of color.",
+              "assets": [
+                "cs09-asset-pulse-symbols"
+              ],
+              "sources": [
+                {
+                  "url": "https://www.w3.org/TR/WCAG22/",
+                  "revision": "W3C · WCAG 2.2",
+                  "checked": "2026-12-15"
+                }
+              ],
+              "exercise": {
+                "id": "cs09-ex-accessible-rendering",
+                "kind": "py",
+                "task": "Implement `render_garden(rows)`. The grid is a nonempty list of equal-length, nonempty rows. Each charge is an integer from 0 to 3. Map charges to `.`, `:`, `*` and `@`, prefix each row with `r` followed by its zero-based row index and one space, and join lines with newline characters. Do not add a trailing newline.",
+                "starter": "def render_garden(rows):\n    marks = '.:*@'\n    lines = []\n    for row in rows:\n        lines.append(''.join(marks[cell] for cell in row))\n    return '\\n'.join(lines)",
+                "tests": "print(render_garden([[0]]))\nprint(render_garden([[0, 1, 2], [3, 0, 1]]))\nprint(render_garden([[3, 3]]))\nprint(render_garden([[1], [2], [0]]))\nprint(repr(render_garden([[1,3,0],[0,2,1]])))",
+                "expected": "r0 .\nr0 .:*\nr1 @.:\nr0 @@\nr0 :\nr1 *\nr2 .\n'r0 :@.\\nr1 .*:'",
+                "solution": "def render_garden(rows):\n    marks = '.:*@'\n    lines = []\n    for index, row in enumerate(rows):\n        body = ''.join(marks[cell] for cell in row)\n        lines.append('r' + str(index) + ' ' + body)\n    return '\\n'.join(lines)",
+                "hint": "Use `enumerate` so the row index is available while building each line.",
+                "feedback": "The renderer separates row labels from state symbols and joins complete lines without an extra ending newline. This preserves exact output while making position and charge available without color.",
+                "xp": 20
+              },
+              "primer": "In a Python string, `'\\n'` represents one newline character. Try `'\\n'.join(['red', 'blue'])`. It places the newline between the two words, so printing the result shows red on one line and blue on the next. With just `['red']` there is no gap to fill, so the result contains no newline at all."
+            },
+            {
+              "id": "cs09-lesson-input-feedback",
+              "title": "Map input without trapping the player",
+              "body": "Echo Garden uses a cursor so keyboard-only and switch users can inspect tiles without pointer input. Movement commands propose a new row or column. The project clamps invalid movement at the edge rather than wrapping around silently. Wrapping can be useful in some games, but here it would move the cursor far away without warning and make spatial reasoning harder.\n\nFeedback is part of the input mapping. A valid move returns the new position and the message `moved`. A blocked move leaves the position unchanged and returns `edge`. An unrecognized command returns `unknown command`. These messages can be spoken, displayed or logged. A common error is returning only coordinates. The player then cannot tell the difference between a successful move into an identical-looking tile and a move that never happened.\n\nContrast clamping with ignoring errors. Clamping preserves the last valid state while explaining why nothing changed. The design can later support remapping without changing this core state transition.",
+              "example": "cursor (1, 0), command left, grid width 3\nproposed column = -1, outside 0..2\nresult is (1, 0, 'edge')\nReasoning: the attempted direction is understood, but the boundary prevents motion and the feedback names that outcome.",
+              "assets": [],
+              "sources": [],
+              "exercise": {
+                "id": "cs09-ex-input-feedback",
+                "kind": "py",
+                "task": "Implement `move_cursor(row, col, command, rows, cols)`. Commands are `up`, `down`, `left` and `right`. Return `(new_row, new_col, feedback)`. Use `moved` for valid movement, `edge` when movement would leave the grid, and `unknown command` for any other command. Edge and unknown cases must leave the position unchanged. Rows increase downward and columns increase to the right, starting at zero. Move exactly one cell.",
+                "starter": "def move_cursor(row, col, command, rows, cols):\n    if command == 'up':\n        row = (row - 1) % rows\n    elif command == 'down':\n        row = (row + 1) % rows\n    elif command == 'left':\n        col = (col - 1) % cols\n    elif command == 'right':\n        col = (col + 1) % cols\n    return (row, col, 'moved')",
+                "tests": "print(move_cursor(0, 0, 'up', 3, 3))\nprint(move_cursor(1, 1, 'left', 3, 3))\nprint(move_cursor(2, 2, 'down', 3, 3))\nprint(move_cursor(1, 2, 'x', 3, 3))\nprint(move_cursor(0, 2, 'right', 2, 3))\nprint(move_cursor(1,0,'up',2,4))\nprint(move_cursor(0,2,'right',2,4))\nprint(move_cursor(0,3,'down',2,4))\nprint(move_cursor(0,0,'left',1,1))",
+                "expected": "(0, 0, 'edge')\n(1, 0, 'moved')\n(2, 2, 'edge')\n(1, 2, 'unknown command')\n(0, 2, 'edge')\n(0, 0, 'moved')\n(0, 3, 'moved')\n(1, 3, 'moved')\n(0, 0, 'edge')",
+                "solution": "def move_cursor(row, col, command, rows, cols):\n    moves = {\n        'up': (-1, 0),\n        'down': (1, 0),\n        'left': (0, -1),\n        'right': (0, 1)\n    }\n    if command not in moves:\n        return (row, col, 'unknown command')\n    dr, dc = moves[command]\n    new_row = row + dr\n    new_col = col + dc\n    if new_row < 0 or new_row >= rows or new_col < 0 or new_col >= cols:\n        return (row, col, 'edge')\n    return (new_row, new_col, 'moved')",
+                "hint": "Validate the command first, then validate the proposed position before committing it.",
+                "feedback": "The function separates command validity from boundary validity. That produces explicit feedback and prevents silent wrapping, while leaving the cursor unchanged whenever the move cannot be performed.",
+                "xp": 20
+              },
+              "primer": "A grid of width 4 has four valid column numbers, starting at 0. Count them off as 0, 1, 2 and 3. A step from 2 to 3 still lands inside the grid. A step from 3 to 4 would require a fifth column. In Python `range(4)` stops before 4."
+            },
+            {
+              "id": "cs09-lesson-one-tick-application",
+              "title": "Application: step and render one tick",
+              "body": "The final project component combines the local pulse rules with neighbor counting and the accessible renderer. For every tile, count blooming orthogonal neighbors in the old grid. Then compute every next charge from that snapshot. Only after all cells have been updated should the new grid be rendered. This simultaneous update is the difference between a cellular simulation and a row-by-row mutation.\n\nA common error is updating the grid in place. Later rows can see already-discharged neighbors in earlier rows, while the earliest updates saw the old state. Directional artifacts appear even though the cell rule is correct. Contrast in-place mutation with snapshot update. Mutation mixes time steps, while snapshot evaluation gives every cell the same temporal reference.\n\nThe output remains a labeled symbol grid. This makes the project testable offline and readable without color, animation or a pointer. It also prepares the simulation for later enhancements such as sound cues, adjustable tick speed or a graphical layer, none of which need to replace the accessible text representation.\n\nThe `garden.py` tab supplies `next_charge(charge, pulses)` and `render_garden(rows)`. Both functions are ready to call. Count shared edges only and check bounds before indexing. Python treats index −1 as the last item, which could connect opposite sides by accident.",
+              "example": "old grid [[3, 0, 3]]\nCenter cell has two blooming orthogonal neighbors.\nBoth blooms discharge to 1, while center grows from 0 to 1.\nnext grid [[1, 1, 1]] renders as:\nr0 :::\nReasoning: all decisions use charges from the same old snapshot.",
+              "assets": [
+                "cs09-asset-pulse-symbols"
+              ],
+              "sources": [],
+              "exercise": {
+                "id": "cs09-ex-one-tick-application",
+                "kind": "py",
+                "task": "Implement `step_render(grid)` for a nonempty rectangular Echo Garden grid. Count only orthogonal neighbors with charge 3 in the old grid. Update all cells simultaneously using the project rules: charge 3 becomes 1; otherwise at least two pulses increase charge by 1 up to 3; otherwise nonzero charge decays by 1. Render the resulting grid with row labels and symbols exactly as in `render_garden`. Map 0, 1, 2, 3 to the characters in `.:*@`. Start each row with r, the zero-based row number and a space. Separate rows with a single newline. Ignore cells outside the grid. Leave the input grid unchanged.",
+                "starter": "def step_render(grid):\n    marks = '.:*@'\n    out = []\n    for r, row in enumerate(grid):\n        body = ''.join(marks[min(3, cell + 1)] for cell in row)\n        out.append('r' + str(r) + ' ' + body)\n    return '\\n'.join(out)",
+                "tests": "print(step_render([[3]]))\nprint(step_render([[3, 0, 3]]))\nprint(step_render([[3, 0], [0, 3]]))\nprint(step_render([[0, 2, 0], [2, 0, 2]]))\nprint(step_render([[3, 1, 3], [0, 2, 0], [3, 2, 3]]))\ngrid = [[3],[2],[3]]\nprint(step_render(grid))\nprint(grid)\nprint(step_render([[3,0,0,3]]))",
+                "expected": "r0 :\nr0 :::\nr0 ::\nr1 ::\nr0 .:.\nr1 :.:\nr0 :*:\nr1 :::\nr2 :@:\nr0 :\nr1 @\nr2 :\n[[3], [2], [3]]\nr0 :..:",
+                "solution": "def step_render(grid):\n    rows = len(grid)\n    cols = len(grid[0])\n    next_grid = []\n    for r in range(rows):\n        new_row = []\n        for c in range(cols):\n            pulses = 0\n            for dr, dc in ((-1, 0), (1, 0), (0, -1), (0, 1)):\n                nr = r + dr\n                nc = c + dc\n                if 0 <= nr < rows and 0 <= nc < cols and grid[nr][nc] == 3:\n                    pulses += 1\n            new_row.append(next_charge(grid[r][c], pulses))\n        next_grid.append(new_row)\n    return render_garden(next_grid)",
+                "hint": "Build a separate `next_grid`. Never write into the grid while neighbor counts still depend on it.",
+                "feedback": "The solution counts pulses from the old snapshot, applies discharge before growth or decay, and renders only after every cell is updated. Orthogonal bounds checks also make corners and edges behave consistently.",
+                "xp": 30,
+                "files": {
+                  "garden": "def next_charge(charge, pulses):\n    if charge == 3:\n        return 1\n    if pulses >= 2:\n        return min(3, charge + 1)\n    return max(0, charge - 1)\n\ndef render_garden(rows):\n    marks = '.:*@'\n    lines = []\n    for index, row in enumerate(rows):\n        body = ''.join(marks[cell] for cell in row)\n        lines.append('r' + str(index) + ' ' + body)\n    return '\\n'.join(lines)"
+                }
+              },
+              "primer": "Before reading neighbor `(r, c)`, test `0 <= r < number_of_rows` and `0 <= c < number_of_columns`. At the top-left of a 2 by 3 grid, up and left fail these tests, down is row 1, and right is column 1. Skipping failed neighbors prevents Python’s negative index `-1` from wrapping to the opposite edge."
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "assets": [
+    {
+      "id": "cs09-asset-transform-pipeline",
+      "kind": "diagram",
+      "caption": "World-to-screen transform pipeline used for drawing and inverse picking.",
+      "data": "World point (x, y)\n  x - xmin       ymax - y\n  / x span       / y span\n  * width        * height\n  round each to nearest even on ties\nScreen position (sx, sy)"
+    },
+    {
+      "id": "cs09-asset-timestep-accumulator",
+      "kind": "diagram",
+      "caption": "Fixed-step simulation consuming whole time steps while carrying leftover time.",
+      "data": "Add elapsed time to the accumulator.\nWhile accumulator >= step\n  advance one fixed step\n  subtract step from accumulator\n  repeat the comparison\nRender and carry the remainder forward."
+    },
+    {
+      "id": "cs09-asset-pulse-symbols",
+      "kind": "text",
+      "caption": "Color-independent Echo Garden charge symbols.",
+      "data": "| Symbol | Charge | Meaning |\n| --- | --- | --- |\n| `.` | 0 | empty soil |\n| `:` | 1 | low charge |\n| `*` | 2 | rising charge |\n| `@` | 3 | bloom about to discharge |\n\nThe ordered density supports visual scanning, while row labels and symbols keep state available without color."
+    }
+  ]
+}

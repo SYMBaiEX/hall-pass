@@ -1,0 +1,283 @@
+[
+  {
+    "key": "cs01",
+    "text": "From calculation to programs. Write an original offline course section in curriculum/cs01.json. History across cultures from algorithms and mechanical calculation to the stored program, integrated circuits and modern tradeoffs. Teach Python from zero using variables, data, conditionals, loops, lists, functions, errors, debugging and tests. Finish with a cumulative runnable computing-history exhibit. Teach before testing. Include worked examples, common errors, hints and reasoning. Verify solutions and edge cases. Submit for independent review.",
+    "labels": {
+      "role": "author",
+      "unit": "cs01"
+    },
+    "noSync": true
+  },
+  {
+    "key": "cs02",
+    "text": "Discrete structures and proof. Write an original offline course section in curriculum/cs02.json. Propositions, predicates and quantifiers, truth tables, proof and counterexample, induction, sets, relations, functions, modular arithmetic, counting, recurrences, graph representations. From school arithmetic and basic Python. End with a cumulative graph application. Teach before testing. Include worked examples, common errors, hints and reasoning. Verify solutions and edge cases. Submit for independent review.",
+    "labels": {
+      "role": "author",
+      "unit": "cs02"
+    },
+    "noSync": true
+  },
+  {
+    "key": "cs03",
+    "text": "Mathematics of computation. Write an original offline course section in curriculum/cs03.json. Build from functions and graphs through limits, derivatives, gradient and integration; vectors, matrices, dot products, transformations, systems, probability, conditional inference, variance, sampling uncertainty, information, entropy and compression. Basic Python and algebra. End with a cumulative data analysis. Teach before testing. Include worked examples, common errors, hints and reasoning. Verify solutions and edge cases. Submit for independent review.",
+    "labels": {
+      "role": "author",
+      "unit": "cs03"
+    },
+    "noSync": true
+  },
+  {
+    "key": "cs04",
+    "text": "Circuits, architecture and systems programming. Write an original offline course section in curriculum/cs04.json. Binary, signed arithmetic, floating point, circuits, electronics and gates, registers, CPU, instruction cycle, memory hierarchy, assembly (explicit toy ISA), addressing, layout, allocation and safe ownership. Python and logic prerequisites. Include a guided project course implementing an instruction emulator in stages. Teach before testing. Include worked examples, common errors, hints and reasoning. Verify solutions and edge cases. Submit for independent review.",
+    "labels": {
+      "role": "author",
+      "unit": "cs04"
+    },
+    "noSync": true
+  },
+  {
+    "key": "cs05",
+    "text": "Data structures and algorithms. Write an original offline course section in curriculum/cs05.json. Abstract types, complexity and invariants, arrays, hash tables, lists, stacks, queues, search and sorting, recursion, trees, heaps, BFS/DFS and shortest paths, greedy vs dynamic programming, P and NP. Basic Python and discrete prerequisites. Include a guided project course building a route planner across stages. Teach before testing. Include worked examples, common errors, hints and reasoning. Verify solutions and edge cases. Submit for independent review.",
+    "labels": {
+      "role": "author",
+      "unit": "cs05"
+    },
+    "noSync": true
+  },
+  {
+    "key": "cs06",
+    "text": "Languages, automata and translation. Write an original offline course section in curriculum/cs06.json. Programming paradigms and closures, types, finite automata, regular languages, grammars, pushdown machines, computability, undecidability, lexical analysis, parsing, evaluation and code generation. Assume Python functions and basic algorithms. Include a guided project course building a small interpreter or compiler. Teach before testing. Include worked examples, common errors, hints and reasoning. Verify solutions and edge cases. Submit for independent review.",
+    "labels": {
+      "role": "author",
+      "unit": "cs06"
+    },
+    "noSync": true
+  },
+  {
+    "key": "cs07",
+    "text": "Operating systems and dependable networks. Write an original offline course section in curriculum/cs07.json. Processes, scheduling, threads, synchronization, concurrency hazards, virtual memory, files, packet layers, routing, internet infrastructure, transport, DNS, distributed clocks, replication, quorum and partitions. Assume CS architecture, algorithms, Python. Include a cumulative runnable systems simulator. Teach before testing. Include worked examples, common errors, hints and reasoning. Verify solutions and edge cases. Submit for independent review.",
+    "labels": {
+      "role": "author",
+      "unit": "cs07"
+    },
+    "noSync": true
+  },
+  {
+    "key": "cs08",
+    "text": "Data, privacy and reliable services. Write an original offline course section in curriculum/cs08.json. Data models, SQL, pages/indexes, storage engines, transaction isolation, recovery and data pipelines. Software engineering, design tradeoffs, testing, cloud deployment and reliability. Cryptography and defensive security at concept level only, privacy, least privilege and consent. No offense or attack workflows. Include a guided project course on a tested offline service. Assume prior CS systems and Python. Teach before testing. Include worked examples, common errors, hints and reasoning. Verify solutions and edge cases. Submit for independent review.",
+    "labels": {
+      "role": "author",
+      "unit": "cs08"
+    },
+    "noSync": true
+  },
+  {
+    "key": "cs09",
+    "text": "Graphics, games and human interaction. Write an original offline course section in curriculum/cs09.json. Coordinate spaces, transforms, pixels/rasterization, color, interpolation, visualization, time steps and original game mechanics, interaction design, HCI evaluation, disability-inclusive design and accessible alternatives. Assume Python math basics. Include a guided project course with testable accessible visualization or original simulation components. Teach before testing. Include worked examples, common errors, hints and reasoning. Verify solutions and edge cases. Submit for independent review.",
+    "labels": {
+      "role": "author",
+      "unit": "cs09"
+    },
+    "noSync": true
+  },
+  {
+    "key": "cs10",
+    "text": "Intelligence, frontiers and research. Write an original offline course section in curriculum/cs10.json. AI search, ML, evaluation, neural networks, attention and agentic engineering. Connect computing history to present open research, quantum and other emerging paradigms, ethics, societal impacts, responsible research. Teach stable concepts through fictional examples. Include a substantial guided capstone project course integrating algorithms, validation, system tradeoffs and human outcomes. Assume prior CS math and Python. Teach before testing. Include worked examples, common errors, hints and reasoning. Verify solutions and edge cases. Submit for independent review.",
+    "labels": {
+      "role": "author",
+      "unit": "cs10"
+    },
+    "noSync": true
+  },
+  {
+    "key": "ge01",
+    "text": "Reasoning with quantities and evidence. Write an original offline course section in curriculum/ge01.json. From arithmetic and units to algebra, visual reasoning, percentages, probability, statistics, research methods, experimental design, causal inference, scientific reasoning, critical thinking, misleading charts and evidence checks. No coding prerequisites. Include multiple worked numerical applications. Teach before testing. Include worked examples, common errors, hints and reasoning. Verify solutions and edge cases. Submit for independent review.",
+    "labels": {
+      "role": "author",
+      "unit": "ge01"
+    },
+    "noSync": true
+  },
+  {
+    "key": "ge02",
+    "text": "The physical and living world. Write an original offline course section in curriculum/ge02.json. Teach measurement, physics, chemistry of matter, natural history, cells, inheritance, evolution, ecology, Earth processes, water, climate, astronomy and environmental science. Conceptual and paper data only. No biological experiments, protocols, weapon or medical guidance. Assume basic arithmetic. End with a guided project interpreting fictional environmental observations. Teach before testing. Include worked examples, common errors, hints and reasoning. Verify solutions and edge cases. Submit for independent review.",
+    "labels": {
+      "role": "author",
+      "unit": "ge02"
+    },
+    "noSync": true
+  },
+  {
+    "key": "ge03",
+    "text": "Worlds, peoples and institutions. Write an original offline course section in curriculum/ge03.json. World history and civilizations across continents and eras, Indigenous perspectives, geography and trade, source criticism, colonialism, industrialization, global institutions, government, civics and political science. Avoid current law claims. End with a cumulative case comparing sources, perspectives and public decisions. Teach before testing. Include worked examples, common errors, hints and reasoning. Verify solutions and edge cases. Submit for independent review.",
+    "labels": {
+      "role": "author",
+      "unit": "ge03"
+    },
+    "noSync": true
+  },
+  {
+    "key": "ge04",
+    "text": "Mind, society and everyday decisions. Write an original offline course section in curriculum/ge04.json. Logic, philosophy, ethics, psychology, sociology, anthropology, economics, business, financial literacy and practical life skills. Use fictional household budgeting, interest calculations and tradeoffs, no advice or current rates. End with cumulative practical decision exercises. Assume basic arithmetic. Teach before testing. Include worked examples, common errors, hints and reasoning. Verify solutions and edge cases. Submit for independent review.",
+    "labels": {
+      "role": "author",
+      "unit": "ge04"
+    },
+    "noSync": true
+  },
+  {
+    "key": "ge05",
+    "text": "Communication, art and culture. Write an original offline course section in curriculum/ge05.json. Literature, close reading, writing and revision, rhetoric, communication, media literacy, art, music, architecture, cultural studies, research synthesis. Write original short texts and musical examples. No coding. Include a guided project course on a community exhibit combining evidence, argument, audience, design and evaluation. Teach before testing. Include worked examples, common errors, hints and reasoning. Verify solutions and edge cases. Submit for independent review.",
+    "labels": {
+      "role": "author",
+      "unit": "ge05"
+    },
+    "noSync": true
+  },
+  {
+    "key": "ledger",
+    "text": "Audit and deepen Blockchain Engineering. Review each original lesson for prerequisites, accuracy, guidance, clarity, feedback and grading. Keep existing IDs and credit stable. Deliver an audit log and concrete course fixes for independent checks.",
+    "labels": {
+      "role": "audit",
+      "unit": "ledger"
+    },
+    "noSync": true
+  },
+  {
+    "key": "science",
+    "text": "Audit and deepen AI and Quantum Computing. Review each original lesson for prerequisites, accuracy, guidance, clarity, feedback and grading. Keep existing IDs and credit stable. Deliver an audit log and concrete course fixes for independent checks.",
+    "labels": {
+      "role": "audit",
+      "unit": "science"
+    },
+    "noSync": true
+  },
+  {
+    "key": "stack",
+    "text": "Audit and deepen Full-Stack Development. Review each original lesson for prerequisites, accuracy, guidance, clarity, feedback and grading. Keep existing IDs and credit stable. Deliver an audit log and concrete course fixes for independent checks.",
+    "labels": {
+      "role": "audit",
+      "unit": "stack"
+    },
+    "noSync": true
+  },
+  {
+    "key": "assisted",
+    "text": "Audit and deepen Vibe Coding and Agentic Engineering. Review each original lesson for prerequisites, accuracy, guidance, clarity, feedback and grading. Keep existing IDs and credit stable. Deliver an audit log and concrete course fixes for independent checks.",
+    "labels": {
+      "role": "audit",
+      "unit": "assisted"
+    },
+    "noSync": true
+  },
+  {
+    "key": "review-a",
+    "text": "Independently review cs01, cs02, cs03, cs04, cs05. Check sequence, examples, factual and grading quality and learner accessibility. File actionable findings by stable ID, distinguish sampled vs full coverage. Own only the review report.",
+    "labels": {
+      "role": "reviewer",
+      "unit": "review-a"
+    },
+    "noSync": true,
+    "needs": [
+      {
+        "key": "cs01"
+      },
+      {
+        "key": "cs02"
+      },
+      {
+        "key": "cs03"
+      },
+      {
+        "key": "cs04"
+      },
+      {
+        "key": "cs05"
+      }
+    ]
+  },
+  {
+    "key": "review-b",
+    "text": "Independently review cs06, cs07, cs08, cs09, cs10. Check sequence, examples, factual and grading quality and learner accessibility. File actionable findings by stable ID, distinguish sampled vs full coverage. Own only the review report.",
+    "labels": {
+      "role": "reviewer",
+      "unit": "review-b"
+    },
+    "noSync": true,
+    "needs": [
+      {
+        "key": "cs06"
+      },
+      {
+        "key": "cs07"
+      },
+      {
+        "key": "cs08"
+      },
+      {
+        "key": "cs09"
+      },
+      {
+        "key": "cs10"
+      }
+    ]
+  },
+  {
+    "key": "review-c",
+    "text": "Independently review ge01, ge02, ge03, ge04, ge05. Check sequence, examples, factual and grading quality and learner accessibility. File actionable findings by stable ID, distinguish sampled vs full coverage. Own only the review report.",
+    "labels": {
+      "role": "reviewer",
+      "unit": "review-c"
+    },
+    "noSync": true,
+    "needs": [
+      {
+        "key": "ge01"
+      },
+      {
+        "key": "ge02"
+      },
+      {
+        "key": "ge03"
+      },
+      {
+        "key": "ge04"
+      },
+      {
+        "key": "ge05"
+      }
+    ]
+  },
+  {
+    "key": "review-d",
+    "text": "Independently review ledger, science, stack, assisted. Check sequence, examples, factual and grading quality and learner accessibility. File actionable findings by stable ID, distinguish sampled vs full coverage. Own only the review report.",
+    "labels": {
+      "role": "reviewer",
+      "unit": "review-d"
+    },
+    "noSync": true,
+    "needs": [
+      {
+        "key": "ledger"
+      },
+      {
+        "key": "science"
+      },
+      {
+        "key": "stack"
+      },
+      {
+        "key": "assisted"
+      }
+    ]
+  },
+  {
+    "key": "integration",
+    "text": "Integrate reviewed lessons, native math and diagram rendering and original offline media in Rust and GPUI. Validate the complete shipped catalog, starter failures, offline progress, restart and package integrity. Record evidence and gaps.",
+    "labels": {
+      "role": "integration",
+      "unit": "integration"
+    },
+    "noSync": true
+  }
+]

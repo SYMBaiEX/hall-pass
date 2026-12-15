@@ -1,0 +1,59 @@
+{
+  "format": 1,
+  "id": "example.readings",
+  "version": "1.0.0",
+  "requires": "^0.1",
+  "title": "Reading Intervals",
+  "description": "Count the time between measurements on a short timeline.",
+  "author": "Hall Pass Contributors",
+  "license": "MIT",
+  "category": "Data Science",
+  "difficulty": "Beginner",
+  "tags": [
+    "Sampling"
+  ],
+  "objectives": [
+    "Infer elapsed time from equally spaced measurements"
+  ],
+  "prerequisites": [],
+  "minutes": 3,
+  "published": "2026-12-15",
+  "revised": "2026-12-15",
+  "dependencies": {},
+  "assets": [],
+  "certificate": false,
+  "courses": [
+    {
+      "id": "time",
+      "title": "Count the gaps",
+      "section": "Measurement",
+      "description": "Distinguish a sample count from an interval count.",
+      "project": false,
+      "chapters": [
+        {
+          "id": "intervals",
+          "title": "Regular sampling",
+          "lessons": [
+            {
+              "id": "elapsed",
+              "title": "How long did the logger run?",
+              "body": "The first measurement marks the start. Each additional measurement closes **one interval**. Three samples spaced five minutes apart span two intervals, or ten minutes.",
+              "example": "0 min ─── 5 min ─── 10 min",
+              "assets": [],
+              "sources": [],
+              "exercise": {
+                "id": "count-gaps",
+                "kind": "answer",
+                "task": "A logger takes six readings spaced five minutes apart. How many minutes pass from the first to the last reading? Enter a number.",
+                "solution": "25",
+                "hint": "Draw six marks. Count the gaps between them.",
+                "feedback": "Six readings span five gaps. Five gaps of five minutes each add up to 25 minutes.",
+                "xp": 10
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

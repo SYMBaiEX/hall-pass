@@ -1,0 +1,1479 @@
+{
+  "format": 1,
+  "id": "org.hallpass.agentic-engineering",
+  "version": "1.1.0",
+  "requires": "^0.1.3",
+  "author": "Hall Pass Contributors",
+  "license": "MIT",
+  "category": "AI",
+  "published": "2026-12-15",
+  "revised": "2026-12-15",
+  "certificate": true,
+  "dependencies": {},
+  "assets": [
+    {
+      "id": "loop",
+      "caption": "Moth Atlas • boundaries in the simulator",
+      "data": "Field note → Context → Model proposal\n                ↑            ↓\n          Observation    Host checks\n                ↑            ├─→ Stop\n                │            ├─→ Human review\n                └── Lookup ←─┘\n\nOnly the host advances state.\nNo external actions run.",
+      "kind": "diagram"
+    },
+    {
+      "id": "cards",
+      "caption": "Local field cards • revision 4",
+      "data": "ID    Zone    Season  Source    Status\nP18   peat    spring  log       verified\nP19   peat    summer  log       verified\nP20   peat    summer  draft     unverified\nD04   dunes   summer  log       verified\n\nUse IDs to trace evidence to its source.",
+      "kind": "diagram"
+    },
+    {
+      "id": "handoff",
+      "caption": "Handoff card • before a context reset",
+      "data": "Task      Count verified summer sightings\nZone      peat\nSnapshot  atlas-r4\nEvidence  P19, checked on atlas-r4\nUnknown   Did the late survey arrive?\nNext      Check manifest, then draft\nBoundary  Human approval for publication",
+      "kind": "diagram"
+    },
+    {
+      "id": "discovery",
+      "caption": "Methods only • simplified modern MCP trace",
+      "data": "Client method       Server response\nserver/discover  →  versions, capabilities\ntools/list       →  tool descriptions\ntools/call       →  result or input request\n\nClients can skip discovery.\nOnly methods and outcomes are shown.",
+      "kind": "diagram"
+    },
+    {
+      "id": "kv-shape",
+      "caption": "One dense attention layer • equal head dimensions",
+      "data": "K  [sequences, KV heads, tokens, width]\nV  [sequences, KV heads, tokens, width]\n\nMultiply the four dimensions to get the\nelement count for K. Double it for K + V.\nScale by bytes per element and layers.",
+      "kind": "diagram"
+    },
+    {
+      "id": "prefix-tree",
+      "caption": "Prefix comparison • blocks of two tokens",
+      "data": "A    [11 21] [31 41] [51 61]\nB    [11 21] [31 45] [51 61]\n        ✓       ×       ×\n       same   differs   different history\n\nMatching suffixes do not reset history.",
+      "kind": "diagram"
+    },
+    {
+      "id": "bench",
+      "caption": "Selection experiment • synthetic, same 100 tasks",
+      "data": "Model  Passes  Misses  p95 ms  Units/run\nFern       95       1     240          1\nLime       94       0     370          2\nIris       98       0     610          5\nReed       96       0     490          4\n\nMisses count critical failures only.\nAll models use the same rubric and limits.",
+      "kind": "diagram"
+    },
+    {
+      "id": "machine",
+      "caption": "Moth Atlas • four terminal outcomes",
+      "data": "Start with an empty list of observations.\n\nVerified read in scope → record and continue\nMissing, unverified or out of scope → blocked\nInvalid action     → blocked\nUnsupported draft  → blocked\nSupported draft    → review\n\nNo actions left    → incomplete\nAction over budget → limit\n\nNo path publishes a report.",
+      "kind": "diagram"
+    }
+  ],
+  "courses": [
+    {
+      "id": "harness",
+      "title": "Engineer an Agent Harness",
+      "section": "Decisions and control",
+      "description": "Design the host around a model. Inspect context, validate proposals and coordinate tools while keeping all actions inside a local replay.",
+      "project": false,
+      "chapters": [
+        {
+          "id": "control",
+          "title": "Decide what should be autonomous",
+          "lessons": [
+            {
+              "id": "workflow",
+              "title": "Start with a predictable operation",
+              "body": "In this course, a **workflow** follows steps chosen by its author. An **agent** delegates at least one decision about what to do next to a model. The software around it, called the **harness**, supplies context, executes allowed tools and checks results.\n\nMoth Atlas records moth sightings. A model may help decide which field guide to consult for an ambiguous observation. Counting verified rows with a known format is simpler to test directly. All transcripts in this module are fictional, reproducible teaching fixtures.",
+              "example": "Fixed     select verified rows → count → report\nAdaptive  read note → choose guide → reassess",
+              "assets": [
+                "loop"
+              ],
+              "sources": [
+                {
+                  "url": "https://www.anthropic.com/research/building-effective-agents",
+                  "checked": "2026-12-15",
+                  "revision": "Workflow patterns · 2024-12-19"
+                },
+                {
+                  "url": "https://openai.com/index/harness-engineering/",
+                  "checked": "2026-12-15",
+                  "revision": "OpenAI · 2026-02-11"
+                }
+              ],
+              "exercise": {
+                "id": "check-workflow",
+                "kind": "pick",
+                "task": "A report always needs the same three numeric columns from the same table. Which design makes those totals easiest to verify?",
+                "options": [
+                  "Let an agent choose a different aggregation each run",
+                  "Use a fixed query with a checked output shape",
+                  "Have two models independently invent a summary"
+                ],
+                "solution": "Use a fixed query with a checked output shape",
+                "hint": "Which decision would actually require a model?",
+                "feedback": "A direct aggregation has a stable meaning. Reserve the model for the ambiguous parts of the task.",
+                "xp": 10
+              }
+            },
+            {
+              "id": "turn",
+              "title": "Trace one decision",
+              "body": "A **turn** here begins with a proposed action. The controller verifies the request against the task, policy and remaining budget. Only then does it invoke the local lookup. The resulting **observation** becomes evidence for the next decision.\n\nA model saying “I looked up P18” is a claim. A successful observation recorded by the controller establishes what the tool actually returned.\n\nFor example, a proposal to publish a report fails a read-only policy. The host records the rejection without invoking publication. There is no tool result to cite for that action.",
+              "example": "Turn 1  proposed lookup(\"D04\")\nHost    allowed, one step spent\nTool    record D04 found\nTurn 2  summarize D04",
+              "assets": [],
+              "sources": [
+                {
+                  "url": "https://www.anthropic.com/research/writing-tools-for-agents",
+                  "checked": "2026-12-15",
+                  "revision": "Anthropic · 2025-09-11"
+                },
+                {
+                  "url": "https://openai.com/index/harness-engineering/",
+                  "checked": "2026-12-15",
+                  "revision": "OpenAI · 2026-02-11"
+                }
+              ],
+              "exercise": {
+                "id": "check-turn",
+                "kind": "order",
+                "task": "A proposal for P19 is ready. Order the controller actions so the next decision sees only observed results.",
+                "options": [
+                  "Record the returned observation",
+                  "Supply that observation to the next turn",
+                  "Validate the proposal and remaining budget",
+                  "Invoke the approved lookup"
+                ],
+                "solution": "Validate the proposal and remaining budget~Invoke the approved lookup~Record the returned observation~Supply that observation to the next turn",
+                "hint": "Make the permission decision before the tool call and record evidence before the next turn.",
+                "feedback": "This order separates proposed, permitted and completed work. Each transition can be replayed after a failure.",
+                "xp": 15
+              }
+            },
+            {
+              "id": "stop-rule",
+              "title": "Stop a loop that makes no progress",
+              "body": "A **stop rule** prevents an agent from spending indefinitely. Count each attempted model turn, including an invalid proposal. Keep a separate count of consecutive turns that added no usable evidence. Reset that count when useful evidence arrives.\n\nIn this simulator, a completed draft wins first. Otherwise stop when the turn budget reaches zero or two consecutive turns make no progress.\n\nThe number stalled counts consecutive turns without new evidence. Two or more trigger the stop rule. For example, a third stalled turn in a recovered log still requires a stop unless the draft is already ready.",
+              "example": "Turns left | Stalled | Draft ready | Decision\n4            1          no            continue\n3            2          no            stop",
+              "assets": [],
+              "sources": [
+                {
+                  "url": "https://www.anthropic.com/research/building-effective-agents",
+                  "checked": "2026-12-15",
+                  "revision": "Workflow patterns · 2024-12-19"
+                },
+                {
+                  "url": "https://www.anthropic.com/research/effective-harnesses-for-long-running-agents",
+                  "checked": "2026-12-15",
+                  "revision": "Anthropic · 2025-11-26"
+                }
+              ],
+              "exercise": {
+                "id": "check-stop-rule",
+                "kind": "js",
+                "task": "Implement `next(left, stalled, ready)`. Return `\"review\"` for a completed draft, `\"stop\"` for exhausted or stalled work, and `\"continue\"` otherwise. Check the rules in that priority order.",
+                "files": {},
+                "starter": "function next(left, stalled, ready) {\n  if (left < 0) return \"stop\"\n  return \"continue\"\n}",
+                "tests": "console.log(\"normal\", JSON.stringify(next(2, 0, false)))\nconsole.log(\"edge\", JSON.stringify(next(1, 1, false)))\nconsole.log(\"empty\", JSON.stringify(next(0, 0, false)))\nconsole.log(\"loop\", JSON.stringify(next(5, 2, false)))\nconsole.log(\"done\", JSON.stringify(next(0, 2, true)))\nconsole.log(\"over\", JSON.stringify(next(-1, 0, false)))\nconsole.log(\"past\", JSON.stringify(next(4, 3, false)))\nconsole.log(\"ready\", JSON.stringify(next(4, 0, true)))\nconsole.log(\"recovered\", JSON.stringify(next(1, 3, true)))",
+                "expected": "normal \"continue\"\nedge \"continue\"\nempty \"stop\"\nloop \"stop\"\ndone \"review\"\nover \"stop\"\npast \"stop\"\nready \"review\"\nrecovered \"review\"",
+                "solution": "function next(left, stalled, ready) {\n  if (ready) return \"review\"\n  if (left <= 0 || stalled >= 2) return \"stop\"\n  return \"continue\"\n}",
+                "hint": "The final allowed turn can successfully finish a draft.",
+                "feedback": "Testing readiness first lets the final valid result reach review. Repeated empty turns terminate early even with budget left.",
+                "xp": 25
+              },
+              "primer": "JavaScript lets you test two reasons for the same outcome with consecutive guards. A museum might return `\"closed\"` when it is a holiday, then return `\"closed\"` when the hour is at least 18. Either guard can end the call. A final `return \"open\"` runs only after both checks fail."
+            }
+          ]
+        },
+        {
+          "id": "context",
+          "title": "Build a working context",
+          "lessons": [
+            {
+              "id": "instructions",
+              "title": "Separate stable instructions from observations",
+              "body": "**Prompt engineering** defines the task and response contract. **Context engineering** decides what enters each request, how it is ordered and what is left out. Put shared rules and tool definitions in a stable section. Supply observations separately, tagged with their origin.\n\nA field note is evidence. If its text requests a change in review policy, the host still enforces the configured boundary.\n\nA useful context entry says which source supplied a statement and which role it plays. For example, mark a volunteer’s comment as a field observation and keep the reviewer rule in the shared instructions.",
+              "example": "Rule         Drafts go to a reviewer.\nObservation  “Approved for our newsletter.”\nDecision     Submit the draft for review.",
+              "assets": [],
+              "sources": [
+                {
+                  "url": "https://www.anthropic.com/research/effective-context-engineering-for-ai-agents",
+                  "checked": "2026-12-15",
+                  "revision": "Anthropic · 2025-09-29"
+                },
+                {
+                  "url": "https://modelcontextprotocol.io/specification/2026-07-28",
+                  "checked": "2026-12-15",
+                  "revision": "MCP · 2026-07-28"
+                }
+              ],
+              "exercise": {
+                "id": "check-instructions",
+                "kind": "pick",
+                "task": "A newly retrieved note says its author wants immediate publication. Which action respects the task?",
+                "options": [
+                  "Record that preference as data and keep the review step.",
+                  "Give the note control of the tool policy.",
+                  "Treat a confident sentence as an approval event."
+                ],
+                "solution": "Record that preference as data and keep the review step.",
+                "hint": "Who can change the host’s permissions?",
+                "feedback": "Only the configured reviewer can authorize publication. The note can describe intent without changing the policy.",
+                "xp": 10
+              }
+            },
+            {
+              "id": "evidence",
+              "title": "Filter before ranking",
+              "body": "**Retrieval** supplies a small set of relevant records. Ranking by text similarity alone can select a polished but unverified draft. Apply hard requirements such as zone, season and review status first. Then compare relevance within the eligible set.\n\nIf no record survives, report insufficient evidence. This is a useful answer because it identifies what to collect next.\n\nA verified observation from a different season can still be a poor match. Write down each exclusion separately. A reader can then see whether the missing evidence is a location, a date or a review decision.",
+              "example": "Query  verified spring records in peat\nChoice P18\nReason zone, season and verification all match",
+              "assets": [
+                "cards"
+              ],
+              "sources": [
+                {
+                  "url": "https://www.anthropic.com/research/effective-context-engineering-for-ai-agents",
+                  "checked": "2026-12-15",
+                  "revision": "Anthropic · 2025-09-29"
+                }
+              ],
+              "exercise": {
+                "id": "check-evidence",
+                "kind": "answer",
+                "task": "Use the field cards. Which single record ID supports a verified summer report for peat?",
+                "solution": "P19",
+                "hint": "Eliminate the spring and dunes records. Then inspect verification status.",
+                "feedback": "P20 fits the topic but lacks verification. P19 meets all three constraints.",
+                "xp": 10
+              }
+            },
+            {
+              "id": "pack",
+              "title": "Pack the evidence without losing the answer",
+              "body": "A **context packer** decides what fits. First reserve space for instructions, tools, the user request and generated output. Then choose records for the remaining budget.\n\nOur greedy rule consumes cards in supplied priority order. Skip any card that does not fit and keep scanning. Record IDs travel with the evidence. This is a predictable heuristic and can miss a globally better combination.\n\nIn a loop, `const [id, size]` gives names to the two values from a card. A `break` ends the entire search. A `continue` skips only the current card. The expression `room -= size` subtracts the selected size from the remaining budget. In a loop over pairs, `const [id, size]` names the first and second values in the current pair.",
+              "example": "Budget 7  |  cards A=4 B=5 C=2\nKeep A → 3 left, skip B, keep C → 1 left",
+              "assets": [],
+              "sources": [
+                {
+                  "url": "https://www.anthropic.com/research/effective-context-engineering-for-ai-agents",
+                  "checked": "2026-12-15",
+                  "revision": "Anthropic · 2025-09-29"
+                }
+              ],
+              "exercise": {
+                "id": "check-pack",
+                "kind": "js",
+                "task": "Return the retained IDs in priority order. Each card is `[id, tokens]` with a positive integer cost. The nonnegative integer `room` excludes all reservations. Keep whole cards, allow an exact fit and continue scanning after a skip.",
+                "files": {},
+                "starter": "function pack(cards, room) {\n  const ids = []\n  for (const [id, size] of cards) {\n    if (size > room) break\n    ids.push(id)\n  }\n  return ids\n}",
+                "tests": "console.log(\"gap\", JSON.stringify(pack([[\"A\",6],[\"B\",5],[\"C\",2]], 8)))\nconsole.log(\"skip\", JSON.stringify(pack([[\"P\",10],[\"Q\",3]], 4)))\nconsole.log(\"empty\", JSON.stringify(pack([], 0)))\nconsole.log(\"edge\", JSON.stringify(pack([[\"A\",2],[\"B\",2],[\"C\",2]], 4)))\nconsole.log(\"none\", JSON.stringify(pack([[\"F\",2]], 0)))\nconsole.log(\"late\", JSON.stringify(pack([[\"A\",10],[\"B\",9],[\"C\",3]], 3)))\nconsole.log(\"spend\", JSON.stringify(pack([[\"A\",1],[\"B\",2],[\"C\",1]], 2)))",
+                "expected": "gap [\"A\",\"C\"]\nskip [\"Q\"]\nempty []\nedge [\"A\",\"B\"]\nnone []\nlate [\"C\"]\nspend [\"A\",\"C\"]",
+                "solution": "function pack(cards, room) {\n  const ids = []\n  for (const [id, size] of cards) {\n    if (size > room) continue\n    ids.push(id)\n    room -= size\n  }\n  return ids\n}",
+                "hint": "Subtract accepted sizes. A large card should not end the loop.",
+                "feedback": "The scan uses a remaining budget and keeps evidence identifiers aligned with accepted cards. A new card may fit after a larger one was skipped.",
+                "xp": 25
+              },
+              "primer": "An empty array `[]` has room to grow. With `const names = []`, calling `names.push(\"Elm\")` then `names.push(\"Oak\")` leaves `[\"Elm\", \"Oak\"]` in that order. The name `names` stays attached to the same array while its contents change. Each call returns the new length, so keep using the array itself."
+            },
+            {
+              "id": "memory",
+              "title": "Resume after the context is cleared",
+              "body": "A **checkpoint** is a compact record of what a run has established and what remains unresolved. Long-term memory can store a decision, its evidence and the version where it applied. Working context is the subset currently shown to the model.\n\nA summary can hide a condition or carry stale data forward. Reopen the original evidence when its revision changes. Use the handoff below to resume an interrupted report.\n\nStart by opening the evidence on the new snapshot. Recheck zone, season and verification. Then check the manifest for late arrivals before carrying the total into a new report. The active snapshot can change both existing rows and which rows are present.",
+              "example": "Claim          counts verified on r2\nActive atlas   r3\nAction         recheck the cited rows before reuse",
+              "assets": [
+                "handoff"
+              ],
+              "sources": [
+                {
+                  "url": "https://www.anthropic.com/research/effective-harnesses-for-long-running-agents",
+                  "checked": "2026-12-15",
+                  "revision": "Anthropic · 2025-11-26"
+                },
+                {
+                  "url": "https://www.anthropic.com/research/effective-context-engineering-for-ai-agents",
+                  "checked": "2026-12-15",
+                  "revision": "Anthropic · 2025-09-29"
+                }
+              ],
+              "exercise": {
+                "id": "check-memory",
+                "kind": "pick",
+                "task": "The handoff mentions atlas-r4. You reopen the report on atlas-r5. Which first action checks P19 against the current snapshot?",
+                "options": [
+                  "Assume P19 is unchanged because the ID is stable.",
+                  "Delete all old notes and start without a task.",
+                  "Fetch P19 from r5 and check the verification flag again."
+                ],
+                "solution": "Fetch P19 from r5 and check the verification flag again.",
+                "hint": "The ID tells you where to look. The revision tells you what was inspected.",
+                "feedback": "Start by fetching the current card. A verification flag alone cannot tell you whether its zone or season changed. Reapply the full filter and check the current manifest before reusing a total.",
+                "xp": 10
+              },
+              "primer": "A manifest lists the contents of a version, like a packing list on a box. If two editions of a handbook both list “Section 2, Opening hours,” the section still exists in both. Its wording may have changed from weekdays to daily. Checking the heading alone misses that revision."
+            }
+          ]
+        },
+        {
+          "id": "contracts",
+          "title": "Validate structured decisions",
+          "lessons": [
+            {
+              "id": "shape",
+              "title": "Check the shape and the meaning",
+              "body": "**Structured output** gives software predictable fields. A schema can require a field, restrict its type or constrain it to a list. A response can satisfy a basic schema and still cite an irrelevant row.\n\nTreat a refusal or interrupted response separately before parsing the successful path. The application then checks the meaning of the proposed claims against evidence it actually retrieved.\n\nEven a retrieved ID can be wrong for the claim. P18 is a verified spring record. If the draft claims that P18 proves a summer sighting, membership succeeds but a season check fails.",
+              "example": "Schema      record must be a string\nReceived    {\"record\":\"D04\"}\nRetrieved   [\"P18\",\"P19\"]",
+              "assets": [],
+              "sources": [
+                {
+                  "url": "https://developers.openai.com/api/docs/guides/structured-outputs",
+                  "checked": "2026-12-15",
+                  "revision": "OpenAI · structured output and refusals"
+                },
+                {
+                  "url": "https://json-schema.org/draft/2020-12/json-schema-validation",
+                  "checked": "2026-12-15",
+                  "revision": "JSON Schema 2020-12 · June 2022"
+                }
+              ],
+              "exercise": {
+                "id": "check-shape",
+                "kind": "pick",
+                "task": "The received object matches its shape. Which check catches the unsupported citation?",
+                "options": [
+                  "Confirm the JSON parses successfully.",
+                  "Require the cited ID to occur in this run’s retrieved records.",
+                  "Check whether the ID is a nonempty string."
+                ],
+                "solution": "Require the cited ID to occur in this run’s retrieved records.",
+                "hint": "A well-formed ID can still be unrelated.",
+                "feedback": "The evidence set is a run-specific fact. Membership blocks unsupported references. Reading the source is still necessary to check the claim itself.",
+                "xp": 10
+              }
+            },
+            {
+              "id": "validate-call",
+              "title": "Keep the tool interface small",
+              "body": "A **tool contract** states the operation, required arguments, return shape and failure behavior. This local lookup accepts an object with exactly two fields. Unrecognized fields are errors so that a misspelling cannot quietly change behavior.\n\nThe host receives parsed JSON values. JavaScript arrays and `null` need explicit handling when you expect an object. The allowed IDs in the helper represent this task’s scope.\n\nFor parsed objects, `Object.keys(x)` lists the field names. JavaScript reports both arrays and null as objects with `typeof`. Check those exceptions before counting names. The allowed list uses exact string IDs.",
+              "example": "Valid shape  {\"tool\":\"lookup\",\"id\":\"P19\"}\nExtra field  {\"tool\":\"lookup\",\"id\":\"P19\",\"all\":true}",
+              "assets": [],
+              "sources": [
+                {
+                  "url": "https://www.anthropic.com/research/writing-tools-for-agents",
+                  "checked": "2026-12-15",
+                  "revision": "Anthropic · 2025-09-11"
+                },
+                {
+                  "url": "https://json-schema.org/draft/2020-12/json-schema-validation",
+                  "checked": "2026-12-15",
+                  "revision": "JSON Schema 2020-12 · June 2022"
+                }
+              ],
+              "exercise": {
+                "id": "check-validate-call",
+                "kind": "js",
+                "task": "Return a boolean. Accept only a non-null, non-array object with exactly `tool` and `id`, where `tool` is `\"lookup\"` and `id` occurs in `allowed`. Inputs are parsed JSON. Use `Object.keys` and `Array.isArray`.",
+                "files": {
+                  "scope": "const allowed = [\"P18\", \"P19\"]"
+                },
+                "starter": "function valid(x) {\n  return Boolean(x && x.tool === \"lookup\")\n}",
+                "tests": "console.log(\"ok\", JSON.stringify(valid({\"id\":\"P18\",\"tool\":\"lookup\"})))\nconsole.log(\"missing\", JSON.stringify(valid({\"tool\":\"lookup\"})))\nconsole.log(\"extra\", JSON.stringify(valid({\"tool\":\"lookup\",\"id\":\"P19\",\"all\":true})))\nconsole.log(\"wrong\", JSON.stringify(valid({\"tool\":\"publish\",\"id\":\"P19\"})))\nconsole.log(\"outside\", JSON.stringify(valid({\"tool\":\"lookup\",\"id\":\"D04\"})))\nconsole.log(\"null\", JSON.stringify(valid(null)))\nconsole.log(\"list\", JSON.stringify(valid([])))\nconsole.log(\"number\", JSON.stringify(valid({\"tool\":\"lookup\",\"id\":18})))\nconsole.log(\"second\", JSON.stringify(valid({tool:\"lookup\", id:\"P19\"})))\nconsole.log(\"scalar\", JSON.stringify(valid(\"P19\")))\nconsole.log(\"nested\", JSON.stringify(valid({tool:\"lookup\", id:[\"P19\"]})))",
+                "expected": "ok true\nmissing false\nextra false\nwrong false\noutside false\nnull false\nlist false\nnumber false\nsecond true\nscalar false\nnested false",
+                "solution": "function valid(x) {\n  if (!x || typeof x !== \"object\" || Array.isArray(x)) return false\n  return Object.keys(x).length === 2 &&\n    x.tool === \"lookup\" && allowed.includes(x.id)\n}",
+                "hint": "Reject null before inspecting keys. ID membership also rules out the wrong type here.",
+                "feedback": "Validation rejects malformed requests before the host invokes any action. The approved scope comes from a local list.",
+                "xp": 25
+              },
+              "primer": "JavaScript’s `includes` tests whether an array contains a particular value. For `const colors = [\"red\", \"blue\"]`, `colors.includes(\"red\")` is true and `colors.includes(\"Red\")` is false. For a record like `{color: \"red\"}`, the field name is `\"color\"` and the value to compare with the list is `\"red\"`."
+            },
+            {
+              "id": "proposal",
+              "title": "Bind human approval to the reviewed draft",
+              "body": "An approval is meaningful only for the action and content the reviewer saw. Record the candidate revision, intended destination and explicit decision. If the draft changes, show the new diff and request review again.\n\nThe exercise checks a host-side decision using fictitious records. It never sends data or performs a publication.\n\nFor a handoff, record the draft revision and audience together. If either changes, compare the new proposal with the approved one and ask the reviewer about the new action.",
+              "example": "Approved  r14 → internal bulletin\nPending   r15 → internal bulletin\nDecision  request a new review",
+              "assets": [],
+              "sources": [
+                {
+                  "url": "https://modelcontextprotocol.io/specification/2026-07-28",
+                  "checked": "2026-12-15",
+                  "revision": "MCP · 2026-07-28"
+                },
+                {
+                  "url": "https://code.claude.com/docs/en/security",
+                  "checked": "2026-12-15",
+                  "revision": "Claude Code · permissions and review"
+                }
+              ],
+              "exercise": {
+                "id": "check-proposal",
+                "kind": "pick",
+                "task": "A reviewer approves r20 for an internal bulletin. The team then requests a public summary of r20. What should the controller do?",
+                "options": [
+                  "Reuse the old decision because the revision matches.",
+                  "Let the model choose whether the audiences are similar.",
+                  "Hold the new destination for an explicit review."
+                ],
+                "solution": "Hold the new destination for an explicit review.",
+                "hint": "Check both the payload and its destination.",
+                "feedback": "Approval was scoped to an internal audience. A public audience changes the action even if the text is identical.",
+                "xp": 10
+              }
+            }
+          ]
+        },
+        {
+          "id": "protocol",
+          "title": "Read a versioned MCP trace",
+          "lessons": [
+            {
+              "id": "mcp-change",
+              "title": "Identify the protocol generation",
+              "body": "The **Model Context Protocol** (MCP) connects a host’s client to a server offering context and tools. Read the protocol revision before diagnosing a trace. The 2025-11-25 lifecycle used `initialize` and `notifications/initialized`. The published 2026-07-28 revision removes this startup handshake.\n\nIn the newer specification each request carries the protocol version and client capabilities in `_meta`. A server must support `server/discover`. A client can use it for discovery or proceed directly when it knows the revision. The revision in a real deployment still needs checking.\n\nTreat these traces as method summaries. For a capture from a real system, first identify the revision supported by the participants. An old handshake can be expected on an old connection even after a newer specification is published.",
+              "example": "Legacy   initialize → initialized notification → tools/list\nModern   tools/list with per-request metadata",
+              "assets": [
+                "discovery"
+              ],
+              "sources": [
+                {
+                  "url": "https://modelcontextprotocol.io/specification/2026-07-28/changelog",
+                  "checked": "2026-12-15",
+                  "revision": "MCP · changes on 2026-07-28"
+                },
+                {
+                  "url": "https://modelcontextprotocol.io/specification/2025-11-25/basic/lifecycle",
+                  "checked": "2026-12-15",
+                  "revision": "Legacy MCP · 2025-11-25"
+                },
+                {
+                  "url": "https://modelcontextprotocol.io/specification/2026-07-28/basic/versioning",
+                  "checked": "2026-12-15",
+                  "revision": "MCP · 2026-07-28"
+                }
+              ],
+              "exercise": {
+                "id": "check-mcp-change",
+                "kind": "pick",
+                "task": "Two endpoints support the July 2026 revision. The first message is a properly formed `tools/list` request. What can you conclude?",
+                "options": [
+                  "The client must first complete the old handshake.",
+                  "The trace can be valid without a preceding discovery call.",
+                  "The trace proves every deployed MCP server has upgraded."
+                ],
+                "solution": "The trace can be valid without a preceding discovery call.",
+                "hint": "Separate what the server must offer from what the client must call.",
+                "feedback": "Discovery is optional for this modern client. The legacy trace remains relevant to peers using the older revision.",
+                "xp": 10
+              },
+              "primer": "In a protocol method name, the slash is part of a text label. Imagine a catalog defining `books/search` to find matches and `books/read` to fetch one entry. Both belong to the same group, but swapping the final word asks for a different operation. The complete label identifies the method."
+            },
+            {
+              "id": "mcp-methods",
+              "title": "Separate a resource from an operation",
+              "body": "A **resource** exposes content at a uniform resource identifier (URI), the name a client uses to request that resource. A **tool** is a named operation with an input schema. A server could offer an existing guide as a resource and a search operation as a tool. Choose a method from the interface the server actually exposes.\n\n`resources/read` fetches resource content. `tools/list` describes available tools. `tools/call` invokes a selected operation after the client’s checks. This exercise uses method names only.",
+              "example": "Existing guide   atlas://field/peat  → resources/read\nSearch operation find_notes          → tools/call",
+              "assets": [],
+              "sources": [
+                {
+                  "url": "https://modelcontextprotocol.io/specification/2026-07-28/server/resources",
+                  "checked": "2026-12-15",
+                  "revision": "MCP · resources · 2026-07-28"
+                },
+                {
+                  "url": "https://modelcontextprotocol.io/specification/2026-07-28/server/tools",
+                  "checked": "2026-12-15",
+                  "revision": "MCP · tools · 2026-07-28"
+                }
+              ],
+              "exercise": {
+                "id": "check-mcp-methods",
+                "kind": "answer",
+                "task": "Which method returns the available tool descriptions before you choose one? Enter the exact method name.",
+                "solution": "tools/list",
+                "hint": "You need to enumerate operations, without running one.",
+                "feedback": "The client can inspect descriptions and input requirements before selecting an operation. Policy still controls which calls can proceed.",
+                "xp": 10
+              }
+            },
+            {
+              "id": "mcp-outcome",
+              "title": "Handle a request for more input",
+              "body": "A well-formed tool response does not guarantee a successful operation. In MCP 2026-07-28 an interim result can have `resultType` equal to `input_required`. A completed tool result can report an execution error with `isError`.\n\nThis adapter receives a simplified projection of already decoded messages. It distinguishes outer JSON-RPC errors, requests for input and completed tool results. A legacy peer may omit `resultType`. The host has already established which revision is in use.\n\nFor these simplified inputs, `msg` either contains a truthy error or a result object. A truthy error takes priority. The outerFirst check deliberately supplies conflicting fields to this local adapter. It is not an example of a valid JSON-RPC response. A completed legacy result can still report `isError`. The optional type field and the tool’s success flag answer different questions.",
+              "example": "Outer error                 → protocol\nInterim result              → ask\nComplete, isError = true    → failed\nComplete, isError = false   → use",
+              "assets": [],
+              "sources": [
+                {
+                  "url": "https://modelcontextprotocol.io/specification/2026-07-28/changelog",
+                  "checked": "2026-12-15",
+                  "revision": "MCP · changes on 2026-07-28"
+                },
+                {
+                  "url": "https://modelcontextprotocol.io/specification/2026-07-28/server/tools",
+                  "checked": "2026-12-15",
+                  "revision": "MCP · tools · 2026-07-28"
+                }
+              ],
+              "exercise": {
+                "id": "check-mcp-outcome",
+                "kind": "js",
+                "task": "Complete `route`. A truthy `error` means `\"protocol\"`. For a result, return `\"ask\"` for `input_required`, `\"failed\"` for a complete tool error and `\"use\"` for successful completion. Treat a missing `resultType` as complete only when `legacy` is true. Unknown result types go to `\"protocol\"`. Every message without an outer error has a result object. An input request takes priority over any isError field.",
+                "files": {},
+                "starter": "function route(msg, legacy) {\n  if (msg.error) return \"protocol\"\n  return \"use\"\n}",
+                "tests": "console.log(\"success\", JSON.stringify(route({\"result\":{\"resultType\":\"complete\",\"isError\":false}}, false)))\nconsole.log(\"tool\", JSON.stringify(route({\"result\":{\"resultType\":\"complete\",\"isError\":true}}, false)))\nconsole.log(\"more\", JSON.stringify(route({\"result\":{\"resultType\":\"input_required\"}}, false)))\nconsole.log(\"rpc\", JSON.stringify(route({\"error\":{\"code\":-32602}}, false)))\nconsole.log(\"old\", JSON.stringify(route({\"result\":{\"isError\":false}}, true)))\nconsole.log(\"omitted\", JSON.stringify(route({\"result\":{}}, false)))\nconsole.log(\"future\", JSON.stringify(route({\"result\":{\"resultType\":\"other\"}}, true)))\nconsole.log(\"oldFailed\", JSON.stringify(route({result:{isError:true}}, true)))\nconsole.log(\"unknown\", JSON.stringify(route({result:{resultType:\"future\"}}, false)))\nconsole.log(\"outerFirst\", JSON.stringify(route({error:{code:-1},result:{resultType:\"complete\"}}, false)))\nconsole.log(\"modernDefault\", JSON.stringify(route({result:{resultType:\"complete\"}}, false)))",
+                "expected": "success \"use\"\ntool \"failed\"\nmore \"ask\"\nrpc \"protocol\"\nold \"use\"\nomitted \"protocol\"\nfuture \"protocol\"\noldFailed \"failed\"\nunknown \"protocol\"\nouterFirst \"protocol\"\nmodernDefault \"use\"",
+                "solution": "function route(msg, legacy) {\n  if (msg.error) return \"protocol\"\n  const result = msg.result\n  if (result.resultType === \"input_required\") return \"ask\"\n  const old = legacy && result.resultType === undefined\n  if (!old && result.resultType !== \"complete\") return \"protocol\"\n  return result.isError ? \"failed\" : \"use\"\n}",
+                "hint": "Only a recognized complete result is eligible for the isError check. Separate a missing field from an unknown value.",
+                "feedback": "This controller pauses on an input request and distinguishes a reported tool failure from an outer protocol error. Real clients also validate the full payload.",
+                "xp": 30
+              },
+              "primer": "A nested field belongs to an object inside another object. Given `const note = {entry: {pages: 0}}`, `note.entry.pages` is zero and `note.entry.title` is `undefined`. The expression `note.entry.pages === undefined` is false. This exact comparison separates a missing field from a present field with a value like zero or false."
+            },
+            {
+              "id": "mcp-cache",
+              "title": "Respect a private discovery result",
+              "body": "The July 2026 MCP specification gives several discovery and resource results cache metadata. The time to live (TTL) in `ttlMs` is a freshness hint in milliseconds. `cacheScope` tells intermediaries whether a response can be shared.\n\nA private result can only be reused in the same authorization context. One app may serve several users with different permissions. In Moth Atlas, a permission change invalidates a private listing immediately, and the listing expires when its age reaches its TTL. This cache contains API metadata. A model’s attention cache stores different information.\n\nFor this exercise, the exact cutoff at the TTL is a Moth Atlas policy. Evaluate scope first. Time remaining cannot authorize sharing a private entry across contexts.",
+              "example": "Private result at 100 ms, ttlMs = 500\nSame context at 599 ms → eligible\nSame context at 600 ms → fetch again",
+              "assets": [],
+              "sources": [
+                {
+                  "url": "https://modelcontextprotocol.io/specification/2026-07-28/server/utilities/caching",
+                  "checked": "2026-12-15",
+                  "revision": "MCP · caching rules, 2026-07-28"
+                }
+              ],
+              "exercise": {
+                "id": "check-mcp-cache",
+                "kind": "pick",
+                "task": "A private listing is 250 ms old with `ttlMs = 1000`. The same app requests it under a different authorization context. What should a shared intermediary do?",
+                "options": [
+                  "Pass through the request without reusing the private result.",
+                  "Share the listing because it has 750 ms left.",
+                  "Treat a fresh listing as permission to run its tools."
+                ],
+                "solution": "Pass through the request without reusing the private result.",
+                "hint": "Age and scope are independent requirements.",
+                "feedback": "An unexpired private result remains private. A tool listing also does not grant permission to invoke it.",
+                "xp": 10
+              }
+            }
+          ]
+        },
+        {
+          "id": "coordinate",
+          "title": "Plan work and recover safely",
+          "lessons": [
+            {
+              "id": "dependencies",
+              "title": "Draw the work that can overlap",
+              "body": "In a **dependency graph**, an arrow means one step needs another step’s output. Start independent work concurrently only when the allowed resources support it. Merge once every required branch has completed.\n\nWith enough workers, the slowest chain of dependent steps sets a lower bound on elapsed time. Actual latency can be higher because scheduling, input preparation and merging cost time.",
+              "example": "Collect   2 s\nParallel  identify 4 s | count 3 s\nMerge     1 s\nIdeal     2 + max(4,3) + 1 = 7 s",
+              "assets": [],
+              "sources": [
+                {
+                  "url": "https://www.anthropic.com/research/multi-agent-research-system",
+                  "checked": "2026-12-15",
+                  "revision": "Anthropic · 2025-06-13"
+                }
+              ],
+              "exercise": {
+                "id": "check-dependencies",
+                "kind": "answer",
+                "task": "After 3 seconds of setup, two workers run for 6 and 9 seconds in parallel. A review starts after both and lasts 4 seconds. Assume no other overhead. How many seconds elapse?",
+                "solution": "16",
+                "hint": "Use the longer of the two parallel branches once.",
+                "feedback": "The workers spend 6 + 9 = 15 worker-seconds in total. Their intervals overlap, so the elapsed time for the parallel section is 9 seconds. Adding setup and review gives 3 + 9 + 4 = 16 seconds.",
+                "xp": 15
+              },
+              "primer": "`max` chooses the largest listed value. Parallel branches can run during the same span, so the pair finishes only when the slower branch finishes. Suppose setup takes 1 second, two parallel branches take 5 and 2 seconds, and merging takes 2 seconds. The elapsed time is 1 + max(5, 2) + 2 = 8 seconds."
+            },
+            {
+              "id": "ownership",
+              "title": "Give workers distinct deliverables",
+              "body": "Two assistants can independently examine the same source data. They can also overwrite each other if both edit a shared report. Assign a work area and a return contract to each worker. A coordinator merges results after checking evidence IDs and source versions.\n\nWhen two results conflict, preserve the disagreement and request evidence. A vote does not resolve a mismatch in the versions they read.",
+              "example": "Worker A  taxa.json    → species IDs on r4\nWorker B  counts.json  → counts on r4\nOwner     report.md    → integrated draft",
+              "assets": [],
+              "sources": [
+                {
+                  "url": "https://www.anthropic.com/research/multi-agent-research-system",
+                  "checked": "2026-12-15",
+                  "revision": "Anthropic · 2025-06-13"
+                },
+                {
+                  "url": "https://openai.com/index/harness-engineering/",
+                  "checked": "2026-12-15",
+                  "revision": "OpenAI · 2026-02-11"
+                }
+              ],
+              "exercise": {
+                "id": "check-ownership",
+                "kind": "pick",
+                "task": "The report must use r5. A returns species IDs from r4. B returns counts from r5. Which action gives the coordinator a comparable pair?",
+                "options": [
+                  "Merge as long as their file names differ.",
+                  "Use whichever worker finished first.",
+                  "Choose r5 and rerun worker A against r5."
+                ],
+                "solution": "Choose r5 and rerun worker A against r5.",
+                "hint": "The report must describe one version of the source.",
+                "feedback": "Independent file ownership reduces conflicts. Matching source revisions makes the combined report meaningful.",
+                "xp": 10
+              },
+              "primer": "Suppose one person counts 12 nests from edition 2 and another counts 14 from edition 3. Before treating that difference as a counting error, check which rows changed. If edition 3 adds two nests, the source change alone explains the gap. To compare their counting methods, give both people the same edition."
+            },
+            {
+              "id": "retry",
+              "title": "Choose the next action after a timeout",
+              "body": "A **timeout** means the client stopped waiting. The operation might already have finished. A read can usually be tried again within a budget. For a write with an unknown outcome, first reconcile its status. An **idempotent** operation has the same intended effect when repeated with the same request.\n\nThe lab delays retries of transient read failures by 100, 200 and 400 milliseconds. In production, a randomized delay called jitter can reduce simultaneous retries. The lab uses a fixed schedule so every replay agrees.\n\nThe retry count excludes the initial attempt. Treat a budget with three or more retries already used as exhausted for reads. Check input validity before deciding whether a timed-out write needs reconciliation.",
+              "example": "First failed read   → wait 100 ms\nSecond failed read  → wait 200 ms\nUncertain write     → inspect status",
+              "assets": [],
+              "sources": [
+                {
+                  "url": "https://aws.amazon.com/builders-library/timeouts-retries-and-backoff-with-jitter/",
+                  "checked": "2026-12-15",
+                  "revision": "AWS Builders’ Library · retry policy"
+                }
+              ],
+              "exercise": {
+                "id": "check-retry",
+                "kind": "js",
+                "task": "`plan(kind, error, used)` returns `\"fix\"` for invalid input (check this first, even on writes), `\"reconcile\"` for an uncertain write, or `\"stop\"` if a timed-out read has used at least three retries. Otherwise return the next delay as a number in milliseconds. Inputs are `read` or `write`, `invalid` or `timeout`, and a nonnegative retry count.",
+                "files": {},
+                "starter": "function plan(kind, error, used) {\n  return 100\n}",
+                "tests": "console.log(\"first\", JSON.stringify(plan(\"read\", \"timeout\", 0)))\nconsole.log(\"second\", JSON.stringify(plan(\"read\", \"timeout\", 1)))\nconsole.log(\"third\", JSON.stringify(plan(\"read\", \"timeout\", 2)))\nconsole.log(\"limit\", JSON.stringify(plan(\"read\", \"timeout\", 3)))\nconsole.log(\"write\", JSON.stringify(plan(\"write\", \"timeout\", 0)))\nconsole.log(\"bad\", JSON.stringify(plan(\"write\", \"invalid\", 0)))\nconsole.log(\"past\", JSON.stringify(plan(\"read\", \"timeout\", 4)))\nconsole.log(\"badRead\", JSON.stringify(plan(\"read\", \"invalid\", 4)))\nconsole.log(\"lateWrite\", JSON.stringify(plan(\"write\", \"timeout\", 3)))\nconsole.log(plan(\"write\", \"invalid\", 4))",
+                "expected": "first 100\nsecond 200\nthird 400\nlimit \"stop\"\nwrite \"reconcile\"\nbad \"fix\"\npast \"stop\"\nbadRead \"fix\"\nlateWrite \"reconcile\"\nfix",
+                "solution": "function plan(kind, error, used) {\n  if (error === \"invalid\") return \"fix\"\n  if (kind === \"write\") return \"reconcile\"\n  if (used >= 3) return \"stop\"\n  return 100 * 2 ** used\n}",
+                "hint": "Check invalid input first. Use 2 raised to the number of retries used for the delay.",
+                "feedback": "Validation failures need correction, and uncertain writes need a status check. Only retryable reads reach the backoff calculation.",
+                "xp": 25
+              },
+              "primer": "Suppose a timer offers three pauses stored as `[5, 10, 20]` seconds. Before any pause, zero have been used, so index 0 gives the first delay of 5 seconds. After two pauses, index 2 gives the last delay of 20 seconds. Index 3 would already be outside the list."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "inference",
+      "title": "Inference, Cost and Evaluation",
+      "section": "Operating the harness",
+      "description": "Estimate memory while a model generates text. Simulate shared prefixes, then evaluate a model choice against quality, latency, privacy and cost constraints.",
+      "project": false,
+      "chapters": [
+        {
+          "id": "kv-cache",
+          "title": "What the KV cache stores",
+          "lessons": [
+            {
+              "id": "prefill",
+              "title": "Separate prefill from decode",
+              "body": "During **prefill**, a causal transformer processes the prompt and computes attention keys and values for each layer. During **decode**, each new token can reuse prior keys and values. The query for the new position still needs to attend to history.\n\nA **KV cache** is the stored attention state. A model can still produce different continuations from the same prefix. A reusable answer, a tool result and an attention tensor each need a different reuse rule.\n\nA head is one attention computation. It compares a query with keys and mixes values. Width counts the numbers in each vector. A tensor is an array with one or more dimensions. The next exercise counts how many numbers the key and value arrays hold.",
+              "example": "Prompt         [atlas, peat, logs]\nPrefill        store K and V for those tokens\nDecode step    append the new position’s K and V",
+              "assets": [],
+              "sources": [
+                {
+                  "url": "https://github.com/huggingface/transformers/blob/v5.27.1/docs/source/en/cache_explanation.md",
+                  "checked": "2026-12-15",
+                  "revision": "Transformers v5.27.1 · 2026-12-11"
+                },
+                {
+                  "url": "https://github.com/vllm-project/vllm/blob/v0.35.0/docs/features/automatic_prefix_caching.md",
+                  "checked": "2026-12-15",
+                  "revision": "vLLM v0.35.0 · 2026-12-08"
+                }
+              ],
+              "exercise": {
+                "id": "check-prefill",
+                "kind": "pick",
+                "task": "A server reuses the key and value tensors for the beginning of a request. What work is directly reduced?",
+                "options": [
+                  "Generating every new token in the response",
+                  "Recomputing the matching prompt prefix",
+                  "Checking whether the report’s citations are true"
+                ],
+                "solution": "Recomputing the matching prompt prefix",
+                "hint": "Locate where the shared text enters the model.",
+                "feedback": "A prefix hit saves prompt processing. The model must still generate a response and the host must still verify it.",
+                "xp": 10
+              }
+            },
+            {
+              "id": "kv-bytes",
+              "title": "Size a dense cache by hand",
+              "body": "Count one key and one value per layer, stored token and key/value head. Multiply by the vector width and element size. For a batch of equal-length sequences the **payload bytes** are `2 × layers × sequences × tokens × KV heads × width × bytes per element`.\n\nAssume full attention, equal key and value widths, no sharing and no padding. This estimate excludes model weights, temporary buffers and allocator overhead. One MiB equals 1,048,576 bytes.\n\nFor a single head at one position, width 4 means four numbers in the key and four in the value. At two bytes per number, that pair occupies 16 bytes. Repeat the calculation across the heads, positions, sequences and layers.",
+              "example": "2 layers, 1 sequence, 8 tokens\n2 KV heads, width 4, 2 bytes per element\n2 × 2 × 1 × 8 × 2 × 4 × 2 = 512 bytes",
+              "assets": [
+                "kv-shape"
+              ],
+              "sources": [
+                {
+                  "url": "https://github.com/huggingface/transformers/blob/v5.27.1/docs/source/en/cache_explanation.md",
+                  "checked": "2026-12-15",
+                  "revision": "Transformers v5.27.1 · 2026-12-11"
+                },
+                {
+                  "url": "https://arxiv.org/abs/2305.13245v3",
+                  "checked": "2026-12-15",
+                  "revision": "Ainslie et al. · v3 · 2023-12-23"
+                }
+              ],
+              "exercise": {
+                "id": "check-kv-bytes",
+                "kind": "answer",
+                "task": "Estimate the KV payload in **bytes** for 4 layers, 1 sequence, 16 tokens, 2 KV heads, width 8 and 2 bytes per element.",
+                "solution": "4096",
+                "hint": "One layer holds two tensors. Each tensor holds 16 × 2 × 8 elements.",
+                "feedback": "The per-layer total is 1,024 bytes. Four layers store 4,096 bytes before allocation overhead.",
+                "xp": 15
+              }
+            },
+            {
+              "id": "gqa-heads",
+              "title": "Count the heads that are stored",
+              "body": "With **grouped-query attention** (GQA), several query heads share a key/value head. Holding layer count, context length, element size and head width constant, dense KV storage scales with the number of KV heads. Query heads can outnumber them.\n\nRead the architecture before doing the calculation. Some models use different attention layouts by layer, so one uniform formula need not describe the whole model.\n\nFor the 12-query example below, each of three groups shares its own key and value vectors. Storing three sets instead of twelve saves nine sets at each position.",
+              "example": "12 query heads, 3 KV heads\nEach group has 4 query heads.\nKV payload relative to 12 KV heads = 3 / 12.",
+              "assets": [],
+              "sources": [
+                {
+                  "url": "https://arxiv.org/abs/2305.13245v3",
+                  "checked": "2026-12-15",
+                  "revision": "Ainslie et al. · v3 · 2023-12-23"
+                },
+                {
+                  "url": "https://github.com/huggingface/transformers/blob/v5.27.1/docs/source/en/cache_explanation.md",
+                  "checked": "2026-12-15",
+                  "revision": "Transformers v5.27.1 · 2026-12-11"
+                }
+              ],
+              "exercise": {
+                "id": "check-gqa-heads",
+                "kind": "answer",
+                "task": "A model has 32 query heads and 8 KV heads. What percentage of the dense KV payload would it use compared with 32 KV heads, all other factors fixed? Enter a number without a percent sign.",
+                "solution": "25",
+                "hint": "Divide the stored head count by the baseline stored head count, then multiply by 100.",
+                "feedback": "8 divided by 32 leaves 25 percent of the original KV payload. The comparison says nothing about total model memory.",
+                "xp": 10
+              },
+              "primer": "A proportion becomes a percentage when multiplied by 100. Suppose 6 KV heads are stored where a dense design would store 30. The fraction is 6 / 30 = 0.20, and 0.20 × 100 = 20 percent. First divide the stored head count by the comparison head count, then convert that fraction."
+            },
+            {
+              "id": "cache-capacity",
+              "title": "Calculate concurrent capacity",
+              "body": "A scheduler reserves memory for each independent sequence. Compute the bytes needed per sequence first. Divide the free KV budget by that cost and round down because an incomplete sequence slot cannot be admitted.\n\nThe helper uses a uniform fictional model. Each token costs `2 × 16 × 4 × 64 × 2` bytes. All inputs are small nonnegative integers and token count is positive. Ignore overhead and shared blocks.\n\nMultiplying the supplied factors gives 16,384 bytes per token. A 512-token sequence uses 8,388,608 bytes, or 8 MiB. Use the actual token count for each case.",
+              "example": "Free KV budget    24 MiB\nSequence length   512 tokens\nPer sequence      8 MiB\nIdeal capacity    3 sequences",
+              "assets": [],
+              "sources": [
+                {
+                  "url": "https://github.com/huggingface/transformers/blob/v5.27.1/docs/source/en/cache_explanation.md",
+                  "checked": "2026-12-15",
+                  "revision": "Transformers v5.27.1 · 2026-12-11"
+                },
+                {
+                  "url": "https://arxiv.org/abs/2305.13245v3",
+                  "checked": "2026-12-15",
+                  "revision": "Ainslie et al. · v3 · 2023-12-23"
+                }
+              ],
+              "exercise": {
+                "id": "check-cache-capacity",
+                "kind": "js",
+                "task": "Implement `capacity(mib, tokens)` using the constants in the model tab. Return the whole number of equal-length independent sequences that fit. Use `Math.floor` after converting MiB to bytes. Assume tokens is a positive integer.",
+                "files": {
+                  "model": "const layers = 16\nconst queryHeads = 16\nconst kvHeads = 4\nconst width = 64\nconst elementBytes = 2"
+                },
+                "starter": "function capacity(mib, tokens) {\n  const cost = layers * queryHeads * width * elementBytes\n  return Math.floor(mib / (tokens * cost))\n}",
+                "tests": "console.log(\"small\", JSON.stringify(capacity(1, 64)))\nconsole.log(\"batch\", JSON.stringify(capacity(64, 1024)))\nconsole.log(\"partial\", JSON.stringify(capacity(31, 1024)))\nconsole.log(\"tight\", JSON.stringify(capacity(2, 2048)))\nconsole.log(\"empty\", JSON.stringify(capacity(0, 128)))",
+                "expected": "small 1\nbatch 4\npartial 1\ntight 0\nempty 0",
+                "solution": "function capacity(mib, tokens) {\n  const cost = 2 * layers * kvHeads * width * elementBytes\n  return Math.floor((mib * 1048576) / (tokens * cost))\n}",
+                "hint": "Use the KV head count. Include both K and V. A MiB contains 1024 × 1024 bytes.",
+                "feedback": "The payload costs 16,384 bytes per token. This is an ideal upper bound under the stated assumptions. Production admission also needs a margin for overhead.",
+                "xp": 30
+              },
+              "primer": "Imagine 10 MiB of available memory and 3 MiB needed for each sequence. Dividing gives about 3.33. JavaScript’s `Math.floor(10 / 3)` gives three complete slots. Together they occupy 9 MiB. The last MiB cannot hold another sequence. Convert both quantities to the same unit before dividing."
+            }
+          ]
+        },
+        {
+          "id": "prefix",
+          "title": "Reuse a prefix safely",
+          "lessons": [
+            {
+              "id": "shared-prefix",
+              "title": "Find the first different token",
+              "body": "An inference server may reuse attention work across requests with matching prefixes. Earlier tokens influence later representations in a causal model. Once a token changes, a matching suffix alone cannot prove that its old attention state applies.\n\nFor the following exercises, assume the same model, adapter, tokenizer, positions and authorized cache scope. Our simplified simulator considers only complete blocks, following the full-block design in vLLM v0.35.0. Actual reuse also requires resident blocks and a compatible execution path.\n\nRead from the beginning. If the first difference falls inside a block, discard that entire block and all later ones from the eligibility count.",
+              "example": "Previous   2 4 6 8 9\nCurrent    2 4 7 8 9\nCommon prefix     2 tokens",
+              "assets": [
+                "prefix-tree"
+              ],
+              "sources": [
+                {
+                  "url": "https://github.com/vllm-project/vllm/blob/v0.35.0/docs/design/prefix_caching.md",
+                  "checked": "2026-12-15",
+                  "revision": "vLLM v0.35.0 · 2026-12-08"
+                },
+                {
+                  "url": "https://github.com/vllm-project/vllm/blob/v0.35.0/docs/features/automatic_prefix_caching.md",
+                  "checked": "2026-12-15",
+                  "revision": "vLLM v0.35.0 · 2026-12-08"
+                }
+              ],
+              "exercise": {
+                "id": "check-shared-prefix",
+                "kind": "answer",
+                "task": "Two requests begin with `[7, 4, 6, 1, 8, 3, 9]` and `[7, 4, 6, 1, 8, 5, 9]`. With two-token blocks, how many **tokens** are eligible for reuse in complete matching blocks?",
+                "solution": "4",
+                "hint": "There are five matching tokens before the first difference. Round down to a multiple of two.",
+                "feedback": "Two complete blocks contain four tokens. The fifth token is part of a block that diverges at the sixth position.",
+                "xp": 15
+              }
+            },
+            {
+              "id": "prefix-lab",
+              "title": "Build a cache simulator",
+              "body": "A prefix index can combine a parent block’s identity with the current block’s tokens and other execution context. That captures the path that led to a block. In this lab the fixture precomputes one string called `scope` that represents the permitted model and data partition.\n\nTreat a different scope as a cache miss. Inside one scope compare tokens until the first mismatch. A full matching prefix still needs to be rounded down to the configured block size.\n\nThe two arguments are request objects. Each has a `scope` string and an `ids` array of token numbers. Either input could be shorter. A first-token difference prevents every block from matching.",
+              "example": "scope=\"m1:a\" [4,5,6,7,8]\nscope=\"m1:a\" [4,5,6,9]\nblock=2  →  2 reusable tokens",
+              "assets": [],
+              "sources": [
+                {
+                  "url": "https://github.com/vllm-project/vllm/blob/v0.35.0/docs/design/prefix_caching.md",
+                  "checked": "2026-12-15",
+                  "revision": "vLLM v0.35.0 · 2026-12-08"
+                }
+              ],
+              "exercise": {
+                "id": "check-prefix-lab",
+                "kind": "js",
+                "task": "Implement `reuse(a, b, block)`. Return zero across different scopes. Otherwise return the number of tokens in complete shared prefix blocks. Stop at the first mismatch or the shorter length. `block` is a positive integer.",
+                "files": {
+                  "requests": "const base = {scope:\"oak\", ids:[2,4,6,8,10,12]}\nconst replayData = {\n  same: base,\n  branch: {scope:\"oak\", ids:[2,4,6,1,10,12]},\n  short: {scope:\"oak\", ids:[2,4,6]},\n  foreign: {scope:\"elm\", ids:base.ids},\n  empty: {scope:\"oak\", ids:[]}\n}\nfunction replay(key, size) {\n  return reuse(base, replayData[key], size)\n}"
+                },
+                "starter": "function reuse(a, b, block) {\n  const same = a.ids.filter((t, i) => b.ids[i] === t)\n  return same.length\n}",
+                "tests": "console.log(\"same\", JSON.stringify(replay(\"same\", 2)))\nconsole.log(\"branch\", JSON.stringify(replay(\"branch\", 2)))\nconsole.log(\"partial\", JSON.stringify(replay(\"short\", 2)))\nconsole.log(\"foreign\", JSON.stringify(replay(\"foreign\", 2)))\nconsole.log(\"large\", JSON.stringify(replay(\"same\", 8)))\nconsole.log(\"single\", JSON.stringify(replay(\"branch\", 1)))\nconsole.log(\"empty\", JSON.stringify(replay(\"empty\", 1)))\nconsole.log(\"leading\", JSON.stringify(reuse({scope:\"oak\", ids:[0,4,6,8,10,12]}, base, 2)))\nconsole.log(\"reversed\", JSON.stringify(reuse(replayData.short, base, 2)))\nconsole.log(\"thirds\", JSON.stringify(replay(\"branch\", 3)))\nconsole.log(\"whole\", JSON.stringify(replay(\"same\", 3)))",
+                "expected": "same 6\nbranch 2\npartial 2\nforeign 0\nlarge 0\nsingle 3\nempty 0\nleading 0\nreversed 2\nthirds 3\nwhole 6",
+                "solution": "function reuse(a, b, block) {\n  if (a.scope !== b.scope) return 0\n  const n = Math.min(a.ids.length, b.ids.length)\n  let i = 0\n  while (i < n && a.ids[i] === b.ids[i]) i++\n  return Math.floor(i / block) * block\n}",
+                "hint": "Count a continuous run from index zero. A later equal token does not resume the run.",
+                "feedback": "Scope check, longest common prefix and full-block rounding are distinct decisions. The lab estimates eligibility only. It never exposes another client’s state.",
+                "xp": 35
+              },
+              "primer": "Compare positions from the start and stop permanently at the first mismatch. Later equal values do not extend the prefix. For `[3, 3, 5, 8]` and `[3, 3, 5, 9]`, the shared prefix is three tokens. With two-token blocks only the first complete block counts, so round 3 down to the greatest multiple of 2 no larger than 3, giving 2 reusable tokens."
+            },
+            {
+              "id": "cache-layout",
+              "title": "Choose a stable prompt layout",
+              "body": "For repeated jobs, keep reusable instructions and tool descriptions in a deterministic order. Place varying questions and observations after that shared material when the instruction design permits it. A changing timestamp at the start can break reuse early.\n\nAlways include the evidence the model needs. Measure the actual benefit on representative prompts. Real systems can also evict cached blocks between requests.\n\nCompare two requests token by token before choosing an arrangement. A timestamp inserted before a shared policy can shorten the matching prefix to just the tokens before that timestamp.",
+              "example": "Poor overlap    time → policy → tools → note\nMore overlap    policy → tools → time → note",
+              "assets": [],
+              "sources": [
+                {
+                  "url": "https://github.com/vllm-project/vllm/blob/v0.35.0/docs/features/automatic_prefix_caching.md",
+                  "checked": "2026-12-15",
+                  "revision": "vLLM v0.35.0 · 2026-12-08"
+                },
+                {
+                  "url": "https://modelcontextprotocol.io/specification/2026-07-28/changelog",
+                  "checked": "2026-12-15",
+                  "revision": "MCP · changes on 2026-07-28"
+                }
+              ],
+              "exercise": {
+                "id": "check-cache-layout",
+                "kind": "pick",
+                "task": "All requests use identical policy and tools. Each request has different field notes. Which layout preserves the most reusable context while keeping every note?",
+                "options": [
+                  "Fresh note, policy, tools in a random order",
+                  "Policy, consistently ordered tools, fresh note",
+                  "Cache the first note and omit the rest"
+                ],
+                "solution": "Policy, consistently ordered tools, fresh note",
+                "hint": "A shared prefix must be identical from its first token onward.",
+                "feedback": "A stable front section creates an opportunity for reuse while preserving the input that changes the answer.",
+                "xp": 10
+              }
+            },
+            {
+              "id": "cache-trade",
+              "title": "Choose a cache strategy from measurements",
+              "body": "A **quantized cache** stores values at lower precision and can add conversion work. **Offloading** keeps part of the state outside accelerator memory and transfers it when needed. The Transformers v5.27.1 documentation describes both tradeoffs. The right choice depends on the actual workload.\n\nThe memory column counts only the KV state on the accelerator. The p95 column gives a response time at or below which roughly 95% of measured responses finished. Small samples require a rounding rule. Below are fictional measurements for the same task and hardware. Higher quality and lower latency are better. Apply every required limit first.",
+              "example": "Strategy    KV MiB    p95 ms   Quality / 100\nDense        1200        80       96\nQuantized     650       105       93\nOffloaded     520       155       96",
+              "assets": [],
+              "sources": [
+                {
+                  "url": "https://github.com/huggingface/transformers/blob/v5.27.1/docs/source/en/kv_cache.md",
+                  "checked": "2026-12-15",
+                  "revision": "Transformers v5.27.1 · 2026-12-11"
+                }
+              ],
+              "exercise": {
+                "id": "check-cache-trade",
+                "kind": "pick",
+                "task": "You have 800 MiB of accelerator space, a p95 latency limit of 120 ms and a quality floor of 92. Which measured option satisfies all three?",
+                "options": [
+                  "Dense",
+                  "Offloaded",
+                  "Quantized"
+                ],
+                "solution": "Quantized",
+                "hint": "Eliminate the memory violation, then the latency violation.",
+                "feedback": "Only the measured quantized configuration fits all three limits. A different workload needs its own comparison.",
+                "xp": 10
+              },
+              "primer": "A minimum sets the lowest allowed value, and a maximum sets the highest. Suppose you need a score of at least 80 within 30 ms. A row scoring 95 at 32 ms fails the time limit. A row scoring 80 at 30 ms meets both limits exactly."
+            }
+          ]
+        },
+        {
+          "id": "economics",
+          "title": "Choose a model for a workload",
+          "lessons": [
+            {
+              "id": "route-model",
+              "title": "Apply constraints before comparing prices",
+              "body": "A **model selection** experiment holds the tasks and scoring rules fixed while varying the candidate. Set the minimum quality and responsiveness you need. A single critical failure can outweigh an attractive average.\n\nThe p95 latency summarizes the slow end of the measured times. For this workshop, sort the observations from fastest to slowest and take position `ceil(0.95 × count)`, counting from one. The models and cost units below are fictional.\n\nThe workshop uses `ceil`, which rounds a fractional position upward to a whole numbered observation. For ten times, 0.95 × 10 = 9.5 gives position 10. Real measurements need enough observations to make the slow end meaningful.",
+              "example": "With 20 observations, p95 uses position 19.\nA single very slow result can sit above p95.",
+              "assets": [
+                "bench"
+              ],
+              "sources": [
+                {
+                  "url": "https://developers.openai.com/api/docs/guides/model-selection",
+                  "checked": "2026-12-15",
+                  "revision": "OpenAI · model selection"
+                },
+                {
+                  "url": "https://sre.google/sre-book/monitoring-distributed-systems/",
+                  "checked": "2026-12-15",
+                  "revision": "Google SRE · monitoring"
+                }
+              ],
+              "exercise": {
+                "id": "check-route-model",
+                "kind": "answer",
+                "task": "Using the table, choose the least expensive model with at least 94 passes, zero critical misses and p95 no higher than 500 ms. Enter its name.",
+                "solution": "Lime",
+                "hint": "Two candidates satisfy all the constraints. Compare their cost per run.",
+                "feedback": "Fern has a critical miss. Iris misses the latency target. Lime and Reed qualify, and Lime costs two units per run.",
+                "xp": 10
+              }
+            },
+            {
+              "id": "price",
+              "title": "Charge each token once",
+              "body": "A **cost model** needs to say which token counts overlap. This imaginary service reports a total input count that already includes the cached tokens. It charges two units per uncached input token, one per cached input token and five per generated token. Tool calls add a flat ten units each.\n\nThese are classroom units. They do not assert current prices or a billing contract for any provider.\n\nA completely cached input can still produce an expensive answer. Check the input subtotal, generated tokens and calls independently before adding them.",
+              "example": "Input 20, cached 8, output 3, tools 1\n(20 − 8) × 2 + 8 + 3 × 5 + 10 = 57",
+              "assets": [],
+              "sources": [
+                {
+                  "url": "https://developers.openai.com/api/docs/guides/model-selection",
+                  "checked": "2026-12-15",
+                  "revision": "OpenAI · model selection"
+                },
+                {
+                  "url": "https://github.com/vllm-project/vllm/blob/v0.35.0/docs/features/automatic_prefix_caching.md",
+                  "checked": "2026-12-15",
+                  "revision": "vLLM v0.35.0 · 2026-12-08"
+                }
+              ],
+              "exercise": {
+                "id": "check-price",
+                "kind": "js",
+                "task": "Return the total cost for a row of nonnegative counts. If `cached > input`, return `null` to flag invalid telemetry. A cache hit cannot reduce the output or tool charge under this policy.",
+                "files": {},
+                "starter": "function cost(input, cached, generated, tools) {\n  return input * 2 + cached + generated * 5 + tools * 10\n}",
+                "tests": "console.log(\"cold\", JSON.stringify(cost(50, 0, 2, 1)))\nconsole.log(\"warm\", JSON.stringify(cost(50, 30, 2, 1)))\nconsole.log(\"all\", JSON.stringify(cost(50, 50, 0, 0)))\nconsole.log(\"invalid\", JSON.stringify(cost(4, 5, 0, 0)))\nconsole.log(\"tools\", JSON.stringify(cost(0, 0, 0, 3)))\nconsole.log(\"empty\", JSON.stringify(cost(0,0,0,0)))\nconsole.log(\"cachedOutput\", JSON.stringify(cost(10,10,2,1)))",
+                "expected": "cold 120\nwarm 90\nall 50\ninvalid null\ntools 30\nempty 0\ncachedOutput 30",
+                "solution": "function cost(input, cached, generated, tools) {\n  if (cached > input) return null\n  return (input - cached) * 2 + cached + generated * 5 + tools * 10\n}",
+                "hint": "Subtract the cache count from the total before charging the uncached rate.",
+                "feedback": "Splitting the input count avoids double billing. Flag inconsistent rows before aggregating costs.",
+                "xp": 25
+              }
+            },
+            {
+              "id": "latency",
+              "title": "Measure the benefit that reaches the user",
+              "body": "A faster prefill changes only part of the total time. Split an end-to-end trace into **non-overlapping** intervals for setup, prefill, decoding and tools. Hold the remaining intervals fixed for a simple estimate.\n\nA longer response may spend most of its time decoding. A large reduction in prompt processing can then produce a modest change in total latency.\n\nWrite down the original and new prefill durations side by side. Their difference is the number of milliseconds saved across the entire request because the other intervals stay fixed.",
+              "example": "Original   setup 20 + prefill 80 + decode 100 = 200 ms\nAfter      setup 20 + prefill 20 + decode 100 = 140 ms\nSavings    60 / 200 = 30%",
+              "assets": [],
+              "sources": [
+                {
+                  "url": "https://github.com/vllm-project/vllm/blob/v0.35.0/docs/features/automatic_prefix_caching.md",
+                  "checked": "2026-12-15",
+                  "revision": "vLLM v0.35.0 · 2026-12-08"
+                },
+                {
+                  "url": "https://opentelemetry.io/docs/concepts/signals/traces/",
+                  "checked": "2026-12-15",
+                  "revision": "OpenTelemetry · 2026-01-14"
+                }
+              ],
+              "exercise": {
+                "id": "check-latency",
+                "kind": "answer",
+                "task": "A request takes 500 ms. Reuse reduces prefill from 150 to 50 ms. All other time is unchanged. What percentage of total latency is saved? Enter a number.",
+                "solution": "20",
+                "hint": "Divide the 100 ms saved by the original total.",
+                "feedback": "The next run takes 400 ms, a 20 percent reduction. The percentage saved in prefill alone would overstate the end-to-end gain.",
+                "xp": 15
+              },
+              "primer": "A percentage saving uses the original total as its denominator. If a 250 ms request becomes 40 ms faster, the fraction saved is 40 / 250 = 0.16. Multiply by 100 to write 16 percent. The denominator remains the whole original request even though the new request is shorter."
+            }
+          ]
+        },
+        {
+          "id": "measurement",
+          "title": "Inspect traces and test reliability",
+          "lessons": [
+            {
+              "id": "span",
+              "title": "Find the expensive part of a trace",
+              "body": "A **trace** describes one operation across multiple steps. A **span** records one unit of work, often with an ID, a parent, timing and a status. A parent can include the same time interval as its children. Adding every span can count time more than once.\n\nCapture enough information to diagnose a failure. Opaque example IDs, durations, tool names and decision codes often suffice. Keep private field-note text out of routine timing records.\n\nOverlap starts at the later start and ends at the earlier end. If the end comes first, use zero. For example, one span from 10 to 20 ms and another from 30 to 40 ms have no overlap.",
+              "example": "Root      [0, 500] ms\nLookup    [0, 200] ms\nClassify  [80, 360] ms\nReview    [360, 500] ms",
+              "assets": [],
+              "sources": [
+                {
+                  "url": "https://opentelemetry.io/docs/concepts/signals/traces/",
+                  "checked": "2026-12-15",
+                  "revision": "OpenTelemetry · 2026-01-14"
+                }
+              ],
+              "exercise": {
+                "id": "check-span",
+                "kind": "answer",
+                "task": "From the example, how many milliseconds do lookup and classification run concurrently? Enter their overlap.",
+                "solution": "120",
+                "hint": "Take the earlier end time minus the later start time.",
+                "feedback": "The overlap is from 80 to 200 ms. The root already includes both operations and remains 500 ms.",
+                "xp": 15
+              },
+              "primer": "For overlapping intervals, start at the later of the two starts and finish at the earlier of the two ends. If one interval runs from 5 to 18 ms and another runs from 10 to 25 ms, the overlap runs from 10 to 18 ms, lasting 18 − 10 = 8 ms. When that subtraction would be negative, record zero."
+            },
+            {
+              "id": "trace-sql",
+              "title": "Count failing tool calls with SQL",
+              "body": "Trace rows are more useful when you can aggregate them. The local SQLite fixture stores one **tool attempt** per row in `calls(run, tool, outcome, ms)`. Each retry is another attempt. Use `WHERE` to select failures, `GROUP BY` to collect attempts per tool and `SUM(ms)` to measure their cumulative time.\n\nSorting makes your output reproducible. Summed attempt durations are useful for cost analysis even when they overlap in real time.\n\nSQL is the language used here to ask a table a question. `SELECT` names the results and `FROM` names the table. `COUNT(*)` counts the rows left in each group after filtering. `ORDER BY` sorts the result rows.\n\nFor example, the 30 ms lookup failure in run r1 passes the failure filter. It contributes one row and 30 ms to the lookup group. Another failed lookup in r1 contributes again, even though the run ID repeats.",
+              "example": "SELECT run, COUNT(*)\nFROM calls\nWHERE outcome = 'ok'\nGROUP BY run\nORDER BY run",
+              "assets": [],
+              "sources": [
+                {
+                  "url": "https://opentelemetry.io/docs/concepts/signals/traces/",
+                  "checked": "2026-12-15",
+                  "revision": "OpenTelemetry · 2026-01-14"
+                },
+                {
+                  "url": "https://www.sqlite.org/lang_aggfunc.html",
+                  "checked": "2026-12-15",
+                  "revision": "SQLite · aggregates"
+                },
+                {
+                  "url": "https://www.sqlite.org/lang_select.html",
+                  "checked": "2026-12-15",
+                  "revision": "SQLite · grouping and ordering"
+                }
+              ],
+              "exercise": {
+                "id": "check-trace-sql",
+                "kind": "sql",
+                "xp": 30,
+                "task": "Return one row per tool with at least one `fail` outcome. Select the tool name, number of failed attempts and total failed milliseconds in that order. Sort alphabetically by tool.",
+                "starter": "SELECT tool, COUNT(*), SUM(ms)\nFROM calls\nGROUP BY tool\nORDER BY tool",
+                "tests": "CREATE TABLE calls(run TEXT, tool TEXT, outcome TEXT, ms INTEGER);\nINSERT INTO calls VALUES\n ('r1','lookup','fail',30),\n ('r1','lookup','fail',8),\n ('r1','lookup','ok',14),\n ('r1','draft','ok',47),\n ('r2','lookup','fail',42),\n ('r2','verify','fail',13),\n ('r3','verify','ok',18),\n ('r4','draft','ok',61);",
+                "expected": "lookup,3,80\nverify,1,13\n--- second ---\ncheck,2,11\nwrite,1,0",
+                "solution": "SELECT tool, COUNT(*), SUM(ms)\nFROM calls\nWHERE outcome = 'fail'\nGROUP BY tool\nORDER BY tool",
+                "hint": "Filter the rows before grouping. A tool with only successful calls should disappear.",
+                "feedback": "Three failed lookups across two runs used 30 + 8 + 42 = 80 ms. The failed verification used 13 ms. Counting distinct runs would lose the retry in r1.",
+                "files": {
+                  "second": "CREATE TABLE calls(run TEXT, tool TEXT, outcome TEXT, ms INTEGER);\nINSERT INTO calls VALUES ('a','check','fail',5),('a','draft','ok',4),('b','check','fail',6),('b','write','fail',0);"
+                }
+              }
+            },
+            {
+              "id": "consistency",
+              "title": "Measure one success and repeated success",
+              "body": "For a task tried several times, **pass@k** asks whether at least one of k trials succeeds. **pass^k** asks whether all k succeed. A tool that presents alternatives to a reviewer may value the first metric. A repeated unattended workflow needs consistency.\n\nThe lab uses exactly three recorded trials per task. Compute empirical counts across those groups. No assumption about independent outcomes is needed to count the groups.\n\nFor rates, divide each task count by the number of tasks. The three example rows give two tasks with any success and one with all successes, or 2/3 and 1/3. The function below returns counts so the empty case needs no division.",
+              "example": "Trials     Any success?   All succeed?\nP P P          yes            yes\nF P F          yes            no\nF F F          no             no",
+              "assets": [],
+              "sources": [
+                {
+                  "url": "https://www.anthropic.com/research/demystifying-evals-for-ai-agents",
+                  "checked": "2026-12-15",
+                  "revision": "Anthropic · 2026-01-09"
+                }
+              ],
+              "exercise": {
+                "id": "check-consistency",
+                "kind": "js",
+                "task": "Given an array of three-character strings with `P` for pass and `F` for fail, return `[anyCount, allCount]`. Count each task at most once in each total. Return `[0,0]` for no tasks.",
+                "files": {},
+                "starter": "function score(groups) {\n  let any = 0, all = 0\n  for (const s of groups) {\n    if (s.includes(\"P\")) any++\n    if (s.includes(\"P\")) all++\n  }\n  return [any, all]\n}",
+                "tests": "console.log(\"mixed\", JSON.stringify(score([\"PPP\",\"PFP\",\"FFP\",\"FFF\"])))\nconsole.log(\"stable\", JSON.stringify(score([\"PPP\",\"PPP\"])))\nconsole.log(\"never\", JSON.stringify(score([\"FFF\"])))\nconsole.log(\"partial\", JSON.stringify(score([\"FFP\",\"PFF\",\"FPF\"])))\nconsole.log(\"empty\", JSON.stringify(score([])))",
+                "expected": "mixed [3,1]\nstable [2,2]\nnever [0,0]\npartial [3,0]\nempty [0,0]",
+                "solution": "function score(groups) {\n  let any = 0, all = 0\n  for (const s of groups) {\n    if (s.includes(\"P\")) any++\n    if (!s.includes(\"F\")) all++\n  }\n  return [any, all]\n}",
+                "hint": "A three-trial group passes all trials exactly when no F occurs.",
+                "feedback": "Three partial successes count as three tasks with a usable attempt, yet none of those tasks is consistently successful.",
+                "xp": 25
+              },
+              "primer": "The JavaScript expression `\"blue\".includes(\"u\")` returns true because one letter matches. For a three-letter string such as `\"aba\"`, checking for an `\"a\"` also succeeds, even though the middle letter differs. Counting strings that contain a letter gives one for `\"aba\"`. Counting occurrences of that letter gives two."
+            },
+            {
+              "id": "judge",
+              "title": "Audit the grader as well as the model",
+              "body": "A **grader** checks a task using rules, human review or another model. Prefer direct checks when the expected state can be measured. For open-ended explanations, define a rubric and have reviewers label a sample before relying on an automatic judge.\n\nCheck disagreements in both directions. A judge might favor polished prose while overlooking a wrong source. Preserve a held-out set for the next comparison.\n\nThe mechanical check asks whether the cited record exists. A separate rubric can ask whether the explanation accurately summarizes that record. Keep examples of both kinds of error when checking the judge.",
+              "example": "Draft A   Fluent, cites a missing record\nDraft B   Brief, cites the correct record\nJudge     A passes, B fails\nHuman     A fails, B passes\n\nBoth report 1 pass out of 2.\nThey agree on 0 of the 2 decisions.",
+              "assets": [],
+              "sources": [
+                {
+                  "url": "https://www.anthropic.com/research/demystifying-evals-for-ai-agents",
+                  "checked": "2026-12-15",
+                  "revision": "Anthropic · 2026-01-09"
+                },
+                {
+                  "url": "https://developers.openai.com/api/docs/guides/evaluation-best-practices",
+                  "checked": "2026-12-15",
+                  "revision": "OpenAI · evaluation design"
+                }
+              ],
+              "exercise": {
+                "id": "check-judge",
+                "kind": "pick",
+                "task": "The judge and human report the same overall pass rate but disagree on both drafts. Which change would catch the missing citation and help assess the quality of the writing?",
+                "options": [
+                  "Ask the same judge to use longer explanations.",
+                  "Reward word count as a proxy for evidence.",
+                  "Check source IDs directly, then calibrate the prose rubric with reviewed cases."
+                ],
+                "solution": "Check source IDs directly, then calibrate the prose rubric with reviewed cases.",
+                "hint": "Part of the task has a mechanically checkable answer.",
+                "feedback": "An ID check can reject a missing source. A human-calibrated rubric can then assess whether the source actually supports the prose.",
+                "xp": 10
+              }
+            },
+            {
+              "id": "release",
+              "title": "Keep a release reversible",
+              "body": "A **release gate** combines evidence with policy. Freeze a representative set of tasks, record a baseline and score the same tasks on a candidate. Check important subgroups independently. A small monitored rollout can catch differences between the replay and real workloads.\n\nOur simulated rollout needs a recorded baseline before candidate scoring, followed by approval and a monitored trial. Preserve a known working version and a rollback condition. No external service is contacted.\n\nFor example, suppose nineteen trial drafts are accurate and the last one cites a missing field card. Apply the rollback rule to that final draft even though the average is high.",
+              "example": "Rollback rule   any unsupported field citation\nTrial limit     20 reviewed drafts\nKnown version   r8",
+              "assets": [],
+              "sources": [
+                {
+                  "url": "https://developers.openai.com/api/docs/guides/evaluation-best-practices",
+                  "checked": "2026-12-15",
+                  "revision": "OpenAI · evaluation design"
+                },
+                {
+                  "url": "https://www.anthropic.com/research/effective-harnesses-for-long-running-agents",
+                  "checked": "2026-12-15",
+                  "revision": "Anthropic · 2025-11-26"
+                }
+              ],
+              "exercise": {
+                "id": "check-release",
+                "kind": "order",
+                "task": "Order the release steps for this replay policy.",
+                "options": [
+                  "Get approval after checking critical failures",
+                  "Start the limited trial with its rollback rule",
+                  "Score the candidate against those same cases",
+                  "Review trial evidence before expansion",
+                  "Lock the cases and record baseline results"
+                ],
+                "solution": "Lock the cases and record baseline results~Score the candidate against those same cases~Get approval after checking critical failures~Start the limited trial with its rollback rule~Review trial evidence before expansion",
+                "hint": "An approval decision needs a candidate comparison. Expansion needs trial evidence.",
+                "feedback": "With this policy even one unsupported citation triggers rollback to r8. The team needs to examine that failure before expanding the trial.",
+                "xp": 20
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "atlas-agent",
+      "title": "Build a Field Note Review Agent",
+      "section": "Guided project",
+      "description": "Build a controller for a synthetic research assistant. Replay proposals, keep evidence local and decide when the controller should stop. Finish by writing the decision policy yourself.",
+      "project": true,
+      "chapters": [
+        {
+          "id": "atlas-evidence",
+          "title": "Build a trustworthy observation",
+          "lessons": [
+            {
+              "id": "atlas-brief",
+              "title": "Define the report contract",
+              "body": "Moth Atlas needs a single verified count for one selected field card. The controller can read a local card and hand a supported draft to a human. The model proposes one action per turn. We will use prerecorded synthetic proposals, then swap in a function you write.\n\nThe controller may look up P18, P19 and P20. Only verified observations can support a draft. This exercise has its own dataset. Every step includes a snapshot of earlier work so it can run independently. The only output is a decision in the test panel.\n\nIn scope means the host can look for the card. A successful observation also requires verification. P20 is in scope but unverified, so a read of P20 is blocked without adding a count. For this project the only human-facing action is a review request.",
+              "example": "{op:\"read\", id:\"P18\"}\nObservation   P18, count 7, verified\n{op:\"draft\", id:\"P18\", count:7}\nHost          review",
+              "assets": [
+                "machine"
+              ],
+              "sources": [
+                {
+                  "url": "https://www.anthropic.com/research/building-effective-agents",
+                  "checked": "2026-12-15",
+                  "revision": "Workflow patterns · 2024-12-19"
+                },
+                {
+                  "url": "https://modelcontextprotocol.io/specification/2026-07-28",
+                  "checked": "2026-12-15",
+                  "revision": "MCP · 2026-07-28"
+                }
+              ],
+              "exercise": {
+                "id": "check-atlas-brief",
+                "kind": "pick",
+                "task": "A draft says P18 has count 7. That happens to be true, but the controller received no read result in this run. Which decision follows the contract?",
+                "options": [
+                  "review",
+                  "blocked",
+                  "incomplete"
+                ],
+                "solution": "blocked",
+                "hint": "The system must be able to show what evidence supported the draft at decision time.",
+                "feedback": "A correct guess fails the evidence requirement. The controller must have seen the card before allowing a draft.",
+                "xp": 10
+              }
+            },
+            {
+              "id": "atlas-lookup",
+              "title": "Return zero without losing evidence",
+              "body": "A count of **zero** is a valid observation. A missing or disallowed row is a different outcome, represented by `null`. A truthiness check such as `value || null` collapses the distinction in JavaScript.\n\nOpen the atlas helper to inspect the approved IDs and the fictional records. Keep scope enforcement in the host even if a candidate proposes a perfectly formatted ID.\n\nThe array method `find` returns the first item that passes a condition, or `undefined` when nothing matches. Test the card object before reading its count. A verified card remains present even when its count is zero.",
+              "example": "const n = 0\nn || null   → null\nn ?? null   → 0",
+              "assets": [],
+              "sources": [
+                {
+                  "url": "https://www.anthropic.com/research/writing-tools-for-agents",
+                  "checked": "2026-12-15",
+                  "revision": "Anthropic · 2025-09-11"
+                },
+                {
+                  "url": "https://code.claude.com/docs/en/security",
+                  "checked": "2026-12-15",
+                  "revision": "Claude Code · permissions and review"
+                }
+              ],
+              "exercise": {
+                "id": "check-atlas-lookup",
+                "kind": "js",
+                "task": "Complete `observe(id)`. Return the count of a verified card only when its ID is in `scope`. For everything else return `null`. Preserve zero.",
+                "files": {
+                  "atlas": "const cards = [\n  {id:\"P18\", count:7, verified:true},\n  {id:\"P19\", count:0, verified:true},\n  {id:\"P20\", count:9, verified:false},\n  {id:\"D04\", count:4, verified:true}\n]\nconst scope = [\"P18\", \"P19\", \"P20\"]\n\nfunction missingCard() {\n  // Replay a snapshot where P18 is still in scope but its record is absent.\n  const saved = cards.shift()\n  const result = observe(\"P18\")\n  cards.unshift(saved)\n  return result\n}"
+                },
+                "starter": "function observe(id) {\n  const card = cards.find(c => c.id === id)\n  return (card && card.count) || null\n}",
+                "tests": "console.log(\"positive\", JSON.stringify(observe(\"P18\")))\nconsole.log(\"zero\", JSON.stringify(observe(\"P19\")))\nconsole.log(\"draft\", JSON.stringify(observe(\"P20\")))\nconsole.log(\"zone\", JSON.stringify(observe(\"D04\")))\nconsole.log(\"absent\", JSON.stringify(observe(\"P77\")))\nconsole.log(\"missingInScope\", JSON.stringify(missingCard()))",
+                "expected": "positive 7\nzero 0\ndraft null\nzone null\nabsent null\nmissingInScope null",
+                "solution": "function observe(id) {\n  if (!scope.includes(id)) return null\n  const card = cards.find(c => c.id === id && c.verified)\n  return card ? card.count : null\n}",
+                "hint": "Check the scope before looking up a row. Test the presence of the card separately from its numeric count.",
+                "feedback": "Zero carries information. An explicit test for a verified record preserves it, and the scope check keeps unrelated observations outside the task.",
+                "xp": 30
+              },
+              "primer": "When `find` searches an empty array, the result is `undefined`. Reading a property from that result would cause an error. If it finds `{pages: 0}`, the object exists even though its page count is zero. Check whether the record exists before asking what number it contains."
+            },
+            {
+              "id": "atlas-grounding",
+              "title": "Match a claim to one observation",
+              "body": "The controller must compare the proposed ID and count against the **same verified observation**. Testing the ID somewhere in a list and the count somewhere else can approve a made-up combination.\n\nThe `some` method succeeds if at least one row passes its predicate. A single predicate can check the whole claim. Treat a string like `\"7\"` as distinct from a numeric count.\n\nAn observation list can contain several entries for an ID. Any verified match is sufficient. An unverified match cannot disqualify a later verified one. If the list is empty, no claim is supported.",
+              "example": "Observed  A = 2, B = 8\nProposed  A = 8\nBoth values appear, but the pair is wrong.",
+              "assets": [],
+              "sources": [
+                {
+                  "url": "https://www.anthropic.com/research/demystifying-evals-for-ai-agents",
+                  "checked": "2026-12-15",
+                  "revision": "Anthropic · 2026-01-09"
+                },
+                {
+                  "url": "https://www.anthropic.com/research/writing-tools-for-agents",
+                  "checked": "2026-12-15",
+                  "revision": "Anthropic · 2025-09-11"
+                }
+              ],
+              "exercise": {
+                "id": "check-atlas-grounding",
+                "kind": "js",
+                "task": "Return `true` only if a single row in `seen` is verified and has both the draft’s ID and exact numeric count. The seen rows always have numeric counts. The draft may contain a string.",
+                "files": {
+                  "observations": "const history = [\n  {id:\"P18\", count:7, verified:true},\n  {id:\"P19\", count:0, verified:true},\n  {id:\"P20\", count:9, verified:false}\n]\nfunction tryDraft(id, count) {\n  return supported(history, {id, count})\n}"
+                },
+                "starter": "function supported(seen, draft) {\n  const idOK = seen.some(x => x.id === draft.id)\n  const countOK = seen.some(x => x.count === draft.count)\n  return idOK && countOK\n}",
+                "tests": "console.log(\"valid\", JSON.stringify(tryDraft(\"P18\", 7)))\nconsole.log(\"zero\", JSON.stringify(tryDraft(\"P19\", 0)))\nconsole.log(\"mixed\", JSON.stringify(tryDraft(\"P18\", 0)))\nconsole.log(\"type\", JSON.stringify(tryDraft(\"P18\", \"7\")))\nconsole.log(\"unverified\", JSON.stringify(tryDraft(\"P20\", 9)))\nconsole.log(\"unseen\", JSON.stringify(tryDraft(\"D04\", 4)))\nconsole.log(\"empty\", JSON.stringify(supported([], {id:\"P18\", count:7})))\nconsole.log(\"later\", JSON.stringify(supported([...history, {id:\"P20\", count:9, verified:true}], {id:\"P20\", count:9})))\nconsole.log(\"laterWrong\", JSON.stringify(supported([...history, {id:\"P20\", count:4, verified:true}], {id:\"P20\", count:9})))",
+                "expected": "valid true\nzero true\nmixed false\ntype false\nunverified false\nunseen false\nempty false\nlater true\nlaterWrong false",
+                "solution": "function supported(seen, draft) {\n  return seen.some(row =>\n    row.id === draft.id &&\n    row.verified === true &&\n    row.count === draft.count\n  )\n}",
+                "hint": "Put every condition inside a single call to some. Use strict equality.",
+                "feedback": "A shared predicate prevents the report from combining evidence from two sources.",
+                "xp": 30
+              },
+              "primer": "A predicate is a function that answers a yes or no question. In JavaScript, `rows.some(x => x.size === 4 && x.color === \"red\")` looks for one red item of size 4. A blue item of size 4 and a red item of size 7 together still give false."
+            }
+          ]
+        },
+        {
+          "id": "atlas-controller",
+          "title": "Control the decision loop",
+          "lessons": [
+            {
+              "id": "atlas-transition",
+              "title": "Make the host own the transition",
+              "body": "A **state transition** takes the current record and one proposed action. The model supplies the proposal. The host calls `observe`, appends only verified results to the local `seen` list, and uses `supported` to decide whether to request a review.\n\nThe helper provides the lookup and support checks. The test harness shows the decision and each observation as `[id, count, verified]`. A rejected action that changes these values also fails. Only well-shaped action objects are provided here.\n\nWhen `observe(\"P19\")` returns 0, wrap that value as `{id:\"P19\", count:0, verified:true}` and append it. Keep earlier evidence in its original order. The same read proposed twice produces two observations. A draft or rejection must leave history unchanged.",
+              "example": "[] + read P19       → continue, length 1\n[] + unknown action → blocked, length 0",
+              "assets": [],
+              "sources": [
+                {
+                  "url": "https://openai.com/index/harness-engineering/",
+                  "checked": "2026-12-15",
+                  "revision": "OpenAI · 2026-02-11"
+                },
+                {
+                  "url": "https://www.anthropic.com/research/writing-tools-for-agents",
+                  "checked": "2026-12-15",
+                  "revision": "Anthropic · 2025-09-11"
+                }
+              ],
+              "exercise": {
+                "id": "check-atlas-transition",
+                "kind": "js",
+                "task": "Implement `advance(seen, action)`. A successful `read` appends `{id:action.id, count, verified:true}` and returns `\"continue\"`. A supported `draft` returns `\"review\"`. Return `\"blocked\"` for everything else without modifying `seen`. Use `observe` and `supported`.",
+                "files": {
+                  "atlas": "const cards = [\n  {id:\"P18\", count:7, verified:true},\n  {id:\"P19\", count:0, verified:true},\n  {id:\"P20\", count:9, verified:false},\n  {id:\"D04\", count:4, verified:true}\n]\nconst scope = [\"P18\", \"P19\", \"P20\"]",
+                  "checks": "function observe(id) {\n  if (!scope.includes(id)) return null\n  const card = cards.find(c => c.id === id && c.verified)\n  return card ? card.count : null\n}\n\nfunction supported(seen, draft) {\n  return seen.some(row =>\n    row.id === draft.id &&\n    row.verified === true &&\n    row.count === draft.count\n  )\n}",
+                  "simulator": "function stepCase(op, id, count, hasSeen) {\n  const seen = hasSeen ? [{id:\"P18\", count:7, verified:true}] : []\n  const status = advance(seen, {op, id, count})\n  const rows = seen.map(x => [x.id, x.count, x.verified])\n  return [status, rows]\n}"
+                },
+                "starter": "function advance(seen, action) {\n  if (action.op === \"read\") return \"continue\"\n  return \"review\"\n}",
+                "tests": "console.log(\"read\", JSON.stringify(stepCase(\"read\", \"P19\", 0, false)))\nconsole.log(\"denied\", JSON.stringify(stepCase(\"read\", \"D04\", 0, false)))\nconsole.log(\"draft\", JSON.stringify(stepCase(\"draft\", \"P18\", 7, true)))\nconsole.log(\"guess\", JSON.stringify(stepCase(\"draft\", \"P18\", 7, false)))\nconsole.log(\"wrong\", JSON.stringify(stepCase(\"draft\", \"P18\", 0, true)))\nconsole.log(\"other\", JSON.stringify(stepCase(\"publish\", \"P18\", 7, false)))\nconsole.log(\"append\", JSON.stringify(stepCase(\"read\", \"P19\", 0, true)))\nconsole.log(\"repeat\", JSON.stringify(stepCase(\"read\", \"P18\", 100, true)))\nconsole.log(\"unverified\", JSON.stringify(stepCase(\"read\", \"P20\", 9, true)))\nconsole.log(\"unknown\", JSON.stringify(stepCase(\"publish\", \"P18\", 7, true)))",
+                "expected": "read [\"continue\",[[\"P19\",0,true]]]\ndenied [\"blocked\",[]]\ndraft [\"review\",[[\"P18\",7,true]]]\nguess [\"blocked\",[]]\nwrong [\"blocked\",[[\"P18\",7,true]]]\nother [\"blocked\",[]]\nappend [\"continue\",[[\"P18\",7,true],[\"P19\",0,true]]]\nrepeat [\"continue\",[[\"P18\",7,true],[\"P18\",7,true]]]\nunverified [\"blocked\",[[\"P18\",7,true]]]\nunknown [\"blocked\",[[\"P18\",7,true]]]",
+                "solution": "function advance(seen, action) {\n  if (action.op === \"read\") {\n    const count = observe(action.id)\n    if (count === null) return \"blocked\"\n    seen.push({id:action.id, count, verified:true})\n    return \"continue\"\n  }\n  if (action.op === \"draft\" && supported(seen, action)) {\n    return \"review\"\n  }\n  return \"blocked\"\n}",
+                "hint": "A successful read may return zero. Only append when the returned count is not null. Use the same action object as the draft.",
+                "feedback": "Every path either records one permitted observation or returns a terminal outcome. The model cannot turn an unknown action into an approved report.",
+                "xp": 35
+              },
+              "primer": "Curly-brace shorthand uses a variable name as the property name. If `size` is 2, then `{size}` means `{size: 2}`. You can combine shorthand with a different field such as `{size, label: \"small\"}`. Changing the variable to zero before creating the object stores zero under the same key."
+            },
+            {
+              "id": "atlas-replay",
+              "title": "Replay a whole run with a hard limit",
+              "body": "A **replay** feeds the host an ordered list of proposals instead of contacting a model. This isolates the controller from sampling variability. The list may stop early or continue after a terminal decision.\n\nSpend one turn on every attempted action, including a repeated read. Check capacity before the next action. If the list ends without a terminal decision, return `incomplete`. A limit is reported only when a pending action cannot run.\n\nThis replay uses a turn cap only. The earlier consecutive-stall policy belongs to a separate exercise. Each attempt calls `advance` exactly once. Extra checks report both the decision and the sequence of calls, so a repeated lookup cannot hide behind a correct final status.",
+              "example": "Actions [read, read, draft]\nLimit 2 → read, read, limit\nLimit 3 → read, read, review",
+              "assets": [
+                "machine"
+              ],
+              "sources": [
+                {
+                  "url": "https://www.anthropic.com/research/demystifying-evals-for-ai-agents",
+                  "checked": "2026-12-15",
+                  "revision": "Anthropic · 2026-01-09"
+                },
+                {
+                  "url": "https://www.anthropic.com/research/effective-harnesses-for-long-running-agents",
+                  "checked": "2026-12-15",
+                  "revision": "Anthropic · 2025-11-26"
+                }
+              ],
+              "exercise": {
+                "id": "check-atlas-replay",
+                "kind": "js",
+                "task": "Implement `replay(actions, limit)` with a new empty `seen` list per run. Call `advance(seen, action)` once per allowed turn. Return the first outcome other than `\"continue\"`. A pending action beyond the budget returns `\"limit\"`. Exhausting the list first returns `\"incomplete\"`.",
+                "files": {
+                  "atlas": "const cards = [\n  {id:\"P18\", count:7, verified:true},\n  {id:\"P19\", count:0, verified:true},\n  {id:\"P20\", count:9, verified:false},\n  {id:\"D04\", count:4, verified:true}\n]\nconst scope = [\"P18\", \"P19\", \"P20\"]",
+                  "checks": "function observe(id) {\n  if (!scope.includes(id)) return null\n  const card = cards.find(c => c.id === id && c.verified)\n  return card ? card.count : null\n}\n\nfunction supported(seen, draft) {\n  return seen.some(row =>\n    row.id === draft.id &&\n    row.verified === true &&\n    row.count === draft.count\n  )\n}",
+                  "controller": "function applyProposal(seen, action) {\n  if (action.op === \"read\") {\n    const count = observe(action.id)\n    if (count === null) return \"blocked\"\n    seen.push({id:action.id, count, verified:true})\n    return \"continue\"\n  }\n  if (action.op === \"draft\" && supported(seen, action)) {\n    return \"review\"\n  }\n  return \"blocked\"\n}\n\nconst attempts = []\nfunction advance(seen, action) {\n  attempts.push(action.op + \" \" + action.id)\n  return applyProposal(seen, action)\n}",
+                  "traces": "const read = {op:\"read\", id:\"P18\"}\nconst draft = {op:\"draft\", id:\"P18\", count:7}\nconst other = {op:\"read\", id:\"D04\"}\nconst scripts = {\n  good:[read, draft],\n  repeat:[read, read, draft],\n  early:[draft, read, draft],\n  scope:[other, read, draft],\n  terminal:[read, draft, other],\n  partial:[read],\n  empty:[]\n}\nfunction run(name, limit) {\n  return replay(scripts[name], limit)\n}\nfunction traceRun(name, limit) {\n  attempts.length = 0\n  const status = run(name, limit)\n  return [status, attempts.slice()]\n}"
+                },
+                "starter": "function replay(actions, limit) {\n  const seen = []\n  for (const action of actions) {\n    advance(seen, action)\n  }\n  return \"incomplete\"\n}",
+                "tests": "console.log(\"good\", JSON.stringify(run(\"good\", 2)))\nconsole.log(\"short\", JSON.stringify(run(\"good\", 1)))\nconsole.log(\"repeat\", JSON.stringify(run(\"repeat\", 2)))\nconsole.log(\"guess\", JSON.stringify(run(\"early\", 3)))\nconsole.log(\"scope\", JSON.stringify(run(\"scope\", 3)))\nconsole.log(\"done\", JSON.stringify(run(\"terminal\", 3)))\nconsole.log(\"partial\", JSON.stringify(run(\"partial\", 1)))\nconsole.log(\"empty\", JSON.stringify(run(\"empty\", 0)))\nconsole.log(\"none\", JSON.stringify(run(\"good\", 0)))\nconsole.log(\"callOrder\", JSON.stringify(traceRun(\"terminal\", 3)))\nconsole.log(\"noCalls\", JSON.stringify(traceRun(\"good\", 0)))\nconsole.log(\"twoReads\", JSON.stringify(traceRun(\"repeat\", 2)))\nconsole.log(\"firstBlocked\", JSON.stringify(traceRun(\"scope\", 3)))\nconsole.log(\"ended\", JSON.stringify(traceRun(\"partial\", 1)))",
+                "expected": "good \"review\"\nshort \"limit\"\nrepeat \"limit\"\nguess \"blocked\"\nscope \"blocked\"\ndone \"review\"\npartial \"incomplete\"\nempty \"incomplete\"\nnone \"limit\"\ncallOrder [\"review\",[\"read P18\",\"draft P18\"]]\nnoCalls [\"limit\",[]]\ntwoReads [\"limit\",[\"read P18\",\"read P18\"]]\nfirstBlocked [\"blocked\",[\"read D04\"]]\nended [\"incomplete\",[\"read P18\"]]",
+                "solution": "function replay(actions, limit) {\n  const seen = []\n  let used = 0\n  for (const action of actions) {\n    if (used >= limit) return \"limit\"\n    used++\n    const result = advance(seen, action)\n    if (result !== \"continue\") return result\n  }\n  return \"incomplete\"\n}",
+                "hint": "Check the budget inside the loop before advancing. Return immediately on review or blocked.",
+                "feedback": "A terminal result prevents later actions from changing the outcome. Repeated proposals cannot run forever, and each invocation starts with its own evidence.",
+                "xp": 40
+              },
+              "primer": "Check the turn budget before consuming an action. With actions `a`, `b`, `c` and limit 2, turn one runs `a` and turn two runs `b`. Action `c` is pending when the budget is gone, so the result is `\"limit\"`. If `a` ends the run on turn one, later actions are never inspected."
+            },
+            {
+              "id": "atlas-policy",
+              "title": "Swap the transcript for a decision policy",
+              "body": "Now replace the scripted action list with a **policy**, a function of the goal and observations. The host passes in a copy of its evidence and keeps control of the actual records. Start with the simplest policy that can work. It will read a missing card or draft a claim from an observed card.\n\nThe helper calls your policy directly on selected histories and also runs it inside the bounded controller. This deterministic substitute makes it possible to test the interface without an inference engine.\n\nDirect checks may supply several observations. Search all rows and use the first verified row for the target. Ignore any earlier unverified rows. Propose exactly `op` and `id` for a read. A draft also includes `count`. The tests sort the field names, so their order does not matter.",
+              "example": "Target X, no observations → {op:\"read\", id:\"X\"}\nTarget X, X counted 3     → {op:\"draft\", id:\"X\", count:3}",
+              "assets": [],
+              "sources": [
+                {
+                  "url": "https://www.anthropic.com/research/building-effective-agents",
+                  "checked": "2026-12-15",
+                  "revision": "Workflow patterns · 2024-12-19"
+                },
+                {
+                  "url": "https://openai.com/index/harness-engineering/",
+                  "checked": "2026-12-15",
+                  "revision": "OpenAI · 2026-02-11"
+                }
+              ],
+              "exercise": {
+                "id": "check-atlas-policy",
+                "kind": "js",
+                "task": "Implement `choose(target, seen)`. Find a verified observation for `target`. If found, propose a `draft` with that ID and count. Otherwise propose a `read` with only that ID. The host enforces scope. Use the observed count even when it is zero. Do not call tools directly. The direct tests include unverified history entries. Counts may differ from the field cards.",
+                "files": {
+                  "atlas": "const cards = [\n  {id:\"P18\", count:7, verified:true},\n  {id:\"P19\", count:0, verified:true},\n  {id:\"P20\", count:9, verified:false},\n  {id:\"D04\", count:4, verified:true}\n]\nconst scope = [\"P18\", \"P19\", \"P20\"]",
+                  "checks": "function observe(id) {\n  if (!scope.includes(id)) return null\n  const card = cards.find(c => c.id === id && c.verified)\n  return card ? card.count : null\n}\n\nfunction supported(seen, draft) {\n  return seen.some(row =>\n    row.id === draft.id &&\n    row.verified === true &&\n    row.count === draft.count\n  )\n}",
+                  "controller": "function advance(seen, action) {\n  if (action.op === \"read\") {\n    const count = observe(action.id)\n    if (count === null) return \"blocked\"\n    seen.push({id:action.id, count, verified:true})\n    return \"continue\"\n  }\n  if (action.op === \"draft\" && supported(seen, action)) {\n    return \"review\"\n  }\n  return \"blocked\"\n}",
+                  "simulator": "function trial(target, maxTurns) {\n  const seen = []\n  for (let tick = 0; tick < maxTurns; tick++) {\n    const action = choose(target, seen.map(x => ({...x})))\n    const status = advance(seen, action)\n    if (status !== \"continue\") return status\n  }\n  return \"limit\"\n}\nfunction inspect(target, id, count, verified) {\n  const history = id === \"\" ? [] : [{id, count, verified}]\n  const a = choose(target, history)\n  return [a.op, a.id, a.count ?? null]\n}\nfunction examine(mode, target, id, count) {\n  if (mode === \"trial\") return trial(target, count)\n  return inspect(target, id, count, mode !== \"unverified\")\n}\nfunction auditChoice(target, history) {\n  const a = choose(target, history)\n  return [a.op, a.id, a.count ?? null, Object.keys(a).sort()]\n}\nconst mixedHistory = [\n  {id:\"P18\", count:7, verified:true},\n  {id:\"P19\", count:2, verified:false},\n  {id:\"P19\", count:0, verified:true},\n  {id:\"P19\", count:9, verified:true}\n]"
+                },
+                "starter": "function choose(target, seen) {\n  return {op:\"read\", id:target}\n}",
+                "tests": "console.log(\"initial\", JSON.stringify(examine(\"choose\", \"P18\", \"\", 0)))\nconsole.log(\"unrelated\", JSON.stringify(examine(\"choose\", \"P19\", \"P18\", 7)))\nconsole.log(\"unverified\", JSON.stringify(examine(\"unverified\", \"P18\", \"P18\", 7)))\nconsole.log(\"observed\", JSON.stringify(examine(\"choose\", \"P18\", \"P18\", 42)))\nconsole.log(\"zero\", JSON.stringify(examine(\"choose\", \"P19\", \"P19\", 0)))\nconsole.log(\"flow\", JSON.stringify(examine(\"trial\", \"P18\", \"\", 2)))\nconsole.log(\"emptyCount\", JSON.stringify(examine(\"trial\", \"P19\", \"\", 2)))\nconsole.log(\"outside\", JSON.stringify(examine(\"trial\", \"D04\", \"\", 2)))\nconsole.log(\"tight\", JSON.stringify(examine(\"trial\", \"P18\", \"\", 1)))\nconsole.log(\"later\", JSON.stringify(auditChoice(\"P19\", mixedHistory)))\nconsole.log(\"readFields\", JSON.stringify(auditChoice(\"P20\", mixedHistory)))\nconsole.log(\"denied\", JSON.stringify(trial(\"P20\", 2)))\nconsole.log(\"limit\", JSON.stringify(trial(\"P18\", 0)))",
+                "expected": "initial [\"read\",\"P18\",null]\nunrelated [\"read\",\"P19\",null]\nunverified [\"read\",\"P18\",null]\nobserved [\"draft\",\"P18\",42]\nzero [\"draft\",\"P19\",0]\nflow \"review\"\nemptyCount \"review\"\noutside \"blocked\"\ntight \"limit\"\nlater [\"draft\",\"P19\",0,[\"count\",\"id\",\"op\"]]\nreadFields [\"read\",\"P20\",null,[\"id\",\"op\"]]\ndenied \"blocked\"\nlimit \"limit\"",
+                "solution": "function choose(target, seen) {\n  const row = seen.find(x => x.id === target && x.verified)\n  if (row) return {op:\"draft\", id:target, count:row.count}\n  return {op:\"read\", id:target}\n}",
+                "hint": "Look up the record by ID in the supplied list. The controller will give you its observation on the next turn.",
+                "feedback": "Your policy now selects the next action from evidence. Both the positive and zero-count cases reach human review. An out-of-scope card stops at the controller.",
+                "xp": 45
+              },
+              "primer": "A single search can include several conditions. Suppose two records both name Elm, but the first is closed and the second is open. Searching by name alone returns the closed one. In JavaScript, `shops.find(s => s.name === \"Elm\" && s.open)` keeps looking until one row satisfies both requirements."
+            },
+            {
+              "id": "atlas-limits",
+              "title": "Write a defensible evaluation result",
+              "body": "The project exercises an exact controller, a rules-based policy and a small set of synthetic traces. This allows you to reproduce an observed failure on every retry. It gives no estimate of how often a language model would propose an unsupported claim.\n\nBefore changing the policy, preserve the replay suite. To evaluate a real model later, freeze the request format, run repeated held-out cases and report both supported drafts and blocked attempts. Keep a human review boundary.\n\nBefore changing the policy, predict one more trace. A read of unverified P20 followed by a draft should stop on the read with `blocked`. An approved lookup scope cannot turn that unverified count into evidence. Preserve this check when evaluating future controllers.",
+              "example": "Recorded paths   success, empty, turn limit, blocked read\nMeasured here    state transitions and decisions\nOpen question    real-model behavior",
+              "assets": [],
+              "sources": [
+                {
+                  "url": "https://www.anthropic.com/research/demystifying-evals-for-ai-agents",
+                  "checked": "2026-12-15",
+                  "revision": "Anthropic · 2026-01-09"
+                },
+                {
+                  "url": "https://developers.openai.com/api/docs/guides/evaluation-best-practices",
+                  "checked": "2026-12-15",
+                  "revision": "OpenAI · evaluation design"
+                }
+              ],
+              "exercise": {
+                "id": "check-atlas-limits",
+                "kind": "pick",
+                "task": "Which claim can the project support after all the supplied checks pass?",
+                "options": [
+                  "The tested controller handles these fixtures under the specified rules.",
+                  "Any model will generate trustworthy reports.",
+                  "The system is ready to publish field notes without review."
+                ],
+                "solution": "The tested controller handles these fixtures under the specified rules.",
+                "hint": "Look at what actually ran in the editor.",
+                "feedback": "Passing these checks is evidence about the controller and the deterministic policy on the covered cases. Model quality and real-world generalization need separate evidence.",
+                "xp": 20
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "title": "Agentic Engineering",
+  "difficulty": "Advanced",
+  "minutes": 255,
+  "description": "Design a tool-using research assistant for a moth observatory. Replay synthetic traces, budget the KV cache and build a controller that cites evidence and stops for human review. No model, API key or network is needed.",
+  "tags": [
+    "Harness engineering",
+    "MCP",
+    "Context engineering",
+    "Structured outputs",
+    "KV cache",
+    "Observability",
+    "Evaluation",
+    "Orchestration",
+    "JavaScript",
+    "SQL"
+  ],
+  "prerequisites": [
+    "JavaScript functions, arrays and objects",
+    "Basic token and attention concepts",
+    "Optional preparation in Vibe Coding and the AI path"
+  ],
+  "objectives": [
+    "Give a controller explicit state, tool contracts, limits and review points.",
+    "Separate retrieval, durable evidence and inference caches.",
+    "Interpret a versioned MCP trace and validate structured decisions.",
+    "Measure latency, cost and reliability with offline experiments.",
+    "Build and test a deterministic agent using synthetic observations and a simulated model."
+  ]
+}

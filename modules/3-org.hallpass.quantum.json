@@ -1,0 +1,1360 @@
+{
+  "format": 1,
+  "id": "org.hallpass.quantum",
+  "version": "1.0.2",
+  "requires": "^0.1.1",
+  "title": "Quantum Computing",
+  "description": "Begin with coin flips. Build one- and two-qubit circuits, test correlations and diagnose noise. The labs simulate small systems locally. No hardware account or prior physics needed. The first coding lab follows the gate exercises. If Python functions and loops are new, visit Python from Scratch in Full-Stack Development before that lab.",
+  "category": "Quantum",
+  "author": "Hall Pass",
+  "license": "MIT",
+  "difficulty": "Mixed",
+  "prerequisites": [],
+  "minutes": 228,
+  "objectives": [
+    "Read a state, predict a measurement and use three gates to change the result. The first exercises need only arithmetic.",
+    "Design a short experiment that distinguishes two states with identical measurement probabilities.",
+    "Read a four-entry state vector, build controlled operations and separate correlation from communication.",
+    "Encode two switches into a state, then decode phase and parity into two ordinary bits.",
+    "Trace a one-query algorithm, amplify a marked outcome and identify what a speedup actually counts.",
+    "Distinguish sampling variation from a biased device and diagnose a single bit flip without reading a logical value.",
+    "Use a synthetic calibration log to debias a measurement, detect an unusable detector and report your limits."
+  ],
+  "tags": [
+    "Quantum from Zero",
+    "Reveal a Hidden Phase",
+    "Two Qubits and Entanglement",
+    "Build a Bell State Decoder",
+    "Quantum Algorithms",
+    "Noise and Error Correction",
+    "Calibrate a Quantum Readout"
+  ],
+  "published": "2026-12-15",
+  "revised": "2026-12-15",
+  "certificate": true,
+  "courses": [
+    {
+      "id": "qubits",
+      "title": "Quantum from Zero",
+      "description": "Read a state, predict a measurement and use three gates to change the result. The first exercises need only arithmetic.",
+      "section": "From bits to amplitudes",
+      "project": false,
+      "chapters": [
+        {
+          "id": "qubits-start-with-a-coin",
+          "title": "Start with a coin",
+          "lessons": [
+            {
+              "id": "qubits-two-possible-readings",
+              "title": "Two possible readings",
+              "body": "A bit records one of two values, 0 or 1. Before a coin lands we can describe what we expect using probabilities. Represent heads by 0 and tails by 1. The list [0.7, 0.3] gives the chances of those outcomes in that order. Probabilities add to one.\n\nRead 0.7 as seven tenths, or 70%. Imagine 100 flips with roughly 70 heads and 30 tails. The first list entry is the chance of recording zero. The second is the chance of recording one.",
+              "example": "A weighted coin has a 0.65 chance of heads.\nHeads → 0, tails → 1",
+              "exercise": {
+                "id": "qubits-two-possible-readings",
+                "kind": "answer",
+                "task": "Enter the probability of reading 1 as a decimal.",
+                "solution": "0.35",
+                "hint": "Subtract the chance of heads from 1.",
+                "feedback": "The remaining probability is 1 − 0.65 = 0.35. Each flip still produces a single bit.",
+                "xp": 10
+              },
+              "sources": [
+                {
+                  "url": "https://quantum.cloud.ibm.com/learning/en/courses/basics-of-quantum-information/single-systems/classical-information",
+                  "checked": "2026-12-15"
+                }
+              ]
+            },
+            {
+              "id": "qubits-predict-a-count",
+              "title": "Predict a count",
+              "body": "A shot is one run of a preparation and measurement. On independent repetitions, the expected count of an outcome equals the number of shots multiplied by its probability. A particular batch can land above or below that average.\n\nIndependent means one trial’s result tells you nothing about the next trial. For 10 independent shots at probability 0.3, expect 10 × 0.3 = 3 ones on average.",
+              "example": "200 independent shots\nProbability of 1 = 0.25",
+              "exercise": {
+                "id": "qubits-predict-a-count",
+                "kind": "answer",
+                "task": "How many ones do you expect on average?",
+                "solution": "50",
+                "hint": "Take one quarter of 200.",
+                "feedback": "The expected count is 50. A prediction about the average across repeated batches does not force every batch to contain exactly 50 ones.",
+                "xp": 10
+              },
+              "sources": [
+                {
+                  "url": "https://quantum.cloud.ibm.com/learning/en/courses/basics-of-quantum-information/single-systems/classical-information",
+                  "checked": "2026-12-15"
+                }
+              ]
+            },
+            {
+              "id": "qubits-read-a-frequency",
+              "title": "Read a frequency",
+              "body": "To estimate a probability from data, divide the number of times the outcome appeared by the total number of trials. More independent trials usually make this estimate more precise. A small mismatch with a theoretical probability can be ordinary sampling variation.\n\nFor example, 3 ones and 9 zeros give 3 / (3 + 9) = 0.25. With no shots there is no measured fraction. In the table, the outcome is the recorded bit and the count tells how often it appeared.",
+              "example": "Outcome   Count\n0           46\n1           54",
+              "exercise": {
+                "id": "qubits-read-a-frequency",
+                "kind": "answer",
+                "task": "Estimate the probability of 1 from these results. Enter a decimal.",
+                "solution": "0.54",
+                "hint": "Use 54 as the numerator. Count all shots in the denominator.",
+                "feedback": "54 out of 100 gives 0.54. This observation is plausible even if the preparation gives an ideal probability of 0.5.",
+                "xp": 10
+              },
+              "sources": [
+                {
+                  "url": "https://quantum.cloud.ibm.com/learning/en/courses/basics-of-quantum-information/single-systems/classical-information",
+                  "checked": "2026-12-15"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "qubits-describing-a-qubit",
+          "title": "Describing a qubit",
+          "lessons": [
+            {
+              "id": "qubits-learn-the-bracket-notation",
+              "title": "Learn the bracket notation",
+              "body": "A qubit is a quantum system with two basis states. We write them as |0⟩ and |1⟩, spoken as ket zero and ket one. These are labels for states. A standard measurement of |0⟩ returns 0 with certainty. Other states can give either result.\n\nThe numbers called amplitudes describe a state in a chosen basis. We list the amplitude for zero first and the amplitude for one second. A standard measurement of ket one always gives one.",
+              "example": "Basis state     Amplitudes [a, b]\n|0⟩               [1, 0]\n|1⟩               [0, 1]",
+              "exercise": {
+                "id": "qubits-learn-the-bracket-notation",
+                "kind": "pick",
+                "task": "Which pair represents a certain 1 in this basis?",
+                "solution": "[0, 1]",
+                "hint": "The second entry belongs to |1⟩.",
+                "feedback": "The second entry has full weight. The all-zero pair would give no possible measurement outcome.",
+                "xp": 10,
+                "options": [
+                  "[1, 0]",
+                  "[0, 1]",
+                  "[0, 0]"
+                ]
+              },
+              "sources": [
+                {
+                  "url": "https://quantum.cloud.ibm.com/learning/en/courses/basics-of-quantum-information/single-systems/quantum-information",
+                  "checked": "2026-12-15"
+                }
+              ]
+            },
+            {
+              "id": "qubits-square-the-amplitudes",
+              "title": "Square the amplitudes",
+              "body": "A pure qubit state has two amplitudes. In the real-valued examples here the probability of an outcome is its amplitude squared. Negative amplitudes are allowed. In full quantum theory amplitudes can also be complex, and the rule uses the squared magnitude.\n\nRead the state below as the pair [0.6, −0.8]. The minus belongs to the second amplitude. P(1) means the probability of reading one. The sign can matter when gates combine amplitudes later.",
+              "example": "State = 0.6|0⟩ − 0.8|1⟩\nP(0) = 0.6 × 0.6 = 0.36",
+              "exercise": {
+                "id": "qubits-square-the-amplitudes",
+                "kind": "answer",
+                "task": "For the displayed state, what is the probability of reading 1? Enter a decimal between 0 and 1.",
+                "solution": "0.64",
+                "hint": "Use the second coefficient. Its sign disappears when you multiply it by itself.",
+                "feedback": "The negative sign disappears on squaring. The two probabilities total 0.36 + 0.64 = 1.",
+                "xp": 10
+              },
+              "sources": [
+                {
+                  "url": "https://quantum.cloud.ibm.com/learning/en/courses/basics-of-quantum-information/single-systems/quantum-information",
+                  "checked": "2026-12-15"
+                }
+              ]
+            },
+            {
+              "id": "qubits-normalize-a-state",
+              "title": "Normalize a state",
+              "body": "A valid pair of amplitudes has squared magnitudes summing to one. To turn a real vector into a valid state, divide both entries by its length. The length is the square root of the sum of squares. The square root of 25 is 5 because 5 × 5 = 25.\n\nThe vector must have at least one nonzero entry. The all-zero vector has length zero and cannot be divided by that length. Scaling by a positive length preserves the signs, which the next gates can use.",
+              "example": "Raw vector [3, 4]\nLength = √(3² + 4²) = 5",
+              "exercise": {
+                "id": "qubits-normalize-a-state",
+                "kind": "pick",
+                "task": "Normalize the vector [3, 4] without changing its direction. Which pair gives the amplitudes before measurement?",
+                "solution": "[0.6, 0.8]",
+                "hint": "Divide both original entries by 5 before computing probabilities.",
+                "feedback": "The amplitudes are 3/5 and 4/5. The pair [0.36, 0.64] lists the resulting probabilities instead.",
+                "xp": 10,
+                "options": [
+                  "[0.36, 0.64]",
+                  "[0.6, 0.8]",
+                  "[0.3, 0.4]"
+                ]
+              },
+              "sources": [
+                {
+                  "url": "https://quantum.cloud.ibm.com/learning/en/courses/basics-of-quantum-information/single-systems/quantum-information",
+                  "checked": "2026-12-15"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "qubits-your-first-gates",
+          "title": "Your first gates",
+          "lessons": [
+            {
+              "id": "qubits-flip-the-starting-state",
+              "title": "Flip the starting state",
+              "body": "A gate is a reversible change to the state. The X gate exchanges the amplitudes for 0 and 1. Every new single-qubit exercise begins at |0⟩. The simulator displays the ideal state before measurement. On a device you would see samples from repeated runs.\n\nSelect a gate to append it to the circuit. Apply the gates in the order you select them. Watch the amplitudes as well as the probabilities. The checker compares the final amplitudes and accepts reversing every sign together.",
+              "example": "X sends [a, b] to [b, a].\nStarting pair → [1, 0]",
+              "exercise": {
+                "id": "qubits-flip-the-starting-state",
+                "kind": "circuit",
+                "task": "Build a circuit whose standard measurement returns 1 with certainty.",
+                "solution": "X",
+                "hint": "Look for the gate that swaps the two entries.",
+                "feedback": "One X gate moves the whole amplitude to |1⟩. A second X would undo it. The grader checks the final state, so equivalent circuits work too.",
+                "xp": 20
+              },
+              "sources": [
+                {
+                  "url": "https://quantum.cloud.ibm.com/learning/en/courses/basics-of-quantum-information/quantum-circuits/circuits",
+                  "checked": "2026-12-15"
+                }
+              ]
+            },
+            {
+              "id": "qubits-split-an-amplitude",
+              "title": "Split an amplitude",
+              "body": "The Hadamard gate H transforms [a, b] into [(a + b)/√2, (a − b)/√2]. Starting at |0⟩ gives two equal positive amplitudes. The result is called |+⟩, or plus. Each outcome has probability one half. This is an example of superposition.\n\nRead √2 as the positive number whose square is 2. Add the inputs for the first output, subtract the second input from the first for the other output, and divide each result by √2. Having weight on both basis states is a superposition in this basis.",
+              "example": "Compare with starting at |1⟩, or [0, 1].\nFirst output  = (0 + 1) / √2 ≈ 0.7071\nSecond output = (0 − 1) / √2 ≈ −0.7071\nBoth probabilities are 0.5, but the signs differ.\nFor this exercise start at |0⟩ instead.",
+              "exercise": {
+                "id": "qubits-split-an-amplitude",
+                "kind": "circuit",
+                "task": "Prepare plus. Aim for equal probabilities and the same sign on both amplitudes.",
+                "solution": "H",
+                "hint": "Start from [1, 0] and apply the sum-and-difference rule once.",
+                "feedback": "Both output amplitudes are 1/√2. A shared sign flip is an unobservable global phase and is also accepted.",
+                "xp": 20
+              },
+              "sources": [
+                {
+                  "url": "https://quantum.cloud.ibm.com/learning/en/courses/basics-of-quantum-information/quantum-circuits/circuits",
+                  "checked": "2026-12-15"
+                }
+              ]
+            },
+            {
+              "id": "qubits-watch-interference",
+              "title": "Watch interference",
+              "body": "Two paths can cancel when their amplitudes have opposite signs. Apply H to the plus state. In the second output, two equal numbers subtract. In the first, they add. No measurement occurs between the two gates.\n\nImagine measuring in the 0/1 basis after the first H. Each run would then start the second H in either |0⟩ or |1⟩. Either input gives equal probabilities after H. Here the amplitudes stay together until the end, so add or subtract them before squaring.",
+              "example": "Start at ket zero.\nAfter one H, a = 1/√2 and b = 1/√2.\nAfter two H gates, the second amplitude is (a − b)/√2.\nSquare that result to obtain the probability of 1.",
+              "exercise": {
+                "id": "qubits-watch-interference",
+                "kind": "answer",
+                "task": "What is the probability of measuring 1 after both H gates?",
+                "solution": "0",
+                "hint": "The second output depends on a minus b.",
+                "feedback": "The second amplitude cancels exactly. This is destructive interference. Independently flipping a fair coin twice would not have the same behavior.",
+                "xp": 10
+              },
+              "sources": [
+                {
+                  "url": "https://quantum.cloud.ibm.com/learning/en/courses/basics-of-quantum-information/quantum-circuits/circuits",
+                  "checked": "2026-12-15"
+                }
+              ]
+            },
+            {
+              "id": "qubits-distinguish-state-and-sample",
+              "title": "Distinguish state and sample",
+              "body": "A standard projective measurement gives an outcome and leaves the qubit in its corresponding basis state. Repeating that measurement immediately with no intervening gate in an ideal device gives the same bit. To sample the original state again, prepare it again.\n\nCompare two procedures. Reading a single measured qubit five times asks the same question about the collapsed state. Repeating preparation and measurement five times gives five fresh shots from the original distribution.",
+              "example": "Prepare |+⟩ → measure → first result is 1\nMeasure again immediately, with no other operations.",
+              "exercise": {
+                "id": "qubits-distinguish-state-and-sample",
+                "kind": "answer",
+                "task": "What probability does the second measurement assign to 1?",
+                "solution": "1",
+                "hint": "Track the state after observing the first result.",
+                "feedback": "The first result leaves |1⟩. Repreparing plus would restore a 50% probability, but no preparation happened here.",
+                "xp": 10
+              },
+              "sources": [
+                {
+                  "url": "https://quantum.cloud.ibm.com/learning/en/courses/basics-of-quantum-information/quantum-circuits/circuits",
+                  "checked": "2026-12-15"
+                }
+              ]
+            },
+            {
+              "id": "qubits-calculate-a-probability",
+              "title": "From coefficients to a probability",
+              "body": "Reconstruct a detector prediction from two real coefficients. To normalize them, divide each by their length. Squaring the result for the second coefficient lets you skip the square root. The probability of one is the square of b divided by the sum of both squares.\n\nIn Python, `a * a` squares a number and `/` divides. Keep the function header. Indent the statements inside the function. Use `return` to send back a result. The supplied checks print it for you. Run compares outputs. Submit records a passing result.",
+              "example": "Coefficients [1, −2]\nTotal squared weight = 1 + 4 = 5\nProbability of 1 = 4 / 5 = 0.8",
+              "exercise": {
+                "id": "qubits-calculate-a-probability",
+                "kind": "py",
+                "task": "Return the probability of one for real coefficients a and b, which need not be normalized. Return `None` for the all-zero pair. Use the unrounded fraction.",
+                "solution": "def probability_one(a, b):\n    total = a * a + b * b\n    if total == 0:\n        return None\n    return b * b / total",
+                "hint": "Add `a * a` and `b * b` first. Before dividing, check whether this sum is zero.",
+                "feedback": "Multiplying both coefficients by the same nonzero number leaves the ratio unchanged. A zero amplitude on just one side is a valid basis state.",
+                "xp": 30,
+                "starter": "def probability_one(a, b):\n    total = a * a + b * b\n    return None",
+                "tests": "# Add 0.0 so negative zero prints the same as zero.\nfor a, b in [(1,-2),(-2,4),(0,1),(1,0),(0,0),(.6,-.8),(1,1),(3,1)]:\n    p = probability_one(a,b)\n    print(None if p is None else 0.0 + round(float(p), 8))",
+                "expected": "0.8\n0.8\n1.0\n0.0\nNone\n0.64\n0.5\n0.1"
+              },
+              "sources": [
+                {
+                  "url": "https://quantum.cloud.ibm.com/learning/en/courses/basics-of-quantum-information/single-systems/quantum-information",
+                  "checked": "2026-12-15"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "phase-lab",
+      "title": "Reveal a Hidden Phase",
+      "description": "Design a short experiment that distinguishes two states with identical measurement probabilities.",
+      "section": "From bits to amplitudes",
+      "project": true,
+      "chapters": [
+        {
+          "id": "phase-lab-prepare-two-candidates",
+          "title": "Prepare two candidates",
+          "lessons": [
+            {
+              "id": "phase-lab-make-the-minus-state",
+              "title": "Make the minus state",
+              "body": "The Z gate leaves the first amplitude alone and changes the sign of the second. Applying Z to plus creates the minus state |−⟩. A sign change on only one component changes the relative phase. In these real-valued circuits, relative sign is the phase information we can vary.\n\nRead |−⟩ as “ket minus.” A positive first amplitude and a negative second amplitude give the same physical state as a negative first and a positive second. Either pair has opposite signs internally.",
+              "example": "Z sends [a, b] to [a, −b].\nGoal → [1/√2, −1/√2]",
+              "exercise": {
+                "id": "phase-lab-make-the-minus-state",
+                "kind": "circuit",
+                "task": "Build the minus state from zero. Both outcomes must have equal probability and opposite amplitude signs.",
+                "solution": "H Z",
+                "hint": "Create a nonzero second amplitude before changing its sign.",
+                "feedback": "H creates the balanced pair and Z changes the relative sign. Applying X followed by H also reaches the target.",
+                "xp": 20
+              },
+              "sources": [
+                {
+                  "url": "https://quantum.cloud.ibm.com/learning/en/courses/basics-of-quantum-information/single-systems/quantum-information",
+                  "checked": "2026-12-15"
+                }
+              ]
+            },
+            {
+              "id": "phase-lab-choose-an-informative-reading",
+              "title": "Choose an informative reading",
+              "body": "Standard measurement squares each amplitude, so plus and minus both produce half zero and half one. To tell them apart, first change the measurement basis by applying H. A shared sign flip of both amplitudes would remain invisible even then.\n\nAfter H, the first pair adds constructively in the zero branch. The other pair cancels there, so its probability moves to the one branch.",
+              "example": "Plus   [c, c]\nMinus  [c, −c]\nc = 1 / √2\nThe two pairs give identical probabilities before H.",
+              "exercise": {
+                "id": "phase-lab-choose-an-informative-reading",
+                "kind": "pick",
+                "task": "Which candidates have different physical states in this experiment?",
+                "solution": "[c, c] and [c, −c]",
+                "hint": "Look for a change to just one sign.",
+                "feedback": "The pairs [c, c] and [c, −c] differ in one sign. H maps them to zero and one respectively. The other pairs differ by a shared sign reversal, so their measurement predictions always agree.",
+                "xp": 10,
+                "options": [
+                  "[c, c] and [−c, −c]",
+                  "[c, −c] and [−c, c]",
+                  "[c, c] and [c, −c]"
+                ]
+              },
+              "sources": [
+                {
+                  "url": "https://quantum.cloud.ibm.com/learning/en/courses/basics-of-quantum-information/single-systems/quantum-information",
+                  "checked": "2026-12-15"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "phase-lab-read-out-the-phase",
+          "title": "Read out the phase",
+          "lessons": [
+            {
+              "id": "phase-lab-design-the-detector",
+              "title": "Design the detector",
+              "body": "Suppose a source promises to send plus or minus. You may use one H gate before a standard measurement. Plug each possible pair into the sum-and-difference rule. Keep the sign until you have added the amplitudes.\n\nFor plus, adding two copies of 1/√2 then dividing by √2 gives 1. The second amplitude is zero. For minus, test which output survives when the two inputs cancel in the sum.",
+              "example": "H maps [a, b] to [(a + b)/√2, (a − b)/√2].\nPlus → first output adds, second cancels.",
+              "exercise": {
+                "id": "phase-lab-design-the-detector",
+                "kind": "pick",
+                "task": "If the measured bit after H is 1, which state did the ideal source send?",
+                "solution": "Minus",
+                "hint": "For minus, a and b are opposites, so their sum vanishes.",
+                "feedback": "H maps minus to |1⟩ and plus to |0⟩. The stated source promise lets one ideal measurement settle the question.",
+                "xp": 10,
+                "options": [
+                  "Plus",
+                  "Either is equally likely",
+                  "Minus"
+                ]
+              },
+              "sources": [
+                {
+                  "url": "https://quantum.cloud.ibm.com/learning/en/courses/basics-of-quantum-information/quantum-circuits/circuits",
+                  "checked": "2026-12-15"
+                }
+              ]
+            },
+            {
+              "id": "phase-lab-review-the-experiment",
+              "title": "Review the experiment",
+              "body": "A classmate accidentally measures the incoming state in the standard basis before applying the detector. That intermediate result destroys the phase distinction in this setup. Each possible basis state passed through H produces equal probabilities in the final reading.\n\nAfter an early measurement, combine probabilities across alternatives. For example, if a branch occurs half the time and produces one half the time, it contributes 0.5 × 0.5 = 0.25 to the final chance. Include both branches.",
+              "example": "Source → early standard measurement → H → final measurement",
+              "exercise": {
+                "id": "phase-lab-review-the-experiment",
+                "kind": "answer",
+                "task": "Across fresh runs with a minus source, what fraction of final readings should be 1? Enter a decimal.",
+                "solution": "0.5",
+                "hint": "Consider the early result 0 and the early result 1 separately.",
+                "feedback": "Both branches give a half chance of 1. The detector needs the original amplitudes to interfere before any standard measurement.",
+                "xp": 10
+              },
+              "sources": [
+                {
+                  "url": "https://quantum.cloud.ibm.com/learning/en/courses/basics-of-quantum-information/quantum-circuits/circuits",
+                  "checked": "2026-12-15"
+                }
+              ]
+            },
+            {
+              "id": "phase-lab-model-a-detector",
+              "title": "Compare two detector settings",
+              "body": "A preparation gives a normalized real pair [a, b]. In one run the original pair reaches H. In a second run a standard measurement happens first and its outcome is discarded. Compare the chance of a final one under those two settings.\n\nWithout the early measurement, the second amplitude after H is (a − b) / √2. Squaring gives (a − b)² / 2. With the early measurement, ket zero and ket one each give a half chance of a final one after H.",
+              "example": "Input [0.8, 0.6]\nNo early reading gives (0.8 − 0.6)² / 2 = 0.02.\nAn early reading gives 0.5.",
+              "exercise": {
+                "id": "phase-lab-model-a-detector",
+                "kind": "py",
+                "task": "Return the probability of a final one after H. If `early` is true, a standard measurement occurred before H. Inputs are already normalized. Keep signs until after combining the amplitudes.",
+                "solution": "def detector(a, b, early):\n    if early:\n        return 0.5\n    return (a - b) ** 2 / 2",
+                "hint": "When early is false, use `(a - b) ** 2 / 2`. The operator `** 2` means square.",
+                "feedback": "Changing both signs together preserves the probability. Changing only one sign can switch which result is likely, unless the early measurement erased that distinction.",
+                "xp": 30,
+                "starter": "def detector(a, b, early):\n    return 0.5",
+                "tests": "# Add 0.0 so negative zero prints the same as zero.\nc = 1 / (2 ** 0.5)\nfor a,b,early in [(c,c,False),(c,-c,False),(c,-c,True),\n                  (.8,.6,False),(-.8,-.6,False),(.8,-.6,False),\n                  (.8,.6,True),(1,0,False)]:\n    print(0.0 + round(float(detector(a,b,early)), 8))",
+                "expected": "0.0\n1.0\n0.5\n0.02\n0.02\n0.98\n0.5\n0.5"
+              },
+              "sources": [
+                {
+                  "url": "https://quantum.cloud.ibm.com/learning/en/courses/basics-of-quantum-information/quantum-circuits/circuits",
+                  "checked": "2026-12-15"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "entangle",
+      "title": "Two Qubits and Entanglement",
+      "description": "Read a four-entry state vector, build controlled operations and separate correlation from communication.",
+      "section": "Correlations and communication",
+      "project": false,
+      "chapters": [
+        {
+          "id": "entangle-a-larger-state-space",
+          "title": "A larger state space",
+          "lessons": [
+            {
+              "id": "entangle-count-possible-outcomes",
+              "title": "Count possible outcomes",
+              "body": "Two classical bits have four possible strings. Two qubits have an amplitude for every such outcome. Adding another qubit doubles the list length. A standard measurement still returns a single string per shot.\n\nEach entry is indexed by one possible string. Appending a new bit creates two extensions of every string, ending in zero or one. A pure state is described by one normalized list of amplitudes. A mixture of preparations can require a different description.",
+              "example": "1 qubit  → 2 amplitudes\n2 qubits → 4 amplitudes\n3 qubits → 8 amplitudes",
+              "exercise": {
+                "id": "entangle-count-possible-outcomes",
+                "kind": "answer",
+                "task": "How many amplitudes describe a pure state of five qubits in this representation?",
+                "solution": "32",
+                "hint": "Double the list twice from the three-qubit example.",
+                "feedback": "Five binary positions give 2⁵ = 32 entries. One shot still yields only five classical bits.",
+                "xp": 10
+              },
+              "sources": [
+                {
+                  "url": "https://quantum.cloud.ibm.com/learning/en/courses/basics-of-quantum-information/multiple-systems/quantum-information",
+                  "checked": "2026-12-15"
+                }
+              ]
+            },
+            {
+              "id": "entangle-label-the-wires",
+              "title": "Label the wires",
+              "body": "Hall Pass writes the left bit first. Gate suffix 0 targets that left bit and suffix 1 targets the right bit. Our state order is 00, 01, 10, 11. Some libraries display bit 0 on the right in strings, so always check conventions before comparing results.\n\nFor example, [0, 1, 0, 0] puts all amplitude on the second row, labeled 01. The measured string tells you which wires hold a one. The row number alone can be misleading because the first row represents 00.",
+              "example": "Each experiment starts from 00.\nX1 alone flips the right bit and gives 01.\nX0 alone flips the left bit.\nVector order is 00, 01, 10, 11.",
+              "exercise": {
+                "id": "entangle-label-the-wires",
+                "kind": "pair",
+                "task": "Prepare 10 with certainty. Check which row receives the amplitude.",
+                "solution": "X0",
+                "hint": "Use the X gate whose suffix identifies the left wire.",
+                "feedback": "X0 flips only the left bit. The third amplitude becomes 1 in our displayed order.",
+                "xp": 20
+              },
+              "sources": [
+                {
+                  "url": "https://quantum.cloud.ibm.com/docs/en/qiskit/bit-ordering",
+                  "checked": "2026-12-15"
+                }
+              ]
+            },
+            {
+              "id": "entangle-combine-independent-qubits",
+              "title": "Combine independent qubits",
+              "body": "For independently prepared pure states, each joint amplitude equals the product of the two corresponding single-qubit amplitudes. The left qubit is plus, so it contributes 1/√2 for either bit. The right qubit is fixed at 1.\n\nHere c means 1/√2. The amplitude for 01 uses the left zero entry and the right one entry, so it equals c × 1 = c. The amplitude for 00 uses the right zero entry and vanishes.",
+              "example": "Left amplitudes   [c, c]\nRight amplitudes  [0, 1]\nJoint goal         [0, c, 0, c]",
+              "exercise": {
+                "id": "entangle-combine-independent-qubits",
+                "kind": "pair",
+                "task": "Build the state with equally likely 01 and 11 and matching amplitude signs.",
+                "solution": "H0 X1",
+                "hint": "Split the left wire with H and set the right wire to 1 with X.",
+                "feedback": "The right bit stays fixed while the left has equal weight on both possibilities. These two wire operations commute.",
+                "xp": 20
+              },
+              "sources": [
+                {
+                  "url": "https://quantum.cloud.ibm.com/learning/en/courses/basics-of-quantum-information/multiple-systems/quantum-information",
+                  "checked": "2026-12-15"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "entangle-controlled-operations",
+          "title": "Controlled operations",
+          "lessons": [
+            {
+              "id": "entangle-route-a-controlled-flip",
+              "title": "Route a controlled flip",
+              "body": "CX means controlled X. It flips the right bit only when the left bit is 1. On superpositions the same rule applies to each basis component. In our four-entry vector it exchanges the last two entries and leaves the first two alone.\n\nThe left wire is the control. The right wire is the target. No measurement is made. For example, a negative amplitude on 10 moves to 11 with its minus sign intact.",
+              "example": "00 → 00     01 → 01\n10 → 11     11 → 10\n\nStart at 11 and apply CX twice.\n11 → 10 → 11\nThe control stays at 1, so the target flips twice.",
+              "exercise": {
+                "id": "entangle-route-a-controlled-flip",
+                "kind": "pair",
+                "task": "Start at 00. Try X0 followed by CX to reach 11. The grader accepts any equivalent final state.",
+                "solution": "X0 CX",
+                "hint": "First turn on the control bit.",
+                "feedback": "A definite control of 1 flips the target with certainty. On basis inputs, CX alone does not create entanglement.",
+                "xp": 20
+              },
+              "sources": [
+                {
+                  "url": "https://quantum.cloud.ibm.com/learning/en/courses/basics-of-quantum-information/quantum-circuits/circuits",
+                  "checked": "2026-12-15"
+                }
+              ]
+            },
+            {
+              "id": "entangle-build-a-bell-pair",
+              "title": "Build a Bell pair",
+              "body": "The left wire can control a flip even when its state is a superposition. Start with H0, which gives weight to 00 and 10. Applying CX leaves the first component alone and carries the second into 11. The result cannot be written as two independent pure qubit states.\n\nIf independent preparations gave positive probability to both 00 and 11, then each wire could produce either bit. The cross combinations 01 and 10 would also have positive probability. The pure Bell state has neither. This failure to factor into separate pure states is entanglement.",
+              "example": "Goal → (|00⟩ + |11⟩) / √2\nProbabilities → [0.5, 0, 0, 0.5]",
+              "exercise": {
+                "id": "entangle-build-a-bell-pair",
+                "kind": "pair",
+                "task": "Prepare this Bell state with the same sign on its two nonzero amplitudes.",
+                "solution": "H0 CX",
+                "hint": "Give the left wire two possible values while the right stays zero, then link them.",
+                "feedback": "Neither local bit is predictable. The two results always match in this basis. The coherent joint state also has a specific relative phase.",
+                "xp": 20
+              },
+              "sources": [
+                {
+                  "url": "https://quantum.cloud.ibm.com/learning/en/courses/basics-of-quantum-information/quantum-circuits/circuits",
+                  "checked": "2026-12-15"
+                }
+              ]
+            },
+            {
+              "id": "entangle-check-the-independent-control",
+              "title": "Check the independent control",
+              "body": "As a control experiment, prepare two separate plus states. Multiplying two amplitudes of 1/√2 gives 1/2, whose squared magnitude is 1/4. Each individual bit has the same distribution as one half of a Bell pair, but the joint distribution differs.\n\nFor the two plus states, the chance of a left zero is the sum for 00 and 01. For the Bell pair it is the chance of 00 alone. Both add to one half, even though the pairs have different patterns of agreement.",
+              "example": "Goal → [0.5, 0.5, 0.5, 0.5] in amplitudes\nEvery bit string has probability 25%.",
+              "exercise": {
+                "id": "entangle-check-the-independent-control",
+                "kind": "pair",
+                "task": "Build two independent plus states with matching signs on all components.",
+                "solution": "H0 H1",
+                "hint": "Apply the single-wire split separately to both wires.",
+                "feedback": "The four outcomes are equally likely. Only 00 and 11 match, for a total match probability of one half.",
+                "xp": 20
+              },
+              "sources": [
+                {
+                  "url": "https://quantum.cloud.ibm.com/learning/en/courses/basics-of-quantum-information/quantum-circuits/circuits",
+                  "checked": "2026-12-15"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "entangle-what-correlation-tells-us",
+          "title": "What correlation tells us",
+          "lessons": [
+            {
+              "id": "entangle-read-a-marginal-probability",
+              "title": "Read a marginal probability",
+              "body": "To find the probability of one bit without learning the other, add the probabilities of all outcomes with that bit value. These outcomes are mutually exclusive. This calculation differs from adding amplitudes before interfering paths recombine.\n\nThis single-bit distribution is called a marginal. For a left zero, add the first two probabilities because the corresponding strings start with zero. The table gives probabilities already, so no extra squaring is needed.",
+              "example": "Outcome     00    01    10    11\nProbability .1    .2    .3    .4",
+              "exercise": {
+                "id": "entangle-read-a-marginal-probability",
+                "kind": "answer",
+                "task": "What is the probability that the left bit is 1? Enter a decimal.",
+                "solution": "0.7",
+                "hint": "Include both 10 and 11.",
+                "feedback": "Summing .3 and .4 gives .7. The right-bit probability would instead sum .2 and .4.",
+                "xp": 10
+              },
+              "sources": [
+                {
+                  "url": "https://quantum.cloud.ibm.com/learning/en/courses/basics-of-quantum-information/multiple-systems/quantum-information",
+                  "checked": "2026-12-15"
+                }
+              ]
+            },
+            {
+              "id": "entangle-read-a-wire",
+              "title": "Read either wire",
+              "body": "Write a small measurement routine that accepts a real joint state, then reports the probability that one selected wire reads one. The input contains amplitudes. Square each selected entry before adding. Summing signed amplitudes first could erase outcomes that are distinguishable.\n\nIn the list [a, b, c, d], the entries label 00, 01, 10 and 11. Python lets you unpack the list using `a, b, c, d = state`.",
+              "example": "State [0, 0.6, 0, −0.8]\nWire 0 reads one with probability 0² + (−0.8)² = 0.64.\nWire 1 reads one with probability 0.6² + (−0.8)² = 1.",
+              "exercise": {
+                "id": "entangle-read-a-wire",
+                "kind": "py",
+                "task": "Return the probability of reading 1 on the requested wire. Input is a normalized list of four real amplitudes. Wire 0 is left and wire 1 is right.",
+                "solution": "def read_wire(state, wire):\n    a, b, c, d = state\n    if wire == 0:\n        return c*c + d*d\n    return b*b + d*d",
+                "hint": "Both sums include d squared. For wire 0 include c squared too. For wire 1 include b squared instead.",
+                "feedback": "An outcome with 11 contributes to both marginals. A relative minus sign cannot cancel one of these alternatives because the other wire still distinguishes the two strings.",
+                "xp": 30,
+                "starter": "def read_wire(state, wire):\n    a, b, c, d = state\n    return 0",
+                "tests": "# Add 0.0 so negative zero prints the same as zero.\nfor state in [[1,0,0,0],[0,1,0,0],[0,0,1,0],[0,0,0,1],[0,.6,0,-.8],[.5,-.5,.5,-.5]]:\n    print([0.0 + round(float(read_wire(state,w)), 8) for w in [0,1]])",
+                "expected": "[0.0, 0.0]\n[0.0, 1.0]\n[1.0, 0.0]\n[1.0, 1.0]\n[0.64, 1.0]\n[0.5, 0.5]"
+              },
+              "sources": [
+                {
+                  "url": "https://quantum.cloud.ibm.com/learning/en/courses/basics-of-quantum-information/multiple-systems/quantum-information",
+                  "checked": "2026-12-15"
+                }
+              ]
+            },
+            {
+              "id": "entangle-can-you-send-a-bit-this-way",
+              "title": "Can you send a bit this way?",
+              "body": "Two distant labs share the positive Bell pair. The left lab can apply X to its qubit before both measure in the standard basis. That changes matching results to opposite results. The right lab sees only its own bit until results are compared.\n\nWith no flip, the right lab sees one on outcome 11. With a flip, the right lab sees one on outcome 01. Compare the probabilities of those two strings before deciding whether a message was transmitted.",
+              "example": "No flip → 00 or 11, equally likely\nFlip    → 10 or 01, equally likely",
+              "exercise": {
+                "id": "entangle-can-you-send-a-bit-this-way",
+                "kind": "pick",
+                "task": "Can the right lab identify the left lab's choice from its own outcomes alone?",
+                "solution": "No, its marginal distribution stays equal",
+                "hint": "Sum the probabilities of 01 and 11 in each case.",
+                "feedback": "Each local bit remains a fair draw under either choice. Learning the correlation requires comparing records.",
+                "xp": 10,
+                "options": [
+                  "No, its marginal distribution stays equal",
+                  "Yes, 1 always signals a flip",
+                  "Yes, repeated local shots reveal the choice"
+                ]
+              },
+              "sources": [
+                {
+                  "url": "https://quantum.cloud.ibm.com/learning/en/courses/basics-of-quantum-information/entanglement-in-action/quantum-teleportation",
+                  "checked": "2026-12-15"
+                }
+              ]
+            },
+            {
+              "id": "entangle-trace-teleportation",
+              "title": "Trace teleportation",
+              "body": "Quantum teleportation transfers an unknown qubit state using a shared entangled pair, a joint operation and measurement at the sender, and a correction at the receiver. The sender communicates two ordinary bits. The original input state is consumed.\n\nFor a shared positive Bell pair, the sender uses the input to control a flip on the sender’s half, then applies H to the input. Measure the input first and the sender’s half second. The receiver applies X if the second bit is 1, then Z if the first bit is 1.",
+              "example": "Resources → one shared Bell pair and a classical channel\nGoal → reconstruct the state on the receiving qubit.",
+              "exercise": {
+                "id": "entangle-trace-teleportation",
+                "kind": "order",
+                "task": "Order the protocol assuming the shared pair has already been distributed.",
+                "solution": "Combine input with sender's half~Measure the two sender qubits~Send two classical bits~Apply the indicated receiver correction",
+                "hint": "The receiver needs the measurement results to choose a correction.",
+                "feedback": "Those classical bits prevent instantaneous messaging. The protocol transfers a state without leaving a second perfect copy behind.",
+                "xp": 10,
+                "options": [
+                  "Measure the two sender qubits",
+                  "Apply the indicated receiver correction",
+                  "Send two classical bits",
+                  "Combine input with sender's half"
+                ]
+              },
+              "sources": [
+                {
+                  "url": "https://quantum.cloud.ibm.com/learning/en/courses/basics-of-quantum-information/entanglement-in-action/quantum-teleportation",
+                  "checked": "2026-12-15"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "bell-lab",
+      "title": "Build a Bell State Decoder",
+      "description": "Encode two switches into a state, then decode phase and parity into two ordinary bits.",
+      "section": "Correlations and communication",
+      "project": true,
+      "chapters": [
+        {
+          "id": "bell-lab-encode-a-message",
+          "title": "Encode a message",
+          "lessons": [
+            {
+              "id": "bell-lab-set-the-parity-switch",
+              "title": "Set the parity switch",
+              "body": "Begin with the positive Bell pair formed by H0 and CX. An X on either wire toggles whether the two standard-basis outcomes agree. Call that switch parity, with 0 for matching and 1 for opposite. A second switch records a relative minus sign.\n\nBegin the circuit from 00. The phase switch is 0 for matching amplitude signs and 1 for opposite signs. These two switches label the four Bell states. Ordinary bit measurements reveal parity, while phase needs another operation.",
+              "example": "Phase = 0, parity = 1\nGoal → (|01⟩ + |10⟩) / √2",
+              "exercise": {
+                "id": "bell-lab-set-the-parity-switch",
+                "kind": "pair",
+                "task": "Build the opposite-bit Bell state with matching amplitude signs.",
+                "solution": "H0 CX X1",
+                "hint": "After creating the Bell pair, flip just the right bit.",
+                "feedback": "00 moves to 01 and 11 moves to 10. No signs change, so the phase switch stays off.",
+                "xp": 20
+              },
+              "sources": [
+                {
+                  "url": "https://quantum.cloud.ibm.com/learning/en/courses/basics-of-quantum-information/quantum-circuits/circuits",
+                  "checked": "2026-12-15"
+                }
+              ]
+            },
+            {
+              "id": "bell-lab-set-the-phase-switch",
+              "title": "Set the phase switch",
+              "body": "Start again from zero. Prepare the positive Bell pair and apply Z to the left wire. The 11 amplitude changes sign because its left bit is 1. The measurement probabilities remain unchanged in this basis.\n\nLook only at 00 and 11. Z0 multiplies their amplitudes by +1 and −1 respectively. Their squares remain equal. The sign difference is what makes this pair distinct.",
+              "example": "Phase = 1, parity = 0\nGoal → (|00⟩ − |11⟩) / √2",
+              "exercise": {
+                "id": "bell-lab-set-the-phase-switch",
+                "kind": "pair",
+                "task": "Prepare the matching-bit Bell state with opposite amplitude signs.",
+                "solution": "H0 CX Z0",
+                "hint": "Only the relative sign should change. Avoid moving any weight to 01 or 10.",
+                "feedback": "The minus sign is invisible in raw standard measurements. A decoder can reveal it by bringing the two components back into interference.",
+                "xp": 20
+              },
+              "sources": [
+                {
+                  "url": "https://quantum.cloud.ibm.com/learning/en/courses/basics-of-quantum-information/quantum-circuits/circuits",
+                  "checked": "2026-12-15"
+                }
+              ]
+            },
+            {
+              "id": "bell-lab-combine-the-switches",
+              "title": "Combine the switches",
+              "body": "The parity and phase switches can be set independently. Use a right-wire X for opposite bits and a left-wire Z for opposite signs. The order of these particular switches is unimportant because they act on different wires.\n\nStart from 00. For this target the only nonzero entries are the middle two, 01 and 10. Their signs must differ. Probabilities alone cannot distinguish this state from the positive opposite-bit pair.",
+              "example": "Phase = 1, parity = 1\nGoal → (|01⟩ − |10⟩) / √2",
+              "exercise": {
+                "id": "bell-lab-combine-the-switches",
+                "kind": "pair",
+                "task": "Prepare the remaining Bell state. A simultaneous sign reversal is equivalent.",
+                "solution": "H0 CX X1 Z0",
+                "hint": "Begin with H0 and CX. Then use both switches.",
+                "feedback": "The two surviving outcomes disagree, and their amplitudes have opposite signs. This gives the fourth distinct encoding.",
+                "xp": 20
+              },
+              "sources": [
+                {
+                  "url": "https://quantum.cloud.ibm.com/learning/en/courses/basics-of-quantum-information/quantum-circuits/circuits",
+                  "checked": "2026-12-15"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "bell-lab-decode-and-test",
+          "title": "Decode and test",
+          "lessons": [
+            {
+              "id": "bell-lab-reverse-the-preparation",
+              "title": "Reverse the preparation",
+              "body": "To undo a chain of reversible operations, undo the last step first. Both H and CX are their own inverses. Reversing the Bell preparation therefore uses CX and then H0. After CX the right bit carries parity and H0 turns the relative sign into the left bit.\n\nFor the positive matching pair, CX sends 11 to 10 and leaves 00 in place. The left qubit is now plus and the right bit is zero. H0 then produces 00. Try the same reasoning when both switches are on.",
+              "example": "Received → (|01⟩ − |10⟩) / √2\nAfter CX → (|01⟩ − |11⟩) / √2",
+              "exercise": {
+                "id": "bell-lab-reverse-the-preparation",
+                "kind": "pick",
+                "task": "What two-bit outcome does H0 now produce with certainty?",
+                "solution": "11",
+                "hint": "The right bit is 1. The left has a minus state.",
+                "feedback": "H changes minus into 1. The decoder reads phase first and parity second, so both switches are on.",
+                "xp": 10,
+                "options": [
+                  "10",
+                  "01",
+                  "11",
+                  "00"
+                ]
+              },
+              "sources": [
+                {
+                  "url": "https://quantum.cloud.ibm.com/learning/en/courses/basics-of-quantum-information/quantum-circuits/circuits",
+                  "checked": "2026-12-15"
+                }
+              ]
+            },
+            {
+              "id": "bell-lab-verify-the-decoder-s-limit",
+              "title": "Verify the decoder's limit",
+              "body": "A complete Bell decoder reads one of four orthogonal code states. It cannot identify every possible unknown two-qubit state from a single shot. Reverse the Bell preparation on the ordinary input 00 to see what happens outside the promised alphabet.\n\nFor our real vectors, orthogonal means that multiplying corresponding entries and adding gives zero. Positive and negative matching pairs give 1/2 − 1/2 = 0. Orthogonal candidates can be separated perfectly by a suitable measurement.",
+              "example": "Input 00 → CX leaves 00 → H0 splits the left bit",
+              "exercise": {
+                "id": "bell-lab-verify-the-decoder-s-limit",
+                "kind": "pick",
+                "task": "What can the decoder report on this input?",
+                "solution": "00 and 10 with equal probability",
+                "hint": "No gate changes the right bit in this particular run.",
+                "feedback": "The result is a superposition of 00 and 10 before measurement. Deterministic decoding depends on the promised set of input states.",
+                "xp": 10,
+                "options": [
+                  "Only 00",
+                  "All four results equally often",
+                  "00 and 10 with equal probability"
+                ]
+              },
+              "sources": [
+                {
+                  "url": "https://quantum.cloud.ibm.com/learning/en/courses/basics-of-quantum-information/quantum-circuits/limitations-on-quantum-information",
+                  "checked": "2026-12-15"
+                }
+              ]
+            },
+            {
+              "id": "bell-lab-compute-decoder-outputs",
+              "title": "Check all four decoder outputs",
+              "body": "The decoder should also predict what happens outside the four promised states. Apply CX to [a, b, c, d] to obtain [a, b, d, c]. Then H0 combines entries whose right bit agrees. The right-zero group contains a and d. The right-one group contains b and c.\n\nWithin each group the left-zero output uses the sum and the left-one output uses the difference. Squaring each amplitude divides the squared sum or difference by two.",
+              "example": "Input 01 has [a,b,c,d] = [0,1,0,0].\nThe right-zero group contributes nothing.\nThe right-one group splits across 01 and 11.\nProbabilities [0, 0.5, 0, 0.5].",
+              "exercise": {
+                "id": "bell-lab-compute-decoder-outputs",
+                "kind": "py",
+                "task": "Return the four probabilities after CX then H0 in order 00, 01, 10, 11. Use normalized real input amplitudes. Use the same calculation for Bell states and other inputs.",
+                "solution": "def decode(state):\n    a, b, c, d = state\n    return [(a+d)**2/2, (b+c)**2/2,\n            (a-d)**2/2, (b-c)**2/2]",
+                "hint": "Compute the two squared sums first, then the two squared differences. Divide each by two. Python writes a squared sum as `(a + d) ** 2`.",
+                "feedback": "The four promised inputs decode to four different strings. The ordinary input 01 has two possible answers. A decoder must preserve that uncertainty.",
+                "xp": 30,
+                "starter": "def decode(state):\n    a, b, c, d = state\n    return [0, 0, 0, 0]",
+                "tests": "# Add 0.0 so negative zero prints the same as zero.\nr = 1 / (2 ** 0.5)\nfor state in [[r,0,0,r], [0,r,r,0], [r,0,0,-r], [0,r,-r,0],\n              [0,1,0,0], [.8,0,0,-.6], [-.5,.5,-.5,.5]]:\n    print([0.0 + round(float(x), 8) for x in decode(state)])",
+                "expected": "[1.0, 0.0, 0.0, 0.0]\n[0.0, 1.0, 0.0, 0.0]\n[0.0, 0.0, 1.0, 0.0]\n[0.0, 0.0, 0.0, 1.0]\n[0.0, 0.5, 0.0, 0.5]\n[0.02, 0.0, 0.98, 0.0]\n[0.0, 0.0, 0.5, 0.5]"
+              },
+              "sources": [
+                {
+                  "url": "https://quantum.cloud.ibm.com/learning/en/courses/basics-of-quantum-information/quantum-circuits/circuits",
+                  "checked": "2026-12-15"
+                },
+                {
+                  "url": "https://quantum.cloud.ibm.com/learning/en/courses/basics-of-quantum-information/quantum-circuits/limitations-on-quantum-information",
+                  "checked": "2026-12-15"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "q-algorithms",
+      "title": "Quantum Algorithms",
+      "description": "Trace a one-query algorithm, amplify a marked outcome and identify what a speedup actually counts.",
+      "section": "Algorithms and hardware limits",
+      "project": false,
+      "chapters": [
+        {
+          "id": "q-algorithms-one-query-one-property",
+          "title": "One query, one property",
+          "lessons": [
+            {
+              "id": "q-algorithms-ask-a-smaller-question",
+              "title": "Ask a smaller question",
+              "body": "A function takes a bit and returns a bit. A constant function returns the same value for both inputs. A balanced one returns different values. There are four possible tables, with output pairs 00, 11, 01 or 10.\n\nOne ordinary query reveals the output for one chosen input. Deutsch’s algorithm instead uses a reversible quantum circuit for the function. Each application of that circuit counts as one quantum query. The goal in either case is to classify the function.",
+              "example": "Function A → 0 maps to 1, 1 maps to 1\nFunction B → 0 maps to 1, 1 maps to 0",
+              "exercise": {
+                "id": "q-algorithms-ask-a-smaller-question",
+                "kind": "answer",
+                "task": "How many ordinary input queries are needed in the worst case to distinguish constant from balanced with certainty, when any of the four functions is possible?",
+                "solution": "2",
+                "hint": "After one reply, the unqueried input could still give either value.",
+                "feedback": "The first output alone is consistent with one constant and one balanced function. A second ordinary query resolves the ambiguity.",
+                "xp": 10
+              },
+              "sources": [
+                {
+                  "url": "https://quantum.cloud.ibm.com/learning/en/courses/fundamentals-of-quantum-algorithms/quantum-query-algorithms/deutsch-algorithm",
+                  "checked": "2026-12-15"
+                }
+              ]
+            },
+            {
+              "id": "q-algorithms-prepare-a-phase-sensitive-target",
+              "title": "Prepare a phase-sensitive target",
+              "body": "A reversible oracle keeps the input x on the left and flips the right bit when f(x) is 1. X sends the minus state to its negative. A controlled flip can therefore put a relative minus sign on the left wire. This effect is called phase kickback.\n\nFor a positive number c, X swaps [c, −c] to [−c, c]. That is a shared sign change on the target pair. When only one left branch triggers X, the sign becomes a relative change between left branches.",
+              "example": "Prepare left plus and right minus.\nJoint amplitudes in 00, 01, 10, 11 order\n[0.5, −0.5, 0.5, −0.5]",
+              "exercise": {
+                "id": "q-algorithms-prepare-a-phase-sensitive-target",
+                "kind": "pair",
+                "task": "Build this joint input before any oracle call.",
+                "solution": "H0 X1 H1",
+                "hint": "H0 prepares plus. On the right, apply X before H to make minus.",
+                "feedback": "The sign of each component depends only on the right bit. The oracle can now turn information about f into relative signs across the left bit.",
+                "xp": 20
+              },
+              "sources": [
+                {
+                  "url": "https://quantum.cloud.ibm.com/learning/en/courses/fundamentals-of-quantum-algorithms/quantum-query-algorithms/deutsch-algorithm",
+                  "checked": "2026-12-15"
+                }
+              ]
+            },
+            {
+              "id": "q-algorithms-try-a-balanced-oracle",
+              "title": "Try a balanced oracle",
+              "body": "Choose f(x) = x. The oracle is exactly CX. It swaps the amplitudes for 10 and 11. With the right wire prepared in minus, this negates the component with left bit 1 and leaves the right wire in minus. A final H0 reads the phase.\n\nA constant-zero oracle never flips the right wire. Replace CX with an idle step to simulate it. Now the two H0 gates cancel, so the left wire must finish at 0. Comparing both runs rules out a circuit that just prepares the desired answer.",
+              "example": "Preparation → H0 X1 H1\nOracle      → CX\nReadout     → H0",
+              "exercise": {
+                "id": "q-algorithms-try-a-balanced-oracle",
+                "kind": "pair",
+                "task": "From 00, submit a circuit with exactly one CX. With CX the left wire must finish at 1. With that gate removed it must finish at 0. Keep the right wire in minus at both readouts. The checker runs both experiments.",
+                "solution": "H0 X1 H1 CX H0",
+                "hint": "Apply CX once between the preparation and the readout. Verify that 10 and 11 have opposite signs.",
+                "feedback": "The balanced function turns left plus into minus. The constant function leaves plus unchanged. H0 decodes those two signs into different bits.",
+                "xp": 20,
+                "compare_oracle": true
+              },
+              "sources": [
+                {
+                  "url": "https://quantum.cloud.ibm.com/learning/en/courses/fundamentals-of-quantum-algorithms/quantum-query-algorithms/deutsch-algorithm",
+                  "checked": "2026-12-15"
+                }
+              ]
+            },
+            {
+              "id": "q-algorithms-review-the-constant-case",
+              "title": "Review the constant case",
+              "body": "For the constant function f(x) = 1 the oracle always flips the right wire. Both left branches acquire the same minus sign. That global sign carries no information, so the left qubit remains physically equivalent to plus.\n\nIn the order 00, 01, 10, 11, the prepared amplitudes are [0.5, −0.5, 0.5, −0.5]. X1 swaps the two entries in each consecutive pair. All four signs change together. Compare this with CX, which swaps only the last pair and changes the relative sign between left branches.",
+              "example": "Prepare left plus, right minus.\nApply X1, then H0.",
+              "exercise": {
+                "id": "q-algorithms-review-the-constant-case",
+                "kind": "answer",
+                "task": "What left bit does an ideal measurement return?",
+                "solution": "0",
+                "hint": "Follow whether the signs of the two left branches differ.",
+                "feedback": "H reads zero from plus. The all-zero function also preserves plus. Either balanced table flips the sign of exactly one left branch and H reads one. The query count treats the oracle as given.",
+                "xp": 10
+              },
+              "sources": [
+                {
+                  "url": "https://quantum.cloud.ibm.com/learning/en/courses/fundamentals-of-quantum-algorithms/quantum-query-algorithms/deutsch-algorithm",
+                  "checked": "2026-12-15"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q-algorithms-search-by-amplification",
+          "title": "Search by amplification",
+          "lessons": [
+            {
+              "id": "q-algorithms-mark-an-outcome",
+              "title": "Mark an outcome",
+              "body": "Grover search starts with equal amplitudes. A phase oracle negates the amplitude of a marked item. This first operation changes signs without increasing the chance of measuring the answer. A reflection about the mean then converts the difference into probability.\n\nMarking is a reversible sign change. The procedure still needs interference to make the marked outcome easier to find. A standard measurement at this stage would only sample the unchanged probabilities.",
+              "example": "Four choices, last one marked.\nBefore → [.5, .5, .5, .5]\nAfter  → [.5, .5, .5, −.5]",
+              "exercise": {
+                "id": "q-algorithms-mark-an-outcome",
+                "kind": "answer",
+                "task": "Immediately after marking, what is the probability of the last outcome?",
+                "solution": "0.25",
+                "hint": "Square the amplitude of the last choice before doing the reflection.",
+                "feedback": "The sign flip alone leaves the marked probability at one quarter. Measuring now would discard the phase advantage.",
+                "xp": 10
+              },
+              "sources": [
+                {
+                  "url": "https://quantum.cloud.ibm.com/learning/en/courses/fundamentals-of-quantum-algorithms/grover-algorithm/analysis",
+                  "checked": "2026-12-15"
+                }
+              ]
+            },
+            {
+              "id": "q-algorithms-reflect-about-the-mean",
+              "title": "Reflect about the mean",
+              "body": "For the equal-superposition starting state, the diffusion step maps each amplitude a to 2m − a, where m is the arithmetic mean of all amplitudes after marking. This tiny example reaches the answer exactly in one iteration.\n\nReflection moves each entry to the opposite side of the mean by the same distance. For a mean of 0.1, an entry of −0.2 lies 0.3 below the mean. It moves to 0.4, which lies 0.3 above it.",
+              "example": "After marking → [.5, .5, .5, −.5]\nMean m = .25\nUnmarked update → 2 × .25 − .5 = 0",
+              "exercise": {
+                "id": "q-algorithms-reflect-about-the-mean",
+                "kind": "answer",
+                "task": "What is the marked amplitude after reflection?",
+                "solution": "1",
+                "hint": "Subtract a negative half from twice the mean.",
+                "feedback": "The marked amplitude becomes 1 and the other three vanish. More iterations are not always better because the state continues to rotate.",
+                "xp": 10
+              },
+              "sources": [
+                {
+                  "url": "https://quantum.cloud.ibm.com/learning/en/courses/fundamentals-of-quantum-algorithms/grover-algorithm/analysis",
+                  "checked": "2026-12-15"
+                }
+              ]
+            },
+            {
+              "id": "q-algorithms-reflect-a-search-state",
+              "title": "Reflect a search state",
+              "body": "Implement the reflection stage independently of marking. Compute the mean of the signed amplitudes once. Keep that mean fixed as you transform every entry. Recomputing after each replacement would change the operation.\n\nA useful check is to reflect twice. The first reflection preserves the mean. The second takes each value back across that same mean to its starting point.",
+              "example": "Input [0, 1, 0, 0]\nMean 0.25, twice the mean 0.5\nOutput [0.5, −0.5, 0.5, 0.5]",
+              "exercise": {
+                "id": "q-algorithms-reflect-a-search-state",
+                "kind": "py",
+                "task": "Return a new list with each amplitude reflected about the original mean. Do not change the input list. Use `[]` for an empty input as a programming convention. Do not mark or square the entries.",
+                "solution": "def reflect(state):\n    if not state:\n        return []\n    mean = sum(state) / len(state)\n    return [2 * mean - x for x in state]",
+                "hint": "Use `sum(state) / len(state)` only for nonempty input. A list comprehension can apply the same rule to every entry.",
+                "feedback": "The marked state in the four-choice example becomes a basis state. A uniform vector already equals its mean at every entry, so reflection leaves it unchanged.",
+                "xp": 30,
+                "starter": "def reflect(state):\n    return list(state)",
+                "tests": "# Add 0.0 so negative zero prints the same as zero.\nfor state in [[.5,.5,.5,-.5],[0,1,0,0],[-.5,.5,.5,.5],\n              [.5,.5,.5,.5],[-1],[],[.6,-.8]]:\n    before = state.copy()\n    answer = reflect(state)\n    print([0.0 + round(float(x),8) for x in answer], state == before, state is not answer)",
+                "expected": "[0.0, 0.0, 0.0, 1.0] True True\n[0.5, -0.5, 0.5, 0.5] True True\n[1.0, 0.0, 0.0, 0.0] True True\n[0.5, 0.5, 0.5, 0.5] True True\n[-1.0] True True\n[] True True\n[-0.8, 0.6] True True"
+              },
+              "sources": [
+                {
+                  "url": "https://quantum.cloud.ibm.com/learning/en/courses/fundamentals-of-quantum-algorithms/grover-algorithm/analysis",
+                  "checked": "2026-12-15"
+                }
+              ]
+            },
+            {
+              "id": "q-algorithms-count-queries-honestly",
+              "title": "Count queries honestly",
+              "body": "For one marked item among N unstructured choices, Grover search uses on the order of √N oracle calls for high success probability. Ordinary unstructured search scales linearly in N. This comparison holds in a query model where each call is counted as one operation.\n\nIn a growth comparison, divide the new scale by the original scale. For example, raising the search size from 9 to 36 quadruples the list length but only doubles its square root.",
+              "example": "Increase N from 100 to 10,000.\nCompare the scale factors, ignoring constants.",
+              "exercise": {
+                "id": "q-algorithms-count-queries-honestly",
+                "kind": "answer",
+                "task": "When the search space grows from 100 to 10,000 choices, by what factor does the √N query scale increase?",
+                "solution": "10",
+                "hint": "Compare the square roots of the two sizes.",
+                "feedback": "The square roots rise from 10 to 100. A real runtime estimate must also include data preparation, oracle cost, error correction and readout.",
+                "xp": 10
+              },
+              "sources": [
+                {
+                  "url": "https://arxiv.org/abs/quant-ph/9605043v3",
+                  "checked": "2026-12-15"
+                }
+              ]
+            },
+            {
+              "id": "q-algorithms-review-a-speedup-claim",
+              "title": "Review a speedup claim",
+              "body": "Shor's algorithm uses quantum period finding as part of a factoring procedure. Its complexity is polynomial in input bit length under the ideal circuit model. An algorithmic scaling result is different from a demonstration that a particular device can execute a circuit of a given size reliably.\n\nA period is the spacing between repeats of a pattern. Shor’s method uses such a pattern in modular arithmetic. A logical qubit is one unit of ideal quantum information that a device may protect with many physical qubits. Depth counts successive layers of gates that must run in sequence.",
+              "example": "A paper proves a bound on ideal gate count.\nA news headline claims a laptop can perform that task at scale today.",
+              "exercise": {
+                "id": "q-algorithms-review-a-speedup-claim",
+                "kind": "pick",
+                "task": "Which evidence would directly address feasibility on a particular device?",
+                "solution": "Required logical qubits, gate depth and measured error budget",
+                "hint": "Check both resource demand and operational reliability.",
+                "feedback": "The proof describes a computational method. A hardware claim also needs a concrete resource estimate and a device capable of meeting it.",
+                "xp": 10,
+                "options": [
+                  "The count of classical input digits alone",
+                  "The publication year alone",
+                  "Required logical qubits, gate depth and measured error budget"
+                ]
+              },
+              "sources": [
+                {
+                  "url": "https://arxiv.org/abs/quant-ph/9508027v2",
+                  "checked": "2026-12-15"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "quantum-noise",
+      "title": "Noise and Error Correction",
+      "description": "Distinguish sampling variation from a biased device and diagnose a single bit flip without reading a logical value.",
+      "section": "Algorithms and hardware limits",
+      "project": false,
+      "chapters": [
+        {
+          "id": "quantum-noise-when-a-bit-flips",
+          "title": "When a bit flips",
+          "lessons": [
+            {
+              "id": "quantum-noise-read-a-noisy-channel",
+              "title": "Read a noisy channel",
+              "body": "In a simplified readout model each measured bit is reported incorrectly with probability p, independently across shots. Preparing a known zero gives a way to estimate that flip probability. Real devices may have different error rates for zeros and ones.\n\nAssume the preparation itself is exact. If a source sometimes prepares the wrong bit, then the observed mismatch counts both preparation and readout errors and cannot separate them on its own.",
+              "example": "Prepare zero 500 times.\nReported zeros = 485\nReported ones = 15",
+              "exercise": {
+                "id": "quantum-noise-read-a-noisy-channel",
+                "kind": "answer",
+                "task": "Estimate p as a decimal for this preparation.",
+                "solution": "0.03",
+                "hint": "Divide the unexpected count by the number of preparations.",
+                "feedback": "15 / 500 = 0.03. Repeat with a known one before claiming the error is symmetric.",
+                "xp": 10
+              },
+              "sources": [
+                {
+                  "url": "https://quantum.cloud.ibm.com/learning/en/courses/foundations-of-quantum-error-correction/correcting-quantum-errors/repetition-codes",
+                  "checked": "2026-12-15"
+                }
+              ]
+            },
+            {
+              "id": "quantum-noise-vote-across-three-bits",
+              "title": "Vote across three bits",
+              "body": "A classical repetition code sends 000 for 0 and 111 for 1. Decoding by majority corrects any single flip. Two or three flips defeat this code. Under independent equal flip probability p, the failure probability is 3p²(1 − p) + p³.\n\nExactly two flips can affect left and middle, left and right, or middle and right. Each case has probability p × p × (1 − p). Three flips form a separate case with probability p × p × p.",
+              "example": "p = .1\nTwo flips = 3 × .01 × .9 = .027\nThree flips = .001",
+              "exercise": {
+                "id": "quantum-noise-vote-across-three-bits",
+                "kind": "answer",
+                "task": "Enter the probability of an incorrect majority as a decimal.",
+                "solution": "0.028",
+                "hint": "Either of two disjoint events causes a failure. Add their probabilities.",
+                "feedback": "The idealized error falls from 10% to 2.8%. A common disturbance that flips all bits together would invalidate the independence assumption.",
+                "xp": 10
+              },
+              "sources": [
+                {
+                  "url": "https://quantum.cloud.ibm.com/learning/en/courses/foundations-of-quantum-error-correction/correcting-quantum-errors/repetition-codes",
+                  "checked": "2026-12-15"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "quantum-noise-protect-a-superposition",
+          "title": "Protect a superposition",
+          "lessons": [
+            {
+              "id": "quantum-noise-encode-without-cloning",
+              "title": "Encode without cloning",
+              "body": "A quantum bit-flip code maps a|0⟩ + b|1⟩ into a|000⟩ + b|111⟩. This is one shared encoding. Three independent copies of plus would instead give all eight bit strings nonzero probability. The no-cloning theorem forbids perfect universal copying of unknown states.\n\nStart with the unknown qubit and two extra qubits prepared in zero. Use the first wire to control an X on each extra wire. The zero branch stays 000 and the one branch becomes 111. This needs a third wire beyond the native circuit panel.",
+              "example": "Encode plus using this repetition code.\nAssume no error and measure all three physical bits.",
+              "exercise": {
+                "id": "quantum-noise-encode-without-cloning",
+                "kind": "pick",
+                "task": "Which three-bit strings can an ideal measurement in the 0/1 basis return after encoding the plus state with no errors?",
+                "solution": "Only 000 and 111",
+                "hint": "Look at the basis states in the encoded expression.",
+                "feedback": "The two codewords occur with equal probability. Reading them directly reveals the logical bit and destroys the superposition, so error checks must ask a narrower question.",
+                "xp": 10,
+                "options": [
+                  "Only 001 and 110",
+                  "Only 000 and 111",
+                  "All eight strings equally often"
+                ]
+              },
+              "sources": [
+                {
+                  "url": "https://quantum.cloud.ibm.com/learning/en/courses/foundations-of-quantum-error-correction/correcting-quantum-errors/repetition-codes",
+                  "checked": "2026-12-15"
+                }
+              ]
+            },
+            {
+              "id": "quantum-noise-decode-a-syndrome",
+              "title": "Decode a syndrome",
+              "body": "A syndrome records which parity checks disagree. Compare neighboring bits without measuring the logical value. Use 1 for different and 0 for equal. A single flip on the middle wire changes both checks for either logical codeword.\n\nThe first check compares left to middle. The second compares middle to right. A check of 00 means both neighbors agree. Two errors can mimic a single error, so the assumption about how many flips occurred matters.",
+              "example": "Left, middle, right\n100 or 011 → checks 10\n001 or 110 → checks 01",
+              "exercise": {
+                "id": "quantum-noise-decode-a-syndrome",
+                "kind": "pick",
+                "task": "An ideal syndrome reads 11. Assuming one X error, which wire should be flipped?",
+                "solution": "Middle",
+                "hint": "The faulty wire belongs to both adjacent pairs.",
+                "feedback": "A middle flip gives 010 or 101 and both adjacent pairs disagree. The syndrome is shared across the two branches. This code alone cannot correct arbitrary phase errors.",
+                "xp": 10,
+                "options": [
+                  "Left",
+                  "Middle",
+                  "Right"
+                ]
+              },
+              "sources": [
+                {
+                  "url": "https://quantum.cloud.ibm.com/learning/en/courses/foundations-of-quantum-error-correction/correcting-quantum-errors/repetition-codes",
+                  "checked": "2026-12-15"
+                }
+              ]
+            },
+            {
+              "id": "quantum-noise-diagnose-bit-flips",
+              "title": "Diagnose a single bit flip",
+              "body": "Decode a simulated parity log. Each input gives the two measured check bits in order. Neither the encoded logical value nor a measurement of all three data wires is available. The decoder recommends a correction under the assumption of at most one flip.\n\nOnly accept two-character strings made of zeros and ones. A malformed report should request another reading. A valid all-zero report means leave the data alone.",
+              "example": "Left and middle differ, middle and right agree.\nCheck bits \"10\" point to the left wire.\nThe same answer applies to 100 and 011.",
+              "exercise": {
+                "id": "quantum-noise-diagnose-bit-flips",
+                "kind": "py",
+                "task": "Return `\"left\"`, `\"middle\"` or `\"right\"` for a single error. Return `\"keep\"` for `\"00\"` and `None` for every malformed string. Do not strip spaces.",
+                "solution": "def correction(checks):\n    actions = {\"00\": \"keep\", \"10\": \"left\", \"11\": \"middle\", \"01\": \"right\"}\n    return actions.get(checks)",
+                "hint": "A dictionary can map all four valid strings to actions. A dictionary’s `get` method returns `None` for an unknown key.",
+                "feedback": "The two checks reveal which wire disagrees under this assumption. A valid-looking syndrome can still mislead a decoder when multiple flips occur.",
+                "xp": 30,
+                "starter": "def correction(checks):\n    return None",
+                "tests": "for checks in [\"00\",\"01\",\"10\",\"11\",\"\",\"1\",\"00 \",\"2x\",\"101\",\n               \" 00\",\"00\\n\"]:\n    print(correction(checks))",
+                "expected": "keep\nright\nleft\nmiddle\nNone\nNone\nNone\nNone\nNone\nNone\nNone"
+              },
+              "sources": [
+                {
+                  "url": "https://quantum.cloud.ibm.com/learning/en/courses/foundations-of-quantum-error-correction/correcting-quantum-errors/repetition-codes",
+                  "checked": "2026-12-15"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "readout-study",
+      "title": "Calibrate a Quantum Readout",
+      "description": "Use a synthetic calibration log to debias a measurement, detect an unusable detector and report your limits.",
+      "section": "Algorithms and hardware limits",
+      "project": true,
+      "chapters": [
+        {
+          "id": "readout-study-build-a-calibration-model",
+          "title": "Build a calibration model",
+          "lessons": [
+            {
+              "id": "readout-study-check-the-symmetry-assumption",
+              "title": "Check the symmetry assumption",
+              "body": "This project assumes classical readout flips after an otherwise ideal measurement. Prepare each known state many times. Compare the rate of reporting 1 for a prepared 0 with the rate of reporting 0 for a prepared 1. A symmetric model uses one flip rate for both.\n\nCompare rates within preparation groups. For example, 1 error in 10 trials and 2 errors in 20 trials both give 0.1. Equal numbers of errors would be misleading if the trial counts differed.",
+              "example": "Prepared    Report 0    Report 1\n0              900         100\n1              100         900",
+              "exercise": {
+                "id": "readout-study-check-the-symmetry-assumption",
+                "kind": "pick",
+                "task": "Which symmetric flip rate matches both rows?",
+                "solution": "0.10",
+                "hint": "Within each row, divide the wrong count by the row total.",
+                "feedback": "Both observed error rates are 100 / 1,000. Matching estimates support this toy model. They cannot prove it will remain stable throughout an experiment.",
+                "xp": 10,
+                "options": [
+                  "0.90",
+                  "0.10",
+                  "0.20"
+                ]
+              },
+              "sources": [
+                {
+                  "url": "https://quantum.cloud.ibm.com/learning/en/courses/foundations-of-quantum-error-correction/correcting-quantum-errors/repetition-codes",
+                  "checked": "2026-12-15"
+                }
+              ]
+            },
+            {
+              "id": "readout-study-predict-the-detector-s-output",
+              "title": "Predict the detector's output",
+              "body": "Let q be the actual probability of 1. A reported 1 can come from a true 1 that survived or a true 0 that flipped. The total observed probability is q(1 − p) + (1 − q)p. Multiplying out gives p + (1 − 2p)q.\n\nFor this model, the flip chance is the same for either true bit. A true one survives with probability 1 − p. A true zero becomes a reported one with probability p. Weight each possibility by how often its true bit occurs.",
+              "example": "True probability q = .75\nReadout flip rate p = .10",
+              "exercise": {
+                "id": "readout-study-predict-the-detector-s-output",
+                "kind": "answer",
+                "task": "Enter the expected reported probability of 1 as a decimal.",
+                "solution": "0.7",
+                "hint": "Use .10 + .80 × .75.",
+                "feedback": "A .75 signal is pulled toward .5 by symmetric readout noise. Collecting more samples alone does not remove this bias.",
+                "xp": 10
+              },
+              "sources": [
+                {
+                  "url": "https://quantum.cloud.ibm.com/learning/en/courses/foundations-of-quantum-error-correction/correcting-quantum-errors/repetition-codes",
+                  "checked": "2026-12-15"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "readout-study-recover-and-report",
+          "title": "Recover and report",
+          "lessons": [
+            {
+              "id": "readout-study-undo-a-readout-bias",
+              "title": "Undo a readout bias",
+              "body": "Solve the model for q by subtracting the false-positive offset p, then dividing by the contrast 1 − 2p. This estimates an outcome probability across a batch. It cannot tell you which individual readings flipped.\n\nContrast measures the gap between reports for a true one and a true zero. Division requires nonzero contrast. Sampling variation can produce a raw estimate below 0 or above 1. Flag such a result for review before quoting it as a probability.",
+              "example": "Observed fraction of ones = .58\nCalibrated flip probability p = .10\nq estimate = (.58 − .10) / (1 − 2 × .10)",
+              "exercise": {
+                "id": "readout-study-undo-a-readout-bias",
+                "kind": "answer",
+                "task": "Recover the estimated underlying probability of 1 as a decimal.",
+                "solution": "0.6",
+                "hint": "First remove the contribution from false positives. Then divide by the gap between the detector’s reporting rates for true ones and true zeros.",
+                "feedback": "The corrected estimate is .60 under the stated assumptions. Calibration uncertainty and sampling error still affect that number.",
+                "xp": 10
+              },
+              "sources": [
+                {
+                  "url": "https://quantum.cloud.ibm.com/learning/en/courses/foundations-of-quantum-error-correction/correcting-quantum-errors/repetition-codes",
+                  "checked": "2026-12-15"
+                }
+              ]
+            },
+            {
+              "id": "readout-study-audit-a-batch",
+              "title": "Audit a readout batch",
+              "body": "A lab receives counts and an independently calibrated symmetric flip rate p. First check the batch size. Next check contrast, 1 − 2p. A detector at p = 0.5 gives the same output distribution for every preparation.\n\nFor usable batches, turn the count of ones into a fraction, subtract p and divide by contrast. This report withholds estimates outside the physical interval. That policy keeps a suspicious batch visible for follow-up.\n\nFloating-point subtraction can move an endpoint. For 93 ones in 100 shots with p = 0.07, the observed fraction 0.93 can exceed Python’s computed value of 1 − p by a tiny amount. Compare the fractions of ones and zeros directly with p. If either is below p, the model would put the estimate outside the allowed range.",
+              "example": "62 ones in 100 shots, p = 0.1\nObserved fraction = 0.62\nEstimate = (0.62 − 0.1) / 0.8 = 0.65",
+              "exercise": {
+                "id": "readout-study-audit-a-batch",
+                "kind": "py",
+                "task": "Return the corrected probability for 0 ≤ ones ≤ shots and 0 ≤ p ≤ 0.5. Use integer counts up to one million and calibration rates supplied to at most four decimal places. Return `None` for zero shots, zero contrast or a raw estimate outside [0, 1]. Keep the endpoints 0 and 1. Only the checks round the result.",
+                "solution": "def recover(ones, shots, p):\n    if not shots or p == 0.5:\n        return None\n    observed = ones / shots\n    zeros = (shots - ones) / shots\n    if observed < p or zeros < p:\n        return None\n    if zeros == p:\n        return 1.0\n    return (observed - p) / (1 - 2*p)",
+                "hint": "Handle empty batches and p = 0.5 first. Compute the fraction of zeros as `(shots - ones) / shots`. If it equals p, the corrected answer is 1. Otherwise, for an in-range batch, use `(ones / shots - p) / (1 - 2*p)`.",
+                "feedback": "An estimate of zero is a genuine boundary result. None means the report withheld an answer. Even a value in range can be very uncertain near a flip rate of one half.",
+                "xp": 30,
+                "starter": "def recover(ones, shots, p):\n    return None",
+                "tests": "# Add 0.0 so negative zero prints the same as zero.\nfor case in [(58,100,.1),(50,100,.5),(0,0,.1),(1,4,0),\n             (1,4,.25),(3,4,.25),(0,5,.1),(5,5,.1),(50,100,.49),(4,5,.2),\n             (93,100,.07),(94,100,.07),(7,100,.07),(6,100,.07)]:\n    q = recover(*case)\n    print(None if q is None else 0.0 + round(float(q), 8))",
+                "expected": "0.6\nNone\nNone\n0.25\n0.0\n1.0\nNone\nNone\n0.5\n1.0\n1.0\nNone\n0.0\nNone"
+              },
+              "sources": [
+                {
+                  "url": "https://quantum.cloud.ibm.com/learning/en/courses/foundations-of-quantum-error-correction/correcting-quantum-errors/repetition-codes",
+                  "checked": "2026-12-15"
+                }
+              ]
+            },
+            {
+              "id": "readout-study-defend-the-conclusion",
+              "title": "Defend the conclusion",
+              "body": "At p = .5, a symmetric detector reports a fair bit for every input. The inversion denominator vanishes. Close to this point tiny frequency errors get magnified. Your report needs to identify when the data fail to support a probability estimate.\n\nAt p = 0.49 the contrast is just 0.02. A change of 0.01 in the observed fraction then shifts the raw estimate by 0.5. Even a working inversion needs a report of sample size and calibration conditions.",
+              "example": "Detector A → p = .10, observed .58\nDetector B → p = .50, observed .50",
+              "exercise": {
+                "id": "readout-study-defend-the-conclusion",
+                "kind": "pick",
+                "task": "Choose the strongest defensible summary of the experiment.",
+                "solution": "A suggests .60 under the model. B carries no signal.",
+                "hint": "Substitute two different true probabilities into B's measurement model.",
+                "feedback": "Detector B erases the signal. Even ideal standard-basis probabilities alone would not identify the relative phase. A complete study would also test a second basis and repeat the calibration.",
+                "xp": 10,
+                "options": [
+                  "A suggests .60 under the model. B carries no signal.",
+                  "B proves the true probability was .50.",
+                  "Both detectors prove the state is plus."
+                ]
+              },
+              "sources": [
+                {
+                  "url": "https://quantum.cloud.ibm.com/learning/en/courses/foundations-of-quantum-error-correction/correcting-quantum-errors/repetition-codes",
+                  "checked": "2026-12-15"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

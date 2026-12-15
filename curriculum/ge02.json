@@ -1,0 +1,671 @@
+{
+  "courses": [
+    {
+      "id": "ge02-physical-living-world",
+      "title": "The Physical and Living World",
+      "section": "Integrated Earth and Life Science",
+      "description": "A coherent offline path through measurement, matter, life, ecosystems, Earth processes, water, climate, astronomy and environmental reasoning.",
+      "project": false,
+      "chapters": [
+        {
+          "id": "ge02-measurement-and-matter",
+          "title": "Measurement and Matter",
+          "lessons": [
+            {
+              "id": "ge02-measuring-with-uncertainty",
+              "title": "Measuring Distance with Uncertainty",
+              "body": "Science begins by comparing an object or event with a unit. A length in kilometers means a count of kilometer units, not a vague impression of size. Good measurement also states uncertainty, because no instrument resolves nature exactly. A marker read as 4.65 km might really lie within ±0.03 km of that position. Accuracy describes closeness to the true value, while precision describes how finely repeated readings agree. They are not the same idea.\n\nWhen positions share a unit, subtract them to find separation. Convert before subtracting if the units differ. A common error is to subtract the uncertainties as well. Uncertainty instead sets a plausible range around the result. Another error is treating extra decimal places as extra knowledge. If an instrument reads only to hundredths of a kilometer, a result reported to millionths is false confidence. Careful measurement lets later physical and environmental claims rest on numbers rather than guesses.\n\nIn this example, ± means a bound on each possible position error. To find the largest separation, move the first marker to its smallest possible position and the second to its largest. That bound assumes the errors can point in opposite directions.",
+              "example": "Worked example\nA surveyor reads two trail markers at 2.34 km and 5.02\nkm. Separation = 5.02 - 2.34 = 2.68 km. If each reading\nhas uncertainty ±0.02 km, the separation is about 2.68\nkm, with a plausible span from 2.64 to 2.72 km. The\nendpoint readings were not added because distance\nbetween positions is a difference.",
+              "assets": [],
+              "sources": [
+                {
+                  "url": "https://openstax.org/details/books/college-physics-2e",
+                  "revision": "OpenStax College Physics 2e",
+                  "checked": "2026-12-15"
+                }
+              ],
+              "exercise": {
+                "id": "ge02-check-trail-separation",
+                "kind": "pick",
+                "task": "Two gauges read 1.20 km and 4.65 km. Each position could be off by up to 0.03 km in either direction. Which range contains every possible separation and is as narrow as possible?",
+                "solution": "3.39 to 3.51 km",
+                "hint": "Compute the closest pair of positions, then the farthest pair.",
+                "feedback": "The closest pair is 1.23 and 4.62. The farthest is 1.17 and 4.68. Each bound can move the separation by 0.06 km because both readings can shift.",
+                "xp": 10,
+                "options": [
+                  "3.42 to 3.48 km",
+                  "3.39 to 3.51 km",
+                  "Exactly 3.45 km",
+                  "3.33 to 3.57 km"
+                ]
+              },
+              "primer": "For readings 10.0 ± 0.1 and 13.0 ± 0.2, the central values differ by 3.0. The nearest endpoints give 12.8 − 10.1 = 2.7. The farthest give 13.2 − 9.9 = 3.3. These extremes allow the two errors to point in opposite directions. They tell us what is possible without saying how often it happens."
+            },
+            {
+              "id": "ge02-motion-and-energy",
+              "title": "Motion, Forces and Energy",
+              "body": "Motion is a change in position over time. A force is a push or pull that can change speed or direction, but motion does not require a continuing force once it has started. That distinction explains why a sliding cart keeps moving until friction and air resistance transfer kinetic energy to the surroundings. Newtonian inertia is therefore different from the everyday idea that moving things naturally stop. They stop because outside forces act.\n\nKinetic energy depends on mass and the square of speed, written as **K = ½mv²**. Doubling speed quadruples kinetic energy when mass stays fixed. A common error is to square the change in speed rather than subtract the squared speeds. Work and energy also need consistent units. Mass in kilograms and speed in meters per second give energy in joules. These relationships let simple calculations connect moving water, wind, falling sediment and vehicles through a shared account of where the energy goes.",
+              "example": "Worked example\nA 0.8 kg cart accelerates from 2 m/s to 4 m/s. Initial\nenergy = 0.5 × 0.8 × 2² = 1.6 J. Final energy = 0.5 ×\n0.8 × 4² = 6.4 J. Increase = 6.4 - 1.6 = 4.8 J. The\ncalculation subtracts initial energy from final energy.\nIt does not use (4 - 2)² as the final speed squared.",
+              "assets": [],
+              "sources": [
+                {
+                  "url": "https://openstax.org/details/books/college-physics-2e",
+                  "revision": "OpenStax College Physics 2e",
+                  "checked": "2026-12-15"
+                }
+              ],
+              "exercise": {
+                "id": "ge02-check-cart-energy",
+                "kind": "answer",
+                "task": "A 0.5 kg laboratory cart speeds up from 1 m/s to 3 m/s. Calculate the increase in kinetic energy in joules. Round to two decimal places and enter only the number.",
+                "solution": "2.00",
+                "hint": "Calculate ½mv² at each speed, then subtract the initial value from the final value.",
+                "feedback": "The energies are 0.25 J and 2.25 J. Their difference is 2.00 J. Squaring only the change in speed would give 1 J and miss the effect of the starting speed.",
+                "xp": 15
+              },
+              "primer": "The superscript in `v²` means multiply the speed by itself, so a speed of 5 gives 5² = 25. In `½mv²`, square the speed first, then multiply by the mass and by one half. For mass 2 kg and speed 5 m/s, the energy is ½ × 2 × 25 = 25 J."
+            },
+            {
+              "id": "ge02-particles-density-states",
+              "title": "Particles, Density and States of Matter",
+              "body": "Matter consists of atoms and molecules whose arrangement and motion produce observable properties. In a solid, particles are closely packed and vibrate around nearly fixed positions. In a liquid, they remain close but can slide past one another. In a gas, they are widely separated and move rapidly through empty space. A change of state changes particle arrangement or motion while preserving chemical identity. A chemical reaction rearranges atoms into different substances.\n\nDensity connects mass and volume through **density = mass ÷ volume**. It helps identify materials and predicts whether an object floats in a liquid. A common error is reversing the division. Another is assuming a larger object must be denser, although size alone says nothing about how tightly mass is packed. Chemical identity concerns the kinds and arrangements of atoms, while state concerns energy and particle organization. Water vapor, liquid water and ice are the same substance in different states.",
+              "example": "Worked example\nA mineral fragment has mass 57.6 g and volume 24 cm³.\nDensity = 57.6 ÷ 24 = 2.4 g/cm³. Reasoning check: each\ncubic centimeter carries more than 2 g, so the fragment\nwould sink in liquid water near 1.0 g/cm³. Dividing 24\nby 57.6 would invert the relationship and hide that\nphysical meaning.",
+              "assets": [
+                "ge02-particle-states-diagram"
+              ],
+              "sources": [
+                {
+                  "url": "https://openstax.org/details/books/chemistry-2e",
+                  "revision": "OpenStax Chemistry 2e",
+                  "checked": "2026-12-15"
+                }
+              ],
+              "exercise": {
+                "id": "ge02-check-density",
+                "kind": "pick",
+                "task": "A sealed flexible pouch holds only a liquid. It freezes and its volume increases by 10%. No material enters or leaves. Which claim follows about the contents?",
+                "solution": "The same substance now has a lower density.",
+                "hint": "Which quantity stays fixed in mass divided by volume?",
+                "feedback": "A fixed mass divided by a larger volume gives a smaller density. Freezing can change particle arrangement without changing which molecules are present.",
+                "xp": 10,
+                "options": [
+                  "The material gained mass in proportion to the larger volume.",
+                  "The density rises because the particles have solidified.",
+                  "The same substance now has a lower density.",
+                  "The larger volume demonstrates a new chemical substance."
+                ]
+              },
+              "primer": "Density tells you how much mass fits in one unit of space. A block of mass 90 grams and volume 30 cubic centimetres has density 90 ÷ 30 = 3 grams per cubic centimetre. Another block of the same size weighs 120 grams. Its density is 120 ÷ 30 = 4."
+            }
+          ]
+        },
+        {
+          "id": "ge02-natural-history-and-inheritance",
+          "title": "Natural History, Cells and Inheritance",
+          "lessons": [
+            {
+              "id": "ge02-natural-history-records",
+              "title": "Natural History from Careful Records",
+              "body": "Natural history is the disciplined description of organisms, places and change over time. Its strength comes from context. A leaf count means little until the observer records date, location, weather, habitat and the rule used to select individuals. Classification then groups organisms by observable or inherited traits, but a label should not replace the evidence behind it.\n\nGood field notes separate observation from interpretation. Writing that a tree has opposite branching is an observation. Writing that it belongs to a particular maple group is an inference requiring comparison. Percentages can summarize counts, yet they can also hide small samples. Twelve of twenty is clearer than just sixty percent. A common error is recording only unusual organisms and then treating the notes as representative. A predefined transect or sampling rule reduces that bias. Natural history supplies the raw patterns that ecology, evolution and environmental science later explain.\n\nA transect is a line through the area under study. A rule might include every tree whose trunk lies within one meter of the line. Even a consistent rule leaves a question about which habitats the line crosses.",
+              "example": "Worked example\nIn a fictional park census, 30 of 75 surveyed trees\nhave opposite branching. Percentage = 30 ÷ 75 × 100 =\n40 percent. The count and total are still reported\nbecause 40 percent of 75 carries different weight than\n40 percent of 5. The observer also records habitat and\ndate before inferring any pattern.",
+              "assets": [],
+              "sources": [],
+              "exercise": {
+                "id": "ge02-check-branching-percent",
+                "kind": "pick",
+                "task": "Along one shaded path, 42 of 120 recorded trees have opposite branching. The path misses every open meadow. What belongs in the park report?",
+                "solution": "35% of the recorded path trees showed the trait. Meadow coverage is missing.",
+                "hint": "Keep the sampling rule separate from species identification and causes.",
+                "feedback": "42 divided by 120 is 35%. The count describes the path. There is no meadow comparison to establish park-wide frequency or a shade effect.",
+                "xp": 10,
+                "options": [
+                  "35% of the recorded path trees showed the trait. Meadow coverage is missing.",
+                  "Roughly 35% of all trees in the park show it because 120 is a large sample.",
+                  "The trait identifies 42 maples, so the path contains 42 maples.",
+                  "Shade favors the trait because every observation came from the shaded path."
+                ]
+              }
+            },
+            {
+              "id": "ge02-cells-and-scale",
+              "title": "Cells as Bounded Systems",
+              "body": "Cells are the basic structural units of organisms. A membrane separates the cell interior from its surroundings while allowing selected materials to cross. Inside, chemical reactions harvest energy, build molecules and copy or repair structures. Multicellular organisms specialize cells into tissues, but specialization does not erase the shared cellular need for matter and energy exchange.\n\nSize matters because volume grows faster than surface area. A cube-shaped model cell with side length s has surface area 6s² and volume s³, so its surface-to-volume ratio is 6 ÷ s. As the side length rises, the ratio falls. Materials then have relatively less membrane across which to enter or leave for each unit of interior volume. A common error is assuming shape stays equally efficient at every size. This geometric constraint helps explain why large organisms use many small cells rather than one enormous cell. It is a paper model, not a biological procedure, and it shows how simple mathematics constrains living form.",
+              "example": "Worked example\nModel a cube-shaped cell with side length 2 mm. Surface\narea = 6 × 2² = 24 mm². Volume = 2³ = 8 mm³.\nSurface-to-volume ratio = 24 ÷ 8 = 3 mm⁻¹. The same\nresult comes from 6 ÷ 2. A larger cube would have a\nsmaller ratio, not the same one.",
+              "assets": [],
+              "sources": [
+                {
+                  "url": "https://openstax.org/details/books/biology-2e",
+                  "revision": "OpenStax Biology 2e",
+                  "checked": "2026-12-15"
+                }
+              ],
+              "exercise": {
+                "id": "ge02-check-cell-ratio",
+                "kind": "pick",
+                "task": "Two cube models have sides of 2 and 4 units. The larger cube has four times the outer area. Does it also have more outside area per unit of interior volume?",
+                "solution": "No. Its volume rose eightfold, so area per unit volume halved.",
+                "hint": "Compare the change in area with the change in volume.",
+                "feedback": "The ratios are 6/2 = 3 and 6/4 = 1.5. This is a geometric observation about the model. Actual exchange also depends on the membrane and surroundings.",
+                "xp": 15,
+                "options": [
+                  "Yes. Its larger area makes the ratio four times as high.",
+                  "Yes. Doubling a side doubles the ratio.",
+                  "No. Both models have six faces, so the ratio stays fixed.",
+                  "No. Its volume rose eightfold, so area per unit volume halved."
+                ]
+              },
+              "primer": "Imagine a cube built from little blocks, three blocks along each edge. Each of six faces has 3 × 3 = 9 exposed squares. Count 54 squares outside and 3 × 3 × 3 = 27 blocks inside. So 54 ÷ 27 gives two exposed squares per block on average. With millimetre edges, the unit mm⁻¹ means per millimetre."
+            },
+            {
+              "id": "ge02-inheritance-and-variation",
+              "title": "Inheritance and Variation",
+              "body": "Inherited information is carried in DNA, and a gene is a DNA region that influences a trait. Organisms often carry two copies of a gene, but the copies can be different alleles. A heterozygote has two different alleles. A homozygote has two alike. In a simple dominant and recessive model, one allele can mask the effect of the other. The masked allele still exists and can reappear in offspring. Dominant does not mean common, beneficial or guaranteed.\n\nA Punnett square is a bookkeeping device for possible allele combinations, not a promise about any one offspring. For two heterozygous parents, **Aa × Aa**, the expected proportions are one AA, two Aa and one aa among four equally likely combinations. A common error is turning these expectations into exact counts for a small family. Another is ignoring environmental influence on traits. Inheritance supplies variation, while development and surroundings shape how much of that variation is expressed. These distinctions prevent genetics from being treated as destiny.",
+              "example": "Worked example\nFor a fictional plant cross Rr × rr, list the gametes.\nOne parent gives R or r. The other gives r or r.\nExpected combinations are Rr, Rr, rr and rr. Thus half\nare expected to be heterozygous and half recessive\nhomozygous. This is an expectation across many\noffspring, not a guarantee for exactly four seeds.",
+              "assets": [],
+              "sources": [
+                {
+                  "url": "https://openstax.org/details/books/biology-2e",
+                  "revision": "OpenStax Biology 2e",
+                  "checked": "2026-12-15"
+                }
+              ],
+              "exercise": {
+                "id": "ge02-check-recessive-probability",
+                "kind": "pick",
+                "task": "In a fictional family tree, each child independently has probability 1/4 of genotype aa. The first three children do not have aa. What can the model tell us about the fourth?",
+                "solution": "The probability remains 1/4 because each draw is independent.",
+                "hint": "Does a previous outcome remove a possible combination from the next draw?",
+                "feedback": "Every draw starts with the same possibilities. One quarter is a predicted frequency over many independent draws. A family of four need not contain one of each combination.",
+                "xp": 15,
+                "options": [
+                  "The fourth must have aa to complete the four combinations.",
+                  "The probability remains 1/4 because each draw is independent.",
+                  "The probability falls below 1/4 because none of the first three had aa.",
+                  "The probability rises above 1/4 because the family is due for aa."
+                ]
+              },
+              "primer": "A genotype label records which versions of a gene appear in a simple model. For instance, if each parent contributes a letter R or r, a pair might be RR, Rr or rr. A lowercase letter marks one version. It doesn’t by itself tell you how common that version is."
+            },
+            {
+              "id": "ge02-evolution-in-populations",
+              "title": "Evolution as Population Change",
+              "body": "Evolution is inherited change in a population across generations. Individuals do not evolve during their lifetimes. Instead, populations already contain variation, and some heritable variants affect survival or reproduction in a particular environment. When organisms with those variants leave more offspring, the variants become more common. This is natural selection. Mutation creates new variation, while selection sorts variation that exists or arises.\n\nEvolution is not a march toward perfection. A trait helpful in one setting may be costly in another, and chance events can also change populations. A common error is saying that an organism evolves because it needs a trait. Need does not direct mutation. Another error is treating the fittest as simply the strongest. Fitness means reproductive success in context. Shell thickness, beak shape, camouflage or flowering time can matter more than strength. Evolution links inheritance with deep time and explains both shared ancestry and local adaptation.",
+              "example": "Worked example\nIn a fictional drought year, 18 percent of a\nseed-eating bird population has deep bills. Deep bill\ndepth is heritable, and the fictional records show that\ndeep-billed birds crack the remaining hard seeds more\noften and leave more surviving offspring on average.\nAfter several generations, 41 percent have deep bills.\nThe birds did not individually transform. Deep-billed\nbirds survived and reproduced more, changing the\npopulation's variant frequencies.",
+              "assets": [],
+              "sources": [
+                {
+                  "url": "https://openstax.org/details/books/biology-2e",
+                  "revision": "OpenStax Biology 2e",
+                  "checked": "2026-12-15"
+                }
+              ],
+              "exercise": {
+                "id": "ge02-check-selection-interpretation",
+                "kind": "pick",
+                "task": "After crabs arrive, thick shells rise from 30% to 62% over generations. Shell thickness is heritable. Which additional record would most directly support natural selection as an explanation?",
+                "options": [
+                  "Thick-shelled snails left more surviving offspring per parent than thin-shelled snails.",
+                  "Many thick-shelled adults arrived from a neighboring bay after a storm.",
+                  "Older snails of both types grew thicker shells as they aged.",
+                  "The smallest surviving population followed a flood that affected both types equally."
+                ],
+                "solution": "Thick-shelled snails left more surviving offspring per parent than thin-shelled snails.",
+                "hint": "Distinguish an inherited reproductive advantage from migration or chance.",
+                "feedback": "A difference in surviving offspring links the inherited trait to reproductive success. Migration and chance can also shift frequencies. The original percentages alone cannot identify the mechanism.",
+                "xp": 20
+              }
+            },
+            {
+              "id": "ge02-fossils-and-deep-time",
+              "title": "Fossils, Strata and Deep Time",
+              "body": "Natural history extends beyond living organisms through fossils and rock layers. In an undisturbed sequence, lower sedimentary layers are older than higher layers. This is superposition. Fossils within layers record organisms that lived when sediment accumulated, and widespread fossils can help correlate layers between distant locations. Radiometric dating uses measured proportions of unstable isotopes and their products to estimate numerical ages for suitable materials.\n\nRelative order is not the same as a numerical age. Saying layer B is older than layer A does not reveal whether the gap is a century or ten million years. A common error is assuming deeper always means older even after folding, faulting or intrusion. Geologists therefore inspect whether layers are continuous, disturbed or missing at an unconformity. Another error is treating a fossil as the exact first or last appearance of a species. Preservation and discovery are incomplete. Deep-time reasoning depends on multiple independent lines of evidence.\n\nA channel that cuts through a bed formed after that bed. Sediment filling the channel arrived later still. A gap caused by erosion or a pause in deposition is called an unconformity.",
+              "example": "Worked example\nA fictional cliff has undisturbed sedimentary layers.\nFrom bottom to top they are shale, sandstone and\nlimestone. Superposition gives shale, then sandstone,\nthen limestone as oldest to youngest. A volcanic ash\nbed inside the sandstone supplies a numerical age for\nthat portion, but the ash does not date every layer\nexactly.",
+              "assets": [
+                "ge02-rock-cycle-diagram"
+              ],
+              "sources": [],
+              "exercise": {
+                "id": "ge02-check-strata-order",
+                "kind": "order",
+                "task": "An undisturbed cliff has lower shale, then an ash bed. A channel cuts the ash and is filled with sand. A limestone layer covers that sand. Order the four events from oldest to youngest.",
+                "options": [
+                  "Sand fills the channel",
+                  "Ash settles over shale",
+                  "Limestone covers the fill",
+                  "A channel cuts the ash"
+                ],
+                "solution": "Ash settles over shale~A channel cuts the ash~Sand fills the channel~Limestone covers the fill",
+                "hint": "A cut must be younger than the material it removes.",
+                "feedback": "The ash was present before erosion cut the channel. The channel existed before it filled, and the limestone covers that fill. The record gives order without a duration for the gap.",
+                "xp": 15
+              },
+              "primer": "A cut can act like a timestamp. Imagine someone scratches a line through dry blue paint. The scratch is younger than the blue paint. If an unbroken coat of yellow paint covers the groove, the scratch is older than that coat. The groove places an event between the two paintings."
+            }
+          ]
+        },
+        {
+          "id": "ge02-ecology-and-ecosystems",
+          "title": "Ecology and Ecosystems",
+          "lessons": [
+            {
+              "id": "ge02-food-webs-and-energy",
+              "title": "Food Webs and Energy Flow",
+              "body": "An ecosystem connects organisms with the physical environment. Producers capture energy in chemical compounds, consumers obtain energy by eating other organisms and decomposers break down dead material while returning nutrients to the environment. A food web is more realistic than a single chain because most organisms consume and are consumed by more than one kind of organism.\n\nArrows in food webs show the direction of energy transfer. An arrow from grass to grasshopper means energy stored in grass becomes available to the grasshopper. Energy transfer is inefficient because organisms use much of it in respiration, movement and heat loss. Pyramids of energy therefore narrow upward, though exact percentages vary. A common error is reversing arrows as if they mean eats. Another is assuming every step transfers exactly ten percent. That number is only a rough benchmark. Food-web reasoning reveals why removing one species can ripple through several feeding relationships.",
+              "example": "Worked example\nA fictional marsh captures 20,000 kJ of producer energy\nin one season. Primary consumers store 2,200 kJ.\nTransfer percentage = 2,200 ÷ 20,000 × 100 = 11\npercent. Secondary consumers store 180 kJ. Compared\nwith primary consumers, that is 180 ÷ 2,200 × 100 ≈ 8.2\npercent. The percentages describe measured transfers in\nthis web, not a universal fixed rule.",
+              "assets": [
+                "ge02-food-web-diagram"
+              ],
+              "sources": [
+                {
+                  "url": "https://openstax.org/details/books/biology-2e",
+                  "revision": "OpenStax Biology 2e",
+                  "checked": "2026-12-15"
+                }
+              ],
+              "exercise": {
+                "id": "ge02-check-energy-transfer",
+                "kind": "pick",
+                "task": "A grassland stores 50,000 kJ in new plant matter and 4,000 kJ in new primary-consumer matter this season. Which statement fits the energy budget?",
+                "solution": "The measured transfer is 8%. Some other energy remains in plant material or passes to decomposers.",
+                "hint": "The records describe two stores. Which other stores or transfers were measured?",
+                "feedback": "4,000 divided by 50,000 gives 8%. The remaining energy could follow several paths. Nutrients cycle through ecosystems while energy is progressively dispersed as heat.",
+                "xp": 15,
+                "options": [
+                  "The transfer is 8%, so the other 92% must all have left as heat this season.",
+                  "The transfer should be 10%, so 1,000 kJ of consumer energy is missing.",
+                  "The measured transfer is 8%. Some other energy remains in plant material or passes to decomposers.",
+                  "The remaining plant energy will cycle back to plants as decomposers return nutrients."
+                ]
+              },
+              "primer": "A kilojoule, abbreviated kJ, measures energy. A primary consumer eats producers such as plants. To measure a transfer, follow one arrow from food to eater. If new leaves store 600 kJ and new caterpillar growth stores 30 kJ from those leaves, the fraction transferred into growth is 30 ÷ 600 = 0.05, or 5%."
+            },
+            {
+              "id": "ge02-nutrient-cycles-and-budgets",
+              "title": "Nutrient Cycles and Mass Budgets",
+              "body": "Ecosystems cycle matter even as energy flows through and leaves as heat. Carbon moves among air, organisms, soil, water and sediments. Nitrogen moves through atmospheric, soil and biological reservoirs in several chemical forms. Phosphorus mainly cycles through rock, soil, water and organisms without a large gaseous reservoir. These cycles are linked but not interchangeable.\n\nA mass budget tracks inputs, outputs and storage. If inputs exceed outputs, storage rises. If outputs exceed inputs, storage falls. The conservation of matter makes this accounting possible, although measurement uncertainty means real budgets rarely close perfectly. A common error is treating uptake by plants as destruction. Uptake moves matter into biomass rather than eliminating it. Another is assuming recycling is instantaneous. Some reservoirs exchange in hours, while deep sediments or rocks can hold matter for very long periods. Budget thinking connects chemistry to ecology and prepares the same accounting style for water and climate systems.",
+              "example": "Worked example\nA fictional pond receives 15 kg of dissolved nitrogen\nduring a season. Plants and algae incorporate 6 kg and\nsediment stores 4 kg. Assuming no other transfers,\noutflow is 15 - 6 - 4 = 5 kg. The incorporated nitrogen\nstill exists. It has moved into biomass, so it is not\ncounted as leaving the pond system.",
+              "assets": [],
+              "sources": [],
+              "exercise": {
+                "id": "ge02-check-nitrogen-budget",
+                "kind": "answer",
+                "task": "A wetland receives 12 kg of nitrogen. Biomass gains 7 kg and sediment gains 3 kg. All other stores are unchanged. If water leaving the wetland is the only output, how many kilograms leave in the water? Enter only the number.",
+                "solution": "2",
+                "hint": "Subtract both internal storage terms from the input, while remembering that storage is not destruction.",
+                "feedback": "The outflow is 12 - 7 - 3 = 2 kg. Matter is conserved, but it can move into biomass or sediment rather than leave with water.",
+                "xp": 15
+              }
+            },
+            {
+              "id": "ge02-population-change",
+              "title": "Population Change and Limits",
+              "body": "A population is a group of individuals of one species in a defined place and time. Its size changes through births, deaths, immigration and emigration. The accounting form is simple. Later population equals initial population plus births and immigrants, minus deaths and emigrants. Rates become more informative when population size and time interval are also reported.\n\nPopulations can grow rapidly when resources are abundant, but finite food, space, disease, predation and waste eventually limit growth. Carrying capacity is the population an environment can sustain under specified conditions, not a universal fixed number for a species. A drought can lower it and restored habitat can raise it. A common error is assuming exponential growth continues forever. Another is mixing up migration with mortality. Both remove individuals from a local population, but only death removes them from the wider species population. Population accounting supports interpretation of field counts without requiring biological manipulation.",
+              "example": "Worked example\nA fictional meadow vole population starts at 180.\nDuring one season there are 31 births, 20 deaths, 6\nimmigrants and 15 emigrants. Net change = 31 - 20 + 6 -\n15 = 2. Final population = 180 + 2 = 182. Death and\nemigration both reduce the local count, but they have\ndifferent ecological meanings.",
+              "assets": [],
+              "sources": [
+                {
+                  "url": "https://openstax.org/details/books/biology-2e",
+                  "revision": "OpenStax Biology 2e",
+                  "checked": "2026-12-15"
+                }
+              ],
+              "exercise": {
+                "id": "ge02-check-population-count",
+                "kind": "pick",
+                "task": "A meadow count grows from 240 to 258. Records show 38 births and 25 deaths. Assuming complete counts, what must be true about movement across the boundary?",
+                "solution": "Five more animals entered than left.",
+                "hint": "Compare the total change with births minus deaths.",
+                "feedback": "Growth of 18 includes a natural increase of 13. Net immigration was 5. Twelve arriving and seven departing is one possible explanation, but the totals do not uniquely identify either flow.",
+                "xp": 10,
+                "options": [
+                  "Exactly five animals entered and none left.",
+                  "Eighteen more animals entered than left.",
+                  "Thirteen more animals left than entered.",
+                  "Five more animals entered than left."
+                ]
+              },
+              "primer": "Use the population balance in reverse. Suppose a count starts at 100 and ends at 105, with 20 births and 12 deaths. Births minus deaths give an increase of 8. The actual increase is only 5, so movement must contribute 5 - 8 = -3. A negative net movement means three more individuals left the counted area than entered it."
+            }
+          ]
+        },
+        {
+          "id": "ge02-earth-water-climate-space",
+          "title": "Earth, Water, Climate and Space",
+          "lessons": [
+            {
+              "id": "ge02-plates-rocks-erosion",
+              "title": "Plates, Rocks and Erosion",
+              "body": "Earth's outer shell is broken into plates that move slowly over hotter, deformable rock below. Plate boundaries concentrate earthquakes, volcanism and mountain building, but plates are not continents drifting through a motionless ocean floor. Continents and oceanic crust move together as parts of plates. Meanwhile, weathering breaks rock down, erosion transports material and deposition leaves that material in a new location that may later become sedimentary rock.\n\nThe rock cycle links these processes. Igneous rock forms when magma or lava cools. Sedimentary rock forms when sediment is compacted and cemented. Metamorphic rock forms when existing rock is changed by heat and pressure without complete melting. The cycle has no required direction or finishing point. A common error is treating it as a one-way sequence. Another is confusing erosion with weathering. Weathering breaks material down, while erosion moves it. Slow rates still produce large change across geologic time.",
+              "example": "Worked example\nA fictional plate boundary moves at 3.5 cm per year.\nOver 18 years, displacement = 3.5 × 18 = 63 cm. This is\n0.63 m. The yearly rate looks small, yet steady motion\naccumulates. The multiplication describes average\nmotion and does not mean movement happens smoothly\nevery single year.",
+              "assets": [
+                "ge02-rock-cycle-diagram"
+              ],
+              "sources": [],
+              "exercise": {
+                "id": "ge02-check-plate-motion",
+                "kind": "order",
+                "task": "A loose fragment breaks from a cliff. A stream carries it to a lake, where it settles. Later, minerals bind it to other grains. Order the processes for this fragment.",
+                "solution": "Weathering~Erosion and transport~Deposition~Cementation",
+                "hint": "Separate breaking away, being carried and coming to rest.",
+                "feedback": "The fragment formed by weathering, traveled by erosion, settled by deposition and later became cemented. This is one possible route through the rock cycle.",
+                "xp": 10,
+                "options": [
+                  "Deposition",
+                  "Weathering",
+                  "Cementation",
+                  "Erosion and transport"
+                ]
+              },
+              "primer": "Sediment means loose grains or fragments. Imagine loose sand in a jar. Pressing the grains closer together reduces the space between them. That is compaction. If minerals grow in those spaces and bind neighboring grains, that is cementation. Grains can be tightly packed while still loose enough to separate."
+            },
+            {
+              "id": "ge02-water-cycles-and-watersheds",
+              "title": "Water Cycles and Watersheds",
+              "body": "The water cycle moves water among ocean, atmosphere, land surface, ice, organisms, soil and groundwater. Evaporation turns liquid water into vapor, condensation forms droplets and precipitation returns water to the surface. Water then runs off, infiltrates, evaporates again or is stored. A watershed is the land area draining toward a common outlet. Its boundary follows high ground, not political borders.\n\nA water budget compares inputs and outputs over a defined area and period. Change in storage equals inputs minus outputs. Groundwater is important because infiltration can move slowly and sustain streams long after rain. A common error is picturing groundwater as a large underground river everywhere. In many settings it occupies pores and fractures in rock or sediment. Another error is assuming all rainfall becomes streamflow. Evapotranspiration and soil storage often take major shares. Water accounting links Earth materials, ecosystems and climate because each controls how water is partitioned.\n\nEvapotranspiration combines evaporation with water vapor released by plants. Count only transfers crossing the boundary of the budget. Water moving from soil into groundwater can stay within the same basin.",
+              "example": "Worked example\nA fictional lake basin receives 10 million m³ as rain\nand 25 million m³ from streams. Evaporation removes 12\nmillion m³ and stream outflow removes 20 million m³.\nStorage change = 10 + 25 - 12 - 20 = 3 million m³.\nPositive storage means the lake and connected stores\ngained water during the accounting period.",
+              "assets": [
+                "ge02-water-cycle-diagram"
+              ],
+              "sources": [
+                {
+                  "url": "https://www.usgs.gov/special-topics/water-science-school/science/watersheds-and-drainage-basins",
+                  "revision": "USGS Water Science School · watersheds",
+                  "checked": "2026-12-15"
+                }
+              ],
+              "exercise": {
+                "id": "ge02-check-water-storage",
+                "kind": "answer",
+                "task": "In one month a reservoir receives 18 million m³ of rain and 32 million m³ of stream inflow. Evaporation removes 21 million m³ and outflow removes 24 million m³. All other flows are zero. Enter the storage change in millions of cubic meters, using a minus sign for a loss.",
+                "solution": "5",
+                "hint": "Add the two inputs, then subtract evaporation and outflow.",
+                "feedback": "Storage change is 18 + 32 - 21 - 24 = 5 million m³. The positive sign means storage increased during the period.",
+                "xp": 15
+              }
+            },
+            {
+              "id": "ge02-weather-and-climate",
+              "title": "Weather Events and Climate Statistics",
+              "body": "Weather is the state of the atmosphere at a place over hours or days. It includes temperature, humidity, wind, pressure, clouds and precipitation. Climate is the statistical pattern of weather over a longer reference period, including averages, variability and extremes. One cold week does not contradict a long warming trend, just as one warm afternoon does not establish one.\n\nClimate descriptions depend on the chosen period and place. A mean can hide variation, so range and frequency matter too. Comparing annual anomalies, which are departures from a reference average, helps reveal consistent directional change. A common error is averaging only unusual years while claiming to represent climate. Another is confusing precision with representativeness. A thermometer may read tenths of a degree yet poorly represent a region if it sits beside sunlit pavement. Weather is what a day delivers. Climate describes the distribution from which many such days are drawn.",
+              "example": "Worked example\nFive fictional annual temperature anomalies in °C are\n-0.6, 0.2, 0.5, -0.1 and 1.0. Their sum is 1.0. Mean\nanomaly = 1.0 ÷ 5 = 0.2 °C. The mean does not erase\nvariability. Two years were cooler than the reference\nand three were warmer. The same mean could come from\nfive identical years.",
+              "assets": [],
+              "sources": [],
+              "exercise": {
+                "id": "ge02-check-climate-mean",
+                "kind": "pick",
+                "task": "Station A reports anomalies of −1.2, 0.4, 0.8, −0.2 and 1.2 °C. Station B reports 0.2 °C every year. Both use the same reference. Which comparison is justified?",
+                "solution": "The five-year means match, but A has a wider range.",
+                "hint": "Add the five values at each station and compare their highest and lowest readings.",
+                "feedback": "The total is 1 °C at each station. A spans 2.4 °C and B spans zero. Neither short summary establishes a long-term trend.",
+                "xp": 15,
+                "options": [
+                  "A has a warmer mean because its last reading is higher.",
+                  "The five-year means match, but A has a wider range.",
+                  "B has a warmer mean because it never dips below the reference.",
+                  "The equal means establish identical long-term climates."
+                ]
+              },
+              "primer": "An anomaly measures how far a reading lies above or below a reference. For −0.4, 0.6 and −0.8 °C, group the negatives first. They total −1.2. Adding 0.6 gives −0.6. Divide by three for a mean of −0.2 °C. The range spans 0.6 − (−0.8) = 1.4 °C."
+            },
+            {
+              "id": "ge02-climate-drivers-and-feedbacks",
+              "title": "Climate Drivers, Albedo and Feedbacks",
+              "body": "Earth's climate depends on energy entering and leaving the planet. Sunlight that is reflected back to space does not heat the surface. Albedo is the reflected fraction, so absorbed solar power per unit area can be estimated as incoming power multiplied by **1 - albedo**. Greenhouse gases absorb and reradiate infrared energy, warming the lower atmosphere and surface. The natural greenhouse effect makes Earth warmer than it would otherwise be. Adding greenhouse gases strengthens that effect.\n\nFeedbacks can amplify or damp an initial change. Melting bright ice lowers albedo and increases absorption, an amplifying feedback. Other responses can be more complicated and regionally uneven. A common error is confusing the greenhouse effect with the ozone hole. They involve different gases and processes. Another is treating a feedback as a separate original cause. A feedback modifies a response after a driver starts it. Energy-budget reasoning does not capture every detail, but it gives a disciplined first estimate.",
+              "example": "Worked example\nSuppose incoming solar power averaged over a surface is\n340 W/m² and albedo is 0.25. Absorbed fraction = 1 -\n0.25 = 0.75. Absorbed power = 340 × 0.75 = 255 W/m².\nThe reflected share is not absorbed. Multiplying by\nalbedo alone would calculate reflection rather than\nabsorption.",
+              "assets": [],
+              "sources": [],
+              "exercise": {
+                "id": "ge02-check-absorbed-solar",
+                "kind": "pick",
+                "task": "A warm spell exposes dark rock under bright snow. Incoming sunlight stays fixed and the surface is opaque. Which sequence could amplify the initial warming?",
+                "solution": "Less reflection increases absorption, which can melt more snow.",
+                "hint": "Which fraction of the incoming energy remains after reflection?",
+                "feedback": "Albedo falls. More sunlight is absorbed at the same incoming power. If this melts more snow, the original warming is amplified. The feedback alone does not explain the initial warm spell.",
+                "xp": 15,
+                "options": [
+                  "Less reflection increases absorption, which can melt more snow.",
+                  "Lower albedo increases reflection, which can melt more snow.",
+                  "Greater absorption raises albedo, reducing the exposed area.",
+                  "Fixed incoming sunlight fixes absorption, so snow cover cannot affect heating."
+                ]
+              },
+              "primer": "Opaque means light cannot pass through. In a simple model, each unit of incoming light energy is reflected or absorbed. If a tile absorbs 65 of every 100 units, 35 are reflected. Shine twice as much light on the same tile. With unchanged proportions, 130 units are absorbed and 70 reflected."
+            },
+            {
+              "id": "ge02-astronomy-and-seasons",
+              "title": "Earth's Motion and the Sky",
+              "body": "Astronomy places Earth in a larger physical system. Earth's rotation on its axis causes the daily cycle of daylight and darkness. Its revolution around the Sun takes one year. The Moon's phases arise from changing geometry among the Sun, Earth and Moon, not from Earth's shadow during the ordinary monthly cycle.\n\nSeasons occur mainly because Earth's axis is tilted relative to its orbit. When a hemisphere tilts toward the Sun, sunlight arrives at a higher angle and days are longer, concentrating a given beam on a smaller area and allowing more hours of heating. Six months later that hemisphere tilts away. A common error is saying summer happens because Earth is closest to the Sun. Orbital distance changes modestly and cannot explain why the hemispheres have opposite seasons. Another error is confusing rotation with revolution. Rotation makes day and night, while revolution plus axial tilt structures the yearly seasonal pattern. Correct geometry matters more than memorized names.",
+              "example": "Worked example\nIn December, the Southern Hemisphere tilts toward the\nSun while the Northern Hemisphere tilts away. Southern\nsunlight is more direct and days are longer, producing\nsouthern summer during northern winter. If distance\nalone caused seasons, both hemispheres would warm and\ncool together. They do not, so the distance explanation\nfails.",
+              "assets": [],
+              "sources": [
+                {
+                  "url": "https://openstax.org/details/books/astronomy-2e",
+                  "revision": "OpenStax Astronomy 2e",
+                  "checked": "2026-12-15"
+                }
+              ],
+              "exercise": {
+                "id": "ge02-check-season-cause",
+                "kind": "pick",
+                "task": "Two towns lie at equal mid-latitudes on opposite sides of the equator. In December, the southern town has longer days. What should happen at local noon under clear skies?",
+                "options": [
+                  "The southern Sun is higher, spreading a beam over more ground.",
+                  "Both solar angles match because both towns share the same orbital distance.",
+                  "The southern Sun is higher, concentrating a beam onto less ground.",
+                  "The southern Sun is lower, so longer days alone explain summer there."
+                ],
+                "solution": "The southern Sun is higher, concentrating a beam onto less ground.",
+                "hint": "Picture a beam arriving perpendicular to a sheet of paper, then at a shallow angle.",
+                "feedback": "The southern hemisphere tilts toward the Sun in December. A higher noon Sun concentrates a given beam on a smaller area. Orbital distance alone cannot explain the opposite seasons.",
+                "xp": 15
+              },
+              "primer": "Height in the sky means angle above the horizon. Imagine a vertical post on a level field. Its shadow stretches far across the field when the Sun is close to the horizon. A short shadow on the same field tells you the Sun is higher in the sky."
+            }
+          ]
+        },
+        {
+          "id": "ge02-environmental-reasoning",
+          "title": "Environmental Reasoning",
+          "lessons": [
+            {
+              "id": "ge02-indicators-baselines-confounders",
+              "title": "Indicators, Baselines and Confounders",
+              "body": "Environmental science evaluates how physical and living systems change. An indicator is a measurable quantity that represents a broader condition, such as turbidity for sediment in water or canopy cover for shading. Indicators are useful only when their meaning and limits are understood. A baseline gives a comparison state, but it should not automatically be treated as pristine or desirable.\n\nStrong interpretation compares like with like. Season, weather, location and measurement method can all confound comparisons. If one sample is taken after a storm and another after a calm week, the difference may reflect sampling conditions rather than a lasting trend. Percent change is calculated as the difference divided by the original value, multiplied by 100. A common error is dividing by the new value. Another is inferring cause from correlation alone. Repeated measurements, reference sites and mechanism-based reasoning make environmental claims stronger without pretending certainty is absolute.\n\nTurbidity describes the cloudiness of water. NTU is a unit used to report how strongly particles scatter light. The reading cannot identify a particular sediment source by itself.",
+              "example": "Worked example\nA fictional turbidity indicator falls from 25 NTU to 15\nNTU. Difference = 25 - 15 = 10 NTU. Percent decrease =\n10 ÷ 25 × 100 = 40 percent. The original value is the\ndenominator. Dividing by 15 would overstate the\nproportional decrease.",
+              "assets": [],
+              "sources": [],
+              "exercise": {
+                "id": "ge02-check-percent-decrease",
+                "kind": "pick",
+                "task": "Turbidity fell from 32 to 20 NTU after planting. The first reading followed rain and the second followed a dry week. Which missing comparison would best help isolate the planting effect?",
+                "solution": "Before and after readings at planted and similar unplanted reaches under comparable rain conditions.",
+                "hint": "Look for a comparison that separates rainfall conditions from treatment status.",
+                "feedback": "The observed drop is 37.5%, but rainfall history changed too. Matched timing and a comparable reference reach help test whether the drop is specific to the planted location.",
+                "xp": 10,
+                "options": [
+                  "The same two readings rounded to more decimal places.",
+                  "Before and after readings at planted and similar unplanted reaches under comparable rain conditions.",
+                  "The percent change calculated with the second reading as denominator.",
+                  "A longer record from the planted reach taken only on dry days after planting."
+                ]
+              },
+              "primer": "Turbidity describes how cloudy water appears to an instrument that measures scattered light. NTU is a measurement unit for that cloudiness. A reading of 12 NTU tells you less light was scattered than at 24 NTU on the same scale. It does not identify what made the water cloudy."
+            },
+            {
+              "id": "ge02-catchment-synthesis-application",
+              "title": "Application in a Changing Catchment",
+              "body": "Real environmental questions rarely belong to one subject. Consider a catchment where rainfall is measured in millimeters, land area in square kilometers, infiltration in percent and ecological condition through vegetation and stream observations. Measurement converts rainfall depth into volume. Earth processes control how water enters soil and sediment. Climate affects evaporation and the seasonal timing of flow. Ecology responds when moisture, shade and disturbance change.\n\nA depth of one millimeter over one square meter corresponds to one liter of water, or 0.001 m³. Multiplying depth in meters by area in square meters gives volume in cubic meters. An infiltration percentage then partitions that volume. This is a simplified budget, not a complete hydrologic model. A common error is leaving area in square kilometers while depth is in meters. The same fraction may be applied to rainfall depth before conversion or to volume afterward. For uniform rain, both routes give the same result. Integrated reasoning means tracking both the numbers and the physical story they represent.",
+              "example": "Worked example\nRainfall of 80 mm falls on a fictional 1.5 km²\ncatchment. Convert depth and area: 0.080 m and\n1,500,000 m². Rain volume = 0.080 × 1,500,000 = 120,000\nm³. If 25 percent infiltrates, infiltration = 120,000 ×\n0.25 = 30,000 m³. Equivalently, 25% of 80 mm is 20 mm.\nThat depth over the same area also gives 30,000 m³.",
+              "assets": [
+                "ge02-water-cycle-diagram"
+              ],
+              "sources": [],
+              "exercise": {
+                "id": "ge02-check-catchment-infiltration",
+                "kind": "answer",
+                "task": "Rainfall of 120 mm falls uniformly over a fictional 2.5 km² catchment. If 30 percent of the rain volume infiltrates, how many cubic meters infiltrate? Enter only the whole number of cubic meters.",
+                "solution": "90000",
+                "hint": "Convert 120 mm to meters and 2.5 km² to square meters, calculate rain volume, then multiply by 0.30.",
+                "feedback": "The depth is 0.120 m and the area is 2,500,000 m², giving 300,000 m³ of rain. Thirty percent infiltrates, so the answer is 90,000 m³.",
+                "xp": 20
+              },
+              "primer": "A square kilometre is a square 1000 metres along each side. Multiply 1000 by 1000 to get 1,000,000 square metres. For 0.4 km² use 400,000 m². Rain 10 mm deep is 0.010 m deep. Multiply these measurements to get 4000 cubic metres of rain before considering where it went."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ge02-hollow-creek-project",
+      "title": "Guided Project: Interpreting Hollow Creek",
+      "section": "Environmental Observation Project",
+      "description": "Use a fictional field packet to audit evidence, calculate a water budget, connect ecological patterns and defend a bounded environmental interpretation.",
+      "project": true,
+      "chapters": [
+        {
+          "id": "ge02-project-evidence",
+          "title": "From Field Packet to Explanation",
+          "lessons": [
+            {
+              "id": "ge02-project-frame-and-audit",
+              "title": "Frame the Question and Audit the Evidence",
+              "body": "This project interprets a fictional environmental packet rather than directing outdoor work. Begin by writing one focused question in a notebook, such as why downstream water temperature and turbidity differ from upstream values. Then sort every statement into observation, estimate and inference. An observation reports a measurement or mapped condition. An estimate is calculated through a model or assumption. An inference proposes an explanation.\n\nIndependent work comes first. Draft a short explanation before looking at the checkpoint. Then self-evaluate it against three criteria. It should use at least two packet observations, name a plausible physical mechanism and acknowledge one alternative explanation. A common error is choosing the conclusion first and quoting only supportive rows. Another is treating an estimate as if it were a direct measurement. The checkpoint below tests whether you can separate those roles. Keep your written draft because later lessons will revise rather than replace it.",
+              "example": "Worked example\nA packet row says downstream turbidity is 18 NTU. That\nis an observation if it reports a measurement. A row\nsaying runoff is estimated as 20 percent of rainfall is\na model estimate. A sentence saying bare banks caused\nthe turbidity is an inference. The inference may be\nreasonable, but it needs comparison with alternative\nsediment sources and evidence about timing or location.",
+              "assets": [
+                "ge02-hollow-creek-field-packet"
+              ],
+              "sources": [],
+              "exercise": {
+                "id": "ge02-project-check-evidence-type",
+                "kind": "pick",
+                "task": "After drafting your evidence audit, which line can be filed as a directly measured change at one location?",
+                "options": [
+                  "Downstream canopy declined from 72% to 38% as June progressed.",
+                  "Runoff accounted for one fifth of measured rainfall, based on the basin model.",
+                  "Bare banks supplied the additional sediment that made the lower reach cloudy.",
+                  "At the outlet, flow declined from 0.42 to 0.31 m³/s between early and late June."
+                ],
+                "solution": "At the outlet, flow declined from 0.42 to 0.31 m³/s between early and late June.",
+                "hint": "Check whether each pair compares two dates at one site or two sites in one period.",
+                "feedback": "Only the outlet readings compare early and late June at one site. Canopy was compared across reaches. Runoff is an estimate and the proposed source of sediment is an inference.",
+                "xp": 20
+              },
+              "primer": "A measured change at one place needs two comparable readings there at different times. Water at the same bridge reads 14 °C on 1 June and 17 °C on 30 June, a rise of 3 °C. Two readings from different bridges on a single day would tell you how those locations differ."
+            },
+            {
+              "id": "ge02-project-water-quantities",
+              "title": "Calculate the Hollow Creek Water Quantities",
+              "body": "The field packet gives June rainfall as a depth and basin area separately. Before judging streamflow, convert the depth to a volume. Rain volume equals depth in meters multiplied by area in square meters. The packet also estimates runoff as a percentage of rainfall, so multiply rain volume by that percentage. Evapotranspiration can be handled as another depth over the same area.\n\nThese quantities support but do not complete the interpretation. A lower late-June baseflow could reflect less groundwater contribution, higher evapotranspiration, upstream withdrawals or measurement variation. The arithmetic tells how large each term is, which prevents tiny and dominant terms from being confused. A common error is applying percentages directly to millimeters and cubic meters as if they shared a unit. Here the runoff estimate allocates a fraction of rainfall. The outlet baseflow values are rates at two moments. Without a record across time they cannot be converted to a June total. Update your notebook with a small water budget table before answering the checkpoint. Self-check that every quantity carries a unit.",
+              "example": "Worked example\nFor a different fictional basin, rainfall is 40 mm over\n2.0 km². Convert depth to 0.040 m and area to 2,000,000\nm². Rain volume = 80,000 m³. If runoff is 15 percent,\nrunoff volume = 80,000 × 0.15 = 12,000 m³. The\npercentage acts on rain volume, not on the basin area\nalone.",
+              "assets": [
+                "ge02-hollow-creek-field-packet",
+                "ge02-water-cycle-diagram"
+              ],
+              "sources": [
+                {
+                  "url": "https://www.usgs.gov/special-topics/water-science-school/science/watersheds-and-drainage-basins",
+                  "revision": "USGS Water Science School · watersheds",
+                  "checked": "2026-12-15"
+                }
+              ],
+              "exercise": {
+                "id": "ge02-project-check-runoff-volume",
+                "kind": "answer",
+                "task": "Using the Hollow Creek packet, June rainfall is 54 mm over a 4.0 km² basin and estimated runoff is 20 percent of rainfall. Calculate the runoff volume in cubic meters. Enter only the whole number.",
+                "solution": "43200",
+                "hint": "Convert 54 mm to 0.054 m, multiply by 4,000,000 m², then multiply by 0.20.",
+                "feedback": "Rain volume is 216,000 m³. Estimated runoff is 43,200 m³ and estimated evapotranspiration is 124,000 m³. The residual of 48,800 m³ could include storage and unmeasured transfers. Two outlet readings cannot settle its destination.",
+                "xp": 25
+              },
+              "primer": "Runoff is water moving off the land toward channels. Flow reported in cubic metres per second is a rate. A constant flow of 2 cubic metres per second for 30 seconds carries 60 cubic metres. If you have only one reading, you still need to know how the rate changed with time."
+            },
+            {
+              "id": "ge02-project-ecological-evidence",
+              "title": "Connect Habitat, Heat and Sediment Evidence",
+              "body": "Now compare the upstream and downstream rows as a system. Downstream canopy cover is lower, water temperature is higher, a larger share of the bank length is bare, turbidity is higher and sensitive macroinvertebrate taxa are fewer. These rows are consistent with less shading, more solar heating and more sediment input. These measurements may be linked, so counting them as independent confirmations would overstate the evidence. A taxon is a group of organisms. The packet counts distinct groups, not individual animals.\n\nStill, consistency is not proof. The packet does not show exactly when bank erosion occurred, whether another tributary entered or whether measurements represent the whole month. A disciplined argument orders the evidence before the claim. First compare paired observations. Second identify physical mechanisms that could connect them. Third consider alternatives or missing evidence. Fourth state a bounded conclusion. A common error is jumping directly from species counts to a single cause. Sensitive taxa respond to multiple stressors, so they can support a pattern without diagnosing it alone. Revise your notebook explanation into four sentences following this order.",
+              "example": "Worked example\nIn a different fictional reach, canopy falls by 25\npercentage points, temperature rises by 3 °C and\nturbidity doubles. A bounded explanation is that\nreduced shade may warm the water, while bank erosion\nmay add sediment. The word may matters because\ngroundwater inflow and storm timing are unchecked\nalternatives. The explanation uses a mechanism and\nnames uncertainty instead of declaring certainty.",
+              "assets": [
+                "ge02-hollow-creek-field-packet",
+                "ge02-food-web-diagram"
+              ],
+              "sources": [],
+              "exercise": {
+                "id": "ge02-project-check-argument-order",
+                "kind": "order",
+                "task": "Follow the four-sentence reporting convention above. Order the statements for your revised Hollow Creek note.",
+                "options": [
+                  "An unrecorded tributary could also change the water temperature.",
+                  "Canopy is 72% upstream and 38% downstream, where water is 4.7 °C warmer.",
+                  "Shade loss is plausible, but its contribution remains uncertain.",
+                  "Less shade can increase solar heating of the stream."
+                ],
+                "solution": "Canopy is 72% upstream and 38% downstream, where water is 4.7 °C warmer.~Less shade can increase solar heating of the stream.~An unrecorded tributary could also change the water temperature.~Shade loss is plausible, but its contribution remains uncertain.",
+                "hint": "Start with the measured pair. Put the alternative explanation before the final judgment.",
+                "feedback": "The first sentence compares locations. The physical mechanism gives a testable explanation. A missing tributary record limits the conclusion. Comparing the two sites alone cannot establish how much warming came from shade.",
+                "xp": 25
+              }
+            },
+            {
+              "id": "ge02-project-defend-interpretation",
+              "title": "Final Application: Defend a Bounded Interpretation",
+              "body": "The final project task is to combine the evidence audit, water calculation and ecological comparison into one defensible interpretation. A strong interpretation does not merely list rows. It explains how reduced riparian cover can increase solar heating, how exposed banks can supply sediment, and how warmer or more turbid water can alter habitat. It also keeps uncertainties visible. The climate note can contextualize warming but cannot by itself explain the upstream-downstream contrast in one June.\n\nComplete the independent draft first. In one page, write the question, three strongest observations, one calculation with units, two alternatives and a final recommendation for what should be monitored next. Then score yourself. Award one point for each element that is explicit, for a maximum of five. A score below five means revise before using the checkpoint. A common error is recommending action before defining uncertainty. A follow-up could compare reports from dates with similar rainfall and include records from tributary junctions. The app grades the checkpoint. Use the five criteria above to assess your own draft. The graded checkpoint asks you to choose the most complete interpretation.",
+              "example": "Worked example\nFor a different fictional creek, a strong final\nsentence is reduced shade is consistent with warmer\ndownstream water, and exposed banks are consistent with\nhigher turbidity, but tributary inflow and storm timing\nremain unchecked. That sentence integrates mechanism\nand uncertainty. A weak sentence would say only that\npollution caused every change. It names a cause without\nusing the paired evidence or recognizing alternatives.",
+              "assets": [
+                "ge02-hollow-creek-field-packet"
+              ],
+              "sources": [],
+              "exercise": {
+                "id": "ge02-project-check-final-synthesis",
+                "kind": "pick",
+                "task": "After scoring your draft, choose the summary that best integrates the June estimates, observations and unresolved causes.",
+                "options": [
+                  "Estimated runoff was 43,200 m³. Less shade and more exposed bank could contribute to warmer, cloudier water. Tributary input remains unknown.",
+                  "Estimated runoff was 43,200 m³. The flow decline at the outlet measures how much water was lost between the two reaches.",
+                  "Night air warmed by 2.1 °C, explaining 2.1 °C of the June water difference. The rest can be assigned to shade loss.",
+                  "The lower reach had nine fewer sensitive groups. That difference measures the number of groups lost during June as the banks eroded."
+                ],
+                "solution": "Estimated runoff was 43,200 m³. Less shade and more exposed bank could contribute to warmer, cloudier water. Tributary input remains unknown.",
+                "hint": "Reject summaries that silently turn differences across space into changes over time, or turn a long-term background statistic into a local cause.",
+                "feedback": "The runoff estimate uses the basin area and rainfall. Shade and bank exposure suggest mechanisms. The packet cannot allocate the temperature contrast to individual causes or show that nine groups disappeared over time.",
+                "xp": 40
+              },
+              "primer": "Riparian means beside a river or stream. Riparian cover is the vegetation growing along the banks. Its leaves and branches shade the water, while roots help hold soil in place. Picture two identical banks, one shaded by shrubs and one bare. The shaded bank blocks some sunlight and usually resists erosion better, connecting vegetation to both heat and sediment."
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "assets": [
+    {
+      "id": "ge02-particle-states-diagram",
+      "kind": "diagram",
+      "caption": "Simplified particle arrangements in three states of matter.",
+      "data": "SOLID        LIQUID       GAS\n@@@@         @@  @@       @     @\n@@@@          @@@@           @\n@@@@         @@  @@     @       @\nfixed        close but    far apart\npositions    mobile       and rapid"
+    },
+    {
+      "id": "ge02-food-web-diagram",
+      "kind": "diagram",
+      "caption": "A small fictional food web with arrows showing energy transfer.",
+      "data": "Energy travels from food to consumer.\n\nSunlight → grass\nGrass → grasshopper → shrew → owl\nGrass → cricket → spider → shrew\nDead material from all levels → decomposers\n\nArrows show possible transfers of energy."
+    },
+    {
+      "id": "ge02-rock-cycle-diagram",
+      "kind": "diagram",
+      "caption": "A compact rock-cycle concept map.",
+      "data": "One possible route through the rock cycle\n\nMagma cools → igneous rock\nWeathering breaks rock into sediment.\nErosion moves it. Deposition leaves it.\nCompaction and cementation of sediment\n  → sedimentary rock\nHeat and pressure without melting\n  → metamorphic rock\nMelting → magma\n\nAny exposed rock can weather."
+    },
+    {
+      "id": "ge02-water-cycle-diagram",
+      "kind": "diagram",
+      "caption": "Major stores and transfers in the land water cycle.",
+      "data": " ocean evaporation -> clouds\n       ^               |\n       |               v precipitation\n       |             /    \\\n       |      runoff      infiltration\n       |        |             |\n       +---- streams <-- groundwater\n\nStorage changes when inputs and outputs differ."
+    },
+    {
+      "id": "ge02-hollow-creek-field-packet",
+      "kind": "text",
+      "caption": "Fictional Hollow Creek observation packet used throughout the guided project.",
+      "data": "**Hollow Creek · fictional June records**\n\n**Basin totals and estimates**\n\n- Drainage area 4.0 km². June rainfall measured 54 mm.\n- Estimated runoff equals 20% of rainfall.\n- Estimated evapotranspiration is 31 mm.\n- Flow sustained between storms at the same outlet measured 0.42 m³/s in early June and 0.31 m³/s in late June. These are two readings, not monthly totals.\n\n**Reach comparison**\n\nThe first value in each line is upstream. The second is downstream.\n\n- Streamside canopy cover — 72% and 38%.\n- Bare sediment along the bank — 8% and 31% of bank length.\n- Mean water temperature — 14.2 °C and 18.9 °C.\n- Turbidity — 6 and 18 NTU.\n- Dissolved oxygen — 8.9 and 6.7 mg/L.\n- Sensitive invertebrate groups recorded — 14 and 5.\n\n**Background and gaps**\n\nThe local mean June nighttime minimum air temperature rose by 2.1 °C over a thirty-year comparison. There are no tributary records, storm-by-storm times or data on water withdrawals."
+    }
+  ]
+}

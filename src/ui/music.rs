@@ -1,0 +1,908 @@
+//! Session-only native music remote. No sign-in tokens or listening history
+//! enter the learner profile. Choosing a player is the only way to start it.
+use super::*;
+use serde::Deserialize;
+mod cover;
+mod mini;
+mod moods;
+#[cfg(target_os = "macos")]
+pub(super) mod studio;
+use std::time::Instant;
+pub(super) mod playlist;
+#[cfg(target_os = "macos")]
+mod spotify;
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Service {
+    Spotify,
+    Apple,
+}
+
+impl Service {
+    fn name(self) -> &'static str {
+        match self {
+            Self::Spotify => "Spotify",
+            Self::Apple => "Apple Music",
+        }
+    }
+    fn web(self) -> &'static str {
+        match self {
+            Self::Spotify => "https://open.spotify.com/",
+            Self::Apple => "https://music.apple.com/",
+        }
+    }
+    #[cfg(target_os = "macos")]
+    fn bundle(self) -> &'static str {
+        match self {
+            Self::Spotify => "com.spotify.client",
+            Self::Apple => "com.apple.Music",
+        }
+    }
+}
+
+#[derive(Clone, Copy)]
+pub(super) enum Control {
+    Panel,
+    Sources,
+    Select(Service),
+    Disconnect,
+    Command(Verb),
+    Download,
+    Browse(playlist::Action),
+}
+
+#[derive(Clone, Copy, PartialEq)]
+pub(super) enum Verb {
+    Connect,
+    Open,
+    Status,
+    Previous,
+    Toggle,
+    Next,
+}
+
+#[derive(Default, Debug, PartialEq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+enum State {
+    #[default]
+    Opening,
+    Missing,
+    Closed,
+    Denied,
+    Error,
+    Idle,
+    Paused,
+    Playing,
+}
+
+#[derive(Default, Debug, PartialEq, Deserialize)]
+struct Playback {
+    state: State,
+    #[serde(default)]
+    title: String,
+    #[serde(default)]
+    artist: String,
+    #[serde(default)]
+    id: String,
+    #[serde(default)]
+    duration: Option<u64>,
+    #[serde(default)]
+    position: Option<u64>,
+    #[serde(default)]
+    artwork: String,
+}
+
+impl Playback {
+    fn ready(&self) -> bool {
+        matches!(self.state, State::Idle | State::Playing | State::Paused)
+    }
+
+    fn same_track(&self, other: &Self) -> bool {
+        self.id == other.id && self.title == other.title && self.artist == other.artist
+    }
+    fn label(&self, service: Service) -> String {
+        let name = service.name();
+        match self.state {
+            State::Opening => format!("Connecting to {name}…"),
+            State::Closed => format!("Open {name}"),
+            State::Missing => format!("{name} isn’t installed"),
+            State::Denied => "Allow access in Automation".into(),
+            State::Error => format!("Can’t reach {name}"),
+            _ if self.title.is_empty() => name.into(),
+            _ if self.artist.is_empty() => self.title.clone(),
+            _ => format!("{}  ·  {}", self.title, self.artist),
+        }
+    }
+}
+
+#[cfg(target_os = "macos")]
+fn send(service: Service, command: Verb) -> Playback {
+    #[cfg(feature = "visual-tests")]
+    if std::env::var_os("HALL_PASS_SMOKE").is_some() {
+        // Native window tests must never control the learner’s queue.
+        assert!(home().join(".test-profile").is_file());
+        return Playback {
+            state: if command == Verb::Toggle {
+                State::Paused
+            } else {
+                State::Playing
+            },
+            title: match command {
+                Verb::Next => "Evening light",
+                Verb::Previous => "First light",
+                _ => "Courtyard in winter",
+            }
+            .into(),
+            artist: "Hall Pass sample session".into(),
+            duration: Some(241000),
+            position: Some(67200),
+            artwork: if service == Service::Spotify {
+                "fixture".into()
+            } else {
+                String::new()
+            },
+            ..Default::default()
+        };
+    }
+    // Use a fixed program with separate arguments, never interpolate track metadata.
+    let verb = match command {
+        Verb::Connect => "connect",
+        Verb::Status => "status",
+        Verb::Open => "open",
+        Verb::Previous => "previous",
+        Verb::Toggle => "toggle",
+        Verb::Next => "next",
+    };
+    std::process::Command::new("/usr/bin/osascript")
+        .args([
+            "-l",
+            "JavaScript",
+            "-e",
+            include_str!("player.js"),
+            service.bundle(),
+            verb,
+        ])
+        .output()
+        .ok()
+        .filter(|out| out.status.success())
+        .and_then(|out| serde_json::from_slice(&out.stdout).ok())
+        .unwrap_or(Playback {
+            state: State::Error,
+            ..Default::default()
+        })
+}
+
+#[cfg(not(target_os = "macos"))]
+fn send(_: Service, _: Verb) -> Playback {
+    Playback {
+        state: State::Error,
+        ..Default::default()
+    }
+}
+
+pub(super) struct Player {
+    pub open: bool,
+    focus: FocusHandle,
+    previous: Option<FocusHandle>,
+    service: Option<Service>,
+    playback: Playback,
+    revision: u64,
+    busy: bool,
+    browser: playlist::Browser,
+    mini: mini::Mini,
+    sampled: Instant,
+    cover: cover::Cover,
+    sources: bool,
+    #[cfg(target_os = "macos")]
+    studio: studio::Studio,
+}
+
+impl Player {
+    #[cfg(feature = "visual-tests")]
+    pub fn sample(&self) -> (Option<Service>, bool, &str) {
+        (
+            self.service,
+            self.playback.state == State::Playing,
+            &self.playback.title,
+        )
+    }
+    #[cfg(feature = "visual-tests")]
+    pub fn playlist_sample(&self) -> (bool, usize) {
+        self.browser.sample()
+    }
+    #[cfg(feature = "visual-tests")]
+    pub fn example(&mut self, sample: &str, cx: &mut Cx) {
+        self.cover.clear(cx);
+        self.reset(Some(Service::Spotify), cx);
+        self.playback = send(Service::Spotify, Verb::Status);
+        self.sampled = Instant::now();
+        match sample {
+            "missing" => {
+                self.playback = Playback {
+                    state: State::Playing,
+                    ..Default::default()
+                }
+            }
+            "long" => {
+                self.playback.title =
+                    "In the silent courtyard of a winter garden, before the last train home".into();
+                self.playback.artist =
+                    "Orchestra of the night and the musicians of the conservatory".into()
+            }
+            "paused" => self.playback.state = State::Paused,
+            "queue" => self.browser.sample_queue(),
+            "plain" => self.playback.artwork.clear(),
+            _ => {}
+        }
+        self.load_cover(cx);
+        cx.notify();
+    }
+    #[cfg(feature = "visual-tests")]
+    pub fn revealed(&self) -> bool {
+        self.mini.revealed()
+    }
+    pub fn browser_visible(&self) -> bool {
+        self.browser.visible() || self.sources
+    }
+    pub fn back_to_music(&mut self) {
+        if self.browser.visible() {
+            self.browser.previous()
+        } else {
+            self.sources = false
+        }
+    }
+    pub fn new(w: &mut Window, cx: &mut Cx) -> Self {
+        Self {
+            open: false,
+            focus: cx.focus_handle(),
+            previous: None,
+            service: None,
+            playback: Playback::default(),
+            revision: 0,
+            busy: false,
+            browser: playlist::Browser::default(),
+            mini: mini::Mini::new(w, cx),
+            sampled: Instant::now(),
+            cover: cover::Cover::default(),
+            sources: false,
+            #[cfg(target_os = "macos")]
+            studio: studio::Studio::default(),
+        }
+    }
+
+    fn ready(&self) -> bool {
+        self.service.is_some() && self.playback.ready()
+    }
+
+    fn reset(&mut self, service: Option<Service>, _cx: &mut Cx) {
+        #[cfg(target_os = "macos")]
+        let keep = service == Some(Service::Spotify)
+            && self
+                .browser
+                .grant
+                .as_ref()
+                .is_some_and(|g| g.library && g.current());
+        #[cfg(target_os = "macos")]
+        let session = if keep {
+            self.browser.grant.take()
+        } else {
+            None
+        };
+        self.browser.reset();
+        #[cfg(target_os = "macos")]
+        {
+            if keep {
+                self.browser.grant = session;
+            } else {
+                self.studio.clear_images(_cx);
+                self.studio = studio::Studio::default();
+            }
+        }
+        self.revision += 1;
+        self.service = service;
+        self.busy = false;
+        self.playback = Playback::default();
+    }
+
+    fn close_button(&self, cx: &Cx) -> Stateful<Div> {
+        tap(cx, "Close music controls", Act::Music(Control::Panel))
+            .flex()
+            .flex_none()
+            .items_center()
+            .justify_center()
+            .size(px(30.))
+            .rounded_full()
+            .hover(|v| v.bg(rgb(colors().hover)))
+            .child(icon("x", mark::SMALL, colors().soft))
+    }
+
+    fn transport(&self, cx: &Cx, full: bool) -> Div {
+        let control = |verb, label, glyph, primary| {
+            let c = colors();
+            let action = if self.ready() {
+                Control::Command(verb)
+            } else {
+                Control::Panel
+            };
+            tap(cx, label, Act::Music(action))
+                .flex()
+                .flex_none()
+                .items_center()
+                .justify_center()
+                .size(px(32.))
+                .rounded_full()
+                .when(primary, |v| v.bg(rgb(c.ink)).shadow(material::contact()))
+                .hover(move |v| v.bg(rgb(if primary { c.accent } else { c.hover })))
+                .child(icon(
+                    glyph,
+                    mark::SMALL,
+                    if primary { c.nav } else { c.soft },
+                ))
+        };
+        let playing = self.playback.state == State::Playing;
+        row()
+            .flex_none()
+            .gap(px(3.))
+            .when(full, |r| {
+                r.child(control(
+                    Verb::Previous,
+                    "Previous track",
+                    "skip-back",
+                    false,
+                ))
+            })
+            .child(control(
+                Verb::Toggle,
+                if !self.ready() {
+                    "Choose music player"
+                } else if playing {
+                    "Pause"
+                } else {
+                    "Play"
+                },
+                if playing { "pause" } else { "play" },
+                true,
+            ))
+            .when(full, |r| {
+                r.child(control(Verb::Next, "Next track", "skip-forward", false))
+            })
+    }
+}
+
+impl Hall {
+    pub fn close_player(&mut self, w: &mut Window, cx: &mut Cx) {
+        self.player.open = false;
+        self.player.sources = false;
+        self.player.mini.leave();
+        self.player.cover.clear(cx);
+        self.player.browser.back();
+        w.focus(
+            &self
+                .player
+                .previous
+                .take()
+                .unwrap_or_else(|| self.focus.clone()),
+            cx,
+        );
+        cx.notify();
+    }
+
+    pub fn music(&mut self, control: Control, w: &mut Window, cx: &mut Cx) {
+        if !self.plugins.music {
+            return;
+        }
+        let p = &mut self.player;
+        if p.open
+            && matches!(
+                control,
+                Control::Sources | Control::Browse(_) | Control::Select(_) | Control::Disconnect
+            )
+        {
+            // Keep Escape and Tab in the panel when the triggering row disappears.
+            w.focus(&p.focus, cx);
+        }
+        let command = match control {
+            Control::Panel => {
+                if p.open {
+                    self.close_player(w, cx);
+                } else {
+                    p.previous = w.focused(cx);
+                    w.focus(&p.focus, cx);
+                    p.open = true;
+                    p.mini.start_timer(w, cx);
+                    p.load_cover(cx);
+                }
+                return;
+            }
+            Control::Sources => {
+                p.sources = !p.sources;
+                p.browser.back();
+                p.mini.leave();
+                return;
+            }
+            Control::Select(service) => {
+                if !cfg!(target_os = "macos") {
+                    cx.open_url(service.web());
+                    return;
+                }
+                p.cover.clear(cx);
+                p.sources = false;
+                p.reset(Some(service), cx);
+                Verb::Connect
+            }
+            Control::Disconnect => {
+                p.cover.clear(cx);
+                p.sources = false;
+                p.reset(None, cx);
+                return;
+            }
+            Control::Browse(playlist::Action::Back) => {
+                p.back_to_music();
+                return;
+            }
+            Control::Browse(a) => {
+                p.mini.leave();
+                self.browse(a, w, cx);
+                return;
+            }
+            Control::Download => {
+                cx.open_url("https://www.spotify.com/download/mac/");
+                return;
+            }
+            Control::Command(command) if !p.busy => command,
+            _ => return,
+        };
+        let Some(service) = p.service else { return };
+        p.revision += 1;
+        p.busy = true;
+        let revision = p.revision;
+        // Each explicit action supersedes the previous poll loop. Ignore results
+        // arriving after switching clients, disconnecting or closing the window.
+        cx.spawn_in(w, async move |this, cx| {
+            let mut verb = command;
+            loop {
+                let playback = cx
+                    .background_executor()
+                    .spawn(async move { send(service, verb) })
+                    .await;
+                let poll = playback.ready() || playback.state == State::Opening;
+                let fast = verb != Verb::Status || playback.state == State::Opening;
+                let applied = this.update(cx, |s, cx| {
+                    let p = &mut s.player;
+                    if p.revision != revision {
+                        return false;
+                    }
+                    p.busy = false;
+                    let changed = !p.playback.same_track(&playback);
+                    let redraw = changed
+                        || p.playback.state != playback.state
+                        || p.open && p.playback != playback;
+                    if changed || !playback.ready() {
+                        p.browser.changed_track();
+                    }
+                    if changed || !playback.ready() || p.playback.artwork != playback.artwork {
+                        p.cover.clear(cx);
+                    }
+                    p.playback = playback;
+                    p.sampled = Instant::now();
+                    p.load_cover(cx);
+                    #[cfg(target_os = "macos")]
+                    if changed {
+                        p.refresh_queue(cx);
+                    }
+                    if redraw {
+                        cx.notify()
+                    }
+                    true
+                });
+                if !poll || !matches!(applied, Ok(true)) {
+                    break;
+                }
+                verb = Verb::Status;
+                loop {
+                    cx.background_executor()
+                        .timer(Duration::from_secs(if fast { 2 } else { 6 }))
+                        .await;
+                    if !matches!(
+                        this.update(cx, |s, _| s.player.revision == revision),
+                        Ok(true)
+                    ) {
+                        return;
+                    }
+                    match cx.update(|w, _| w.is_visible() && w.is_window_active()) {
+                        Ok(true) => break,
+                        Ok(false) => continue,
+                        Err(_) => return,
+                    }
+                }
+            }
+        })
+        .detach();
+    }
+
+    pub fn player_panel(&self, w: &Window, cx: &Cx) -> impl IntoElement + use<> {
+        let p = &self.player;
+        let c = colors();
+        let choose = |service: Service| {
+            let selected = p.service == Some(service);
+            chip(
+                cx,
+                service.name(),
+                selected,
+                Act::Music(Control::Select(service)),
+            )
+            .aria_selected(selected)
+        };
+        let mut panel = material::surface(col(), Level::Floating)
+            .id("music-panel")
+            .occlude()
+            .tab_group()
+            .track_focus(&p.focus)
+            .role(Role::Group)
+            .aria_label("Study music")
+            .when(p.ready() && !p.browser_visible(), |v| {
+                v.capture_key_down(cx.listener(|s, e: &KeyDownEvent, w, cx| {
+                    if e.keystroke.key == "tab"
+                        && !e.keystroke.modifiers.shift
+                        && s.player.focus.is_focused(w)
+                    {
+                        w.focus(&s.player.mini.toggle, cx);
+                        w.prevent_default();
+                        cx.stop_propagation();
+                    }
+                }))
+            })
+            .absolute()
+            .bottom(px(layout::STUDY_BAR + space::XS))
+            .left(px(space::MD))
+            .rounded(px(look().corner(18.)))
+            .p(px(playlist::PAD))
+            .gap(px(space::SM))
+            .w(px(if p.ready() && !p.sources && !p.browser.visible() {
+                Player::panel_width()
+            } else {
+                playlist::WIDTH
+            }))
+            .max_h(px(playlist::available_height()))
+            .overflow_y_scroll()
+            .on_mouse_down_out(cx.listener(|s, e: &MouseDownEvent, w, cx| {
+                if e.position.y < px(viewport().height - layout::STUDY_BAR) {
+                    s.close_player(w, cx)
+                }
+            }));
+        #[cfg(target_os = "macos")]
+        if matches!(p.browser.view, playlist::View::Studio) {
+            return panel
+                .w(px((viewport().width - 2. * space::MD).min(818.)))
+                .child(p.studio_panel(cx));
+        }
+        if p.browser.visible() {
+            return panel.child(p.playlist_panel(cx));
+        }
+        if let Some(service) = p.service
+            && p.ready()
+            && !p.sources
+        {
+            return panel.child(p.now_playing(
+                w,
+                cx,
+                service,
+                self.p.reduce_motion || cx.reduce_motion(),
+            ));
+        }
+        panel = panel
+            .child(
+                row()
+                    .flex_none()
+                    .justify_between()
+                    .gap(px(space::XS))
+                    .when(p.ready(), |row| {
+                        row.child(playlist::small(
+                            cx,
+                            "Back to player",
+                            "arrow-left",
+                            playlist::Action::Back,
+                        ))
+                    })
+                    .child(title("Study music", ty::ROW_TITLE))
+                    .child(div().flex_1())
+                    .when(true, |v| {
+                        #[cfg(target_os = "macos")]
+                        let v = v.child(studio::expand(cx));
+                        v
+                    })
+                    .child(p.close_button(cx)),
+            )
+            .child(
+                row()
+                    .gap(px(space::XS))
+                    .flex_none()
+                    .child(choose(Service::Spotify))
+                    .child(choose(Service::Apple)),
+            );
+        if let Some(service) = p.service {
+            let name = service.name();
+            let help = match p.playback.state {
+                State::Missing if service == Service::Spotify => {
+                    "Install Spotify for Mac, then choose Spotify here again.".into()
+                }
+                State::Missing => "Apple Music isn’t available on this Mac.".into(),
+                State::Closed => format!("Open {name} to sign in or choose your playlist."),
+                State::Denied => format!(
+                    "Allow Hall Pass to control {name} in System Settings → Privacy & Security → Automation. Then choose {name} again."
+                ),
+                State::Error => format!(
+                    "Check that {name} is open and signed in, then select it above to retry."
+                ),
+                State::Opening => {
+                    "Sign in through the music app. Allow Automation if macOS asks.".into()
+                }
+                State::Idle => format!("Choose a song or playlist in {name} to start."),
+                _ => p.playback.label(service),
+            };
+            panel = panel
+                .child(rule())
+                .child(
+                    txt(help, ty::CONTROL, c.ink)
+                        .flex_none()
+                        .when(p.ready(), |v| v.truncate()),
+                )
+                .child(
+                    row()
+                        .flex_none()
+                        .gap(px(space::XS))
+                        .when(
+                            p.playback.state == State::Missing && service == Service::Spotify,
+                            |r| {
+                                r.child(button(
+                                    cx,
+                                    "Get Spotify",
+                                    "external-link",
+                                    Act::Music(Control::Download),
+                                    false,
+                                ))
+                            },
+                        )
+                        .when(
+                            !matches!(p.playback.state, State::Missing | State::Opening),
+                            |r| {
+                                r.child(button(
+                                    cx,
+                                    &format!("Open {name}"),
+                                    "external-link",
+                                    Act::Music(Control::Command(Verb::Open)),
+                                    false,
+                                ))
+                            },
+                        )
+                        .child(link(cx, "Disconnect", Act::Music(Control::Disconnect))),
+                );
+        } else {
+            panel = panel.child(txt(if cfg!(target_os="macos") {
+                "Choose a Mac app to sign in and pick a playlist. Allow Automation to see the current track and control playback here."
+            } else {"Choose a web player to open in your browser. Playback controls are available on Mac."},ty::CONTROL,c.soft).flex_none());
+        }
+        if let Some(notice) = p.browser.notice() {
+            panel = panel.child(txt(notice, ty::META, c.soft))
+        }
+        panel.child(p.recommendation(cx))
+    }
+
+    pub fn study_bar(&self, w: &Window, cx: &Cx) -> Div {
+        let p = &self.player;
+        let width = viewport().width;
+        let c = colors();
+        let reward = self
+            .celebration
+            .as_ref()
+            .and_then(|event| event.display(w, self.p.reduce_motion || cx.reduce_motion()));
+        let narrow = width < 740. && reward.is_some();
+        let full = p.ready() && width >= 860.;
+        let label = p
+            .service
+            .map_or_else(|| "Study music".to_owned(), |s| p.playback.label(s));
+        let player = row()
+            .gap(px(space::XS))
+            .min_w_0()
+            .flex_1()
+            .child(p.transport(cx, full))
+            .child(
+                tap(
+                    cx,
+                    format!("Music controls · {label}"),
+                    Act::Music(Control::Panel),
+                )
+                .aria_expanded(p.open)
+                .flex()
+                .min_w_0()
+                .h(px(32.))
+                .items_center()
+                .gap(px(space::XS))
+                .rounded(px(look().corner(radius::CONTROL)))
+                .px(px(space::XS))
+                .hover(|v| v.bg(rgb(c.hover)))
+                .when(!narrow, |v| {
+                    v.child(icon(
+                        if p.ready() {
+                            "audio-lines"
+                        } else {
+                            "headphones"
+                        },
+                        mark::SMALL,
+                        c.soft,
+                    ))
+                    .child(txt(label, ty::META, c.ink).min_w_0().truncate())
+                })
+                .child(icon(
+                    if p.open { "chevron-down" } else { "chevron-up" },
+                    mark::SMALL,
+                    c.soft,
+                )),
+            );
+        let bar = row()
+            .flex_none()
+            .w_full()
+            .h(px(layout::STUDY_BAR))
+            .px(px(if width < 740. { space::SM } else { space::LG }))
+            .gap(px(space::SM))
+            .border_t_1()
+            .border_color(rgb(c.strong_edge))
+            .bg(material::fill(Level::Frame))
+            .when(self.plugins.music, |v| v.child(player))
+            .when(!self.plugins.music && reward.is_none(), |v| {
+                v.child(div().flex_1())
+            });
+        if let Some(reward) = reward {
+            return bar.child(reward);
+        }
+        let date = today();
+        let mut lessons = 0;
+        let mut xp = 0usize;
+        for (id, day) in &self.p.completed {
+            if *day == date {
+                lessons += 1;
+                xp += self.p.points.get(id).copied().unwrap_or(0) as usize;
+            }
+        }
+        let stat = |symbol: &str, text: String, color| {
+            row()
+                .flex_none()
+                .gap(px(space::XXS))
+                .child(icon(symbol, mark::SMALL, color))
+                .child(txt(text, ty::META, c.ink))
+        };
+        bar.child(
+            row()
+                .flex_none()
+                .gap(px(if width < 740. { space::SM } else { space::LG }))
+                .when(width >= 740., |r| {
+                    r.child(stat(
+                        "book-check",
+                        format!(
+                            "{lessons} {} today",
+                            if lessons == 1 { "lesson" } else { "lessons" }
+                        ),
+                        c.soft,
+                    ))
+                })
+                .child(stat("zap", format!("{xp} XP today"), c.xp()))
+                .child(stat(
+                    "flame",
+                    format!("{}-day streak", self.p.streak(date)),
+                    c.flame,
+                ))
+                .when(width >= 960., |r| {
+                    r.child(div().h(px(16.)).w(px(1.)).bg(rgb(c.strong_edge)))
+                        .child(material::number(
+                            format!(
+                                "{} XP to level {}",
+                                XP_PER_LEVEL - self.p.xp() % XP_PER_LEVEL,
+                                self.p.level() + 1
+                            ),
+                            ty::META,
+                            c.soft,
+                        ))
+                }),
+        )
+    }
+}
+#[cfg(all(test, target_os = "macos"))]
+mod tests {
+    use super::{Playback, Service, State};
+    use std::process::Command;
+
+    #[test]
+    fn native_bridge_uses_only_the_requested_transport_command() {
+        // Execute the actual JXA dispatch function against a local test double.
+        // Do not activate a client or request macOS Automation in a test.
+        let js = ["(function(){",include_str!("player.js"),r#"
+            let track = 1, playing = false;
+            const client = {
+                playerState() { return playing ? "playing" : "paused"; },
+                playpause() {playing = !playing;},
+                nextTrack() {track++;},
+                previousTrack() {track--;},
+                currentTrack: {name(){return "Track "+track;},artist(){return "Artist";}}
+            };
+            return JSON.stringify(["status","toggle","next","previous","toggle"].map(v=>readPlayer(client,v)));
+        })()"#].join("\n");
+        let result = Command::new("/usr/bin/osascript")
+            .args(["-l", "JavaScript", "-e", &js])
+            .output()
+            .unwrap();
+        assert!(
+            result.status.success(),
+            "{}",
+            String::from_utf8_lossy(&result.stderr)
+        );
+        let reports: Vec<Playback> = serde_json::from_slice(&result.stdout).unwrap();
+        assert_eq!(reports[0].state, State::Paused);
+        assert_eq!(reports[1].state, State::Playing);
+        assert_eq!(reports[2].label(Service::Apple), "Track 2  ·  Artist");
+        assert_eq!(reports[3].label(Service::Spotify), "Track 1  ·  Artist");
+        assert_eq!(reports[0], reports[4]);
+    }
+
+    #[test]
+    fn optional_metadata_and_apple_playlist_paging() {
+        let js = [
+            "(function(){",
+            include_str!("player.js"),
+            r#"
+            const tracks = Array.from({length: 23}, (_, i) => ({
+                name() {return "Song " + i;}, artist() {return "Artist";},
+                persistentID() {return "id" + i;}
+            }));
+            const song = tracks[21];
+            const client = {
+                playerState() {return "playing";},
+                playerPosition() {return 76.25;},
+                currentTrack: song,
+                currentPlaylist: {name() {return "Study";}, tracks}
+            };
+            const missing = readPlayer(client,"status",true);
+            song.duration = () => 205;
+            const apple = readPlayer(client,"status",false);
+            song.duration = () => 205000;
+            song.artworkUrl = () => "https://i.scdn.co/image/example";
+            const spotify = readPlayer(client,"status",true);
+            return JSON.stringify([missing, apple, spotify, playlistPage(client, 20)]);
+        })()"#,
+        ]
+        .join("\n");
+        let output = Command::new("/usr/bin/osascript")
+            .args(["-l", "JavaScript", "-e", &js])
+            .output()
+            .unwrap();
+        assert!(
+            output.status.success(),
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        let (missing, apple, spotify, page): (Playback, Playback, Playback, serde_json::Value) =
+            serde_json::from_slice(&output.stdout).unwrap();
+        assert!(missing.ready() && missing.duration.is_none() && missing.artwork.is_empty());
+        assert_eq!(
+            (apple.position, apple.duration),
+            (Some(76250), Some(205000))
+        );
+        assert_eq!(spotify.duration, apple.duration);
+        assert_eq!(spotify.artwork, "https://i.scdn.co/image/example");
+        assert_eq!(page["rows"].as_array().unwrap().len(), 3);
+        assert_eq!(page["rows"][1]["current"], true);
+        assert_eq!(page["offset"], 20);
+    }
+
+    #[test]
+    fn only_available_clients_offer_transport() {
+        for state in [
+            "missing", "opening", "closed", "denied", "error", "idle", "playing", "paused",
+        ] {
+            let response: Playback =
+                serde_json::from_value(serde_json::json!({"state":state})).unwrap();
+            assert_eq!(
+                response.ready(),
+                matches!(state, "idle" | "playing" | "paused")
+            );
+        }
+    }
+}

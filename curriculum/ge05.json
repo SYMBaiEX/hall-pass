@@ -1,0 +1,557 @@
+{
+  "courses": [
+    {
+      "id": "ge05-communication-art-culture-core",
+      "title": "Reading, Writing, and Making Meaning",
+      "section": "Communication, Art and Culture",
+      "description": "A coherent offline path through close reading, revision, rhetoric, media literacy, visual art, music, architecture, cultural studies, and research synthesis.",
+      "project": false,
+      "chapters": [
+        {
+          "id": "ge05-chapter-close-reading",
+          "title": "Close reading and literary evidence",
+          "lessons": [
+            {
+              "id": "ge05-lesson-detail-inference",
+              "title": "From detail to inference",
+              "body": "Close reading begins with what is actually on the page. A detail is observable, such as a folded ticket, a paused hand, or a repeated color. An inference is a careful explanation of what that detail suggests. The inference earns trust when it accounts for more than one feature of the passage and stays proportional to the evidence.\n\nConsider this original extract. Mara swept the platform though the train had already gone. She worked around the bench, not across it, and left the middle untouched. We can observe the sweeping after departure, the route around the bench and the untouched middle. Calling the sweeping needless would already be an inference. Together they suggest that Mara is preserving a place tied to absence. That is stronger than saying she is simply tidy, because it explains the strange pattern of her actions.\n\nA common error is jumping from one striking word to a large psychological claim. Another is mistaking a personal reaction for textual proof. Compare weak and strong practice. Weak reading says the passage is about sadness because it feels sad. Stronger reading names observable details, connects them, and tests whether a simpler explanation fits better.",
+              "example": "Worked example with different input\n\nText\nThe bus was already steaming when Jo reached the stop. She tucked the timetable into her sleeve, then looked back toward the clinic doors.\n\nObservation\nJo carries the timetable rather than reading it, and she looks back instead of forward.\n\nThin inference\nJo is careless.\n\nSupported inference\nJo may be leaving before she feels ready. The hidden timetable suggests that departure is planned but not fully accepted, while the backward look attaches her attention to the clinic.\n\nReasoning check\nThe inference uses two details and does not claim certainty. Words such as may and suggests keep the claim proportional.",
+              "assets": [
+                "ge05-asset-evidence-chain"
+              ],
+              "sources": [],
+              "exercise": {
+                "id": "ge05-exercise-detail-inference",
+                "kind": "pick",
+                "task": "Mr Vale placed his folded ticket on the empty seat beside him. When another passenger approached, he reached to move it, paused and set it back. Which inference best accounts for both gestures?",
+                "options": [
+                  "He has reserved both seats and knows the inspector will check.",
+                  "He plans to hand his ticket to the approaching passenger.",
+                  "He seems reluctant to give up the empty place beside him.",
+                  "He suspects that the approaching passenger has lost a ticket."
+                ],
+                "solution": "He seems reluctant to give up the empty place beside him.",
+                "hint": "Focus on the reversal. What did he start to do, then undo?",
+                "feedback": "The reach suggests a willingness to clear the seat. Setting the ticket back qualifies that gesture. His motives and any reservation remain unstated.",
+                "xp": 15
+              }
+            },
+            {
+              "id": "ge05-lesson-speaker-audience-context",
+              "title": "Speaker, audience, and context",
+              "body": "The voice speaking in a text is not automatically the author. A poem, story, memorial note, or public speech constructs a speaker for a particular audience. Context is the situation that shapes how words are heard. It includes occasion, setting, relationships, and what listeners are likely to know already.\n\nRead these original lines. We kept your cup beside the sink, not as a shrine but as a habit. The speaker addresses a you who is absent. In a family kitchen, that might be private grief. Printed in a neighborhood memorial program, the same cup becomes a public emblem. The object does not change, but its audience and occasion alter its meaning.\n\nA common error is writing the author believes whenever a speaker says something. Another is treating context as decoration rather than part of meaning. Contrast the two approaches. A thin reading says the poem is about a cup. A richer reading asks who speaks, who is addressed, where the lines appear, and why an ordinary object becomes significant for that audience.",
+              "example": "Worked example with different input\n\nText\nA school notice reads, Winter concert tonight. All are welcome. Below it, a student has penciled, even those of us who only hum.\n\nSpeaker and audience\nThe printed notice speaks institutionally to everyone. The penciled line speaks as a hesitant student to other students and perhaps to the school itself.\n\nContextual effect\nBecause the pencil addition sits on an official invitation, even gently challenges the boundary of inclusion. In a private notebook the line would sound self-directed. On the notice it becomes a quiet public claim.\n\nReasoning\nThe meaning depends on placement, audience, and the contrast between printed authority and handwritten informality.",
+              "assets": [],
+              "sources": [],
+              "exercise": {
+                "id": "ge05-exercise-speaker-context",
+                "kind": "pick",
+                "task": "On a farewell card from a bus depot, drivers write “We still leave the first hook for your coat.” Which reading best connects voice and occasion?",
+                "options": [
+                  "A single writer reveals a private disagreement with depot rules.",
+                  "The group turns a familiar routine into a sign that the departing colleague still belongs.",
+                  "The drivers are asking management to install more hooks for the next shift.",
+                  "The departing colleague tells other drivers where to leave a coat."
+                ],
+                "solution": "The group turns a familiar routine into a sign that the departing colleague still belongs.",
+                "hint": "Who is included in “we”? Who is addressed as “you”?",
+                "feedback": "The plural voice addresses one person. On a farewell card, reserving a familiar space can express belonging after departure. The text gives no evidence of a dispute.",
+                "xp": 15
+              }
+            },
+            {
+              "id": "ge05-lesson-structure-turn",
+              "title": "Structure and the turn",
+              "body": "Literary structure is the ordered arrangement of parts. A turn is a moment when image, tone, perspective, or expectation changes direction. Readers sometimes notice the turn emotionally before they can locate it technically. The useful habit is to track what repeats, what breaks, and what looks different after the break.\n\nIn this original miniature, the first image is stillness. The orchard ladder holds the rain. Then boots appear below the empty branches. A hand lifts the lamp into the leaves, and finally the whole row answers with light. The turn comes when passive weather gives way to human action. The ending repeats the orchard but transforms it from a wet, empty place into one that seems responsive.\n\nA common error is treating structure as a list of events. Sequence matters, but structure also concerns contrast. Another error is calling every new sentence a turn, which makes the term useless. Compare summary with analysis. Summary says a person lights an orchard. Analysis explains how stillness, intrusion, action, and transformed return create the poem's meaning.",
+              "example": "Worked example with different input\n\nText\nA shallow museum pool is still before the children enter. Their paper boats scrape and circle. One boat sinks beside the bench. At closing time the guard lifts it out, dripping, and sets it on the windowsill.\n\nStructural reading\nThe opening establishes polished stillness. Movement disrupts it. The sinking boat introduces a small loss. The final action returns the object to view but changes its meaning from failed toy to rescued remnant.\n\nTurn\nThe clearest turn occurs when the guard lifts the boat. The guard’s act turns an apparent loss into a rescue.\n\nReasoning\nThe interpretation follows repetition and contrast rather than merely listing events.",
+              "assets": [],
+              "sources": [],
+              "exercise": {
+                "id": "ge05-exercise-structure-turn",
+                "kind": "pick",
+                "task": "“At dawn the hall held its breath. Shoes shuffled past the door. A child called one name. By dusk the hall was breathing it back.” What does the final line do with the opening image?",
+                "options": [
+                  "It turns a silent breathing image into a response to a human voice.",
+                  "It restores the same silence by reversing the movement of the shoes.",
+                  "It introduces the first suggestion of human presence.",
+                  "It drops the breathing image so the hall becomes only a setting."
+                ],
+                "solution": "It turns a silent breathing image into a response to a human voice.",
+                "hint": "Compare what the hall seems to do at dawn and dusk. What does “it” refer to?",
+                "feedback": "The opening withholds breath. The ending returns the name like an echo, giving the same image a new function. Shoes and a call have already introduced people.",
+                "xp": 20
+              },
+              "primer": "An image can change meaning when it returns. In “The gate swallowed the morning crowd. At sunset it spat them out,” the gate becomes a mouth. Compare the verbs. Swallowing draws people in, and spitting sends them back. The shared image ties the lines together while the action reverses."
+            }
+          ]
+        },
+        {
+          "id": "ge05-chapter-writing-rhetoric",
+          "title": "Writing, revision, and rhetoric",
+          "lessons": [
+            {
+              "id": "ge05-lesson-claim-evidence-reasoning",
+              "title": "Claim, evidence, and reasoning",
+              "body": "An argument is not just a statement of opinion. It links a claim to evidence through reasoning. The claim is what the writer wants the audience to accept. Evidence is the material offered in support, such as an observation, quotation, measurement, or documented example. Reasoning explains why that evidence counts for the claim.\n\nSuppose a writer argues that a mural on a closed shop is a community archive. The evidence might be that residents added names, repair dates, and small painted objects over twelve years. That evidence does not speak by itself. The reasoning must connect repeated public additions to shared memory. Without that bridge, the mural is only decoration with facts attached.\n\nA common error is placing evidence beside a claim and assuming the connection is obvious. Another is choosing the loudest evidence rather than the most relevant evidence. Compare assertion with argument. Assertion says the mural shows community. Argument explains which features appear, how they were produced, and why those features justify the larger claim.",
+              "example": "Worked example with different input\n\nClaim\nThe footbridge functions as an informal meeting place.\n\nEvidence\nAt 8 a.m. and 5 p.m., observers count clusters of people pausing at the center rail. A nearby baker reports wrapping extra rolls for regular bridge conversations.\n\nReasoning\nThe repeated timing matters because it shows routine rather than a single crowd. The baker's report independently supports the observation. Together they make meeting behavior more plausible than mere congestion.\n\nLimit\nThe evidence does not show that everyone experiences the bridge as welcoming. A careful claim stays bounded.",
+              "assets": [
+                "ge05-asset-evidence-chain"
+              ],
+              "sources": [],
+              "exercise": {
+                "id": "ge05-exercise-claim-reasoning",
+                "kind": "pick",
+                "task": "A writer calls a shared recipe book a record of migration. Families annotate inherited recipes with the dates they moved and ingredients they could find after each move. Which sentence connects the evidence to the claim?",
+                "options": [
+                  "The family names and the dates appear beside each recipe.",
+                  "Handwritten changes suggest these meals were popular across the whole city.",
+                  "Older books often survive because families value their history.",
+                  "Dated substitutions show how families adapted familiar meals as they moved."
+                ],
+                "solution": "Dated substitutions show how families adapted familiar meals as they moved.",
+                "hint": "Explain why the changes matter for migration. A list alone leaves the connection implicit.",
+                "feedback": "The dates mark moves and the substitutions record adaptation. Together they support a specific historical reading without extending it to an entire city.",
+                "xp": 20
+              }
+            },
+            {
+              "id": "ge05-lesson-revision-precision",
+              "title": "Revision for precision and force",
+              "body": "Revision is reseeing, not merely correcting spelling. It asks whether the right idea is present, whether the best evidence carries it, and whether each sentence has a job. Precision means selecting words that make distinctions visible. Force means arranging those words so the central idea does not disappear under filler.\n\nA weak draft often says more than it knows. The festival was interesting and had many things that showed culture. The sentence feels positive but gives a reader nothing to test or remember. If notes mention drummers teaching rhythms, elders recording recipes, and a procession ending at the library, revision can replace general praise with purposeful detail. The point is not to decorate the sentence. It is to clarify what cultural sharing actually looked like.\n\nA common error is treating revision as adding adjectives. Another is preserving every first-draft sentence out of loyalty. Compare expansion with refinement. Expansion piles on material. Refinement chooses evidence, cuts vagueness, and makes relationships explicit. Good revision sometimes shortens a text while increasing its information.",
+              "example": "Worked example with different input\n\nDraft\nThe exhibit was nice and visitors learned a lot about history.\n\nAvailable notes\nVisitors opened a reconstructed shop ledger, compared two bus route maps, and recorded one memory on a card.\n\nRevision\nVisitors explored local history by opening a reconstructed ledger, comparing two route maps and writing memories on cards.\n\nWhy the revision works\nIt replaces nice and a lot with three checkable activities. These actions show participation. To claim learning, ask visitors what they discovered.\n\nWhat was not done\nThe revision did not simply insert interesting adjectives or preserve the vague first sentence.",
+              "assets": [],
+              "sources": [
+                {
+                  "url": "https://openstax.org/details/books/writing-guide",
+                  "revision": "OpenStax Writing Guide",
+                  "checked": "2026-12-15"
+                }
+              ],
+              "exercise": {
+                "id": "ge05-exercise-revision-precision",
+                "kind": "pick",
+                "task": "A draft says, The festival was interesting and had many things that showed culture and people enjoyed it. The writer's notes mention drummers teaching rhythms, elders recording recipes, and a procession ending at the library. Which revision is most precise and faithful to the notes?",
+                "options": [
+                  "Drummers taught rhythms, elders recorded recipes, and the procession ended at the library.",
+                  "The very interesting festival included many amazing cultural activities that everyone in attendance truly loved.",
+                  "The festival was a successful event because culture is important to communities everywhere.",
+                  "The festival had drummers, recipes, books, decorations, music, food, and many other exciting things."
+                ],
+                "solution": "Drummers taught rhythms, elders recorded recipes, and the procession ended at the library.",
+                "hint": "Use the notes to replace vague praise with actions, then make the relationship among those actions clear.",
+                "feedback": "The verbs taught, recorded and ended each match a field note. A claim about enjoyment needs audience evidence. A library destination does not establish which objects were on display.",
+                "xp": 20
+              }
+            },
+            {
+              "id": "ge05-lesson-audience-register",
+              "title": "Audience, register, and the shape of a message",
+              "body": "Communication succeeds when its form matches its audience and purpose. Register is the level of formality, directness, and technical language a writer or speaker chooses. It is not a ranking from good to bad. A text message to a neighbor, a public hearing statement, and a museum label can all be correct while sounding very different.\n\nAudience analysis begins with stakes. What does the audience already know, what do they fear losing, and what decision can they actually make? A shop owner worried about deliveries does not need the same opening as a city planner comparing traffic models. Both may need evidence, but each needs it framed through different concerns.\n\nA common error is confusing respect with complexity, so important messages become inflated. Another is assuming a friendly tone excuses weak evidence. Compare audience-centered writing with audience-flattering writing. Audience-centered writing anticipates real questions and answers them clearly. Audience-flattering writing merely says what listeners want to hear. Strong communicators adjust register without surrendering accuracy.",
+              "example": "Worked example with different input\n\nPurpose\nInvite elderly residents to a workshop on digitizing family photographs.\n\nWeak version\nOptimize your archival metadata workflow at our innovative scanning session.\n\nStronger version\nBring one family photograph. Volunteers will show you how to scan it, add the names and date you remember, and take home a printed copy.\n\nReasoning\nThe stronger version begins with the participant's object and benefit. It uses plain actions rather than technical vocabulary. It also answers practical questions before enthusiasm is requested.\n\nContrast\nThe revision is not simplistic. It is precise about what will happen and respectful of what the audience values.",
+              "assets": [],
+              "sources": [
+                {
+                  "url": "https://openstax.org/details/books/writing-guide",
+                  "revision": "OpenStax Writing Guide",
+                  "checked": "2026-12-15"
+                }
+              ],
+              "exercise": {
+                "id": "ge05-exercise-audience-register",
+                "kind": "pick",
+                "task": "Shop owners worry about deliveries during a proposed two-week pedestrian-street trial. Loading arrangements are still open. Which invitation seeks useful input without promising a result?",
+                "options": [
+                  "When do deliveries reach your shop? Please join us to plan loading access during the proposed two-week trial.",
+                  "Come hear how the two-week trial will increase sales across the district.",
+                  "Please attend a review of projected changes in multimodal traffic throughput.",
+                  "Join us to celebrate the agreed loading plan before the trial begins."
+                ],
+                "solution": "When do deliveries reach your shop? Please join us to plan loading access during the proposed two-week trial.",
+                "hint": "Choose the opening that recognizes the audience's stake and explains what influence they have.",
+                "feedback": "The opening asks for practical input while plans can still change. The alternatives assume benefits or settled details, or hide the issue behind jargon.",
+                "xp": 20
+              },
+              "primer": "A consultation message separates what is fixed, what is undecided and what the audience can influence. Suppose a library may rearrange its reading room. A useful invitation says the tables must move for safety, the seating pattern is undecided, and residents can inspect two sketches at a session. It does not promise that every suggestion will win. It explains how comments will be recorded and reviewed."
+            },
+            {
+              "id": "ge05-lesson-rhetoric-fallacy",
+              "title": "Rhetorical force and flawed shortcuts",
+              "body": "Rhetoric is the art of making choices that influence an audience. Ethos concerns credibility, pathos concerns feeling, and logos concerns reasoning. These appeals are not automatically manipulative. A moving example can make a real consequence visible, and a trusted speaker can help an audience engage. Trouble begins when appeal replaces evidence or when a shortcut hides a missing link.\n\nOne common shortcut is false cause. If a listening room opens and bicycle thefts later rise, the sequence alone does not prove that the room caused the thefts. Another shortcut is the false dilemma, which presents only two options when more exist. Loaded language can also pre-decide a question before evidence is examined.\n\nA common error is labeling any emotional language as a fallacy. Feeling can accompany valid reasoning. The sharper contrast is between emotion that illuminates evidence and emotion that substitutes for it. Strong rhetorical analysis asks what the audience is being invited to feel, what they are being asked to believe, and whether the reasons offered truly support that belief.",
+              "example": "Worked example with different input\n\nMessage\nAfter the weekend market moved two blocks east, the old square emptied. If we care about families, we must move every event back immediately.\n\nAnalysis\nThe observation may be real, but the causal jump is too quick. Weather, season, construction, and changing shop hours could also affect the square. The phrase if we care about families adds moral pressure without proving that one location serves families best.\n\nStronger version\nCounts on four comparable weekends fell after the move, while nearby traders reported fewer lunch customers. We should compare sales, accessibility, and resident feedback before deciding whether the move should continue.\n\nReasoning\nThe stronger version keeps emotion from replacing evidence and opens more than two possible responses.",
+              "assets": [],
+              "sources": [],
+              "exercise": {
+                "id": "ge05-exercise-rhetoric-fallacy",
+                "kind": "pick",
+                "task": "A poster says “After we repainted the reading room, loans rose. The new color made people read more.” Which criticism addresses the causal link?",
+                "options": [
+                  "It presents a false dilemma between borrowing and visiting.",
+                  "The timing alone cannot separate paint from other changes, such as longer hours.",
+                  "It attacks the staff instead of responding to their proposal.",
+                  "It assumes a famous person’s favorite color must improve reading."
+                ],
+                "solution": "The timing alone cannot separate paint from other changes, such as longer hours.",
+                "hint": "What comparison would distinguish the proposed cause from another change?",
+                "feedback": "An increase after repainting can have several causes. The poster offers no comparison. Loans also measure borrowing, which may differ from actual reading.",
+                "xp": 15
+              }
+            }
+          ]
+        },
+        {
+          "id": "ge05-chapter-media-arts",
+          "title": "Media, art, music, and built culture",
+          "lessons": [
+            {
+              "id": "ge05-lesson-media-framing-numbers",
+              "title": "Media framing and numerical scale",
+              "body": "Media literacy includes arithmetic. A number can be accurate and still mislead if its scale, denominator, or comparison is hidden. Percentage points measure the simple difference between two percentages. Relative percent change compares that difference with the starting value. These are different answers to different questions.\n\nSuppose support rises from 30 percent to 40 percent. The increase is 10 percentage points. It is also a 33.3 percent relative increase because 10 divided by 30 is one third. Both statements can be true, but they create different impressions. A headline that says support jumps by a third sounds more dramatic than one that says support rises by 10 points. Neither headline explains whether the sample was large, who was asked, or what changed.\n\nA common error is treating percent and percentage points as interchangeable. Another is accepting a striking numerator without asking out of how many. Compare numerate skepticism with cynicism. Cynicism says every number is propaganda. Numerate skepticism reconstructs the calculation, checks the denominator, and asks what comparison would help a reader understand scale.",
+              "example": "Worked example with different input\n\nA transit survey questions 120 residents. Before a service change, 36 prefer the bus. After the change, 48 prefer it.\n\nStep 1\n36 divided by 120 equals 0.30, or 30 percent.\n\nStep 2\n48 divided by 120 equals 0.40, or 40 percent.\n\nStep 3\nThe difference is 40 minus 30, so support rises by 10 percentage points.\n\nStep 4\nThe relative increase is 10 divided by 30, or 33.3 percent.\n\nInterpretation\nA careful report can mention both values, but it must not label the 10-point difference as a 10 percent relative increase.",
+              "assets": [],
+              "sources": [],
+              "exercise": {
+                "id": "ge05-exercise-media-percentage-points",
+                "kind": "answer",
+                "task": "In a fictional neighborhood survey of 250 residents, 75 support a market square before a design workshop and 115 support it afterward. By how many percentage points does support rise? Enter the number in percentage points, rounded to one decimal place.",
+                "solution": "16",
+                "hint": "Convert each count to a percentage of 250, then subtract the earlier percentage from the later percentage.",
+                "feedback": "The shares rose from 75/250 = 30% to 115/250 = 46%, a difference of 16.0 percentage points. Relative growth was 16/30, about 53.3%. Timing alone cannot establish a workshop effect.",
+                "xp": 20
+              }
+            },
+            {
+              "id": "ge05-lesson-visual-composition",
+              "title": "Reading visual composition",
+              "body": "Visual analysis begins before interpretation. Look for line, contrast, scale, color, spacing, and viewpoint. Ask where the eye lands first, what path it follows, and what relationships the arrangement creates. Composition is not decoration added to meaning. It is one of the means by which meaning is produced.\n\nImagine an original mural description. A small figure in red stands at the lower left. A wide gray road curves across the center and narrows toward a bright doorway at the upper right. The empty road dominates the surface, so distance feels larger than the traveler. Yet the red clothing and illuminated doorway create a diagonal pull toward arrival. A viewer can interpret hope, vulnerability, or both, but the strongest reading names the visual evidence that sustains the tension.\n\nA common error is treating images as simple symbols, as if red always means one fixed thing. Context matters. Another error is listing visual features without explaining their effect. Compare inventory with analysis. Inventory says there is a road and a figure. Analysis explains how scale and diagonal movement make the figure appear exposed while directing attention toward possible shelter.",
+              "example": "Worked example with different input\n\nImage description\nA community poster places a large black kettle at the center. Around its rim, small white rectangles form a circle of windows. Steam rises and becomes the roofline of a row of houses.\n\nObservation\nThe kettle's central scale makes domestic labor visually important. The repeated windows turn a kitchen object into a neighborhood. The transformation of steam into houses links nourishment with shelter.\n\nInterpretation\nThe poster can be read as an argument that collective life begins in ordinary acts of care.\n\nReasoning check\nThis reading does not claim that kettles universally symbolize community. It follows the poster's own visual transformations and scale relationships.",
+              "assets": [],
+              "sources": [],
+              "exercise": {
+                "id": "ge05-exercise-visual-composition",
+                "kind": "pick",
+                "task": "Keep the figure, wide road and bright doorway from the mural. Enlarge the figure to fill most of the foreground. What part of the original reading most directly loses support?",
+                "options": [
+                  "The doorway draws attention through its brightness.",
+                  "The road guides the eye toward the doorway.",
+                  "The tiny traveler seems exposed against the scale of the road.",
+                  "Red clothing stands out against gray."
+                ],
+                "solution": "The tiny traveler seems exposed against the scale of the road.",
+                "hint": "Which observation depends most on the relative sizes?",
+                "feedback": "The change weakens the scale contrast. Color, the path of the road and the doorway’s light can still support other readings.",
+                "xp": 15
+              }
+            },
+            {
+              "id": "ge05-lesson-music-pattern-form",
+              "title": "Musical pattern, meter, and form",
+              "body": "Music creates expectation through repetition and then creates meaning by fulfilling, delaying, or breaking that expectation. Meter is the recurring pattern of beats. In 4/4 time, each measure contains four quarter-note beats, with the first usually felt as strongest. Rhythm is the placement of sounds within or against that frame. Form is the larger pattern of sections, such as AABA.\n\nHere is an original melodic cell in letter names. C E G E, then C E G E again. A contrasting cell might move F A C A before returning to C E G E. The repetition makes the opening recognizable. The contrast creates departure, and the return produces resolution. Rhythm matters as much as pitch. A note placed between main beats can feel syncopated because it pushes against the expected pulse.\n\nA common error is counting notes without hearing where they fall in the measure. Another is treating repetition as lack of imagination. Repetition can orient a listener and make a small alteration powerful. Compare mechanical identification with musical interpretation. Identification says this is AABA. Interpretation explains how return and contrast shape attention and energy.",
+              "example": "Worked example with different input\n\nA dance loop uses an ABAB form. Each section lasts 12 beats. The tempo is 100 beats per minute.\n\nStep 1\nFour sections multiplied by 12 beats gives 48 beats.\n\nStep 2\nAt 100 beats per minute, 48 beats take 48 divided by 100 minutes.\n\nStep 3\nThat is 0.48 minutes. Multiply by 60 to get 28.8 seconds.\n\nMusical interpretation\nBecause B returns before a final resolution, the loop can feel circular rather than closed. The calculation describes duration, while the formal pattern helps describe the listener's experience.",
+              "assets": [
+                "ge05-asset-rhythm-map"
+              ],
+              "sources": [],
+              "exercise": {
+                "id": "ge05-exercise-music-duration-form",
+                "kind": "answer",
+                "task": "An original chorus uses an AABA pattern. Each of the four sections has 8 beats, and the tempo is 84 beats per minute. How many seconds does one complete chorus take? Enter seconds rounded to one decimal place.",
+                "solution": "22.9",
+                "hint": "Count the total beats first, divide by beats per minute, then convert minutes to seconds.",
+                "feedback": "AABA has four sections of 8 beats, so the chorus lasts 32 beats. Dividing 32 by 84 gives about 0.38095 minutes. Multiplying by 60 gives 22.857 seconds, which rounds to 22.9 seconds. A appears three times. Its repetition still takes time on each return.",
+                "xp": 20
+              }
+            },
+            {
+              "id": "ge05-hear-a-ratio",
+              "title": "Listen for a ratio",
+              "body": "An exhibit needs a sound cue for returning home. Try the recording or follow its six beats in the caption. Describe how the second pair differs from the first. A listener can hear a relationship without knowing the name of the interval.\n\nA steady tone repeats a pressure pattern. Its frequency in hertz counts cycles each second. To compare two pitches, divide the higher frequency by the lower. A ratio of two to one spans an octave. Three to two gives one tuning of a perfect fifth. Those are relationships between frequencies. Loudness and the cultural associations of the cue are separate questions.\n\n$$r=\\frac{f_{\\mathrm{high}}}{f_{\\mathrm{low}}}$$\n\nDoubling both frequencies preserves the interval. Adding a fixed number of hertz generally changes it. Try moving the cue higher while keeping its shape. Include a written description in the exhibit so visitors can compare the pairs without sound.\n\n**Six beats in text**\n\n1. 220 Hz alone\n2. 330 Hz alone\n3. 220 and 330 Hz together\n4. 220 Hz alone\n5. 440 Hz alone\n6. 220 and 440 Hz together\n\nThe lower tone stays fixed while the second pair spans a wider interval.",
+              "example": "At 200 Hz and 300 Hz the ratio is 300 / 200 = 1.5.\nAt 400 Hz and 500 Hz the difference stays 100 Hz, but the ratio falls to 1.25.\nA fifth above 400 Hz would be 400 × 1.5 = 600 Hz.",
+              "assets": [
+                "ge05-intervals"
+              ],
+              "sources": [
+                {
+                  "url": "https://openstax.org/books/college-physics-2e/pages/17-2-speed-of-sound-frequency-and-wavelength",
+                  "checked": "2026-12-15",
+                  "revision": "College Physics 2e, section 17.2"
+                }
+              ],
+              "exercise": {
+                "id": "ge05-transpose",
+                "kind": "answer",
+                "xp": 20,
+                "task": "The first recorded pair is 220 and 330 Hz. Move its lower pitch to 280 Hz and keep the same ratio. Enter the new upper frequency in Hz as a number.",
+                "solution": "420",
+                "hint": "Divide 330 by 220 before multiplying the new lower frequency.",
+                "feedback": "The first pair spans a ratio of 1.5, so 280 × 1.5 gives 420 Hz. Adding the original difference of 110 Hz would give a narrower interval."
+              },
+              "primer": "In the formula, `f` names a frequency and the small labels “high” and “low” say which tone. Suppose two tones repeat 100 and 125 times a second. Their ratio is 125 ÷ 100 = 1.25. Move the lower tone to 160 Hz and the upper becomes 160 × 1.25 = 200 Hz."
+            },
+            {
+              "id": "ge05-lesson-architecture-space",
+              "title": "Architecture as cultural argument",
+              "body": "Buildings communicate through thresholds, scale, light, circulation, and materials. A low doorway can compress the body before a room opens outward. A central stair can make movement ceremonial, while a hidden corridor can separate service from display. Architecture does not merely contain cultural life. It organizes who is visible, where people pause, and which activities feel central or marginal.\n\nImagine a small library whose entrance passes through a shared courtyard. The courtyard has benches under trees, and the reading room windows face inward toward them. This arrangement creates an opportunity for conversation before quiet reading. It also allows people inside to see community life continuing outside. A different design with a blank wall and narrow security corridor would express a different relationship between institution and neighborhood.\n\nA common error is reading style as a label while ignoring use. Calling a building modern or traditional does not explain how it distributes movement, attention, or care. Another error is assuming designer intention settles meaning. Users can adapt spaces in unexpected ways. Strong architectural analysis compares formal cues with observed behavior and asks whose body or routine the design seems to anticipate.",
+              "example": "Worked example with different input\n\nBuilding description\nA market hall places food stalls around the outer wall. At the center are long shared tables. Wide openings connect the hall to a bus stop, and a small raised stage faces the tables rather than the street.\n\nSpatial reading\nThe outer stalls support browsing along the edge, but the central tables turn eating into a shared activity. The openings shorten the distance between transit and commerce. Because the stage faces inward, performance is offered to seated users rather than used mainly as sidewalk advertising.\n\nReasoning\nThe analysis follows circulation, orientation, and gathering points. It does not stop at naming the building a market.",
+              "assets": [],
+              "sources": [],
+              "exercise": {
+                "id": "ge05-exercise-architecture-space",
+                "kind": "pick",
+                "task": "A library has a courtyard with benches and inward-facing reading room windows. Which follow-up would best test whether visitors actually use the courtyard to talk before entering?",
+                "options": [
+                  "Measure the angle of the windows and the distance to each bench.",
+                  "At different opening hours, record anonymous counts of entrants who stop to converse on the way in.",
+                  "Interview the architect about intentions for the courtyard.",
+                  "Compare monthly borrowing totals before and after the benches arrived."
+                ],
+                "solution": "At different opening hours, record anonymous counts of entrants who stop to converse on the way in.",
+                "hint": "Look for evidence of the activity, its location and its timing.",
+                "feedback": "Counts of conversations before entry directly address use. Sightlines and intentions describe what the design allows. Borrowing totals cannot locate conversations.",
+                "xp": 15
+              },
+              "primer": "A design claim can suggest an observable sequence. To test whether a bus shelter serves waiting passengers, count people who sit there and then board the next bus. If 8 of 30 passengers did so, you can record the behavior without guessing why they chose those seats."
+            }
+          ]
+        },
+        {
+          "id": "ge05-chapter-synthesis-application",
+          "title": "Synthesis and cultural criticism",
+          "lessons": [
+            {
+              "id": "ge05-lesson-research-synthesis",
+              "title": "Research synthesis beyond summary",
+              "body": "Synthesis combines sources in relation to a question. Summary reports what each source says one after another. Synthesis asks where evidence converges, where it conflicts, and what explanation accounts for the strongest material. The unit of thought is not the source but the issue.\n\nA useful synthesis matrix has rows for questions and columns for sources. Suppose three residents describe a closed cinema. One remembers tickets as expensive, another remembers free matinees, and a financial ledger shows discounted children's seats on Saturdays. These memories need not destroy one another. They may describe different times, audiences, or meanings of affordability. Synthesis turns apparent contradiction into a sharper research question.\n\nA common error is quoting three similar statements and calling agreement proof. Repetition may reflect a shared rumor rather than independent confirmation. Another error is dropping inconvenient evidence. Compare a patchwork with a woven argument. A patchwork places source A, then source B, then source C. A woven argument groups material by issue, names tension, and makes a claim that explains why the evidence looks the way it does.",
+              "example": "Worked example with different input\n\nQuestion\nDid the school garden mainly serve science lessons or neighborhood meals?\n\nSource evidence\nA timetable assigns two weekly botany sessions. A parent newsletter mentions cooking days. A harvest log records that 70 percent of produce by weight went to the canteen in autumn.\n\nWeak synthesis\nThe timetable says science. The newsletter says cooking. The log says canteen use.\n\nStrong synthesis\nThe garden linked science teaching with food distribution. Timetables show formal instructional use, while the harvest log shows that much of the material output entered shared meals. The newsletter mentions cooking days. It leaves families’ views of that connection open.\n\nReasoning\nThe stronger answer organizes evidence by purpose and outcome rather than repeating sources in order.",
+              "assets": [
+                "ge05-asset-evidence-chain"
+              ],
+              "sources": [
+                {
+                  "url": "https://openstax.org/details/books/writing-guide",
+                  "revision": "OpenStax Writing Guide",
+                  "checked": "2026-12-15"
+                }
+              ],
+              "exercise": {
+                "id": "ge05-exercise-research-synthesis-order",
+                "kind": "order",
+                "task": "Arrange these synthesis moves in the most defensible working order for comparing evidence from several sources.",
+                "options": [
+                  "Name agreements, tensions, and possible explanations",
+                  "Write a bounded claim that accounts for the strongest evidence",
+                  "Record each source's claim, evidence, date, and perspective",
+                  "Group the recorded evidence by shared question rather than by source"
+                ],
+                "solution": "Record each source's claim, evidence, date, and perspective~Group the recorded evidence by shared question rather than by source~Name agreements, tensions, and possible explanations~Write a bounded claim that accounts for the strongest evidence",
+                "hint": "You cannot group or reconcile evidence before recording what each source actually contributes.",
+                "feedback": "Synthesis begins with accurate records, then reorganizes them around issues. Only after agreements and tensions are visible can a bounded claim account for the evidence without hiding contradictions.",
+                "xp": 20
+              },
+              "primer": "Two records appear to conflict. A club log lists weekly meetings, while a former member remembers meeting monthly. Line up the dates. If the log covers 1980 and the member joined in 1985, the schedule could have changed. That possibility tells you which missing years to investigate."
+            },
+            {
+              "id": "ge05-lesson-cultural-critic-application",
+              "title": "Application. Write a cultural reading",
+              "body": "Cultural criticism connects a specific object to a larger pattern without losing the object's particulars. The object might be a bus shelter, a song chorus, a mural, a recipe card, a school hallway, or a local ceremony. The critic's task is to show how form, audience, context, and evidence make meaning.\n\nA strong short essay usually moves from a precise observation to a bounded claim. It then tests that claim against alternative readings. If a shelter's bench has narrow dividers, one reading might concern efficiency. Another might concern exclusion. Evidence about repair records, user interviews, and surrounding space can help determine which explanation is better supported. The point is not to choose the most dramatic interpretation but the most accountable one.\n\nA common error is writing a review that says whether the object is good before explaining how it works. Another is using culture as a large container into which anything can be placed. Compare appreciation with criticism. Appreciation says the object moved me. Criticism reconstructs the object's choices, audience, context, and consequences so another person can examine the reasoning.",
+              "example": "Worked example with different input\n\nObject\nA ceramic tile wall outside a former washhouse. Some tiles are original blue, while replacements are plain white.\n\nIntegrated reading\nThe patchwork surface makes repair visible rather than pretending the past remained untouched. Blue fragments establish continuity, while white interruptions reveal loss and maintenance. Because the wall faces a bus stop, people encounter this history during ordinary waiting rather than only in a museum.\n\nCounterreading\nThe replacements could also be read as neglect if no interpretation explains them.\n\nSynthesis\nThe stronger claim is bounded. The wall does not automatically preserve memory. It creates an opportunity for memory, which depends on context, use, and interpretation.",
+              "assets": [
+                "ge05-asset-evidence-chain"
+              ],
+              "sources": [],
+              "exercise": {
+                "id": "ge05-exercise-cultural-critic-application",
+                "kind": "pick",
+                "task": "Offline, draft a 500-word reading of a public object. Check three details, audience, context and an alternative reading. For the graded case, a bus stop has a repaired bench, bright new bolts and faded painted names. Which thesis combines those features with a counterreading?",
+                "options": [
+                  "The faded names prove that every rider remembers the people who repaired this stop.",
+                  "The new bolts show that the names belong to the repair crew rather than to passengers.",
+                  "For waiting riders, new bolts beside faded names can make the repaired bench a record of care, though the patch may also suggest neglect.",
+                  "The bench bears names and bolts, so its meaning depends on the taste of whoever sees it."
+                ],
+                "solution": "For waiting riders, new bolts beside faded names can make the repaired bench a record of care, though the patch may also suggest neglect.",
+                "hint": "Which reading links a visible contrast to an audience and allows another interpretation?",
+                "feedback": "The repair, new bolts and fading names allow riders to see care or neglect. Neither the identities behind the names nor an audience consensus is documented.",
+                "xp": 30
+              },
+              "primer": "A thesis is the main claim your reading will defend. Suppose a library floor has a worn path directly to the children’s shelves. Frequent family visits might explain it. Staff might also move carts along that route. Looking for paired wheel marks gives a way to weigh those two readings."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ge05-community-exhibit-project",
+      "title": "Guided Project. Build a Community Exhibit",
+      "section": "Communication, Art and Culture",
+      "description": "Plan a small evidence-based community exhibit that joins argument, audience awareness, design, interpretation, and evaluation.",
+      "project": true,
+      "chapters": [
+        {
+          "id": "ge05-chapter-project-frame",
+          "title": "Frame the exhibit",
+          "lessons": [
+            {
+              "id": "ge05-project-exhibit-question",
+              "title": "Frame a question that can be answered",
+              "body": "A community exhibit begins with a question, not a pile of objects. A strong exhibit question is specific enough to investigate, open enough to matter, and legible to the intended audience. It gives evidence a job. Instead of announcing everything about a neighborhood, it asks how particular practices, objects, or places changed meaning.\n\nThe question also sets ethical boundaries. Community history is not raw material for the curator's preferred story. People remember differently, and silence can reflect exclusion as well as absence. A careful frame names whose experience is being examined, in what period or setting, and what kinds of evidence can answer the question. For example, asking how evening music classes changed the use of a market hall between 1965 and 1975 gives you a way to compare class schedules, memories and room plans.\n\nA common error is writing a broad theme and calling it a question. Another is embedding the desired answer inside the prompt. Compare a theme with an exhibit inquiry. A theme says work and memory. An inquiry asks how specific work practices shaped shared memory, allowing evidence to complicate the answer.",
+              "example": "Worked example with different input\n\nWeak frame\nThe history of music in the neighborhood.\n\nProblem\nThe frame has no boundary, audience, or tension. Any song, instrument, or memory could be included, so nothing helps the curator decide what matters.\n\nStronger frame\nHow did weekday church rehearsal spaces double as informal music classrooms for teenagers between 1970 and 1995?\n\nWhy it is stronger\nThe question names a practice, setting, audience, and period. It can be investigated through schedules, recordings, oral histories, photographs, and architectural evidence.\n\nLimit\nThe frame does not claim that this happened everywhere or that every teenager benefited equally.",
+              "assets": [],
+              "sources": [],
+              "exercise": {
+                "id": "ge05-project-exercise-question",
+                "kind": "pick",
+                "task": "The community center has interviews about work, objects, maps and photographs from Market Street between 1985 and 2015. Which question can guide a small exhibit about memory without prescribing an answer?",
+                "options": [
+                  "How did everyday work on Market Street shape neighborhood memory between 1985 and 2015?",
+                  "Why was Market Street more welcoming before 1985?",
+                  "How did the region’s entire transit system grow over the last century?",
+                  "Why did every worker prefer the old route?"
+                ],
+                "solution": "How did everyday work on Market Street shape neighborhood memory between 1985 and 2015?",
+                "hint": "Choose the question that is bounded, investigable, and not already answered by its wording.",
+                "feedback": "The strongest question names a practice, place, and period while leaving the answer open. The other options are evaluative, unbounded, or designed to confirm a conclusion before evidence is examined.",
+                "xp": 20
+              }
+            },
+            {
+              "id": "ge05-project-evidence-selection",
+              "title": "Select evidence rather than collect objects",
+              "body": "Objects and quotations become evidence when they help answer the exhibit question. A cracked mixing bowl, a bus transfer, or a recorded memory may look modest, yet each can carry weight when paired with context. The curator asks what the item is, where it came from, whose perspective it represents, and what claim it can reasonably support.\n\nRead the four fictional accounts in the community voices asset. For each, write down an action, its location and who remembers it. Two accounts may agree on a practice even when they describe different occasions. Ask whether the speakers observed it separately or could be repeating a shared story.\n\nA different kind of evidence, such as a dated dispatch log, could test a specific claim about a stop or route. Check whether it records the activity in question. A map can locate a bakery without revealing what drivers did inside.",
+              "example": "Worked example with different input\n\nExhibit question\nHow did a night bus shelter become a place of informal care?\n\nAvailable evidence\nA driver log notes thermoses left on the bench. A nurse remembers sharing spare gloves during winter waits. Photographs show handwritten route corrections taped inside the shelter.\n\nCuratorial reasoning\nThe log, memory, and photographs are different kinds of evidence. They converge on practical help rather than merely documenting that people waited there. The strongest claim is bounded. The shelter sometimes supported informal care?\n\nExcluded item\nA colorful advertisement found three streets away may be attractive, but it does not answer the question unless further evidence connects it to the shelter.",
+              "assets": [
+                "ge05-asset-community-voices"
+              ],
+              "sources": [],
+              "exercise": {
+                "id": "ge05-project-exercise-evidence-pairing",
+                "kind": "pick",
+                "task": "Using the community voices asset, which evidence pairing best supports the limited claim that the Market Street bakery served as an informal waypoint, not just a business?",
+                "options": [
+                  "Mina Alvarez's memory of drivers trading route notes and Ellis Grant's memory of workers guiding new drivers.",
+                  "Lena’s memory of noise and Rahim’s account of news at shop counters.",
+                  "Rahim’s account of shift changes and Mina’s memory of route notes.",
+                  "Ellis’s recollection of directions and Lena’s memory of errands crossing paths."
+                ],
+                "solution": "Mina Alvarez's memory of drivers trading route notes and Ellis Grant's memory of workers guiding new drivers.",
+                "hint": "Identify two memories that each mention direct help with finding a route.",
+                "feedback": "Mina recalls drivers exchanging route notes. Ellis recalls workers giving directions. Both memories support the waypoint interpretation. Their independence is unknown. A contemporary driver log could provide a separate check.",
+                "xp": 20
+              },
+              "primer": "Suppose a volunteer remembers offering transit directions at the market. An independently written visitor diary credits a market worker with finding the right bus. Both describe help with travel. They support a narrow claim about a use of the market, leaving open how frequent or organized the help was."
+            }
+          ]
+        },
+        {
+          "id": "ge05-chapter-project-build",
+          "title": "Build, test, and evaluate",
+          "lessons": [
+            {
+              "id": "ge05-project-argument-path",
+              "title": "Turn evidence into a visitor argument",
+              "body": "An exhibit makes an argument through sequence. Visitors do not encounter a spreadsheet of evidence. They enter at a particular point, notice what is nearest, follow or ignore sightlines, and carry earlier impressions into later panels. The visitor path should therefore build understanding in stages.\n\nA dependable sequence begins with a question anchored in a familiar object. It then introduces human voices, presents a complication or turning point, and ends by inviting visitors to compare evidence. This is not the only possible design, but it avoids two weak extremes. One extreme opens with a dense thesis before visitors care. The other offers charming fragments with no interpretive direction.\n\nA common error is arranging material chronologically just because time is easy to sort. Chronology can help, but significance may depend on contrast or recurrence. Another error is placing the response wall before visitors possess enough evidence to respond meaningfully. Compare narration with instruction. Narration lets understanding accumulate through carefully ordered encounters. Instruction states the answer first and asks the audience to catch up.",
+              "example": "Worked example with different input\n\nExhibit question\nHow did a night bus shelter become a place of informal care?\n\nEffective path\nFirst, visitors see a worn thermos beside the question, Who kept people warm here? Next, they hear the nurse and driver memories. A map then complicates the story by showing that the shelter moved after a road change. Finally, visitors compare photographs before and after the move and leave a note about what counts as care.\n\nReasoning\nThe object creates curiosity, voices supply evidence, the map introduces tension, and the final comparison invites judgment.\n\nContrast\nBeginning with a long panel declaring the shelter a care network would make the rest feel redundant.",
+              "assets": [
+                "ge05-asset-exhibit-loop"
+              ],
+              "sources": [],
+              "exercise": {
+                "id": "ge05-project-exercise-visitor-path",
+                "kind": "order",
+                "task": "Use the question-first sequence in this lesson. Introduce a complication only after the voices. Arrange the four exhibit sections.",
+                "options": [
+                  "Present the road-change map as a turning point that complicates the memories",
+                  "Invite visitors to compare evidence and add a bounded response",
+                  "Open with the exhibit question beside a familiar bakery object",
+                  "Introduce short voices that show work, movement, and memory"
+                ],
+                "solution": "Open with the exhibit question beside a familiar bakery object~Introduce short voices that show work, movement, and memory~Present the road-change map as a turning point that complicates the memories~Invite visitors to compare evidence and add a bounded response",
+                "hint": "Visitors need curiosity and evidence before they can usefully interpret a complication or respond.",
+                "feedback": "The strongest path begins with an accessible question, builds human evidence, introduces a complication after that evidence exists, and only then asks visitors to compare and respond. The sequence makes the exhibit's argument cumulative.",
+                "xp": 20
+              },
+              "primer": "A complication is evidence that changes the simple meaning visitors have begun to form. Suppose a lunch pail introduces shared meals and two voices describe trading food. A dated closure notice then shows why the practice ended. That notice belongs after the voices because visitors need the initial practice in mind before they can understand what changed."
+            },
+            {
+              "id": "ge05-project-design-access",
+              "title": "Design labels, access, and attention",
+              "body": "Exhibit design is an act of communication. Label length, font size, object height, lighting, seating, sound, and route width all shape who can participate and what they notice. Good design does not mean adding more panels. Often it means reducing friction so attention can rest on evidence.\n\nA useful wall label answers three needs quickly. It names the object, gives the evidence that matters, and connects the object to the exhibit question. Long background passages can move to a handout or optional table. Plain language is not a lower form of scholarship. It is a disciplined choice that respects varied reading time, eyesight, language experience, and sensory energy.\n\nA common error is estimating attention by the designer's enthusiasm rather than the visitor's conditions. Another is treating accessibility as a final repair. Contrast additive design with integrated design. Additive design writes dense labels and then appends a ramp or large-print sheet. Integrated design plans movement, reading, seating, and multiple modes of access from the beginning, then tests them with visitors.",
+              "example": "Worked example with different input\n\nAn exhibit uses three labels of 80, 70, and 40 words. At a cautious reading estimate of 140 words per minute, total reading time is calculated as follows.\n\nStep 1\n80 plus 70 plus 40 equals 190 words.\n\nStep 2\n190 divided by 140 equals 1.357 minutes.\n\nStep 3\nMultiply by 60 to get 81.4 seconds, rounded to one decimal place.\n\nDesign interpretation\nThat is only reading time. Visitors also need time to look at objects, move, listen, and recover attention. A minute and a half of continuous text is therefore heavier than it may first appear.",
+              "assets": [
+                "ge05-asset-exhibit-loop"
+              ],
+              "sources": [
+                {
+                  "url": "https://www.w3.org/TR/WCAG22/",
+                  "revision": "W3C · WCAG 2.2",
+                  "checked": "2026-12-15"
+                }
+              ],
+              "exercise": {
+                "id": "ge05-project-exercise-label-time",
+                "kind": "answer",
+                "task": "Three planned exhibit labels contain 54, 66, and 48 words. A cautious design estimate uses 150 words per minute. How many seconds would continuous reading of all three labels take? Enter seconds rounded to one decimal place.",
+                "solution": "67.2",
+                "hint": "Add the words, divide by the reading rate, then convert the resulting minutes to seconds.",
+                "feedback": "The labels total 168 words. Dividing by 150 gives 1.12 minutes, and multiplying by 60 gives 67.2 seconds. This calculation measures reading only, not looking, moving, or listening time. Test the layout with visitors before using that estimate to plan an entire stop.",
+                "xp": 20
+              }
+            },
+            {
+              "id": "ge05-project-evaluation-opening",
+              "title": "Application. Evaluate and revise the opening",
+              "body": "Evaluation turns an exhibit from a personal composition into a public design. It asks what visitors actually did, understood, missed, or questioned. Attendance alone is a weak measure because presence does not show comprehension or engagement. Better evidence includes where visitors pause, which labels they finish, what they can explain afterward, and what confuses them.\n\nEvaluation works best when planned before opening. Decide what success would look like and what would count as a warning sign. If the exhibit argues that a bakery served as a waypoint, a useful check is whether visitors can describe one piece of evidence for that idea. If they remember only that the objects were old, the design may be atmospheric but not argumentative.\n\nA common error is treating revision as failure. In public communication, revision is evidence of listening. Another error is changing everything after one comment. Compare reactive editing with iterative evaluation. Reactive editing chases the loudest response. Iterative evaluation compares several forms of evidence, makes one bounded change, and tests again using the same measures.",
+              "example": "Worked example with different input\n\nPilot data\nAt a night shelter exhibit, 30 people enter. Twenty-one read the first object label. Eight reach the comparison table. Comment cards say the map is beautiful but its connection to the thermos is unclear.\n\nReasoning\nThe drop from 21 to 8 suggests loss along the path, while the repeated comment explains a possible cause. The evidence does not prove the topic is uninteresting because the first object holds attention.\n\nBounded revision\nAdd a short transition showing how the road move changed who used the shelter, then retest pause counts and exit explanations.\n\nContrast\nReplacing every object would be an overreaction because the problem appears in the transition, not throughout the whole exhibit.",
+              "assets": [
+                "ge05-asset-exhibit-loop",
+                "ge05-asset-community-voices"
+              ],
+              "sources": [],
+              "exercise": {
+                "id": "ge05-project-exercise-evaluation",
+                "kind": "pick",
+                "task": "Independent work. Offline, assemble a one-page exhibit plan with a question, two evidence pairings, a four-part visitor path, label budget, accessibility choices, and one success measure. Self-check that every object supports the argument. Graded checkpoint. In a pilot, 38 visitors enter, 24 read the first panel, 9 open the response drawer, and several cards say the transition between panels 2 and 3 is confusing. Which revision is best supported?",
+                "options": [
+                  "Improve the transition and instructions between panels 2 and 3, then retest with the same measures.",
+                  "Increase promotion and use total attendance as the main measure of understanding.",
+                  "Move the drawer beside the entrance and count openings before visitors read the evidence.",
+                  "Shorten every label and replace the map in the same trial to increase completion."
+                ],
+                "solution": "Improve the transition and instructions between panels 2 and 3, then retest with the same measures.",
+                "hint": "Use both the drop in engagement and the repeated visitor comment to make one bounded change.",
+                "feedback": "The comments identify a transition worth testing. The counts alone cannot tell us whether the nine drawer users were among the 24 readers. Revise the transition, then compare the same measures and ask visitors to explain the link.",
+                "xp": 30
+              },
+              "primer": "A label budget is a deliberate word ceiling for the whole path, chosen before writing. If four panels have a 200-word budget, drafts totaling 236 words need 36 words removed. A success measure should be observable, such as visitors naming one piece of supporting evidence at exit. Counting attendance alone cannot show that the argument was understood."
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "assets": [
+    {
+      "id": "ge05-asset-evidence-chain",
+      "kind": "diagram",
+      "caption": "Evidence chain for reading, argument, and synthesis",
+      "data": "question\n   |\n   v\ndetail -> pattern -> claim\n              |\n              v\n        reasoning test\n              |\n              v\n        bounded revision"
+    },
+    {
+      "id": "ge05-asset-rhythm-map",
+      "kind": "diagram",
+      "caption": "A compact map of pulse, syncopation, and cadence in 4/4",
+      "data": "meter      1   2   3   4\npulse      x   x   x   x\nsyncopate  x - x x   x -\ncadence    x   -   x   X\n\nx marks a sounded beat\n- marks silence or restraint\nX marks a strong close"
+    },
+    {
+      "id": "ge05-asset-exhibit-loop",
+      "kind": "diagram",
+      "caption": "Iterative design loop for a public exhibit",
+      "data": "listen -> select -> arrange -> test\n  ^                            |\n  |---------- revise ----------|"
+    },
+    {
+      "id": "ge05-asset-community-voices",
+      "kind": "text",
+      "caption": "Original fictional primary-style voices for the Market Street exhibit",
+      "data": "### Voices for the Market Street exhibit\n\nThese short primary-style extracts are original fictional material created for offline analysis.\n\n**Mina Alvarez, baker**\nBefore the buses changed, drivers came in at five. They traded route notes over bread, and sometimes the morning regulars corrected them.\n\n**Ellis Grant, bus driver**\nIf a new driver missed the corner stop, someone from the bakery ran out with a coin and directions. You learned the street by listening there.\n\n**Lena Park, student**\nI remember the noise more than the bread. It felt like everybody's errands crossed in that one small room.\n\n**Rahim Okafor, grocer**\nPeople think the street was only shops, but the counters were where news traveled. You bought rice and left knowing whose shift had changed."
+    }
+  ]
+}

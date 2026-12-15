@@ -1,0 +1,934 @@
+use gpui::{prelude::*, *};
+use gpui_component::{
+    Root, Theme, ThemeMode,
+    input::{Editor, EditorState, Input, InputEvent, InputState, Textarea, TextareaState},
+};
+use hall_pass::{grade::*, registry::*, *};
+use std::{borrow::Cow, sync::Arc, time::Duration};
+mod appearance;
+mod tokens;
+mod viewport;
+use gpui_component::scroll::ScrollableElement;
+use tokens::{color::*, colors, effect, layout, look, mark, radius, space, ty};
+use viewport::{Viewport, viewport};
+mod ambient;
+mod artwork;
+mod components;
+mod insignia;
+mod material;
+use material::Level;
+mod orbit;
+mod surfaces;
+use components::*;
+mod chrome;
+use chrome::stone;
+mod actions;
+mod awards;
+mod celebration;
+mod dashboard;
+mod discovery;
+mod exercise;
+mod figure;
+mod finder;
+mod lesson;
+mod library;
+mod market;
+mod music;
+mod navigation;
+mod navigation_tokens;
+mod notebook;
+mod plugins;
+mod portfolio;
+mod profile;
+mod profile_tokens;
+mod sidebar;
+mod sidebar_art;
+#[cfg(feature = "visual-tests")]
+mod smoke;
+actions!(
+    hall,
+    [
+        Quit,
+        RunCheck,
+        SubmitAnswer,
+        OpenSettings,
+        CloseSettings,
+        ToggleSidebar,
+        OpenFinder,
+        FindHere,
+        GoBack
+    ]
+);
+pub fn run() {
+    gpui_platform::application()
+        .with_assets(gpui_kit_assets::AllAssets)
+        .run(|cx| {
+            gpui_component::init(cx);
+            #[cfg(target_os = "macos")]
+            ambient::sync_motion(cx);
+
+            cx.text_system()
+                .add_fonts(vec![
+                    Cow::Borrowed(include_bytes!("../../Vendor/Alegreya/Alegreya.ttf")),
+                    Cow::Borrowed(include_bytes!("../../Vendor/Geist/Geist-Bold.ttf")),
+                    Cow::Borrowed(include_bytes!("../../Vendor/Geist/Geist-Italic.ttf")),
+                    Cow::Borrowed(include_bytes!("../../Vendor/Geist/Geist-Medium.ttf")),
+                    Cow::Borrowed(include_bytes!("../../Vendor/Geist/Geist-Regular.ttf")),
+                    Cow::Borrowed(include_bytes!("../../Vendor/Geist/Geist-SemiBold.ttf")),
+                    Cow::Borrowed(include_bytes!("../../Vendor/GeistMono/GeistMono-Bold.ttf")),
+                    Cow::Borrowed(include_bytes!(
+                        "../../Vendor/GeistMono/GeistMono-Medium.ttf"
+                    )),
+                    Cow::Borrowed(include_bytes!(
+                        "../../Vendor/GeistMono/GeistMono-Regular.ttf"
+                    )),
+                    Cow::Borrowed(include_bytes!(
+                        "../../Vendor/GeistMono/GeistMono-SemiBold.ttf"
+                    )),
+                ])
+                .unwrap();
+            cx.bind_keys([
+                KeyBinding::new(
+                    if cfg!(target_os = "macos") {
+                        "cmd-,"
+                    } else {
+                        "ctrl-,"
+                    },
+                    OpenSettings,
+                    None,
+                ),
+                KeyBinding::new("escape", CloseSettings, Some("Appearance")),
+                KeyBinding::new(
+                    if cfg!(target_os = "macos") {
+                        "cmd-k"
+                    } else {
+                        "ctrl-k"
+                    },
+                    OpenFinder,
+                    None,
+                ),
+                KeyBinding::new(
+                    if cfg!(target_os = "macos") {
+                        "cmd-f"
+                    } else {
+                        "ctrl-f"
+                    },
+                    FindHere,
+                    Some("Browse"),
+                ),
+                KeyBinding::new(
+                    if cfg!(target_os = "macos") {
+                        "cmd-["
+                    } else {
+                        "alt-left"
+                    },
+                    GoBack,
+                    None,
+                ),
+                KeyBinding::new(
+                    if cfg!(target_os = "macos") {
+                        "cmd-alt-s"
+                    } else {
+                        "ctrl-alt-s"
+                    },
+                    ToggleSidebar,
+                    None,
+                ),
+                KeyBinding::new("cmd-q", Quit, None),
+                KeyBinding::new("ctrl-q", Quit, None),
+            ]);
+            let (run, submit) = if cfg!(target_os = "macos") {
+                ("cmd-enter", "cmd-shift-enter")
+            } else {
+                ("ctrl-enter", "ctrl-shift-enter")
+            };
+            cx.bind_keys([
+                KeyBinding::new(run, RunCheck, Some("Workspace")),
+                KeyBinding::new(submit, SubmitAnswer, Some("Workspace")),
+            ]);
+            cx.on_action(|_: &Quit, cx| cx.quit());
+            cx.on_window_closed(|cx, _| {
+                if cx.windows().is_empty() {
+                    cx.quit()
+                }
+            })
+            .detach();
+            let screen = cx
+                .primary_display()
+                .map(|d| d.bounds().size)
+                .unwrap_or(size(px(1440.), px(930.)));
+            let bounds = Bounds::centered(
+                None,
+                size(
+                    px(layout::WINDOW_WIDTH).min(screen.width - px(36.)),
+                    px(layout::WINDOW_HEIGHT).min(screen.height - px(95.)),
+                ),
+                cx,
+            );
+            #[cfg(feature = "visual-tests")]
+            let bounds = if std::env::var_os("HALL_PASS_COMPACT").is_some() {
+                Bounds::centered(None, size(px(1030.), px(640.)), cx)
+            } else {
+                bounds
+            };
+            let opts = WindowOptions {
+                window_bounds: Some(WindowBounds::Windowed(bounds)),
+                window_min_size: Some(size(px(layout::MIN_WIDTH), px(layout::MIN_HEIGHT))),
+                titlebar: Some(TitlebarOptions {
+                    title: Some("Hall Pass".into()),
+                    appears_transparent: cfg!(target_os = "macos"),
+                    traffic_light_position: Some(point(px(18.), px(25.))),
+                }),
+                ..Default::default()
+            };
+            cx.open_window(opts, |w, cx| {
+                let ui = cx.new(|cx| Hall::new(w, cx));
+                let stage = cx.new(|cx| ambient::Stage::new(ui, w, cx));
+                cx.new(|cx| Root::new(stage, w, cx))
+            })
+            .detach_and_log_err(cx);
+            cx.activate(true);
+        })
+}
+type Cx<'a> = Context<'a, Hall>;
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+enum Page {
+    Home,
+    Paths,
+    Plan,
+    Map(String),
+    Courses,
+    Syllabus(String, String),
+    Practice,
+    Awards,
+    Certificates,
+    Profile,
+    Shop,
+    Study(String),
+}
+#[derive(Default)]
+struct BrowseFilters {
+    selection: discovery::Selection,
+    query: String,
+    filter: String,
+    category: String,
+    difficulty: String,
+}
+
+#[derive(Clone)]
+enum Act {
+    ToggleSidebar,
+    Music(music::Control),
+    Settings(appearance::Change),
+    Primer,
+    ShowTask(bool),
+    Bridge(usize),
+    BridgeAnswer,
+    Go(Page),
+    Back,
+    Finder,
+    Pick(Page),
+    SearchCourses(String),
+    BrowsePath(String),
+    ClearFilters,
+    Kind(discovery::Kind),
+    Status(discovery::Status),
+    Results(usize),
+    Filter(String),
+    Category(String),
+    Level(String),
+    Input(String),
+    Review(usize, bool),
+    ExportPortfolio,
+    Run(bool),
+    ToggleGuide,
+    GuideSection(usize),
+    Notebook,
+    AppendDraft,
+    Reset,
+    Bookmark,
+    Hint,
+    Notes,
+    Solution,
+    File(usize),
+    Overview(usize),
+    Large,
+    Link(String),
+    Refresh,
+    Import,
+    Template,
+    Install(usize),
+    OpenFolder,
+    Remove(String),
+    ConfirmRemove(String),
+    Export(String),
+    SaveAsset(String, bool),
+    Dismiss,
+    SaveName,
+    Motion,
+}
+struct Visit {
+    offset: Point<Pixels>,
+    page: Page,
+    queue: Vec<String>,
+    practice: bool,
+    plan: bool,
+}
+impl Page {
+    fn browsable(&self) -> bool {
+        matches!(
+            self,
+            Self::Courses | Self::Paths | Self::Map(_) | Self::Practice | Self::Shop
+        )
+    }
+}
+struct Hall {
+    settings: appearance::Settings,
+    focus: FocusHandle,
+    primer_open: Option<bool>,
+    bridge: Option<usize>,
+    answer_visible: bool,
+    lib: Library,
+    p: Profile,
+    page: Page,
+    trail: Vec<Visit>,
+    scroll: ScrollHandle,
+
+    index: discovery::Index,
+    finder: finder::Finder,
+    selection: discovery::Selection,
+    last_query: String,
+    catalog: Registry,
+    msg: String,
+    search: Entity<InputState>,
+    name: Entity<InputState>,
+    entry: Entity<InputState>,
+    notes: Entity<TextareaState>,
+    writing: Entity<TextareaState>,
+    review: Vec<Option<bool>>,
+    editor: Entity<EditorState>,
+    report: Option<(Report, bool, u16)>,
+    celebration: Option<celebration::Celebration>,
+    player: music::Player,
+    plugins: plugins::Plugins,
+    sidebar: sidebar::Sidebar,
+    busy: bool,
+    submitting: bool,
+    refresh: bool,
+    working: bool,
+    epoch: u64,
+    tab: usize,
+    overview_tab: usize,
+    show_guide: bool,
+    guide_sections: std::collections::BTreeSet<usize>,
+    show_hint: bool,
+    show_notes: bool,
+    show_solution: bool,
+    show_task: bool,
+    filter: String,
+    category: String,
+    difficulty: String,
+    browsing: std::collections::HashMap<Page, BrowseFilters>,
+    confirm: String,
+    read_error: bool,
+    save_error: bool,
+    queue: Vec<String>,
+    notebook: Option<notebook::Notebook>,
+    notebook_subscription: Option<Subscription>,
+    subscriptions: Vec<Subscription>,
+    grain: Arc<Image>,
+    sprite: Arc<RenderImage>,
+}
+impl Hall {
+    fn new(w: &mut Window, cx: &mut Cx) -> Self {
+        let lib = Library::scan();
+        let record = Profile::load(&home().join("progress.json"));
+        let msg = record
+            .as_ref()
+            .err()
+            .map(|e| {
+                format!("Could not read progress.json. Saving paused to preserve your file. {e}")
+            })
+            .unwrap_or_default();
+        let read_error = record.is_err();
+        let mut p = record.unwrap_or_default();
+        // A new learner starts at the first prerequisite. A selected path
+        // or any submission history always wins over this initial suggestion.
+        if !read_error && p.active.is_empty() && p.history.is_empty() {
+            p.in_plan = true;
+        }
+        let search = cx.new(|cx| InputState::new(w, cx).placeholder("Search by name or topic…"));
+        let name = cx.new(|cx| {
+            InputState::new(w, cx)
+                .default_value(p.name.clone())
+                .placeholder("Name on your certificate")
+        });
+        cx.subscribe(&search, |s, field, ev: &InputEvent, cx| {
+            if matches!(ev, InputEvent::Change) {
+                let text = field.read(cx).value().to_string();
+                if s.last_query != text {
+                    s.last_query = text;
+                    s.reset_results();
+                }
+                cx.notify()
+            }
+        })
+        .detach();
+        let focus = cx.focus_handle();
+        w.focus(&focus, cx);
+        let mut view = Self {
+            settings: appearance::Settings::new(w, cx),
+            focus,
+            primer_open: None,
+            bridge: None,
+            answer_visible: false,
+            index: discovery::Index::new(&lib),
+            lib,
+            p,
+            page: Page::Home,
+            trail: vec![],
+            scroll: ScrollHandle::new(),
+
+            finder: finder::Finder::new(w, cx),
+            selection: Default::default(),
+            last_query: String::new(),
+            msg,
+            catalog: Registry::cached(),
+            search,
+            name,
+            entry: cx.new(|cx| InputState::new(w, cx)),
+            notes: cx.new(|cx| TextareaState::new(w, cx)),
+            writing: cx.new(|cx| TextareaState::new(w, cx)),
+            review: vec![],
+            editor: cx.new(|cx| EditorState::new(w, cx)),
+            report: None,
+            celebration: None,
+            player: music::Player::new(w, cx),
+            plugins: plugins::Plugins::load(),
+            sidebar: sidebar::Sidebar::new(cx),
+            busy: false,
+            submitting: false,
+            refresh: false,
+            working: false,
+            epoch: 0,
+            tab: 0,
+            overview_tab: 0,
+            show_guide: false,
+            guide_sections: [0].into(),
+            show_hint: false,
+            show_notes: false,
+            show_solution: false,
+            show_task: false,
+            filter: String::new(),
+            category: String::new(),
+            difficulty: String::new(),
+            browsing: Default::default(),
+            confirm: String::new(),
+            read_error,
+            save_error: false,
+            queue: vec![],
+            subscriptions: vec![],
+            notebook: None,
+            notebook_subscription: None,
+            grain: stone(),
+            sprite: chrome::sprites(),
+        };
+        let mut mark = stamp(&local());
+        let mut day = today();
+        let mut last_sync = std::time::Instant::now();
+        cx.spawn(async move |this, cx| {
+            loop {
+                cx.background_executor().timer(Duration::from_secs(2)).await;
+                #[cfg(target_os = "macos")]
+                if this.update(cx, |_, cx| ambient::sync_motion(cx)).is_err() {
+                    break;
+                }
+                if last_sync.elapsed() >= Duration::from_secs(900) {
+                    last_sync = std::time::Instant::now();
+                    if !offline()
+                        && remote().is_some()
+                        && this.update(cx, |s, cx| s.sync(cx)).is_err()
+                    {
+                        break;
+                    }
+                }
+                let new = cx
+                    .background_executor()
+                    .spawn(async { stamp(&local()) })
+                    .await;
+                if new != mark {
+                    mark = new;
+                    let lib = cx
+                        .background_executor()
+                        .spawn(async { Library::scan() })
+                        .await;
+                    if this
+                        .update(cx, |v, cx| {
+                            v.replace(lib);
+                            cx.notify()
+                        })
+                        .is_err()
+                    {
+                        break;
+                    }
+                } else if day != today() {
+                    day = today();
+                    if this.update(cx, |_, cx| cx.notify()).is_err() {
+                        break;
+                    }
+                } else if this.upgrade().is_none() {
+                    break;
+                }
+            }
+        })
+        .detach();
+        if !offline() && remote().is_some() {
+            view.sync(cx)
+        }
+        #[cfg(feature = "visual-tests")]
+        if std::env::var_os("HALL_PASS_SMOKE").is_some() {
+            smoke::start(w, cx)
+        }
+        view
+    }
+    fn save(&mut self) -> bool {
+        if self.read_error {
+            if self.msg.is_empty() {
+                self.msg = "Saving paused to preserve the unreadable progress.json file.".into();
+            }
+            return false;
+        }
+        match self.p.save(&home().join("progress.json")) {
+            Ok(()) => {
+                if self.save_error && self.msg.starts_with("Progress could not be saved") {
+                    self.msg.clear();
+                }
+                self.save_error = false;
+                true
+            }
+            Err(e) => {
+                self.save_error = true;
+                self.msg = format!("Progress could not be saved • {e}");
+                false
+            }
+        }
+    }
+    fn replace(&mut self, new: Library) {
+        if let Page::Study(key) = &self.page {
+            let changed = match (self.lib.lookup(key), new.lookup(key)) {
+                (Some((a, _, _, l)), Some((b, _, _, n))) => {
+                    a.version != b.version
+                        || serde_json::to_vec(l).ok() != serde_json::to_vec(n).ok()
+                }
+                _ => true,
+            };
+            if changed {
+                self.reset_workspace();
+                self.p.end_practice();
+                self.trail.clear();
+                self.queue.clear();
+                self.page = Page::Home;
+                self.msg = "The open module changed. Resume from the dashboard.".into()
+            }
+        }
+        self.index = discovery::Index::new(&new);
+        self.lib = new;
+    }
+    fn reload(&mut self) {
+        self.replace(Library::scan())
+    }
+    fn reset_workspace(&mut self) {
+        self.primer_open = None;
+        self.show_task = false;
+        self.show_hint = false;
+        self.show_notes = false;
+        self.show_solution = false;
+        self.tab = 0;
+        self.review.clear();
+        self.confirm.clear();
+        self.report = None;
+        self.celebration = None;
+        self.epoch += 1;
+        self.busy = false;
+        self.submitting = false;
+        self.subscriptions.clear();
+        self.notebook = None;
+        self.notebook_subscription = None;
+    }
+    fn go(&mut self, page: Page, w: &mut Window, cx: &mut Cx) {
+        if self.page == page {
+            return;
+        }
+        // Share one search field, but keep each browser's filters for the session.
+        if self.page.browsable() {
+            self.browsing.insert(
+                self.page.clone(),
+                BrowseFilters {
+                    selection: self.selection,
+                    query: self.search.read(cx).value().to_string(),
+                    filter: self.filter.clone(),
+                    category: self.category.clone(),
+                    difficulty: self.difficulty.clone(),
+                },
+            );
+        }
+        if page.browsable() {
+            let saved = self.browsing.remove(&page).unwrap_or_default();
+            self.selection = saved.selection;
+            self.last_query = saved.query.clone();
+            self.search.update(cx, |s, cx| {
+                s.set_placeholder(
+                    match &page {
+                        Page::Paths => "Find a path by subject, course or lesson",
+                        Page::Courses | Page::Map(_) => "Search courses, chapters and lessons",
+                        Page::Practice => "Find a practice exercise",
+                        _ => "Search by name or topic…",
+                    },
+                    w,
+                    cx,
+                );
+                s.set_value(saved.query, w, cx);
+            });
+            self.filter = saved.filter;
+            self.category = saved.category;
+            self.difficulty = saved.difficulty;
+        }
+        if !matches!((&self.page, &page), (Page::Study(_), Page::Study(_))) {
+            let study = matches!(self.page, Page::Study(_));
+            self.trail.push(Visit {
+                offset: self.scroll.offset(),
+                page: self.page.clone(),
+                queue: if study {
+                    std::mem::take(&mut self.queue)
+                } else {
+                    vec![]
+                },
+                practice: study && self.p.practice_origin.is_some(),
+                plan: study && self.p.in_plan,
+            });
+            if self.trail.len() > 64 {
+                self.trail.remove(0);
+            }
+        }
+        if page == Page::Home {
+            self.trail.clear()
+        }
+        if !self.read_error && !self.save_error {
+            self.msg = if self.submitting {
+                "Navigation canceled your submission. Return to the exercise to submit again."
+                    .into()
+            } else {
+                String::new()
+            }
+        }
+        self.scroll = ScrollHandle::new();
+        w.focus(&self.focus, cx);
+        self.reset_workspace();
+        self.page = page;
+        if let Page::Study(id) = &self.page {
+            let Some((m, _, _, l)) = self.lib.lookup(id) else {
+                self.p.end_practice();
+                self.queue.clear();
+                self.trail.clear();
+                self.page = Page::Home;
+                return;
+            };
+            self.p.active = id.clone();
+            let key = m.credit(l);
+            let e = &l.exercise;
+            let initial = self
+                .p
+                .drafts
+                .get(&key)
+                .cloned()
+                .unwrap_or_else(|| practice::initial(e).to_owned());
+            let lang = match e.kind.as_str() {
+                "py" => "python",
+                "ts" => "typescript",
+                "js" => "javascript",
+                "sql" => "sql",
+                _ => "text",
+            };
+            if e.portfolio() {
+                self.review.resize(e.options.len(), None);
+                self.writing = cx.new(|cx| {
+                    TextareaState::new(w, cx)
+                        .placeholder("Begin your draft…")
+                        .default_value(initial)
+                });
+                self.subscriptions.push(cx.subscribe(
+                    &self.writing,
+                    |s, field, ev: &InputEvent, cx| {
+                        if matches!(ev, InputEvent::Change) {
+                            s.changed(field.read(cx).value().to_string(), cx)
+                        }
+                    },
+                ));
+            } else {
+                self.entry = cx.new(|cx| {
+                    InputState::new(w, cx)
+                        .default_value(initial.clone())
+                        .placeholder("Enter your answer…")
+                });
+                self.editor = cx.new(|cx| {
+                    EditorState::new(w, cx)
+                        .language(lang)
+                        .line_number(true)
+                        .default_value(initial)
+                });
+                self.subscriptions.push(cx.subscribe(
+                    &self.entry,
+                    |s, field, ev: &InputEvent, cx| {
+                        if matches!(ev, InputEvent::Change) {
+                            s.changed(field.read(cx).value().to_string(), cx)
+                        }
+                    },
+                ));
+                self.subscriptions.push(cx.subscribe(
+                    &self.editor,
+                    |s, field, ev: &InputEvent, cx| {
+                        if matches!(ev, InputEvent::Change) {
+                            s.changed(field.read(cx).value().to_string(), cx)
+                        }
+                    },
+                ));
+            }
+            self.notes = cx.new(|cx| {
+                TextareaState::new(w, cx)
+                    .rows(4)
+                    .placeholder("Write a private note…")
+                    .default_value(self.p.notes.get(id).cloned().unwrap_or_default())
+            });
+            self.subscriptions
+                .push(cx.subscribe(&self.notes, |s, field, ev: &InputEvent, cx| {
+                    if matches!(ev, InputEvent::Change) {
+                        s.p.notes
+                            .insert(s.p.active.clone(), field.read(cx).value().to_string());
+                        s.save();
+                        cx.notify();
+                    }
+                }));
+            self.save();
+        } else {
+            self.p.end_practice();
+            self.queue.clear();
+        }
+    }
+    fn changed(&mut self, value: String, cx: &mut Cx) {
+        // If a split workspace narrows while editing, keep the active draft visible.
+        self.show_task = true;
+        self.review.fill(None);
+        self.confirm.clear();
+        if !self.review.is_empty() {
+            self.tab = 0;
+        }
+        if let Some((m, _, _, l)) = self.lib.lookup(&self.p.active) {
+            self.p.set_draft(m, l, value);
+            self.save();
+        }
+        self.epoch += 1;
+        self.busy = false;
+        self.submitting = false;
+        self.report = None;
+        self.celebration = None;
+        cx.notify()
+    }
+}
+impl Render for Hall {
+    fn render(&mut self, w: &mut Window, cx: &mut Cx) -> impl IntoElement {
+        #[cfg(feature = "visual-tests")]
+        smoke::FOREGROUND.set(smoke::FOREGROUND.get() + 1);
+        Viewport::update(w.viewport_size());
+        reset_ids();
+        #[cfg(target_os = "macos")]
+        self.player.sync_embed(w);
+        let extent = self
+            .sidebar
+            .extent(w, self.p.reduce_motion || cx.reduce_motion(), cx);
+        let docked = sidebar::docked();
+        let width = if docked { sidebar::width(extent) } else { 0. };
+        let header = self.header(cx, viewport().width > layout::WIDE);
+        let content = Viewport::with_sidebar(width, || self.frame(cx));
+        let body = div()
+            .flex()
+            .relative()
+            .flex_1()
+            .min_h_0()
+            .w_full()
+            .when(width > 0., |v| {
+                v.child(
+                    div()
+                        .flex_none()
+                        .w(px(width))
+                        .h_full()
+                        .overflow_hidden()
+                        .opacity(extent)
+                        .child(self.sidebar_panel(cx)),
+                )
+            })
+            .child(content.flex_1().min_w_0().w_auto())
+            .when(!docked && extent > 0., |v| {
+                v.child(self.sidebar_drawer(extent, cx))
+            });
+        col()
+            .relative()
+            .size_full()
+            .when(look().modern(), |v| v.font_family(ty::SANS))
+            .track_focus(&self.focus)
+            .when(self.sidebar.drawer, |v| {
+                v.capture_key_down(cx.listener(Self::sidebar_key))
+            })
+            .on_action(cx.listener(|s, _: &ToggleSidebar, w, cx| s.act(Act::ToggleSidebar, w, cx)))
+            .when(self.player.open, |v| {
+                v.capture_key_down(cx.listener(|s, e: &KeyDownEvent, w, cx| {
+                    if e.keystroke.key == "escape" {
+                        if s.player.browser_visible() {
+                            s.player.back_to_music();
+                            cx.notify();
+                        } else {
+                            s.close_player(w, cx)
+                        }
+                        cx.stop_propagation();
+                    }
+                }))
+            })
+            .on_action(cx.listener(|s, _: &OpenFinder, w, cx| s.act(Act::Finder, w, cx)))
+            .on_action(cx.listener(|s, _: &GoBack, w, cx| {
+                if !s.trail.is_empty() {
+                    s.act(Act::Back, w, cx)
+                }
+            }))
+            .when(
+                self.page.browsable()
+                    && !self.settings.open
+                    && !self.finder.open
+                    && !self.sidebar.drawer,
+                |v| {
+                    v.key_context("Browse")
+                        .on_action(cx.listener(|s, _: &FindHere, w, cx| {
+                            s.scroll.set_offset(Point::default());
+                            s.search.update(cx, |field, cx| {
+                                field.focus(w, cx);
+                                field.select_all(w, cx)
+                            });
+                            cx.notify()
+                        }))
+                },
+            )
+            .on_action(cx.listener(|s, _: &OpenSettings, w, cx| {
+                s.act(Act::Settings(appearance::Change::Toggle), w, cx)
+            }))
+            .child(header)
+            .child(body)
+            .child(self.study_bar(w, cx))
+            .when(self.player.open, |v| v.child(self.player_panel(w, cx)))
+            .when(self.finder.open, |v| v.child(self.finder_panel(cx)))
+    }
+}
+impl Hall {
+    fn frame(&self, cx: &Cx) -> Div {
+        let notice = if self.read_error {
+            "Could not read progress.json. Progress and drafts cannot be saved until the file is restored.".into()
+        } else if self.save_error {
+            "Could not save progress or drafts. Check the space and permissions in your Hall Pass folder.".into()
+        } else if !self.msg.is_empty() {
+            self.msg.clone()
+        } else if !self.lib.errors.is_empty() && self.page != Page::Shop {
+            format!(
+                "{} module issue(s) • See Marketplace for details",
+                self.lib.errors.len()
+            )
+        } else {
+            String::new()
+        };
+        let mut root = col()
+            .relative()
+            .size_full()
+            .text_color(rgb(colors().ink))
+            .text_size(px(if self.p.large { ty::ANSWER } else { ty::BODY } as f32))
+            .line_height(relative(ty::LEADING))
+            .when(look().texture && !look().modern(), |v| {
+                v.child(
+                    img(self.grain.clone())
+                        .absolute()
+                        .inset_0()
+                        .size_full()
+                        .object_fit(ObjectFit::Fill),
+                )
+            });
+        if !notice.is_empty() {
+            root = root.child(
+                row()
+                    .px(px(look().space(space::LG)))
+                    .gap(px(space::XS))
+                    .py(px(space::XS))
+                    .bg(material::fill(Level::Selected))
+                    .justify_between()
+                    .child(
+                        div()
+                            .id("notice-text")
+                            .flex_1()
+                            .min_w_0()
+                            .max_h(px(viewport().height * 0.20))
+                            .overflow_y_scroll()
+                            .child(txt(notice, ty::CONTROL, colors().accent)),
+                    )
+                    .when(!self.save_error && !self.read_error, |v| {
+                        v.child(if self.msg.is_empty() {
+                            button(cx, "Inspect", "arrow-right", Act::Go(Page::Shop), false)
+                        } else {
+                            button(cx, "Close", "x", Act::Dismiss, false)
+                        })
+                    }),
+            )
+        }
+        if let Page::Study(id) = &self.page {
+            let workspace = root.child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .flex_1()
+                    .min_h_0()
+                    .key_context("Workspace")
+                    .on_action(cx.listener(|s, _: &RunCheck, w, cx| s.act(Act::Run(false), w, cx)))
+                    .on_action(
+                        cx.listener(|s, _: &SubmitAnswer, w, cx| s.act(Act::Run(true), w, cx)),
+                    )
+                    .child(self.study(id, viewport().height - layout::STUDY_BAR, cx)),
+            );
+            return workspace;
+        }
+        let panel = match &self.page {
+            Page::Home => self.dashboard(cx),
+            Page::Paths => self.paths(cx),
+            Page::Plan => self.study_plan(cx),
+            Page::Map(id) => self.map(id, cx),
+            Page::Courses => self.courses(cx),
+            Page::Syllabus(id, c) => self.syllabus(id, c, cx),
+            Page::Practice => self.practice(cx),
+            Page::Shop => self.market(cx),
+            Page::Awards | Page::Certificates => self.awards(cx),
+            Page::Profile => self.profile(cx),
+            _ => div(),
+        };
+        root.child(
+            col()
+                .flex_1()
+                .min_h_0()
+                .items_center()
+                .child(
+                    panel
+                        .flex_none()
+                        .w_full()
+                        .max_w(px(layout::CONTENT))
+                        .px(px(viewport().gutter()))
+                        .pt(px(viewport().top()))
+                        .pb(px(layout::PAGE_BOTTOM)),
+                )
+                .id(SharedString::from(format!("scroll-{:?}", self.page)))
+                .overflow_y_scroll()
+                .track_scroll(&self.scroll)
+                .vertical_scrollbar(&self.scroll),
+        )
+    }
+}

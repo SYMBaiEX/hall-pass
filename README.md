@@ -1,0 +1,137 @@
+# Hall Pass
+
+An offline learning app for computer science, programming, engineering and general education. The native desktop client uses Rust and GPUI. The bundle includes the course library, grader, language runtimes, practice queue, artwork and an example marketplace. No account, API key, server or first-launch download is required.
+
+![Default dashboard with the current lesson, weekly activity and chapter shortcuts](docs/screens/home.png)
+
+[Watch a study session](docs/screens/interactions.mp4) · [Explore the workspace](docs/screens/code.png) · [Customize Hall Pass](docs/DESIGN.md) · [Before and after](docs/GALLERY.md)
+
+## Start learning
+
+On an Apple Silicon Mac, unpack `Hall-Pass-macOS-arm64.zip` and open **Hall Pass.app**. The local build is ad hoc signed. A downloaded copy may require Developer ID signing and notarization before macOS permits launch. Building from source is another way to run it.
+
+1. Choose **Start learning** on a new profile, or open **Dashboard → Study plan → First hour & study tips**. The [self-study guide](curriculum/STUDY.md) walks through the first hour, a five-hour week, starting points and what to put in your portfolio. The plan takes you through 751 lessons in 12 stages. **Paths** lets you study one subject at a time.
+2. Pick any lesson. The chapter and lesson menus, progress dots and **Previous** and **Next** move through the material. Select the **gear** to adjust reading size. Save a bookmark or write a private note.
+3. Read the example, then try the assignment. **Run** checks the current draft. **Submit** checks it again and saves the attempt. The first passing submission earns XP. You can retry freely. Use **⌘ Return** and **⇧ ⌘ Return** in the workspace.
+4. Use **Practice** to revisit missed exercises, review work due today or filter by topic. The avatar opens **Profile**. Check the activity calendar, completed courses and projects. In **Achievements**, select a medal to [keep its requirements open](docs/screens/pinned.png). Choose [Certificates](docs/screens/certificates.png) to save a PDF or open an unfinished path.
+5. In **Marketplace**, install **Field Notes** to try a community course offline. **New module** saves a starter to edit. **Import module** checks a local JSON package. **Modules folder** opens the watched directory.
+
+[Paths](docs/screens/paths.png) · [Courses](docs/screens/courses.png) · [Practice](docs/screens/practice.png) · [Settings](docs/screens/settings.png) · [Results](docs/screens/results.png) · [Level up](docs/screens/level-up.png) · [Profile](docs/screens/profile.png) · [Achievements](docs/screens/awards.png) · [Marketplace](docs/screens/market.png)
+
+## Find your next lesson
+
+Use the upper-left panel button or **⌥⌘S** (**Ctrl+Alt+S** elsewhere) to hide the entire sidebar. The [wider workspace](docs/screens/sidebar-collapsed.png) keeps the reopen button and magnifying glass together. Hall Pass remembers your choice. In a small window, the same button opens a [temporary drawer](docs/screens/sidebar-drawer.png). Press **Escape** to close it.
+
+Press **⌘K** (**Ctrl+K** elsewhere) or use the magnifying glass in the header. Type a topic such as `binary search` in [Find](docs/screens/finder.png). Use ↑ and ↓ to choose a result, **Return** to open it or **Escape** to return to your work. The finder also opens pages such as Practice and Profile.
+
+- [Paths](docs/screens/paths.png) shows each subject’s starting point or your progress. Choose a path to follow its sequence. **CS & AI study plan** combines subjects into a guided route.
+- [Courses](docs/screens/courses.png) starts with the first course from each of the eight bundled paths. Narrow the list by path, progress or project type. Choose the course title to read the syllabus, or **Start** or **Continue** to go straight to work. A [lesson match](docs/screens/course-search.png) has its own **Open lesson** button.
+- [Practice](docs/screens/practice.png) keeps the full filtered queue available to **Next**. The page menu jumps to any group of eight. Use **⌘F** (**Ctrl+F**) to focus the current list’s search field and **⌘[** (**Alt+Left**) to go back.
+
+## Track your progress
+
+![Achievements showing the next goal for each of nine medal families](docs/screens/awards.png)
+
+Each row of five medals goes from Bronze to Master. Read the next goal above the medals, then point to or select any tier to see how much remains. Checks mark earned medals. You can also open **Certificates** directly from **Find**.
+
+[See all 45 designs](docs/screens/medals.png) · [Compare the old and new collection](docs/GALLERY.md#the-latest-changes)
+
+[Watch a lesson earn medals and XP](docs/screens/rewards.mp4). The study bar shows each new medal, its tier and what you did to earn it. You can keep working while it plays. Look in the lesson results to read the details again. **Settings → Workspace → Reduce motion** keeps the feedback still.
+
+## Listen while you study
+
+The bottom bar shows today’s XP and your streak. Wider windows also show lessons passed today and how much XP you need for the next level.
+
+1. On macOS, open [Study music](docs/screens/music.png) at the lower left and choose **Spotify** or **Apple Music**. Sign in and start a playlist in the selected desktop app.
+2. Allow Hall Pass to control that app if macOS asks. You can change this later under **System Settings → Privacy & Security → Automation**.
+3. Select the song in the bottom bar to open the [mini player](docs/screens/music-player.png). Hover over the cover or Tab to the controls to pause, resume or skip. When paused, the controls stay visible. Select the service name to switch players or **Disconnect**. Disconnecting leaves your music running.
+
+### Browse playlists
+
+Choose **Browse tracks** beside [Hall Pass: Flow State](https://open.spotify.com/playlist/5DFfo2cy4jdgz6F6RZuOJy?si=dfbba4913a684abb), or select **Flow State** under the song. **Add our playlist** opens the playlist in Spotify, where you can confirm the save with **+**.
+
+In the mini player, choose **View current playlist**. Apple Music lists [tracks from the current playlist](docs/screens/music-playlist.png) when available. For Spotify, use **Share → Copy playlist link** in Spotify, then **Paste playlist link** in Hall Pass. Public Spotify playlists open inside Hall Pass. Private and unavailable playlists may not load. Spotify’s embedded previews have their own controls. The study bar always controls the selected desktop app.
+
+**Up next** appears only when Spotify reports a recent queue for the same song. Playlist order can differ from playback order, especially with shuffle on. See [optional Spotify lookup](docs/ARCHITECTURE.md#optional-spotify-lookup) to enable automatic matching. No developer account is needed for the mini player or public links.
+
+The connection lasts for this session. Hall Pass never writes music credentials or listening history into your profile. On other platforms the choices open the web players. Music services may need a subscription or internet access. Lessons still work offline.
+
+## Set up your workspace
+
+Hall Pass adapts to [small windows and wide screens](docs/LAYOUT.md) down to 480 × 440. Below 900 pixels wide, switch between the lesson and your work using the tabs. Open **Results** after a run to compare expected and actual values.
+
+Hall Pass opens in **Default** on a fresh install. The [lesson dial](docs/screens/progress.png) tracks your place in the current course. Each arc represents one lesson. The ring marks your current lesson and thicker arcs show what you’ve completed. Switch between **Chapters**, **Path overview** and **Rewards** below the current lesson. The numbered shortcuts open nearby lessons. In a coding exercise, switch between your file, the tests and the results without losing your draft.
+
+![A Python exercise with the lesson, formula, source file and Run and Submit controls](docs/screens/code.png)
+
+The default background uses fine grain and slowly moving silver light. [Watch the 20-second recording](docs/screens/ambient.mp4) or open **Settings → [Ambient](docs/screens/ambient.png)**. Choose a color, including Bronze, adjust brightness and speed, or turn off the animation while keeping the texture. Each theme remembers its own choices.
+
+To use the original navy and gold interface, open the **gear** or press **⌘,** and choose **Colors → [Blue](docs/screens/blue.png)**. Hall Pass keeps your saved theme when you upgrade. All seven themes support custom accents, typography, spacing, corner shape and motion preferences. [Settings](docs/DESIGN.md) also control pane order and dashboard details. **Reset defaults** returns to **Default** and keeps your work.
+
+If you’re new to programming, open the [warm-up](docs/screens/warmup.png) under the first lesson on the dashboard. Try the question, then reveal the answer. Each stage has one. The [beginner review](docs/audit/access.md) covers all 751 lessons in order. It added 465 optional **First principles** explanations. Use **Settings → Workspace** to choose whether they open automatically.
+
+## Curriculum
+
+| Path | Courses | Projects | Lessons |
+| --- | ---: | ---: | ---: |
+| [Blockchain Engineering](Courses/ledger-sources.md) | 7 | 3 | 117 |
+| [Artificial Intelligence](Courses/science-sources.md) | 5 | 4 | 72 |
+| [Quantum Computing](Courses/science-sources.md) | 4 | 3 | 51 |
+| [Full-Stack Development](Courses/stack-sources.md) | 13 | 4 | 151 |
+| [Vibe Coding](Courses/agentic-sources.md#vibe-coding) | 1 | 1 | 22 |
+| [Agentic Engineering](Courses/agentic-sources.md#agentic-engineering) | 2 | 1 | 40 |
+| [Computer Science](curriculum/README.md#computer-science) | 20 | 19 | 304 |
+| [General Education](curriculum/README.md#general-education) | 12 | 11 | 162 |
+| **Total** | **64** | **46** | **919** |
+
+The eight paths contain 919 lessons, including 315 coding assignments, 31 written assessments and 23 interactive simulations. There are 29 guided and 17 independent projects. All examples, tasks, tests, hints and solutions work locally. Source links are optional. The dated reading notes separate proposals, experiments, client releases and protocol activations. The [roadmap used for the Python and TypeScript sequence](https://github.com/bootdotdev/curriculum/blob/main/paths/backend.md) is optional background. Hall Pass has its own lessons, projects, exercises and illustrations.
+
+**Computer Science** begins with early calculating tools and basic programs. Learn to prove an algorithm correct, simulate a machine, repair a storage system and check a gradient by hand. The final project, Dawn Dispatch, asks you to build a small bike-share application, compare it with a simple rule on unseen days and defend your release decision.
+
+**General Education** starts with ratios and interpreting evidence. Test an oscillator model, quantify watershed uncertainty, compare historical accounts, revise a literary argument, defend a public budget and design a performance. Sources and data for each assignment are included. The native reader displays Markdown, mathematical notation and Mermaid diagrams. The search video, interval exercise and rhythm study open in a local media player and include written equivalents.
+
+**Python lab** gives each course or project a private scratch file. **Writing studio** checks draft structure and asks you to assess each rubric item against your evidence. The app cannot judge the correctness of a proof or the strength of an essay. **Profile → Export portfolio** saves a Markdown file of your first and latest successful programs and self-reviewed writing. Hall Pass certificates record personal completion and carry no academic credit.
+
+[Study plan](docs/screens/plan.png) · [Python lab](docs/screens/notebook.png) · [Writing](docs/screens/writing.png) · [Self-review](docs/screens/rubric.png)
+
+[Curriculum map and depth gaps](curriculum/README.md) · [Lesson inventory](curriculum/inventory.tsv) · [Beginner audit](curriculum/beginner-audit.tsv) · [Depth audit](docs/audit/depth.md) · [Test evidence](docs/VERIFICATION.md)
+
+**Vibe Coding** starts with a planetarium booking request. Edit a prompt, check a proposed patch and build a booking preview. **Agentic Engineering** follows a field observation from a tool call through a controller to human review. It assumes familiarity with JavaScript and attention. Both paths use scripted responses and local data so learners can reproduce every step without a model or API key. They appear in **Paths** and in the **AI** filter under **Courses** and **Practice**.
+
+## Keep your work
+
+On macOS, quit Hall Pass and copy `~/Library/Application Support/Hall Pass` to back up or move your profile. Restore this folder before reopening the app. This preserves display preferences, community modules, portfolio submissions, lab files, drafts, notes, bookmarks, XP, review history, medals and certificate records. The folder contains plain local files. Keep private notes out of shared module packages.
+
+The default marketplace reads a bundled catalog. Connecting a remote registry is optional. `HALL_PASS_OFFLINE=1` disables catalog HTTP requests and copies citation links for later use. See [architecture and data storage](docs/ARCHITECTURE.md).
+
+## Build from source
+
+On ARM64 macOS, install a current stable Rust toolchain and Apple Command Line Tools. This build was tested with Rust 1.100.1. The first build needs the Cargo dependencies and the pinned Python archive. After the build cache is populated, `CARGO_NET_OFFLINE=true` can be used for rebuilds.
+
+```sh
+./scripts/package.sh
+open "dist/Hall Pass.app"
+```
+
+The script checks the Python archive digest, builds the desktop client, validates the bundled library, signs the app locally and runs every built-in solution. See [verification](docs/VERIFICATION.md) for separate release and GPUI tests. [GPUI](https://gpui.rs/) supports additional targets. Only the ARM64 macOS distribution has been packaged and tested here.
+
+## Author a course
+
+Use the [authoring guide](docs/AUTHORING.md), [starter](templates/starter.json), [schema](registry/schemas/module.schema.json) and [complete example](registry/packages/edu.fieldnotes.json). Drop a valid file into the Modules folder while Hall Pass is running. The same parser and grader handle community and bundled work.
+
+The executable doubles as a CLI. To build only the CLI with no GPUI dependency, use the commands below. That build shares the same output filename as the desktop binary. Re-run the packaging script to build the app again.
+
+```sh
+cargo build --release --locked --no-default-features
+target/release/hall-pass validate templates/starter.json
+target/release/hall-pass check-registry registry/catalog.json
+```
+
+The [standalone registry scaffold](registry/README.md) includes a PR template, catalog tools, automated checks and release instructions. No public registry or hosted service is required.
+
+## Contribute
+
+- [Architecture and platform limits](docs/ARCHITECTURE.md)
+- [Design tokens and components](docs/DESIGN.md)
+- [Test procedure and learning-loop audit](docs/VERIFICATION.md)
+- [MIT license](LICENSE) and [third-party notices](THIRD_PARTY.md)

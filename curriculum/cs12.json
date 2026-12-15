@@ -1,0 +1,208 @@
+{
+  "courses": [
+    {
+      "id": "cs12-seminar",
+      "section": "Linear algebra and numerical methods for learning",
+      "title": "From Vectors to Verified Learning",
+      "description": "Learners connect geometric linear algebra to trustworthy numerical fits and finish able to derive, implement, and check core learning computations.",
+      "project": false,
+      "chapters": [
+        {
+          "id": "cs12-vector-foundations",
+          "title": "Vectors, Bases, and Projection",
+          "lessons": [
+            {
+              "id": "cs12-vectors-bases-rank",
+              "title": "Vectors, Bases, and Rank",
+              "body": "What does it mean for measurements to point in independent directions? A vector is an ordered list of numbers, but its meaning comes from addition and scaling. If vectors can be combined to make every vector in a space, they span that space. If no vector in a list is a combination of the others, they are independent. A maximal independent set is a basis, and the number of basis vectors is the dimension.\n\nRank turns the same idea into a computation. Place vectors as rows and eliminate entries until independent rows remain. Each nonzero pivot row adds one independent direction. Formally, elimination preserves row combinations while exposing whether a row is redundant. In matrix notation the row rank equals the dimension of the row space, and it also equals the column rank.\n\nThe pitfall is that exact arithmetic and floating arithmetic disagree. A row may be mathematically dependent yet differ by a tiny rounding error. A practical implementation therefore uses a tolerance and pivots on the largest available magnitude. The tolerance is part of the model, not an incidental detail, so it should be stated whenever rank supports a learning decision.\n\nFor partial pivoting, keep a cursor at the first unused row. In each column, choose the largest absolute entry at or below the cursor. Skip a column whose best candidate is at or below your tolerance. Otherwise swap its row to the cursor and subtract a multiple of that row from every row below. The multiplier is the entry to clear divided by the pivot. Advance the cursor only after using a pivot. Stopping at a column of zeros would miss independent directions later in the matrix.",
+              "example": "Row packet\n1 2\n2 4\n3 6\n\nOnly one pivot survives elimination.\nThe second and third rows are multiples.\nrank result 1\n\nContrast packet\n1 0\n0 1\nTwo pivots survive.\nrank result 2\n\nRows [0,2,4], [2,1,0], [1,1,1]\nSwap the second row to the top.\nLast minus half the first gives [0,0.5,1].\nSubtract a quarter of [0,2,4] to get zeros.\nTwo pivots survive. Rank is 2.",
+              "exercise": {
+                "id": "cs12-rank-elimination-ex",
+                "kind": "py",
+                "task": "Implement `rank_rows(rows)` in pure Python. Treat rows as a rectangular matrix, use Gaussian elimination with partial pivoting, and count a pivot when its absolute value is greater than `1e-12`. Return an integer. Do not use imports. Your function must handle empty rows, zero matrices, rectangular matrices, and nearly dependent rows. Test it on inputs beyond the lesson example, including `[[1, 0, 5], [0, 1, 2], [0, 0, 0]]`. All rows have equal width. The threshold is absolute and applies to a candidate pivot after earlier eliminations.\n\nMethod check for you. Trace one case by hand and confirm that you used the requested approach. The grader checks behavior and cannot certify how you implemented it.",
+                "hint": "Scan one column at a time, swap the largest magnitude entry into the pivot row, eliminate below it, and advance only when the pivot passes the tolerance.",
+                "feedback": "A common miss is counting rows instead of pivots. Nearly dependent rows need a tolerance, and elimination must use partial pivoting or a tiny pivot can create a false independent direction.",
+                "solution": "def rank_rows(rows):\n    if not rows:\n        return 0\n    a = [list(map(float, row)) for row in rows]\n    m = len(a)\n    n = len(a[0]) if a[0] else 0\n    rank = 0\n    row = 0\n    for col in range(n):\n        pivot = None\n        best = 1e-12\n        for r in range(row, m):\n            value = abs(a[r][col])\n            if value > best:\n                best = value\n                pivot = r\n        if pivot is None:\n            continue\n        a[row], a[pivot] = a[pivot], a[row]\n        pivot_value = a[row][col]\n        for r in range(row + 1, m):\n            factor = a[r][col] / pivot_value\n            for c in range(col, n):\n                a[r][c] -= factor * a[row][c]\n        rank += 1\n        row += 1\n        if row == m:\n            break\n    return rank",
+                "xp": 30,
+                "starter": "def rank_rows(rows):\n    return 0",
+                "tests": "print(rank_rows([[1, 2], [3, 4]]))\nprint(rank_rows([[1, 2], [2, 4], [3, 6]]))\nprint(rank_rows([[0, 0], [0, 0]]))\nprint(rank_rows([]))\nprint(rank_rows([[1, 0, 5], [0, 1, 2], [0, 0, 0]]))\nprint(rank_rows([[1e-13, 1], [1, 1]]))\nprint(rank_rows([[], []]))\nprint(rank_rows([[0, 0, 2], [0, 0, 1]]))\nprint(rank_rows([[1, 0], [0, 1e-12]]))\nprint(rank_rows([[1, 0], [0, 1.1e-12]]))\nprint(rank_rows([[1,1],[1,1+5e-13]]))\nprint(rank_rows([[1,1],[1,1+2e-12]]))",
+                "expected": "2\n1\n0\n0\n2\n2\n0\n1\n1\n2\n1\n2"
+              },
+              "primer": "Choose the nonzero entry of greatest absolute value in the remaining column as the pivot. Suppose the rows are `[4, 2]` and `[2, 5]`. Use 4 as the pivot. The multiplier is `2 ÷ 4 = 0.5`, so half the first row is `[2, 1]`. Subtract that from the second row to get `[0, 4]`. The zero clears the entry under the pivot."
+            },
+            {
+              "id": "cs12-projection-line",
+              "title": "Projecting onto a Line",
+              "body": "How much of one measurement lies along another direction? Projecting a vector `v` onto a line spanned by `d` means finding the point `t d` closest to `v`. The error is `v - t d`, and closest means this error is perpendicular to the line. Perpendicularity gives the derivation\n\n$$d^T(v-td)=0$$\n\nso\n\n$$t=\\frac{d^T v}{d^T d}.$$\n\nThe projection itself is `t d`. This is the geometric seed of least squares. A prediction is the nearest point inside the chosen model space, while the residual is the part the model cannot represent. The formula also shows why scaling `d` does not change the projection. The numerator and denominator both scale in a compensating way.\n\nThe main pitfall is dividing by `d^T d` without checking it. A zero direction has no line, and a very small direction can amplify rounding error. Another common error is omitting the denominator when `d` is not a unit vector. Always check which quantity is a coefficient and which quantity is the projected vector.",
+              "example": "v 7 1\nd 3 4\n\ndot numerator 25\ndirection norm squared 25\ncoefficient 1.0\nprojection 3.0 4.0\nresidual 4.0 -3.0\ndot check 0.0",
+              "exercise": {
+                "id": "cs12-line-projection-ex",
+                "kind": "py",
+                "task": "Implement `project_onto_line(v, d)` in pure Python. Return the projected vector with every component rounded to six decimal places. If `d` is the zero vector, return a zero vector of the same length. Do not use imports. Handle two dimensional and three dimensional inputs, negative coefficients, zero vectors, and directions that are not unit vectors.\n\nMethod check for you. Trace one case by hand and confirm that you used the requested approach. The grader checks behavior and cannot certify how you implemented it.",
+                "hint": "Compute the dot product numerator and squared norm denominator first. Multiply the direction by their ratio only after checking that the denominator is nonzero.",
+                "feedback": "The projection is not just the dot product. Missing the squared norm denominator scales the answer incorrectly, while missing the zero direction guard can cause division by zero.",
+                "solution": "def project_onto_line(v, d):\n    denominator = sum(x * x for x in d)\n    if denominator == 0.0:\n        return [0.0 for _ in d]\n    coefficient = sum(x * y for x, y in zip(v, d)) / denominator\n    return [round(coefficient * x, 6) for x in d]",
+                "xp": 30,
+                "starter": "def project_onto_line(v, d):\n    return [0.0 for _ in d]",
+                "tests": "print(project_onto_line([2, 2], [1, 0]) == [2.0, 0.0])\nprint(project_onto_line([3, 4], [0, 0]) == [0.0, 0.0])\nprint(project_onto_line([1, 2, 3], [1, 1, 1]) == [2.0, 2.0, 2.0])\nprint(project_onto_line([5, -1], [2, 1]) == [3.6, 1.8])\nprint(project_onto_line([-2, 4], [1, -2]) == [-2.0, 4.0])\nprint(project_onto_line([0, 0], [1, 1]) == [0.0, 0.0])",
+                "expected": "True\nTrue\nTrue\nTrue\nTrue\nTrue"
+              },
+              "primer": "Here `dᵀv` means the dot product of direction `d` with vector `v`, producing one number. Multiply matching components and add them. For `d = [2, 1]` and `v = [5, 4]`, `dᵀv` is `2×5 + 1×4 = 14`. Similarly `dᵀd` is `2×2 + 1×1 = 5`. The projection coefficient is `14/5` before multiplying by `d`."
+            }
+          ]
+        },
+        {
+          "id": "cs12-least-squares",
+          "title": "Normal Equations and Numerical Hazards",
+          "lessons": [
+            {
+              "id": "cs12-normal-equations",
+              "title": "Deriving Normal Equations in Two Dimensions",
+              "body": "Why does fitting one line require solving two equations? For points $$(x_i,y_i)$$, write the prediction as $$\\hat y_i=a+bx_i$$. The squared error is\n\n$$S(a,b)=\\sum_i (y_i-a-bx_i)^2.$$\n\nA minimum must have zero slope in every coefficient direction. Differentiate with respect to $$a$$ and $$b$$ and set the derivatives to zero.\n\n$$\\frac{\\partial S}{\\partial a}=-2\\sum_i(y_i-a-bx_i)=0$$\n\n$$\\frac{\\partial S}{\\partial b}=-2\\sum_i x_i(y_i-a-bx_i)=0$$\n\nMoving predicted terms to one side gives the normal equations\n\n$$na+b\\sum x_i=\\sum y_i$$\n\n$$a\\sum x_i+b\\sum x_i^2=\\sum x_i y_i.$$\n\nThey are linear in the unknowns even though the original error is quadratic. The pitfall is treating normal equations as a definition rather than a consequence. They come from perpendicular residuals. Another pitfall is squaring large centered offsets without care, which can lose precision before the solve even begins.",
+              "example": "x y\n0 1\n1 3\n2 4\n3 7\n\nn 4\nsum x 6\nsum y 15\nsum xx 14\nsum xy 32\n\n4a + 6b = 15\n6a + 14b = 32\nslope b = 1.9\nintercept a = 0.9",
+              "exercise": {
+                "id": "cs12-two-dimensional-normal-ex",
+                "kind": "answer",
+                "task": "A studio dataset records hours `x` as `[0, 1, 2, 4]` and measured mass in grams `y` as `[2, 2, 5, 8]`. Derive or reuse the two dimensional normal equations, solve for the line `y = a + bx`, and report only the slope in grams per hour rounded to exactly three decimal places.",
+                "hint": "Build the four sums first. For these data the system is `4a + 7b = 17` and `7a + 21b = 44`.",
+                "feedback": "The needed sums are n 4, sum x 7, sum y 17, sum xx 21, and sum xy 44. A slope near 1.629 comes from solving the two by two system. Confusing slope with intercept is the most common slip.",
+                "solution": "1.629",
+                "xp": 25
+              },
+              "primer": "To solve `2a + 4b = 10` and `4a + 10b = 22`, make the `a` coefficients match. Double the first equation to `4a + 8b = 20`. Subtract that from the second equation to get `2b = 2`, so `b = 1`. Substitute back into the first equation to get `2a + 4 = 10`, so `a = 3`."
+            },
+            {
+              "id": "cs12-collinearity-cancellation",
+              "title": "Detecting Collinearity and Cancellation",
+              "body": "When can two explanatory variables secretly be the same measurement? Compare raw directions for a model through the origin. For a model that includes an intercept, first subtract the mean from each column to compare variation. A constant column then becomes zero and has no direction. If unit normalized columns are `u` and `w`, their cosine is\n\n$$\\cos\\theta=u^Tw.$$\n\nA magnitude near one means the columns are nearly collinear. In exact arithmetic redundancy makes normal equations singular. In floating arithmetic near redundancy makes small data errors into large coefficient swings.\n\nCancellation is the companion hazard. Computing variance by subtracting the squared mean from the mean square subtracts nearly equal large numbers when data have a large offset and small spread. The leading digits cancel, leaving few reliable digits. A two pass algorithm first subtracts the mean and then averages squared deviations, avoiding the catastrophic subtraction.\n\nThe pitfall is waiting for division by zero. Numerical failure usually arrives earlier as meaningless precision. Detection therefore needs scale aware ratios, not exact equality. Reporting the tolerance and the centering choice is part of the numerical method.",
+              "example": "Centered columns\nu = [-1, 0, 1]\nw = [2, 0, -2]\ncosine = -4 / (√2 × √8) = -1\nOpposite directions still give dependence.\n\nOffset packet [1000, 1001, 999]\nmean squared = 1,000,000\ntwo-pass population variance = 2/3\nratio = 1,500,000, below 100,000,000\nThe two variance estimates agree within 10%.\nThe flag is false.",
+              "exercise": {
+                "id": "cs12-collinearity-cancellation-ex",
+                "kind": "py",
+                "task": "Implement `cosine_columns(a, b)`, `nearly_collinear(a, b, tol)`, and `cancellation_flag(xs)` in pure Python. The cosine is the dot product divided by vector lengths. Treat zero length as cosine zero. Near collinearity means the absolute cosine is at least `1 - tol`. For cancellation, compute population variance with the naive formula and with a two pass mean centered formula. Return true when the two pass variance is positive and either the squared mean is more than `1e8` times that variance or the naive variance differs from it by more than ten percent. Use no imports. Compare the supplied vectors as given, without centering. For empty input the cancellation flag is false.\n\nMethod check for you. Trace one case by hand and confirm that you used the requested approach. The grader checks behavior and cannot certify how you implemented it.",
+                "hint": "Write small helpers for dot products and means. Use the two pass variance as the reference before comparing the naive result.",
+                "feedback": "Strong answers separate direction similarity from numerical cancellation. A sign flip still means collinearity, and a constant column has zero variance rather than a cancellation risk.",
+                "solution": "def cosine_columns(a, b):\n    dot = sum(x * y for x, y in zip(a, b))\n    na = sum(x * x for x in a) ** 0.5\n    nb = sum(y * y for y in b) ** 0.5\n    if na == 0.0 or nb == 0.0:\n        return 0.0\n    return dot / (na * nb)\n\ndef nearly_collinear(a, b, tol):\n    return abs(cosine_columns(a, b)) >= 1.0 - tol\n\ndef cancellation_flag(xs):\n    if not xs:\n        return False\n    mean = sum(xs) / len(xs)\n    stable = sum((x - mean) ** 2 for x in xs) / len(xs)\n    naive = sum(x * x for x in xs) / len(xs) - mean * mean\n    if stable <= 0.0:\n        return False\n    relative_error = abs(naive - stable) / stable\n    offset_risk = mean * mean > 1e8 * stable\n    return offset_risk or relative_error > 0.1",
+                "xp": 35,
+                "starter": "def cosine_columns(a, b):\n    return 0.0\n\ndef nearly_collinear(a, b, tol):\n    return False\n\ndef cancellation_flag(xs):\n    return False",
+                "tests": "print(round(cosine_columns([1, 2], [2, 4]), 6))\nprint(round(cosine_columns([1, 0], [0, 1]), 6))\nprint(nearly_collinear([1, 1], [2, 2.000001], 0.001))\nprint(nearly_collinear([1, 0], [0, 1], 0.001))\nprint(cancellation_flag([1000, 1001, 999]))\nprint(cancellation_flag([0, 1, 2]))\nprint(cancellation_flag([5, 5, 5]))\nprint(cancellation_flag([100000000, 100000001, 99999999]))\nprint(cancellation_flag([9999, 10001]))\nprint(cancellation_flag([10000, 10002]))\nprint(nearly_collinear([-1,0,1],[2,0,-2],0.001))\nprint(cosine_columns([0,0],[1,2]) == 0)",
+                "expected": "1.0\n0.0\nTrue\nFalse\nFalse\nFalse\nFalse\nTrue\nFalse\nTrue\nTrue\nTrue"
+              },
+              "primer": "Population variance first finds the mean, then averages squared deviations. For `[10, 12, 14]`, the mean is 12. The deviations are −2, 0 and 2. Squaring gives 4, 0 and 4, so variance is `8/3`. Subtracting the squared mean from the mean of squares gives `(100 + 144 + 196)/3 − 144 = 8/3`. Large offsets can make that subtraction lose precision."
+            }
+          ]
+        },
+        {
+          "id": "cs12-gradient-checking",
+          "title": "Gradients and Finite Differences",
+          "lessons": [
+            {
+              "id": "cs12-gradient-finite-differences",
+              "title": "Deriving and Checking a Multivariable Gradient",
+              "body": "How can we know a hand derived gradient is correct before trusting it in optimization? For a scalar function $$f(x,y)$$, the gradient collects the partial derivatives\n\n$$\\nabla f=\\left[\\frac{\\partial f}{\\partial x},\\frac{\\partial f}{\\partial y}\\right].$$\n\nEach component is derived by treating the other variable as constant. A finite difference then checks the calculus numerically. The one dimensional expansion\n\n$$f(x+h)-f(x-h)=2hf'(x)+\\frac{h^3}{3}f'''(x)+\\cdots$$\n\nshows why the central difference $$(f(x+h)-f(x-h))/(2h)$$ has error proportional to $$h^2$$ for a smooth function. Applying it one coordinate at a time approximates each partial derivative.\n\nThe pitfall is choosing ever smaller values of `h`. Large `h` loses accuracy through truncation, while tiny `h` subtracts nearly equal function values and loses digits through cancellation. A good check compares exact and numerical components over several moderate step sizes and reports the maximum absolute error.",
+              "example": "f x y = x squared y + 3y squared - 2xy + 5\npoint 1 2\nexact partial x 0.0\nexact partial y 11.0\nh 0.001\ncentral x about 0.0\ncentral y about 11.0\nmax error below 0.000001",
+              "exercise": {
+                "id": "cs12-gradient-check-ex",
+                "kind": "py",
+                "task": "Implement `f(point)`, `grad_exact(point)`, `grad_central(point, h)`, and `max_error(point, h)` in pure Python for `f(x, y) = x*x*y + 3*y*y - 2*x*y + 5`. Use central differences for the numerical gradient. Round the returned maximum error to ten decimal places. Do not use imports. Check points different from the example, including `[2, 1]`, `[0, 0]`, and `[-1, 3]`. Return each gradient as a two-element list in x, y order. The step h is positive.\n\nMethod check for you. Trace one case by hand and confirm that you used the requested approach. The grader checks behavior and cannot certify how you implemented it.",
+                "hint": "Differentiate one variable at a time while holding the other fixed. For the finite difference, perturb only one coordinate in each pair of function calls.",
+                "feedback": "A correct exact gradient is `[2*x*y - 2*y, x*x + 6*y - 2*x]`. If finite differences disagree by a large amount, first check whether both coordinates were accidentally perturbed together.",
+                "solution": "def f(point):\n    x, y = point\n    return x * x * y + 3 * y * y - 2 * x * y + 5\n\ndef grad_exact(point):\n    x, y = point\n    return [2 * x * y - 2 * y, x * x + 6 * y - 2 * x]\n\ndef grad_central(point, h):\n    x, y = point\n    dx = (f([x + h, y]) - f([x - h, y])) / (2 * h)\n    dy = (f([x, y + h]) - f([x, y - h])) / (2 * h)\n    return [dx, dy]\n\ndef max_error(point, h):\n    exact = grad_exact(point)\n    numerical = grad_central(point, h)\n    error = max(abs(a - b) for a, b in zip(exact, numerical))\n    return round(error, 10)",
+                "xp": 40,
+                "starter": "def f(point):\n    return 0.0\n\ndef grad_exact(point):\n    return [0.0, 0.0]\n\ndef grad_central(point, h):\n    return [0.0, 0.0]\n\ndef max_error(point, h):\n    return 1.0",
+                "tests": "print(grad_exact([2, 1]) == [2.0, 6.0])\nprint(grad_exact([0, 0]) == [0.0, 0.0])\nprint(grad_exact([-1, 3]) == [-12.0, 21.0])\nprint(max_error([2, 1], 0.001) < 1e-6)\nprint(max_error([-1, 3], 0.001) < 1e-6)\nprint(max_error([0.5, -2], 0.01) < 1e-6)\nprint(abs(f([1.5, 2]) - 15.5) < 1e-8)\ndx, dy = grad_central([1.5, 2], 0.01)\nprint(abs(dx - 2) < 1e-6 and abs(dy - 11.25) < 1e-6)\nprint(grad_exact([1.5,2]) == [2.0,11.25])",
+                "expected": "True\nTrue\nTrue\nTrue\nTrue\nTrue\nTrue\nTrue\nTrue"
+              },
+              "primer": "For `g(x, y) = xy² + 4x`, the y partial treats x as a fixed number. Differentiating `xy²` with respect to y gives `2xy`. The term `4x` contains no y, so its y derivative is zero. At `x = 2, y = 3` the y component is `2 × 2 × 3 = 12`."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "cs12-project",
+      "section": "Linear algebra and numerical methods for learning",
+      "title": "Fitting and Auditing a Polynomial Model",
+      "description": "An independent modeling studio where learners fit a quadratic from raw data, diagnose residuals, and defend a revised numerical conclusion.",
+      "project": true,
+      "chapters": [
+        {
+          "id": "cs12-project-build",
+          "title": "Build the Fit",
+          "lessons": [
+            {
+              "id": "cs12-project-fit",
+              "title": "Fit a Quadratic from Scratch",
+              "body": "Can a small dataset support curvature without hiding numerical risk? A quadratic model writes each prediction as\n\n$$\\hat y=c_0+c_1x+c_2x^2.$$\n\nStacking one row `[1, x, x^2]` per observation creates a design matrix `A`. The residual vector is `y - Ac`, and least squares chooses the coefficient vector whose residual is perpendicular to every column of `A`. That geometric condition gives\n\n$$A^TAc=A^Ty.$$\n\nThis is the same perpendicularity argument used for projection and for the two dimensional line fit. Gaussian elimination can solve the resulting three by three system without any external library. A rank check matters because repeated `x` values may not provide three independent columns.\n\nThe pitfall is that forming `A^TA` squares the influence of scaling problems. Wide or offset `x` values can make the system far worse conditioned than the original data. Centering and scaling are often wise. For this project the input values are small and symmetric, but the solver still needs pivot checks rather than blind trust.\n\nForm entry (i,j) by summing the products of columns i and j across rows. Compute right-hand entry i by multiplying column i by the observations and summing. During elimination apply every row operation to the right-hand side as well. The last equation now has one unknown. Divide by its pivot, substitute back in the row above and work upward. Keep full precision through the solve.",
+              "example": "x y\n-1 2\n0 1\n1 2\n\ndesign row for x -1 is 1 -1 1\nnormal coefficients 1.0 0.0 1.0\nresiduals all zero\nexact quadratic recovered",
+              "exercise": {
+                "id": "cs12-independent-polynomial-fit-ex",
+                "kind": "py",
+                "task": "Build a complete pure Python quadratic fitter for the supplied studio data `xs = [-2, -1, 0, 1, 2]` and `ys = [7, 2, 0, 1, 4]`. Implement `build_design(xs, degree)`, `normal_equations(rows, ys)`, `solve_system(a, b)`, `fit_quadratic(xs, ys)`, and `residual_report(xs, ys, coeffs)`. Use partial pivoting and return `None` from the fit when the normal system is singular. Round fitted coefficients and residual statistics to six decimals. The residual report is mean absolute residual, maximum absolute residual, and residual sum. Do not use imports or external files.\n\nThe design rows are lists of ascending powers starting with 1. Return the normal equations as (AᵀA, Aᵀy) using lists. Return the solver output as an unrounded list, or None when a pivot has magnitude at most 1e-12. Return None for fewer than three pairs or unequal input lengths in fit_quadratic. Return residual statistics as a tuple and use zeros for an empty residual list.\n\nMethod check for you. Trace one case by hand and confirm that you used the requested approach. The grader checks behavior and cannot certify how you implemented it.",
+                "hint": "Build rows `[1, x, x*x]`, accumulate the three by three normal matrix and right hand side, then solve with row swaps. Compute residuals as observed minus predicted.",
+                "feedback": "The strongest implementations connect every stage. A correct fit can still be unreliable if the solver ignores tiny pivots, and correct coefficients are incomplete without residual evidence.",
+                "solution": "def build_design(xs, degree):\n    return [[float(x) ** power for power in range(degree + 1)] for x in xs]\n\ndef normal_equations(rows, ys):\n    size = len(rows[0]) if rows else 0\n    ata = [[0.0 for _ in range(size)] for _ in range(size)]\n    atb = [0.0 for _ in range(size)]\n    for row, y in zip(rows, ys):\n        for i in range(size):\n            atb[i] += row[i] * y\n            for j in range(size):\n                ata[i][j] += row[i] * row[j]\n    return ata, atb\n\ndef solve_system(a, b):\n    n = len(a)\n    aug = [list(map(float, a[i])) + [float(b[i])] for i in range(n)]\n    for col in range(n):\n        pivot = col\n        for r in range(col + 1, n):\n            if abs(aug[r][col]) > abs(aug[pivot][col]):\n                pivot = r\n        if abs(aug[pivot][col]) <= 1e-12:\n            return None\n        aug[col], aug[pivot] = aug[pivot], aug[col]\n        pivot_value = aug[col][col]\n        for r in range(col + 1, n):\n            factor = aug[r][col] / pivot_value\n            for c in range(col, n + 1):\n                aug[r][c] -= factor * aug[col][c]\n    result = [0.0 for _ in range(n)]\n    for i in range(n - 1, -1, -1):\n        total = aug[i][n]\n        for j in range(i + 1, n):\n            total -= aug[i][j] * result[j]\n        if abs(aug[i][i]) <= 1e-12:\n            return None\n        result[i] = total / aug[i][i]\n    return result\n\ndef fit_quadratic(xs, ys):\n    if len(xs) != len(ys) or len(xs) < 3:\n        return None\n    rows = build_design(xs, 2)\n    ata, atb = normal_equations(rows, ys)\n    solved = solve_system(ata, atb)\n    if solved is None:\n        return None\n    return [round(value, 6) for value in solved]\n\ndef residual_report(xs, ys, coeffs):\n    residuals = []\n    for x, y in zip(xs, ys):\n        predicted = coeffs[0] + coeffs[1] * x + coeffs[2] * x * x\n        residuals.append(y - predicted)\n    if not residuals:\n        return (0.0, 0.0, 0.0)\n    mean_abs = sum(abs(r) for r in residuals) / len(residuals)\n    max_abs = max(abs(r) for r in residuals)\n    total = sum(residuals)\n    return (round(mean_abs, 6), round(max_abs, 6), round(total, 6))",
+                "xp": 70,
+                "starter": "def build_design(xs, degree):\n    return []\n\ndef normal_equations(rows, ys):\n    return [], []\n\ndef solve_system(a, b):\n    return [0.0 for _ in b]\n\ndef fit_quadratic(xs, ys):\n    return [0.0, 0.0, 0.0]\n\ndef residual_report(xs, ys, coeffs):\n    return (0.0, 0.0, 0.0)",
+                "tests": "xs = [-2, -1, 0, 1, 2]\nys = [7, 2, 0, 1, 4]\nprint(fit_quadratic(xs, ys) == [0.085714, -0.7, 1.357143])\nexact = [3/35, -7/10, 19/14]\nprint(residual_report(xs, ys, exact) == (0.137143, 0.257143, 0.0))\nprint(fit_quadratic([0, 1, 2], [1, 3, 7]) == [1.0, 1.0, 1.0])\nprint(fit_quadratic([0, 0, 0], [1, 2, 3]) is None)\nprint(residual_report([0], [2], [1.0, 0.0, 0.0]) == (1.0, 1.0, 1.0))\nprint(build_design([-1, 0, 1], 2) == [[1.0, -1.0, 1.0], [1.0, 0.0, 0.0], [1.0, 1.0, 1.0]])\nprint(normal_equations([[1,0],[1,2]], [2,5]) == ([[2,2],[2,4]], [7,10]))\nprint(solve_system([[0,2],[1,1]], [4,5]) == [3,2])\nprint(solve_system([[1,1],[2,2]], [0,0]) is None)\nprint(fit_quadratic([0,1], [3,4]) is None)\nprint(residual_report([],[],[1,2,3]) == (0,0,0))",
+                "expected": "True\nTrue\nTrue\nTrue\nTrue\nTrue\nTrue\nTrue\nTrue\nTrue\nTrue"
+              },
+              "primer": "An upper triangular system has zeros below the diagonal. If the rows represent `2x + 3y = 13` and `4y = 8`, solve the last row first to get `y = 8/4 = 2`. Substitute into the row above. Now `2x + 3×2 = 13`, so `2x = 7` and `x = 3.5`. Work upward, using values already found."
+            }
+          ]
+        },
+        {
+          "id": "cs12-project-audit",
+          "title": "Audit, Revise, and Defend",
+          "lessons": [
+            {
+              "id": "cs12-project-residuals",
+              "title": "Read Residuals as Evidence",
+              "body": "After fitting, what remains unexplained? The residual vector is `r = y - Ac`. By construction it is perpendicular to the model column space, but perpendicularity does not mean the model is good. It only means no smaller squared error exists inside that chosen space. Residual analysis asks whether what remains looks like unstructured noise or like a pattern the model failed to capture.\n\nUseful evidence includes mean absolute residual, maximum absolute residual, the sequence of signs, and the shape of residuals ordered by input. A curved sequence after a straight line fit suggests missing curvature. A fan shaped sequence suggests changing variance. A single huge residual may indicate an outlier or a recording error. These are modeling clues, not automatic verdicts.\n\nThe pitfall is relying only on total squared error. A high degree polynomial can make training residuals tiny while becoming meaningless between observations. Another pitfall is forgetting that least squares residuals often have mean zero by construction. Zero mean is not evidence of correctness. Structure in the residuals is the evidence that matters.",
+              "example": "A separate calibration strip\nx    y    fitted    residual\n0    4      3          1\n1    3      4         -1\n2    4      5         -1\n3    7      6          1\n\nThe residuals sum to zero. Their absolute values average one.\nThe straight line still misses a dip in the middle.",
+              "exercise": {
+                "id": "cs12-residual-pattern-ex",
+                "kind": "pick",
+                "task": "A linear fit to an original moisture dataset at positions `[-2, -1, 0, 1, 2]` leaves residuals `[-1.5, 0.75, 1.5, 0.75, -1.5]` in percentage points. The sequence is symmetric and curved. Choose the strongest interpretation.",
+                "hint": "Check whether the residuals merely average to zero or whether their ordered pattern still has a repeatable shape.",
+                "feedback": "A repeating curved pattern is systematic evidence against the linear form. Zero mean is expected in least squares and does not prove correctness. Cancellation is not supported without numerical evidence.",
+                "solution": "The curved residual pattern is systematic, so the linear model misses structure",
+                "xp": 25,
+                "options": [
+                  "The residuals are random scatter, so the model is complete",
+                  "The curved residual pattern is systematic, so the linear model misses structure",
+                  "The zero mean of the residuals proves the model is correct",
+                  "The residuals must be caused by floating point cancellation"
+                ]
+              }
+            },
+            {
+              "id": "cs12-project-report",
+              "title": "Revise and Defend a Numerical Modeling Report",
+              "body": "A numerical result is not finished when a coefficient prints. Can another person tell what was assumed, what was tested, and what changed? A strong modeling report separates the data, the model, the method, and the evidence. It also treats revision as part of the calculation rather than as an admission of failure.\n\nThe logic is a claim and evidence chain. A coefficient is a claim about the chosen model space. A residual statistic tests how much of the data that space fails to represent. Comparing two nested models is stronger than quoting one error value because it shows whether added complexity buys real explanatory power. Numerical assumptions deserve the same treatment. Centering, scaling, collinearity, and cancellation can all change whether a printed solution deserves confidence.\n\nThe pitfall is writing the conclusion first and selecting evidence afterward. That hides failed assumptions exactly when they matter most. A better sequence is to state the initial model, test it, revise it when the evidence demands, and bound the final recommendation. The reader should be able to reproduce the fit and see why the revision happened.",
+              "example": "Practice strip from the previous lesson\ny = [4, 3, 4, 7] at x = [0, 1, 2, 3]\nline       y = 3 + x         mean absolute error 1\nquadratic  y = 4 - 2x + x²   mean absolute error 0\n\nThe curve matches four readings. To test the fit between them,\nI would take a fresh reading at x = 1.5 before using it there.",
+              "exercise": {
+                "id": "cs12-evidence-report-ex",
+                "kind": "portfolio",
+                "task": "Write your own technical report of at least 170 words for an original calibration transfer problem. Use inputs `[-2, -1, 0, 1, 2]` and outputs `[3, 1, 0, 2, 6]`. Compare linear and quadratic fits, test at least one assumption about residual structure or numerical scaling, revise the model choice if evidence requires it, and finish with a bounded recommendation. Use exact rounded coefficients and residual statistics computed in pure Python or by hand. Then review your report against all four rubric criteria. Keep full precision until reporting. Round to six decimal places. You can append your earlier fit to Python lab to test this new dataset.",
+                "hint": "The linear fit is a useful first assumption. Its residual signs reveal whether curvature remains. Use residual statistics before and after revision rather than only quoting coefficients.",
+                "feedback": "A convincing report makes the revision visible. It should show the failed assumption, the test that exposed it, the improved evidence, and the limits of the final recommendation.\n\nModel self-review\n1. Met. The first paragraph specifies all five data pairs.\n2. Met. Paragraphs two and three compare signed errors, mean sizes and the quadratic maximum.\n3. Met. The sign pattern motivates a change, then paragraph four checks scaling.\n4. Met. The recommendation limits use to the sampled range.",
+                "solution": "The transfer problem asks whether a simple calibration curve can explain the supplied response values. The inputs are x = [-2, -1, 0, 1, 2] and the measured outputs are y = [3, 1, 0, 2, 6]. I first used a linear model y = a + bx because it is the smallest plausible calibration curve. Because the x values are symmetric around zero, the normal equations give a = 2.4 and b = 0.7 exactly.\n\nThe linear fit leaves residuals [2.0, -0.7, -2.4, -1.1, 2.2] in output units. Their mean absolute size is 1.68. The signs are positive at both ends and negative through the middle, so the residuals are not structureless scatter. That pattern contradicts the assumption that a straight line has captured the systematic response. I therefore revised the model to a quadratic rather than defending the first fit.\n\nThe quadratic normal equations for y = a + bx + cx^2 give a = 0.257143, b = 0.7, and c = 1.071429 when rounded to six decimals. The residuals become about [-0.142857, 0.371429, -0.257143, -0.028571, 0.057143]. Their mean absolute size is 0.171429 and the largest absolute residual is 0.371429. This is a large reduction from 1.68, so the added curvature is supported by evidence rather than by preference.\n\nI also checked the numerical assumption behind the solve. The x values are small and centered, the even and odd powers are not dangerously aligned, and no large offset forces cancellation in the variance calculations. This does not make normal equations universally safe, but it means the reported coefficients are reasonable for this small dataset. The bounded recommendation is to use the quadratic calibration for interpolation inside the range from -2 to 2, while collecting more data before extrapolating or claiming a physical cause. The revision from linear to quadratic is justified because a tested residual pattern failed the first assumption and the quadratic reduced both mean and maximum error.",
+                "xp": 70,
+                "options": [
+                  "The report states the transfer question and includes the supplied data or enough exact values to make the fit reproducible.",
+                  "The report gives fitted coefficients with rounding and uses at least two residual statistics as evidence.",
+                  "The report tests at least one modeling or numerical assumption and explains what was revised because of the test.",
+                  "The report ends with a bounded recommendation that separates supported evidence from speculation."
+                ],
+                "min_words": 170
+              },
+              "primer": "A nested model contains the simpler model as a special case. A quadratic `c0 + c1x + c2x²` includes every straight line because setting `c2 = 0` makes it linear. Compare both models on the same observations with the same residual measure, such as mean absolute residual. This comparison shows whether the added curvature reduces unexplained error on the evidence being modeled."
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "assets": []
+}

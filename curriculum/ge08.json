@@ -1,0 +1,283 @@
+{
+  "courses": [
+    {
+      "id": "ge08-seminar",
+      "section": "Comparative industrial history",
+      "title": "Reading an Industrial Archive",
+      "description": "Learners practice close reading, mapping, corroboration, and institutional comparison with an original fictional archive, then explain how industrial change altered civic power and whose experiences are missing.",
+      "project": false,
+      "chapters": [
+        {
+          "id": "ge08-archive-methods",
+          "title": "Reading the Industrial Archive",
+          "lessons": [
+            {
+              "id": "ge08-close-reading-fiction",
+              "title": "What a Minute Can Establish",
+              "body": "How can a reader trust a page that was invented yet still use it to practice real historical reasoning? This studio uses an openly fictional archive from Veyra and Qesh, two societies transformed by steam power. The fiction is explicit, but the discipline is real. A close read begins with genre, author position, audience, and wording before any broad claim about society.\n\nFirst mark what the document literally says. Next ask what institution produced it and what action it was meant to justify. Then separate observation from judgment. A minute, or written record of a meeting, can show which motion officials recorded, yet it cannot prove what every worker felt. A letter can reveal one household's fears, yet it cannot measure citywide mortality.\n\nThe pitfall is treating vivid detail as transparent truth. A first-person account may still omit or distort events. Even authentic records compress, omit, and flatter their makers. Your task is to infer carefully, state limits, and connect a phrase to a larger institutional question without pretending the page speaks for everyone.",
+              "example": "V1 records a requirement for a seal before sale.\nThe rule does not tell us who checked the seal\nor whether sellers complied. A missing discussion\nof bells leaves at least two possibilities.\nNobody raised the issue, or the clerk omitted it.",
+              "exercise": {
+                "id": "ge08-close-reading-pick",
+                "kind": "pick",
+                "task": "Read K2 in the packet. Which inference is best supported by its exact wording while respecting its limits?",
+                "hint": "Separate what the assembly decided from what the transcript cannot tell you about motives or enforcement.",
+                "feedback": "The strongest answer separates adoption of the pump from a limited labor rule. The other choices reverse the decision, invent popular pressure, or import an enforcement institution that K2 does not mention.",
+                "solution": "The assembly accepted the engine while restricting one group from night labor",
+                "options": [
+                  "The assembly rejected steam power because it feared hunger",
+                  "The assembly accepted the engine while restricting one group from night labor",
+                  "The transcript proves unbonded youth demanded night shifts",
+                  "The circular shows company inspectors enforced the assembly rules"
+                ],
+                "xp": 30
+              },
+              "assets": [
+                "ge08-veyra",
+                "ge08-qesh"
+              ],
+              "primer": "In an archive, a minute can mean a written note of a meeting. Suppose it reads “The committee voted to repair the roof.” That lets you date a decision if the note is dated. Whether work began or finished is a separate question. A payment receipt might shed light on the next step."
+            },
+            {
+              "id": "ge08-map-chronology",
+              "title": "Mapping Space and Building Chronology",
+              "body": "Why do historians put documents onto maps and timelines before comparing them? Space and sequence expose relationships that prose hides. The Veyra map links a mine, a workshop district and a court by roads. A court that exists on paper may still be hard to reach. A year number tells order, while distance and travel time reveal how quickly institutions could respond.\n\nStart with the map scale. Converted distance equals measured map length times the scale. If a route measures 3.5 cm and the scale is 6 km per cm, then 3.5 × 6 = 21 km. Next align the route with dated events. A protest before an inspector visit may have prompted it. The same protest after the visit cannot have done so, although the report may still echo earlier rumors.\n\nThe pitfall is confusing simultaneity with causation. Two events in one district may share a date because a clerk grouped paperwork, not because one caused the other. Treat the map as a hypothesis generator. Ask which people, goods, and orders could physically meet, then test the answer against independent records.",
+              "example": "M1 gives 3.5 cm from Ashpit to Loomhall.\nAt 6 km per cm, the route covers 21 km.\nM1 dates to year 125. C1 puts the guild rule in 116.\nThe map alone cannot show whether residents could\nuse that road when the guild adopted its rule.",
+              "exercise": {
+                "id": "ge08-map-scale-answer",
+                "kind": "answer",
+                "task": "In M1 a route from the river stairs to the smoke court measures 4.5 cm. At 6 km per cm, what is the travel distance in kilometers? Enter only the number.",
+                "hint": "Multiply the measured length by the number of kilometers represented by each centimeter.",
+                "feedback": "The centimeters cancel in 4.5 cm × 6 km/cm = 27 km. The map gives no travel speed, so the duration remains unknown.",
+                "solution": "27",
+                "xp": 25
+              },
+              "assets": [
+                "ge08-veyra",
+                "ge08-qesh",
+                "ge08-context"
+              ]
+            },
+            {
+              "id": "ge08-corroborating-conflict",
+              "title": "Corroborating Conflicting Accounts",
+              "body": "What should a historian do when two believable witnesses disagree? Corroboration does not mean finding the majority and discarding the minority. It means identifying the precise claim, the speaker's position, and the chain of observation, then testing the claim against evidence produced for different reasons.\n\nIn this exercise, explain conflicting interests after comparing independent records. Start with the narrowest disputed fact, such as whether a gate was locked. Establish when each account was created and how the speaker could know. Compare it with a record that did not depend on the same memory, perhaps a paybook, repair order, or court inventory. Agreement across independent sources strengthens a claim. Agreement among copies of one circular does not.\n\nThe pitfall is averaging the stories. A false compromise can erase coercion or invent confusion. Another pitfall is treating a hostile source as worthless. Bias may distort interpretation while preserving useful detail. The goal is a bounded finding, not a perfect dramatic reconstruction. State what is established, what remains contested, and which missing record could decide the point.",
+              "example": "V4 gives two accounts of the same gate.\nThe weaver reports a bar before the whistle.\nThe gatekeeper denies any bar that morning.\n\nV2 saw the gate later. It may have changed.\nV6 supports a problem with the stair doors.\nIt cannot resolve what happened at the gate.",
+              "exercise": {
+                "id": "ge08-corroboration-order",
+                "kind": "order",
+                "task": "K6 makes a claim about attendance and K7 lists scheduled shifts. Arrange the five steps of the protocol above to assess whether unbonded youth worked nights at East Pump.",
+                "hint": "Do not compare sources before you know exactly what claim and viewpoint each one contains.",
+                "feedback": "First distinguish taking a shift from appearing on a rota. K7 complicates K6, but a missing attendance record prevents a verdict. K8 cannot be tied to East Pump.",
+                "solution": "Identify the disputed claim and its speakers~Locate each account in time and place~Compare independent records for the claim~Explain interests and gaps in that comparison~State the finding and its limits",
+                "options": [
+                  "Compare independent records for the claim",
+                  "State the finding and its limits",
+                  "Identify the disputed claim and its speakers",
+                  "Explain interests and gaps in that comparison",
+                  "Locate each account in time and place"
+                ],
+                "xp": 35
+              },
+              "assets": [
+                "ge08-veyra",
+                "ge08-qesh",
+                "ge08-context"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "ge08-institutions-silence",
+          "title": "Institutions and Missing Voices",
+          "lessons": [
+            {
+              "id": "ge08-civic-institutions-comparison",
+              "title": "Comparing Civic Institutions after Steam",
+              "body": "Why compare institutions rather than asking which society was more modern? Modern is a verdict that often hides the mechanism. Institutions are durable rules and organizations that allocate work, risk, voice, and punishment. In Veyra, a guild records a sale requirement and a court takes testimony about working conditions. In Qesh, clan assemblies set a labor restriction and a company bureau ties food access to kinship and registration.\n\nA useful comparison derives each institution from evidence about power. Ask who makes a rule, who enforces it, who may appeal, and who bears the cost. A rule can also be easier to find in an archive than a record of its enforcement. Technology constrains choices, but it does not dictate a single civic form.\n\nThe pitfall is a one-to-one institutional matching game. A clan assembly is not simply a primitive version of a city council, and a ration bureau is not merely a welfare office. Each solves local problems while creating distinctive exclusions. Strong comparison holds function and power together. It can note similar pressure from industrialization while refusing the assumption that both societies followed one path.",
+              "example": "V1 requires a seal before a loom sale.\nK1 requires pump crews to buy oil on credit.\nEach rule places a condition on production.\nOne acts at sale and the other at resupply.\nNeither document measures compliance.",
+              "exercise": {
+                "id": "ge08-institution-pick",
+                "kind": "pick",
+                "task": "Which conclusion about institutional power is supported by V1, V4, K1 and K4?",
+                "hint": "Distinguish records of requirements from records of results.",
+                "feedback": "V1 and V4 document a requirement and a hearing. K1 and K4 concern oil credit and food access. No verdict, overall compliance rate or exclusive jurisdiction follows.",
+                "solution": "Veyra records a sale condition and a hearing. Qesh records company rules about supplies and household food access.",
+                "options": [
+                  "Both systems imposed a sales license before every pump could operate.",
+                  "The Veyra hearing guarantees that workers received compensation, unlike Qesh.",
+                  "Veyra records a sale condition and a hearing. Qesh records company rules about supplies and household food access.",
+                  "Because Qesh regulated supplies, its councils had no role in setting labor rules."
+                ],
+                "xp": 30
+              },
+              "assets": [
+                "ge08-veyra",
+                "ge08-qesh",
+                "ge08-context"
+              ],
+              "primer": "Suppose the town council requires each cart to display a permit. An inspection notes twelve visible permits among thirty carts. The order records the council’s stated rule. The count shows incomplete compliance on that inspection day. It cannot tell us whether officials later issued penalties. Look for separate records of what inspectors did next."
+            },
+            {
+              "id": "ge08-missing-voices-lab",
+              "title": "Reconstructing Missing Voices without Ventriloquism",
+              "body": "Who never gets to file a report? Industrial archives preserve institutions that write, but many people experience change through noise, hunger, injury, debt, or care work without leaving official traces. Missing voices are not simply absent. They are often filtered through clerks, courts, police, missionaries, or family heads.\n\nBegin by mapping the archive's production. List who is authorized to speak, who is quoted indirectly, and who appears only as a number. Then infer plausible standpoints cautiously. A paybook may record a ration allocation without showing whether the recipient ate it. A lullaby or protest rhyme may preserve collective feeling, yet its survival may depend on later collectors.\n\nThe pitfall is ventriloquism. We cannot restore a silenced person by inventing pure testimony. The honest method triangulates traces and marks uncertainty. It also compares across societies. Veyra's seamstress writes directly, while Qesh's porters appear mainly through ration counts. The difference might reflect selection into this archive as well as the original recording process. Your report should turn silence into a question about institutions rather than a decorative appeal for empathy.",
+              "example": "V3 — The writer describes a sister’s cough.\nDirect evidence for the writer’s account,\nindirect evidence for the sister’s experience.\n\nK3 — A clerk records two half rations.\nThe entry alone cannot reveal whether the porters\nobjected or why they missed their shifts.",
+              "exercise": {
+                "id": "ge08-missing-voices-portfolio",
+                "kind": "portfolio",
+                "task": "Write a 250 to 350 word evidentiary report using only the packet. Analyze how industrial institutions produced or preserved missing voices in both societies. Use at least four packet citations, identify one direct voice and two indirect traces, explain one institutional cause of silence in each society, and state what cannot be known. Do not invent testimony.",
+                "hint": "Build the report around the difference between a speaker who writes directly and people visible only through records made by institutions.",
+                "feedback": "A strong report does not claim to recover exact inner feelings. It uses citations to show who could speak, who appeared indirectly, and how guilds, courts, paybooks, and ration rules shaped the surviving archive.",
+                "solution": "The industrial archive of Veyra and Qesh is loudest where institutions already possess paper authority. Yet silence is not uniform. Veyra preserves at least one direct working voice in the seamstress letter, while Qesh's porters are visible mainly through numbers and ration records. This contrast tells us which voices the packet preserves. It cannot settle which society granted more civic rights.\n\nV3 gives direct testimony about time, illness, and selective enforcement. The writer says daytime belongs to the loom and links her sister's cough to the overseer's hearing [Packet V3]. V5 is less direct but still important. Its rhyme connects a brass seal, lateness, and bread at the gate, suggesting a possible connection between rule keeping and hunger [Packet V5]. Because the song is undated, it cannot establish a precise sequence.\n\nIn Qesh the strongest traces are indirect. K3 records that porters numbered 41 and 42 received half rations after missed shifts, but it preserves no explanation from the porters [Packet K3]. K4 extends food dependence to unregistered kin through a recorded laborer, showing how household survival could be tied to industrial registration [Packet K4]. The ration bureau had an incentive to identify the registered laborer. Its notice leaves the names and needs of the dependents out of view.\n\nVeyra's silence works differently. Guild minutes and inspector reports organize conflict around a condition of sale and the state of doors, leaving workers’ accounts of the day outside those particular extracts [Packet V1] [Packet V2]. Qesh's silence is organized through provisioning and kin registration. These mechanisms are not identical, although both turn workers into objects of administration.\n\nThe archive cannot reveal what every porter, apprentice, or sick sister believed. It can show uneven access to authored speech and the institutional filters through which hardship became visible. That bounded conclusion is more defensible than inventing voices the evidence cannot supply.",
+                "options": [
+                  "Names at least four packet items and uses accurate short citations for each claim",
+                  "Distinguishes direct testimony from indirect traces with one direct voice and two indirect traces",
+                  "Explains how a specific institution produced or preserved silence in each society",
+                  "States at least two limits or uncertainties without filling them with invented feelings"
+                ],
+                "xp": 55,
+                "min_words": 250,
+                "max_words": 350
+              },
+              "assets": [
+                "ge08-veyra",
+                "ge08-qesh",
+                "ge08-context"
+              ],
+              "primer": "When someone appears only through another writer, separate observation from inference. A steward writes, “The porter left the meal untouched.” We have the steward’s account of a decision. We cannot tell whether the porter disliked the food, felt ill or had already eaten. Identify whose words survive before offering a possible explanation."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ge08-project",
+      "section": "Comparative industrial history",
+      "title": "Independent Historiographic Inquiry",
+      "description": "Write and revise a historical argument using original fictional accounts of work, civic power and public memory in Veyra and Qesh.",
+      "project": true,
+      "chapters": [
+        {
+          "id": "ge08-independent-inquiry",
+          "title": "From Evidence Audit to Revised Essay",
+          "lessons": [
+            {
+              "id": "ge08-project-source-audit",
+              "title": "Designing an Answerable Question and Evidence Audit",
+              "body": "What question can your evidence actually answer? Independent history begins before the essay with an audit that matches claims to sources. You will choose one focused problem about civic power after steam adoption, then inventory the packet evidence for and against it. A strong audit prevents a last-minute scramble in which a thesis selects only friendly quotations.\n\nWork in three passes. Write a question narrow enough for the packet. Sort every relevant item by society, date, genre, institution, and speaker position. Mark corroboration, conflict, and silence. Then translate the result into a claim of scope, such as the rule in K2 constrained permitted shifts but does not tell us who actually worked. For the Qesh route, check K6–K8 against K2 and C1. For Veyra, distinguish the gate from the doors in V2, V4 and V6.\n\nThe pitfall is confusing an interesting question with an answerable one. A question about national character, total suffering, or every worker's experience exceeds this small archive. Another pitfall is treating the audit as a bookkeeping exercise. Its purpose is interpretive. When you see which institutions created records, you also see the power relations that shaped what can be known.",
+              "example": "Practice row for a different question\n\nHow far did food rules reach in Qesh?\nK4, company ration bureau, year 128.\nThe notice includes unregistered relatives.\nIt says nothing about amounts actually eaten.\nK3 concerns specific workers two years earlier.\nIt cannot confirm implementation of K4.",
+              "exercise": {
+                "id": "ge08-source-audit-portfolio",
+                "kind": "portfolio",
+                "task": "Create an independent audit memo of 220 to 320 words using only the packet. Study either the role of licensing in Veyra’s accountability system or the effects of machine adoption on youth labor rules in Qesh. Include a narrow question, six evidence rows in prose or compact list form, at least four different packet citations, one conflict between accounts or between what records appear to imply, one silence, one use of map or chronology evidence, and a final claim of scope.",
+                "hint": "A row should name the source, what it can establish, the institution behind it, and its limit. Use the example structure but answer a different question.",
+                "feedback": "A successful audit connects evidence to an answerable question rather than collecting quotations. It records conflict and silence directly, uses chronology or geography to discipline inference, and ends with a claim narrow enough for the packet.",
+                "solution": "How far did the guild’s condition on loom sales extend into accountability for hazards in Veyra? I will separate the power to require a seal from the power to investigate a complaint.\n\n1. The guild minute requires a brass seal before sale [V1]. This records a restriction on new looms. It leaves the inspection standard and the consequences of a missing seal unstated.\n\n2. The chronology dates that rule to year 116, five years before the Ashfire inspection [C1]. This sequence excludes a response to that inspection. C1 borrows from the same records and adds no independent confirmation.\n\n3. The inspector reported jammed stair doors and an open gate after the whistle [V2]. The report gives a visit time relative to the alarm but never connects these findings to a loom seal.\n\n4. The carpenter recorded payment for work on the inner doors the following day [V6]. That supports the existence of a maintenance problem. Warping and lint could coexist, and the ledger cannot establish what blocked an exit during the incident.\n\n5. The court preserved incompatible claims about the exterior gate [V4]. A weaver remembered a bar before the whistle. The gatekeeper denied any bar all morning. The later inspection cannot settle that conflict.\n\n6. A seamstress describes an overseer’s fines [V3]. Her letter shows another form of authority at work. It leaves her sister’s own account and any link to guild policy unknown.\n\nThe surviving records establish a condition of sale and a later forum for disputing hazards. They leave open whether licensing created any remedy for workers.",
+                "options": [
+                  "States one narrow question that the packet can answer and keeps the inquiry within that scope",
+                  "Provides six evidence rows with at least four different accurate packet citations",
+                  "Identifies one conflict and one silence while explaining why each matters",
+                  "Uses map or chronology evidence and ends with a bounded claim of scope"
+                ],
+                "xp": 50,
+                "min_words": 220,
+                "max_words": 320
+              },
+              "assets": [
+                "ge08-veyra",
+                "ge08-qesh",
+                "ge08-context"
+              ],
+              "primer": "Two reports contradict each other if one dates a bridge’s first opening to March and the other dates that same first opening to April of the same year. A repair order and a crowded platform suggest different stories about usage, yet both could be accurate. Check the dates. A busy week could precede a closure."
+            },
+            {
+              "id": "ge08-project-comparative-draft",
+              "title": "Drafting a Comparative Argument",
+              "body": "How does a pile of evidence become an argument rather than a summary? A comparative thesis must name a meaningful difference, explain the mechanism behind it, and remain vulnerable to contrary evidence. In this project, the mechanism may involve licensing, courts, ration credit, kin registration, or the physical geography of mines and rail camps.\n\nStart with the audit. Group evidence by what each source can actually establish. Try the frame “Although X, Y because Z.” The opening clause admits complexity instead of hiding it. Then design paragraphs around comparisons, not around one source at a time. Each paragraph should place Veyra and Qesh in direct relation, use citations, and end by explaining why the comparison matters for civic institutions.\n\nThe pitfall is parallel description. Listing councils, assemblies and engines leaves the relationship between them unexplained. Another pitfall is false symmetry. The two societies need not have equal amounts of coercion, welfare, or voice. Good comparison allows unevenness. Your draft should also record one assumption you will test before revision, because historiographic claims often depend on invisible expectations about modernity, class, or state capacity.",
+              "example": "Observation — Both societies used steam.\nComparison — A guild regulated loom sales.\nA company regulated access to oil.\nChallenge — K2 records an assembly decision.\nRevision question — When does an assembly limit\ncompany power, and how could we tell?",
+              "exercise": {
+                "id": "ge08-comparative-draft-portfolio",
+                "kind": "portfolio",
+                "task": "Using the attached archive and your audit if available, write a 350 to 450 word comparative draft. Include a thesis beginning with “Although,” three direct comparison paragraphs, at least five packet citations, one sentence naming counterevidence, and a final sentence identifying one assumption you will test during revision. Use only the local packet and do not write the final memory analysis yet.",
+                "hint": "Organize each paragraph around a relationship of power rather than around a single document or a single society.",
+                "feedback": "A strong draft makes a mechanism visible. It compares rule making, enforcement, and silence directly, admits uneven evidence, and names a testable assumption instead of treating the first thesis as final.",
+                "solution": "Although both Veyra and Qesh left records of rules about steam technology, they converted industrial strain into different civic forms. Veyra made accountability legible through licensing, inspection, and court disputes, while Qesh tied labor discipline to provisioning, bonded credit, and kin registration. The difference did not make one society free and the other coercive. It changed where power concentrated and what kinds of evidence survived.\n\nVeyra's guild rule of year 116 required brass seals before new steam looms could be sold [Packet V1]. The rule created a checkpoint around machines before the later inspector visit of year 121 [Packet C1]. Qesh also created checkpoints, but they centered on access to supplies. K1 required pump crews to buy oil through the company store on bonded credit [Packet K1]. The guild’s rule applied before sale. The company’s would matter whenever a crew ran short of oil. Neither source tells us whether workers could challenge the condition or obtain a waiver.\n\nEnforcement diverged in the same pattern. V2 records an inspector examining jammed doors, and V6 records repair work on the same doors [Packet V2] [Packet V6]. In Qesh, K3 records porters only as numbered workers whose rations were cut after missed shifts [Packet K3]. The first archive at least creates a site where physical hazards can be inspected. The second invites a hypothesis about subsistence as an instrument of discipline. The order of events in a paybook alone cannot tell us why the allowance was smaller.\n\nCounterevidence complicates this contrast. K2 shows a clerk recording disagreement in a clan assembly about the pumping engine and restricting night shifts for unbonded youth [Packet K2]. Qesh therefore possessed a civic forum that cannot be reduced to company rule. Yet that protection applied only to a bounded category of youth and does not erase K4's extension of food dependence to unregistered kin [Packet K4]. Veyra's courts likewise appear participatory, but V4 shows how disputed testimony could emerge years after the danger [Packet V4].\n\nThe comparison matters because institutions determine what becomes speakable. Veyra’s paperwork records sale rules and workplace hazards separately, without establishing that an obstruction violated a license. Qesh's paperwork made workers visible through food, shifts, and kinship. Neither archive gives direct access to all experience. Before revision I will test the assumption that a court hearing necessarily offers broader voice than an assembly meeting.",
+                "options": [
+                  "Presents an although thesis that names distinct civic mechanisms in both societies",
+                  "Builds three direct comparison paragraphs rather than separate society summaries",
+                  "Uses at least five accurate packet citations to support specific claims",
+                  "Names counterevidence and one explicit assumption to test during revision"
+                ],
+                "xp": 60,
+                "min_words": 350,
+                "max_words": 450
+              },
+              "assets": [
+                "ge08-veyra",
+                "ge08-qesh",
+                "ge08-context"
+              ],
+              "primer": "A concession acknowledges evidence that complicates your claim. Imagine a school that reports rising attendance overall while its records show families withdrawing their youngest children after a fee increase. One possible thesis is “Although total attendance rose, younger pupils lost access as families concentrated fee payments on older children.” The second half needs evidence of that family decision."
+            },
+            {
+              "id": "ge08-project-final-historiography",
+              "title": "Final Historiographic Essay with Counterargument and Revision",
+              "body": "Historiography examines how accounts of the past are constructed and contested. In T1a and T1b, compare what one education office told schoolchildren and museum visitors with what the earlier records support. Repetition across those two publications may reflect the same editorial policy. It gives little independent evidence of what all residents remembered.\n\nBuild your comparison around a disputed claim. Reconstruct the order of events using C1 and identify a specific distance in M1. Weigh what an inspector, a worker and a clerk could have observed. Their different purposes matter. Where the archive falls silent, name the missing evidence.\n\nFinally, defend the strongest reading of the primer you can before testing it. Could part of its account be accurate even if its conclusion exceeds the evidence?",
+              "example": "T1a praises “orderly courts.”\nV4 preserves two conflicting statements.\nTaking evidence is one plausible sense of order.\nThe missing verdict leaves fair treatment untested.\nA reader could accept the first point while\nreserving judgment on the second.",
+              "exercise": {
+                "id": "ge08-final-historiography-portfolio",
+                "kind": "portfolio",
+                "task": "Write a 500–650 word comparative historical essay using only this archive. Cite at least six items in brackets, including M1, C1 and T1a or T1b. Compare civic institutions, cross-check a disputed claim and identify missing voices. Answer a counterargument with evidence and evaluate how the later publications represent the past. Append a separate 80–120 word note describing how T1 changed an assumption in your draft.\n\nThe studio checks the combined total of 580–770 words. Check the length of the essay and note separately during your self-review.",
+                "hint": "Treat T1 as evidence about remembrance rather than as a transparent summary of the industrial past. Let the revision note show a real change in scope, mechanism, or emphasis.",
+                "feedback": "A convincing final essay does more than retell events. It explains how contemporary institutions and later memory shaped the archive, handles contrary evidence without dismissing it, and makes the revision visible as a reasoned response to testing.",
+                "solution": "The school primer presents the industrial age of Veyra and Qesh as a lesson in fair administration [T1a]. Its authors could point to actual restrictions on machinery and work. But those restrictions operated at different stages of production, and the people they affected left very different records. The primer turns evidence that authorities set conditions into a much less secure claim about how fairly those authorities distributed hardship.\n\nThe basin records mention pumping by year 112. The guild minute in Veyra follows in 116 and the canal company circular in Qesh in 118 [C1]. The guild required a seal before sale of a steam loom [V1]. The company required pump crews to obtain oil through its store on credit [K1]. A seller confronted the guild’s rule at a particular transaction. A crew might encounter the company’s condition repeatedly as supplies ran out. Both documents leave open how often officials enforced their terms.\n\nThe practical reach of civic institutions is difficult to reconstruct. The year 125 map places the smoke court 27 km along the road from the river stairs, using 4.5 cm at 6 km per centimeter [M1]. Such a trip could impose a cost on a witness. We lack journey times and addresses. One person who did give evidence was a weaver who remembered a bar across the north gate before the Ashfire whistle. The gatekeeper denied any bar that morning [V4].\n\nThe inspection four years before the hearing might seem to settle this dispute. The inspector found the gate open, but only after the whistle [V2]. The carpenter’s entry corroborates a maintenance problem with the inner doors [V6]. Neither observation resolves the earlier state of the exterior gate. A court preserved disagreement here, yet without the verdict we cannot tell whose evidence carried weight.\n\nIn Qesh a different kind of record preserves hardship. Two numbered porters received half rations after missed shifts [K3]. We cannot hear their explanation or determine whether the reduced allowance resulted from those absences. A later notice makes unregistered relatives dependent on a recorded laborer for food [K4]. Its categories tell a clerk which bond to use while leaving those relatives unnamed. Veyra’s seamstress describes a sister’s illness herself [V3], but even here we have no account by the sister.\n\nA defender of the primer could reasonably point to the assembly’s prohibition of night work for unbonded youth [K2]. The recorded disagreement over smoke also suggests that admitting an engine involved a serious choice. Yet the foreman’s assurance that no such youth worked nights sits uneasily beside a clerk’s listing of two night shifts for worker 17 [K6] [K7]. A schedule without attendance marks leaves implementation uncertain. Protection on paper is a much narrower claim than fair treatment of families.\n\nIn year 152 the museum panel called disturbances “regrettable confusion” [T1b]. The same office that praised orderly institutions in the primer now gave conflict a harmless explanation. These texts reveal an official preference for teaching progress through order. They offer no evidence that the weaver, the porters or even the pupils who read the primer shared it.\n\nRevision note. My draft assumed a court hearing gave workers a stronger voice than an assembly. The primer’s praise of both institutions [T1a] made me ask what evidence would distinguish hearing a complaint from acting on it. I reread the conflicting testimony and noticed the missing verdict. I also found a specific protection in the assembly transcript but no clear evidence of attendance at East Pump. I now compare the different ways workers entered the records and reserve judgment on which institution gave them greater influence.",
+                "options": [
+                  "Makes a comparative historiographic thesis about power and memory rather than only narrating events",
+                  "Uses at least six accurate packet citations including the map, chronology and a later text",
+                  "Represents a counterargument fairly and answers it with specific conflicting evidence",
+                  "Shows revision after testing an assumption against T1 and explains the change in a revision note"
+                ],
+                "xp": 70,
+                "min_words": 580,
+                "max_words": 770
+              },
+              "assets": [
+                "ge08-veyra",
+                "ge08-qesh",
+                "ge08-context",
+                "ge08-memory"
+              ],
+              "primer": "A scale written as 1 cm to 5 km means every centimeter measured on the map represents 5 km along the stated route. Use multiplication. If a road measures 2.4 cm, the represented distance is 2.4×5 = 12 km. Keep the unit attached so a length in centimeters becomes a real-world distance in kilometers."
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "assets": [
+    {
+      "id": "ge08-veyra",
+      "caption": "Veyra records · Original fictional archive",
+      "data": "**V1 · Guild minute, year 116.** “The masters resolved that each new steam loom shall bear a brass seal before the first sale.” The surviving page records no debate on shutoff bells.\n\n**V2 · Inspector’s Ashfire report, year 121, day 207.** “I found two north stair doors jammed by lint. No witness yet named a person who barred them. The exterior gate stood open when I arrived after the whistle.”\n\n**V3 · Seamstress’s letter to her aunt, year 123.** “I write after the bell because daytime belongs to the loom. My sister coughs but the fine falls only when the overseer hears it.”\n\n**V4 · Smoke court, public Ashfire hearing, year 125.** A clerk recorded a weaver’s testimony. “I saw the north gate barred before the whistle. The forewoman stood beside the chain.” A gatekeeper replied, “I stood at the north gate all morning. It was never barred.” The verdict is missing.\n\n**V5 · Song attributed to apprentices, undated.** “Brass seal bright and morning late / bread is counted at the gate.” The copyist did not identify a singer.\n\n**V6 · Loomhall carpenter’s repair ledger, year 121, day 208.** “Paid for planing two warped north stair doors.” A diagram places these doors inside the building, separate from the exterior north gate.",
+      "kind": "text"
+    },
+    {
+      "id": "ge08-qesh",
+      "caption": "Qesh records · Original fictional archive",
+      "data": "**K1 · Canal company circular, year 118.** “Every steam pump crew shall purchase oil through the company store on bonded credit.” The company records purchases as debts against future pay.\n\n**K2 · Clan assembly transcript, year 120.** “Two elders objected on account of the smoke. The elders admitted the pumping engine because hunger enters faster than smoke. They forbade night shifts for unbonded youth.” Unbonded youth are young people without a labor bond.\n\n**K3 · Company rail camp paybook, year 126.** “Porters 41 and 42 received half rations after three missed shifts.”\n\n**K4 · Company ration bureau notice, year 128.** “Unregistered kin shall eat through the bond of one recorded laborer.”\n\n**K5 · Exile editorial, year 130.** “The company calls a loaf a gift when the eater has already paid with tomorrow.” The editor cites no specific worker.\n\n**K6 · Pump foreman’s letter to the company, year 121.** “No unbonded youth took a night turn at East Pump this summer.”\n\n**K7 · East Pump shift ledger, year 121, midsummer.** A clerk listed worker 17 under “unbonded youth” for two night shifts. No attendance marks survive.\n\n**K8 · Young worker’s petition to the elders, year 122.** “My name stays on the slate after I go home. Who checks the clerk?” The fragment lacks a signature or a pump name.",
+      "kind": "text"
+    },
+    {
+      "id": "ge08-context",
+      "caption": "Map and chronology · Original fictional archive",
+      "data": "**M1 · Veyra route map, year 125, text key.** Scale 1 cm to 6 km. Ashpit mine at grid A1, Loomhall at B3 and smoke court at C4. Routes measured along marked roads give 3.5 cm from Ashpit to Loomhall and 4.5 cm from the river stairs to the court. No travel speeds or opening dates appear. Grid letters are location labels, not distances.\n\n**C1 · Chronology.** All dates use the same fictional calendar. Surviving basin registers first mention steam pumping in both basins in year 112 and at Ashpit in 114. The editor compiled the remaining sequence from the documents here. It cannot independently confirm those documents.\n\n- 116 — V1 seal requirement\n- 118 — K1 oil circular\n- 120 — K2 assembly\n- 121 — V2 inspection, V6 work, K6 letter and K7 ledger\n- 122–125 — K8 petition, V3 letter and V4 hearing\n- 126–130 — K3 paybook, K4 notice and K5 editorial",
+      "kind": "text"
+    },
+    {
+      "id": "ge08-memory",
+      "caption": "T1 · Original fictional school and museum texts",
+      "data": "**T1a · School primer, year 150.** “Our steam age began when bold engineers opened the mines and fed the cities. Guild seals protected quality, clan councils protected families, and orderly courts or ration bureaus carried hardship fairly.”\n\n**T1b · Museum panel, year 152.** “The Ashfire and ration disturbances are remembered as regrettable confusion during necessary modernization.”\n\nBoth texts were issued by the same intercity education office. No reader responses survive.",
+      "kind": "text"
+    }
+  ]
+}

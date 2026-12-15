@@ -1,0 +1,206 @@
+{
+  "courses": [
+    {
+      "id": "cs11-seminar",
+      "section": "Proof workshop",
+      "title": "Proofs for Programs That Outlast Testing",
+      "description": "Build rigorous mathematical arguments for number facts, loops, and half-open binary search while using code only as a finite probe.",
+      "project": false,
+      "chapters": [
+        {
+          "id": "cs11-logical-foundations",
+          "title": "Logical Shape Before Algebraic Motion",
+          "lessons": [
+            {
+              "id": "cs11-contrapositive-parity",
+              "title": "Prove Parity by Turning the Implication Around",
+              "body": "Can one algebraic line settle infinitely many cases? Recall that even means divisible by 2. Consider the implication that if $$n^2$$ is even then $$n$$ is even. Testing even squares for a dozen values never proves it. The contrapositive keeps the same logical content while reversing and negating both sides. Instead of assuming $$n^2$$ is even, assume $$n$$ is odd and prove $$n^2$$ is odd.\n\nWrite $$n=2k+1$$ for some integer $$k$$. Then $$n^2=(2k+1)^2=4k^2+4k+1=2(2k^2+2k)+1$$. Since $$2k^2+2k$$ is an integer, the square is odd. The contrapositive is true, so the original implication is true.\n\nThe pitfall is proving the inverse. Showing that even $$n$$ has even square does not establish the original direction. Another pitfall is saying that $$n$$ is odd merely because it is not even without noting that every integer has exactly one of those parities. A rigorous proof names the logical form, introduces the integer witness $$k$$, and finishes by reconnecting the contrapositive to the claim.",
+              "example": "Claim\nIf n² is even then n is even\n\nContrapositive\nIf n is odd then n² is odd\n\nn = 2k + 1\nn² = 4k² + 4k + 1\nn² = 2(2k² + 2k) + 1\n\nTherefore n² is odd\nSo the original implication is true",
+              "exercise": {
+                "id": "cs11-order-odd-square-proof",
+                "kind": "order",
+                "task": "Arrange the steps into a valid contrapositive proof of this different claim. If n squared is odd then n is odd. The proof must begin from the negation of the conclusion and end by reconnecting the contrapositive to the original implication.",
+                "hint": "If n is not odd then it is even. Use n = 2k and factor 4k² before applying contrapositive.",
+                "feedback": "A correct ordering makes the algebra depend on the even witness k. A common mistake is to assume n squared is odd at the start, which assumes the original hypothesis rather than proving the contrapositive.",
+                "solution": "Assume n is even~Write n as 2k for some integer k~Compute n squared as 4k squared~Factor 4k squared as 2 times 2k squared~Conclude that n squared is even~Apply contrapositive to prove the original implication",
+                "xp": 30,
+                "options": [
+                  "Factor 4k squared as 2 times 2k squared",
+                  "Apply contrapositive to prove the original implication",
+                  "Assume n is even",
+                  "Compute n squared as 4k squared",
+                  "Conclude that n squared is even",
+                  "Write n as 2k for some integer k"
+                ]
+              },
+              "primer": "To form a contrapositive, switch the roles of the two conditions and negate both. “If a ticket is blue, it has a stripe” becomes “If a ticket has no stripe, it is not blue.” One blue ticket without a stripe would break both statements. That shared failure case explains why the statements are equivalent."
+            },
+            {
+              "id": "cs11-counterexample-quantifiers",
+              "title": "One Witness Can Defeat a Universal Claim",
+              "body": "When is one example enough? A universal claim says that every object in a domain has a property. A single object in that domain without the property is a counterexample, and it destroys the universal claim completely. Quantifiers make this precise. The negation of $$\\forall x\\,P(x)$$ is $$\\exists x\\,\\neg P(x)$$. The witness must belong to the domain and must satisfy the negated property.\n\nA probe can search for witnesses, but it cannot prove a universal claim by finding none. If a program checks the first thousand inputs and every check passes, the logical scope remains those thousand inputs. The correct conclusion is existential in the reverse direction only after a failure is found. Then one verified witness is enough.\n\nThe pitfall is offering an example that merely fits the claim. Supporting examples do not refute a universal statement. Another pitfall is hiding the domain. An integer witness does not refute a claim about positive integers unless it is positive. Write the quantified negation first, then demonstrate every required property of the witness.",
+              "example": "Claim\nEvery even square is divisible by 8\n\nQuantified negation\nThere is an even n whose square is not divisible by 8\n\nWitness n = 2\nn² = 4\n4 is not divisible by 8\n\nOne verified witness refutes the claim",
+              "exercise": {
+                "id": "cs11-pick-prime-formula-witness",
+                "kind": "pick",
+                "task": "Consider the universal claim that for every integer n, the value n² + n + 41 is prime. Choose the option that supplies a counterexample witness. Verify the arithmetic before deciding.",
+                "hint": "Look for a value that makes every term in the polynomial share the factor 41.",
+                "feedback": "At n = 40 the value is 1600 + 40 + 41 = 1681 = 41², so it is composite. Values that merely produce primes cannot refute a universal claim, no matter how many are found.",
+                "solution": "n = 40",
+                "xp": 25,
+                "options": [
+                  "n = 1",
+                  "n = 5",
+                  "n = 40",
+                  "n = 10"
+                ]
+              },
+              "primer": "A prime is a whole number greater than one whose only positive divisors are one and itself. To rule out 77, try dividing it by 7. The division is exact because `7 × 11 = 77`. Finding this one factor between 1 and 77 is enough. You do not need a list of all the divisors."
+            }
+          ]
+        },
+        {
+          "id": "cs11-program-proof-core",
+          "title": "Induction, Invariants, and Search Correctness",
+          "lessons": [
+            {
+              "id": "cs11-induction-odd-sums",
+              "title": "Induction Is a Chain With a First Link",
+              "body": "Why do a base case and one implication license infinitely many cases? Let $$P(n)$$ be a statement about a positive integer $$n$$. Mathematical induction uses a proved base case $$P(1)$$ and a proved step $$\\forall n\\ge1\\,(P(n)\\Rightarrow P(n+1))$$. The step never assumes the whole theorem. It assumes one instance and derives the next instance.\n\nFor the sum of the first $$n$$ odd numbers, define $$P(n)$$ by $$1+3+\\cdots+(2n-1)=n^2$$. The base case is $$1=1^2$$. For the step, assume $$P(n)$$. Adding the next odd number gives $$n^2+(2n+1)=(n+1)^2$$, which is exactly $$P(n+1)$$. The equality chain is the heart of the proof.\n\nThe pitfall is writing only algebra that starts with the desired result. Induction is not a calculation that assumes both sides equal. Another pitfall is omitting the base case, which leaves the chain with no first link. Code can probe finitely many instances and expose a wrong formula, but the induction argument is the proof.",
+              "example": "P(n) means 1 + 3 + ... + (2n - 1) = n²\n\nBase P(1)\n1 = 1²\n\nStep algebra\nn² + (2n + 1)\n= (n + 1)²\n\nThe probe can check n = 1 through 8\nThe proof covers every positive n",
+              "exercise": {
+                "id": "cs11-py-odd-sum-probe",
+                "kind": "py",
+                "task": "Implement three pure Python functions. lhs(n) returns the sum of the first n odd numbers using accumulation rather than a closed form. rhs(n) returns n squared. probe(limit) counts how many positive integers n up to limit satisfy lhs(n) == rhs(n). Treat nonpositive n as having an empty sum. These checks are finite probes, not proofs.\n\nMethod check for you. Trace one case by hand and confirm that you used the requested approach. The grader checks behavior and cannot certify how you implemented it.",
+                "hint": "The ith odd number can be written 2i + 1 when i starts at zero. probe should count equality over the range from 1 through limit.",
+                "feedback": "The accumulating loop makes the finite probe independent of the closed form. If probe returned a fixed constant or lhs used n squared directly, the comparison would not meaningfully test the summation process.",
+                "solution": "def lhs(n):\n    total = 0\n    for i in range(n):\n        total += 2 * i + 1\n    return total\n\n\ndef rhs(n):\n    return n * n\n\n\ndef probe(limit):\n    count = 0\n    for n in range(1, limit + 1):\n        if lhs(n) == rhs(n):\n            count += 1\n    return count",
+                "xp": 35,
+                "starter": "def lhs(n):\n    return 0\n\n\ndef rhs(n):\n    return 0\n\n\ndef probe(limit):\n    return -1",
+                "tests": "print(lhs(1))\nprint(lhs(5))\nprint(lhs(0))\nprint(rhs(6))\nprint(probe(8))\nprint(probe(0))\nprint(lhs(12) == 144)\nprint(lhs(-2),rhs(-2),probe(-1))",
+                "expected": "1\n25\n0\n36\n8\n0\nTrue\n0 4 0"
+              },
+              "primer": "For a sequence with term `3k + 1` starting at k = 1, the first three terms are 4, 7 and 10. Python writes the term as `3 * k + 1`. To include k = 3, use `range(1, 4)` because the stopping number is excluded. A running total starting at zero visits 4, 11 and 21."
+            },
+            {
+              "id": "cs11-induction-defense",
+              "title": "Prove a budget for a growing archive",
+              "body": "An archive holds blocks of one, two, four and then eight records. A colleague has checked several sizes and thinks the total after n blocks is always one below the capacity of the next block. What would persuade someone who has to allocate storage for an arbitrarily large n?\n\nSpecify the domain first. If a claim includes the empty archive, a proof starting at one cannot establish that case. In the step, choose an arbitrary k in the domain. You may assume exactly the statement for k. Show how adding the next block transforms that expression into the statement for k + 1. This works because each finite nonnegative integer can be reached by taking successors starting at zero.\n\nA useful review technique is to cover the last line of the proof. Can you recover the target from the recurrence without substituting the target itself? Substituting a claim about k + 1 before deriving it would be circular.",
+              "example": "Archive recurrence\nS(0) = 0 and S(k+1) = S(k) + 2^k\nClaim S(n) = 2^n - 1 for n ≥ 0\nBase 2^0 - 1 = 0\nIf S(k) = 2^k - 1, then\nS(k+1) = 2^k - 1 + 2^k = 2^(k+1) - 1.",
+              "exercise": {
+                "id": "cs11-archive-proof",
+                "kind": "portfolio",
+                "xp": 45,
+                "task": "A second archive starts with T(0) = 0 and adds 3k + 2 slots when it grows from k to k + 1 blocks. Prove T(n) = n(3n + 1)/2 for all nonnegative integers. Refute the rival claim n(3n − 1)/2. Write a proof in four paragraphs, including a revision note that repairs one indexing mistake. Use your own reasoning before opening the model.",
+                "hint": "Substitute the hypothesis only into T(k). Bring the added term to the same denominator and factor the numerator.",
+                "options": [
+                  "I define the integer domain, verify the base and name the recurrence.",
+                  "I identify an arbitrary k and use only its hypothesis to derive the successor.",
+                  "My algebra reaches the claimed expression and my conclusion states why every case follows.",
+                  "I compute a counterexample to the rival expression and explain how I repaired an indexing error."
+                ],
+                "solution": "I use n to count completed blocks. The claim concerns each integer n at least zero. There is no allocation before the first block, so T(0) is zero. The expression 0 times (3 times 0 plus 1) divided by 2 gives that same value.\n\nLet k be an arbitrary nonnegative integer. Suppose T(k) is k(3k + 1)/2. The next increment is 3k + 2. Substituting only the assumed total gives T(k + 1) = k(3k + 1)/2 + 3k + 2.\n\nCombining terms yields (3k² + 7k + 4)/2. Factoring the numerator yields (k + 1)(3k + 4). Since 3k + 4 equals 3(k + 1) + 1, I have established the formula at the successor. The verified base and this implication establish it for every nonnegative integer by induction.\n\nMy earlier calculation added five slots for the first block by using its new block count. Rechecking the recurrence with k equal to zero gives two slots instead. At n equal to one the rival formula predicts one slot. This single disagreement disproves that formula. The positive claim needs the complete induction above.",
+                "feedback": "The recurrence consumes the old count. A counterexample defeats the rival expression but does not establish your formula. Check that your proof derives the next value independently.\n\nModel self-review\n1. Met. The opening checks the empty archive.\n2. Met. Paragraph two assumes only the claim at k.\n3. Met. Paragraph three factors the successor and invokes induction.\n4. Met. The final paragraph tests the rival at one and repairs the indexing."
+              },
+              "primer": "To replace `n` with `k + 1` in `n(2n + 3)`, put parentheses around the entire replacement in both spots. This gives `(k + 1)(2k + 5)`. Multiply each term in the first group by both terms in the second. Collect `2k² + 5k + 2k + 5` into `2k² + 7k + 5`."
+            },
+            {
+              "id": "cs11-loop-invariant-variant",
+              "title": "Loop Invariants Separate Correctness From Termination",
+              "body": "How can a loop be proved correct before every possible input is run? Use two separate obligations. A loop invariant is a relation that holds on entry and is preserved by each iteration. A variant is a nonnegative integer measure that strictly decreases. Together they connect partial correctness with termination.\n\nFor repeated subtraction division of nonnegative $$a$$ by positive $$b$$, keep $$q=0$$ and $$r=a$$ initially. Each iteration subtracts $$b$$ from $$r$$ and adds one to $$q$$. The invariant is $$a=qb+r$$ with $$r\\ge0$$. It holds initially because $$a=0\\cdot b+a$$. If it holds before an iteration, then after the update $$a=(q+1)b+(r-b)$$, so it still holds. The variant is $$r$$, which decreases by the positive amount $$b$$.\n\nThe pitfall is choosing an invariant that is true but too weak. For example, $$q\\ge0$$ alone cannot prove the quotient correct. Another pitfall is proving only preservation. A preserved invariant says nothing if the loop may never terminate.",
+              "example": "a = 17 and b = 5\nstart q = 0 r = 17\ninvariant 17 = 0·5 + 17\npass q = 1 r = 12\npass q = 2 r = 7\npass q = 3 r = 2\nvariant r falls 17, 12, 7, 2\nend 17 = 3·5 + 2",
+              "exercise": {
+                "id": "cs11-py-repeated-subtraction-division",
+                "kind": "py",
+                "task": "Implement integer_divmod(a, b) for nonnegative integer a and positive integer b. Use repeated subtraction and return the pair (q, r). Do not use //, %, or divmod. Your loop should maintain a = q·b + r and finish with 0 ≤ r < b.\n\nMethod check for you. Trace one case by hand and confirm that you used the requested approach. The grader checks behavior and cannot certify how you implemented it.",
+                "hint": "Start with q = 0 and r = a. While r is at least b, subtract b from r and add one to q.",
+                "feedback": "Repeated subtraction works because every update preserves a = q·b + r while r strictly decreases. Using built-in division would hide the very loop relationship this exercise is meant to expose.",
+                "solution": "def integer_divmod(a, b):\n    q = 0\n    r = a\n    while r >= b:\n        r -= b\n        q += 1\n    return (q, r)",
+                "xp": 40,
+                "starter": "def integer_divmod(a, b):\n    return (0, 0)",
+                "tests": "print(integer_divmod(17, 5))\nprint(integer_divmod(20, 5))\nprint(integer_divmod(3, 7))\nprint(integer_divmod(0, 4))\nprint(integer_divmod(100, 9))\nq, r = integer_divmod(29, 6)\nprint(q * 6 + r == 29 and 0 <= r < 6)\nprint(integer_divmod(8, 1))",
+                "expected": "(3, 2)\n(4, 0)\n(0, 3)\n(0, 0)\n(11, 1)\nTrue\n(8, 0)"
+              },
+              "primer": "Imagine transferring two beads at a time from a jar into bags. Start with seven loose beads and no bags. One step gives one bag and five loose beads. A second gives two bags and three loose beads. The quantity `2 × bags + loose` stays at seven while the count of loose beads falls."
+            },
+            {
+              "id": "cs11-half-open-binary-search",
+              "title": "Binary Search Correctness on a Half-Open Interval",
+              "body": "What exactly does half-open binary search promise? For a nondecreasing list, the lower bound of target $$t$$ is the least index $$i$$ such that every earlier value is below $$t$$ and every value from $$i$$ onward is at least $$t$$. The half-open interval $$[lo,hi)$$ is the unexamined region. The boundary itself is tracked in the closed interval $$[lo,hi]$$. Initially $$lo=0$$ and $$hi=len(a)$$, so every possible insertion boundary is included.\n\nLet $$mid$$ be the midpoint. If $$a[mid]<t$$, sortedness makes every position through $$mid$$ too small, so the boundary moves to $$mid+1$$. Otherwise positions from $$mid$$ onward may already satisfy the boundary, so $$hi$$ becomes $$mid$$. Both branches preserve the invariant that positions before $$lo$$ are too small, positions from $$hi$$ onward are large enough, and the answer lies in $$[lo,hi]$$. The width $$hi-lo$$ is a nonnegative integer and strictly decreases, so the loop terminates with $$lo=hi$$. That unique boundary is the lower bound.\n\nThe pitfall is using an inclusive interval while copying half-open updates. That mixture can loop forever or skip the insertion point. Another pitfall is assuming presence. Lower bound search finds an insertion boundary even when the target is absent.\n\nCounting probes gives another way to test the argument. Halving 1,024 leaves one candidate after ten halvings. One more comparison can dispose of that final candidate. This checks the reasoning on one family of inputs. A proof must cover arbitrary lengths.",
+              "example": "values = [1, 3, 5, 7, 9] target = 8\nstart lo = 0 hi = 5 width = 5\nmid = 2 and 5 < 8 so lo = 3\nlo = 3 hi = 5 width = 2\nmid = 4 and 9 >= 8 so hi = 4\nlo = 3 hi = 4 width = 1\nmid = 3 and 7 < 8 so lo = 4\nreturn boundary 4",
+              "exercise": {
+                "id": "cs11-py-lower-bound",
+                "kind": "py",
+                "task": "Implement lower_bound(values, target) for a nondecreasing list. Return the least index i for which values[i] is greater than or equal to target. Return len(values) when no such element exists. Use the half-open interval [lo, hi) and do not use library search functions. A final test counts element reads on a sorted sequence of 1,024 integers. Use at most 12 indexed reads. The sequence supports len and scalar indexing.\n\nMethod check for you. Trace one case by hand and confirm that you used the requested approach. The grader checks behavior and cannot certify how you implemented it.",
+                "hint": "When values[mid] is below target, every boundary through mid is impossible. Otherwise mid is a possible boundary, so move hi to mid rather than mid - 1.",
+                "feedback": "The two updates are asymmetric because the interval is half-open. Moving hi to mid preserves mid as a candidate, while moving lo to mid + 1 discards a position already known to be too small.",
+                "solution": "def lower_bound(values, target):\n    lo = 0\n    hi = len(values)\n    while lo < hi:\n        mid = (lo + hi) // 2\n        if values[mid] < target:\n            lo = mid + 1\n        else:\n            hi = mid\n    return lo",
+                "xp": 45,
+                "starter": "def lower_bound(values, target):\n    return -1",
+                "tests": "print(lower_bound([], 4))\nprint(lower_bound([1, 3, 5], 3))\nprint(lower_bound([1, 3, 5], 4))\nprint(lower_bound([1, 3, 5], 0))\nprint(lower_bound([1, 3, 5], 6))\nprint(lower_bound([2, 2, 2], 2))\nprint(lower_bound([1, 2, 2, 2, 3], 2))\n\nclass Probe:\n    def __init__(self):\n        self.reads = 0\n    def __len__(self):\n        return 1024\n    def __getitem__(self, i):\n        if not (0 <= i < len(self)):\n            raise IndexError\n        self.reads += 1\n        return i // 4\nfor target in [0, 200, 255, 256]:\n    seq = Probe()\n    print(lower_bound(seq, target) == target * 4 and seq.reads <= 12)",
+                "expected": "0\n1\n2\n0\n3\n0\n1\nTrue\nTrue\nTrue\nTrue"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "cs11-project",
+      "section": "Proof workshop",
+      "title": "Hall Pass Search Proof Studio",
+      "description": "Assemble an independent finite audit for a search boundary and then transfer the proof method to a mutating algorithm unseen in the seminar.",
+      "project": true,
+      "chapters": [
+        {
+          "id": "cs11-project-proof-lab",
+          "title": "Independent Proof Lab",
+          "lessons": [
+            {
+              "id": "cs11-hall-pass-audit",
+              "title": "Build a Finite Audit That Knows Its Limits",
+              "body": "How should a proof and a probe share the same workbench? A proof covers every permitted input. A probe selects finitely many concrete inputs and checks whether predicted consequences hold there. The probe is useful because a failure can expose a false invariant, a bad boundary rule, or an unstated precondition. Its success remains local evidence rather than a theorem.\n\nFor half-open lower bound search, three probe ideas mirror the proof. Compare the returned boundary with a brute force count of values below the target. Record the width before every iteration and check that the widths strictly decrease. Include empty, singleton, duplicate, absent low, and absent high cases because they stress different clauses of the invariant. These choices are not random decoration. Each one maps to an assumption in the correctness argument.\n\nThe pitfall is letting the implementation define the specification. A brute force oracle should be written independently from the search loop. Another pitfall is reporting only a count of passing tests. A useful audit names the input, the expected boundary, the observed boundary, and the width evidence.",
+              "example": "packet\nvalues = [120, 131, 145, 168, 181]\ntarget = 145\ntrace widths = [5, 2]\nprobe result index = 2\nbrute force boundary = 2\nThe probe agrees\nThe proof still must cover every sorted input",
+              "exercise": {
+                "id": "cs11-py-hall-pass-search-audit",
+                "kind": "py",
+                "task": "Use this original hall pass minute-offset packet as the main dataset. hall = [112, 125, 125, 140, 156, 181]. Implement four functions. lower_bound(values, target) returns the least index whose value is at least target or len(values). trace_widths(values, target) returns the interval widths before each iteration of that same half-open search. is_shrinking(widths) reports whether each width is strictly smaller than the previous one. audit_cases(cases) receives pairs (values, target) and counts how often lower_bound agrees with the independent brute force boundary defined by the number of entries strictly below target. All required data is included here and in the tests.\n\nAt each iteration choose mid = (lo + hi) // 2, where hi starts at len(values). Move hi to mid on equality. Do not record the final zero width. For an empty list or a single width, no pair violates the shrinking condition.",
+                "hint": "Keep trace_widths and lower_bound structurally aligned. The brute force boundary is a simple count and should not call the search loop.",
+                "feedback": "A strong audit separates specification, implementation, and termination evidence. If the oracle reuses lower_bound, a shared bug can masquerade as agreement. If widths merely stay weakly decreasing, the audit may miss a nonterminating boundary rule.",
+                "solution": "def lower_bound(values, target):\n    lo = 0\n    hi = len(values)\n    while lo < hi:\n        mid = (lo + hi) // 2\n        if values[mid] < target:\n            lo = mid + 1\n        else:\n            hi = mid\n    return lo\n\n\ndef trace_widths(values, target):\n    lo = 0\n    hi = len(values)\n    widths = []\n    while lo < hi:\n        widths.append(hi - lo)\n        mid = (lo + hi) // 2\n        if values[mid] < target:\n            lo = mid + 1\n        else:\n            hi = mid\n    return widths\n\n\ndef is_shrinking(widths):\n    for i in range(len(widths) - 1):\n        if widths[i] <= widths[i + 1]:\n            return False\n    return True\n\n\ndef audit_cases(cases):\n    good = 0\n    for values, target in cases:\n        observed = lower_bound(values, target)\n        expected = 0\n        for value in values:\n            if value < target:\n                expected += 1\n        if observed == expected:\n            good += 1\n    return good",
+                "xp": 65,
+                "starter": "def lower_bound(values, target):\n    return -1\n\n\ndef trace_widths(values, target):\n    return []\n\n\ndef is_shrinking(widths):\n    return False\n\n\ndef audit_cases(cases):\n    return -1",
+                "tests": "hall = [112, 125, 125, 140, 156, 181]\nprint(lower_bound(hall, 125))\nprint(lower_bound(hall, 126))\nprint(trace_widths(hall, 125))\nprint(trace_widths(hall, 181))\nprint(is_shrinking([6, 3, 1]))\nprint(is_shrinking([6, 3, 3]))\ncases = [\n    (hall, 125),\n    (hall, 126),\n    (hall, 200),\n    (hall, 100),\n    ([], 7),\n    ([5], 5),\n]\nprint(audit_cases(cases))\nprint(audit_cases([]))\nprint(trace_widths([], 1))\nprint(trace_widths([2, 2, 2, 2], 2))\nprint(is_shrinking([]), is_shrinking([2]), is_shrinking([1,3]))\nprint([lower_bound([1,1,4], x) for x in (0,1,2,4,5)])",
+                "expected": "1\n3\n[6, 3, 1]\n[6, 2, 1]\nTrue\nFalse\n6\n0\n[]\n[4, 2, 1]\nTrue True False\n[0, 0, 2, 2, 3]"
+              },
+              "primer": "Compare each entry after the first with its immediate predecessor. In `[9, 4, 4, 2]`, the first step drops from 9 to 4. The next step stays at 4, violating strict decrease. A comparison between the first and last entries alone would miss that pause."
+            },
+            {
+              "id": "cs11-unseen-transfer-proof",
+              "title": "Final Transfer Proof for a Mutating Algorithm",
+              "body": "What should you do when the algorithm in front of you is not the one from the worked proof? Transfer the method rather than the memorized sentences. Start by writing the precondition and the exact postcondition, including what happens to mutated data. Then choose an invariant that relates the loop variables to the original input. Finally choose a measure that is integer, nonnegative, and strictly decreasing.\n\nA strong transfer proof also interrogates its own assumptions. Ask whether sortedness is required, whether mutation can overwrite unread data, whether empty input is legal, and whether equality and strict inequality were confused. Run a few finite probes after drafting the proof. A failing probe can reveal which assumption was too optimistic. A passing probe can support the revision but cannot replace the universal argument.\n\nThe pitfall is treating revision as an admission of failure. In careful work, revision is the visible effect of evidence. Another pitfall is writing a polished invariant that does not imply the postcondition. Every invariant must earn its place by connecting initialization, preservation, termination, and the final contract.",
+              "example": "Algorithm shape\nread scans forward\nwrite marks the next output slot\n\nAssumption probe\nwrite never moves ahead of read\n\nInvariant need\noutput prefix equals unique values already read\n\nTermination measure\nnumber of unread entries\n\nFinite probes check boundaries\nThe universal proof supplies the guarantee",
+              "exercise": {
+                "id": "cs11-portfolio-dedupe-proof",
+                "kind": "portfolio",
+                "task": "Write your own rigorous correctness report for this algorithm.\n\n```python\ndef dedupe_sorted(a):\n    if not a:\n        return 0\n    write = 1\n    for read in range(1, len(a)):\n        if a[read] != a[write - 1]:\n            a[write] = a[read]\n            write += 1\n    return write\n```\n\nThe input precondition is that a is nondecreasing. Prove what the return value means and what the mutated prefix contains. Your report must include a precise invariant, initialization, preservation, termination, empty input handling, mutation safety, finite probes over [], [4], [2, 2, 2], [1, 1, 2, 3, 3], and [1, 2, 3], and a revision paragraph explaining which assumption those probes tested. Finish by self-reviewing all four rubric criteria.",
+                "hint": "Use a ghost copy of the original array in the reasoning. First prove or disprove the assumption that write never moves ahead of read, because mutation safety depends on it.",
+                "feedback": "A convincing report does more than restate the code. It proves that copied entries are exactly the distinct original values, explains why unread entries remain available, and separates finite probe evidence from the universal proof. Revision should identify a concrete gap rather than saying the draft was generally improved.\n\nModel self-review\n1. Met. The first paragraph names the input order, count and output prefix.\n2. Met. The second tracks all distinct values and untouched inputs.\n3. Met. The third counts remaining entries.\n4. Met. The last two separate sample evidence from a proof and repair a missing clause.",
+                "solution": "The algorithm receives a nondecreasing array a and mutates it. It returns zero when a is empty. Otherwise it sets write to one and scans read from one through the end. When a[read] differs from a[write - 1], it copies a[read] into a[write] and advances write. The specification is that the returned w is the number of distinct values in the original array and that the first w positions of the final array are those distinct values in increasing order.\n\nUse a ghost copy A for reasoning. Let r count processed entries. At the start of an iteration read equals r, 1 ≤ write ≤ r, a[:write] contains exactly the distinct values of A[:r] in increasing order, and a[r:] equals A[r:]. This holds at r = 1 for every nonempty input. Since the input is sorted, A[r] either repeats the last output value or exceeds it. In the first case the prefix stays correct. In the second case appending A[r] admits the only new value and keeps the prefix strictly increasing.\n\nThe copy reads A[r] before writing at write ≤ r, so a[r+1:] remains untouched. Even if write increases, its new value is at most r + 1. Both branches therefore reestablish the invariant for r + 1 processed entries. The integer measure len(a) − r decreases by one until r equals len(a). Here r counts processed entries even after Python has stopped updating read. At that point the prefix covers the distinct values of the whole input and its length is the required count.\n\nI tested the assumptions on finite probes with [], [4], [2, 2, 2], [1, 1, 2, 3, 3], and [1, 2, 3]. The returned lengths were 0, 1, 1, 3 and 3. The fourth output prefix was [1, 2, 3] even though the unused suffix still held old values. My first draft omitted the no overwrite condition and treated the comparison as obviously safe. The duplicate probes exposed that gap because correctness depended on reading original values after mutation. I revised the invariant rather than weakening the specification.\n\nThese probes are evidence, not proof. They exercise empty, singleton, duplicate, and already unique inputs, but the invariant and measure argument cover every nondecreasing input. The strongest part of the proof is the connection between sortedness and the last output entry. The most delicate part is mutation safety, which is now stated explicitly.",
+                "xp": 70,
+                "options": [
+                  "States the exact precondition, postcondition, and mutated prefix contract with the return value defined.",
+                  "Gives a loop invariant strong enough to prove both the distinctness and completeness of the output prefix.",
+                  "Proves termination using a decreasing integer measure tied to the unread part of the array.",
+                  "Reports finite probes as nonproof evidence and describes one assumption that was tested and then revised."
+                ]
+              },
+              "primer": "Picture an operation that writes the even values of `[3, 8, 4]` at the front. The list may end up `[8, 4, 4]` and the operation return 2. That number tells you to inspect `a[:2]`, giving `[8, 4]`. The extra slot is still there. Compare the prefix against the original input saved on paper."
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "assets": []
+}

@@ -1,0 +1,657 @@
+{
+  "courses": [
+    {
+      "id": "cs05-data-structures-algorithms",
+      "title": "Data Structures and Algorithms",
+      "section": "Computer Science",
+      "description": "Choose a data structure, bound its running time and test it in Python. Build up from lists and dictionaries to graph search and dynamic programming.",
+      "project": false,
+      "chapters": [
+        {
+          "id": "cs05-foundations",
+          "title": "Foundations of Correct Algorithms",
+          "lessons": [
+            {
+              "id": "cs05-lesson-abstract-types-invariants",
+              "title": "Abstract Types and Invariants",
+              "body": "A stack places each new item on top. Removing an item returns the newest one still present. This is an **abstract data type**. It defines the operations and their results. A list or linked nodes can implement the same contract.\n\nGive the stack a fixed capacity. Every completed operation must leave `0 <= size <= capacity` true. This condition is an invariant. Check it at the start and ask how each possible operation preserves it. A full stack must refuse an extra push. Popping an empty stack must leave its size at zero.\n\nThe size rule alone cannot prove that the right item came out. You also need an ordering rule. The example tracks both.",
+              "example": "Capacity 3, operations: push A, push B, pop, push C\n\nStart: size 0, within [0,3]\npush A -> size 1, contents bottom-to-top A\npush B -> size 2, contents A B\npop   -> returns B, size 1, contents A\npush C -> size 2, contents A C\n\nReasoning: every size stayed in range, and the only removable\ntop item after the first two pushes was B. The operations preserve\nthe invariant even though the contents change.",
+              "assets": [],
+              "sources": [],
+              "exercise": {
+                "id": "cs05-exercise-invariant-meaning",
+                "kind": "pick",
+                "task": "Which statement best describes an invariant of a data structure?",
+                "options": [
+                  "A condition preserved by every public operation",
+                  "The fastest algorithm available for one input",
+                  "A private field that users cannot inspect",
+                  "A test case chosen after implementation"
+                ],
+                "solution": "A condition preserved by every public operation",
+                "hint": "Think about what must remain true before and after each operation, not just once at construction.",
+                "feedback": "An invariant is a preserved correctness condition. It constrains every reachable state, unlike a timing result, a representation detail or one isolated test.",
+                "xp": 10
+              },
+              "primer": "A chained comparison combines two tests. For `2 <= score <= 5`, the score must be at least 2 and at most 5. A score of 5 passes both tests. A score of 6 passes only the first. Try testing both end values and a value just outside each end."
+            },
+            {
+              "id": "cs05-lesson-complexity-growth",
+              "title": "Complexity as Growth",
+              "body": "Complexity analysis asks how work grows with input size `n`. Count operations to compare algorithms independently of machine speed. A scan visits at most `n` items. A comparison of every unordered pair visits `n(n − 1) / 2` pairs. Doubling a large input roughly doubles the scan and quadruples the pair count.\n\nBig O describes an upper bound on growth for sufficiently large inputs, ignoring constant factors. For example, 3n + 12 is at most 4n for n ≥ 12, so the constant multiplier and additive term can be suppressed when we write O(n). A full scan takes O(n) time and the pair scan takes O(n²). An O(1) operation takes a bounded amount of work regardless of input length.\n\nAlways name the case. Searching an unsorted list can succeed at the first item. A missing key requires a full scan. An average cost depends on which inputs occur and how often.",
+              "example": "List length n = 7, unordered pair count\n\npairs = 6 + 5 + 4 + 3 + 2 + 1\n      = 7 * 6 / 2\n      = 21\n\nReasoning: item 0 can pair with six later items, item 1 with\nfive later items, and so on. Dividing n(n-1) by 2 avoids\ncounting the same unordered pair twice.",
+              "assets": [],
+              "sources": [
+                {
+                  "url": "https://ocw.mit.edu/courses/6-006-introduction-to-algorithms-spring-2020/",
+                  "revision": "MIT 6.006 · Spring 2020",
+                  "checked": "2026-12-15"
+                }
+              ],
+              "exercise": {
+                "id": "cs05-exercise-pair-count",
+                "kind": "answer",
+                "task": "A routine examines each unordered pair once in a list of 12 items. How many pairwise examinations does it perform? Enter a whole number of examinations.",
+                "solution": "66",
+                "hint": "The first item has 11 later partners, the next has 10, and the count continues down to zero.",
+                "feedback": "The count is 11 + 10 + ... + 1 = 12 x 11 / 2 = 66 examinations. This triangular growth is why pair-based scans are quadratic.",
+                "xp": 10
+              },
+              "primer": "In algebra, `n(n − 1)` means n multiplied by the quantity in parentheses. For n = 5 the product is `5 × 4 = 20`. If you want unordered pairs, A paired with B and B paired with A name the same pair. Each pair appears twice in the product, so `20 / 2 = 10` distinct pairs remain."
+            },
+            {
+              "id": "cs05-lesson-python-functions-logic",
+              "title": "Python Functions and Logical Cases",
+              "body": "A Python function begins with `def` and receives values through parameters. Indent the statements in its body. An `if` condition runs its indented block only when true. A `return` ends the function and passes a value to the caller. For example, `if value < low:` can guard a line that returns the lower boundary.\n\nA pure function computes from its inputs without changing them or printing. The supplied checks call your function and print the result. Printing inside your function would add output to that comparison. Run tries the checks. Submit records a passing answer.\n\nThe later labs assume basic loops, lists and dictionaries. If these are new, practice them in the Full-Stack Development Python course first.",
+              "example": "clamp(18, 10, 20) -> 18\nReasoning: 18 is not below 10 and not above 20, so the original\nvalue is the constrained value.\n\nclamp(25, 10, 20) -> 20\nReasoning: 25 is above the upper boundary, so the upper boundary\nis returned. The inside case must not swallow boundary cases.",
+              "assets": [],
+              "sources": [],
+              "exercise": {
+                "id": "cs05-exercise-clamp-function",
+                "kind": "py",
+                "task": "Write `clamp(value, low, high)` so it returns `low` when value is below the interval, `high` when value is above it, and otherwise returns `value`. Assume `low <= high`.",
+                "starter": "def clamp(value, low, high):\n    return value",
+                "tests": "print(clamp(5, 0, 10))\nprint(clamp(-3, 0, 10))\nprint(clamp(12, 0, 10))\nprint(clamp(7, 7, 7))\nprint(clamp(-10, -8, -3))\nprint(clamp(4, -8, -3))\nprint(clamp(2, 7, 7))\nprint(clamp(2, 2, 4))\nprint(clamp(4, 2, 4))",
+                "expected": "5\n0\n10\n7\n-8\n-3\n7\n2\n4",
+                "solution": "def clamp(value, low, high):\n    if value < low:\n        return low\n    if value > high:\n        return high\n    return value",
+                "hint": "Handle the two outside cases first. If neither applies, the value is already inside the inclusive interval.",
+                "feedback": "The lower and upper boundaries cap values outside the interval. The final return is reached only for values already inside, including the edge case where all three inputs are equal.",
+                "xp": 15
+              },
+              "primer": "A `return` ends the current function call. Imagine a function for a room’s admission price. Its first line inside the function checks whether age is below 5 and returns zero if so. A four-year-old gets a price of zero even if the final line returns 10. That final line only runs for other ages."
+            }
+          ]
+        },
+        {
+          "id": "cs05-linear-structures",
+          "title": "Linear Structures and Lookup",
+          "lessons": [
+            {
+              "id": "cs05-lesson-arrays-contiguous",
+              "title": "Arrays, Indexes and Shifting",
+              "body": "An array stores equal-size slots side by side. If a slot takes eight bytes, slot `i` begins `8 × i` bytes past the start. This arithmetic gives O(1) access to an existing slot.\n\nPython lists store references in a dynamic array. The objects themselves may be elsewhere. Spare slots make most appends cheap, though growing the array can copy many references at once. Averaged over a long series of appends, the cost per append is O(1).\n\nTo insert into a full prefix of `n` items at index `i`, make room by shifting positions `i` through `n − 1` one slot to the right. Start at the end to avoid overwriting a value you still need. Count only these shifts here, assuming spare capacity.",
+              "example": "values before insertion: [4, 8, 12, 16, 20]\ninsert 99 at index 2\n\nmove old index 4 to index 5\nmove old index 3 to index 4\nmove old index 2 to index 3\nplace 99 at index 2\n\nresult: [4, 8, 99, 12, 16, 20]\nReasoning: three existing items were at or to the right of the\ninsertion position, so three moves were needed.",
+              "assets": [
+                "cs05-asset-array-memory"
+              ],
+              "sources": [],
+              "exercise": {
+                "id": "cs05-exercise-array-shift-count",
+                "kind": "answer",
+                "task": "A zero-based array currently holds 9 items. A new item is inserted at index 3 without overwriting anything. How many existing items must move one position to the right? Enter a whole number.",
+                "solution": "6",
+                "hint": "Count the old positions from index 3 through index 8, inclusive.",
+                "feedback": "Positions 3, 4, 5, 6, 7 and 8 all move, which is 6 items. The items before index 3 can remain where they are.",
+                "xp": 10
+              },
+              "primer": "When positions are described as i through n−1, both endpoints are included. In a five-item array, inserting at index 2 moves old positions 2, 3 and 4. The count is `4 − 2 + 1 = 3`. The final original item has index n−1 because indexing starts at zero."
+            },
+            {
+              "id": "cs05-lesson-hash-tables",
+              "title": "Hash Tables and Frequency Counts",
+              "body": "A hash table maps a key to a bucket using a hash function. Instead of scanning every prior entry, lookup usually jumps close to the right place. Collisions happen when different keys land in the same bucket, so the table still needs a rule for storing and comparing them. With a good hash and enough space, insert, lookup and delete are constant time on average, though not guaranteed for adversarial input.\n\nPython dictionaries implement this idea. They are ideal for frequency counts because `counts.get(key, 0)` supplies a default without first testing membership. A Python dictionary remembers insertion order. A repeated key updates its existing count. Keys must have stable hashes and comparisons while stored. To return a unique item in encounter order, count the entire input first. A second pass can now tell whether a first occurrence also appears later.",
+              "example": "scan: [red, blue, red, green, blue, red]\n\ncounts after each new or repeated key\nred   -> 3\nblue  -> 2\ngreen -> 1\n\nReasoning: the table avoids comparing red with every earlier\ncolor. The first scan accumulates counts. A second scan in the\noriginal order can find green as the first color whose count is 1.",
+              "assets": [],
+              "sources": [
+                {
+                  "url": "https://ocw.mit.edu/courses/6-006-introduction-to-algorithms-spring-2020/",
+                  "revision": "MIT 6.006 · Spring 2020",
+                  "checked": "2026-12-15"
+                }
+              ],
+              "exercise": {
+                "id": "cs05-exercise-first-unique",
+                "kind": "py",
+                "task": "Write `first_unique(items)` to return the first item that occurs exactly once in the input list. Return `None` if no item is unique or the list is empty. Items may be strings or integers.",
+                "starter": "def first_unique(items):\n    if not items:\n        return None\n    return items[0]",
+                "tests": "print(first_unique(['a', 'b', 'a', 'c', 'b']))\nprint(first_unique(['x', 'x']))\nprint(first_unique([]))\nprint(first_unique(['x']))\nprint(first_unique([4, 2, 4, 1, 2]))\nprint(first_unique(['z','a','b','a']))\nprint(repr(first_unique([1,0,1,'0'])))\nprint(repr(first_unique(['',3,2,2])))",
+                "expected": "c\nNone\nNone\nx\n1\nz\n0\n''",
+                "solution": "def first_unique(items):\n    counts = {}\n    for item in items:\n        counts[item] = counts.get(item, 0) + 1\n    for item in items:\n        if counts[item] == 1:\n            return item\n    return None",
+                "hint": "Make one pass to count frequencies, then make a second pass in the original order.",
+                "feedback": "The dictionary gives direct frequency lookup. The second pass preserves encounter order, so the first unique item is selected rather than an arbitrary unique key.",
+                "xp": 20
+              },
+              "primer": "Consider the calls `oak, elm, oak`. Halfway through, oak has appeared once. By the end its count is 2. A tally table answers how often a name appears, while the original sequence records where it appeared. Keep those questions separate when deciding which item to select."
+            },
+            {
+              "id": "cs05-lesson-linked-lists-pointers",
+              "title": "Linked Lists and Pointer Order",
+              "body": "A singly linked list stores values in nodes. Each node also carries a reference to the next node, so items do not need contiguous memory. Inserting after a known node can be constant time because only two links change. Finding that insertion point is still linear when all you have is the head, and indexing by position is also linear.\n\nPointer order is the delicate part. To insert `X` between `A` and `B`, first point `X` at `B`, then point `A` at `X`. Reversing those assignments can lose the only reference to `B` and detach the rest of the chain. A common error is drawing the final state correctly but performing updates in an impossible order. For a new node, assigning `X.next = A.next` saves the original continuation. Assigning `A.next = X` first could instead leave `X.next` pointing to X itself. Use the diagram to track which link exists at each instant, not just the final shape.",
+              "example": "chain before: P ---> Q ---> R\ninsert N after P\n\nfirst:  N.next = Q\nsecond: P.next = N\n\nchain after: P ---> N ---> Q ---> R\n\nReasoning: N captures the old continuation before P is redirected.\nIf P were redirected first and no other reference to Q existed,\nthe nodes Q and R would become unreachable.",
+              "assets": [
+                "cs05-asset-pointer-chain"
+              ],
+              "sources": [],
+              "exercise": {
+                "id": "cs05-exercise-linked-insert-order",
+                "kind": "order",
+                "task": "A.next is the only reference to B. You have A and a new node C. Insert C between A and B without saving B elsewhere. Arrange the assignments and the final check.",
+                "options": [
+                  "Link node A to node C",
+                  "Confirm both links reach the original chain",
+                  "Link node C to node B"
+                ],
+                "solution": "Link node C to node B~Link node A to node C~Confirm both links reach the original chain",
+                "hint": "Do not redirect A until the continuation beyond A is already preserved through C.",
+                "feedback": "C must capture B before A is changed. After A links to C, the chain reads A to C to B, and the final check verifies that no continuation was detached.",
+                "xp": 15
+              },
+              "primer": "A reference points to an existing node. When `R.next` points to S, the assignment `M.next = R.next` copies the reference into M. Both links now lead to the same S. A later change to `R.next` leaves `M.next` pointing to S. Redraw just the arrow on the left side of each assignment."
+            },
+            {
+              "id": "cs05-lesson-stacks-lifo",
+              "title": "Stacks and Last-In First-Out State",
+              "body": "A stack exposes one end called the top. `push` places an item there and `pop` removes the most recently pushed item, so the order is last in, first out. Undo systems, nested calls and delimiter parsing fit this model because the most recent unfinished context must be resolved first.\n\nA list can implement a small stack with `append` for push and `pop` for removal at the end. Both operations touch the same end and avoid shifting. A common error is treating matching as a counting problem. Equal numbers of opening and closing brackets do not prove nesting is valid, as `([)]` shows. Here even the counts for each individual bracket type agree. The stack stores the currently unmatched openings, and each closing bracket must match the newest one. A dictionary can map each closing character to the opening it requires. On a nonempty stack, `stack[-1]` reads the top item. The empty-input edge is valid because no unmatched opening remains.",
+              "example": "text: a{b[c]d}\n\nread a -> stack empty\nread { -> stack [{]\nread b -> unchanged\nread [ -> stack [{, []\nread c -> unchanged\nread ] -> pop [\nread d -> unchanged\nread } -> pop {\nend -> empty, so balanced\n\nReasoning: every closing bracket matched the newest unmatched\nopening. Counts alone would not show this nesting relationship.",
+              "assets": [],
+              "sources": [],
+              "exercise": {
+                "id": "cs05-exercise-balanced-brackets",
+                "kind": "py",
+                "task": "Write `is_balanced(text)` returning `True` when every `()`, `[]` and `{}` pair in text is properly nested and closed. Ignore all other characters. Empty text is balanced.",
+                "starter": "def is_balanced(text):\n    return (text.count('(') == text.count(')') and\n            text.count('[') == text.count(']') and\n            text.count('{') == text.count('}'))",
+                "tests": "print(is_balanced(''))\nprint(is_balanced('a[b]{c(d)}'))\nprint(is_balanced('(]'))\nprint(is_balanced('((x)'))\nprint(is_balanced(')()'))\nprint(is_balanced('([)]'))\nprint(is_balanced(')('))\nprint(is_balanced('before{[(a)]}[]after'))\nprint(is_balanced('[}'))",
+                "expected": "True\nTrue\nFalse\nFalse\nFalse\nFalse\nFalse\nTrue\nFalse",
+                "solution": "def is_balanced(text):\n    pairs = {')': '(', ']': '[', '}': '{'}\n    openings = set(pairs.values())\n    stack = []\n    for char in text:\n        if char in openings:\n            stack.append(char)\n        elif char in pairs:\n            if not stack or stack[-1] != pairs[char]:\n                return False\n            stack.pop()\n    return not stack",
+                "hint": "Push openings. On a closing bracket, compare it with the item currently on top before popping.",
+                "feedback": "The stack records unmatched openings in nesting order. A close fails when the stack is empty or its top has the wrong type, and leftover openings make the final result false.",
+                "xp": 25
+              },
+              "primer": "A closing bracket is compared with the newest unmatched opening on the stack. In `a(b]`, the closing `]` requires `[`, while the stack top is `(`. That mismatch makes the text unbalanced immediately. If the text ends with openings still on the stack, those openings were never closed."
+            },
+            {
+              "id": "cs05-lesson-queues-fifo",
+              "title": "Queues and First-In First-Out Service",
+              "body": "A queue serves the item that arrived first. Enqueue adds at the back. Dequeue removes from the front. After arrivals A, B and C, a queue releases A first. A stack releases C first. A printer might use a queue to serve requests in arrival order.\n\nPython’s `list.pop(0)` shifts every remaining entry. In the graph labs we avoid those repeated shifts with a head index. Start at zero, read `queue[head]`, then increase `head` by one. The queue has pending entries while `head < len(queue)`. Append newly discovered entries at the end.\n\nThis head-index technique retains old entries in memory. A circular buffer reuses freed slots by wrapping its indexes around a fixed array. Python’s `collections.deque` also supports efficient removal at either end.",
+              "example": "operations on an empty queue\nenqueue P      front-to-back: P\nenqueue Q      front-to-back: P Q\ndequeue -> P   front-to-back: Q\nenqueue R      front-to-back: Q R\nenqueue S      front-to-back: Q R S\ndequeue -> Q   front-to-back: R S\n\nReasoning: P entered before Q, so it leaves first. R becomes the\nfront only after both earlier items have been removed.",
+              "assets": [],
+              "sources": [],
+              "exercise": {
+                "id": "cs05-exercise-queue-front",
+                "kind": "pick",
+                "task": "Starting empty, perform enqueue A, enqueue B, enqueue C, dequeue, enqueue D, enqueue E, dequeue, enqueue F. Which item is at the front now?",
+                "options": [
+                  "A",
+                  "C",
+                  "D",
+                  "F"
+                ],
+                "solution": "C",
+                "hint": "Track the queue from front to back after each of the two removals.",
+                "feedback": "The removals release A and then B. The final queue from front to back is C, D, E, F, so C is served next.",
+                "xp": 10
+              }
+            }
+          ]
+        },
+        {
+          "id": "cs05-search-sort-recursion",
+          "title": "Search, Sorting and Recursion",
+          "lessons": [
+            {
+              "id": "cs05-lesson-binary-search",
+              "title": "Binary Search and Boundary Invariants",
+              "body": "For a sorted list, the **lower bound** is the first index with value at least the target, or the length of the list if all items are smaller. There are `n + 1` possible answers including that final insertion point.\n\nKeep `lo = 0` and `hi = len(values)` initially. Every index below lo has a value smaller than the target. Every existing index at or above hi qualifies. The answer lies between lo and hi **inclusive**. The list entries still to inspect lie in the half-open range `[lo, hi)`, which excludes hi.\n\nWhile lo is below hi, inspect `mid = (lo + hi) // 2`. A smaller value rules out mid and all earlier positions. Otherwise mid could be the answer, so make it the new upper boundary. Stop at equality. Halving the remaining width each time takes O(log n) comparisons. Each doubling of input adds roughly one comparison.",
+              "example": "values = [2, 4, 4, 9], target = 5\n\nlo=0 hi=4 mid=2 value=4  -> move lo to 3\nlo=3 hi=4 mid=3 value=9  -> move hi to 3\nlo=3 hi=3, stop\n\nanswer 3\nReasoning: positions before 3 are below 5, while position 3 is\nthe first value at least 5. The invariant never loses the answer.",
+              "assets": [],
+              "sources": [],
+              "exercise": {
+                "id": "cs05-exercise-lower-bound",
+                "kind": "py",
+                "task": "Write `first_at_least(values, target)` for a sorted ascending list. Return the smallest index whose value is greater than or equal to target. If every value is smaller, return `len(values)`.",
+                "starter": "def first_at_least(values, target):\n    for index, value in enumerate(values):\n        if value == target:\n            return index\n    return len(values)",
+                "tests": "print(first_at_least([], 5))\nprint(first_at_least([1, 3, 5], 2))\nprint(first_at_least([1, 3, 5], 5))\nprint(first_at_least([1, 3, 5], 9))\nprint(first_at_least([2, 2, 2], 2))\nprint(first_at_least([1,3,3,3,5],3))\nprint(first_at_least([-1],-2))\nprint(first_at_least([-7,-3,0],-5))",
+                "expected": "0\n1\n2\n3\n0\n1\n0\n1",
+                "solution": "def first_at_least(values, target):\n    lo = 0\n    hi = len(values)\n    while lo < hi:\n        mid = (lo + hi) // 2\n        if values[mid] < target:\n            lo = mid + 1\n        else:\n            hi = mid\n    return lo",
+                "hint": "When the midpoint qualifies, move hi to mid. When it falls short, move lo past mid. At equality the two boundaries identify the insertion position.",
+                "feedback": "Each comparison halves the candidate interval without discarding the first qualifying position. Returning `lo` handles absent targets, duplicates, empty input and insertion beyond the end.",
+                "xp": 25
+              },
+              "primer": "Greater than or equal means equal values also qualify. For `[1, 3, 3, 8]` with target 3, index 1 is the answer because it is the first position whose value is at least 3. Index 2 also holds 3. The word first selects the earlier position. Binary search keeps moving the upper edge left to preserve it."
+            },
+            {
+              "id": "cs05-probe-film",
+              "title": "Trace a search in slow motion",
+              "body": "A librarian wants to know which shelves to light as a search runs. Return a trace of **every index inspected**. A trace shows where two implementations make different decisions even when they find the same item.\n\nWatch the marker or follow the four probes in the caption. The range `[lo, hi)` includes the left edge and excludes the right. Compute the middle by rounding down.\n\n$$m=\\left\\lfloor\\frac{lo+hi}{2}\\right\\rfloor$$\n\nRecord `m` before comparing. Stop immediately on equality. If the item is too small, discard through `m` by setting `lo = m + 1`. Otherwise keep only the earlier indices by setting `hi = m`. When the edges meet, there are no candidates left. Even a failed search has a trace. Keeping `lo = m` on the smaller branch can trap you forever on the final item.",
+              "example": "Find 8 in [1, 3, 6, 9, 11].\n[0, 5) → index 2 gives 6. Move lo to 3.\n[3, 5) → index 4 gives 11. Move hi to 4.\n[3, 4) → index 3 gives 9. Move hi to 3.\nThe range is empty. The trace is [2, 4, 3].",
+              "assets": [
+                "cs05-halves"
+              ],
+              "sources": [
+                {
+                  "url": "https://xlinux.nist.gov/dads/HTML/binarySearch.html",
+                  "checked": "2026-12-15",
+                  "revision": "Dictionary of Algorithms and Data Structures, binary search"
+                }
+              ],
+              "exercise": {
+                "id": "cs05-probe-path",
+                "kind": "py",
+                "xp": 30,
+                "task": "Complete `probes(values, target)` for a sorted list of integers. Return the zero-based indices visited in order. Begin at `[0, len(values))` and stop on the first equality you encounter, even with duplicate values.",
+                "hint": "Start with an empty result. Inside a while loop, append the middle index before you choose a smaller range. Use // for the integer midpoint.",
+                "feedback": "A search for 12 probes 10, then 16, then 12. A search for 0 takes the other branch. The empty input has nothing to inspect. Returning both successful and unsuccessful traces lets us check the boundary updates.",
+                "starter": "def probes(values, target):\n    trace = []\n    lo, hi = 0, len(values)\n    return trace",
+                "tests": "print(probes([1, 5, 10, 12, 16], 12))\nprint(probes([1, 5, 10, 12, 16], 0))\nprint(probes([], 5))\nprint(probes([7], 10))\nprint(probes([1, 2, 2, 2, 3, 5], 2))\nprint(probes([1, 2, 3, 4], 5))",
+                "expected": "[2, 4, 3]\n[2, 1, 0]\n[]\n[0]\n[3]\n[2, 3]",
+                "solution": "def probes(values, target):\n    trace = []\n    lo, hi = 0, len(values)\n    while lo < hi:\n        mid = (lo + hi) // 2\n        trace.append(mid)\n        if values[mid] == target:\n            break\n        if values[mid] < target:\n            lo = mid + 1\n        else:\n            hi = mid\n    return trace"
+              },
+              "primer": "In `[2, 5)` the square bracket includes position 2 and the round bracket excludes position 5. The available positions are 2, 3 and 4. Subtract the edges to count them. The interval `[5, 5)` has length zero, so there is no element to look up there."
+            },
+            {
+              "id": "cs05-lesson-sorting-merge",
+              "title": "Sorting by Divide and Merge",
+              "body": "Merge sort divides a list until each piece contains at most one element. Such a piece is already sorted. Merge pairs of sorted pieces back together, always comparing their front items and moving the smaller one to the output. Taking the left item on a tie keeps equal keys in their original relative order.\n\nEach comparison moves one item. When one run empties, copy the other tail without further comparisons. Merging runs of total length n takes at most n − 1 comparisons for two nonempty runs. Across all runs at any one level, each item moves once. About log₂ n levels give O(n log n) work. A common array implementation also needs O(n) scratch space.\n\nA function that invokes itself on smaller pieces is recursive. The one-item stopping rule prevents endless splitting.",
+              "example": "merge [2, 3] with [1, 4, 8]\n\ncompare 2 and 1 -> take 1\ncompare 2 and 4 -> take 2\ncompare 3 and 4 -> take 3\nleft run empty -> append 4 and 8 without more comparisons\n\ncomparisons = 3\nmerged = [1, 2, 3, 4, 8]\nReasoning: once either run is empty, the rest of the other run is\nalready sorted and can be copied directly.",
+              "assets": [],
+              "sources": [],
+              "exercise": {
+                "id": "cs05-exercise-merge-comparisons",
+                "kind": "answer",
+                "task": "While merging the sorted runs `[3, 8]` and `[1, 5, 9]`, how many comparisons between front items are performed before one run becomes empty? Enter a whole number.",
+                "solution": "4",
+                "hint": "Trace the fronts. Stop counting when either input run has no remaining item.",
+                "feedback": "The comparisons are 3 with 1, 3 with 5, 8 with 5 and 8 with 9. After 8 is taken, the first run is empty, so the final 9 is copied without another comparison.",
+                "xp": 15
+              }
+            },
+            {
+              "id": "cs05-lesson-recursion-progress",
+              "title": "Recursion, Base Cases and Progress",
+              "body": "A recursive function calls itself. A base case returns directly. For example, summing a list recursively can remove one item per call until none remain. List length decreases on every step, which proves termination.\n\nThe Collatz rule behaves differently. Starting from an integer greater than 1, halve an even number or replace an odd number with three times that number plus one. An odd step increases the value. The claim that every positive starting integer reaches 1 is the Collatz conjecture. Checking any finite range, even a very large one, leaves that general question open.\n\nThis exercise uses inputs from 1 through 100. All of them reach 1 within 118 steps. Each call waits for the next call to return its count, then adds one. Count transitions, so the initial value 1 requires zero steps.",
+              "example": "collatz_steps(5)\n5 is odd   -> 1 + collatz_steps(16)\n16 is even -> 1 + collatz_steps(8)\n8  is even -> 1 + collatz_steps(4)\n4  is even -> 1 + collatz_steps(2)\n2  is even -> 1 + collatz_steps(1)\nbase       -> 0\n\nunwound total = 5\nReasoning: each level contributes exactly one transition, and the\nbase case stops the chain at 1.",
+              "assets": [],
+              "sources": [
+                {
+                  "url": "https://pcbarina.fit.vutbr.cz/",
+                  "revision": "Barina · project log milestone 2025-01-15",
+                  "checked": "2026-12-15"
+                }
+              ],
+              "exercise": {
+                "id": "cs05-exercise-collatz-recursion",
+                "kind": "py",
+                "task": "Write `collatz_steps(n)` for integers from 1 through 100. Count transitions until reaching 1. For an even value use `n // 2`. For an odd value greater than 1 use `3 * n + 1`. Intermediate values can exceed 100.",
+                "starter": "def collatz_steps(n):\n    return 0",
+                "tests": "print(collatz_steps(1))\nprint(collatz_steps(2))\nprint(collatz_steps(3))\nprint(collatz_steps(6))\nprint(collatz_steps(10))\nprint(collatz_steps(27))\nprint(collatz_steps(100))\nprint(max(collatz_steps(n) for n in range(1, 101)))",
+                "expected": "0\n1\n7\n8\n6\n111\n25\n118",
+                "solution": "def collatz_steps(n):\n    if n == 1:\n        return 0\n    if n % 2 == 0:\n        return 1 + collatz_steps(n // 2)\n    return 1 + collatz_steps(3 * n + 1)",
+                "hint": "Return zero at the base case. Otherwise choose the next Collatz value and add one to the recursive count.",
+                "feedback": "Every non-base input contributes one transition and delegates the remaining count. The base case supplies zero, so the unwinding additions produce the total number of steps.",
+                "xp": 20
+              },
+              "primer": "Each recursive level contributes one transition only after the deeper call finishes. A simpler pattern is `down(3) = 1 + down(2)`, `down(2) = 1 + down(1)`, and `down(1) = 0`. Substitution gives 1+(1+0)=2. The base case supplies the final value that lets the waiting additions unwind."
+            }
+          ]
+        },
+        {
+          "id": "cs05-trees-heaps-graphs",
+          "title": "Trees, Heaps and Graph Search",
+          "lessons": [
+            {
+              "id": "cs05-lesson-binary-search-trees",
+              "title": "Binary Search Trees and Recursive Ranges",
+              "body": "A tree is a branching structure with no cycles. In a binary search tree, every node has at most two children and maintains a recursive ordering invariant. All keys in the left subtree must be below the node's key, and all keys in the right subtree must be above it. This lets search discard one subtree at each level, much like binary search in a sorted array.\n\nThe invariant is recursive, not merely local. A right child can be larger than its parent yet still invalid because it lies in the wrong range imposed by an ancestor. A common validation error checks only each node against its immediate children. The correct view carries an allowed lower and upper bound down the recursion. In a balanced search tree, each branch has limited depth and insertion can avoid shifting many items. If the tree degenerates into a chain, however, search becomes linear rather than logarithmic. Inorder traversal visits the left subtree, the node itself and then the right subtree. In a valid search tree that sequence is sorted.",
+              "example": "        10\n       /  \\\n      5    15\n       \\\n        12\n\nReasoning: 12 is greater than 5, so it is locally plausible as\nthe right child of 5. But the whole subtree below 5 lies left of\n10, so every key there must remain below 10. Since 12 is above\n10, the tree violates the ancestor's range.",
+              "assets": [],
+              "sources": [],
+              "exercise": {
+                "id": "cs05-exercise-bst-violation",
+                "kind": "pick",
+                "task": "A tree has root 8, left child 6, right child 10, and node 9 as the right child of 6. Which statement is correct?",
+                "options": [
+                  "Invalid because 9 lies in the left subtree of 8",
+                  "Valid because 9 is greater than its parent 6",
+                  "Invalid because 10 is greater than 8",
+                  "Valid because every node has fewer than three children"
+                ],
+                "solution": "Invalid because 9 lies in the left subtree of 8",
+                "hint": "Check the range imposed by the root, not just the parent-child comparison at 6.",
+                "feedback": "Everything in the left subtree of 8 must be below 8. Node 9 is in that subtree but is greater than 8, so the recursive search-tree invariant fails.",
+                "xp": 15
+              }
+            },
+            {
+              "id": "cs05-lesson-heaps-priority",
+              "title": "Heaps and Priority Order",
+              "body": "A binary heap is a complete tree. Fill each level from left to right before starting the next. Store those levels in a list. At position `i`, the children have indices `2*i+1` and `2*i+2` when present. Every position beyond zero has parent `(i-1)//2`.\n\nIn a min-heap each parent is at most its children. The root is a minimum. Siblings can appear in either order. Append an item and swap it upward only while its parent is larger. Removing the minimum instead brings the last item to the root, then moves it down toward the smaller child until order holds again.\n\nRestoring heap order follows one path and costs O(log n). This exercise first copies the input with `list(heap)` to preserve the original. That extra copy makes the whole function O(n) in time and space.",
+              "example": "min-heap before push: [3, 6, 8, 9]\npush 4\n\nappend:        [3, 6, 8, 9, 4]\nparent of 4 is 6, swap -> [3, 4, 8, 9, 6]\nparent of 4 is 3, stop\n\nReasoning: appending preserved completeness but temporarily put\n4 below the larger parent 6. One upward swap restored every\naffected parent-child inequality.",
+              "assets": [
+                "cs05-asset-heap-shape"
+              ],
+              "sources": [
+                {
+                  "url": "https://ocw.mit.edu/courses/6-006-introduction-to-algorithms-spring-2020/",
+                  "revision": "MIT 6.006 · Spring 2020",
+                  "checked": "2026-12-15"
+                }
+              ],
+              "exercise": {
+                "id": "cs05-exercise-heap-push",
+                "kind": "py",
+                "task": "Write `heap_push(heap, item)` for an existing min-heap. Return a new list. Append the item and swap it with its parent only while the item is smaller. Keep every other slot in place and leave the original heap unchanged.",
+                "starter": "def heap_push(heap, item):\n    result = list(heap)\n    result.append(item)\n    return result",
+                "tests": "print(heap_push([], 4))\nprint(heap_push([2, 5, 8], 3))\nprint(heap_push([1, 3, 2], 0))\nprint(heap_push([5], 5))\nprint(heap_push([4, 6, 9, 10], 5))\nheap = [1, 4, 2, 8, 7, 6, 5]\nanswer = heap_push(heap, -1)\nprint(answer)\nprint(heap == [1, 4, 2, 8, 7, 6, 5], heap is not answer)",
+                "expected": "[4]\n[2, 3, 8, 5]\n[0, 1, 2, 3]\n[5, 5]\n[4, 5, 9, 10, 6]\n[-1, 1, 2, 4, 7, 6, 5, 8]\nTrue True",
+                "solution": "def heap_push(heap, item):\n    result = list(heap)\n    result.append(item)\n    child = len(result) - 1\n    while child > 0:\n        parent = (child - 1) // 2\n        if result[parent] <= result[child]:\n            break\n        result[parent], result[child] = result[child], result[parent]\n        child = parent\n    return result",
+                "hint": "Append first, then repeatedly compare the new item with its parent at `(child - 1) // 2`.",
+                "feedback": "Copying avoids mutation. Appending preserves completeness, and upward swaps restore the parent inequality along the only path that insertion can disturb.",
+                "xp": 25
+              },
+              "primer": "Append 3 to `[2, 5, 7]`. Its position is 3 and its parent is at `(3−1)//2 = 1`, holding 5. Swapping moves 3 to position 1. Its new parent is at position 0 and holds 2. Stop with 3 at position 1 because 2 is already smaller. If an item ever reaches position 0, it has no parent."
+            },
+            {
+              "id": "cs05-lesson-bfs-dfs",
+              "title": "Breadth-First and Depth-First Search",
+              "body": "A graph is a set of vertices connected by edges. An adjacency structure maps each vertex to its neighbors. Breadth-first search explores in layers using a queue, so the first time it reaches a vertex in an unweighted graph is a shortest route measured by edge count. Depth-first search follows one branch as far as possible before backing up, which is useful for cycle checks and exhaustive exploration.\n\nFor this BFS each vertex enters the queue at most once. Mark a vertex visited when it is enqueued or pushed, not only when it is removed. Otherwise cycles and diamond shapes can enqueue the same vertex many times. A common error is forgetting disconnected vertices, so a full graph scan reports only the starting component. Follow only the outgoing edges given. Use `graph.get(node, [])` for a vertex without an adjacency list. A visited set supports quick membership checks. Sorting its contents at the end gives a reproducible report regardless of traversal order.",
+              "example": "adjacency\nA: B C\nB: D\nC: D\nD: none\nE: none\n\nBFS from A, scanning neighbors left to right\ndiscover A, then B and C, then D\nvisited set: A B C D\nE remains unreached because it is disconnected\n\nReasoning: D is marked when first reached through B. When C also\nnames D, the edge is ignored instead of enqueueing a duplicate.",
+              "assets": [
+                "cs05-asset-route-map"
+              ],
+              "sources": [
+                {
+                  "url": "https://ocw.mit.edu/courses/6-006-introduction-to-algorithms-spring-2020/",
+                  "revision": "MIT 6.006 · Spring 2020",
+                  "checked": "2026-12-15"
+                }
+              ],
+              "exercise": {
+                "id": "cs05-exercise-reachable-set",
+                "kind": "py",
+                "task": "Write `reachable(graph, start)` returning a sorted list of vertices reachable from start. `graph` maps a vertex string to a list of neighbor strings. Include start even when it has no outgoing neighbors, and never mutate the graph.",
+                "starter": "def reachable(graph, start):\n    return sorted(graph.get(start, []))",
+                "tests": "print(reachable({'A': ['B', 'C'], 'B': ['D'], 'C': [], 'D': [], 'E': []}, 'A'))\nprint(reachable({'A': ['B'], 'B': ['A'], 'C': []}, 'B'))\nprint(reachable({}, 'X'))\nprint(reachable({'A': [], 'B': ['A'], 'C': ['B']}, 'C'))\nprint(reachable({'A': ['B'], 'B': ['C'], 'C': ['A']}, 'C'))\ng = {'Z': ['Y','Z','Y'], 'Y': ['A'], 'Q': ['Y']}\nprint(reachable(g,'Z'))\nprint(g == {'Z': ['Y','Z','Y'], 'Y': ['A'], 'Q': ['Y']})",
+                "expected": "['A', 'B', 'C', 'D']\n['A', 'B']\n['X']\n['A', 'B', 'C']\n['A', 'B', 'C']\n['A', 'Y', 'Z']\nTrue",
+                "solution": "def reachable(graph, start):\n    seen = {start}\n    queue = [start]\n    head = 0\n    while head < len(queue):\n        node = queue[head]\n        head += 1\n        for neighbor in graph.get(node, []):\n            if neighbor not in seen:\n                seen.add(neighbor)\n                queue.append(neighbor)\n    return sorted(seen)",
+                "hint": "Use a list plus a head index as a queue, and add neighbors to the visited set before appending them.",
+                "feedback": "Following outgoing edges reaches exactly the requested vertices. A visited set handles cycles and repeated edges. Sorting affects only the final report.",
+                "xp": 25
+              },
+              "primer": "A head index tracks the oldest unprocessed item. For `queue=['L', 'M']` and `head=0`, process L, increase `head` to 1 and append N. The list now holds L, M, N. The next item is M. Compare `head` to the current length, since processing one entry can add more."
+            },
+            {
+              "id": "cs05-lesson-shortest-paths",
+              "title": "Weighted Shortest Paths",
+              "body": "When edges carry nonnegative costs such as minutes or distance, fewest edges is no longer the same as least cost. Dijkstra's algorithm keeps a tentative distance for each vertex and repeatedly settles the unsettled vertex with the smallest current distance. For every outgoing edge, relaxation asks whether going through the settled vertex improves the neighbor's distance.\n\nA priority queue makes selection efficient, although the correctness idea can be understood without one. The proof depends on nonnegative edges. Once the smallest tentative distance is settled, no later path through unsettled vertices can undercut it by adding nonnegative cost. A common error is permanently writing a distance the first time a vertex is discovered. A later route may be cheaper, so distances must remain tentative until selection. A one-edge route of cost 9 loses to a two-edge route of costs 2 and 3. Negative edges break the key assumption and require different algorithms or additional constraints.",
+              "example": "edges in minutes\nX-Y 5, X-Z 1, Z-Y 2, Y-W 4, Z-W 10\n\nsettle X at 0\ntentative Y=5, Z=1\nsettle Z at 1\nimprove Y to 1+2=3, set W=11\nsettle Y at 3\nimprove W to 3+4=7\nsettle W at 7\n\nReasoning: W was first discovered at cost 11, but relaxation\nthrough Y reduced it to 7 before W was settled.",
+              "assets": [
+                "cs05-asset-route-map"
+              ],
+              "sources": [
+                {
+                  "url": "https://ocw.mit.edu/courses/6-006-introduction-to-algorithms-spring-2020/",
+                  "revision": "MIT 6.006 · Spring 2020",
+                  "checked": "2026-12-15"
+                }
+              ],
+              "exercise": {
+                "id": "cs05-exercise-shortest-cost",
+                "kind": "answer",
+                "task": "Undirected road times in minutes are A-B 4, A-C 2, C-B 1, B-D 3 and C-D 8. What is the minimum travel time from A to D in minutes? Enter a whole number.",
+                "solution": "6",
+                "hint": "Compare the route through C and B with the direct-looking alternatives before settling any vertex.",
+                "feedback": "The best route is A to C to B to D, costing 2 + 1 + 3 = 6 minutes. A-B-D costs 7 and A-C-D costs 10.",
+                "xp": 15
+              }
+            }
+          ]
+        },
+        {
+          "id": "cs05-strategies-limits-application",
+          "title": "Strategies, Limits and Application",
+          "lessons": [
+            {
+              "id": "cs05-lesson-greedy-choice",
+              "title": "Greedy Choice and When It Works",
+              "body": "A greedy algorithm commits to one locally attractive choice at a time. Suppose each activity counts equally and one room can host a new activity exactly when the previous one ends. Select the earliest finishing activity, then repeat among those that still fit.\n\nWhy does that maximize the count? Take any optimal schedule. Replace its first activity with the one that ends earliest. Every later activity still fits because the room becomes available at least as soon. Repeat on the remaining time. This exchange argument shows a greedy schedule can match the optimum.\n\nThe same reasoning fails for coin change. With denominations 1, 3 and 4, taking the biggest coin first for amount 6 forces 4 + 1 + 1. Two coins, 3 + 3, suffice. The next lesson considers all possible final coins.",
+              "example": "activities, using 24-hour times\nA 8:00-9:00\nB 8:30-10:00\nC 9:00-10:30\nD 10:30-12:00\n\nearliest finishing compatible choices\npick A, ending 9:00\npick C, starting exactly 9:00\npick D, starting exactly 10:30\n\ncount = 3\nReasoning: touching endpoints do not overlap. Earliest finish\nmaximizes the time left for later compatible activities.",
+              "assets": [],
+              "sources": [],
+              "exercise": {
+                "id": "cs05-exercise-activity-count",
+                "kind": "answer",
+                "task": "Activities are A 8:00-9:30, B 9:00-10:00, C 9:30-11:00, D 10:00-11:30, E 11:00-12:00, F 11:30-13:00 and G 12:00-13:00. Activities may touch endpoints. What is the maximum number of non-overlapping activities one room can host? Enter a whole number.",
+                "solution": "4",
+                "hint": "Sort mentally by finishing time and count the first compatible chain.",
+                "feedback": "A, C, E and G fit consecutively for four activities. Their endpoints touch but never overlap, and no shorter early finish leaves room for more.",
+                "xp": 15
+              }
+            },
+            {
+              "id": "cs05-lesson-dynamic-programming",
+              "title": "Dynamic Programming and Overlapping Subproblems",
+              "body": "Dynamic programming solves optimization problems by defining a state, writing a recurrence and storing answers to overlapping subproblems. For coin change, let `best[t]` be the fewest coins needed for amount `t`. Try every coin that fits and use the best answer for the smaller amount `t - coin`. Starting from `best[0] = 0` builds larger answers in dependency order.\n\nMemoization is the top-down version, caching recursive results. Tabulation is the bottom-up version, filling an array iteratively. Both avoid recomputation, but tabulation often makes the dependencies easier to inspect. A common error is using greedy subtraction because it looks like the same recurrence. Greedy commits to one coin order, while dynamic programming compares all useful first or last coins. Another error is forgetting an impossible state. A sentinel such as one more than the maximum possible coin count can represent impossibility and later convert to `-1`. Since each coin is worth at least one, a reachable total needs at most that many coins. This justifies the sentinel `amount + 1`.",
+              "example": "coins [1, 4, 5], amount 8\n\nbest[0] = 0\nbest[1] = 1\nbest[2] = 2\nbest[3] = 3\nbest[4] = 1   using coin 4\nbest[5] = 1   using coin 5\nbest[6] = 2   5+1\nbest[7] = 3   5+1+1 beats 4+1+1+1\nbest[8] = 2   4+4\n\nReasoning: considering all coins at each amount finds that two\nmedium coins beat several small ones.",
+              "assets": [],
+              "sources": [
+                {
+                  "url": "https://ocw.mit.edu/courses/6-006-introduction-to-algorithms-spring-2020/",
+                  "revision": "MIT 6.006 · Spring 2020",
+                  "checked": "2026-12-15"
+                }
+              ],
+              "exercise": {
+                "id": "cs05-exercise-min-coins",
+                "kind": "py",
+                "task": "Write `min_coins(coins, amount)` returning the fewest coins needed to make amount, or `-1` when impossible. Coin denominations are positive integers and may be repeated without limit. Amount is a nonnegative integer.",
+                "starter": "def min_coins(coins, amount):\n    count = 0\n    remaining = amount\n    for coin in sorted(coins, reverse=True):\n        while coin <= remaining:\n            remaining -= coin\n            count += 1\n    if remaining == 0:\n        return count\n    return -1",
+                "tests": "print(min_coins([1, 3, 4], 6))\nprint(min_coins([2], 3))\nprint(min_coins([1], 0))\nprint(min_coins([1, 2, 5], 11))\nprint(min_coins([3, 7], 11))\nprint(min_coins([], 0))\nprint(min_coins([], 9))\nprint(min_coins([7, 3, 3], 9))\nprint(min_coins([6, 4], 8))",
+                "expected": "2\n-1\n0\n3\n-1\n0\n-1\n3\n2",
+                "solution": "def min_coins(coins, amount):\n    unreachable = amount + 1\n    best = [unreachable] * (amount + 1)\n    best[0] = 0\n    for total in range(1, amount + 1):\n        for coin in coins:\n            if coin <= total and best[total - coin] + 1 < best[total]:\n                best[total] = best[total - coin] + 1\n    if best[amount] == unreachable:\n        return -1\n    return best[amount]",
+                "hint": "Build best totals upward from zero, and let every coin compete to improve each total.",
+                "feedback": "The table compares all usable coin choices instead of committing greedily. The sentinel records impossible totals, so exact zero, unreachable amounts and noncanonical denominations are handled consistently.",
+                "xp": 30
+              },
+              "primer": "Build answers upward. With coins 2 and 3, `best[0]=0`, `best[2]=1`, and `best[3]=1`. For amount 5, choosing a final 2 uses `best[3]+1=2`, while choosing a final 3 uses `best[2]+1=2`. Comparing every fitting coin chooses the smallest candidate. Use `amount + 1` as an impossible sentinel and skip candidates built from it."
+            },
+            {
+              "id": "cs05-lesson-p-and-np",
+              "title": "P, NP and Verification",
+              "body": "A decision problem has a yes or no answer. Measure work against the encoded input length. Polynomial time means the work is bounded by a fixed power of that length times a constant for sufficiently large inputs. P contains decision problems solvable in polynomial time.\n\nIn NP, each yes instance has a polynomial-length certificate that a polynomial-time verifier accepts. No certificate may make the verifier accept a no instance. A subset of positions summing to a requested value is one example. Checking every position and the sum can be much cheaper than enumerating all subsets.\n\nEvery P problem also belongs to NP because the verifier can simply solve it. The P versus NP question asks whether every NP problem can also be solved in polynomial time. An NP-complete problem belongs to NP and every NP problem can be translated to it in polynomial time while preserving the answer.",
+              "example": "numbers: [4, 8, 11, 3], target 15\nproposed certificate: positions 0 and 2\n\ncheck inclusion: positions are valid and distinct\nsum selected: 4 + 11 = 15\ncompare target: equal\n\nverification cost here is a short scan and addition.\nReasoning: the certificate does not explain how the subset was\nfound. It only supplies enough evidence for a fast yes check.",
+              "assets": [],
+              "sources": [],
+              "exercise": {
+                "id": "cs05-exercise-np-meaning",
+                "kind": "pick",
+                "task": "Which statement accurately describes membership in NP?",
+                "options": [
+                  "Every problem in NP is known to be impossible to solve quickly",
+                  "A polynomial-time verifier accepts short certificates for yes instances only",
+                  "P and NP are two names for the same class",
+                  "NP problems never have short certificates"
+                ],
+                "solution": "A polynomial-time verifier accepts short certificates for yes instances only",
+                "hint": "Focus on the difference between finding evidence and checking evidence.",
+                "feedback": "NP is defined by polynomial-time verification of yes certificates. It does not mean impossible, identical to P as a proven fact, or lacking certificates.",
+                "xp": 15
+              },
+              "primer": "The variable `n` counts symbols in the encoded input. A polynomial bound uses fixed powers of `n`, such as `n² + 3n + 1`. Doubling `n` multiplies its squared term by four. In `2ⁿ` the input length itself is the exponent. Increasing it by just one doubles the value. The position of `n` matters."
+            },
+            {
+              "id": "cs05-lesson-alert-ranking-application",
+              "title": "Application: Ranking Maintenance Alerts",
+              "body": "A small monitoring application often receives a stream of sensor names and must show the most frequent alerts first. This final course exercise combines several earlier ideas. A hash table counts occurrences by key. Sorting arranges those keys by descending frequency, with alphabetical order as a deterministic tie-break. Slicing then limits the report without scanning beyond the requested size.\n\nThe algorithm makes two separate passes over the input and dictionary. Counting is linear in the number of events, while sorting `k` distinct sensors costs `O(k log k)` comparisons. A common error is sorting only by count, which leaves ties dependent on incidental dictionary order and makes reports hard to reproduce. Another is sorting ascending and then reversing, which reverses the tie-break as well as the frequency order. Python compares tuple keys left to right. For example, `(-3, \"pump\")` precedes `(-2, \"fan\")`. A key function such as `lambda name: len(name)` computes a sorting key for each name. A heap can reduce work when `k` is large and the report is tiny, but full sorting is clearer and appropriate for small offline logs. The invariant is that equal frequencies always resolve alphabetically.",
+              "example": "events: fan, pump, fan, valve, pump, fan\nlimit: 2\n\ncounts: fan 3, pump 2, valve 1\ndescending frequency: fan, pump, valve\nlimited report: [fan, pump]\n\nReasoning: frequency is the primary key. If pump and valve had\ntied, alphabetical order would decide their relative positions,\nso the output would remain reproducible.",
+              "assets": [],
+              "sources": [],
+              "exercise": {
+                "id": "cs05-exercise-rank-alerts",
+                "kind": "py",
+                "task": "Write `rank_alerts(events, limit)` returning up to `limit` sensor names sorted by descending occurrence count. Break ties alphabetically ascending. Assume limit is nonnegative.",
+                "starter": "def rank_alerts(events, limit):\n    counts = {}\n    for event in events:\n        counts[event] = counts.get(event, 0) + 1\n    return sorted(counts)[:limit]",
+                "tests": "print(rank_alerts(['pump', 'valve', 'pump', 'belt', 'valve', 'pump'], 2))\nprint(rank_alerts([], 3))\nprint(rank_alerts(['a', 'b'], 0))\nprint(rank_alerts(['z', 'a', 'z', 'a', 'b'], 2))\nprint(rank_alerts(['north', 'south', 'north'], 5))\nprint(rank_alerts(['z','c','b','a','y','z'],3))",
+                "expected": "['pump', 'valve']\n[]\n[]\n['a', 'z']\n['north', 'south']\n['z', 'a', 'b']",
+                "solution": "def rank_alerts(events, limit):\n    counts = {}\n    for event in events:\n        counts[event] = counts.get(event, 0) + 1\n    ordered = sorted(counts, key=lambda name: (-counts[name], name))\n    return ordered[:limit]",
+                "hint": "Use a tuple key. Negate the count for descending order while leaving the name ascending.",
+                "feedback": "The dictionary counts in one pass, and the compound sort key implements both ordering rules. Slicing after sorting handles empty input, zero limits and limits larger than the number of distinct sensors.",
+                "xp": 30
+              },
+              "primer": "Python compares tuple elements from left to right until one differs. Imagine two games scored 4 and a third scored 1. Sort `(-4, 'mist')`, `(-1, 'pine')` and `(-4, 'ash')` in ascending order. Both −4 entries precede −1. Their first parts match, so ash precedes mist. Only the numeric direction has changed."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "cs05-route-planner-project",
+      "title": "Guided Project: Offline Route Planner",
+      "section": "Guided Project",
+      "description": "Assemble graph modeling, breadth-first search, priority queues and Dijkstra relaxation into a small deterministic route planner.",
+      "project": true,
+      "chapters": [
+        {
+          "id": "cs05-project-model-and-hops",
+          "title": "Stage One: Model Places and Reachability",
+          "lessons": [
+            {
+              "id": "cs05-project-map-model",
+              "title": "Stage 1: Build the Road Graph",
+              "body": "Begin by translating the route planner’s road table into a representation suitable for search. The road table describes undirected connections between named places, so each row must create two adjacency entries. If Gate connects to Mill, then Mill also connects to Gate. Represent the network as a dictionary mapping each place to a sorted list of its neighbors. Sorting makes later exploration deterministic even when road rows arrive in a different order.\n\nThe important invariant is symmetry. Whenever `b` appears in `graph[a]`, `a` should appear in `graph[b]`. Violating it can make a route available in only one direction even though the input road is undirected. A common error is appending only the forward row because that is how the table is written. The expression `graph.setdefault(a, [])` returns the list under a, creating an empty one when that place first appears. The table is convenient for people to enter, while the adjacency dictionary is convenient for algorithms that repeatedly ask where they can go next. Empty input is valid and represents a map with no known places. In this project assume rows name two distinct places and do not duplicate a connection.",
+              "example": "road rows\nHarbor-Depot\nDepot-Market\nHarbor-Market\n\nadjacency, sorted at each place\nDepot  -> Harbor, Market\nHarbor -> Depot, Market\nMarket -> Depot, Harbor\n\nReasoning: every row appears in both directions. Sorting the\nneighbor lists makes the structure stable even if the rows are\nlater supplied in another order.",
+              "assets": [
+                "cs05-asset-route-map"
+              ],
+              "sources": [],
+              "exercise": {
+                "id": "cs05-project-build-graph",
+                "kind": "py",
+                "task": "Write `build_graph(edges)` converting an iterable of `(place_a, place_b)` tuples into an undirected adjacency dictionary. Each value must be a sorted list of neighbors. Rows connect distinct places and no row is duplicated.",
+                "starter": "def build_graph(edges):\n    graph = {}\n    for place_a, place_b in edges:\n        graph.setdefault(place_a, []).append(place_b)\n    return graph",
+                "tests": "for edges in [\n    [('A','B')], [('B','A')],\n    [('C','B'),('C','A'),('A','B')], [],\n    [('Z','Y'),('A','M'),('Z','B')]\n]:\n    result = build_graph(iter(edges))\n    print(sorted(result.items()))",
+                "expected": "[('A', ['B']), ('B', ['A'])]\n[('A', ['B']), ('B', ['A'])]\n[('A', ['B', 'C']), ('B', ['A', 'C']), ('C', ['A', 'B'])]\n[]\n[('A', ['M']), ('B', ['Z']), ('M', ['A']), ('Y', ['Z']), ('Z', ['B', 'Y'])]",
+                "solution": "def build_graph(edges):\n    graph = {}\n    for place_a, place_b in edges:\n        graph.setdefault(place_a, [])\n        graph.setdefault(place_b, [])\n        graph[place_a].append(place_b)\n        graph[place_b].append(place_a)\n    for place in graph:\n        graph[place].sort()\n    return graph",
+                "hint": "Create both endpoint entries before appending, then append the reverse direction as well as the forward direction.",
+                "feedback": "Each edge contributes two directions. Sorting each neighbor list fixes the order of the next search. The checks sort the dictionary entries by place, so key insertion order is immaterial.",
+                "xp": 25
+              },
+              "primer": "The expression `groups.setdefault('fruit', [])` returns the existing fruit list or creates and returns an empty one. Calling `.append('pear')` on that list adds pear to the same list held in the dictionary. A second call with apple keeps pear. Try tracing a repeated key and a new key separately."
+            },
+            {
+              "id": "cs05-project-unweighted-route",
+              "title": "Stage 2: Recover a Fewest-Hops Route",
+              "body": "Counting reachability is not enough for a planner because the user needs the actual sequence of places. Breadth-first search can recover a route by storing a parent for each discovered vertex. When the goal is first discovered, following parent links backward reaches the start, then reversing that chain gives the forward route.\n\nBecause BFS discovers vertices in increasing hop count, the first discovery of the goal is a fewest-hops route. Sorted adjacency lists make ties deterministic. A common error is storing only a visited set. That proves reachability but erases how the vertex was reached. Another common mistake is returning the backward parent chain without reversing it. Distances answer how long the route is, while parents answer how to reconstruct it. Treat `start == goal` as an important edge case. No search is needed, and the correct route is the one-place list rather than an empty list. An unreachable goal returns an empty list, which cannot be confused with the valid start-only route.\n\nThe map builder supplied both directions for every two-way road. Here the supplied adjacency lists are authoritative. Follow only listed directions, including one-way roads. A place with no entry has no outgoing edges.",
+              "example": "adjacency\nNorth: East, West\nEast:  South\nWest:  South\nSouth: none\n\nBFS parents from North\nEast.parent  = North\nWest.parent  = North\nSouth.parent = East   because East is processed first\n\nbackward: South, East, North\nforward:  North, East, South\n\nReasoning: West also reaches South in two hops, but deterministic\nneighbor order chooses the East branch first.",
+              "assets": [
+                "cs05-asset-route-map"
+              ],
+              "sources": [],
+              "exercise": {
+                "id": "cs05-project-breadth-route",
+                "kind": "py",
+                "task": "Write `breadth_route(graph, start, goal)` returning the first fewest-hops route found by BFS in the supplied neighbor order as a list from start to goal. Return `[start]` when the endpoints are equal and `[]` when no route exists. Neighbor lists are already sorted. Follow only the supplied outgoing edges.",
+                "starter": "def breadth_route(graph, start, goal):\n    if goal in graph.get(start, []):\n        return [start, goal]\n    return []",
+                "tests": "print(breadth_route({'A': ['B', 'C'], 'B': ['A', 'D'], 'C': ['A', 'D'], 'D': ['B', 'C']}, 'A', 'D'))\nprint(breadth_route({'A': ['B'], 'B': ['A']}, 'A', 'A'))\nprint(breadth_route({'A': ['B'], 'B': ['A'], 'C': []}, 'A', 'C'))\nprint(breadth_route({'A': ['B'], 'B': ['A', 'C'], 'C': ['B']}, 'A', 'C'))\nprint(breadth_route({'A': ['B'], 'B': ['A', 'C'], 'C': ['B', 'D'], 'D': ['C']}, 'A', 'D'))\ng = {'A':['B','D'], 'B':['C'], 'C':['E'], 'D':['E']}\nprint(breadth_route(g,'A','E'))\nprint(breadth_route(g,'A','B'))\nprint(breadth_route({},'X','X'))\nprint(breadth_route({'A':['B']},'B','A'))",
+                "expected": "['A', 'B', 'D']\n['A']\n[]\n['A', 'B', 'C']\n['A', 'B', 'C', 'D']\n['A', 'D', 'E']\n['A', 'B']\n['X']\n[]",
+                "solution": "def breadth_route(graph, start, goal):\n    if start == goal:\n        return [start]\n    queue = [start]\n    head = 0\n    parent = {start: None}\n    while head < len(queue):\n        node = queue[head]\n        head += 1\n        for neighbor in graph.get(node, []):\n            if neighbor in parent:\n                continue\n            parent[neighbor] = node\n            if neighbor == goal:\n                route = [goal]\n                current = goal\n                while parent[current] is not None:\n                    current = parent[current]\n                    route.append(current)\n                route.reverse()\n                return route\n            queue.append(neighbor)\n    return []",
+                "hint": "Store the first parent of every discovered vertex. Once the goal appears, walk parents backward and reverse the chain.",
+                "feedback": "First discovery in breadth-first order has minimum hop count. Parent links preserve reconstruction information, while the explicit empty list distinguishes unreachable goals from the one-place same-endpoint route.",
+                "xp": 30
+              },
+              "primer": "When a vertex is first discovered, record which vertex discovered it. Suppose parents contain `T: U` and `U: S`. Starting at T gives the backward chain T, U, S. Reversing it produces S, U, T. Record a parent only once because later discoveries cannot be shorter in breadth-first search."
+            }
+          ]
+        },
+        {
+          "id": "cs05-project-weighted-planner",
+          "title": "Stage Two: Weighted Times and Routes",
+          "lessons": [
+            {
+              "id": "cs05-project-dijkstra-times",
+              "title": "Stage 3: Compute Weighted Travel Times",
+              "body": "Now the map gives each outgoing edge a travel time. A route with more stops may be faster. Dijkstra’s algorithm stores a best known time for each reached place. Set the start time to zero. Keep a min-heap with the first entry `(0, start)`.\n\nImport `heapq`. Call `heapq.heappop(heap)` to remove the smallest `(time, place)` pair. Python compares the time first and breaks ties by name. If that time no longer matches the best known time, skip this stale entry. With nonnegative edges a current minimum is final.\n\nRelax every outgoing edge. If the time through this place improves the destination’s time, save it and call `heapq.heappush(heap, (new_time, destination))`. An unseen destination starts at infinity. Stop when the heap empties. This stage reports times. The next adds routes.\n\nThe map builder supplied both directions for every two-way road. Here the supplied adjacency lists are authoritative. Follow only listed directions, including one-way roads. A place with no entry has no outgoing edges.",
+              "example": "edges as adjacency entries, minutes in parentheses\nCamp:  Lake(2), Ridge(6)\nLake:  Ridge(1), Falls(8)\nRidge: Falls(2)\n\nsettle Camp at 0\nsettle Lake at 2\nrelax Ridge to 3, replacing 6\nsettle Ridge at 3\nrelax Falls to 5, replacing 10\n\nfinal: Camp 0, Lake 2, Ridge 3, Falls 5\n\nReasoning: Ridge's first discovered time was not final. Priority\norder allowed the cheaper path through Lake to improve it before\nsettlement.",
+              "assets": [
+                "cs05-asset-heap-shape",
+                "cs05-asset-route-map"
+              ],
+              "sources": [],
+              "exercise": {
+                "id": "cs05-project-travel-times",
+                "kind": "py",
+                "task": "Write `travel_times(graph, start)` returning a dictionary of minimum travel times from start to every reachable place. `graph` maps each place to a list of `(neighbor, minutes)` tuples. All minutes are positive integers. Follow only the supplied outgoing edges.",
+                "starter": "def travel_times(graph, start):\n    dist = {start: 0}\n    queue = [start]\n    head = 0\n    while head < len(queue):\n        node = queue[head]\n        head += 1\n        for neighbor, minutes in graph.get(node, []):\n            if neighbor not in dist:\n                dist[neighbor] = dist[node] + minutes\n                queue.append(neighbor)\n    return dist",
+                "tests": "graph = {'A': [('B', 4), ('C', 1)], 'B': [('A', 4), ('D', 2)], 'C': [('A', 1), ('D', 5)], 'D': [('B', 2), ('C', 5)]}\ndist = travel_times(graph, 'A')\nprint(dist['A'])\nprint(dist['B'])\nprint(dist['C'])\nprint(dist['D'])\nprint('Z' in travel_times({'X': [], 'Z': []}, 'X'))\ng = {'S':[('T',9),('A',2)], 'A':[('T',1)], 'T':[('U',3)], 'X':[]}\nprint(sorted(travel_times(g,'S').items()))\nprint(travel_times({}, 'A'))\nprint(travel_times({'A':[('B',2)]},'B'))",
+                "expected": "0\n4\n1\n6\nFalse\n[('A', 2), ('S', 0), ('T', 3), ('U', 6)]\n{'A': 0}\n{'B': 0}",
+                "solution": "import heapq\n\ndef travel_times(graph, start):\n    dist = {start: 0}\n    heap = [(0, start)]\n    while heap:\n        used, node = heapq.heappop(heap)\n        if used != dist.get(node):\n            continue\n        for neighbor, minutes in graph.get(node, []):\n            new_time = used + minutes\n            if new_time < dist.get(neighbor, float('inf')):\n                dist[neighbor] = new_time\n                heapq.heappush(heap, (new_time, neighbor))\n    return dist",
+                "hint": "Pop the smallest tentative time, skip stale entries, and relax every outgoing edge with strict improvement.",
+                "feedback": "The priority queue settles the nearest unsettled place first. Relaxation preserves better times, unreachable places stay absent, and stale queue entries cannot reactivate larger costs.",
+                "xp": 35
+              },
+              "primer": "A place can enter the heap several times with different tentative times. Suppose Ridge is pushed as `(6, 'Ridge')`, then improved and pushed as `(3, 'Ridge')`. The smaller entry is processed first. When the old `(6, 'Ridge')` later appears, its time no longer equals the stored best time 3, so skip it."
+            },
+            {
+              "id": "cs05-project-complete-planner",
+              "title": "Stage 4: Return the Complete Route",
+              "body": "The final planner combines the weighted distance search with parent reconstruction. Dijkstra relaxation already detects the moment a cheaper route to a neighbor is found. Recording that neighbor's parent at the same moment captures the route evidence. After the search, following parents from the goal back to the start reconstructs one minimum-time path.\n\nThe application returns a pair `(minutes, path)`. An unreachable goal returns `(-1, [])`, while equal endpoints return `(0, [start])`. Keeping these shapes consistent prevents downstream code from confusing a missing route with a zero-length route. A common error is updating distance but not parent, or updating parent even when the new time is equal rather than strictly better. Strict improvement keeps the first deterministic route found by the priority ordering. Modeling, queue discipline, heap order, relaxation and reconstruction all interact. A defect in any stage can produce a correct total with the wrong path, or a plausible path with the wrong total. Test totals, path endpoints and disconnected places together.\n\nThe map builder supplied both directions for every two-way road. Here the supplied adjacency lists are authoritative. Follow only listed directions, including one-way roads. A place with no entry has no outgoing edges.",
+              "example": "weighted adjacency\nNorth: East(2), West(5)\nEast:  South(2)\nWest:  South(1)\nSouth: none\n\ntentative from North\nEast=2 parent North\nWest=5 parent North\nsettle East at 2\nSouth=4 parent East\nsettle South at 4 before West at 5\n\nresult to South: (4, [North, East, South])\nReasoning: although West was discovered in the first layer, its\nlarger total cost keeps it unsettled while the cheaper East-South\nchain is completed.",
+              "assets": [
+                "cs05-asset-route-map"
+              ],
+              "sources": [],
+              "exercise": {
+                "id": "cs05-project-plan-route",
+                "kind": "py",
+                "task": "Write `plan_route(graph, start, goal)` returning `(minimum_minutes, path)`. Each place maps to a list of `(neighbor, positive_integer_minutes)` pairs. Settle the smallest time first, breaking ties by place name. Keep the first parent on equal costs. Return `(-1, [])` when unreachable and `(0, [start])` for equal endpoints. Follow only the supplied outgoing edges.",
+                "starter": "def plan_route(graph, start, goal):\n    for neighbor, minutes in graph.get(start, []):\n        if neighbor == goal:\n            return (minutes, [start, goal])\n    return (-1, [])",
+                "tests": "graph = {'Gate': [('Mill', 4), ('Ford', 3)], 'Mill': [('Gate', 4), ('Pier', 7)], 'Ford': [('Gate', 3), ('Pier', 5)], 'Pier': [('Mill', 7), ('Ford', 5)], 'Depot': []}\nprint(plan_route(graph, 'Gate', 'Pier'))\nprint(plan_route(graph, 'Gate', 'Gate'))\nprint(plan_route(graph, 'Gate', 'Depot'))\nprint(plan_route(graph, 'Mill', 'Ford'))\nprint(plan_route({'A': [('B', 2)], 'B': [('A', 2), ('C', 2)], 'C': [('B', 2)]}, 'A', 'C'))\ng = {'S':[('T',9),('B',1),('A',1)], 'A':[('T',3)], 'B':[('T',3)]}\nprint(plan_route(g,'S','T'))\nprint(plan_route({'S':[('T',4),('A',1)],'A':[('T',3)]},'S','T'))\nprint(plan_route({'A':[('B',2)]},'B','A'))",
+                "expected": "(8, ['Gate', 'Ford', 'Pier'])\n(0, ['Gate'])\n(-1, [])\n(7, ['Mill', 'Gate', 'Ford'])\n(4, ['A', 'B', 'C'])\n(4, ['S', 'A', 'T'])\n(4, ['S', 'T'])\n(-1, [])",
+                "solution": "import heapq\n\ndef plan_route(graph, start, goal):\n    if start == goal:\n        return (0, [start])\n    dist = {start: 0}\n    parent = {start: None}\n    heap = [(0, start)]\n    while heap:\n        used, node = heapq.heappop(heap)\n        if used != dist.get(node):\n            continue\n        if node == goal:\n            break\n        for neighbor, minutes in graph.get(node, []):\n            new_time = used + minutes\n            if new_time < dist.get(neighbor, float('inf')):\n                dist[neighbor] = new_time\n                parent[neighbor] = node\n                heapq.heappush(heap, (new_time, neighbor))\n    if goal not in dist:\n        return (-1, [])\n    path = []\n    current = goal\n    while current is not None:\n        path.append(current)\n        current = parent[current]\n    path.reverse()\n    return (dist[goal], path)",
+                "hint": "Relax both the distance and the parent together. Reconstruct only after confirming that the goal received a finite distance.",
+                "feedback": "Priority search finds the minimum total minutes, and parent pointers retain the witnessing route. The distinct return shapes make same-place and unreachable cases unambiguous for callers.",
+                "xp": 40
+              },
+              "primer": "A parent must change whenever a strictly cheaper distance replaces the old one. Suppose T first gets cost 7 through A. A later route through B gives cost 6. Updating only the distance would lose the evidence, so T's parent changes from A to B at that same moment. Equal cost leaves the first parent unchanged."
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "assets": [
+    {
+      "id": "cs05-asset-array-memory",
+      "kind": "diagram",
+      "caption": "Array positions and the direction of movement during middle insertion.",
+      "data": "index       0     1     2     3\n         +-----+-----+-----+-----+\nvalues   | 14  |  9  | 21  |  6  |\n         +-----+-----+-----+-----+\ninsert at 1 shifts 9, 21 and 6 right"
+    },
+    {
+      "id": "cs05-asset-pointer-chain",
+      "kind": "diagram",
+      "caption": "Safe ordering for linking a new node into a singly linked chain.",
+      "data": "before   A ---> B ---> C\n\nstep 1   X ---> B\nstep 2   A ---> X ---> B ---> C"
+    },
+    {
+      "id": "cs05-asset-heap-shape",
+      "kind": "diagram",
+      "caption": "A complete min-heap represented as both a tree and an array.",
+      "data": "array index   0   1   2   3   4\nvalue         2   5   4   8   7\n\ntree            2\n              /   \\\n             5     4\n            / \\\n           8   7\n\nparent(i) = (i - 1) // 2"
+    },
+    {
+      "id": "cs05-asset-route-map",
+      "kind": "diagram",
+      "caption": "The project map has four connected places. Numbers give minutes in each direction. Depot is isolated.",
+      "data": "Gate --4-- Mill\n |          |\n 3          7\n |          |\nFord --5-- Pier\n\nDepot has no connecting roads."
+    }
+  ]
+}

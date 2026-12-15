@@ -1,0 +1,234 @@
+//! Local learning record. Only submitted attempts enter history. Rewards use stable IDs.
+use crate::{Lesson, Module, atomic};
+use anyhow::Result;
+use chrono::{Days, Local, NaiveDate};
+use serde::{Deserialize, Serialize};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    fs::File,
+    io::ErrorKind,
+    path::Path,
+};
+
+#[derive(Clone, Serialize, Deserialize, Debug)]
+pub struct PracticeOrigin {
+    active: String,
+    in_plan: bool,
+}
+
+#[derive(Clone, Default, Serialize, Deserialize, Debug)]
+#[serde(default)]
+pub struct Profile {
+    pub name: String,
+    pub active: String,
+    pub in_plan: bool,
+    /// Practice edits and submissions belong to the open exercise. Dashboard
+    /// resume still belongs to the route the learner left to practice.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub practice_origin: Option<PracticeOrigin>,
+    pub large: bool,
+    pub reduce_motion: bool,
+    pub completed: BTreeMap<String, NaiveDate>,
+    pub points: BTreeMap<String, u16>,
+    pub days: BTreeSet<NaiveDate>,
+    pub bookmarks: BTreeSet<String>,
+    pub notes: BTreeMap<String, String>,
+    pub drafts: BTreeMap<String, String>,
+    pub experiments: BTreeMap<String, String>,
+    pub portfolios: BTreeMap<String, Vec<crate::WorkSample>>,
+    pub reviews: BTreeMap<String, (NaiveDate, u64)>,
+    pub history: Vec<(String, NaiveDate, bool)>,
+    pub credentials: BTreeMap<String, NaiveDate>,
+    pub record: usize,
+    pub coding: BTreeSet<String>,
+    pub courses: BTreeSet<String>,
+    pub projects: BTreeSet<String>,
+    pub chests: BTreeSet<String>,
+    pub certificate_titles: BTreeMap<String, String>,
+    pub course_titles: BTreeMap<String, String>,
+}
+pub fn today() -> NaiveDate {
+    Local::now().date_naive()
+}
+pub const XP_PER_LEVEL: usize = 150;
+pub const ACTIVITY_DAYS: usize = 365;
+
+/// A local calendar day, including retries and failed submissions.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct StudyDay {
+    pub date: NaiveDate,
+    pub submissions: usize,
+    pub passed: usize,
+}
+
+impl Profile {
+    pub fn load(file: &Path) -> Result<Self> {
+        let source = match File::open(file) {
+            Ok(source) => source,
+            Err(e) if e.kind() == ErrorKind::NotFound && !file.is_symlink() => {
+                return Ok(Self::default());
+            }
+            Err(e) => return Err(e.into()),
+        };
+        let mut profile: Self = serde_json::from_reader(source)?;
+        // A cold launch opens the dashboard, outside the transient queue.
+        profile.end_practice();
+        Ok(profile)
+    }
+    pub fn save(&self, file: &Path) -> Result<()> {
+        atomic(file, &serde_json::to_vec_pretty(self)?)
+    }
+    pub fn begin_practice(&mut self) {
+        if self.practice_origin.is_none() {
+            self.practice_origin = Some(PracticeOrigin {
+                active: self.active.clone(),
+                in_plan: self.in_plan,
+            });
+        }
+        self.in_plan = false;
+    }
+    pub fn end_practice(&mut self) {
+        if let Some(origin) = self.practice_origin.take() {
+            self.active = origin.active;
+            self.in_plan = origin.in_plan;
+        }
+    }
+    pub(crate) fn resume_position(&self) -> (&str, bool) {
+        match &self.practice_origin {
+            Some(origin) => (&origin.active, origin.in_plan),
+            None => (&self.active, self.in_plan),
+        }
+    }
+    pub fn set_draft(&mut self, m: &Module, l: &Lesson, text: String) {
+        let key = m.credit(l);
+        if text == crate::practice::initial(&l.exercise) {
+            self.drafts.remove(&key);
+        } else {
+            self.drafts.insert(key, text);
+        }
+    }
+    /// Older profiles can contain a saved copy of a reset starter.
+    pub fn started(&self, m: &Module, l: &Lesson) -> bool {
+        !self.done(m, l)
+            && self.drafts.get(&m.credit(l)).is_some_and(|text| {
+                !text.trim().is_empty() && text != crate::practice::initial(&l.exercise)
+            })
+    }
+    pub fn done(&self, m: &Module, l: &Lesson) -> bool {
+        self.completed.contains_key(&m.credit(l))
+    }
+    pub fn xp(&self) -> usize {
+        self.points.values().map(|&x| x as usize).sum()
+    }
+    pub fn level(&self) -> usize {
+        1 + self.xp() / XP_PER_LEVEL
+    }
+    /// Return the last 365 local dates in order, including the supplied date.
+    /// Empty days are explicit so offline gaps and leap days align with weekdays.
+    pub fn activity(&self, through: NaiveDate) -> Vec<StudyDay> {
+        let first = through
+            .checked_sub_days(Days::new((ACTIVITY_DAYS - 1) as u64))
+            .unwrap_or(NaiveDate::MIN);
+        let mut days = (0..=(through - first).num_days())
+            .map(|index| StudyDay {
+                date: first + Days::new(index as u64),
+                submissions: 0,
+                passed: 0,
+            })
+            .collect::<Vec<_>>();
+        for (_, date, passed) in &self.history {
+            if (first..=through).contains(date) {
+                let day = &mut days[(*date - first).num_days() as usize];
+                day.submissions += 1;
+                day.passed += usize::from(*passed);
+            }
+        }
+        days
+    }
+    pub fn count(&self, m: &Module, ls: &[&Lesson]) -> usize {
+        ls.iter().filter(|l| self.done(m, l)).count()
+    }
+    pub fn streak(&self, mut d: NaiveDate) -> usize {
+        if !self.days.contains(&d) {
+            d = d - Days::new(1)
+        }
+        let mut n = 0;
+        while self.days.contains(&d) {
+            n += 1;
+            d = d - Days::new(1)
+        }
+        n
+    }
+    pub fn due(&self, m: &Module, l: &Lesson) -> bool {
+        self.reviews
+            .get(&m.credit(l))
+            .is_some_and(|(d, _)| *d <= today())
+    }
+    pub fn submit(&mut self, m: &Module, l: &Lesson, pass: bool, date: NaiveDate) -> u16 {
+        let id = m.credit(l);
+        let mut earned = 0;
+        self.history.push((m.uid(l), date, pass));
+        if pass {
+            self.days.insert(date);
+            self.record = self.record.max(self.streak(date));
+            if !self.completed.contains_key(&id) {
+                earned = l.exercise.xp;
+                self.points.insert(id.clone(), earned);
+                self.completed.insert(id.clone(), date);
+            }
+            let (due, gap) = self.reviews.get(&id).copied().unwrap_or((date, 0));
+            if due <= date {
+                let gap = (2 * gap).clamp(1, 30);
+                self.reviews.insert(id, (date + Days::new(gap), gap));
+            }
+            if l.exercise.code() {
+                self.coding.insert(m.credit(l));
+            }
+            for course in &m.courses {
+                for h in &course.chapters {
+                    if h.lessons.iter().all(|l| self.done(m, l)) {
+                        self.chests.insert(format!("{}/chapter/{}", m.id, h.id));
+                    }
+                }
+                if course.lessons().iter().all(|l| self.done(m, l)) {
+                    let badges = if course.project {
+                        &mut self.projects
+                    } else {
+                        &mut self.courses
+                    };
+                    let key = format!("{}/course/{}", m.id, course.id);
+                    badges.insert(key.clone());
+                    self.course_titles
+                        .entry(key)
+                        .or_insert_with(|| course.title.clone());
+                }
+            }
+            if m.certificate && m.path().iter().all(|l| self.done(m, l)) {
+                self.credentials.entry(m.id.clone()).or_insert(date);
+                self.certificate_titles
+                    .entry(m.id.clone())
+                    .or_insert_with(|| format!("{}   ·   v{}", m.title, m.version));
+            }
+        } else {
+            self.reviews.insert(id, (date, 0));
+        }
+        earned
+    }
+    pub fn league_index(&self) -> usize {
+        match self.level() {
+            1..=3 => 0,
+            4..=8 => 1,
+            9..=16 => 2,
+            _ => 3,
+        }
+    }
+
+    pub fn league(&self) -> &'static str {
+        [
+            "Bronze League",
+            "Silver League",
+            "Gold League",
+            "Sapphire League",
+        ][self.league_index()]
+    }
+}

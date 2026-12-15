@@ -1,0 +1,206 @@
+{
+  "courses": [
+    {
+      "id": "ge00-writing-lab",
+      "title": "Writing a Technical Argument",
+      "section": "Academic Writing",
+      "description": "Turn an archive timing log into a correction for staff. Then write a release recommendation from a different set of records. Practice paraphrasing, citing precise evidence and checking your own argument against a rubric.",
+      "project": false,
+      "chapters": [
+        {
+          "id": "ge00-reading-records",
+          "title": "Read the records before making a claim",
+          "lessons": [
+            {
+              "id": "ge00-scope",
+              "title": "What did the clock measure?",
+              "body": "You are editing a staff notice for Mill Lane Archive. The manager wants a quicker route from a newspaper page to a readable digital copy. Start with Packet A, an original fictional record included here. Everything you need is in the numbered entries.\n\nA **claim** is a statement someone could dispute. **Evidence** is what another reader can check. The link between them is your reasoning. For a timing claim, draw a line from the start event to the stop event. Which parts of the job fall outside that line?\n\nA2 records a duration. A3 tells us where the timing ended. A4 interprets those numbers for staff. If you count A4 as a second trial, the same clock gets two votes. Follow each claim back to the observation that produced it.",
+              "example": "A printer log shows 50 pages in 5 minutes.\nThe timer stops at the output tray.\n\nSupported • The printer produced 10 pages per minute in this run.\nOpen question • How long did staff need to check and bind them?\n\nOutput and a finished booklet have different endpoints.",
+              "assets": [
+                "ge00-scan-record"
+              ],
+              "sources": [],
+              "exercise": {
+                "id": "ge00-check-scope",
+                "kind": "pick",
+                "task": "A colleague proposes four lead sentences for the notice. Which one can you defend using only A1 through A3?",
+                "options": [
+                  "Swift saved 24 minutes per batch all the way through review.",
+                  "Swift took 24 fewer minutes to put the same number of images in the folder.",
+                  "Swift made each of the 120 individual scans exactly 12 seconds quicker.",
+                  "Switching to Swift will save 24 minutes whenever the archive scans 120 pages."
+                ],
+                "solution": "Swift took 24 fewer minutes to put the same number of images in the folder.",
+                "hint": "Check the stop event, the number of trials and whether the timer measured individual pages.",
+                "feedback": "Both folders received 120 images. The difference between the two run durations is 24 minutes. Dividing that difference by 120 gives a 12-second average saving per page. Individual times and review durations are missing, and one comparison leaves future performance uncertain.",
+                "xp": 15
+              },
+              "primer": "A timing claim needs two boundaries. Suppose a machine starts the clock after loading ends and stops it before inspection begins. A reduction from 50 to 40 minutes saves 10 minutes on the measured step, or 10 ÷ 50 × 100 = 20%. To compare complete jobs, you would need the other two times."
+            },
+            {
+              "id": "ge00-paraphrase",
+              "title": "Paraphrase closely and cite precisely",
+              "body": "A close paraphrase preserves the source’s meaning, scope and uncertainty in your own words. Read A3, cover it, and explain the stop event to someone scheduling reviewers. Then reopen A3. Did you change who acted, when the timer stopped or what remained unfinished?\n\nChanging a few verbs while retaining the source’s sentence structure leaves the reader unsure whose phrasing they are reading. If distinctive wording matters, quote it exactly. A paraphrase also needs attribution. Place a **locator** such as [A3] just after the claim it supports. Here each locator names a packet and an entry. Readers can find the passage without a web connection.\n\nA calculation is your contribution. Show the operation and cite the inputs. If a sentence combines a reported number and a proposed explanation, split it so the reader can see where the record ends and your inference begins.",
+              "example": "Practice record P2\n“The latch clicked four times before the case opened.”\n\nDirect quotation\nThe witness recalls “four times” [P2].\n\nParaphrase\nThe witness counted four clicks before gaining access [P2].\n\nOverreach\nThe case had four broken locks [P2].\nA click count cannot establish the number or condition of locks.",
+              "assets": [
+                "ge00-scan-record"
+              ],
+              "sources": [],
+              "exercise": {
+                "id": "ge00-check-paraphrase",
+                "kind": "pick",
+                "task": "Which paraphrase of Cole’s note preserves both timing boundaries and the pending check, with the most precise locator?",
+                "options": [
+                  "Cole timed the entire preparation process from intake to a readable copy [A3].",
+                  "The timer covers first feed through last file arrival, with review still pending [A2].",
+                  "The final file reached the folder 36 minutes after staff began checking the pages [A2, A3].",
+                  "Cole measured the interval from feeding page one to delivery of the last file, before review began [A3]."
+                ],
+                "solution": "Cole measured the interval from feeding page one to delivery of the last file, before review began [A3].",
+                "hint": "One alternative states the right boundary but points readers to the duration table. Find the entry that defines the clock.",
+                "feedback": "A3 contains both timer boundaries and says the images still await review. A2 supplies durations and counts. A citation can be nearby and still fail to support the precise sentence beside it.",
+                "xp": 20
+              },
+              "primer": "A locator lets someone check a paraphrase. Suppose record K7 says, “I start the clock at the first whistle and stop it at the last handoff. Packing comes later.” One concise paraphrase is “The timekeeper left packing outside the interval from first whistle to final handoff [K7].”"
+            },
+            {
+              "id": "ge00-competing-records",
+              "title": "When two records point in different directions",
+              "body": "Packet A favors Swift on scan time. Packet B records a different outcome, the number of images requiring another scan. A fast run and a high rework burden can both be real. Park’s review supplies a separate measurement on the same images. It adds information without replicating the scanner trial.\n\nTo compare the two modes, put both effects in minutes. For each mode add its measured scan time to the number of flags multiplied by the assumed minutes per flag. The stages are consecutive under B3. Equal initial review times would add the same amount to both modes, so they cancel in a comparison. You still cannot quote a complete publication time.\n\nTry a **sensitivity check**. Vary the assumed replacement time while holding the measured numbers fixed. Find the minutes per extra flag at which the time saved by Swift disappears. This shows whether measuring replacement time could change the decision.",
+              "example": "An unrelated print shop saves 15 minutes on printing.\nIts faster setting leaves 5 extra sheets to repair.\n\nAt 2 minutes per repair, 10 minutes of the saving disappear.\nAt 3 minutes, all 15 minutes disappear.\nAt 4 minutes, the repair cost exceeds the saving by 5 minutes.\n\nThe break-even time is 15 ÷ 5 = 3 minutes per repair.",
+              "assets": [
+                "ge00-scan-record",
+                "ge00-review-record"
+              ],
+              "sources": [],
+              "exercise": {
+                "id": "ge00-check-competing-records",
+                "kind": "pick",
+                "task": "Use A2, B2 and B3. How much time could each extra replacement take before the two modes tie, and how should you describe that value?",
+                "options": [
+                  "2 minutes per replacement, a calculated boundary under the stated assumptions.",
+                  "2.5 minutes per replacement, the observed average during the trial.",
+                  "1.6 minutes per replacement, found by charging Swift for all 15 flags and Standard for none.",
+                  "2 minutes per replacement, proving that both modes took the same time to publish."
+                ],
+                "solution": "2 minutes per replacement, a calculated boundary under the stated assumptions.",
+                "hint": "Subtract Standard’s flags from Swift’s flags. How many extra replacements compete for the 24 minutes saved?",
+                "feedback": "Swift saves 24 minutes on the first pass and adds 12 flags. That allows 24 ÷ 12 = 2 minutes per extra replacement before the totals tie. B3 proposes a different value for planning. Neither value is an observed repair time.",
+                "xp": 20
+              }
+            }
+          ]
+        },
+        {
+          "id": "ge00-writing-revising",
+          "title": "Revise, assess and defend your report",
+          "lessons": [
+            {
+              "id": "ge00-revise-notice",
+              "title": "Replace a weak paragraph with a staff note",
+              "body": "Read the manager’s draft in A4 aloud. Its first sentence generalizes from one run. Its second moves the timer’s endpoint. The recommendation leaves no room for the unreadable images in B2. Replace the paragraph with a note colleagues could use to decide what to measure next.\n\nLead with a finding that survives the correction. Show how the manager arrived at 40% and name the activity that actually shrank. Give the review evidence equal space. Mark every estimate with a condition such as “if each replacement takes…” so that a later reader can substitute an observed value.\n\nUse [A2] and similar entry labels next to the details they support. Put each stage of the argument in its own paragraph. After drafting, point to a sentence for each rubric item. If you cannot find one, revise before checking that item. Hall Pass checks text structure. You judge whether the evidence earns the claim.",
+              "example": "Weak draft\n“The new checkout cut every visit in half.”\n\nRevised opening for another case\n“On Friday the payment step took 20 seconds instead of 40 [receipt log, row 6]. The clock started after the queue, so we still need arrival times to compare complete visits.”\n\nThe edit preserves the useful change and restores the missing boundary.",
+              "assets": [
+                "ge00-scan-record",
+                "ge00-review-record"
+              ],
+              "sources": [],
+              "exercise": {
+                "id": "ge00-check-revise-notice",
+                "kind": "portfolio",
+                "task": "Rewrite A4 for archive staff in four paragraphs separated by blank lines. Aim for 170–240 words. Explain the 40% figure, estimate both modes under B3, and recommend a next step that could change your decision. Cite packet entries beside your claims.",
+                "options": [
+                  "I identified the measured interval and showed the 40% calculation.",
+                  "I gave both flag counts and both estimated times with the assumption clearly labeled.",
+                  "I placed precise entry references beside the observations and planning assumption.",
+                  "I recommended a next step and explained what finding could change my position."
+                ],
+                "solution": "I would keep Standard as our default while we time the remaining work. The 3 March trial used one set of 120 pages, scanned first in Standard and then in Swift [A1]. The timer stopped on delivery of the final file, before anyone reviewed the images [A3].\n\nStandard took 60 minutes and Swift took 36 [A2]. The saving was 24 minutes, or 40% of Standard’s 60 minutes. We can report that reduction for the first scan of this batch. We do not know the total time to publication.\n\nThe reviewer flagged three Standard images and fifteen Swift images [B2]. If replacements take 2.5 minutes each and happen in sequence [B3], scanning plus replacements would take 67.5 minutes for Standard and 73.5 for Swift. Equal initial review times would leave Swift six minutes behind. The planner supplied an estimate for replacements, so this comparison remains provisional.\n\nI would repeat the trial on several batches, alternate which mode runs first and time every stage through acceptance. On these pages, twelve extra replacements would use up the saving at two minutes each. I would reconsider Swift if complete trials showed shorter times while meeting the same readability standard.",
+                "hint": "Start with 60 and 36. Add the time for each mode’s own flagged images. Which missing observation matters most for the decision?",
+                "feedback": "Check each source label against the actual entry. The 24-minute first-pass advantage competes with 30 extra minutes of projected rework. A defensible recommendation can differ from the model if you identify the conditions that would favor it. Use the rubric to judge the argument.",
+                "xp": 35
+              },
+              "primer": "A conditional estimate states its assumption before the arithmetic. Suppose one method takes 30 minutes with 2 replacements and another takes 20 minutes with 8 replacements. If each replacement takes 5 minutes, add 2 × 5 to 30 and 8 × 5 to 20. The totals are 40 and 60 minutes under that assumption, so a measured replacement time could alter the comparison."
+            },
+            {
+              "id": "ge00-self-critique",
+              "title": "Give your own draft a fair reading",
+              "body": "A rubric turns a large judgment into a set of questions you can answer by pointing to the draft. For a technical paragraph, check four things. Can a reader find the source? Can they reproduce the comparison? Does the conclusion stay within the sample? Does the recommendation explain what evidence would change it?\n\nUse a temporary scale while revising. **0** means missing. **1** means present but incomplete. **2** means a reader can verify the entire criterion. Write a reason next to each score. Two drafts with the same total may need quite different repairs. A precise calculation cannot compensate for a claim about people the study never included.\n\nRead the worked self-critique below. Its author is allowed to change the conclusion. The aim is to make the decision inspectable, even if the revised version sounds less confident.",
+              "example": "Fictional test log L2\nOf 20 sample pages, 12 loaded on time before a change and 16 afterward.\n\nDraft\n“On-time loading rose from 12 to 16 of 20 [L2], a gain of 20 percentage points. Everyone now has a faster site.”\n\nSelf-critique\nSource 2 • L2 contains both counts.\nComparison 2 • Four more hits out of 20 gives 20 points.\nScope 1 • I start with a sample but generalize to everyone.\nNext step 0 • I offer no test that could change my view.\n\nRevision\n“On these 20 pages the on-time share rose from 60% to 80% [L2]. I would test a fresh page sample and withhold a broader claim if the gain disappears.”",
+              "assets": [],
+              "sources": [],
+              "exercise": {
+                "id": "ge00-check-self-critique",
+                "kind": "pick",
+                "task": "A memo says, “Nine of twelve trial jobs finished on time [J4]. Keep the tool.” J4 confirms the count. The weakest rubric item is a reviewable next step. Which addition directly repairs it?",
+                "options": [
+                  "The on-time rate was 75% because nine divided by twelve equals 0.75.",
+                  "The trial team recorded one outcome for each job in the original log [J4].",
+                  "Run twelve new matched jobs with both tools. Reconsider keeping this one if it finishes fewer on time.",
+                  "The jobs covered one afternoon, so the result describes a short trial."
+                ],
+                "solution": "Run twelve new matched jobs with both tools. Reconsider keeping this one if it finishes fewer on time.",
+                "hint": "Find the sentence that names a future observation and says how it could alter the recommendation.",
+                "feedback": "The proposed comparison names the next sample, the outcome and a reason to reconsider. The other edits improve arithmetic, source detail or scope. None specifies a decision that new evidence could change.",
+                "xp": 20
+              }
+            },
+            {
+              "id": "ge00-decision-memo",
+              "title": "Write a decision memo from a fresh case",
+              "body": "Vale Library must decide whether to change the search system at every branch. Packet C reports performance on a fixed set of requests. Packet D gives the decision rule, a visitor observation and a note about selection. All records are fictional and complete for this exercise.\n\nBegin by reading the rule before looking at the results. Write one sentence in your own words explaining which comparisons matter. Calculate a rate for each input group using that group’s own number of requests. To recover the overall rate, add hit counts before dividing by the total. A simple average of group percentages gives equal influence to groups of different sizes.\n\nConsider the strongest objection to your recommendation. Which record supports it? Can both the objection and your reasoning be true at once? Give the visitor observation only the weight it can carry. A useful report ends with a proposed test that might justify a different decision.\n\nAfter drafting, read only the claim before each locator and the corresponding record. Then review all four criteria. A structured response can still contain a calculation error or a claim that exceeds the sample.",
+              "example": "A different test has 40 desktop and 10 mobile requests.\nDesktop hits • 32 of 40 = 80%\nMobile hits • 4 of 10 = 40%\n\nOverall • 36 of 50 = 72%\nAn equal average would give 60% and silently change the question.\n\nIf both groups must clear 50%, a strong total can coexist with a failed requirement.",
+              "assets": [
+                "ge00-search-record",
+                "ge00-release-note"
+              ],
+              "sources": [],
+              "exercise": {
+                "id": "ge00-check-decision-memo",
+                "kind": "portfolio",
+                "task": "Write a recommendation for the library panel in four or five paragraphs separated by blank lines. Aim for 180–260 words. Cite C and D entries. Compare total and group rates, address the strongest objection, weigh the visitor note and specify a test that could change the decision. Use only these records.",
+                "options": [
+                  "I calculated overall and group rates for both versions from the correct denominators.",
+                  "I cited the decision rule and applied both conditions while addressing contrary evidence.",
+                  "I explained what the visitor note and sample selection can establish.",
+                  "I proposed a repeatable comparison and named the outcome that could reverse the decision."
+                ],
+                "solution": "Keep Current for both input groups for now. The library’s rule requires a gain overall and no decline within either group [D1]. The strongest case for Candidate is its higher hit count. Both versions handled the same requests against the same catalog [C1], so that gain deserves attention.\n\nFor typed requests, hits rose from 60 of 80 to 70 of 80, or from 75% to 87.5% [C2]. For dictated requests, hits fell from 16 of 20 to 10 of 20, or from 80% to 50% [C3]. Adding the groups gives 76% for Current and 80% for Candidate. The net gain of ten typed hits outweighs a net drop of six dictated hits, yet the decline fails the second condition.\n\nTwo visitors repeated a name [D2]. The note gives us a reason to examine names, but the assistant recorded neither version nor request. We cannot assign the difficulty to Candidate. The selected local history sample also leaves the typical mix across branches unknown [D3].\n\nI would collect a fresh sample from several branches, retain the input groups and run both versions on identical requests. Record each paired outcome so we can inspect individual misses. I would support changing systems if total hits rose and neither group’s rate fell under that comparison.",
+                "hint": "Compare the two changes within their groups before combining hits. A group total cannot reveal which individual requests switched outcomes.",
+                "feedback": "Check the two conditions separately. The overall gain is four percentage points, while the dictated hit rate drops thirty points. C4 restates group totals and D2 lacks version labels. A sound review should make clear why those sources carry different weight. Verify your own claims against the rubric.",
+                "xp": 40
+              },
+              "primer": "An anecdote describes a particular experience. If one shopper says a new sign led them to the wrong floor, treat that as a clue. Give a group of new arrivals the same destination and count how many take the wrong turn. The story suggests what to measure. The count estimates frequency in the group tested."
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "assets": [
+    {
+      "id": "ge00-scan-record",
+      "kind": "text",
+      "caption": "Packet A · Scan room log and draft notice · Fictional archive records",
+      "data": "## Mill Lane Archive · 3 March 2026\n\n**A1 · Operator Imani Cole, setup log.** One machine scanned the same 120 newspaper pages in Standard mode first and Swift mode second. Each mode ran once.\n\n**A2 · Timer export.** Standard took 60 minutes. Swift took 36 minutes. Both folders received 120 images.\n\n**A3 · Cole, timer note.** “The clock starts when I feed the first page and stops when the final image lands in the folder. Nobody has checked the images yet.”\n\n**A4 · Manager’s draft notice.** “We can finish every batch in 36 minutes. Swift has cut the time needed for publication by 40%. Let’s change the default today.” The manager used A2 and conducted no further trial."
+    },
+    {
+      "id": "ge00-review-record",
+      "kind": "text",
+      "caption": "Packet B · Readability check and planning estimate · Fictional archive records",
+      "data": "## Mill Lane Archive · 4 March 2026\n\n**B1 · Reviewer Jin Park, method.** An assistant mixed all 240 images and hid the mode names. Park flagged any image with an unreadable date or headline. Each flagged image requires a new scan. The assistant restored the mode labels after review.\n\n**B2 · Flagged images.** Standard had 3 of 120. Swift had 15 of 120. No review durations were recorded.\n\n**B3 · Operations planner, scenario.** For a preliminary comparison, allow 2.5 minutes per flagged image for finding the page, scanning it again and checking the replacement. Assume one successful replacement per flag, equal initial review times and no overlap between stages. No replacement times were measured during this trial."
+    },
+    {
+      "id": "ge00-search-record",
+      "kind": "text",
+      "caption": "Packet C · Search evaluation sheet · Fictional library records",
+      "data": "## Vale Library · 7 April 2026\n\n**C1 · Test design.** A librarian ran both search versions on the same 100 archived requests and the same catalog snapshot. There were 80 typed requests and 20 dictated requests. Dictated requests used stored transcripts. A hit means the first result matched the requested record ID.\n\n**C2 · Typed requests.** Current returned 60 hits out of 80. Candidate returned 70 out of 80.\n\n**C3 · Dictated requests.** Current returned 16 hits out of 20. Candidate returned 10 out of 20.\n\n**C4 · Analyst’s headline.** “Candidate wins four more requests overall.” This is a summary of C2 and C3. Only group totals survive. The sheet does not say which requests changed from a hit to a miss."
+    },
+    {
+      "id": "ge00-release-note",
+      "kind": "text",
+      "caption": "Packet D · Review rule and field note · Fictional library records",
+      "data": "## Vale Library · Review file\n\n**D1 · Decision rule signed 1 April 2026.** Replace Current with Candidate only if Candidate has more total hits and no input group has a lower hit rate. Otherwise keep Current for both groups pending a fresh comparison.\n\n**D2 · Pilot note, 8 April 2026.** An assistant at the public terminal writes, “Two visitors repeated an author’s name before they found the book.” The assistant did not record the search version or save the requests.\n\n**D3 · Scope note, 8 April 2026.** Staff chose the 100 test requests to include local history titles. The library has no count of how often visitors type or dictate across all branches."
+    }
+  ]
+}

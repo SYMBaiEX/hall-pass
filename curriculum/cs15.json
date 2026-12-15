@@ -1,0 +1,199 @@
+{
+  "courses": [
+    {
+      "id": "cs15-seminar",
+      "section": "Distributed systems simulation",
+      "title": "Deterministic Distributed Systems Laboratory",
+      "description": "Build a reproducible simulator that schedules workers, measures parallel performance, replicates records under delay, survives duplicate retries, and recovers from failures.",
+      "project": false,
+      "chapters": [
+        {
+          "id": "cs15-deterministic-event-simulation",
+          "title": "Deterministic event simulation",
+          "lessons": [
+            {
+              "id": "cs15-event-loop-ordering",
+              "title": "A deterministic event loop",
+              "body": "How can a simulator run the same experiment twice and produce exactly the same history? A discrete event simulator advances from event to event rather than stepping through every tick. Each event has a time, a kind, and data. The next event is the one with the smallest time. Ties must be broken by explicit rules because input order alone cannot express causality.\n\nA reliable ordering key is `(time, kindrank, sequence)`. The kind rank lets completion events run before arrivals at the same instant when that is the causal rule. A growing sequence number breaks ties within a rank so the outcome remains deterministic. The single server loop keeps a FIFO waiting line. An arrival either starts service or waits. A completion records the finish time and immediately starts the oldest waiting job.\n\nUse Python’s `heapq.heappush(events, entry)` to add a tuple and `heapq.heappop(events)` to remove the smallest one. Start with an empty list. Python compares tuples one field at a time, from the left. If two events compare equal in a heap, Python may try to compare payloads or may preserve an order you did not intend. Another pitfall is treating simultaneous events as if one happened just before another without stating the rule. Determinism is a design choice that must be written into the ordering key.",
+              "example": "input jobs\n(0,'a',4) (1,'b',2) (3,'c',1)\n\ntrace\n0 arrival a starts\n1 arrival b waits\n3 arrival c waits\n4 completion a then b starts\n6 completion b then c starts\n7 completion c\n\nresult\ncompletions 4a 6b 7c\nmakespan 7",
+              "exercise": {
+                "id": "cs15-ex-event-loop",
+                "kind": "py",
+                "task": "Implement `run_single_server(jobs)`. Each tuple in this unsorted list is (arrival, unique string ID, service). Times and durations are nonnegative whole ticks. Schedule all arrivals in list order. Break equal times by completion before arrival, then event creation order. A free worker starts the oldest waiting job immediately, even for zero service.\n\nReturn a dictionary with `completions` as (finish time, ID) tuples in event order and `makespan` as the last finish time measured from tick zero, or 0 if empty.",
+                "hint": "Keep a FIFO list for waiting jobs and start the next job inside the completion branch.",
+                "feedback": "A correct solution makes tie handling explicit. If simultaneous events appear unstable, inspect the heap key before changing the server logic.",
+                "solution": "import heapq\n\ndef run_single_server(jobs):\n    events = []\n    seq = 0\n    for arrival, job_id, service in jobs:\n        heapq.heappush(events, (arrival, 1, seq, 'arrival', (job_id, service)))\n        seq += 1\n\n    waiting = []\n    current = None\n    completions = []\n\n    def start(time, job_id, service):\n        nonlocal seq\n        heapq.heappush(events, (time + service, 0, seq, 'completion', job_id))\n        seq += 1\n\n    while events:\n        time, rank, _, kind, data = heapq.heappop(events)\n        if kind == 'arrival':\n            job_id, service = data\n            if current is None:\n                current = job_id\n                start(time, job_id, service)\n            else:\n                waiting.append((job_id, service))\n        else:\n            completions.append((time, data))\n            current = None\n            if waiting:\n                job_id, service = waiting.pop(0)\n                current = job_id\n                start(time, job_id, service)\n\n    makespan = completions[-1][0] if completions else 0\n    return {'completions': completions, 'makespan': makespan}",
+                "xp": 35,
+                "starter": "def run_single_server(jobs):\n    return {'completions': [], 'makespan': -1}",
+                "tests": "jobs = [(0, 'alpha', 3), (1, 'beta', 5), (2, 'gamma', 2)]\nr = run_single_server(jobs)\nprint(r['completions'])\nprint(r['makespan'])\nprint(run_single_server([(4, 'solo', 2)])['completions'])\nprint(run_single_server([(0, 'first', 2), (2, 'second', 1)])['completions'])\nprint(run_single_server([])['makespan'])\nprint(run_single_server([(5, 'zero', 0)])['completions'])\ntie = [(2,'m',0),(0,'z',2),(0,'a',0),(1,'q',1)]\nprint(run_single_server(tie)['completions'])\nprint(run_single_server([(4,'x',0),(9,'b',1)])['makespan'])",
+                "expected": "[(3, 'alpha'), (8, 'beta'), (10, 'gamma')]\n10\n[(6, 'solo')]\n[(2, 'first'), (3, 'second')]\n0\n[(5, 'zero')]\n[(2, 'z'), (2, 'a'), (3, 'q'), (3, 'm')]\n10"
+              },
+              "primer": "A sequence number records when an event was created. Suppose jobs Z and A arrive at tick 3 in that input order. Giving them sequence numbers 0 and 1 lets you compare `(3, 0)` with `(3, 1)` for arrivals. Z stays first even though A would come first alphabetically."
+            },
+            {
+              "id": "cs15-competing-worker-scheduling",
+              "title": "Scheduling competing workers",
+              "body": "Why does doubling the number of workers rarely double the speed of a workload? The scheduler can only run a job after it arrives and after a worker becomes free. Its completion time is therefore constrained both by contention and by the input timeline. The makespan is the final completion time. With the same workload on one worker and on `p` workers, speedup is\n\n$$S_p = T_1 / T_p$$\n\nA work conserving scheduler never leaves a waiting job idle while a worker is free. It needs two deterministic structures. A heap of free worker numbers chooses the lowest numbered worker. A FIFO queue chooses the oldest waiting job. Completion events free workers, and a freed worker either takes the oldest waiting job immediately or returns to the free heap.\n\nProcess completion events one at a time in creation order. If two workers complete together and the queue has one waiting job, the one whose event was created first takes that job. The lowest worker number breaks ties only when choosing from idle workers.\n\nThe common pitfall is computing parallel time as total work divided by worker count. That ignores arrival times and the critical final job. Another pitfall is reporting speedup without reconstructing the genuine one worker schedule. An idle gap in the serial baseline can make speedup look better or worse than the parallelism really is.\n\nWorker 0 starts X at tick 0, then Z at tick 1. Worker 1 starts Y at tick 0. Another job arrives at tick 2. The tie at tick 3 gives worker 1 the oldest waiting job. Its completion was scheduled first, even though its worker number is larger.\n\n```mermaid\nsequenceDiagram\nparticipant Queue\nparticipant W0\nparticipant W1\nQueue->>W0: 0 start X for 1\nQueue->>W1: 0 start Y for 3\nW0->>Queue: 1 finish X\nQueue->>W0: 1 start Z for 2\nW1->>Queue: 3 finish Y first\nQueue->>W1: 3 take waiter\nW0->>Queue: 3 finish Z\n```",
+              "example": "input\nworkers 2\n(0,'a',6) (0,'b',5) (2,'c',4)\n\ntrace\n0 a to worker0 and b to worker1\n2 c waits\n5 b ends then c starts on worker1\n6 a ends\n9 c ends\n\nmeasurement\nT1 is 15\nT2 is 9\nspeedup is 1.667",
+              "exercise": {
+                "id": "cs15-ex-worker-scheduler",
+                "kind": "py",
+                "task": "Implement `schedule_jobs(jobs, worker_count)`. Use the preceding event rules for unsorted (arrival, unique string ID, service) tuples with nonnegative integer times. Worker numbers start at zero. Use the lowest idle number on arrival. A completing worker takes the oldest waiting job before the next event. Break simultaneous completions by start order and simultaneous arrivals by input order. Completions precede arrivals.\n\nReturn a dictionary with `completions` as (finish time, ID, worker number) triples in event order, `makespan` as the last finish from tick zero (0 if empty) and `speedup` as serial makespan divided by this makespan, rounded to three decimals. Use 0 for a zero denominator. Raise ValueError for a nonpositive worker count.",
+                "hint": "Write an internal runner that accepts a worker count so the one worker baseline and parallel run use identical logic.",
+                "feedback": "Correct output depends on freeing a worker before processing an arrival at the same time. Speedup must come from the simulated serial makespan, not from total service divided by workers.",
+                "solution": "import heapq\n\ndef schedule_jobs(jobs, worker_count):\n    if worker_count < 1:\n        raise ValueError('worker_count must be positive')\n\n    def run(count):\n        events = []\n        seq = 0\n        for arrival, job_id, service in jobs:\n            heapq.heappush(events, (arrival, 1, seq, 'arrival', (job_id, service)))\n            seq += 1\n\n        free = list(range(count))\n        heapq.heapify(free)\n        waiting = []\n        completions = []\n\n        def start(time, worker, job_id, service):\n            nonlocal seq\n            finish = time + service\n            heapq.heappush(events, (finish, 0, seq, 'completion', (worker, job_id)))\n            seq += 1\n\n        while events:\n            time, rank, _, kind, data = heapq.heappop(events)\n            if kind == 'arrival':\n                job_id, service = data\n                if free:\n                    worker = heapq.heappop(free)\n                    start(time, worker, job_id, service)\n                else:\n                    waiting.append((job_id, service))\n            else:\n                worker, job_id = data\n                completions.append((time, job_id, worker))\n                if waiting:\n                    next_job, next_service = waiting.pop(0)\n                    start(time, worker, next_job, next_service)\n                else:\n                    heapq.heappush(free, worker)\n\n        makespan = completions[-1][0] if completions else 0\n        return completions, makespan\n\n    completions, makespan = run(worker_count)\n    serial_completions, serial_makespan = run(1)\n    if makespan:\n        speedup = round(serial_makespan / makespan, 3)\n    else:\n        speedup = 0\n    return {\n        'completions': completions,\n        'makespan': makespan,\n        'speedup': speedup\n    }",
+                "xp": 45,
+                "starter": "def schedule_jobs(jobs, worker_count):\n    return {'completions': [], 'makespan': -1, 'speedup': 0}",
+                "tests": "jobs = [(0, 'alpha', 3), (1, 'beta', 5), (2, 'gamma', 2)]\nr = schedule_jobs(jobs, 2)\nprint(r['makespan'])\nprint(r['speedup'])\nprint(r['completions'])\nprint(schedule_jobs(jobs, 1)['makespan'])\nprint(schedule_jobs([], 3)['speedup'] == 0)\nprint(schedule_jobs([(4, 'solo', 2)], 3)['completions'])\ntie = [(2,'t',1),(0,'x',1),(0,'y',3),(1,'z',2)]\nprint(schedule_jobs(tie,2)['completions'])\nprint(schedule_jobs([(8,'b',2),(8,'a',3)],2)['speedup'])\nprint(schedule_jobs([(0,'z',0),(0,'a',2)],2)['completions'])\ntry:\n    schedule_jobs([],0)\nexcept ValueError:\n    print('invalid worker count')",
+                "expected": "6\n1.667\n[(3, 'alpha', 0), (5, 'gamma', 0), (6, 'beta', 1)]\n10\nTrue\n[(6, 'solo', 0)]\n[(1, 'x', 0), (3, 'y', 1), (3, 'z', 0), (4, 't', 1)]\n1.182\n[(0, 'z', 0), (2, 'a', 0)]\ninvalid worker count"
+              },
+              "primer": "A finish time measured from tick zero includes periods when no worker can start. Suppose two jobs arrive together at tick 5, each needing 2 ticks. A single worker finishes at ticks 7 and 9. Two workers finish at tick 7. Speedup is `9 / 7` because both schedules include the initial five idle ticks."
+            }
+          ]
+        },
+        {
+          "id": "cs15-replication-failure-recovery",
+          "title": "Replication and failure recovery",
+          "lessons": [
+            {
+              "id": "cs15-replication-delay-visibility",
+              "title": "Replication delay and read visibility",
+              "body": "Why can a write be safely stored and still invisible to a later read? In asynchronous replication the primary applies a write first, then sends it to replicas. A replica applies it after network delay and local queueing. If a write is applied by the primary at `t` and the slow replica delay is `d`, that replica may not reflect the write until approximately\n\n`visible = t + d`\n\nReplication improves availability and durability because copies survive some failures. It does not automatically provide read your writes behavior. A client can write through the primary, then read from a stale replica and observe an older value. One practical rule is to read from the primary or from a replica known to have applied the write. Another is to track a write position and wait until the replica reaches that position.\n\nThe pitfall is treating the number of copies as a consistency guarantee. Several secondary copies can all be behind. Delay, not count alone, determines visibility. A good simulator therefore records apply times separately at each replica rather than storing only a boolean named replicated.",
+              "example": "write w7 value R=9 acknowledged at t20\nprimary applies w7 at t20\nreplica east applies w7 at t27\nreplica west applies w7 at t31\nread at t26 from west returns R=4\nread at t26 from primary returns R=9\nread at t32 from either replica returns R=9",
+              "exercise": {
+                "id": "cs15-ex-replication-read",
+                "kind": "pick",
+                "task": "A client writes record R through the primary and receives an acknowledgement at time 40. East applies the write at 44 and west applies it at 49. The primary has stored the write before acknowledgement. Assume no further writes or failures. At time 46 the client must read R and must never observe the prewrite value. Choose the action that guarantees this result.",
+                "hint": "Use the replica apply time rather than the fact that replication was requested.",
+                "feedback": "The correct choice uses a copy known to contain the write. Lowest delay or any replica can still expose a stale value at time 46.",
+                "solution": "Read from the primary or from east after time 44",
+                "xp": 25,
+                "options": [
+                  "Read from any replica immediately after acknowledgement",
+                  "Read from whichever replica has the lowest network delay",
+                  "Read from the primary or from east after time 44",
+                  "Retry the write until two replicas return different values"
+                ]
+              }
+            },
+            {
+              "id": "cs15-retries-and-duplicate-records",
+              "title": "Retries and duplicate records",
+              "body": "What happens when a client retries because the acknowledgement was lost? The first write may already have succeeded. The retry then arrives as a duplicate. Networks can drop, delay, or reorder messages, so a distributed system cannot prevent every duplicate transmission. It can still produce an effectively once result.\n\nThe standard mechanism is an idempotency key chosen by the client for one logical operation. The system stores the key with the committed effect. When the same key appears again, the stored result is acknowledged without applying the effect a second time. In a deterministic simulator this rule is easy to test. The first occurrence of a key wins, later occurrences increment a duplicate counter, and balances change only once.\n\nThe derivation is simple. When an operation worth 5 arrives three times, the first copy contributes 5 and each retry contributes zero. The pitfall is deduplicating by payload. Two different operations may legitimately have the same account or amount if those fields are not operation identifiers. Another pitfall is keeping deduplication state only in memory, because recovery then forgets which retries were already applied.",
+              "example": "operation stream\n('k1','cash',20)\n('k2','cash',-5)\n('k1','cash',20)\n\napplication\nk1 applies cash plus 20\nk2 applies cash minus 5\nk1 duplicate is acknowledged but ignored\n\nfinal state\ncash 15\napplied 2\nduplicates 1",
+              "exercise": {
+                "id": "cs15-ex-deduplicate-operations",
+                "kind": "py",
+                "task": "Implement apply_operations(operations). Each item is operation id, account key, and signed integer delta. The first occurrence of an operation id applies. Later occurrences are duplicates even if their payload differs. Return balances as a sorted list of key and total pairs, plus applied and duplicates counts. Operation IDs are global across accounts. Keep accounts with a zero balance. Follow the dictionary shape in the starter.",
+                "hint": "Store seen operation ids in a set and sort only when constructing the returned balance list.",
+                "feedback": "Correct implementations separate identity from payload. A repeated operation id must not apply again even when the repeated payload has different data.",
+                "solution": "def apply_operations(operations):\n    seen = set()\n    totals = {}\n    applied = 0\n    duplicates = 0\n\n    for operation_id, key, delta in operations:\n        if operation_id in seen:\n            duplicates += 1\n            continue\n        seen.add(operation_id)\n        totals[key] = totals.get(key, 0) + delta\n        applied += 1\n\n    return {\n        'balances': sorted(totals.items()),\n        'applied': applied,\n        'duplicates': duplicates\n    }",
+                "xp": 35,
+                "starter": "def apply_operations(operations):\n    return {'balances': [], 'applied': -1, 'duplicates': -1}",
+                "tests": "ops = [('r1', 'cash', 100), ('r2', 'cash', -30), ('r1', 'cash', 100), ('r3', 'bonds', 40)]\nr = apply_operations(ops)\nprint(r['balances'])\nprint(r['applied'])\nprint(r['duplicates'])\nprint(apply_operations([])['balances'])\nprint(apply_operations([('a', 'x', 5), ('a', 'x', 99), ('b', 'x', -2)])['balances'])\nprint(apply_operations([('d', 'q', 0)])['applied'])\nties = [('x','a',5), ('y','a',5), ('x','z',11), ('n','b',0)]\nprint(apply_operations(ties)['balances'])\nprint(apply_operations(ties)['duplicates'])\nprint(apply_operations([('k','b',7)]*3)['duplicates'])\nprint(apply_operations([('m','q',0)])['duplicates'])",
+                "expected": "[('bonds', 40), ('cash', 70)]\n3\n1\n[]\n[('x', 3)]\n1\n[('a', 10), ('b', 0)]\n1\n2\n0"
+              },
+              "primer": "Imagine a log with IDs `[P, P, Q, P]`. After the first P, the set of seen IDs contains P. The second P repeats it, Q adds a new ID, and the final P repeats it again. There are two distinct IDs and two duplicate arrivals, even though only one ID repeats."
+            },
+            {
+              "id": "cs15-failure-recovery-replay",
+              "title": "Failure recovery by checkpoint and replay",
+              "body": "How can a system recover state after a process loses its memory? A durable write-ahead log records each committed mutation before the mutation is acknowledged. Periodically the system writes a checkpoint, which is a complete snapshot associated with a log position. In this model a valid checkpoint always exists. It loads the newest valid checkpoint and replays only committed records after that position.\n\nThe ordering matters. Loading a checkpoint after replay would erase the replayed updates. Replaying records before the checkpoint position can apply them twice. Partial records at the tail of the log must be discarded because a crash may have interrupted their write. After replay, derived state such as indexes can be rebuilt deterministically from the recovered base state.\n\nA useful invariant is\n\n`recovered = replay(checkpoint, committed suffix)`\n\nThe pitfall is equating presence in the log with commitment. A record needs a complete commit marker before recovery may use it. Another pitfall is resuming new writes before validation, which can interleave new operations with incomplete recovery and make the final state impossible to reproduce.",
+              "example": "durable state\ncheckpoint at log position 40\ncommitted records 41 through 47\npartial record 48 has no commit marker\n\nrecovery\nload checkpoint 40\napply 41 through 47 in order\nignore 48\nvalidate derived index\nresume writes",
+              "exercise": {
+                "id": "cs15-ex-recovery-order",
+                "kind": "order",
+                "task": "Arrange the recovery steps for a service using a single forward scan. After loading its valid checkpoint, the service applies each committed record as it is read. It discards an interrupted record only when the scan reaches the tail. Index rebuilding starts after that cleanup.",
+                "hint": "Stabilize the system first, establish the snapshot second, then use only committed log records after the snapshot position.",
+                "feedback": "The correct order protects the boundary between old and new writes and prevents partial or duplicate replay from entering recovered state.",
+                "solution": "Detect the failure and stop accepting new writes~Load the newest complete checkpoint~Replay committed log records written after that checkpoint~Discard the partial record that never committed~Rebuild and validate the derived indexes~Resume accepting writes after validation passes",
+                "xp": 20,
+                "options": [
+                  "Replay committed log records written after that checkpoint",
+                  "Rebuild and validate the derived indexes",
+                  "Detect the failure and stop accepting new writes",
+                  "Resume accepting writes after validation passes",
+                  "Load the newest complete checkpoint",
+                  "Discard the partial record that never committed"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "cs15-project",
+      "section": "Distributed systems simulation",
+      "title": "Independent Systems Design Project",
+      "description": "Design and evaluate an original deterministic distributed workload under a latency budget, integrating scheduling, replication delay, duplicate retry handling, and failure recovery.",
+      "project": true,
+      "chapters": [
+        {
+          "id": "cs15-independent-systems-lab",
+          "title": "Independent systems design lab",
+          "lessons": [
+            {
+              "id": "cs15-integrated-crash-simulator",
+              "title": "Integrated crash and replication simulator",
+              "body": "Can one small model connect scheduling, replication, retries, and recovery without hiding the causal rules? In this project lesson the compute workers execute writes deterministically. Each completed write then requires a fixed replication delay before it is durable. The replica store crashes at or after all original jobs finish computing. Only writes waiting for replication can be lost. Any write whose durable time is strictly after the crash time is lost. A write durable exactly at the crash time survives.\n\nOn repair the original requests are available from a durable client list. Every lost logical write is retried once with the same service time, and those retries are scheduled on the same worker pool. Because the retry carries the original write identity, a repeated attempt is counted as a duplicate transmission rather than a new logical write. The effective makespan is the latest durable time, not merely the latest compute completion.\n\nThis model is intentionally small, but it exposes a real distinction. Execution performance and durable performance are different measurements. The pitfall is retrying immediately at the crash instant or treating every compute completion as durable. Both choices erase the cost of replication and recovery. The deterministic input must state the boundary rule, the repair delay, and the ordering of simultaneous retries.",
+              "example": "input\nAll jobs arrive at 0 in this order\nscan 4, ocr 3, publish 2\nworkers 2 delay 1 failure 5 recovery 2\n\nexecution\nocr ends 3\nscan ends 4\npublish ends 5\n\ndurability\nocr durable 4\nscan durable 5 and survives\npublish durable 6 and is lost\npublish retry becomes durable at 10",
+              "exercise": {
+                "id": "cs15-ex-integrated-crash-simulator",
+                "kind": "py",
+                "task": "Implement `evaluate_window(jobs,worker_count,replica_delay,failure_at,recovery_delay)` for a list of (arrival, unique string ID, service). All times are nonnegative whole ticks. Assume a positive worker count and failure at or after the last original completion.\n\n- Run the same FIFO scheduling policy as before. At ties, process completions in start order before arrivals in input order. Each finishing worker immediately takes the oldest waiter. Arrivals use the lowest idle worker number.\n- A write becomes durable at finish plus replica delay. Times at or before failure survive. Retry every lost write once at failure plus recovery delay, with its original service time. Enqueue retries together in original completion order. Use a fresh pool of the same size and the same replication delay. There is no second crash.\n- Return the starter dictionary. Execution makespan and speedup cover original computation only. Divide original serial makespan by original parallel makespan and round to three decimals, using 0 if the denominator is zero. Count retries as duplicates. Sort durable (time, ID) pairs by time then ID. Effective makespan is the last durable time from tick zero. Empty makespans are 0.",
+                "hint": "Reuse one internal scheduling runner for the original jobs and for the retry job list.",
+                "feedback": "A correct implementation uses the inclusive survival boundary and schedules retries instead of finishing them all at the same instant. Effective makespan must use durable times.",
+                "solution": "import heapq\n\ndef evaluate_window(jobs, worker_count, replica_delay, failure_at, recovery_delay):\n    if worker_count < 1:\n        raise ValueError('worker_count must be positive')\n\n    def run(items, count):\n        events = []\n        seq = 0\n        for arrival, job_id, service in items:\n            heapq.heappush(events, (arrival, 1, seq, 'arrival', (job_id, service)))\n            seq += 1\n\n        free = list(range(count))\n        heapq.heapify(free)\n        waiting = []\n        completions = []\n\n        def start(time, worker, job_id, service):\n            nonlocal seq\n            finish = time + service\n            heapq.heappush(events, (finish, 0, seq, 'completion', (worker, job_id, service)))\n            seq += 1\n\n        while events:\n            time, rank, _, kind, data = heapq.heappop(events)\n            if kind == 'arrival':\n                job_id, service = data\n                if free:\n                    worker = heapq.heappop(free)\n                    start(time, worker, job_id, service)\n                else:\n                    waiting.append((job_id, service))\n            else:\n                worker, job_id, service = data\n                completions.append((time, job_id, worker, service))\n                if waiting:\n                    next_job, next_service = waiting.pop(0)\n                    start(time, worker, next_job, next_service)\n                else:\n                    heapq.heappush(free, worker)\n\n        makespan = completions[-1][0] if completions else 0\n        return completions, makespan\n\n    completions, execution_makespan = run(jobs, worker_count)\n    serial_completions, serial_makespan = run(jobs, 1)\n    if execution_makespan:\n        speedup = round(serial_makespan / execution_makespan, 3)\n    else:\n        speedup = 0\n\n    durable = []\n    retry_jobs = []\n    retry_start = failure_at + recovery_delay\n\n    for finish, job_id, worker, service in completions:\n        durable_time = finish + replica_delay\n        if durable_time > failure_at:\n            retry_jobs.append((retry_start, job_id, service))\n        else:\n            durable.append((durable_time, job_id))\n\n    duplicates = len(retry_jobs)\n    if retry_jobs:\n        retries, retry_makespan = run(retry_jobs, worker_count)\n        for finish, job_id, worker, service in retries:\n            durable.append((finish + replica_delay, job_id))\n\n    durable.sort(key=lambda item: (item[0], item[1]))\n    if durable:\n        effective_makespan = max(time for time, job_id in durable)\n    else:\n        effective_makespan = 0\n\n    return {\n        'execution_makespan': execution_makespan,\n        'effective_makespan': effective_makespan,\n        'speedup': speedup,\n        'duplicates': duplicates,\n        'durable': durable\n    }",
+                "xp": 70,
+                "starter": "def evaluate_window(jobs, worker_count, replica_delay, failure_at, recovery_delay):\n    return {\n        'execution_makespan': -1,\n        'effective_makespan': -1,\n        'speedup': 0,\n        'duplicates': -1,\n        'durable': []\n    }",
+                "tests": "JOBS = [(0, 'alpha', 3), (1, 'beta', 5), (2, 'gamma', 2)]\nr = evaluate_window(JOBS, 2, 2, 6, 1)\nprint(r['execution_makespan'])\nprint(r['effective_makespan'])\nprint(r['speedup'])\nprint(r['duplicates'])\nprint(r['durable'])\nprint(evaluate_window(JOBS, 2, 2, 20, 1)['duplicates'])\nprint(evaluate_window([], 2, 2, 6, 1)['effective_makespan'])\nprint(evaluate_window([(0, 'zero', 0)], 1, 3, 2, 1)['effective_makespan'])\nbatch = [(0,'x',2),(0,'a',2),(0,'q',1),(0,'c',1)]\nprint(evaluate_window(batch,2,2,4,1)['durable'])\nprint(evaluate_window(batch,2,2,3,1)['durable'])\nprint(evaluate_window(batch,2,2,3,1)['duplicates'])\ntie = [(0,'z',2),(0,'a',1),(1,'x',1),(1,'b',1)]\nprint(evaluate_window(tie,2,3,3,1)['durable'])\nprint(evaluate_window([(5,'a',2),(5,'b',2)],2,0,7,0)['speedup'])\nreordered = [(0,'a',3),(0,'b',1),(0,'c',1)]\nprint(evaluate_window(reordered,2,3,3,1)['durable'])",
+                "expected": "6\n14\n1.667\n2\n[(5, 'alpha'), (11, 'gamma'), (14, 'beta')]\n0\n0\n6\n[(4, 'a'), (4, 'x'), (8, 'c'), (8, 'q')]\n[(8, 'a'), (8, 'x'), (9, 'c'), (9, 'q')]\n4\n[(8, 'a'), (9, 'x'), (9, 'z'), (10, 'b')]\n1.286\n[(8, 'b'), (8, 'c'), (11, 'a')]"
+              },
+              "primer": "Imagine job A needs 5 ticks and job B needs 2. Both start at tick zero on separate workers. With a replication delay of 4, B reaches storage at tick 6 and A at tick 9. A crash at 5 finds both computations finished, yet neither write has reached storage. B finished first despite appearing second in the input."
+            },
+            {
+              "id": "cs15-latency-budget-accounting",
+              "title": "Latency budget accounting",
+              "body": "How do you decide whether a design is fast enough before building it? A latency budget assigns a finite cost to every stage on the critical path. Stages that overlap are not added twice. Stages that run one after another are added. If parallelism changes a stage, the measured speedup must be applied to that stage rather than assumed to be ideal.\n\nFor a simple write path the accounting can be\n\n`total = admission + queue + service / speedup + replication + recovery`\n\nThe slack is then `budget - total`. Positive slack means the modeled path fits. Negative slack means at least one stage must change. This is only as credible as its measurements. Using average queueing when the budget concerns a tail case can hide failure. Likewise, a speedup measured without replication does not apply to replication work.\n\nThe pitfall is treating slack as spare time that can be spent anywhere without evidence. Slack is a safety margin for variance and omissions. A good report names which measurement supports each stage, states whether the stage overlaps another, and leaves reserve for retry behavior rather than silently assuming perfect execution.",
+              "example": "budget 250 ms\nadmission 10 ms\nqueue 30 ms\nservice 100 ms\nmeasured speedup 2.0\nexecution is 50 ms\nreplication 39 ms\nrecovery reserve 16 ms\n\ntotal 145 ms\nslack 105 ms",
+              "exercise": {
+                "id": "cs15-ex-latency-budget",
+                "kind": "answer",
+                "task": "All stages run in sequence. A write has a 220 millisecond budget. Admission costs 12 milliseconds and queueing costs 37 milliseconds. Service takes 96 milliseconds on one worker, and the measured execution speedup is exactly 1.6. The slowest required replica adds 44 milliseconds. The recovery retry reserve is 18 milliseconds. Compute slack in whole milliseconds. Round the execution stage to the nearest whole millisecond before summing. Enter just the number of milliseconds.",
+                "hint": "Divide service by measured speedup first, then add every serial stage and subtract the total from 220.",
+                "feedback": "Service takes 96 / 1.6 = 60 ms. The five stages take 12 + 37 + 60 + 44 + 18 = 171 ms, leaving 49 ms of slack.",
+                "solution": "49",
+                "xp": 30
+              },
+              "primer": "A speedup of 1.5 means the original duration divided by the new duration is 1.5. For an operation that took 90 ms, the faster duration is `90 / 1.5 = 60` ms. Check by multiplying 60 by 1.5 to recover 90. A separate waiting period stays unchanged if only that operation speeds up."
+            },
+            {
+              "id": "cs15-independent-design-report",
+              "title": "Independent design report under revision",
+              "body": "Can you transfer the simulator beyond the exact workloads in the seminar? The final deliverable is an original short technical report. Choose a realistic but self contained workload, such as processing museum scans, routing maintenance records, or preparing weather station summaries. Define arrivals and service times yourself, choose a worker count, and set a numeric latency budget before measuring anything.\n\nThe report must include a deterministic trace or output table. It must distinguish execution makespan from durable latency and must account for duplicate retries. It must also test one assumption. For example, you might assume two workers are enough, then test a boundary arrival burst and revise the worker count or replication delay. Revision is part of the engineering evidence, not an admission that the first answer was worthless.\n\nThe central pitfall is writing a plausible design narrative without measurements. Another is copying the seminar workload with names changed. Your workload, budget, and bottleneck should be original. The strongest reports are concise. They state the rule being tested, show the numbers, explain the revision, and finish by comparing the final measured latency with the budget.",
+              "example": "Example of a boundary test, in ticks\nJobs (arrival, ID, service)\n(0, A, 3), (1, B, 4), (3, C, 1), (4, D, 1)\nWorkers 2, replication 2, crash 6, repair 1\nA ends 3 and is durable at 5.\nC ends 4 and is durable exactly at 6.\nB and D both finish at 5. Trace those retries.\nTry delaying the crash by one tick.",
+              "exercise": {
+                "id": "cs15-ex-design-report",
+                "kind": "portfolio",
+                "task": "Write four or more paragraphs about a new workload of at least four jobs. Pick a latest acceptable durable time measured from tick zero. State arrivals, IDs, service durations, worker count, replication delay, crash time and repair duration. Apply the simulator rules by hand or with the previous lab. Include the ordered trace, serial and parallel makespans, speedup, retries and final durability times. Test a boundary assumption, revise your design or conclusion and compare the result with the budget.",
+                "hint": "A compact table of arrival time, service time, completion time, and durable time can carry much of the evidence.",
+                "feedback": "A strong submission makes the budget and measurement visible before interpretation. Revision should cite the failed assumption and the new evidence rather than merely changing the conclusion.",
+                "solution": "A photo archive releases a batch only when four edits are durable. I set the deadline at tick 15 from the start of processing. The jobs in arrival order are scan at 0 taking 5 ticks, crop at 1 taking 4, title at 2 taking 3 and index at 4 taking 2. Two workers serve the queue. I expect a replication delay of two ticks, a crash at 8 and two ticks of repair.\n\nScan and crop both finish at 5. Scan began first, so worker 0 takes title and finishes at 8. Worker 1 takes index and finishes at 7. A single worker would finish at ticks 5, 9, 12 and 14. Execution speedup is 14 divided by 8, or 1.75. My first plan reserved time to retry title only. I assumed index was safe because the worker finished before the crash.\n\nChecking the durable times changed my retry plan. Scan and crop are durable at 7. Index needs until 9 and title until 10, so both are lost. At tick 10 the repaired system retries index first and title second on separate workers. They finish at 12 and 13 and become durable at 14 and 15. The two duplicate transmissions keep the original identities.\n\nThe corrected trace meets the deadline exactly. A crash one tick later would save index at the inclusive boundary of 9. Only title would retry, yet repair would end at 11, pushing its durable time to 16. Fewer retries can still mean a missed deadline. I would reserve an extra tick or reduce repair time before promising this release window.",
+                "xp": 70,
+                "options": [
+                  "I give at least four original jobs with IDs, arrival and service times, plus a worker count, delays, crash time and deadline.",
+                  "My trace shows when each job completes and becomes durable. I compute serial and parallel makespans, speedup and retry count.",
+                  "I test a boundary assumption and revise a design choice or conclusion using the result.",
+                  "Across four or more paragraphs, I compare the final durable time with my deadline and identify a remaining risk."
+                ]
+              },
+              "primer": "Change one setting at a time to isolate its effect. Suppose a write finishes at tick 8 and needs 3 more ticks for storage. Its durable time is 11. Comparing crashes at ticks 10 and 11 with the same jobs and workers isolates the effect of the survival boundary."
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "assets": []
+}

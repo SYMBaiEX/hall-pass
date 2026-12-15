@@ -1,0 +1,602 @@
+{
+  "courses": [
+    {
+      "id": "cs10-intelligence-frontiers",
+      "title": "Intelligence, Frontiers and Research",
+      "section": "Artificial Intelligence",
+      "description": "An offline path from classical search and machine learning through neural networks, attention, agentic systems, quantum ideas and responsible research.",
+      "project": false,
+      "chapters": [
+        {
+          "id": "cs10-search-foundations",
+          "title": "Search and machine reasoning",
+          "lessons": [
+            {
+              "id": "cs10-lesson-state-space-search",
+              "title": "State spaces and breadth-first search",
+              "body": "Search begins with a set of states, such as robot locations. A legal move creates an edge between states. The frontier holds discovered states still waiting for expansion. In an unweighted graph, every move costs one step.\n\nUse a first-in, first-out queue to expand the nearest states first. As each new state appears, record which state led to it. This parent table also tracks discovery. A second visit must leave the first parent intact. When the goal appears, trace parents back to the start and reverse the resulting list.\n\nThis lab builds on breadth-first search in Data Structures and Algorithms. In Python, start with `parent = {start: None}`. Use `graph.get(node, [])` if a node has no outgoing entry. A list with a moving head index avoids shifting the entire queue on each removal.",
+              "example": "Directed edges\nS to A, S to B, A to C, B to C, C to G\n\nWaiting queue after each expansion\nstart       S\nexpand S    A B\nexpand A    B C\nexpand B    C       C already has parent A\nexpand C    G       goal found\n\nParents from G lead through C and A to S.\nReverse the chain to get S, A, C, G.",
+              "assets": [
+                "cs10-asset-search-tree"
+              ],
+              "sources": [
+                {
+                  "url": "https://inst.eecs.berkeley.edu/~cs188/textbook/",
+                  "revision": "Berkeley CS188 · AI textbook",
+                  "checked": "2026-12-15"
+                }
+              ],
+              "exercise": {
+                "id": "cs10-exercise-bfs-paths",
+                "kind": "py",
+                "task": "Implement `shortest_path(graph, start, goal)` for an unweighted directed graph. `graph` maps a node string to a list of neighbor strings in priority order. Treat a missing key as a node with no outgoing edges. Such a node can still be reached from another node. Return the node list for a shortest path, respecting neighbor order when shortest paths tie. Return `[start]` when start equals goal and `[]` when no path exists.",
+                "starter": "def shortest_path(graph, start, goal):\n    # Incorrect shortcut: it does not search the graph.\n    if start == goal:\n        return [start]\n    return [start, goal]",
+                "tests": "print(shortest_path({'A':['B','C'],'B':['D'],'C':['D'],'D':[]},'A','D'))\nprint(shortest_path({'X':['Y'],'Y':[]},'X','X'))\nprint(shortest_path({'A':['B'],'B':[],'C':[]},'A','C'))\nprint(shortest_path({'A':['B'],'B':['C'],'C':[]},'A','C'))\nprint(shortest_path({'A':['B','C'],'B':['C'],'C':[]},'A','C'))\ng = {'S':['B','A'], 'A':['G'], 'B':['S','G']}\nprint(shortest_path(g,'S','G'))\nprint(shortest_path(g,'S','X'))\nprint(shortest_path({'S':['A','B'],'A':['C'],'C':['G'],'B':['G']},'S','G'))\nprint(shortest_path({'S':['leaf','A'],'A':['G']}, 'S', 'G'))\nprint(shortest_path({}, 'S', 'G'))\nprint(shortest_path({}, 'S', 'S'))\nprint(shortest_path({'S':['A','B'],'A':['C'],'B':['C'],'C':['G']}, 'S', 'G'))",
+                "expected": "['A', 'B', 'D']\n['X']\n[]\n['A', 'B', 'C']\n['A', 'C']\n['S', 'B', 'G']\n[]\n['S', 'B', 'G']\n['S', 'A', 'G']\n[]\n['S']\n['S', 'A', 'C', 'G']",
+                "solution": "def shortest_path(graph, start, goal):\n    parent = {start: None}\n    frontier = [start]\n    head = 0\n    while head < len(frontier):\n        node = frontier[head]\n        head += 1\n        if node == goal:\n            path = []\n            while node is not None:\n                path.append(node)\n                node = parent[node]\n            return path[::-1]\n        for nxt in graph.get(node, []):\n            if nxt not in parent:\n                parent[nxt] = node\n                frontier.append(nxt)\n    return []",
+                "hint": "Use a first-in first-out frontier and record each node's parent the first time it is discovered.",
+                "feedback": "Breadth-first search discovers nodes in increasing depth. Recording parents at discovery prevents duplicate entries and preserves the first shortest route found under the given neighbor order.",
+                "xp": 30
+              },
+              "primer": "A Python list can act as a queue when you leave old items in place. With `queue = ['P', 'Q']` and `head = 0`, read P at index 0 and advance `head` to 1. Append a newly discovered R, giving `['P', 'Q', 'R']`. Q is still next. When `head` reaches the list length, no items are waiting."
+            },
+            {
+              "id": "cs10-lesson-heuristics",
+              "title": "Heuristics make search informed",
+              "body": "A heuristic `h(n)` estimates the remaining cost from a state n. On a grid with one horizontal or vertical step per move, Manhattan distance adds the absolute gaps in the two coordinates. Ignoring walls can make the estimate too low. It cannot make the estimate too high under these movement rules.\n\nAn admissible estimate never exceeds the true remaining cost. Consistency asks that `h(n) ≤ step cost + h(next)` on every move, with zero at the goal. One unit step can shrink Manhattan distance by at most one. A diagonal shortcut costing one could break this argument.\n\nGreedy best-first search prioritizes the estimate alone. A* adds the cost already paid. For two routes with costs so far of 2 and 7 and estimates of 4 and 1, the A* scores are 6 and 8. The first route gets priority.",
+              "example": "Grid start=(0,2), goal=(4,5)\nHorizontal gap = |0-4| = 4\nVertical gap   = |2-5| = 3\nManhattan estimate = 4+3 = 7 moves\n\nIf one wall forces a detour, the true cost may be 9.\nThe estimate 7 remains admissible because it did not exceed 9.",
+              "assets": [],
+              "sources": [
+                {
+                  "url": "https://inst.eecs.berkeley.edu/~cs188/textbook/",
+                  "revision": "Berkeley CS188 · AI textbook",
+                  "checked": "2026-12-15"
+                }
+              ],
+              "exercise": {
+                "id": "cs10-exercise-manhattan-heuristic",
+                "kind": "answer",
+                "task": "On an unobstructed unit grid allowing only horizontal and vertical moves, what is the Manhattan heuristic in moves from coordinate `(2,1)` to `(5,4)`? Enter a number of moves.",
+                "solution": "6",
+                "hint": "Add the absolute horizontal difference to the absolute vertical difference.",
+                "feedback": "The horizontal difference is 3 and the vertical difference is 3, so the estimate is 6 moves. Obstacles are ignored by the heuristic itself.",
+                "xp": 10
+              }
+            },
+            {
+              "id": "cs10-lesson-adversarial-search",
+              "title": "Adversarial search and minimax",
+              "body": "Minimax evaluates a turn-based contest where both sides know the position. Score outcomes from MAX’s perspective. MAX selects the largest score, while MIN selects the smallest. One turn by either player is called a ply.\n\nStart at the leaves of the search tree. Replace each set of possible replies with the value its player would choose. Move up one level and repeat. A move leading to the largest single leaf may still be poor if MIN can force a much smaller outcome.\n\nAlpha-beta pruning skips alternatives that cannot affect the root decision. If MAX can already secure 5 and the next MIN branch offers a reply worth 3, that branch is worth at most 3. Examining its other replies cannot improve the choice.",
+              "example": "Root is MAX.\nLeft MIN child has leaves 8 and 3, so it is worth 3.\nRight MIN child has leaves 4 and 6, so it is worth 4.\nMAX chooses the larger backed-up value, 4.\n\nReasoning upward prevents choosing leaf 8, because MIN would\nnever leave that value available at the left child.",
+              "assets": [],
+              "sources": [
+                {
+                  "url": "https://inst.eecs.berkeley.edu/~cs188/textbook/",
+                  "revision": "Berkeley CS188 · AI textbook",
+                  "checked": "2026-12-15"
+                }
+              ],
+              "exercise": {
+                "id": "cs10-exercise-minimax-value",
+                "kind": "answer",
+                "task": "A MAX root has two MIN children. The left MIN child has leaf values 4 and 2. The right MIN child has leaf values 5 and 6. Assuming exact minimax backup, what numeric value is assigned to the root?",
+                "solution": "5",
+                "hint": "First replace each MIN node with its smaller leaf, then let MAX choose between those backed-up values.",
+                "feedback": "The left MIN value is 2 and the right MIN value is 5. MAX selects 5, so the root value is 5.",
+                "xp": 15
+              }
+            }
+          ]
+        },
+        {
+          "id": "cs10-learning-generalization",
+          "title": "Learning and validation",
+          "lessons": [
+            {
+              "id": "cs10-lesson-learning-as-optimization",
+              "title": "Machine learning as optimization",
+              "body": "A regression model predicts a number. A loss measures disagreement between a prediction and its target. To compute mean squared error, pair each target with its prediction, subtract, square each difference and average. Python’s `zip(targets, predictions)` gives the pairs in order.\n\nSquaring prevents opposite errors from cancelling. Doubling an error quadruples its contribution. The derivative of a squared error exists everywhere, which will help us adjust model parameters in a later lab.\n\nDividing by the number of examples gives the same result if you repeat the whole data set. A low training loss still leaves a question about performance on new examples. For an empty list the average is mathematically undefined. This exercise returns 0.0 as an explicit programming convention.",
+              "example": "Targets:     [2, 4, 6]\nPredictions: [1, 5, 6]\nErrors:      [-1, 1, 0]\nSquares:     [1, 1, 0]\n\nMean squared error = (1+1+0)/3 = 2/3 = 0.6667 approximately.\nThe sum is 2, but dividing by 3 makes comparison fairer.",
+              "assets": [],
+              "sources": [],
+              "exercise": {
+                "id": "cs10-exercise-mse",
+                "kind": "py",
+                "task": "Implement `mse(targets, predictions)` for equal-length numeric lists. Return the unrounded mean squared error as a float, or `0.0` for empty lists. The checks round to eight decimals.",
+                "starter": "def mse(targets, predictions):\n    # Incorrect: this returns the sum rather than the mean.\n    total = 0.0\n    for target, prediction in zip(targets, predictions):\n        total += (prediction - target) ** 2\n    return total",
+                "tests": "for targets, predictions in [\n    ([1,2,3],[1,2,3]), ([1,2],[2,4]), ([],[]), ([3],[1]),\n    ([0,0,0],[1,-1,2]), ([2,4,6],[1,5,6]), ([-.25,.5],[0,.25])\n]:\n    print(0.0 + round(float(mse(targets, predictions)), 8))",
+                "expected": "0.0\n2.5\n0.0\n4.0\n2.0\n0.66666667\n0.0625",
+                "solution": "def mse(targets, predictions):\n    if not targets:\n        return 0.0\n    total = 0.0\n    for target, prediction in zip(targets, predictions):\n        total += (prediction - target) ** 2\n    return total / len(targets)",
+                "hint": "Accumulate squared differences, then divide the total by the number of target values after handling the empty case.",
+                "feedback": "The mean is the squared-error total divided by sample count. This normalization is what makes the values comparable across datasets with different lengths.",
+                "xp": 25
+              },
+              "primer": "Python’s `zip` groups entries at the same position. With `[3, 8]` and `[4, 6]`, the loop `for a, b in zip(first, second):` visits `(3, 4)` and then `(8, 6)` when those lists are named first and second. Each iteration gives you two numbers for one comparison."
+            },
+            {
+              "id": "cs10-lesson-generalization",
+              "title": "Generalization beats memorization",
+              "body": "A model can memorize training noise and perform poorly on new examples. Generalization measures how well the learned pattern transfers. Use training data to fit the parameters. Use validation data to choose a model, adjust settings or decide when to stop. Reserve the test data for a final estimate after those choices are frozen.\n\nRevisiting the test results to tune settings makes that data part of model selection. The apparent improvement can disappear on another sample. Even a clean split needs to match the intended use. Keep records from one person together for predictions about new people. Use a later time period to test forecasts of future events.",
+              "example": "A clinic model is trained on scans from hospitals A and B.\nA random row split places scans from the same patient in both\ntraining and validation data. Validation accuracy rises because\nthe model recognizes patient-specific artifacts.\n\nA patient-level split keeps every scan from one patient together.\nThe lower score is more honest evidence about new patients.",
+              "assets": [
+                "cs10-asset-evaluation-matrix"
+              ],
+              "sources": [
+                {
+                  "url": "https://inst.eecs.berkeley.edu/~cs188/textbook/",
+                  "revision": "Berkeley CS188 · AI textbook",
+                  "checked": "2026-12-15"
+                }
+              ],
+              "exercise": {
+                "id": "cs10-exercise-data-split-purpose",
+                "kind": "pick",
+                "task": "Which data split should be reserved for a final estimate after model choices have already been frozen?",
+                "options": [
+                  "The training split",
+                  "The validation split",
+                  "The test split"
+                ],
+                "solution": "The test split",
+                "hint": "Think about which split is not supposed to guide fitting or model selection.",
+                "feedback": "The test split is reserved for final estimation. Training fits parameters, validation informs choices, and test evidence loses meaning when it is repeatedly reused for tuning.",
+                "xp": 10
+              }
+            },
+            {
+              "id": "cs10-lesson-gradient-descent",
+              "title": "Gradient descent and step size",
+              "body": "The gradient tells how quickly the loss changes near the current parameter. For a scalar weight w and squared loss `(w - target)²`, the slope is `2 * (w - target)`. It is positive above the target, negative below it and zero at the target.\n\nMove against that slope with `w = w - rate * gradient`. Recompute the gradient at every step. Keep the intermediate values unrounded. A small rate gives small updates. Large rates can jump across the target or even increase the error.\n\nFor this particular loss the new signed error equals the old signed error times `1 - 2 * rate`. A rate of 0.75 reverses the sign and halves the magnitude. At a rate of 1 the sign changes and the magnitude stays fixed.",
+              "example": "Minimize (w-2)^2 from w=5 with rate 0.25.\nGradient at w is 2(w-2).\n\nStart error = 3, update amount = 0.25*6 = 1.5\nNew w = 5-1.5 = 3.5\nNext error = 1.5\n\nEach step halves the remaining error for this exact rate.",
+              "assets": [],
+              "sources": [],
+              "exercise": {
+                "id": "cs10-exercise-gradient-descent",
+                "kind": "py",
+                "task": "Implement `descend_quadratic(start, target, rate, steps)` for minimizing `(w-target)^2`. At each step use gradient `2*(w-target)` and update `w` by subtracting `rate` times that gradient. Return `round(float(w), 4)`. Inputs are numeric and `steps` is nonnegative.",
+                "starter": "def descend_quadratic(start, target, rate, steps):\n    w = float(start)\n    for _ in range(steps):\n        gradient = 2 * (w - target)\n        # Incorrect sign: this climbs uphill.\n        w = w + rate * gradient\n    return round(w, 4)",
+                "tests": "print(descend_quadratic(5,3,0.1,0))\nprint(descend_quadratic(5,3,0.1,1))\nprint(descend_quadratic(5,3,0.1,5))\nprint(descend_quadratic(5,3,0.1,10))\nprint(descend_quadratic(-1,-4,0.25,2))\nprint(descend_quadratic(2,2,0.5,3))\nprint(descend_quadratic(-2, 2, .75, 1))\nprint(descend_quadratic(3, 1, 1.5, 2))\nprint(descend_quadratic(0, 2, 0, 4))",
+                "expected": "5.0\n4.6\n3.6554\n3.2147\n-3.25\n2.0\n4.0\n9.0\n0.0",
+                "solution": "def descend_quadratic(start, target, rate, steps):\n    w = float(start)\n    for _ in range(steps):\n        gradient = 2 * (w - target)\n        w = w - rate * gradient\n    return round(w, 4)",
+                "hint": "The gradient points toward increasing loss, so subtract it after multiplying by the rate.",
+                "feedback": "The signed error is multiplied by 1 − 2 × rate. At rate zero the weight stays put. At rate 0.75 the weight crosses the target. A rate above 1 can increase the error on this quadratic.",
+                "xp": 30
+              }
+            },
+            {
+              "id": "cs10-lesson-classification-metrics",
+              "title": "Precision, recall and asymmetric costs",
+              "body": "A filter marks some records for review. True positives (TP) are correctly flagged records. False positives (FP) are unnecessary flags. False negatives (FN) are missed records. Precision is `TP / (TP + FP)`. Recall is `TP / (TP + FN)`. These fractions answer different questions. What share of flags were justified? What share of the records needing review were found?\n\nWhen both rates are positive, their harmonic mean is `F1 = 2 × precision × recall / (precision + recall)`. Equivalently compute `2TP / (2TP + FP + FN)`. This avoids rounding either rate first. If there are no predicted or actual positives, define how the report handles the zero denominator.\n\nF1 leaves true negatives out. A review team still needs counts, workload and the consequences of missed records to choose a threshold.",
+              "example": "A detector has TP=6, FP=1, FN=3.\nPrecision = 6/(6+1) = 0.8571\nRecall    = 6/(6+3) = 0.6667\n\nF1 = 2PR/(P+R) = 0.7500 approximately.\nThe arithmetic mean is 0.7619, which is not the F1 definition.",
+              "assets": [
+                "cs10-asset-evaluation-matrix"
+              ],
+              "sources": [],
+              "exercise": {
+                "id": "cs10-exercise-f1-score",
+                "kind": "answer",
+                "task": "A classifier has 8 true positives, 2 false positives and 4 false negatives. Compute F1 and enter the value rounded to exactly four decimal places.",
+                "solution": "0.7273",
+                "hint": "Compute precision as TP/(TP+FP), recall as TP/(TP+FN), then use `2PR/(P+R)`.",
+                "feedback": "Precision is 0.8 and recall is 2/3. Their harmonic mean is `2*(0.8)*(2/3)/(0.8+2/3)`, which rounds to 0.7273.",
+                "xp": 20
+              }
+            }
+          ]
+        },
+        {
+          "id": "cs10-neural-networks",
+          "title": "Neural networks",
+          "lessons": [
+            {
+              "id": "cs10-lesson-linear-neurons",
+              "title": "Linear neurons and perceptrons",
+              "body": "A perceptron multiplies each input by its weight, adds those products and adds a bias. The sum of matching products is a dot product. Adding the bias gives an affine score. The threshold used here assigns class 1 to scores at or above zero.\n\nFor a weight of 1 and a bias of −3, the score is `x - 3`. The decision changes at x = 3. Without that bias the threshold would sit at zero. With no input features, the bias alone determines the decision.\n\nOne straight boundary cannot separate every pattern. For two binary inputs, XOR is true at (0,1) and (1,0), false at (0,0) and (1,1). Sketch those points. No single straight line places both true points strictly on one side and both false points on the other.",
+              "example": "weights=[2,-1], bias=0.5, x=[1,1]\nweighted sum = 2*1 + (-1)*1 + 0.5 = 1.5\nprediction = 1 because 1.5 >= 0\n\nFor x=[0,1], the sum is -0.5.\nThe same model then predicts 0. The bias shifted the boundary.",
+              "assets": [],
+              "sources": [],
+              "exercise": {
+                "id": "cs10-exercise-perceptron-predict",
+                "kind": "py",
+                "task": "Implement `perceptron_predict(weights, bias, xs)`. Compute the dot product of equal-length lists, add `bias`, return integer `1` when the total is greater than or equal to zero and integer `0` otherwise.",
+                "starter": "def perceptron_predict(weights, bias, xs):\n    # Incorrect: the bias is ignored.\n    total = 0\n    for weight, x in zip(weights, xs):\n        total += weight * x\n    if total >= 0:\n        return 1\n    return 0",
+                "tests": "print(perceptron_predict([1,1],0,[0,0]))\nprint(perceptron_predict([1,1],-2,[1,0]))\nprint(perceptron_predict([2,-1],0.5,[0,1]))\nprint(perceptron_predict([],0.2,[]))\nprint(perceptron_predict([3],-3,[1]))\nprint(perceptron_predict([], -1, []))\nprint(perceptron_predict([-2,3], -1, [-3,-1]))\nprint(perceptron_predict([-2,3], -1, [3,1]))",
+                "expected": "1\n0\n0\n1\n1\n0\n1\n0",
+                "solution": "def perceptron_predict(weights, bias, xs):\n    total = bias\n    for weight, x in zip(weights, xs):\n        total += weight * x\n    if total >= 0:\n        return 1\n    return 0",
+                "hint": "Start the accumulator at the bias rather than at zero, and remember that equality counts as class 1.",
+                "feedback": "The bias is part of the affine score. The threshold condition is inclusive, so a total exactly equal to zero predicts 1.",
+                "xp": 20
+              }
+            },
+            {
+              "id": "cs10-lesson-backpropagation",
+              "title": "Backpropagation assigns credit",
+              "body": "The previous threshold outputs a discrete class. For this calculation use the continuous score `z = w * x` directly. A backward pass asks how a small change to the weight changes the loss.\n\nFirst compute the local slopes. The loss `(z - y)²` has slope `2 * (z - y)` with respect to z. The score has slope x with respect to w. The chain rule multiplies the slopes along this path, so the weight gradient is `2 * (z - y) * x`. With x = 0, changing w cannot affect z and the gradient must vanish.\n\nA forward pass saves intermediate values such as z. Backpropagation reuses them while carrying gradients from the output toward earlier parameters. The optimizer then chooses a step using those gradients.",
+              "example": "w=1.5, x=4, target y=5\nz = w*x = 6\nerror z-y = 1\n\ndL/dw = 2(z-y)x\n      = 2*1*4\n      = 8\n\nPositive gradient means increasing w would increase this loss,\nso descent moves w downward.",
+              "assets": [],
+              "sources": [],
+              "exercise": {
+                "id": "cs10-exercise-chain-gradient",
+                "kind": "answer",
+                "task": "For `z=w*x`, loss `(z-y)^2`, `w=2`, `x=3` and `y=5`, compute the numeric gradient of the loss with respect to `w`. Enter a number.",
+                "solution": "6",
+                "hint": "First compute `z`, then apply `2(z-y)x`.",
+                "feedback": "Here `z=6`, so `z-y=1`. The gradient is `2*1*3=6`.",
+                "xp": 15
+              }
+            },
+            {
+              "id": "cs10-lesson-nonlinear-deep",
+              "title": "Nonlinearity creates depth",
+              "body": "A stack of purely linear transformations collapses into one linear transformation. Nonlinear activation functions prevent that collapse and let depth represent curved, piecewise structure. Rectified linear units output zero for negative inputs and the input itself for nonnegative inputs. Their simple shape often gives strong gradient flow, though inactive units can remain inactive. Sigmoid and hyperbolic tangent saturate at extremes, making gradients small when inputs are large in magnitude. A common error is believing that more layers always help. Depth also increases optimization difficulty, memory use, latency and sensitivity to initialization. A network may be expressive on paper yet fail because gradients vanish, data are poorly scaled or validation is weak. Modern architecture design is therefore an engineering compromise. Width, depth, normalization, residual paths and activation choice all interact. The stable lesson is that nonlinear composition, not layer count alone, explains why deep networks can represent complex functions.",
+              "example": "Linear cascade:\nfirst  z = 2x\nsecond y = 3z\nThen y = 6x, still one linear map.\n\nWith ReLU between them:\nz = max(0, 2x)\ny = 3z\nAt x=-1 the output is 0, while at x=1 it is 6.\nOne straight line no longer describes both regions.",
+              "assets": [],
+              "sources": [],
+              "exercise": {
+                "id": "cs10-exercise-nonlinearity-purpose",
+                "kind": "pick",
+                "task": "Why does a multilayer network need nonlinear activations rather than only repeated matrix multiplication?",
+                "options": [
+                  "To prevent stacked linear maps from collapsing into one linear map",
+                  "To guarantee that validation loss reaches zero",
+                  "To remove the need for labeled examples",
+                  "To make every gradient exactly one"
+                ],
+                "solution": "To prevent stacked linear maps from collapsing into one linear map",
+                "hint": "Ask what happens algebraically when one linear function is composed with another.",
+                "feedback": "Compositions of linear maps remain linear. Nonlinear activations create distinct regions and curved decision structure, although they do not guarantee optimization success.",
+                "xp": 10
+              }
+            },
+            {
+              "id": "cs10-lesson-embeddings",
+              "title": "Embeddings and semantic geometry",
+              "body": "An embedding assigns an item such as a word or document a vector of numbers. To compare directions, take the dot product and divide by the product of both lengths. The length of `[x, y]` is `sqrt(x*x + y*y)`. For any number of coordinates, sum all their squares and raise the total to the power `0.5`.\n\nCosine similarity is 1 for matching directions, 0 for perpendicular vectors and −1 for opposite directions. Multiplying a vector by a positive constant changes the dot product and its length in the same proportion. A zero vector has no direction. The exercise uses a fixed fallback value in that case.\n\nLearned vectors may put synonyms close together, but a high similarity score cannot verify a claim. The next lab uses scores to weight contributions from several sources.",
+              "example": "a=[2,0], b=[0,5]\ndot product = 2*0 + 0*5 = 0\nlengths are 2 and 5\ncosine = 0/(2*5) = 0\n\nFor a=[2,0] and c=[4,0], the dot product is 8.\nAfter normalization the cosine is 1, because direction is identical.",
+              "assets": [],
+              "sources": [],
+              "exercise": {
+                "id": "cs10-exercise-cosine-similarity",
+                "kind": "py",
+                "task": "Implement `cosine(a, b)` for equal-length numeric vectors. Return cosine similarity rounded to four decimals. Return `0.0` if either vector has zero magnitude.",
+                "starter": "def cosine(a, b):\n    # Incorrect: this is only the unnormalized dot product.\n    total = 0\n    for x, y in zip(a, b):\n        total += x * y\n    return round(float(total), 4)",
+                "tests": "print(cosine([1,0],[1,0]))\nprint(cosine([1,0],[0,1]))\nprint(cosine([1,1],[1,0]))\nprint(cosine([2,0],[1,0]))\nprint(cosine([0,0],[1,0]))\nprint(cosine([3,-4],[-6,8]))\nprint(cosine([1],[0]))\nprint(cosine([],[]))\nprint(cosine([1,2,2],[2,1,2]))",
+                "expected": "1.0\n0.0\n0.7071\n1.0\n0.0\n-1.0\n0.0\n0.0\n0.8889",
+                "solution": "def cosine(a, b):\n    dot = 0.0\n    aa = 0.0\n    bb = 0.0\n    for x, y in zip(a, b):\n        dot += x * y\n        aa += x * x\n        bb += y * y\n    if aa == 0 or bb == 0:\n        return 0.0\n    return round(dot / ((aa ** 0.5) * (bb ** 0.5)), 4)",
+                "hint": "Compute the dot product and both squared magnitudes in the same loop, then normalize before rounding.",
+                "feedback": "Cosine similarity divides the dot product by both magnitudes. That makes scale disappear while preserving direction, and the zero-magnitude guard avoids division by zero.",
+                "xp": 25
+              },
+              "primer": "A vector’s length uses all its coordinates. For `[3, −4]` the sum of squares is `3² + (−4)² = 25`. The length is the nonnegative square root, 5. In Python, `25 ** 0.5` gives 5.0. Parentheses in `(-4) ** 2` keep the minus sign inside the square."
+            }
+          ]
+        },
+        {
+          "id": "cs10-attention-language",
+          "title": "Attention and language systems",
+          "lessons": [
+            {
+              "id": "cs10-lesson-attention-mechanism",
+              "title": "Attention as weighted mixing",
+              "body": "At one token position, a query vector is compared with key vectors at allowed positions. Those comparisons produce scores. Attention forms a weighted average of value vectors using the scores to decide how much each contributes. Here you implement the conversion from scores to weights.\n\nSoftmax exponentiates each score and divides by the sum of all exponentials. Adding the same constant to every score multiplies all terms by the same factor. It cancels in the ratio. Subtract the largest score first so the largest exponential is exactly 1. This avoids overflow for large positive inputs and keeps the denominator positive for large negative inputs.\n\nUse `math.exp` for the exponential function. Round only the returned weights. Three equal scores each give about 0.3333, so the rounded values may add to 0.9999.",
+              "example": "scores = [2, 0]\n\nexp(2)/(exp(2)+exp(0))\n= 7.389/(7.389+1)\n= 0.8808 approximately\n\nThe other weight is 0.1192.\nSubtracting 2 first gives scores [0,-2], but the same weights.",
+              "assets": [],
+              "sources": [
+                {
+                  "url": "https://arxiv.org/abs/1706.03762",
+                  "revision": "Vaswani et al. · 2017",
+                  "checked": "2026-12-15"
+                }
+              ],
+              "exercise": {
+                "id": "cs10-exercise-softmax-attention",
+                "kind": "py",
+                "task": "Implement `attention_weights(scores)` for a nonempty numeric list. Apply softmax, using a numerically stable shift, and return each weight rounded to four decimals in the original order.",
+                "starter": "def attention_weights(scores):\n    # Incorrect: raw shifted scores are not exponentiated.\n    low = min(scores)\n    positive = [score - low + 1 for score in scores]\n    total = sum(positive)\n    return [round(value / total, 4) for value in positive]",
+                "tests": "print(attention_weights([1,1]))\nprint(attention_weights([0,0,0]))\nprint(attention_weights([1,0]))\nprint(attention_weights([1000,999]))\nprint(attention_weights([-1,0]))\nprint(attention_weights([-1000,-1001]))\nprint(attention_weights([2]))\nprint(attention_weights([2,0,-1]))\nprint(attention_weights([-1000,1000]))",
+                "expected": "[0.5, 0.5]\n[0.3333, 0.3333, 0.3333]\n[0.7311, 0.2689]\n[0.7311, 0.2689]\n[0.2689, 0.7311]\n[0.7311, 0.2689]\n[1.0]\n[0.8438, 0.1142, 0.042]\n[0.0, 1.0]",
+                "solution": "import math\n\ndef attention_weights(scores):\n    high = max(scores)\n    exps = [math.exp(score - high) for score in scores]\n    total = sum(exps)\n    return [round(value / total, 4) for value in exps]",
+                "hint": "Import `math`, subtract the maximum score, then apply `math.exp` before normalizing.",
+                "feedback": "Softmax exponentiates shifted scores and divides by their sum. Subtracting the maximum prevents avoidable overflow without changing the normalized distribution. Equal scores therefore produce equal weights.",
+                "xp": 35
+              },
+              "primer": "To compute softmax, first subtract the largest score from every score, then exponentiate each shifted value, then divide each exponential by their shared total. For scores [3,0], the shift gives [0,−3]. The exponentials are about 1 and 0.0498, with total 1.0498. Dividing gives about 0.9526 and 0.0474. Keep the original positions throughout."
+            },
+            {
+              "id": "cs10-lesson-transformer-flow",
+              "title": "Transformers organize context",
+              "body": "A text decoder first splits its input into tokens. A lookup table turns each token ID into a vector. Position information helps distinguish the same words in different orders.\n\nIn a causal transformer, attention at a position can use that position and earlier ones. Layers mix contextual information and apply a feed-forward network to each position. The final representation produces one score per candidate next token. Choose or sample one token, append it and repeat for another prediction.\n\nDuring training many positions can be evaluated together because later tokens are masked from earlier predictions. Generating a sequence still depends on each chosen token. The weights within one attention calculation show an internal mixture, which is only part of the computation behind the output.",
+              "example": "Phrase: 'the small robot'\n\nAt the position for 'robot', attention may draw strongly from\n'small' when forming a contextual vector. That vector is then\ntransformed by the feed-forward network.\n\nThe attention pattern is evidence about information routing.\nIt is not by itself a complete proof of why the output occurred.",
+              "assets": [
+                "cs10-asset-transformer-flow"
+              ],
+              "sources": [
+                {
+                  "url": "https://arxiv.org/abs/1706.03762",
+                  "revision": "Vaswani et al. · 2017",
+                  "checked": "2026-12-15"
+                }
+              ],
+              "exercise": {
+                "id": "cs10-exercise-transformer-order",
+                "kind": "order",
+                "task": "Order the stages of the illustrated text decoder for one next-token prediction.",
+                "options": [
+                  "Apply attention and feed-forward layers",
+                  "Convert tokens into vectors with positional information",
+                  "Produce output scores from the final representation",
+                  "Split input text into tokens"
+                ],
+                "solution": "Split input text into tokens~Convert tokens into vectors with positional information~Apply attention and feed-forward layers~Produce output scores from the final representation",
+                "hint": "Text must become discrete tokens before vectors exist, and output scores can only come after contextual layers.",
+                "feedback": "The pipeline is tokenization, vector representation with position, repeated contextual transformation, then output scoring. This ordering holds even though implementation details vary.",
+                "xp": 15
+              },
+              "primer": "Imagine seeing the word “bank” after “river” in one phrase and after “savings” in another. Even if both uses start with the same token ID, the surrounding text carries different clues. A contextual representation is a vector that can reflect those clues. Its numbers can change without changing the original token ID."
+            },
+            {
+              "id": "cs10-lesson-grounded-generation",
+              "title": "Retrieval and grounded generation",
+              "body": "A language model trained on text does not automatically know which statements are current, private or supported by a specific collection. Retrieval-augmented generation first finds relevant passages in an explicit index, then asks the generator to answer using those passages. This separates knowledge storage from language generation and makes citations or source inspection easier. A common error is assuming retrieved text is true merely because it was retrieved. Indexes can contain stale, contradictory or malicious content, and similarity can select plausible but irrelevant passages. Parametric memory is compact and fluent but hard to audit or update. Retrieval is inspectable and replaceable but adds latency, ranking errors and trust boundaries. Responsible designs preserve provenance, expose uncertainty and avoid treating generated citations as evidence unless the underlying passage actually supports the claim. Research continues on verification, long-context reasoning and robustness against manipulated retrieved text.",
+              "example": "Question: 'When does the north archive close?'\nRetrieved passage: 'North archive hours end at 18:00 on weekdays.'\n\nGrounded answer: 'It closes at 18:00 on weekdays, according to\nthe archive hours passage.'\n\nIf the passage instead described the south archive, lexical overlap\nwould not establish support. Provenance and semantic match both matter.",
+              "assets": [],
+              "sources": [],
+              "exercise": {
+                "id": "cs10-exercise-grounding-choice",
+                "kind": "pick",
+                "task": "Which design most directly improves auditability when answering questions from a controlled offline document collection?",
+                "options": [
+                  "Retrieve source passages and require claims to cite them",
+                  "Increase model size without changing the interface",
+                  "Hide source passages to reduce user confusion",
+                  "Tune decoding until answers sound more confident"
+                ],
+                "solution": "Retrieve source passages and require claims to cite them",
+                "hint": "Auditability means a reviewer can inspect the evidence behind a claim.",
+                "feedback": "Explicit retrieval preserves provenance and lets reviewers compare claims with passages. Fluency, confidence and scale do not by themselves establish support.",
+                "xp": 10
+              }
+            }
+          ]
+        },
+        {
+          "id": "cs10-agentic-engineering",
+          "title": "Agentic engineering",
+          "lessons": [
+            {
+              "id": "cs10-lesson-agent-loop",
+              "title": "Agents are loops, not vibes",
+              "body": "An agent keeps state between decisions. It can inspect local data or request an action through a tool. The controller checks whether the proposed action is permitted and whether its arguments fit the tool’s contract. The model’s request alone confers no permission.\n\nStart each cycle with an observation and choose a bounded action. Record what actually happened, including any failure. A report repair might run a local checker and compare its output with expected values. Declare success only if the evidence meets the goal.\n\nA finite step budget prevents an endless cycle. If the budget expires, stop and report the unresolved step. If permission is missing, leave the data unchanged and explain what could not be attempted.",
+              "example": "Goal: repair a broken offline report.\n\nWeak loop: write a plan, declare success.\nInstrumented loop:\n1. inspect the report failure\n2. edit one bounded input\n3. rerun the local checker\n4. compare expected and actual output\n5. report success on a pass, otherwise record the failure\n   and stop when the budget runs out\n\nThe loop trusts observations more than self-description.",
+              "assets": [],
+              "sources": [],
+              "exercise": {
+                "id": "cs10-exercise-agent-loop-order",
+                "kind": "order",
+                "task": "Order the stages of a conservative tool-using agent loop.",
+                "options": [
+                  "Record the observed result",
+                  "Choose one bounded action from the current state",
+                  "Stop or revise the plan using evidence",
+                  "Execute the action inside a permissioned tool boundary"
+                ],
+                "solution": "Choose one bounded action from the current state~Execute the action inside a permissioned tool boundary~Record the observed result~Stop or revise the plan using evidence",
+                "hint": "An action must execute before its result can be observed, and completion decisions depend on evidence.",
+                "feedback": "The loop chooses a bounded step, executes under constraints, records what actually happened and only then decides whether to stop or revise. This prevents plans from substituting for observation.",
+                "xp": 15
+              }
+            },
+            {
+              "id": "cs10-lesson-agent-evaluation",
+              "title": "Evaluate agents as systems",
+              "body": "Agent evaluation is broader than answer accuracy. A useful evaluation measures task success, constraint violations, cost, latency, recovery behavior and harm to people affected by the system. End-to-end tests reveal whether components work together, while targeted probes isolate failure modes such as retrieval error, tool misuse or premature stopping. A common error is reporting only average success. Two systems can share an average while one fails catastrophically on a small but important slice. Benchmarks provide controlled comparison, but deployment adds ambiguous instructions, missing permissions, changing data and human correction. Good evaluations use frozen tasks, seeded or recorded environments where possible, independent rubrics and confidence intervals or error budgets. Negative results should remain visible rather than being filtered out as embarrassment. Open research includes scalable oversight, reliable autonomy, evaluation gaming and methods for testing systems that can adapt their behavior to the test itself.",
+              "example": "Two agents each complete 80 of 100 filing tasks.\n\nAgent A's 20 failures are incomplete drafts.\nAgent B completes the same total but twice deletes a required\nsource file because the tool boundary is too broad.\n\nAverage success is equal. Operational risk is not. A useful report\nseparates success, severity, reversibility and affected users.",
+              "assets": [
+                "cs10-asset-evaluation-matrix"
+              ],
+              "sources": [],
+              "exercise": {
+                "id": "cs10-exercise-agent-evaluation-focus",
+                "kind": "pick",
+                "task": "Which evaluation report gives the strongest evidence about an agent proposed for real operational use?",
+                "options": [
+                  "Task success with severity, cost, recovery and affected-user slices",
+                  "Average success on one benchmark with no failure examples",
+                  "A transcript in which the agent states that it succeeded",
+                  "Output fluency rated by the same model being evaluated"
+                ],
+                "solution": "Task success with severity, cost, recovery and affected-user slices",
+                "hint": "Look for independent operational evidence rather than a single aggregate or self-report.",
+                "feedback": "Operational evidence must expose failure severity, cost and distribution across affected groups. Self-report and unexamined averages can hide exactly the failures that matter most.",
+                "xp": 15
+              }
+            }
+          ]
+        },
+        {
+          "id": "cs10-frontiers-responsibility",
+          "title": "Frontiers and responsibility",
+          "lessons": [
+            {
+              "id": "cs10-lesson-emerging-paradigms",
+              "title": "Quantum and emerging computation",
+              "body": "A qubit has an amplitude for each of two basis outcomes. In an ideal normalized state, the sum of the squared magnitudes is 1. The Born rule assigns each outcome its own squared magnitude as its probability. For a real amplitude, multiply it by itself. Either sign gives the same individual probability.\n\nAn experiment produces one classical outcome per measurement. To estimate its probability, repeat the preparation and measurement many times. Quantum algorithms arrange for amplitudes to reinforce or cancel before measurement. They cannot read out every candidate solution in one shot.\n\nA speedup claim needs a specific task, a baseline and an accounting of preparation, computation and readout. An ideal algorithm and a measurement on a particular device answer different questions. The quantum path lets you test interference with simulated gates.",
+              "example": "Suppose one outcome amplitude is 0.8.\nBorn rule probability = |0.8|^2 = 0.64.\n\nThe amplitude is not itself a probability. If another outcome\nhas amplitude 0.6, its probability is 0.36. Here 0.64+0.36=1,\nas required for this normalized two-outcome idealization.",
+              "assets": [],
+              "sources": [],
+              "exercise": {
+                "id": "cs10-exercise-amplitude-probability",
+                "kind": "answer",
+                "task": "In an idealized quantum state, one measurement outcome has real amplitude `−0.3`. Using the Born rule, what is its probability? Enter a decimal rounded to exactly two places.",
+                "solution": "0.09",
+                "hint": "Square the magnitude of the amplitude.",
+                "feedback": "The magnitude of −0.3 is 0.3. Its square is 0.09. The sign could affect later interference, but the measured probability here is positive.",
+                "xp": 10
+              },
+              "primer": "For a real number, the absolute value is the distance from zero. An amplitude of −0.4 has magnitude 0.4. Multiplying that magnitude by itself gives 0.16. In Python `(-0.4) ** 2` also gives approximately 0.16. The parentheses keep the sign inside the square."
+            },
+            {
+              "id": "cs10-lesson-responsible-application",
+              "title": "Designing a responsible research assistant",
+              "body": "The concepts in this course converge in a realistic application such as an offline research assistant. Search retrieves candidate passages, embeddings rank semantic similarity, a language component composes an answer and validation measures whether claims are supported. Human outcomes depend on more than benchmark score. A mistaken summary can redistribute blame, expose private information or quietly omit minority perspectives. Responsible design begins with a use case and affected parties, then sets evidence requirements before choosing model complexity. A common error is bolting ethics on after architecture is frozen. At that point the system may already optimize the wrong objective. A technically possible action can still be inappropriate when consent, provenance or reversibility is absent. Responsible research preserves negative results, evaluates subgroup impacts, documents data rights and provides appeal paths. Open questions include interpretability, cumulative labor effects, environmental cost, synthetic-data feedback and how society should govern increasingly general tools.",
+              "example": "A campus assistant answers questions about archival policy.\n\nIntegrated design:\nretrieve the current policy passage\nrank with transparent similarity features\ngenerate only claims linked to passages\ntest separate slices for students, staff and accessibility needs\nmeasure cost and correction time\ninclude a human escalation path\n\nThe system is judged by supported decisions, not prose confidence.",
+              "assets": [
+                "cs10-asset-transformer-flow",
+                "cs10-asset-evaluation-matrix"
+              ],
+              "sources": [],
+              "exercise": {
+                "id": "cs10-exercise-responsible-design-order",
+                "kind": "order",
+                "task": "Order these design steps for a responsible offline research assistant.",
+                "options": [
+                  "Validate retrieval, supported answers, cost and affected-user slices",
+                  "Define the use case, affected parties and evidence requirements",
+                  "Release gradually with monitoring, correction and appeal paths",
+                  "Build the smallest retrieval and generation pipeline that can meet the requirements"
+                ],
+                "solution": "Define the use case, affected parties and evidence requirements~Build the smallest retrieval and generation pipeline that can meet the requirements~Validate retrieval, supported answers, cost and affected-user slices~Release gradually with monitoring, correction and appeal paths",
+                "hint": "Requirements precede construction, and validation precedes broader release.",
+                "feedback": "Responsible engineering starts with people and evidence requirements, implements the smallest adequate system, validates technical and human outcomes, then releases with monitoring and recourse.",
+                "xp": 20
+              },
+              "primer": "A requirement becomes testable when a reviewer knows exactly what to observe. For a museum catalog, “show useful dates” leaves the reviewer guessing. “Show the opening and closing years from the exhibition record” lets a reviewer compare both years with a stored entry and identify which one is missing."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "cs10-capstone-research-trail-scout",
+      "title": "Guided Capstone: Research Trail Scout",
+      "section": "Guided Project",
+      "description": "Build and assess a tiny offline retrieval assistant, connecting algorithms, validation, system tradeoffs and human outcomes.",
+      "project": true,
+      "chapters": [
+        {
+          "id": "cs10-capstone-build",
+          "title": "From text to evidence",
+          "lessons": [
+            {
+              "id": "cs10-capstone-lesson-data-contract",
+              "title": "Frame the problem and normalize text",
+              "body": "Research Trail Scout is an offline document finder. Given a question and a collection of identified passages, it should return ranked document IDs. The reader can inspect the source text. The project stops short of generating claims.\n\nNormalize the question and each document in exactly the same way. Lowercase the whole string with `text.lower()`. Use Python’s `char.isalnum()` to keep letters and numbers, including accented letters. Every other character, including an underscore, ends a token. Several separators in a row produce no empty tokens.\n\nA simple split on spaces would keep punctuation attached. Stripping punctuation everywhere could join two distinct words. Even consistent tokenization misses synonyms. The next step measures exact term overlap so that you can inspect its limitations.",
+              "example": "Input text: 'North-Archive closes at 18:00!'\nLowercase:  'north-archive closes at 18:00!'\nTokens:     ['north', 'archive', 'closes', 'at', '18', '00']\n\nThe hyphen, colon and exclamation mark become boundaries.\nThis is a documented simplification, not a universal language rule.",
+              "assets": [],
+              "sources": [],
+              "exercise": {
+                "id": "cs10-capstone-exercise-tokenizer",
+                "kind": "py",
+                "task": "Implement `tokenize(text)`. Lowercase the input, treat every maximal run of alphanumeric characters as a token and return the tokens in order. Do not use imports.",
+                "starter": "def tokenize(text):\n    # Incorrect: punctuation remains attached to words.\n    return text.lower().split()",
+                "tests": "print(tokenize('Hello, world!'))\nprint(tokenize('AI-search 2.0'))\nprint(tokenize(''))\nprint(tokenize(' Well--BEHAVED '))\nprint(tokenize('one'))\nprint(tokenize('Café_42...Café!'))\nprint(tokenize(' --... '))\nprint(tokenize('a9B2  0'))",
+                "expected": "['hello', 'world']\n['ai', 'search', '2', '0']\n[]\n['well', 'behaved']\n['one']\n['café', '42', 'café']\n[]\n['a9b2', '0']",
+                "solution": "def tokenize(text):\n    tokens = []\n    current = ''\n    for char in text.lower():\n        if char.isalnum():\n            current += char\n        elif current:\n            tokens.append(current)\n            current = ''\n    if current:\n        tokens.append(current)\n    return tokens",
+                "hint": "Accumulate alphanumeric characters in a current token and flush it whenever a separator or the end of text arrives.",
+                "feedback": "Character runs make punctuation a boundary without deleting numbers or letters. Flushing both at separators and after the loop handles empty input, repeated punctuation and a token at the end.",
+                "xp": 30
+              },
+              "primer": "Build `current` one character at a time while characters are alphanumeric. When a separator arrives, append nonempty `current` and empty it. After the final character, append any remaining `current`. For `café_au lait!`, the runs are `café`, `au` and `lait`. The underscore, space and exclamation mark only close runs and never become tokens."
+            },
+            {
+              "id": "cs10-capstone-lesson-retrieval-ranker",
+              "title": "Rank documents with transparent overlap",
+              "body": "The `texttools` tab supplies the tokenizer from the previous exercise. It is already loaded. Use it for both the query and each passage. Document IDs are unique strings. A document earns one point for each distinct query term it contains.\n\nA set keeps distinct terms. The operator `&` returns the intersection of two sets. Its length gives the score. Drop zero scores, then sort the remaining documents by decreasing score and increasing ID. Python compares tuples left to right. Sorting `(-score, doc_id)` places a larger score first and a smaller ID first on a tie.\n\nRepeating the same word ten times should have no effect on rank. A passage with a synonym but no exact match will be missed. The validation lab tests which questions these decisions help or hurt.",
+              "example": "Query: 'archive closing time'\nDocument d7 tokens: {'archive','closing','soon'}\nDocument d2 tokens: {'archive','index'}\n\nDistinct overlap scores:\nd7 = 2 because archive and closing match\nd2 = 1 because archive matches\n\nResult: ['d7','d2']. Repeated 'archive' in d7 would not add more.",
+              "assets": [],
+              "sources": [],
+              "exercise": {
+                "id": "cs10-capstone-exercise-ranker",
+                "kind": "py",
+                "task": "Implement `rank_docs(query, docs)`. `docs` is a list of `(doc_id, text)` pairs. Use `tokenize`, score each document by distinct shared tokens, omit zero scores, sort by descending score then ascending document identifier and return only identifiers.",
+                "files": {
+                  "texttools": "def tokenize(text):\n    tokens = []\n    current = ''\n    for char in text.lower():\n        if char.isalnum():\n            current += char\n        elif current:\n            tokens.append(current)\n            current = ''\n    if current:\n        tokens.append(current)\n    return tokens"
+                },
+                "starter": "def rank_docs(query, docs):\n    # Incorrect: preserves input order and ignores relevance.\n    return [doc_id for doc_id, text in docs]",
+                "tests": "docs=[('d1','red fox jumps'),('d2','blue fox'),('d3','cat sleeps')]\nprint(rank_docs('fox',docs))\nprint(rank_docs('red fox',docs))\nprint(rank_docs('missing',docs))\nprint(rank_docs('cat',docs))\nprint(rank_docs('fox fox',docs))\ncards = [('z','wind wind wind'),('a','wind'),('p','Wind-rain!')]\nprint(rank_docs('WIND wind rain', cards))\nprint(rank_docs('rain?', cards))\nprint(rank_docs('', cards))\nprint(rank_docs('wind', []))",
+                "expected": "['d1', 'd2']\n['d1', 'd2']\n[]\n['d3']\n['d1', 'd2']\n['p', 'a', 'z']\n['p']\n[]\n[]",
+                "solution": "def rank_docs(query, docs):\n    query_terms = set(tokenize(query))\n    scored = []\n    for doc_id, text in docs:\n        doc_terms = set(tokenize(text))\n        score = len(query_terms & doc_terms)\n        if score:\n            scored.append((doc_id, score))\n    scored.sort(key=lambda item: (-item[1], item[0]))\n    return [doc_id for doc_id, score in scored]",
+                "hint": "Convert both sides to sets, use set intersection for overlap and sort by a pair containing negative score and identifier.",
+                "feedback": "Sets prevent repeated terms from inflating the score. Sorting by negative score ranks stronger matches first, while the identifier tie-break makes equal scores deterministic.",
+                "xp": 35
+              },
+              "primer": "Using a negative score turns larger scores into smaller keys. Python orders tuples by comparing their first items, then later items only to break ties. Suppose the keys are `(-3,'a9')`, `(-2,'a4')` and `(-2,'a1')`. Since −3 is smaller than −2, the first key comes earliest. The two remaining keys tie at −2, so `'a1'` comes before `'a4'`. The resulting document order is `a9`, `a1`, `a4`."
+            },
+            {
+              "id": "cs10-capstone-lesson-slice-validation",
+              "title": "Validate by slice, not only average",
+              "body": "A slice is a group of related questions. Judge each question by whether the first returned document ID equals a reviewer’s chosen ID, called the gold label. For an empty ranking use `None`. If the reviewer also expects abstention, that prediction is correct.\n\nKeep two counts per slice. The denominator counts all rows in that slice. The numerator counts rows where the two labels agree. Each repeated row counts as a separate trial in this exercise. Multiply the resulting fraction by 100. A slice with no successes still deserves a row.\n\nThe final check loads `tokenize` and `rank_docs` from the prior stages to produce predictions from actual queries. A good pooled score can hide systematic misses on one kind of question. Look at the counts behind each percentage before making a release decision.",
+              "example": "Rows for slice 'schedule': correct, wrong, correct\nSlice accuracy = 2/3*100 = 66.7 percent\n\nRows for slice 'policy': correct, correct\nSlice accuracy = 100.0 percent\n\nOverall accuracy is 80.0 percent, but the slice view shows that\nschedule questions are the weak operational area.",
+              "assets": [
+                "cs10-asset-evaluation-matrix"
+              ],
+              "sources": [],
+              "exercise": {
+                "id": "cs10-capstone-exercise-slice-accuracy",
+                "kind": "py",
+                "task": "Implement `slice_accuracy(rows)`. Each row is `(prediction, gold, slice_name)`. Return a dictionary mapping each slice, in first-seen order, to its percentage correct rounded to one decimal. Return `{}` for no rows.",
+                "starter": "def slice_accuracy(rows):\n    # Incorrect: every slice uses the whole dataset as its denominator.\n    result = {}\n    correct = {}\n    seen = []\n    for prediction, gold, name in rows:\n        if name not in correct:\n            correct[name] = 0\n            seen.append(name)\n        if prediction == gold:\n            correct[name] += 1\n    for name in seen:\n        result[name] = round(100.0 * correct[name] / len(rows), 1) if rows else 0.0\n    return result",
+                "tests": "print(slice_accuracy([]))\nprint(slice_accuracy([(1,1,'x')]))\nprint(slice_accuracy([(1,0,'x'),(0,1,'x')]))\nprint(slice_accuracy([(1,1,'a'),(0,1,'a'),(1,1,'b')]))\nprint(slice_accuracy([('y','y','s'),('n','y','s'),('y','y','s'),('n','n','t')]))\ndocs = [('a','library hours'),('b','step-free entrance')]\nrows = []\nfor query, gold, group in [('step free','b','entry'), ('hours','a','desk'),\n                           ('accessible','b','entry'), ('cafe',None,'desk')]:\n    hits = rank_docs(query, docs)\n    rows.append((hits[0] if hits else None, gold, group))\nprint(slice_accuracy(rows))",
+                "expected": "{}\n{'x': 100.0}\n{'x': 0.0}\n{'a': 50.0, 'b': 100.0}\n{'s': 66.7, 't': 100.0}\n{'entry': 50.0, 'desk': 100.0}",
+                "solution": "def slice_accuracy(rows):\n    totals = {}\n    correct = {}\n    for prediction, gold, name in rows:\n        totals[name] = totals.get(name, 0) + 1\n        if prediction == gold:\n            correct[name] = correct.get(name, 0) + 1\n        elif name not in correct:\n            correct[name] = 0\n    result = {}\n    for name, total in totals.items():\n        result[name] = round(100.0 * correct[name] / total, 1)\n    return result",
+                "hint": "Track a numerator and denominator for each slice independently, then iterate over the totals dictionary.",
+                "feedback": "Each slice percentage uses that slice's own total as denominator. Insertion order in the totals dictionary preserves first-seen slice order, making the output deterministic.",
+                "xp": 35,
+                "files": {
+                  "texttools": "def tokenize(text):\n    tokens = []\n    current = ''\n    for char in text.lower():\n        if char.isalnum():\n            current += char\n        elif current:\n            tokens.append(current)\n            current = ''\n    if current:\n        tokens.append(current)\n    return tokens\n\ndef rank_docs(query, docs):\n    query_terms = set(tokenize(query))\n    scored = []\n    for doc_id, text in docs:\n        doc_terms = set(tokenize(text))\n        score = len(query_terms & doc_terms)\n        if score:\n            scored.append((doc_id, score))\n    scored.sort(key=lambda item: (-item[1], item[0]))\n    return [doc_id for doc_id, score in scored]"
+                }
+              },
+              "primer": "Every slice needs its own total and its own correct count. When a row arrives, first increase that slice's total, then increase its correct count only when prediction equals gold. For home correct, away wrong and home wrong, home has 1 success in 2 rows and away has 0 in 1. The percentages are 50.0 and 0.0. Inserting a slice when first met preserves first-seen order."
+            },
+            {
+              "id": "cs10-capstone-lesson-release-review",
+              "title": "Release review and human outcomes",
+              "body": "Research Trail Scout returns a ranked list of sources. A query with zero overlap returns an empty list. This protects against inventing a source, yet it can still miss the document a reader needed. For instance, `accessible` misses a passage that says only `step-free entrance`.\n\nUse the archive’s review procedure. First state the intended users, permitted actions and evidence needed. Before looking at success rates, inspect whether the system stays within those permissions, handles empty results and lets readers report mistakes. If those controls are adequate, compare the validation results by group with the cost of each failure.\n\nFinish with a written decision. You might restrict the trial to one collection, revise the ranker and retest, or keep the prototype out of use. Record the next question that could change the decision.",
+              "example": "Release evidence for a fictional archive prototype:\n\n92 percent overall retrieval success\n71 percent success on handwritten-scan transcripts\nzero writes to user files\nmedian answer preparation time 40 ms\nabstains when all overlap scores are zero\nmanual correction path tested with five staff members\n\nDecision: limited read-only trial for typed policies, no claim of\nequivalent quality for handwritten scans.",
+              "assets": [
+                "cs10-asset-evaluation-matrix"
+              ],
+              "sources": [],
+              "exercise": {
+                "id": "cs10-capstone-exercise-release-gate",
+                "kind": "order",
+                "task": "Order the archive’s release review for Research Trail Scout. Review operational controls before the measured results.",
+                "options": [
+                  "Choose a bounded release, further research or no release with documented reasons",
+                  "Compare validation slices and failure costs against the stated use case",
+                  "Inspect whether permissions, abstention and correction paths match the risk",
+                  "State the intended users, allowed actions and evidence requirements"
+                ],
+                "solution": "State the intended users, allowed actions and evidence requirements~Inspect whether permissions, abstention and correction paths match the risk~Compare validation slices and failure costs against the stated use case~Choose a bounded release, further research or no release with documented reasons",
+                "hint": "Define purpose and boundaries before comparing evidence, and make the release decision only after both technical and human evidence are visible.",
+                "feedback": "A defensible release gate begins with intended use, checks control boundaries, weighs validation by slice and failure cost, then records a bounded decision. This integrates algorithmic evidence with operational and human consequences.",
+                "xp": 40
+              },
+              "primer": "Operational controls are the safeguards that exist before accuracy is examined. Imagine a catalog finder that cannot write files, shows an empty result when nothing matches, and has a tested correction button. Those controls limit harm even when retrieval fails. Success percentages, timing and group results are performance evidence. Reviewing controls first prevents a high average from excusing an unsafe action."
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "assets": [
+    {
+      "id": "cs10-asset-search-tree",
+      "kind": "diagram",
+      "caption": "Breadth-first expansion order in a small state-space tree.",
+      "data": "          S\n         / \\\n        A   B\n       /|   |\\\n      C D   E F\n\nFrontier order:\nS -> A,B -> C,D,E,F\n\nBFS checks shallower nodes first."
+    },
+    {
+      "id": "cs10-asset-transformer-flow",
+      "kind": "diagram",
+      "caption": "A compact transformer inference pipeline.",
+      "data": "text\n |\n v\ntokens -> vectors+position\n             |\n             v\n      attention + feed-forward\n             |\n             v\n      final representation\n             |\n             v\n        output scores"
+    },
+    {
+      "id": "cs10-asset-evaluation-matrix",
+      "kind": "text",
+      "caption": "A reusable evaluation matrix for machine learning and agentic systems.",
+      "data": "## Evaluation matrix\n\nReport these dimensions together rather than relying on one score.\n\n- **Task outcome.** Success, partial completion and abstention.\n- **Error cost.** Severity, reversibility and who bears the cost.\n- **Distribution.** Performance by relevant slice, not only overall.\n- **Resources.** Latency, compute, maintenance and human review time.\n- **Evidence quality.** Split discipline, leakage checks, frozen tasks and negative results.\n- **Governance.** Consent, provenance, monitoring, correction and appeal.\n\nA strong result on one row does not cancel a hidden failure in another."
+    }
+  ]
+}

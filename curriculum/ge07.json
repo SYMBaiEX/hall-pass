@@ -1,0 +1,224 @@
+{
+  "courses": [
+    {
+      "id": "ge07-seminar",
+      "section": "Watershed conservation and physical chemistry",
+      "title": "Conservation in the Alder Fork Watershed",
+      "description": "Use maps, mixing balances, solar geometry and uncertainty to test claims against original fictional watershed surveys.",
+      "project": false,
+      "chapters": [
+        {
+          "id": "ge07-water-and-dissolved-loads",
+          "title": "Water budgets and dissolved loads",
+          "lessons": [
+            {
+              "id": "ge07-conservation-units-loads",
+              "title": "Control volumes, units and export",
+              "body": "How much dissolved matter actually leaves a watershed? Draw a boundary around a stretch of stream, or reach. This enclosed region is a **control volume**. Label every route by which water crosses its boundary. If water storage stays constant, flow in must equal flow out. If a dissolved substance also has no sources, sinks or change in storage here, its incoming and outgoing mass per second must match.\n\n**Discharge** Q is the volume passing each second. **Concentration** C is the mass per volume. Their product is the **load** L, a mass per time.\n\n$$L_i=C_iQ_i$$\n\nWith C in mg/L and Q in m³/s, the result is g/s. Each cubic metre brings 1,000 litres, and 1,000 milligrams make a gram. Compute each branch separately before adding. A smaller branch can carry the larger load if its water is sufficiently concentrated.",
+              "example": "Fictional packet AF-1\nsite,flow m3/s,chloride mg/L\nupper fork,2.40,18.0\neast tributary,1.20,42.0\noutflow,3.60,unmeasured\n\nUpper load is 2.40 times 18.0 or 43.2 g/s.\nEast load is 1.20 times 42.0 or 50.4 g/s.\nConservative outflow load is 93.6 g/s.\nThe predicted outflow concentration is\n93.6 divided by 3.60 or 26.0 mg/L.",
+              "exercise": {
+                "id": "ge07-ex-conservation-units",
+                "kind": "answer",
+                "task": "Use this fictional packet and compute the conservative dissolved solids export at the outlet. Round to the nearest whole gram per second and enter only the number.\nsite,flow m3/s,dissolved solids mg/L\nupper fork,0.65,120\nwest tributary,0.35,260\noutflow,1.00,unmeasured",
+                "hint": "Convert each concentration times discharge pair into grams per second, then add the two input loads before thinking about concentration.",
+                "feedback": "The two forks carry 0.65 × 120 = 78 g/s and 0.35 × 260 = 91 g/s. Their combined export is 169 g/s, even though the larger branch supplies less than half the mass.",
+                "solution": "169",
+                "xp": 35
+              },
+              "primer": "Follow the water volume through the units. At `10 mg/L`, a flow of `2 m³/s` carries `2×1000=2000 L` each second. The mass is `10×2000=20000 mg/s`, which is `20 g/s`. Numerically multiplying `10×2` gives 20 because the two factors of 1000 cancel."
+            },
+            {
+              "id": "ge07-dilution-and-mixing",
+              "title": "Dilution at a confluence",
+              "body": "Why can a tributary lower a downstream concentration while increasing the mass carried away each second? In a steady reach, a well-mixed outlet contains contributions from both streams. For a conservative solute, the mass per second is the sum of the two loads. If those streams supply all the water and none leaves elsewhere, the mixed discharge is the sum of the flows.\n\n$$C_m=\\frac{Q_1C_1+Q_2C_2}{Q_1+Q_2}$$\n\nAs a check, the result lies between the input concentrations and nearer the one carried by the larger flow. A simple average works for equal flows. If the measured output load falls short, investigate storage, another exit, removal into a solid or a sampling problem. Evaporating water leaves a nonvolatile solute behind. That loss of water alone cannot explain missing solute mass.",
+              "example": "Fictional packet AF-3\nbranch,flow m3/s,sulfate mg/L\nmain stem,1.50,80\nspring inflow,0.50,20\n\nLoad in is 120 plus 10 or 130 g/s.\nMixed flow is 2.00 m3/s.\nMixed sulfate is 130 divided by 2.00.\nThe conservative prediction is 65 mg/L.\nMass is conserved even though concentration falls.",
+              "exercise": {
+                "id": "ge07-ex-dilution-mixing",
+                "kind": "answer",
+                "task": "A fictional main branch carries 0.80 m3/s at 90 mg/L nitrate. A tributary carries 0.40 m3/s at 30 mg/L nitrate. Assuming complete conservative mixing, compute the downstream nitrate concentration. Round to one decimal place in mg/L. Enter only the number.",
+                "hint": "Calculate the two nitrate loads, add them, then divide by the combined discharge.",
+                "feedback": "The two streams bring 72 + 12 = 84 g/s in 1.20 m³/s. Dividing gives 70.0 mg/L, a decrease from 90 mg/L even as nitrate export increases by 12 g/s.",
+                "solution": "70.0",
+                "xp": 30
+              },
+              "primer": "Read the small number beside a letter as a branch label. In `Q₁C₁`, the two letters side by side mean multiply flow and concentration for branch 1. If branch 1 carries 2 liters per second at 5 milligrams per liter, that product is 10 milligrams per second. Match each flow to its own concentration before adding."
+            }
+          ]
+        },
+        {
+          "id": "ge07-energy-sky-and-water",
+          "title": "Seasonal energy, astronomy and water chemistry",
+          "lessons": [
+            {
+              "id": "ge07-seasonal-energy-astronomy",
+              "title": "Tilt, sunlight and seasonal energy",
+              "body": "Why does a northern midlatitude stream receive less sunlight in winter under comparable skies? Earth’s tilted axis changes both the Sun’s height above the horizon and the duration of daylight. At a lower angle the same beam spreads over more horizontal area. A shorter day also gives the stream less time to receive energy.\n\nFor daylight-average irradiance I (power per unit area), a surface of area A receives energy E over a daylight interval of length Δt.\n\n$$E=\\bar{I}A\\Delta t$$\n\nFor example, 200 W/m² over 2 m² for 8 hours gives 3,200 watt-hours. A noon observation alone cannot supply the daylight average. Incoming sunlight is also only one part of a water temperature budget. Shading, evaporation and groundwater can change the outcome.",
+              "example": "Idealized geometry at 45° north\nSeason              Noon height   Daylight\nSummer solstice         68°        15.4 h\nEquinox                 45°        12.0 h\nWinter solstice         22°         8.6 h\n\nAt equal daylight-average irradiance, winter\nwould receive 8.6 / 15.4 ≈ 56% as much energy.\nA change in average irradiance changes that ratio.",
+              "exercise": {
+                "id": "ge07-ex-seasonal-energy",
+                "kind": "pick",
+                "task": "A winter survey at 45° north finds a lower noon Sun, shorter days and colder water than in summer. Which conclusion follows from the geometry alone?",
+                "hint": "Separate the quantities in the energy equation from those needed to predict water temperature.",
+                "feedback": "Axial tilt changes the angle and duration of incoming light. The daylight ratio omits changes in irradiance, and sunlight alone cannot determine the stream’s heat balance.",
+                "solution": "Axial tilt changes both solar height and daylight duration. Quantifying the cooling needs more data.",
+                "options": [
+                  "A lower noon Sun fixes the exact fraction of heat lost by the water.",
+                  "The daylight ratio gives the exact energy ratio even if irradiance changes.",
+                  "Axial tilt changes both solar height and daylight duration. Quantifying the cooling needs more data.",
+                  "A change in Earth–Sun distance explains both the lower noon angle and shorter day."
+                ],
+                "xp": 25
+              }
+            },
+            {
+              "id": "ge07-physical-chemistry-mechanisms",
+              "title": "Temperature, minerals and nonconservative change",
+              "body": "A conservative prediction gives a baseline for detecting a dissolved source. Subtract the prediction from the observation to obtain a **residual**. When discharges differ, compare loads first. With equal discharge you can also compare the concentration increments directly.\n\nConsider an idealized case in which dissolving gypsum supplies calcium and sulfate in a mass ratio of 40 to 96. If that process alone explains an extra 10 mg/L of calcium, expect 10 × 96 / 40 = 24 mg/L of additional sulfate. Evaporation instead concentrates both nonvolatile ions by the same factor as water leaves.\n\nIn the field workflow below, record a baseline before bounding its error. Only interpret the residual after comparing it with those bounds. A mineral map can suggest a source, but an unseen tributary could also carry both ions.",
+              "example": "Fictional observations at equal flow\n                 Ca (mg/L)   Sulfate (mg/L)\nMixed prediction    52             66\nObserved outlet     72            114\nDifference         +20            +48\n\n48 / 20 = 2.4, matching 96 / 40.\nAn upstream map shows gypsum-bearing shale.\nThe ratio supports further sampling there.",
+              "exercise": {
+                "id": "ge07-ex-mechanism-sequence",
+                "kind": "order",
+                "task": "Reconstruct the workflow just described, recording a numerical baseline before estimating its uncertainty and interpreting the residual last.",
+                "hint": "Which measurements feed the baseline? Which two results do you need to assess a residual?",
+                "feedback": "Define the reach, compute the baseline, estimate its uncertainty, compare the residual with that uncertainty and then evaluate possible sources. A plausible map feature alone cannot establish a source.",
+                "solution": "Define the reach and gather flow and chemistry~Compute the conservative mixed concentration~Estimate measurement and sampling uncertainty~Compare the residual with that uncertainty~Use map and temperature evidence to evaluate dissolution",
+                "options": [
+                  "Estimate measurement and sampling uncertainty",
+                  "Use map and temperature evidence to evaluate dissolution",
+                  "Define the reach and gather flow and chemistry",
+                  "Compare the residual with that uncertainty",
+                  "Compute the conservative mixed concentration"
+                ],
+                "xp": 35
+              },
+              "primer": "A residual becomes meaningful only beside its uncertainty. Suppose predicted sulfate is `50 mg/L`, observed sulfate is `56 mg/L`, and the uncertainty bound is `±1.5 mg/L`. The residual is `+6 mg/L`, which is four times the bound. Had the residual been `+1 mg/L`, the stated uncertainty could already account for it."
+            }
+          ]
+        },
+        {
+          "id": "ge07-maps-and-model-uncertainty",
+          "title": "Maps, scale and uncertainty",
+          "lessons": [
+            {
+              "id": "ge07-map-uncertainty-model",
+              "title": "Mapping inputs and doubting the model",
+              "body": "A map partitions the watershed into areas. A flow survey estimates how much water each part supplies. If equally sized basins produce different discharges, an area-weighted concentration can miss the effect of a spring.\n\nA second question is how far the predicted load could move. Suppose the true discharge lies within 5% of its reported value and the concentration within 10%. Treat these as **hard bounds**, with all combinations allowed. Since both quantities are positive, a reported load of 100 g/s has a lower bound of 100 × 0.95 × 0.90 = 85.5 g/s and an upper bound of 100 × 1.05 × 1.10 = 115.5 g/s.\n\nAdd the branch lower bounds together, then the upper bounds. If the resulting range misses the outlet range, this error model alone cannot explain the mismatch. Overlap leaves open a possibility. It does not show that one set of flows can satisfy every balance simultaneously.",
+              "example": "Fictional map extract\nsubbasin,area km2,flow share,chloride source\nnorth shale,18,0.20,low\nsouth springs,11,0.55,high\nforested east,24,0.25,low\n\nSouth springs cover 11/53 ≈ 20.8% of the area.\nThey deliver more than half of flow.\nAn area-weighted map would understate them.",
+              "exercise": {
+                "id": "ge07-ex-map-uncertainty",
+                "kind": "pick",
+                "task": "The modeled chloride concentration is too low. The model weights the three basins by area. Which first revision best uses the survey and checks whether its uncertainty matters?",
+                "hint": "Which quantity already measures the volume contributed per second?",
+                "feedback": "South springs supply 55% of the flow from about 21% of the area. Flow already captures their discharge. Weighting by area a second time would distort that contribution.",
+                "solution": "Use the measured flow shares, then vary the flows within their bounds and recompute the mixture.",
+                "options": [
+                  "Give each of the three sampled sources one third of the weight.",
+                  "Use the measured flow shares, then vary the flows within their bounds and recompute the mixture.",
+                  "Assign the entire observed deficit to the spring and use the match as proof of its concentration.",
+                  "Scale each area by its flow share and use those products as weights."
+                ],
+                "xp": 30
+              },
+              "primer": "A weight tells you how much one measurement contributes to an average. Two equally sized fields yield 10 and 30 baskets. Their shares of land are both half, but their shares of the harvest are `10/40` and `30/40`. For any weighted average, check what the weights describe and that the shares add to one."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ge07-project",
+      "section": "Watershed conservation and physical chemistry",
+      "title": "Independent Alder Fork Research Studio",
+      "description": "Build a quantitative report from original fictional observations. Test an explanation at a second site and revise your first interpretation.",
+      "project": true,
+      "chapters": [
+        {
+          "id": "ge07-independent-investigation",
+          "title": "Independent watershed investigation",
+          "lessons": [
+            {
+              "id": "ge07-project-conservative-baseline",
+              "title": "Build the conservative baseline",
+              "body": "A baseline report is a test of assumptions. Start with a steady reach, no unmeasured flows and conservative chloride. The model also needs each sample to represent the full stream at an appropriate time. The instrument can read accurately at one point while missing the cross-stream average.\n\nUse the fictional Alder Fork records A1–A4. Calculate a prediction before consulting the outlet reading. Then subtract predicted load from measured outlet load to give a signed residual. Compare the smallest possible outlet load with the largest possible input if the outlet appears high. State which potential errors the interval excludes.\n\nFinish with a field observation that would change your interpretation. For example, if chloride varies across the outlet width, estimate how much water carries each concentration before recomputing export.",
+              "example": "Worked calculation pattern\nupstream,0.50 m3/s at 100 mg/L gives 50 g/s\ntributary,0.25 m3/s at 180 mg/L gives 45 g/s\nmixed flow,0.75 m3/s\nnull concentration,95 divided by 0.75\nnull concentration,126.7 mg/L\nresidual,observed minus null\nA reading of 130 mg/L would give +3.3 mg/L.",
+              "exercise": {
+                "id": "ge07-ex-project-baseline",
+                "kind": "portfolio",
+                "task": "Write a four-paragraph lab report using A1–A4. Define the reach, predict mixed chloride and load, and test the measured load against the full error bounds. Identify two sampling assumptions and explain how to test one. Cite the relevant record labels.",
+                "hint": "Compute loads in g/s before dividing by total flow. Compare opposing extremes using the factors in A4. Which part of the outlet did the sample represent?",
+                "feedback": "Check for a signed residual in g/s, a bound on each side and two limitations tied to A2–A3. A discrepancy beyond the instrument bounds still leaves sampling bias possible.",
+                "solution": "I draw a boundary around the junction between the two upstream gauges and the outlet in A1. My starting model assumes steady water storage, no other flows and no chloride sources or sinks. Each concentration must represent all the water passing its gauge.\n\nThe two A2 inflows supply 0.72 × 96 = 69.12 g/s and 0.28 × 210 = 58.80 g/s of chloride. Together they carry 127.92 g/s in 1.00 m³/s, giving 127.92 mg/L. The observed outlet carries 1.00 × 158 = 158 g/s. Its excess is +30.08 g/s.\n\nEven the high input permitted by A4 is only 127.92 × 1.04 × 1.06 ≈ 141.02 g/s. The lowest outlet gives 158 × 0.96 × 0.94 ≈ 142.58 g/s. The ranges miss by about 1.56 g/s if the samples represent the streams.\n\nI would check that last condition first. A3 places the outlet sample beside the more concentrated branch, just 25 m after the junction. Samples across the outlet, weighted by local flows, could reveal an overestimate. The times in A2 also differ. Without travel times we cannot tell whether the three measurements followed the same water.",
+                "options": [
+                  "I define the reach and name the water and chloride assumptions.",
+                  "I show both branch loads, mixed concentration and the signed outlet load residual with units.",
+                  "I compare the largest possible input and smallest possible output using A4.",
+                  "I cite records for two sampling limitations and explain an observation that would test one."
+                ],
+                "xp": 60
+              },
+              "assets": [
+                "ge07-alder-log"
+              ],
+              "primer": "Imagine an input load between 45 and 50 g/s and an outlet load between 55 and 60 g/s. Even the smallest outlet exceeds the largest input by 5 g/s. If the outlet instead ranges from 48 to 60 g/s, the intervals share values from 48 to 50 g/s. An overlap permits agreement without proving it."
+            },
+            {
+              "id": "ge07-project-sensitivity-uncertainty",
+              "title": "Stress the model with uncertainty",
+              "body": "How much can a model answer move when the input values move inside their stated uncertainty? A sensitivity test answers that question without pretending that the input is exact. Change a flow or concentration, or specify a joint scenario, recompute the output and compare the new prediction with the baseline.\n\nFor a two-branch mixer, the conservative prediction follows from the load and flow balances.\n\n$C_m=\\frac{Q_aC_a+Q_bC_b}{Q_a+Q_b}$\n\nFlow uncertainty can matter in both numerator and denominator. Increasing one branch flow may raise or lower concentration depending on whether that branch is relatively concentrated or dilute.\n\nThe pitfall is adding percentage errors directly to the final answer. That shortcut hides compensating effects and can overstate or understate the true sensitivity. A better approach is numerical perturbation. It is simple, transparent and easy to repeat for several cases. When a small plausible input change reverses your interpretation, the mechanism claim must be revised rather than defended.",
+              "example": "Fictional two-branch mixer\nA carries 0.60 m³/s at 100 mg/L.\nB carries 0.40 m³/s at 200 mg/L.\nBaseline = (60 + 80) / 1 = 140 mg/L.\n\nRaise B by 10% to 0.44 m³/s.\nNew result = (60 + 88) / 1.04 ≈ 142.3 mg/L.\nChange ≈ +2.3 mg/L.\nThe more concentrated branch gains weight.",
+              "exercise": {
+                "id": "ge07-ex-project-sensitivity",
+                "kind": "answer",
+                "task": "For a fictional mixer, branch A carries 0.70 m3/s at 110 mg/L and branch B carries 0.30 m3/s at 250 mg/L. The baseline mixed concentration is 152.0 mg/L. Now test a plausible flow error in which branch A rises by 5 percent and branch B falls by 5 percent while concentrations stay fixed. Compute the magnitude of the concentration change from baseline. Round to one decimal place in mg/L. Enter only the number.",
+                "hint": "Multiply each discharge by its new factor, recompute the mixed concentration, then subtract the baseline and keep only the magnitude.",
+                "feedback": "The new flows are 0.735 and 0.285 m³/s. The new load is 80.85 + 71.25 = 152.10 g/s in 1.020 m³/s. The concentration falls to about 149.12 mg/L, a change of magnitude 2.9 mg/L.",
+                "solution": "2.9",
+                "xp": 40
+              },
+              "primer": "Changing a value by a percent means multiplying before recomputing. If a flow is `2.0 m³/s`, a 10% rise gives `2.0×1.10=2.2`. If another flow is `1.0 m³/s`, a 10% fall gives `1.0×0.90=0.9`. Use the changed flows in both the load numerator and the total-flow denominator."
+            },
+            {
+              "id": "ge07-project-contrasting-mechanisms-report",
+              "title": "Revise and contrast competing mechanisms",
+              "body": "Use two dissolved substances to distinguish mechanisms. Under the simplified rules in the Cedar records, carbonate dissolution can supply extra calcium. Pure water addition can lower concentrations. Evaporation can raise them. All three leave chloride export unchanged when storage is steady.\n\nStart with the measured inflows. For each ion, calculate its predicted load and concentration. A warm day might suggest evaporation, yet the strongest check is whether the observed chloride **load** is even attainable. Compare ranges using C4 before naming a source.\n\nWhen proposing an additional inflow, ask what concentration it would require at its assumed discharge. Dividing a load gap by a tiny uncertain water gap can give a misleadingly precise number. Keep such estimates conditional.",
+              "example": "Illustrative mechanism check\nInflow = 1 m³/s at 80 mg/L, or 80 g/s.\nLosing 0.2 m³/s as pure water leaves 80 g/s.\nConcentration becomes 80 / 0.8 = 100 mg/L.\nA measured 110 mg/L at 0.8 m³/s implies 88 g/s.\nThat extra 8 g/s needs another explanation.",
+              "exercise": {
+                "id": "ge07-ex-project-final-report",
+                "kind": "portfolio",
+                "task": "Write a research memo using C1–C4. Balance water, calcium and chloride. Test each load against the stated error bounds. Compare dilution, evaporation and carbonate dissolution, revise one working assumption, and propose an observation that would distinguish two remaining explanations.",
+                "hint": "The seep is a measured input. Compare the largest allowable input with the smallest output for each ion. Which proposed mechanism could add chloride mass?",
+                "feedback": "A sound revision accounts for chloride export even at opposing measurement limits. Check the calcium result separately and explain what the sunlight and map evidence can actually establish.",
+                "solution": "I initially treated C1 as a complete map of the inputs. The two C2 branches supply 0.70 m³/s to the reach, against 0.72 m³/s at the outlet. Their flow ranges of 0.665–0.735 and 0.684–0.756 m³/s overlap under C4. I cannot infer a missing spring from flow alone.\n\nCalcium enters at 0.50 × 42 + 0.20 × 95 = 40 g/s. Chloride enters at 0.50 × 30 + 0.20 × 34 = 21.8 g/s. Dividing by 0.70 m³/s predicts 57.14 and 31.14 mg/L respectively. The outlet exports 0.72 × 66 = 47.52 g/s of calcium and 0.72 × 39 = 28.08 g/s of chloride.\n\nFor the largest input I multiply each incoming load by 1.05 × 1.06. For the smallest outlet I multiply by 0.95 × 0.94. Calcium could enter at up to 44.52 g/s and leave at as little as 42.44 g/s. This test leaves overlap. The maximum incoming chloride load is 24.26 g/s and the minimum outgoing load is 25.08 g/s. Its excess survives the bounds.\n\nC1 makes carbonate a candidate for additional calcium. The warmth in C3 motivates checking evaporation, which would concentrate both ions. Dilution would lower both concentrations. None can increase chloride export under C4.\n\nI would reopen the assumption of a complete inlet map. An unrecorded chloride-bearing inflow should produce a persistent increase in cross-section load below its entry. An alternative is contamination of the outlet sample during collection. That would raise the result in one bottle without raising the river’s chloride load. I would compare synchronized flow-weighted profiles and duplicate samples above and below the unsurveyed bank to separate these explanations.",
+                "options": [
+                  "I identify the reach, balance water and show predicted and observed loads for both ions with units.",
+                  "I test both load discrepancies using the measurement limits in C4.",
+                  "I contrast three mechanisms using their effects on water and ion loads, including the limits of the map and seasonal evidence.",
+                  "I revise one assumption and propose a measurement with different predictions under two remaining explanations."
+                ],
+                "xp": 70
+              },
+              "assets": [
+                "ge07-cedar-log"
+              ],
+              "primer": "Suppose chloride enters at 60 g/s in 1.0 m³/s of water. Adding 0.5 m³/s of pure water leaves the load at 60 g/s. The mixed concentration becomes `60/1.5 = 40 mg/L`. Now hold the flow fixed and dissolve extra chloride. The load and concentration both rise. Change one input at a time."
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "assets": [
+    {
+      "id": "ge07-alder-log",
+      "caption": "Alder Fork · Original fictional field records",
+      "data": "**A1 · Map.** Upper Alder and Spring Brook meet 25 m above a single mapped outlet. The crew did not inspect the banks for small inflows.\n\n**A2 · Measurements.** Discharge in m³/s and chloride in mg/L, respectively. Upper Alder at 09:00 measured 0.72 and 96. Spring Brook at 09:05 measured 0.28 and 210. The outlet at 09:30 measured 1.00 and 158.\n\n**A3 · Method.** Each concentration came from a single grab sample. The crew sampled the outlet near the bank on the Spring Brook side. There is no cross-stream profile or travel-time estimate.\n\n**A4 · Error model.** Each true discharge lies within 4% of the reported value and each concentration at the sampled point within 6%. Allow every combination. The bounds exclude errors from choosing a sampling location or time.",
+      "kind": "text"
+    },
+    {
+      "id": "ge07-cedar-log",
+      "caption": "Cedar reach · Original fictional transfer records",
+      "data": "**C1 · Map.** Upper North Fork and a seep meet upstream of a single outlet. Carbonate veins cross the reach below the junction. The bank survey is incomplete.\n\n**C2 · Readings.** Each row gives discharge (m³/s), calcium (mg/L) and chloride (mg/L).\n\n- Upper North Fork — 0.50, 42, 30\n- Seep — 0.20, 95, 34\n- Outlet — 0.72, 66, 39\n\n**C3 · Conditions.** Late summer. The noon Sun is high and daylight is long compared with winter. Outlet water is 2 °C warmer than upper-fork water. Evaporation was not measured.\n\n**C4 · Assumptions.** Use a steady reach. Allow any combination of relative measurement bounds of ±5% on each flow and ±6% on each concentration. Treat each sample as representative initially. In the proposed mechanisms, pure carbonate adds calcium but no chloride, evaporation removes water alone and a fresh inflow for dilution contains neither ion.",
+      "kind": "text"
+    }
+  ]
+}

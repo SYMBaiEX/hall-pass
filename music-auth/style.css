@@ -1,0 +1,6 @@
+:root{color-scheme:dark;font:17px/1.55 system-ui;background:#0c0c0d;color:#fafafa}
+body{min-height:100svh;display:grid;place-items:center;margin:0;background:radial-gradient(ellipse at bottom,#242426,transparent 70%)}
+main{max-width:23rem;padding:2rem;margin:1rem;border:1px solid #383839;border-radius:24px;background:linear-gradient(160deg,#232324,#121213);box-shadow:inset 0 1px #ffffff12,0 18px 54px #0006}
+h1{letter-spacing:-.05em;margin:1.6rem 0 .3rem}
+p{margin:0;color:#c6c6c8}
+b{font-size:.85rem}

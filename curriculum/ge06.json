@@ -1,0 +1,218 @@
+{
+  "courses": [
+    {
+      "id": "ge06-seminar",
+      "section": "Scientific reasoning laboratory",
+      "title": "Spring Oscillation and Energy Laboratory",
+      "description": "Analyze original simulated measurements, starting with calibration and ending with a claim about a spring’s motion and energy.",
+      "project": false,
+      "chapters": [
+        {
+          "id": "ge06-measurement-foundations",
+          "title": "Calibration, Units, and Energy",
+          "lessons": [
+            {
+              "id": "ge06-calibration-uncertainty",
+              "title": "Calibrating Time and Propagating Uncertainty",
+              "body": "How much confidence should a precise-looking time deserve? Compare a stopwatch with a reference pulse. If the instrument reads high by 0.006 s on average, subtract 0.006 s from a measured interval. This assumes a constant additive error. One reference duration cannot distinguish a fixed offset from a clock that runs fast.\n\nTime N cycles together. A period T is the time for one cycle. With an exact count and a total interval t of standard uncertainty uₜ, divide both the time and its uncertainty by N.\n\n$$T=\\frac{t}{N},\\quad u_T=\\frac{u_t}{N}$$\n\nSquaring a slightly larger value gives (T + u)² = T² + 2Tu + u². For small u the last term is negligible, giving the approximate uncertainty in the squared period.\n\n$$u_{T^2}\\approx 2T u_T$$\n\nRepeating the measurement reveals scatter. Applying a correction addresses a systematic shift. Keep both in the notebook.",
+              "example": "Simulated stopwatch calibration\nreference pulse 5.000 s\nreading s\n5.02\n4.99\n5.01\n5.00\n5.01\nmean reading 5.006 s\nzero correction -0.006 s\ncorrected mean 5.000 s\n\nTwenty cycle record\ncorrected total time 11.59 s\nT equals 11.59 divided by 20\nT equals 0.5795 s\ntotal standard uncertainty 0.03 s\nuT equals 0.03 divided by 20\nuT equals 0.0015 s",
+              "exercise": {
+                "id": "ge06-ex-period-uncertainty",
+                "kind": "answer",
+                "task": "A simulated timing run gives a corrected total time of 7.16 s for exactly 10 cycles. The stopwatch uncertainty is ±0.03 s and the cycle count is exact. Report the uncertainty of the period in seconds, rounded to four decimal places. Enter only the number.",
+                "hint": "Divide the total-time uncertainty by the number of cycles rather than by the total time.",
+                "feedback": "The count is exact, so the uncertainty in T is the uncertainty in t divided by N. Using 0.03 divided by 10 gives 0.0030 s. Dividing 7.16 by 10 would give the period itself, not its uncertainty.",
+                "solution": "0.0030",
+                "xp": 20
+              },
+              "primer": "In `6.20 ± 0.04 s`, the middle estimate is 6.20 seconds and the stated uncertainty is 0.04 seconds. The two numbers answer different questions. A standard uncertainty describes typical variation. A hard bound would guarantee a limit. If you need three decimal places, writing `0.040` keeps the uncertainty’s numerical value."
+            },
+            {
+              "id": "ge06-dimensions-energy",
+              "title": "Dimensions, Units, and Spring Energy",
+              "body": "A formula can use the right numbers and still describe the wrong quantity. Start with dimensions. Spring stiffness k is force per extension. A newton (N) is one kilogram meter per second squared, so stiffness has units of mass per time squared.\n\n$$[k]=\\frac{\\mathrm{N}}{\\mathrm{m}}=\\frac{\\mathrm{kg}}{\\mathrm{s}^2}$$\n\nA spring pulled farther from its relaxed position needs more force. If force increases linearly from zero to kx over a stretch x, the average force is kx/2. Multiply by the distance x to find the stored energy. A moving mass m with speed v has kinetic energy K.\n\n$$U_s=\\frac{1}{2}kx^2,\\quad K=\\frac{1}{2}mv^2$$\n\nBoth expressions give joules (kg·m²/s²). In an ideal horizontal oscillator the total stays fixed. At maximum displacement A the speed is zero, and at equilibrium the spring is relaxed. Equate the two energy maxima to predict the maximum speed. Use kilograms for mass. Confusing 110 g with 110 kg changes a kinetic energy calculation by a factor of 1,000.\n\nA unit check cannot tell whether the factor of one half is correct.",
+              "example": "Simulated energy check\nk 13.4 N m^-1\nA 0.0450 m\nU equals one half k A squared\nA squared 0.002025 m^2\nU 0.0136 J\nmoving mass 0.110 kg\nmaximum speed from energy\nv equals square root of two U divided by m\nJ/kg = m²/s², so v ≈ 0.497 m/s",
+              "exercise": {
+                "id": "ge06-ex-energy-dimensions",
+                "kind": "pick",
+                "task": "Which expression has dimensions of energy when k is a spring constant, A is an amplitude, m is a mass, v is a speed, and g is gravitational acceleration?",
+                "hint": "Replace each symbol by its SI base dimensions and compare the result with kilogram metre squared per second squared.",
+                "feedback": "Since k has dimensions of kilogram per second squared and A squared has dimensions of metre squared, one half k A squared has dimensions of kilogram metre squared per second squared. The dimensionless one half does not change the units.",
+                "options": [
+                  "one half k A squared",
+                  "k A",
+                  "square root of k divided by m",
+                  "m g divided by k"
+                ],
+                "solution": "one half k A squared",
+                "xp": 15
+              },
+              "primer": "Treat units like algebraic symbols and cancel matching parts. Multiplying `0.2 kg` by `3 m/s²` gives units `kg·m/s²`, the force unit. Multiplying that force by `5 m` gives `kg·m²/s²` because meter times meter is `m²`. That is the energy unit called a joule. Numerical factors do not change the dimensional test."
+            }
+          ]
+        },
+        {
+          "id": "ge06-models-and-evidence",
+          "title": "Linear Models, Fits, and Evidence",
+          "lessons": [
+            {
+              "id": "ge06-linearizing-period",
+              "title": "Linearizing the Spring Period",
+              "body": "Let m be the suspended mass, k the spring stiffness and mₑ the constant extra mass that represents moving parts of the spring. For small oscillations with a linear restoring force and negligible damping, test the following period model.\n\n$$T=2\\pi\\sqrt{\\frac{m+m_e}{k}}$$\n\nSquare both sides to get a straight line in m.\n\n$$T^2=\\frac{4\\pi^2}{k}m+\\frac{4\\pi^2}{k}m_e$$\n\nThe slope s is the change in T² per kilogram and b is the value at m = 0. Then k = 4π²/s and mₑ = b/s. To estimate a slope, divide the change in squared period by the change in mass. A full fit uses all six points and allows a nonzero intercept. Forcing b to zero would hide any extra moving mass.",
+              "example": "Series A, from S2 and S4\nAt 0.050 kg, (8.01873 / 20)² ≈ 0.16075 s².\nAt 0.200 kg, (15.50613 / 20)² ≈ 0.60110 s².\nEndpoint slope ≈ 0.44035 / 0.150 ≈ 2.936 s²/kg.\n\nFull slope = 2.949 s²/kg. Intercept = 0.0123 s².\nk ≈ 39.4784 / 2.949 ≈ 13.39 N/m\nExtra moving mass ≈ 0.0123 / 2.949 ≈ 0.0042 kg",
+              "exercise": {
+                "id": "ge06-ex-linearization-order",
+                "kind": "order",
+                "task": "Arrange the analysis steps for testing the spring period model with measured masses and total times.",
+                "hint": "The raw measurement must become a period before it can be squared, and the physical constants come only after the straight line is fitted.",
+                "feedback": "The sequence protects the logic of the transformation. Raw total times are converted to periods, periods are squared and paired with mass, the line is fitted, and only then are k and effective mass inferred from slope and intercept.",
+                "options": [
+                  "Compute k equals four pi squared divided by slope and effective mass equals intercept divided by slope",
+                  "Measure total time for a counted number of cycles",
+                  "Plot T squared against m and fit a straight line",
+                  "Divide by the cycle count to form period T",
+                  "Square T and pair it with suspended mass m"
+                ],
+                "solution": "Measure total time for a counted number of cycles~Divide by the cycle count to form period T~Square T and pair it with suspended mass m~Plot T squared against m and fit a straight line~Compute k equals four pi squared divided by slope and effective mass equals intercept divided by slope",
+                "xp": 25
+              },
+              "assets": [
+                "ge06-timing"
+              ],
+              "primer": "Squaring undoes a square root for nonnegative quantities. If `y=√(3x+2)`, then squaring both sides gives `y²=3x+2`. This has the straight-line form `y²=sx+b`. When `x` rises from 1 to 4, `y²` rises by `3×(4-1)=9`, so the slope is `9/3=3`."
+            },
+            {
+              "id": "ge06-residual-fit-report",
+              "title": "Reading Fit Uncertainty and Residual Plots",
+              "body": "Does a line describe the data? For each point, subtract the fitted value from the observed value. A least-squares fit minimizes the sum of squared residuals. A more demanding check uses new observations that played no role in fitting.\n\nRead residuals in order of increasing mass. A steady drift or a pattern of low ends and a high middle can reveal missing curvature. Divide each residual by a representative measurement uncertainty to judge its scale. This is a diagnostic. A prediction also has uncertainty, and neighboring values may share a calibration error.\n\nFor k = 4π²/s, a small relative slope change produces an approximately equal relative stiffness change in the opposite direction. Use the magnitude for standard uncertainty.\n\n$$u_k\\approx k\\frac{u_s}{s}$$",
+              "example": "Series A, from S2 and S4\nAt 0.050 kg, measured T² ≈ 0.16075 s².\nPredicted = 2.949 × 0.050 + 0.0123 = 0.15975 s².\nResidual ≈ +0.0010 s².\nResiduals in mass order, in units of 0.001 s²\n+1, −2, +1, −1, +2, −1\n\nCompare 13.39 × 0.021 / 2.949 ≈ 0.095 N/m\nwith the measured spring constant.",
+              "exercise": {
+                "id": "ge06-ex-residual-portfolio",
+                "kind": "portfolio",
+                "task": "Write a technical memo of at least 170 words assessing a separate original simulation. The fitted slope is 3.105 ± 0.024 s² kg⁻¹, the intercept is 0.0090 ± 0.0028 s², and the typical uncertainty in each T² value is 0.0012 s². For four new points excluded from that fit, ordered residuals at masses 0.060, 0.100, 0.150, and 0.190 kg are −0.0018, +0.0007, +0.0024, and −0.0009 s². Include k with uncertainty, effective mass, residual evidence, a model decision, and one limitation.",
+                "hint": "Compare each residual with the 0.0012 s² measurement uncertainty and propagate the fractional slope uncertainty into k.",
+                "feedback": "Expect 12.71 ± 0.10 N/m. Check both the low endpoints and the possible arc. A single +2.0 uncertainty residual calls for replication, and these four new points cannot establish curvature.",
+                "options": [
+                  "Residuals are compared numerically with the stated timing uncertainty.",
+                  "The fitted spring constant is reported with units and propagated uncertainty.",
+                  "At least one systematic pattern or absence of pattern is identified from ordered residuals.",
+                  "The conclusion states whether the linear spring model is supported and names one limitation."
+                ],
+                "solution": "The fit in this independent simulation gives slope 3.105 ± 0.024 s² kg⁻¹. Using k equals four pi squared divided by slope gives k equals 12.71 N m⁻¹. The fractional slope uncertainty is 0.024 divided by 3.105, or 0.77 percent, so the uncertainty in k is approximately 0.10 N m⁻¹. The result is therefore 12.71 ± 0.10 N m⁻¹. The positive intercept gives an effective mass of 0.0090 divided by 3.105, which is 0.0029 kg.\n\nThe residuals are −0.0018, +0.0007, +0.0024, and −0.0009 s². In units of the typical measurement uncertainty these are −1.5, +0.6, +2.0, and −0.8. Three residuals have magnitudes below two measurement uncertainties. The residual at 0.150 kg reaches twice the uncertainty and deserves attention, but one borderline point is not enough to establish curvature.\n\nThe sign sequence does not show a steady drift across mass. Both endpoints are low and both middle values high. This suggests an arc worth retesting. Four observations cannot distinguish that pattern reliably from chance departures, especially without prediction uncertainties. The intercept could also reflect a mass offset.\n\nMy decision is that the linear model is provisionally supported. The spring constant is well constrained and the residuals are mostly compatible with the stated uncertainty. The main limitation is that only four verification masses are available, so a subtle curve could hide between them. A stronger test would use more masses, repeated timings, and an independent estimate of the stopwatch uncertainty. The present claim should remain limited to the measured mass interval rather than extended to very small or very large loads.",
+                "xp": 55,
+                "min_words": 170
+              },
+              "assets": [
+                "ge06-timing"
+              ],
+              "primer": "A residual is observed minus predicted, so its sign records direction. Divide its size by the typical uncertainty to judge importance. If a residual is `+0.0026 s²` and the uncertainty is `0.0013 s²`, the scaled residual is `0.0026/0.0013=2`. The observation lies two uncertainty units above the fit."
+            },
+            {
+              "id": "ge06-energy-bookkeeping",
+              "title": "Energy Bookkeeping and Model Limits",
+              "body": "In the ideal oscillator, mechanical energy moves between spring energy at the turning points and kinetic energy at equilibrium. In a damped oscillator, less mechanical energy is available on each swing. Some may transfer to the surroundings through heat, sound or motion of the support.\n\nAt a turning point the energy is half the stiffness times amplitude squared. When stiffness is unchanged, dividing the later energy by the earlier one cancels both the stiffness and the factor of one half.\n\n$$\\frac{E_2}{E_1}=\\left(\\frac{A_2}{A_1}\\right)^2$$\n\nFor small independent standard uncertainties in k and A, combine their relative contributions by adding the squares and taking a square root. The amplitude term doubles because energy depends on A squared.\n\n$$\\frac{u_E}{E}\\approx\\sqrt{\\left(\\frac{u_k}{k}\\right)^2+\\left(2\\frac{u_A}{A}\\right)^2}$$\n\nIf stiffness has 3% uncertainty and amplitude has 2%, the relative energy uncertainty is approximately √(3² + 4²) = 5%. This estimate uses independence. It is not a worst-case bound.",
+              "example": "Simulated amplitude trial\nk 12.8 N m^-1\ninitial A 0.0450 m\ninitial U 0.0130 J\nafter 30 s A 0.0410 m\nlater U 0.0108 J\nenergy ratio 0.830\nenergy loss 17.0 percent\namplitude loss 8.9 percent\nenergy loss is larger because U scales as A squared",
+              "exercise": {
+                "id": "ge06-ex-energy-uncertainty",
+                "kind": "answer",
+                "task": "A simulated oscillator has k = 13.39 ± 0.09 N m⁻¹ and amplitude A = 0.0600 ± 0.0020 m. Assuming independent uncertainties, report the fractional uncertainty of the total spring energy as a percent, rounded to one decimal place. Enter only the number.",
+                "hint": "Use quadrature. The amplitude contribution is doubled because energy is proportional to A squared.",
+                "feedback": "The relative k contribution is 0.09 divided by 13.39, about 0.67 percent. The amplitude contribution is 2 times 0.0020 divided by 0.0600, about 6.67 percent. Combining them in quadrature gives 6.7 percent, so amplitude uncertainty dominates.",
+                "solution": "6.7",
+                "xp": 25
+              },
+              "primer": "Relative uncertainty is first a unitless fraction. Suppose stiffness has relative uncertainty `0.02` and amplitude has `0.01`. The amplitude contribution doubles, giving `√(0.02²+(2×0.01)²)=√0.0008≈0.0283`. Multiply by 100 to report `2.8%`. This ordering keeps fractions and percentages distinct."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ge06-project",
+      "section": "Scientific reasoning laboratory",
+      "title": "Independent Transfer Investigation of a Second Oscillator",
+      "description": "Carry a period model into a second original simulation. Check its limits, revise a conservation claim and write a lab report.",
+      "project": true,
+      "chapters": [
+        {
+          "id": "ge06-independent-transfer",
+          "title": "Transfer, Testing, and Final Report",
+          "lessons": [
+            {
+              "id": "ge06-transfer-period-model",
+              "title": "Transferring the Period Model to a New Spring",
+              "body": "Will the period model work for a second spring? Keep the physical assumptions explicit. The force should remain proportional to displacement, the extra moving mass should stay fixed across the series, and damping should have little influence on the period. Estimate the slope and intercept again from the new data.\n\n$$T^2=\\frac{4\\pi^2}{k}m+\\frac{4\\pi^2}{k}m_e$$\n\nA smaller slope means a stiffer spring because the slope is inversely proportional to k. A nonzero intercept could indicate extra moving mass or an offset in the mass measurement. If the residuals curve, reconsider the model even when the fitted parameters look plausible.\n\nUse S3–S4 to compare the fitted series. Save the independent decay observations in S5 for the next exercise.",
+              "example": "Separate simulated example\nspring C fit slope 2.600 s2 kg^-1\nspring C intercept 0.0065 s2\nk equals 4 pi squared divided by 2.600\nk 15.18 N m^-1\neffective mass 0.0065 divided by 2.600\neffective mass 0.0025 kg\ntransfer check\nequation form reused\nparameters recalculated\nresidual pattern still required",
+              "exercise": {
+                "id": "ge06-ex-transfer-spring-constant",
+                "kind": "answer",
+                "task": "For simulated series B (S3–S4), the fitted slope is 3.740 ± 0.028 s²/kg. Use 4π² ≈ 39.4784. What is the central estimate of stiffness in N/m to three significant figures? Enter only the number.",
+                "hint": "Compute four pi squared first, then divide by the slope. Do not use the spring constant from series A.",
+                "feedback": "Four pi squared is approximately 39.478. Dividing by 3.740 s² kg⁻¹ gives 10.56 N m⁻¹, which rounds to 10.6 N m⁻¹ at three significant figures. The inverse relation means the larger slope corresponds to a weaker spring than series A.",
+                "solution": "10.6",
+                "xp": 25
+              },
+              "assets": [
+                "ge06-timing"
+              ],
+              "primer": "Significant figures are the meaningful digits beginning with the first nonzero digit. In `5.406`, the first three significant digits are 5, 4 and 0. The next digit is 6, so round the third digit upward and write `5.41`. Leading zeros never count, so `0.01234` rounded this way is `0.0123`."
+            },
+            {
+              "id": "ge06-transfer-energy-loss",
+              "title": "Testing Energy Transfer and Dissipation",
+              "body": "Does constant oscillation frequency imply constant mechanical energy? Frequency and energy are separate claims. A lightly damped oscillator can keep nearly the same period while its amplitude steadily decreases. For fixed spring constant, mechanical energy is proportional to amplitude squared.\n\nThe transfer investigation therefore tracks the remaining fraction of mechanical energy.\n\n$\\frac{E(t)}{E_0}=\\left(\\frac{A(t)}{A_0}\\right)^2$\n\nCompare the period over the same interval. If the period remains stable but the energy ratio falls, the mass–spring model of motion can still describe the timing while the ideal conserved energy model fails. That is not a contradiction. It means one part of the model is more robust than another.\n\nA realistic scientific account names where the energy probably went without claiming direct measurement that was not made. Air resistance, internal spring heating, and support motion are plausible mechanisms. The pitfall is selecting one mechanism as proven when the dataset only shows energy loss. Evidence constrains explanations but may not identify a unique mechanism.",
+              "example": "Separate simulated example\ninitial amplitude 0.0500 m\namplitude after 30 s 0.0475 m\namplitude ratio 0.950\nenergy ratio 0.9025\nenergy loss 9.75 percent\nperiod at start 0.812 s\nperiod after 30 s 0.815 s\ninterpretation\nfrequency nearly stable\nmechanical energy not conserved",
+              "exercise": {
+                "id": "ge06-ex-transfer-energy-loss",
+                "kind": "answer",
+                "task": "For series B the simulated amplitudes are 0.0600 m at time zero and 0.0508 m at 40 s. The spring constant is unchanged. Report the percent of mechanical energy lost by 40 s, rounded to one decimal place. Enter only the number.",
+                "hint": "First form the amplitude ratio, square it to obtain the remaining energy fraction, and subtract that fraction from one.",
+                "feedback": "The amplitude ratio is 0.0508 divided by 0.0600, or 0.8467. Squaring gives 0.7168 remaining, so 0.2832 is lost. As a percentage this is 28.3 percent. The amplitude loss itself is only 15.3 percent because energy scales with amplitude squared.",
+                "solution": "28.3",
+                "xp": 25
+              },
+              "assets": [
+                "ge06-timing"
+              ],
+              "primer": "Imagine a wheel that starts with 20 joules and ends with 15. Dividing the final amount by the initial amount gives `15/20 = 0.75`, the fraction left. All the initial energy counts as 1. Subtract to get `1 − 0.75 = 0.25` lost, then multiply by 100 to report 25%."
+            },
+            {
+              "id": "ge06-final-lab-portfolio",
+              "title": "Full Laboratory Report with Revision",
+              "body": "Can a period model transfer to a new spring while a prediction about conservation fails? Use S1–S5 in the attached notebook. A report should let a reader trace at least one corrected time through period, squared period and residual. Use the supplied fit uncertainties. Reproducing a whole regression is optional.\n\nCompare the spring constants with their uncertainty scales. Inspect whether residuals for either series show a pattern across mass. For the decay trial calculate the energies at both amplitudes. Treat their difference as a loss from the measured mechanical system.\n\nRecord an initial expectation and identify the observation that changed it. A credible revision says which part of your model survives and what additional evidence might overturn it.",
+              "example": "Miniature reporting example\nA period shift of 0.002 s with individual\nuncertainties of 0.003 s would be hard to resolve.\nA 10% amplitude decrease at fixed stiffness gives\nan energy loss of 1 − 0.90² = 19%.\nThe two observations test different claims.",
+              "exercise": {
+                "id": "ge06-ex-final-lab-report",
+                "kind": "portfolio",
+                "task": "Write your own full laboratory report of at least 350 words using records S1–S5. The report must state that all measurements are explicitly simulated, explain calibration and uncertainty propagation, derive and use the linearized period model, discuss residual evidence, compare the two spring constants, calculate series B energies and percentage loss, and end with a revision note describing one assumption changed after testing. Use no outside sources. After writing, self-review each rubric criterion and revise any unsupported claim.",
+                "hint": "Organize the report as purpose and method, analysis, transfer evidence, energy interpretation, and revision. Every numerical claim should carry units or a clear percentage.",
+                "feedback": "A convincing report does more than repeat fitted values. It explains why T squared was plotted against mass, treats residuals as tests, notices that the equation form transferred while the parameters changed, and revises energy conservation in light of the amplitude evidence.",
+                "options": [
+                  "The report explicitly identifies the observations as simulated and gives units for masses, times, slopes, spring constants, and energies.",
+                  "Calibration, period uncertainty, and propagation into squared periods or fitted parameters are explained with at least one numerical example.",
+                  "Residuals and the transfer dataset are used as evidence for a model decision rather than merely mentioned.",
+                  "A revision note names an initial assumption, the evidence that tested it, and the revised conclusion."
+                ],
+                "solution": "I tested whether two springs follow a common period law and whether mechanical energy stays constant as the second spring moves. All observations are simulated. Series A covers suspended masses from 0.050 to 0.200 kg. Series B covers 0.040 to 0.190 kg. I used the same timing procedure and fitted each spring separately.\n\nThe five S1 readings average 5.006 s on a 5.000 s pulse. Assuming an additive offset, the correction was −0.006 s per total interval. S2 and S3 already include it. Standard timing uncertainty of 0.03 s per 20 cycles gives 0.0015 s per period. At 0.050 kg in A, 8.01873 s divided by 20 gives about 0.40094 s. The uncertainty in T² is approximately 2 × 0.40094 × 0.0015 = 0.00120 s².\n\nFor small oscillations I used T = 2π√((m + mₑ)/k), where mₑ represents extra moving mass. Squaring gives T² = (4π²/k)m + (4π²/k)mₑ. If the line has slope s and intercept b, stiffness is 4π²/s and extra mass is b/s. The S4 slopes are 2.949 ± 0.021 and 3.740 ± 0.028 s²/kg. The corresponding stiffnesses are 13.39 ± 0.10 and 10.56 ± 0.08 N/m. I multiplied each stiffness by the relative slope uncertainty to estimate its uncertainty. B is appreciably softer. The implied extra masses are about 0.0042 and 0.0022 kg.\n\nFor the first A point, the measured squared period is 0.16075 s². The line predicts 2.949 × 0.050 + 0.0123 = 0.15975 s². The +0.0010 s² residual is smaller than the estimated measurement uncertainty. The S2 residuals alternate in sign and reach 0.0020 s² in magnitude. The S3 residuals have magnitudes at most 0.0010 s². Neither shows a sustained drift. Six fitted points per spring give only a limited check on curvature.\n\nIn S5, the period rose from 0.779 to 0.782 s. The 0.003 s change is small compared with the period, although repeated trials would help resolve it. Using half the stiffness times amplitude squared, I obtain about 0.0190 J at 0.0600 m and 0.0136 J at 0.0508 m. The fraction lost over 40 s is 1 − (0.0508/0.0600)², or 28.3%. Air resistance could transfer energy to the surroundings, but the simulation does not isolate that mechanism.\n\nRevision note. I expected a nearly unchanged period to imply conserved mechanical energy. The amplitude record rules out that inference under the fixed-stiffness assumption. I retain the period model provisionally over these masses while rejecting constant mechanical energy for the decay trial.",
+                "xp": 70,
+                "min_words": 350
+              },
+              "assets": [
+                "ge06-timing"
+              ],
+              "primer": "For a practice row, suppose 20 cycles take `12.0 s`. The period is `12.0/20=0.600 s`, and the squared period is `0.600²=0.360 s²`. If the fitted line predicts `0.350 s²` at that mass, the residual is `0.360-0.350=+0.010 s²`. The sign means observed above predicted."
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "assets": [
+    {
+      "id": "ge06-timing",
+      "caption": "Spring notebook · Original simulated measurements",
+      "data": "**S1 · Calibration.** Stopwatch readings on a 5.000 s reference pulse were 5.02, 4.99, 5.01, 5.00 and 5.01 s. Assume a constant offset. Each corrected total has standard uncertainty 0.03 s including calibration. Mass uncertainty is negligible here.\n\n**S2 · Series A.** Suspended mass in kg / corrected time for 20 cycles in seconds / residual in s².\n\n- 0.050 / 8.01873 / +0.0010\n- 0.080 / 9.92411 / −0.0020\n- 0.110 / 11.62222 / +0.0010\n- 0.140 / 13.02551 / −0.0010\n- 0.170 / 14.36148 / +0.0020\n- 0.200 / 15.50613 / −0.0010\n\n**S3 · Series B.** Same units and columns, different spring.\n\n- 0.040 / 7.92212 / −0.0010\n- 0.070 / 10.41345 / +0.0010\n- 0.100 / 12.38225 / +0.0010\n- 0.130 / 14.04991 / −0.0010\n- 0.160 / 15.57819 / 0.0000\n- 0.190 / 16.95759 / 0.0000\n\n**S4 · Supplied fit summaries.** Each unweighted straight line fits squared period against mass. Series A slope 2.949 ± 0.021 s²/kg, intercept 0.0123 ± 0.0030 s². Series B slope 3.740 ± 0.028 s²/kg, intercept 0.0083 ± 0.0031 s². The simulation keeps extra time digits for reproducibility. Uncertainties represent variation across simulated repeat experiments and are supplied separately from the six-point fits.\n\n**S5 · Decay trial.** Spring B with a fixed 0.160 kg load. At the start the amplitude was 0.0600 m and the period 0.779 s. At 40 s the amplitude was 0.0508 m and the period 0.782 s. Each period came from 20 cycles. Use unchanged stiffness and treat amplitudes as exact for this exercise.",
+      "kind": "text"
+    }
+  ]
+}

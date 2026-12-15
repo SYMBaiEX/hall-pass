@@ -1,0 +1,220 @@
+{
+  "courses": [
+    {
+      "id": "cs13-seminar",
+      "section": "statistical inference and reproducible experiments",
+      "title": "Reproducible Statistical Inference Studio",
+      "description": "Design paired experiments, compute exact and resampling inference, and defend conclusions with power, multiplicity control, and holdout discipline.",
+      "project": false,
+      "chapters": [
+        {
+          "id": "cs13-design-exact-inference",
+          "title": "Sampling Design and Exact Inference",
+          "lessons": [
+            {
+              "id": "cs13-paired-sampling-design",
+              "title": "Paired Sampling Design",
+              "body": "Can a faster interface be believed when every participant is different. Pairing turns that variation into a design feature. Each participant tries both interfaces, and the analysis uses the within-person difference $$d_i$$ rather than comparing two groups of unlike people. Randomizing the order for each person protects the comparison from practice and fatigue effects. If order is randomized independently, the pair becomes the unit of replication.\n\nThe estimand should be named before data collection. A practical choice is the mean paired difference $$\\bar d=\\frac{1}{n}\\sum d_i$$. The design is reproducible when the population, exclusion rules, order randomization, primary outcome, and analysis are fixed in advance.\n\nThe common pitfall is treating paired measurements as independent. That inflates the sample size and can make noise look like evidence. Another pitfall is letting participants choose the order, because preference then mixes with the interface effect.",
+              "example": "pair,order,plain_seconds,guided_seconds,difference\nP01,guided_first,54,49,5\nP02,plain_first,61,58,3\nP03,guided_first,47,47,0\nP04,plain_first,66,59,7\nmean difference = 3.75 seconds\npositive differences = 3 of 4\npaired unit is the participant",
+              "exercise": {
+                "id": "cs13-paired-design-choice",
+                "kind": "pick",
+                "task": "Ten students compare two flashcard arrangements for scanning code snippets. Each student can use both arrangements. Choose the design that best estimates the arrangement effect while controlling practice effects.",
+                "hint": "Think about which measurements share a participant and who chooses order.",
+                "feedback": "The strongest design randomizes order within participant and analyzes within-person differences. Grouping different people or letting preference choose order confounds the comparison.",
+                "options": [
+                  "Randomize arrangement order within each student and analyze paired differences",
+                  "Assign the first five students to one arrangement and the rest to the other",
+                  "Let each student choose a favorite arrangement and compare all attempts",
+                  "Use whichever arrangement is faster first and pool the two measurements"
+                ],
+                "solution": "Randomize arrangement order within each student and analyze paired differences",
+                "xp": 20
+              },
+              "primer": "A paired difference must subtract in the same direction for every participant. If plain time is 40 and guided time is 34, then plain minus guided is 6. Positive means plain took longer under that chosen direction. Reversing some signs would mix opposite meanings. The report must state which measurement was subtracted from which before interpreting the mean difference."
+            },
+            {
+              "id": "cs13-exact-permutation-enumeration",
+              "title": "Exact Paired Permutation by Enumeration",
+              "body": "A study pairs each participant’s two measurements. If an independent coin toss selected which condition went first for every person, swapping the labels within any pair is a possible reassignment. Under a sharp null of no treatment effect and no carryover, those assignments would leave the observed outcomes fixed. A one-way before-and-after study lacks that randomization. Its sign test needs a separate assumption of independent differences symmetric about zero.\n\nLet d be the list of paired changes. Measure evidence against the null in either direction with the absolute sum.\n\n$$T=|\\sum_i d_i|$$\n\nFor n pairs there are 2ⁿ equally likely patterns under this model. Encode a pattern by a number from 0 to 2ⁿ − 1. For pair i, a nonzero `mask & (1 << i)` keeps the sign and a zero reverses it. Count patterns whose score reaches or exceeds the observed score. Divide by 2ⁿ to obtain the exact two-sided p value. It measures extremeness under a specified null model. It cannot tell us the probability the null is true.\n\nKeep zero differences. They double both the denominator and the number of extreme assignments. Shuffling values between participants would instead destroy the pairing.",
+              "example": "Control [3, 4] and treatment [4, 6]\nDifferences [1, 2], observed T = 3\nmask   sum                T\n 00    -1 - 2 = -3        3\n 01    +1 - 2 = -1        1\n 10    -1 + 2 =  1        1\n 11    +1 + 2 =  3        3\nTwo of four are as extreme. p = 0.5.",
+              "exercise": {
+                "id": "cs13-enumerate-sign-flips",
+                "kind": "py",
+                "task": "Implement exact_signflip_pvalue(before, after). Compute differences as after minus before, enumerate every sign pattern, use the absolute signed sum as the statistic, and return the exact two sided randomization p value as a float. Do not drop zero differences inside the function. The test harness uses small inputs only.",
+                "hint": "Loop over masks from zero to two to the power n minus one, then use bits to choose signs.",
+                "feedback": "A correct solution keeps the pairing intact, counts every sign assignment including ties, and compares absolute statistics with a small tolerance. Each retained zero doubles both the extreme count and the total count. Their ratio is unchanged for this statistic. Decide how to handle zeros in advance.",
+                "starter": "def exact_signflip_pvalue(before, after):\n    return 0.0",
+                "tests": "print(exact_signflip_pvalue([5, 6, 7], [6, 7, 8]))\nprint(exact_signflip_pvalue([4], [9]))\nprint(exact_signflip_pvalue([8, 8, 8], [8, 8, 8]))\nprint(exact_signflip_pvalue([1, 2, 3], [3, 4, 6]))\nprint(round(exact_signflip_pvalue([2, 4, 6, 8], [3, 5, 7, 9]), 4) == 0.125)\nprint(isinstance(exact_signflip_pvalue([1, 2], [2, 1]), float))\nprint(exact_signflip_pvalue([3, 4, 5], [5, 3, 6]))\nprint(exact_signflip_pvalue([2, 2, 2], [1, 2, 1]))\nprint(exact_signflip_pvalue([5, 6], [6, 5]))",
+                "expected": "0.25\n1.0\n1.0\n0.25\nTrue\nTrue\n0.75\n0.5\n1.0",
+                "solution": "def exact_signflip_pvalue(before, after):\n    differences = [after[i] - before[i] for i in range(len(before))]\n    observed = abs(sum(differences))\n    extreme = 0\n    total = 2 ** len(differences)\n    for mask in range(total):\n        signed_sum = 0\n        for index in range(len(differences)):\n            if mask & (1 << index):\n                signed_sum += differences[index]\n            else:\n                signed_sum -= differences[index]\n        if abs(signed_sum) >= observed - 1e-12:\n            extreme += 1\n    return extreme / total",
+                "xp": 35
+              },
+              "primer": "`1 << i` moves a binary 1 into position `i`, so for `i = 2` it represents binary 100. In Python `&` performs bitwise AND. Mask 5 is binary 101, so positions 0 and 2 are set while position 1 is clear, and `5 & (1 << 2)` is nonzero. Under the lesson rule, a set position keeps a sign and a clear position reverses it."
+            },
+            {
+              "id": "cs13-bootstrap-confidence-intervals",
+              "title": "Resampling and Bootstrap Confidence Intervals",
+              "body": "A point estimate can look precise even when the sample is tiny. How wide is the reasonable range. The bootstrap treats the observed pairs as a small stand-in population, resamples them with replacement, and recomputes the statistic. The spread of those statistics approximates sampling variability under an exchangeability assumption.\n\nFor a percentile interval, collect the bootstrap statistics, sort them, and interpolate the 2.5 and 97.5 percentiles. Reproducibility requires a fixed seed or a stored index table. In this studio resamples are explicit index rows, so the exact computation can be audited and repeated.\n\nThe bootstrap is not magic. Resampling cannot create information missing from the original sample, and it can be optimistic for tiny or skewed samples. Another pitfall is resampling observations independently when the design is paired. The pair must move together or the dependence structure is destroyed.\n\nFor an odd number of observations the median is the middle sorted value. For an even number average the middle two. To interpolate at position 1.3, move 30% of the distance from entry 1 to entry 2 using zero-based indices. The tiny resampling schedules in the lab make the calculations traceable. Their endpoints illustrate the algorithm, and are too unstable to justify a coverage claim about real populations.",
+              "example": "Data [4, 5, 7, 8]\nOne index row [0, 2, 2, 3] gives [4, 7, 7, 8].\nMedian = (7 + 7) / 2 = 7.\nSuppose eight sorted medians are\n[4.5, 5, 6, 6, 6, 7, 7, 7.5].\nLower position = 7 × 0.025 = 0.175.\nLower value = 4.5 + 0.175 × 0.5 = 4.5875.\nUpper position = 7 × 0.975 = 6.825.\nUpper value = 7 + 0.825 × 0.5 = 7.4125.",
+              "exercise": {
+                "id": "cs13-build-bootstrap-median-interval",
+                "kind": "py",
+                "task": "Implement percentile(sorted_values, p) using position equals n minus one times p divided by one hundred with linear interpolation, then implement bootstrap_median_ci(data, resamples). Each resample is a row of integer indices into data. Compute the median of each resample, sort those medians, and return a tuple containing rounded 2.5 and 97.5 percentiles to three decimals.",
+                "hint": "Build a helper median function and remember that resample entries are indices rather than values.",
+                "feedback": "Correct code sorts only inside copies or local lists, converts every index row into a resample, interpolates percentile positions, and rounds only the final endpoints. Treating indices as values is the most common error.",
+                "starter": "def percentile(sorted_values, p):\n    return 0.0\n\ndef bootstrap_median_ci(data, resamples):\n    return (0.0, 0.0)",
+                "tests": "rows = [[0, 1, 2, 3], [0, 0, 1, 2], [1, 1, 2, 3], [2, 2, 3, 3], [0, 2, 2, 3], [1, 2, 2, 3], [0, 1, 1, 3], [0, 0, 3, 3]]\nresult = bootstrap_median_ci([10, 11, 13, 16], rows)\nprint(len(result) == 2)\nprint(abs(result[0] - 10.588) < 0.002)\nprint(abs(result[1] - 14.238) < 0.002)\nsingle = bootstrap_median_ci([5], [[0], [0], [0]])\nprint(abs(single[0] - 5.0) < 0.002 and abs(single[1] - 5.0) < 0.002)\nsmall = bootstrap_median_ci([2, 9], [[0, 1], [1, 1], [0, 0], [1, 0]])\nprint(abs(small[0] - 2.263) < 0.002)\nprint(abs(small[1] - 8.738) < 0.002)\nprint(abs(percentile([1, 5, 7], 40) - 4.2) < 1e-8)\nprint(percentile([1,2,3],0) == 1 and percentile([1,2,3],100) == 3)\nprint(bootstrap_median_ci([1,2,4],[[2,0,2],[0,1,1],[1,2,1]]) == (2,3.9))",
+                "expected": "True\nTrue\nTrue\nTrue\nTrue\nTrue\nTrue\nTrue\nTrue",
+                "solution": "def percentile(sorted_values, p):\n    if len(sorted_values) == 1:\n        return float(sorted_values[0])\n    position = (len(sorted_values) - 1) * p / 100\n    low = int(position)\n    high = min(low + 1, len(sorted_values) - 1)\n    fraction = position - low\n    return sorted_values[low] * (1 - fraction) + sorted_values[high] * fraction\n\ndef bootstrap_median_ci(data, resamples):\n    medians = []\n    for row in resamples:\n        sample = sorted(data[index] for index in row)\n        middle = len(sample) // 2\n        if len(sample) % 2:\n            medians.append(float(sample[middle]))\n        else:\n            medians.append((sample[middle - 1] + sample[middle]) / 2)\n    medians.sort()\n    return (round(percentile(medians, 2.5), 3), round(percentile(medians, 97.5), 3))",
+                "xp": 40
+              },
+              "primer": "With replacement means an observation can be drawn again on the next draw. For data `[6, 14, 22]`, the index row `[2, 0, 2]` selects 22, then 6, then 22 again. Sorting these gives `[6, 22, 22]` and a median of 22. Keep both copies when calculating the middle value."
+            }
+          ]
+        },
+        {
+          "id": "cs13-power-holdout",
+          "title": "Power Multiplicity and Holdout Discipline",
+          "lessons": [
+            {
+              "id": "cs13-power-and-multiple-comparisons",
+              "title": "Power and Multiple Comparisons",
+              "body": "A test can be statistically significant and still be practically weak. Power asks how often a design would detect a stated effect before the data are seen. Power rises with sample size, effect size, and alpha, and falls with noise and restrictive corrections. A precise estimand and a pilot variance estimate make the calculation meaningful.\n\nMultiple comparisons create a second problem. If k independent tests are each run at level alpha and every null is true, the chance of at least one false positive is $$1-(1-\\alpha)^k$$. The Bonferroni correction uses alpha divided by k, which is simple and conservative. False discovery procedures use a different error goal and should not be mixed with familywise language.\n\nThe pitfall is shopping among outcomes and then reporting the smallest p value as if it were the only test. Power analysis belongs in design, while multiplicity control belongs in the analysis plan. Both should be fixed before confirmatory data are opened.",
+              "example": "independent tests = 8\nalpha per test = 0.05\nno false positive probability\n0.95^8 = 0.6634204\nfamilywise error rate\n1 - 0.6634204 = 0.3365796\nreported as 33.7 percent",
+              "exercise": {
+                "id": "cs13-familywise-error-calculation",
+                "kind": "answer",
+                "task": "Six independent tests are each run at alpha 0.05 and all six null hypotheses are true. Assuming independence, compute the probability of at least one false positive. Report the answer as a percent rounded to one decimal place as a number only, omitting the percent sign.",
+                "hint": "First compute the probability that all six tests avoid a false positive.",
+                "feedback": "The complement is the key. The familywise probability is one minus 0.95 to the sixth power, which is 0.264908109375 or 26.5 percent after rounding.",
+                "solution": "26.5",
+                "xp": 20
+              },
+              "primer": "A false positive occurs when a test rejects a true null hypothesis. Alpha sets an upper limit on that risk. Suppose each of three independent tests has exactly a 5% false-positive probability. The probability that all three avoid a false positive is `0.95³ = 0.857375`. Subtract this from 1 to get 0.142625, or 14.2625%, for at least one false positive."
+            },
+            {
+              "id": "cs13-power-grid",
+              "title": "Can this design ever reject?",
+              "body": "A tiny experiment can be incapable of producing a significant result. Imagine paired differences restricted to +1 or −1. Under the null, signs are independent fair coins. The most extreme two-sided result has either every sign positive or every sign negative. With n pairs those two outcomes occur with probability 2 / 2ⁿ. If that minimum p value exceeds your threshold, the test will never reject, even on a perfect run.\n\nNow suppose that under a specified alternative each sign has probability q of being positive. For six pairs the only outcomes that reject at 5% are all six positive or all six negative. One dissent would add twelve equally or more extreme patterns on top of the two unanimous ones. In this particular design the power is therefore q⁶ + (1 − q)⁶. This is a probability under the proposed alternative, distinct from a p value under the null.\n\nUse the Python lab to try other values of q. The unanimous-only rule can change when the sample size changes.",
+              "example": "Four pairs, minimum p = 2/16 = 0.125.\nAt 5% the power is zero.\nSix pairs, minimum p = 2/64 = 0.03125.\nFor q = 0.9 the rejection probability is\n0.9⁶ + 0.1⁶ = 0.531442.",
+              "exercise": {
+                "kind": "answer",
+                "id": "cs13-unanimity-power",
+                "xp": 30,
+                "task": "For six independent paired differences of magnitude one, with q = 0.8 under the alternative, find the power of this two-sided test at 5%. Give a probability rounded to six decimal places.",
+                "solution": "0.262208",
+                "hint": "The two rejection events are disjoint. Add their separate probabilities.",
+                "feedback": "An all-positive result has probability 0.262144. The all-negative result contributes 0.000064. Even with a strong directional tendency the design misses most effects."
+              },
+              "primer": "Suppose each independent draw gives green with probability 0.7 and orange with probability 0.3. Two greens in a row have probability `0.7 × 0.7 = 0.49`. Two oranges have probability `0.3 × 0.3 = 0.09`. These outcomes cannot both occur on the same pair of draws, so the probability of a matching pair is `0.49 + 0.09 = 0.58`."
+            },
+            {
+              "id": "cs13-holdout-discipline",
+              "title": "Holdout Discipline and Reproducible Evaluation",
+              "body": "Why do honest experiments still overfit. Every modeling choice that sees the same data can reuse noise. Holdout discipline reserves a final dataset that is not used for tuning, feature selection, or outcome selection. Training data may be explored, but the holdout is touched once for the primary evaluation.\n\nA defensible workflow writes the question and primary analysis first, uses pilot or training data for decisions, freezes code and data, and then evaluates once. Deviations can happen, but they must be logged and interpreted as exploratory when they change the confirmatory result. Reproducibility means another person can rerun the frozen pipeline bit for bit.\n\nThe pitfall is subtle leakage. Scaling before splitting, choosing the test cases after seeing results, or repeated peeking all make the holdout part of training. A clean split is behavioral as much as computational. If the holdout changes a decision, it was not a holdout.",
+              "example": "split,id,purpose\ntrain,T01,choose block length\ntrain,T02,choose block length\ntrain,T03,compare two metrics\nholdout,H01,final evaluation\nholdout,H02,final evaluation\nfreeze before opening H rows\none primary metric only",
+              "exercise": {
+                "id": "cs13-order-holdout-workflow",
+                "kind": "order",
+                "task": "Arrange the workflow steps for a reproducible holdout evaluation. The correct sequence must prevent leakage and preserve an audit trail.",
+                "hint": "Planning and pilot decisions come before freezing, and reporting comes after the single final evaluation.",
+                "feedback": "The defensible sequence locks the question and exclusions before tuning, tunes only on training data, freezes everything, evaluates the holdout once, and reports deviations transparently.",
+                "options": [
+                  "Freeze the analysis code and the final dataset",
+                  "Write the question and primary analysis plan",
+                  "Evaluate the frozen analysis once on the holdout",
+                  "Collect pilot data and lock exclusion rules",
+                  "Tune choices using only the training data",
+                  "Report deviations with the holdout result"
+                ],
+                "solution": "Write the question and primary analysis plan~Collect pilot data and lock exclusion rules~Tune choices using only the training data~Freeze the analysis code and the final dataset~Evaluate the frozen analysis once on the holdout~Report deviations with the holdout result",
+                "xp": 25
+              },
+              "primer": "Leakage means information from final rows influences a training choice. Suppose two training measurements are 10 and 14 and one holdout measurement is 30. Averaging all three gives 18, so using 18 as the shift lets the holdout value shape training preparation. A clean pipeline averages only training rows, getting 12, freezes that shift, then applies 12 unchanged when preparing the holdout."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "cs13-project",
+      "section": "statistical inference and reproducible experiments",
+      "title": "Independent Experiment Design and Defense",
+      "description": "Build a reproducible paired analysis, plan an original small experiment, and defend a revised inference report with evidence.",
+      "project": true,
+      "chapters": [
+        {
+          "id": "cs13-independent-experiment-studio",
+          "title": "Independent Experiment Studio",
+          "lessons": [
+            {
+              "id": "cs13-paired-analysis-pipeline",
+              "title": "Build a Paired Analysis Pipeline",
+              "body": "A reproducible paired analysis must show how each input influences the estimate. The input is paired raw data. The pipeline computes differences, an effect estimate, an exact randomization p value, and a bootstrap interval while preserving the pair. Every step should be deterministic under a stored resampling plan.\n\nThe exact sign flip calculation asks whether the observed direction could plausibly arise by relabeling conditions within pairs. The bootstrap interval asks how much the mean difference moves when pairs are resampled. Together they separate evidence of direction from the size of the effect. Neither replaces design judgment.\n\nThe pitfall is hiding decisions inside helper functions. If zero differences are dropped, if the statistic changes, or if resampling rows are regenerated without a fixed rule, the output may change silently. A good pipeline returns named values and is tested on normal, boundary, and alternate inputs before it is trusted.\n\nRefactor the sign-flip helper here. The earlier version took two raw samples. This one takes a single list of differences so the bootstrap and the exact test share one pairing rule.",
+              "example": "before = [9, 11, 10]\nafter = [10, 13, 12]\ndifferences = [1, 2, 2]\nmean difference = 1.667\nexact sign flip p = 0.25\nall differences are positive\nsmall n gives a coarse p scale",
+              "exercise": {
+                "id": "cs13-integrate-paired-pipeline",
+                "kind": "py",
+                "task": "Implement mean, percentile, exact_signflip_pvalue, bootstrap_mean_interval, and analyze_paired_experiment. The analyzer receives before, after, and explicit paired bootstrap index rows. It must return a dictionary with keys mean_diff, exact_p, ci_low, and ci_high. Use after minus before differences, enumerate sign flips exactly, resample whole pairs, and use linearly interpolated 2.5 and 97.5 percentiles. All data required are inside the test harness. Use lists with at least one pair. The sign-flip helper takes a list of differences. The bootstrap helper returns the two raw endpoints in low-to-high order. Keep full precision in the calculations. The harness rounds displayed values.\n\nMethod check for you. Trace one case by hand and confirm that you used the requested approach. The grader checks behavior and cannot certify how you implemented it.",
+                "hint": "Reuse the sign flip and percentile ideas, but make bootstrap rows select positions in the difference list.",
+                "feedback": "A correct pipeline computes differences once, preserves pairs in every bootstrap row, enumerates all sign assignments, and returns named numeric values. Watch for off by one indexing and for resampling individual measurements rather than pairs.",
+                "starter": "def mean(values):\n    return 0.0\n\ndef percentile(sorted_values, p):\n    return 0.0\n\ndef exact_signflip_pvalue(differences):\n    return 0.0\n\ndef bootstrap_mean_interval(differences, resamples):\n    return (0.0, 0.0)\n\ndef analyze_paired_experiment(before, after, resamples):\n    return {'mean_diff': 0.0, 'exact_p': 0.0, 'ci_low': 0.0, 'ci_high': 0.0}",
+                "tests": "before = [12, 15, 14, 18, 16]\nafter = [14, 17, 16, 20, 19]\nrows = [[0, 1, 2, 3, 4], [0, 0, 1, 2, 3], [1, 1, 2, 3, 4], [4, 4, 4, 2, 1], [0, 2, 2, 3, 4], [1, 2, 3, 4, 4], [0, 1, 2, 2, 3], [0, 1, 2, 4, 4]]\nresult = analyze_paired_experiment(before, after, rows)\nprint(round(result['mean_diff'], 3))\nprint(round(result['exact_p'], 4))\nprint(abs(result['ci_low'] - 2.0) < 0.002)\nprint(abs(result['ci_high'] - 2.565) < 0.002)\nprint(abs(result['mean_diff'] - 2.2) < 0.001)\nprint(result['exact_p'] < 0.1 and result['ci_low'] > 0)\nsingle = analyze_paired_experiment([4], [6], [[0], [0], [0]])\nprint(round(single['exact_p'], 2))\nprint(abs(single['ci_low'] - 2.0) < 0.002 and abs(single['ci_high'] - 2.0) < 0.002)\nprint(abs(mean([2,-3,7])-2) < 1e-9)\nprint(abs(percentile([1, 3, 5], 25) - 2) < 1e-9)\nprint(exact_signflip_pvalue([2,-1,1]) == 0.75)\nlo, hi = bootstrap_mean_interval([-1,3], [[0,0],[1,1],[0,1]])\nprint(abs(lo + 0.9) < 1e-8 and abs(hi - 2.9) < 1e-8)\nmixed = analyze_paired_experiment([5,5], [4,8], [[0,0],[1,1],[0,1]])\nprint(mixed[\"mean_diff\"] == 1 and mixed[\"exact_p\"] == 1)\nprint(abs(mixed[\"ci_low\"] + 0.9) < 1e-8 and abs(mixed[\"ci_high\"] - 2.9) < 1e-8)",
+                "expected": "2.2\n0.0625\nTrue\nTrue\nTrue\nTrue\n1.0\nTrue\nTrue\nTrue\nTrue\nTrue\nTrue\nTrue",
+                "solution": "def mean(values):\n    return sum(values) / len(values)\n\ndef percentile(sorted_values, p):\n    if len(sorted_values) == 1:\n        return float(sorted_values[0])\n    position = (len(sorted_values) - 1) * p / 100\n    low = int(position)\n    high = min(low + 1, len(sorted_values) - 1)\n    fraction = position - low\n    return sorted_values[low] * (1 - fraction) + sorted_values[high] * fraction\n\ndef exact_signflip_pvalue(differences):\n    observed = abs(sum(differences))\n    total = 2 ** len(differences)\n    extreme = 0\n    for mask in range(total):\n        signed_sum = 0\n        for index in range(len(differences)):\n            if mask & (1 << index):\n                signed_sum += differences[index]\n            else:\n                signed_sum -= differences[index]\n        if abs(signed_sum) >= observed - 1e-12:\n            extreme += 1\n    return extreme / total\n\ndef bootstrap_mean_interval(differences, resamples):\n    statistics = []\n    for row in resamples:\n        statistics.append(mean([differences[index] for index in row]))\n    statistics.sort()\n    return (percentile(statistics, 2.5), percentile(statistics, 97.5))\n\ndef analyze_paired_experiment(before, after, resamples):\n    differences = [after[index] - before[index] for index in range(len(before))]\n    low, high = bootstrap_mean_interval(differences, resamples)\n    return {\n        'mean_diff': mean(differences),\n        'exact_p': exact_signflip_pvalue(differences),\n        'ci_low': low,\n        'ci_high': high\n    }",
+                "xp": 50
+              },
+              "primer": "Under this linear interpolation rule, a percentile can fall between two sorted values. Convert p to a fraction, multiply by n−1 where n is the count, and treat the result as a zero-based position. For sorted values [2,5,9] at p=25, the position is 2×0.25=0.5. That is halfway between positions 0 and 1, so interpolate 2 and 5 as 2+0.5×(5−2)=3.5. Use the same procedure separately for 2.5 and 97.5."
+            },
+            {
+              "id": "cs13-original-experiment-defense",
+              "title": "Design the Defense Before the Data",
+              "body": "An original experiment begins with a decision, not with a dataset. What claim would change what you do next. Write the claim as a primary estimand, choose the unit of pairing, and decide what evidence would be large enough to matter. Small data can be useful when measurements are paired, noise is controlled, and the conclusion is narrow.\n\nThe defense should anticipate the strongest objection. If order effects are likely, randomize order. If cases differ, pair within case. If several outcomes are interesting, choose one primary outcome and label the rest exploratory. Power can be crude at small n, so report uncertainty rather than hiding it.\n\nThe pitfall is retrofitting a story. A beautiful explanation invented after seeing the data is hypothesis generation, not confirmation. The design defense should show which decisions were locked, what assumption was checked, what changed, and why the final comparison still answers the original question.",
+              "example": "question,maze hint format effect\nunit,participant and puzzle pair\nprimary,mean completion time difference\ncontrol,randomized order within pair\nmultiplicity,one primary outcome\nholdout,final six puzzles locked\nrevision rule,log changes before opening",
+              "exercise": {
+                "id": "cs13-choose-strongest-defense",
+                "kind": "pick",
+                "task": "A learner compares two review schedules for remembering command syntax. Eight participants try both schedules in randomized order, but the learner also records confidence, practice time, and accuracy. Choose the strongest confirmatory defense.",
+                "hint": "A confirmatory design needs one primary outcome and must respect the pairing.",
+                "feedback": "The strongest defense names accuracy as the primary paired outcome and treats other measures as exploratory. More rows are not more independent replications, and random order remains useful even in a paired study.",
+                "options": [
+                  "Report the outcome with the smallest p value because small data cannot support a primary choice",
+                  "Pool all measurements across participants so the analysis has more rows",
+                  "Use paired accuracy differences as the one primary outcome and label other measures exploratory",
+                  "Drop the randomized order because pairing already removes every practice effect"
+                ],
+                "solution": "Use paired accuracy differences as the one primary outcome and label other measures exploratory",
+                "xp": 25
+              },
+              "primer": "An estimand is the quantity the experiment aims to estimate. For example, a cycling club wants the mean difference in riders’ finish times in minutes, calculated as plan A minus plan B within rider. A negative estimate means riders finished sooner on average under plan A. Stating the direction in advance gives the sign a consistent meaning."
+            },
+            {
+              "id": "cs13-revised-original-experiment-report",
+              "title": "Revise and Defend an Original Small Experiment",
+              "body": "Can you defend an experiment when the first plan is wrong. A strong final report does not hide revision. It shows what assumption was tested, what evidence forced a change, and why the revised analysis is still disciplined. This is the difference between a narrative and a reproducible inference.\n\nYour report should transfer the course methods to a new setting. Use original small data that you can fully show inside the report. Pair observations when a natural unit exists, choose one primary outcome, use an exact or resampling analysis, and separate pilot decisions from the final holdout. Quantitative evidence should include an effect estimate, uncertainty, and a test result. Qualitative evidence should explain limitations.\n\nThe pitfall is treating the rubric as decoration. Every claim needs evidence in the text. Another pitfall is overclaiming causality when randomization or pairing is weak. Narrow honest conclusions are stronger than broad dramatic ones.",
+              "example": "Reproducible simulation\nCase      A     B     time saved\nhot       8     6        2\nwarm      5     6       -1\ncold      4     3        1\nMean saving = 2/3 time units.\nSix of eight sign flips reach |sum| ≥ 2.\nThe mixed signs warrant checking the workload.",
+              "exercise": {
+                "id": "cs13-portfolio-original-experiment",
+                "kind": "portfolio",
+                "task": "Write an original four paragraph technical report that designs and defends an experiment different from the course examples. Use a small dataset you create yourself or one you can fully reproduce in the report, with at least six paired observations. State the primary question, pairing unit, randomization or holdout rule, one effect estimate, one exact or bootstrap uncertainty result, and one assumption test that caused a revision before the final analysis. End with a narrow conclusion and a power or multiplicity limitation. After writing, mark each rubric criterion met only when the evidence appears explicitly in your report. Label invented timings as simulated. For a numerical cross-check, reopen your paired analysis and append your code in Python lab. Its scratch file is shared across this project. Explain why sign flips would or would not reflect your sampling design.",
+                "hint": "Use the paired pipeline ideas, but choose a setting that is not flashcards, mazes, or interface completion time.",
+                "feedback": "Strong reports make the data visible, tie every inference to the pairing unit, explain the pre-holdout revision, and keep the conclusion proportional to six or more pairs. Weak reports omit uncertainty, silently change the analysis, or generalize far beyond the tested cases.\n\nModel self-review\n1. Met. The first two paragraphs identify traces and give six paired observations.\n2. Met. The second derives the estimate and exact tail count under a stated assignment rule.\n3. Met. The third records the switch to paired inference before evaluation.\n4. Met. The last explains the resolution limit and the need for real measurements.",
+                "options": [
+                  "The report states a paired primary question, names the unit of pairing, and includes the original small data needed to reproduce it.",
+                  "The analysis uses an exact or resampling method whose assumptions are explicitly tested and reports both an effect estimate and uncertainty.",
+                  "The report explains a revision made before final holdout evaluation and separates training or pilot decisions from the locked result.",
+                  "The conclusion matches the numeric evidence, acknowledges multiplicity or power limits, and avoids claiming causality beyond the design."
+                ],
+                "solution": "I created a synthetic timing study comparing two Python implementations of a shortest path validator on small grid traces. The question was whether the revised implementation reduced validation time within the same trace. The unit of pairing was the trace. Four practice traces were used as pilot data to choose a timing rule. The plan independently randomizes the order of the two implementations for each final trace and resets state between runs. These are simulated observations. Six final traces were frozen as the holdout before timing began.\n\nThe original holdout times in milliseconds were S1 18.4 versus 16.9, S2 21.2 versus 19.6, S3 16.8 versus 15.5, S4 24.1 versus 22.4, S5 19.7 versus 18.6, and S6 22.5 versus 21.0. Control minus revised differences were 1.5, 1.6, 1.3, 1.7, 1.1, and 1.5. The mean improvement was 1.45 milliseconds. Because every difference was positive, the exact paired sign flip p value was 2 out of 64, or 0.03125. The two extreme choices have all signs equal. This calculation assumes exchangeability under the sharp null and independent assignments. A warm cache that benefits the second implementation could undermine the design.\n\nThe first plan used an unpaired permutation test. Checking the design matrix before opening the holdout showed that both timings came from the same trace, so the independence assumption failed. I revised the primary analysis to a paired sign flip test with the trace as the unit of analysis. That change was locked before the final values were computed. Only one primary outcome was tested, so no multiplicity correction was needed. Exploratory variance comparisons were not used in the conclusion.\n\nThe evidence supports a small improvement for these six grid traces. The conclusion is narrow because the sample has only six pairs and the minimum achievable two sided exact p value at this size is 0.03125. Even a single reversal can change the decision at the five percent level. Estimating actual power would require assumptions about future timing variability. It also does not show that the revised implementation is faster for larger grids or different input shapes. This synthetic example demonstrates an analysis. A claim about real performance requires new measurements.",
+                "xp": 70
+              },
+              "primer": "Suppose each cyclist tosses a fair coin to decide which of two saddles to try first. Under a null hypothesis of no saddle effect, reversing a pair’s sign represents the other assignment. If riders freely chose a favorite saddle first, treating both orders as equally likely would need a separate justification. The design alone no longer gives that guarantee."
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "assets": []
+}

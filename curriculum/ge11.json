@@ -1,0 +1,224 @@
+{
+  "courses": [
+    {
+      "id": "ge11-seminar",
+      "section": "Rhythm, space and access",
+      "title": "Hall Pass Rhythm and Spatial Performance",
+      "description": "Learners compose and analyze an original rhythmic score with a textual floor plan, then justify proportion, motif, narrative, performance, access, and critique choices for a small exhibit or performance.",
+      "project": false,
+      "chapters": [
+        {
+          "id": "ge11-composing-rhythm-space",
+          "title": "Composing Rhythm in Space",
+          "lessons": [
+            {
+              "id": "ge11-pulse-proportion",
+              "title": "Pulse and proportional duration",
+              "body": "What makes a walk down a school corridor feel calm in one version and urgent in another before anyone speaks? A useful answer begins with proportion. Choose a total span, then divide it into unequal but measurable parts. If the span is T counts and a section receives a fraction r of it, multiply T by r to obtain the duration. The sum of all ratios must equal one, including silence or stillness.\n\nA hall pass score gains shape when durations relate to a readable pulse. A pulse is a steady beat. A twelve-count phrase can support footsteps, claps, light changes, or page turns. Proportion is not decoration. It controls how long the audience waits, how much motion fits in a scene, and when attention can reset.\n\nA common pitfall is treating ratios as counts without checking the total. One half plus one third plus one fifth already exceeds one, so the plan becomes impossible. Derive every duration from the same total and write the remainder explicitly. Stillness counts as material, not as empty time.",
+              "example": "Original score extract, total span 24 counts\n\nEntrance steps   12 counts   ratio 1/2\nLocker pause      6 counts   ratio 1/4\nWhispered names   3 counts   ratio 1/8\nStillness         3 counts   ratio 1/8\n\nCheck\n12 + 6 + 3 + 3 = 24\n1/2 + 1/4 + 1/8 + 1/8 = 1\n\nFloor plan extract\nDoor -- 8 tiles -- locker -- 4 tiles -- window",
+              "exercise": {
+                "id": "ge11-pulse-proportion-ex",
+                "kind": "answer",
+                "task": "A new hall pass score lasts exactly 16 counts. Footsteps receive 3/8 of the total and whispered text receives 1/4. All remaining counts are stillness. Calculate the stillness in counts. Enter only the whole number of counts.",
+                "hint": "Convert each ratio into counts with the same total, then subtract both allocated portions from 16.",
+                "feedback": "Footsteps take 16 × 3/8 = 6 counts and whispered text takes 16 × 1/4 = 4. Stillness occupies the remaining 16 − 6 − 4 = 6 counts.",
+                "solution": "6",
+                "xp": 25
+              },
+              "primer": "Try a 24-count score with walking for half of the counts and clapping for a third, one activity after the other. Divide 24 by 2 to get 12 walking counts. Divide 24 by 3 to get 8 clapping counts. That uses `12 + 8 = 20` counts, leaving `24 − 20 = 4` for stillness."
+            },
+            {
+              "id": "ge11-motif-travel",
+              "title": "Motifs that travel",
+              "body": "How can an audience recognize an idea before anyone explains it? A **motif** is a short pattern that recurs. It could be footsteps, a hand brushing a wall or a rectangle of light. Keep one feature stable through the repetitions and ask how the rest of the performance changes what the pattern means.\n\nTry tapping for one count, one count and two counts. Say the same rhythm with syllables. You have changed **timbre**, the quality that lets us distinguish sounds even at similar loudness. The pattern of durations stays recognizable. You could also show it by opening a hand twice briefly and once for twice as long.\n\nListen to the three repetitions or read the timing below. Decide what you would keep if the sound had to become a movement.\n\nTry the six-second recording or tap the rhythm from its caption. Which feature makes the last phrase feel related to the first? Describe one change you can hear or read, then write a fourth variation that keeps the rhythm recognizable.",
+              "example": "Original study · Three timbres\nFirst     short   short   long\nSecond    short   short   long\nThird     short   short   long\n\nThe same duration pattern returns with a different\nsound quality. One staging could pass the rhythm\nfrom shoes on tile to taps on metal to a voice.",
+              "exercise": {
+                "id": "ge11-motif-travel-ex",
+                "kind": "pick",
+                "task": "A performer plays long–short–short with footsteps near the audience, then plays long–short–short with fingertips on a distant railing at the same speed. Which features change?",
+                "hint": "Track duration, source and location separately before choosing.",
+                "feedback": "The durations remain long–short–short. A new sound source changes timbre, and moving to the distant railing changes the spatial relationship.",
+                "solution": "The sound quality and distance change while the rhythm stays recognizable.",
+                "options": [
+                  "The order of durations and the tempo change.",
+                  "Only the distance changes. The sound source stays the same.",
+                  "The sound quality and distance change while the rhythm stays recognizable.",
+                  "The rhythm reverses and the distance stays the same."
+                ],
+                "xp": 20
+              },
+              "assets": [
+                "ge11-motif"
+              ]
+            },
+            {
+              "id": "ge11-floor-time",
+              "title": "Reading a floor plan as time",
+              "body": "Can a drawing of doors, tiles, and corners operate like a piece of music? A textual floor plan can do exactly that when distance is translated into duration. Start with a measured route and a walking rate. Multiply the number of grid squares along the route by meters per square. Divide this length L by the walking rate v in meters per second to find the travel time in seconds.\n\n$t=\\frac{L}{v}$\n\nThe resulting time becomes a constraint for speech, gesture, light, and silence.\n\nThis conversion prevents a common design failure. A phrase may fit beautifully on paper yet be impossible while crossing fourteen meters. The floor plan is therefore not scenery. It is a rhythmic instrument whose dimensions shape what performers can honestly do.\n\nA useful textual plan names landmarks, distances, surfaces, and audience position. It also marks pauses where sound or stillness can expand. The pitfall is assuming all walking speeds are equal. Performers differ, and accessibility needs may alter the route. Test one plausible rate, record the assumption, and leave margin rather than hiding uncertainty.",
+              "example": "Original fictional plan, 1 m per grid square\n\nDoor to trophy case       6 meters\nTrophy case to stairwell  9 meters\nAssumed walking speed     1.5 meters per second\n\nDerived times\n6 / 1.5 = 4 seconds\n9 / 1.5 = 6 seconds\n\nTextual plan\nEntry door, tile, low light\nTrophy case, pause, reflected face\nStairwell, turn, sound fades upward",
+              "exercise": {
+                "id": "ge11-floor-time-ex",
+                "kind": "order",
+                "task": "A route from a classroom to a return slot and exit uses a grid of 1 m squares and a planned rate of 1 m/s. Rebuild the measurement-first workflow, calculating travel time before selecting scene boundaries.",
+                "hint": "Measurement must come before time conversion, and boundaries can only be labeled after scenes are grouped.",
+                "feedback": "Count squares, convert distance to movement time, group that time into scenes, then mark the transitions. Additional pauses consume time beyond the walking estimate.",
+                "solution": "Count grid squares along the center of the route~Convert grid distance to seconds using the stated walking rate~Group the seconds into three performable scenes~Label scene boundaries and pauses on the floor plan",
+                "options": [
+                  "Convert grid distance to seconds using the stated walking rate",
+                  "Label scene boundaries and pauses on the floor plan",
+                  "Count grid squares along the center of the route",
+                  "Group the seconds into three performable scenes"
+                ],
+                "xp": 25
+              }
+            },
+            {
+              "id": "ge11-blocking-narrative",
+              "title": "Narrative blocking and performance choices",
+              "body": "Why does the same corridor sometimes read as escape, invitation, or inspection? Narrative emerges through blocking, the placement and movement of bodies in relation to space and audience. A performer who walks directly toward the audience may create pressure. One who moves diagonally away can suggest avoidance. A pause at a doorway often reads as decision because architecture interrupts momentum.\n\nA short hall pass piece benefits from a simple arc. Arrival establishes the rules of the space. Deviation introduces a choice or disturbance. Return transforms the original route because the audience now sees it differently. Performance choices such as tempo, gaze, volume, and distance clarify that arc without requiring dialogue.\n\nThe pitfall is stacking expressive effects before deciding what changes. Loudness alone is not narrative. Choose a single change in circumstance, then let blocking reveal it. If the performer crosses the threshold earlier than expected, or refuses to cross it at all, the floor plan becomes part of the story rather than a neutral container.",
+              "example": "Original three beat blocking study\n\nBeat one, performer enters slowly along the wall\nBeat two, performer steps around open doorway\nBeat three, performer returns through the doorway\n\nInterpretation to test in a rehearsal\nThe avoided threshold becomes the chosen threshold\n\nPerformance variables\nGaze down, then level, then toward audience\nTempo steady, then suspended, then direct",
+              "exercise": {
+                "id": "ge11-blocking-narrative-ex",
+                "kind": "pick",
+                "task": "A performer carrying a pass pauses at each classroom door. On the last crossing the performer bypasses the classrooms and pauses at the exit. Which interpretation accounts for both the repetition and the change?",
+                "hint": "What physically changes? Is a tempo, motive or permission stated?",
+                "feedback": "The final pause relocates a familiar gesture. It can invite a reading about decision without fixing the character’s motive or requiring an unstated tempo change.",
+                "solution": "The change in the location of the pause shifts attention from the classrooms to a possible decision at the exit.",
+                "options": [
+                  "A faster final tempo establishes panic.",
+                  "The pass proves the performer has permission to leave.",
+                  "Pausing always marks a refusal to cross a doorway.",
+                  "The change in the location of the pause shifts attention from the classrooms to a possible decision at the exit."
+                ],
+                "xp": 20
+              }
+            },
+            {
+              "id": "ge11-access-critique",
+              "title": "Multimodal access and actionable critique",
+              "body": "Who is excluded when a performance depends on one sense or one kind of body? Multimodal design treats access as an artistic layer rather than an afterthought. A rhythmic footstep can be paired with a floor vibration, a visible hand signal, a printed score, or a change in light. Aim for equivalent access to structure, emphasis, and narrative turning points.\n\nA strong critique links evidence to a revision. Instead of saying a moment is confusing, name the cue, the audience pathway, and the missed information. Then propose a testable change. For example, if a whispered password is essential, add a large print card, a gesture with consistent timing, or a tactile pulse, and state which moment must remain synchronized.\n\nThe pitfall is adding every cue everywhere. Redundancy can become noise. Choose the information each moment must carry, then assign one primary channel and one supporting channel. Critique should judge whether the channels clarify the same event or compete for attention.",
+              "example": "Original simulated rehearsal\nA whispered password is printed on a card.\nOnly front-row readers can see the letters.\n\nRevision test\nTry a larger copy facing each audience area.\nCheck whether the password is readable at its cue.\nVisibility alone does not establish readability.",
+              "exercise": {
+                "id": "ge11-access-critique-ex",
+                "kind": "portfolio",
+                "task": "Write at least 170 words critiquing a fictional eight-tile crossing timed for eight seconds. The performer whispers “late” at tile four, drops a paper pass at tile seven and freezes at eight. A side view shows the front card edge-on. Some visitors cannot hear the word. The performer covers one tile in 1.5 seconds comfortably. Propose and test two revisions. Use the supplied sightline and timing evidence for a desk test if working alone.",
+                "hint": "Use evidence from timing, sightline, sensory channel, or performer mobility. Tie every revision to a specific missed piece of information.",
+                "feedback": "A strong memo names observable evidence rather than taste, keeps the artistic purpose intact, and describes a practical test. Weak responses list access devices without explaining what information they carry.",
+                "solution": "I want the audience to recognize why the performer is rushing before the pass falls. The whisper at tile four carries the only spoken explanation. The fictional rehearsal gives a side viewer only the thin edge of a card. Anyone seated there who misses the whisper loses the word “late.”\n\nI would display a second copy of the same word toward the side seats at tile four. For a desk test, draw the performer at the corner of two perpendicular audience lines. A card facing each line presents a readable face in both directions. This corrects the edge-on view. It leaves letter size and reading time to check in a rehearsal.\n\nThe original timing also gives one second per tile. At the stated comfortable pace, the performer needs 8 × 1.5 = 12 seconds even before holding a card. A cue sheet that requires eight seconds cannot accommodate the full crossing at that pace.\n\nI would allow 15 seconds. Reach tile four in six seconds and hold the two cards for three. Resume at nine seconds, drop the pass at tile seven at 13.5 seconds and freeze at fifteen. Comparing these intervals with the stated pace shows the revised walk fits. The pause draws out the admission of lateness. I would still want to check whether an audience can read the cards within that pause.",
+                "options": [
+                  "The memo identifies at least two specific access or performance problems using observable evidence from the miniature piece",
+                  "Each proposed revision is connected to the exact information or narrative effect that the original cue fails to communicate",
+                  "The memo describes practical tests using only simple local materials or observation and states what evidence would count as improvement",
+                  "The response preserves the artistic intent of the piece while explaining how the revisions change audience experience"
+                ],
+                "xp": 50,
+                "min_words": 170
+              },
+              "primer": "Account for actions that must happen separately. A performer takes 1.2 seconds per tile across five tiles, using `1.2 × 5 = 6` seconds. If reading a card requires a stationary pause of three more seconds, the full action needs nine seconds. An eight-second cue would fall short by one second."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ge11-project",
+      "section": "Rhythm, space and access",
+      "title": "Independent Hall Pass Exhibit and Performance Design",
+      "description": "Write a timed script, test assumptions about access and revise the design for a second space. Work from a text plan or an actual rehearsal.",
+      "project": true,
+      "chapters": [
+        {
+          "id": "ge11-independent-exhibit",
+          "title": "Independent Exhibit Build",
+          "lessons": [
+            {
+              "id": "ge11-project-brief",
+              "title": "Concept and measurable sketch",
+              "body": "What should a visitor understand before entering your hall pass world? An independent project begins with a brief that is artistic and measurable at the same time. State the situation, the audience route, the central motif, and the change that must occur. Then commit to numbers. Numbers do not make the work less poetic. They make proportion, pacing, and access testable.\n\nYou may work entirely on paper or in the editor using the simulated rehearsal records. A strong concept sketch includes a total duration, a route length, at least three proportional sections, and one repeated motif. It also states one assumption to test later. For example, you may assume that ten seconds is enough time to read a wall card, or that a repeated hand signal is visible from the final row.\n\nThe pitfall is writing only atmosphere. Words such as tense, dreamy, or immersive are useful only after they are connected to actions and measurements. If the corridor feels tense, perhaps pauses grow longer while distance shortens. If it feels permissive, perhaps the audience chooses between two paths. Make the claim observable so the later script has something to fulfill.",
+              "example": "Sample measurable sketch format\n\nWorking title\nPass After Bell\n\nCentral question\nWhat does permission cost when nobody is watching?\n\nAudience route\n12-meter corridor, one turn, fixed endpoint\n\nDuration\n90 seconds total, divided into 30, 45 and 15 s\n\nMotif\nthree taps, then open palm\n\nAssumption to test\ncard text can be read in five seconds",
+              "exercise": {
+                "id": "ge11-project-brief-ex",
+                "kind": "portfolio",
+                "task": "Create the concept brief for your own original hall pass exhibit or performance. Use a school corridor, threshold, stairwell, or passage as the setting, but do not copy the example. Include a title, central question, audience route, total duration, at least three proportional sections, motif, narrative change, one access commitment, and one assumption you can test later. Write 170 words or more.",
+                "hint": "Make each atmospheric claim measurable through a count, distance, cue, repeated action, or visible change.",
+                "feedback": "Strong briefs are original and specific enough that another person could begin blocking the work. If every sentence is a mood statement, add measurements and concrete audience pathways.",
+                "solution": "My working title is The Long Way Out. Can a pass used to avoid notice become a gift to someone else? The audience enters a passage and stays at a viewing line facing the action. The initial audience distance of three meters from the door is separate from the performer’s route.\n\nI plan a 14 m path. The performer follows the wall 6 m from the door to a turn, then follows the lockers 4 m to a window ledge. A 4 m return brings the performer back to the turn. The audience can follow that trip from a fixed position in the open space facing the route.\n\nThe two-minute score gives orientation 20% or 24 seconds. Hesitation and deviation each receive 30% or 36 seconds. Return takes the last 20% or 24 seconds. The performer first conceals the pass, then leaves it on the ledge in plain view for someone else.\n\nTwo finger taps followed by an open palm begin as a nervous habit on the doorframe. The same action on the locker becomes an invitation to take the pass. Each spoken sentence will have a matching printed card. I will check whether the return time allows a comfortable crossing and a full stop for reading the last sentence.",
+                "options": [
+                  "The brief presents an original artistic premise with a clear narrative change rather than a sequence of unrelated effects",
+                  "The route, duration, and proportional sections are measurable and internally consistent",
+                  "The motif has a stable identity marker and at least one planned transformation connected to the narrative",
+                  "The brief includes a specific access commitment and a testable assumption that can be checked with simple observation"
+                ],
+                "xp": 60,
+                "min_words": 170
+              },
+              "assets": [
+                "ge11-rehearsal"
+              ],
+              "primer": "“Visitors notice the return” is hard to test until you say what counts as noticing. Suppose a chime recurs at the exit. Ask a visitor to name a sound heard in two places without prompting them about the chime. Record their answer, then consider a visual or tactile cue for the same recurrence."
+            },
+            {
+              "id": "ge11-project-script",
+              "title": "Performable script and textual floor plan",
+              "body": "When does a concept become something another person can perform? It happens when timing, placement, action, text, and access cues are written together. A performable script does not need elaborate technology. It needs decisions precise enough to repeat. Each cue should say where the performer is, what happens, how long it lasts, and what audience members receive through more than one channel.\n\nPair the script with a textual floor plan. The plan is a compact written map that names landmarks, distances, audience boundaries, and accessible routes. It can use arrows and simple measurements. It should make clear where sound, light, printed text, and touch-based cues occur.\n\nThe pitfall is separating dialogue from blocking. If a line is spoken while turning a corner, some audience members may lose both voice and sight. Write the spatial consequence directly into the cue. Also avoid prescribing motions that contradict your own measurements. A two-meter cross cannot honestly contain a long monologue at a slow walk. Let the plan and script correct one another until both can be enacted.",
+              "example": "Performable script fragment\n\nCue 1, 0 to 10 seconds\nPerformer stands behind half open door\nTwo taps sound on frame\nPalm card faces audience\nCard reads I was asked to wait\n\nCue 2, 10 to 18 seconds\nPerformer crosses two meters to locker\nNo speech\nLocker surface vibrates under palm\nAmber light widens\n\nTextual floor plan\nAudience line -- 3 m -- door -- 2 m -- locker\nLocker -- 1 m -- turn -- 3 m -- window",
+              "exercise": {
+                "id": "ge11-project-script-ex",
+                "kind": "portfolio",
+                "task": "Draft the central performable script and textual floor plan for your independent project. You can use a new original brief if starting here. State the planned travel rate. Include at least six timed cues covering a complete narrative arc, at least one recurring motif transformation, exact distances or positions, and multimodal access information for each major cue. Include a brief note explaining one place where the floor plan changed the script. Write 170 words or more.",
+                "hint": "Use the measurements from your concept brief, and let physical travel time limit how much speech or action each cue can contain.",
+                "feedback": "Strong scripts can be repeated by someone else because cues combine timing, position, action, narrative function, and access. If a cue cannot fit inside its time span, revise rather than compressing it unrealistically.",
+                "solution": "The Long Way Out lasts 120 seconds. The audience stays behind a viewing line 3 m from the door. The performer’s route runs from the door along 6 m of wall to the turn, past 4 m of lockers to a window ledge and back 4 m to the turn. I allow 0.5 m/s for travel.\n\nCue 1, 0–24 s, orientation. The performer hides a pass behind a hand at the door. Two audible taps on the frame end with the palm opening toward the audience. A card and the voice both say “I was asked to wait.”\n\nCue 2, 24–42 s, hesitation. Walk 6 m to the turn in 12 seconds. At 36 s stop for six seconds. A closed fist accompanies a low hum that trails off.\n\nCue 3, 42–60 s. At the turn, give the locker two taps and open the palm. Say “Someone else is waiting” while displaying the same words. Hold the last word and the card together.\n\nCue 4, 60–78 s, deviation. Walk 4 m to the ledge in eight seconds. Raise the pass into view, then set it down. Speak “I leave it here” and show the same words on a front-facing card during the remaining ten seconds.\n\nCue 5, 78–96 s. Stay at the ledge. Repeat the two taps and extend the open palm toward the pass. The taps grow louder and the gesture grows wider.\n\nCue 6, 96–120 s, return. Walk back to the turn by 104 s. Face the front audience. Say “The pass is no longer mine” and display that line. Hold an empty palm through the final silence.\n\nI originally allowed six seconds for the return. Dividing 4 m by 0.5 m/s showed I needed eight. I moved the final line until after arrival, keeping 16 seconds for the reveal.",
+                "options": [
+                  "The script contains at least six timed cues that together form a complete narrative arc",
+                  "Each major cue combines position or movement with action, audience facing information, and multimodal access detail",
+                  "The recurring motif changes across the piece while retaining a recognizable identity marker",
+                  "The textual floor plan gives usable distances or positions and the reflection explains a concrete script revision caused by spatial measurement"
+                ],
+                "xp": 65,
+                "min_words": 170
+              },
+              "assets": [
+                "ge11-rehearsal"
+              ],
+              "primer": "A cue lasting from second 6 to second 15 allows `15 − 6 = 9` seconds. A performer traveling 3 meters at 0.5 meters per second needs `3 / 0.5 = 6` seconds. That leaves 3 seconds for a stationary gesture. Check that the next cue starts wherever this one ends."
+            },
+            {
+              "id": "ge11-project-constraint-revision",
+              "title": "Revision under a new constraint",
+              "body": "What happens when the space changes? Your design must now work without amplified sound and with part of the audience seated along the side. List two things your draft assumes, such as how long a crossing takes and whether a card faces both audience groups.\n\nTest each assumption. For a solo desk test use the original simulated records R1–R3. Calculate travel times, then compare them with the cue lengths. Compare a card’s orientation with each audience position. Label your calculations as predictions. If you have actual rehearsal observations, distinguish them from predictions.\n\nNow adapt the route to a second setting. Keep a rhythmic feature and a narrative turning point. Specify exact clock times for the revised actions so another performer could check your plan. State an access question that remains unresolved.",
+              "example": "Original fictional desk test\nA 2 m crossing takes 4 s at 0.5 m/s.\nA stationary card needs at least 2 s.\nA 5 s cue falls short by 1 s.\nA 7 s cue gives 1 s to spare.\nAn edge-on card still needs a second face.",
+              "exercise": {
+                "id": "ge11-project-constraint-revision-ex",
+                "kind": "portfolio",
+                "task": "Write at least 170 words revising your design for side seating and no amplification. Test two assumptions using simulated records R1–R3 or your own observations. Include the original choices, methods, results, a revised timed script excerpt and a measured route for another setting. Explain access limits, motif and narrative continuity. If starting here, invent a short initial score.",
+                "hint": "Do not treat the constraint as a list of gadgets. Show what failed, what you measured or observed, what changed, and why the core motif and narrative still survive.",
+                "feedback": "Strong final reports make revision visible through evidence and preserve artistic continuity while honestly changing the script and spatial design. Weak reports only describe intentions or add access features without testing assumptions.",
+                "solution": "My draft of The Long Way Out relied on a single front-facing card for the final line at the turn. I assumed that all viewers could read the card and that anyone who missed it could hear the sentence. I used the fictional rehearsal observations in R2 for two desk tests. The side group sees only an edge in this layout. The side listener also missed the final phrase. Neither assumption holds for that test case.\n\nI moved the corridor piece to a library aisle. From R3 the route is 5 m to the turn, 3 m to the shelf and 3 m back to the turn. The 11 m trip replaces the original 14 m. With the R1 pace of 0.5 m/s, the three walks take 10, 6 and 6 seconds. I keep the two-minute span and use the saved six seconds for the presentation.\n\nFrom 24–34 s the performer walks to the turn. From 60–66 s the performer approaches the shelf, leaving the pass there during the following pause. From 78–96 s two taps become an open-handed invitation toward the pass. From 96–102 s the performer returns to the turn empty-handed.\n\nFrom 102–114 s the performer displays two copies of “The pass is no longer mine” at right angles and speaks the words once without amplification. Each audience group now faces a copy for twelve seconds. From 114–120 s the open palm returns beside the cards. What began as a nervous gesture becomes an offer.\n\nThis layout removes the edge-on problem in the simplified plan. A timing check cannot establish actual readability or whether a listener who cannot see the cards can follow the line. I would test those questions in the new space.",
+                "options": [
+                  "I test two stated assumptions and distinguish simulated evidence, calculations and any actual observations.",
+                  "I give clock times for revised actions that account for side seating and unamplified sound.",
+                  "I name the new setting, route distances and travel rate and check the timed excerpt against them.",
+                  "I explain what the audience can perceive, what remains untested and how the motif and narrative survive."
+                ],
+                "xp": 70,
+                "min_words": 170
+              },
+              "assets": [
+                "ge11-rehearsal"
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "assets": [
+    {
+      "id": "ge11-rehearsal",
+      "caption": "Original fictional rehearsal · Optional solo test records",
+      "data": "Use these as simulated constraints on a second version of your design. A text plan is sufficient. Keep the distinction between simulated inputs and predictions about your own work.\n\n**R1 · Pace.** Allow 0.5 m/s for travel. Stop for each reading. Allow at least two seconds for each short cue card. Treat these times as design assumptions.\n\n**R2 · Audience.** One group faces the end of the route. A second group sits at right angles along one side. A flat card facing the end appears edge-on from the side in this simplified view. Sound is unamplified. In the simulated rehearsal the side listener missed the last spoken phrase.\n\n**R3 · Transfer option.** A library aisle runs 5 m from a door to a turn, then 3 m to a display shelf. Returning from the shelf to the turn adds another 3 m. No physical movement is required to analyze the plan.",
+      "kind": "text"
+    }
+  ]
+}

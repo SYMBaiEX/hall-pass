@@ -1,0 +1,751 @@
+{
+  "courses": [
+    {
+      "id": "ge03-worlds-peoples-institutions",
+      "title": "Worlds, Peoples, and Institutions",
+      "section": "World History and Civics",
+      "description": "A source-centered path through world history, exchange, colonialism, industrialization, government, and public decision-making.",
+      "project": false,
+      "chapters": [
+        {
+          "id": "ge03-geography-civilizations",
+          "title": "Geography and early civilizations",
+          "lessons": [
+            {
+              "id": "ge03-lesson-land-water",
+              "title": "Land, water, and the choices people make",
+              "body": "Geography does not write a single script for a society, but it sets the price of choices. A river can carry grain and ideas, a desert can protect a community while raising the cost of travel, and a mountain pass can turn a small town into a broker between regions. People answer these conditions with technology and organization. Andean farmers built terraces on steep slopes, communities in dry parts of Southwest Asia and North Africa engineered underground qanats, and Pacific navigators read stars, swells, and birds across open water.\n\nThe common error is **geographic determinism**, the claim that climate or terrain made one outcome inevitable. The better contrast is between constraint and destiny. Constraints shape what is easy, dangerous, or expensive. Destiny implies that people had no meaningful choices. Good history asks how groups perceived their environment, what knowledge they developed, who controlled key resources, and why similar landscapes still produced different institutions.",
+              "example": "Worked example with different inputs\n\nA valley town lies 180 km from a coastal market by river and 95 km away by a mountain track. The river barge travels 45 km per day, while a pack train on the track covers 19 km per day. River time is 180 / 45 = 4 days. Track time is 95 / 19 = 5 days. The shorter track is slower in total time, so geography cannot be judged by distance alone. If the river freezes for two months, however, the seasonal cost changes. The physical setting creates alternatives, but weather, transport technology, and political control decide which route is sensible in a particular season.",
+              "assets": [],
+              "sources": [],
+              "exercise": {
+                "id": "ge03-exercise-route-cost",
+                "kind": "answer",
+                "task": "A caravan can travel 28 km per day across a steppe route of 336 km. A river route is 460 km, but barges on it average 92 km per day. How many days faster is the river route, in whole days? Enter only the number of days.",
+                "solution": "7",
+                "hint": "Calculate each travel time separately before subtracting. Do not compare the distances directly.",
+                "feedback": "The steppe route takes 336 / 28 = 12 days. The river route takes 460 / 92 = 5 days. The river is 7 days faster even though it is longer, because transport speed changes the cost of distance. A wait of more than seven days to board would reverse the ranking.",
+                "xp": 15
+              }
+            },
+            {
+              "id": "ge03-lesson-river-cities",
+              "title": "River valleys, cities, and adaptation",
+              "body": "Dense cities often appeared near rivers because water supported irrigation, transport, fishing, and fertile soils. Yet rivers were not simply gifts. The Nile usually flooded in a comparatively predictable seasonal rhythm, while the Tigris and Euphrates could flood destructively and at awkward times for crops. The Yellow River also brought catastrophic floods as well as fertile silt. Farmers, engineers, priests, and rulers therefore faced problems of timing, labor mobilization, storage, and dispute resolution.\n\nThe common error is to treat **river valley civilization** as a complete explanation, as if cities appeared automatically wherever water flowed. The contrast is with adaptation under uncertainty. Mesopotamian canals, Egyptian basin irrigation, and Chinese flood-control works were maintained by people whose institutions could succeed, decay, or become oppressive. Cities also emerged in highlands, coastal zones, and rainforest regions. Rivers mattered because communities turned unstable natural processes into shared systems, not because water replaced human choice.",
+              "example": "Worked example with different inputs\n\nA canal section is 12 km long. One maintenance crew clears an average of 40 m per day. Convert 12 km to 12,000 m, then divide 12,000 / 40 = 300 crew-days. If three crews work separate sections at the same rate, the calendar time is about 100 days. This calculation does not prove that the project was easy. It shows the scale of coordination needed for food, tools, supervision, and repair. Political power becomes visible in the logistics.",
+              "assets": [],
+              "sources": [
+                {
+                  "url": "https://openstax.org/details/books/world-history-volume-1",
+                  "revision": "OpenStax World History, vol. 1",
+                  "checked": "2026-12-15"
+                }
+              ],
+              "exercise": {
+                "id": "ge03-exercise-canal-crew-days",
+                "kind": "pick",
+                "task": "A fictional archive records seasonal silt on farm plots and an annual labor roster for maintaining their irrigation canals. Which claim is best supported by **both** records?",
+                "solution": "Cultivation depended on river processes and organized maintenance.",
+                "hint": "Separate the evidence for cooperative work from the much stronger claim that it had a particular political form.",
+                "feedback": "Silt documents a physical process. A roster shows people coordinating labor. Neither record tells us who had authority or how much food every harvest yielded.",
+                "xp": 15,
+                "options": [
+                  "The floods guaranteed the same harvest each year.",
+                  "Cultivation depended on river processes and organized maintenance.",
+                  "A single monarch must have directed the crews.",
+                  "Maintaining canals prevented all flood damage."
+                ]
+              },
+              "primer": "Silt is fine sediment carried by moving water. A roster is a list of people assigned to a task. Suppose a storm leaves silt in a town fountain and a roster names five cleaners. The roster tells you who was scheduled. A further record would help establish whether the work took place."
+            },
+            {
+              "id": "ge03-lesson-indigenous-knowledge",
+              "title": "Indigenous knowledge as evidence",
+              "body": "Indigenous peoples are not a single culture, era, or point of view. Their histories include cities, migrations, diplomacy, science, agriculture, and continuing political life. Oral traditions can preserve genealogies, routes, ecological observations, agreements, and memories of catastrophe. They are evidence with context and form, not decorative myths placed outside real history. In many regions, oral accounts have guided researchers toward archaeological sites, old shorelines, and past environmental events.\n\nThe common error is either dismissing oral testimony because it is not a written document or treating every detail as a literal modern report. The useful contrast is between respectful source criticism and careless skepticism. Ask who carries the tradition, what purpose it serves, how it is transmitted, and what kinds of claims it makes. Then compare it with archaeological, linguistic, environmental, and written evidence. Convergence can strengthen a conclusion. Disagreement does not automatically mean one tradition is false, because different sources record different kinds of memory.\n\nBegin by asking the community who may share, interpret and publish the account. Respect any restrictions before comparing material. A historical place claim is only one possible dimension of a tradition.",
+              "example": "Worked example with different inputs\n\nA coastal nation preserves a song sequence describing a vanished beach, a canoe landing, and a grove behind it. A sediment core from that area contains a sand layer above old soil, while a colonial survey map drawn generations later shows the shoreline farther east. None of the three sources is a complete answer. The song supplies place relationships, the sediment suggests abrupt coastal change, and the map records a later surveyed line. The strongest claim is narrow. Parts of the coast changed significantly, and the oral tradition preserves spatial memory that helps interpret the physical evidence.",
+              "assets": [],
+              "sources": [],
+              "exercise": {
+                "id": "ge03-exercise-oral-evidence-method",
+                "kind": "order",
+                "task": "With permission to study this route account, start by establishing its context. Then build a claim-by-claim comparison and report the limits. Arrange the steps.",
+                "options": [
+                  "Compare the claims with independent environmental and archaeological evidence",
+                  "State which claims are supported, uncertain, or contradicted",
+                  "Learn who transmits the account and in what cultural setting",
+                  "Identify the account's specific claims about places and events"
+                ],
+                "solution": "Learn who transmits the account and in what cultural setting~Identify the account's specific claims about places and events~Compare the claims with independent environmental and archaeological evidence~State which claims are supported, uncertain, or contradicted",
+                "hint": "Context and precise claims come before comparison; a conclusion is the final step.",
+                "feedback": "A careful evaluation first establishes transmission and meaning, then turns the account into testable claims, compares those claims with independent evidence, and finally separates supported points from unresolved ones.",
+                "xp": 20
+              },
+              "primer": "A claim-by-claim comparison divides one account into separate statements that can be checked independently. Suppose a route account names a river crossing, describes a flood and places a grove beside the crossing. Compare the location with maps, the flood with sediment or weather records, and the grove with plant evidence. One part may be supported while another remains uncertain."
+            }
+          ]
+        },
+        {
+          "id": "ge03-networks-trade",
+          "title": "Networks, movement, and exchange",
+          "lessons": [
+            {
+              "id": "ge03-lesson-monsoon-ocean",
+              "title": "Monsoon seas and connected oceans",
+              "body": "The Indian Ocean was not an empty barrier between Africa, Arabia, South Asia, and Southeast Asia. It was a seasonal maritime system. Monsoon winds reverse direction over the year, generally blowing toward the Asian landmass during the warm season and away from it during the cooler season. Sailors who understood these rhythms could plan outward and return voyages. Merchants moved spices, textiles, ceramics, metals, enslaved people, religious ideas, and technologies through ports connected by many overlapping routes.\n\nThe common error is picturing one heroic ship crossing the whole ocean in a straight line. Most trade worked through **segments, ports, brokers, and seasonal waiting**. The contrast is between a route on a map and a network in time. Monsoon knowledge reduced some risks but did not remove storms, piracy, debt, or political interference. It also empowered sailors and port communities whose labor made long-distance commerce possible. Geography structured the calendar, while human institutions decided who profited and who bore the dangers.",
+              "example": "Worked example with different inputs\n\nA crew needs 11 sailing days to reach a port and can depart only during a favorable wind window that begins 20 days from now. It must also reserve 4 days for loading before departure. If loading starts today, ready time is 4 days, but departure still waits 20 days for the window. Total elapsed time until arrival is therefore 20 + 11 = 31 days, not 4 + 11 = 15 days. The sailing calculation is easy; the scheduling insight is that a seasonal gate can dominate the whole itinerary.",
+              "assets": [
+                "ge03-asset-monsoon-loop"
+              ],
+              "sources": [],
+              "exercise": {
+                "id": "ge03-exercise-monsoon-wait",
+                "kind": "pick",
+                "task": "In a fictional port diary, unrelated vessels arrive together, spend months in port and leave when the wind reverses. What evidence would most directly test whether seasonality explains the clustering?",
+                "solution": "Several years of dated wind directions paired with arrival and departure records",
+                "hint": "Look for data that would vary with the mechanism and recur across multiple seasons.",
+                "feedback": "The paired observations let you check whether departures follow favorable winds and examine exceptions. Shared timing alone could also reflect a festival or a customs rule.",
+                "xp": 15,
+                "options": [
+                  "A single tally of all cargo landed over ten years",
+                  "A census of the religious affiliations of merchants",
+                  "Several years of dated wind directions paired with arrival and departure records",
+                  "A calendar of port festivals without voyage dates"
+                ]
+              },
+              "primer": "A seasonal pattern recurs at a similar time of year. Imagine a ferry log showing delays in March. That might reflect a single repair. If delays return every March, compare them with another record, such as the repair calendar. Do the delays follow the month or the maintenance dates when those diverge?"
+            },
+            {
+              "id": "ge03-lesson-silk-roads",
+              "title": "Silk Roads as relay networks",
+              "body": "The term Silk Roads names many routes across Central and Inner Asia rather than one continuous paved highway. Silk mattered, but so did horses, wool, glassware, precious metals, paper, medicines, enslaved people, musical forms, crops, religious manuscripts, and diplomatic gifts. Goods often passed through relays. A merchant might travel between two oasis cities, sell to another trader, and never learn the final destination of the cargo. Sogdian merchants, caravan cities, pastoralists, translators, and imperial garrisons all helped sustain exchange.\n\nThe common error is treating diffusion as automatic copying. Ideas changed when they entered new languages, rituals, courts, and markets. Buddhism, for example, developed distinct forms as it moved across Asia. The contrast is between **transfer** and **translation**. Transfer emphasizes movement, while translation emphasizes adaptation. Relay trade also spread risks. Disease, debt, political disruption, and misinformation traveled alongside desirable goods. A network is therefore neither simply positive nor negative. It is a structure that multiplies contact and redistributes power.",
+              "example": "Worked example with different inputs\n\nA bolt of cloth is bought for 32 units of silver in one oasis. Transport and fees add 25 percent, so the cost at the next market is 32 x 1.25 = 40 units. A second relay adds another 25 percent to that new cost, giving 40 x 1.25 = 50 units. The total increase is 18 units over 32, or 56.25 percent, not 50 percent. Successive percentage changes compound because each is applied to a larger base.",
+              "assets": [],
+              "sources": [
+                {
+                  "url": "https://openstax.org/details/books/world-history-volume-1",
+                  "revision": "OpenStax World History, vol. 1",
+                  "checked": "2026-12-15"
+                }
+              ],
+              "exercise": {
+                "id": "ge03-exercise-relay-price",
+                "kind": "pick",
+                "task": "A cloth bears a weaving pattern associated with one valley, a dye from another region and seals from three trading towns. What can a museum defensibly claim before learning who carried it?",
+                "solution": "The object is consistent with a chain of exchanges linking several regions.",
+                "hint": "Distinguish the movement of an object from the movements of any individual.",
+                "feedback": "The evidence traces connections. A relay through intermediaries can leave the same traces as a single long journey, and the route could have varied.",
+                "xp": 20,
+                "options": [
+                  "The object is consistent with a chain of exchanges linking several regions.",
+                  "One merchant personally visited the weaver and every town.",
+                  "The dye supplier controlled the entire route.",
+                  "The seals prove the cloth traveled along one fixed road."
+                ]
+              },
+              "primer": "Materials and marks can show connection without identifying the traveler. Imagine a pot made with local clay, decorated in a style associated with another region and stamped at two ports. This is evidence of contact or movement across regions. It does not reveal who carried the pot, how many hands it passed through or whether the maker traveled. Keep those claims separate."
+            },
+            {
+              "id": "ge03-lesson-saharan-routes",
+              "title": "Trans-Saharan routes and state power",
+              "body": "Trans-Saharan commerce linked West African gold-producing regions, Saharan salt mines, North African ports, and wider Mediterranean and Islamic networks. Camels made long dry crossings practical, but the system depended on much more than animals. Guides knew wells, rulers protected or taxed caravans, merchants extended credit, and oasis settlements supplied food and shelter. Cities such as Timbuktu became centers of scholarship and trade. Mali and Songhai drew power partly from their position within these routes, not from isolation behind the desert.\n\nThe common error is describing Africa as a set of closed regions awakened by outsiders. The contrast is between external discovery and **long-standing interconnection**. West African societies made choices about mining, taxation, diplomacy, slavery, conversion, and resistance within regional networks that predated Atlantic empires. Trade could enrich treasuries and spread learning while also intensifying warfare and human trafficking. Following the route of one commodity is useful only when we also follow the labor, security, and political institutions that moved it.",
+              "example": "Worked example with different inputs\n\nA caravan carries 300 salt slabs. A market tax is one slab in twelve, so the tax is 300 / 12 = 25 slabs. If a later toll charges 10 percent of the remaining 275 slabs, the toll is 27.5 slabs. If this market accepts whole slabs only, a caravan master must plan rounding, credit, or additional cargo. Numbers in trade records often hide practical rules about fractions, conversion, and negotiation.",
+              "assets": [],
+              "sources": [
+                {
+                  "url": "https://openstax.org/details/books/world-history-volume-1",
+                  "revision": "OpenStax World History, vol. 1",
+                  "checked": "2026-12-15"
+                }
+              ],
+              "exercise": {
+                "id": "ge03-exercise-salt-tax",
+                "kind": "pick",
+                "task": "An inland authority collects a fee at a well on a caravan route. A reliable alternate route opens with its own water source. Holding demand and travel time constant, what most directly weakens the authority’s bargaining position?",
+                "solution": "Traders can now bypass its collection point.",
+                "hint": "Which fact changes the choices available to traders?",
+                "feedback": "Access to scarce water made the original route hard to avoid. A substitute makes traffic and therefore fee revenue more sensitive to the toll.",
+                "xp": 15,
+                "options": [
+                  "The weight of a slab of salt remains unchanged.",
+                  "The original well continues to supply water.",
+                  "The inland authority still sets the posted fee.",
+                  "Traders can now bypass its collection point."
+                ]
+              },
+              "primer": "An outside option is what someone could do if negotiations fail. Suppose one market stall sells fabric for 8 coins. A second offers it for 7 but requires a journey costing 3. That alternative costs 10 in total. Compare the entire journey when judging how useful another option is."
+            },
+            {
+              "id": "ge03-lesson-columbian-exchange",
+              "title": "The Columbian exchange and its unequal costs",
+              "body": "After sustained transatlantic contact began in 1492, plants, animals, microbes, people, and technologies moved between the Americas and Afro-Eurasia on an unprecedented scale. Maize and potatoes reshaped diets in Africa, Europe, and Asia. Horses transformed transportation and hunting in parts of the Americas. Sugar plantations consumed enormous labor and land. At the same time, smallpox, measles, influenza, and other diseases devastated many Indigenous communities, especially where epidemics combined with war, displacement, famine, and colonial coercion.\n\nThe common error is calling the process an equal swap. The contrast is between exchange as movement and exchange as experience. Biological movement can be mapped both ways while consequences remain profoundly unequal. Nor were Indigenous peoples passive victims. They reorganized trade, adopted animals and crops, resisted invasion, rebuilt communities, and preserved knowledge. Population losses were not caused by microbes alone in a social vacuum. The most careful accounts connect epidemiology to violence, food systems, migration, and political decisions.",
+              "example": "Worked example with different inputs\n\nA fictional mission register counts 8,000 people in one district before a severe epidemic. A later count records 2,400. The decline is 8,000 - 2,400 = 5,600 people. As a percentage, 5,600 / 8,000 x 100 = 70 percent. This calculation describes only the registered population. It does not show how many died, migrated, changed category, or escaped registration. A demographic number can be exact arithmetic and still require careful interpretation.",
+              "assets": [
+                "ge03-asset-columbian-exchange"
+              ],
+              "sources": [
+                {
+                  "url": "https://openstax.org/details/books/world-history-volume-2",
+                  "revision": "OpenStax World History, vol. 2",
+                  "checked": "2026-12-15"
+                }
+              ],
+              "exercise": {
+                "id": "ge03-exercise-population-decline",
+                "kind": "pick",
+                "task": "Two censuses record a sharp fall in population after contact. A labor register records forced relocation and a diary describes illness. Which explanation respects the limits of these sources?",
+                "solution": "Several processes could have reduced the recorded population. The counts alone cannot separate their effects.",
+                "hint": "A census counts people in a place at a time. Think about who moved, who died, and who was counted.",
+                "feedback": "Relocation changes the count without necessarily changing survival. Illness, violence and gaps in registration can also affect it. These records support multiple mechanisms without isolating their sizes.",
+                "xp": 20,
+                "options": [
+                  "The difference between the censuses measures illness deaths exactly.",
+                  "Several processes could have reduced the recorded population. The counts alone cannot separate their effects.",
+                  "The register shows every absent person migrated voluntarily.",
+                  "The diary establishes a uniform experience throughout the Americas."
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "ge03-reading-sources",
+          "title": "Reading sources critically",
+          "lessons": [
+            {
+              "id": "ge03-lesson-provenance",
+              "title": "Provenance before content",
+              "body": "Provenance is the history of a source. It includes who created it, when and where, for which audience, through what process, and how it survived. A tax ledger, court transcript, private diary, oral testimony, newspaper report, and imperial map can all describe the same place while answering different questions. Beginning with provenance prevents a reader from treating every statement as if it were written to inform a neutral modern student.\n\nThe common error is labeling a source **biased** and then discarding it. Every source has a position, purpose, and limited field of vision. The useful contrast is between bias as an insult and position as an analytical clue. A colonial administrator's report may be unreliable about local motives yet highly revealing about official categories and anxieties. A resistance song may not provide exact casualty counts yet preserve memory, moral judgment, and collective identity. Ask what the source was designed to do, what it could not know, and what its preservation says about institutional power.",
+              "example": "Worked example with different inputs\n\nA merchant ledger records that 72 crates arrived and 4 were damaged. The ledger is strong evidence for cargo accounting because the merchant depended on accurate counts. It is weaker evidence for workers' experience because it says nothing about injuries, wages, or coerced labor. A worker's letter home describes exhaustion but gives no cargo totals. Rather than asking which source is simply true, match each to a question. Counts and experiences are different claims requiring different evidence.",
+              "assets": [
+                "ge03-asset-source-lens"
+              ],
+              "sources": [],
+              "exercise": {
+                "id": "ge03-exercise-provenance-fit",
+                "kind": "pick",
+                "task": "A colonial customs ledger carefully lists cloth imports but never mentions the traders' kinship networks. Which conclusion best fits the provenance of this source?",
+                "options": [
+                  "It is strong evidence about recorded cargo but weak evidence about kinship networks",
+                  "Unlisted family partnerships were too small to affect imports",
+                  "Repeated arrival dates identify merchants who belonged to one family",
+                  "The cargo totals capture the value of all recorded and unrecorded trade"
+                ],
+                "solution": "It is strong evidence about recorded cargo but weak evidence about kinship networks",
+                "hint": "Match the evidence to what the institution needed to record, not to every possible historical question.",
+                "feedback": "A customs ledger had an administrative reason to count taxable cargo. That purpose makes it valuable for recorded imports but silent about relationships it was not designed to observe.",
+                "xp": 20
+              }
+            },
+            {
+              "id": "ge03-lesson-silences",
+              "title": "Silences and reading against the grain",
+              "body": "Archives are not neutral storehouses. States preserve what they classify, churches preserve what institutions maintain, families keep what they can protect, and colonized or impoverished people often leave fewer documents in official collections. A silence is therefore evidence about the archive as much as about the past. It may reflect exclusion, destruction, privacy, routine, or the simple fact that nobody considered an event important enough to record.\n\nReading against the grain means using a source for purposes its creator did not intend. A plantation account book, for example, may list rations and punishments while unintentionally revealing labor resistance, family separation, or managerial anxiety. The common error is treating absence as proof that nothing happened. The contrast is between **absence of evidence** and **evidence of absence**. The first invites wider searching. The second requires strong reasons to expect a record if the event occurred. Careful historians state uncertainty instead of filling silence with imagination.",
+              "example": "Worked example with different inputs\n\nA fictional factory inspector writes, 'the dormitory was orderly,' and mentions no food complaints. The same file includes a payroll deduction for broken tools and a nurse's note about fainting. These fragments do not prove a coordinated protest or a particular cause of hunger. They do show that the inspector's calm summary is incomplete. Read against the grain, deductions and medical notes reveal pressures that the official category of order concealed. The conclusion should stay narrow and invite corroboration.",
+              "assets": [
+                "ge03-asset-source-lens"
+              ],
+              "sources": [],
+              "exercise": {
+                "id": "ge03-exercise-archive-silence",
+                "kind": "pick",
+                "task": "No women appear in one court file for a village dispute. Which new information would most directly clarify whether their testimony could have entered that file?",
+                "options": [
+                  "A village population count broken down by age and gender",
+                  "The court’s rules for hearing witnesses and the clerk’s practice in comparable files",
+                  "A later map of the parcels disputed in the case",
+                  "The names of the men listed in a printed judgment"
+                ],
+                "solution": "The court’s rules for hearing witnesses and the clerk’s practice in comparable files",
+                "hint": "What would have had to happen for a witness to appear in the surviving text?",
+                "feedback": "Rules and parallel files help establish who could speak and whose words clerks recorded. A census can establish residence, but cannot establish access to this court.",
+                "xp": 20
+              },
+              "primer": "To interpret a gap, ask who could appear in the record. Suppose a club register lists only members who paid dues. Guests could attend without appearing in the book. If a second register includes every visitor, comparing the lists can reveal people the dues book missed."
+            },
+            {
+              "id": "ge03-lesson-corroboration",
+              "title": "Corroboration without false balance",
+              "body": "Corroboration means comparing independent evidence, not simply counting documents. Ten newspapers that copy one official telegram form one evidentiary chain, not ten independent witnesses. Independence involves separate observation, transmission, and preservation. A personal letter, an archaeological layer, and a financial ledger can corroborate one another when they were produced through different processes yet converge on the same claim.\n\nThe common error is false balance, treating all positions as equally supported merely because people disagree. The contrast is between **representing perspectives** and **weighing evidence**. Perspectives should be represented fairly, especially when marginalized people have been excluded. But a claim about what happened still depends on source quality, proximity, consistency, motive, and independent confirmation. Corroboration does not require perfect agreement. Minor differences can strengthen authenticity because witnesses notice different details. Exact repetition can sometimes reveal copying rather than confirmation.",
+              "example": "Worked example with different inputs\n\nFour accounts describe a market fire. Reports A and B repeat the same unusual phrase and both cite the same police bulletin, so they belong to one chain. Report C is a trader's diary written independently. Report D is a burn layer documented in an excavation. There are three evidentiary chains, not four. A burn layer can support the occurrence of a fire if its date and location fit. Only the written accounts in this example could give a time of day. Neither the layer nor a copied bulletin establishes who started it.",
+              "assets": [
+                "ge03-asset-source-lens"
+              ],
+              "sources": [],
+              "exercise": {
+                "id": "ge03-exercise-independent-chains",
+                "kind": "answer",
+                "task": "Five records describe a flood. Records 1 and 2 copy the same official bulletin. Record 3 is an independent resident diary. Record 4 is sediment evidence analyzed separately. Record 5 is a later textbook that cites only records 1 and 2. How many independent evidentiary chains are there? Enter a whole number.",
+                "solution": "3",
+                "hint": "Group copied or derivative accounts with their source, then count separate lines of observation or analysis.",
+                "feedback": "Records 1, 2, and 5 form one chain because they share the bulletin. The diary is a second chain, and the sediment analysis is a third. Counting chains prevents repeated reporting from masquerading as independent confirmation.",
+                "xp": 25
+              }
+            }
+          ]
+        },
+        {
+          "id": "ge03-colonial-industrial",
+          "title": "Colonialism, industry, and transformation",
+          "lessons": [
+            {
+              "id": "ge03-lesson-colonial-rule",
+              "title": "Colonial rule as extraction and resistance",
+              "body": "Colonialism took different forms, including settler colonialism, direct administrative rule, indirect rule through selected local authorities, company control, and informal economic domination. These systems often extracted land, minerals, crops, taxes, and labor while reshaping law, education, and identity. They were not maintained by force alone. Bureaucracy, transportation, racial categories, debt, missionary networks, and collaboration also mattered.\n\nThe common error is picturing colonized societies as either totally controlled or continuously in open revolt. The contrast is between domination as a condition and resistance as a spectrum. Resistance included armed rebellion, strikes, migration, legal petitions, religious movements, everyday evasion, cultural preservation, and efforts to turn colonial institutions against their makers. Colonized people also disagreed with one another about strategy, class, gender, religion, and political goals. Evaluating colonialism requires attention to extraction and coercion, but also to Indigenous political thought and local decisions made under unequal constraints.",
+              "example": "Worked example with different inputs\n\nA fictional district export table shows cocoa exports rising from 4,000 to 6,000 tons in five years, while the cash wage index falls from 100 to 82. Export growth alone does not prove local prosperity. The export increase is 50 percent, but the wage index has declined 18 percent relative to its starting value. A full interpretation still needs population change, land access, taxation, coercion, and local price data. Contradictory indicators are often the beginning of analysis rather than a problem to erase.",
+              "assets": [],
+              "sources": [
+                {
+                  "url": "https://openstax.org/details/books/world-history-volume-2",
+                  "revision": "OpenStax World History, vol. 2",
+                  "checked": "2026-12-15"
+                }
+              ],
+              "exercise": {
+                "id": "ge03-exercise-colonial-inference",
+                "kind": "pick",
+                "task": "A colony’s new rail line links mines to a port. Mineral exports double and household tax arrears rise. Which interpretation best respects all three records?",
+                "options": [
+                  "The railway doubled mining output and caused households to fall behind on taxes.",
+                  "Export growth indicates that rising pay offset the arrears for most families.",
+                  "Rising arrears show that a higher tax rate financed the railway.",
+                  "The route supports mineral exports. Arrears suggest household strain whose causes need investigation."
+                ],
+                "solution": "The route supports mineral exports. Arrears suggest household strain whose causes need investigation.",
+                "hint": "Distinguish the route on the map from claims about income, tax policy and responsibility.",
+                "feedback": "A route to port suits extraction. Export totals need not equal production. To explain unpaid taxes, compare assessments, wages, prices and household accounts across the same years.",
+                "xp": 25
+              },
+              "primer": "Arrears are amounts that remain unpaid after they are due. If a household owes 40 coins in tax and pays only 30, it has 10 coins of arrears. Rising arrears can reflect falling ability to pay, resistance, stricter enforcement or changes in assessment. The number alone does not identify the reason, so it must be read with income and administration evidence."
+            },
+            {
+              "id": "ge03-lesson-atlantic-slavery",
+              "title": "Atlantic slavery, resistance and emancipation",
+              "body": "The forced Atlantic crossing known as the Middle Passage took captive Africans to the Americas. In the British Caribbean, plantation owners claimed people as property and compelled them to produce sugar for export. A shipping ledger might record a profitable cargo while leaving family separation, coercion and resistance out of view.\n\nThree events changed different parts of this system. The British Act of 25 March 1807 targeted the slave trade. People already enslaved in Jamaica remained enslaved. In 1831 Samuel Sharpe helped organize resistance through a refusal to work. The rebellion shows how enslaved people pressed for change themselves.\n\nThe 1833 Slavery Abolition Act took effect in the British Caribbean on 1 August 1834. In Jamaica, compulsory work continued for many under a system called apprenticeship until 1838. Plantation employers also recruited indentured workers, including migrants from India. A contract specified a period of service. To understand a worker’s actual choices, investigate recruitment, penalties and the ability to leave. Dates and arrangements differed across empires.",
+              "example": "Read three fictional Jamaican records together.\n1812 • An estate inventory claims ownership of people.\n1835 • A work roster lists compulsory apprentices.\n1842 • A wage book records paid work.\n\nThe older inventory fits continued slavery after the trade ban. The wage book documents pay for those listed. Neither tells us whether everyone could choose an employer.",
+              "assets": [
+                "ge03-asset-source-lens"
+              ],
+              "sources": [
+                {
+                  "url": "https://www.legislation.gov.uk/ukpga/Geo3Sess1/47/36/contents/enacted",
+                  "checked": "2026-12-15",
+                  "revision": "British Parliament, Act for the Abolition of the Slave Trade, 25 March 1807"
+                },
+                {
+                  "url": "https://jis.gov.jm/heroes/samuel-sharpe/",
+                  "checked": "2026-12-15",
+                  "revision": "Jamaica Information Service, Samuel Sharpe and the 1831 rebellion (undated profile)"
+                },
+                {
+                  "url": "https://www.parliament.uk/about/living-heritage/evolutionofparliament/legislativescrutiny/parliament-and-empire/parliament-and-the-american-colonies-before-1765/the-west-indian-colonies-and-emancipation/",
+                  "checked": "2026-12-15",
+                  "revision": "UK Parliament, West Indian colonies and emancipation, 1834–38 (undated overview)"
+                },
+                {
+                  "url": "https://www.nationalarchives.gov.uk/help-with-your-research/research-guides/caribbean-ancestors-an-overview/",
+                  "checked": "2026-12-15",
+                  "revision": "UK National Archives, Caribbean migration after 1834 (undated guide)"
+                }
+              ],
+              "exercise": {
+                "id": "ge03-exercise-atlantic-slavery",
+                "kind": "pick",
+                "xp": 25,
+                "task": "A museum labels an 1835 Jamaican apprenticeship roster “Proof that the 1807 ban gave plantation workers freedom to leave.” Which correction fits the chronology?",
+                "options": [
+                  "The 1807 law ended slavery immediately, but distant estates recorded the change late.",
+                  "The roster proves Parliament first restricted the trade in 1838.",
+                  "The trade ban preceded emancipation. Compulsory apprenticeship still restricted many Jamaicans in 1835.",
+                  "Apprentices were necessarily indentured migrants because formal emancipation had already begun."
+                ],
+                "solution": "The trade ban preceded emancipation. Compulsory apprenticeship still restricted many Jamaicans in 1835.",
+                "hint": "Ask which date concerns trade, which concerns legal status and which concerns compulsory service.",
+                "feedback": "The ban addressed trafficking. In Jamaica the 1835 roster falls between formal emancipation in 1834 and the end of compulsory apprenticeship in 1838. Indenture was a distinct arrangement."
+              }
+            },
+            {
+              "id": "ge03-lesson-industrialization",
+              "title": "Industrialization and the energy transition",
+              "body": "Industrialization was more than a list of inventions. It involved a shift toward concentrated energy, machine production, factory discipline, wage labor, large capital investment, and new relationships between cities and countrysides. Coal-powered steam engines reduced some dependence on muscles, waterwheels, wood, and wind. Railways and steamships compressed travel time. Production became faster and more standardized, but work could also become more dangerous, repetitive, and tightly controlled.\n\nThe common error is explaining industrialization through one heroic inventor or a national character trait. The contrast is between invention and a **system of interacting conditions**. Britain's early industrialization involved coal access, engineering skills, labor markets, empire, capital, agriculture, trade, and state capacity. Other regions industrialized under different political and social arrangements, sometimes using imported machinery and local innovation together. Industrial growth also depended on extraction beyond factory walls, including cotton grown by enslaved people and minerals mined under colonial coercion.",
+              "example": "Worked example with different inputs\n\nA workshop produces 4 bolts of cloth per worker per day with hand equipment. A powered workshop produces 10 bolts per worker per day. The increase is 6 bolts. Relative to the original level, 6 / 4 x 100 = 150 percent. Saying output rose by 150 percent is different from saying output became 150 percent of its old level. The powered workshop output is 250 percent of the original. Precision about percentage change prevents exaggerated claims.",
+              "assets": [],
+              "sources": [
+                {
+                  "url": "https://openstax.org/details/books/world-history-volume-2",
+                  "revision": "OpenStax World History, vol. 2",
+                  "checked": "2026-12-15"
+                }
+              ],
+              "exercise": {
+                "id": "ge03-exercise-output-increase",
+                "kind": "pick",
+                "task": "A mill ledger gives cloth per worker per day. It rose sixfold over a decade. Which source would help assess whether workers shared the gains in living standards?",
+                "solution": "Household expenses, pay records and working hours from both periods",
+                "hint": "How could higher output coexist with longer hours or lower purchasing power?",
+                "feedback": "Output per day describes productivity. Pay relative to prices estimates purchasing power, and hours help interpret the cost to workers of earning that pay.",
+                "xp": 20,
+                "options": [
+                  "Production counts copied into a second ledger",
+                  "The manufacturer’s inventory of new machines",
+                  "Household expenses, pay records and working hours from both periods",
+                  "A drawing of the mill in its final year"
+                ]
+              },
+              "primer": "A wage can rise while what it buys falls. Imagine daily pay rising from 10 to 12 coins and bread rising from 1 to 2 coins per loaf. A day’s wage buys ten loaves at first, then six. This comparison tracks one item. A household uses many others."
+            },
+            {
+              "id": "ge03-lesson-labor-migration",
+              "title": "Labor, migration, and empire",
+              "body": "Industrial economies drew workers across villages, borders, and oceans. Some migration was voluntary and some was coerced. Enslaved Africans had already been forced into plantation systems that supplied sugar, cotton, and other commodities. After formal emancipation in different empires, indentured labor systems moved many South Asian, Chinese, Pacific Islander, and other workers under contracts shaped by severe power imbalances. European migrants also crossed the Atlantic seeking land, wages, or safety.\n\nThe common error is placing all migration in one category called opportunity. The contrast is among **choice, pressure, and coercion**. A worker might sign a contract while facing debt or hunger at home, then encounter restrictions that made leaving a plantation difficult. Recruiters, shipping companies, employers, families, and states all shaped the journey. Migrants were not merely labor inputs. They built communities, formed unions, maintained religions, remitted money, resisted abuse, and transformed the societies they joined. Labor history connects economic output to human movement and political rights.",
+              "example": "Worked example with different inputs\n\nIn a fictional migration ledger, 1,200 recruits depart a port. Contracts list 960 for plantations and 240 for railway construction. The plantation share is 960 / 1,200 x 100 = 80 percent. Yet the ledger does not reveal whether recruits understood contract terms, whether family members later joined them, or how many left after completing a term. A distribution can guide questions, but it cannot measure consent by itself.",
+              "assets": [],
+              "sources": [
+                {
+                  "url": "https://www.nationalarchives.gov.uk/help-with-your-research/research-guides/caribbean-ancestors-an-overview/",
+                  "checked": "2026-12-15",
+                  "revision": "UK National Archives, Caribbean ancestors, migration after 1834 (undated guide)"
+                }
+              ],
+              "exercise": {
+                "id": "ge03-exercise-migration-share",
+                "kind": "pick",
+                "task": "A port lists 1,500 departing workers, 420 assigned to the railway and the rest to plantations. What can the register alone tell us?",
+                "solution": "72% of the listed workers had plantation assignments.",
+                "hint": "Who entered the register? Does an assignment describe a worker’s motives?",
+                "feedback": "The remaining 1,080 out of 1,500 give 72%. The register describes planned assignments among listed departures. Actual work, free consent and regional employment require other evidence.",
+                "xp": 20,
+                "options": [
+                  "72% of workers in the region worked on plantations.",
+                  "72% of the listed workers had plantation assignments.",
+                  "28% of the listed workers had plantation assignments.",
+                  "72% of the listed workers willingly accepted plantation jobs."
+                ]
+              }
+            },
+            {
+              "id": "ge03-lesson-decolonization",
+              "title": "From colonial rule to international membership",
+              "body": "Decolonization involves ending colonial rule and deciding who can govern. Movements organized through parties, strikes, elections and negotiations. Different movements could agree on independence and disagree over which powers should belong to regions or the central government.\n\nIn the Gold Coast, Kwame Nkrumah’s Convention People’s Party won 72 of 104 assembly seats in the 1956 election. A British parliamentary debate on 11 December 1956 records the majority and opposition concerns. This tells us what British legislators heard. To reconstruct local arguments, seek statements from organizers and opposition parties themselves.\n\nGhana became independent on 6 March 1957 and joined the United Nations on 8 March. On 14 December 1960 the General Assembly adopted Resolution 1514 on colonial independence and self-determination, the principle that peoples choose their political status. Newly independent countries could participate in international debates. A later declaration could shape other struggles without causing Ghana’s earlier independence.",
+              "example": "Compare three kinds of record.\nElection • Who gained seats?\nIndependence act • When did governing powers change?\nAdmission vote • When did the state join the UN?\n\nA parliamentary majority can support a mandate. It cannot show agreement by every community about the structure of government.",
+              "assets": [
+                "ge03-asset-source-lens"
+              ],
+              "sources": [
+                {
+                  "url": "https://api.parliament.uk/historic-hansard/commons/1956/dec/11/ghana-independence-bill",
+                  "checked": "2026-12-15",
+                  "revision": "House of Commons debate, Ghana Independence Bill, 11 December 1956"
+                },
+                {
+                  "url": "https://www.legislation.gov.uk/ukpga/Eliz2/5-6/6/data.html",
+                  "checked": "2026-12-15",
+                  "revision": "Ghana Independence Act 1957, sections 1 and 5"
+                },
+                {
+                  "url": "https://digitallibrary.un.org/record/208000?v=pdf",
+                  "checked": "2026-12-15",
+                  "revision": "UN General Assembly, Resolution 1118 (XI), 8 March 1957"
+                },
+                {
+                  "url": "https://digitallibrary.un.org/record/206145?ln=en",
+                  "checked": "2026-12-15",
+                  "revision": "UN General Assembly, Resolution 1514 (XV), 14 December 1960"
+                }
+              ],
+              "exercise": {
+                "id": "ge03-exercise-decolonization",
+                "kind": "pick",
+                "xp": 25,
+                "task": "A timeline says the UN declaration of December 1960 created Ghana as a state and admitted it to the UN. Which correction is supported?",
+                "options": [
+                  "Ghana was independent and a UN member by March 1957. The later declaration expressed a wider principle.",
+                  "The election in 1956 itself conferred UN membership and the declaration completed independence.",
+                  "The admission vote transferred colonial governing powers two days before independence.",
+                  "The 1960 declaration recorded a unanimous local vote on Ghana’s constitution."
+                ],
+                "solution": "Ghana was independent and a UN member by March 1957. The later declaration expressed a wider principle.",
+                "hint": "Place the election, independence, admission and declaration on separate lines in date order.",
+                "feedback": "Independence on 6 March and admission on 8 March 1957 were distinct events. Both preceded Resolution 1514 by more than three years. Their sequence rules out that proposed cause."
+              }
+            }
+          ]
+        },
+        {
+          "id": "ge03-government-global",
+          "title": "Government, civics, and global institutions",
+          "lessons": [
+            {
+              "id": "ge03-lesson-legitimacy",
+              "title": "Authority, legitimacy, and constitutional design",
+              "body": "Authority is the recognized power to make decisions. Legitimacy is the belief or claim that this power is rightful, whether grounded in tradition, religion, law, performance, consent, or some combination. Governments can possess coercive power without broad legitimacy, and a legitimate institution can still make harmful decisions. Constitutional design distributes authority among executives, legislatures, courts, local bodies, and sometimes regional governments. It also establishes procedures for elections, amendment, budgeting, and accountability.\n\nThe common error is judging a constitution only by the promises in its opening language. The contrast is between **parchment rules** and institutional practice. Who can vote, who controls appointments, whether elections are competitive, how emergency powers work, and who can enforce limits all shape real power. Historical constitutions have expanded participation in some periods while excluding women, Indigenous peoples, colonized subjects, the poor, or religious minorities. Civic analysis asks both what rules say and how institutions allocate voice and constraint.\n\nThe US First Amendment, ratified on 15 December 1791, names petitioning the government among its protections. The text tells us what was written. To study whose petitions officials actually heard, compare petition registers, rejected submissions and replies.",
+              "example": "Worked example with different inputs\n\nA fictional council charter gives 30 seats to a citywide vote and 10 seats to property owners selected by neighborhood associations. A resident might focus on the elected majority and call the system democratic. Institutional analysis instead asks how the 10 reserved seats affect outcomes. If 21 votes pass a measure, the property-owner bloc can combine with only 11 citywide seats to control decisions. Formal numbers reveal leverage that a broad statement about elections would conceal.",
+              "assets": [],
+              "sources": [
+                {
+                  "url": "https://www.archives.gov/founding-docs/bill-of-rights-transcript",
+                  "checked": "2026-12-15",
+                  "revision": "US National Archives, Bill of Rights, Amendment I, ratified 15 December 1791"
+                }
+              ],
+              "exercise": {
+                "id": "ge03-exercise-council-bloc",
+                "kind": "pick",
+                "task": "A council has legal authority to allocate a common pasture. Villagers follow its decisions when inspectors visit but call the allocation unjust at meetings. What do these facts establish?",
+                "solution": "Legal authority and observed compliance can coexist with contested legitimacy.",
+                "hint": "Separate the right to issue a rule, behavior under supervision and beliefs about fairness.",
+                "feedback": "The council can issue decisions and secure observed compliance. Public objections show that at least some participants dispute whether its decisions are rightful.",
+                "xp": 20,
+                "options": [
+                  "Legal authority and observed compliance can coexist with contested legitimacy.",
+                  "Compliance proves broad consent.",
+                  "Disagreement automatically removes legal authority.",
+                  "Every villager rejects the council."
+                ]
+              },
+              "primer": "Authority is the recognized power to make a decision under a set of rules. Legitimacy asks whether people believe that power is rightful. A club chair may have the right to set a meeting time. Members who object to how the chair was chosen may dispute that right even while attending meetings."
+            },
+            {
+              "id": "ge03-lesson-political-science",
+              "title": "Political science as careful comparison",
+              "body": "Political science studies power, institutions, participation, policy, and conflict. At its best, it treats political claims as questions that can be examined with concepts and evidence. Comparison is one basic tool. A researcher may compare similar towns with different electoral rules or different countries with similar resource wealth. The goal is not to find identical cases, which never exist, but to isolate plausible relationships while acknowledging what remains uncertain.\n\nThe common error is confusing correlation with causation. If turnout rises after a reform, the reform may have caused it, but weather, a close race, registration drives, or population change may also explain the rise. The contrast is between description and causal inference. Description states what changed. Causal inference evaluates rival explanations. Political scientists operationalize concepts by deciding how to measure them, compare across time or cases, and look for evidence that would weaken their preferred explanation. Civics becomes stronger when slogans are translated into testable mechanisms.",
+              "example": "Worked example with different inputs\n\nTwo similar fictional towns begin with turnout of 50 percent. Town A creates evening community assemblies and turnout rises to 57 percent. Town B makes no change and turnout rises to 52 percent. The simple increase in A is 7 percentage points. A rough comparison subtracts B's 2-point increase, leaving a 5-point difference associated with the reform. This is not proof because towns differ in other ways, but it is more careful than looking at A alone.",
+              "assets": [],
+              "sources": [],
+              "exercise": {
+                "id": "ge03-exercise-turnout-difference",
+                "kind": "pick",
+                "task": "Turnout rose 9 percentage points in a district with a new forum and 4 points in another district. Only the first district ran an extra registration drive. Which report is supported?",
+                "solution": "The rise was 5 points larger with the forum. The drive could also explain the gap.",
+                "hint": "Subtract the two changes. Which other intervention also differed between districts?",
+                "feedback": "The gap between changes is 9 − 4 = 5 percentage points. The registration drive and forum coincide. A district with just one change could help separate them.",
+                "xp": 15,
+                "options": [
+                  "The forum increased turnout by 9 points after accounting for the other district.",
+                  "The forum alone explains the 5-point gap because the districts started alike.",
+                  "The rise was 5 points larger with the forum. The drive could also explain the gap.",
+                  "The comparison district rose 4 points, so the forum explains the other 5 percent of voters."
+                ]
+              }
+            },
+            {
+              "id": "ge03-lesson-global-institutions",
+              "title": "Global institutions and collective action",
+              "body": "Global institutions emerged because some problems cross borders. Epidemics, shipping standards, war, trade disputes, refugees, radio frequencies, river pollution, and financial instability cannot be managed well by every state acting alone. Organizations such as the League of Nations and later the United Nations expressed attempts to create regular diplomatic machinery. Specialized agencies, treaty systems, courts, and development banks have narrower mandates and different degrees of power.\n\nThe common error is imagining a single world government commanding sovereign states. The contrast is between coordination and command. Most international institutions depend on member consent, funding, information, and enforcement by states. Collective action is difficult because each participant may want the shared benefit while shifting costs to others. Institutions reduce this problem by setting expectations, gathering data, creating forums, monitoring compliance, and sometimes authorizing sanctions or peace operations. They can promote cooperation and still reflect unequal power among members.",
+              "example": "Five countries share a river. A single cleanup costs 15 million whoever pays. Each country gains benefits worth 10 million if the project happens.\n\nPaying alone leaves one country 5 million worse off. Sharing equally costs 3 million each and leaves each 7 million better off. If others cover a shortfall, a nonpayer could gain the full 10 million. Monitoring payments and agreeing in advance how to handle shortfalls matters.",
+              "assets": [
+                "ge03-asset-institution-web"
+              ],
+              "sources": [],
+              "exercise": {
+                "id": "ge03-exercise-collective-action",
+                "kind": "pick",
+                "task": "Six states share a fishery that is declining because each fleet has an incentive to catch more before others do. Which institutional response most directly addresses the collective-action problem?",
+                "options": [
+                  "A shared monitoring system with agreed catch limits, reporting rules, and a review process",
+                  "Joint catch estimates without an agreed limit or a way to respond to overfishing",
+                  "A shared conservation target measured only through the size of one fleet",
+                  "Independent catch limits set by each fleet using its own past catch"
+                ],
+                "solution": "A shared monitoring system with agreed catch limits, reporting rules, and a review process",
+                "hint": "Look for rules, shared information, and a way to revise behavior rather than exhortation alone.",
+                "feedback": "The fishery problem arises from uncoordinated incentives. Shared limits, monitoring, reporting, and review do not guarantee success, but they directly address information, commitment, and enforcement.",
+                "xp": 25
+              },
+              "primer": "A collective-action problem can arise when people share a benefit but pay individually. Suppose four neighbors each value a courtyard light at 15 points. The lamp costs 40 points. Splitting the bill leaves each 5 points ahead. If the others cover the bill, one neighbor could enjoy all 15 points for free. What happens if everyone tries that?"
+            },
+            {
+              "id": "ge03-lesson-civic-decision",
+              "title": "Applying evidence to a civic decision",
+              "body": "A responsible public decision is not merely the option with the loudest supporters. It begins by defining the decision, the affected public, the time horizon, and the constraints. Decision makers then map stakeholders, gather evidence, separate factual claims from value judgments, and compare plausible alternatives. Institutions matter because they determine who may speak, who must be consulted, who pays, who benefits, and how a decision can be reviewed.\n\nThe common error is jumping directly from a preferred outcome to evidence selection. The contrast is between advocacy and disciplined deliberation. Advocacy begins with a conclusion. Deliberation tests it. A good public memo does not need to pretend that values are absent. It should state them openly, show which evidence supports each factual premise, acknowledge uncertainty, and explain why the chosen trade-off is preferable. Historical habits help here. Provenance, corroboration, attention to silence, and comparison all protect decisions from selective storytelling.",
+              "example": "Worked example with different inputs\n\nA fictional town considers paving a market road. An engineer estimates travel time will fall 22 percent. Traders support the project, but a drainage study shows flood risk rising for 40 households. Disciplined deliberation does not average the numbers as if they measure the same thing. It separates mobility benefits from concentrated harm, asks whether drainage redesign reduces the risk, identifies who bears costs, and requires a review point. The decision is stronger because uncertainty and distribution are visible.",
+              "assets": [
+                "ge03-asset-institution-web",
+                "ge03-asset-source-lens"
+              ],
+              "sources": [],
+              "exercise": {
+                "id": "ge03-exercise-deliberation-order",
+                "kind": "order",
+                "task": "Use the public memo process taught here for an irrigation proposal. Frame the decision before assessing evidence, then compare options before publishing. Arrange the steps.",
+                "options": [
+                  "Compare alternatives and identify who bears benefits, costs, and risks",
+                  "Define the decision, affected public, constraints, and time horizon",
+                  "Publish the reasons, remaining uncertainty, and review mechanism",
+                  "Evaluate evidence quality and separate factual claims from values"
+                ],
+                "solution": "Define the decision, affected public, constraints, and time horizon~Evaluate evidence quality and separate factual claims from values~Compare alternatives and identify who bears benefits, costs, and risks~Publish the reasons, remaining uncertainty, and review mechanism",
+                "hint": "Frame the problem before weighing evidence, and make the final reasoning reviewable.",
+                "feedback": "A decision must first be framed, then evidence and values must be distinguished, alternatives compared, and reasons published with a way to revisit the outcome.",
+                "xp": 25
+              },
+              "primer": "A school survey finds that thirty families walk across a busy road. That count is evidence. Saying a safer crossing matters more than extra parking expresses a priority. A public decision needs both. Separate what you could verify by counting again from what residents might reasonably value differently."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ge03-guided-harbor-case",
+      "title": "The Harbor Depot Decision",
+      "section": "Guided Project",
+      "description": "A guided independent case study in which learners compare conflicting sources, reconstruct perspectives, and justify a public decision.",
+      "project": true,
+      "chapters": [
+        {
+          "id": "ge03-project-case-work",
+          "title": "Case investigation and decision memo",
+          "lessons": [
+            {
+              "id": "ge03-project-brief",
+              "title": "Frame the question and inventory the evidence",
+              "body": "In this project you will decide what a fictional port council in 1911 should do when merchants propose a rail-linked harbor depot in Kaitara. The proposed depot sits beside fishing grounds long used by an Indigenous community and near gardens that feed market families. You are not expected to know a correct answer in advance. You will build an evidence inventory, compare provenance and independence, reconstruct perspectives, and write a decision memo with reasons.\n\nBegin in a notebook by writing the public question in one sentence. Then inventory each source with four notes. Record creator, audience, purpose, and what the source cannot show. The common error is starting with a verdict and then collecting only favorable quotations. The contrast is between evidence selection and evidence inventory. An inventory includes inconvenient material before judgment. It also distinguishes factual uncertainty from disagreement over values, such as how much weight to give consent, livelihood, growth, and procedural fairness.",
+              "example": "Worked example with different inputs\n\nSuppose a school committee is deciding whether to expand into a wetland. An engineering report measures soil depth, a neighborhood petition objects to traffic, and an ecological survey records bird species. A first inventory note might read that the engineer's report was written for the construction contractor, focuses on feasibility, and cannot show how residents value open space. This does not make the engineering false. It marks its limits and prevents one technical document from swallowing the whole decision.",
+              "assets": [
+                "ge03-asset-source-lens"
+              ],
+              "sources": [],
+              "exercise": {
+                "id": "ge03-exercise-evidence-inventory",
+                "kind": "answer",
+                "task": "For the Kaitara case, six items are found. A council clerk copies an engineer's letter into minutes. A newspaper reprints the same letter. An elder records oral testimony about fishing grounds. A merchant petition presents independent signatures. A tax ledger lists garden stall fees. A modern textbook quotes only the newspaper. Assume the testimony, petition, ledger and original letter arose independently. Counting evidentiary chains across this whole historical collection, how many chains are present? Enter a whole number.",
+                "solution": "4",
+                "hint": "Put copies and derivative accounts into the same chain, then count independent testimony, petition, and ledger evidence separately.",
+                "feedback": "The engineer's letter, council copy, newspaper reprint, and later textbook form one chain. The oral testimony, merchant petition, and tax ledger are three additional independent chains, making four in total. A modern textbook can help a historian trace the letter. A council sitting in 1911 could only consult evidence available then.",
+                "xp": 25
+              },
+              "primer": "An evidentiary chain starts with an original act of witnessing or recording. Suppose a keeper writes a rainfall note, a clerk copies it and a newspaper quotes the copy. All three trace back to one observation. A second observer recording rainfall independently with another gauge adds a second chain."
+            },
+            {
+              "id": "ge03-project-source-matrix",
+              "title": "Build a source comparison matrix",
+              "body": "A source matrix turns a pile of quotations into an analytical tool. Use rows for important claims and columns for source, provenance, perspective, corroboration, and uncertainty. The matrix should not flatten every source into yes or no. Some sources may support the timing of an event but not its cause. Others may reveal what a group feared rather than what objectively occurred.\n\nFor Kaitara, useful claims include whether the gardens flood, how fishing access would change, whether trade revenue estimates are independent, who was consulted, and what alternatives were examined. The common error is counting sources rather than chains, a mistake already familiar from corroboration. The contrast is between a quotation list and a comparison matrix. A quotation list rewards whatever is easiest to copy. A matrix exposes gaps, dependencies, and mismatches between claims. Complete your own matrix in your notebook before attempting the checkpoint. Your table can be brief, but every important claim needs at least one provenance note.\n\nUse this fictional packet for the next drafts. The merchants’ engineer forecasts an 18% throughput gain. A newspaper copies his letter. Gardeners record flooding on 30% of plots in two of nine years. An elder describes seasonal fishing access. A preliminary survey indicates less displacement uphill but does not establish feasibility. Leave unknown audiences and methods marked unknown.",
+              "example": "Worked example with different inputs\n\nFor a proposed bridge, claim one is that winter ice blocks the ferry. A harbor log records 18 closures, an independent diary mentions 15 closures, and a newspaper copies the harbor log. The matrix counts two independent chains, not three. Claim two is that residents prefer a bridge. The same sources do not establish that preference because none sampled residents. The matrix separates a strongly corroborated factual claim from an unsupported political claim, even though both appear in the same debate.",
+              "assets": [
+                "ge03-asset-source-lens"
+              ],
+              "sources": [],
+              "exercise": {
+                "id": "ge03-exercise-matrix-order",
+                "kind": "order",
+                "task": "Use a claims-first matrix for Kaitara. Enter provenance before drawing links. Arrange the steps.",
+                "options": [
+                  "Link every source to the claims it can and cannot address",
+                  "Define the key factual and procedural claims to investigate",
+                  "Mark independent chains, conflicts, and unresolved uncertainty",
+                  "Enter each source with creator, audience, purpose, and limits"
+                ],
+                "solution": "Define the key factual and procedural claims to investigate~Enter each source with creator, audience, purpose, and limits~Link every source to the claims it can and cannot address~Mark independent chains, conflicts, and unresolved uncertainty",
+                "hint": "What must be recorded before you can tell whether two reports depend on the same observer?",
+                "feedback": "A useful matrix begins with precise claims, records provenance, connects each source only to claims it can inform, and then exposes independence, conflict, and uncertainty.",
+                "xp": 25
+              },
+              "primer": "A matrix is a table. Make a row for “the shelter roof leaked on Tuesday.” For each account record who made it, when and for whom. Compare a dated photograph with a maintenance note copied from its caption. Two documents support the claim, but both rely on the same observation. Mark the source of any uncertainty."
+            },
+            {
+              "id": "ge03-project-perspectives",
+              "title": "Reconstruct perspectives and interests",
+              "body": "Perspective means the view shaped by a person's position, knowledge, obligations, and experience. Interest means what someone stands to gain, lose, protect, or control. Neither concept makes a speaker automatically dishonest. A merchant may accurately predict warehouse demand while underestimating harm to fishing households. An elder may preserve deep ecological knowledge while leaving some commercial details outside the testimony. A clerk may value orderly procedure because the institution rewards it.\n\nThe common error is reducing participants to heroes and villains. The contrast is between moral labeling and analytical reconstruction. Reconstruction asks what each participant could see, what each had reason to emphasize, and what costs each would bear. In Kaitara, merchants seek reliable freight, Indigenous fishers defend access and continuity, gardeners fear flooding and eviction, workers want employment, and council members worry about revenue and legitimacy. A fair account can explain these positions without treating all factual claims as equally supported.",
+              "example": "Worked example with different inputs\n\nIn a fictional water dispute, a mill owner says the river flow is adequate because wheels stopped only twice in the last year. Downstream farmers say irrigation failed during the critical planting month. Both statements can be accurate within different time frames. The mill owner's perspective centers annual production. The farmers' perspective centers seasonal crop timing. Reconstruction does not split the difference automatically. It reveals that the relevant measure may be water flow during planting rather than average flow across the year.",
+              "assets": [],
+              "sources": [],
+              "exercise": {
+                "id": "ge03-exercise-perspective-best",
+                "kind": "pick",
+                "task": "In Kaitara, an elder testifies that seasonal fishing requires open shoreline access, while an engineer reports enough unused shoreline on a map. Which reconstruction best explains how both can be informative?",
+                "options": [
+                  "The map may measure total space while the testimony concerns usable seasonal access, so the definitions must be compared",
+                  "Measure total shoreline again with a finer grid to resolve seasonal accessibility",
+                  "Treat mapped vacancies as accessible in every fishing season",
+                  "Use the elder’s access account to estimate total vacant shoreline length"
+                ],
+                "solution": "The map may measure total space while the testimony concerns usable seasonal access, so the definitions must be compared",
+                "hint": "Ask whether the two sources are measuring the same kind of access rather than assuming one speaker is worthless.",
+                "feedback": "Total unused space and usable seasonal access are different measures. Comparing definitions preserves the strengths of both sources while exposing what the decision still needs to establish.",
+                "xp": 25
+              }
+            },
+            {
+              "id": "ge03-project-decision-memo",
+              "title": "Draft and self-evaluate a public decision memo",
+              "body": "Now draft a one-page memo in your notebook. Use four sections. State the decision and alternatives. Summarize the strongest evidence with provenance. Reconstruct affected perspectives. Explain the institutional process, including review or revision. A decision memo is not a courtroom-proof verdict or legal advice. It is a transparent public argument that lets others see how evidence and values were weighed.\n\nAfter drafting, score yourself from 0 to 2 on four criteria. Award 0 for missing, 1 for partial, and 2 for complete. The criteria are evidence independence, distribution of benefits and harms, perspective reconstruction, and reviewable reasoning. The maximum self-score is 8. The common error is grading style instead of reasoning. Elegant writing cannot compensate for copied evidence or omitted stakeholders. The contrast is between confidence and accountability. A strong memo states uncertainty plainly and explains what new evidence or consultation could change the decision.",
+              "example": "Worked example with different inputs\n\nA student memo about a fictional reservoir receives these self-scores: evidence independence 2, distribution 1, perspective reconstruction 2, and reviewable reasoning 1. The total is 6 out of 8. The pattern matters more than the number. Evidence and perspectives are comparatively strong, but distribution and revision are partial. The next revision should identify concentrated harms and add a measurable review trigger rather than merely polishing the introduction.",
+              "assets": [
+                "ge03-asset-institution-web",
+                "ge03-asset-source-lens"
+              ],
+              "sources": [],
+              "exercise": {
+                "id": "ge03-exercise-memo-rubric",
+                "kind": "pick",
+                "task": "After drafting, score a sample memo with 1 for independence, 2 for distribution, 2 for perspectives and 0 for reviewable reasoning. Which addition directly repairs the lowest score?",
+                "solution": "Reopen the site decision before construction if a seasonal access survey documents a blocked fishing route.",
+                "hint": "What information would prompt the council to revisit its decision?",
+                "feedback": "A trigger specifies an observation, a time and a response. Tracing the letter improves independence, while the other additions address groups and perspectives already covered.",
+                "xp": 20,
+                "options": [
+                  "Reopen the site decision before construction if a seasonal access survey documents a blocked fishing route.",
+                  "Identify the merchant letter behind both press reports.",
+                  "Add a breakdown of gains by freight firm and losses by household.",
+                  "Quote a gardener explaining why flood season matters."
+                ]
+              }
+            },
+            {
+              "id": "ge03-project-cumulative-case",
+              "title": "Cumulative case: decide, defend, and revise",
+              "body": "The final Kaitara record contains five findings. A merchant syndicate's engineer estimates an 18 percent increase in trade throughput, so the estimate is not independent. Garden records show flooding damaged about 30 percent of plots in two of the last nine years. Elder testimony and settlement archaeology independently confirm long use of the fishing shoreline. A preliminary survey identifies a higher-ground site that would displace fewer households but requires independent engineering review. The council's rule requires the least involuntary displacement consistent with essential trade needs, independent evidence for major claims, and a documented process for consent and review.\n\nYour task is not to invent a perfect institution or erase trade-offs. It is to choose the most defensible public action under the stated rule. The common error is treating the largest aggregate benefit as automatically decisive. The contrast is between aggregate gain and accountable distribution. A decision can value trade while refusing to make concentrated Indigenous and gardening losses invisible. The strongest answer uses corroborated evidence, recognizes uncertainty, compares alternatives, and creates a reviewable path rather than declaring the case closed.",
+              "example": "Worked example with different inputs\n\nIn a different fictional case, a council proposes a grain warehouse. Independent engineers agree that a northern site is stable, while a single interested developer favors a riverbank site that would displace many households. The council rule requires independent evidence and minimum displacement. Conditional approval of the northern site, with public monitoring, is more defensible than approving the riverbank because the evidence chain and distribution both support it. If independent evidence later shows unstable soil, the decision should be revised. Public reasoning remains attached to evidence rather than pride.",
+              "assets": [
+                "ge03-asset-institution-web",
+                "ge03-asset-source-lens"
+              ],
+              "sources": [],
+              "exercise": {
+                "id": "ge03-exercise-kaitara-final",
+                "kind": "pick",
+                "task": "Which next step satisfies the Kaitara rule while leaving genuinely unresolved questions open?",
+                "options": [
+                  "Select higher ground now on the preliminary survey and request detailed engineering work afterward.",
+                  "Verify trade needs and both sites independently. Require a documented consent process and a review trigger before choosing the least disruptive feasible site.",
+                  "Approve the original site after documenting the merchants’ forecast and compensating gardeners for losses.",
+                  "Document consultation, then select the highest forecast throughput and review revenue each year."
+                ],
+                "solution": "Verify trade needs and both sites independently. Require a documented consent process and a review trigger before choosing the least disruptive feasible site.",
+                "hint": "Test each proposal against every part of the rule, including displacement and consent.",
+                "feedback": "The higher site deserves scrutiny because it may reduce displacement. Its feasibility remains open and the trade estimate comes from an interested party. A process for consent and review must accompany the independent comparison.",
+                "xp": 35
+              },
+              "primer": "A requirement can rule a plan out before you compare benefits. Suppose a library wants to move as few desks as possible while maintaining wheelchair access. Moving one desk costs less than moving two, but blocks the aisle. Check access first. The one-desk plan fails even if it would save the most work."
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "assets": [
+    {
+      "id": "ge03-asset-monsoon-loop",
+      "kind": "diagram",
+      "caption": "A simplified seasonal monsoon sailing loop in the Indian Ocean.",
+      "data": "             INDIAN OCEAN LOOP\n\n   summer winds    SW monsoon\n   East Africa  ---------->  India\n\n   winter winds    NE monsoon\n   India       ---------->  East Africa\n\n   Winds reverse seasonally.\n   Sailors planned around windows."
+    },
+    {
+      "id": "ge03-asset-columbian-exchange",
+      "kind": "diagram",
+      "caption": "Selected movements in the Columbian exchange, with consequences that were not equal.",
+      "data": "      ACROSS THE ATLANTIC AFTER 1492\n\nTo the Americas         To Afro-Eurasia\nwheat, horses, pigs     maize, potatoes\nsmallpox, measles       tomatoes, cacao\nsugar cane, cattle      beans, turkeys\n\nMovement went both ways.\nThe costs were not equally shared."
+    },
+    {
+      "id": "ge03-asset-source-lens",
+      "kind": "text",
+      "caption": "A reusable checklist for reading historical sources offline.",
+      "data": "## Source lens\n\nUse these questions before accepting or rejecting a claim.\n\n1. Who created the source, and what position did they occupy?\n2. When, where, and for what audience was it made?\n3. What was the source designed to do?\n4. What could its creator observe directly?\n5. What lay outside the creator's knowledge or interest?\n6. Is the account independent, copied, or derivative?\n7. What other kind of evidence could corroborate it?\n8. Which conclusion remains uncertain after comparison?\n\nA positioned source is not automatically useless. Often its position is exactly what makes it historically informative."
+    },
+    {
+      "id": "ge03-asset-institution-web",
+      "kind": "diagram",
+      "caption": "Institutions connect a collective problem to rules, evidence, implementation, and review.",
+      "data": "             COLLECTIVE PROBLEM\n                       |\n              shared public rules\n                       |\n        +--------------+--------------+\n        |              |              |\n   evidence       implementation   affected\n   gathering      and budgets     communities\n        |              |              |\n        +--------------+--------------+\n                       |\n             review and revision"
+    }
+  ]
+}

@@ -1,0 +1,599 @@
+{
+  "courses": [
+    {
+      "id": "ge04-everyday-reasoning",
+      "title": "Thinking Clearly in Everyday Life",
+      "section": "Mind, Society and Everyday Decisions",
+      "description": "An offline progression from logic and ethics through psychology, society, economics and household decision arithmetic.",
+      "project": false,
+      "chapters": [
+        {
+          "id": "ge04-logic-and-philosophy",
+          "title": "Logic and philosophical tools",
+          "lessons": [
+            {
+              "id": "ge04-lsn-claims-evidence-inference",
+              "title": "Separate observations, claims and inferences",
+              "body": "Clear thinking begins by separating three things that often arrive mixed together. An **observation** is what was seen, counted or measured. A **claim** is a statement that could be true or false. An **inference** is the step taken beyond the observation, often using an unstated assumption.\n\nThis separation matters because people argue past one another when they treat an interpretation as if it were raw fact. It also lets you repair weak reasoning. If the inference is too strong, you can look for another explanation or collect a missing observation.\n\nA common error is to think that a true observation proves every conclusion built on it. It does not. Contrast these sentences. *The bin was less full* is an observation. *Labels caused the change* is an inference. Both sentences are claims. The first reports what was observed. The second adds an explanation that could be compared with other possible causes. Use the argument map asset as a paper template.",
+              "example": "Fictional extract: \"After the stairwell lights were\nrepaired, evening use of the courtyard rose from 18\nvisits per week to 31.\" A careful note reads:\nobservation, counted visits rose by 13. Claim, lighting\nmade the courtyard feel safer. Inference, better\nlighting caused some of the increase. Reasoning, the\ncounts establish a change in visits. No one was asked\nabout safety. Weather, a new shop or changed work hours\ncould also affect visits. A further observation would\ncompare similar weeks or nearby courtyards.",
+              "assets": [
+                "ge04-asset-argument-map"
+              ],
+              "sources": [],
+              "exercise": {
+                "id": "ge04-ex-identify-inference",
+                "kind": "pick",
+                "task": "A log records the date meal labels appeared, the number of weekly bin collections and the number of households. Which claim adds an explanation beyond those observations?",
+                "options": [
+                  "Labels appeared before the first recorded decline in collections.",
+                  "The labels helped families plan meals, reducing discarded food.",
+                  "Fewer collections occurred per household in the second week.",
+                  "The household count stayed constant during the comparison."
+                ],
+                "solution": "The labels helped families plan meals, reducing discarded food.",
+                "hint": "Look for a proposed link involving something the log never counted.",
+                "feedback": "Collections and household totals can establish a rate. An effect on meal planning is an interpretation. A change in collection schedules could also alter the count.",
+                "xp": 15
+              },
+              "primer": "Imagine a log that says “Door open at seven. Muddy prints inside.” Both details are observations. “A gardener came in after the rain” adds an explanation. The log leaves open who made the prints and when. Identify the extra facts you would need to check the explanation."
+            },
+            {
+              "id": "ge04-lsn-valid-true-sound",
+              "title": "Validity is not the same as truth",
+              "body": "Logic studies the shape of an argument. An argument is **valid** when the conclusion must follow if the premises are true. It is **sound** only when it is valid and its premises are actually true. This distinction prevents a common mistake. You can reject a premise while admitting that the reasoning shape is valid.\n\nConsider the shape *if A then B, and A, therefore B*. It is valid even in a fanciful example. By contrast, *if A then B, and B, therefore A* is invalid because B might have another cause.\n\nIn everyday discussion, people often say *that is logical* when they mean *that is true*. They also dismiss a valid argument because they dislike its conclusion. Keep the tests separate. First ask whether the conclusion follows. Then ask whether each premise is well supported. A false premise can sit inside a valid structure, and a true conclusion can be reached by invalid luck.",
+              "example": "Premise 1: Every blue token in this fictional game\nopens the east gate. Premise 2: This token is blue.\nConclusion: This token opens the east gate. The\nargument is valid because the conclusion follows\nwhenever both premises hold. If the game actually uses\nred tokens instead, premise 1 is false, so the argument\nis unsound even though its shape remains valid. This\ndiffers from arguing: this token opens the east gate,\ntherefore it is blue. Other tokens might also open it.",
+              "assets": [
+                "ge04-asset-argument-map"
+              ],
+              "sources": [
+                {
+                  "url": "https://openstax.org/details/books/introduction-philosophy",
+                  "revision": "OpenStax Introduction to Philosophy",
+                  "checked": "2026-12-15"
+                }
+              ],
+              "exercise": {
+                "id": "ge04-ex-valid-shape",
+                "kind": "pick",
+                "task": "A planner says every closed lane has a notice. Lane 5 is closed. The planner concludes it has a notice. A reliable log confirms lane 5 has a notice but records a closed lane 3 without one. How should we evaluate the argument?",
+                "options": [
+                  "Sound because both the closure and the notice at lane 5 are confirmed.",
+                  "Invalid because lane 3 contradicts the universal premise.",
+                  "Valid but unsound. The universal premise has a counterexample.",
+                  "Invalid because observing a notice cannot establish a closure."
+                ],
+                "solution": "Valid but unsound. The universal premise has a counterexample.",
+                "hint": "Ask separately whether the conclusion follows from the premises and whether each premise is true.",
+                "feedback": "If both premises held, the notice would follow. Lane 3 disproves the universal rule. A true conclusion does not repair that false premise.",
+                "xp": 20
+              },
+              "primer": "A premise is a starting statement. A counterexample is one case that defeats a general rule. Imagine the rule “all red keys open the cupboard.” One red key jams. Another red key works. The working key cannot establish the rule, while the jammed key is enough to overturn it."
+            },
+            {
+              "id": "ge04-lsn-necessary-sufficient",
+              "title": "Necessary and sufficient conditions",
+              "body": "Rules often hide two different logical relations. A condition is **necessary** when something cannot happen without it. It is **sufficient** when it is enough by itself. Oxygen is necessary for an ordinary wood fire, but oxygen alone is not sufficient because fuel and heat are also needed.\n\nThe word *only* is easy to misread. *Only members may enter* means membership is necessary. It does not say that every member may enter, because there may be further conditions. By contrast, *all members may enter* says membership is sufficient.\n\nA common error is flipping these directions. People hear *every safety graduate receives a badge* and infer that every badge holder graduated. Perhaps badges are also replacement passes. When analyzing a rule, write two arrows separately. Ask what must already be present, then ask what is enough. This small distinction improves reading of contracts, school rules, eligibility notices and household agreements.",
+              "example": "A fictional workshop states, \"Only people wearing\nclosed shoes may use the drill press. Everyone who\nfinishes the induction receives a shop card.\" Rin uses\nthe drill press. We can infer that Rin wears closed\nshoes because that is necessary. We cannot infer that\nRin finished the induction or owns a shop card. The\nrule about induction says finishing is sufficient for a\ncard, but it does not say induction is the only route\nto one.",
+              "assets": [
+                "ge04-asset-argument-map"
+              ],
+              "sources": [],
+              "exercise": {
+                "id": "ge04-ex-necessary-blue-tag",
+                "kind": "pick",
+                "task": "A library permits borrowing only by members with a blue tag. Every member who completes orientation gets a tag. Selin borrowed an item in compliance with the rule. Which statement must hold at checkout?",
+                "options": [
+                  "Selin completed safety orientation.",
+                  "Selin has a blue tag.",
+                  "Every blue tag holder completed orientation.",
+                  "Anyone with a blue tag may borrow every item in the building."
+                ],
+                "solution": "Selin has a blue tag.",
+                "hint": "Use only the condition attached to the word only.",
+                "feedback": "Borrowing requires both membership and a blue tag, so the tag is necessary. Orientation is sufficient for receiving a tag, but the rule never says it is the only way to get one.",
+                "xp": 20
+              }
+            }
+          ]
+        },
+        {
+          "id": "ge04-ethics-and-mind",
+          "title": "Ethics and psychology",
+          "lessons": [
+            {
+              "id": "ge04-lsn-ethical-lenses",
+              "title": "Use several ethical lenses",
+              "body": "Ethical decisions become clearer when examined through more than one lens. A **consequences** lens asks who is helped or harmed and by how much. A **duties** lens asks what promises, rights or obligations apply even when breaking them seems useful. A **fairness** lens asks whether burdens and benefits are distributed for defensible reasons. A **care** lens attends to relationships, vulnerability and repair.\n\nNo lens replaces the others. A cheap group decision might still break a promise. Keeping a promise might still impose an unfair burden on someone absent from the discussion. Using several lenses does not produce automatic agreement, but it reveals what the disagreement is really about.\n\nA common error is choosing the lens that already supports your preference. Another is treating the most measurable consequence as the only consequence. Before deciding, name affected people, constraints and uncertainties. Then compare outcomes and test duties, fairness and care. The lens card asset gives reusable questions.",
+              "example": "A fictional housing cooperative considers closing its\nlaundry room for one evening for a private party.\nConsequences: twenty residents lose laundry access\nwhile thirty guests enjoy the party. Duties: members\nwere promised shared access. Fairness: the benefit goes\nto members who attend, but the cost falls on\nnight-shift workers. Care: a compromise could reserve\none machine for urgent needs. The lenses do not dictate\none answer, but they expose different reasons.",
+              "assets": [
+                "ge04-asset-lens-card"
+              ],
+              "sources": [
+                {
+                  "url": "https://openstax.org/details/books/introduction-philosophy",
+                  "revision": "OpenStax Introduction to Philosophy",
+                  "checked": "2026-12-15"
+                }
+              ],
+              "exercise": {
+                "id": "ge04-ex-ethical-process-order",
+                "kind": "pick",
+                "task": "A cooperative promises all residents evening access to a shared room. A proposed closure benefits 40 people but shifts every missed visit to six night workers. Which criticism focuses specifically on fairness?",
+                "options": [
+                  "The same six workers bear every loss of access while others receive the benefit.",
+                  "The cooperative already made a promise about evening access.",
+                  "The total number of enjoyable visits may decrease over the month.",
+                  "An isolated resident depends on the caretaker’s regular visit in that room."
+                ],
+                "solution": "The same six workers bear every loss of access while others receive the benefit.",
+                "hint": "Which criticism compares how costs and benefits are distributed across groups?",
+                "feedback": "The pattern of concentrated burdens raises a fairness question. A promise concerns duties, total visits concern consequences and a relationship of support concerns care. Several lenses can matter together.",
+                "xp": 15
+              }
+            },
+            {
+              "id": "ge04-lsn-base-rate-frequency",
+              "title": "Think in frequencies, not dramatic cases",
+              "body": "A memorable example can crowd out the **base rate**, meaning how common something is in the relevant group. Frequencies make this easier to see than percentages. Out of 200 items, ask how many truly have the condition, how many are correctly flagged and how many are falsely flagged.\n\nThis matters in screening, rumors, hiring impressions and household risk judgments. A test can sound accurate while most flagged cases are still false alarms when the condition is rare. That result is not magic. It follows from arithmetic.\n\nA common error is ignoring the large group without the condition. Another is treating a correct-positive rate as if it were the probability that a positive result is correct. These are different directions. Use a small frequency table on paper. Start with the total, split it into condition present and absent, then apply each result count. Natural frequencies often reveal confusion that decimal probabilities hide.",
+              "example": "In a fictional batch of 300 lamps, 12 are cracked. A\nmanual check catches 9 of those cracked lamps. It also\nfalsely marks 18 sound lamps. There are 27 marked lamps\nin total, of which 9 are cracked. Thus a marked lamp is\ncracked in 9 out of 27 cases, one third. The reasoning\ntracks actual counts. It does not conclude that the\ncheck is useless, but it shows how false positives can\ndominate when cracks are uncommon.",
+              "assets": [],
+              "sources": [],
+              "exercise": {
+                "id": "ge04-ex-base-rate-tools",
+                "kind": "answer",
+                "task": "In a fictional inspection of 200 tools, 8 are cracked. The check catches 7 of those cracked tools and falsely marks 12 sound tools. If a tool is marked, what percentage of marked tools are actually cracked? Round to the nearest whole percent and enter only the number.",
+                "solution": "37",
+                "hint": "Count all marked tools first, then divide the correctly cracked count by that total.",
+                "feedback": "There are 7 truly cracked marked tools and 12 falsely marked sound tools, so 19 tools are marked. Seven divided by 19 is about 0.368, or 37 percent.",
+                "xp": 25
+              }
+            },
+            {
+              "id": "ge04-lsn-bias-and-habit",
+              "title": "Test beliefs and design habits",
+              "body": "Psychology explains why good intentions are not enough. **Confirmation bias** is the tendency to seek, remember or interpret evidence that supports an existing belief. The remedy is not pretending to have no beliefs. It is designing a fair test before looking, including evidence that could prove you wrong.\n\nHabits have a similar lesson. Vague goals depend on memory and motivation. An implementation intention links a specific cue to a small action, such as *after I put the kettle on, I will read one page*. Changing friction also helps. Put the desired tool within reach and move the distraction farther away.\n\nA common error is collecting only examples that fit the belief. Another is making the new behavior too large to repeat. Contrast *I will spend less* with *when I enter the shop, I will first check the written list*. The second names a cue, action and limit. It can be observed and adjusted without blaming character.",
+              "example": "Toma believes he always loses his keys because he is\ncareless. For ten days he records where he puts them\ninstead of trusting memory. On seven days they are left\nin a bag with no fixed pocket. He tests a cue, \"when\nthe door closes, keys go in the bowl.\" The log suggests\na storage pattern. He can compare how often keys go\nmissing in the next ten days while keeping track of\ndays away from home. The comparison cannot establish a\npersonality trait. He also reduces friction by placing\nthe bowl beside the door. This is a behavior design,\nnot a verdict on character.",
+              "assets": [],
+              "sources": [],
+              "exercise": {
+                "id": "ge04-ex-fair-test-spending",
+                "kind": "pick",
+                "task": "A learner predicts that more than half of their unplanned purchases over the next two weeks will occur on weekends. They mean number of purchases, regardless of price. Which plan tests that prediction fairly?",
+                "options": [
+                  "Record every unplanned purchase for two weeks, whatever day it occurs.",
+                  "Save only weekend receipts and count them at the end.",
+                  "Recall the three most memorable weekend purchases.",
+                  "Ask friends whether weekends feel expensive."
+                ],
+                "solution": "Record every unplanned purchase for two weeks, whatever day it occurs.",
+                "hint": "A fair test must be able to find evidence against the belief.",
+                "feedback": "Recording all unplanned purchases compares weekdays and weekends on the same terms. The other plans sample only confirming cases or rely on memory and impressions.",
+                "xp": 15
+              },
+              "primer": "A learner says most late returns happen on Monday. The library recorded 30 Monday returns, including 4 late ones. Across the whole week there were 10 late returns. The question is about late items, so compare 4 with 10. Dividing 4 by 30 would instead measure lateness among Monday returns."
+            }
+          ]
+        },
+        {
+          "id": "ge04-society-and-culture",
+          "title": "Society and culture",
+          "lessons": [
+            {
+              "id": "ge04-lsn-norms-roles-institutions",
+              "title": "Norms, roles and institutions",
+              "body": "Sociology distinguishes expectations that often blur together. A **norm** is a shared expectation about appropriate behavior. It may be informal, such as queueing, or formal, such as a written rule. A **role** is the bundle of expectations attached to a position, such as treasurer or caregiver. An **institution** is a relatively stable pattern of rules, roles and practices, such as a school, market or cooperative.\n\nThese ideas explain why behavior can continue even when no one commands it each day. They also explain why changing a written rule may not change practice if informal expectations remain.\n\nA common error is treating a norm as a universal moral truth rather than a pattern within a group. Another is blaming one person for behavior produced by a role. Contrast *the treasurer is controlling* with *the treasurer role requires recording dues and reporting balances*. The second description identifies a structure that can be examined, redesigned or made accountable.",
+              "example": "In a fictional tool cooperative, a written rule says\nmajor purchases need two signatures. An informal norm\nsays experienced members speak first. The coordinator\nrole includes setting meeting agendas, while the\ncooperative itself is the institution joining these\npractices. If new members rarely speak, personal\nshyness is not the only possible explanation. The\ninformal speaking order may shape participation even\nthough it appears in no rulebook.",
+              "assets": [],
+              "sources": [
+                {
+                  "url": "https://openstax.org/details/books/introduction-anthropology",
+                  "revision": "OpenStax Introduction to Anthropology",
+                  "checked": "2026-12-15"
+                }
+              ],
+              "exercise": {
+                "id": "ge04-ex-identify-role",
+                "kind": "pick",
+                "task": "The cooperative elects a new treasurer. Which statement describes a duty that goes with that position, regardless of who holds it?",
+                "options": [
+                  "The treasurer records dues and reports balances.",
+                  "People usually arrive ten minutes before meetings.",
+                  "The cooperative has lasted for many years and includes rules, roles and shared practices.",
+                  "Members tend to defer to the oldest speaker."
+                ],
+                "solution": "The treasurer records dues and reports balances.",
+                "hint": "Look for expectations attached to a named position.",
+                "feedback": "Recording dues and reporting balances are duties attached to the treasurer position. Arriving early and deference are informal patterns, while the cooperative is the wider institution.",
+                "xp": 15
+              }
+            },
+            {
+              "id": "ge04-lsn-thick-description",
+              "title": "Interpret practices in context",
+              "body": "Anthropology warns against judging an unfamiliar practice from a single visible act. A **thin description** reports only what happened. A **thick description** adds context, meanings and relationships that make the act intelligible to participants. The same gesture, meal or silence can carry different meanings in different settings.\n\nThis does not require agreeing with every practice. It requires understanding before evaluation. A researcher or newcomer should separate observation, participant explanation and outsider interpretation.\n\nA common error is assuming that the most visible difference is the most important one. Another is treating one person's explanation as the view of an entire culture. People within a group disagree, adapt and reinterpret traditions. A careful account uses specific evidence and avoids turning a community into a stereotype. On paper, first record only what can be observed. Then note setting and relationships, ask what the practice means to different participants, compare interpretations and revise your account.",
+              "example": "At a fictional neighborhood meal, an observer writes,\n\"Several guests left rice in their bowls.\" That is thin\ndescription. A host explains that finishing every grain\ncan signal that the host failed to provide enough,\nwhile a younger guest says she simply was full. A thick\ndescription keeps both meanings visible and notes\ngeneration, setting and relationship. It does not\ndeclare one explanation universal. The observer can\nstill evaluate waste later, but now with relevant\ncontext.",
+              "assets": [],
+              "sources": [
+                {
+                  "url": "https://openstax.org/details/books/introduction-anthropology",
+                  "revision": "OpenStax Introduction to Anthropology",
+                  "checked": "2026-12-15"
+                }
+              ],
+              "exercise": {
+                "id": "ge04-ex-thick-description-order",
+                "kind": "pick",
+                "task": "Three visitors decline a second serving. One says it is polite to refuse once. A second says they are full. A third was not asked. Which note best preserves what the visitors meant?",
+                "options": [
+                  "Use the etiquette explanation for all three because the same host made each offer.",
+                  "Use fullness as the shared reason because everyone had already eaten once.",
+                  "Count the three refusals and omit both accounts because they conflict.",
+                  "Record all three refusals, attribute each explanation to its speaker and leave the third reason open."
+                ],
+                "solution": "Record all three refusals, attribute each explanation to its speaker and leave the third reason open.",
+                "hint": "What can each speaker establish about another person’s motives?",
+                "feedback": "The shared action is observable. People can give different meanings to the same action. Preserving each account avoids inventing a group rule or discarding useful evidence.",
+                "xp": 15
+              },
+              "primer": "Three students sit outdoors during lunch. One tells you the hall is crowded. Another likes the sun. You have yet to ask the third student why. Record the shared action and two explanations separately. An empty space in your notes tells you that information is missing."
+            },
+            {
+              "id": "ge04-lsn-network-diffusion",
+              "title": "Model how behaviors spread",
+              "body": "Social behavior often spreads through networks rather than isolated individual choices. A **network** is a set of people and their connections. In a simple contagion model, one connected adopter is enough to expose someone. In a threshold model, a person adopts only after a certain number or proportion of contacts have adopted.\n\nThe structure matters. A behavior can stall when adopters are separated, even if many people would accept it after enough local exposure. It can also accelerate when one well-connected person links otherwise separate groups.\n\nA common error is assuming adoption happens instantly throughout the network. Another is counting total adopters instead of counting rounds of change. In a line network, simultaneous updating means everyone exposed in the same round changes together. Endpoints have only one neighbor. Work round by round, marking new adopters while leaving earlier adopters in place. This simple model is not a complete theory of culture, but it makes timing and blockage visible.\n\nUnder a two-neighbor threshold, an endpoint with only one neighbor cannot newly adopt. When checking a round, use only neighbors who had adopted before the round started.",
+              "example": "Eight units stand in a row. At first only unit 3 uses a\nshared compost bin. Suppose a unit adopts when at least\none adjacent unit already uses it, and updates happen\nonce per round. In round 1 units 2 and 4 adopt. In\nround 2 units 1 and 5 adopt. Units 6, 7 and 8 follow in\nrounds 3, 4 and 5. All eight adopt after five rounds.\nThe longest distance from unit 3 to an endpoint\nexplains the answer.",
+              "assets": [],
+              "sources": [],
+              "exercise": {
+                "id": "ge04-ex-network-rounds",
+                "kind": "pick",
+                "task": "Seven homes stand in a row. Homes 2 and 4 already share a shelf. Any other home joins only if both immediate neighbors already share. Everyone updates together and stays once joined. What happens?",
+                "solution": "Home 3 joins in round one. The process then stops at homes 2, 3 and 4.",
+                "hint": "For each uncommitted home, count adjacent adopters at the start of the round.",
+                "feedback": "Only home 3 starts with two neighboring adopters. Home 5 still has only home 4 as an adopting neighbor. Endpoints have just one neighbor in total.",
+                "xp": 25,
+                "options": [
+                  "Homes 1, 3 and 5 join in round one because each has an adopter nearby.",
+                  "Home 3 joins in round one. The process then stops at homes 2, 3 and 4.",
+                  "Home 3 joins in round one, then home 5 joins when three homes have adopted.",
+                  "No one joins because the two initial adopters are separated."
+                ]
+              },
+              "primer": "Use a snapshot of the whole row before updating any homes. Suppose a new home needs one participating neighbor, and only home 1 in a row of four starts out participating. In round one home 2 joins. Home 3 must wait until round two because at the start of round one home 2 had not joined."
+            }
+          ]
+        },
+        {
+          "id": "ge04-economics-and-business",
+          "title": "Economics and business",
+          "lessons": [
+            {
+              "id": "ge04-lsn-opportunity-marginal",
+              "title": "Opportunity cost and marginal thinking",
+              "body": "Every choice uses time, money, attention or space that could have been used elsewhere. The **opportunity cost** is the value of the best alternative given up, not a list of everything else you might imagine doing. Money already spent and unrecoverable is a sunk cost and should not by itself justify continuing.\n\n**Marginal thinking** asks what changes with one more unit. The first hour of a repair may save a large cost, while the third hour adds little. Compare the extra benefit with the extra cost rather than asking whether the activity is good in general.\n\nA common error is counting only cash paid. Time and forgone earnings can be real economic costs even when no receipt exists. The opposite error is adding every alternative as though all could happen at once. Choose the best forgone alternative. Then compare the next small step with the next small benefit. This gives decisions a disciplined boundary.",
+              "example": "Pavel can repair a chair in two hours or buy an equally\ndurable replacement for 40 with immediate free delivery.\nAssume equal disposal costs and no resale value.\n\nParts cost 12. Repair also displaces two hours of paid\nwork worth 17 each. Cash plus forgone pay is 46,\nwhich exceeds 40 by 6 under these assumptions.\n\nIf one hour restores the chair fully, stop there.\nThe cost falls to 12 + 17 = 29. A second hour would\ncost 17 and add no benefit.",
+              "assets": [],
+              "sources": [
+                {
+                  "url": "https://openstax.org/details/books/principles-economics-3e",
+                  "revision": "OpenStax Principles of Economics 3e",
+                  "checked": "2026-12-15"
+                }
+              ],
+              "exercise": {
+                "id": "ge04-ex-full-economic-cost",
+                "kind": "pick",
+                "task": "A studio already paid 15 for supplies it cannot return. An extra hour of work adds 14 of value. In that hour it could instead earn 10 or finish a different task worth 8. What is the net benefit of the extra hour under this model?",
+                "solution": "A gain of 4 because the best alternative is worth 10.",
+                "hint": "Which costs would change if the studio stopped now? Can both alternatives happen during the same hour?",
+                "feedback": "The 15 is already spent either way. Only one alternative fits the hour, and the best is worth 10. The difference is 14 minus 10.",
+                "xp": 20,
+                "options": [
+                  "A loss of 11 after charging supplies and the missed earnings.",
+                  "A loss of 4 after adding both forgone alternatives.",
+                  "A gain of 4 because the best alternative is worth 10.",
+                  "A gain of 14 because no new money changes hands."
+                ]
+              }
+            },
+            {
+              "id": "ge04-lsn-price-signals",
+              "title": "Prices coordinate supply and demand",
+              "body": "In a simplified market, a price carries information and creates incentives. When demand rises while supply is unchanged, more buyers want the good at the old price. A shortage can appear. Sellers may raise prices, encouraging an increase in quantity supplied and causing some buyers to reduce use. When supply rises while demand is unchanged, the pressure often runs the other way.\n\nThese statements describe tendencies in a model, not moral praise or a prediction for every real market. Regulations, bottlenecks, habits and unequal access can matter. The model is still useful because it separates a change in demand from a change in supply.\n\nA common error is saying that high prices are caused simply by greed or low prices simply by generosity. Another is reversing the order by assuming quantity changes before there is pressure at the old price. Trace the chain slowly. Identify the initial shift, compare quantities at the old price, then follow the incentive created by shortage or surplus.\n\nA supply curve describes how much sellers would provide at each price. A price rise can change quantity supplied along that curve. Adding a boat can change how much is offered at every price, shifting the curve itself.",
+              "example": "A fictional ferry has 100 seats. At the old fare,\ndemand rises to 130 riders after a bridge closes.\nThirty would-be riders cannot buy tickets, so pressure\nis upward. If the operator adds a second departure,\nsupply rises and the shortage shrinks. By contrast, if\ndemand stays fixed and a new boat doubles capacity,\nempty seats create downward pressure. The reasoning\nnames the first disturbance before discussing the price\nresponse.",
+              "assets": [],
+              "sources": [
+                {
+                  "url": "https://openstax.org/details/books/principles-economics-3e",
+                  "revision": "OpenStax Principles of Economics 3e",
+                  "checked": "2026-12-15"
+                }
+              ],
+              "exercise": {
+                "id": "ge04-ex-price-chain-order",
+                "kind": "order",
+                "task": "In a fictional market, sellers offer more units at higher prices and buyers seek fewer. Demand rises and the supply curve stays fixed. Order this model’s adjustment from the initial change to a new balance.",
+                "options": [
+                  "Sellers respond to the shortage by raising the price",
+                  "More buyers want the product at each price",
+                  "Quantity supplied rises and quantity demanded falls from the shortage levels until they match",
+                  "At the original price, buyers request more units than sellers offer"
+                ],
+                "solution": "More buyers want the product at each price~At the original price, buyers request more units than sellers offer~Sellers respond to the shortage by raising the price~Quantity supplied rises and quantity demanded falls from the shortage levels until they match",
+                "hint": "Identify what happens at the old price before anyone changes that price.",
+                "feedback": "More demand creates a shortage at the original price. A higher price changes both quantities along their respective curves. Extra production capacity would be a separate change.",
+                "xp": 15
+              },
+              "primer": "At the same price, a juice seller offers 60 glasses while people now want 80. The shortage is 20 glasses. That need not mean twenty people go without, since some may want several glasses. Keep the unit fixed when comparing the quantities sought and offered."
+            },
+            {
+              "id": "ge04-lsn-comparative-advantage",
+              "title": "Comparative advantage guides specialization",
+              "body": "A person has an **absolute advantage** when they produce more output per hour. **Comparative advantage** is different. It belongs to whoever gives up less of the other good to produce one unit. Even someone better at everything can gain by specializing where their advantage is greatest.\n\nCalculate opportunity cost from output rates. If Ana makes 10 baskets or 5 mats in an hour, producing one mat uses one fifth of an hour. That same time could produce 2 baskets, so one mat costs 2 baskets. Compare each person's cost for the same good.\n\nA common error is assigning production to whoever is fastest in absolute terms. Another is comparing total outputs without converting them into opportunity costs. Specialization is not a command to ignore learning, fairness or variety. It is a model showing why division of labor can expand total output. In households and teams, use it to start a conversation, then account for preferences and fatigue.",
+              "example": "In a fictional workshop, Ana can make 12 baskets or 4\nmats per hour. Bo can make 9 baskets or 2 mats per\nhour. Ana is absolutely better at both. For Ana, one\nmat costs 12/4 = 3 baskets. For Bo, one mat costs 9/2 =\n4.5 baskets. Ana has the lower cost in mats. For one\nbasket, Ana gives up 1/3 mat while Bo gives up 2/9 mat,\nso Bo has the lower cost in baskets. Specialization\nfollows comparative, not absolute, advantage.",
+              "assets": [],
+              "sources": [
+                {
+                  "url": "https://openstax.org/details/books/principles-economics-3e",
+                  "revision": "OpenStax Principles of Economics 3e",
+                  "checked": "2026-12-15"
+                }
+              ],
+              "exercise": {
+                "id": "ge04-ex-opportunity-cost-mat",
+                "kind": "pick",
+                "task": "Ada can make 12 baskets or 6 mats per hour. Bako can make 8 baskets or 2 mats per hour. Which assignment follows comparative advantage at constant rates?",
+                "solution": "Ada makes mats and Bako baskets. Each mat costs Ada two baskets and Bako four.",
+                "hint": "Compare each worker’s cost for one mat in baskets. Then reverse the ratios for baskets.",
+                "feedback": "Ada gives up two baskets per mat. Bako gives up four. A basket costs Bako one quarter of a mat and Ada one half. Relative costs explain the split.",
+                "xp": 20,
+                "options": [
+                  "Ada makes mats and Bako baskets. Each mat costs Ada two baskets and Bako four.",
+                  "Ada makes baskets and Bako mats. Ada has the higher basket output.",
+                  "Ada makes both. Faster production in both tasks gives both comparative advantages.",
+                  "Either assignment is equivalent because baskets take less time for both workers."
+                ]
+              }
+            },
+            {
+              "id": "ge04-lsn-break-even",
+              "title": "Break-even analysis for a small venture",
+              "body": "A small venture can be analyzed with three quantities. **Fixed costs** do not change with each unit sold during the period. **Variable costs** rise with each unit. The **contribution margin** is price minus variable cost per unit. It is the amount each sale contributes toward fixed costs.\n\nWith a positive contribution margin, break-even quantity equals fixed cost divided by that margin. A zero or negative margin cannot recover positive fixed costs. If the division is fractional, round up because partial units usually cannot be sold. Below break-even the venture loses money in the simplified model. Above it, additional contribution becomes profit.\n\nA common error is dividing fixed cost by price rather than by contribution margin. That ignores variable cost. Another error is treating break-even as a guarantee of demand. The calculation says how many units must sell if the assumptions hold, not whether anyone will buy them. It is a screening tool for fictional planning, not business advice. Change one input at a time to see which assumption matters most.",
+              "example": "A fictional soap stall pays 120 currency units in fixed\ncosts. Each bar costs 2 to make and sells for 5.\nContribution is 5 - 2 = 3 per bar. Break-even is 120 /\n3 = 40 bars. At 39 bars, contribution is 117, leaving a\nloss of 3. At 41 bars, contribution is 123, leaving a\nprofit of 3. The edge cases confirm why the exact\nquantity matters.",
+              "assets": [],
+              "sources": [],
+              "exercise": {
+                "id": "ge04-ex-break-even-zines",
+                "kind": "answer",
+                "task": "A fictional zine has fixed costs of 91 units. Each copy costs 1.50 to print and sells for 4.00. Assume each printed copy sells. What is the smallest whole number of sales that covers all costs? Enter a number.",
+                "solution": "37",
+                "hint": "Each sale contributes 2.50 toward the fixed cost. Test the two whole numbers around the quotient.",
+                "feedback": "36 copies contribute 90, leaving 1 uncovered. At 37 copies, contribution reaches 92.50, leaving a surplus of 1.50. Fractional sales are unavailable.",
+                "xp": 25
+              },
+              "primer": "To cover a fixed cost, compare the two whole counts on either side of the division. Suppose each sale leaves 3 units after printing and the fixed cost is 49. Dividing 49 by 3 gives 16 and a third. Sixteen sales leave 48, one short. Seventeen leave 51 and cover the cost."
+            }
+          ]
+        },
+        {
+          "id": "ge04-finance-and-practical-decisions",
+          "title": "Financial literacy and practical decisions",
+          "lessons": [
+            {
+              "id": "ge04-lsn-zero-based-budget",
+              "title": "Build a zero-based household budget",
+              "body": "A zero-based budget assigns every unit of expected income a job before the period begins. Jobs include fixed bills, flexible spending, saving and irregular costs converted into monthly amounts. Zero-based does not mean spending everything. Unspent money should be intentionally assigned, often to a buffer or savings category.\n\nStart with income. Subtract fixed commitments and necessary flexible categories in a written ledger. Convert annual or quarterly costs by dividing by the number of months they cover. Then decide what remains rather than discovering it accidentally.\n\nA common error is budgeting only monthly bills and treating a yearly fee as a surprise. Another is confusing income with available cash when part is already committed. The point is visibility, not moral purity. Categories can be changed deliberately as circumstances change. The ledger asset is reusable. These examples use invented numbers for arithmetic practice only and are not financial advice.",
+              "example": "A fictional household receives 2800 currency units\nmonthly. Fixed commitments are 1750, flexible\nnecessities are 620, and an annual fee of 240 is 20 per\nmonth. The unassigned amount before saving is 2800 -\n1750 - 620 - 20 = 410. If the household assigns 300 to\nsavings and 60 to a repair buffer, 50 remains. That 50\nstill needs a job, even if the job is unallocated\ncontingency. The ledger turns a vague feeling of slack\ninto explicit tradeoffs.",
+              "assets": [
+                "ge04-asset-budget-ledger"
+              ],
+              "sources": [],
+              "exercise": {
+                "id": "ge04-ex-budget-unassigned",
+                "kind": "answer",
+                "task": "A fictional household has monthly income of 2350 currency units. Rent, utilities, phone and transit total 1420. Food is 430. An annual insurance cost of 180 is divided evenly across 12 months. The household assigns 200 to savings. How many currency units per month remain unassigned? Enter a number with no currency symbol.",
+                "solution": "285",
+                "hint": "Convert the annual insurance to a monthly amount before subtracting.",
+                "feedback": "Insurance requires 180 / 12 = 15 per month. Subtracting 1420, 430, 15 and 200 from 2350 leaves 285. The ledger has 285 still to assign before every unit has a job.",
+                "xp": 25
+              },
+              "primer": "Each line of a monthly ledger needs a monthly amount. Imagine a fee of 84 units every three months. Divide 84 by 3 to enter 28 for one month. Check by multiplying 28 by 3. Entering both 84 and 28 in that month would count part of the expense twice."
+            },
+            {
+              "id": "ge04-lsn-simple-compound-interest",
+              "title": "Simple and compound interest",
+              "body": "Interest is the cost of borrowing or the return for lending in a simplified account. **Simple interest** is calculated only on the original principal. For annual rate r over t years, it is P times r times t. **Compound interest** adds earned interest to the balance, so later interest is calculated on a larger amount. With annual compounding, the balance is P times (1 + r) raised to the t power.\n\nThe difference grows with time and rate. Always check whether the stated rate is annual, monthly or something else, and match the number of periods to that unit. A common error is dividing by 100 twice or treating 6 percent as 6 rather than 0.06. Another is using the simple formula when interest compounds. Keep units and rounding visible. These are fictional calculations, not current rates or financial advice.",
+              "example": "Suppose 600 currency units earn a fictional 5 percent\nannually for 3 years. Simple interest is 600 x 0.05 x 3\n= 90, giving 690. Annual compounding gives 600 x 1.05^3\n= 694.575, which rounds to 694.58. Interest is 94.58.\nCompound interest is higher because year-two interest\napplies to the year-one balance as well as principal.\nThe timeline asset shows why the exponent counts\nperiods rather than adding one extra multiplication.",
+              "assets": [
+                "ge04-asset-interest-timeline"
+              ],
+              "sources": [],
+              "exercise": {
+                "id": "ge04-ex-compound-two-years",
+                "kind": "answer",
+                "task": "A fictional account starts with 400 currency units and earns 6 percent interest, compounded annually, for exactly 2 years. What is the final balance in currency units, rounded to exactly two decimal places? Enter only the number.",
+                "solution": "449.44",
+                "hint": "Multiply by 1.06 once for each year, or use 400 x 1.06 squared.",
+                "feedback": "The first year earns 24. The second earns 6% of 424, or 25.44. The balance is 449.44. Simple interest on the original 400 would give 448, so compounding added 1.44.",
+                "xp": 25
+              },
+              "primer": "A fictional balance growing 4% each year keeps the original 100% and adds 4%, giving a multiplier of 1.04. Start with 200. One year gives 200 × 1.04 = 208. The next gives 208 × 1.04 = 216.32. In ordinary math `1.04²` expresses two factors of 1.04. Python writes this as `1.04 ** 2`."
+            },
+            {
+              "id": "ge04-lsn-integrated-decision-application",
+              "title": "Apply the whole method to a transport decision",
+              "body": "Practical decisions combine numbers, reasons and values. A household choosing between transit and a used cargo bike faces arithmetic, uncertainty, relationships and norms. A sound process first states the claim being tested. It separates observations from assumptions, considers who bears burdens, and compares full costs rather than purchase price alone.\n\nNumbers still matter. Convert all costs to the same period, include financing or maintenance, and subtract resale value only when it is realistic within the fictional case. Then examine what the calculation does not capture. Safety, care responsibilities, reliability and social expectations may change the choice.\n\nA common error is treating a numerical winner as automatically correct. The opposite error is ignoring arithmetic because values matter. Use the calculation as one disciplined input. State sensitivity too, such as what would happen if maintenance doubled. This capstone uses a fictional household and is not transport or financial advice.",
+              "example": "A fictional family compares transit at 35 per month for\n18 months with a bicycle costing 500, maintenance of 12\nper month and resale of 200. Transit totals 630.\nBicycle net cost is 500 + 216 - 200 = 516. The\narithmetic favors the bicycle by 114 over 18 months, or\n6.33 per month. The family still checks storage, care\nduties, weather and whether children can use it safely.\nThey also test sensitivity: if resale is only 100, the\nsaving shrinks to 14. Quantitative and qualitative\nevidence answer different questions.",
+              "assets": [
+                "ge04-asset-lens-card",
+                "ge04-asset-interest-timeline"
+              ],
+              "sources": [],
+              "exercise": {
+                "id": "ge04-ex-transport-capstone",
+                "kind": "pick",
+                "task": "For 24 months transit costs 42 per month. A bike costs 620 plus 62 total interest and 18 per month maintenance. A resale estimate drops from 260 to 80. How does this change the comparison if all else is equal?",
+                "solution": "Transit becomes cheaper by 26 over the full period.",
+                "hint": "Compare total transit with purchase plus interest and maintenance minus the revised resale value.",
+                "feedback": "Transit totals 1,008. The bike originally cost 854 net, saving 154. With resale of 80 its net cost is 1,034, so transit is cheaper by 26. This comparison covers only the stated costs.",
+                "xp": 35,
+                "options": [
+                  "The bike stays cheaper by 154 because resale occurs at the end.",
+                  "Transit becomes cheaper by 180, the amount of the resale change.",
+                  "The bike stays cheaper by 36 because interest is included in its price.",
+                  "Transit becomes cheaper by 26 over the full period."
+                ]
+              },
+              "primer": "A net cost adds every cost over the same period and subtracts only value recovered at the end. Suppose a tool costs 100, uses 5 monthly for 6 months, then resells for 40. Its net cost is 100 + 30 − 40 = 90. If resale falls to 20, net cost becomes 110. Compare each result with the alternative total to see whether the ranking changes."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ge04-guided-decision-studio",
+      "title": "Guided Project: Household Decision Studio",
+      "section": "Mind, Society and Everyday Decisions",
+      "description": "A guided offline project that frames, budgets, scores and reviews one fictional household decision using the main course tools.",
+      "project": true,
+      "chapters": [
+        {
+          "id": "ge04-project-workbench",
+          "title": "Decision studio workbench",
+          "lessons": [
+            {
+              "id": "ge04-lsn-project-frame",
+              "title": "Frame the decision before solving it",
+              "body": "This project uses one fictional household decision from start to finish. The household must choose whether to repair an aging washing machine, replace it with an efficient model or use a shared laundry room for eighteen months. Before calculating, frame the decision precisely. A useful frame names the decision owner, affected people, deadline, constraints, options and evidence that could change the answer.\n\nIndependent work comes first in this studio. Copy the frame onto paper, complete it, then self-evaluate before the checkpoint. Check that the question is neither too broad nor already rigged toward one answer. *What should we do about laundry over the next eighteen months?* is better than *Should we buy the machine I already prefer?*\n\nA common error is jumping to comparison before naming constraints. Another is treating stakeholders as obstacles rather than people with needs. Use logic from the main course to separate facts and assumptions. Use ethical lenses to notice burdens that arithmetic may miss.\n\nCase file. Two housemates share the decision. One works evenings. Their current machine will stop being available in a week. They have to cover 18 months and both must be able to use the chosen arrangement without missing work. A shared laundry room posts its hours, but those hours have yet to be confirmed.",
+              "example": "A worked frame for a different decision reads:\nquestion, should the household batch-cook dinners twice\nweekly for three months? Owner, both adults together.\nAffected people, two adults and one child. Constraints,\nfreezer space, one vegetarian meal pattern and no more\nthan 90 minutes per cooking session. Options,\nbatch-cook, cook nightly or use a meal exchange.\nEvidence that could change the answer, actual time use,\nfood waste and whether the child eats the meals.\nSelf-check: the frame names people and constraints\nwithout smuggling in the preferred answer.",
+              "assets": [
+                "ge04-asset-lens-card"
+              ],
+              "sources": [],
+              "exercise": {
+                "id": "ge04-ex-project-frame-order",
+                "kind": "pick",
+                "task": "Draft the household frame using the case file. A draft ranks the shared room first because it has no purchase price. Which missing fact could rule it out even if it costs the least?",
+                "options": [
+                  "Whether replacement has a slightly higher resale estimate.",
+                  "Whether both housemates can access the shared room without missing work.",
+                  "Whether a neighboring household prefers its own washer.",
+                  "Whether the shared room earns the highest cost score in a weighted comparison."
+                ],
+                "solution": "Whether both housemates can access the shared room without missing work.",
+                "hint": "Separate the requirement every option must satisfy from a criterion used to compare eligible options.",
+                "feedback": "A schedule conflict violates the agreed access condition. A high score in another category cannot compensate for a hard constraint. Keep all three options visible until the hours are confirmed.",
+                "xp": 15
+              }
+            },
+            {
+              "id": "ge04-lsn-project-budget",
+              "title": "Build the project household budget",
+              "body": "The second studio step creates the money constraint. Use the reusable ledger and invented household figures in the exercise. Do not use real personal data. The aim is to practice the mechanics of converting commitments into one monthly picture.\n\nGuided independent work has three passes. First enter income. Second subtract fixed commitments and necessary flexible categories. Third convert annual costs into monthly amounts and assign savings deliberately. Self-evaluate by checking whether every number appears once, whether annual costs use the correct divisor and whether the final unassigned amount reconciles exactly.\n\nA common error is mixing annual and monthly amounts in the same column. Another is hiding a negative balance by rounding each line. Keep exact units until the final answer. This budget does not tell the household what it ought to value. It shows how much slack exists before comparing laundry options. Later steps can test whether that slack is enough for repair, replacement or shared laundry.\n\nThe shared room has now confirmed that its only opening each week overlaps one housemate’s work shift. The household sets that option aside under its access rule. Keep repair and replacement in the comparison. The remaining monthly amount is a planning figure. It says nothing about whether a cash payment is possible on the first day.",
+              "example": "For a different fictional household, monthly income is\n2600. Fixed commitments are 1300, food and household\ngoods are 540, transport is 160 and a semiannual fee of\n120 becomes 20 per month. Savings are assigned 300. The\nunassigned amount is 2600 - 1300 - 540 - 160 - 20 - 300\n= 280. Self-check: 120 divided by 6, not 12, because\nthe fee covers six months. The reconciliation is exact\nbefore any rounding.",
+              "assets": [
+                "ge04-asset-budget-ledger"
+              ],
+              "sources": [],
+              "exercise": {
+                "id": "ge04-ex-project-budget-checkpoint",
+                "kind": "answer",
+                "task": "Copy the ledger on paper, calculate every category, and self-check that each amount is counted once. Project household income is 3120 currency units per month. Rent and utilities are 1515, food is 510, transport is 190 and annual costs of 360 are spread over 12 months. Savings are assigned 250. At the precise checkpoint, how many currency units per month remain unassigned? Enter only the number.",
+                "solution": "625",
+                "hint": "The annual costs contribute 30 per month, then subtract every assigned category from income.",
+                "feedback": "The annual provision is 360 / 12 = 30. The assigned costs add to 2,495, leaving 625 each month. This ledger cannot establish today’s cash balance or when a payment falls due.",
+                "xp": 30
+              }
+            },
+            {
+              "id": "ge04-lsn-project-decision-matrix",
+              "title": "Score options without hiding judgment",
+              "body": "A weighted decision matrix makes tradeoffs visible. Choose criteria, assign weights that sum to 100, score each option on a consistent scale and calculate a weighted average. The result is not objective truth. It is a transparent summary of judgments that can be discussed and revised.\n\nFor independent work, use cost, time, reliability and household fit for the laundry decision. Score each option from 0 to 10. Then self-evaluate. Check that higher scores always mean better performance, weights sum to 100, and one criterion is not secretly counted twice. For a sensitivity check, transfer weight from one criterion to another so the total stays at 100.\n\nA common error is scoring first and choosing weights afterward to make a favorite win. Another is treating a one-point difference as precise when the underlying judgments are rough. Contrast the matrix with a coin flip. The matrix records reasons, but it still depends on human weighting. Its value lies in making disagreement discussable.\n\nThe shared room failed the work-hours requirement. Compare the remaining alternatives in the order cost, time, reliability and fit. Higher scores are better, including cost. The housemates provisionally give replacement 9, 5, 8, 7 and repair 6, 9, 6, 7. The initial weights are 40, 30, 20, 10. Shift ten weight points from cost to time to test the ranking.",
+              "example": "For a different choice between two fictional storage\nplans, weights are cost 50, access 30 and durability\n20. Plan C scores 8, 6 and 9. Its weighted score is (8\nx 50 + 6 x 30 + 9 x 20) / 100 = 7.60. A sensitivity\ncheck raises access to 40 and lowers cost to 40. The\nnew score is 7.40. If another option overtakes it only\nafter a large weight change, the ranking is less\nfragile. The arithmetic reveals how judgment enters the\nresult.",
+              "assets": [
+                "ge04-asset-decision-matrix"
+              ],
+              "sources": [],
+              "exercise": {
+                "id": "ge04-ex-project-matrix-checkpoint",
+                "kind": "pick",
+                "task": "Compute both scores using the stated original weights, then repeat with weights 30, 40, 20, 10. Which interpretation follows?",
+                "solution": "Replacement leads at first. Repair leads once more weight goes to time.",
+                "hint": "Each score is the sum of four weighted ratings divided by 100. Increasing the weight on time favors the higher time rating.",
+                "feedback": "Replacement starts at 7.40 and repair at 7.00. With the new weights they score 7.00 and 7.30 respectively. The ranking depends on which priorities the housemates agree to use.",
+                "xp": 30,
+                "options": [
+                  "Repair leads at first. Replacement leads after transferring weight to time.",
+                  "Replacement leads under both sets because it has the stronger cost score.",
+                  "Replacement leads at first. Repair leads once more weight goes to time.",
+                  "Both scores remain unchanged because the weights still total 100."
+                ]
+              },
+              "primer": "Each weight acts as parts out of 100. Suppose cost weight is 60 and access weight is 40. A plan scoring 7 for cost and 4 for access contributes 7 × 60 = 420 and 4 × 40 = 160. Add the products to get 580, then divide by 100 for 5.8. Repeat the identical calculation for every option before comparing rankings."
+            },
+            {
+              "id": "ge04-lsn-project-review",
+              "title": "Review the full laundry decision",
+              "body": "The final studio step combines the frame, budget, matrix, interest arithmetic and ethical review. First compare full costs over one consistent period. Then ask what the matrix and budget miss. A pre-mortem is useful here. Imagine the chosen option failed after three months and write plausible causes before deciding. Convert the chosen plan into a cue-based implementation intention, such as *when the repair invoice arrives, compare it with the written cap*.\n\nIndependent work uses the fictional figures in the checkpoint. Self-evaluate that all costs cover eighteen months, interest is included exactly once, savings are subtracted only when actually realized, and disposal or resale value is not counted twice. Then examine fairness and care. Who carries the burden if laundry takes longer? Who benefits from reliability?\n\nA common error is letting a precise-looking monthly saving erase uncertainty. Another is using values as an excuse to skip arithmetic. The strongest answer states the numeric result, the key assumptions and the review trigger.\n\nThe shared room conflicted with a shift. The two feasible options fit the monthly plan on average, but the timing of payments still needs checking. The original weights favored replacement, while shifting weight from cost to time favored repair. In the final note, name a specific assumption to revisit. The app checks the interpretation below. Self-assess the rest of your written note.",
+              "example": "For a different fictional appliance, repair costs 150\nand needs 10 per month in upkeep alone for 12 months, totaling 270.\nReplacement costs 360, has simple financing cost 18,\nsaves 8 per month for 12 months and has end value 40.\nReplacement net cost is 360 + 18 - 96 - 40 = 242. It\nsaves 28 over the year. The review still asks whether\nrepair reliability risk is acceptable and whether a\nhousehold member bears unpaid time. The final note\nstates assumptions and a trigger for reassessment.",
+              "assets": [
+                "ge04-asset-decision-matrix",
+                "ge04-asset-lens-card",
+                "ge04-asset-interest-timeline"
+              ],
+              "sources": [],
+              "exercise": {
+                "id": "ge04-ex-project-final-checkpoint",
+                "kind": "pick",
+                "task": "Over 18 months repair costs 180 plus 20 per month for upkeep only, excluding utilities. Replacement costs 500 plus 20 total interest, cuts utility costs by 12 per month relative to repair and has an end value of 60. Assume no other differences in cost. Which review note combines the calculation with the earlier matrix?",
+                "solution": "Replacement saves about 16.44 per month on average. Recheck payment timing and how much the housemates value time.",
+                "hint": "Subtract end value and avoided utility costs once. Then ask whether an average saving fixes the date of each payment or the value of time.",
+                "feedback": "Repair totals 540. Replacement totals 500 + 20 − 216 − 60 = 244 relative to the shared cost baseline. The difference of 296 averages 16.44 per month. A cash schedule and agreed priorities remain separate questions.",
+                "xp": 40,
+                "options": [
+                  "Replacement saves about 16.44 per month on average. Recheck payment timing and how much the housemates value time.",
+                  "Replacement saves about 16.44 per month, so it must rank first under both sets of weights.",
+                  "Repair saves 320 initially, so it also costs less over 18 months once the schedules are compared.",
+                  "Replacement saves 296 overall. Each monthly payment must therefore be exactly 16.44 smaller."
+                ]
+              },
+              "primer": "Keep repair-only upkeep separate from utility costs. Suppose repairing costs 70 plus 10 monthly upkeep for four months. Both choices use power. Remove the same reference power bill from both totals. Repair then costs 110. A replacement costing 150 that cuts power by 6 monthly costs 150 − 24 = 126 on that basis. Recovering 20 at resale reduces that to 106."
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "assets": [
+    {
+      "id": "ge04-asset-argument-map",
+      "kind": "diagram",
+      "caption": "Reusable map for separating evidence, assumptions, inferences and claims.",
+      "data": "observation -> evidence\n                  \\\nassumption --------+--> inference\n                  /\n        counterexample\n                  v\n          revise the claim"
+    },
+    {
+      "id": "ge04-asset-lens-card",
+      "kind": "text",
+      "caption": "Four reusable ethical review questions.",
+      "data": "## Ethical lens card\n\n- **Consequences:** Who is helped or harmed, and how much?\n- **Duties:** What promises, rights or obligations apply?\n- **Fairness:** Are burdens and benefits distributed defensibly?\n- **Care:** Which relationships, vulnerabilities and repairs matter?\n\nUse all four before deciding. Write what each lens changes."
+    },
+    {
+      "id": "ge04-asset-budget-ledger",
+      "kind": "text",
+      "caption": "Reusable paper ledger for fictional household budgeting.",
+      "data": "## Household ledger template\n\n| Line | Amount per month |\n| --- | ---: |\n| Income | |\n| Fixed commitments | |\n| Flexible necessities | |\n| Annual costs divided by 12 | |\n| Assigned savings | |\n| Buffer or contingency | |\n| Unassigned remainder | |\n\nCheck that income minus all assigned lines equals the remainder exactly."
+    },
+    {
+      "id": "ge04-asset-interest-timeline",
+      "kind": "diagram",
+      "caption": "Simple versus compound growth over repeated periods.",
+      "data": "simple:\nP -> P+Pr -> P+2Pr -> P+3Pr\n\ncompound:\nP -> P(1+r) -> P(1+r)^2 -> P(1+r)^3\n\nmatch the rate to the period"
+    },
+    {
+      "id": "ge04-asset-decision-matrix",
+      "kind": "text",
+      "caption": "Reusable weighted decision matrix template.",
+      "data": "## Weighted decision matrix\n\n| Criterion | Weight | Option A score | Option B score |\n| --- | ---: | ---: | ---: |\n| Cost | | | |\n| Time | | | |\n| Reliability | | | |\n| Household fit | | | |\n\nWeights should total 100. Weighted score equals the sum of score times weight, divided by 100. For a sensitivity check, shift weight between two criteria and keep the total at 100."
+    }
+  ]
+}
