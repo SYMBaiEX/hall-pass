@@ -40,6 +40,8 @@ The cover is the largest surface. Hover or Tab onto the controls to reveal previ
 
 In a [small Blue window](screens/narrow-music.png), the square art stays centered. A record with the Hall Pass monogram takes its place when the player supplies no cover. Long titles and artists stay on separate lines, with the full text available on hover.
 
+The disc opens [Study playlists](screens/narrow-moods.png) without covering the lesson in a second window. The [larger player](screens/music-library.png) pairs the current track with a scrolling library. At narrow widths the list gets the full panel. [Workspace settings](screens/workspace-settings.png) keep the music plugin separate from study progress.
+
 [View current playlist](screens/music-playlist.png) opens a separate list inside the panel. [Up next](screens/music-queue.png) expands below the song only when the service supplies a matching queue. The examples use sample songs and artwork. See [playback and privacy](../README.md#listen-while-you-study) for connection options.
 
 ## Collect medals and certificates

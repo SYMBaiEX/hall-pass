@@ -112,6 +112,8 @@ The same 20 exercise types appear in both runs. Open either version to compare t
 
 ## Study music
 
+The disc opens [Study playlists](screens/narrow-moods.png) without covering the lesson in a second window. The [larger player](screens/music-library.png) pairs the current track with a scrolling library. At narrow widths the list gets the full panel. [Workspace settings](screens/workspace-settings.png) keep the music plugin separate from study progress.
+
 [Connect a player](screens/music.png) or [see the artwork controls](screens/music-player.png). Compare the [Blue fallback cover](screens/narrow-music.png) with the [upcoming queue](screens/music-queue.png) and [playlist browser](screens/music-playlist.png). The tracks shown here come from a disposable profile.
 
 Run `CARGO_NET_OFFLINE=true scripts/smoke.sh music` for just the player matrix. It simulates the clients and controls inside a native window without sending playback commands to personal accounts.

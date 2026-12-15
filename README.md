@@ -4,7 +4,7 @@ An offline learning app for computer science, programming, engineering and gener
 
 ![Default dashboard with the current lesson, weekly activity and chapter shortcuts](docs/screens/home.png)
 
-[Watch a study session](docs/screens/interactions.mp4) · [Explore the workspace](docs/screens/code.png) · [Customize Hall Pass](docs/DESIGN.md) · [Before and after](docs/GALLERY.md)
+[Hall Pass Labs](https://hallpasslabs.com) · [Watch a study session](docs/screens/interactions.mp4) · [Explore the workspace](docs/screens/code.png) · [Customize Hall Pass](docs/DESIGN.md) · [Before and after](docs/GALLERY.md)
 
 ## Start learning
 
@@ -48,11 +48,13 @@ The bottom bar shows today’s XP and your streak. Wider windows also show lesso
 
 ### Browse playlists
 
-Choose **Browse tracks** beside [Hall Pass: Flow State](https://open.spotify.com/playlist/5DFfo2cy4jdgz6F6RZuOJy?si=dfbba4913a684abb), or select **Flow State** under the song. **Add our playlist** opens the playlist in Spotify, where you can confirm the save with **+**.
+Select the disc icon for [Study playlists](docs/screens/narrow-moods.png). Choose Flow State, Peaceful Piano, Deep Focus or Intense Studying. **Add our playlist** opens [Hall Pass: Flow State](https://open.spotify.com/playlist/5DFfo2cy4jdgz6F6RZuOJy) in Spotify for you to save. **Pin from clipboard** adds a public playlist to this Mac.
 
-In the mini player, choose **View current playlist**. Apple Music lists [tracks from the current playlist](docs/screens/music-playlist.png) when available. For Spotify, use **Share → Copy playlist link** in Spotify, then **Paste playlist link** in Hall Pass. Public Spotify playlists open inside Hall Pass. Private and unavailable playlists may not load. Spotify’s embedded previews have their own controls. The study bar always controls the selected desktop app.
+Expand the player to open the [music library](docs/screens/music-library.png). **Sign in with Spotify** opens Spotify’s authorization page. Approved accounts can browse saved playlists, search for tracks, create a private playlist, add search results to the latest playlist they created and copy links. Spotify controls access to shared links. Full playback requires Premium and an active Spotify Connect device. The registered app currently uses [Spotify’s limited Personal tier](https://developer.spotify.com/personal/documentation/web-api/concepts/access-tiers).
 
-**Up next** appears only when Spotify reports a recent queue for the same song. Playlist order can differ from playback order, especially with shuffle on. See [optional Spotify lookup](docs/ARCHITECTURE.md#optional-spotify-lookup) to enable automatic matching. No developer account is needed for the mini player or public links.
+**View current playlist** shows [Apple Music tracks](docs/screens/music-playlist.png) or asks Spotify to identify the playlist. A public Spotify link works as a fallback. Embedded previews have separate controls and private playlists may be unavailable. **Up next** only appears for a recent queue matching the current song. See [Spotify sign-in and privacy](docs/ARCHITECTURE.md#optional-spotify-lookup).
+
+To remove or restore the built-in music plugin, open [Settings → Workspace → Interface plugins](docs/screens/workspace-settings.png). Removing it disconnects the player and keeps your pinned links and study stats.
 
 The connection lasts for this session. Hall Pass never writes music credentials or listening history into your profile. On other platforms the choices open the web players. Music services may need a subscription or internet access. Lessons still work offline.
 

@@ -22,12 +22,16 @@ def captures(evidence, matrix):
     for name in ("sidebar-collapsed", "sidebar-drawer", "finder", "course-search", "course-filter", "narrow-finder", "narrow-courses"):
         yield name, flow / f"{name}.png"
     player = scenario("music")
+    yield "workspace-settings", player / "music-settings.png"
+    yield "music", player / "music-0-1320-off.png"
+    yield "narrow-moods", player / "music-0-480-moods.png"
+    yield "music-library", player / "music-0-1320-library.png"
     yield "music-player", player / "music-0-1320-hover.png"
     yield "narrow-music", player / "music-1-480-plain.png"
     yield "music-queue", player / "music-0-840-queue.png"
     yield "music-playlist", flow / "playlist-apple.png"
     appearance = scenario("appearance")
-    for name in ("medals", "settings", "ambient", "bronze", "typography", "workspace-settings", "dashboard-settings",
+    for name in ("medals", "settings", "ambient", "bronze", "typography", "dashboard-settings",
                  "path-tab", "reward-tab", "studio", "restored-theme", "first-principles", "warmup"):
         yield name, appearance / f"{name}.png"
     yield "home", appearance / "original.png"
@@ -54,7 +58,7 @@ def captures(evidence, matrix):
     yield "portrait-syllabus", matrix / "520x940-syllabus.png"
 
     standard = scenario("standard")
-    for name in ("profile", "awards", "certificates", "pinned", "hover", "failed-submission", "level-up", "music"):
+    for name in ("profile", "awards", "certificates", "pinned", "hover", "failed-submission", "level-up"):
         yield name, standard / f"{name}.png"
     academy = scenario("all")
     for name in ("guide", "plan", "notebook", "rubric", "writing", "writing-pass"):
