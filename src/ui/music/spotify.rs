@@ -54,17 +54,66 @@ pub fn client_id() -> Option<String> {
         .filter(|s| s.len() == 32 && s.bytes().all(|b| b.is_ascii_hexdigit()))
 }
 pub struct Grant {
-    pub library: bool,
-    token: String,
+    valid: AtomicBool,
+    client: String,
+    session: std::sync::Mutex<Session>,
+}
+#[derive(Deserialize)]
+struct Token {
+    access_token: String,
+    refresh_token: Option<String>,
+    expires_in: u64,
+}
+struct Session {
+    token: Token,
     expires: Instant,
 }
 impl Grant {
+    fn expired(&self) -> &'static str {
+        self.valid.store(false, Ordering::Release);
+        "Spotify session expired. Sign in again."
+    }
     pub fn current(&self) -> bool {
-        Instant::now() < self.expires
+        self.valid.load(Ordering::Acquire)
+    }
+    // Only called on the background executor. Concurrent requests share one renewal.
+    fn bearer(&self) -> Result<String> {
+        let mut session = self.session.lock().map_err(|_| FAILED)?;
+        if !self.current() {
+            return Err(self.expired());
+        }
+        if Instant::now() >= session.expires {
+            let Some(refresh) = session.token.refresh_token.as_deref() else {
+                return Err(self.expired());
+            };
+            let bytes = agent()
+                .post("https://accounts.spotify.com/api/token")
+                .send_form([
+                    ("grant_type", "refresh_token"),
+                    ("refresh_token", refresh),
+                    ("client_id", self.client.as_str()),
+                ])
+                .map_err(|e| match e {
+                    ureq::Error::StatusCode(400 | 401) => self.expired(),
+                    _ => "Can’t renew Spotify access. Check your connection and retry.",
+                })?
+                .body_mut()
+                .with_config()
+                .limit(32_768)
+                .read_to_vec()
+                .map_err(|_| FAILED)?;
+            let mut token: Token = serde_json::from_slice(&bytes).map_err(|_| FAILED)?;
+            if token.refresh_token.is_none() {
+                token.refresh_token = session.token.refresh_token.take()
+            }
+            session.expires =
+                Instant::now() + Duration::from_secs(token.expires_in.min(3600).saturating_sub(20));
+            session.token = token;
+        }
+        Ok(format!("Bearer {}", session.token.access_token))
     }
 }
 pub struct Login {
-    library: bool,
     socket: TcpListener,
     redirect: String,
     state: String,
@@ -104,7 +153,7 @@ fn callback(line: &str, state: &str) -> Option<String> {
 }
 
 impl Login {
-    pub fn start(client: String, library: bool) -> Option<(Self, Url)> {
+    pub fn start(client: String) -> Option<(Self, Url)> {
         let hosted = client == CLIENT;
         let socket = TcpListener::bind(("127.0.0.1", if hosted { 51763 } else { 0 })).ok()?;
         socket.set_nonblocking(true).ok()?;
@@ -126,7 +175,7 @@ impl Login {
                 ("response_type", "code"),
                 ("redirect_uri", &redirect),
                 ("state", &state),
-                ("scope", if library {"user-read-playback-state playlist-read-private playlist-read-collaborative playlist-modify-private"} else {"user-read-playback-state"}),
+                ("scope", "user-read-playback-state playlist-read-private playlist-read-collaborative playlist-modify-private"),
                 ("code_challenge_method", "S256"),
                 ("code_challenge", &challenge),
             ],
@@ -134,7 +183,6 @@ impl Login {
         .ok()?;
         Some((
             Self {
-                library,
                 socket,
                 redirect,
                 state,
@@ -197,15 +245,10 @@ impl Login {
         if cancel.load(Ordering::Relaxed) {
             return Err(FAILED);
         }
-        #[derive(Deserialize)]
-        struct Token {
-            access_token: String,
-            expires_in: u64,
-        }
         let bytes = agent()
             .post("https://accounts.spotify.com/api/token")
             .send_form([
-                ("client_id", self.client),
+                ("client_id", self.client.clone()),
                 ("grant_type", "authorization_code".into()),
                 ("code", code),
                 ("redirect_uri", self.redirect),
@@ -219,10 +262,13 @@ impl Login {
             .map_err(|_| FAILED)?;
         let token: Token = serde_json::from_slice(&bytes).map_err(|_| FAILED)?;
         Ok(Arc::new(Grant {
-            library: self.library,
-            token: token.access_token,
-            expires: Instant::now()
-                + Duration::from_secs(token.expires_in.min(3600).saturating_sub(20)),
+            valid: AtomicBool::new(true),
+            client: self.client,
+            session: std::sync::Mutex::new(Session {
+                expires: Instant::now()
+                    + Duration::from_secs(token.expires_in.min(3600).saturating_sub(20)),
+                token,
+            }),
         }))
     }
 }
@@ -233,9 +279,10 @@ pub struct Context {
 fn fetch(grant: &Grant, path: &str) -> Result<serde_json::Value> {
     let mut response = agent()
         .get(format!("https://api.spotify.com/v1/me/player{path}"))
-        .header("Authorization", format!("Bearer {}", grant.token))
+        .header("Authorization", grant.bearer()?)
         .call()
         .map_err(|e| match e {
+            ureq::Error::StatusCode(401) => grant.expired(),
             ureq::Error::StatusCode(429) => "Spotify is busy. Try again later or paste a link.",
             _ => FAILED,
         })?;
@@ -348,16 +395,14 @@ fn item(v: &serde_json::Value, track: bool) -> Option<Item> {
 impl Grant {
     pub fn request(&self, req: Request) -> Result<Reply> {
         use serde_json::json;
-        if super::offline() || !self.current() || !self.library {
+        if super::offline() || !self.current() {
             return Err("Connect Spotify again to continue.");
         }
         let base = "https://api.spotify.com/v1";
-        let auth = format!("Bearer {}", self.token);
+        let auth = self.bearer()?;
         let client = agent();
         let fail = |e| match e {
-            ureq::Error::StatusCode(401) => {
-                "Spotify sign-in expired. Disconnect and sign in again."
-            }
+            ureq::Error::StatusCode(401) => self.expired(),
             ureq::Error::StatusCode(403) => {
                 "Spotify denied this action. Check account permissions and Premium playback."
             }
@@ -471,8 +516,26 @@ mod tests {
     use super::*;
     use serde_json::json;
     #[test]
+    fn missing_refresh_grant_invalidates_all_views() {
+        let grant = Arc::new(Grant {
+            client: String::new(),
+            valid: AtomicBool::new(true),
+            session: std::sync::Mutex::new(Session {
+                expires: Instant::now(),
+                token: Token {
+                    access_token: String::new(),
+                    expires_in: 0,
+                    refresh_token: None,
+                },
+            }),
+        });
+        let other = grant.clone();
+        assert!(grant.bearer().is_err());
+        assert!(!other.current());
+    }
+    #[test]
     fn hosted_pkce_and_library_metadata() {
-        let (session, url) = Login::start(CLIENT.into(), true).unwrap();
+        let (session, url) = Login::start(CLIENT.into()).unwrap();
         let params: std::collections::HashMap<_, _> = url.query_pairs().collect();
         assert_eq!(params["redirect_uri"], HOSTED);
         assert_eq!(params["code_challenge_method"], "S256");
@@ -551,7 +614,7 @@ mod tests {
     #[ignore = "opens Spotify consent and reads playlists and search results"]
     fn live_account_read_only() {
         assert!(!super::super::offline());
-        let (session, url) = Login::start(CLIENT.into(), true).unwrap();
+        let (session, url) = Login::start(CLIENT.into()).unwrap();
         assert!(
             std::process::Command::new("/usr/bin/open")
                 .args(["-a", "Google Chrome", url.as_str()])
@@ -563,6 +626,9 @@ mod tests {
             .finish(Arc::new(AtomicBool::new(false)))
             .expect("Spotify authorization");
         println!("PKCE exchange succeeded");
+        grant.session.lock().unwrap().expires = Instant::now();
+        grant.bearer().expect("session renewal");
+        println!("Session renewed");
         for request in [
             Request::Library(0),
             Request::Search("instrumental piano".into(), 0),

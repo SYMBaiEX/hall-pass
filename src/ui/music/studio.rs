@@ -119,7 +119,7 @@ impl Hall {
         let p = &mut self.player;
         let b = &mut p.browser;
         let studio = &mut p.studio;
-        let grant = b.grant.clone().filter(|g| g.library && g.current());
+        let grant = b.grant.clone().filter(|g| g.current());
         if matches!(cmd, Logout) {
             b.reset();
             studio.clear_images(cx);
@@ -137,7 +137,7 @@ impl Hall {
                 cx.new(|cx| InputState::new(w, cx).placeholder("Search Spotify tracks"))
             })
             .clone();
-        let mut login = None;
+
         let req = match cmd {
             Open => {
                 studio.tab = Tab::Picks;
@@ -180,16 +180,8 @@ impl Hall {
                 return;
             }
             Login => {
-                let Some((session, url)) =
-                    spotify::client_id().and_then(|id| spotify::Login::start(id, true))
-                else {
-                    studio.status =
-                        Some("Couldn’t start sign-in. Close any other sign-in window and retry.");
-                    return;
-                };
-                cx.open_url(url.as_str());
-                login = Some(session);
-                Request::Library(0)
+                b.login(w, cx);
+                return;
             }
             Library => Request::Library(0),
             Search | New => {
@@ -263,7 +255,7 @@ impl Hall {
             }
             Logout => return,
         };
-        let signing_in = login.is_some();
+
         let page = match &req {
             Request::Library(n) => Some((Tab::Library, *n, String::new())),
             Request::Search(q, n) => Some((Tab::Search, *n, q.clone())),
@@ -274,16 +266,9 @@ impl Hall {
         studio.cancel = Some(cancel.clone());
         let current = cancel.clone();
         cx.spawn_in(w, async move |this, cx| {
-            let response = cx
+            let result = cx
                 .background_executor()
-                .spawn(async move {
-                    let token = match login {
-                        Some(session) => session.finish(cancel)?,
-                        None => grant.ok_or("Sign in to Spotify first.")?,
-                    };
-                    let response = token.request(req);
-                    Ok::<_, &'static str>((token, response))
-                })
+                .spawn(async move { grant.ok_or("Sign in to Spotify first.")?.request(req) })
                 .await;
             let _ = this.update(cx, |s, cx| {
                 let studio = &mut s.player.studio;
@@ -297,10 +282,6 @@ impl Hall {
                 }
                 studio.busy = false;
                 studio.cancel = None;
-                let result = response.and_then(|(grant, result)| {
-                    s.player.browser.grant = Some(grant);
-                    result
-                });
                 match result {
                     Ok(Reply::Page(items, next)) => {
                         if let Some((tab, offset, q)) = page {
@@ -324,9 +305,7 @@ impl Hall {
                         studio.rows(vec![item], cx)
                     }
                 }
-                if signing_in {
-                    s.player.refresh_queue(cx);
-                }
+
                 cx.notify()
             });
         })
@@ -347,11 +326,7 @@ impl Player {
         use Command::*;
         let s = &self.studio;
         let c = colors();
-        let connected = self
-            .browser
-            .grant
-            .as_ref()
-            .is_some_and(|g| g.library && g.current());
+        let connected = self.browser.grant.as_ref().is_some_and(|g| g.current());
         let wide = viewport().width >= 760. && playlist::available_height() >= 385.;
         let mut body = col().gap(px(10.)).flex_none();
         if connected {
@@ -366,6 +341,12 @@ impl Player {
                     .map(|(label, tab, cmd)| chip(cx, label, s.tab == tab, action(cmd))),
                 ),
             );
+        } else if self.browser.signing_in.is_some() {
+            body = body.child(txt(
+                "Finish signing in with Spotify in your browser…",
+                ty::CONTROL,
+                c.soft,
+            ))
         } else if !offline() && spotify::client_id().is_some() {
             body = body.child(
                 row()
@@ -432,7 +413,7 @@ impl Player {
         if let Some(t) = if s.busy {
             Some("Waiting for Spotify…")
         } else {
-            s.status
+            self.browser.notice().or(s.status)
         } {
             body = body.child(
                 txt(t, ty::CONTROL, c.accent)
@@ -458,13 +439,19 @@ impl Player {
             } else {
                 r = r.child(moods::sleeve(if s.tab == Tab::Picks { i } else { 4 }))
             }
+            let current = item.track && self.current_spotify_track(&item.id);
+            let playing = current && self.playback.state == State::Playing;
             let text = col()
                 .min_w_0()
                 .flex_1()
                 .child(
-                    txt(item.name.clone(), ty::CONTROL, c.ink)
-                        .font_weight(FontWeight::SEMIBOLD)
-                        .truncate(),
+                    txt(
+                        item.name.clone(),
+                        ty::CONTROL,
+                        if current { c.accent } else { c.ink },
+                    )
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .truncate(),
                 )
                 .child(txt(item.detail.clone(), ty::META, c.soft).truncate());
             if item.track && !self.can_start_spotify() {
@@ -475,7 +462,13 @@ impl Player {
                         cx,
                         format!(
                             "{} {}",
-                            if item.track { "Play" } else { "Browse" },
+                            if playing {
+                                "Pause"
+                            } else if item.track {
+                                "Play"
+                            } else {
+                                "Browse"
+                            },
                             item.name
                         ),
                         action(if item.track { Play(i) } else { Browse(i) }),
@@ -489,7 +482,16 @@ impl Player {
                 );
             }
             if self.can_start_spotify() {
-                r = r.child(tool(cx, "Play in Spotify", "play", Play(i)))
+                r = r.child(tool(
+                    cx,
+                    if playing {
+                        "Pause in Spotify"
+                    } else {
+                        "Play in Spotify"
+                    },
+                    if playing { "pause" } else { "play" },
+                    Play(i),
+                ))
             }
             if item.track && s.target.is_some() && connected {
                 r = r.child(tool(cx, "Add to created playlist", "list-plus", Add(i)))

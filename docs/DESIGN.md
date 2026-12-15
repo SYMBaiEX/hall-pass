@@ -42,7 +42,7 @@ In a [small Blue window](screens/narrow-music.png), the square art stays centere
 
 The disc opens [Study playlists](screens/narrow-moods.png) without covering the lesson in a second window. The [larger player](screens/music-library.png) pairs the current track with a scrolling library. At narrow widths the list gets the full panel. [Workspace settings](screens/workspace-settings.png) keep the music plugin separate from study progress.
 
-The [Spotify track list](screens/spotify-tracks.png) keeps playback controls above the scrolling songs. The current track has a waveform marker and an inset row. [View current playlist](screens/music-playlist.png) opens a separate list inside the panel. [Up next](screens/music-queue.png) expands below the song only when the service supplies a matching queue. The examples use sample songs and artwork. See [playback and privacy](../README.md#listen-while-you-study) for connection options.
+The [Spotify track list](screens/spotify-tracks.png) keeps playback controls above the scrolling songs. The current track has an inset row. Its button switches between Pause and Play with the study bar and mini player. [View current playlist](screens/music-playlist.png) opens a separate list inside the panel. [Up next](screens/music-queue.png) expands below the song only when the service supplies a matching queue. The examples use sample songs and artwork. See [playback and privacy](../README.md#listen-while-you-study) for connection options.
 
 ## Collect medals and certificates
 

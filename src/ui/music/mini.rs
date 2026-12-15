@@ -201,7 +201,7 @@ impl Player {
                 false,
             ))
             .child(control(
-                Verb::Toggle,
+                Verb::SetPlaying(!playing),
                 if playing { "Pause" } else { "Play" },
                 if playing { "pause" } else { "play" },
                 true,

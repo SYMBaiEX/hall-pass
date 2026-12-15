@@ -126,9 +126,21 @@ pub(super) fn start(w: &Window, cx: &mut Cx) {
                     assert_eq!(s.player.sample().2, "Evening light");
                 })
                 .unwrap();
+                // Click the active row three times without waiting for the bridge.
+                for expected in [false, true, false] {
+                    music(cx, Control::Browse(Action::Play(Some(1))));
+                    this.update(cx, |s, _| assert_eq!(s.player.sample().1, expected))
+                        .unwrap();
+                }
+                cx.background_executor()
+                    .timer(Duration::from_millis(130))
+                    .await;
                 key(cx, "escape");
-                this.update(cx, |s, _| assert_eq!(s.player.sample().2, "Evening light"))
-                    .unwrap();
+                this.update(cx, |s, _| {
+                    assert!(!s.player.sample().1);
+                    assert_eq!(s.player.sample().2, "Evening light")
+                })
+                .unwrap();
                 music(cx, Control::Sources);
                 key(cx, "escape");
                 this.update(cx, |s, _| {

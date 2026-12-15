@@ -68,11 +68,15 @@ pub(super) struct Browser {
     queue: Vec<Track>,
     queue_at: Option<Instant>,
     #[cfg(target_os = "macos")]
+    pub(super) signing_in: Option<Arc<AtomicBool>>,
+    #[cfg(target_os = "macos")]
     pub(super) grant: Option<Arc<spotify::Grant>>,
 }
 impl Drop for Browser {
     fn drop(&mut self) {
-        self.cancel()
+        self.cancel();
+        #[cfg(target_os = "macos")]
+        self.cancel_login();
     }
 }
 impl Browser {
@@ -81,6 +85,7 @@ impl Browser {
         self.changed_track();
         #[cfg(target_os = "macos")]
         {
+            self.cancel_login();
             self.grant = None;
         }
     }
@@ -278,6 +283,69 @@ pub(super) struct SpotifyTracks {
 }
 #[cfg(target_os = "macos")]
 impl Browser {
+    fn cancel_login(&mut self) {
+        if let Some(flag) = self.signing_in.take() {
+            flag.store(true, Ordering::Release);
+        }
+    }
+    pub(super) fn login(&mut self, w: &mut Window, cx: &mut Cx) {
+        if self.signing_in.is_some() || offline() {
+            return;
+        }
+        let Some((login, url)) = spotify::client_id().and_then(spotify::Login::start) else {
+            self.notice = Some("Couldn’t start Spotify sign-in. Try again.");
+            return;
+        };
+        let cancel = Arc::new(AtomicBool::new(false));
+        self.signing_in = Some(cancel.clone());
+        self.notice = None;
+        cx.open_url(url.as_str());
+        cx.notify();
+        cx.spawn_in(w, async move |this, cx| {
+            let guard = cancel.clone();
+            let result = cx
+                .background_executor()
+                .spawn(async move { login.finish(cancel) })
+                .await;
+            let _ = cx.update(|w, cx| {
+                this.update(cx, |s, cx| {
+                    let b = &mut s.player.browser;
+                    if !b
+                        .signing_in
+                        .as_ref()
+                        .is_some_and(|active| Arc::ptr_eq(active, &guard))
+                    {
+                        return;
+                    }
+                    b.signing_in = None;
+                    cx.notify();
+                    match result {
+                        Err(reason) => b.notice = Some(reason),
+                        Ok(grant) => {
+                            b.grant = Some(grant);
+                            b.notice = None;
+                            // Resume only the currently visible surface, even after navigation.
+                            match &b.view {
+                                View::Tracks(page) => b.open_tracks(
+                                    page.id.clone(),
+                                    page.name.clone(),
+                                    page.offset,
+                                    false,
+                                    w,
+                                    cx,
+                                ),
+                                View::Studio => s.studio_command(studio::Command::Library, w, cx),
+                                View::Choose => s.browse(Action::Current, w, cx),
+                                _ => {}
+                            }
+                            s.player.refresh_queue(cx);
+                        }
+                    }
+                })
+            });
+        })
+        .detach()
+    }
     pub(super) fn open_tracks(
         &mut self,
         id: String,
@@ -296,60 +364,43 @@ impl Browser {
             items: vec![],
             more: false,
         });
-        let grant = self.grant.clone().filter(|g| g.library && g.current());
-        let login = if grant.is_none() {
-            if !authorize {
-                return;
+        let Some(grant) = self.grant.clone().filter(|g| g.current()) else {
+            if authorize {
+                self.login(w, cx)
             }
-            let Some((session, url)) =
-                spotify::client_id().and_then(|s| spotify::Login::start(s, true))
-            else {
-                self.notice = Some("Couldn’t start Spotify sign-in. Try again.");
-                return;
-            };
-            cx.open_url(url.as_str());
-            Some(session)
-        } else {
-            None
+            return;
         };
         let token = Arc::new(AtomicBool::new(false));
         self.pending = Some(token.clone());
         cx.spawn_in(w, async move |this, cx| {
-            let cancel = token.clone();
-            let result = cx.background_executor().spawn(async move {
-                let grant = match login {
-                    Some(login) => login.finish(cancel)?,
-                    None => grant.ok_or("Sign in again.")?,
-                };
-                let response = grant.request(spotify::Request::Tracks(id,offset));
-                Ok::<_, &'static str>((grant,response))
-            }).await;
-            let _ = this.update(cx, |s,cx| {
+            let result = cx
+                .background_executor()
+                .spawn(async move { grant.request(spotify::Request::Tracks(id, offset)) })
+                .await;
+            let _ = this.update(cx, |s, cx| {
                 let b = &mut s.player.browser;
-                if token.load(Ordering::Relaxed) { return }
-                let View::Tracks(page) = &mut b.view else { return };
+                if token.load(Ordering::Relaxed) {
+                    return;
+                }
+                let View::Tracks(page) = &mut b.view else {
+                    return;
+                };
                 b.pending = None;
                 match result {
-                    Err(reason) => b.notice = Some(reason),
-                    Ok((grant,response)) => {
-                        b.grant = Some(grant);
-                        match response {
-                            Ok(spotify::Reply::Page(items,more)) => {
-                                if items.is_empty() {
-                                    b.notice = Some("No playable tracks on this page.")
-                                }
-                                page.items = items;
-                                page.more = more;
-                            }
-                            _ => {
-                                b.notice = Some("Spotify couldn’t share these tracks. You can still try playing the playlist.")
-                            }
+                    Ok(spotify::Reply::Page(items, more)) => {
+                        if items.is_empty() {
+                            b.notice = Some("No playable tracks on this page.")
                         }
+                        page.items = items;
+                        page.more = more;
                     }
+                    Err(t) => b.notice = Some(t),
+                    _ => b.notice = Some("Spotify couldn’t share these tracks."),
                 }
                 cx.notify();
             });
-        }).detach();
+        })
+        .detach();
     }
 }
 #[cfg(target_os = "macos")]
@@ -538,67 +589,74 @@ impl Hall {
                 if std::env::var_os("HALL_PASS_SMOKE").is_some() {
                     return;
                 }
-                let Some(client) = spotify::client_id() else {
+                let Some(grant) = browser.grant.clone().filter(|t| t.current()) else {
+                    if matches!(action, Action::Authorize) {
+                        browser.login(w, cx)
+                    }
                     return;
                 };
-                let grant = browser.grant.clone().filter(|t| t.current());
-                let login = if grant.is_none() {
-                    if !matches!(action, Action::Authorize) {
-                        return;
-                    }
-                    let Some((login, url)) = spotify::Login::start(client, false) else {
-                        browser.notice =
-                            Some("Couldn’t start Spotify authorization. Paste a link instead.");
-                        return;
-                    };
-                    cx.open_url(url.as_str());
-                    Some(login)
-                } else {
-                    None
-                };
+                // For a track we started, use the exact list sent to Spotify for Mac.
+                // The Web API may return a different edition with an unrelated ID.
+                if let Some((id, list)) = &player.selected
+                    && player.playback.id.ends_with(id)
+                {
+                    browser.open_tracks(
+                        list.clone(),
+                        if list == FLOW {
+                            NAME.into()
+                        } else {
+                            "Spotify playlist".into()
+                        },
+                        0,
+                        false,
+                        w,
+                        cx,
+                    );
+                    return;
+                }
                 let token = browser.request();
                 let track = player.playback.id.clone();
                 cx.spawn_in(w, async move |this, cx| {
-                    let cancel = token.clone();
                     let result = cx
                         .background_executor()
-                        .spawn(async move {
-                            let grant = match login {
-                                Some(login) => login.finish(cancel)?,
-                                None => grant.ok_or("Connect to Spotify again.")?,
-                            };
-                            let response = spotify::lookup(&grant, &track)?;
-                            Ok((grant, response))
-                        })
+                        .spawn(async move { spotify::lookup(&grant, &track) })
                         .await;
-                    let _ =
-                        cx.update(|w, cx| {
-                            this.update(cx, |s, cx| {
-                        if token.load(Ordering::Relaxed) { return; }
-                        let browser = &mut s.player.browser;
-                        browser.pending = None;
-                        browser.view = View::Choose;
-                        match result {
-                            Ok((grant, context)) => {
-                                browser.grant = Some(grant);
-                                browser.queue = context.queue;
-                                browser.queue_at = Some(Instant::now());
-                                if let Some(id) = context.playlist {
-                                    browser.open_tracks(id,"Spotify playlist".into(),0,false,w,cx)
-                                } else {
-                                    browser.notice =
-                                        Some("Spotify couldn’t identify a playlist for this track.")
+                    let _ = cx.update(|w, cx| {
+                        this.update(cx, |s, cx| {
+                            if token.load(Ordering::Relaxed) {
+                                return;
+                            }
+                            let b = &mut s.player.browser;
+                            b.pending = None;
+                            b.view = View::Choose;
+                            match result {
+                                Ok(context) => {
+                                    b.queue = context.queue;
+                                    b.queue_at = Some(Instant::now());
+                                    if let Some(id) = context.playlist {
+                                        b.open_tracks(
+                                            id,
+                                            "Spotify playlist".into(),
+                                            0,
+                                            false,
+                                            w,
+                                            cx,
+                                        )
+                                    } else {
+                                        b.notice = Some(
+                                            "Spotify couldn’t identify a playlist for this track.",
+                                        )
+                                    }
+                                }
+                                Err(reason) => {
+                                    b.queue.clear();
+                                    b.queue_at = None;
+                                    b.notice = Some(reason);
                                 }
                             }
-                            Err(reason) => {
-                                browser.queue.clear();
-                                browser.queue_at = None;
-                                browser.notice = Some(reason);
-                            }
-                        }
-                        cx.notify()
-                    })
-                        });
+                            cx.notify();
+                        })
+                    });
                 })
                 .detach();
             }
@@ -774,10 +832,16 @@ impl Player {
                 if let Some(text) = self.transport_notice().or(b.notice) {
                     body = body.child(txt(text, ty::META, c.soft))
                 }
-                if b.pending.is_some() {
+                if b.signing_in.is_some() {
+                    body = body.child(txt(
+                        "Finish signing in with Spotify in your browser…",
+                        ty::CONTROL,
+                        c.soft,
+                    ))
+                } else if b.pending.is_some() {
                     body = body.child(txt("Waiting for Spotify…", ty::CONTROL, c.soft))
                 } else if page.items.is_empty() {
-                    let signed = b.grant.as_ref().is_some_and(|g| g.current() && g.library);
+                    let signed = b.grant.as_ref().is_some_and(|g| g.current());
                     body = body.child(row().child(button(
                         cx,
                         if signed {
@@ -791,8 +855,8 @@ impl Player {
                     )));
                 }
                 for (i, item) in page.items.iter().enumerate() {
-                    let current = self.service == Some(Service::Spotify)
-                        && self.playback.id.rsplit(':').next() == Some(&item.id);
+                    let current = self.current_spotify_track(&item.id);
+                    let playing = current && self.playback.state == State::Playing;
                     let label = col()
                         .min_w_0()
                         .flex_1()
@@ -809,7 +873,12 @@ impl Player {
                         body = body.child(
                             tap(
                                 cx,
-                                format!("Play {} by {}", item.name, item.detail),
+                                format!(
+                                    "{} {} by {}",
+                                    if playing { "Pause" } else { "Play" },
+                                    item.name,
+                                    item.detail
+                                ),
                                 act(Action::Play(Some(i))),
                             )
                             .flex()
@@ -821,7 +890,7 @@ impl Player {
                             .when(current, |v| v.bg(material::fill(Level::Selected)))
                             .hover(|v| v.bg(rgb(c.hover)))
                             .child(icon(
-                                if current { "audio-lines" } else { "play" },
+                                if playing { "pause" } else { "play" },
                                 mark::SMALL,
                                 c.soft,
                             ))
@@ -896,20 +965,29 @@ impl Player {
                 if self.service == Some(Service::Spotify) {
                     #[cfg(target_os = "macos")]
                     if !offline() && spotify::client_id().is_some() {
-                        body = body
+                        let signed = b.grant.as_ref().is_some_and(|g| g.current());
+                        if b.signing_in.is_some() {
+                            body = body.child(txt(
+                                "Finish signing in with Spotify in your browser…",
+                                ty::CONTROL,
+                                c.soft,
+                            ))
+                        } else {
+                            body = body
                             .child(txt(
-                                "Allow read-only access to find this playlist and see what’s next.",
+                                if signed {"Connected to Spotify"}else{"Connect playback, queue and your Spotify library, including private playlist editing."},
                                 ty::CONTROL,
                                 c.soft,
                             ))
                             .child(row().child(button(
                                 cx,
-                                "Look up with Spotify",
+                                if signed {"Refresh playlist"}else{"Sign in with Spotify"},
                                 "list-music",
                                 act(Action::Authorize),
                                 false,
                             )))
                             .child(rule());
+                        }
                     }
                     if !offline() {
                         body = body.child(txt(
@@ -987,6 +1065,22 @@ impl Player {
 mod tests {
     use super::{Browser, Duration, Instant, Track, View};
 
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn navigation_keeps_login_but_disconnect_cancels_it() {
+        use std::sync::{
+            Arc,
+            atomic::{AtomicBool, Ordering},
+        };
+        let pending = Arc::new(AtomicBool::new(false));
+        let mut b = Browser::default();
+        b.signing_in = Some(pending.clone());
+        b.back();
+        b.changed_track();
+        assert!(!pending.load(Ordering::Acquire));
+        b.reset();
+        assert!(pending.load(Ordering::Acquire));
+    }
     #[test]
     fn stale_or_changed_queue_is_removed_without_closing_an_unrelated_playlist() {
         let queue = || {

@@ -221,7 +221,7 @@ pub(super) fn start(w: &Window, cx: &mut Cx) {
                 })
                 .unwrap();
                 for (verb, playing, song) in [
-                    (Verb::Toggle, false, "Courtyard in winter"),
+                    (Verb::SetPlaying(false), false, "Courtyard in winter"),
                     (Verb::Next, true, "Evening light"),
                     (Verb::Previous, true, "First light"),
                 ] {

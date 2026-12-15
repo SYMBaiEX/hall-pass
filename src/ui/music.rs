@@ -3,6 +3,8 @@
 use super::*;
 use serde::Deserialize;
 mod cover;
+#[cfg(target_os = "macos")]
+mod events;
 mod mini;
 mod moods;
 #[cfg(target_os = "macos")]
@@ -62,7 +64,7 @@ pub(super) enum Verb {
     Open,
     Status,
     Previous,
-    Toggle,
+    SetPlaying(bool),
     Next,
 }
 
@@ -102,6 +104,16 @@ impl Playback {
         matches!(self.state, State::Idle | State::Playing | State::Paused)
     }
 
+    fn reflect(&mut self, play: bool, age: Duration) {
+        if self.state == State::Playing && age.as_secs() < 12 {
+            self.position = self.position.map(|ms| {
+                ms.saturating_add(age.as_millis() as u64)
+                    .min(self.duration.unwrap_or(u64::MAX))
+            });
+        }
+        self.state = if play { State::Playing } else { State::Paused };
+    }
+
     fn same_track(&self, other: &Self) -> bool {
         self.id == other.id && self.title == other.title && self.artist == other.artist
     }
@@ -127,7 +139,7 @@ fn send(service: Service, command: Verb) -> Playback {
         // Native window tests must never control the learner’s queue.
         assert!(home().join(".test-profile").is_file());
         return Playback {
-            state: if command == Verb::Toggle {
+            state: if command == Verb::SetPlaying(false) {
                 State::Paused
             } else {
                 State::Playing
@@ -172,7 +184,8 @@ fn send(service: Service, command: Verb) -> Playback {
         Verb::Status => "status",
         Verb::Open => "open",
         Verb::Previous => "previous",
-        Verb::Toggle => "toggle",
+        Verb::SetPlaying(true) => "play",
+        Verb::SetPlaying(false) => "pause",
         Verb::Next => "next",
     };
     std::process::Command::new("/usr/bin/osascript")
@@ -222,6 +235,11 @@ pub(super) struct Player {
     playback: Playback,
     revision: u64,
     busy: bool,
+    commands: std::collections::VecDeque<Verb>,
+    #[cfg(target_os = "macos")]
+    events: Option<events::Events>,
+    #[cfg(target_os = "macos")]
+    selected: Option<(String, String)>,
     browser: playlist::Browser,
     mini: mini::Mini,
     sampled: Instant,
@@ -299,6 +317,11 @@ impl Player {
             playback: Playback::default(),
             revision: 0,
             busy: false,
+            commands: Default::default(),
+            #[cfg(target_os = "macos")]
+            events: None,
+            #[cfg(target_os = "macos")]
+            selected: None,
             browser: playlist::Browser::default(),
             mini: mini::Mini::new(w, cx),
             sampled: Instant::now(),
@@ -309,29 +332,31 @@ impl Player {
         }
     }
 
+    #[cfg(target_os = "macos")]
+    fn current_spotify_track(&self, id: &str) -> bool {
+        self.service == Some(Service::Spotify) && self.playback.id.rsplit(':').next() == Some(id)
+    }
+
     fn ready(&self) -> bool {
         self.service.is_some() && self.playback.ready()
     }
 
     fn reset(&mut self, service: Option<Service>, _cx: &mut Cx) {
         #[cfg(target_os = "macos")]
-        let keep = service == Some(Service::Spotify)
-            && self
-                .browser
-                .grant
-                .as_ref()
-                .is_some_and(|g| g.library && g.current());
+        let keep = service.is_some()
+            && (self.browser.signing_in.is_some()
+                || self.browser.grant.as_ref().is_some_and(|g| g.current()));
         #[cfg(target_os = "macos")]
         let session = if keep {
-            self.browser.grant.take()
+            (self.browser.grant.take(), self.browser.signing_in.take())
         } else {
-            None
+            (None, None)
         };
         self.browser.reset();
         #[cfg(target_os = "macos")]
         {
             if keep {
-                self.browser.grant = session;
+                (self.browser.grant, self.browser.signing_in) = session;
             } else {
                 self.studio.clear_images(_cx);
                 self.studio = studio::Studio::default();
@@ -340,6 +365,12 @@ impl Player {
         self.revision += 1;
         self.service = service;
         self.busy = false;
+        self.commands.clear();
+        #[cfg(target_os = "macos")]
+        {
+            self.events = None;
+            self.selected = None;
+        }
         self.playback = Playback::default();
     }
 
@@ -391,7 +422,7 @@ impl Player {
                 ))
             })
             .child(control(
-                Verb::Toggle,
+                Verb::SetPlaying(!playing),
                 if !self.ready() {
                     "Choose music player"
                 } else if playing {
@@ -435,18 +466,27 @@ impl Hall {
         w: &mut Window,
         cx: &mut Cx,
     ) {
-        let Ok(id) = id.as_bytes().try_into() else {
+        let Ok(id) = <[u8; 22]>::try_from(id.as_bytes()) else {
             return;
         };
         let context = context.and_then(|s| s.as_bytes().try_into().ok());
         let p = &mut self.player;
         if !spotify_transport_available()
-            || p.busy
             || (p.service == Some(Service::Apple) && p.playback.state == State::Playing)
         {
             return;
         }
+        if track && p.current_spotify_track(std::str::from_utf8(&id).unwrap_or_default()) {
+            let play = p.playback.state != State::Playing;
+            self.music(Control::Command(Verb::SetPlaying(play)), w, cx);
+            return;
+        }
         if p.service != Some(Service::Spotify) {
+            if p.busy {
+                return;
+            }
+            p.revision += 1;
+            p.events = None;
             p.cover.clear(cx);
             p.browser.changed_track();
             p.playback = Playback::default();
@@ -518,10 +558,29 @@ impl Hall {
                 cx.open_url("https://www.spotify.com/download/mac/");
                 return;
             }
-            Control::Command(command) if !p.busy => command,
-            _ => return,
+            Control::Command(command) => command,
         };
         let Some(service) = p.service else { return };
+        if let Verb::SetPlaying(play) = command {
+            p.playback.reflect(play, p.sampled.elapsed());
+            p.sampled = Instant::now();
+            cx.notify();
+        }
+        if p.busy {
+            if matches!(command, Verb::SetPlaying(_))
+                && matches!(p.commands.back(), Some(Verb::SetPlaying(_)))
+            {
+                p.commands.pop_back();
+            }
+            p.commands.push_back(command);
+            return;
+        }
+        #[cfg(target_os = "macos")]
+        let signal = p
+            .events
+            .get_or_insert_with(|| events::Events::new(service))
+            .signal
+            .clone();
         p.revision += 1;
         p.busy = true;
         let revision = p.revision;
@@ -534,16 +593,57 @@ impl Hall {
                     .background_executor()
                     .spawn(async move { send(service, verb) })
                     .await;
-                let poll = playback.ready() || playback.state == State::Opening;
+                #[cfg(feature = "visual-tests")]
+                let mut playback = playback;
+                let poll = !matches!(playback.state, State::Missing | State::Denied);
+                let mut queued = None;
                 let fast = verb != Verb::Status || playback.state == State::Opening;
                 let applied = this.update(cx, |s, cx| {
                     let p = &mut s.player;
                     if p.revision != revision {
                         return false;
                     }
+                    #[cfg(target_os = "macos")]
+                    if let Verb::Start { id, track, context } = verb {
+                        p.selected = context.filter(|_| track).map(|list| {
+                            (
+                                String::from_utf8_lossy(&id).into_owned(),
+                                String::from_utf8_lossy(&list).into_owned(),
+                            )
+                        });
+                    }
+                    #[cfg(feature = "visual-tests")]
+                    if std::env::var_os("HALL_PASS_SMOKE").is_some()
+                        && matches!(verb, Verb::SetPlaying(_) | Verb::Status)
+                    {
+                        playback.id = p.playback.id.clone();
+                        playback.title = p.playback.title.clone();
+                        if verb == Verb::Status && p.ready() {
+                            return true;
+                        }
+                    }
+                    queued = p.commands.pop_front();
+                    if queued.is_some() {
+                        return true;
+                    }
                     p.busy = false;
+                    #[cfg(target_os = "macos")]
+                    if verb == Verb::Status
+                        && p.selected
+                            .as_ref()
+                            .is_some_and(|(id, _)| !playback.id.ends_with(id))
+                    {
+                        p.selected = None;
+                    }
                     let changed = !p.playback.same_track(&playback);
                     let redraw = p.open || changed || p.playback.state != playback.state;
+                    // Some clients return the previous state while processing the Apple Event.
+                    if let Verb::SetPlaying(play) = verb
+                        && playback.ready()
+                        && play != (playback.state == State::Playing)
+                    {
+                        return true;
+                    }
                     if changed || !playback.ready() {
                         p.browser.changed_track();
                     }
@@ -562,24 +662,43 @@ impl Hall {
                     }
                     true
                 });
+                if let Some(next) = queued {
+                    verb = next;
+                    continue;
+                }
                 if !poll || !matches!(applied, Ok(true)) {
                     break;
                 }
                 verb = Verb::Status;
+                // Notifications only wake the reader. Never trust their track data.
+                let since = Instant::now();
                 loop {
                     cx.background_executor()
-                        .timer(Duration::from_millis(if fast { 650 } else { 3000 }))
+                        .timer(Duration::from_millis(110))
                         .await;
-                    if !matches!(
-                        this.update(cx, |s, _| s.player.revision == revision),
-                        Ok(true)
-                    ) {
+                    #[cfg(target_os = "macos")]
+                    let changed = signal.swap(false, std::sync::atomic::Ordering::AcqRel);
+                    #[cfg(not(target_os = "macos"))]
+                    let changed = false;
+                    let Ok(Some(open)) = this.update(cx, |s, _| {
+                        (s.player.revision == revision).then_some(s.player.open)
+                    }) else {
                         return;
-                    }
-                    match cx.update(|w, _| w.is_visible() && w.is_window_active()) {
-                        Ok(true) => break,
-                        Ok(false) => continue,
-                        Err(_) => return,
+                    };
+                    let Ok(visible) = cx.update(|w, _| w.is_visible()) else {
+                        return;
+                    };
+                    let interval = if fast {
+                        230
+                    } else if !visible {
+                        8000
+                    } else if open {
+                        950
+                    } else {
+                        1900
+                    };
+                    if changed || since.elapsed() >= Duration::from_millis(interval) {
+                        break;
                     }
                 }
             }
@@ -893,13 +1012,13 @@ mod tests {
           let calls = [];
           const client = {
               playTrack(uri,opts) {calls.push([uri,opts?.inContext]);},
-              playpause(){calls.push("toggle")},
+              pause(){calls.push("pause")},
               playerState(){return "stopped"}
           };
           const playlist="spotify:playlist:5DFfo2cy4jdgz6F6RZuOJy";
           const song="spotify:track:0000000000000000000001";
           readPlayer(client,"start",true,song,playlist);
-          readPlayer(client,"toggle",true);
+          readPlayer(client,"pause",true);
           readPlayer(client,"start",true,playlist);
           readPlayer(client,"start",false,song);
           readPlayer(client,"start",true,"bad");
@@ -918,7 +1037,7 @@ mod tests {
             calls,
             serde_json::json!([
                 ["spotify:track:0000000000000000000001", list],
-                "toggle",
+                "pause",
                 [list, null]
             ])
         );
@@ -932,12 +1051,12 @@ mod tests {
             let track = 1, playing = false;
             const client = {
                 playerState() { return playing ? "playing" : "paused"; },
-                playpause() {playing = !playing;},
+                play(){playing=true;}, pause(){playing=false;},
                 nextTrack() {track++;},
                 previousTrack() {track--;},
                 currentTrack: {name(){return "Track "+track;},artist(){return "Artist";}}
             };
-            return JSON.stringify(["status","toggle","next","previous","toggle"].map(v=>readPlayer(client,v)));
+            return JSON.stringify(["status","play","next","previous","pause","pause","play","play"].map(v=>readPlayer(client,v)));
         })()"#].join("\n");
         let result = Command::new("/usr/bin/osascript")
             .args(["-l", "JavaScript", "-e", &js])
@@ -954,6 +1073,8 @@ mod tests {
         assert_eq!(reports[2].label(Service::Apple), "Track 2  ·  Artist");
         assert_eq!(reports[3].label(Service::Spotify), "Track 1  ·  Artist");
         assert_eq!(reports[0], reports[4]);
+        assert_eq!(reports[4], reports[5]);
+        assert_eq!(reports[6], reports[7]);
     }
 
     #[test]

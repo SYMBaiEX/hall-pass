@@ -9,7 +9,8 @@ function readPlayer(app, verb, spotify, target, context) {
             app.playTrack(target, {inContext:context});
         } else app.playTrack(target);
     }
-    if (verb === "toggle") app.playpause();
+    if (verb === "play") app.play();
+    if (verb === "pause") app.pause();
     if (verb === "next") app.nextTrack();
     if (verb === "previous") app.previousTrack();
     const state = app.playerState();
