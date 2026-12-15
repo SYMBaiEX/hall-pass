@@ -19,7 +19,6 @@ img,video{max-width:100%}
 .btn-primary{color:#111;background:linear-gradient(#fff,#dcdcd9);border-color:#eee;box-shadow:inset 0 1px 0 white,0 3px 9px #0005}
 .btn:hover,.btn-primary:hover{filter:brightness(1.14);transform:translateY(-1px)}
 .btn:active,.btn-primary:active{transform:scale(.98)}
-.eyebrow{font:12px/1.5 var(--mono);text-transform:uppercase;letter-spacing:.09em;color:var(--accent)}
 #site-header{position:sticky;top:0;z-index:100;height:72px;background:rgba(12,12,12,.94);backdrop-filter:blur(18px);border-bottom:1px solid #ffffff14}
 .hp-row,.hp-brand,.hp-actions,.hp-nav,.hp-source{display:flex;align-items:center}
 .hp-row{height:100%;gap:clamp(24px,4vw,68px)}

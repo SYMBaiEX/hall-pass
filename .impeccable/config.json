@@ -1,0 +1,52 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "overused-font",
+        "value": "geist",
+        "files": [
+          "website/*.html",
+          "website/base.css",
+          "website/public/*.html",
+          "website/public/base.css"
+        ],
+        "createdAt": "2026-12-15T23:04:10.708Z",
+        "reason": "Hall Pass design system, docs/DESIGN.md line 113 specifies Geist and Geist Mono. The requested website matches the desktop theme."
+      },
+      {
+        "rule": "overused-font",
+        "value": "geist mono",
+        "files": [
+          "website/*.html",
+          "website/base.css",
+          "website/public/*.html",
+          "website/public/base.css"
+        ],
+        "createdAt": "2026-12-15T23:04:10.723Z",
+        "reason": "Hall Pass design system, docs/DESIGN.md line 113 specifies Geist and Geist Mono. The requested website matches the desktop theme."
+      },
+      {
+        "rule": "cramped-padding",
+        "value": "*",
+        "files": [
+          "website/index.html",
+          "website/public/index.html"
+        ],
+        "createdAt": "2026-12-15T23:04:10.737Z",
+        "reason": "Codex verified #field in Chrome. The inner .field-flex supplies 65–112px vertical padding and .wrap supplies 16–66px side insets at 320 and 1320px."
+      },
+      {
+        "rule": "cramped-padding",
+        "value": "*",
+        "files": [
+          "website/desktop.html",
+          "website/public/desktop.html"
+        ],
+        "createdAt": "2026-12-15T23:04:10.750Z",
+        "reason": "Codex verified #install in Chrome. The inner .guide supplies 58–99px vertical padding and .wrap supplies 16–66px side insets at 320 and 1320px."
+      }
+    ]
+  }
+}

@@ -1,7 +1,7 @@
 .mac,.guide{display:grid;grid-template-columns:36% 59%;gap:5%;align-items:center;padding-block:clamp(58px,7.5vw,120px)}
 .mac-copy>img{display:block;border-radius:22%}
 .mac h1{font-size:clamp(50px,6.5vw,96px);line-height:.97;letter-spacing:-.065em;margin:24px 0;font-weight:600}
-main p:not(.eyebrow){color:var(--muted);font-size:17px;line-height:1.62;max-width:58ch}
+main p{color:var(--muted);font-size:17px;line-height:1.62;max-width:58ch}
 .mac-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:28px}
 .mac-preview a{cursor:zoom-in;display:block;padding:10px;border:1px solid #444;border-radius:26px;background:linear-gradient(145deg,#363636,#131313);box-shadow:0 18px 50px #0007}
 .mac-preview img{display:block;width:100%;height:auto;border-radius:16px}
@@ -19,7 +19,7 @@ main h2{font-weight:600;letter-spacing:-.06em;line-height:1.02;font-size:clamp(4
 .settings img{width:136%;left:-18%;top:-11%;clip-path:inset(17% 17.8% 16.8% 17.8% round 13px)}
 .music img{width:216%;top:-68%;left:18%;clip-path:inset(38.5% 71.7% 5.4% 1.4% round 18px)}
 main h3{font-weight:540;font-size:clamp(20px,1.7vw,25px);line-height:1.2;letter-spacing:-.035em;margin-bottom:10px}
-.tools article p:not(.eyebrow){font-size:16px}
+.tools article p{font-size:16px}
 kbd{display:inline-block;padding:0 5px;margin-block:2px;color:var(--ink);border:1px solid #424242;border-radius:5px;background:#202020;font:14px/1.5 var(--sans)}
 #install{background:#111;border-block:1px solid var(--line)}
 .guide{align-items:start}
