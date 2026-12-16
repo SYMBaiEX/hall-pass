@@ -56,6 +56,96 @@
       button {
         cursor: pointer;
       }
+      #activity {
+        width: min(780px, 90vw);
+        max-height: 92dvh;
+        box-sizing: border-box;
+        padding: clamp(16px, 4vw, 28px);
+        line-height: 1.5;
+        overscroll-behavior: contain;
+      }
+      #activity h2 {
+        margin: 0;
+        font-size: 24px;
+      }
+      #activity small {
+        color: #ffc27c;
+      }
+      #activity button {
+        background: #303033;
+        color: #fff;
+      }
+      #activity button[aria-pressed='true'],
+      #activity #run,
+      #activity #submit {
+        background: #ffc27c;
+        color: #171412;
+      }
+      #activity button:disabled {
+        opacity: 0.6;
+        cursor: wait;
+      }
+      #activity textarea,
+      #activity pre {
+        display: block;
+        box-sizing: border-box;
+        width: 100%;
+        padding: 16px;
+        border-radius: 8px;
+        background: #0b0b0c;
+        color: #eee;
+        font:
+          15px/1.55 ui-monospace,
+          monospace;
+        tab-size: 4;
+        overflow: auto;
+      }
+      #activity textarea {
+        resize: vertical;
+        border: 1px solid #666;
+      }
+      #activity [hidden] {
+        display: none;
+      }
+      #activity pre,
+      #prompt {
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+      }
+      #activity pre {
+        max-height: 32vh;
+      }
+      #activity pre:empty {
+        display: none;
+      }
+      #activity label,
+      #activity details {
+        display: block;
+        margin: 12px 0;
+      }
+      #activity summary {
+        cursor: pointer;
+        color: #ffc27c;
+      }
+      #activity input {
+        accent-color: #ffc27c;
+        vertical-align: middle;
+      }
+      #activity .tools {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+        align-items: center;
+      }
+      #activity .actions {
+        position: sticky;
+        bottom: -1px;
+        background: #181818;
+        padding: 12px 0;
+      }
+      #activity #close {
+        margin-left: auto;
+      }
     </style>
     <script defer src="/shell.js"></script>
     <script type="module" src="/workspace.js"></script>
@@ -73,6 +163,44 @@
           <button value="check">Check answer</button> <button value="cancel" formnovalidate>Cancel</button>
         </div>
       </form>
+    </dialog>
+    <dialog id="activity" aria-labelledby="activity-name">
+      <small id="language"></small>
+      <h2 id="activity-name"></h2>
+      <p id="prompt"></p>
+      <details>
+        <summary>Hint</summary>
+        <p id="hint"></p>
+      </details>
+      <details id="materials">
+        <summary>Lesson materials</summary>
+        <pre></pre>
+      </details>
+      <details id="fixtures">
+        <summary>Supporting files and tests</summary>
+        <pre></pre>
+      </details>
+      <div id="controls"></div>
+      <textarea
+        id="draft"
+        aria-label="Your response"
+        spellcheck="false"
+        autocapitalize="off"
+        autocomplete="off"
+      ></textarea>
+      <small id="saved" role="status"></small>
+      <pre id="output" role="status"></pre>
+      <div id="review"></div>
+      <details id="model" hidden>
+        <summary>Compare with a sample response</summary>
+        <pre></pre>
+      </details>
+      <div class="tools actions">
+        <button id="run">Run checks</button>
+        <button id="submit" hidden>Submit</button>
+        <button id="reset" hidden>Reset code</button>
+        <button id="close">Close</button>
+      </div>
     </dialog>
   </body>
 </html>

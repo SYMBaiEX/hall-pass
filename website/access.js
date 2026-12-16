@@ -5,13 +5,19 @@
       if (!options.signedIn) return
       if (new URLSearchParams(location.search).get('signin') === '1') {
         const next = new URLSearchParams(location.search).get('next')
-        location.replace(['/profile', '/settings', '/delete-account'].includes(next) ? next : '/dashboard')
+        location.replace(
+          /^\/(learn|curriculum|certificates|desktop|dashboard|workspace|profile|settings|delete-account)(\.html)?(\?[^#]*)?$/.test(
+            next,
+          )
+            ? next
+            : '/workspace',
+        )
         return
       }
       document.querySelectorAll('[data-signin], .signin-link').forEach((button) => {
-        button.textContent = 'Dashboard'
-        if (button.tagName === 'A') button.href = '/dashboard'
-        else button.onclick = () => location.assign('/dashboard')
+        button.textContent = 'Workspace'
+        if (button.tagName === 'A') button.href = '/workspace'
+        else button.onclick = () => location.assign('/workspace')
       })
     })
     .catch(() => {})

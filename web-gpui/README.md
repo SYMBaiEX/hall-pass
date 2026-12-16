@@ -1,19 +1,29 @@
 # Hall Pass browser workspace
 
-Open **GPUI workspace** in the signed-in sidebar or follow [/workspace](https://hallpasslabs.com/workspace). The standard dashboard and practice editor remain available for keyboard and screen reader access and for exercises that need the full editor.
+Hosted sign-in opens [/workspace](https://hallpasslabs.com/workspace) by default. Explicit return destinations take precedence. The standard dashboard and practice editor remain available at /dashboard and /learn for keyboard and screen reader access and browsers without compatible graphics.
 
-The Rust crate targets a single GPUI window using the single-threaded browser backend. It imports the desktop layout, artwork, palette, progress dial, lesson heading, Markdown reader and answer comparisons directly from src. The browser supplies the authenticated catalog, lazy lesson requests, short-answer dialog, and per-account local practice records. Only the renderer and fonts ship in the static bundle. Neither the catalog nor lesson content belongs in the Wasm binary.
+The Rust crate targets a single GPUI window using the single-threaded browser backend. It imports desktop layout, artwork, palette, progress dial, lesson heading, Markdown reader, exercise model and grading logic directly from src. The browser loads the authenticated catalog, lessons and attached materials on demand. No lesson content is embedded in the static bundle.
+
+GPUI owns navigation, lesson rendering and practice state. Browser dialogs provide text input, simulation controls and portfolio review. All 20 exercise kinds stay within the workspace. The Rust grader compares actual output, evaluates simulations, and checks draft structure. Portfolio completion requires affirming every rubric item and is recorded as self-review. Progress and revision-specific drafts use the same per-account local storage as the standard dashboard.
 
 ## Rebuild from the repository root
 
 ```sh
+npm ci --prefix website
 rustup target add wasm32-unknown-unknown
 cargo install wasm-bindgen-cli --version 0.2.130 --locked
 scripts/build-web-gpui.sh
 sh website/sync.sh
+node scripts/test-workspace-entry.cjs
+node scripts/test-workspace-controls.cjs
 node scripts/test-gpui-web.cjs
+node scripts/test-workspace-exercises.cjs
 ```
 
-The browser smoke test uses Playwright and Chrome with an isolated fixture. Commit the generated JS and Wasm together under website/gpui when changing the renderer or its shared dependencies. Vercel copies those assets during sync without requiring a Rust installation.
+The browser tests use Playwright and Chrome with isolated fixtures. Set SMOKE=1 for one reference solution per type. Commit generated JS and Wasm together under website/gpui. Vercel copies those assets during sync without requiring a Rust installation.
 
-The reader displays formula and diagram source. Multiple choice, sequencing and short answers use shared checks. Other activities open the existing web editor. Native subprocesses, Keychain, music services and local package installation stay on desktop. Browser progress stays on that device.
+## Execution and limits
+
+Each code run uses a disposable worker inside an opaque sandboxed frame. A restrictive content security policy blocks network requests. The page loads the requested runtime assets from /runtime on demand, then passes them into the frame along with the current exercise files, tests and learner input. Python uses Pyodide, SQL uses sql.js, JavaScript uses the browser engine and TypeScript uses the same compiler and strict checker as desktop. The browser limits run time and output. Local practice results do not confer verified credit.
+
+The reader displays formula and diagram source. Audio recordings, native subprocesses, Keychain, music services and local package installation stay on desktop. Browser progress stays on that device.

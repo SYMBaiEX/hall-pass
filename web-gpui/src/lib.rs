@@ -31,6 +31,7 @@ use material::{Level, surface};
 
 #[derive(Deserialize)]
 struct Path {
+    slug: String,
     id: String,
     title: String,
     courses: Vec<Course>,
@@ -303,4 +304,38 @@ fn entry(kind: &'static str, i: usize, name: &str, active: bool, done: bool) -> 
         if done { c.green } else { c.soft },
     ))
     .child(txt(name.to_owned(), ty::BODY, c.ink).flex_1())
+}
+
+#[path = "../../src/exercise.rs"]
+mod exercise;
+use exercise::Exercise;
+#[path = "../../src/grade.rs"]
+mod grade;
+
+// Execution happens in the browser sandbox. Scoring stays in the desktop grader.
+#[wasm_bindgen]
+pub fn assess(json: &str, input: &str, actual: String) -> Result<String, String> {
+    let e: Exercise = serde_json::from_str(json).map_err(|err| err.to_string())?;
+    let report = grade::evaluate_with(&e, input, |_, _| Ok(actual));
+    let mut output = report.output;
+    match e.kind.as_str() {
+        "hash" => output.push_str(&format!(
+            "\nOriginal {}\nEdited {}",
+            grade::hash("Hall Pass"),
+            grade::hash(input)
+        )),
+        "pair" | "circuit" => {
+            if let Some(v) = grade::quantum(input, e.kind == "pair") {
+                let width = if e.kind == "pair" { 2 } else { 1 };
+                for (i, a) in v.iter().enumerate() {
+                    output.push_str(&format!(
+                        "\n|{i:0width$b}⟩    {a:+.4}    {:.1}%",
+                        100. * a * a
+                    ));
+                }
+            }
+        }
+        _ => {}
+    }
+    Ok(serde_json::json!({"pass":report.pass,"output":output,"label":e.label()}).to_string())
 }

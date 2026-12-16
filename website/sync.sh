@@ -13,6 +13,14 @@ if [ -f node_modules/gsap/dist/gsap.min.js ] || [ "${VERCEL:-}" = 1 ]; then
 else
   : > "$guest/gsap.min.js"
 fi
+if [ -d node_modules/pyodide ] || [ "${VERCEL:-}" = 1 ]; then
+  mkdir "$guest/runtime"
+  cp node_modules/pyodide/pyodide.js node_modules/pyodide/pyodide.asm.* node_modules/pyodide/python_stdlib.zip node_modules/pyodide/pyodide-lock.json "$guest/runtime/"
+  cp node_modules/sql.js/LICENSE "$guest/runtime/sql-LICENSE.txt"
+  cp node_modules/sql.js/dist/sql-wasm.js node_modules/sql.js/dist/sql-wasm.wasm "$guest/runtime/"
+  cp ../Vendor/TypeScript/lib/* ../Vendor/TypeScript/*.txt "$guest/runtime/"
+  cp ../src/typescript.js "$guest/runtime/check-ts.js"
+fi
 python3 blog.py "$guest"
 cp delete-account.html delete-account.js pricing.html access.js index.html landing.css landing.js sky.js base.css privacy.html records.css robots.txt "$guest/"
 cp ../Vendor/Geist/Geist-*.ttf ../Vendor/GeistMono/GeistMono-Regular.ttf ../Art/AppIcon.svg "$guest/media/"

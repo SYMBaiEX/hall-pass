@@ -2,6 +2,7 @@
 mod check_answer;
 use crate::Exercise;
 use check_answer::matches_answer;
+#[cfg(not(target_arch = "wasm32"))]
 mod runner;
 use ed25519_dalek::{Signer, SigningKey, Verifier};
 use sha2::{Digest, Sha256};
@@ -203,6 +204,7 @@ pub fn answer_format_advice(e: &Exercise, input: &str) -> Option<String> {
     Some("Check both the calculation and the format. Leave out units, words and commas.".into())
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 pub fn evaluate(e: &Exercise, input: &str) -> Report {
     evaluate_with(e, input, runner::execute)
 }
@@ -421,6 +423,7 @@ pub fn evaluate_with(
 
 /// Ungraded notebook. Use the same bounded, isolated interpreter as Python lessons.
 /// Only the learner's notebook is executed, with no module-supplied harness.
+#[cfg(not(target_arch = "wasm32"))]
 pub fn experiment_python(text: &str) -> anyhow::Result<String> {
     runner::experiment(text)
 }
@@ -432,6 +435,7 @@ fn review_complete(marks: &[Option<bool>], criteria: usize) -> bool {
 /// Checks for an attempted submission, including the learner's explicit marks.
 /// The second value controls whether the UI should show the rubric or the draft.
 /// A ready draft alone is never a completed self-assessment.
+#[cfg(not(target_arch = "wasm32"))]
 pub fn review_writing(e: &Exercise, input: &str, marks: Option<&[Option<bool>]>) -> (Report, bool) {
     if !e.portfolio() {
         return (

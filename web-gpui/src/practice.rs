@@ -4,11 +4,13 @@ use wasm_bindgen::JsValue;
 #[wasm_bindgen]
 extern "C" {
     #[wasm_bindgen(catch, js_name = hpOpenLesson)]
-    async fn open_lesson(id: &str) -> Result<JsValue, JsValue>;
+    async fn open_lesson(id: &str, slug: &str) -> Result<JsValue, JsValue>;
     #[wasm_bindgen(catch, js_name = hpEnterAnswer)]
     async fn enter_answer(question: &str) -> Result<JsValue, JsValue>;
+    #[wasm_bindgen(catch, js_name = hpPractice)]
+    async fn practice_editor(lesson: &str) -> Result<JsValue, JsValue>;
     #[wasm_bindgen(catch, js_name = hpRecord)]
-    fn record(id: &str, revision: &str) -> Result<String, JsValue>;
+    fn record(id: &str, revision: &str, status: &str) -> Result<String, JsValue>;
 }
 
 #[derive(Default)]
@@ -36,9 +38,10 @@ impl Workspace {
         self.practice = Some(Practice::default());
         self.generation += 1;
         let version = self.generation;
+        let slug = self.paths[self.path].slug.clone();
         cx.notify();
         cx.spawn(async move |this, cx| {
-            let data = open_lesson(&id)
+            let data = open_lesson(&id, &slug)
                 .await
                 .ok()
                 .and_then(|v| v.as_string())
@@ -100,6 +103,7 @@ impl Workspace {
             let e = &data["exercise"];
             let kind = e["kind"].as_str().unwrap_or_default();
             let url = format!("/learn?id={}", data["id"].as_str().unwrap());
+            let portfolio = kind == "portfolio";
             body = body
                 .child(title(
                     data["title"].as_str().unwrap_or_default().to_owned(),
@@ -109,6 +113,18 @@ impl Workspace {
                     data["body"].as_str().unwrap_or_default(),
                     self.large,
                 ));
+            for item in data["materials"].as_array().into_iter().flatten() {
+                body = body.child(cap(item["caption"]
+                    .as_str()
+                    .unwrap_or("Lesson material")
+                    .to_owned()));
+                let text = item["data"].as_str().unwrap_or_default();
+                body = if item["kind"] == "diagram" {
+                    body.child(reader::example(text, self.large))
+                } else {
+                    body.child(reader::rich(text, self.large))
+                };
+            }
             if let Some(sample) = data["example"].as_str().filter(|s| !s.is_empty()) {
                 body = body.child(reader::example(sample, self.large));
             }
@@ -187,20 +203,104 @@ impl Workspace {
                         .detach();
                     },
                 )));
+            } else if !state.correct
+                && let Ok(exercise) = serde_json::from_value::<Exercise>(e.clone())
+            {
+                let label = if exercise.code() {
+                    "Write and run code"
+                } else if portfolio {
+                    "Open writing desk"
+                } else {
+                    "Open lab"
+                };
+                let lesson = data.to_string();
+                body =
+                    body.child(cap(exercise.label()))
+                        .child(control("practice", label).on_click(cx.listener(
+                            move |this, _, _, cx| {
+                                let generation = this.generation;
+                                let lesson = lesson.clone();
+                                cx.spawn(async move |this, cx| {
+                                    let result = practice_editor(&lesson).await;
+                                    this.update(cx, |v, cx| {
+                                        if generation != v.generation {
+                                            return;
+                                        }
+                                        let Some(state) = v.practice.as_mut() else {
+                                            return;
+                                        };
+                                        match result {
+                                            Ok(value) if value.as_bool() == Some(true) => {
+                                                state.correct = true;
+                                                let message = if portfolio {
+                                                    "Rubric reviewed."
+                                                } else {
+                                                    "Checks passed."
+                                                };
+                                                let feedback = state.data["exercise"]["feedback"]
+                                                    .as_str()
+                                                    .unwrap_or_default();
+                                                state.feedback = format!("{message} {feedback}");
+                                            }
+                                            Err(_) => state.feedback =
+                                                "Unable to open activity. Try the standard editor."
+                                                    .into(),
+                                            _ => return,
+                                        }
+                                        cx.notify();
+                                    })
+                                    .ok();
+                                })
+                                .detach();
+                            },
+                        )));
             }
             if !state.feedback.is_empty() {
                 body = body.child(reader::rich(&state.feedback, self.large));
             }
             if state.correct && !state.saved {
-                body=body.child(control("record","Record practice").on_click(cx.listener(|this,_,_,cx|{
-          let practice=this.practice.as_mut().unwrap();
-          let data=&practice.data;
-          match record(data["id"].as_str().unwrap(),data["revision"].as_str().unwrap()).ok().and_then(|s| serde_json::from_str(&s).ok()){
-            Some(progress)=>{this.progress=progress; practice.saved=true;practice.feedback="Practice recorded on this device.".into();}
-            None=>practice.feedback="Could not save progress. Check your browser storage and try again.".into()
-          }
-          cx.notify();
-        })));
+                let (label, status) = if portfolio {
+                    ("Record self-review", "self-reviewed")
+                } else {
+                    ("Record practice", "checked")
+                };
+                let save = cx.listener(move |this: &mut Self, _: &ClickEvent, _, cx| {
+                    let practice = this.practice.as_mut().unwrap();
+                    let data = &practice.data;
+                    let progress = record(
+                        data["id"].as_str().unwrap(),
+                        data["revision"].as_str().unwrap(),
+                        status,
+                    )
+                    .ok()
+                    .and_then(|s| serde_json::from_str(&s).ok());
+                    if let Some(progress) = progress {
+                        this.progress = progress;
+                        practice.saved = true;
+                        practice.feedback = "Practice recorded on this device.".into();
+                    } else {
+                        practice.feedback =
+                            "Could not save progress. Check your browser storage and try again."
+                                .into();
+                    }
+                    cx.notify();
+                });
+                body = body.child(control("record", label).on_click(save));
+            }
+            if state.saved
+                && let Some(next) = self.paths[self.path].courses[self.course]
+                    .chapters
+                    .iter()
+                    .flat_map(|ch| &ch.lessons)
+                    .nth(self.lesson + 1)
+            {
+                let id = next.id.clone();
+                body = body.child(control("next", "Next lesson").on_click(cx.listener(
+                    move |this, _, _, cx| {
+                        this.lesson += 1;
+                        this.open(id.clone(), cx);
+                    },
+                )));
             }
             body = body.child(
                 control("editor", "Open full practice editor").on_click(move |_, _, _| go(&url)),
@@ -212,6 +312,12 @@ impl Workspace {
             .text_color(rgb(c.ink))
             .font_family(ty::SANS)
             .child(row().flex_none().p(px(space::SM)).child(back))
-            .child(div().id("reader").flex_1().overflow_y_scroll().child(body))
+            .child(
+                div()
+                    .id(("reader", self.generation as usize))
+                    .flex_1()
+                    .overflow_y_scroll()
+                    .child(body),
+            )
     }
 }

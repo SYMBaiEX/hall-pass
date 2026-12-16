@@ -36,6 +36,9 @@ test('guest pages have no study data and direct links require sign-in', async ()
     '/data/lessons/example.json',
     '/data/assets/cs.json',
     '/learn.js',
+    '/practice.js',
+    '/execution.js',
+    '/workspace.js',
     '/account.js',
     '/media/code.png',
   ]) {
@@ -67,6 +70,9 @@ test(
         .join('; ')
       const get = (path) => request(path, undefined, cookie)
       assert.match(await (await get('/dashboard')).text(), /data-hosted data-actor=/)
+      assert.match(await (await get('/workspace')).text(), /data-hosted data-actor=/)
+      for (const module of ['/practice.js', '/execution.js', '/workspace.js'])
+        assert.equal((await get(module)).status, 200)
       assert.equal((await get('/curriculum')).status, 200)
       const [path] = await (await get('/data/catalog.json')).json()
       const lesson = path.courses[0].chapters[0].lessons[0]
