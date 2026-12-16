@@ -7,7 +7,7 @@ const assert = require('node:assert/strict')
     const page = await browser.newPage({ viewport: { width: 1280, height: 850 } })
     const errors = []
     page.on('pageerror', (e) => errors.push(e.message))
-    page.on('console', (m) => console.log(m.text().slice(0, 280)))
+
     let activity
     const fixtures = {}
     for (const file of await fs.readdir('website/.study/data/lessons')) {
@@ -27,83 +27,125 @@ const assert = require('node:assert/strict')
       if (path.startsWith('/runtime/')) return route.fulfill({ path: 'website/public' + path })
       if (activity && path.startsWith('/data/lessons/')) {
         const lesson = JSON.parse(await fs.readFile('website/.study' + path))
-        return route.fulfill({ json: { ...lesson, exercise: fixtures[activity] } })
+        return route.fulfill({
+          json: {
+            ...lesson,
+            exercise: {
+              ...fixtures[activity],
+              task: 'Practice task',
+              feedback: 'Well done.',
+              ...(activity === 'portfolio'
+                ? { starter: fixtures.portfolio.solution, options: ['First criterion'] }
+                : activity === 'js'
+                  ? { starter: 'let x = 0', tests: 'console.log(x)', expected: '1', files: {} }
+                  : {}),
+            },
+          },
+        })
       }
       if (path.startsWith('/data/')) return route.fulfill({ path: 'website/.study' + path })
       if (path === '/learn') return route.fulfill({ body: 'lesson' })
       return route.fulfill({ path: 'website' + path })
     })
     await page.goto('https://test.local/workspace')
-    await page.locator('canvas').waitFor()
+    await page.waitForTimeout(1500)
     await page.waitForTimeout(1300)
-    await page.mouse.click(130, 320)
-    await page.waitForTimeout(600)
-    await page.mouse.wheel(0, 2400)
-    await page.waitForTimeout(650)
-    await page.mouse.click(330, 719)
-    await page.locator('#answer').fill('900', { timeout: 3000 })
-    await page.getByText('Check answer').click()
-    await page.mouse.wheel(0, 1800)
-    await page.waitForTimeout(500)
-    await page.mouse.click(330, 719)
-    await page.waitForFunction(
-      () =>
-        JSON.parse(localStorage.getItem('hallpass.practice.v1.local'))?.completed.includes(
-          'ge01-arithmetic-with-meaning',
-        ),
-      null,
-      { timeout: 3000 },
-    )
-    await page.mouse.click(73, 33)
-    for (activity of ['js', 'portfolio', 'rate']) {
-      await page.waitForTimeout(500)
+    for (activity of ['answer', 'js', 'rate', 'portfolio']) {
       await page.mouse.click(130, 320)
-      await page.waitForTimeout(600)
-      await page.mouse.wheel(0, 6000)
-      await page.waitForTimeout(650)
-      await page.mouse.click(330, 719)
-      await page.locator('#activity').waitFor({ timeout: 3000 })
+      await page.waitForTimeout(400)
+      if (activity === 'answer' || activity === 'js') {
+        if (activity === 'answer') {
+          await page.mouse.click(760, 160)
+          await page.keyboard.type(fixtures.answer.solution)
+        } else {
+          await page.mouse.click(800, 270)
+          await page.keyboard.press('End')
+          await page.keyboard.press('Backspace')
+          await page.keyboard.type('1')
+        }
+        await page.waitForTimeout(300)
+      }
       if (activity === 'rate') {
-        await page.locator('#controls input').press('End')
-        await page.locator('#run').click()
-        assert.equal(await page.locator('#submit').isVisible(), false)
-        for (let i = 0; i < 5; i++) await page.locator('#controls input').press('ArrowLeft')
-      } else {
-        await page.locator('#draft').fill(fixtures[activity].solution)
+        for (let i = 0; i < 5; i++) {
+          await page.mouse.click(1242, 169)
+          await page.waitForTimeout(75)
+        }
       }
-      await page.locator('#run').click()
-      if (activity === 'portfolio') {
-        assert.equal(await page.locator('#submit').isVisible(), false)
-        for (const mark of await page.locator('#review input').all()) await mark.check()
-      }
-      await page.locator('#submit').click({ timeout: 5000 })
-      await page.mouse.move(330, 600)
-      await page.mouse.wheel(0, 2400)
+      await page.mouse.click(700, { answer: 220, js: 605, rate: 308, portfolio: 580 }[activity])
       await page.waitForTimeout(500)
-      await page.mouse.click(330, 719)
-      await page.waitForFunction(
-        (status) =>
-          JSON.parse(localStorage.getItem('hallpass.practice.v1.local')).statuses[
-            'ge01-arithmetic-with-meaning'
-          ].status === status,
+      if (activity === 'portfolio') {
+        await page.mouse.click(1220, 812)
+        await page.waitForTimeout(250)
+        await page.mouse.wheel(0, 2500)
+        await page.waitForTimeout(450)
+      }
+      await page.mouse.click(800, { answer: 386, js: 504, rate: 477, portfolio: 807 }[activity])
+      await page.waitForTimeout(350)
+      const state = await page.evaluate(() => JSON.parse(localStorage.getItem('hallpass.practice.v1.local')))
+      console.log(activity, 'completed')
+      assert.equal(
+        state?.statuses?.['ge01-arithmetic-with-meaning']?.status,
         activity === 'portfolio' ? 'self-reviewed' : 'checked',
-        { timeout: 3000 },
       )
-      console.log('Completed', activity)
-      await page.mouse.click(73, 33)
+      assert.equal(await page.locator('dialog').count(), 0)
+      await page.evaluate(() => localStorage.clear())
+      await page.mouse.click(65, 25)
+      await page.waitForTimeout(300)
     }
+    // The canvas has no DOM controls. Use the fixed viewport and verify the persisted edit.
+    const controls = {
+      pair: [670, 168],
+      circuit: [670, 168],
+      utxo: [720, 187],
+      locks: [740, 187],
+      tlv: [1030, 192],
+      line: [1242, 168],
+      votes: [1242, 168],
+      pods: [1242, 168],
+      pick: [700, 180],
+      order: [700, 212],
+      mine: [666, 355],
+      hash: [780, 165],
+      sig: [780, 165],
+      sql: [780, 270],
+      py: [780, 270],
+      ts: [780, 270],
+    }
+    const missing = []
+    for (activity of Object.keys(controls)) {
+      await page.mouse.click(130, 320)
+      await page.waitForTimeout(450)
+      await page.mouse.click(...controls[activity])
+      if (['hash', 'sig', 'sql', 'py', 'ts'].includes(activity)) {
+        await page.keyboard.press('End')
+        await page.keyboard.type('x')
+      }
+      await page.waitForTimeout(300)
+      const draft = await page.evaluate(
+        () =>
+          JSON.parse(localStorage.getItem('hallpass.practice.v1.local'))?.drafts?.[
+            'ge01-arithmetic-with-meaning'
+          ],
+      )
+      if (!draft || draft.exerciseId !== fixtures[activity]?.id) missing.push(activity)
+      console.log(activity, draft?.text?.slice(0, 20))
+      await page.mouse.click(65, 25)
+      await page.waitForTimeout(350)
+      await page.evaluate(() => localStorage.clear())
+    }
+    activity = 'js'
+    await page.mouse.click(130, 320)
+    await page.waitForTimeout(500)
     await page.setViewportSize({ width: 390, height: 844 })
-    await page.waitForTimeout(600)
+    await page.waitForTimeout(500)
+    await page.mouse.move(220, 450)
+    await page.mouse.wheel(0, 6000)
+    await page.waitForTimeout(500)
     await page.screenshot({ path: '.build/workspace.png' })
-    assert.deepEqual(errors, [])
-    console.log(
-      'GPUI opened a lesson, checked an answer, recorded progress and returned to the mobile course list.',
-    )
     assert.equal(await page.locator('canvas').count(), 1)
+    assert.deepEqual(errors, [])
+    assert.deepEqual(missing, [])
   } finally {
     await browser.close()
   }
-})().catch((e) => {
-  console.error(e)
-  process.exitCode = 1
-})
+})()

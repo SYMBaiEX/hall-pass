@@ -1,15 +1,25 @@
 const storage = window.hpKey('hallpass.practice.v1')
-const answer = document.querySelector('dialog')
-window.hpEnterAnswer = (question) =>
-  new Promise((resolve) => {
-    answer.querySelector('label').textContent = question
-    const input = answer.querySelector('input')
-    input.value = ''
-    answer.returnValue = ''
-    answer.onclose = () => resolve(answer.returnValue === 'check' ? input.value : null)
-    answer.showModal()
-    input.focus()
-  })
+let running
+window.hpCancel = () => running?.abort()
+window.hpExecute = async (exercise, source) => {
+  window.hpCancel()
+  const controller = new AbortController()
+  running = controller
+  try {
+    const { execute } = await import('./execution.js')
+    return await execute(JSON.parse(exercise), source, controller.signal)
+  } catch (err) {
+    throw String(err.message || err)
+  } finally {
+    if (running === controller) running = null
+  }
+}
+window.hpSaveDraft = (id, exerciseId, revision, text) => {
+  const state = JSON.parse(localStorage.getItem(storage)) || {}
+  state.drafts ??= {}
+  state.drafts[id] = { text, exerciseId, revision, savedAt: new Date().toISOString() }
+  localStorage.setItem(storage, JSON.stringify(state))
+}
 window.hpOpenLesson = async (id, slug) => {
   const response = await fetch('/data/lessons/' + encodeURIComponent(id) + '.json')
   if (response.status === 401) location.replace('/?signin=1&next=/workspace')
@@ -30,6 +40,11 @@ window.hpOpenLesson = async (id, slug) => {
       lesson.materials = [{ caption: 'Lesson materials unavailable', data: 'Reopen this lesson to retry.' }]
     }
   }
+  try {
+    const draft = JSON.parse(localStorage.getItem(storage))?.drafts?.[id]
+    if (draft?.revision === lesson.revision && draft.exerciseId === lesson.exercise.id)
+      lesson.draft = draft.text
+  } catch {}
   return JSON.stringify(lesson)
 }
 function summary(state) {
@@ -59,10 +74,9 @@ const timeout = setTimeout(fallback, 30000)
 window.addEventListener('error', fallback)
 window.addEventListener('unhandledrejection', fallback)
 try {
-  const [{ default: init, start, assess }, response, { installPractice }] = await Promise.all([
+  const [{ default: init, start }, response] = await Promise.all([
     import('/gpui/hall.js'),
     fetch('/data/catalog.json'),
-    import('./practice.js'),
   ])
   if (response.status === 401) location.replace('/?signin=1&next=/workspace')
   if (!response.ok) throw Error('Catalog unavailable')
@@ -72,7 +86,6 @@ try {
   try {
     state = summary(JSON.parse(localStorage.getItem(storage)) || {})
   } catch {}
-  installPractice(storage, assess)
   start(catalog, state)
   const ready = new MutationObserver(() => {
     if (document.querySelector('canvas')) {

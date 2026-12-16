@@ -4,7 +4,7 @@ Hosted sign-in opens [/workspace](https://hallpasslabs.com/workspace) by default
 
 The Rust crate targets a single GPUI window using the single-threaded browser backend. It imports desktop layout, artwork, palette, progress dial, lesson heading, Markdown reader, exercise model and grading logic directly from src. The browser loads the authenticated catalog, lessons and attached materials on demand. No lesson content is embedded in the static bundle.
 
-GPUI owns navigation, lesson rendering and practice state. Browser dialogs provide text input, simulation controls and portfolio review. All 20 exercise kinds stay within the workspace. The Rust grader compares actual output, evaluates simulations, and checks draft structure. Portfolio completion requires affirming every rubric item and is recorded as self-review. Progress and revision-specific drafts use the same per-account local storage as the standard dashboard.
+GPUI owns navigation, lesson rendering and practice state. The WebAssembly build shares the desktop GPUI editor, inputs, simulation controls, keyboard bindings and portfolio rubric. Tree-sitter syntax highlighting is desktop-only. All 20 exercise kinds stay within the workspace. The Rust grader compares actual output, evaluates simulations, and checks draft structure. Portfolio completion requires affirming every rubric item and is recorded as self-review. Progress and revision-specific drafts use the same per-account local storage as the standard dashboard.
 
 ## Rebuild from the repository root
 
@@ -15,7 +15,6 @@ cargo install wasm-bindgen-cli --version 0.2.130 --locked
 scripts/build-web-gpui.sh
 sh website/sync.sh
 node scripts/test-workspace-entry.cjs
-node scripts/test-workspace-controls.cjs
 node scripts/test-gpui-web.cjs
 node scripts/test-workspace-exercises.cjs
 ```

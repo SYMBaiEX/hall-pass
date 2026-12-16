@@ -19,11 +19,39 @@ mod shared;
 mod tokens;
 #[path = "../../src/ui/viewport.rs"]
 mod viewport;
-use shared::*;
+use gpui_component::{
+    Root, Theme, ThemeMode,
+    input::{Editor, EditorState, Input, InputEvent, InputState, Textarea, TextareaState},
+};
+use grade::{hash, quantum};
+use practice::{Act, Fields as Hall};
+use shared::LessonHeading;
+use std::time::Duration;
+use tokens::{effect, mark};
+type Cx<'a> = Context<'a, Workspace>;
+use reader as lesson;
+#[path = "../../src/ui/components.rs"]
+mod components;
+use components::*;
+#[path = "../../src/ui/key_controls.rs"]
+mod key_controls;
+use key_controls::*;
+#[path = "../../src/ui/exercise.rs"]
+mod exercise_view;
+#[path = "../../src/ui/navigation_tokens.rs"]
+mod navigation_tokens;
+#[path = "../../src/ui/surfaces.rs"]
+mod surfaces;
+fn evaluate(e: &Exercise, s: &str) -> grade::Report {
+    grade::evaluate_with(e, s, |_, _| {
+        anyhow::bail!("Code requires the browser runner")
+    })
+}
 use tokens::{color::mix, colors, layout, look, radius, space, ty};
 use viewport::{Viewport, viewport};
 #[path = "../../src/check_answer.rs"]
 mod check_answer;
+mod icons;
 mod practice;
 #[path = "../../src/ui/reader.rs"]
 mod reader;
@@ -93,27 +121,36 @@ pub fn start(catalog: &str, state: &str) -> Result<(), String> {
             }
         }
     }
-    gpui_platform::single_threaded_web().run(move |cx| {
-        cx.text_system()
-            .add_fonts(vec![
-                Cow::Borrowed(include_bytes!("../../Vendor/Geist/Geist-Regular.ttf")),
-                Cow::Borrowed(include_bytes!("../../Vendor/Geist/Geist-SemiBold.ttf")),
-                Cow::Borrowed(include_bytes!(
-                    "../../Vendor/GeistMono/GeistMono-Medium.ttf"
-                )),
-            ])
-            .unwrap();
-        cx.open_window(WindowOptions::default(), move |_, cx| cx.new(|_| view))
+    gpui_platform::single_threaded_web()
+        .with_assets(icons::Icons)
+        .run(move |cx| {
+            gpui_component::init(cx);
+            tokens::install(look(), cx);
+            cx.text_system()
+                .add_fonts(vec![
+                    Cow::Borrowed(include_bytes!("../../Vendor/Geist/Geist-Regular.ttf")),
+                    Cow::Borrowed(include_bytes!("../../Vendor/Geist/Geist-SemiBold.ttf")),
+                    Cow::Borrowed(include_bytes!(
+                        "../../Vendor/GeistMono/GeistMono-Medium.ttf"
+                    )),
+                ])
+                .unwrap();
+            cx.open_window(WindowOptions::default(), move |w, cx| {
+                let view = cx.new(|_| view);
+                cx.new(|cx| Root::new(view, w, cx))
+            })
             .detach_and_log_err(cx);
-        cx.activate(true);
-    });
+            cx.activate(true);
+        });
     Ok(())
 }
 impl Render for Workspace {
     fn render(&mut self, w: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         Viewport::update(w.viewport_size());
-        if let Some(state) = &self.practice {
-            return self.reader(state, cx);
+        reset_ids();
+        if let Some(state) = &mut self.practice {
+            state.prepare(self.large, w, cx);
+            return self.reader(self.practice.as_ref().unwrap(), cx);
         }
         let v = viewport();
         let c = colors();

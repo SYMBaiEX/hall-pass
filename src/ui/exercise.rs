@@ -1,5 +1,7 @@
 use super::lesson::block;
 use super::{navigation_tokens as nav, *};
+#[cfg(not(target_family = "wasm"))]
+use hall_pass::grade::hash;
 fn step(cx: &Cx, label: &str, v: String, minus: String, plus: String) -> Div {
     row()
         .gap(px(space::SM))
@@ -500,7 +502,7 @@ impl Hall {
                     .child(step(
                         cx,
                         if rate {
-                            "Learning rate α"
+                            "Learning rate (alpha)"
                         } else {
                             "Desired replicas"
                         },
@@ -516,4 +518,3 @@ impl Hall {
         v
     }
 }
-use hall_pass::grade::hash;

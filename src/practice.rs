@@ -5,18 +5,7 @@ use std::collections::{HashMap, HashSet};
 
 /// The editor and the Started filter must agree on the untouched answer.
 pub fn initial(e: &Exercise) -> &str {
-    if !e.starter.is_empty() {
-        return &e.starter;
-    }
-    match e.kind.as_str() {
-        "hash" => "Hall Pass",
-        "sig" => "Pay 6",
-        "mine" | "rate" => "0",
-        "votes" => "50,40",
-        "line" => "0,0",
-        "pods" => "1",
-        _ => "",
-    }
+    e.initial()
 }
 
 pub const FILTERS: [&str; 9] = [

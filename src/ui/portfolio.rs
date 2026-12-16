@@ -361,70 +361,7 @@ impl Hall {
         let met = self.review.iter().filter(|v| **v == Some(true)).count();
         let total = e.options.len();
         let revise = self.review.contains(&Some(false));
-        let mut list = col().gap(px(space::XS)).flex_none();
-        for (index, criterion) in e.options.iter().enumerate() {
-            let selected = self.review[index];
-            let option = |yes: bool| {
-                let label = if yes { "Met" } else { "Revise" };
-                let chosen = selected == Some(yes);
-                let color = if yes { colors().green } else { colors().accent };
-                tap(
-                    cx,
-                    format!(
-                        "{label} · {criterion}{}",
-                        if chosen { " · selected" } else { "" }
-                    ),
-                    Act::Review(index, yes),
-                )
-                .flex()
-                .items_center()
-                .justify_center()
-                .gap(px(space::TINY))
-                .px(px(space::SM))
-                .h(px(layout::ACTION))
-                .rounded(px(look().corner(radius::CHIP)))
-                .border_1()
-                .bg(rgb(if chosen { colors().lift } else { colors().deep }))
-                .border_color(rgb(if chosen { color } else { colors().edge }))
-                .hover(|d| d.bg(rgb(colors().hover)).border_color(rgb(color)))
-                .when(chosen, |d| d.child(icon("check", mark::SMALL, color)))
-                .child(txt(
-                    label,
-                    ty::CONTROL,
-                    if chosen { color } else { colors().soft },
-                ))
-            };
-            list = list.child(
-                card()
-                    .p(px(space::SM))
-                    .gap(px(space::XS))
-                    .child(
-                        row()
-                            .gap(px(space::XS))
-                            .child(cap(format!("{:02}", index + 1)))
-                            .child(
-                                txt(
-                                    criterion.clone(),
-                                    if self.p.large {
-                                        ty::READING_LARGE
-                                    } else {
-                                        ty::BODY
-                                    },
-                                    colors().ink,
-                                )
-                                .min_w_0()
-                                .flex_1(),
-                            ),
-                    )
-                    .child(
-                        row()
-                            .justify_end()
-                            .gap(px(space::XS))
-                            .child(option(false))
-                            .child(option(true)),
-                    ),
-            );
-        }
+        let list = rubric_items(e, &self.review, self.p.large, cx);
         let guidance = match &self.report {
             Some((r, _, _)) if !r.pass => r.output.as_str(),
             Some((r, _, _)) if r.pass => {

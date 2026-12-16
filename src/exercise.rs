@@ -35,6 +35,30 @@ fn is_zero(n: &u16) -> bool {
     *n == 0
 }
 impl Exercise {
+    pub fn initial(&self) -> &str {
+        if !self.starter.is_empty() {
+            return &self.starter;
+        }
+        match self.kind.as_str() {
+            "hash" => "Hall Pass",
+            "sig" => "Pay 6",
+            "mine" | "rate" => "0",
+            "votes" => "50,40",
+            "line" => "0,0",
+            "pods" => "1",
+            _ => "",
+        }
+    }
+    pub fn editor_language(&self) -> &'static str {
+        match self.kind.as_str() {
+            "py" => "python",
+            "ts" => "typescript",
+            "js" => "javascript",
+            "sql" => "sql",
+            _ => "text",
+        }
+    }
+
     pub fn code(&self) -> bool {
         matches!(self.kind.as_str(), "py" | "js" | "ts" | "sql")
     }

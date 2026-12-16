@@ -38,6 +38,7 @@ pub(super) fn action_menu(
         })
 }
 
+#[cfg(not(target_family = "wasm"))]
 pub(super) fn course_label(m: &Module, c: &Course) -> &'static str {
     if !c.project {
         return "Course";
@@ -93,7 +94,7 @@ pub fn next_id() -> usize {
 }
 pub fn tap(cx: &Cx, label: impl Into<SharedString>, act: Act) -> Stateful<Div> {
     let id = next_id();
-    div()
+    let control = div()
         .id(("action", id))
         .tab_index(0)
         .role(Role::Button)
@@ -113,28 +114,29 @@ pub fn tap(cx: &Cx, label: impl Into<SharedString>, act: Act) -> Stateful<Div> {
                 ring(layout::RULE, colors().deep),
                 ring(layout::INDICATOR + layout::RULE, colors().ink),
             ])
-        })
-        .when_some(
-            if let Act::Music(control) = &act {
-                Some(*control)
-            } else {
-                None
-            },
-            |button, control| {
-                button.on_key_down(cx.listener(move |s, e: &KeyDownEvent, w, cx| {
-                    if matches!(e.keystroke.key.as_str(), "enter" | "space")
-                        && e.keystroke.modifiers == Modifiers::default()
-                    {
-                        cx.stop_propagation();
-                        w.prevent_default();
-                        if !e.is_held {
-                            s.act(Act::Music(control), w, cx)
-                        }
+        });
+    #[cfg(not(target_family = "wasm"))]
+    let control = control.when_some(
+        if let Act::Music(control) = &act {
+            Some(*control)
+        } else {
+            None
+        },
+        |button, control| {
+            button.on_key_down(cx.listener(move |s, e: &KeyDownEvent, w, cx| {
+                if matches!(e.keystroke.key.as_str(), "enter" | "space")
+                    && e.keystroke.modifiers == Modifiers::default()
+                {
+                    cx.stop_propagation();
+                    w.prevent_default();
+                    if !e.is_held {
+                        s.act(Act::Music(control), w, cx)
                     }
-                }))
-            },
-        )
-        .on_click(cx.listener(move |s, _, w, cx| s.act(act.clone(), w, cx)))
+                }
+            }))
+        },
+    );
+    control.on_click(cx.listener(move |s, _, w, cx| s.act(act.clone(), w, cx)))
 }
 pub fn pills() -> bool {
     look().modern()
@@ -355,3 +357,67 @@ pub(super) fn count(n: usize, singular: &str, plural: &str) -> String {
 pub use super::shared::emblem;
 
 pub use super::shared::{mono, rule};
+
+pub(super) fn rubric_items(e: &Exercise, review: &[Option<bool>], large: bool, cx: &Cx) -> Div {
+    let mut list = col().gap(px(space::XS)).flex_none();
+    for (index, criterion) in e.options.iter().enumerate() {
+        let selected = review[index];
+        let option = |yes: bool| {
+            let label = if yes { "Met" } else { "Revise" };
+            let chosen = selected == Some(yes);
+            let color = if yes { colors().green } else { colors().accent };
+            key_tap(
+                cx,
+                format!(
+                    "{label} · {criterion}{}",
+                    if chosen { " · selected" } else { "" }
+                ),
+                Act::Review(index, yes),
+            )
+            .flex()
+            .items_center()
+            .justify_center()
+            .gap(px(space::TINY))
+            .px(px(space::SM))
+            .h(px(layout::ACTION))
+            .rounded(px(look().corner(radius::CHIP)))
+            .border_1()
+            .bg(rgb(if chosen { colors().lift } else { colors().deep }))
+            .border_color(rgb(if chosen { color } else { colors().edge }))
+            .hover(|d| d.bg(rgb(colors().hover)).border_color(rgb(color)))
+            .when(chosen, |d| d.child(icon("check", mark::SMALL, color)))
+            .child(txt(
+                label,
+                ty::CONTROL,
+                if chosen { color } else { colors().soft },
+            ))
+        };
+        list = list.child(
+            card()
+                .p(px(space::SM))
+                .gap(px(space::XS))
+                .child(
+                    row()
+                        .gap(px(space::XS))
+                        .child(cap(format!("{:02}", index + 1)))
+                        .child(
+                            txt(
+                                criterion.clone(),
+                                if large { ty::READING_LARGE } else { ty::BODY },
+                                colors().ink,
+                            )
+                            .min_w_0()
+                            .flex_1(),
+                        ),
+                )
+                .child(
+                    row()
+                        .justify_end()
+                        .gap(px(space::XS))
+                        .child(option(false))
+                        .child(option(true)),
+                ),
+        );
+    }
+    list
+}
