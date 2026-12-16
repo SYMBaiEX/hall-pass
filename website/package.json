@@ -9,6 +9,7 @@
   "type": "module",
   "dependencies": {
     "better-auth": "1.7.30",
+    "gsap": "3.15.1",
     "pg": "8.23.1"
   },
   "private": true

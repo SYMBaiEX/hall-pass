@@ -1,7 +1,18 @@
-// An orbital diagram drawn once per size, with a band of light over the horizon.
+// Rasterize atmosphere and grain only on resize. Animate the lighter layers independently.
 ;(() => {
   const canvas = document.querySelector('#sky')
-  const ctx = canvas.getContext('2d')
+  const screen = canvas.getContext('2d')
+  const background = document.createElement('canvas')
+  const ctx = background.getContext('2d')
+  if (!screen) return
+  const motion = document.querySelector('#motion')
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)')
+  let paint,
+    frame,
+    elapsed = 0,
+    previous = 0,
+    visible = true,
+    paused = reduced.matches || !motion
   if (!ctx) return
   const tau = Math.PI * 2
   function draw() {
@@ -10,6 +21,8 @@
     const scale = Math.min(devicePixelRatio, 2, 2550 / w)
     canvas.width = Math.round(w * scale)
     canvas.height = Math.round(h * scale)
+    background.width = canvas.width
+    background.height = canvas.height
     ctx.scale(scale, scale)
     let seed = 381
     const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647
@@ -44,15 +57,13 @@
       halo.addColorStop(at, color)
     ctx.fillStyle = halo
     ctx.fillRect(0, 0, w, h)
-    for (let i = 0; i < (w * h) / 640; i++) {
-      const x = rand() * w,
-        y = rand() * h
-      const faint = Math.abs(x - cx) < Math.min(w * 0.38, 310) && y < h * 0.72
-      const a = rand() ** 3 * (faint ? 0.28 : 0.86)
-      const r = 0.22 + rand() ** 4 * 0.97
-      disk(x, y, r, 'rgba(231,232,248,' + a + ')')
-      if (r > 0.99 && a > 0.65) light(x, y, 6, '#e6e8ff55')
-    }
+    const stars = Array.from({ length: Math.min((w * h) / 700, 1800) }, () => ({
+      x: rand() * w,
+      y: rand() * h,
+      speed: 1 + rand() ** 3 * 10,
+      size: 0.45 + rand() ** 4 * 1.8,
+      phase: rand() * tau,
+    }))
     // Tilted orbits and two tracking points.
     const rx = Math.max(w * 0.595, 475),
       ry = h * 0.34,
@@ -66,17 +77,6 @@
       ctx.beginPath()
       ctx.ellipse(0, 0, rx + offset, ry + offset, 0, 0, tau)
       ctx.stroke()
-    }
-    const theta = Math.acos(Math.min(0.77, (0.36 * w) / rx))
-    for (const [t, sz] of [
-      [Math.PI + theta, 5],
-      [-theta, 3],
-    ]) {
-      const x = rx * Math.cos(t),
-        y = ry * Math.sin(t)
-      light(x, y, sz * 5, '#ffc27955')
-      disk(x, y, sz, '#ffbe78')
-      disk(x, y, sz * 0.56, '#ffe1b9')
     }
     ctx.restore()
     // Tone and grain on the night side. Sample only the visible rim of the sphere.
@@ -114,13 +114,157 @@
     ctx.scale(1, 0.06)
     light(0, 0, Math.min(w * 0.23, 170), '#ffdbb3cc')
     ctx.restore()
+    ctx.globalCompositeOperation = 'source-over'
+    // Project an illuminated skyline onto the tangent of the sphere.
+    const skyline = document.createElement('canvas')
+    skyline.width = Math.ceil(w * scale)
+    skyline.height = 110
+    const city = skyline.getContext('2d')
+    for (let i = 0; i < skyline.width;) {
+      const width = 3 + Math.floor(rand() * 13)
+      const high = Math.round((Math.sin(i * 0.022) * 0.35 + 0.65) * (8 + rand() ** 3 * 80))
+      city.fillStyle = '#16171b'
+      city.fillRect(i, 110 - high, width, high)
+      for (let y = 108 - high; y < 108; y += 4)
+        for (let x = i + 1; x < i + width - 1; x += 3) {
+          city.fillStyle = rand() < 0.38 ? '#ffc58a' : '#535661'
+          if (rand() < 0.52) city.fillRect(x, y, 1, 2)
+        }
+      if (high > 58) {
+        city.fillStyle = '#ffbc7b'
+        city.fillRect(i + width / 2, 100 - high, 1, 10)
+      }
+      i += width + Math.round(rand() * 2)
+    }
+    paint = (t) => {
+      screen.setTransform(1, 0, 0, 1, 0, 0)
+      screen.drawImage(background, 0, 0)
+      screen.scale(scale, scale)
+      screen.save()
+      screen.beginPath()
+      screen.rect(0, 0, w, h)
+      screen.arc(cx, cy, radius, 0, tau)
+      screen.clip('evenodd')
+      screen.fillStyle = '#e6e8ff'
+      for (const star of stars) {
+        const sx = (star.x + star.speed * t) % w
+        const center = Math.min(1, Math.abs(sx - cx) / (w * 0.37))
+        screen.globalAlpha = (0.22 + center * 0.68) * (0.68 + 0.31 * Math.sin(star.phase + t))
+        screen.fillRect(sx, star.y, star.size, star.size)
+      }
+      screen.globalAlpha = 1
+      const flight = (t + 2) % 9
+      if (flight < 1.6) {
+        const x = w * (0.94 - flight * 0.23),
+          y = h * (0.08 + flight * 0.19)
+        const trail = screen.createLinearGradient(x, y, x + w * 0.11, y - h * 0.091)
+        trail.addColorStop(0, '#ffe6ca')
+        trail.addColorStop(1, 'transparent')
+        screen.globalAlpha = Math.sin((flight * Math.PI) / 1.6)
+        screen.strokeStyle = trail
+        screen.beginPath()
+        screen.moveTo(x, y)
+        screen.lineTo(x + w * 0.11, y - h * 0.091)
+        screen.stroke()
+      }
+      screen.restore()
+      screen.save()
+      screen.translate(cx, h * (w < 700 ? 0.5 : 0.475))
+      screen.rotate(slope)
+      const theta = Math.acos(Math.min(0.77, (0.36 * w) / rx))
+      for (const a of [Math.PI + theta + Math.sin(t / 11) * 0.26, -theta + Math.sin(t / 7) * 0.23]) {
+        const x = rx * Math.cos(a),
+          y = ry * Math.sin(a)
+        screen.shadowColor = '#ffae5e'
+        screen.shadowBlur = 20
+        screen.beginPath()
+        screen.arc(x, y, 4, 0, tau)
+        screen.fillStyle = '#ffbd77'
+        screen.fill()
+      }
+      screen.restore()
+      const strip = 4
+      screen.save()
+      for (let x = 0; x < w; x += strip) {
+        const y = cy - Math.sqrt(radius ** 2 - (x - cx) ** 2)
+        const height = Math.min(64, w / 14) * (0.55 + 0.45 * Math.sin((5 * x) / w + 0.7) ** 2)
+        screen.globalAlpha = Math.min(0.85, Math.abs(x / w - 0.73) * 6)
+        screen.drawImage(
+          skyline,
+          Math.floor((x * scale + t * 16) % skyline.width),
+          0,
+          strip * scale,
+          110,
+          x,
+          y - height + 3,
+          strip,
+          height,
+        )
+      }
+      screen.restore()
+    }
+    paint(elapsed)
+  }
+  function tick(now) {
+    if (now - previous >= 1000 / 30) {
+      elapsed += Math.min(64, now - previous) / 1000
+      previous = now
+      paint(elapsed)
+    }
+    frame = requestAnimationFrame(tick)
+  }
+  function play() {
+    cancelAnimationFrame(frame)
+    if (!paused && visible && !document.hidden) frame = requestAnimationFrame(tick)
   }
   draw()
-  let last = canvas.clientWidth
-  window.addEventListener('resize', () => {
-    if (canvas.clientWidth === last && Math.abs(canvas.height / devicePixelRatio - canvas.clientHeight) < 2)
-      return
-    last = canvas.clientWidth
-    draw()
-  })
+  new ResizeObserver(draw).observe(canvas)
+  new IntersectionObserver(([entry]) => {
+    visible = entry.isIntersecting
+    play()
+  }).observe(canvas)
+  document.addEventListener('visibilitychange', play)
+  if (!motion) return
+  function update() {
+    motion.textContent = paused ? '▶  Play motion' : 'Ⅱ  Pause motion'
+    document.body.classList.toggle('still', paused)
+    play()
+  }
+  motion.onclick = () => {
+    paused = !paused
+    update()
+  }
+  reduced.onchange = () => {
+    paused = reduced.matches
+    update()
+  }
+  update()
+  if (!window.gsap || paused) return
+  const intro = gsap.timeline({ defaults: { ease: 'power3.out', duration: 1 } })
+  intro
+    .from('#sky', { scale: 1.06, duration: 2 })
+    .from('.hero > div > *', { opacity: 0, y: 20, stagger: 0.09 }, 0)
+  const reveal = new IntersectionObserver(
+    (entries) => {
+      for (const entry of entries) {
+        if (!entry.isIntersecting) continue
+        reveal.unobserve(entry.target)
+        if (!paused)
+          gsap.from(entry.target, {
+            opacity: 0,
+            y: 25,
+            scale: 0.985,
+            duration: 0.85,
+            ease: 'power3.out',
+            clearProps: 'transform,opacity',
+          })
+      }
+    },
+    { threshold: 0.06 },
+  )
+  document
+    .querySelectorAll(
+      '.band h2,.band > p,.screenshot,.features article,#console,.gallery article,.split > *,details,.notes-list a,.sources a,.voices blockquote,footer > *',
+    )
+    .forEach((el) => reveal.observe(el))
 })()

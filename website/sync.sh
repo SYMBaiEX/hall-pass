@@ -6,6 +6,14 @@ cd "$(dirname "$0")"
 guest=$(mktemp -d ./public.XXXXXX)
 trap 'rm -rf "$guest"' EXIT
 mkdir "$guest/media"
+cp -R gpui "$guest/gpui"
+# Offline desktop pilots may sync without installing the hosted site's packages.
+if [ -f node_modules/gsap/dist/gsap.min.js ] || [ "${VERCEL:-}" = 1 ]; then
+  cp node_modules/gsap/dist/gsap.min.js "$guest/"
+else
+  : > "$guest/gsap.min.js"
+fi
+python3 blog.py "$guest"
 cp delete-account.html delete-account.js pricing.html access.js index.html landing.css landing.js sky.js base.css privacy.html records.css robots.txt "$guest/"
 cp ../Vendor/Geist/Geist-*.ttf ../Vendor/GeistMono/GeistMono-Regular.ttf ../Art/AppIcon.svg "$guest/media/"
 cp ../Vendor/Geist/OFL.txt "$guest/media/Geist-license.txt"
@@ -21,7 +29,7 @@ mv "$guest" public
 # Only the authenticated server may read this directory.
 rm -rf .study
 mkdir -p .study/media
-cp *.css *.js learn.html curriculum.html desktop.html certificates.html profile.html settings.html .study/
+cp *.css *.js learn.html workspace.html curriculum.html desktop.html certificates.html profile.html settings.html .study/
 cp dashboard.html .study/index.html
 cp -R public/media/ .study/media/
 for page in home code paths practice awards market finder course-search certificates settings sidebar-collapsed ambient music-player; do

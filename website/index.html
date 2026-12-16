@@ -14,6 +14,7 @@
     <link rel="stylesheet" href="/base.css" />
     <link rel="stylesheet" href="/landing.css" />
     <script defer src="/landing.js"></script>
+    <script defer src="/gsap.min.js"></script>
     <script defer src="/sky.js"></script>
     <script defer src="/access.js"></script>
   </head>
@@ -32,7 +33,7 @@
     <a class="hp-skip" href="#demo">Skip to demo</a>
     <header>
       <nav aria-label="Main">
-        <a href="/pricing">Pricing</a><a href="#open-source">Open source</a><a href="#schools">For schools</a>
+        <a href="/pricing">Pricing</a><a href="#open-source">Open source</a><a href="/blog">Blog</a>
       </nav>
       <a href="/" class="brand"
         ><svg aria-hidden="true"><use href="#mark" /></svg>Hall Pass</a
@@ -43,7 +44,8 @@
     </header>
     <main>
       <section class="hero">
-        <canvas aria-hidden="true" id="sky"></canvas>
+        <canvas aria-hidden="true" id="sky"></canvas
+        ><button id="motion" type="button" aria-controls="sky">Ⅱ Pause motion</button>
         <div>
           <h1>Learn to code<br />by writing it.</h1>
           <p>
@@ -208,6 +210,41 @@
         </div>
       </section>
 
+      <section class="band voices">
+        <small>Illustrative testimonials · Fictional learners</small>
+        <h2>What a study session can feel like</h2>
+        <div>
+          <blockquote>
+            “I finally figured out why my loop ran one time too many. I drew the steps on paper, fixed one
+            line, and ran it again.”<cite>Maya · Learning Python</cite>
+          </blockquote>
+          <blockquote>
+            “I have half an hour on the train. I open my Mac, pick up the draft from yesterday, and get a
+            little further before my stop.”<cite>Leo · Studying offline</cite>
+          </blockquote>
+        </div>
+      </section>
+      <section class="band journal-band">
+        <h2>From the Hall Pass blog</h2>
+        <div class="notes-list">
+          <a href="/blog/signals"
+            ><small>01 / Practice</small>
+            <h3>What a wrong answer can tell you</h3>
+            <span>↗</span></a
+          >
+          <a href="/blog/offline"
+            ><small>02 / Engineering</small>
+            <h3>What travels with an offline lesson?</h3>
+            <span>↗</span></a
+          >
+          <a href="/blog/field-notes"
+            ><small>03 / Course design</small>
+            <h3>Turn a field observation into a lesson</h3>
+            <span>↗</span></a
+          >
+        </div>
+        <a class="btn" href="/blog">Read the blog →</a>
+      </section>
       <section class="band" id="faq">
         <h2>Frequently asked questions</h2>
         <div class="questions">
@@ -247,19 +284,50 @@
           </details>
         </div>
       </section>
+      <section class="band sources" id="references">
+        <h2>References</h2>
+        <p>Read the guides behind the lessons, or see how the app works.</p>
+        <div>
+          <a href="https://github.com/SYMBaiEX/hall-pass/blob/main/curriculum/STUDY.md">Self-study guide ↗</a>
+          <a href="https://github.com/SYMBaiEX/hall-pass/blob/main/docs/ARCHITECTURE.md"
+            >App architecture ↗</a
+          >
+          <a href="https://github.com/SYMBaiEX/hall-pass/blob/main/docs/VERIFICATION.md">Release checks ↗</a>
+          <a href="https://github.com/SYMBaiEX/hall-pass/blob/main/registry/CONTRIBUTING.md"
+            >Module author guide ↗</a
+          >
+        </div>
+      </section>
+      <section class="band launch">
+        <div class="beacon" aria-hidden="true">
+          <i></i><i></i><i></i><svg><use href="#mark" /></svg>
+        </div>
+        <h2>Send your first signal.</h2>
+        <p>Take two minutes to change a line of code and see how far it takes you.</p>
+        <div class="actions">
+          <a href="#demo" class="btn-primary"
+            >Run the demo <svg aria-hidden="true"><use href="#arrow" /></svg></a
+          ><button class="join" data-request>Request access ↗</button>
+        </div>
+      </section>
     </main>
-    <footer>
+    <footer class="site-end">
       <a class="brand" href="/"
         ><svg aria-hidden="true"><use href="#mark" /></svg>Hall Pass</a
       >
       <div>
-        <strong>Study</strong><a href="#demo">Try the demo</a><a href="#practice">Study desk</a
-        ><button data-signin>Sign in</button><button data-request>Request access</button>
+        <strong>Learn</strong><a href="#practice">Study desk</a><a href="#demo">Coding demo</a
+        ><a href="#schools">For schools</a><button data-signin>Sign in</button>
       </div>
       <div>
-        <strong>Hall Pass Labs</strong><a href="/pricing">Pricing</a><a href="#open-source">Open source</a
-        ><a href="#schools">For schools</a><a href="#faq">FAQ</a><a href="/privacy">Privacy</a>
+        <strong>Explore</strong><a href="/blog">Blog</a><a href="#open-source">Open source</a
+        ><a href="#references">References</a><a href="https://github.com/SYMBaiEX/hall-pass">GitHub ↗</a>
       </div>
+      <div>
+        <strong>Hall Pass Labs</strong><a href="/pricing">Pricing</a
+        ><button data-request>Request access</button><a href="#faq">FAQ</a><a href="/privacy">Privacy</a>
+      </div>
+      <div class="baseline"><span>© 2026 Hall Pass Labs</span><a href="#">Back to top ↑</a></div>
     </footer>
 
     <dialog aria-labelledby="heading">

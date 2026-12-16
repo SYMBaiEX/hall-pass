@@ -3,7 +3,7 @@
   const dialog = $('dialog')
   const params = new URLSearchParams(location.search)
   const destination = (value) =>
-    /^\/(learn|curriculum|certificates|desktop|dashboard|profile|settings|delete-account)(\.html)?(\?[^#]*)?$/.test(value)
+    /^\/(learn|curriculum|certificates|desktop|dashboard|workspace|profile|settings|delete-account)(\.html)?(\?[^#]*)?$/.test(value)
       ? value
       : '/'
   const next = destination(params.get('next'))

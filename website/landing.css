@@ -779,3 +779,246 @@ dialog a {
     display: none;
   }
 }
+#motion {
+  position: absolute;
+  bottom: 20px;
+  right: 5%;
+  padding: 9px 12px;
+  font: 12px var(--mono);
+  color: #ddd;
+  background: #0c0c0dbb;
+  border: 1px solid #ffffff29;
+  border-radius: 24px;
+}
+#motion:hover,
+.join:hover,
+.journal nav a:hover {
+  color: var(--accent);
+}
+.voices small,
+.journal small,
+.notes-list small {
+  font: 13px var(--mono);
+  letter-spacing: 0.04em;
+  color: var(--accent);
+  text-transform: uppercase;
+}
+.voices h2 {
+  margin-top: 22px;
+}
+.voices > div {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  text-align: left;
+  max-width: 1100px;
+  gap: 6vw;
+  margin: 56px auto 0;
+}
+.voices blockquote {
+  font-size: clamp(21px, 2.1vw, 30px);
+  line-height: 1.4;
+  font-weight: 500;
+  letter-spacing: -0.035em;
+  margin: 0;
+  padding-top: 28px;
+  border-top: 1px solid #ffffff40;
+}
+.voices cite {
+  display: block;
+  margin-top: 22px;
+  font: 14px var(--mono);
+  letter-spacing: 0;
+  color: var(--muted);
+}
+.notes-list {
+  max-width: 1000px;
+  margin: 44px auto;
+  border-bottom: 1px solid var(--line);
+}
+.notes-list a {
+  display: grid;
+  grid-template-columns: 24% 1fr auto;
+  align-items: center;
+  gap: 20px;
+  border-top: 1px solid var(--line);
+  text-align: left;
+  padding: 32px 0;
+  transition: color 0.2s;
+}
+.notes-list span {
+  font-size: 26px;
+  transition: transform 0.24s;
+}
+.notes-list a:hover,
+.sources a:hover {
+  color: var(--accent);
+}
+.notes-list a:hover span {
+  transform: translate(4px, -4px);
+}
+.notes-list h3,
+.notes-list h2 {
+  font-size: clamp(23px, 2.4vw, 32px);
+  font-weight: 500;
+}
+.sources > div {
+  display: flex;
+  justify-content: center;
+  gap: 22px 38px;
+  flex-wrap: wrap;
+}
+.sources a,
+.journal article a {
+  text-decoration: underline;
+  text-underline-offset: 6px;
+  text-decoration-color: #ffffff55;
+}
+.band.launch {
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse 70% 50% at 50% 130%, #ffbe81, transparent),
+    radial-gradient(ellipse at 50% 120%, #523626, #141213 56%, #09090b);
+}
+.launch h2 {
+  font-size: clamp(40px, 6.8vw, 95px);
+}
+.beacon {
+  height: 140px;
+  display: grid;
+  place-items: center;
+  margin-bottom: 32px;
+}
+.beacon > * {
+  grid-area: 1/1;
+}
+.beacon svg {
+  width: 58px;
+  height: 58px;
+  color: var(--accent);
+}
+.beacon i {
+  height: 100px;
+  width: 100px;
+  border: 1px solid #ffc27c88;
+  border-radius: 50%;
+  animation: send 5s linear infinite;
+}
+.beacon i:nth-child(2) {
+  animation-delay: -1.66s;
+}
+.beacon i:nth-child(3) {
+  animation-delay: -3.33s;
+}
+.still .beacon i {
+  animation-play-state: paused;
+}
+@keyframes send {
+  to {
+    transform: scale(3);
+    opacity: 0;
+  }
+}
+button.join {
+  min-height: 48px;
+  padding: 0 18px;
+}
+.site-end {
+  grid-template-columns: 2fr repeat(3, 1fr);
+  padding-bottom: 34px;
+}
+.site-end .baseline {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  grid-column: 1/-1;
+  margin-top: 24px;
+  border-top: 1px solid var(--line);
+  padding-top: 24px;
+  font-size: 14px;
+}
+.journal {
+  background: radial-gradient(ellipse 75% 430px at 10% 0, #2d2825, transparent), #090909;
+}
+.journal nav,
+.journal main {
+  width: min(90%, 1000px);
+  margin: auto;
+}
+.journal nav {
+  display: flex;
+  align-items: center;
+  gap: 22px;
+  padding: 28px 0;
+  border-bottom: 1px solid var(--line);
+}
+.journal nav:last-child {
+  border-top: 1px solid var(--line);
+  border-bottom: none;
+}
+.journal nav a:first-child {
+  margin-right: auto;
+}
+.journal main {
+  padding: clamp(55px, 8vw, 120px) 0;
+}
+.journal h1 {
+  font-size: clamp(46px, 7vw, 80px);
+  margin: 16px 0 22px;
+}
+.journal p {
+  font-size: clamp(18px, 2vw, 21px);
+  margin: 22px 0;
+  line-height: 1.7;
+}
+.journal article {
+  max-width: 740px;
+  margin: auto;
+}
+.journal article h2 {
+  font-size: clamp(30px, 4vw, 40px);
+  margin-top: 50px;
+}
+.journal article a {
+  color: var(--accent);
+}
+.journal article img {
+  border-radius: 12px;
+  margin: 18px 0;
+}
+.journal aside {
+  margin-top: 68px;
+  border-top: 1px solid var(--line);
+  padding-top: 25px;
+  font-size: 20px;
+}
+.journal .notes-list p {
+  margin: 12px 0 0;
+  font-size: 17px;
+}
+@media (max-width: 780px) {
+  .site-end {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .voices > div {
+    grid-template-columns: 1fr;
+    gap: 40px;
+  }
+  .notes-list a {
+    grid-template-columns: 1fr auto;
+    gap: 12px;
+  }
+  .notes-list small {
+    grid-column: 1/-1;
+  }
+  .journal nav {
+    font-size: 14px;
+    gap: 10px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .beacon i,
+  .notes-list span {
+    animation: none;
+    transition: none;
+  }
+}
