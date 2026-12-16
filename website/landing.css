@@ -7,9 +7,7 @@ body {
   --line: #303033;
   letter-spacing: -0.012em;
 }
-.symbols {
-  display: none;
-}
+
 svg {
   width: 20px;
   height: 20px;
@@ -1018,5 +1016,547 @@ button.join {
   .notes-list span {
     animation: none;
     transition: none;
+  }
+}
+
+/* The same observatory, viewed from progressively closer in. */
+.hero .orbiter,
+.far-world,
+.signal-art,
+.reticle,
+.gridlines,
+.wave,
+.dawn {
+  position: absolute;
+  pointer-events: none;
+  z-index: -1;
+}
+.hero .orbiter {
+  width: clamp(110px, 14vw, 254px);
+  height: auto;
+  left: 5%;
+  top: 31%;
+  rotate: -27deg;
+  filter: drop-shadow(-14px 18px 18px #0009);
+}
+.far-world {
+  right: 4%;
+  top: 43%;
+  width: min(18vw, 350px);
+  height: auto;
+  filter: drop-shadow(0 0 40px #6388bc50);
+}
+.scroll-cue,
+.eyeline,
+.sources a::before {
+  font: 12px var(--mono);
+  letter-spacing: 0.095em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+.scroll-cue {
+  position: absolute;
+  bottom: 32px;
+  left: 5%;
+  color: #dfdfe3;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.scroll-cue:before {
+  content: '';
+  width: 1px;
+  height: 36px;
+  background: linear-gradient(transparent, #ffcb8f);
+  animation: drift 2s ease-in-out alternate infinite;
+}
+@keyframes drift {
+  to {
+    transform: translateY(9px);
+  }
+}
+.eyeline {
+  display: block;
+  margin-bottom: 22px;
+}
+body:has(.orbiter) .band {
+  overflow: clip;
+}
+body:has(.orbiter) .band:after {
+  display: none;
+}
+#practice {
+  perspective: 1400px;
+  background: radial-gradient(ellipse 60% 45% at 50% 40%, #36465b, #141922 65%, transparent), #090a0d;
+}
+.reticle {
+  inset: 0;
+  background:
+    linear-gradient(#abbce812 1px, transparent 1px), linear-gradient(90deg, #abbce812 1px, transparent 1px);
+  background-size: 54px 54px;
+  mask-image: radial-gradient(ellipse at center, black 35%, transparent 72%);
+}
+#practice > .screenshot {
+  position: relative;
+  transform-origin: 50% 35%;
+  padding: 9px;
+  background: linear-gradient(155deg, #949fad55, #10121555 45%, #7d8ba843);
+  border-radius: 24px;
+  box-shadow:
+    0 32px 76px #0009,
+    0 0 0 1px #fff3;
+}
+.features article {
+  border-top: 1px solid #fff3;
+  padding-top: 22px;
+}
+.features svg {
+  height: 44px;
+  width: 44px;
+  stroke-width: 1;
+}
+#demo,
+.journal-band .cover,
+.band.launch {
+  background-color: #070910;
+  background-image:
+    radial-gradient(1px 1px at 11% 28%, #fff8, transparent),
+    radial-gradient(1.2px 1.2px at 65% 80%, #ffdeba, transparent),
+    radial-gradient(1px 1px at 34% 81%, #fff6, transparent),
+    radial-gradient(ellipse at bottom, #263450, transparent 75%);
+  background-size:
+    107px 139px,
+    163px 141px,
+    80px 67px,
+    100% 100%;
+}
+#demo {
+  padding-bottom: clamp(160px, 17vw, 310px);
+}
+#demo h2,
+#demo p {
+  position: relative;
+}
+#demo h2 {
+  text-shadow:
+    0 0 32px #000,
+    0 0 15px #000;
+}
+#console {
+  box-shadow:
+    0 22px 90px #020306cc,
+    0 0 50px #799fff13;
+  border-color: #8591a480;
+}
+.signal-art {
+  inset: 0;
+  overflow: hidden;
+}
+.receiver {
+  position: absolute;
+  bottom: 0;
+  left: 1%;
+  width: 21%;
+  height: auto;
+  z-index: 1;
+}
+.moon {
+  position: absolute;
+  top: 12%;
+  right: 5%;
+  width: 13vw;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  box-shadow:
+    inset -2px 2px 2px #ffefd388,
+    0 0 52px #acd1ff47;
+  background:
+    radial-gradient(circle at 24% 71%, #050712 12%, transparent 80%),
+    radial-gradient(circle at 70% 40%, #0004 4%, transparent 5%),
+    radial-gradient(circle at 65% 25%, #0003 8%, transparent 9%),
+    radial-gradient(circle at 48% 11%, #0002 4%, transparent 5%),
+    radial-gradient(circle at 87% 54%, #0002 6%, transparent 7%), #e1e4ee;
+}
+.transmit {
+  position: absolute;
+  left: 15%;
+  right: 11%;
+  bottom: 17vw;
+  width: 74%;
+  height: calc(88% - 23vw);
+  stroke: #99bdef44;
+  stroke-width: 1;
+  stroke-dasharray: .003 .006;
+}
+.transmit path {
+  vector-effect: non-scaling-stroke;
+}
+.transmit path + path {
+  stroke: #ffc584;
+  stroke-width: 3;
+  stroke-dasharray: 0.055 0.945;
+  animation: transmission 4.2s linear infinite;
+  filter: drop-shadow(0 0 5px #ffc584);
+}
+@keyframes transmission {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+#demo:has(#continue:not([hidden])) .moon {
+  box-shadow:
+    inset -2px 2px 2px #ffefd388,
+    0 0 85px #ffb369de;
+}
+#demo:has(#continue:not([hidden])) .transmit path + path {
+  animation-duration: 1s;
+}
+#open-source {
+  background: radial-gradient(ellipse at 50% 50%, #302620, transparent 70%), #0d0c0c;
+}
+.gridlines {
+  width: 100%;
+  height: 65%;
+  top: 15%;
+  left: 0;
+  opacity: 0.3;
+  stroke-width: 0.8;
+  stroke: #f9b676;
+}
+.gallery img {
+  box-shadow: 0 18px 35px #000c;
+}
+#schools {
+  background:
+    linear-gradient(120deg, #13161d, transparent),
+    radial-gradient(circle at 76% 57%, #334968, transparent 43%), #090b10;
+}
+#schools figure {
+  border-color: #fff3;
+  box-shadow: 0 16px 40px #0007;
+}
+#schools figcaption {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+}
+#schools figcaption svg {
+  color: var(--accent);
+}
+#schools figure div:nth-child(3) {
+  padding-left: 30px;
+  position: relative;
+}
+#schools figure div:nth-child(3):before {
+  content: '↳';
+  position: absolute;
+  left: 0;
+  color: var(--muted);
+}
+.band.voices {
+  background: #0d0d10;
+}
+.voices h2 {
+  max-width: 20ch;
+  margin-inline: auto;
+}
+.wave {
+  width: 100%;
+  height: 160px;
+  left: 0;
+  top: 17%;
+  mask-image: linear-gradient(90deg, #fff, transparent 35% 65%, #fff);
+  stroke: #ffc27c77;
+}
+.band.journal-band {
+  background: #121316;
+}
+.journal-band .notes-list {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  max-width: 1200px;
+  gap: 26px;
+  border: 0;
+}
+.journal-band .notes-list a {
+  grid-template-columns: 1fr auto;
+  align-content: start;
+  gap: 16px;
+  border: 0;
+  padding: 0 0 16px;
+}
+.journal-band .notes-list h3 {
+  grid-column: 1/-1;
+  font-size: clamp(24px, 2vw, 30px);
+  line-height: 1.16;
+}
+.journal-band .notes-list small {
+  grid-column: 1;
+  grid-row: 2;
+}
+.journal-band .notes-list span {
+  grid-column: 2;
+  grid-row: 2;
+}
+.journal-band .cover {
+  grid-column: 1/-1;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1.7;
+  overflow: hidden;
+  border-radius: 14px;
+  border: 1px solid #ffffff29;
+}
+.journal-band .cover svg {
+  grid-area: 1/1;
+  width: 56%;
+  height: auto;
+  transition: scale 0.7s ease;
+  filter: drop-shadow(0 8px 14px #0007);
+}
+.journal-band a:hover .cover svg {
+  scale: 1.18;
+}
+.cover:before {
+  content: '';
+  grid-area: 1/1;
+  width: 95%;
+  height: 40%;
+  border: 1px solid #fff3;
+  border-radius: 50%;
+  rotate: -22deg;
+}
+.notes-list a:nth-child(2) .cover {
+  background-color: #25170b;
+}
+.notes-list a:nth-child(2) svg {
+  rotate: -27deg;
+}
+.notes-list a:nth-child(3) .cover {
+  background-color: #18122c;
+}
+#faq {
+  display: grid;
+  grid-template-columns: 1fr 1.5fr;
+  gap: 5vw;
+  text-align: left;
+  padding-inline: max(6vw, (100% - 1120px)/2);
+  background: #0a0b0e;
+}
+.questions {
+  margin: 0;
+  width: 100%;
+}
+.radar {
+  position: relative;
+  width: min(20vw, 200px);
+  aspect-ratio: 1;
+  margin: 42px 0 0;
+  border-radius: 50%;
+  border: 1px solid #a6c7e64d;
+  background:
+    radial-gradient(circle at 74% 29%, #ffd292 1.5%, transparent 2%),
+    radial-gradient(circle at 61% 78%, #ffd292 1%, transparent 2%),
+    repeating-radial-gradient(circle, transparent 0 15%, #bdd6ff33 15% 16%),
+    linear-gradient(90deg, transparent 49.6%, #bdd6ff33 50%, transparent 50.4%),
+    linear-gradient(transparent 49.6%, #bdd6ff33 50%, transparent 50.4%);
+}
+.radar i {
+  position: absolute;
+  inset: 0;
+  background: conic-gradient(transparent 70%, #ffc38450 99.5%, #ffc384 100%);
+  border-radius: 50%;
+  animation: sweep 7s linear infinite;
+}
+@keyframes sweep {
+  to {
+    transform: rotate(360deg);
+  }
+}
+summary:after {
+  transition: transform 0.3s;
+}
+.sources > div {
+  display: grid;
+  max-width: 960px;
+  margin: auto;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 48px;
+  counter-reset: resource;
+}
+.sources a {
+  counter-increment: resource;
+  text-align: left;
+  text-decoration: none;
+  padding: 22px 0;
+  border-block-start: 1px solid var(--line);
+  font-size: 19px;
+}
+.sources a:before {
+  content: '0' counter(resource);
+  display: inline-block;
+  width: 42px;
+}
+.band.launch {
+  padding-bottom: clamp(230px, 24vw, 390px);
+  background-color: #09090a;
+}
+.dawn {
+  top: 74%;
+  width: 150%;
+  left: -25%;
+  height: 80%;
+  border-radius: 50% 50% 0 0;
+  background: linear-gradient(#361f10 0%, #090809 10%);
+  box-shadow:
+    0 -2px 3px #fff8e0,
+    0 -5px 10px #ffb067,
+    0 -20px 72px #f99242b0,
+    0 -90px 260px #f8843740;
+}
+.site-end {
+  max-width: 1280px;
+  overflow: clip;
+}
+.wordmark {
+  grid-column: 1/-1;
+  font-size: min(20vw, 274px);
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.068em;
+  text-align: center;
+  white-space: nowrap;
+  padding: 0 0.1em 0 0;
+  background: linear-gradient(160deg, #ededee, #4a4b53);
+  color: transparent;
+  background-clip: text;
+}
+.still *,
+.still *:before {
+  animation-play-state: paused !important;
+}
+@media (max-width: 1040px) {
+  .hero .orbiter,
+  .far-world {
+    width: 13vw;
+  }
+  .hero .orbiter {
+    left: 2%;
+  }
+  .far-world {
+    right: 2%;
+  }
+  .moon {
+    width: 10vw;
+    right: 3%;
+    top: 5%;
+  }
+  .transmit {
+    right: 7%;
+    width: 78%;
+    height: calc(95% - 22vw);
+  }
+}
+@media (max-width: 780px) {
+  .hero .orbiter {
+    top: 12%;
+    width: 70px;
+    left: 8%;
+  }
+  .far-world {
+    top: 64%;
+    width: 76px;
+    right: 2%;
+  }
+  .hero h1 {
+    font-size: clamp(44px, 11.8vw, 63px);
+  }
+  .hero:has(.orbiter) {
+    padding-top: 165px;
+    min-height: max(785px, 98svh);
+  }
+  .scroll-cue {
+    font-size: 10px;
+    gap: 7px;
+  }
+  .scroll-cue:before {
+    height: 22px;
+  }
+  #practice > .screenshot {
+    padding: 4px;
+    border-radius: 15px;
+  }
+  .eyeline {
+    font-size: 11px;
+  }
+  #faq,
+  .sources > div,
+  .journal-band .notes-list {
+    grid-template-columns: 1fr;
+  }
+  #faq {
+    padding-inline: 6%;
+  }
+  .faq-title {
+    display: flex;
+    gap: 20px;
+    align-items: center;
+  }
+  .radar {
+    width: 66px;
+    flex: none;
+    margin: 0;
+  }
+  .journal-band .notes-list {
+    max-width: 480px;
+  }
+  .receiver {
+    width: 36%;
+  }
+  .transmit {
+    left: 24%;
+    width: 69%;
+    bottom: 26vw;
+    height: calc(95% - 31vw);
+  }
+  .moon {
+    top: 4%;
+    width: 13vw;
+  }
+  .wave {
+    top: 6%;
+    height: 70px;
+  }
+}
+@media (max-width: 510px) {
+  .far-world {
+    top: 10%;
+    right: 5%;
+    width: 80px;
+  }
+  .site-end .baseline {
+    font-size: 12px;
+  }
+}
+.hero #sky {
+  z-index: -2;
+}
+.symbols {
+  display: block;
+  position: absolute;
+  width: 0;
+  height: 0;
+}
+#demo .moon {
+  z-index: 1;
+}
+@media (max-width: 780px) {
+  .transmit {
+    left: 25%;
+    width: 66%;
+    bottom: 24vw;
   }
 }

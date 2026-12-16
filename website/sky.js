@@ -225,10 +225,75 @@
   }).observe(canvas)
   document.addEventListener('visibilitychange', play)
   if (!motion) return
+  const wave = document.querySelector('.wave')
+  for (let i = 0; i < 225; i++) {
+    const line = document.createElementNS('http://www.w3.org/2000/svg', 'line')
+    const amplitude = 4 + Math.abs(Math.sin(i * 0.32) * Math.cos(i * 0.08)) * 49
+    line.setAttribute('x1', i * 4)
+    line.setAttribute('x2', i * 4)
+    line.setAttribute('y1', 55 - amplitude)
+    line.setAttribute('y2', 55 + amplitude)
+    wave.append(line)
+  }
+  let effects
+  function setup() {
+    gsap.registerPlugin(ScrollTrigger)
+    const scrub = (subject, trigger, props, start = 'top bottom', end = 'bottom top') =>
+      gsap.to(subject, { ...props, ease: 'none', scrollTrigger: { trigger, start, end, scrub: 0.4 } })
+    // Camera movement stays separate from the continuous orbital animation.
+    scrub('.hero > div', '.hero', { yPercent: -20, opacity: 0.12 }, 'top top')
+    scrub('#sky', '.hero', { yPercent: 24, scale: 1.09 }, 'top top')
+    scrub('.orbiter', '.hero', { xPercent: 90, yPercent: -165, rotation: 32 }, 'top top')
+    scrub('.far-world', '.hero', { yPercent: 68, rotation: -18 }, 'top top')
+    const floating = gsap
+      .timeline({ repeat: -1, yoyo: true, defaults: { duration: 5, ease: 'sine.inOut' } })
+      .to('.orbiter use', { y: 6, x: 6 }, 0)
+      .to('.far-world use', { y: -6 }, 0)
+    ScrollTrigger.create({ trigger: '.hero', onToggle: (self) => floating.paused(!self.isActive) })
+    scrub('.reticle', '#practice', { yPercent: 16 })
+    gsap.from('#practice>.screenshot', {
+      rotateX: 27,
+      scale: 0.76,
+      y: 50,
+      ease: 'none',
+      scrollTrigger: { trigger: '#practice', start: 'top 85%', end: 'top 8%', scrub: 0.5 },
+    })
+    scrub('.moon', '#demo', { yPercent: 54, xPercent: 12 })
+    scrub('.gridlines', '#open-source', { yPercent: 28, scale: 1.3 })
+    scrub('.gallery article:nth-child(2)', '#open-source', { yPercent: -7 })
+    scrub('.wave', '.voices', { scaleX: 1.65 })
+    scrub('.dawn', '.launch', { yPercent: -13, scaleX: 1.3 }, 'top bottom', 'bottom 65%')
+    scrub('.wordmark', '.site-end', { yPercent: 12 }, 'top bottom', 'bottom bottom')
+    for (const section of document.querySelectorAll('.band,.site-end')) {
+      const elements = section.querySelectorAll(
+        'h2,.eyeline,.features article,#console,.gallery img,.split>div,figure div,details,.notes-list a,.sources a,blockquote,.beacon',
+      )
+      for (const el of elements) {
+        gsap.from(el, {
+          opacity: 0,
+          y: 32,
+          duration: 0.8,
+          ease: 'power3.out',
+          clearProps: 'opacity,transform',
+          scrollTrigger: { trigger: el, start: 'top 96%', once: true },
+        })
+      }
+    }
+    gsap.from('.hero>div>*', {
+      opacity: 0,
+      y: 18,
+      duration: 0.8,
+      ease: 'power3.out',
+      stagger: 0.09,
+      clearProps: 'opacity,transform',
+    })
+  }
   function update() {
     motion.textContent = paused ? '▶  Play motion' : 'Ⅱ  Pause motion'
     document.body.classList.toggle('still', paused)
     play()
+    effects?.revert()
+    if (!paused && window.gsap && window.ScrollTrigger) effects = gsap.context(setup)
   }
   motion.onclick = () => {
     paused = !paused
@@ -238,33 +303,8 @@
     paused = reduced.matches
     update()
   }
+  new ResizeObserver(() => {
+    if (!paused) window.ScrollTrigger?.refresh(true)
+  }).observe(document.querySelector('main'))
   update()
-  if (!window.gsap || paused) return
-  const intro = gsap.timeline({ defaults: { ease: 'power3.out', duration: 1 } })
-  intro
-    .from('#sky', { scale: 1.06, duration: 2 })
-    .from('.hero > div > *', { opacity: 0, y: 20, stagger: 0.09 }, 0)
-  const reveal = new IntersectionObserver(
-    (entries) => {
-      for (const entry of entries) {
-        if (!entry.isIntersecting) continue
-        reveal.unobserve(entry.target)
-        if (!paused)
-          gsap.from(entry.target, {
-            opacity: 0,
-            y: 25,
-            scale: 0.985,
-            duration: 0.85,
-            ease: 'power3.out',
-            clearProps: 'transform,opacity',
-          })
-      }
-    },
-    { threshold: 0.06 },
-  )
-  document
-    .querySelectorAll(
-      '.band h2,.band > p,.screenshot,.features article,#console,.gallery article,.split > *,details,.notes-list a,.sources a,.voices blockquote,footer > *',
-    )
-    .forEach((el) => reveal.observe(el))
 })()

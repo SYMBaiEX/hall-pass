@@ -9,9 +9,10 @@ mkdir "$guest/media"
 cp -R gpui "$guest/gpui"
 # Offline desktop pilots may sync without installing the hosted site's packages.
 if [ -f node_modules/gsap/dist/gsap.min.js ] || [ "${VERCEL:-}" = 1 ]; then
-  cp node_modules/gsap/dist/gsap.min.js "$guest/"
+  cp node_modules/gsap/dist/gsap.min.js node_modules/gsap/dist/ScrollTrigger.min.js "$guest/"
 else
   : > "$guest/gsap.min.js"
+  : > "$guest/ScrollTrigger.min.js"
 fi
 if [ -d node_modules/pyodide ] || [ "${VERCEL:-}" = 1 ]; then
   mkdir "$guest/runtime"
