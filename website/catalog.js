@@ -1,4 +1,4 @@
-(() => {
+window.HallPass.register('/catalog.js', signal => {
   const $ = id => document.getElementById(id)
   const syllabus = $('syllabus'), query = $('query'), preview = $('preview')
   const formats = {pick:'Multiple choice', order:'Sequence', answer:'Short answer', portfolio:'Written work', py:'Python', js:'JavaScript', ts:'TypeScript', sql:'SQL', pair:'Matching'}
@@ -37,7 +37,7 @@
     article.replaceChildren(el('div','index-label',path.title),heading,el('p','trail',course.title+' / '+chapter.title),body,go)
     preview.showModal()
     preview.scrollTop = 0
-    fetch('/data/lessons/'+lesson.id+'.json').then(r => r.json()).then(data => {
+    fetch('/data/lessons/'+lesson.id+'.json', {signal}).then(r => r.json()).then(data => {
       const intro = data.body.split('\n\n').find(t => t.trim() && !t.startsWith('#')) || ''
       body.textContent = intro.replace(/\*\*|`/g, '')
       article.insertBefore(el('div','index-label',format(lesson)),go)
@@ -189,7 +189,7 @@
     const recent = all.find(r=>r.lesson.id===last)
     if (recent) $('resume').append(el('div','index-label','Last opened'),link(recent.lesson.title+' →',null,toLesson(recent.lesson)))
     $('total').textContent = paths.length+' paths · '+paths.reduce((n,p)=>n+p.courses.length,0)+' courses and projects · '+all.length+' lessons'
-    $('jump').onchange = e => {location.href='/curriculum?path='+e.target.value}
+    $('jump').onchange = e => {window.HallPass.navigate(new URL('/curriculum?path='+e.target.value, location.href))}
     $('find').onsubmit = e => e.preventDefault()
     query.oninput = updateQuery
     document.addEventListener('keydown',e=>{
@@ -197,13 +197,12 @@
         e.preventDefault()
         query.focus()
       }
-    })
-    window.addEventListener('pageshow', event => { if (event.persisted) location.reload() })
+    }, {signal})
     if (new URLSearchParams(location.search).get('focus')==='search') query.focus()
-    window.onpopstate = render
+    if (!document.body.hasAttribute('data-hosted')) window.onpopstate = render
     render()
   }
-  fetch('/data/catalog.json').then(r=>r.json()).then(init).catch(()=>{
+  window.HallPass.catalog(signal).then(paths => { if (!signal.aborted) init(structuredClone(paths)) }).catch(()=>{
     syllabus.replaceChildren(el('h2',null,'Couldn’t load the curriculum'),action('Try again','btn',()=>location.reload()))
   })
-})()
+})

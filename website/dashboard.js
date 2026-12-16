@@ -120,7 +120,7 @@
     const picker = host.querySelector('#switch-path')
     if (picker)
       picker.onchange = () => {
-        location.href = location.pathname + '?path=' + encodeURIComponent(picker.value)
+        window.HallPass.navigate(new URL('?path=' + encodeURIComponent(picker.value), location.href))
       }
     const outline = host.querySelector('#outline')
     function section(title, count, href) {

@@ -1,4 +1,4 @@
-;(() => {
+window.HallPass.register('/account.js', signal => {
   const { profile, paintProfile, practice, studyPlan, showPaths, week } = window.HallPass
   const $ = (selector) => document.querySelector(selector)
   const plan = studyPlan()
@@ -119,9 +119,9 @@
     })
   $('#profile-week').innerHTML = week(p, plan.goal)
   $('#goal-link').textContent = plan.goal ? plan.goal + (plan.goal === 1 ? ' day' : ' days') : 'Set goal'
-  fetch('/data/catalog.json')
-    .then((response) => response.json())
+  window.HallPass.catalog(signal)
     .then((paths) => {
+      if (signal.aborted) return
       showPaths(paths)
       const lessons = paths.flatMap((path) =>
         path.courses.flatMap((course) => course.chapters.flatMap((chapter) => chapter.lessons)),
@@ -141,7 +141,8 @@
       }
     })
     .catch(() => {
+      if (signal.aborted) return
       $('#recent').textContent = 'Couldn’t load your study activity. Reload this page to try again.'
       $('#completed').textContent = $('#draft-count').textContent = '—'
     })
-})()
+})

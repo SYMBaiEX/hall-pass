@@ -1,4 +1,4 @@
-(() => {
+window.HallPass.register('/learn.js', signal => {
 'use strict'
 const main = document.querySelector('.study')
 const find = selector => main.querySelector(selector)
@@ -138,9 +138,11 @@ function recordProgress(id, status, revision) {
   return {saved, previous}
 }
 async function load(path) {
-  const response = await fetch('/data/' + path + '.json')
+  const response = await fetch('/data/' + path + '.json', {signal})
   if (!response.ok) throw Error('Lesson data returned ' + response.status)
-  return response.json()
+  const data = await response.json()
+  signal.throwIfAborted()
+  return data
 }
 const block = text => '<pre>' + escape(text) + '</pre>'
 const inline = text => escape(text).replace(/`([^`]+)`/g,'<code>$1</code>').replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>')
@@ -233,7 +235,8 @@ function canonicalNumber(text) {
   return sign + integer + (fraction ? '.' + fraction : '')
 }
 async function open() {
-  const paths = await load('catalog')
+  const paths = await window.HallPass.catalog(signal)
+  signal.throwIfAborted()
   const id = new URLSearchParams(location.search).get('id')
   const list = paths.flatMap(path=>path.courses.flatMap(course=>course.chapters.flatMap(chapter=>
     chapter.lessons.map(lesson=>({path,course,chapter,revision:lesson.revision,id:lesson.id})))))
@@ -738,10 +741,16 @@ async function open() {
     speak.setAttribute('aria-pressed','true')
     speak.textContent='Stop reading'
   }
-  if (canSpeak && speechSynthesis.addEventListener) speechSynthesis.addEventListener('voiceschanged',updateSpeechControl)
-  window.addEventListener('pagehide',()=>{if(canSpeak) speechSynthesis.cancel()},{once:true})
+  if (canSpeak && speechSynthesis.addEventListener) speechSynthesis.addEventListener('voiceschanged',updateSpeechControl,{signal})
+  window.addEventListener('pagehide',()=>{if(canSpeak) speechSynthesis.cancel()},{once:true,signal})
   updateSpeechControl()
 
+  window.HallPass.unsaved = hasUnsavedWork
+  signal.addEventListener('abort', () => {
+    if (canSpeak) speechSynthesis.cancel()
+    delete window.HallPass.unsaved
+    window.onbeforeunload = null
+  })
   window.onbeforeunload=event=>{
     if (!hasUnsavedWork()) return undefined
     event.preventDefault()
@@ -757,6 +766,7 @@ main.addEventListener('click',event=>{
   if (target) setTimeout(()=>target.focus({preventScroll:true}),0)
 })
 function loadError(error) {
+  if (signal.aborted) return
   main.innerHTML=`<section class="load-error">
     <h1>Lesson unavailable</h1>
     <p>The lesson or its data could not be opened. Your answer in the previous page is not available here, but no practice was uploaded.</p>
@@ -770,4 +780,4 @@ function loadError(error) {
   find('#retry-lesson').focus()
 }
 open().catch(loadError)
-})()
+})

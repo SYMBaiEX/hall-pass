@@ -1,4 +1,4 @@
-(() => {
+window.HallPass.register('/home.js', signal => {
   const dialog = document.querySelector('dialog[aria-label="Desktop tour preview"]')
   const viewer = dialog.querySelector('#viewer')
   const preview = document.querySelector('#enlarge')
@@ -33,10 +33,10 @@
   dialog.onclick = event => {if (event.target === dialog) dialog.close()}
 
   const dashboard = document.getElementById('dashboard')
-  fetch('/data/catalog.json').then(r=>r.json()).then(paths=>{
+  window.HallPass.catalog(signal).then(paths=>{
+    if (signal.aborted) return
     window.HallPass.dashboard(paths,window.HallPass.practice())
   }).catch(()=>{
     dashboard.innerHTML='<h1>Study dashboard</h1><p>Couldn’t open the lesson index. <a href="/dashboard">Try again</a> or <a href="/desktop">study offline on your Mac</a>.</p>'
   })
-  window.addEventListener('pageshow', event=>{if(event.persisted) location.reload()})
-})()
+})

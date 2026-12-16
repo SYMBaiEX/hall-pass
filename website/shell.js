@@ -309,33 +309,163 @@
     }
     return svg
   }
+  // Keep the catalog in this signed-in document only. Catalog search adds
+  // records to its own copy, so never hand it the shared objects.
+  let index
+  async function catalog(signal) {
+    if (!index) {
+      const response = await fetch('/data/catalog.json', { signal })
+      if (!response.ok) throw Error('Catalog unavailable')
+      const data = await response.json()
+      signal.throwIfAborted()
+      index = data
+    }
+    return index
+  }
   function showPaths(paths, active) {
+    if (context.querySelector('a[data-path]')) {
+      for (const link of context.querySelectorAll('a[data-path]')) {
+        if (link.dataset.path === active) link.setAttribute('aria-current', 'true')
+        else link.removeAttribute('aria-current')
+      }
+      return
+    }
     context.innerHTML = '<div class="hp-group">Learning paths</div>'
     paths.forEach(({ slug, title }, i) => {
       const a = document.createElement('a')
+      a.dataset.path = slug
       a.href = '/curriculum?path=' + encodeURIComponent(slug)
       a.append(plate(i, true), title)
       if (slug === active) a.setAttribute('aria-current', 'true')
       context.append(a)
     })
   }
-  const rail = document.querySelector('#rail')
-  if (rail) {
-    context.innerHTML = '<div class="hp-group">Learning paths</div>'
-    context.append(rail)
+  // The initial HTML is also a valid standalone document. Its deferred scripts
+  // mount once, then subsequent visits reuse their registered controllers.
+  const controllers = new Map()
+  let page = new AbortController()
+  function register(name, mount) {
+    controllers.set(name, mount)
+    if (document.currentScript) mount(page.signal)
   }
-  if (['/desktop', '/privacy', '/settings'].includes(path)) {
-    fetch('/data/catalog.json')
-      .then((r) => r.json())
-      .then((paths) => showPaths(paths))
-      .catch(() => {})
+  function preparePage() {
+    const rail = document.querySelector('#rail')
+    if (rail) {
+      context.innerHTML = '<div class="hp-group">Learning paths</div>'
+      context.append(rail)
+    }
+    if (['/desktop', '/privacy', '/settings'].includes(location.pathname)) {
+      const { signal } = page
+      catalog(signal)
+        .then(paths => { if (!signal.aborted) showPaths(paths) })
+        .catch(() => {})
+    }
+  }
+  preparePage()
+
+  const routes = new Set(['/dashboard', '/curriculum', '/learn', '/desktop', '/certificates', '/profile', '/settings'])
+  let pending
+  let current = location.href
+  async function navigate(url, back = false) {
+    if (!hosted || !actor || !routes.has(url.pathname)) return location.assign(url)
+    pending?.abort()
+    const request = pending = new AbortController()
+    const { signal } = request
+    const styles = []
+    signal.addEventListener('abort', () => styles.forEach(style => style.remove()))
+    try {
+      const response = await fetch(url, { signal })
+      if (!response.ok || response.redirected) throw Error('Use server navigation')
+      const next = new DOMParser().parseFromString(await response.text(), 'text/html')
+      if (signal.aborted) return
+      const main = next.querySelector('main#main')
+      if (!main || next.body.dataset.actor !== actor) throw Error('Session changed')
+      const scripts = Array.from(next.querySelectorAll('script[src]'), s => s.getAttribute('src'))
+        .filter(src => src !== '/shell.js')
+      const ready = scripts.map(src => {
+        if (!/^\/[a-z]+\.js$/.test(src)) throw Error('Unexpected script')
+        if (!controllers.has(src)) return import(src)
+      })
+      for (const link of next.querySelectorAll('link[rel="stylesheet"]')) {
+        if (link.getAttribute('href') === '/base.css') continue
+        const style = document.createElement('link')
+        style.rel = 'stylesheet'
+        style.media = 'not all'
+        style.href = link.getAttribute('href')
+        ready.push(new Promise((resolve, reject) => {
+          style.onload = resolve
+          style.onerror = reject
+        }))
+        styles.push(style)
+        document.head.append(style)
+      }
+      await Promise.race([
+        Promise.all(ready),
+        new Promise(resolve => signal.addEventListener('abort', resolve, { once: true })),
+      ])
+      if (signal.aborted) return
+      if (window.HallPass.unsaved?.() && !confirm('Leave this lesson and discard unsaved changes?')) {
+        if (back) history.pushState(null, '', current)
+        return
+      }
+      page.abort()
+      page = new AbortController()
+      if (!back) history.pushState(null, '', url)
+      current = url.href
+      document.title = next.title
+      for (const old of document.querySelectorAll('link[rel="stylesheet"]:not([href="/base.css"])'))
+        if (!styles.includes(old)) old.remove()
+      for (const style of styles) style.media = 'all'
+      styles.length = 0
+      document.querySelectorAll('body > dialog').forEach(dialog => dialog.remove())
+      document.querySelector('main').replaceWith(main)
+      document.body.append(...next.querySelectorAll('body > dialog'))
+      if (context.querySelector('#rail')) context.replaceChildren()
+      showAccount(false)
+      dismiss()
+      for (const a of nav.querySelectorAll('a')) {
+        if (a.pathname === url.pathname) a.setAttribute('aria-current', 'page')
+        else a.removeAttribute('aria-current')
+      }
+      preparePage()
+      main.tabIndex = -1
+      main.focus({ preventScroll: true })
+      for (const src of scripts) controllers.get(src)?.(page.signal)
+      const target = document.getElementById(url.hash.slice(1))
+      if (target) target.scrollIntoView()
+      else scrollTo(0, 0)
+    } catch {
+      if (!signal.aborted) {
+        if (back) location.reload()
+        else location.assign(url)
+      }
+    } finally {
+      for (const style of styles) style.remove()
+    }
+  }
+  if (hosted && actor && routes.has(path)) {
+    document.addEventListener('click', event => {
+      if (event.defaultPrevented || event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+      const a = event.target.closest('a[href]')
+      if (!a || a.target || a.hasAttribute('download') || a.origin !== location.origin || !routes.has(a.pathname)) return
+      if (a.pathname === location.pathname && a.search === location.search && a.hash) return
+      event.preventDefault()
+      showAccount(false)
+      if (a.href !== location.href) navigate(new URL(a.href))
+      else pending?.abort()
+    })
+    window.addEventListener('popstate', () => {
+      const url = new URL(location.href)
+      pending?.abort()
+      if (url.href.split('#')[0] !== current.split('#')[0]) navigate(url, true)
+    })
   }
   function studyPlan() {
     try {
       return JSON.parse(localStorage.getItem(window.hpKey('hallpass.desk.v1')))?.plan || {}
     } catch { return {} }
   }
-  window.HallPass = { icon, plate, practice, showPaths, studyPlan, profile, paintProfile, photoKey }
+  window.HallPass = { register, navigate, catalog, icon, plate, practice, showPaths, studyPlan, profile, paintProfile, photoKey }
 
   // A single low-contrast tile keeps the desktop's silver grain off text and controls.
   const tile = document.createElement('canvas')

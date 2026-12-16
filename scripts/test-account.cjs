@@ -13,11 +13,13 @@ const profile = { name: 'Taylor Lee', email: 'taylor.lee@example.test', createdA
     const errors = []
     page.on('pageerror', (e) => errors.push(e.message))
     let signedOut = false
+    let catalogLoads = 0
     await page.route('**/*', async (route) => {
       const req = route.request()
       const url = new URL(req.url())
       if (url.host !== 'test.local') return route.abort()
       const file = url.pathname
+      if (file === '/data/catalog.json') catalogLoads++
       if (file === '/') return route.fulfill({ body: 'Signed out' })
       if (file === '/api/auth/sign-out') {
         signedOut = true
@@ -49,6 +51,13 @@ const profile = { name: 'Taylor Lee', email: 'taylor.lee@example.test', createdA
     const menu = page.locator('#hp-account-links')
     await go('/dashboard')
     await page.locator('.lesson-go a').waitFor()
+    let sidebar = await page.locator('#hp-nav').elementHandle()
+    const sameShell = async () => assert(await sidebar.evaluate(node => node === document.querySelector('#hp-nav')))
+    const visit = async (name, ready) => {
+      await page.locator('#hp-nav a[href="/' + name + '"]').click()
+      await page.locator(ready).waitFor()
+      await sameShell()
+    }
     assert.equal(await card.locator('strong').textContent(), profile.name)
     await card.press('ArrowDown')
     assert(await menu.getByText('Profile').evaluate((el) => el === document.activeElement))
@@ -60,6 +69,8 @@ const profile = { name: 'Taylor Lee', email: 'taylor.lee@example.test', createdA
     assert(!(await menu.isVisible()))
     await card.click()
     await menu.getByText('Settings').click()
+    await page.locator('#photo').waitFor({state:'attached'})
+    await sameShell()
     await page.locator('#photo').setInputFiles('Art/AppIcon.png')
     await page.getByText('Photo saved in this browser.').waitFor()
     await card.locator('img').waitFor()
@@ -75,10 +86,25 @@ const profile = { name: 'Taylor Lee', email: 'taylor.lee@example.test', createdA
     await page.getByText('Changes saved').waitFor()
     assert.equal(await card.locator('strong').textContent(), 'Taylor Rose')
     await shot('account-settings')
+    sidebar = await page.locator('#hp-nav').elementHandle()
     await page.getByText('View profile').click()
     await page.getByText('4 days', { exact: true }).waitFor()
     await page.getByText('Choose a lesson to start practicing.').waitFor()
+    await sameShell()
     await shot('account-profile')
+    const previousLoads = catalogLoads
+    await visit('curriculum', '#rail a:first-child')
+    await visit('learn', '#focus-tools .focus-toggle')
+    await visit('certificates', '#path')
+    await visit('desktop', '.mac-preview')
+    await page.goBack()
+    await page.locator('#path').waitFor()
+    await sameShell()
+    await page.goForward()
+    await page.locator('.mac-preview').waitFor()
+    await visit('dashboard', '.lesson-go a')
+    assert.equal(catalogLoads, previousLoads)
+
     await go('/dashboard')
     await page.getByText('of 4 study days', { exact: false }).waitFor()
     await page.locator('.lesson-go a').click()
@@ -111,7 +137,7 @@ const profile = { name: 'Taylor Lee', email: 'taylor.lee@example.test', createdA
     await page.waitForURL('https://test.local/')
     assert(signedOut)
     assert.deepEqual(errors, [])
-    console.log('Account menu, profile, preferences, responsive layout and sign-out passed')
+    console.log('Persistent navigation, catalog reuse, account menu, profile, preferences, responsive layout and sign-out passed')
   } finally {
     await browser.close()
   }

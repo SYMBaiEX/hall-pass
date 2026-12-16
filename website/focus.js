@@ -1,4 +1,4 @@
-;(() => {
+window.HallPass.register('/focus.js', signal => {
   'use strict'
   const key = window.hpKey('hallpass.reading.large')
   const host = () => document.querySelector('.study #focus-tools')
@@ -115,7 +115,8 @@
     }
     document.addEventListener('keydown', (event) => {
       if (active && event.key === 'Escape') setActive(false)
-    })
+    }, {signal})
+    signal.addEventListener('abort', () => clearInterval(timer))
     paintSize()
     paint()
   }
@@ -132,6 +133,7 @@
         mount(place)
       }
     })
+    signal.addEventListener('abort', () => observer.disconnect())
     observer.observe(document.documentElement, { childList: true, subtree: true })
   }
-})()
+})
