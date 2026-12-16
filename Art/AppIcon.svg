@@ -1,16 +1,18 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <title>Hall Pass Labs</title>
   <defs>
-    <linearGradient id="graphite" x1="0" y1="0" x2=".25" y2="1">
-      <stop stop-color="#303030"/>
-      <stop offset="1" stop-color="#090909"/>
-    </linearGradient>
-    <linearGradient id="ink" x1=".25" y1="0" x2=".75" y2="1">
-      <stop stop-color="#ffffff"/>
-      <stop offset="1" stop-color="#dedede"/>
+    <linearGradient id="slate" x1=".2" y1=".03" x2=".8" y2=".96">
+      <stop stop-color="#333B47"/>
+      <stop offset="1" stop-color="#090B10"/>
     </linearGradient>
   </defs>
-  <path d="M512 98C702 98 796 98 861 163S926 322 926 512 926 796 861 861 702 926 512 926 228 926 163 861 98 702 98 512 98 228 163 163 322 98 512 98Z"
-    fill="url(#graphite)" stroke="#373737" stroke-width="5"/>
-  <path transform="translate(172 186) scale(6.8)" fill="url(#ink)"
-    d="M8 78L26 18H48L42 39H64L70 18H92L74 78H52L58 57H36L30 78Z"/>
+  <rect fill="url(#slate)" width="1024" height="1024" rx="224"/>
+  <g id="Fold" transform="translate(512 33.5) scale(0.788083117444 0.91)">
+    <path id="Labs" fill="#EFF3F8" transform="matrix(1 -.5 1 .5 -448 224)"
+          d="M0 0 V448 H448 V346 H102 V0 Z"/>
+    <path id="Hall" fill="#C6D0DF" transform="matrix(1 .5 0 1 -464 248)"
+          d="M0 0 H102 V173 H346 V0 H448 V448 H346 V275 H102 V448 H0 Z"/>
+    <path id="Pass" fill="#8699B4" transform="matrix(1 -.5 0 1 16 472)" fill-rule="evenodd"
+          d="M0 0 H448 V275 H102 V448 H0 Z M102 102 V173 H346 V102 Z"/>
+  </g>
 </svg>

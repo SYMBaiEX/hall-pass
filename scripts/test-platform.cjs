@@ -90,8 +90,14 @@ async function checkEntrance(item) {
   await button(p, 'Run code').click()
   await p.locator('#continue').click()
   await p.locator('#email:enabled').waitFor()
-  assert.equal(await p.locator('[data-provider]').count(), 3)
-  assert.equal(await p.locator('[data-provider]:enabled').count(), 3)
+  // The shared sign-in dialog offers Google and GitHub. The local pilot
+  // can also exercise a Facebook callback directly without a public button.
+  assert.deepEqual(
+    await p.locator('[data-provider]').evaluateAll(buttons =>
+      buttons.map(button => [button.dataset.provider, button.disabled]),
+    ),
+    [['google', false], ['github', false]],
+  )
   for (const [provider, host] of [
     ['google', 'accounts.google.com'],
     ['github', 'github.com'],

@@ -49,7 +49,7 @@
   const form = $('#signin'),
     submit = form.querySelector('[type=submit]')
   let hosted = false
-  const returnTo = () => (hosted && next === '/' ? '/workspace' : next)
+  const returnTo = () => (hosted && next === '/' ? '/dashboard' : next)
   const providers = [...document.querySelectorAll('[data-provider]')]
   function passwordForm(create) {
     $('#methods').hidden = true

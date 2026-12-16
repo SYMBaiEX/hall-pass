@@ -14,6 +14,8 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 ASSETS = {
     "/": ("text/html; charset=utf-8", HERE / "index.html"),
+    "/HallPass.svg": ("image/svg+xml", ROOT / "Art" / "Brand" / "HallPass.svg"),
+    "/AppIcon.svg": ("image/svg+xml", ROOT / "Art" / "AppIcon.svg"),
     "/app.js": ("text/javascript; charset=utf-8", HERE / "app.js"),
     "/app.css": ("text/css; charset=utf-8", HERE / "app.css"),
     **{f"/Geist-{weight}.ttf": ("font/ttf", ROOT / "Vendor" / "Geist" / f"Geist-{weight}.ttf")

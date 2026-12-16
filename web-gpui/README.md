@@ -1,6 +1,6 @@
 # Hall Pass browser workspace
 
-Hosted sign-in opens [/workspace](https://hallpasslabs.com/workspace) by default. Explicit return destinations take precedence. The standard dashboard and practice editor remain available at /dashboard and /learn for keyboard and screen reader access and browsers without compatible graphics.
+Hosted sign-in opens the [study dashboard](https://hallpasslabs.com/dashboard) by default and returns learners to a requested lesson or other protected page when specified. The [GPUI preview](https://hallpasslabs.com/workspace) is available by direct link only. The standard web study shell and practice editor do not load the GPUI bundle.
 
 The Rust crate targets a single GPUI window using the single-threaded browser backend. It imports desktop layout, artwork, palette, progress dial, lesson heading, Markdown reader, exercise model and grading logic directly from src. The browser loads the authenticated catalog, lessons and attached materials on demand. No lesson content is embedded in the static bundle.
 

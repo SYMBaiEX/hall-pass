@@ -66,7 +66,7 @@ pub mod mark {
     pub const COURSE: u16 = 26;
     pub const FLAME: u16 = 31;
     pub const PATH: u16 = 37;
-    pub const TICKET: f32 = 37.;
+    pub const BRAND: f32 = 37.;
     pub const USER: f32 = 40.;
     pub const USER_SWITCH: f32 = 43.;
     pub const SWITCH_INSET: f32 = 3.;

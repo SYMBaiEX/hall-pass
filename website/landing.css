@@ -60,9 +60,9 @@ header nav {
   letter-spacing: -0.04em;
   font-weight: 650;
 }
-.brand svg {
+.brand img {
   width: 36px;
-  height: 32px;
+  height: auto;
 }
 header button {
   justify-self: end;
@@ -403,7 +403,7 @@ dialog .close {
 }
 .seal {
   width: 48px;
-  height: 44px;
+  height: auto;
 }
 dialog h2 {
   font-size: 30px;
@@ -506,7 +506,7 @@ dialog a {
     font-size: 20px;
     gap: 6px;
   }
-  .brand svg {
+  .brand img {
     width: 27px;
   }
   .features,

@@ -239,7 +239,7 @@ textarea {
 .brand-mark {
   flex: 0 0 auto;
   width: 34px;
-  height: 28px;
+  height: auto;
 }
 
 .brand-text {

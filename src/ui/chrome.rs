@@ -204,7 +204,7 @@ impl Hall {
                     .flex()
                     .items_center()
                     .gap(px(space::XS))
-                    .child(self.item(2, mark::TICKET))
+                    .child(artwork::brand(mark::BRAND))
                     .when(wordmark, |logo| {
                         logo.child(
                             title("Hall Pass", if wide { ty::SECTION } else { ty::CARD_TITLE })

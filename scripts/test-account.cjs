@@ -51,6 +51,8 @@ const profile = { name: 'Taylor Lee', email: 'taylor.lee@example.test', createdA
     const menu = page.locator('#hp-account-links')
     await go('/dashboard')
     await page.locator('.lesson-go a').waitFor()
+    await page.locator('.hp-brand img').evaluate((image) => image.decode())
+    assert.equal(await page.locator('#hp-nav a[href="/workspace"]').count(), 0)
     let sidebar = await page.locator('#hp-nav').elementHandle()
     const sameShell = async () => assert(await sidebar.evaluate(node => node === document.querySelector('#hp-nav')))
     const visit = async (name, ready) => {

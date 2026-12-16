@@ -10,14 +10,14 @@
             next,
           )
             ? next
-            : '/workspace',
+            : '/dashboard',
         )
         return
       }
       document.querySelectorAll('[data-signin], .signin-link').forEach((button) => {
-        button.textContent = 'Workspace'
-        if (button.tagName === 'A') button.href = '/workspace'
-        else button.onclick = () => location.assign('/workspace')
+        button.textContent = 'Dashboard'
+        if (button.tagName === 'A') button.href = '/dashboard'
+        else button.onclick = () => location.assign('/dashboard')
       })
     })
     .catch(() => {})

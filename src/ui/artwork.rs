@@ -23,44 +23,24 @@ pub fn subject(id: &str, width: f32) -> Div {
         .child(img(plate).size_full().object_fit(ObjectFit::Contain))
 }
 
+pub fn brand(side: f32) -> Div {
+    thread_local! {
+        static SILVER: Arc<RenderImage> =
+            raster(include_str!("../../Art/Brand/HallPass.svg"), 128, 128, false);
+        static INK: Arc<RenderImage> =
+            raster(include_str!("../../Art/Brand/HallPass-Ink.svg"), 128, 128, false);
+    }
+    let plate = if look().scheme.light() { &INK } else { &SILVER };
+    div()
+        .size(px(side))
+        .flex_none()
+        .child(img(plate.with(Arc::clone)).size_full())
+}
+
 #[cfg(not(target_family = "wasm"))]
 pub fn item(index: usize, side: f32) -> Div {
     let c = colors();
     let v = row().flex_none().size(px(side)).justify_center();
-    if index == 2 {
-        // The crossbar and two offset rails form a ticket-shaped H.
-        return v.child(
-            canvas(
-                |_, _, _| (),
-                move |frame, (), w, _| {
-                    let point_at =
-                        |x: f32, y: f32| frame.origin + point(px(x * side), px(y * side));
-                    let mut p = PathBuilder::fill();
-                    p.move_to(point_at(0.08, 0.78));
-                    for (x, y) in [
-                        (0.26, 0.18),
-                        (0.48, 0.18),
-                        (0.42, 0.39),
-                        (0.64, 0.39),
-                        (0.70, 0.18),
-                        (0.92, 0.18),
-                        (0.74, 0.78),
-                        (0.52, 0.78),
-                        (0.58, 0.57),
-                        (0.36, 0.57),
-                        (0.30, 0.78),
-                    ] {
-                        p.line_to(point_at(x, y));
-                    }
-                    p.close();
-                    if let Ok(path) = p.build() {
-                        w.paint_path(path, rgb(c.brand));
-                    }
-                },
-            )
-            .size_full(),
-        );
-    }
     match index {
         1 => insignia::badge("package-open", 0, insignia::Finish::Emblem, side),
         3 => insignia::badge("ribbon", 0, insignia::Finish::Emblem, side),

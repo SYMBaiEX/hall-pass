@@ -8,7 +8,7 @@ An offline learning app for computer science, programming, engineering and gener
 
 ## Start learning
 
-On an Apple Silicon Mac, unpack `Hall-Pass-macOS-arm64.zip` and open **Hall Pass.app**. The local build is ad hoc signed. A downloaded copy may require Developer ID signing and notarization before macOS permits launch. Building from source is another way to run it.
+On an Apple Silicon Mac, download `Hall-Pass-macOS-arm64.zip` from the [latest release](https://github.com/SYMBaiEX/hall-pass/releases/latest), unpack it and open **Hall Pass.app**. The build is ad hoc signed and has not been notarized. If macOS blocks the download, build from source using the instructions below.
 
 1. Choose **Start learning** on a new profile, or open **Dashboard → Study plan → First hour & study tips**. The [self-study guide](curriculum/STUDY.md) walks through the first hour, a five-hour week, starting points and what to put in your portfolio. The plan takes you through 751 lessons in 12 stages. **Paths** lets you study one subject at a time.
 2. Pick any lesson. The chapter and lesson menus, progress dots and **Previous** and **Next** move through the material. Select the **gear** to adjust reading size. Save a bookmark or write a private note.

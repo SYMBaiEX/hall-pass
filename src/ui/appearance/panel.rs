@@ -699,7 +699,7 @@ impl Hall {
         let heading = row()
             .gap(px(space::XS))
             .when(!top_tabs, |v| v.py(px(space::SM)))
-            .child(self.item(2, mark::TICKET))
+            .child(artwork::brand(mark::BRAND))
             .child(title("Settings", ty::CARD_TITLE))
             .when(top_tabs, |v| {
                 v.child(div().flex_1())

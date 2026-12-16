@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 896 896">
+  <title>Hall Pass Labs</title>
+  <desc>Three separate faces of an isometric cube. The L follows the front rim above the H and P.</desc>
+  <!-- Each face is 448 units square. All strokes are 102 units wide. -->
+  <g id="Fold" transform="translate(448 -78) scale(0.866025403784 1)">
+    <path id="Labs" fill="#000000" transform="matrix(1 -.5 1 .5 -448 224)"
+          d="M0 0 V448 H448 V346 H102 V0 Z"/>
+    <path id="Hall" fill="#000000" transform="matrix(1 .5 0 1 -464 248)"
+          d="M0 0 H102 V173 H346 V0 H448 V448 H346 V275 H102 V448 H0 Z"/>
+    <path id="Pass" fill="#000000" transform="matrix(1 -.5 0 1 16 472)" fill-rule="evenodd"
+          d="M0 0 H448 V275 H102 V448 H0 Z M102 102 V173 H346 V102 Z"/>
+  </g>
+</svg>

@@ -2,7 +2,9 @@
 
 ## Default
 
-The [application icon](AppIcon.svg) uses the two slanted stems and crossbar of the Hall Pass mark. The packaging script scales its [1024 px rendering](AppIcon.png) for the macOS icon set. The [native artwork](../src/ui/artwork.rs) draws the mark and eight subject illustrations. Optional grain is generated locally. See [Learning paths](../docs/screens/paths.png).
+The [Hall Pass Labs mark](Brand/HallPass.svg) folds an L across the front rim above the H and P. The three faces share the same stroke width, with an open seam between each pair. The [brand guide](Brand/README.md) includes the single-color version and [Icon Composer document](Brand/HallPass.icon).
+
+The [native artwork](../src/ui/artwork.rs) renders the mark and eight subject illustrations. Optional grain is generated locally. See [Learning paths](../docs/screens/paths.png).
 
 ## Navigation artwork
 

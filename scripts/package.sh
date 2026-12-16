@@ -23,10 +23,11 @@ bin=target/release/hall-pass
 stage=$(mktemp -d "$PWD/.build/package.XXXXXX")
 app="$stage/Hall Pass.app"
 res="$app/Contents/Resources"
-mkdir -p "$app/Contents/MacOS" "$res/Courses" "$res/registry" "$stage/HallPass.iconset"
+mkdir -p "$app/Contents/MacOS" "$res/Courses" "$res/registry" "$res/Art"
 cp "$bin" "$app/Contents/MacOS/Hall Pass"
 # Keep the guides, example catalog and their relative links usable offline.
-cp -R modules Vendor templates Art src "$res/"
+cp -R modules Vendor templates src "$res/"
+cp -R Art/{AppIcon.png,AppIcon.svg,Brand,Prompts.md,items.png} "$res/Art/"
 mkdir -p "$res/music-auth"
 cp -R music-auth/{.gitignore,index.html,return.js,style.css,spotify,vercel.json} "$res/music-auth/"
 cp -R registry/{.github,.gitattributes,.gitignore,packages,schemas,templates} "$res/registry/"
@@ -45,22 +46,34 @@ cat > "$app/Contents/Info.plist" <<'PLIST'
 <key>CFBundleName</key><string>Hall Pass</string>
 <key>CFBundleDisplayName</key><string>Hall Pass</string>
 <key>CFBundleIdentifier</key><string>org.hallpass.desktop</string>
-<key>CFBundleIconFile</key><string>HallPass</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleShortVersionString</key><string>0.1.15</string>
-<key>CFBundleVersion</key><string>17</string>
+<key>CFBundleShortVersionString</key><string>0.1.16</string>
+<key>CFBundleVersion</key><string>18</string>
 <key>NSAppleEventsUsageDescription</key><string>Show the current song, cover and playlist, and control playback in the music app you choose.</string>
 <key>LSApplicationCategoryType</key><string>public.app-category.education</string>
 <key>NSHighResolutionCapable</key><true/>
 </dict></plist>
 PLIST
+if xcrun --find ictool >/dev/null 2>&1; then
+  # Compile the editable Icon Composer document and its legacy ICNS rendition.
+  xcrun actool Art/Brand/HallPass.icon --platform macosx --target-device mac \
+    --minimum-deployment-target 11.0 --app-icon HallPass --compile "$res" \
+    --output-partial-info-plist "$stage/icon.plist" --output-format human-readable-text
+  /usr/libexec/PlistBuddy -c "Merge '$stage/icon.plist'" "$app/Contents/Info.plist"
+  test -s "$res/Assets.car"
+else
+  # Keep packaging available on machines with only the command line tools.
+  plutil -insert CFBundleIconFile -string HallPass "$app/Contents/Info.plist"
+  mkdir "$stage/HallPass.iconset"
+  for size in 16 32 128 256 512; do
+    sips -z "$size" "$size" Art/AppIcon.png --out "$stage/HallPass.iconset/icon_${size}x${size}.png" >/dev/null
+    n=$((size*2))
+    sips -z "$n" "$n" Art/AppIcon.png --out "$stage/HallPass.iconset/icon_${size}x${size}@2x.png" >/dev/null
+  done
+  iconutil -c icns -o "$res/HallPass.icns" "$stage/HallPass.iconset"
+fi
+test -s "$res/HallPass.icns"
 plutil -lint "$app/Contents/Info.plist"
-for size in 16 32 128 256 512; do
-  sips -z "$size" "$size" Art/AppIcon.png --out "$stage/HallPass.iconset/icon_${size}x${size}.png" >/dev/null
-  n=$((size*2))
-  sips -z "$n" "$n" Art/AppIcon.png --out "$stage/HallPass.iconset/icon_${size}x${size}@2x.png" >/dev/null
-done
-iconutil -c icns -o "$res/HallPass.icns" "$stage/HallPass.iconset"
 codesign --force --deep --sign - "$app"
 codesign --verify --deep --strict "$app"
 "$app/Contents/MacOS/Hall Pass" test-builtins

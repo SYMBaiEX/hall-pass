@@ -25,7 +25,7 @@ if [ -d node_modules/pyodide ] || [ "${VERCEL:-}" = 1 ]; then
 fi
 python3 blog.py "$guest"
 cp delete-account.html delete-account.js pricing.html access.js index.html landing.css landing.js sky.js base.css privacy.html records.css robots.txt "$guest/"
-cp ../Vendor/Geist/Geist-*.ttf ../Vendor/GeistMono/GeistMono-Regular.ttf ../Art/AppIcon.svg "$guest/media/"
+cp ../Vendor/Geist/Geist-*.ttf ../Vendor/GeistMono/GeistMono-Regular.ttf ../Art/AppIcon.svg ../Art/Brand/HallPass.svg ../Art/Brand/TouchIcon.png "$guest/media/"
 cp ../Vendor/Geist/OFL.txt "$guest/media/Geist-license.txt"
 cp ../Vendor/GeistMono/OFL.txt "$guest/media/GeistMono-license.txt"
 mkdir "$guest/showcase"

@@ -1,0 +1,114 @@
+{
+  "features": [
+    "refractivity",
+    "specular-location"
+  ],
+  "fill": {
+    "linear-gradient": [
+      "srgb:0.20000,0.23137,0.27843,1.00000",
+      "srgb:0.03529,0.04314,0.06275,1.00000"
+    ],
+    "orientation": {
+      "start": {
+        "x": 0.2,
+        "y": 0.03
+      },
+      "stop": {
+        "x": 0.8,
+        "y": 0.96
+      }
+    }
+  },
+  "groups": [
+    {
+      "name": "Fold",
+      "layers": [
+        {
+          "name": "Labs",
+          "image-name": "Labs.svg",
+          "glass": true,
+          "fill": {
+            "linear-gradient": [
+              "srgb:1.00000,1.00000,1.00000,1.00000",
+              "srgb:0.87843,0.91765,0.98431,1.00000"
+            ],
+            "orientation": {
+              "start": {
+                "x": 0.35,
+                "y": 0
+              },
+              "stop": {
+                "x": 0.65,
+                "y": 1
+              }
+            }
+          }
+        },
+        {
+          "name": "Hall",
+          "image-name": "Hall.svg",
+          "glass": true,
+          "fill": {
+            "linear-gradient": [
+              "srgb:0.90588,0.93333,0.97647,1.00000",
+              "srgb:0.67059,0.72549,0.80784,1.00000"
+            ],
+            "orientation": {
+              "start": {
+                "x": 0.35,
+                "y": 0
+              },
+              "stop": {
+                "x": 0.65,
+                "y": 1
+              }
+            }
+          }
+        },
+        {
+          "name": "Pass",
+          "image-name": "Pass.svg",
+          "glass": true,
+          "fill": {
+            "linear-gradient": [
+              "srgb:0.67843,0.74902,0.84706,1.00000",
+              "srgb:0.41176,0.49412,0.61176,1.00000"
+            ],
+            "orientation": {
+              "start": {
+                "x": 0.35,
+                "y": 0
+              },
+              "stop": {
+                "x": 0.65,
+                "y": 1
+              }
+            }
+          }
+        }
+      ],
+      "blur-material": 0.1,
+      "lighting": "individual",
+      "refractivity": {
+        "depth": 0.3,
+        "enabled": true,
+        "strength": 0.45
+      },
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.48
+      },
+      "specular": "inside",
+      "translucency": {
+        "enabled": true,
+        "value": 0.18
+      }
+    }
+  ],
+  "supported-platforms": {
+    "circles": [
+      "watchOS"
+    ],
+    "squares": "shared"
+  }
+}

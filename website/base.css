@@ -31,7 +31,7 @@ img,video{max-width:100%}
 .hp-row,.hp-brand,.hp-actions,.hp-source,#site-footer .wrap{display:flex;align-items:center}
 .hp-row{height:100%;gap:2px;padding-inline:14px var(--pad)}
 .hp-brand{gap:9px;color:var(--ink);font-size:20px;font-weight:650;letter-spacing:-.04em;margin-left:12px;white-space:nowrap}
-.hp-brand svg{width:28px;height:24px}
+.hp-brand img{width:29px;height:auto}
 .hp-actions{margin-left:auto;gap:22px}
 .hp-source{gap:8px;color:#ccc;font-size:14px}
 .hp-source:hover,#site-footer a:hover{color:white}
@@ -73,7 +73,7 @@ body>main{min-height:calc(100vh - var(--bar) - 70px);display:flow-root}
   #hp-nav a,#hp-nav #hp-context a{min-height:44px;font-size:15px}
   .hp-row{padding-inline:8px 14px}
   .hp-brand{margin-left:7px;font-size:18px}
-  .hp-brand svg{width:24px}
+  .hp-brand img{width:24px}
 }
 @media(max-width:600px){
   .hp-source{display:none}

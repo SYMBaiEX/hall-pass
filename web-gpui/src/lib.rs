@@ -294,6 +294,7 @@ impl Render for Workspace {
                     .py(px(space::SM))
                     .gap(px(space::XS))
                     .flex_none()
+                    .child(artwork::brand(mark::COURSE as f32))
                     .child(title("Hall Pass", ty::CARD_TITLE).flex_1())
                     .child(button("dashboard", "Dashboard").on_click(|_, _, _| go("/dashboard")))
                     .child(button("settings", "Settings").on_click(|_, _, _| go("/settings"))),

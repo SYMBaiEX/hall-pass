@@ -42,7 +42,7 @@ def publish(path, title, body):
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{title} — Hall Pass Labs</title><link rel="canonical" href="https://hallpasslabs.com/{path}">
 <link rel="icon" href="/media/AppIcon.svg"><link rel="stylesheet" href="/base.css"><link rel="stylesheet" href="/landing.css"></head>
-<body class="journal"><nav><a class="brand" href="/"><img src="/media/AppIcon.svg" width="34" alt="">Hall Pass</a><a href="/blog">Blog</a><a href="/?signin=1">Sign in ↗</a></nav>
+<body class="journal"><nav><a class="brand" href="/"><img src="/media/HallPass.svg" width="36" height="36" alt="">Hall Pass</a><a href="/blog">Blog</a><a href="/?signin=1">Sign in ↗</a></nav>
 <main>{body}</main><nav><a href="/#demo">Try the demo →</a><a href="/pricing">Pricing</a><a href="/privacy">Privacy</a></nav></body></html>""", encoding='utf-8')
 
 (out/'blog').mkdir()

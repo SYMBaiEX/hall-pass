@@ -68,7 +68,7 @@
   const icon = (name) =>
     `<svg class="hp-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="${glyphs[name]}"/></svg>`
   const brand =
-    '<a class="hp-brand" href="/" aria-label="Hall Pass home"><svg aria-hidden="true" viewBox="5 13 90 70"><path fill="currentColor" d="M8 78L26 18H48L42 39H64L70 18H92L74 78H52L58 57H36L30 78Z"/></svg>Hall Pass</a>'
+    '<a class="hp-brand" href="/" aria-label="Hall Pass home"><img src="/media/HallPass.svg" width="29" height="29" alt="">Hall Pass</a>'
   const github = `<a class="hp-source" href="${repo}" aria-label="Hall Pass on GitHub"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5a12 12 0 0 0-3.8 23.4c.6.1.8-.3.8-.6v-2.4c-3.3.7-4-1.4-4-1.4-.5-1.4-1.3-1.7-1.3-1.7-1.1-.8.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1.1 1.9 2.8 1.4 3.5 1 .1-.8.4-1.3.8-1.6-2.7-.3-5.5-1.3-5.5-5.9 0-1.3.5-2.4 1.3-3.3-.1-.3-.6-1.5.1-3.2 0 0 1-.3 3.3 1.2a12 12 0 0 1 6 0c2.3-1.5 3.3-1.2 3.3-1.2.7 1.7.2 2.9.1 3.2.8.9 1.3 2 1.3 3.3 0 4.6-2.8 5.6-5.5 5.9.5.4.8 1.1.8 2.2v3.4c0 .3.2.7.8.6A12 12 0 0 0 12 .5Z"/></svg>GitHub</a>`
   const main = pilot
     ? [
@@ -82,7 +82,6 @@
       ]
     : [
         [hosted ? '/dashboard' : '/', 'Dashboard', 'dashboard'],
-        ...(hosted ? [['/workspace', 'GPUI workspace', 'book']] : []),
         ['/curriculum', 'Curriculum', 'map'],
         ['/learn', 'Practice', 'book'],
       ]

@@ -28,6 +28,9 @@ async function checkLanding(browser, width, mode) {
     })
   }
   await page.goto('https://test.local/')
+  for (const mark of ['header .brand img', 'footer .brand img', 'dialog .seal']) {
+    await page.locator(mark).evaluate((image) => image.decode())
+  }
   assert(await page.evaluate(() => document.body.scrollWidth <= innerWidth))
   if (mode === 'live') {
     await page.locator('#sky canvas').waitFor()
