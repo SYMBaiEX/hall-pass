@@ -14,7 +14,7 @@ main p{font-size:clamp(16px,1.3vw,19px);line-height:1.65;color:var(--muted);marg
 .paper b{font-size:4cqw;font-weight:400}
 .paper small{margin-top:auto}
 figcaption{display:flex;align-items:center;justify-content:space-between;font:12px var(--mono);color:var(--muted);gap:10px;margin-top:22px;flex-wrap:wrap}
-select{font:14px var(--sans);color:var(--ink);padding:8px;border-radius:9px;border:1px solid #404040;background:var(--panel);max-width:100%}
+select{font:14px var(--sans);color:var(--ink);padding-block:9px;border-radius:10px;border:1px solid #404040;background-color:var(--panel)}
 .how img{border-radius:16px;border:1px solid #414141}
 ol{padding:0;list-style:none;counter-reset:step}
 li{counter-increment:step;padding:28px 0 4px 58px;position:relative}
