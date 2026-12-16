@@ -87,10 +87,7 @@
       }
       for (const button of providers) {
         button.disabled = !options.providers.includes(button.dataset.provider)
-        // Meta reviewers and app testers can use the dedicated link before publication.
-        const testingFacebook = button.dataset.provider === 'facebook' && options.facebookTesting
-        button.hidden =
-          hosted && (button.disabled || (testingFacebook && params.get('signin') !== 'facebook'))
+        button.hidden = hosted && button.disabled
         button.onclick = async () => {
           if (hosted) {
             button.disabled = true

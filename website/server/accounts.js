@@ -9,7 +9,7 @@ export const db = new Pool({
   idleTimeoutMillis: 10000,
 })
 const socialProviders = {}
-for (const name of ['google', 'github', 'facebook']) {
+for (const name of ['google', 'github']) {
   const key = 'HALL_PASS_' + name.toUpperCase()
   const clientId = process.env[key + '_CLIENT_ID']?.trim()
   const clientSecret = process.env[key + '_CLIENT_SECRET']?.trim()

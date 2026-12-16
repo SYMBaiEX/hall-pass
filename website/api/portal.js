@@ -58,14 +58,13 @@ async function route(req) {
       hosted: true,
       password: true,
       providers,
-      facebookTesting: process.env.HALL_PASS_FACEBOOK_PUBLISHED !== 'true',
       signedIn: !!(await currentSession()),
     })
   if (path === '/api/request-access' && req.method === 'POST') return requestAccess(req)
   if (
     (req.method === 'POST' &&
       /^\/api\/auth\/(sign-up\/email|sign-in\/(social|email)|sign-out)$/.test(path)) ||
-    (req.method === 'GET' && /^\/api\/auth\/callback\/(google|github|facebook)$/.test(path))
+    (req.method === 'GET' && /^\/api\/auth\/callback\/(google|github)$/.test(path))
   ) {
     return auth.handler(req)
   }
