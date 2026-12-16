@@ -34,6 +34,7 @@ mod lesson;
 mod library;
 mod market;
 mod music;
+mod narration;
 mod navigation;
 mod navigation_tokens;
 mod notebook;
@@ -246,7 +247,9 @@ enum Act {
     Notebook,
     AppendDraft,
     Reset,
+    EditAnswer,
     Bookmark,
+    Narrate,
     Hint,
     Notes,
     Solution,
@@ -282,6 +285,40 @@ impl Page {
         )
     }
 }
+
+fn activation_press(key: &str, modifiers: Modifiers, held: bool) -> bool {
+    matches!(key, "enter" | "space") && modifiers == Modifiers::default() && !held
+}
+
+fn key_operable(cx: &Cx, control: Stateful<Div>, act: Act) -> Stateful<Div> {
+    control.on_key_down(cx.listener(move |s, e: &KeyDownEvent, w, cx| {
+        let activation = matches!(e.keystroke.key.as_str(), "enter" | "space")
+            && e.keystroke.modifiers == Modifiers::default();
+        if activation {
+            cx.stop_propagation();
+            w.prevent_default();
+            if activation_press(e.keystroke.key.as_str(), e.keystroke.modifiers, e.is_held) {
+                s.act(act.clone(), w, cx)
+            }
+        }
+    }))
+}
+
+fn key_button(cx: &Cx, label: &str, symbol: &str, act: Act, primary: bool) -> Stateful<Div> {
+    let control = button(cx, label, symbol, act.clone(), primary);
+    key_operable(cx, control, act)
+}
+
+fn key_chip(cx: &Cx, label: &str, selected: bool, act: Act) -> Stateful<Div> {
+    let control = chip(cx, label, selected, act.clone());
+    key_operable(cx, control, act)
+}
+
+fn key_tap(cx: &Cx, label: impl Into<SharedString>, act: Act) -> Stateful<Div> {
+    let control = tap(cx, label, act.clone());
+    key_operable(cx, control, act)
+}
+
 struct Hall {
     settings: appearance::Settings,
     focus: FocusHandle,
@@ -322,6 +359,9 @@ struct Hall {
     show_guide: bool,
     guide_sections: std::collections::BTreeSet<usize>,
     show_hint: bool,
+    narration: narration::Narration,
+    reading: Option<Task<()>>,
+    speech_error: bool,
     show_notes: bool,
     show_solution: bool,
     show_task: bool,
@@ -330,6 +370,7 @@ struct Hall {
     difficulty: String,
     browsing: std::collections::HashMap<Page, BrowseFilters>,
     confirm: String,
+    reset_focus: FocusHandle,
     read_error: bool,
     save_error: bool,
     queue: Vec<String>,
@@ -416,6 +457,9 @@ impl Hall {
             show_guide: false,
             guide_sections: [0].into(),
             show_hint: false,
+            narration: narration::Narration::default(),
+            reading: None,
+            speech_error: false,
             show_notes: false,
             show_solution: false,
             show_task: false,
@@ -424,6 +468,7 @@ impl Hall {
             difficulty: String::new(),
             browsing: Default::default(),
             confirm: String::new(),
+            reset_focus: cx.focus_handle(),
             read_error,
             save_error: false,
             queue: vec![],
@@ -540,6 +585,9 @@ impl Hall {
         self.replace(Library::scan())
     }
     fn reset_workspace(&mut self) {
+        self.reading = None;
+        self.narration.stop();
+        self.speech_error = false;
         self.primer_open = None;
         self.show_task = false;
         self.show_hint = false;
@@ -867,6 +915,7 @@ impl Hall {
                     .child(
                         div()
                             .id("notice-text")
+                            .role(Role::Status)
                             .flex_1()
                             .min_w_0()
                             .max_h(px(viewport().height * 0.20))
@@ -875,9 +924,9 @@ impl Hall {
                     )
                     .when(!self.save_error && !self.read_error, |v| {
                         v.child(if self.msg.is_empty() {
-                            button(cx, "Inspect", "arrow-right", Act::Go(Page::Shop), false)
+                            key_button(cx, "Inspect", "arrow-right", Act::Go(Page::Shop), false)
                         } else {
-                            button(cx, "Close", "x", Act::Dismiss, false)
+                            key_button(cx, "Close", "x", Act::Dismiss, false)
                         })
                     }),
             )
@@ -930,5 +979,32 @@ impl Hall {
                 .track_scroll(&self.scroll)
                 .vertical_scrollbar(&self.scroll),
         )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::activation_press;
+    use gpui::Modifiers;
+
+    #[test]
+    fn keyboard_activation_is_once_per_unmodified_press() {
+        assert!(activation_press("enter", Modifiers::default(), false));
+        assert!(activation_press("space", Modifiers::default(), false));
+        assert!(!activation_press("enter", Modifiers::default(), true));
+        assert!(!activation_press("space", Modifiers::default(), true));
+        assert!(!activation_press("tab", Modifiers::default(), false));
+
+        let shifted = Modifiers {
+            shift: true,
+            ..Default::default()
+        };
+        assert!(!activation_press("enter", shifted, false));
+
+        let controlled = Modifiers {
+            control: true,
+            ..Default::default()
+        };
+        assert!(!activation_press("space", controlled, false));
     }
 }

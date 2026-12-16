@@ -3,7 +3,7 @@ use anyhow::Result;
 use chrono::Days;
 use hall_pass::{
     Exercise, Library, Profile, date,
-    grade::{evaluate, quantum},
+    grade::{answer_format_advice, evaluate, quantum},
     parse,
 };
 use tempfile::tempdir;
@@ -168,6 +168,14 @@ fn oracle_experiment_checks_both_queries() {
 
 #[test]
 fn answer_and_order_edges() {
+    let pump = exercise("answer", "900");
+    for input in ["900 L", "560 litres", "1,200"] {
+        let result = evaluate(&pump, input);
+        assert!(!result.pass && result.output.contains("units"));
+        assert!(!result.output.contains("900"));
+    }
+    assert!(!evaluate(&pump, "560").output.contains("units"));
+    assert!(evaluate(&pump, "900").pass);
     let number = exercise("answer", "2");
     assert!(evaluate(&number, " 2.000000001 ").pass);
     assert!(!evaluate(&number, "2.000001").pass);
@@ -286,4 +294,25 @@ fn sql_rejects_fixed_answers_and_starts_every_dataset_clean() {
     for sql in ["SELECT sum(v) FROM t", "select SUM(t.v) as total from t"] {
         assert!(evaluate(&e, sql).pass);
     }
+}
+
+#[test]
+fn recovery_numeric_units_get_format_help_without_new_scoring() {
+    let e = exercise("answer", "900");
+    for input in ["900 L", "900L", "900 litres"] {
+        let advice = answer_format_advice(&e, input).unwrap();
+        assert!(advice.contains("number only"), "{input}: {advice}");
+        assert!(advice.contains("calculation looks right"));
+    }
+    let wrong = answer_format_advice(&e, "450 L").unwrap();
+    assert!(wrong.contains("Check both the calculation"));
+    assert!(!wrong.contains("calculation looks right"));
+    assert!(answer_format_advice(&e, "900").is_none());
+    assert!(answer_format_advice(&exercise("py", "900"), "900 L").is_none());
+}
+
+#[test]
+fn recovery_blank_answer_points_to_practice() {
+    let advice = answer_format_advice(&exercise("answer", "900"), "  ").unwrap();
+    assert!(advice.contains("practice check"));
 }

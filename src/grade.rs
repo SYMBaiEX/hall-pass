@@ -171,6 +171,35 @@ fn same_state(input: &str, target: &str, pair: bool) -> bool {
     }
 }
 
+/// Explain formatting without changing the pass rule or revealing a target.
+pub fn answer_format_advice(e: &Exercise, input: &str) -> Option<String> {
+    if e.kind != "answer" {
+        return None;
+    }
+    let text = input.trim();
+    if text.is_empty() {
+        return Some("Enter an answer, then use the practice check.".into());
+    }
+    let expected = e.solution.trim().parse::<f64>().ok()?;
+    if !expected.is_finite() || text.parse::<f64>().is_ok_and(f64::is_finite) {
+        return None;
+    }
+    let number = text.trim_end_matches(|ch: char| {
+        ch.is_alphabetic() || ch.is_whitespace() || matches!(ch, '%' | '°' | '/')
+    });
+    if number.len() < text.len()
+        && number
+            .parse::<f64>()
+            .is_ok_and(|n| (n - expected).abs() < 1e-8)
+    {
+        return Some(
+            "The calculation looks right. Enter the number only, remove the units and check again."
+                .into(),
+        );
+    }
+    Some("Check both the calculation and the format. Leave out units, words and commas.".into())
+}
+
 pub fn evaluate(e: &Exercise, input: &str) -> Report {
     evaluate_with(e, input, runner::execute)
 }
@@ -327,7 +356,12 @@ pub fn evaluate_with(
         "answer" => {
             let ok = s.to_lowercase() == target.trim().to_lowercase()
                 || matches!((s.parse::<f64>(),target.parse::<f64>()),(Ok(a),Ok(b)) if (a-b).abs()<1e-8);
-            (ok, format!("Your answer   {s}"))
+            let output = if ok {
+                format!("Your answer   {s}")
+            } else {
+                answer_format_advice(e, s).unwrap_or_else(|| format!("Your answer   {s}"))
+            };
+            (ok, output)
         }
         "order" => {
             let hits = s

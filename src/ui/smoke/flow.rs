@@ -139,6 +139,7 @@ pub(super) fn start(w: &Window, cx: &mut Cx) {
         })
         .unwrap();
         act(cx, Act::Go(Page::Practice));
+        capture(cx, "practice-recommendation").await;
         act(cx, Act::Results(2));
         let ids = this.update(cx, |v, cx| v.filtered(cx)).unwrap();
         act(cx, Act::Go(Page::Study(ids[16].clone())));
@@ -249,6 +250,49 @@ pub(super) fn start(w: &Window, cx: &mut Cx) {
                 .unwrap();
             println!("verified both simulated players and drawer keyboard navigation");
         }
+        let pump = this
+            .update(cx, |v, _| {
+                let m = v
+                    .lib
+                    .modules
+                    .iter()
+                    .find(|m| m.id == "org.hallpass.general")
+                    .unwrap();
+                m.uid(
+                    m.path()
+                        .into_iter()
+                        .find(|l| l.id == "ge01-arithmetic-with-meaning")
+                        .unwrap(),
+                )
+            })
+            .unwrap();
+        act(cx, Act::Go(Page::Study(pump.clone())));
+        act(cx, Act::Input("900 L".into()));
+        super::engineering::check(&this, cx, false, false, 0).await;
+        capture(cx, "numeric-format").await;
+        act(cx, Act::Reset);
+        capture(cx, "confirm-reset").await;
+        this.update(cx, |v, cx| {
+            assert_eq!(v.entry.read(cx).value().as_str(), "900 L");
+            assert!(!v.confirm.is_empty());
+        })
+        .unwrap();
+        key(cx, "escape");
+        this.update(cx, |v, cx| {
+            assert!(v.confirm.is_empty());
+            assert_eq!(v.entry.read(cx).value().as_str(), "900 L");
+        })
+        .unwrap();
+        act(cx, Act::Input("900".into()));
+        act(cx, Act::Back);
+        act(cx, Act::Go(Page::Study(pump)));
+        this.update(cx, |v, cx| {
+            assert_eq!(v.entry.read(cx).value().as_str(), "900");
+            assert!(v.confirm.is_empty());
+        })
+        .unwrap();
+        super::engineering::check(&this, cx, false, true, 0).await;
+        println!("verified changed answer reset, recovery, and unrecorded practice");
         std::fs::write(home().join("complete"), "navigation").unwrap();
         println!("verified finder, results, return navigation, practice and saved lessons");
         cx.update(|_, cx| cx.quit()).unwrap();

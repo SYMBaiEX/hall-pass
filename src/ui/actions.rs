@@ -1,4 +1,19 @@
 use super::*;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum ResetDecision {
+    Prompt,
+    Replace,
+}
+
+fn reset_decision(current: &str, initial: &str, confirmed: bool) -> ResetDecision {
+    if current == initial || confirmed {
+        ResetDecision::Replace
+    } else {
+        ResetDecision::Prompt
+    }
+}
+
 impl Hall {
     pub(super) fn sync(&mut self, cx: &mut Cx) {
         if self.refresh {
@@ -105,6 +120,70 @@ impl Hall {
         self.save();
         cx.notify();
     }
+
+    fn active_answer(&self, e: &Exercise, cx: &Cx) -> String {
+        if e.portfolio() {
+            self.writing.read(cx).value().to_string()
+        } else if e.code() {
+            self.editor.read(cx).value().to_string()
+        } else {
+            self.entry.read(cx).value().to_string()
+        }
+    }
+
+    fn focus_answer(&mut self, w: &mut Window, cx: &mut Cx) {
+        self.show_task = true;
+        let Some((_, _, _, l)) = self.lib.lookup(&self.p.active) else {
+            return;
+        };
+        let e = &l.exercise;
+        if e.portfolio() {
+            self.tab = 0;
+            self.writing.update(cx, |s, cx| s.focus(w, cx));
+        } else if e.code() {
+            self.tab = 0;
+            self.editor.update(cx, |s, cx| s.focus(w, cx));
+        } else if matches!(e.kind.as_str(), "answer" | "hash" | "sig" | "mine") {
+            self.entry.update(cx, |s, cx| s.focus(w, cx));
+        } else {
+            w.focus(&self.focus, cx);
+        }
+    }
+
+    fn reset_answer(&mut self, w: &mut Window, cx: &mut Cx) {
+        let Some((_, _, _, l)) = self.lib.lookup(&self.p.active) else {
+            return;
+        };
+        let initial = practice::initial(&l.exercise).to_owned();
+        let current = self.active_answer(&l.exercise, cx);
+        let code = l.exercise.code();
+        let portfolio = l.exercise.portfolio();
+        let confirmed = self.confirm == self.p.active;
+        match reset_decision(&current, &initial, confirmed) {
+            ResetDecision::Prompt => {
+                self.confirm = self.p.active.clone();
+                w.focus(&self.reset_focus, cx);
+                cx.notify();
+            }
+            ResetDecision::Replace => {
+                self.confirm.clear();
+                if portfolio {
+                    self.writing
+                        .update(cx, |s, cx| s.set_value(initial.clone(), w, cx));
+                } else if code {
+                    self.editor
+                        .update(cx, |s, cx| s.set_value(initial.clone(), w, cx));
+                } else {
+                    self.entry
+                        .update(cx, |s, cx| s.set_value(initial.clone(), w, cx));
+                }
+                self.tab = 0;
+                self.focus_answer(w, cx);
+                self.changed(initial, cx);
+            }
+        }
+    }
+
     pub(super) fn act(&mut self, a: Act, w: &mut Window, cx: &mut Cx) {
         use Act::*;
         if self.finder.open && !matches!(a, Finder | Pick(_) | SearchCourses(_)) {
@@ -275,28 +354,8 @@ impl Hall {
                 }
             }
             Run(submit) => self.execute(submit, cx),
-            Reset => {
-                if let Some((_, _, _, l)) = self.lib.lookup(&self.p.active) {
-                    let x = practice::initial(&l.exercise).to_owned();
-                    if l.exercise.portfolio() {
-                        if self.confirm != self.p.active
-                            && self.writing.read(cx).value().as_str() != x
-                        {
-                            self.confirm = self.p.active.clone();
-                            cx.notify();
-                            return;
-                        }
-                        self.writing
-                            .update(cx, |s, cx| s.set_value(x.clone(), w, cx));
-                    } else {
-                        self.entry.update(cx, |s, cx| s.set_value(x.clone(), w, cx));
-                        self.editor
-                            .update(cx, |s, cx| s.set_value(x.clone(), w, cx));
-                    }
-                    self.tab = 0;
-                    self.changed(x, cx)
-                }
-            }
+            Reset => self.reset_answer(w, cx),
+            EditAnswer => self.focus_answer(w, cx),
             Bookmark => {
                 if !self.p.bookmarks.remove(&self.p.active) {
                     self.p.bookmarks.insert(self.p.active.clone());
@@ -304,6 +363,35 @@ impl Hall {
                 self.save();
             }
             Notes => self.show_notes = !self.show_notes,
+            Narrate => {
+                self.speech_error = false;
+                if self.reading.take().is_some() {
+                    self.narration.stop();
+                } else if let Some((_, _, _, lesson)) = self.lib.lookup(&self.p.active) {
+                    if self.narration.start(&lesson.exercise.task).is_err() {
+                        self.speech_error = true;
+                    } else {
+                        self.reading = Some(cx.spawn(async move |this, cx| {
+                            loop {
+                                cx.background_executor()
+                                    .timer(Duration::from_millis(250))
+                                    .await;
+                                let running = this.update(cx, |s, cx| {
+                                    if s.narration.playing() {
+                                        return true;
+                                    }
+                                    s.reading = None;
+                                    cx.notify();
+                                    false
+                                });
+                                if !matches!(running, Ok(true)) {
+                                    break;
+                                }
+                            }
+                        }));
+                    }
+                }
+            }
             Hint => self.show_hint = !self.show_hint,
             Solution => {
                 self.show_solution = !self.show_solution;
@@ -338,8 +426,12 @@ impl Hall {
                 let _ = open::that_detached(local());
             }
             Dismiss => {
+                let canceling_reset = self.confirm == self.p.active;
                 self.msg.clear();
-                self.confirm.clear()
+                self.confirm.clear();
+                if canceling_reset {
+                    self.focus_answer(w, cx);
+                }
             }
             Motion => {
                 self.p.reduce_motion = !self.p.reduce_motion;
@@ -452,5 +544,38 @@ impl Hall {
             .and_then(|d| self.lib.install(&local(), &d))
             .unwrap_or_else(|e| format!("Import failed • {e:#}"));
         self.reload();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{ResetDecision, reset_decision};
+
+    #[test]
+    fn recovery_reset_prompts_only_for_exactly_changed_input() {
+        let initial = "fn main() {\n    println!(\"start\");\n}\n";
+        assert_eq!(
+            reset_decision(initial, initial, false),
+            ResetDecision::Replace
+        );
+
+        let edited = "fn main() {\n        println!(\"mine\");  \n}\n\ntrailing draft";
+        assert_eq!(
+            reset_decision(edited, initial, false),
+            ResetDecision::Prompt
+        );
+        assert_eq!(
+            edited,
+            "fn main() {\n        println!(\"mine\");  \n}\n\ntrailing draft"
+        );
+        assert_eq!(
+            reset_decision(edited, initial, false),
+            ResetDecision::Prompt
+        );
+
+        assert_eq!(
+            reset_decision(edited, initial, true),
+            ResetDecision::Replace
+        );
     }
 }

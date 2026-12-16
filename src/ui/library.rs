@@ -828,19 +828,112 @@ impl Hall {
             &self.filter,
         )
     }
+    fn practice_offer(&self, cx: &Cx, offer: &practice::Recommendation) -> Option<Stateful<Div>> {
+        let (_, c, _, l) = self.lib.lookup(offer.key())?;
+        let (heading, reason, action, symbol, color) = match offer {
+            practice::Recommendation::RetryMissed { count, .. } => (
+                format!("Retry missed · {count}"),
+                "Try your most recent miss again".to_owned(),
+                "Start retry",
+                "rotate-ccw",
+                colors().flame,
+            ),
+            practice::Recommendation::ReviewDue { since, .. } => {
+                let when = if *since < today() {
+                    format!("Overdue since {since}")
+                } else {
+                    "Returned today".to_owned()
+                };
+                (
+                    "Review due".to_owned(),
+                    format!("{when} · scheduled review"),
+                    "Start review",
+                    "rotate-ccw",
+                    colors().accent,
+                )
+            }
+            practice::Recommendation::ContinueCourse { .. } => (
+                "Continue practice".to_owned(),
+                "Resume your draft".to_owned(),
+                "Continue",
+                "pencil",
+                colors().green,
+            ),
+            practice::Recommendation::NextInCourse { .. } => (
+                "Next in your course".to_owned(),
+                "First unfinished lesson".to_owned(),
+                "Start lesson",
+                "play",
+                colors().accent,
+            ),
+            practice::Recommendation::Suggested { .. } => (
+                "Suggested practice".to_owned(),
+                "Next on your path".to_owned(),
+                "Start lesson",
+                "play",
+                colors().accent,
+            ),
+        };
+        let key = offer.key().to_owned();
+        let meta = if viewport().inner() < 600. {
+            format!("{reason}  ·  {}", l.exercise.label())
+        } else {
+            format!("{reason}  ·  {}  ·  {}", c.title, l.exercise.label())
+        };
+        Some(
+            tap(
+                cx,
+                format!("{action} · {} · {meta}", l.title),
+                Act::Go(Page::Study(key)),
+            )
+            .rounded(px(look().corner(radius::CARD)))
+            .border_1()
+            .border_color(rgb(mix(colors().edge, color, 26)))
+            .bg(material::fill(Level::Selected))
+            .hover(|v| v.bg(rgb(colors().hover)).border_color(rgb(color)))
+            .px(px(look().space(space::LG)))
+            .py(px(space::SM))
+            .child(
+                row()
+                    .gap(px(look().space(space::MD)))
+                    .child(icon(symbol, mark::MEDIUM, color))
+                    .child(
+                        col()
+                            .flex_1()
+                            .min_w_0()
+                            .gap(px(space::XXS))
+                            .child(cap(heading))
+                            .child(title(l.title.clone(), ty::ROW_TITLE).w_full().min_w_0())
+                            .child(txt(meta, ty::CONTROL, colors().soft).min_w_0()),
+                    )
+                    .when(viewport().inner() < 600., |v| {
+                        v.child(icon("arrow-right", mark::MEDIUM, color))
+                    })
+                    .when(viewport().inner() >= 600., |v| {
+                        v.child(tag("arrow-right", action, color).flex_none())
+                    }),
+            ),
+        )
+    }
     pub fn practice(&self, cx: &Cx) -> Div {
         let list = self.filtered(cx);
         let filter_buttons = practice::FILTERS.into_iter().map(|name| {
             let label = if name.is_empty() { "All" } else { name };
             chip(cx, label, name == self.filter, Act::Filter(name.into()))
         });
-        let description = "Missed exercises return immediately. Successful reviews come back after 1, 2, 4, 8, 16 and then 30 days.";
+        let description = "Retry a missed exercise now. Each successful review spaces the next one further apart, up to 30 days.";
         let wide = look().modern()
             && viewport().inner() >= 840.
             && viewport().height >= layout::COMPACT_HEIGHT;
-        let view = col()
+        let offer = practice::recommend_from(&self.lib, &self.p, &list)
+            .and_then(|offer| self.practice_offer(cx, &offer));
+        let mut view = col()
             .gap(px(look().space(space::MD)))
-            .child(intro("Practice queue", description))
+            .child(intro("Practice queue", description));
+        if let Some(offer) = offer {
+            view = view.child(offer);
+        }
+        let view = view
             .child(if wide {
                 row()
                     .gap(px(space::XS))
@@ -900,7 +993,11 @@ impl Hall {
                     .gap(px(space::SM))
                     .child(title("Nothing in this queue yet", ty::CARD_TITLE))
                     .child(txt(
-                        "Try another subject or return to all exercises.",
+                        if self.filter == "Missed" {
+                            "No unresolved mistakes. Submit an exercise; a mistake stays here until a submitted pass clears it."
+                        } else {
+                            "Clear filters or choose another subject. Submitted mistakes become Retry missed; passed reviews return when due."
+                        },
                         ty::BODY,
                         colors().soft,
                     ))
@@ -945,10 +1042,12 @@ impl Hall {
                     && let Some((_, d, ok)) =
                         self.p.history.iter().rev().find(|(k, _, _)| k == &key)
                 {
-                    let result = match (*ok, l.exercise.portfolio()) {
-                        (true, true) => "Self-assessed",
-                        (true, false) => "Pass",
-                        (false, _) => "Retry",
+                    let result = match (*ok, l.exercise.portfolio(), self.p.miss_matches(m, l, *d))
+                    {
+                        (true, true, _) => "Self-assessed",
+                        (true, false, _) => "Pass",
+                        (false, _, true) => "Retry",
+                        (false, _, false) => "Past miss",
                     };
                     meta += &format!("   ·   {d}   ·   {result}")
                 }

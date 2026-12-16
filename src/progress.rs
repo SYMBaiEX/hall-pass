@@ -1,8 +1,9 @@
 //! Local learning record. Only submitted attempts enter history. Rewards use stable IDs.
-use crate::{Lesson, Module, atomic};
+use crate::{Exercise, Lesson, Module, atomic};
 use anyhow::Result;
 use chrono::{Days, Local, NaiveDate};
 use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
 use std::{
     collections::{BTreeMap, BTreeSet},
     fs::File,
@@ -14,6 +15,18 @@ use std::{
 pub struct PracticeOrigin {
     active: String,
     in_plan: bool,
+}
+
+#[derive(Clone, Serialize, Deserialize, Debug, PartialEq, Eq)]
+pub struct MissedEvidence {
+    pub exercise: String,
+    pub digest: String,
+    pub date: NaiveDate,
+}
+
+fn fingerprint(e: &Exercise) -> String {
+    let encoded = serde_json::to_vec(e).unwrap_or_default();
+    format!("{:x}", Sha256::digest(encoded))
 }
 
 #[derive(Clone, Default, Serialize, Deserialize, Debug)]
@@ -38,6 +51,8 @@ pub struct Profile {
     pub portfolios: BTreeMap<String, Vec<crate::WorkSample>>,
     pub reviews: BTreeMap<String, (NaiveDate, u64)>,
     pub history: Vec<(String, NaiveDate, bool)>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub missed: BTreeMap<String, MissedEvidence>,
     pub credentials: BTreeMap<String, NaiveDate>,
     pub record: usize,
     pub coding: BTreeSet<String>,
@@ -164,11 +179,28 @@ impl Profile {
             .get(&m.credit(l))
             .is_some_and(|(d, _)| *d <= today())
     }
+    pub fn miss_matches(&self, m: &Module, l: &Lesson, date: NaiveDate) -> bool {
+        self.missed.get(&m.uid(l)).is_some_and(|miss| {
+            miss.date == date
+                && miss.exercise == m.credit(l)
+                && miss.digest == fingerprint(&l.exercise)
+        })
+    }
+    pub fn unresolved_miss(&self, m: &Module, l: &Lesson) -> bool {
+        let key = m.uid(l);
+        self.history
+            .iter()
+            .rev()
+            .find(|(k, _, _)| k == &key)
+            .is_some_and(|(_, date, pass)| !*pass && self.miss_matches(m, l, *date))
+    }
     pub fn submit(&mut self, m: &Module, l: &Lesson, pass: bool, date: NaiveDate) -> u16 {
         let id = m.credit(l);
+        let uid = m.uid(l);
         let mut earned = 0;
-        self.history.push((m.uid(l), date, pass));
+        self.history.push((uid.clone(), date, pass));
         if pass {
+            self.missed.remove(&uid);
             self.days.insert(date);
             self.record = self.record.max(self.streak(date));
             if !self.completed.contains_key(&id) {
@@ -210,6 +242,14 @@ impl Profile {
                     .or_insert_with(|| format!("{}   ·   v{}", m.title, m.version));
             }
         } else {
+            self.missed.insert(
+                uid,
+                MissedEvidence {
+                    exercise: id.clone(),
+                    digest: fingerprint(&l.exercise),
+                    date,
+                },
+            );
             self.reviews.insert(id, (date, 0));
         }
         earned

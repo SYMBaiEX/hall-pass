@@ -193,6 +193,61 @@ pub(super) fn block(body: &str) -> Div {
         .border_color(rgb(colors().edge))
         .child(mono(body.to_owned()).min_w_0())
 }
+
+fn practice_label(e: &Exercise, compact: bool) -> &'static str {
+    if e.code() {
+        if compact { "Run" } else { "Run code" }
+    } else if compact {
+        "Check"
+    } else {
+        "Check answer"
+    }
+}
+
+fn submit_label(compact: bool) -> &'static str {
+    if compact { "Submit" } else { "Submit for XP" }
+}
+
+fn result_status(pass: bool, submitted: bool, xp: u16) -> (String, String) {
+    match (pass, submitted, xp) {
+        (true, true, 0) => (
+            "Submission complete · No new XP".into(),
+            "Submission complete. This pass was already recorded, so no new XP was awarded.".into(),
+        ),
+        (true, true, n) => (
+            format!("Submission complete   ·   +{n} XP"),
+            format!("Submission complete. {n} XP awarded."),
+        ),
+        (true, false, _) => (
+            "Practice check passed · Not submitted".into(),
+            "Practice check passed. Nothing was submitted. Submit for XP when ready, or keep editing."
+                .into(),
+        ),
+        (false, true, _) => (
+            "Submission recorded · Needs revision".into(),
+            "Submission recorded. It needs revision. Show the hint or edit the answer.".into(),
+        ),
+        (false, false, _) => (
+            "Practice check failed · Not submitted".into(),
+            "Practice check failed. Nothing was submitted. Show the hint or edit the answer.".into(),
+        ),
+    }
+}
+
+fn recovery_advice(e: &Exercise, input: &str) -> String {
+    if let Some(advice) = answer_format_advice(e, input) {
+        return advice;
+    }
+    if e.code() {
+        "Compare the first different line, edit the main file, then run the practice check again."
+            .into()
+    } else if input.trim().is_empty() {
+        "Enter or choose an answer, then use the practice check. Nothing is submitted yet.".into()
+    } else {
+        "Edit the same answer and check it again. Open the hint if you want a next step.".into()
+    }
+}
+
 impl Hall {
     pub fn study(&self, id: &str, height: f32, cx: &Cx) -> Div {
         let Some((m, c, h, l)) = self.lib.lookup(id) else {
@@ -221,7 +276,7 @@ impl Hall {
                         row.child(txt(course_label(m, c), ty::META, colors().accent))
                             .child(div().flex_1())
                     })
-                    .child(chip(
+                    .child(key_chip(
                         cx,
                         if self.p.bookmarks.contains(id) {
                             "Bookmarked"
@@ -231,9 +286,9 @@ impl Hall {
                         self.p.bookmarks.contains(id),
                         Act::Bookmark,
                     ))
-                    .child(chip(cx, "My notes", self.show_notes, Act::Notes))
+                    .child(key_chip(cx, "My notes", self.show_notes, Act::Notes))
                     .when(cfg!(target_os = "macos"), |v| {
-                        v.child(chip(
+                        v.child(key_chip(
                             cx,
                             "Python lab",
                             self.notebook.is_some(),
@@ -261,7 +316,7 @@ impl Hall {
                     .bg(rgb(colors().panel))
                     .p(px(space::SM))
                     .child(
-                        tap(cx, "First principles", Act::Primer)
+                        key_tap(cx, "First principles", Act::Primer)
                             .flex()
                             .items_center()
                             .gap(px(space::XS))
@@ -316,14 +371,14 @@ impl Hall {
                             row()
                                 .flex_wrap()
                                 .gap(px(space::XS))
-                                .child(button(
+                                .child(key_button(
                                     cx,
                                     if video { "Play video" } else { "Play audio" },
                                     "play",
                                     Act::SaveAsset(a.id.clone(), true),
                                     true,
                                 ))
-                                .child(button(
+                                .child(key_button(
                                     cx,
                                     "Save a copy…",
                                     "download",
@@ -359,7 +414,7 @@ impl Hall {
             left = self.task(left, e, cx);
         }
         if narrow && self.notebook.is_none() {
-            left = left.child(row().child(button(
+            left = left.child(row().child(key_button(
                 cx,
                 if e.portfolio() {
                     "Open writing studio"
@@ -381,7 +436,7 @@ impl Hall {
                 .unwrap_or_default();
             let label = format!("{name}   ·   Checked {}   {}", src.checked, src.revision);
             left = left.child(
-                tap(cx, label.clone(), Act::Link(src.url.clone()))
+                key_tap(cx, label.clone(), Act::Link(src.url.clone()))
                     .flex()
                     .items_center()
                     .gap(px(space::XS))
@@ -398,6 +453,8 @@ impl Hall {
             return self.writing_studio(m, l, nav, next, left, cx);
         }
         let earned = self.p.done(m, l);
+        let inline_result =
+            narrow && e.kind == "answer" && self.confirm.is_empty() && self.report.is_some();
         let mut right = col()
             .flex_none()
             .min_w_0()
@@ -412,16 +469,22 @@ impl Hall {
                         e.label().to_owned(),
                         if short { ty::ROW_TITLE } else { ty::CARD_TITLE },
                     ))
-                    .when((short || narrow) && !self.on_results_tab(e), |row| {
-                        row.when_some(self.report.as_ref(), |row, (r, sent, _)| {
-                            let (symbol, message, color) = match (r.pass, sent) {
-                                (true, true) => ("circle-check", "Submitted", colors().green),
-                                (true, false) => ("circle-check", "Passed", colors().green),
-                                _ => ("circle-x", "Try again", colors().red),
-                            };
-                            row.child(tag(symbol, message, color))
-                        })
+                    .when(narrow && !e.code(), |row| {
+                        row.children(self.read_task_button(cx))
                     })
+                    .when(
+                        (short || narrow) && !self.on_results_tab(e) && (!narrow || e.code()),
+                        |row| {
+                            row.when_some(self.report.as_ref(), |row, (r, sent, _)| {
+                                let (symbol, message, color) = match (r.pass, sent) {
+                                    (true, true) => ("circle-check", "Submitted", colors().green),
+                                    (true, false) => ("circle-check", "Passed", colors().green),
+                                    _ => ("circle-x", "Try again", colors().red),
+                                };
+                                row.child(tag(symbol, message, color))
+                            })
+                        },
+                    )
                     .child(tag(
                         if earned { "circle-check" } else { "sparkles" },
                         if earned {
@@ -436,77 +499,21 @@ impl Hall {
                         },
                     )),
             )
-            .when(narrow && !e.code(), |v| {
+            .when(narrow && !e.code() && !inline_result, |v| {
                 v.child(rich(&e.task, self.p.large))
             });
         let results = self.on_results_tab(e);
-        if !results {
+        if !results && !inline_result {
             right = right.child(if e.code() {
                 self.code(e, nav::editor_height(), None, cx)
             } else {
                 self.lab(e, cx)
             });
         }
-        let compact_actions = nav::work_width() < 432.;
-        let controls = row()
-            .gap(px(space::XS))
-            .flex_wrap()
-            .child(button(
-                cx,
-                if self.busy { "Checking…" } else { "Submit" },
-                "check",
-                Act::Run(true),
-                true,
-            ))
-            .child(button(
-                cx,
-                "Run",
-                if compact_actions { "" } else { "play" },
-                Act::Run(false),
-                false,
-            ))
-            .child(
-                button(
-                    cx,
-                    "Reset",
-                    if nav::work_width() < 490. {
-                        ""
-                    } else {
-                        "rotate-ccw"
-                    },
-                    Act::Reset,
-                    false,
-                )
-                .bg(material::fill(Level::Well))
-                .shadow(vec![])
-                .hover(|v| v.border_color(rgb(colors().red))),
-            )
-            .child(
-                button(
-                    cx,
-                    if self.show_solution && nav::work_width() < 490. {
-                        "Hide"
-                    } else if self.show_solution {
-                        "Hide solution"
-                    } else {
-                        "Solution"
-                    },
-                    if compact_actions { "" } else { "eye" },
-                    Act::Solution,
-                    false,
-                )
-                .bg(material::fill(if self.show_solution {
-                    Level::Selected
-                } else {
-                    Level::Well
-                }))
-                .shadow(vec![])
-                .aria_expanded(self.show_solution)
-                .hover(|v| v.border_color(rgb(colors().lilac))),
-            );
+        let controls = self.exercise_controls(e, cx);
         // In a short window Results brings the same comparison above the fold.
         // No second assessment is triggered, and the draft stays in its editor.
-        let (before, after) = if self.on_results_tab(e) {
+        let (before, after) = if results || inline_result {
             (None, Some(controls))
         } else {
             (Some(controls), None)
@@ -531,12 +538,8 @@ impl Hall {
         }
         if let Some((r, submitted, xp)) = &self.report {
             let color = if r.pass { colors().green } else { colors().red };
-            let status = match (r.pass, submitted, xp) {
-                (true, true, 0) => "Review complete".into(),
-                (true, true, _) => format!("Complete   ·   +{xp} XP"),
-                (true, false, _) => "Passed   ·   Submit to record".into(),
-                _ => "Try again".into(),
-            };
+            let (status, announcement) = result_status(r.pass, *submitted, *xp);
+            let compact = nav::work_width() < 520.;
             let mut info = card()
                 .when(look().modern(), |v| {
                     v.border_color(rgb(mix(colors().edge, color, 24)))
@@ -548,27 +551,90 @@ impl Hall {
                         .flex_wrap()
                         .gap(px(space::XS))
                         .justify_between()
-                        .child(tag(
-                            if r.pass { "circle-check" } else { "circle-x" },
-                            status,
-                            color,
-                        ))
+                        .child(
+                            tag(
+                                if r.pass { "circle-check" } else { "circle-x" },
+                                status,
+                                color,
+                            )
+                            .id("exercise-result-status")
+                            .role(Role::Status)
+                            .aria_label(announcement),
+                        )
                         .when(r.pass && *submitted, |v| {
-                            v.child(button(cx, next.0, "arrow-right", next.1, false))
+                            v.child(key_button(cx, next.0, "arrow-right", next.1.clone(), false))
                         }),
                 );
+            if !r.pass {
+                let input = if e.code() {
+                    self.editor.read(cx).value().to_string()
+                } else {
+                    self.entry.read(cx).value().to_string()
+                };
+                let mut recovery = col()
+                    .id("failure-recovery")
+                    .gap(px(space::SM))
+                    .child(txt(recovery_advice(e, &input), ty::CONTROL, colors().ink))
+                    .child(
+                        row()
+                            .flex_wrap()
+                            .gap(px(space::XS))
+                            .when(!e.hint.trim().is_empty(), |row| {
+                                row.child(
+                                    key_button(
+                                        cx,
+                                        if self.show_hint {
+                                            "Hide hint"
+                                        } else if compact {
+                                            "Hint"
+                                        } else {
+                                            "Show hint"
+                                        },
+                                        "lightbulb",
+                                        Act::Hint,
+                                        false,
+                                    )
+                                    .aria_expanded(self.show_hint),
+                                )
+                            })
+                            .child(key_button(
+                                cx,
+                                if compact { "Edit" } else { "Edit answer" },
+                                "pencil",
+                                Act::EditAnswer,
+                                false,
+                            )),
+                    );
+                if self.show_hint && !e.hint.trim().is_empty() {
+                    recovery = recovery.child(
+                        div()
+                            .id("failure-hint")
+                            .role(Role::Group)
+                            .aria_label("Hint")
+                            .bg(material::fill(Level::Selected))
+                            .border_l_2()
+                            .border_color(rgb(colors().accent))
+                            .px(px(look().space(space::MD)))
+                            .py(px(space::SM))
+                            .child(rich(&e.hint, self.p.large)),
+                    );
+                }
+                info = info.child(recovery);
+            }
             if let Some(reward) = &self.celebration {
                 info = info.children(reward.receipt());
             }
             if let Some(diff) = &r.comparison {
                 info = info.child(comparison(diff, *submitted));
-            } else if !r.output.is_empty() {
+            } else if !r.output.is_empty()
+                && (r.pass
+                    || e.kind != "answer"
+                    || answer_format_advice(e, self.entry.read(cx).value().as_str()).is_none())
+            {
                 info = info.child(mono(r.output.clone()))
             }
             if r.pass {
                 info = info.child(rich(&e.feedback, self.p.large))
-            } else if *submitted {
-                info = info.child(rich(&e.hint, self.p.large).text_color(rgb(colors().accent)))
             }
             if *submitted && r.pass && self.p.credentials.contains_key(&m.id) {
                 info = info.child(link(cx, "View certificate", Act::Go(Page::Certificates)))
@@ -586,20 +652,173 @@ impl Hall {
         } else if results {
             right = right.child(self.code(e, nav::editor_height(), None, cx));
         } else if !self.show_solution {
+            let practice = practice_label(e, false);
             right = right.child(rule()).child(txt(
-                "Run checks your work. Submit records the result and awards XP on your first pass.",
+                format!(
+                    "{practice} lets you try again privately. Submit saves an attempt. Your first pass earns XP."
+                ),
                 ty::CONTROL,
                 colors().soft,
             ))
         }
         right = right
+            .when(inline_result, |v| v.child(self.lab(e, cx)))
             .children(after)
+            .when(inline_result, |v| v.child(rich(&e.task, self.p.large)))
             .when(self.show_solution, |v| v.child(solution));
         if narrow && e.code() {
             right = self.task(right, e, cx);
         }
         self.lesson_panes(id, nav, left, right)
     }
+
+    fn exercise_controls(&self, e: &Exercise, cx: &Cx) -> Div {
+        let compact = nav::work_width() < 520.;
+        if self.confirm == self.p.active {
+            let target = if e.code() {
+                "Restore starter?"
+            } else {
+                "Reset answer?"
+            };
+            let cancel = key_button(
+                cx,
+                if compact {
+                    "Cancel"
+                } else {
+                    "Cancel · keep draft"
+                },
+                "x",
+                Act::Dismiss,
+                true,
+            )
+            .track_focus(&self.reset_focus);
+            let confirm = key_button(cx, "Reset", "rotate-ccw", Act::Reset, false)
+                .bg(material::fill(Level::Well))
+                .shadow(vec![])
+                .hover(|v| v.border_color(rgb(colors().red)));
+            return col().child(
+                row()
+                    .flex_wrap()
+                    .id("reset-confirmation")
+                    .role(Role::Group)
+                    .aria_label("Reset confirmation")
+                    .capture_key_down(cx.listener(|s, e: &KeyDownEvent, w, cx| {
+                        if e.keystroke.key == "escape" {
+                            cx.stop_propagation();
+                            w.prevent_default();
+                            s.act(Act::Dismiss, w, cx);
+                        }
+                    }))
+                    .gap(px(space::SM))
+                    .p(px(space::SM))
+                    .rounded(px(look().corner(radius::CONTROL)))
+                    .border_1()
+                    .border_color(rgb(colors().red))
+                    .bg(material::fill(Level::Well))
+                    .child(txt(target, ty::CONTROL, colors().ink))
+                    .child(
+                        row()
+                            .flex_wrap()
+                            .gap(px(space::XS))
+                            .child(cancel)
+                            .child(confirm),
+                    ),
+            );
+        }
+
+        let practice = if self.busy && !self.submitting {
+            if e.code() {
+                "Running…"
+            } else {
+                "Checking…"
+            }
+        } else {
+            practice_label(e, compact)
+        };
+        let submit = if self.busy && self.submitting {
+            "Submitting…"
+        } else {
+            submit_label(compact)
+        };
+        let practice_key = if cfg!(target_os = "macos") {
+            "Meta+Enter"
+        } else {
+            "Control+Enter"
+        };
+        let submit_key = if cfg!(target_os = "macos") {
+            "Meta+Shift+Enter"
+        } else {
+            "Control+Shift+Enter"
+        };
+        row()
+            .gap(px(space::XS))
+            .flex_wrap()
+            .child(
+                key_button(
+                    cx,
+                    practice,
+                    if compact {
+                        ""
+                    } else if e.code() {
+                        "play"
+                    } else {
+                        "text-search"
+                    },
+                    Act::Run(false),
+                    true,
+                )
+                .aria_keyshortcuts(practice_key)
+                .aria_description("Practice only. Does not record history or XP."),
+            )
+            .child(
+                key_button(
+                    cx,
+                    submit,
+                    if compact { "" } else { "check" },
+                    Act::Run(true),
+                    false,
+                )
+                .aria_keyshortcuts(submit_key)
+                .aria_description("Records this attempt. A first pass awards XP."),
+            )
+            .child(
+                key_button(
+                    cx,
+                    "Reset",
+                    if compact { "" } else { "rotate-ccw" },
+                    Act::Reset,
+                    false,
+                )
+                .aria_description("Ask for confirmation before replacing a changed draft.")
+                .bg(material::fill(Level::Well))
+                .shadow(vec![])
+                .hover(|v| v.border_color(rgb(colors().red))),
+            )
+            .child(
+                key_button(
+                    cx,
+                    if self.show_solution && compact {
+                        "Hide"
+                    } else if self.show_solution {
+                        "Hide solution"
+                    } else {
+                        "Solution"
+                    },
+                    if compact { "" } else { "eye" },
+                    Act::Solution,
+                    false,
+                )
+                .bg(material::fill(if self.show_solution {
+                    Level::Selected
+                } else {
+                    Level::Well
+                }))
+                .shadow(vec![])
+                .aria_expanded(self.show_solution)
+                .hover(|v| v.border_color(rgb(colors().lilac))),
+            )
+    }
+
     pub(super) fn lesson_panes(&self, id: &str, nav: Div, left: Div, right: Div) -> Div {
         let single = nav::stacked();
         let left_open = !single || !self.show_task;
@@ -660,12 +879,37 @@ impl Hall {
                 .child(work),
         )
     }
+    fn read_task_button(&self, cx: &Cx) -> Option<Div> {
+        narration::Narration::available().then(|| {
+            row()
+                .flex_wrap()
+                .child(button(
+                    cx,
+                    if self.reading.is_some() {
+                        "Stop reading"
+                    } else {
+                        "Read task aloud"
+                    },
+                    "audio-lines",
+                    Act::Narrate,
+                    false,
+                ))
+                .when(self.speech_error, |v| {
+                    v.child(txt(
+                        "Couldn’t start the local voice. Check system speech settings.",
+                        ty::CONTROL,
+                        colors().soft,
+                    ))
+                })
+        })
+    }
     fn task(&self, mut left: Div, e: &Exercise, cx: &Cx) -> Div {
         left = left
             .child(rule())
             .child(title("Your task", ty::CARD_TITLE).text_color(rgb(colors().accent)))
             .child(rich(&e.task, self.p.large))
-            .child(row().child(button(
+            .children(self.read_task_button(cx))
+            .child(row().child(key_button(
                 cx,
                 if self.show_hint {
                     "Hide hint"
@@ -747,7 +991,7 @@ fn comparison(diff: &Comparison, submitted: bool) -> Div {
     let action = if submitted {
         "Submission"
     } else {
-        "Run output"
+        "Practice check"
     };
     let unit = if total == 1 { "line" } else { "lines" };
     let summary = txt(
@@ -810,4 +1054,83 @@ fn comparison(diff: &Comparison, submitted: bool) -> Div {
         )
     }
     table
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{practice_label, recovery_advice, result_status, submit_label};
+    use hall_pass::Exercise;
+
+    fn exercise(kind: &str, solution: &str) -> Exercise {
+        Exercise {
+            id: "exercise".into(),
+            kind: kind.into(),
+            task: "task".into(),
+            solution: solution.into(),
+            hint: "hint".into(),
+            feedback: "feedback".into(),
+            xp: 1,
+            options: vec![],
+            min_words: 0,
+            max_words: 0,
+            starter: String::new(),
+            files: Default::default(),
+            tests: String::new(),
+            expected: String::new(),
+            compare_oracle: false,
+        }
+    }
+
+    #[test]
+    fn recovery_status_distinguishes_practice_check_from_credit_submission() {
+        let (visual, spoken) = result_status(false, false, 0);
+        assert!(visual.contains("Practice check failed"));
+        assert!(visual.contains("Not submitted"));
+        assert!(spoken.contains("Nothing was submitted"));
+        assert!(spoken.contains("Show the hint or edit the answer"));
+
+        let (visual, spoken) = result_status(false, true, 0);
+        assert!(visual.contains("Submission recorded"));
+        assert!(!visual.contains("Practice check"));
+        assert!(spoken.contains("needs revision"));
+
+        let (visual, spoken) = result_status(true, false, 0);
+        assert!(visual.contains("Practice check passed"));
+        assert!(visual.contains("Not submitted"));
+        assert!(spoken.contains("Submit for XP"));
+
+        let (visual, spoken) = result_status(true, true, 12);
+        assert!(visual.contains("Submission complete"));
+        assert!(visual.contains("+12 XP"));
+        assert!(spoken.contains("12 XP awarded"));
+    }
+
+    #[test]
+    fn recovery_controls_name_the_two_kinds_of_check() {
+        assert_eq!(
+            practice_label(&exercise("answer", "900"), false),
+            "Check answer"
+        );
+        assert_eq!(practice_label(&exercise("py", ""), false), "Run code");
+        assert_eq!(submit_label(false), "Submit for XP");
+        assert_eq!(practice_label(&exercise("answer", "900"), true), "Check");
+        assert_eq!(practice_label(&exercise("py", ""), true), "Run");
+        assert_eq!(submit_label(true), "Submit");
+    }
+
+    #[test]
+    fn recovery_feedback_points_back_to_the_same_answer() {
+        let numeric = exercise("answer", "900");
+        let advice = recovery_advice(&numeric, "900 L");
+        assert!(advice.contains("calculation looks right"));
+        assert!(advice.contains("remove the unit"));
+
+        let advice = recovery_advice(&exercise("pick", "yes"), "wrong choice");
+        assert!(advice.contains("Edit the same answer"));
+        assert!(advice.contains("Open the hint"));
+
+        let advice = recovery_advice(&exercise("py", ""), "print('draft')");
+        assert!(advice.contains("edit the main file"));
+        assert!(advice.contains("practice check"));
+    }
 }

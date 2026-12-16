@@ -4,15 +4,16 @@ fn step(cx: &Cx, label: &str, v: String, minus: String, plus: String) -> Div {
     row()
         .gap(px(space::SM))
         .child(txt(label.to_owned(), ty::BODY, colors().ink).flex_1())
-        .child(chip(cx, "−", false, Act::Input(minus)))
+        .child(key_chip(cx, "−", false, Act::Input(minus)))
         .child(mono(v).w(px(layout::STEP_VALUE)).text_center())
-        .child(chip(cx, "+", false, Act::Input(plus)))
+        .child(key_chip(cx, "+", false, Act::Input(plus)))
 }
 fn pair(s: &str) -> (i32, i32) {
     s.split_once(',')
         .and_then(|(x, y)| Some((x.parse().ok()?, y.parse().ok()?)))
         .unwrap_or_default()
 }
+
 impl Hall {
     // Main and Tests occupy the first two slots. Keep every named file's
     // index stable when a learner resizes the window after running tests.
@@ -36,17 +37,19 @@ impl Hall {
                     && e.files.keys().map(|f| f.len() + 14).sum::<usize>() as f32 * 8. + 370.
                         > width));
         let file_tab = |name: &str, symbol: &str, index| {
+            let action = Act::File(index);
             if modern {
-                surfaces::tab(
+                let tab = surfaces::tab(
                     cx,
                     name,
                     if width < 415. { "" } else { symbol },
                     self.tab == index,
-                    Act::File(index),
+                    action.clone(),
                     true,
-                )
+                );
+                key_operable(cx, tab, action)
             } else {
-                chip(cx, name, self.tab == index, Act::File(index))
+                key_chip(cx, name, self.tab == index, action)
             }
         };
         let mut tabs = row()
@@ -160,7 +163,7 @@ impl Hall {
             "pick" => {
                 for (i, o) in e.options.iter().enumerate() {
                     v = v.child(
-                        tap(cx, o.clone(), Act::Input(o.clone()))
+                        key_tap(cx, o.clone(), Act::Input(o.clone()))
                             .min_w_0()
                             .rounded(px(look().corner(radius::CARD)))
                             .border_1()
@@ -210,7 +213,7 @@ impl Hall {
                 for (i, o) in opts.iter().enumerate() {
                     let mut rem = opts.clone();
                     rem.remove(i);
-                    v = v.child(chip(
+                    v = v.child(key_chip(
                         cx,
                         &format!("{}.   {o}", i + 1),
                         true,
@@ -221,7 +224,7 @@ impl Hall {
                 for o in &e.options {
                     if !opts.contains(&o.as_str()) {
                         opts.push(o);
-                        v = v.child(chip(cx, o, false, Act::Input(opts.join("~"))));
+                        v = v.child(key_chip(cx, o, false, Act::Input(opts.join("~"))));
                         opts.pop();
                     }
                 }
@@ -281,7 +284,7 @@ impl Hall {
                         let n = s.parse::<u32>().unwrap_or(0);
                         v = v.child(row().gap(px(space::XS)).children(
                             [1, 10, 100].into_iter().map(|k| {
-                                chip(
+                                key_chip(
                                     cx,
                                     &format!("+{k}"),
                                     false,
@@ -321,7 +324,7 @@ impl Hall {
                 let mut g = row().gap(px(space::XS)).flex_wrap();
                 if s.len() < 177 {
                     for gate in gates {
-                        g = g.child(chip(
+                        g = g.child(key_chip(
                             cx,
                             gate,
                             false,
@@ -330,7 +333,7 @@ impl Hall {
                     }
                 }
                 v = v
-                    .child(g.child(chip(cx, "Undo", false, Act::Input(seq.join(" ")))))
+                    .child(g.child(key_chip(cx, "Undo", false, Act::Input(seq.join(" ")))))
                     .child(block(&format!(
                         "{}   {}",
                         if two { "|00⟩" } else { "|0⟩" },
@@ -383,7 +386,7 @@ impl Hall {
                         set.push(c)
                     }
                     line = line.child(
-                        tap(cx, c, Act::Input(set.join("+")))
+                        key_tap(cx, c, Act::Input(set.join("+")))
                             .flex_1()
                             .p(px(look().space(if nav::work_width() < 510. {
                                 space::SM
@@ -418,7 +421,7 @@ impl Hall {
                             .gap(px(space::TINY))
                             .items_center()
                             .child(txt(i.to_string(), ty::META, colors().soft))
-                            .child(chip(
+                            .child(key_chip(
                                 cx,
                                 byte,
                                 s == i.to_string(),
