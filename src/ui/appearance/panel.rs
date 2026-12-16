@@ -614,6 +614,43 @@ impl Hall {
         col()
             .gap(px(space::LG))
             .child(title("Workspace", ty::SECTION))
+            .map(|panel| {
+                #[cfg(target_os = "macos")]
+                if let Some(updater) = cx.try_global::<updates::Updates>() {
+                    let (checks, downloads) = updater.preferences();
+                    return panel.child(
+                        material::surface(col(), Level::Well)
+                            .rounded(px(look().corner(14.)))
+                            .p(px(12.))
+                            .gap(px(8.))
+                            .child(setting(
+                                concat!("Hall Pass ", env!("CARGO_PKG_VERSION")),
+                                button(
+                                    cx,
+                                    "Check for Updates…",
+                                    "",
+                                    Act::Settings(Change::CheckUpdates),
+                                    false,
+                                ),
+                            ))
+                            .child(flag(
+                                cx,
+                                "Check automatically",
+                                checks,
+                                Act::Settings(Change::AutomaticChecks(!checks)),
+                            ))
+                            .when(checks, |panel| {
+                                panel.child(flag(
+                                    cx,
+                                    "Download and install on quit",
+                                    downloads,
+                                    Act::Settings(Change::AutomaticDownloads(!downloads)),
+                                ))
+                            }),
+                    );
+                }
+                panel
+            })
             .child(
                 material::surface(col(), Level::Well)
                     .rounded(px(look().corner(14.)))

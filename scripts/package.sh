@@ -9,6 +9,7 @@ if [ "$#" -gt 0 ]; then
     exit 2
   fi
   out=dist/developer-id
+  sdk=$(./scripts/sparkle.sh)
 fi
 if [ "$(uname -sm)" != "Darwin arm64" ]; then
   echo "The packaged Python runner targets Apple Silicon macOS. See README.md." >&2
@@ -55,8 +56,8 @@ cat > "$app/Contents/Info.plist" <<'PLIST'
 <key>CFBundleDisplayName</key><string>Hall Pass</string>
 <key>CFBundleIdentifier</key><string>org.hallpass.desktop</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleShortVersionString</key><string>0.1.16</string>
-<key>CFBundleVersion</key><string>18</string>
+<key>CFBundleShortVersionString</key><string>0.1.17</string>
+<key>CFBundleVersion</key><string>19</string>
 <key>NSAppleEventsUsageDescription</key><string>Show the current song, cover and playlist, and control playback in the music app you choose.</string>
 <key>LSApplicationCategoryType</key><string>public.app-category.education</string>
 <key>NSHighResolutionCapable</key><true/>
@@ -81,7 +82,18 @@ else
   iconutil -c icns -o "$res/HallPass.icns" "$stage/HallPass.iconset"
 fi
 test -s "$res/HallPass.icns"
-plutil -lint "$app/Contents/Info.plist"
+plist="$app/Contents/Info.plist"
+if [ "$#" -eq 2 ]; then
+  ditto "$sdk/Sparkle.framework" "$app/Contents/Frameworks/Sparkle.framework"
+  cp "$sdk/LICENSE" "$res/Sparkle-LICENSE.txt"
+  plutil -insert SUFeedURL -string 'https://github.com/SYMBaiEX/hall-pass/releases/latest/download/appcast.xml' "$plist"
+  plutil -insert SUPublicEDKey -string "$(cat scripts/sparkle-public-key.txt)" "$plist"
+  for key in SUEnableAutomaticChecks SUAutomaticallyUpdate SUVerifyUpdateBeforeExtraction SURequireSignedFeed SURequireFeedBundleIdentifier; do
+    plutil -insert "$key" -bool YES "$plist"
+  done
+  plutil -insert SUScheduledCheckInterval -integer 86400 "$plist"
+fi
+plutil -lint "$plist"
 if [ "$#" -eq 2 ]; then
   .build/python/bin/python3.15 -ISB scripts/sign_macos.py sign "$2" "$app"
 else

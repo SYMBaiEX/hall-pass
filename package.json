@@ -4,6 +4,7 @@
   "scripts": {
     "mac:sign": "bash scripts/release-macos.sh sign",
     "mac:release": "bash scripts/release-macos.sh release",
+    "mac:publish": "bash scripts/publish-macos.sh",
     "mac:finish": "bash scripts/release-macos.sh finish"
   }
 }

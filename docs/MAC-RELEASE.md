@@ -1,70 +1,77 @@
-# Local Mac releases
+# Mac release workflow
 
-Run these commands from the Hall Pass repository root. The website has a
-separate package in `website/`. The desktop commands need no npm install.
+Use an Apple silicon Mac with Xcode selected, the Rust toolchain, Python 3,
+npm and the GitHub CLI. Run commands from the repository root. No npm
+dependencies are needed for these commands.
 
-## One-time setup per checkout
+## Local signing setup
 
-Use an Apple Silicon Mac with Xcode selected, Rust, npm, and one valid Developer
-ID Application identity with its private key for your team. Replace `TEAM_ID`
-with the 10-character team ID on the certificate. Use an existing notary
-Keychain profile for the same team.
+The signing Mac needs a Developer ID Application identity with its private
+key, an existing notary Keychain profile for the same team, and the original
+Sparkle signing key in the Keychain account `org.hallpass.desktop`. Replace
+`TEAM_ID` with the 10-character signing team ID.
 
 ```sh
 git config --local hallpass.signingTeam TEAM_ID
 git config --local hallpass.notaryProfile hall-pass-notary
 ```
 
-These settings stay in this checkout's Git configuration. Store only the
-team ID and profile name here. The private key and password stay in Keychain.
+Keep the private keys in Keychain and maintain an encrypted backup outside
+the checkout. Only the public Sparkle key belongs in
+`scripts/sparkle-public-key.txt`. If a Mac lacks the matching key, restore it
+from the signing Mac or an encrypted backup. Generating another key can
+strand existing users. See [Sparkle key management](https://sparkle-project.org/documentation/).
 
-## Build a distribution ZIP
+## Build and test
 
-```sh
-npm run mac:release
-```
+1. Update the version in Cargo.toml and Cargo.lock. Match it in
+   `CFBundleShortVersionString` and increment the numeric `CFBundleVersion`
+   in `scripts/package.sh`. Sparkle compares build numbers.
+2. Run `npm run mac:release`. This downloads the checksum-pinned Sparkle
+   distribution, signs embedded code first, runs offline tests, and submits
+   the ZIP to Apple. After acceptance it staples the app and creates the
+   Sparkle ZIP. The script then builds a drag-to-Applications DMG, signs
+   it, submits it separately, staples the disk and checks Gatekeeper. The
+   DMG builder uses a dedicated Python environment under `.build/`.
+3. Open the final DMG in Finder and check both icons, labels and shortcut.
+   Test the installed app and the update menu. The two installers should
+   contain the same app. The script checks every file and symlink.
+4. Keep the five files together in `dist/notarized/`. The Ed25519 signature
+   covers the finished ZIP. The signed XML binds the bundle identifier,
+   build number and versioned URL to this update. Changing the files after
+   signing invalidates the feed.
 
-This signs and tests a new build, **uploads the signed ZIP to Apple**, waits
-for acceptance and matches Apple's SHA-256 to the local ZIP. It staples the
-ticket to the app, repacks it and checks the extracted result with stapler,
-codesign and Gatekeeper. Use the ZIP and checksum in `dist/notarized/` after
-a successful run. It does not publish files or replace the installed app.
+If interrupted while waiting on Apple, run
+`npm run mac:finish -- SUBMISSION_ID` with the most recent ID. Resuming the
+ZIP also creates and submits the DMG. Use `xcrun notarytool history --keychain-profile "hall-pass-notary"`
+to recover an ID or `xcrun notarytool log SUBMISSION_ID --keychain-profile "hall-pass-notary"`
+to review a rejection. Keep the input and checksums unchanged until done.
 
-Do not start another build in this checkout during notarization. If the wait
-is interrupted, use the printed submission ID to resume without uploading again.
+For development, `./scripts/package.sh` makes an ad hoc build without Sparkle.
+`npm run mac:sign` creates the signed app and ZIP without submitting them.
+Neither command publishes anything.
 
-```sh
-npm run mac:finish -- SUBMISSION_ID
-```
+## Publish the release
 
-If the submission ID wasn't printed, use
-`xcrun notarytool history --keychain-profile "hall-pass-notary"`.
-For a rejection, inspect `xcrun notarytool log SUBMISSION_ID --keychain-profile "hall-pass-notary"`
-before rebuilding.
-
-## Sign without submitting
-
-```sh
-npm run mac:sign
-```
-
-This creates the signed ZIP in `dist/developer-id/`. Signing needs network
-access for secure timestamps. The script signs embedded code before the outer
-app. Only the outer app gets the Apple Events entitlement for music controls.
-It verifies the bundle ID, Developer ID, team, secure timestamps and hardened
-runtime. It repeats the checks on a fresh extraction and runs the offline tests.
-
-For a manual submission of this exact ZIP, run the following command and pass
-the resulting ID to `npm run mac:finish -- SUBMISSION_ID`.
+Commit the tested sources, push the matching tag, and publish all assets together.
+For example, with version 0.1.17 and a local release notes file, run
 
 ```sh
-xcrun notarytool submit dist/developer-id/Hall-Pass-macOS-arm64.zip --keychain-profile "hall-pass-notary"
+git tag v0.1.17
+git push origin v0.1.17
+npm run mac:publish -- .build/release-notes.md
+git push origin main
 ```
 
-The default `./scripts/package.sh` still makes an ad hoc build in `dist/`.
-To sign without Git or npm, use `./scripts/package.sh --developer-id TEAM_ID`.
-After manual acceptance, use `./scripts/staple-macos.sh TEAM_ID` with the
-unchanged submission ZIP and checksum.
+The publish command checks the remote tag, notarized DMG, ZIP, feed, and
+checksums before creating a public GitHub release. Use a new tag for every
+release. A push to main alone does not trigger an update. Avoid publishing
+a latest release without these assets or replacing a versioned ZIP.
 
-Check a quarantined download on a clean Apple Silicon Mac before release.
-See [Apple’s notarization workflow](https://developer.apple.com/documentation/security/customizing-the-notarization-workflow).
+The website links to the latest DMG. Sparkle checks
+[the latest feed](https://github.com/SYMBaiEX/hall-pass/releases/latest/download/appcast.xml)
+daily on macOS 12 and later, then uses the version-specific ZIP. Test
+**Hall Pass → Check for Updates…** on a previously installed Sparkle build
+after publishing. Users of version 0.1.16 and earlier install once manually.
+
+[Apple notarization](https://developer.apple.com/documentation/security/customizing-the-notarization-workflow) · [Sparkle configuration](https://sparkle-project.org/documentation/customization/)

@@ -17,7 +17,7 @@ posts = [
      <p>Keep one failed attempt and its prediction. Tomorrow, cover the result and try to explain it from the code alone. The <a href="{repo}/curriculum/STUDY.md">study guide</a> has a first-hour routine you can use for this.</p>"""),
     ('offline', 'Engineering', 'What travels with an offline lesson?', 'awards',
      'Follow a Python exercise from the Mac app bundle to a local result and a saved draft.',
-     f"""<p><a href="https://github.com/SYMBaiEX/hall-pass/releases/latest/download/Hall-Pass-macOS-arm64.zip">Download Hall Pass for Apple silicon</a>, open the ZIP and drag Hall Pass to Applications. Turn off Wi-Fi, open a Python lesson, change a line and run it. Then close Hall Pass and open it again. Three quite different things have to work for that short session to feel ordinary.</p>
+     f"""<p><a href="https://github.com/SYMBaiEX/hall-pass/releases/latest/download/Hall-Pass-macOS-arm64.dmg">Download Hall Pass for Apple silicon</a>, open the DMG and drag Hall Pass to Applications. Eject the disk and launch the app from Applications. Turn off Wi-Fi, open a Python lesson, change a line and run it. Then close Hall Pass and open it again. Three quite different things have to work for that short session to feel ordinary.</p>
      <h2>The lesson has to be there</h2>
      <p>The desktop bundle carries its library and artwork. Open the <a href="{repo}/scripts/package.sh">packaging script</a> and look for the archive digest and the built-in solution checks. A release build verifies the Python archive and runs the supplied answers against the packaged app.</p>
      <h2>The exercise needs a runtime</h2>

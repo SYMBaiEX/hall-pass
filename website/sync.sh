@@ -42,7 +42,7 @@ mkdir -p .study/media
 cp *.css *.js learn.html workspace.html curriculum.html desktop.html certificates.html profile.html settings.html .study/
 cp dashboard.html .study/index.html
 cp -R public/media/ .study/media/
-for page in home code paths practice awards market finder course-search certificates settings sidebar-collapsed ambient music-player; do
+for page in home installer code paths practice awards market finder course-search certificates settings sidebar-collapsed ambient music-player; do
   cp "../docs/screens/$page.png" .study/media/
 done
 cp ../docs/screens/interactions.mp4 .study/media/

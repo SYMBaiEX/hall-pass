@@ -23,7 +23,10 @@ def nested_code(app):
     main = app / "Contents/MacOS/Hall Pass"
     magic = {bytes.fromhex(h) for h in ("feedface", "feedfacf", "cafebabe", "cafebabf")}
     magic |= {m[::-1] for m in magic}
+    framework = app / "Contents/Frameworks/Sparkle.framework"
     for path in sorted((app / "Contents").rglob("*")):
+        if framework in path.parents:
+            continue
         if path == main or path.is_symlink() or not path.is_file():
             continue
         with path.open("rb") as f:
@@ -31,6 +34,15 @@ def nested_code(app):
                 ["/usr/bin/file", "-b", path], text=True
             ):
                 yield path
+
+    # Sign the full helper bundles, then their enclosing framework. Signing
+    # only their Mach-O executables breaks the resource seals.
+    version = framework / "Versions/B"
+    yield version / "Autoupdate"
+    yield version / "XPCServices/Downloader.xpc"
+    yield version / "XPCServices/Installer.xpc"
+    yield version / "Updater.app"
+    yield framework
 
 
 def verify(path, team, *, bundle=False):

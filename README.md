@@ -8,9 +8,13 @@ An offline learning app for computer science, programming, engineering and gener
 
 ## Start learning
 
-[Download Hall Pass for Mac](https://github.com/SYMBaiEX/hall-pass/releases/latest/download/Hall-Pass-macOS-arm64.zip) · Apple silicon · [Release notes and checksum](https://github.com/SYMBaiEX/hall-pass/releases/latest)
+[Download Hall Pass for Mac](https://github.com/SYMBaiEX/hall-pass/releases/latest/download/Hall-Pass-macOS-arm64.dmg) · Apple silicon · [Release notes and checksum](https://github.com/SYMBaiEX/hall-pass/releases/latest)
 
-Hall Pass is signed with Developer ID and notarized by Apple. Open the ZIP in Downloads, drag **Hall Pass.app** to **Applications**, then open it from there. If you’re updating, quit Hall Pass first and choose **Replace** when prompted. Your courses, drafts and progress stay on your Mac.
+Hall Pass is signed with Developer ID and notarized by Apple. Open the DMG in Downloads and drag **Hall Pass** onto **Applications**. Eject the disk in Finder, then launch Hall Pass from Applications. If you’re updating, quit Hall Pass first and choose **Replace** when prompted. Your courses, drafts and progress stay on your Mac.
+
+![Hall Pass installer in Finder](docs/screens/installer.png)
+
+**Updates.** If you have 0.1.16 or earlier, install the new DMG once. Starting with 0.1.17, the official build checks GitHub daily on macOS 12 or later and installs downloaded updates on quit. Use **Hall Pass → Check for Updates…** or change your preferences in **Settings → Workspace**. On macOS 11, use the DMG for future versions. Source builds and `HALL_PASS_OFFLINE=1` skip Sparkle.
 
 1. Choose **Start learning** on a new profile, or open **Dashboard → Study plan → First hour & study tips**. The [self-study guide](curriculum/STUDY.md) walks through the first hour, a five-hour week, starting points and what to put in your portfolio. The plan takes you through 751 lessons in 12 stages. **Paths** lets you study one subject at a time.
 2. Pick any lesson. The chapter and lesson menus, progress dots and **Previous** and **Next** move through the material. Select the **gear** to adjust reading size. Save a bookmark or write a private note.

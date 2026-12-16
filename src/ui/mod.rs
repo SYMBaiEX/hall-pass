@@ -7,6 +7,8 @@ use hall_pass::{grade::*, registry::*, *};
 use std::{borrow::Cow, sync::Arc, time::Duration};
 mod appearance;
 mod tokens;
+#[cfg(target_os = "macos")]
+mod updates;
 mod viewport;
 use gpui_component::scroll::ScrollableElement;
 use tokens::{color::*, colors, effect, layout, look, mark, radius, space, ty};
@@ -191,6 +193,8 @@ pub fn run() {
             })
             .detach_and_log_err(cx);
             cx.activate(true);
+            #[cfg(target_os = "macos")]
+            updates::start(cx);
         })
 }
 type Cx<'a> = Context<'a, Hall>;

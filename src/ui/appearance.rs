@@ -219,6 +219,12 @@ impl Settings {
 }
 #[derive(Clone)]
 pub(super) enum Change {
+    #[cfg(target_os = "macos")]
+    CheckUpdates,
+    #[cfg(target_os = "macos")]
+    AutomaticChecks(bool),
+    #[cfg(target_os = "macos")]
+    AutomaticDownloads(bool),
     InstallMusic(bool),
     Toggle,
     Tab(usize),
@@ -241,6 +247,16 @@ impl Hall {
     pub(super) fn customize(&mut self, change: Change, w: &mut Window, cx: &mut Cx) {
         let settings = &mut self.settings;
         let next = match change {
+            #[cfg(target_os = "macos")]
+            Change::CheckUpdates => return cx.global::<updates::Updates>().check(),
+            #[cfg(target_os = "macos")]
+            Change::AutomaticChecks(value) => {
+                return cx.global::<updates::Updates>().set_checks(value);
+            }
+            #[cfg(target_os = "macos")]
+            Change::AutomaticDownloads(value) => {
+                return cx.global::<updates::Updates>().set_downloads(value);
+            }
             Change::InstallMusic(value) => return self.set_music_installed(value, w, cx),
             Change::Toggle => {
                 settings.open = !settings.open;

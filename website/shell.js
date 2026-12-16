@@ -160,7 +160,7 @@
             ? '<button id="account" class="btn" disabled>Sign in</button>'
             : pilot
               ? '<a class="btn" href="/#account">Account</a>'
-              : `<a class="btn" href="${study ? '/curriculum' : repo + '/releases/latest/download/Hall-Pass-macOS-arm64.zip'}">${study ? 'All lessons' : 'Mac download ↓'}</a>`
+              : `<a class="btn" href="${study ? '/curriculum' : repo + '/releases/latest/download/Hall-Pass-macOS-arm64.dmg'}">${study ? 'All lessons' : 'Mac download ↓'}</a>`
         }
       </div>
     </div>

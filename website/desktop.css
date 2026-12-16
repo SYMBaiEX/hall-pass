@@ -23,6 +23,7 @@ main h2{font-weight:600;letter-spacing:-.04em;line-height:1.02;font-size:clamp(2
 main h3{font-weight:540;font-size:clamp(20px,1.7vw,25px);line-height:1.2;letter-spacing:-.035em;margin-bottom:10px}
 .tools article p{font-size:16px}
 kbd{display:inline-block;padding:0 5px;margin-block:2px;color:var(--ink);border:1px solid #424242;border-radius:5px;background:#202020;font:14px/1.5 var(--sans)}
+.installer{display:block;width:100%;max-width:430px;height:auto;margin-top:20px;border-radius:14px}
 #install{background:#111;border-block:1px solid var(--line)}
 .guide{align-items:start}
 .detail-link,ol a{color:var(--accent)}

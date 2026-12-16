@@ -16,3 +16,7 @@ The packaging step collects license declarations, crate source links and availab
 ## Public site and browser workspace
 
 The orbital scenes use [Earth, cloud and lunar maps](website/orbit/credits.txt). The WebAssembly editor uses [Syntect and the two-face syntax definitions](website/gpui/syntax-notices.txt). The notices ship as separate text files with the public assets.
+
+## Sparkle
+
+Developer ID builds include [Sparkle 2.11.0](https://github.com/sparkle-project/Sparkle/releases/tag/2.11.0) for macOS updates. The distribution includes Sparkle's MIT license and third-party notices in `Contents/Resources/Sparkle-LICENSE.txt`.

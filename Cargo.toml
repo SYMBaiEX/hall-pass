@@ -1,6 +1,6 @@
 [package]
 name = "hall-pass"
-version = "0.1.16"
+version = "0.1.17"
 edition = "2024"
 license = "MIT"
 description = "An offline programming and computer science academy built with GPUI"
@@ -39,7 +39,7 @@ tempfile = "3"
 security-framework = {version="3.7",optional=true}
 objc2 = {version="0.6", optional=true}
 block2 = {version="0.6", optional=true}
-objc2-foundation = {version="0.3.2", optional=true, default-features=false, features=["std","NSDistributedNotificationCenter","NSNotification","NSOperation","NSString","block2"]}
+objc2-foundation = {version="0.3.2", optional=true, default-features=false, features=["std","NSBundle","NSProcessInfo","NSDistributedNotificationCenter","NSNotification","NSOperation","NSString","block2"]}
 getrandom = {version = "0.4", optional = true}
 objc2-app-kit = { optional = true, version = "0.3.2", default-features = false, features = ["std", "NSWorkspace", "NSAccessibility"] }
 
