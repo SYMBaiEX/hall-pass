@@ -1,5 +1,7 @@
 # From practice to classroom evidence
 
+> **Implementation update** — The [local classroom pilot](../classroom/README.md) now covers assignment snapshots, private deadlines, delivery receipts, teacher feedback and linked revisions for fictional learners. The audit below describes the original baseline. Live school deployment remains a separate decision.
+
 **Decision for the first school pilot** — Let a teacher assign one existing lesson, receive a work sample, return feedback and see a revision. Keep personal practice free and usable without an account. Defer verified awards until a distinct assessment service can substantiate them.
 
 This is a design review of the 0.1.13 checkout. The classroom service, integrations and release checks below are proposals. No student records were used.

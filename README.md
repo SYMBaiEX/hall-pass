@@ -134,7 +134,8 @@ The [standalone registry scaffold](registry/README.md) includes a PR template, c
 ## Contribute
 
 - [Architecture and platform limits](docs/ARCHITECTURE.md)
-- [Academic experience audit and proposed pilot](docs/ACADEMIC-EXPERIENCE.md)
+- [Try the local classroom pilot](classroom/README.md) with a teacher and two fictional learners. Run `python3 -B -m classroom.server` from this checkout to assign an existing task, preview work, return feedback and compare revisions.
+- [Academic experience audit and roadmap](docs/ACADEMIC-EXPERIENCE.md)
 - [Design tokens and components](docs/DESIGN.md)
 - [Test procedure and learning-loop audit](docs/VERIFICATION.md)
 - [MIT license](LICENSE) and [third-party notices](THIRD_PARTY.md)

@@ -1,5 +1,7 @@
 # A first lesson someone can finish on their own
 
+> **Implementation update** — The [local classroom pilot](../classroom/README.md) now covers assignment snapshots, private deadlines, delivery receipts, teacher feedback and linked revisions for fictional learners. The audit below describes the original baseline. Live school deployment remains a separate decision.
+
 **Build the recovery path first.** A learner should be able to make a mistake, ask for help, edit the same draft, leave, come back and explain what counted. A teacher should be able to return that specific attempt for revision. Both journeys can be tested with the existing lessons. No new course, student account or subscription is needed for the prototype.
 
 ## Which problem are we solving?

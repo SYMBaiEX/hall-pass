@@ -2,6 +2,21 @@
 
 December 15, 2026 · Hall Pass 0.1.14 (16) · Apple Silicon macOS · Rust 1.100.1 · GPUI 0.3.0
 
+## Academic pilot checks
+
+Run `sh website/sync.sh` before the browser checks. These use Node, Playwright and Chrome. The classroom test starts its own Python server with fictional roles and a temporary database.
+
+| Command | Coverage |
+| --- | --- |
+| `node scripts/test-pickers.cjs` | Path selectors from 320 to 1280 pixels, focus, label space and chevron placement |
+| `node scripts/test-learn.cjs` | Task navigation, answer formatting, explicit practice, draft recovery, simulated local speech and unavailable storage |
+| `node scripts/test-retries.cjs` | Version-specific retries, shared-browser draft protection and clearing |
+| `node scripts/test-classroom.cjs` | Private due dates, lost response, feedback, linked revision comparison and learner separation |
+| `python3 -B -m unittest discover -s classroom -t .` | Local HTTP and SQLite behavior including concurrent delivery |
+| `bash scripts/smoke.sh navigation` | Compact desktop task, reset cancellation with Escape, exact answer recovery and practice queue |
+
+These checks use synthetic work. Assistive technology and first-time learner studies still need human review.
+
 ## Learning loop
 
 | Step | What to look for | Evidence |

@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#080808">
+<title>Classroom pilot · Hall Pass</title>
+<link rel="stylesheet" href="/app.css">
+<script defer src="/app.js"></script>
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to classroom</a>
+<header class="topbar">
+  <div class="brand" aria-label="Hall Pass classroom pilot">
+    <svg class="brand-mark" viewBox="5 13 90 70" aria-hidden="true" focusable="false">
+      <path fill="currentColor" d="M8 78L26 18H48L42 39H64L70 18H92L74 78H52L58 57H36L30 78Z"/>
+    </svg>
+    <span class="brand-text"><strong>Hall Pass</strong><span>Classroom pilot</span></span>
+  </div>
+  <div class="session-tools">
+    <p class="session-copy"><span id="actorLabel">Opening session…</span><span id="classroomLabel"></span></p>
+    <button id="refreshButton" class="button secondary" type="button" disabled>Refresh</button>
+  </div>
+</header>
+
+<main id="main" class="page" tabindex="-1">
+  <section id="loadingPanel" class="material loading-panel" aria-labelledby="loadingHeading">
+    <h1 id="loadingHeading">Opening the local classroom</h1>
+    <p role="status">Checking your role link and the latest classroom state…</p>
+  </section>
+
+  <section id="accessPanel" class="material access-panel" aria-labelledby="accessHeading" hidden>
+    <h1 id="accessHeading">Classroom link needed</h1>
+    <p>Use a role link from <code>python3 -B -m classroom.server</code>.</p>
+    <p>Open the teacher, Alex or Sam link in its own tab. Keep these links private.</p>
+    <p id="accessDetail" class="form-error" role="alert" hidden></p>
+  </section>
+
+  <div id="appShell" hidden>
+    <div class="page-heading">
+      <div>
+        <h1>Classroom pilot</h1>
+        <p></p>
+      </div>
+      <div class="sync-panel" aria-live="polite">
+        <span class="sync-dot" aria-hidden="true"></span>
+        <span id="connectionStatus">Connected locally</span>
+      </div>
+    </div>
+
+    <p id="errorBanner" class="error-banner" role="alert" hidden></p>
+
+    <div id="teacherView" class="teacher-layout" hidden>
+      <section class="material assign-panel" aria-labelledby="assignHeading">
+        <div class="section-heading">
+          <h2 id="assignHeading">Assign a lesson</h2>
+          <p>The class keeps this version of the lesson even if the original changes.</p>
+        </div>
+        <form id="assignForm" novalidate>
+          <div class="field">
+            <label for="lessonSearch">Find a lesson</label>
+            <input id="lessonSearch" type="search" autocomplete="off" spellcheck="false" aria-describedby="lessonSearchHelp" placeholder="Search by title or course">
+            <p id="lessonSearchHelp" class="help">Search the text lessons, then choose one result.</p>
+          </div>
+          <div class="field">
+            <label for="lessonSelect">Matching lessons</label>
+            <select id="lessonSelect" size="8" required aria-describedby="lessonSelection"></select>
+            <p id="lessonSelection" class="help" role="status">No lesson selected.</p>
+          </div>
+          <div class="field">
+            <label for="criterionInput">What to include</label>
+            <textarea id="criterionInput" rows="4" required aria-describedby="criterionHelp"></textarea>
+            <p id="criterionHelp" class="help">Explain what a complete response should include.</p>
+          </div>
+          <div class="field">
+            <label for="dueInput">Due date <span class="optional">optional</span></label>
+            <input id="dueInput" type="datetime-local" aria-describedby="dueHelp">
+            <p id="dueHelp" class="help">Use your local time. You can still review late work.</p>
+          </div>
+          <div class="form-actions">
+            <button id="createAssignmentButton" class="button primary" type="submit">Create assignment</button>
+          </div>
+          <p id="assignError" class="form-error" role="alert" hidden></p>
+        </form>
+      </section>
+
+      <section class="material review-panel" aria-labelledby="reviewHeading">
+        <div class="section-heading review-heading-row">
+          <div>
+            <h2 id="reviewHeading">Review work</h2>
+            <p id="teacherSummary">No assignments yet.</p>
+          </div>
+        </div>
+        <div id="teacherAssignments" class="assignment-stack"></div>
+      </section>
+    </div>
+
+    <div id="learnerView" class="learner-layout" hidden>
+      <aside class="material assignment-nav" aria-labelledby="assignmentsHeading">
+        <div class="section-heading">
+          <h2 id="assignmentsHeading">Assignments</h2>
+          <p id="learnerSummary">Your assigned work appears here.</p>
+        </div>
+        <div id="assignmentList" class="assignment-list" role="group" aria-label="Classroom assignments"></div>
+      </aside>
+
+      <section class="material workspace" aria-label="Assignment workspace">
+        <div id="workspaceEmpty" class="empty-state">
+          <h2 id="workspaceHeadingEmpty">Choose an assignment</h2>
+          <p>Select a lesson to read the criterion, prepare a draft and preview the exact hand-in before sending.</p>
+        </div>
+
+        <div id="workspaceContent" hidden>
+          <header class="workspace-header">
+            <h2 id="workspaceHeading"></h2>
+            <p id="workspaceMeta" class="help"></p>
+          </header>
+
+          <section class="criterion-box" aria-labelledby="criterionHeading">
+            <h3 id="criterionHeading">What to include</h3>
+            <p id="criterionText"></p>
+          </section>
+
+          <section class="lesson-copy">
+            <h3>Task</h3>
+            <div id="lessonTask"></div>
+          </section>
+          <details class="lesson-details">
+            <summary>Read the lesson brief</summary>
+            <div class="lesson-copy">
+              <div id="lessonBody"></div>
+            </div>
+          </details>
+
+          <section id="outboxPanel" class="outbox-panel" aria-labelledby="outboxHeading" hidden>
+            <div>
+              <h3 id="outboxHeading">Waiting to send</h3>
+              <p id="outboxMessage"></p>
+            </div>
+            <details class="outbox-details">
+              <summary>Preview the waiting hand-in</summary>
+              <pre id="outboxWork"></pre>
+            </details>
+            <div class="form-actions compact-actions">
+              <button id="retryOutboxButton" class="button secondary" type="button">Retry now</button>
+              <button id="restoreOutboxButton" class="button quiet" type="button">Restore to draft</button>
+            </div>
+          </section>
+
+          <section class="writer" aria-labelledby="writeHeading">
+            <div class="writer-heading">
+              <div>
+                <h3 id="writeHeading">Your work</h3>
+                <p id="writerHelp" class="help"></p>
+              </div>
+              <span id="workState" class="state-chip"></span>
+            </div>
+            <label class="visually-hidden" for="answerInput">Your work</label>
+            <textarea id="answerInput" rows="12" maxlength="32000" spellcheck="true"></textarea>
+            <div class="editor-meta">
+              <span id="draftStatus">Drafts are saved on this device.</span>
+              <span id="characterCount">0 of 32,000 characters</span>
+            </div>
+            <p id="workError" class="form-error" role="alert" hidden></p>
+            <div id="discardConfirm" class="confirm-strip" hidden>
+              <p>Discard the local draft on this device? Work already received by the teacher stays in the history.</p>
+              <div class="form-actions compact-actions">
+                <button id="confirmDiscardButton" class="button danger" type="button">Discard draft</button>
+                <button id="cancelDiscardButton" class="button secondary" type="button">Keep editing</button>
+              </div>
+            </div>
+            <div class="form-actions">
+              <button id="previewButton" class="button primary" type="button">Preview response</button>
+              <button id="discardDraftButton" class="button quiet" type="button">Discard draft</button>
+            </div>
+          </section>
+
+          <section id="previewPanel" class="preview-panel" aria-labelledby="previewHeading" hidden>
+            <h3 id="previewHeading">Preview before sending</h3>
+            <p>Your teacher will receive the text below. You’ll get a receipt when it arrives.</p>
+            <dl class="preview-meta">
+              <div><dt>Assignment</dt><dd id="previewAssignment"></dd></div>
+              <div><dt>Revision</dt><dd id="previewRevision"></dd></div>
+              <div><dt>Criterion</dt><dd id="previewCriterion"></dd></div>
+            </dl>
+            <pre id="previewWork" tabindex="0"></pre>
+            <p id="previewError" class="form-error" role="alert" hidden></p>
+            <div class="form-actions">
+              <button id="sendButton" class="button primary" type="button">Send to teacher</button>
+              <button id="editButton" class="button secondary" type="button">Back to editing</button>
+            </div>
+          </section>
+
+          <section class="history" aria-labelledby="historyHeading">
+            <h3 id="historyHeading">Your submissions</h3>
+            <div id="historyList" class="history-list"></div>
+          </section>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <noscript>
+    <section class="material access-panel">
+      <h1>JavaScript required</h1>
+      <p>The local classroom pilot needs JavaScript to protect drafts, retry delivery and render feedback safely.</p>
+    </section>
+  </noscript>
+</main>
+
+<footer class="footer">
+  <p>Local demo · Use fictional work only. Receipts confirm delivery. No grades or awards are issued.</p>
+</footer>
+
+<div id="liveStatus" class="visually-hidden" role="status" aria-live="polite"></div>
+<div id="liveAlert" class="visually-hidden" role="alert"></div>
+</body>
+</html>
