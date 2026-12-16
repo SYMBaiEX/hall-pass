@@ -1,0 +1,376 @@
+#!/usr/bin/env node
+'use strict'
+
+const assert = require('node:assert/strict')
+const fs = require('node:fs')
+const http = require('node:http')
+const path = require('node:path')
+
+let chromium
+try {
+  ;({chromium} = require('playwright'))
+} catch {
+  try {
+    ;({chromium} = require('playwright-core'))
+  } catch {
+    console.error('Playwright is required for scripts/test-learn.cjs. No install was attempted because this check is offline-first.')
+    process.exit(1)
+  }
+}
+
+const root = path.resolve(__dirname, '..', 'website', 'public')
+const storageKey = 'hallpass.practice.v1'
+const firstLesson = 'ge01-arithmetic-with-meaning'
+const codeLesson = 'cs01-variables-and-values'
+
+if (!fs.existsSync(path.join(root, 'data', 'catalog.json'))) {
+  console.error('website/public/data/catalog.json is missing. Run sh website/sync.sh first.')
+  process.exit(1)
+}
+
+const types = {
+  '.html':'text/html; charset=utf-8',
+  '.css':'text/css; charset=utf-8',
+  '.js':'text/javascript; charset=utf-8',
+  '.json':'application/json; charset=utf-8',
+  '.svg':'image/svg+xml',
+  '.png':'image/png',
+  '.mp4':'video/mp4',
+  '.ttf':'font/ttf',
+  '.txt':'text/plain; charset=utf-8'
+}
+function resolveFile(requestUrl) {
+  const pathname = decodeURIComponent(new URL(requestUrl, 'http://127.0.0.1').pathname)
+  if (pathname === '/') return path.join(root, 'index.html')
+  const parts = pathname.split('/').filter(Boolean)
+  if (parts.some(part => part === '..')) return null
+  let file = path.resolve(root, ...parts)
+  if (file !== root && !file.startsWith(root + path.sep)) return null
+  if (!path.extname(file)) file += '.html'
+  return fs.existsSync(file) && fs.statSync(file).isFile() ? file : null
+}
+const server = http.createServer((request, response) => {
+  const file = resolveFile(request.url)
+  if (!file) {
+    response.writeHead(404, {'content-type':'text/plain; charset=utf-8'})
+    response.end('Not found')
+    return
+  }
+  response.writeHead(200, {'content-type':types[path.extname(file)] || 'application/octet-stream'})
+  fs.createReadStream(file).pipe(response)
+})
+
+async function listen() {
+  await new Promise((resolve, reject) => {
+    server.once('error', reject)
+    server.listen(0, '127.0.0.1', resolve)
+  })
+  return 'http://127.0.0.1:' + server.address().port
+}
+
+async function launch() {
+  try {
+    return await chromium.launch({headless:true, channel:'chrome'})
+  } catch {
+    return chromium.launch({headless:true})
+  }
+}
+
+const tests = []
+function test(name, run) {
+  tests.push({name, run})
+}
+
+let browser
+let baseUrl
+const contexts = []
+const pageErrors = []
+const externalRequests = []
+
+async function waitForTask(page) {
+  await page.locator('#task').waitFor({timeout:10000})
+}
+async function lessonPage(options={}) {
+  const context = await browser.newContext({viewport:options.viewport || {width:1280, height:900}})
+  context.setDefaultTimeout(5000)
+  contexts.push(context)
+  if (options.init) await context.addInitScript(options.init)
+  if (options.route) await context.route(options.route.url, options.route.handler)
+  const page = await context.newPage()
+  page.on('pageerror', error => pageErrors.push(error.message))
+  page.on('request', request => {
+    const url = new URL(request.url())
+    if ((url.protocol === 'http:' || url.protocol === 'https:') && !['127.0.0.1','localhost'].includes(url.hostname)) {
+      externalRequests.push(request.url())
+    }
+  })
+  await page.goto(baseUrl + '/learn?id=' + encodeURIComponent(options.id || firstLesson), {waitUntil:'domcontentloaded'})
+  if (!options.expectError) await waitForTask(page)
+  return {context, page}
+}
+async function progress(page) {
+  return page.evaluate(key => JSON.parse(localStorage.getItem(key) || 'null'), storageKey)
+}
+function beforeUnloadPrevented(page) {
+  return page.evaluate(() => {
+    const event = new Event('beforeunload', {cancelable:true})
+    window.dispatchEvent(event)
+    return event.defaultPrevented
+  })
+}
+async function openDrafts(page) {
+  const box = page.locator('.draft-box')
+  if (!(await box.evaluate(element => element.open))) await box.locator('summary').click()
+}
+
+test('first lesson keeps required landmarks, task jumps and 320px layout', async () => {
+  const {page} = await lessonPage({viewport:{width:320, height:720}})
+  assert.equal(await page.locator('#entry').count(), 1)
+  assert.equal(await page.locator('.task').count(), 1)
+  assert.equal(await page.locator('input[name="answer"]').count(), 1)
+  assert.match(await page.locator('body').innerText(), /Follow the water/)
+  assert.match(await page.locator('.privacy-note').innerText(), /Practice stays in this browser.*no school credit/)
+  await page.locator('.jump-task').click()
+  await page.waitForFunction(()=>document.activeElement.id==='task',null,{timeout:2500})
+  assert.equal(await page.evaluate(() => location.hash), '#task')
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'task')
+  const width = await page.evaluate(() => ({scroll:document.documentElement.scrollWidth, inner:window.innerWidth}))
+  assert.ok(width.scroll <= width.inner + 1, JSON.stringify(width))
+})
+
+test('numeric units guidance precedes conceptual help and recording stays explicit', async () => {
+  const {page} = await lessonPage()
+  const input = page.locator('input[name="answer"]')
+  await input.fill('900 L')
+  await page.locator('#check').click()
+  let result = await page.locator('#result').innerText()
+  assert.match(result, /number matches/i)
+  assert.match(result, /number only/i)
+  assert.equal((await progress(page))?.completed?.includes(firstLesson) || false, false)
+  await input.fill('900')
+  await page.locator('#check').click()
+  result = await page.locator('#result').innerText()
+  assert.match(result, /^Correct/)
+  assert.equal((await progress(page))?.completed?.includes(firstLesson) || false, false)
+  await page.locator('#record').click()
+  assert.equal((await page.locator('#mark').innerText()).trim(), '✓ Checked on this device')
+  const saved = await progress(page)
+  assert.equal(saved.completed.filter(id => id === firstLesson).length, 1)
+  assert.equal(saved.statuses[firstLesson].status, 'checked')
+  assert.equal(typeof saved.versions[firstLesson], 'string')
+  result = await page.locator('#result').innerText()
+  assert.match(result, /local practice only/)
+})
+
+test('failed checks preserve the answer, expose adjacent recovery and support retry later', async () => {
+  const {page} = await lessonPage()
+  const input = page.locator('input[name="answer"]')
+  await input.fill('500')
+  await input.press('Enter')
+  await page.locator('#result strong').waitFor()
+  assert.equal(await page.locator('#result strong').count(), 1)
+  assert.match(await page.locator('#result').innerText(), /Try again/)
+  await page.locator('#hint').click()
+  assert.equal(await page.locator('#clue').isVisible(), true)
+  await page.locator('#recovery-edit').click()
+  assert.equal(await page.evaluate(() => document.activeElement.name), 'answer')
+  assert.equal(await input.inputValue(), '500')
+  assert.equal(await page.evaluate(() => document.activeElement.selectionStart), 3)
+  await page.locator('#retry-later').click()
+  assert.match(await page.locator('#result').innerText(), /Retry missed/)
+  const missed = (await progress(page)).missed[firstLesson]
+  assert.equal(typeof missed, 'string')
+  await input.fill('900')
+  await input.press('Enter')
+  await page.locator('#record').click()
+  assert.equal((await progress(page)).missed[firstLesson], undefined)
+})
+
+test('untouched or whitespace-only starters cannot be recorded as self-review', async () => {
+  const {page} = await lessonPage({id:codeLesson})
+  const answer = page.locator('textarea[name="answer"]')
+  const starter = await answer.inputValue()
+  await page.locator('#check').click()
+  assert.match(await page.locator('#result').innerText(), /Change the starter/i)
+  assert.equal(await page.locator('#record').isDisabled(), true)
+  assert.equal((await progress(page))?.completed?.includes(codeLesson) || false, false)
+  await answer.fill(starter + ' ')
+  await page.locator('#check').click()
+  assert.equal(await page.locator('#record').isDisabled(), true)
+  await answer.fill(starter + '\n# reviewed')
+  await page.locator('#check').click()
+  assert.equal(await page.locator('#record').isDisabled(), false)
+  await page.locator('#record').click()
+  assert.equal((await progress(page)).statuses[codeLesson].status, 'self-reviewed')
+  assert.equal((await page.locator('#mark').innerText()).trim(), '✓ Self-reviewed on this device')
+})
+
+test('draft recovery is explicit, exact and deletable on a shared device', async () => {
+  const {page} = await lessonPage({id:codeLesson})
+  const answer = page.locator('textarea[name="answer"]')
+  const starter = await answer.inputValue()
+  const draftText = 'first line\n    indented answer\nlast line'
+  assert.equal(await beforeUnloadPrevented(page), false)
+  await answer.fill(draftText)
+  assert.equal(await beforeUnloadPrevented(page), true)
+  await openDrafts(page)
+  await page.locator('#save-draft').click()
+  assert.equal(await beforeUnloadPrevented(page), false)
+  await page.reload({waitUntil:'domcontentloaded'})
+  await waitForTask(page)
+  assert.equal(await answer.inputValue(), starter)
+  assert.equal(await page.locator('#restore-draft').isVisible(), true)
+  await page.locator('#restore-draft').click()
+  assert.equal(await answer.inputValue(), draftText)
+  assert.equal(await beforeUnloadPrevented(page), false)
+  await page.locator('#delete-draft').click()
+  await page.locator('#delete-draft').click()
+  assert.equal(((await progress(page)).drafts || {})[codeLesson], undefined)
+  assert.equal(await beforeUnloadPrevented(page), true)
+  await page.evaluate(text => { document.querySelector('textarea[name="answer"]').value = text }, starter)
+  await page.reload({waitUntil:'domcontentloaded'})
+  await waitForTask(page)
+  assert.equal(await page.locator('#restore-draft').count(), 1)
+  assert.equal(await page.locator('#restore-draft').isVisible(), false)
+})
+
+test('multiline Enter does not submit and Ctrl+Enter performs one comparison', async () => {
+  const {page} = await lessonPage({id:codeLesson})
+  const answer = page.locator('textarea[name="answer"]')
+  const before = await answer.inputValue()
+  await answer.focus()
+  await answer.evaluate(el=>el.setSelectionRange(el.value.length,el.value.length))
+  await page.keyboard.press('Enter')
+  assert.equal(await answer.inputValue(), before + '\n')
+  assert.equal(await page.locator('#result').innerText(), '')
+  await page.keyboard.press('Control+Enter')
+  await page.locator('#result strong').waitFor()
+  assert.equal(await page.locator('#result strong').count(), 1)
+  assert.match(await page.locator('#result').innerText(), /Reference solution/)
+})
+
+test('optional task speech requires a voice marked local', async () => {
+  const localInit = () => {
+    const voices = [
+      {name:'Network voice', lang:'en-US', localService:false},
+      {name:'Device voice', lang:'en-US', localService:true}
+    ]
+    class Utterance {
+      constructor(text) { this.text = text }
+    }
+    const synthesis = {
+      speaking:false,
+      getVoices:() => voices,
+      addEventListener() {},
+      cancel() { this.speaking = false },
+      speak(utterance) {
+        this.speaking = true
+        window.__spoken = (window.__spoken || []).concat({text:utterance.text, voice:utterance.voice && utterance.voice.name})
+        setTimeout(() => { this.speaking = false; if (utterance.onend) utterance.onend() }, 0)
+      }
+    }
+    Object.defineProperty(window, 'speechSynthesis', {value:synthesis, configurable:true})
+    Object.defineProperty(window, 'SpeechSynthesisUtterance', {value:Utterance, configurable:true})
+  }
+  const {page} = await lessonPage({init:localInit})
+  assert.equal(await page.locator('#speak-task').isDisabled(), false)
+  await page.locator('#speak-task').click()
+  await page.waitForFunction(() => window.__spoken && window.__spoken.length === 1)
+  const spoken = await page.evaluate(() => window.__spoken[0])
+  assert.equal(spoken.voice, 'Device voice')
+  assert.match(spoken.text, /water tank begins with 1280 litres/i)
+
+  const remoteInit = () => {
+    class Utterance {
+      constructor(text) { this.text = text }
+    }
+    Object.defineProperty(window, 'speechSynthesis', {value:{
+      speaking:false,
+      getVoices:() => [{name:'Network voice', lang:'en-US', localService:false}],
+      addEventListener() {},
+      cancel() {},
+      speak() {}
+    }, configurable:true})
+    Object.defineProperty(window, 'SpeechSynthesisUtterance', {value:Utterance, configurable:true})
+  }
+  const remote = await lessonPage({init:remoteInit})
+  assert.equal(await remote.page.locator('#speak-task').isDisabled(), true)
+  assert.match(await remote.page.locator('#speech-note').innerText(), /No local English voice available/)
+})
+
+test('data failure offers a retry that can recover without losing the page', async () => {
+  let blocked = true
+  const route = {
+    url:'**/data/catalog.json',
+    handler:route => blocked ? route.abort() : route.continue()
+  }
+  const {page} = await lessonPage({route, expectError:true})
+  await page.locator('.load-error').waitFor()
+  assert.match(await page.locator('.load-error').innerText(), /Lesson unavailable/)
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'retry-lesson')
+  blocked = false
+  await page.locator('#retry-lesson').click()
+  await waitForTask(page)
+  assert.equal(await page.locator('#entry').count(), 1)
+})
+
+test('clearing browser practice is deliberate and removes local records', async () => {
+  const {page} = await lessonPage()
+  const input = page.locator('input[name="answer"]')
+  await input.fill('900')
+  await input.press('Enter')
+  await page.locator('#record').click()
+  assert.equal((await progress(page)).completed.includes(firstLesson), true)
+  await openDrafts(page)
+  await page.locator('#clear-practice').click()
+  await page.locator('#clear-practice').click()
+  assert.equal(await page.evaluate(() => localStorage.getItem('hallpass.practice.v1')), null)
+  assert.equal((await page.locator('#mark').innerText()).trim(), '')
+})
+
+test('a blocked write never claims that practice was saved', async () => {
+  const {page} = await lessonPage({init:() => {
+    Storage.prototype.setItem = () => { throw new Error('no space') }
+  }})
+  const answer = page.locator('input[name="answer"]')
+  await answer.fill('900')
+  await answer.press('Enter')
+  await page.locator('#record').click()
+  assert.match(await page.locator('#result').innerText(), /Could not save practice/)
+  assert.equal(await page.locator('#mark').innerText(), '')
+  assert.equal(await answer.inputValue(), '900')
+  assert.equal(await progress(page), null)
+})
+
+async function main() {
+  baseUrl = await listen()
+  browser = await launch()
+  let failed = 0
+  for (const {name, run} of tests) {
+    try {
+      await run()
+      console.log('✓ ' + name)
+    } catch (error) {
+      failed += 1
+      console.error('✗ ' + name)
+      console.error(error && error.stack ? error.stack : error)
+    }
+  }
+  for (const context of contexts) await context.close().catch(() => {})
+  await browser.close().catch(() => {})
+  await new Promise(resolve => server.close(resolve))
+  for (const message of pageErrors) console.error('Page error: ' + message)
+  for (const url of externalRequests) console.error('External request: ' + url)
+  if (pageErrors.length) failed += pageErrors.length
+  if (externalRequests.length) failed += externalRequests.length
+  if (failed) {
+    console.error(failed + ' learn browser check' + (failed === 1 ? '' : 's') + ' failed')
+    process.exit(1)
+  }
+  console.log(tests.length + ' learn browser checks passed')
+}
+
+main().catch(error => {
+  console.error(error && error.stack ? error.stack : error)
+  process.exit(1)
+})

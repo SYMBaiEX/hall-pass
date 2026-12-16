@@ -45,7 +45,9 @@
   }
 
   let paths, all, active, last
-  const done = new Set()
+  const done = new Set(), missed = new Set()
+  const retryMode = () => new URLSearchParams(location.search).get('retry') === '1'
+  let progress
   const toLesson = lesson => '/learn?id=' + encodeURIComponent(lesson.id)
   function showPreview(record) {
     const {path, course, chapter, lesson} = record
@@ -131,11 +133,13 @@
   }
   function search() {
     const words = query.value.trim().toLowerCase().split(/\s+/)
-    const matches = all.filter(r => words.every(w=>r.search.includes(w)))
+    const retry = retryMode()
+    const matches = all.filter(r => (!retry || missed.has(r.lesson.id)) && words.every(w=>r.search.includes(w)))
     const heading = el('div','section-title')
     const count = matches.length + (matches.length === 1 ? ' lesson' : ' lessons')
-    $('announce').textContent = count
-    heading.append(el('h2',null,count),action('Clear search','peek',()=>{query.value='';updateQuery();query.focus()}))
+    $('announce').textContent = retry ? 'Retry missed · '+count : count
+    if (retry) heading.append(el('h2',null,'Retry missed · '+matches.length),link('All lessons','peek','/curriculum'))
+    else heading.append(el('h2',null,count),action('Clear search','peek',()=>{query.value='';updateQuery();query.focus()}))
     const results = el('div','results')
     let offset = 0
     const more = action('Show more lessons','btn',page)
@@ -147,18 +151,22 @@
     }
     page()
     syllabus.replaceChildren(heading,results,more)
-    if (!matches.length) results.append(el('p',null,'Try a broader term such as “probability”, “SQL” or “Python”.'))
+    if (retry && !matches.length) results.append(el('p',null,query.value ? 'Clear your search to see other missed questions.' : 'No missed checks to retry. Your earlier practice stays recorded.'))
+    else if (!matches.length) results.append(el('p',null,'Try a broader term such as “probability”, “SQL” or “Python”.'))
   }
   function render() {
     const params = new URLSearchParams(location.search)
     active = paths.find(p=>p.slug===params.get('path')) || paths[0]
     query.value = (params.get('q') || '').slice(0,100)
-    $('jump').value = query.value ? '' : active.slug
+    const retry = retryMode()
+    $('retry').hidden = retry || !missed.size
+    $('retry').textContent = 'Retry missed · '+missed.size
+    $('jump').value = query.value || retry ? '' : active.slug
     for (const a of $('rail').children) {
-      if (!query.value && a.dataset.slug===active.slug) a.setAttribute('aria-current','page')
+      if (!retry && !query.value && a.dataset.slug===active.slug) a.setAttribute('aria-current','page')
       else a.removeAttribute('aria-current')
     }
-    if (query.value.trim()) search()
+    if (retry || query.value.trim()) search()
     else showPath(params.get('course'))
   }
   function updateQuery() {
@@ -174,8 +182,8 @@
     paths = data
     all = []
     try {
-      const progress = JSON.parse(localStorage.getItem('hallpass.practice.v1'))
-      progress?.completed?.forEach(key=>done.add(key))
+      progress = JSON.parse(localStorage.getItem('hallpass.practice.v1'))
+      if (Array.isArray(progress?.completed)) progress.completed.forEach(key=>done.add(key))
       last = progress?.last
     } catch { /* Private storage may be unavailable. */ }
     $('jump').add(new Option('Select a path',''))
@@ -185,6 +193,8 @@
       for (const course of path.courses) {
         course.records = []
         for (const chapter of course.chapters) for (const lesson of chapter.lessons) {
+          if (progress?.missed?.[lesson.id] === lesson.revision) missed.add(lesson.id)
+          if (progress?.versions?.[lesson.id] && progress.versions[lesson.id] !== lesson.revision) done.delete(lesson.id)
           const search = [path.title,course.title,chapter.title,lesson.title,format(lesson)].join(' ').toLowerCase()
           const entry = {path,course,chapter,lesson,search}
           course.records.push(entry)
@@ -210,6 +220,7 @@
         query.focus()
       }
     })
+    window.addEventListener('pageshow', event => { if (event.persisted) location.reload() })
     window.onpopstate = render
     render()
   }

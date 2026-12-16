@@ -11,10 +11,11 @@ if (select) {
 }
 const clearButton=document.querySelector('#clear')
 if(clearButton) clearButton.onclick=()=>{
-  if(!confirm('Remove all Hall Pass practice progress saved in this browser?')) return
+  if(!confirm('Remove all Hall Pass practice, retries and drafts saved in this browser?')) return
   try {
     localStorage.removeItem('hallpass.practice.v1')
-    location.reload()
+    localStorage.removeItem('hallpass.practice.v1.corrupt-backup')
+    document.querySelector('#report').textContent='Browser practice and saved drafts cleared.'
   } catch {
     document.querySelector('#report').textContent='Browser storage is unavailable. Use your browser settings to clear site data.'
   }

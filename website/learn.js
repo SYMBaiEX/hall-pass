@@ -3,38 +3,145 @@
 const main = document.querySelector('.study')
 const find = selector => main.querySelector(selector)
 const storage = 'hallpass.practice.v1'
+const backupStorage = storage + '.corrupt-backup'
 const first = 'ge01-arithmetic-with-meaning'
 const url = id => '/learn?id=' + encodeURIComponent(id)
 const escape = text => String(text).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 const pad = n => String(n).padStart(2,'0')
-function read() {
-  try {
-    const s = JSON.parse(localStorage.getItem(storage))
-    if (Array.isArray(s?.completed)) return s
-  } catch {}
-  return {completed:[]}
+const clone = value => JSON.parse(JSON.stringify(value))
+const blank = () => ({completed:[],statuses:{},drafts:{},versions:{},missed:{},last:null,draftAuto:false})
+let memoryState = blank()
+let storageAvailable = true
+let corruptRaw = null
+
+function normalize(value) {
+  const clean = blank()
+  if (!value || typeof value !== 'object') return clean
+  clean.last = typeof value.last === 'string' ? value.last : null
+  clean.draftAuto = value.draftAuto === true
+  for (const field of ['missed','versions']) {
+    for (const [key, revision] of Object.entries(value[field] || {})) {
+      if (typeof revision === 'string') clean[field][key] = revision
+    }
+  }
+  if (Array.isArray(value.completed)) {
+    clean.completed = [...new Set(value.completed.filter(id => typeof id === 'string'))]
+  }
+  if (value.statuses && typeof value.statuses === 'object') {
+    for (const [id, entry] of Object.entries(value.statuses)) {
+      const status = typeof entry === 'string' ? entry : entry?.status
+      if (['checked','self-reviewed','practiced'].includes(status)) {
+        clean.statuses[id] = {status, at:typeof entry?.at === 'string' ? entry.at : null}
+      }
+    }
+  }
+  if (value.drafts && typeof value.drafts === 'object') {
+    for (const [id, entry] of Object.entries(value.drafts)) {
+      if (entry && typeof entry.text === 'string') {
+        clean.drafts[id] = {
+          text:entry.text,
+          savedAt:typeof entry.savedAt === 'string' ? entry.savedAt : null,
+          exerciseId:typeof entry.exerciseId === 'string' ? entry.exerciseId : null,
+          revision:typeof entry.revision === 'string' ? entry.revision : null
+        }
+      }
+    }
+  }
+  return clean
 }
-function save(id, complete=false) {
+function read() {
+  let raw = null
+  try {
+    raw = localStorage.getItem(storage)
+  } catch {
+    storageAvailable = false
+    return clone(memoryState)
+  }
+  if (!raw) {
+    corruptRaw = null
+    if (storageAvailable) memoryState = blank()
+    return clone(memoryState)
+  }
+  try {
+    corruptRaw = null
+    memoryState = normalize(JSON.parse(raw))
+    storageAvailable = true
+  } catch {
+    memoryState = blank()
+    corruptRaw = raw
+    storageAvailable = true
+  }
+  return clone(memoryState)
+}
+function write(state) {
+  const clean = normalize(state)
+  try {
+    if (corruptRaw) localStorage.setItem(backupStorage, corruptRaw)
+    localStorage.setItem(storage, JSON.stringify(clean))
+    memoryState = clone(clean)
+    corruptRaw = null
+    storageAvailable = true
+    return true
+  } catch {
+    storageAvailable = false
+    return false
+  }
+}
+function clearPracticeStore() {
+  memoryState = blank()
+  corruptRaw = null
+  try {
+    localStorage.removeItem(storage)
+    localStorage.removeItem(backupStorage)
+    storageAvailable = true
+    return true
+  } catch {
+    storageAvailable = false
+    return false
+  }
+}
+function storageText() {
+  if (!storageAvailable) return 'Browser storage unavailable. Keep this page open to preserve your work.'
+  if (corruptRaw) return 'Old practice data could not be read. A browser backup key is preserved.'
+  return 'Private practice on this device · not school credit'
+}
+function updateStorageNote() {
+  const note = find('#storage')
+  if (note) note.textContent = storageText()
+}
+function saveLast(id) {
   const state = read()
   state.last = id
-  if(complete && !state.completed.includes(id)) state.completed.push(id)
-  try {
-    localStorage.setItem(storage, JSON.stringify(state))
-  } catch {
-    find('#storage').textContent = 'Browser storage unavailable. Progress lasts for this page only.'
-  }
+  write(state)
+  updateStorageNote()
+}
+function statusFor(state, id, revision) {
+  if (state.versions[id] && state.versions[id] !== revision) return null
+  return state.statuses[id]?.status || (state.completed.includes(id) ? 'practiced' : null)
+}
+function recordProgress(id, status, revision) {
+  const state = read()
+  const previous = statusFor(state, id, revision)
+  if (typeof revision === 'string') state.versions[id] = revision
+  delete state.missed[id]
+  state.last = id
+  state.statuses[id] = {status, at:new Date().toISOString()}
+  if (!state.completed.includes(id)) state.completed.push(id)
+  const saved = write(state)
+  updateStorageNote()
+  return {saved, previous}
 }
 async function load(path) {
   const response = await fetch('/data/' + path + '.json')
-  if(!response.ok) throw Error('Unavailable')
+  if (!response.ok) throw Error('Lesson data returned ' + response.status)
   return response.json()
 }
 const block = text => '<pre>' + escape(text) + '</pre>'
 const inline = text => escape(text).replace(/`([^`]+)`/g,'<code>$1</code>').replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>')
 function prose(text) {
-  return text.split('```').map((part,i) => {
-    if(i%2) return block(part.replace(/^\w*\n/,''))
-    return part.trim().split(/\n\n+/).map(p => /^#+ /.test(p)
+  return String(text || '').split('```').map((part,i) => {
+    if (i%2) return block(part.replace(/^\w*\n/,''))
+    return part.trim().split(/\n\n+/).filter(Boolean).map(p => /^#+ /.test(p)
       ? '<h2>'+inline(p.replace(/^#+ /,''))+'</h2>'
       : '<p>'+inline(p)+'</p>').join('')
   }).join('')
@@ -42,9 +149,16 @@ function prose(text) {
 function fold(title, body) {
   return '<details><summary>'+escape(title)+'</summary><div>'+body+'</div></details>'
 }
+function diagramAlternative(data, caption) {
+  const lines = String(data || '').split('\n')
+    .map(line => line.replace(/\s+/g,' ').trim())
+    .filter(line => /[A-Za-z0-9]/.test(line))
+  const readable = lines.join('\n') || caption || 'Diagram'
+  return '<div class="diagram-alternative"><h3>Text version</h3><p>'+escape(readable)+'</p></div>'+fold('Diagram source',block(data))
+}
 function experiment() {
   const marks = Array.from({length:9},(_,i)=>'<path d="M49 '+(23+i*13)+'h'+(i%2?6:10)+'"/>').join('')
-  return `<section class="tank">
+  return `<section class="tank" aria-labelledby="tank-title">
     <div class="instrument">
       <svg viewBox="0 0 145 156" aria-hidden="true">
         <defs>
@@ -59,7 +173,7 @@ function experiment() {
         <ellipse cx="76" cy="18" rx="43" ry="10" fill="none" stroke="#ddd"/>
         <g stroke="#fff" transform="translate(0 4)">${marks}</g>
       </svg>
-      <div><h2>Follow the water</h2><output id="amount" for="minutes">8 L</output>
+      <div><p class="example-tag">Example with smaller numbers</p><h2 id="tank-title">Follow the water</h2><output id="amount" for="minutes">8 L</output>
         <div id="equation">8 − 2 × 0 = 8</div></div>
     </div>
     <label for="minutes">Run the pump <span id="time">0 min</span></label>
@@ -81,77 +195,315 @@ function wireTank(){
   }
   find('#minutes').oninput = find('#refill').onchange = update
 }
+function introContent(body) {
+  const follow = body.indexOf('## Follow the water')
+  const practice = body.indexOf('## Try')
+  if (follow < 0 || practice < 0) return prose(body)
+  return prose(body.slice(0,follow))+experiment()+prose(body.slice(follow+'## Follow the water'.length,practice))
+}
+function progressLabel(status) {
+  return {
+    checked:'✓ Checked on this device',
+    'self-reviewed':'✓ Self-reviewed on this device',
+    practiced:'✓ Practiced on this device'
+  }[status] || ''
+}
+function formatDraftTime(iso) {
+  const date = new Date(iso || '')
+  if (Number.isNaN(date.getTime())) return 'earlier'
+  try {
+    return date.toLocaleString(undefined,{dateStyle:'medium',timeStyle:'short'})
+  } catch {
+    return date.toLocaleString()
+  }
+}
+function canonicalNumber(text) {
+  const match = String(text).trim().match(/^([+-]?)(\d+)(?:\.(\d+))?$/)
+  if (!match) return null
+  let integer = match[2].replace(/^0+(?=\d)/,'')
+  let fraction = (match[3] || '').replace(/0+$/,'')
+  let sign = match[1] === '-' ? '-' : ''
+  if (integer === '0' && !fraction) sign = ''
+  return sign + integer + (fraction ? '.' + fraction : '')
+}
 async function open() {
   const paths = await load('catalog')
   const id = new URLSearchParams(location.search).get('id')
   const list = paths.flatMap(path=>path.courses.flatMap(course=>course.chapters.flatMap(chapter=>
-    chapter.lessons.map(lesson=>({path,course,chapter,id:lesson.id})))))
-  const current = list.find(item=>item.id===(id || read().last)) || (!id && list.find(item=>item.id===first))
-  if (!current) throw Error('Unknown lesson')
+    chapter.lessons.map(lesson=>({path,course,chapter,revision:lesson.revision,id:lesson.id})))))
+  const initialState = read()
+  const current = list.find(item=>item.id===(id || initialState.last)) || (!id && list.find(item=>item.id===first))
+  if (!current) throw Error('Unknown lesson link')
   const {path,course,chapter} = current
   const lessons = list.filter(entry=>entry.course===course)
   const index = lessons.indexOf(current)
   const previous = lessons[index-1], next = lessons[index+1]
   const l = await load('lessons/'+encodeURIComponent(current.id))
   const e = l.exercise
+  const revision = l.revision || current.revision
   const pick = e.kind==='pick', order = e.kind==='order', short = e.kind==='answer'
   const self = !(short || pick || order)
   const courseUrl = '/curriculum?path='+encodeURIComponent(path.slug)+'&course='+encodeURIComponent(course.id)
-  const completed = read().completed.includes(l.id)
+  const status = statusFor(initialState,l.id,revision)
   const nextLink = next ? url(next.id) : courseUrl
   document.title = l.title+' · Hall Pass Labs'
   const intro = l.id===first
   const labels = {py:'Python',sql:'SQL',js:'JavaScript',ts:'TypeScript',portfolio:'Written response',order:'Sequence',pick:'Multiple choice',answer:'Short answer'}
+  const hasDraft = !!read().drafts[l.id]
   main.innerHTML = `
     <nav class="study-nav" aria-label="Course">
       <a href="${courseUrl}">← &nbsp;${escape(path.title)}</a>
       <span>/</span><span>${escape(course.title)}</span>
-      <span id="storage">Practice on this device</span>
+      <span id="storage">${escape(storageText())}</span>
     </nav>
     <div class="study-head">
       <div class="study-count">Lesson ${pad(index+1)} of ${pad(lessons.length)} &nbsp; · &nbsp; ${escape(chapter.title)}</div>
       <h1>${escape(l.title)}</h1>
-      <div class="study-track" aria-hidden="true">${lessons.map((lesson,i)=>'<i class="'+(i===index?'here':read().completed.includes(lesson.id)?'done':'')+'"></i>').join('')}</div>
+      <div class="study-track" aria-hidden="true">${lessons.map((lesson,i)=>'<i class="'+(i===index?'here':statusFor(initialState,lesson.id,lesson.revision)?'done':'')+'"></i>').join('')}</div>
+      <nav class="jump-links" aria-label="Lesson sections">
+        <a href="#lesson-start">Start of lesson</a>
+        <a href="#task" class="jump-task">Jump to task</a>
+      </nav>
     </div>
     <div class="study-grid">
-      <article>
-        ${intro ? prose(l.body.split('## Follow')[0])+experiment()+prose(l.body.split('## Follow the water')[1].split('## Try')[0]) : prose(l.body)}
+      <article id="lesson-start" tabindex="-1" aria-label="Lesson reading">
+        ${intro ? introContent(l.body) : prose(l.body)}
         ${l.primer?fold('First principles',prose(l.primer)):''}
         ${l.example?fold('Worked example',block(l.example)):''}
         <div id="assets"></div>
         ${l.sources?.length ? fold('Further reading',l.sources.filter(s=>/^https?:\/\//.test(s.url)).map(s=>'<a href="'+escape(s.url)+'" target="_blank" rel="noopener noreferrer">'+escape(s.revision||s.url)+' ↗</a>').join('<br>')):''}
       </article>
       <div class="study-side">
-        <form class="task">
-          <div class="task-top"><h2>Your task</h2><span>${labels[e.kind]||'Simulation'}</span></div>
+        <form class="task" id="task" tabindex="-1" aria-labelledby="task-title" novalidate>
+          <div class="task-top"><div><h2 id="task-title">Your task</h2><span>${labels[e.kind]||'Simulation'}</span></div><a class="return-link" href="#lesson-start">Back to lesson ↑</a></div>
           <div id="prompt">${prose(e.task)}</div>
+          <div class="task-tools">
+            <button type="button" id="speak-task" aria-pressed="false">Read task aloud</button>
+            <span id="speech-note">Uses a local voice.</span>
+          </div>
+          ${short?'<small id="format-help">Follow the format in the question.</small>':''}
+          ${self?'<small id="self-help">Compare your work with the example, then record your own review.</small>':''}
           <div id="entry"></div>
           ${e.tests?fold('Test cases',block(e.tests)+block(e.expected||'')):''}
-          ${e.kind==='portfolio'?e.options.map(t=>'<label><input type="checkbox"> '+escape(t)+'</label>').join(''):''}
-          ${self ? '<small>Self-review only. <a href="/desktop">Open the desktop app</a> for full exercises and grading.</small>':''}
+          ${e.kind==='portfolio'?(e.options||[]).map(t=>'<label><input type="checkbox"> '+escape(t)+'</label>').join(''):''}
+          <small class="privacy-note">Practice stays in this browser. It carries no school credit.</small>
           <div class="study-actions">
-          <button type="submit" class="btn btn-primary">${self?'Compare solution':'Check answer'}</button>
-          <button type="button" class="btn" id="hint" aria-expanded="false" aria-controls="clue">Hint</button></div>
-          <div id="clue" hidden>${prose(e.hint)}</div>
-          <div role="status" id="result"></div>
-          <button type="button" id="record" class="btn btn-primary" hidden>Mark as practiced</button>
+            <button type="submit" class="btn btn-primary" id="check">${self?'Compare solution':'Check answer'}</button>
+            <button type="button" class="btn" id="hint" aria-expanded="false" aria-controls="clue">Show hint</button>
+          </div>
+          <small class="keyboard-note">${short?'Press Enter to check.':self?'Use Ctrl or ⌘ + Enter to compare.':''}</small>
+          <div role="status" aria-live="polite" aria-atomic="true" id="result"></div>
+          <div class="feedback-actions" id="feedback-actions" hidden>
+            <button type="button" id="record" class="btn btn-primary" hidden disabled>Record practice</button>
+            <button type="button" id="retry-later" class="btn" hidden>Retry later</button>
+            <button type="button" id="recovery-edit" class="btn" hidden>Edit answer</button>
+          </div>
+          <div id="clue" hidden>${prose(e.hint || 'No extra hint is available for this task.')}</div>
+          <details class="draft-box" ${hasDraft?'open':''}>
+            <summary>Drafts and device privacy</summary>
+            <div class="draft-copy">
+              <p id="draft-copy">Anyone using this browser can read saved drafts. Delete yours before leaving a shared device.</p>
+            </div>
+            <label class="draft-auto"><input type="checkbox" id="draft-auto"> Save edits as a draft on this device</label>
+            <div class="draft-actions">
+              <button type="button" class="btn" id="save-draft">Save draft now</button>
+              <button type="button" class="btn" id="restore-draft" hidden>Restore saved draft</button>
+              <button type="button" class="btn btn-danger" id="delete-draft" hidden>Delete draft</button>
+            </div>
+            <button type="button" id="clear-practice">Clear browser practice and drafts</button>
+            <p id="draft-status" role="status"></p>
+          </details>
         </form>
         <div class="lesson-step">
           <a href="${previous?url(previous.id):courseUrl}">← ${previous?'Previous':'Course'}</a>
-          <span id="mark">${completed?'✓ Practiced':''}</span>
+          <span id="mark">${revision && initialState.missed[l.id]===revision?'Saved for retry':escape(progressLabel(status))}</span>
           <a href="${nextLink}">${next?'Next lesson':'Course overview'} →</a>
         </div>
       </div>
     </div>`
-  save(l.id)
-  if(intro) wireTank()
-  if(l.assets?.length) load('assets/'+path.slug).then(assets=>{
+  saveLast(l.id)
+  if (intro) wireTank()
+  if (l.assets?.length) load('assets/'+path.slug).then(assets=>{
     find('#assets').innerHTML = assets.filter(a=>l.assets.includes(a.id)).map(a=>
-      fold(a.caption || 'Lesson material',a.kind==='text'?prose(a.data):a.kind==='diagram'?block(a.data):'<a href="/desktop">Explore this recording on desktop</a>')).join('')
-  }).catch(()=>{find('#assets').textContent='Lesson materials unavailable. Try refreshing.'})
+      fold(a.caption || 'Lesson material',a.kind==='text'?prose(a.data):a.kind==='diagram'?diagramAlternative(a.data,a.caption):'<a href="/desktop">Explore this recording on desktop</a>')).join('')
+  }).catch(()=>{find('#assets').textContent='Lesson materials unavailable. The task still works; try refreshing for the extra material.'})
+
   const form = find('form'), entry=find('#entry'), result=find('#result'), record=find('#record')
+  const feedbackActions=find('#feedback-actions'), retry=find('#retry-later'), recoveryEdit=find('#recovery-edit')
+  const saveDraftButton=find('#save-draft'), restoreDraftButton=find('#restore-draft'), deleteDraftButton=find('#delete-draft')
+  const draftAuto=find('#draft-auto'), draftStatus=find('#draft-status'), draftCopy=find('#draft-copy'), clearPractice=find('#clear-practice')
   const sequence=[]
-  function clear(){result.replaceChildren();record.hidden=true}
+  const originalRaw = order || pick || short ? '' : (e.starter || '')
+  const existingDraft = validDraft()
+  let savedDraft = null
+  let evaluation = null
+  let caret = null
+  let replaceArmed = null
+  let restoreArmed = false
+  let deleteArmed = false
+  let clearArmed = false
+
+  function currentRaw() {
+    if (order) return sequence.join('~')
+    if (pick) return entry.querySelector('input[name=answer]:checked')?.value || ''
+    return entry.querySelector('[name=answer]')?.value || ''
+  }
+  function responseForCheck() {
+    if (order) return sequence.map(i=>e.options[i]).join('~')
+    if (pick) {
+      const value = currentRaw()
+      return value === '' ? '' : e.options[+value]
+    }
+    return currentRaw().trim()
+  }
+  function isDirty() {
+    return currentRaw() !== originalRaw
+  }
+  function unchangedStarter(raw) {
+    const starter = e.starter || ''
+    if (!starter.trim()) return !raw.trim()
+    return raw === starter || raw.trim() === starter.trim()
+  }
+  let recordedText = null
+  function hasUnsavedWork() {
+    return isDirty() && currentRaw() !== savedDraft && currentRaw() !== recordedText
+  }
+  function noteCaret() {
+    const field = entry.querySelector('textarea,input[name=answer]:not([type=radio])')
+    if (field && document.activeElement === field) caret = {start:field.selectionStart,end:field.selectionEnd}
+  }
+  function focusAnswer(restoreCaret=true) {
+    let target = null
+    if (order) target = entry.querySelector('button')
+    else if (pick) target = entry.querySelector('input[name=answer]:checked') || entry.querySelector('input[name=answer]')
+    else target = entry.querySelector('[name=answer]')
+    if (!target) return
+    target.focus()
+    if (restoreCaret && caret && (target.tagName === 'TEXTAREA' || target.tagName === 'INPUT') && target.type !== 'radio') {
+      try { target.setSelectionRange(caret.start,caret.end) } catch {}
+    }
+  }
+  function hideFeedback() {
+    evaluation = null
+    result.replaceChildren()
+    feedbackActions.hidden = true
+    record.hidden = true
+    record.disabled = true
+    retry.hidden = true
+    recoveryEdit.hidden = true
+  }
+  function showFeedback(html, actions={}) {
+    const missedAlready = revision && read().missed[l.id] === revision
+    retry.hidden = !actions.hint || !storageAvailable || !revision || !!missedAlready
+    retry.disabled = !!missedAlready
+    retry.textContent = missedAlready ? 'Saved for retry' : 'Retry later'
+    result.innerHTML = html
+    record.hidden = !actions.record
+    recoveryEdit.hidden = !actions.edit
+    feedbackActions.hidden = !(actions.record || actions.hint || actions.edit)
+  }
+  retry.onclick = () => {
+    if (!revision) return
+    const state = read()
+    state.missed[l.id] = revision
+    const saved = write(state)
+    retry.hidden = saved
+    retry.textContent = saved ? 'Saved for retry' : 'Retry later'
+    result.innerHTML = saved
+      ? '<strong>Added to <a href="/curriculum?retry=1">Retry missed</a></strong><p>Record a correct check to clear it. Your answer stays on this device.</p>'
+      : '<strong class="bad">Could not save this retry</strong><p>You can keep working here.</p>'
+    if (saved) {
+      find('#mark').textContent='Saved for retry'
+      recoveryEdit.focus({preventScroll:true})
+    }
+  }
+  function draftEntry() {
+    return read().drafts[l.id]
+  }
+  function validDraft() {
+    const draft = draftEntry()
+    return draft?.exerciseId === e.id && draft.revision === revision ? draft : null
+  }
+  function resetDraftArms() {
+    restoreArmed = deleteArmed = clearArmed = false
+    replaceArmed = null
+    saveDraftButton.textContent = 'Save draft now'
+    restoreDraftButton.textContent = 'Restore saved draft'
+    deleteDraftButton.textContent = 'Delete draft'
+    clearPractice.textContent = 'Clear browser practice and drafts'
+  }
+  function updateDraftUI(message) {
+    const state = read()
+    const anyDraft = draftEntry()
+    const draft = validDraft()
+    const canStore = storageAvailable
+    draftAuto.checked = state.draftAuto === true && (!anyDraft || draft?.text === savedDraft)
+    draftAuto.disabled = !canStore || (!!anyDraft && draft?.text !== savedDraft)
+    saveDraftButton.disabled = !canStore || !isDirty()
+    restoreDraftButton.hidden = !draft
+    deleteDraftButton.hidden = !anyDraft
+    clearPractice.disabled = !canStore
+    if (!canStore) draftCopy.textContent = 'Browser storage is unavailable, so a draft cannot be kept after this page. You can still finish the task here.'
+    else if (draft) draftCopy.textContent = 'A draft from '+formatDraftTime(draft.savedAt)+' is stored in this browser. Restore it to continue editing. Delete it before leaving a shared device.'
+    else if (anyDraft) draftCopy.textContent = 'A saved draft belongs to a different exercise version. It will not be restored, but you can delete it from this browser.'
+    else draftCopy.textContent = 'Anyone using this browser can read saved drafts. Delete yours before leaving a shared device.'
+    if (message !== undefined) draftStatus.textContent = message
+  }
+  function writeDraft(text) {
+    const state = read()
+    state.drafts[l.id] = {text, savedAt:new Date().toISOString(), exerciseId:e.id, revision}
+    return write(state)
+  }
+  function saveDraftNow(manual=true) {
+    const text = currentRaw()
+    if (!isDirty()) {
+      if (manual) updateDraftUI('There is no changed work to save.')
+      return false
+    }
+    if (!writeDraft(text)) {
+      updateDraftUI('Draft could not be saved because browser storage is unavailable.')
+      return false
+    }
+    savedDraft = text
+    updateDraftUI(manual ? 'Draft saved on this device. Delete it before leaving a shared device.' : 'Draft saved on this device.')
+    return true
+  }
+  function removeDraft(message, disableAuto=true) {
+    const state = read()
+    delete state.drafts[l.id]
+    if (disableAuto) state.draftAuto = false
+    if (!write(state)) {
+      updateDraftUI('Draft could not be deleted because browser storage is unavailable.')
+      return false
+    }
+    savedDraft = null
+    if (disableAuto) draftAuto.checked = false
+    updateDraftUI(message)
+    return true
+  }
+  function applyRaw(text) {
+    if (order) {
+      sequence.splice(0,sequence.length,...text.split('~').filter(part=>part!=='').map(Number).filter((n,pos,arr)=>Number.isInteger(n)&&n>=0&&n<e.options.length&&arr.indexOf(n)===pos))
+      drawOrder()
+    } else if (pick) {
+      entry.querySelectorAll('input[name=answer]').forEach(input=>{input.checked=input.value===text})
+    } else {
+      const field = entry.querySelector('[name=answer]')
+      if (field) field.value = text
+    }
+  }
+  function afterEdit() {
+    hideFeedback()
+    resetDraftArms()
+    noteCaret()
+    const state = read()
+    const previous = state.drafts[l.id]
+    if (draftAuto.checked && state.draftAuto && (!previous || (previous.text === savedDraft && previous.revision === revision && previous.exerciseId === e.id))) {
+      if (isDirty()) saveDraftNow(false)
+      else if (validDraft()) removeDraft('Draft removed because the answer returned to its starting text.',false)
+    }
+    updateDraftUI()
+  }
   function drawOrder(){
     entry.innerHTML='<small>Select steps in order. Select a numbered step to remove it.</small>'+e.options.map((option,i)=>{
       const n=sequence.indexOf(i)
@@ -161,37 +513,251 @@ async function open() {
       const n=sequence.indexOf(i)
       if(n<0) sequence.push(i)
       else sequence.splice(n,1)
-      clear();drawOrder();entry.querySelectorAll('button')[i].focus()
+      drawOrder()
+      entry.querySelectorAll('button')[i].focus()
+      afterEdit()
     })
   }
-  if(order) drawOrder()
-  else if(pick) entry.innerHTML=e.options.map((option,i)=>`<label class="option"><input type="radio" name="answer" value="${i}" required> ${inline(option)}</label>`).join('')
-  else if(short) entry.innerHTML='<input aria-label="Your answer" name="answer" placeholder="Enter your answer" required autocomplete="off">'
-  else entry.innerHTML='<textarea aria-label="Your work" name="answer" spellcheck="false" rows="7" placeholder="Write your response" required>'+escape(e.starter||'')+'</textarea>'
-  entry.oninput=clear
-  find('#hint').onclick=()=>{
+  if (order) drawOrder()
+  else if (pick) entry.innerHTML=e.options.map((option,i)=>`<label class="option"><input type="radio" name="answer" value="${i}" required aria-required="true"> ${inline(option)}</label>`).join('')
+  else if (short) entry.innerHTML='<input aria-label="Your answer" aria-describedby="format-help" name="answer" placeholder="Enter your answer" required aria-required="true" autocomplete="off">'
+  else entry.innerHTML='<textarea aria-label="Your work" aria-describedby="self-help" name="answer" spellcheck="false" rows="7" placeholder="Write your response" required aria-required="true">'+escape(e.starter||'')+'</textarea>'
+  entry.oninput = afterEdit
+  entry.addEventListener('keyup',noteCaret)
+  entry.addEventListener('click',noteCaret)
+
+  function setHint(openHint) {
     const clue=find('#clue')
-    clue.hidden=!clue.hidden
-    find('#hint').setAttribute('aria-expanded',String(!clue.hidden))
-    find('#hint').textContent=clue.hidden?'Hint':'Hide hint'
+    clue.hidden=!openHint
+    find('#hint').setAttribute('aria-expanded',String(openHint))
+    find('#hint').textContent=openHint?'Hide hint':'Show hint'
   }
-  function finish(){
-    save(l.id,true)
+  find('#hint').onclick=()=>setHint(find('#clue').hidden)
+  recoveryEdit.onclick=()=>focusAnswer()
+
+  saveDraftButton.onclick=()=>{
+    const previous = draftEntry()
+    if (previous && previous.text !== savedDraft && previous.text !== replaceArmed) {
+      replaceArmed = previous.text
+      saveDraftButton.textContent = 'Replace saved draft'
+      updateDraftUI('A draft already exists. Choose Replace saved draft to overwrite it.')
+      return
+    }
+    resetDraftArms()
+    saveDraftNow(true)
+  }
+  draftAuto.onchange=()=>{
+    resetDraftArms()
+    const state=read()
+    state.draftAuto=draftAuto.checked
+    if (!write(state)) {
+      draftAuto.checked=false
+      updateDraftUI('Automatic drafts are unavailable because browser storage is unavailable.')
+      return
+    }
+    if (draftAuto.checked) {
+      if (isDirty()) saveDraftNow(false)
+      updateDraftUI('Automatic draft saving is on for this browser. Turn it off and delete drafts on shared devices.')
+    } else {
+      updateDraftUI('Automatic draft saving is off. Existing drafts remain until you delete them.')
+    }
+  }
+  restoreDraftButton.onclick=()=>{
+    const draft=validDraft()
+    if (!draft) return
+    if (isDirty() && currentRaw()!==draft.text && !restoreArmed) {
+      restoreArmed=true
+      restoreDraftButton.textContent='Replace current answer'
+      updateDraftUI('Restoring will replace the answer currently in the form. Select Replace current answer again to continue.')
+      return
+    }
+    resetDraftArms()
+    applyRaw(draft.text)
+    savedDraft=draft.text
+    caret=null
+    hideFeedback()
+    updateDraftUI('Draft restored exactly as saved, including spaces and indentation.')
+    focusAnswer(false)
+  }
+  deleteDraftButton.onclick=()=>{
+    if (!deleteArmed) {
+      deleteArmed=true
+      deleteDraftButton.textContent='Confirm delete draft'
+      restoreArmed=false
+      updateDraftUI('Select Confirm delete draft to remove the saved draft from this browser. The answer in the form stays unchanged.')
+      return
+    }
+    resetDraftArms()
+    removeDraft('Draft deleted. Automatic saving is off.',true)
+  }
+  clearPractice.onclick=()=>{
+    if (!clearArmed) {
+      clearArmed=true
+      clearPractice.textContent='Confirm clear all browser practice'
+      restoreArmed=deleteArmed=false
+      updateDraftUI('This removes every locally saved practice mark and draft in this browser. It cannot be undone.')
+      return
+    }
+    resetDraftArms()
+    if (clearPracticeStore()) {
+      savedDraft=null
+      find('#mark').textContent=''
+      updateDraftUI('All browser practice and drafts were deleted from this device.')
+      updateStorageNote()
+    } else {
+      updateDraftUI('Practice data could not be cleared because browser storage is unavailable.')
+    }
+  }
+
+  function numericUnitGuidance(response) {
+    const expected = short ? canonicalNumber(e.solution) : null
+    if (!expected) return ''
+    const match = response.trim().match(/^([+-]?\d+(?:\.\d+)?)\s*([\p{L}%°/ ]+)$/u)
+    if (!match || !match[2]) return ''
+    const actual = canonicalNumber(match[1])
+    if (actual !== expected) return ''
+    return 'The number matches, but this task asks for the number only. Remove the extra unit or letters, then check again.'
+  }
+  function markDone(kind) {
+    const {saved, previous}=recordProgress(l.id,kind,revision)
+    if (!saved) {
+      result.innerHTML='<strong>Could not save practice</strong><p>Browser storage is unavailable. Your response is still here. Allow storage or free some space, then try recording again.</p>'
+      return
+    }
+    if (!self) recordedText = currentRaw()
     record.hidden=true
-    find('#mark').textContent='✓ Practiced'
-    result.innerHTML='<strong>✓ '+(self?'Practice recorded':'Correct')+'</strong>'+prose(e.feedback)
+    feedbackActions.hidden=true
+    find('#mark').textContent=progressLabel(kind)
+    const label=kind==='checked'?'checked practice':'self-review'
+    result.innerHTML='<strong class="good">✓ '+escape(progressLabel(kind)).slice(2)+'</strong><p>'+(previous?'Practice already recorded. ':'Recorded on this device. ')+'This '+label+' counts as local practice only.</p>'+prose(e.feedback)
   }
-  record.onclick=finish
+  record.onclick=()=>{
+    if (evaluation==='checked') markDone('checked')
+    else if (evaluation==='reviewed') markDone('self-reviewed')
+  }
+  form.addEventListener('keydown',event=>{
+    if ((event.ctrlKey||event.metaKey) && event.key==='Enter') {
+      event.preventDefault()
+      noteCaret()
+      form.requestSubmit()
+    }
+  })
   form.onsubmit=event=>{
     event.preventDefault()
-    const response=order?sequence.map(i=>e.options[i]).join('~'):pick?e.options[form.elements.answer.value]:form.elements.answer.value.trim()
-    if(!response){result.textContent='Enter a response first.';return}
-    if(self){
-      result.innerHTML='<strong>Reference solution</strong>'+block(e.solution)
-      record.hidden=false
-    }else if(response===e.solution) finish()
-    else result.innerHTML='<strong>Try again</strong><p>'+(intro?'Work out how much the pump removes in all 12 minutes. Then add the refill just once.':order?'Check each step and its position.':'Check your response against the exact format in the task. Use the hint if you need a starting point.')+'</p>'
+    noteCaret()
+    resetDraftArms()
+    const raw=currentRaw()
+    const response=responseForCheck()
+    if (!response || (self && !raw.trim())) {
+      showFeedback('<strong class="bad">Enter a response first</strong><p>Nothing was checked or recorded. Use Edit answer to return to the same field.</p>',{edit:true})
+      return
+    }
+    if (self) {
+      const untouched=unchangedStarter(raw)
+      evaluation=untouched?'blocked-review':'reviewed'
+      record.textContent='Record self-review'
+      record.disabled=untouched
+      showFeedback('<strong>Reference solution</strong>'+block(e.solution||'')+(untouched
+        ? '<p>Change the starter before recording your self-review.</p>'
+        : '<p>Compare this with your work. If you reviewed the differences, you may record that self-review locally. It is not school credit.</p>'),{record:true,edit:true})
+      return
+    }
+    if (response===e.solution) {
+      evaluation='checked'
+      record.textContent='Record checked practice'
+      record.disabled=false
+      showFeedback('<strong class="good">Correct</strong>'+prose(e.feedback)+'<p>Record this check to keep it in your browser.</p>',{record:true})
+      return
+    }
+    evaluation=null
+    const unitGuidance=numericUnitGuidance(response)
+    const guidance=unitGuidance || (intro
+      ? 'Work out how much the pump removes in all 12 minutes. Then add the refill just once.'
+      : order
+        ? 'Check each step and its position.'
+        : 'Check your response against the exact format in the task. Use the hint if you need a starting point.')
+    showFeedback('<strong class="bad">Try again</strong><p>'+escape(guidance)+'</p><p>Your answer is still here.</p>',{hint:true,edit:true})
   }
+
+  const speak=find('#speak-task'), speechNote=find('#speech-note')
+  let speaking=false
+  const canSpeak='speechSynthesis' in window && 'SpeechSynthesisUtterance' in window
+  function localVoice() {
+    if (!canSpeak) return null
+    try {
+      const voices = speechSynthesis.getVoices().filter(voice=>voice.localService===true)
+      return voices.find(voice=>/^en(-|$)/i.test(voice.lang)) || null
+    } catch { return null }
+  }
+  function resetSpeechButton() {
+    speaking=false
+    speak.setAttribute('aria-pressed','false')
+    speak.textContent='Read task aloud'
+  }
+  function updateSpeechControl() {
+    if (!canSpeak) {
+      speak.disabled=true
+      speechNote.textContent='Speech is unavailable in this browser.'
+      return
+    }
+    const voice=localVoice()
+    speak.disabled=!voice
+    speechNote.textContent=voice?'Uses a local voice.':'No local English voice available.'
+  }
+  speak.onclick=()=>{
+    if (!canSpeak) return
+    if (speaking || speechSynthesis.speaking) {
+      speechSynthesis.cancel()
+      resetSpeechButton()
+      return
+    }
+    const voice=localVoice()
+    if (!voice) {
+      updateSpeechControl()
+      return
+    }
+    const text=find('#prompt').innerText.replace(/\s+/g,' ').trim()
+    if (!text) return
+    const utterance=new SpeechSynthesisUtterance(text)
+    utterance.voice=voice
+    utterance.onend=resetSpeechButton
+    utterance.onerror=resetSpeechButton
+    speechSynthesis.cancel()
+    speechSynthesis.speak(utterance)
+    speaking=true
+    speak.setAttribute('aria-pressed','true')
+    speak.textContent='Stop reading'
+  }
+  if (canSpeak && speechSynthesis.addEventListener) speechSynthesis.addEventListener('voiceschanged',updateSpeechControl)
+  window.addEventListener('pagehide',()=>{if(canSpeak) speechSynthesis.cancel()},{once:true})
+  updateSpeechControl()
+
+  window.onbeforeunload=event=>{
+    if (!hasUnsavedWork()) return undefined
+    event.preventDefault()
+    event.returnValue=''
+    return ''
+  }
+  updateDraftUI(existingDraft?'A saved draft is available. Restore it only if it is yours.':'')
 }
-open().catch(()=>{main.innerHTML='<h1>Lesson unavailable</h1><p>Check the lesson link or your connection.</p><a class="btn" href="/curriculum">Browse curriculum</a>'})
+main.addEventListener('click',event=>{
+  const link=event.target.closest('a[href^="#"]')
+  if (!link || !main.contains(link)) return
+  const target=main.querySelector(link.getAttribute('href'))
+  if (target) setTimeout(()=>target.focus({preventScroll:true}),0)
+})
+function loadError(error) {
+  main.innerHTML=`<section class="load-error">
+    <h1>Lesson unavailable</h1>
+    <p>The lesson or its data could not be opened. Your answer in the previous page is not available here, but no practice was uploaded.</p>
+    <p class="error-detail">${escape(error?.message || 'Unknown error')}</p>
+    <div class="load-actions"><button type="button" class="btn btn-primary" id="retry-lesson">Try again</button><a class="btn" href="/curriculum">Browse curriculum</a></div>
+  </section>`
+  find('#retry-lesson').onclick=()=>{
+    main.innerHTML='<div role="status">Opening your lesson…</div>'
+    open().catch(loadError)
+  }
+  find('#retry-lesson').focus()
+}
+open().catch(loadError)
 })()

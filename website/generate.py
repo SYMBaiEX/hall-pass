@@ -1,4 +1,5 @@
 """Compile the local Hall Pass modules to a compact index and lazy lesson files."""
+import hashlib
 import json
 import re
 from pathlib import Path
@@ -32,8 +33,11 @@ def generate():
                     if not re.fullmatch('[a-z0-9-]+', key) or key in lessons:
                         raise ValueError(f'Invalid or repeated lesson ID {key}')
                     lessons.add(key)
+                    raw = json.dumps(lesson['exercise'], sort_keys=True).encode()
+                    lesson['revision'] = hashlib.sha256(raw).hexdigest()[:24]
                     write(OUT / 'lessons' / f'{key}.json', lesson)
-                    index.append(dict(id=key, title=lesson['title'], kind=lesson['exercise']['kind']))
+                    index.append(dict(id=key, title=lesson['title'], kind=lesson['exercise']['kind'],
+                                      revision=lesson['revision']))
                 chapter['lessons'] = index
     write(OUT / 'catalog.json', [paths[slug] for slug in ORDER])
     print(f'Indexed {len(paths)} paths, {len(lessons)} lessons')
