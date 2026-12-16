@@ -875,9 +875,7 @@ dialog a {
 }
 .band.launch {
   overflow: hidden;
-  background:
-    radial-gradient(ellipse 70% 50% at 50% 130%, #ffbe81, transparent),
-    radial-gradient(ellipse at 50% 120%, #523626, #141213 56%, #09090b);
+  background: linear-gradient(#09090b, #191515 75%, #34251d);
 }
 .launch h2 {
   font-size: clamp(40px, 6.8vw, 95px);

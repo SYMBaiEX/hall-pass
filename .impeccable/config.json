@@ -75,6 +75,15 @@
         ],
         "createdAt": "2026-12-16T02:08:15.943Z",
         "reason": "Codex verified #tour and #field in Chrome at widths 320, 768, 1061 and 1440. Both headings begin 24px below the top edge, including a 1px rule and 23px block padding. Side insets are 15–29px with no overflow."
+      },
+      {
+        "rule": "overused-font",
+        "value": "geist",
+        "files": [
+          "website/public/blog/*.html"
+        ],
+        "createdAt": "2026-12-16T04:43:33.642Z",
+        "reason": "Generated articles use the same Hall Pass Geist typeface as the blog index and desktop."
       }
     ]
   }
