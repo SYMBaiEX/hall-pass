@@ -74,14 +74,18 @@ const timeout = setTimeout(fallback, 30000)
 window.addEventListener('error', fallback)
 window.addEventListener('unhandledrejection', fallback)
 try {
-  const [{ default: init, start }, response] = await Promise.all([
-    import('/gpui/hall.js'),
-    fetch('/data/catalog.json'),
+  // Let the browser stream and compile the module while the catalog loads.
+  const [start, catalog] = await Promise.all([
+    import('/gpui/hall.js').then(async ({ default: init, start }) => {
+      await init()
+      return start
+    }),
+    fetch('/data/catalog.json').then((response) => {
+      if (response.status === 401) location.replace('/?signin=1&next=/workspace')
+      if (!response.ok) throw Error('Catalog unavailable')
+      return response.text()
+    }),
   ])
-  if (response.status === 401) location.replace('/?signin=1&next=/workspace')
-  if (!response.ok) throw Error('Catalog unavailable')
-  const catalog = await response.text()
-  await init()
   let state = '{}'
   try {
     state = summary(JSON.parse(localStorage.getItem(storage)) || {})

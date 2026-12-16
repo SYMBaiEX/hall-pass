@@ -1,7 +1,43 @@
 const { chromium } = require('playwright')
 const fs = require('node:fs/promises')
 const assert = require('node:assert/strict')
+// GPUI draws into the same canvas as the rest of the screen. Sample only the
+// source lines, away from the tab bar, caret, status area and exercise prompt.
+async function checkSyntax(page, language) {
+  const frame = await page.screenshot({ clip: { x: 690, y: 208, width: 472, height: 106 } })
+  const colors = await page.evaluate(async (base64) => {
+    const image = new Image()
+    image.src = 'data:image/png;base64,' + base64
+    await image.decode()
+    const canvas = new OffscreenCanvas(image.width, image.height)
+    const context = canvas.getContext('2d')
+    context.drawImage(image, 0, 0)
+    const { data } = context.getImageData(0, 0, image.width, image.height)
+    let warm = 0,
+      cool = 0
+    for (let i = 0; i < data.length; i += 4) {
+      const r = data[i],
+        b = data[i + 2]
+      if (r > 180 && r - b > 72) warm++
+      if (b > 180 && b - r > 42) cool++
+    }
+    return { warm, cool }
+  }, frame.toString('base64'))
+  assert(
+    colors.warm >= 10 && colors.cool >= 3,
+    language + ' missing keyword or value colors ' + JSON.stringify(colors),
+  )
+}
+
 ;(async () => {
+  const wasm = await fs.readFile('website/gpui/hall_bg.wasm')
+  const module = await WebAssembly.compile(wasm)
+  assert.equal(
+    WebAssembly.Module.customSections(module, 'name').length,
+    0,
+    'Remove Wasm debug names from the web release',
+  )
+  console.log('Workspace Wasm bytes', wasm.length, 'gzip', require('node:zlib').gzipSync(wasm).length)
   const browser = await chromium.launch({ channel: 'chrome', args: ['--enable-unsafe-swiftshader'] })
   try {
     const page = await browser.newPage({ viewport: { width: 1280, height: 850 } })
@@ -13,6 +49,11 @@ const assert = require('node:assert/strict')
     for (const file of await fs.readdir('website/.study/data/lessons')) {
       const { exercise } = JSON.parse(await fs.readFile('website/.study/data/lessons/' + file))
       fixtures[exercise.kind] = exercise
+    }
+    const samples = {
+      ts: 'function duration(n: number): number { return n * 3 }',
+      py: 'def duration(n):\n    return n * 3',
+      sql: 'SELECT COUNT(*) FROM signals WHERE seconds = 3',
     }
     await page.route('**/*', async (route) => {
       const path = new URL(route.request().url()).pathname
@@ -34,6 +75,7 @@ const assert = require('node:assert/strict')
               ...fixtures[activity],
               task: 'Practice task',
               feedback: 'Well done.',
+              ...(samples[activity] ? { starter: samples[activity], files: {} } : {}),
               ...(activity === 'portfolio'
                 ? { starter: fixtures.portfolio.solution, options: ['First criterion'] }
                 : activity === 'js'
@@ -65,6 +107,7 @@ const assert = require('node:assert/strict')
         }
         await page.waitForTimeout(300)
       }
+      if (activity === 'js') await checkSyntax(page, activity)
       if (activity === 'rate') {
         for (let i = 0; i < 5; i++) {
           await page.mouse.click(1242, 169)
@@ -121,6 +164,7 @@ const assert = require('node:assert/strict')
         await page.keyboard.type('x')
       }
       await page.waitForTimeout(300)
+      if (samples[activity]) await checkSyntax(page, activity)
       const draft = await page.evaluate(
         () =>
           JSON.parse(localStorage.getItem('hallpass.practice.v1.local'))?.drafts?.[
