@@ -7,7 +7,7 @@ ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / 'dist/Hall-Pass-source.zip'
 TREES = ('Art', 'Vendor', 'src', 'tests', 'docs', 'modules', 'curriculum',
          'registry', 'scripts', 'templates', 'music-auth')
-FILES = ('.gitignore', 'Cargo.lock', 'Cargo.toml', 'LICENSE', 'README.md', 'THIRD_PARTY.md')
+FILES = ('.gitignore', 'Cargo.lock', 'Cargo.toml', 'package.json', 'LICENSE', 'README.md', 'THIRD_PARTY.md')
 
 
 def files():

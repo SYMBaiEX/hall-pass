@@ -1,0 +1,9 @@
+{
+  "name": "hall-pass-desktop",
+  "private": true,
+  "scripts": {
+    "mac:sign": "bash scripts/release-macos.sh sign",
+    "mac:release": "bash scripts/release-macos.sh release",
+    "mac:finish": "bash scripts/release-macos.sh finish"
+  }
+}

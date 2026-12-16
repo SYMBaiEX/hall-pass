@@ -8,7 +8,9 @@ An offline learning app for computer science, programming, engineering and gener
 
 ## Start learning
 
-On an Apple Silicon Mac, download `Hall-Pass-macOS-arm64.zip` from the [latest release](https://github.com/SYMBaiEX/hall-pass/releases/latest), unpack it and open **Hall Pass.app**. The build is ad hoc signed and has not been notarized. If macOS blocks the download, build from source using the instructions below.
+[Download Hall Pass for Mac](https://github.com/SYMBaiEX/hall-pass/releases/latest/download/Hall-Pass-macOS-arm64.zip) · Apple silicon · [Release notes and checksum](https://github.com/SYMBaiEX/hall-pass/releases/latest)
+
+Hall Pass is signed with Developer ID and notarized by Apple. Open the ZIP in Downloads, drag **Hall Pass.app** to **Applications**, then open it from there. If you’re updating, quit Hall Pass first and choose **Replace** when prompted. Your courses, drafts and progress stay on your Mac.
 
 1. Choose **Start learning** on a new profile, or open **Dashboard → Study plan → First hour & study tips**. The [self-study guide](curriculum/STUDY.md) walks through the first hour, a five-hour week, starting points and what to put in your portfolio. The plan takes you through 751 lessons in 12 stages. **Paths** lets you study one subject at a time.
 2. Pick any lesson. The chapter and lesson menus, progress dots and **Previous** and **Next** move through the material. Select the **gear** to adjust reading size. Save a bookmark or write a private note.
@@ -121,7 +123,7 @@ On ARM64 macOS, install a current stable Rust toolchain and Apple Command Line T
 open "dist/Hall Pass.app"
 ```
 
-The script checks the Python archive digest, builds the desktop client, validates the bundled library, signs the app locally and runs every built-in solution. See [verification](docs/VERIFICATION.md) for separate release and GPUI tests. [GPUI](https://gpui.rs/) supports additional targets. Only the ARM64 macOS distribution has been packaged and tested here.
+The script checks the Python archive digest, builds the desktop client, validates the bundled library, signs the app locally and runs every built-in solution. Use the [Mac release guide](docs/MAC-RELEASE.md) for Developer ID signing and notarization with `npm run mac:release`. See [verification](docs/VERIFICATION.md) for separate release and GPUI tests. [GPUI](https://gpui.rs/) supports additional targets. Only the ARM64 macOS distribution has been packaged and tested here.
 
 ## Author a course
 

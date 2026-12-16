@@ -4,50 +4,244 @@
     "specular-location"
   ],
   "fill" : {
-    "automatic-gradient" : "srgb:0.09020,0.09412,0.10588,1.00000"
+    "linear-gradient" : [
+      "display-p3:0.21961,0.21961,0.21961,1.00000",
+      "srgb:0.09020,0.09412,0.10588,1.00000"
+    ]
   },
   "groups" : [
     {
+      "blur-material" : 0.5,
       "layers" : [
         {
-          "image-name" : "AppIcon 2.svg",
-          "name" : "AppIcon 2",
+          "fill" : {
+            "linear-gradient" : [
+              "display-p3:0.81569,0.82353,0.83529,0.60000",
+              "srgb:0.43922,0.43922,0.43922,0.00000"
+            ],
+            "orientation" : {
+              "start" : {
+                "x" : 0.20984728804634017,
+                "y" : 0.05357477451727642
+              },
+              "stop" : {
+                "x" : 0.9484958127367544,
+                "y" : 0.9076856040737828
+              }
+            }
+          },
+          "glass" : false,
+          "image-name" : "Hall Pass HP Refined.svg",
+          "name" : "Hall Pass HP Refined",
           "position" : {
-            "scale" : 1.3,
+            "scale" : 1.5,
             "translation-in-points" : [
-              0,
+              -167,
               0
             ]
           }
         },
         {
           "fill" : {
-            "solid" : "srgb:0.45490,0.46667,0.48627,1.00000"
+            "linear-gradient" : [
+              "display-p3:0.46667,0.47843,0.47843,0.75000",
+              "srgb:0.33333,0.34902,0.35294,0.65000"
+            ],
+            "orientation" : {
+              "start" : {
+                "x" : 0.20984728804634017,
+                "y" : 0.05357477451727642
+              },
+              "stop" : {
+                "x" : 0.7963401790416008,
+                "y" : 0.9451934070121951
+              }
+            }
           },
-          "image-name" : "AppIcon 2.svg",
-          "name" : "AppIcon 2",
+          "image-name" : "Hall Pass HP Refined.svg",
+          "name" : "Hall Pass HP Refined",
           "position" : {
-            "scale" : 1.3,
+            "scale" : 1.5,
             "translation-in-points" : [
-              0,
+              -167,
               0
+            ]
+          }
+        },
+        {
+          "fill" : {
+            "solid" : "display-p3:0.31373,0.31765,0.32941,1.00000"
+          },
+          "glass" : true,
+          "hidden" : false,
+          "image-name" : "Hall Pass HP Refined.svg",
+          "name" : "Hall Pass HP Refined",
+          "opacity" : 1,
+          "position" : {
+            "scale" : 1.5,
+            "translation-in-points" : [
+              -155,
+              14
+            ]
+          }
+        },
+        {
+          "fill" : {
+            "solid" : "display-p3:0.17255,0.17647,0.18824,1.00000"
+          },
+          "glass" : false,
+          "hidden" : false,
+          "image-name" : "Hall Pass HP Refined.svg",
+          "name" : "Hall Pass HP Refined",
+          "opacity" : 0.65,
+          "position" : {
+            "scale" : 1.5,
+            "translation-in-points" : [
+              -151,
+              32
             ]
           }
         }
       ],
+      "lighting" : "individual",
+      "name" : "Group",
+      "position" : {
+        "scale" : 0.93,
+        "translation-in-points" : [
+          0,
+          0
+        ]
+      },
       "refractivity" : {
-        "depth" : 0,
+        "depth" : 0.4,
         "enabled" : true,
-        "strength" : 0.5
+        "strength" : 0.8
       },
       "shadow" : {
         "kind" : "neutral",
-        "opacity" : 0.5
+        "opacity" : 0.7
       },
       "specular" : "inside",
       "translucency" : {
         "enabled" : true,
-        "value" : 0.3
+        "value" : 0.4
+      }
+    },
+    {
+      "blur-material" : 0.5,
+      "layers" : [
+        {
+          "fill" : {
+            "linear-gradient" : [
+              "display-p3:0.81569,0.82353,0.83529,0.60000",
+              "srgb:0.43922,0.43922,0.43922,0.00000"
+            ],
+            "orientation" : {
+              "start" : {
+                "x" : 0.20984728804634017,
+                "y" : 0.05357477451727642
+              },
+              "stop" : {
+                "x" : 0.9484958127367544,
+                "y" : 0.9076856040737828
+              }
+            }
+          },
+          "glass" : false,
+          "image-name" : "Hall Pass HP Refined.svg",
+          "name" : "Hall Pass HP Refined",
+          "position" : {
+            "scale" : 1.5,
+            "translation-in-points" : [
+              -167,
+              0
+            ]
+          }
+        },
+        {
+          "fill" : {
+            "linear-gradient" : [
+              "display-p3:0.46667,0.47843,0.47843,0.75000",
+              "srgb:0.33333,0.34902,0.35294,0.65000"
+            ],
+            "orientation" : {
+              "start" : {
+                "x" : 0.20984728804634017,
+                "y" : 0.05357477451727642
+              },
+              "stop" : {
+                "x" : 0.7963401790416008,
+                "y" : 0.9451934070121951
+              }
+            }
+          },
+          "image-name" : "Hall Pass HP Refined.svg",
+          "name" : "Hall Pass HP Refined",
+          "position" : {
+            "scale" : 1.5,
+            "translation-in-points" : [
+              -167,
+              0
+            ]
+          }
+        },
+        {
+          "fill" : {
+            "solid" : "display-p3:0.31373,0.31765,0.32941,1.00000"
+          },
+          "glass" : true,
+          "hidden" : false,
+          "image-name" : "Hall Pass HP Refined.svg",
+          "name" : "Hall Pass HP Refined",
+          "opacity" : 1,
+          "position" : {
+            "scale" : 1.5,
+            "translation-in-points" : [
+              -155,
+              14
+            ]
+          }
+        },
+        {
+          "fill" : {
+            "solid" : "display-p3:0.17255,0.17647,0.18824,1.00000"
+          },
+          "glass" : false,
+          "hidden" : false,
+          "image-name" : "Hall Pass HP Refined.svg",
+          "name" : "Hall Pass HP Refined",
+          "opacity" : 0.65,
+          "position" : {
+            "scale" : 1.5,
+            "translation-in-points" : [
+              -151,
+              32
+            ]
+          }
+        }
+      ],
+      "lighting" : "individual",
+      "name" : "Group",
+      "position" : {
+        "scale" : 0.93,
+        "translation-in-points" : [
+          0,
+          0
+        ]
+      },
+      "refractivity" : {
+        "depth" : 0.4,
+        "enabled" : true,
+        "strength" : 0.8
+      },
+      "shadow" : {
+        "kind" : "neutral",
+        "opacity" : 0.7
+      },
+      "specular" : "inside",
+      "translucency" : {
+        "enabled" : true,
+        "value" : 0.4
       }
     }
   ],

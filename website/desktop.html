@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#090909">
 <title>Hall Pass for Mac — Desktop guide and installation</title>
-<meta name="description" content="Build Hall Pass for Apple Silicon, explore the native workspace and learn how to back up your courses and progress.">
+<meta name="description" content="Download the Apple-notarized Hall Pass app for Macs with Apple silicon, explore the native workspace and learn how to back up your courses and progress.">
 <link rel="canonical" href="https://hallpasslabs.com/desktop">
 <meta property="og:image" content="https://hallpasslabs.com/media/code.png">
 <link rel="icon" href="/media/AppIcon.svg">
@@ -21,11 +21,12 @@
 <div class="mac-copy">
 <img src="/media/TouchIcon.png" width="86" height="86" alt="">
 <h1>Hall Pass<br>for Mac</h1>
-<p>Read the lesson, edit your code and run the tests in one window. All 919 lessons work offline, from your first program to your final project.</p>
+<p>Read, write code and run tests in one window. All 919 lessons work offline without an account. Your drafts and progress stay on this Mac.</p>
 <div class="mac-actions">
-<a href="#install" class="btn btn-primary">Installation guide ↓</a>
-<a href="https://github.com/SYMBaiEX/hall-pass/releases/latest" class="btn">Mac releases ↗</a>
+<a href="https://github.com/SYMBaiEX/hall-pass/releases/latest/download/Hall-Pass-macOS-arm64.zip" class="btn btn-primary">Download for Mac ↓</a>
+<a href="#install" class="btn">How to install</a>
 </div>
+<p class="download-info">Apple silicon · 144 MB ZIP · Notarized by Apple</p>
 </div>
 <figure class="mac-preview">
 <a href="/media/code.png" aria-label="Open the full size desktop screenshot"><img src="/media/code.png" width="1320" height="890" alt="Python editor and binary search lesson"></a>
@@ -59,21 +60,16 @@
 </section>
 <section id="install">
 <div class="guide wrap">
-<div><h2>Build from<br> source.</h2>
-<p>The Mac build is tested on Apple Silicon. The first build needs an internet connection to download dependencies.</p>
-<a href="/learn" class="detail-link">Try a browser lesson instead →</a></div>
+<div><h2>Install Hall Pass</h2>
+<p>Choose About This Mac from the Apple menu. If the chip is an Apple M-series chip, you can use this download. On an Intel Mac, <a href="/learn">study in your browser</a>.</p>
+<a href="https://github.com/SYMBaiEX/hall-pass/releases/latest" class="detail-link">Release notes and checksum ↗</a><br>
+<a href="https://github.com/SYMBaiEX/hall-pass#build-from-source" class="detail-link">Build from source ↗</a></div>
 <ol>
-<li><h3>Check your tools</h3>
-<p>Install Apple’s Command Line Tools and a current stable version of <a href="https://www.rust-lang.org/tools/install">Rust ↗</a>. If you need the Apple tools, run this in Terminal and follow the installer.</p>
-<div class="snippet"><code>xcode-select --install</code></div>
+<li><h3>Download the app</h3>
+<p><a href="https://github.com/SYMBaiEX/hall-pass/releases/latest/download/Hall-Pass-macOS-arm64.zip">Download Hall Pass for Mac</a>. In Downloads, double-click the ZIP if your browser hasn’t already unpacked it.</p>
 </li>
-<li><h3>Build and open Hall Pass</h3>
-<p>In Terminal, start in a folder where you keep projects. The build script checks the bundled lessons and signs the app locally.</p>
-<div class="snippet"><code>git clone https://github.com/SYMBaiEX/hall-pass.git
-cd hall-pass
-./scripts/package.sh
-open "dist/Hall Pass.app"</code></div>
-<p>Once the build finishes, you can move <strong>Hall Pass.app</strong> from the <strong>dist</strong> folder to Applications.</p>
+<li><h3>Move Hall Pass to Applications</h3>
+<p>Drag <strong>Hall Pass.app</strong> into Applications, then open it there. If you’re updating, quit Hall Pass first and choose <strong>Replace</strong> when prompted. Your saved work stays in your profile.</p>
 </li>
 <li><h3>Run your first assignment</h3>
 <p>Choose <strong>Start learning</strong> on the dashboard. Read the example and try the task. Use <kbd>⌘ Return</kbd> to check your draft and <kbd>⇧ ⌘ Return</kbd> to submit.</p>

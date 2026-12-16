@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 1200" width="1200" height="1200" role="img" aria-labelledby="title desc">
+  <title id="title">Hall Pass · Fold Cube · Split</title>
+  <desc id="desc">An isometric cube formed by an H on top, an H on the left and a P on the right.</desc>
+  <!-- Each letter is drawn on a 448 by 448 face with a 102-unit stroke. -->
+  <g id="Fold-Cube" transform="translate(600 140) scale(0.866025403784 1)">
+    <path id="Top-H" fill="#EFF3F8" transform="matrix(1 .5 -1 .5 0 0)"
+          d="M0 0 H102 V173 H346 V0 H448 V448 H346 V275 H102 V448 H0 Z"/>
+    <path id="Left-H" fill="#C6D0DF" transform="matrix(1 .5 0 1 -464 248)"
+          d="M0 0 H102 V173 H346 V0 H448 V448 H346 V275 H102 V448 H0 Z"/>
+    <path id="Right-P" fill="#8699B4" fill-rule="evenodd" transform="matrix(1 -.5 0 1 16 472)"
+          d="M0 0 H448 V275 H102 V448 H0 Z M102 102 V173 H346 V102 Z"/>
+  </g>
+</svg>

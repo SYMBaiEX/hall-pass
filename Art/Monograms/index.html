@@ -1,0 +1,544 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Hall Pass · Monogram studies</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      :root {
+        font:
+          16px -apple-system,
+          BlinkMacSystemFont,
+          'Helvetica Neue',
+          Arial,
+          sans-serif;
+        background: #101113;
+        color: #f6f6f4;
+        color-scheme: dark;
+      }
+      body {
+        max-width: 1720px;
+        margin: auto;
+        padding: clamp(19px, 4.5vw, 88px);
+      }
+      button,
+      a {
+        font: inherit;
+        color: inherit;
+        cursor: pointer;
+      }
+      button {
+        border: none;
+        background: none;
+      }
+      a {
+        text-underline-offset: 4px;
+      }
+      button:focus-visible,
+      a:focus-visible {
+        outline: 3px solid #57acff;
+        outline-offset: -4px;
+      }
+      header,
+      footer,
+      nav,
+      dialog header,
+      .sizes,
+      .links {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+      }
+      header {
+        flex-wrap: wrap;
+        margin: 0 0 clamp(25px, 3vw, 48px);
+      }
+      h1,
+      h2 {
+        font-size: clamp(30px, 3.35vw, 55px);
+        font-weight: 550;
+        letter-spacing: -0.056em;
+        margin: 0;
+      }
+      nav {
+        gap: 3px;
+        border-radius: 26px;
+        background: #242527;
+        padding: 4px;
+      }
+      nav button {
+        padding: 11px clamp(12px, 1.4vw, 23px);
+        border-radius: 24px;
+        color: #c7c8cc;
+        font-weight: 500;
+        font-size: 14px;
+      }
+      nav button[aria-pressed='true'] {
+        background: #f6f6f3;
+        color: #0c0c0d;
+      }
+      button:hover {
+        color: white;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      #grid {
+        display: grid;
+        grid-template-columns: repeat(5, 1fr);
+        background: var(--rule);
+        gap: 1px;
+        outline: 1px solid var(--rule);
+      }
+      [data-mode='glass'] {
+        --panel: #08090c;
+        --rule: #1d1e20;
+        --nums: #95999e;
+        --text: #e8e9eb;
+      }
+      [data-mode='ink'] {
+        --panel: #f5f4f1;
+        --rule: #d4d3ce;
+        --nums: #56595f;
+        --text: #181818;
+      }
+      [data-mode='icon'] {
+        --panel: #292c31;
+        --rule: #373b43;
+        --nums: #b1b9c1;
+        --text: #f8fafc;
+      }
+      .tile {
+        position: relative;
+        background: var(--panel);
+        display: flex;
+        flex-flow: column;
+        align-items: center;
+        min-width: 0;
+        justify-content: center;
+        color: var(--text);
+        padding: 0;
+        gap: 0;
+      }
+      .tile:hover {
+        color: var(--text);
+      }
+      .tile strong,
+      .caption {
+        display: flex;
+        align-items: baseline;
+        justify-content: center;
+        font-size: clamp(14px, 1.2vw, 20px);
+        font-weight: 500;
+        letter-spacing: -0.015em;
+        gap: 0.77em;
+        padding: 0 0 10%;
+        line-height: 1.1;
+      }
+      .caption {
+        padding: 0;
+        justify-content: flex-start;
+      }
+      small {
+        font:
+          normal 0.76em ui-monospace,
+          Menlo,
+          monospace;
+        letter-spacing: 0.035em;
+        color: var(--nums, #bfc0c2);
+      }
+      .stage {
+        width: 100%;
+        aspect-ratio: 1;
+        display: grid;
+        place-items: center;
+        position: relative;
+        overflow: hidden;
+        background: var(--panel);
+      }
+      .tile .stage > * {
+        transition: scale 0.28s ease;
+      }
+      @media (hover: hover) and (prefers-reduced-motion: no-preference) {
+        .tile:hover .stage > * {
+          scale: 1.05;
+        }
+      }
+      .stage img {
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+      }
+      .form {
+        width: var(--size);
+        aspect-ratio: 1;
+        display: grid;
+        place-items: center;
+        position: relative;
+        overflow: hidden;
+      }
+      .form img {
+        position: absolute;
+        inset: 0;
+      }
+      [data-mode='glass'] .form {
+        width: calc(var(--size) / var(--ratio));
+        mix-blend-mode: lighten;
+      }
+      [data-mode='icon'] .form {
+        width: 59%;
+        border-radius: 23%;
+        background: #030407;
+        box-shadow: 0 7px 14px #0006;
+      }
+      [data-mode='icon'] .form:after {
+        position: absolute;
+        inset: 0;
+        content: '';
+        border-radius: inherit;
+        background: linear-gradient(145deg, #fff1, transparent 50%);
+        border: 1px solid #ffffff32;
+      }
+      [data-mode='icon'] .form img {
+        transform: scale(calc(var(--icon) / var(--ratio)));
+      }
+      footer {
+        margin: 26px 0;
+        color: #aaabb0;
+        font-size: 14px;
+        line-height: 1.6;
+        flex-wrap: wrap;
+      }
+      figure {
+        margin: 0;
+      }
+      figure img {
+        display: block;
+        width: 100%;
+      }
+      figcaption {
+        padding-top: 20px;
+        color: #d4d5db;
+      }
+      dialog {
+        max-height: 94svh;
+        width: min(980px, 96vw);
+        max-width: none;
+        border: 1px solid #48494e;
+        background: #141518;
+        color: #f3f4f5;
+        border-radius: 18px;
+        padding: 0;
+      }
+      dialog::backdrop {
+        background: #000c;
+      }
+      dialog header {
+        margin: 0;
+        padding: 12px 20px 12px 26px;
+      }
+      .controls {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      .controls button {
+        width: 42px;
+        height: 42px;
+        font-size: 24px;
+        color: #eaebec;
+        border-radius: 50%;
+      }
+      .controls button:hover {
+        background: #34363a;
+      }
+      .spread {
+        display: grid;
+        grid-template-columns: 1.3fr 1fr;
+      }
+      .info {
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        padding: clamp(18px, 3vw, 47px);
+        gap: 24px;
+      }
+      .info p {
+        margin: 0;
+        color: #cdcfd3;
+        font-size: 17px;
+        line-height: 1.55;
+        text-wrap: pretty;
+      }
+      .sizes {
+        border-block: 1px solid #36373a;
+        padding: 22px 0;
+        justify-content: space-around;
+        align-items: end;
+      }
+      .sizes span {
+        display: grid;
+        place-items: center;
+        font-size: 13px;
+        color: #c0c1c6;
+        gap: 15px;
+      }
+      .sizes img {
+        filter: invert(1);
+        object-fit: contain;
+      }
+      .links {
+        flex-wrap: wrap;
+        gap: 12px;
+        justify-content: flex-start;
+      }
+      .links a {
+        font-size: 14px;
+        border-radius: 26px;
+        padding: 13px 19px;
+        border: 1px solid #58595d;
+        text-decoration: none;
+      }
+      .links a:first-child {
+        background: white;
+        color: black;
+        border-color: white;
+      }
+      @media (max-width: 950px) {
+        #grid {
+          grid-template-columns: repeat(2, 1fr);
+        }
+        .spread {
+          grid-template-columns: 1fr;
+        }
+        dialog {
+          width: min(520px, 94vw);
+        }
+        .spread .stage {
+          width: min(100%, 38svh);
+          margin: auto;
+        }
+        .info {
+          gap: 14px;
+        }
+        .sizes {
+          padding: 14px 0;
+        }
+        .info p {
+          font-size: 15px;
+        }
+        .controls {
+          gap: 0;
+        }
+        dialog header {
+          padding: 6px 10px 6px 18px;
+        }
+        .links a {
+          padding: 12px 16px;
+        }
+      }
+      @media (max-width: 550px) {
+        nav {
+          width: 100%;
+          justify-content: space-between;
+        }
+        nav button {
+          font-size: 13px;
+          padding-inline: 10px;
+        }
+        .tile strong {
+          font-size: 13px;
+          gap: 0.54em;
+        }
+        footer,
+        figcaption {
+          font-size: 13px;
+        }
+      }
+      @media (max-width: 370px) {
+        nav button {
+          font-size: 12px;
+          padding-inline: 7px;
+        }
+      }
+    </style>
+  </head>
+  <body data-mode="glass">
+    <header>
+      <h1>Monogram studies</h1>
+      <nav aria-label="Preview style">
+        <button data-style="glass" aria-pressed="true">Glass</button>
+        <button data-style="ink" aria-pressed="false">One ink</button>
+        <button data-style="icon" aria-pressed="false">App icon</button>
+        <button data-style="shirt" aria-pressed="false">Shirts</button>
+      </nav>
+    </header>
+    <main>
+      <div id="grid"></div>
+      <figure hidden>
+        <img
+          src="Shirts.png"
+          alt="Ribbon printed in ivory on washed black, Fold in black on ivory and Pass in ivory on navy"
+        />
+        <figcaption>06 Ribbon &nbsp; / &nbsp; 08 Fold &nbsp; / &nbsp; 09 Pass</figcaption>
+      </figure>
+    </main>
+    <footer>
+      <span id="tip">Choose a mark to inspect it at small sizes and download the artwork.</span
+      ><a id="sheet" href="Glass.png" download>Download contact sheet ↓</a>
+    </footer>
+    <dialog aria-labelledby="name">
+      <header>
+        <h2 class="caption" id="name"></h2>
+        <div class="controls">
+          <button aria-label="Previous design" id="prev">←</button
+          ><button aria-label="Next design" id="next">→</button><button aria-label="Close" id="close">×</button>
+        </div>
+      </header>
+      <div class="spread">
+        <div id="selected"></div>
+        <div class="info">
+          <p id="story"></p>
+          <div id="proof" class="sizes"></div>
+          <div class="links"><a id="svg" download>One-ink SVG ↓</a><a id="png" download>Glass PNG ↓</a></div>
+        </div>
+      </div>
+    </dialog>
+    <script>
+      const marks = [
+        [
+          'Velocity',
+          0.81,
+          65,
+          'The original slant carries into the bowl of the P. Sharing the stem keeps the two letters fast and compact.',
+        ],
+        [
+          'Orbit',
+          0.86,
+          69,
+          'A ring from the lesson dial passes behind the H and comes forward across the legs. Give it room on a large print.',
+        ],
+        [
+          'Arch',
+          0.72,
+          49,
+          'A lowercase h and p meet at one descending stroke. The two arches echo the rounded corners of the study desk.',
+        ],
+        [
+          'Horizon',
+          0.73,
+          49,
+          'Two doorways cut into a disc. The shallow arc across the middle follows the curve of Earth on the homepage.',
+        ],
+        [
+          'Splice',
+          0.64,
+          51,
+          'A diagonal cut runs through the shared stem and opens the P. The upright geometry fits the square grid of the editor.',
+        ],
+        [
+          'Ribbon',
+          0.68,
+          49,
+          'A single band passes across two uprights. Curved cuts carry the fold into the one-color print.',
+        ],
+        [
+          'Shift',
+          0.73,
+          55,
+          'Two matching halves face each other across a diagonal cut. The glass version pairs the interface’s cool silver and warm bronze.',
+        ],
+        [
+          'Fold',
+          0.57,
+          53,
+          'H and P sit on the facing pages of an open book. The center seam separates the initials, even at small sizes.',
+        ],
+        [
+          'Pass',
+          0.77,
+          60,
+          'The original slanted H punches through a ticket. The fabric supplies the color of the letter.',
+        ],
+        [
+          'Fusion',
+          0.69,
+          50,
+          'Four rounded ends draw together like drops of glass. A narrow waist keeps the H open at the top and bottom.',
+        ],
+      ].map(([name, ratio, size, story], i) => {
+        const number = String(i + 1).padStart(2, '0')
+        const id = number + '-' + name.toLowerCase()
+        return { name, ratio, size, story, number, glass: 'Glass/' + id + '.png', ink: 'Ink/' + id + '.svg' }
+      })
+      const $ = (s) => document.querySelector(s)
+      const dialog = $('dialog')
+      const grid = $('#grid')
+      let current = 0
+      function label(m) {
+        return '<small>' + m.number + '</small>' + m.name
+      }
+      function art(m) {
+        const src = document.body.dataset.mode === 'ink' ? m.ink : m.glass
+        return (
+          '<span class="stage"><span class="form" style="--ratio:' +
+          m.ratio +
+          ';--size:' +
+          m.size +
+          '%;--icon:' +
+          Math.min(0.76, m.size * 0.0128) +
+          '"><img src="' +
+          src +
+          '" alt=""></span></span>'
+        )
+      }
+      function select(index) {
+        current = (index + marks.length) % marks.length
+        const m = marks[current]
+        $('#name').innerHTML = label(m)
+        $('#selected').innerHTML = art(m)
+        $('#story').textContent = m.story
+        $('#proof').innerHTML = [16, 24, 32, 64]
+          .map(
+            (s) =>
+              '<span><img src="' + m.ink + '" alt="" width="' + s + '" height="' + s + '">' + s + ' px</span>',
+          )
+          .join('')
+        $('#svg').href = m.ink
+        $('#png').href = m.glass
+        if (!dialog.open) dialog.showModal()
+      }
+      function show(mode) {
+        const photo = mode === 'shirt'
+        document.body.dataset.mode = mode
+        for (const btn of document.querySelectorAll('nav button'))
+          btn.setAttribute('aria-pressed', btn.dataset.style === mode)
+        $('figure').hidden = !photo
+        grid.hidden = photo
+        $('#tip').textContent = photo
+          ? 'Apparel mockup. Use the SVG files for printing.'
+          : 'Choose a mark to inspect it at small sizes and download the artwork.'
+        $('#sheet').href = { glass: 'Glass.png', ink: 'Ink.png', icon: 'Icons.png', shirt: 'Shirts.png' }[mode]
+        $('#sheet').textContent = photo ? 'Download mockup ↓' : 'Download contact sheet ↓'
+        if (photo) return
+        grid.innerHTML = marks
+          .map((m) => '<button class="tile">' + art(m) + '<strong>' + label(m) + '</strong></button>')
+          .join('')
+        Array.from(grid.children).forEach((el, i) => (el.onclick = () => select(i)))
+      }
+      for (const btn of document.querySelectorAll('nav button')) btn.onclick = () => show(btn.dataset.style)
+      $('#prev').onclick = () => select(current - 1)
+      $('#next').onclick = () => select(current + 1)
+      $('#close').onclick = () => dialog.close()
+      dialog.addEventListener('keydown', (e) => {
+        if (e.key === 'ArrowLeft') select(current - 1)
+        if (e.key === 'ArrowRight') select(current + 1)
+      })
+      show('glass')
+    </script>
+  </body>
+</html>

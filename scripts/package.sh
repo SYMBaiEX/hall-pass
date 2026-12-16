@@ -2,12 +2,20 @@
 # Build a self-contained Apple Silicon application. No downloads at launch.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+out=dist
+if [ "$#" -gt 0 ]; then
+  if [[ $# != 2 || $1 != --developer-id || ! ${2:-} =~ ^[A-Z0-9]{10}$ ]]; then
+    echo "Usage: $0 [--developer-id TEAM_ID]" >&2
+    exit 2
+  fi
+  out=dist/developer-id
+fi
 if [ "$(uname -sm)" != "Darwin arm64" ]; then
   echo "The packaged Python runner targets Apple Silicon macOS. See README.md." >&2
   exit 1
 fi
 if ! command -v cargo >/dev/null; then source "$HOME/.cargo/env"; fi
-mkdir -p .build dist
+mkdir -p .build "$out"
 if [ ! -f .build/cpython.tgz ]; then
   curl --fail --location --retry 3 --output .build/cpython.download 'https://github.com/astral-sh/python-build-standalone/releases/download/20261211/cpython-3.15.3%2B20261211-aarch64-apple-darwin-install_only_stripped.tar.gz'
   mv .build/cpython.download .build/cpython.tgz
@@ -74,14 +82,23 @@ else
 fi
 test -s "$res/HallPass.icns"
 plutil -lint "$app/Contents/Info.plist"
-codesign --force --deep --sign - "$app"
-codesign --verify --deep --strict "$app"
+if [ "$#" -eq 2 ]; then
+  .build/python/bin/python3.15 -ISB scripts/sign_macos.py sign "$2" "$app"
+else
+  codesign --force --deep --sign - "$app"
+  codesign --verify --deep --strict "$app"
+fi
 "$app/Contents/MacOS/Hall Pass" test-builtins
 zipname="Hall-Pass-macOS-arm64.zip"
 ditto -c -k --sequesterRsrc --keepParent "$app" "$stage/$zipname"
 ditto -x -k "$stage/$zipname" "$stage/unpacked"
-codesign --verify --deep --strict "$stage/unpacked/Hall Pass.app"
-if [ -d 'dist/Hall Pass.app' ]; then mv 'dist/Hall Pass.app' "$stage/previous.app"; fi
-mv "$app" "$stage/$zipname" dist/
-(cd dist && shasum -a 256 "$zipname" > "$zipname.sha256")
-echo "Built $PWD/dist/Hall Pass.app"
+if [ "$#" -eq 2 ]; then
+  .build/python/bin/python3.15 -ISB scripts/sign_macos.py verify "$2" "$stage/unpacked/Hall Pass.app"
+  ./scripts/offline.sh "$stage/unpacked/Hall Pass.app"
+else
+  codesign --verify --deep --strict "$stage/unpacked/Hall Pass.app"
+fi
+(cd "$stage" && shasum -a 256 "$zipname" > "$zipname.sha256")
+if [ -d "$out/Hall Pass.app" ]; then mv "$out/Hall Pass.app" "$stage/previous.app"; fi
+mv "$app" "$stage/$zipname" "$stage/$zipname.sha256" "$out/"
+echo "Built $PWD/$out/$zipname"

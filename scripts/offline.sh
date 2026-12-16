@@ -5,7 +5,7 @@ cd "$(dirname "$0")/.."
 mkdir -p .build
 session=$(mktemp -d "${TMPDIR:-/tmp}/hall-pass-offline.XXXXXX")
 echo "Checking in $session"
-ditto "dist/Hall Pass.app" "$session/Hall Pass.app"
+ditto "${1:-dist/Hall Pass.app}" "$session/Hall Pass.app"
 cd "$session"
 codesign --verify --deep --strict "Hall Pass.app"
 hp="$session/Hall Pass.app/Contents/MacOS/Hall Pass"

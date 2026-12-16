@@ -12,6 +12,24 @@ async function request(path, body, cookie = '') {
   )
 }
 
+test('Mac download links point directly to the Apple silicon release', async () => {
+  const zip = 'https://github.com/SYMBaiEX/hall-pass/releases/latest/download/Hall-Pass-macOS-arm64.zip'
+  for (const path of [
+    'public/index.html',
+    'public/pricing.html',
+    'public/blog/offline.html',
+    '.study/desktop.html',
+    '.study/index.html',
+    '.study/certificates.html',
+  ]) {
+    const page = await readFile(path, 'utf8')
+    assert(page.includes(`href="${zip}"`), `Missing direct download on ${path}`)
+  }
+  const guide = await readFile('.study/desktop.html', 'utf8')
+  assert.match(guide, /Notarized by Apple/)
+  assert.match(guide, /Move Hall Pass to Applications/)
+})
+
 test('guest pages have no study data and direct links require sign-in', async () => {
   const guest = await readdir('public')
   for (const file of ['data', 'profile.html', 'settings.html', 'account.js']) assert(!guest.includes(file))

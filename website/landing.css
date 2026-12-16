@@ -605,6 +605,18 @@ dialog a {
   padding: 14px 24px;
   font-size: 16px;
 }
+#open-source .download-info {
+  text-wrap: balance;
+  margin: 14px auto 0;
+  font-size: 14px;
+}
+#open-source p a {
+  display: block;
+  margin-top: 12px;
+  font-size: 16px;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
 .screenshot {
   display: block;
   max-width: 1000px;
