@@ -22,9 +22,20 @@
           <section>
             <h2>Account</h2>
             <div class="setting-row">
+              <div class="photo-id">
+                <span class="hp-avatar" aria-hidden="true"></span>
+                <div>Profile photo<small>Saved only in this browser.</small></div>
+              </div>
+              <div>
+                <input hidden id="photo" type="file" accept="image/png,image/jpeg,image/webp" />
+                <button type="button" class="btn" id="choose-photo">Choose photo</button>
+                <button type="button" class="btn" id="reset-photo" hidden>Reset</button>
+              </div>
+            </div>
+            <p id="photo-status" role="status"></p>
+            <div class="setting-row">
               <label for="display-name">Display name<small data-user-email></small></label>
               <div class="name-field">
-                <span class="hp-avatar" aria-hidden="true"></span>
                 <input id="display-name" name="displayName" autocomplete="nickname" maxlength="64" required />
               </div>
             </div>

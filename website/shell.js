@@ -93,22 +93,32 @@
     }
   }
   const profile = hosted ? JSON.parse(decodeURIComponent(document.body.dataset.profile)) : null
+  const photoKey = window.hpKey('hallpass.avatar.v1')
+  function profilePhoto() {
+    try {
+      const local = localStorage.getItem(photoKey)
+      if (local?.startsWith('data:image/jpeg;base64,')) return local
+    } catch {}
+    if (!profile.image) return
+    try {
+      const url = new URL(profile.image)
+      const hosts = /(^|\.)(googleusercontent\.com|avatars\.githubusercontent\.com|fbcdn\.net|graph\.facebook\.com|lookaside\.facebook\.com|platform-lookaside\.fbsbx\.com)$/
+      if (url.protocol === 'https:' && hosts.test(url.hostname)) return url.href
+    } catch {}
+  }
   function paintProfile() {
     for (const el of document.querySelectorAll('[data-user-name]')) el.textContent = profile.name
     for (const el of document.querySelectorAll('[data-user-email]')) el.textContent = profile.email
     const initials = profile.name.trim().split(/\s+/u).slice(0, 2).map(word => Array.from(word)[0]).join('')
+    const source = profilePhoto()
     for (const avatar of document.querySelectorAll('.hp-avatar')) {
       avatar.textContent = initials.toUpperCase() || 'H'
-      if (!profile.image) continue
-      let url
-      try { url = new URL(profile.image) } catch { continue }
-      if (url.protocol !== 'https:' ||
-          !/(^|\.)(googleusercontent\.com|avatars\.githubusercontent\.com|fbcdn\.net|graph\.facebook\.com)$/.test(url.hostname)) continue
+      if (!source) continue
       const photo = new Image()
       photo.alt = ''
       photo.referrerPolicy = 'no-referrer'
       photo.onerror = () => photo.remove()
-      photo.src = url.href
+      photo.src = source
       avatar.append(photo)
     }
   }
@@ -325,7 +335,7 @@
       return JSON.parse(localStorage.getItem(window.hpKey('hallpass.desk.v1')))?.plan || {}
     } catch { return {} }
   }
-  window.HallPass = { icon, plate, practice, showPaths, studyPlan, profile, paintProfile }
+  window.HallPass = { icon, plate, practice, showPaths, studyPlan, profile, paintProfile, photoKey }
 
   // A single low-contrast tile keeps the desktop's silver grain off text and controls.
   const tile = document.createElement('canvas')
