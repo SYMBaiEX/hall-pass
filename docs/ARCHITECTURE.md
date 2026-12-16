@@ -97,7 +97,7 @@ The [lab](../src/ui/notebook.rs) keeps one local source buffer per module and co
 
 ## Portability and remaining publication work
 
-The [GPUI site](https://gpui.rs/) reviewed December 15, 2026 lists native macOS, Linux and Windows, a WebAssembly demo and experimental iOS. This checkout pins [gpui_platform 0.3.0](https://docs.rs/gpui_platform/0.3.0/gpui_platform/). Hall Pass has a tested Apple Silicon macOS bundle. Linux and Windows require platform packaging, an isolated Python runner and native testing. iOS and browser builds have not been delivered.
+The [GPUI site](https://gpui.rs/) reviewed December 15, 2026 lists native macOS, Linux and Windows, a WebAssembly demo and experimental iOS. This checkout pins [gpui_platform 0.3.0](https://docs.rs/gpui_platform/0.3.0/gpui_platform/). Hall Pass has a tested Apple Silicon macOS bundle. Linux and Windows require platform packaging, an isolated Python runner and native testing. The [browser workspace](../web-gpui/README.md) shares GPUI views and grading logic with the desktop application through WebAssembly. The iOS application has not been delivered.
 
 For a browser client, reuse the schema, stable keys, practice and scoring rules. Provide IndexedDB storage, browser fetch and asset handling, and a worker or isolated service through `grade::evaluate_with`. A hosted account system would need opt-in sync and conflict resolution for submissions, notes and drafts. Keep local progress usable independently of login.
 

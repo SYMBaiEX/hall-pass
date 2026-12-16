@@ -21,6 +21,7 @@ test('guest pages have no study data and direct links require sign-in', async ()
     '/learn?id=example',
     '/curriculum',
     '/dashboard',
+    '/workspace',
     '/desktop',
     '/certificates',
     '/profile',

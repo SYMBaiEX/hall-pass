@@ -1,6 +1,7 @@
 //! Device-local appearance. Keep this separate from coursework and XP.
 use super::*;
 use serde::{Deserialize, Serialize};
+#[cfg(not(target_family = "wasm"))]
 use std::path::Path;
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
@@ -61,6 +62,7 @@ pub struct Appearance {
     pub corners: Corners,
     pub compact: bool,
     pub texture: bool,
+    #[cfg(not(target_family = "wasm"))]
     pub backgrounds: ambient::Backgrounds,
     pub leading: u8,
     pub editor: u8,
@@ -84,6 +86,7 @@ impl Default for Appearance {
             style: Style::Classic,
             compact: false,
             texture: true,
+            #[cfg(not(target_family = "wasm"))]
             backgrounds: ambient::Backgrounds::default(),
             leading: 155,
             editor: 14,
@@ -101,9 +104,11 @@ impl Default for Appearance {
     }
 }
 impl Appearance {
+    #[cfg(not(target_family = "wasm"))]
     pub fn glow(self) -> ambient::Glow {
         self.backgrounds.get(self.scheme)
     }
+    #[cfg(not(target_family = "wasm"))]
     pub fn with_glow(mut self, glow: ambient::Glow) -> Self {
         self.backgrounds.set(self.scheme, glow);
         self
@@ -121,6 +126,7 @@ impl Appearance {
     pub fn flat(self) -> bool {
         self.modern() || self.style != Style::Classic
     }
+    #[cfg(not(target_family = "wasm"))]
     fn load(path: &Path) -> anyhow::Result<Self> {
         if !path.try_exists()? {
             return Ok(Self::default());
@@ -137,6 +143,7 @@ impl Appearance {
         );
         Ok(a)
     }
+    #[cfg(not(target_family = "wasm"))]
     fn save(self, path: &Path) -> anyhow::Result<()> {
         atomic(path, &serde_json::to_vec_pretty(&self)?)
     }
@@ -176,6 +183,7 @@ impl Appearance {
         self.reading as f32 / 100.
     }
 }
+#[cfg(not(target_family = "wasm"))]
 pub(super) struct Settings {
     pub a: Appearance,
     pub open: bool,
@@ -186,6 +194,7 @@ pub(super) struct Settings {
     pub(super) hex: Entity<InputState>,
     pub(super) glow_hex: Entity<InputState>,
 }
+#[cfg(not(target_family = "wasm"))]
 impl Settings {
     pub fn new(w: &mut Window, cx: &mut Cx) -> Self {
         let (a, error) = match Appearance::load(&home().join("appearance.json")) {
@@ -219,6 +228,7 @@ pub(super) enum Change {
     Reset,
 }
 
+#[cfg(not(target_family = "wasm"))]
 fn parse_hex(text: &str) -> Option<u32> {
     let raw = text.trim();
     let raw = raw.strip_prefix('#').unwrap_or(raw);
@@ -226,6 +236,7 @@ fn parse_hex(text: &str) -> Option<u32> {
         .then(|| u32::from_str_radix(raw, 16).ok())
         .flatten()
 }
+#[cfg(not(target_family = "wasm"))]
 impl Hall {
     pub(super) fn customize(&mut self, change: Change, w: &mut Window, cx: &mut Cx) {
         let settings = &mut self.settings;
@@ -299,6 +310,7 @@ impl Hall {
         w.refresh();
     }
 }
+#[cfg(not(target_family = "wasm"))]
 mod panel;
 
 #[cfg(test)]

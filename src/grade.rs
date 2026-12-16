@@ -1,4 +1,7 @@
+#[path = "check_answer.rs"]
+mod check_answer;
 use crate::Exercise;
+use check_answer::matches_answer;
 mod runner;
 use ed25519_dalek::{Signer, SigningKey, Verifier};
 use sha2::{Digest, Sha256};
@@ -354,8 +357,7 @@ pub fn evaluate_with(
             }
         }
         "answer" => {
-            let ok = s.to_lowercase() == target.trim().to_lowercase()
-                || matches!((s.parse::<f64>(),target.parse::<f64>()),(Ok(a),Ok(b)) if (a-b).abs()<1e-8);
+            let ok = matches_answer("answer", s, target);
             let output = if ok {
                 format!("Your answer   {s}")
             } else {
@@ -370,11 +372,14 @@ pub fn evaluate_with(
                 .take_while(|(a, b)| a == b)
                 .count();
             (
-                s == target,
+                matches_answer("order", s, target),
                 format!("Correct leading steps   {hits} / {}", e.options.len()),
             )
         }
-        "pick" => (s == target, format!("Your choice   {s}")),
+        "pick" => (
+            matches_answer("pick", s, target),
+            format!("Your choice   {s}"),
+        ),
         _ if e.code() => {
             return match execute(e, input) {
                 Ok(actual) => {

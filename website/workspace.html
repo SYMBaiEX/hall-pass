@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Workspace · Hall Pass Labs</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        overflow: hidden;
+        background: #080808;
+        color: #eee;
+        font: 16px system-ui;
+      }
+      #workspace-loading {
+        position: fixed;
+        inset: 0;
+        display: grid;
+        place-content: center;
+        text-align: center;
+        background: #080808;
+        z-index: 1;
+      }
+      a {
+        color: #ddd;
+      }
+      dialog {
+        background: #181818;
+        color: #fafafa;
+        border: 1px solid #444;
+        border-radius: 18px;
+        width: min(420px, 80vw);
+        padding: 24px;
+      }
+      dialog::backdrop {
+        background: #000b;
+      }
+      form {
+        display: grid;
+        gap: 16px;
+        line-height: 1.5;
+      }
+      input,
+      button {
+        font: inherit;
+        border-radius: 8px;
+        border: none;
+        padding: 12px;
+      }
+      input {
+        background: #292929;
+        color: white;
+      }
+      button {
+        cursor: pointer;
+      }
+    </style>
+    <script defer src="/shell.js"></script>
+    <script type="module" src="/workspace.js"></script>
+  </head>
+  <body>
+    <main id="workspace-loading">
+      <h1>Hall Pass</h1>
+      <p role="status">Opening the GPUI workspace…</p>
+      <a href="/dashboard">Use the standard dashboard</a>
+    </main>
+    <dialog aria-label="Answer">
+      <form method="dialog">
+        <label for="answer"></label><input id="answer" autocomplete="off" required />
+        <div>
+          <button value="check">Check answer</button> <button value="cancel" formnovalidate>Cancel</button>
+        </div>
+      </form>
+    </dialog>
+  </body>
+</html>

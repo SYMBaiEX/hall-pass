@@ -63,66 +63,12 @@ pub(super) fn course_label(m: &Module, c: &Course) -> &'static str {
     }
 }
 
-#[cfg_attr(feature = "visual-tests", track_caller)]
-fn container() -> Div {
-    let node = div().flex();
-    #[cfg(feature = "visual-tests")]
-    let node = smoke::resize::observe(node);
-    node
-}
-#[cfg_attr(feature = "visual-tests", track_caller)]
-pub fn row() -> Div {
-    container().items_center()
-}
-#[cfg_attr(feature = "visual-tests", track_caller)]
-pub fn col() -> Div {
-    container().flex_col()
-}
+pub use super::shared::{cap, col, row, title, txt};
 pub fn grad(a: u32, b: u32) -> Background {
     material::light(a, b, 180.)
 }
 pub fn card() -> Div {
     material::surface(col(), Level::Panel).rounded(px(look().corner(radius::CARD)))
-}
-pub fn rule() -> Div {
-    div()
-        .h(px(layout::RULE))
-        .w_full()
-        .bg(rgb(colors().edge))
-        .flex_none()
-}
-pub fn txt(t: impl Into<SharedString>, size: u16, color: u32) -> Div {
-    div()
-        .text_size(px(size as f32))
-        .line_height(relative(ty::LEADING))
-        .text_color(rgb(color))
-        .child(t.into())
-}
-pub fn title(t: impl Into<SharedString>, size: u16) -> Div {
-    txt(t, size, colors().ink)
-        .font_family(look().display())
-        .when(look().style == appearance::Style::Terminal, |v| {
-            v.text_size(px(size as f32 * 0.85))
-        })
-        .font_weight(if look().modern() {
-            FontWeight::SEMIBOLD
-        } else {
-            FontWeight::BOLD
-        })
-        .line_height(relative(ty::DISPLAY_LEADING))
-}
-pub fn cap(t: impl Into<SharedString>) -> Div {
-    if look().modern() {
-        return txt(t, ty::LABEL, colors().soft)
-            .font_family(look().mono())
-            .font_weight(FontWeight::MEDIUM);
-    }
-    txt(t, ty::LABEL, colors().accent).font_weight(FontWeight::BOLD)
-}
-pub fn mono(t: impl Into<SharedString>) -> Div {
-    txt(t, ty::CONTROL, colors().code)
-        .font_family(look().mono())
-        .line_height(relative(look().leading as f32 / 100.))
 }
 pub fn icon(name: &str, s: u16, color: u32) -> Svg {
     svg()
@@ -406,16 +352,6 @@ pub(super) fn count(n: usize, singular: &str, plural: &str) -> String {
     format!("{n} {}", if n == 1 { singular } else { plural })
 }
 
-pub fn emblem(id: &str) -> (&'static str, u32) {
-    match id {
-        "org.hallpass.chain" => ("blocks", colors().ledger),
-        "org.hallpass.quantum" => ("atom", colors().quantum),
-        "org.hallpass.ai" => ("brain", colors().ai),
-        "org.hallpass.web" => ("code-xml", colors().stack),
-        "org.hallpass.vibe-coding" => ("wand-sparkles", colors().vibe),
-        "org.hallpass.agentic-engineering" => ("bot", colors().agentic),
-        "org.hallpass.cs" => ("cpu", colors().computing),
-        "org.hallpass.general" => ("globe", colors().humanities),
-        _ => ("puzzle", colors().accent),
-    }
-}
+pub use super::shared::emblem;
+
+pub use super::shared::{mono, rule};

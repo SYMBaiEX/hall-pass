@@ -93,53 +93,20 @@ impl Hall {
                 },
                 tint,
             );
-            let lead = col()
-                .min_w_0()
-                .flex_1()
-                .gap(px(look().space(space::SM)))
-                .child(
-                    row()
-                        .gap(px(space::XS))
-                        .flex_wrap()
-                        .when(area >= 640., |v| {
-                            v.child(icon("book-open", mark::SMALL, colors().soft))
-                        })
-                        .child(cap(format!(
-                            "{}   /   LESSON {:02} OF {:02}",
-                            m.title.to_uppercase(),
-                            at + 1,
-                            ls.len()
-                        ))),
-                )
-                .child(
-                    title(
-                        l.title.clone(),
-                        if area < 680. {
-                            ty::SECTION
-                        } else if area < 840. {
-                            ty::PAGE
-                        } else {
-                            ty::HERO
-                        },
-                    )
-                    .when(area >= 840. && l.title.chars().count() <= 33, |v| {
-                        v.max_w(px(ty::HERO as f32 * 10.))
-                    })
-                    .line_height(relative(1.10)),
-                )
-                .child(txt(
-                    format!("Chapter {}   ·   {}", ch + 1, h.title),
-                    ty::BODY,
-                    colors().soft,
-                ))
-                .child(
-                    row()
-                        .pt(px(space::XS))
-                        .gap(px(space::MD))
-                        .flex_wrap()
-                        .child(action)
-                        .child(reward),
-                );
+            let lead = shared::LessonHeading {
+                path: &m.title,
+                lesson: &l.title,
+                at,
+                total: ls.len(),
+                chapter_number: ch + 1,
+                chapter: &h.title,
+                area,
+            }
+            .render(
+                Some(icon("book-open", mark::SMALL, colors().soft).into_any_element()),
+                action,
+                reward,
+            );
             let mut rail = row().gap(px(space::XS));
             if look().dots {
                 for (i, step) in ls.iter().enumerate().skip(first).take(5) {

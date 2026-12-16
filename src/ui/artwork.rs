@@ -23,6 +23,7 @@ pub fn subject(id: &str, width: f32) -> Div {
         .child(img(plate).size_full().object_fit(ObjectFit::Contain))
 }
 
+#[cfg(not(target_family = "wasm"))]
 pub fn item(index: usize, side: f32) -> Div {
     let c = colors();
     let v = row().flex_none().size(px(side)).justify_center();

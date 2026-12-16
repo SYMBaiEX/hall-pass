@@ -2,7 +2,7 @@ import content from '../server/content.js'
 import { createHmac } from 'node:crypto'
 import { auth, db, origin, providers } from '../server/accounts.js'
 
-const pages = new Set(['/dashboard', '/curriculum', '/learn', '/desktop', '/certificates', '/profile', '/settings'])
+const pages = new Set(['/workspace', '/dashboard', '/curriculum', '/learn', '/desktop', '/certificates', '/profile', '/settings'])
 const types = {
   css: 'text/css',
   js: 'text/javascript',

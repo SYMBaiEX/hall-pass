@@ -302,7 +302,10 @@ impl Palette {
             c.medals = [0xe7ac79, 0xc9cdd4, c.flame, second, c.lilac];
             c.confetti = [ink, c.soft, accent, ink, c.green, c.flame, c.lilac];
         }
-        c.glow_tint = super::super::ambient::resolved_tint(a, &c);
+        #[cfg(not(target_family = "wasm"))]
+        {
+            c.glow_tint = super::super::ambient::resolved_tint(a, &c);
+        }
         c
     }
     pub fn xp(self) -> u32 {

@@ -32,6 +32,10 @@
       "destination": "/api/portal"
     },
     {
+      "source": "/workspace",
+      "destination": "/api/portal"
+    },
+    {
       "source": "/dashboard",
       "destination": "/api/portal"
     },

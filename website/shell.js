@@ -19,6 +19,18 @@
       } catch {}
     })
   }
+  window.hpMarkPractice = (state, id, status, revision) => {
+    if (typeof revision === 'string') state.versions[id] = revision
+    delete state.missed[id]
+    state.last = id
+    const now=new Date()
+    state.statuses[id] = {status, at:now.toISOString()}
+    const pad = n => String(n).padStart(2, '0')
+    const day=[now.getFullYear(),pad(now.getMonth()+1),pad(now.getDate())].join('-')
+    state.practiceDays=[...new Set([...(state.practiceDays||[]),day])].slice(-14)
+    if (!state.completed.includes(id)) state.completed.push(id)
+  }
+  if (document.getElementById('workspace-loading')) return
   const repo = 'https://github.com/SYMBaiEX/hall-pass'
   const path = location.pathname.replace(/\.html$/, '').replace(/\/(index)?$/, '') || '/'
   const header = document.querySelector('#site-header')
@@ -70,6 +82,7 @@
       ]
     : [
         [hosted ? '/dashboard' : '/', 'Dashboard', 'dashboard'],
+        ...(hosted ? [['/workspace', 'GPUI workspace', 'book']] : []),
         ['/curriculum', 'Curriculum', 'map'],
         ['/learn', 'Practice', 'book'],
       ]

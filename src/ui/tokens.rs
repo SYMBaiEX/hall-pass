@@ -2,6 +2,7 @@
 //! Opaque colors are RGB. Overlay and glow values are RGBA.
 use super::*;
 
+#[cfg_attr(target_family = "wasm", path = "tokens/color.rs")]
 pub mod color;
 use appearance::Appearance;
 use color::Palette;
@@ -144,6 +145,7 @@ pub mod layout {
     pub const WINDOW_WIDTH: f32 = 1320.;
     pub const WINDOW_HEIGHT: f32 = 890.;
 }
+#[cfg(not(target_family = "wasm"))]
 pub fn install(a: Appearance, cx: &mut App) {
     CURRENT.set(a);
     COLORS.set(Palette::new(a));

@@ -125,14 +125,7 @@ function statusFor(state, id, revision) {
 function recordProgress(id, status, revision) {
   const state = read()
   const previous = statusFor(state, id, revision)
-  if (typeof revision === 'string') state.versions[id] = revision
-  delete state.missed[id]
-  state.last = id
-  const now=new Date()
-  state.statuses[id] = {status, at:now.toISOString()}
-  const day=[now.getFullYear(),pad(now.getMonth()+1),pad(now.getDate())].join('-')
-  state.practiceDays=[...new Set([...(state.practiceDays||[]),day])].slice(-14)
-  if (!state.completed.includes(id)) state.completed.push(id)
+  window.hpMarkPractice(state, id, status, revision)
   const saved = write(state)
   updateStorageNote()
   return {saved, previous}

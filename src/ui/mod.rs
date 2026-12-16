@@ -18,6 +18,7 @@ mod insignia;
 mod material;
 use material::Level;
 mod orbit;
+mod shared;
 mod surfaces;
 use components::*;
 mod chrome;
@@ -42,6 +43,7 @@ mod plugins;
 mod portfolio;
 mod profile;
 mod profile_tokens;
+mod reader;
 mod sidebar;
 mod sidebar_art;
 #[cfg(feature = "visual-tests")]
