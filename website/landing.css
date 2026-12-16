@@ -89,13 +89,6 @@ dialog button:not(.btn-primary):not(:disabled):hover {
   background: #080809;
   overflow: hidden;
 }
-#sky {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  z-index: -1;
-}
 h1,
 h2,
 h3 {
@@ -871,48 +864,8 @@ dialog a {
   text-underline-offset: 6px;
   text-decoration-color: #ffffff55;
 }
-.band.launch {
-  overflow: hidden;
-  background: linear-gradient(#09090b, #191515 75%, #34251d);
-}
 .launch h2 {
   font-size: clamp(40px, 6.8vw, 95px);
-}
-.beacon {
-  height: 140px;
-  display: grid;
-  place-items: center;
-  margin-bottom: 32px;
-}
-.beacon > * {
-  grid-area: 1/1;
-}
-.beacon svg {
-  width: 58px;
-  height: 58px;
-  color: var(--accent);
-}
-.beacon i {
-  height: 100px;
-  width: 100px;
-  border: 1px solid #ffc27c88;
-  border-radius: 50%;
-  animation: send 5s linear infinite;
-}
-.beacon i:nth-child(2) {
-  animation-delay: -1.66s;
-}
-.beacon i:nth-child(3) {
-  animation-delay: -3.33s;
-}
-.still .beacon i {
-  animation-play-state: paused;
-}
-@keyframes send {
-  to {
-    transform: scale(3);
-    opacity: 0;
-  }
 }
 button.join {
   min-height: 48px;
@@ -1012,39 +965,162 @@ button.join {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .beacon i,
   .notes-list span {
     animation: none;
     transition: none;
   }
 }
 
-/* The same observatory, viewed from progressively closer in. */
-.hero .orbiter,
-.far-world,
-.signal-art,
-.reticle,
-.gridlines,
-.wave,
-.dawn {
+/* Landing page. The signed-in editor and public pages load independently. */
+.home header {
+  grid-template-columns: 1fr auto 1fr;
+  width: min(88%, 1480px);
+}
+.home header .brand {
+  grid-column: 1;
+  grid-row: 1;
+  justify-self: start;
+}
+.home header nav {
+  grid-column: 2;
+  grid-row: 1;
+}
+.home header button {
+  padding: 0 18px;
+  border: 1px solid #ffffff42;
+  border-radius: 30px;
+  background: #080b1399;
+  grid-column: 3;
+}
+.home .hero {
+  background: #02040a;
+  text-align: left;
+  min-height: clamp(710px, 100svh, 1180px);
+  padding: 124px max(6%, (100% - 1480px)/2) 116px;
+}
+.home h1 {
+  font-size: clamp(58px, min(7.05vw, 11.6vh), 116px);
+  letter-spacing: -0.062em;
+  line-height: 1;
+}
+.intro {
+  max-width: 48vw;
+}
+.intro p {
+  text-wrap: pretty;
+  max-width: 40ch;
+  margin: 28px 0 36px;
+  color: #c1c8d4;
+  font-size: clamp(18px, 1.38vw, 22px);
+}
+.intro .actions {
+  justify-content: flex-start;
+}
+.intro .btn {
+  background: #0a0e1777;
+  border-color: #ffffff45;
+}
+.intro small {
+  margin-top: 18px;
+  color: #b5bdca;
+}
+.orbit,
+.orbit canvas {
   position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
   pointer-events: none;
+}
+.orbit {
   z-index: -1;
+  background: #02040a center / cover no-repeat;
 }
-.hero .orbiter {
-  width: clamp(110px, 14vw, 254px);
-  height: auto;
-  left: 5%;
-  top: 31%;
-  rotate: -27deg;
-  filter: drop-shadow(-14px 18px 18px #0009);
+#sky {
+  background-image: url('/orbit/earth.webp');
+  background-position: left top;
 }
-.far-world {
-  right: 4%;
-  top: 43%;
-  width: min(18vw, 350px);
-  height: auto;
-  filter: drop-shadow(0 0 40px #6388bc50);
+#lunar {
+  background-image: url('/orbit/luna.webp');
+  background-position: 65% center;
+}
+#horizon {
+  background-image: url('/orbit/sunrise.webp');
+  background-position: center bottom;
+}
+@media (max-width: 1040px) {
+  .intro .actions > * {
+    padding-inline: 18px;
+    font-size: 15px;
+  }
+  .intro .actions {
+    gap: 10px;
+  }
+}
+@media (max-width: 900px) {
+  .home .hero {
+    min-height: max(790px, 100svh);
+    padding: 130px 20px max(275px, 35svh);
+    text-align: center;
+  }
+  #sky {
+    background-image: url('/orbit/tablet.webp');
+    background-position: center bottom;
+  }
+  #lunar {
+    background-image: url('/orbit/lunar-mobile.webp');
+    background-position: center bottom;
+  }
+  .intro {
+    max-width: 100%;
+  }
+  .intro p {
+    margin: 20px auto 28px;
+    text-wrap: balance;
+  }
+  .intro .actions {
+    justify-content: center;
+  }
+  .home h1 {
+    font-size: clamp(41px, 11.8vw, 78px);
+  }
+}
+@media (max-width: 680px) {
+  #sky {
+    background-image: url('/orbit/vertical.webp');
+  }
+  .home header {
+    width: 91%;
+    grid-template-columns: auto 1fr auto;
+    gap: 18px;
+  }
+  .home header nav {
+    justify-self: end;
+  }
+  .home header button {
+    font-size: 14px;
+    padding-inline: 12px;
+    height: 38px;
+  }
+  .home .hero {
+    padding-top: 102px;
+  }
+  .intro p {
+    font-size: 17px;
+  }
+  .intro small {
+    margin-top: 12px;
+    font-size: 13px;
+  }
+  .intro .actions > * {
+    min-height: 48px;
+    padding-block: 12px;
+  }
+}
+@media (max-width: 359px) {
+  .home header nav {
+    display: none;
+  }
 }
 .scroll-cue,
 .eyeline,
@@ -1079,22 +1155,15 @@ button.join {
   display: block;
   margin-bottom: 22px;
 }
-body:has(.orbiter) .band {
+.home .band {
   overflow: clip;
 }
-body:has(.orbiter) .band:after {
+.home .band:after {
   display: none;
 }
 #practice {
   perspective: 1400px;
   background: linear-gradient(#090a0d, #141922 50%, #090a0d);
-}
-.reticle {
-  inset: 0;
-  background:
-    linear-gradient(#abbce812 1px, transparent 1px), linear-gradient(90deg, #abbce812 1px, transparent 1px);
-  background-size: 54px 54px;
-  mask-image: radial-gradient(ellipse at center, black 35%, transparent 72%);
 }
 #practice > .screenshot {
   position: relative;
@@ -1115,121 +1184,18 @@ body:has(.orbiter) .band:after {
   width: 44px;
   stroke-width: 1;
 }
-#demo,
-.journal-band .cover,
-.band.launch {
-  background-color: #070910;
-  background-image:
-    radial-gradient(1px 1px at 11% 28%, #fff8, transparent),
-    radial-gradient(1.2px 1.2px at 65% 80%, #ffdeba, transparent),
-    radial-gradient(1px 1px at 34% 81%, #fff6, transparent),
-    radial-gradient(ellipse at bottom, #263450, transparent 75%);
-  background-size:
-    107px 139px,
-    163px 141px,
-    80px 67px,
-    100% 100%;
-}
 #demo {
-  padding-bottom: clamp(160px, 17vw, 310px);
-}
-#demo h2,
-#demo p {
-  position: relative;
-}
-#demo h2 {
-  text-shadow:
-    0 0 32px #000,
-    0 0 15px #000;
+  padding-bottom: clamp(140px, 13vw, 245px);
 }
 #console {
   box-shadow: 0 22px 90px #020306cc;
   border-color: #8591a480;
 }
-.signal-art {
-  inset: 0;
-  overflow: hidden;
-}
-.receiver {
-  position: absolute;
-  bottom: 0;
-  left: 1%;
-  width: 21%;
-  height: auto;
-  z-index: 1;
-}
-.moon {
-  position: absolute;
-  top: 12%;
-  right: 5%;
-  width: 13vw;
-  aspect-ratio: 1;
-  border-radius: 50%;
-  box-shadow:
-    inset -2px 2px 2px #ffefd388,
-    0 0 52px #acd1ff47;
-  background:
-    radial-gradient(circle at 24% 71%, #050712 12%, transparent 80%),
-    radial-gradient(circle at 70% 40%, #0004 4%, transparent 5%),
-    radial-gradient(circle at 65% 25%, #0003 8%, transparent 9%),
-    radial-gradient(circle at 48% 11%, #0002 4%, transparent 5%),
-    radial-gradient(circle at 87% 54%, #0002 6%, transparent 7%), #e1e4ee;
-}
-.transmit {
-  position: absolute;
-  left: 15%;
-  right: 11%;
-  bottom: 17vw;
-  width: 74%;
-  height: calc(88% - 23vw);
-  stroke: #99bdef44;
-  stroke-width: 1;
-  stroke-dasharray: .003 .006;
-}
-.transmit path {
-  vector-effect: non-scaling-stroke;
-}
-.transmit path + path {
-  stroke: #ffc584;
-  stroke-width: 3;
-  stroke-dasharray: 0.055 0.945;
-  animation: transmission 4.2s linear infinite;
-  filter: drop-shadow(0 0 5px #ffc584);
-}
-@keyframes transmission {
-  from {
-    stroke-dashoffset: 1;
-  }
-  to {
-    stroke-dashoffset: 0;
-  }
-}
-#demo:has(#continue:not([hidden])) .moon {
-  box-shadow:
-    inset -2px 2px 2px #ffefd388,
-    0 0 85px #ffb369de;
-}
-#demo:has(#continue:not([hidden])) .transmit path + path {
-  animation-duration: 1s;
-}
 #open-source {
   background: radial-gradient(ellipse at 50% 50%, #302620, transparent 70%), #0d0c0c;
 }
-.gridlines {
-  width: 100%;
-  height: 65%;
-  top: 15%;
-  left: 0;
-  opacity: 0.3;
-  stroke-width: 0.8;
-  stroke: #f9b676;
-}
-.gallery img {
-  box-shadow: 0 18px 35px #000c;
-}
 #schools {
-  background:
-    linear-gradient(120deg, #13161d, #141d2a 76%, #090b10);
+  background: linear-gradient(120deg, #13161d, #141d2a 76%, #090b10);
 }
 #schools figure {
   border-color: #fff3;
@@ -1259,14 +1225,6 @@ body:has(.orbiter) .band:after {
 .voices h2 {
   max-width: 20ch;
   margin-inline: auto;
-}
-.wave {
-  width: 100%;
-  height: 160px;
-  left: 0;
-  top: 17%;
-  mask-image: linear-gradient(90deg, #fff, transparent 35% 65%, #fff);
-  stroke: #ffc27c77;
 }
 .band.journal-band {
   background: #121316;
@@ -1307,71 +1265,31 @@ body:has(.orbiter) .band:after {
   border-radius: 14px;
   border: 1px solid #ffffff29;
 }
-.journal-band .cover svg {
-  grid-area: 1/1;
-  width: 56%;
-  height: auto;
-  transition: scale 0.7s ease;
-  filter: drop-shadow(0 8px 14px #0007);
+.journal-band .cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 0.7s ease;
 }
-.journal-band a:hover .cover svg {
-  scale: 1.18;
+.journal-band a:hover .cover img {
+  transform: scale(1.08);
 }
-.cover:before {
-  content: '';
-  grid-area: 1/1;
-  width: 95%;
-  height: 40%;
-  border: 1px solid #fff3;
-  border-radius: 50%;
-  rotate: -22deg;
-}
-.notes-list a:nth-child(2) .cover {
-  background-color: #25170b;
-}
-.notes-list a:nth-child(2) svg {
-  rotate: -27deg;
-}
-.notes-list a:nth-child(3) .cover {
-  background-color: #18122c;
+@media (prefers-reduced-motion: reduce) {
+  .journal-band a:hover .cover img {
+    transform: none;
+  }
 }
 #faq {
   display: grid;
   grid-template-columns: 1fr 1.5fr;
   gap: 5vw;
   text-align: left;
-  padding-inline: max(6vw, (100% - 1120px)/2);
+  padding-inline: max(24px, 6vw, (100% - 1120px)/2);
   background: #0a0b0e;
 }
 .questions {
   margin: 0;
   width: 100%;
-}
-.radar {
-  position: relative;
-  width: min(20vw, 200px);
-  aspect-ratio: 1;
-  margin: 42px 0 0;
-  border-radius: 50%;
-  border: 1px solid #a6c7e64d;
-  background:
-    radial-gradient(circle at 74% 29%, #ffd292 1.5%, transparent 2%),
-    radial-gradient(circle at 61% 78%, #ffd292 1%, transparent 2%),
-    repeating-radial-gradient(circle, transparent 0 15%, #bdd6ff33 15% 16%),
-    linear-gradient(90deg, transparent 49.6%, #bdd6ff33 50%, transparent 50.4%),
-    linear-gradient(transparent 49.6%, #bdd6ff33 50%, transparent 50.4%);
-}
-.radar i {
-  position: absolute;
-  inset: 0;
-  background: conic-gradient(transparent 70%, #ffc38450 99.5%, #ffc384 100%);
-  border-radius: 50%;
-  animation: sweep 7s linear infinite;
-}
-@keyframes sweep {
-  to {
-    transform: rotate(360deg);
-  }
 }
 summary:after {
   transition: transform 0.3s;
@@ -1399,20 +1317,7 @@ summary:after {
 }
 .band.launch {
   padding-bottom: clamp(230px, 24vw, 390px);
-  background-color: #09090a;
-}
-.dawn {
-  top: 74%;
-  width: 150%;
-  left: -25%;
-  height: 80%;
-  border-radius: 50% 50% 0 0;
-  background: linear-gradient(#361f10 0%, #090809 10%);
-  box-shadow:
-    0 -2px 3px #fff8e0,
-    0 -5px 10px #ffb067,
-    0 -20px 72px #f99242b0,
-    0 -90px 260px #f8843740;
+  background: #09090a;
 }
 .site-end {
   max-width: 1280px;
@@ -1433,46 +1338,7 @@ summary:after {
 .still *:before {
   animation-play-state: paused !important;
 }
-@media (max-width: 1040px) {
-  .hero .orbiter,
-  .far-world {
-    width: 13vw;
-  }
-  .hero .orbiter {
-    left: 2%;
-  }
-  .far-world {
-    right: 2%;
-  }
-  .moon {
-    width: 10vw;
-    right: 3%;
-    top: 5%;
-  }
-  .transmit {
-    right: 7%;
-    width: 78%;
-    height: calc(95% - 22vw);
-  }
-}
 @media (max-width: 780px) {
-  .hero .orbiter {
-    top: 12%;
-    width: 70px;
-    left: 8%;
-  }
-  .far-world {
-    top: 64%;
-    width: 76px;
-    right: 2%;
-  }
-  .hero h1 {
-    font-size: clamp(44px, 11.8vw, 63px);
-  }
-  .hero:has(.orbiter) {
-    padding-top: 165px;
-    min-height: max(785px, 98svh);
-  }
   .scroll-cue {
     font-size: 10px;
     gap: 7px;
@@ -1495,63 +1361,18 @@ summary:after {
   #faq {
     padding-inline: 6%;
   }
-  .faq-title {
-    display: flex;
-    gap: 20px;
-    align-items: center;
-  }
-  .radar {
-    width: 66px;
-    flex: none;
-    margin: 0;
-  }
   .journal-band .notes-list {
     max-width: 480px;
   }
-  .receiver {
-    width: 36%;
-  }
-  .transmit {
-    left: 24%;
-    width: 69%;
-    bottom: 26vw;
-    height: calc(95% - 31vw);
-  }
-  .moon {
-    top: 4%;
-    width: 13vw;
-  }
-  .wave {
-    top: 6%;
-    height: 70px;
-  }
 }
 @media (max-width: 510px) {
-  .far-world {
-    top: 10%;
-    right: 5%;
-    width: 80px;
-  }
   .site-end .baseline {
     font-size: 12px;
   }
-}
-.hero #sky {
-  z-index: -2;
 }
 .symbols {
   display: block;
   position: absolute;
   width: 0;
   height: 0;
-}
-#demo .moon {
-  z-index: 1;
-}
-@media (max-width: 780px) {
-  .transmit {
-    left: 25%;
-    width: 66%;
-    bottom: 24vw;
-  }
 }

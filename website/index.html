@@ -19,78 +19,8 @@
     <script defer src="/sky.js"></script>
     <script defer src="/access.js"></script>
   </head>
-  <body>
+  <body class="home">
     <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-      <defs>
-        <linearGradient id="silver" x2=".23" y2="1">
-          <stop stop-color="#fff" />
-          <stop offset=".42" stop-color="#929fb0" />
-          <stop offset=".51" stop-color="#58606e" />
-          <stop offset="1" stop-color="#1d222d" />
-        </linearGradient>
-        <linearGradient id="sunlight" x2="1" y2=".5">
-          <stop stop-color="#995a27" />
-          <stop offset=".5" stop-color="#ffdaa5" />
-          <stop offset="1" stop-color="#ed8638" />
-        </linearGradient>
-        <radialGradient id="saturn" cx=".25" cy=".17" r=".78">
-          <stop stop-color="#fff4db" />
-          <stop offset=".55" stop-color="#8095af" />
-          <stop offset=".88" stop-color="#2f3b51" />
-          <stop offset="1" stop-color="#11172a" />
-        </radialGradient>
-        <pattern id="cells" width="8" height="10" patternUnits="userSpaceOnUse">
-          <rect width="8" height="10" fill="#243557" stroke="#b1c6e5" stroke-width=".65" />
-          <path d="M0 0L8 10" stroke="#435676" stroke-width=".65" />
-        </pattern>
-        <pattern id="bands" width="2" height="6" patternUnits="userSpaceOnUse">
-          <path d="M0 1H2" stroke="#090d1b" stroke-width="2" opacity=".2" />
-        </pattern>
-      </defs>
-      <symbol id="satellite" viewBox="0 0 200 116">
-        <g stroke="#c2d1e0" stroke-width="1.2">
-          <path d="M40 59H154" stroke-width="6" />
-          <path d="M4 35H68V84H4ZM132 35H196V84H132Z" fill="url(#cells)" />
-          <path d="M36 35V84M164 35V84M4 60H68M132 60H196" />
-          <path d="M78 40H122V80H78Z" fill="url(#silver)" />
-          <path d="M87 40V80M111 40V80" stroke="#323541" stroke-width="5" />
-          <path d="M93 41V29H107V41M78 45L62 12" fill="url(#sunlight)" />
-          <path d="M69 24Q100 3 131 24Q100 48 69 24Z" fill="url(#silver)" />
-          <path d="M69 24L100 4L131 24M100 4V21" />
-          <path d="M89 80L84 96H116L111 80" fill="url(#sunlight)" />
-          <circle cx="100" cy="4" r="3" fill="#ffc47d" stroke="none" />
-          <circle cx="62" cy="12" r="2" fill="#fff" />
-          <path d="M85 99H115M89 103H111" opacity=".65" />
-        </g>
-      </symbol>
-      <symbol id="planet" viewBox="0 0 260 180">
-        <g transform="rotate(-22 130 90)" stroke-width=".9">
-          <ellipse cx="130" cy="90" rx="127" ry="24" stroke="#cddcff" opacity=".6" />
-          <ellipse cx="130" cy="90" rx="115" ry="19" stroke="#f8ce96" stroke-width="6" />
-          <circle cx="130" cy="90" r="76" fill="url(#saturn)" stroke="#8391a8" />
-          <circle cx="130" cy="90" r="76" fill="url(#bands)" stroke="none" />
-          <path d="M3 90a127 24 0 0 0 254 0" stroke="#fff" />
-          <path d="M15 90a115 19 0 0 0 230 0" stroke="url(#sunlight)" stroke-width="6" />
-          <path d="M22 90a108 15 0 0 0 216 0" stroke="#fff" />
-          <circle cx="39" cy="96" r="4" fill="white" />
-          <circle cx="226" cy="110" r="3" fill="#ffbb73" stroke="none" />
-        </g>
-      </symbol>
-      <symbol id="dish" viewBox="0 0 220 180">
-        <g stroke="#afc1d5" stroke-width="1.2">
-          <path
-            d="M80 90L43 172H132L92 90M62 132L123 171M107 134L49 172M77 91L110 134H61L95 90"
-            fill="#171b26"
-          />
-          <path d="M29 166H142L152 178H18Z" fill="url(#silver)" />
-          <g transform="rotate(39 94 74)">
-            <path d="M9 50Q93 179 179 50Z" fill="url(#silver)" />
-            <ellipse cx="94" cy="50" rx="85" ry="17" fill="#232935" />
-            <path d="M9 50L94 1L179 50M94 1V62M9 50Q94 136 179 50M40 62Q94 158 148 62M69 66Q94 162 118 66" />
-            <path d="M86 -2H102V13H86Z" fill="url(#sunlight)" />
-          </g>
-        </g>
-      </symbol>
       <symbol id="mark" viewBox="5 13 90 70">
         <path
           fill="currentColor"
@@ -115,16 +45,13 @@
     </header>
     <main>
       <section class="hero">
-        <svg class="orbiter" aria-hidden="true" viewBox="0 0 200 116"><use href="#satellite" /></svg>
-        <svg class="far-world" aria-hidden="true" viewBox="0 0 260 180"><use href="#planet" /></svg>
         <span class="scroll-cue" aria-hidden="true">Scroll to explore</span>
-        <canvas aria-hidden="true" id="sky"></canvas
-        ><button id="motion" type="button" aria-controls="sky">Ⅱ Pause motion</button>
-        <div>
+        <div class="orbit" id="sky" aria-hidden="true"></div>
+        <button id="motion" type="button" aria-controls="sky lunar horizon">Ⅱ Pause motion</button>
+        <div class="intro">
           <h1>Learn to code<br />by writing it.</h1>
           <p>
-            Hall Pass is a coding school in your browser. Work through short lessons, test your code, and pick
-            up where you left off.
+            Write and run code in your browser. Get instant feedback on each lesson and pick up where you left off.
           </p>
           <div class="actions">
             <button class="btn-primary" data-request>
@@ -138,7 +65,6 @@
         </div>
       </section>
       <section class="band" id="practice">
-        <div class="reticle" aria-hidden="true"></div>
         <small class="eyeline">01 &nbsp; / &nbsp; The workspace</small>
         <h2>Inside your study desk</h2>
         <p>
@@ -183,14 +109,7 @@
 
       <section id="demo" class="band">
         <small class="eyeline">02 &nbsp; / &nbsp; Live exercise</small>
-        <div class="signal-art" aria-hidden="true">
-          <svg class="receiver" viewBox="0 0 220 180"><use href="#dish" /></svg>
-          <div class="moon"></div>
-          <svg class="transmit" viewBox="0 0 1000 500" preserveAspectRatio="none">
-            <path pathLength="1" d="M0 500 Q885 510 1000 10" />
-            <path pathLength="1" d="M0 500 Q885 510 1000 10" />
-          </svg>
-        </div>
+        <div class="orbit" id="lunar" aria-hidden="true"></div>
         <h2>Send a signal to the moon</h2>
         <p>
           Each signal takes 3 seconds. Change the number of signals so the transmission lasts exactly 60
@@ -231,36 +150,6 @@
 
       <section class="band" id="open-source">
         <small class="eyeline">03 &nbsp; / &nbsp; Desktop edition</small>
-        <svg class="gridlines" aria-hidden="true" viewBox="0 0 1200 420" preserveAspectRatio="none">
-          <path d="M-20 0Q300 500 600 210T1220 0" />
-          <path d="M-20 13Q300 490 600 216T1220 15" />
-          <path d="M-20 26Q300 480 600 222T1220 30" />
-          <path d="M-20 39Q300 470 600 228T1220 45" />
-          <path d="M-20 52Q300 460 600 234T1220 60" />
-          <path d="M-20 65Q300 450 600 240T1220 75" />
-          <path d="M-20 78Q300 440 600 246T1220 90" />
-          <path d="M-20 91Q300 430 600 252T1220 105" />
-          <path d="M-20 104Q300 420 600 258T1220 120" />
-          <path d="M-20 117Q300 410 600 264T1220 135" />
-          <path d="M-20 130Q300 400 600 270T1220 150" />
-          <path d="M-20 143Q300 390 600 276T1220 165" />
-          <path d="M-20 156Q300 380 600 282T1220 180" />
-          <path d="M-20 169Q300 370 600 288T1220 195" />
-          <path d="M-20 182Q300 360 600 294T1220 210" />
-          <path d="M-20 195Q300 350 600 300T1220 225" />
-          <path d="M-20 208Q300 340 600 306T1220 240" />
-          <path d="M-20 221Q300 330 600 312T1220 255" />
-          <path d="M-20 234Q300 320 600 318T1220 270" />
-          <path d="M-20 247Q300 310 600 324T1220 285" />
-          <path d="M-20 260Q300 300 600 330T1220 300" />
-          <path d="M-20 273Q300 290 600 336T1220 315" />
-          <path d="M-20 286Q300 280 600 342T1220 330" />
-          <path d="M-20 299Q300 270 600 348T1220 345" />
-          <path d="M-20 312Q300 260 600 354T1220 360" />
-          <path d="M-20 325Q300 250 600 360T1220 375" />
-          <path d="M-20 338Q300 240 600 366T1220 390" />
-          <path d="M-20 351Q300 230 600 372T1220 405" />
-        </svg>
         <h2>Open source on your Mac</h2>
         <p>
           Build Hall Pass from source and study offline. The Mac app keeps your courses, drafts, and progress
@@ -333,7 +222,6 @@
       </section>
 
       <section class="band voices">
-        <svg class="wave" viewBox="0 0 900 110" preserveAspectRatio="none" aria-hidden="true"></svg>
         <small>Illustrative testimonials · Fictional learners</small>
         <h2>What a study session can feel like</h2>
         <div>
@@ -351,25 +239,19 @@
         <h2>From the Hall Pass blog</h2>
         <div class="notes-list">
           <a href="/blog/signals"
-            ><div class="cover" aria-hidden="true">
-              <svg viewBox="0 0 260 180"><use href="#dish" /></svg>
-            </div>
+            ><div class="cover"><img src="/orbit/signals.webp" alt="" loading="lazy" width="960" height="560" /></div>
             <small>01 / Practice</small>
             <h3>What a wrong answer can tell you</h3>
             <span>↗</span></a
           >
           <a href="/blog/offline"
-            ><div class="cover" aria-hidden="true">
-              <svg viewBox="0 0 260 180"><use href="#satellite" /></svg>
-            </div>
+            ><div class="cover"><img src="/orbit/offline.webp" alt="" loading="lazy" width="960" height="560" /></div>
             <small>02 / Engineering</small>
             <h3>What travels with an offline lesson?</h3>
             <span>↗</span></a
           >
           <a href="/blog/field-notes"
-            ><div class="cover" aria-hidden="true">
-              <svg viewBox="0 0 260 180"><use href="#planet" /></svg>
-            </div>
+            ><div class="cover"><img src="/orbit/field.webp" alt="" loading="lazy" width="960" height="560" /></div>
             <small>03 / Course design</small>
             <h3>Turn a field observation into a lesson</h3>
             <span>↗</span></a
@@ -378,10 +260,7 @@
         <a class="btn" href="/blog">Read the blog →</a>
       </section>
       <section class="band" id="faq">
-        <div class="faq-title">
-          <h2>Frequently asked questions</h2>
-          <div class="radar" aria-hidden="true"><i></i></div>
-        </div>
+        <h2>Frequently asked questions</h2>
         <div class="questions">
           <details open>
             <summary>Can I try Hall Pass before signing in?</summary>
@@ -434,10 +313,7 @@
         </div>
       </section>
       <section class="band launch">
-        <div class="dawn" aria-hidden="true"></div>
-        <div class="beacon" aria-hidden="true">
-          <i></i><i></i><i></i><svg><use href="#mark" /></svg>
-        </div>
+        <div class="orbit" id="horizon" aria-hidden="true"></div>
         <h2>Send your first signal.</h2>
         <p>Take two minutes to change a line of code and see how far it takes you.</p>
         <div class="actions">
@@ -462,6 +338,7 @@
       <div>
         <strong>Hall Pass Labs</strong><a href="/pricing">Pricing</a
         ><button data-request>Request access</button><a href="#faq">FAQ</a><a href="/privacy">Privacy</a>
+        <a href="/orbit/credits.txt">Image credits</a>
       </div>
       <span class="wordmark" aria-hidden="true">Hall Pass</span>
       <div class="baseline"><span>© 2026 Hall Pass Labs</span><a href="#">Back to top ↑</a></div>

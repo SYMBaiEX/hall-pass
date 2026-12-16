@@ -84,26 +84,6 @@
         ],
         "createdAt": "2026-12-16T04:43:33.642Z",
         "reason": "Generated articles use the same Hall Pass Geist typeface as the blog index and desktop."
-      },
-      {
-        "rule": "dark-glow",
-        "value": "*",
-        "files": [
-          "website/index.html",
-          "website/public/index.html"
-        ],
-        "createdAt": "2026-12-16T05:44:47.011Z",
-        "reason": "Moonlight and sunrise are part of the orbital illustration. The console glow was removed."
-      },
-      {
-        "rule": "radial-halo",
-        "value": "*",
-        "files": [
-          "website/index.html",
-          "website/public/index.html"
-        ],
-        "createdAt": "2026-12-16T05:44:54.785Z",
-        "reason": "After removing the section washes the detector flags the 1.2px star in the night sky."
       }
     ]
   }

@@ -1,0 +1,21 @@
+Hall Pass Labs | Orbital scenes
+
+The Earth, lunar and sunrise views, including the stills used for reduced motion
+and journal covers, are rendered with Hall Pass shaders and the following maps.
+Textures have been resampled and encoded as WebP.
+
+Land and water — Blue Marble Next Generation, August 2004
+NASA Earth Observatory, Reto Stöckli
+https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/base-topography/
+
+Lights — Black Marble 2016
+NASA Earth Observatory, Joshua Stevens, using Suomi NPP VIIRS data from Miguel Román, NASA GSFC
+https://science.nasa.gov/earth/earth-observatory/earth-at-night/maps/
+
+Clouds — Solar System Scope, 8K Earth Clouds
+https://www.solarsystemscope.com/textures/
+Licensed under CC BY 4.0 https://creativecommons.org/licenses/by/4.0/
+
+Moon — CGI Moon Kit, LROC color and LOLA elevation
+NASA's Scientific Visualization Studio, Ernie Wright
+https://svs.gsfc.nasa.gov/4720/

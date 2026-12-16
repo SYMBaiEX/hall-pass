@@ -12,3 +12,7 @@ The Apple Silicon app includes the following components. Review date December 15
 - [GPUI](https://gpui.rs/), GPUI Platform, GPUI Component and GPUI Kit Assets provide native rendering, controls and general interface symbols. The Lucide notice is included with the Cargo dependency notices. SQLite and QuickJS come through the Rust dependency graph. Versions and checksums are in [Cargo.lock](Cargo.lock).
 
 The packaging step collects license declarations, crate source links and available root license and notice files for the selected Cargo target in `Contents/Resources/Cargo-notices.txt`. Check upstream notices and distribution terms again when updating dependencies or preparing a public release.
+
+## Public site and browser workspace
+
+The orbital scenes use [Earth, cloud and lunar maps](website/orbit/credits.txt). The WebAssembly editor uses [Syntect and the two-face syntax definitions](website/gpui/syntax-notices.txt). The notices ship as separate text files with the public assets.

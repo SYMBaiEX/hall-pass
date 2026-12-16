@@ -7,6 +7,7 @@ guest=$(mktemp -d ./public.XXXXXX)
 trap 'rm -rf "$guest"' EXIT
 mkdir "$guest/media"
 cp -R gpui "$guest/gpui"
+cp -R orbit "$guest/orbit"
 # Offline desktop pilots may sync without installing the hosted site's packages.
 if [ -f node_modules/gsap/dist/gsap.min.js ] || [ "${VERCEL:-}" = 1 ]; then
   cp node_modules/gsap/dist/gsap.min.js node_modules/gsap/dist/ScrollTrigger.min.js "$guest/"
