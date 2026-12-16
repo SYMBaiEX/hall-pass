@@ -46,6 +46,16 @@
         ],
         "createdAt": "2026-12-15T23:04:10.750Z",
         "reason": "Codex verified #install in Chrome. The inner .guide supplies 58–99px vertical padding and .wrap supplies 16–66px side insets at 320 and 1320px."
+      },
+      {
+        "rule": "overused-font",
+        "value": "geist",
+        "files": [
+          "classroom/app.css",
+          "classroom/index.html"
+        ],
+        "createdAt": "2026-12-16T00:41:34.067Z",
+        "reason": "Hall Pass design system: docs/DESIGN.md specifies Geist for the interface. The classroom uses the same bundled regular and semibold faces as website/base.css."
       }
     ]
   }
