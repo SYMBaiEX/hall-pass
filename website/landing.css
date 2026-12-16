@@ -1087,7 +1087,7 @@ body:has(.orbiter) .band:after {
 }
 #practice {
   perspective: 1400px;
-  background: radial-gradient(ellipse 60% 45% at 50% 40%, #36465b, #141922 65%, transparent), #090a0d;
+  background: linear-gradient(#090a0d, #141922 50%, #090a0d);
 }
 .reticle {
   inset: 0;
@@ -1143,9 +1143,7 @@ body:has(.orbiter) .band:after {
     0 0 15px #000;
 }
 #console {
-  box-shadow:
-    0 22px 90px #020306cc,
-    0 0 50px #799fff13;
+  box-shadow: 0 22px 90px #020306cc;
   border-color: #8591a480;
 }
 .signal-art {
@@ -1231,8 +1229,7 @@ body:has(.orbiter) .band:after {
 }
 #schools {
   background:
-    linear-gradient(120deg, #13161d, transparent),
-    radial-gradient(circle at 76% 57%, #334968, transparent 43%), #090b10;
+    linear-gradient(120deg, #13161d, #141d2a 76%, #090b10);
 }
 #schools figure {
   border-color: #fff3;
@@ -1430,9 +1427,7 @@ summary:after {
   text-align: center;
   white-space: nowrap;
   padding: 0 0.1em 0 0;
-  background: linear-gradient(160deg, #ededee, #4a4b53);
-  color: transparent;
-  background-clip: text;
+  color: #c6c7cc;
 }
 .still *,
 .still *:before {
