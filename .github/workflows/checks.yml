@@ -12,13 +12,22 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
       - name: Verify site and media
         run: |
           for file in website/*.js; do node --check "$file"; done
           node --check music-auth/return.js
           node scripts/check-callback.mjs
-          sh website/sync.sh
-          test -s website/public/media/home.png
+          npm ci --prefix website --ignore-scripts
+          npm test --prefix website
+          test -s website/public/delete-account.html
+          test ! -e website/public/server
+          test -s website/public/index.html
+          test -s website/.study/data/catalog.json
+          test ! -e website/public/data
+          test ! -e website/public/learn.html
       - name: Verify the local classroom handoff
         run: |
           node --check classroom/app.js
@@ -30,5 +39,12 @@ jobs:
           cd registry
           python3 -B catalog.py check
           python3 -B -m unittest -q
+      - name: Check academic graph and local Rust pilot
+        run: |
+          python3 -B scripts/test_roadmap.py
+          python3 -B scripts/roadmap.py --check
+          for file in platform/web/*.js; do node --input-type=module --check < "$file"; done
+          cargo fmt --manifest-path platform/Cargo.toml --check
+          cargo test --manifest-path platform/Cargo.toml --locked
       - name: Check Rust formatting
         run: cargo fmt --check

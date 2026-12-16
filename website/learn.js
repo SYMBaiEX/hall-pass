@@ -2,7 +2,7 @@
 'use strict'
 const main = document.querySelector('.study')
 const find = selector => main.querySelector(selector)
-const storage = 'hallpass.practice.v1'
+const storage = window.hpKey('hallpass.practice.v1')
 const backupStorage = storage + '.corrupt-backup'
 const first = 'ge01-arithmetic-with-meaning'
 const url = id => '/learn?id=' + encodeURIComponent(id)
@@ -18,6 +18,7 @@ function normalize(value) {
   const clean = blank()
   if (!value || typeof value !== 'object') return clean
   clean.last = typeof value.last === 'string' ? value.last : null
+  if (Array.isArray(value.practiceDays)) clean.practiceDays=value.practiceDays.filter(day=>typeof day==='string').slice(-14)
   clean.draftAuto = value.draftAuto === true
   for (const field of ['missed','versions']) {
     for (const [key, revision] of Object.entries(value[field] || {})) {
@@ -91,6 +92,8 @@ function clearPracticeStore() {
   memoryState = blank()
   corruptRaw = null
   try {
+    localStorage.removeItem(window.hpKey('hallpass.reading.large'))
+    localStorage.removeItem(window.hpKey('hallpass.desk.v1'))
     localStorage.removeItem(storage)
     localStorage.removeItem(backupStorage)
     storageAvailable = true
@@ -125,7 +128,10 @@ function recordProgress(id, status, revision) {
   if (typeof revision === 'string') state.versions[id] = revision
   delete state.missed[id]
   state.last = id
-  state.statuses[id] = {status, at:new Date().toISOString()}
+  const now=new Date()
+  state.statuses[id] = {status, at:now.toISOString()}
+  const day=[now.getFullYear(),pad(now.getMonth()+1),pad(now.getDate())].join('-')
+  state.practiceDays=[...new Set([...(state.practiceDays||[]),day])].slice(-14)
   if (!state.completed.includes(id)) state.completed.push(id)
   const saved = write(state)
   updateStorageNote()
@@ -235,6 +241,7 @@ async function open() {
   const current = list.find(item=>item.id===(id || initialState.last)) || (!id && list.find(item=>item.id===first))
   if (!current) throw Error('Unknown lesson link')
   const {path,course,chapter} = current
+  window.HallPass.showPaths(paths,path.slug)
   const lessons = list.filter(entry=>entry.course===course)
   const index = lessons.indexOf(current)
   const previous = lessons[index-1], next = lessons[index+1]
@@ -260,10 +267,13 @@ async function open() {
       <div class="study-count">Lesson ${pad(index+1)} of ${pad(lessons.length)} &nbsp; · &nbsp; ${escape(chapter.title)}</div>
       <h1>${escape(l.title)}</h1>
       <div class="study-track" aria-hidden="true">${lessons.map((lesson,i)=>'<i class="'+(i===index?'here':statusFor(initialState,lesson.id,lesson.revision)?'done':'')+'"></i>').join('')}</div>
+      <div class="lesson-toolbar">
       <nav class="jump-links" aria-label="Lesson sections">
         <a href="#lesson-start">Start of lesson</a>
         <a href="#task" class="jump-task">Jump to task</a>
       </nav>
+      <div id="focus-tools"></div>
+      </div>
     </div>
     <div class="study-grid">
       <article id="lesson-start" tabindex="-1" aria-label="Lesson reading">
@@ -595,7 +605,7 @@ async function open() {
       clearArmed=true
       clearPractice.textContent='Confirm clear all browser practice'
       restoreArmed=deleteArmed=false
-      updateDraftUI('This removes every locally saved practice mark and draft in this browser. It cannot be undone.')
+      updateDraftUI('This removes every locally saved practice mark and draft in this browser, including study settings and any local notebook. It cannot be undone.')
       return
     }
     resetDraftArms()

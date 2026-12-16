@@ -12,7 +12,7 @@ const assert = require('node:assert/strict')
  await p.route('**/*',async route=>{
   const url=new URL(route.request().url())
   if(url.host!=='test.local')return route.abort()
-  const target='website/public'+url.pathname+(path.extname(url.pathname)?'':'.html')
+  const target='website/.study'+url.pathname+(path.extname(url.pathname)?'':'.html')
   try {await fs.access(target);await route.fulfill({path:target})} catch{await route.fulfill({status:404})}
  })
  const go=path=>p.goto('https://test.local/'+path)

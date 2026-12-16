@@ -56,6 +56,25 @@
         ],
         "createdAt": "2026-12-16T00:41:34.067Z",
         "reason": "Hall Pass design system: docs/DESIGN.md specifies Geist for the interface. The classroom uses the same bundled regular and semibold faces as website/base.css."
+      },
+      {
+        "rule": "overused-font",
+        "value": "geist",
+        "files": [
+          "docs/roadmap.html",
+          "docs/roadmap.template.html"
+        ],
+        "createdAt": "2026-12-16T01:12:14.221Z",
+        "reason": "Codex: docs/DESIGN.md line 119 specifies Geist for Hall Pass interfaces. The academic roadmap template and generated viewer use that typeface."
+      },
+      {
+        "rule": "cramped-padding",
+        "value": "*",
+        "files": [
+          "website/dashboard.html"
+        ],
+        "createdAt": "2026-12-16T02:08:15.943Z",
+        "reason": "Codex verified #tour and #field in Chrome at widths 320, 768, 1061 and 1440. Both headings begin 24px below the top edge, including a 1px rule and 23px block padding. Side insets are 15–29px with no overflow."
       }
     ]
   }

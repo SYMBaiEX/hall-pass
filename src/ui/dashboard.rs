@@ -794,11 +794,14 @@ impl Hall {
     fn streak(&self, cx: &Cx) -> Div {
         let d = today();
         let streak = self.p.streak(d);
+        let goal = learning::week(&self.p, d, self.p.goal());
         let start = d - Days::new(d.weekday().num_days_from_monday() as u64);
         let mut week = row().justify_between();
         for (i, day) in ["M", "T", "W", "T", "F", "S", "S"].into_iter().enumerate() {
             let date = start + Days::new(i as u64);
-            let done = self.p.days.contains(&date);
+            let done = date <= d
+                && (self.p.days.contains(&date)
+                    || self.p.history.iter().any(|(_, when, _)| *when == date));
             week = week.child(
                 col()
                     .items_center()
@@ -894,26 +897,17 @@ impl Hall {
                             )),
                     ),
             )
-            .when(look().modern(), |v| {
-                v.child(rule()).child(
-                    row()
-                        .justify_between()
-                        .child(txt("This week", ty::META, colors().soft))
-                        .child(
-                            txt(
-                                format!(
-                                    "{} / 7 days",
-                                    (0..7)
-                                        .filter(|i| self.p.days.contains(&(start + Days::new(*i))))
-                                        .count()
-                                ),
-                                ty::META,
-                                colors().ink,
-                            )
-                            .font_family(look().mono()),
-                        ),
-                )
-            })
+            .child(rule())
+            .child(
+                row()
+                    .justify_between()
+                    .child(txt(
+                        format!("{} of {} study days", goal.days, goal.target),
+                        ty::META,
+                        colors().ink,
+                    ))
+                    .child(link(cx, "Set goal", Act::Go(Page::Profile))),
+            )
             .child(
                 surface(week, Level::Well)
                     .p(px(space::XS))

@@ -1,0 +1,228 @@
+[
+  {
+    "id": "practice",
+    "title": "Offline practice",
+    "owner": "Desktop",
+    "status": "tested",
+    "deps": [],
+    "detail": "Start without an account. Preserve the existing profile, retries, versioned lesson credit and local portfolio."
+  },
+  {
+    "id": "web",
+    "title": "Browser practice",
+    "owner": "Web",
+    "status": "tested",
+    "deps": [],
+    "detail": "Keep the lightweight lesson client and shared catalog. Check drafts against the current exercise before restoring them."
+  },
+  {
+    "id": "storage",
+    "title": "Single-node storage",
+    "owner": "Platform",
+    "status": "pilot",
+    "deps": [],
+    "detail": "Rust with SQLite WAL on local disk. Measure reads and writes separately and keep the storage boundary small."
+  },
+  {
+    "id": "school",
+    "title": "School data policy",
+    "owner": "School partner",
+    "status": "decision",
+    "deps": [],
+    "detail": "Agree on authority, consent, age-appropriate access, retention, deletion and appeals before handling real learner data."
+  },
+  {
+    "id": "handoff",
+    "title": "Practice file",
+    "owner": "Desktop",
+    "status": "pilot",
+    "deps": [
+      "practice"
+    ],
+    "detail": "Export a private practice file without identity, credentials, music data or school decisions. Preview and select individual fields in the study hub. Return compatible drafts, bookmarks and notes to Mac without overwriting existing work."
+  },
+  {
+    "id": "goals",
+    "title": "Weekly plan",
+    "owner": "Desktop",
+    "status": "pilot",
+    "deps": [
+      "practice"
+    ],
+    "detail": "Choose study days and surface practice progress, retries and review opportunities. Treat practice as formative."
+  },
+  {
+    "id": "focus",
+    "title": "Reading and focus",
+    "owner": "Web",
+    "status": "pilot",
+    "deps": [
+      "web"
+    ],
+    "detail": "Offer adjustable reading size and a quiet, stoppable study timer. Preserve keyboard access to exercises and assistance."
+  },
+  {
+    "id": "identity",
+    "title": "Local accounts",
+    "owner": "Platform",
+    "status": "pilot",
+    "deps": [
+      "storage"
+    ],
+    "detail": "Use fictional aliases only. Sessions represent a local browser. Promote an existing teacher from the operator CLI."
+  },
+  {
+    "id": "load",
+    "title": "Storage workload",
+    "owner": "Engineering",
+    "status": "pilot",
+    "deps": [
+      "storage"
+    ],
+    "detail": "Reproduce a 5,000-account storage test. Measure throughput and tails separately from production capacity."
+  },
+  {
+    "id": "sync",
+    "title": "Compare and restore",
+    "owner": "Platform",
+    "status": "pilot",
+    "deps": [
+      "handoff",
+      "identity",
+      "web"
+    ],
+    "detail": "Compare practice records before transferring them. Reject stale edits. Keep retries safe and preserve deletions."
+  },
+  {
+    "id": "review",
+    "title": "Teacher feedback",
+    "owner": "Classroom",
+    "status": "pilot",
+    "deps": [
+      "identity",
+      "web"
+    ],
+    "detail": "Assign an existing lesson. Keep each attempt and feedback pair and let the learner revise returned work."
+  },
+  {
+    "id": "accounts",
+    "title": "Hosted sign-in",
+    "owner": "Identity",
+    "status": "next",
+    "deps": [
+      "identity",
+      "school"
+    ],
+    "detail": "Set up verified recovery and passkeys, configure optional Apple and Google sign-in, and test revocation on shared devices."
+  },
+  {
+    "id": "planner",
+    "title": "Personal study hub",
+    "owner": "Learner",
+    "status": "pilot",
+    "deps": [
+      "goals",
+      "focus",
+      "sync"
+    ],
+    "detail": "Offer a starting path, experience and time budget. Resume saved work, review course progress and keep lesson notes and bookmarks."
+  },
+  {
+    "id": "family",
+    "title": "Limited summaries",
+    "owner": "Family",
+    "status": "pilot",
+    "deps": [
+      "sync"
+    ],
+    "detail": "Let a learner grant and revoke a count-only summary through an expiring code. This does not establish legal guardianship."
+  },
+  {
+    "id": "proof",
+    "title": "Demo credentials",
+    "owner": "Assessment",
+    "status": "pilot",
+    "deps": [
+      "review"
+    ],
+    "detail": "Sign only teacher-approved attempt records. Check signatures and current revocation status. No verified school awards."
+  },
+  {
+    "id": "native",
+    "title": "Background sync",
+    "owner": "Desktop",
+    "status": "next",
+    "deps": [
+      "planner",
+      "accounts"
+    ],
+    "detail": "Add account-separated device stores and a durable native outbox. Reconcile interrupted transfers in both directions without losing private work."
+  },
+  {
+    "id": "ops",
+    "title": "Recovery and capacity",
+    "owner": "Operations",
+    "status": "next",
+    "deps": [
+      "load",
+      "accounts",
+      "sync"
+    ],
+    "detail": "Rehearse encrypted restore, failover, startup login spikes, full HTTP load and simultaneous class submissions. Compare other engines if write queues grow."
+  },
+  {
+    "id": "access",
+    "title": "Learner acceptance",
+    "owner": "Quality",
+    "status": "next",
+    "deps": [
+      "planner",
+      "review",
+      "family"
+    ],
+    "detail": "Observe novice learners on synthetic tasks, test screen readers and large text on hardware, then confirm with educators."
+  },
+  {
+    "id": "schools",
+    "title": "School pilot",
+    "owner": "Partnerships",
+    "status": "decision",
+    "deps": [
+      "access",
+      "ops",
+      "native"
+    ],
+    "detail": "Choose a partner after privacy review. Test roster import, accommodations, teacher review and grade delivery in a sandbox."
+  },
+  {
+    "id": "exam",
+    "title": "Independent assessment",
+    "owner": "Assessment",
+    "status": "next",
+    "deps": [
+      "proof",
+      "schools"
+    ],
+    "detail": "Require fresh equivalent tasks, isolated grading, human review and a controlled signing key before issuing verifiable credentials."
+  },
+  {
+    "id": "live",
+    "title": "Live classroom trial",
+    "owner": "Engineering",
+    "status": "decision",
+    "deps": [
+      "ops"
+    ],
+    "detail": "If live presence is needed, compare a Rust SpacetimeDB module against the existing API on reconnect behavior, memory, write latency and operating cost."
+  },
+  {
+    "id": "plans",
+    "title": "Optional paid services",
+    "owner": "Product",
+    "status": "decision",
+    "deps": [
+      "schools"
+    ],
+    "detail": "Keep personal offline learning free. Validate the value and cost of hosting and support with pilots before setting prices or collecting payment."
+  }
+]

@@ -312,6 +312,39 @@ impl Hall {
                     self.tab = 1;
                 }
             }
+            ImportPractice => {
+                let rx = cx.prompt_for_paths(PathPromptOptions {
+                    files: true,
+                    directories: false,
+                    multiple: false,
+                    prompt: Some("Add missing drafts, notes and bookmarks".into()),
+                });
+                cx.spawn(async move |this,cx| {
+                    if let Ok(Ok(Some(paths)))=rx.await && let Some(path)=paths.first(){
+                        let bytes=read(path);
+                        this.update(cx,|s,cx|{
+                            if s.read_error || s.busy {
+                                s.msg="Wait until your work can be saved before importing.".into();
+                            }else{
+                                let old=s.p.clone();
+                                match bytes.and_then(|b|handoff::import(&s.lib,&mut s.p,&b)) {
+                                    Ok((added,skipped))=>{
+                                        if s.save(){s.msg=format!("Added {added} items · Skipped {skipped} existing or incompatible items")}
+                                        else{s.p=old}
+                                    }
+                                    Err(e)=>s.msg=format!("Practice import failed · {e}")
+                                }
+                            }
+                            cx.notify();
+                        }).ok();
+                    }
+                }).detach();
+            }
+            ExportPractice => self.export_practice(cx),
+            WeeklyGoal(days) => {
+                self.p.weekly_goal = days.clamp(1, 7);
+                self.save();
+            }
             ExportPortfolio => self.export_portfolio(cx),
             ToggleGuide => self.show_guide = !self.show_guide,
             GuideSection(i) => {

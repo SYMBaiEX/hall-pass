@@ -16,13 +16,29 @@ The sidebar separates **Learn** from **Library**. Each theme has eight custom na
 
 ## Read the dashboard
 
-![The current lesson, progress dial, weekly streak and connected chapters](screens/home.png)
+![The current lesson, progress dial, weekly study goal and connected chapters](screens/home.png)
+
+**Set goal** opens the profile. Practice days count submitted attempts, including retries. The streak counts consecutive days with a pass. Course review links prioritize missed work before scheduled review. The transfer controls sit below weekly goals so work can move without changing local credit.
+
+![Weekly goal and portable practice controls](screens/profile.png)
 
 Start with the raised lesson panel. Its title and primary action take the most space. The numbered shortcuts lead to nearby lessons and the warm-up opens in place. The quieter side panel shows the week, streak and total lessons passed. The selected tab below joins the panel it controls.
 
 Read the dial clockwise from the top. Each arc represents one lesson in course order, so a lesson passed out of sequence fills its own spot. A ring marks the current lesson. Completed arcs are thicker, and the count below includes all passed lessons. The lesson number and completion count are also available as text. The dial scales down in a small window. You can also read progress from the lesson and chapter counts.
 
 [See a chapter after four passes](screens/progress.png) or [watch the dial advance](screens/interactions.mp4). The demo uses a temporary profile and scripted progress. The chapter list pairs the current lesson with a play symbol and marks completed chapters with a check.
+
+## Study in a browser
+
+The [signed-out homepage](screens/web-home.png) and [phone view](screens/web-home-mobile.png) introduce Hall Pass through a signal timing puzzle. The diagram uses the study dial’s orbital lines and warm tracking points. The demo computes the output from one editable integer and never loads a course file.
+
+[Sign in](screens/web-home-signin.png) to reach the study desk. Opening a lesson link while signed out brings up the same dialog and returns you to that lesson after sign-in.
+
+The [browser dashboard](screens/web-dashboard.png) and [local study desk](../platform/README.md) share the desktop layout. The course dial uses the same clockwise order. Here, each filled arc means you recorded practice in this browser. Desktop XP and certificates stay separate.
+
+![Browser dashboard with lesson shortcuts, weekly practice and five chapters](screens/web-dashboard.png)
+
+Select **Chapters** to jump into a chapter, **Courses** to open a syllabus, or **Review** to retry missed checks. **⌘K** or **Ctrl+K** opens curriculum search. On [a phone](screens/web-dashboard-mobile.png), the sidebar becomes a drawer and the week moves beneath the current lesson. A wide window remembers whether you hid the sidebar.
 
 ## Follow a submission
 

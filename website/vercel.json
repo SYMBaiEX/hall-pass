@@ -1,1 +1,87 @@
-{"cleanUrls":true,"buildCommand":"sh sync.sh","outputDirectory":"public"}
+{
+  "cleanUrls": true,
+  "buildCommand": "sh sync.sh",
+  "outputDirectory": "public",
+  "rewrites": [
+    {
+      "source": "/auth/options",
+      "destination": "/api/portal"
+    },
+    {
+      "source": "/api/auth/:path*",
+      "destination": "/api/portal"
+    },
+    {
+      "source": "/api/request-access",
+      "destination": "/api/portal"
+    },
+    {
+      "source": "/api/me",
+      "destination": "/api/portal"
+    },
+    {
+      "source": "/dashboard",
+      "destination": "/api/portal"
+    },
+    {
+      "source": "/learn",
+      "destination": "/api/portal"
+    },
+    {
+      "source": "/curriculum",
+      "destination": "/api/portal"
+    },
+    {
+      "source": "/certificates",
+      "destination": "/api/portal"
+    },
+    {
+      "source": "/desktop",
+      "destination": "/api/portal"
+    },
+    {
+      "source": "/data/:path*",
+      "destination": "/api/portal"
+    },
+    {
+      "source": "/media/:path*",
+      "destination": "/api/portal"
+    },
+    {
+      "source": "/:file([a-z-]+\\.(?:css|js))",
+      "destination": "/api/portal"
+    }
+  ],
+  "headers": [
+    {
+      "source": "/(.*)",
+      "headers": [
+        {
+          "key": "Referrer-Policy",
+          "value": "same-origin"
+        },
+        {
+          "key": "X-Frame-Options",
+          "value": "DENY"
+        },
+        {
+          "key": "X-Content-Type-Options",
+          "value": "nosniff"
+        }
+      ]
+    }
+  ],
+  "redirects": [
+    {
+      "source": "/:path*",
+      "has": [
+        {
+          "type": "host",
+          "value": "www\\.hallpasslabs\\.com"
+        }
+      ],
+      "destination": "https://hallpasslabs.com/:path*",
+      "permanent": true
+    }
+  ]
+}

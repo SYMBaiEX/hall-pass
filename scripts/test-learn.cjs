@@ -18,13 +18,13 @@ try {
   }
 }
 
-const root = path.resolve(__dirname, '..', 'website', 'public')
+const root = path.resolve(__dirname, '..', 'website', '.study')
 const storageKey = 'hallpass.practice.v1'
 const firstLesson = 'ge01-arithmetic-with-meaning'
 const codeLesson = 'cs01-variables-and-values'
 
 if (!fs.existsSync(path.join(root, 'data', 'catalog.json'))) {
-  console.error('website/public/data/catalog.json is missing. Run sh website/sync.sh first.')
+  console.error('website/.study/data/catalog.json is missing. Run sh website/sync.sh first.')
   process.exit(1)
 }
 

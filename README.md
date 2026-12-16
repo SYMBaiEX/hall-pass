@@ -4,7 +4,7 @@ An offline learning app for computer science, programming, engineering and gener
 
 ![Default dashboard with the current lesson, weekly activity and chapter shortcuts](docs/screens/home.png)
 
-[Try a browser lesson](https://hallpasslabs.com/learn) · [Explore all 919 lessons](https://hallpasslabs.com/curriculum) · [Watch a study session](docs/screens/interactions.mp4) · [Explore the workspace](docs/screens/code.png) · [Customize Hall Pass](docs/DESIGN.md) · [Before and after](docs/GALLERY.md)
+[Browser dashboard](docs/DESIGN.md#study-in-a-browser) · [Visit Hall Pass](https://hallpasslabs.com/) · [Run the web pilot](platform/README.md) · [Watch a study session](docs/screens/interactions.mp4) · [Explore the workspace](docs/screens/code.png) · [Customize Hall Pass](docs/DESIGN.md) · [Before and after](docs/GALLERY.md)
 
 ## Start learning
 
@@ -27,6 +27,12 @@ Press **⌘K** (**Ctrl+K** elsewhere) or use the magnifying glass in the header.
 - [Paths](docs/screens/paths.png) shows each subject’s starting point or your progress. Choose a path to follow its sequence. **CS & AI study plan** combines subjects into a guided route.
 - [Courses](docs/screens/courses.png) starts with the first course from each of the eight bundled paths. Narrow the list by path, progress or project type. Choose the course title to read the syllabus, or **Start** or **Continue** to go straight to work. A [lesson match](docs/screens/course-search.png) has its own **Open lesson** button.
 - [Practice](docs/screens/practice.png) keeps the full filtered queue available to **Next**. The page menu jumps to any group of eight. Use **⌘F** (**Ctrl+F**) to focus the current list’s search field and **⌘[** (**Alt+Left**) to go back.
+
+## Plan your week
+
+On the dashboard, select **Set goal** and choose one to seven study days. Every submitted attempt counts toward that goal. A streak still requires a passing submission. The [profile](docs/screens/profile.png) also lets you save a private practice file and import missing notes, bookmarks and drafts. Imported work never changes your grades or awards.
+
+The optional [local study desk](platform/README.md) brings a practice file into a browser, lets you compare selected records across sessions and rehearses teacher feedback with fictional accounts. In this build, the website opens with a standalone demo. Browser lessons require signing in to the local study desk. The Mac app still works offline without an account. Open the [interactive roadmap](docs/roadmap.html) locally or read the [storage measurements](docs/STORAGE.md) for the pilot boundaries.
 
 ## Track your progress
 

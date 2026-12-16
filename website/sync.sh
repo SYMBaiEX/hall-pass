@@ -1,18 +1,35 @@
 #!/bin/sh
 set -eu
 cd "$(dirname "$0")"
-mkdir -p media
-cp ../Vendor/Geist/Geist-*.ttf media/
-cp ../Art/AppIcon.svg media/
-for page in home code paths practice awards market finder course-search certificates settings sidebar-collapsed ambient music-player; do
-  cp "../docs/screens/$page.png" media/
+
+# Replace the entire generated tree, including files from older, public lesson builds.
+guest=$(mktemp -d ./public.XXXXXX)
+trap 'rm -rf "$guest"' EXIT
+mkdir "$guest/media"
+cp delete-account.html delete-account.js pricing.html access.js index.html landing.css landing.js sky.js base.css privacy.html records.css robots.txt "$guest/"
+cp ../Vendor/Geist/Geist-*.ttf ../Vendor/GeistMono/GeistMono-Regular.ttf ../Art/AppIcon.svg "$guest/media/"
+cp ../Vendor/Geist/OFL.txt "$guest/media/Geist-license.txt"
+cp ../Vendor/GeistMono/OFL.txt "$guest/media/GeistMono-license.txt"
+mkdir "$guest/showcase"
+for page in web-dashboard market awards; do
+  cp "../docs/screens/$page.png" "$guest/showcase/"
 done
-cp ../docs/screens/interactions.mp4 media/
-mkdir -p public
-cp -R robots.txt *.html *.css *.js media public/
-cp ../Vendor/GeistMono/GeistMono-Regular.ttf public/media/
-cp ../Vendor/Geist/OFL.txt public/media/Geist-license.txt
-cp ../Vendor/GeistMono/OFL.txt public/media/GeistMono-license.txt
+chmod 755 "$guest"
+rm -rf ./public
+mv "$guest" public
+
+# Only the authenticated server may read this directory.
+rm -rf .study
+mkdir -p .study/media
+cp *.css *.js learn.html curriculum.html desktop.html certificates.html .study/
+cp dashboard.html .study/index.html
+cp -R public/media/ .study/media/
+for page in home code paths practice awards market finder course-search certificates settings sidebar-collapsed ambient music-player; do
+  cp "../docs/screens/$page.png" .study/media/
+done
+cp ../docs/screens/interactions.mp4 .study/media/
+cp ../Vendor/Alegreya/Alegreya.ttf .study/media/
+cp ../Vendor/Alegreya/OFL.txt .study/media/Alegreya-license.txt
 python3 generate.py
-cp ../Vendor/Alegreya/Alegreya.ttf public/media/
-cp ../Vendor/Alegreya/OFL.txt public/media/Alegreya-license.txt
+if [ "${VERCEL:-}" = 1 ]; then python3 server/bundle.py; fi
+if [ "${VERCEL_ENV:-}" = production ]; then node server/migrate.js; fi

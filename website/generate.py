@@ -5,7 +5,7 @@ import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
-OUT = ROOT / 'public' / 'data'
+OUT = ROOT / '.study' / 'data'
 ORDER = ['general', 'cs', 'web', 'ai', 'chain', 'quantum', 'agentic-engineering', 'vibe-coding']
 
 
@@ -37,7 +37,7 @@ def generate():
                     lesson['revision'] = hashlib.sha256(raw).hexdigest()[:24]
                     write(OUT / 'lessons' / f'{key}.json', lesson)
                     index.append(dict(id=key, title=lesson['title'], kind=lesson['exercise']['kind'],
-                                      revision=lesson['revision']))
+                                      exerciseId=lesson['exercise']['id'], revision=lesson['revision']))
                 chapter['lessons'] = index
     write(OUT / 'catalog.json', [paths[slug] for slug in ORDER])
     print(f'Indexed {len(paths)} paths, {len(lessons)} lessons')

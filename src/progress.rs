@@ -39,6 +39,8 @@ pub struct Profile {
     /// resume still belongs to the route the learner left to practice.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub practice_origin: Option<PracticeOrigin>,
+    #[serde(default = "default_goal")]
+    pub weekly_goal: u8,
     pub large: bool,
     pub reduce_motion: bool,
     pub completed: BTreeMap<String, NaiveDate>,
@@ -61,6 +63,18 @@ pub struct Profile {
     pub chests: BTreeSet<String>,
     pub certificate_titles: BTreeMap<String, String>,
     pub course_titles: BTreeMap<String, String>,
+}
+pub fn default_goal() -> u8 {
+    3
+}
+impl Profile {
+    pub fn goal(&self) -> u8 {
+        if self.weekly_goal == 0 {
+            default_goal()
+        } else {
+            self.weekly_goal.min(7)
+        }
+    }
 }
 pub fn today() -> NaiveDate {
     Local::now().date_naive()

@@ -5,16 +5,18 @@
 <meta name="description" content="Where your desktop profile and web practice progress are stored.">
 <link rel="canonical" href="https://hallpasslabs.com/privacy">
 <link rel="icon" href="/media/AppIcon.svg"><link rel="stylesheet" href="/base.css"><link rel="stylesheet" href="/records.css">
-<script defer src="/shell.js"></script><script defer src="/records.js"></script>
-</head><body><header id="site-header"></header><main class="wrap" id="main">
 
-<section class="distinction privacy"><h1>Privacy</h1>
-<h2>Browser practice</h2><p>This browser remembers the last lesson you opened, any questions you save for retry and the practice you choose to record. Records include lesson identifiers, exercise revisions, check or self-review status and dates. Your answers stay on the page unless you save a draft or turn on automatic draft saving.</p>
-<p>Anyone using this browser profile can read saved drafts. Clear practice before leaving a shared device. This also removes saved retries, your draft preference and any local recovery copy. The desktop app and classroom demo keep separate records.</p>
-<p>This site loads lessons, fonts and media from Hall Pass Labs. Vercel hosts it and receives normal web requests, including your IP address and requested URLs. Course links can include a lesson ID.</p>
-<button class="btn" id="clear">Clear browser practice and drafts</button><p role="status" id="report"></p>
-<h2>Desktop profile</h2><p>The Mac app stores progress, settings, drafts, notes and certificates in your user Library under Application Support → Hall Pass. Back up that folder before moving to another Mac. Clearing browser progress leaves it untouched.</p>
+</head><body><header class="wrap"><a class="btn" href="/">Back to Hall Pass</a></header><main class="wrap" id="main">
+
+<h1>Privacy</h1>
+<div class="privacy"><section>
+<h2>Web sign-in</h2><p>Hall Pass Labs stores your email, profile name, and account details in a Neon database. Passwords are stored as hashes. If you sign in with a connected provider, we store the linked account identifier, profile information and encrypted provider tokens. An eight-hour session cookie keeps you signed in. Email and password registration does not verify student eligibility or ownership of your inbox.</p>
+<h2>Delete your data</h2><p>Use the <a href="/delete-account">account deletion page</a> to delete your profile and linked sign-ins, including Facebook. The page explains how to clear local copies and remove the Facebook connection.</p>
+<h2>Access requests</h2><p>When you request access, we store your email and plan preference to contact you about Hall Pass. We use a short-lived digest of your IP address to limit repeated submissions. A request does not start a subscription.</p>
+<h2>Practice on the web</h2><p>Your progress and drafts stay in this browser. Anyone using the same browser profile may have access to stored data. Clear your practice data and sign out when using a shared device.</p>
+<p>Vercel hosts this site and receives normal web requests, including your IP address and requested URLs. Course links can include a lesson ID. The separate local classroom pilot is for fictional records only.</p>
+</section><section><h2>Desktop profile</h2><p>The Mac app stores progress, settings, drafts, notes and certificates in your user Library under Application Support → Hall Pass. Back up that folder before moving to another Mac. Clearing browser progress leaves it untouched.</p>
 <h2>Optional music</h2><p>If you choose Spotify or Apple Music, Hall Pass asks the Mac app for playback information. Spotify sign-in opens Spotify’s own authorization screen. The callback at auth.hallpasslabs.com receives a temporary code and state, then returns them to Hall Pass on your Mac. The hosting provider may see these request parameters. The app exchanges the code directly with Spotify using a verifier held on your Mac.</p>
 <p>From version 0.1.13, Hall Pass saves a Spotify refresh token in the local macOS Keychain to remember your sign-in on this Mac. Access tokens stay in memory. Disconnecting the player keeps you signed in. Sign out in Spotify library or remove the music plugin to delete the saved sign-in. You can also <a href="https://www.spotify.com/account/apps/">remove Spotify access</a>. Pinned playlist links remain on your Mac until you unpin them. The desktop plugin can be removed from Settings → Workspace.</p>
-<h2>Source and questions</h2><p>Review the <a href="https://github.com/SYMBaiEX/hall-pass/blob/main/docs/ARCHITECTURE.md">storage and playback documentation</a>. When reporting a problem, keep personal records and authorization details out of public issues.</p></section>
+<h2>Source and questions</h2><p>Review the <a href="https://github.com/SYMBaiEX/hall-pass/blob/main/docs/ARCHITECTURE.md">storage and playback documentation</a>. When reporting a problem, keep personal records and authorization details out of public issues.</p></section></div>
 </main><footer id="site-footer"></footer></body></html>

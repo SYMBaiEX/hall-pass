@@ -348,6 +348,9 @@ impl Hall {
             .child(controls)
             .child(rule())
             .child(stats(p, end));
+        let mut topics = learning::mastery(&self.lib, p);
+        topics.retain(|t| t.retries + t.due > 0);
+        topics.sort_by_key(|t| std::cmp::Reverse((t.retries, t.due)));
         let motion = if p.reduce_motion {
             "Enable motion"
         } else {
@@ -401,6 +404,31 @@ impl Hall {
                     row().child(content).child(export)
                 };
                 page.child(card().p(px(look().space(space::MD))).child(body.gap(px(look().space(space::SM)))))
+            })
+            .child(card().p(px(look().space(space::MD))).child(
+                col().gap(px(space::SM))
+                    .child(title("Weekly study goal",ty::CARD_TITLE))
+                    .child(txt("Choose how many days to practice each week. Every attempt counts.",ty::CONTROL,colors().soft))
+                    .child((1..=7).fold(row().flex_wrap().gap(px(space::XS)), |v,n| v.child(
+                        button(cx,&format!("{n} {}",if n==1 {"day"} else {"days"}),"calendar",Act::WeeklyGoal(n),p.goal()==n)
+                    )))
+            ))
+            .child(card().p(px(look().space(space::MD))).child(
+                col().gap(px(space::SM))
+                    .child(title("Take your practice with you",ty::CARD_TITLE))
+                    .child(txt("Save a private JSON file with your drafts, notes, saved lessons, progress, medal count and study settings. Import adds missing drafts, notes and bookmarks. Existing work and grades stay unchanged.",ty::CONTROL,colors().soft))
+                    .child(row().flex_wrap().gap(px(space::XS)).child(button(cx,"Save practice file…","download", Act::ExportPractice,false)).child(button(cx,"Import practice…","upload",Act::ImportPractice,false)))
+            ))
+            .when(!topics.is_empty(), |page| {
+                let mut review=col().gap(px(space::SM))
+                    .child(title("Topics to revisit",ty::CARD_TITLE));
+                for topic in topics.into_iter().take(3){
+                    let label=format!("{}   ·   {} of {} passed   ·   {} due   ·   {} missed",topic.name,topic.completed,topic.total,topic.due,topic.retries);
+                    review=review.child(row().flex_wrap().gap(px(space::SM)).justify_between()
+                        .child(txt(label,ty::CONTROL,colors().soft))
+                        .child(link(cx,"Review lesson",Act::Go(Page::Study(topic.key)))));
+                }
+                page.child(card().p(px(look().space(space::MD))).child(review))
             })
             .child(calendar(p, end))
             .child(
@@ -514,26 +542,32 @@ impl Hall {
 }
 
 impl Hall {
+    pub(super) fn export_practice(&mut self, cx: &mut Cx) {
+        let document = handoff::export(&self.lib, &self.p).to_string();
+        self.save_document(document, "Hall-Pass-practice.json", "json", cx);
+    }
+
     pub(super) fn export_portfolio(&mut self, cx: &mut Cx) {
         if self.p.portfolios.is_empty() {
             self.msg = "Submit a program or self-reviewed piece first.".into();
             return;
         }
         let document = self.p.portfolio_markdown();
-        let rx = cx.prompt_for_new_path(
-            &dirs::download_dir().unwrap_or_else(home),
-            Some("Hall-Pass-portfolio.md"),
-        );
+        self.save_document(document, "Hall-Pass-portfolio.md", "md", cx);
+    }
+
+    fn save_document(&self, document: String, name: &'static str, ext: &'static str, cx: &mut Cx) {
+        let rx = cx.prompt_for_new_path(&dirs::download_dir().unwrap_or_else(home), Some(name));
         cx.spawn(async move |this, cx| {
             if let Ok(Ok(Some(path))) = rx.await {
-                let result = if path.extension().is_some_and(|v| v == "md") {
+                let result = if path.extension().is_some_and(|v| v == ext) {
                     atomic(&path, document.as_bytes())
                 } else {
-                    Err(anyhow::anyhow!("Use the .md file extension"))
+                    Err(anyhow::anyhow!("Use the .{ext} file extension"))
                 };
                 this.update(cx, |s, cx| {
                     s.msg = result
-                        .map(|_| format!("Portfolio saved to {}", path.display()))
+                        .map(|_| format!("Saved to {}", path.display()))
                         .unwrap_or_else(|e| e.to_string());
                     cx.notify()
                 })

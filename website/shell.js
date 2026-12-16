@@ -1,37 +1,263 @@
-(() => {
-  const brand = '<a class="hp-brand" href="/" aria-label="Hall Pass home"><svg aria-hidden="true" viewBox="5 13 90 70"><path fill="currentColor" d="M8 78L26 18H48L42 39H64L70 18H92L74 78H52L58 57H36L30 78Z"/></svg>Hall Pass</a>'
+;(() => {
+  const hosted = document.body.hasAttribute('data-hosted')
+  const actor = document.body.dataset.actor
+  window.hpKey = key => actor ? key + '.' + actor : key
+  if (actor) {
+    // A sign-out in another tab also closes an open lesson here.
+    if ('BroadcastChannel' in window) {
+      window.hpSession = new BroadcastChannel('hallpass.session')
+      window.hpSession.onmessage = () => location.replace('/')
+    }
+    window.addEventListener('pageshow', event => {
+      if (event.persisted) location.reload()
+    })
+    document.addEventListener('visibilitychange', async () => {
+      if (document.hidden) return
+      try {
+        const r = await fetch('/api/me', {method:'POST',headers:{'Content-Type':'application/json'},body:'{}'})
+        if (r.status === 401 || (r.ok && (await r.json()).name !== actor)) location.replace('/')
+      } catch {}
+    })
+  }
   const repo = 'https://github.com/SYMBaiEX/hall-pass'
-  const path = location.pathname.replace(/\.html$/, '').replace(/\/$/, '')
-  const links = [['/','Overview'],['/curriculum','Curriculum'],['/desktop','Desktop'],['/certificates','Certificates']]
-  const pages = links.map(([href,title])=>'<a href="'+href+'"'+((path||'/')===href?' aria-current="page"':'')+'>'+title+'</a>').join('')
+  const path = location.pathname.replace(/\.html$/, '').replace(/\/(index)?$/, '') || '/'
   const header = document.querySelector('#site-header')
   const footer = document.querySelector('#site-footer')
-  const study = path==='/learn'
-  let resume = false
-  try {resume=!!JSON.parse(localStorage.getItem('hallpass.practice.v1'))?.last} catch {}
-  header.innerHTML = `<a class="hp-skip" href="#main">Skip to content</a>
-  <div class="hp-row wrap">${brand}
-    <nav class="hp-nav" id="hp-nav" aria-label="Main">${pages}</nav>
-    <div class="hp-actions">
-      <a class="hp-source" href="${repo}" aria-label="Hall Pass on GitHub"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5a12 12 0 0 0-3.8 23.4c.6.1.8-.3.8-.6v-2.4c-3.3.7-4-1.4-4-1.4-.5-1.4-1.3-1.7-1.3-1.7-1.1-.8.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1.1 1.9 2.8 1.4 3.5 1 .1-.8.4-1.3.8-1.6-2.7-.3-5.5-1.3-5.5-5.9 0-1.3.5-2.4 1.3-3.3-.1-.3-.6-1.5.1-3.2 0 0 1-.3 3.3 1.2a12 12 0 0 1 6 0c2.3-1.5 3.3-1.2 3.3-1.2.7 1.7.2 2.9.1 3.2.8.9 1.3 2 1.3 3.3 0 4.6-2.8 5.6-5.5 5.9.5.4.8 1.1.8 2.2v3.4c0 .3.2.7.8.6A12 12 0 0 0 12 .5Z"/></svg>GitHub</a>
-      <a class="btn btn-primary" href="${study?'/curriculum':'/learn'}">${study?'All lessons':resume?'Resume':'Try a lesson'} <span aria-hidden="true">→</span></a>
-      <button type="button" aria-expanded="false" aria-controls="hp-nav" aria-label="Navigation menu"><svg width="22" height="22" viewBox="0 0 22 22" stroke="currentColor" stroke-width="1.6"><path d="M2 7h18M2 15h18"/></svg></button>
-    </div>
-  </div>`
-  const toggle = header.querySelector('button')
-  const nav = header.querySelector('nav')
-  function menu(open) {
-    nav.classList.toggle('open',open)
-    toggle.setAttribute('aria-expanded',String(open))
-    toggle.querySelector('path').setAttribute('d',open?'M4 4l14 14M4 18L18 4':'M2 7h18M2 15h18')
+  const desk = document.body.hasAttribute('data-desk')
+  const pilot = desk || document.body.hasAttribute('data-pilot')
+  const mobile = matchMedia('(max-width: 900px)')
+  const glyphs = {
+    sidebar: 'M5 3h14q2 0 2 2v14q0 2-2 2H5q-2 0-2-2V5q0-2 2-2M9 3v18',
+    search: 'M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0m-2 5 6 6',
+    dashboard: 'M3 19a10 10 0 1 1 18 0ZM7 16a6 6 0 0 1 6-8m-2 8 6-7-4 7z',
+    map: 'm2 6 7-3 6 3 7-3v15l-7 3-6-3-7 3zM9 3v15m6-12v15',
+    book: 'M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14',
+    mac: 'M5 17V5h14v12M2 17h20l-2 3H4zM10 14h4',
+    certificate: 'M12 18H3V4h18v9M6 8h12M6 12h4m10 3a3 3 0 1 1-6 0 3 3 0 0 1 6 0m-5 2v5l2-1 2 1v-5',
+    privacy: 'M12 2 3 6v5q0 7 9 11 9-4 9-11V6zM8 12l3 3 5-6',
+    notes: 'M5 3h15v18H5zM3 7h4m-4 5h4m-4 5h4m3-9h6m-6 4h5',
+    sync: 'M3 8h18l-4-4m4 12H3l4 4',
+    class: 'm2 9 10-5 10 5-10 5zM6 11v6q6 4 12 0v-6m4-2v8',
+    sharing:
+      'M8 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0m13-7a3 3 0 1 1-6 0 3 3 0 0 1 6 0m0 14a3 3 0 1 1-6 0 3 3 0 0 1 6 0M8 11l7-5M8 13l7 5',
+    arrow: 'M4 12h16m-7-7 7 7-7 7',
+    chapters: 'm2 7 10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5',
+    check: 'm4 12 5 5L20 6',
+    play: 'M6 4v16l13-8z',
+    week: 'M3 5h18v16H3zM7 3v4m10-4v4M3 10h18m-13 5 3 3 5-5',
+    target: 'M21 12a9 9 0 1 1-9-9m5 9a5 5 0 1 1-5-5m0 5 9-9m-4 0v4h4',
+    next: 'm9 5 7 7-7 7',
   }
-  toggle.onclick=()=>menu(!nav.classList.contains('open'))
-  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&nav.classList.contains('open')){menu(false);toggle.focus()}})
-  document.addEventListener('click',e=>{if(!header.contains(e.target)) menu(false)})
-  header.addEventListener('focusout',e=>{if(!header.contains(e.relatedTarget)) menu(false)})
-  footer.innerHTML = `<div class="wrap"><div class="hp-links"><div>${brand}<p>Open-source learning from Hall Pass Labs.</p></div>
-  <div><b>Study</b><a href="/curriculum">Curriculum</a><a href="/learn">Browser practice</a><a href="/certificates">Certificates</a></div>
-  <div><b>Desktop</b><a href="/desktop">Mac app</a><a href="/desktop#install">Installation</a><a href="${repo}/blob/main/docs/GALLERY.md">Gallery ↗</a></div>
-  <div><b>Project</b><a href="${repo}">GitHub ↗</a><a href="${repo}/blob/main/registry/CONTRIBUTING.md">Contribute ↗</a><a href="/privacy">Privacy</a></div></div>
-  <div class="hp-footnote"><span>© 2026 Hall Pass Labs</span><a href="${repo}/blob/main/LICENSE">MIT license ↗</a></div></div>`
+  const icon = (name) =>
+    `<svg class="hp-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="${glyphs[name]}"/></svg>`
+  const brand =
+    '<a class="hp-brand" href="/" aria-label="Hall Pass home"><svg aria-hidden="true" viewBox="5 13 90 70"><path fill="currentColor" d="M8 78L26 18H48L42 39H64L70 18H92L74 78H52L58 57H36L30 78Z"/></svg>Hall Pass</a>'
+  const github = `<a class="hp-source" href="${repo}" aria-label="Hall Pass on GitHub"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5a12 12 0 0 0-3.8 23.4c.6.1.8-.3.8-.6v-2.4c-3.3.7-4-1.4-4-1.4-.5-1.4-1.3-1.7-1.3-1.7-1.1-.8.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1.1 1.9 2.8 1.4 3.5 1 .1-.8.4-1.3.8-1.6-2.7-.3-5.5-1.3-5.5-5.9 0-1.3.5-2.4 1.3-3.3-.1-.3-.6-1.5.1-3.2 0 0 1-.3 3.3 1.2a12 12 0 0 1 6 0c2.3-1.5 3.3-1.2 3.3-1.2.7 1.7.2 2.9.1 3.2.8.9 1.3 2 1.3 3.3 0 4.6-2.8 5.6-5.5 5.9.5.4.8 1.1.8 2.2v3.4c0 .3.2.7.8.6A12 12 0 0 0 12 .5Z"/></svg>GitHub</a>`
+  const main = pilot
+    ? [
+        ['/#today', 'Today', 'dashboard'],
+        ['/curriculum', 'Curriculum', 'map'],
+        ['/learn', 'Practice', 'book'],
+        ['/#notes', 'Notebook', 'notes'],
+        ['/#sync', 'Transfer', 'sync'],
+        ['/#class', 'Classroom', 'class'],
+        ['/#sharing', 'Sharing', 'sharing'],
+      ]
+    : [
+        [hosted ? '/dashboard' : '/', 'Dashboard', 'dashboard'],
+        ['/curriculum', 'Curriculum', 'map'],
+        ['/learn', 'Practice', 'book'],
+      ]
+  const library = [
+    ['/desktop', 'Mac app', 'mac'],
+    ['/certificates', 'Certificates', 'certificate'],
+    ['/privacy', 'Privacy', 'privacy'],
+  ]
+  const links = (list) =>
+    list
+      .map(
+        ([href, title, symbol]) =>
+          `<a href="${href}"${href === path ? ' aria-current="page"' : ''}>${icon(symbol)}${title}</a>`,
+      )
+      .join('')
+  function practice() {
+    try {
+      return JSON.parse(localStorage.getItem(window.hpKey('hallpass.practice.v1'))) || {}
+    } catch {
+      return {}
+    }
+  }
+  const study = path === '/learn'
+  header.innerHTML = `<a class="hp-skip" href="#main">Skip to content</a>
+    <div class="hp-row">
+      <button id="hp-toggle" aria-controls="hp-nav" aria-label="Toggle sidebar">${icon('sidebar')}</button>
+      <a href="/curriculum?focus=search" aria-label="Search curriculum" title="Search curriculum (Ctrl or ⌘ K)" id="hp-search">${icon('search')}</a>
+      ${brand}
+      <div class="hp-actions">${github}
+        ${
+          hosted ? '<button id="signout" class="btn">Sign out</button>' : desk
+            ? '<button id="account" class="btn" disabled>Sign in</button>'
+            : pilot
+              ? '<a class="btn" href="/#account">Account</a>'
+              : `<a class="btn" href="${study ? '/curriculum' : '/desktop#install'}">${study ? 'All lessons' : 'Get the Mac app'}</a>`
+        }
+      </div>
+    </div>
+    <div class="hp-shade"></div>
+    <nav id="hp-nav" aria-label="${pilot ? 'Study desk' : 'Main'}">
+      <div class="hp-group">Learn</div>${links(main)}
+      <div id="hp-context"></div>
+      <div class="hp-group">Library</div>${links(library)}
+    </nav>`
+  if (hosted) {
+    const logout = document.getElementById('signout')
+    logout.onclick = async () => {
+      logout.disabled = true
+      try {
+        const r = await fetch('/api/auth/sign-out', {method:'POST',headers:{'Content-Type':'application/json'},body:'{}'})
+        if (!r.ok && r.status !== 401) throw Error()
+        window.hpSession?.postMessage('logout')
+        location.replace('/')
+      } catch {
+        logout.textContent = 'Retry sign out'
+        logout.disabled = false
+      }
+    }
+  }
+  if (footer)
+    footer.innerHTML = `<div class="wrap">© 2026 Hall Pass Labs
+    <a href="${repo}/blob/main/docs/GALLERY.md">Gallery</a>
+    <a href="${repo}/blob/main/registry/CONTRIBUTING.md">Contribute</a>
+    <a href="${repo}/blob/main/LICENSE">MIT license</a><a href="/privacy">Privacy</a></div>`
+  const toggle = header.querySelector('#hp-toggle')
+  const nav = header.querySelector('#hp-nav')
+  const context = header.querySelector('#hp-context')
+  const search = header.querySelector('#hp-search')
+  let collapsed = false
+  try {
+    collapsed = localStorage.getItem('hallpass.sidebar') === 'closed'
+  } catch {}
+  function menu(open) {
+    document.body.classList.toggle('hp-open', open)
+    toggle.setAttribute('aria-expanded', String(open))
+    toggle.title = open ? 'Hide sidebar' : 'Show sidebar'
+    nav.inert = !open
+    for (const node of document.querySelectorAll('body > main, #site-footer'))
+      node.inert = mobile.matches && open
+  }
+  function reset() {
+    menu(!mobile.matches && !collapsed)
+  }
+  reset()
+  mobile.addEventListener('change', () => {
+    document.body.classList.remove('hp-animate')
+    reset()
+  })
+  toggle.onclick = () => {
+    document.body.classList.add('hp-animate')
+    const open = nav.inert
+    menu(open)
+    if (!mobile.matches) {
+      collapsed = !open
+      try {
+        localStorage.setItem('hallpass.sidebar', open ? 'open' : 'closed')
+      } catch {}
+    } else if (open) nav.querySelector('a').focus()
+  }
+  function dismiss() {
+    if (mobile.matches && !nav.inert) {
+      menu(false)
+      toggle.focus()
+    }
+  }
+  nav.addEventListener('click', (e) => {
+    if (e.target.closest('a')) dismiss()
+  })
+  header.querySelector('.hp-shade').onclick = dismiss
+  search.onclick = (e) => {
+    dismiss()
+    const input = document.getElementById('query')
+    if (input) {
+      e.preventDefault()
+      input.focus()
+      input.select()
+    }
+  }
+  document.addEventListener('keydown', (e) => {
+    if (document.querySelector('dialog[open]')) return
+    if (e.key === 'Escape' && mobile.matches && !nav.inert) {
+      e.stopImmediatePropagation()
+      dismiss()
+    }
+    if (e.altKey && (e.ctrlKey || e.metaKey) && e.code === 'KeyS') {
+      e.preventDefault()
+      toggle.click()
+    }
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+      e.preventDefault()
+      search.click()
+    }
+  })
+  // Closed harmonic curves give each path its own engraved plate.
+  function plate(index, miniature = false) {
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
+    svg.setAttribute('viewBox', '-100 -100 200 200')
+    svg.setAttribute('aria-hidden', 'true')
+    const count = miniature ? 1 : 25
+    for (let i = 0; i < count; i++) {
+      const path = document.createElementNS(svg.namespaceURI, 'path')
+      let d = ''
+      const k = [3, 4, 5, 7, 6, 2, 8, 9][index]
+      const turn = i * 0.024 + index * 0.2
+      for (let t = 0; t <= 360; t++) {
+        const a = (t * Math.PI) / 180
+        const r = 68 + 25 * Math.cos(a * k) - i * 1.5
+        d +=
+          (t ? 'L' : 'M') + (r * Math.cos(a + turn)).toFixed(1) + ' ' + (r * Math.sin(a + turn)).toFixed(1)
+      }
+      path.setAttribute('d', d + 'Z')
+      path.setAttribute('stroke-width', miniature ? 12 : 0.65)
+      path.setAttribute('opacity', miniature ? 1 : 0.97 - i * 0.03)
+      svg.append(path)
+    }
+    return svg
+  }
+  function showPaths(paths, active) {
+    context.innerHTML = '<div class="hp-group">Learning paths</div>'
+    paths.forEach(({ slug, title }, i) => {
+      const a = document.createElement('a')
+      a.href = '/curriculum?path=' + encodeURIComponent(slug)
+      a.append(plate(i, true), title)
+      if (slug === active) a.setAttribute('aria-current', 'true')
+      context.append(a)
+    })
+  }
+  const rail = document.querySelector('#rail')
+  if (rail) {
+    context.innerHTML = '<div class="hp-group">Learning paths</div>'
+    context.append(rail)
+  }
+  if (path === '/desktop' || path === '/privacy') {
+    fetch('/data/catalog.json')
+      .then((r) => r.json())
+      .then((paths) => showPaths(paths))
+      .catch(() => {})
+  }
+  window.HallPass = { icon, plate, practice, showPaths }
+
+  // A single low-contrast tile keeps the desktop's silver grain off text and controls.
+  const tile = document.createElement('canvas')
+  tile.width = tile.height = 160
+  const ctx = tile.getContext('2d')
+  if (ctx) {
+    const pixels = ctx.createImageData(tile.width, tile.height)
+    let seed = 97
+    for (let i = 0; i < pixels.data.length; i += 4) {
+      seed = (seed * 16807) % 2147483647
+      pixels.data.fill(255, i, i + 3)
+      pixels.data[i + 3] = seed % 7
+    }
+    ctx.putImageData(pixels, 0, 0)
+    document.body.style.setProperty('--grain', 'url("' + tile.toDataURL() + '")')
+  }
 })()

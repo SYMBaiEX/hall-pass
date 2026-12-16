@@ -1,0 +1,154 @@
+#focus-tools {
+  margin: 0 0 18px;
+  color: var(--ink);
+}
+#focus-tools:empty {
+  display: none;
+}
+.focus-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-height: 34px;
+}
+.focus-bar .btn {
+  min-height: 34px;
+  padding: 6px 12px;
+  gap: 6px;
+  font-size: 13px;
+  line-height: 1.3;
+}
+.focus-toggle[aria-expanded='true'],
+.focus-size[aria-pressed='true'] {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.focus-panel {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+}
+.focus-panel[hidden] {
+  display: none;
+}
+.focus-minutes {
+  min-height: 34px;
+  width: 116px;
+  padding-inline: 10px 32px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background-color: var(--panel);
+  background-position: right 10px center;
+  font-size: 13px;
+}
+.focus-clock {
+  min-width: 4ch;
+  font: 13px/1.4 var(--mono);
+  color: var(--accent);
+  text-align: center;
+}
+.focus-note {
+  margin: 4px 0 0;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--muted);
+}
+.focus-note:empty {
+  display: none;
+}
+.study.focus-on .study-head {
+  padding-bottom: 20px;
+}
+.study.focus-on .study-track,
+.study.focus-on #storage {
+  display: none;
+}
+.study.focus-on .study-nav {
+  opacity: 0.74;
+}
+.study.focus-on .study-grid {
+  grid-template-columns: minmax(0, 760px);
+  justify-content: center;
+  gap: 34px;
+}
+.study.focus-on .study-grid > article,
+.study.focus-on .study-side {
+  width: 100%;
+  max-width: 760px;
+}
+.study.focus-on .study-side {
+  position: static;
+}
+.study.focus-on .jump-links a,
+.study.focus-on .return-link {
+  background: #0c0c0c;
+}
+.study.focus-on .task {
+  scroll-margin-top: 92px;
+}
+.study.reading-large article {
+  font-size: 20px;
+  line-height: 1.8;
+}
+.study.reading-large article > p:first-child {
+  font-size: 22px;
+}
+.study.reading-large article details {
+  font-size: 18px;
+}
+.study.reading-large article pre,
+.study.reading-large article code {
+  font-size: 15px;
+}
+@media (max-width: 840px) {
+  .study.focus-on .study-grid {
+    display: flex;
+    flex-direction: column;
+    gap: 28px;
+  }
+  .study.focus-on .study-grid > article,
+  .study.focus-on .study-side {
+    max-width: none;
+  }
+  .study.reading-large article,
+  .study.reading-large article > p:first-child {
+    font-size: 18px;
+  }
+}
+@media (max-width: 460px) {
+  #focus-tools {
+    margin-bottom: 12px;
+  }
+  .focus-bar {
+    align-items: flex-start;
+  }
+  .focus-panel {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+    margin-top: 8px;
+  }
+  .focus-panel .btn,
+  .focus-minutes {
+    width: 100%;
+  }
+  .focus-clock {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 30px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: var(--panel);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #focus-tools *,
+  .study.focus-on * {
+    transition: none !important;
+    animation: none !important;
+  }
+}

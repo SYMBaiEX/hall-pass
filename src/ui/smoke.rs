@@ -21,11 +21,23 @@ async fn check_medal(cx: &mut AsyncWindowContext) {
     let (position, pinned) = MEDAL.get().expect("Scholar medal bounds");
     assert_eq!(pinned, None);
     TOOLTIP.set(None);
-    cx.update(|w, cx| w.simulate_mouse_move(position, cx))
+    // Native restart can deliver a late pointer update while the first tooltip
+    // is pending. Keep the synthetic hover on the tile until GPUI paints it.
+    for frame in 0..30 {
+        cx.update(|w, cx| {
+            if frame == 0 || w.mouse_position() != position {
+                w.simulate_mouse_move(position, cx);
+            }
+            w.draw(cx).clear(cx);
+        })
         .unwrap();
-    cx.background_executor()
-        .timer(Duration::from_millis(800))
-        .await;
+        if TOOLTIP.get().is_some() {
+            break;
+        }
+        cx.background_executor()
+            .timer(Duration::from_millis(100))
+            .await;
+    }
     cx.update(|w, cx| {
         w.draw(cx).clear(cx);
         assert_eq!(TOOLTIP.get(), Some(("Scholar", "Gold", 40)));

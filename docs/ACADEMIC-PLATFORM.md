@@ -1,5 +1,7 @@
 # From practice to classroom evidence
 
+> **Connected rehearsal** — The [local Rust study desk](../platform/README.md) now connects fictional accounts to browser practice, teacher feedback, revocable summaries and signed demo records. See the [dependency graph](roadmap.html) and [database decision](STORAGE.md). The service is loopback only. No real school enrollment, verified awards or paid plans are live.
+
 > **Implementation update** — The [local classroom pilot](../classroom/README.md) now covers assignment snapshots, private deadlines, delivery receipts, teacher feedback and linked revisions for fictional learners. The audit below describes the original baseline. Live school deployment remains a separate decision.
 
 **Decision for the first school pilot** — Let a teacher assign one existing lesson, receive a work sample, return feedback and see a revision. Keep personal practice free and usable without an account. Defer verified awards until a distinct assessment service can substantiate them.

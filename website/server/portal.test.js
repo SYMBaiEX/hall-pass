@@ -1,0 +1,78 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { randomBytes, randomUUID } from 'node:crypto'
+import { readFile, readdir } from 'node:fs/promises'
+process.env.BETTER_AUTH_SECRET = randomBytes(48).toString('hex')
+const { default: portal } = await import('../api/portal.js')
+const { db, origin } = await import('./accounts.js')
+async function request(path, body, cookie = '') {
+  const headers = { cookie, origin, 'content-type': 'application/json', 'x-real-ip': '127.0.0.1' }
+  return portal.fetch(
+    new Request(origin + path, { headers, method: body ? 'POST' : 'GET', body: JSON.stringify(body) }),
+  )
+}
+
+test('guest pages have no study data and direct links require sign-in', async () => {
+  assert(!(await readdir('public')).includes('data'))
+  assert.match(await readFile('public/pricing.html', 'utf8'), /Request access/)
+  for (const path of ['/learn?id=example', '/curriculum', '/dashboard', '/desktop', '/certificates']) {
+    const page = await request(path)
+    assert.equal(page.status, 303)
+    assert.equal(page.headers.get('location'), '/?signin=1&next=' + encodeURIComponent(path))
+  }
+  for (const path of [
+    '/data/catalog.json',
+    '/data/lessons/example.json',
+    '/data/assets/cs.json',
+    '/learn.js',
+    '/media/code.png',
+  ]) {
+    const res = await request(path)
+    assert.equal(res.status, 401)
+    assert.match(res.headers.get('cache-control'), /no-store/)
+  }
+})
+
+test(
+  'access requests, registration, lessons, sign out and return',
+  { skip: !process.env.HALL_PASS_TEST_DATABASE_URL },
+  async (t) => {
+    assert.equal(process.env.DATABASE_URL, process.env.HALL_PASS_TEST_DATABASE_URL)
+    const email = randomUUID() + '@example.test',
+      password = randomUUID()
+    t.after(() => db.end())
+    const registration = { email, password, name: 'Test' }
+    for (let i = 0; i < 2; i++) {
+      assert.equal((await request('/api/request-access', { email, interest: 'cloud' })).status, 200)
+    }
+    assert.equal((await db.query('select * from access_requests where email=$1', [email])).rowCount, 1)
+    for (const operation of ['sign-up', 'sign-in']) {
+      const res = await request('/api/auth/' + operation + '/email', registration)
+      assert.equal(res.status, 200)
+      const cookie = res.headers
+        .getSetCookie()
+        .map((v) => v.split(';')[0])
+        .join('; ')
+      const get = (path) => request(path, undefined, cookie)
+      assert.match(await (await get('/dashboard')).text(), /data-hosted data-actor=/)
+      assert.equal((await get('/curriculum')).status, 200)
+      const [path] = await (await get('/data/catalog.json')).json()
+      const lesson = path.courses[0].chapters[0].lessons[0]
+      assert.equal((await get('/learn?id=' + lesson.id)).status, 200)
+      assert.equal((await (await get('/data/lessons/' + lesson.id + '.json')).json()).id, lesson.id)
+      if (operation === 'sign-up') {
+        assert.equal((await request('/api/auth/sign-out', {}, cookie)).status, 200)
+      } else {
+        const { name: actor } = await (await request('/api/me', {}, cookie)).json()
+        const remove = '/api/auth/delete-user'
+        const body = { actor, confirmation: 'DELETE' }
+        assert.equal((await request(remove, body)).status, 401)
+        assert.equal((await request(remove, { ...body, actor: 'changed' }, cookie)).status, 409)
+        assert.equal((await request(remove, { actor }, cookie)).status, 409)
+        assert.equal((await request(remove, body, cookie)).status, 200)
+        assert.equal((await db.query('select id from "user" where email=$1', [email])).rowCount, 0)
+      }
+      assert.equal((await get('/data/catalog.json')).status, 401)
+    }
+  },
+)

@@ -5,6 +5,8 @@ pub use portfolio::WorkSample;
 pub use progress::*;
 pub mod content;
 pub mod grade;
+pub mod handoff;
+pub mod learning;
 pub mod marketplace;
 pub mod practice;
 pub mod registry;

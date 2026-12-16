@@ -20,30 +20,7 @@
     a.href = href
     return a
   }
-  // Closed harmonic curves give each path its own engraved plate.
-  function plate(index, miniature = false) {
-    const svg = document.createElementNS('http://www.w3.org/2000/svg','svg')
-    svg.setAttribute('viewBox','-100 -100 200 200')
-    svg.setAttribute('aria-hidden','true')
-    const count = miniature ? 1 : 25
-    for (let i = 0; i < count; i++) {
-      const path = document.createElementNS(svg.namespaceURI,'path')
-      let d = ''
-      const k = [3,4,5,7,6,2,8,9][index]
-      const turn = i * .024 + index * .2
-      for (let t = 0; t <= 360; t++) {
-        const a = t * Math.PI / 180
-        const r = 68 + 25*Math.cos(a*k) - i*1.5
-        d += (t ? 'L' : 'M') + (r*Math.cos(a+turn)).toFixed(1)+' '+(r*Math.sin(a+turn)).toFixed(1)
-      }
-      path.setAttribute('d', d+'Z')
-      path.setAttribute('stroke-width',miniature ? 12 : .65)
-      path.setAttribute('opacity',miniature ? 1 : .97 - i*.03)
-      svg.append(path)
-    }
-    return svg
-  }
-
+  const {plate} = window.HallPass
   let paths, all, active, last
   const done = new Set(), missed = new Set()
   const retryMode = () => new URLSearchParams(location.search).get('retry') === '1'
@@ -115,7 +92,7 @@
     const text = el('div')
     const first = p.records.find(r=>!done.has(r.lesson.id)) || p.records[0]
     const hasProgress = p.records.some(r=>done.has(r.lesson.id))
-    text.append(el('div','index-label','Path '+number(paths.indexOf(p)+1)+' / '+number(paths.length)),el('h2',null,p.title),el('p',null,p.description))
+    text.append(el('h2',null,p.title),el('p',null,p.description))
     const actions = el('div','actions')
     actions.append(link(hasProgress ? 'Continue path →' : 'Start path →','btn btn-primary',toLesson(first.lesson)))
     const req = el('details','requirements')
@@ -171,6 +148,7 @@
   }
   function updateQuery() {
     const params = new URLSearchParams(location.search)
+    params.delete('focus')
     if (query.value) { params.set('q',query.value); params.delete('course') }
     else params.delete('q')
     const position = query.selectionStart
@@ -182,7 +160,7 @@
     paths = data
     all = []
     try {
-      progress = JSON.parse(localStorage.getItem('hallpass.practice.v1'))
+      progress = JSON.parse(localStorage.getItem(window.hpKey('hallpass.practice.v1')))
       if (Array.isArray(progress?.completed)) progress.completed.forEach(key=>done.add(key))
       last = progress?.last
     } catch { /* Private storage may be unavailable. */ }
@@ -221,6 +199,7 @@
       }
     })
     window.addEventListener('pageshow', event => { if (event.persisted) location.reload() })
+    if (new URLSearchParams(location.search).get('focus')==='search') query.focus()
     window.onpopstate = render
     render()
   }

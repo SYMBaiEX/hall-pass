@@ -1,81 +1,333 @@
 <!doctype html>
 <html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#0b0b0b">
-<title>Hall Pass Labs — A portable computer science education</title>
-<meta name="description" content="Try a lesson in your browser or build Hall Pass for Mac. Study programming, computer science and AI with 919 lessons and offline exercises.">
-<link rel="canonical" href="https://hallpasslabs.com/">
-<meta property="og:title" content="Hall Pass Labs — A portable computer science education">
-<meta property="og:type" content="website">
-<meta property="og:url" content="https://hallpasslabs.com/">
-<meta property="og:image" content="https://hallpasslabs.com/media/home.png">
-<link rel="icon" href="/media/AppIcon.svg">
-<link rel="stylesheet" href="/base.css">
-<link rel="stylesheet" href="/home.css">
-<script defer src="/shell.js"></script>
-<script defer src="/home.js"></script>
-</head>
-<body>
-<header id="site-header"></header>
-<main id="main">
-<section class="atlas wrap" aria-labelledby="intro">
-<div class="opening">
-<h1 id="intro">Computer<br>science to<br>take anywhere.</h1>
-<p class="dek">Try a lesson in your browser. The open-source Mac app includes the full curriculum, a code editor and tests that work offline.</p>
-<div class="hero-actions">
-<a class="btn btn-primary" href="/learn">Try a lesson <span aria-hidden="true">→</span></a>
-<a class="btn" href="/curriculum">Explore curriculum</a>
-</div>
-</div>
-<figure class="instrument">
-<canvas id="sphere" aria-hidden="true"></canvas>
-<figcaption>
-<button type="button" aria-label="Previous path">←</button>
-<a id="subject" href="/curriculum" aria-live="polite"><small>01 / 08</small> Computer Science ↗</a>
-<button type="button" aria-label="Next path">→</button>
-</figcaption>
-</figure>
-</section>
-<section class="wrap index-strip" aria-label="Included in the desktop curriculum">
-<a href="/curriculum"><b>08</b>Learning paths</a>
-<a href="/curriculum"><b>919</b>Lessons</a>
-<a href="/curriculum"><b>315</b>Coding assignments</a>
-<a href="/curriculum"><b>46</b>Projects</a>
-</section>
-<section class="wrap study" id="tour">
-<div class="tour-head">
-<div><h2>Inside Hall Pass for Mac</h2></div>
-<a class="btn" id="watch" href="/media/interactions.mp4"><svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="none" stroke="currentColor"/><path fill="currentColor" d="M8 6.5L14 10L8 13.5Z"/></svg>Watch demo</a>
-</div>
-<div class="workbench">
-<div class="steps" role="group" aria-label="Desktop tour">
-<button aria-pressed="true" data-page="code">Write and run code<span>Step through a binary search. Edit the Python file, run the tests and compare your output with the expected result.</span></button>
-<button aria-pressed="false" data-page="home">Plan your week<span>Follow a 12-stage study plan from arithmetic to AI. See where you left off and how many lessons you’ve completed this week.</span></button>
-<button aria-pressed="false" data-page="paths">Change subjects<span>Take an elective in quantum computing, then return to your previous course with your drafts intact.</span></button>
-<button aria-pressed="false" data-page="practice">Review a mistake<span>Open the practice queue to retry an exercise you missed, or filter by topic for a focused review.</span></button>
-<button aria-pressed="false" data-page="awards">Track milestones<span>Inspect the requirements for your next medal. Pin a goal to keep it in sight while you work.</span></button>
-<button aria-pressed="false" data-page="market">Add a course<span>Install a community course from the bundled catalog or use the starter template to build your own.</span></button>
-</div>
-<a href="/media/code.png" id="enlarge" aria-label="Enlarge selected screenshot">
-<img src="/media/code.png" width="1320" height="890" alt="A binary search lesson beside a Python editor" loading="lazy">
-<span aria-hidden="true">↗</span>
-</a>
-</div>
-</section>
-<section id="field">
-<div class="wrap field-flex">
-<div><h2>What stays<br>on your Mac?</h2>
-<a class="btn btn-primary" href="/desktop">Get Hall Pass <span aria-hidden="true">→</span></a></div>
-<div class="notes">
-<article><h3>The entire course library</h3><p>Close the lid at home and pick up on the train. Once installed, Hall Pass can run and grade assignments without a connection.</p></article>
-<article><h3>Your work, including the rough drafts</h3><p>Save a note beside a confusing line of code. Revisit it later with your attempts, hints and working solution.</p></article>
-<article><h3>A record of what you finished</h3><p>Export a PDF for each completed path. Desktop certificates document your own study and are issued locally.</p><a href="/certificates">About certificates →</a></article>
-</div>
-</div>
-</section>
-</main>
-<footer id="site-footer"></footer>
-<dialog aria-label="Desktop tour preview"><form method="dialog"><button class="btn">Close ×</button></form><div id="viewer"></div></dialog>
-</body></html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="theme-color" content="#080809" />
+    <meta
+      name="description"
+      content="Try a two-minute coding challenge in your browser. Sign in to Hall Pass to work through lessons, test your answers and track your progress."
+    />
+    <title>Hall Pass — Learn to code by writing it</title>
+    <link rel="canonical" href="https://hallpasslabs.com/" />
+    <link rel="icon" href="/media/AppIcon.svg" />
+    <link rel="stylesheet" href="/base.css" />
+    <link rel="stylesheet" href="/landing.css" />
+    <script defer src="/landing.js"></script>
+    <script defer src="/sky.js"></script>
+    <script defer src="/access.js"></script>
+  </head>
+  <body>
+    <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <symbol id="mark" viewBox="5 13 90 70">
+        <path
+          fill="currentColor"
+          stroke="none"
+          d="M8 78L26 18H48L42 39H64L70 18H92L74 78H52L58 57H36L30 78Z"
+        />
+      </symbol>
+      <symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7" /></symbol>
+      <symbol id="terminal" viewBox="0 0 24 24"><path d="m4 5 7 7-7 7m9 0h8" /></symbol>
+    </svg>
+    <a class="hp-skip" href="#demo">Skip to demo</a>
+    <header>
+      <nav aria-label="Main">
+        <a href="/pricing">Pricing</a><a href="#open-source">Open source</a><a href="#schools">For schools</a>
+      </nav>
+      <a href="/" class="brand"
+        ><svg aria-hidden="true"><use href="#mark" /></svg>Hall Pass</a
+      >
+      <button data-signin>
+        Sign in <svg aria-hidden="true"><use href="#arrow" /></svg>
+      </button>
+    </header>
+    <main>
+      <section class="hero">
+        <canvas aria-hidden="true" id="sky"></canvas>
+        <div>
+          <h1>Learn to code<br />by writing it.</h1>
+          <p>
+            Hall Pass is a coding school in your browser. Work through short lessons, test your code, and pick
+            up where you left off.
+          </p>
+          <div class="actions">
+            <button class="btn-primary" data-request>
+              Request access <svg aria-hidden="true"><use href="#arrow" /></svg>
+            </button>
+            <a href="#demo" class="btn"
+              ><svg aria-hidden="true"><use href="#terminal" /></svg>Try the 2-minute demo</a
+            >
+          </div>
+          <small>No account needed for the demo</small>
+        </div>
+      </section>
+      <section class="band" id="practice">
+        <h2>Inside your study desk</h2>
+        <p>
+          Sign in to study programming, computer science, and AI. Your dashboard shows what you’ve practiced
+          and which lesson comes next.
+        </p>
+        <a href="/showcase/web-dashboard.png" class="screenshot"
+          ><img
+            loading="lazy"
+            width="1440"
+            height="900"
+            src="/showcase/web-dashboard.png"
+            alt="Hall Pass web dashboard with weekly study days and chapter progress"
+        /></a>
+        <div class="features">
+          <article>
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="m2 6 7-3 6 3 7-3v15l-7 3-6-3-7 3zM9 3v15m6-12v15" />
+            </svg>
+            <h3>Choose a path</h3>
+            <p>Follow a sequence of short lessons. See how many days you’ve studied this week.</p>
+          </article>
+          <article>
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="m7 6-5 6 5 6m10-12 5 6-5 6M14 3 10 21" />
+            </svg>
+            <h3>Test an idea</h3>
+            <p>Make a prediction, try it, and use the feedback to decide what to change.</p>
+          </article>
+          <article>
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M3 10a9 9 0 1 1 2 8M3 4v6h6m3-3v5l4 2" />
+            </svg>
+            <h3>Revisit a tricky problem</h3>
+            <p>Return to earlier exercises, review your attempts, and try a different approach.</p>
+          </article>
+        </div>
+        <button class="btn-primary" data-signin>
+          Sign in to Hall Pass <svg aria-hidden="true"><use href="#arrow" /></svg>
+        </button>
+      </section>
+
+      <section id="demo" class="band">
+        <h2>Send a signal to the moon</h2>
+        <p>
+          Each signal takes 3 seconds. Change the number of signals so the transmission lasts exactly 60
+          seconds.
+        </p>
+        <form id="console">
+          <div class="file">
+            <svg aria-hidden="true"><use href="#terminal" /></svg>signal.py<span>Python demo</span>
+          </div>
+          <div class="code">
+            <label
+              ><i>1</i>signals =
+              <input
+                id="count"
+                autocomplete="off"
+                inputmode="numeric"
+                aria-label="Number of signals"
+                value="5"
+                maxlength="3"
+                required
+            /></label>
+            <div><i>2</i>seconds = signals * <b>3</b></div>
+            <div><i>3</i><em>print</em>(seconds)</div>
+          </div>
+          <div class="result">
+            <output id="seconds" for="count">15 seconds</output
+            ><button class="btn-primary">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4v16l13-8z" /></svg>Run code
+            </button>
+          </div>
+          <div class="track"><div id="meter"></div></div>
+          <p id="feedback" role="status">Edit the highlighted number, then run the code.</p>
+          <button type="button" id="continue" class="btn-primary" data-signin hidden>
+            Sign in to start learning <svg aria-hidden="true"><use href="#arrow" /></svg>
+          </button>
+        </form>
+      </section>
+
+      <section class="band" id="open-source">
+        <h2>Open source on your Mac</h2>
+        <p>
+          Build Hall Pass from source and study offline. The Mac app keeps your courses, drafts, and progress
+          on your computer.
+        </p>
+        <div class="gallery">
+          <article>
+            <a class="screenshot" href="/showcase/market.png"
+              ><img
+                loading="lazy"
+                width="1320"
+                height="890"
+                src="/showcase/market.png"
+                alt="Hall Pass Marketplace with Field Notes available to install"
+            /></a>
+            <h3>Course marketplace</h3>
+            <p>
+              Install a community course or build your own with the starter template. Share the module as a
+              file.
+            </p>
+          </article>
+          <article>
+            <a class="screenshot" href="/showcase/awards.png"
+              ><img
+                loading="lazy"
+                width="1320"
+                height="890"
+                src="/showcase/awards.png"
+                alt="Hall Pass achievements showing earned medals and progress towards the next milestone"
+            /></a>
+            <h3>Offline achievements</h3>
+            <p>
+              Track practice streaks, earn medals, and see how close you are to your next milestone, even
+              without Wi-Fi.
+            </p>
+          </article>
+        </div>
+        <a class="btn" href="https://github.com/SYMBaiEX/hall-pass"
+          >View source on GitHub <svg aria-hidden="true"><use href="#arrow" /></svg
+        ></a>
+      </section>
+      <section class="band" id="schools">
+        <div class="split">
+          <div>
+            <h2>For schools</h2>
+            <p>
+              Try a teacher review with a fictional student. Assign a problem, read their reasoning, and ask
+              for a revision before marking it complete.
+            </p>
+            <p>The classroom pilot runs locally. Keep real student records out of it.</p>
+          </div>
+          <figure>
+            <figcaption>Example review</figcaption>
+            <div>
+              <strong>Student</strong>
+              <p>I got 63 seconds. I counted the first signal twice.</p>
+            </div>
+            <div>
+              <strong>Teacher</strong>
+              <p>What happens if you start your counter at zero? Try it with just two signals.</p>
+            </div>
+          </figure>
+        </div>
+      </section>
+
+      <section class="band" id="faq">
+        <h2>Frequently asked questions</h2>
+        <div class="questions">
+          <details open>
+            <summary>Can I try Hall Pass before signing in?</summary>
+            <p>
+              Yes. Run the <a href="#demo">signal demo</a> as often as you like. Sign in to open the full web
+              curriculum and practice exercises.
+            </p>
+          </details>
+          <details>
+            <summary>How much does Hall Pass cost?</summary>
+            <p>
+              Pricing is coming soon. We plan to offer free access for students and self-hosting, with a paid
+              cloud plan for other learners. <a href="/pricing">Compare plans and request access</a>.
+            </p>
+          </details>
+          <details>
+            <summary>Do I need programming experience?</summary>
+            <p>
+              You can start from scratch. The demo lets you change one number and see how the output changes.
+            </p>
+          </details>
+          <details>
+            <summary>Where does my progress go?</summary>
+            <p>
+              Your practice progress and drafts stay in this browser. Clear your saved work before leaving a
+              shared device.
+            </p>
+          </details>
+          <details>
+            <summary>Can I study offline?</summary>
+            <p>
+              The separate Mac app works offline without an account. See the
+              <a href="#open-source">open-source app</a>.
+            </p>
+          </details>
+        </div>
+      </section>
+    </main>
+    <footer>
+      <a class="brand" href="/"
+        ><svg aria-hidden="true"><use href="#mark" /></svg>Hall Pass</a
+      >
+      <div>
+        <strong>Study</strong><a href="#demo">Try the demo</a><a href="#practice">Study desk</a
+        ><button data-signin>Sign in</button><button data-request>Request access</button>
+      </div>
+      <div>
+        <strong>Hall Pass Labs</strong><a href="/pricing">Pricing</a><a href="#open-source">Open source</a
+        ><a href="#schools">For schools</a><a href="#faq">FAQ</a><a href="/privacy">Privacy</a>
+      </div>
+    </footer>
+
+    <dialog aria-labelledby="heading">
+      <button class="close" aria-label="Close">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg>
+      </button>
+      <svg class="seal" aria-hidden="true"><use href="#mark" /></svg>
+      <h2 id="heading">Sign in to Hall Pass</h2>
+      <div id="methods">
+        <button data-provider="google" disabled>
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path stroke="#4285f4" stroke-width="4" d="M12 12h9q0 5-3 7" />
+            <path stroke="#34a853" stroke-width="4" d="M18 19A9 9 0 0 1 4 16" />
+            <path stroke="#fbbc05" stroke-width="4" d="M4 16a9 9 0 0 1 0-8" />
+            <path stroke="#ea4335" stroke-width="4" d="M4 8a9 9 0 0 1 14-3" /></svg
+          >Continue with Google
+        </button>
+        <button data-provider="github" disabled>
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path
+              stroke="none"
+              fill="currentColor"
+              d="M12 .5a12 12 0 0 0-3.8 23.4c.6.1.8-.3.8-.6v-2.4c-3.3.7-4-1.4-4-1.4-.5-1.4-1.3-1.7-1.3-1.7-1.1-.8.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1.1 1.9 2.8 1.4 3.5 1 .1-.8.4-1.3.8-1.6-2.7-.3-5.5-1.4-5.5-6 0-1.3.5-2.4 1.3-3.3-.1-.3-.5-1.6.2-3.3 0 0 1-.3 3.3 1.2a12 12 0 0 1 6 0c2.3-1.5 3.3-1.2 3.3-1.2.7 1.7.3 3 .2 3.3.8.9 1.3 2 1.3 3.3 0 4.6-2.8 5.7-5.5 6 .4.3.8 1.1.8 2.2v3.4c0 .3.2.7.8.6A12 12 0 0 0 12 .5Z"
+            /></svg
+          >Continue with GitHub
+        </button>
+        <button data-provider="facebook" disabled>
+          <svg viewBox="0 0 24 24" aria-hidden="true" stroke="none">
+            <circle cx="12" cy="12" r="12" fill="#1877f2" />
+            <path fill="white" d="M10 24V14H7v-4h3V8q0-6 7-5v4h-2q-1 0-1 1v2h3l-.6 4H14v10z" /></svg
+          >Continue with Facebook
+        </button>
+        <button id="email" disabled>
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <rect x="2" y="4" width="20" height="16" rx="3" />
+            <path d="m3 6 9 7 9-7" /></svg
+          >Email &amp; password
+        </button>
+        <p id="availability" role="status"></p>
+      </div>
+      <form id="signin" hidden>
+        <p>Local pilot. Use a fictional email or alias and a unique test password.</p>
+        <label
+          >Email or pilot alias<input
+            required
+            name="name"
+            autocomplete="username"
+            autocapitalize="none"
+            spellcheck="false"
+            placeholder="pilot@example.test"
+            maxlength="254"
+        /></label>
+        <label
+          >Password<input
+            required
+            type="password"
+            name="password"
+            minlength="12"
+            maxlength="128"
+            autocomplete="current-password"
+            placeholder="At least 12 characters"
+        /></label>
+        <button type="submit" class="btn-primary" value="login">Sign in</button>
+        <button type="button" id="switch">Create an account</button>
+        <button type="button" id="back">Other sign-in options</button>
+      </form>
+      <p id="error" role="alert"></p>
+      <a href="/privacy">Privacy</a>
+    </dialog>
+  </body>
+</html>

@@ -1,0 +1,15 @@
+{
+  "name": "hall-pass-web",
+  "version": "1.0.0",
+  "description": "Hall Pass Labs website and hosted study desk",
+  "scripts": {
+    "test": "node --test server/portal.test.js",
+    "pretest": "sh sync.sh && python3 server/bundle.py"
+  },
+  "type": "module",
+  "dependencies": {
+    "better-auth": "1.7.30",
+    "pg": "8.23.1"
+  },
+  "private": true
+}

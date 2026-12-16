@@ -1,21 +1,18 @@
-.atlas{padding:clamp(30px,4vw,58px) 0 100px}
+.atlas{padding:22px 0 44px}
 .atlas [hidden]{display:none}
 .mast,.section-title,#find,.path-link,.lesson-row,.lesson-link,.actions,.course summary{display:flex;align-items:center}
 .mast,.section-title,.lesson-row{justify-content:space-between;gap:18px}
-.mast{padding-bottom:28px;border-bottom:1px solid var(--line);margin-bottom:32px}
-.mast h1,.plate h2,#preview h2,.section-title h2{letter-spacing:-.055em;line-height:1.07;font-weight:600}
-.mast h1{font-size:clamp(42px,4.6vw,62px)}
+.mast{margin-bottom:20px}
+.mast h1,.plate h2,#preview h2,.section-title h2{letter-spacing:-.035em;line-height:1.07;font-weight:600}
+.mast h1{font-size:clamp(26px,2.4vw,32px)}
 #total,.section-title span,.course small,.lesson-link small,.trail{color:var(--muted);display:block;font-size:14px}
-#total{margin-top:10px}
+#total{margin-top:6px}
 #find,#jump{color:var(--muted);gap:10px;background-color:#101010;border:1px solid #383838;border-radius:14px;box-shadow:inset 0 3px 8px #0008,0 1px #ffffff0d}
 #find{padding:0 14px;width:min(40%,404px)}
-#find input{background:none;min-width:0;flex:1;border:none;outline:none;padding:14px 0;color:var(--ink)}
+#find input{background:none;min-width:0;flex:1;border:none;outline:none;padding:10px 0;color:var(--ink)}
 #find input::placeholder{color:var(--muted)}
 #find:focus-within{border-color:var(--accent)}
 #find kbd{font:13px var(--mono);padding:4px 8px;border:1px solid #444;border-radius:6px}
-.atlas-grid{display:grid;grid-template-columns:300px minmax(0,1fr);gap:4.5%}
-.atlas aside{align-self:start}
-@media(min-height:730px) and (min-width:901px){.atlas aside{position:sticky;top:98px}}
 .index-label,.chapter{font:12px/1.5 var(--mono);letter-spacing:.07em;text-transform:uppercase;color:var(--accent)}
 .atlas aside label{display:block;padding:10px 14px;color:var(--muted)}
 #jump{display:none}
@@ -29,27 +26,27 @@
 .path-link[aria-current] svg,.path-link[aria-current] small,#resume a:hover,.lesson-link:hover strong{color:var(--accent)}
 #resume:not(:empty){margin:24px 14px 0;padding-top:20px;border-top:1px solid var(--line);font-size:15px}
 #resume a{display:block;margin-top:8px}
-.plate{position:relative;isolation:isolate;overflow:hidden;background:linear-gradient(125deg,#1b1b1b,#101010);box-shadow:inset 0 1px #ffffff0c,0 14px 30px #0003;border:1px solid #343434;border-radius:28px;padding:clamp(24px,3vw,40px)}
+.plate{position:relative;isolation:isolate;overflow:hidden;background:linear-gradient(125deg,#1b1b1b,#101010);box-shadow:inset 0 1px #ffffff0c,0 14px 30px #0003;border:1px solid #343434;border-radius:17px;padding:clamp(20px,2vw,32px)}
 .plate::before{content:"";position:absolute;inset:0;z-index:-2;background:radial-gradient(#ffffff23 1px,transparent 1px) 0 0 / 16px 16px;mask-image:linear-gradient(90deg,transparent 30%,black)}
-.plate>div{width:68%}
-.plate svg{position:absolute;z-index:-1;top:50%;transform:translateY(-50%);width:31%;right:1%;color:var(--accent)}
-.plate h2{font-size:clamp(34px,3.4vw,48px);margin:16px 0}
+.plate>div{width:74%;max-width:70ch}
+.plate svg{position:absolute;z-index:-1;top:50%;transform:translateY(-50%);width:23%;max-width:230px;right:3%;color:var(--accent)}
+.plate h2{font-size:clamp(26px,2.4vw,36px);margin:0 0 10px}
 .plate p,.excerpt,.exercise,.about{color:#c3c3c3;line-height:1.6;overflow-wrap:anywhere}
-.actions{flex-wrap:wrap;gap:14px 22px;margin-top:26px}
+.actions{flex-wrap:wrap;gap:14px 22px;margin-top:18px}
 .requirements[open]{width:100%}
 .requirements summary{cursor:pointer;color:#d6d6d6;font-size:14px;padding:6px 0}
 .requirements p{font-size:14px}
-.section-title{padding:32px 0 14px}
+.section-title{padding:21px 0 12px}
 #syllabus>.section-title:first-child{padding-top:0}
 .section-title h3{font-size:24px;letter-spacing:-.035em}
 .courses,.results{border-block:1px solid var(--line)}
 .results{margin-bottom:20px}
 .course+.course,.lesson-row+.lesson-row{border-top:1px solid var(--line)}
-.course summary{cursor:pointer;gap:20px;padding:21px 16px;list-style:none}
+.course summary{cursor:pointer;gap:20px;padding:12px 16px;list-style:none}
 .course summary::-webkit-details-marker{display:none}
 .ordinal{font:13px var(--mono);color:var(--muted)}
 .course strong,.lesson-link strong{font-weight:500;letter-spacing:-.018em}
-.course summary strong{font-size:18px}
+.course summary strong{font-size:16px}
 .toggle{margin-left:auto}
 .toggle::before{content:'+';font:22px var(--mono);color:#bbb}
 .course[open] .toggle::before{content:'−';color:var(--accent)}
@@ -58,7 +55,7 @@
 .about{font-size:15px;margin-bottom:24px}
 .chapter{margin-top:24px;margin-bottom:6px}
 .lesson-row{gap:8px}
-.lesson-link{gap:12px;flex:1;min-width:0;padding:14px 2px;overflow-wrap:anywhere}
+.lesson-link{gap:12px;flex:1;min-width:0;padding:10px 2px;overflow-wrap:anywhere}
 .empty,.checked{flex-shrink:0;width:14px;height:14px;border-radius:50%;border:1px solid #666}
 .checked{background:var(--accent);font:12px/14px var(--mono);color:black;text-align:center}
 .peek,#preview button{border:1px solid #363636;background:#161616;border-radius:24px;color:#ccc;padding:7px 13px;font-size:13px}
@@ -69,10 +66,22 @@
 #preview h2{margin:26px 0 12px;font-size:32px}
 #preview .index-label{max-width:88%}
 .excerpt,.exercise{margin:18px 0;white-space:pre-wrap}
-@media(max-width:1100px){.atlas-grid{grid-template-columns:260px minmax(0,1fr);gap:3%}.path-link{font-size:14px;gap:8px;padding-inline:8px}}
+@media(min-width:901px){
+  .atlas aside{display:flex;align-items:center;flex-wrap:wrap;gap:10px 20px}
+  .atlas aside label,.atlas aside #resume .index-label{display:none}
+  body:not(.hp-open) #jump{display:block;height:44px;margin-bottom:16px}
+  #resume:not(:empty),.atlas aside #retry:not([hidden]){margin:0 0 16px;padding:0;border:0;font-size:14px}
+  #resume a{margin:0;color:#ccc}
+  #resume a::before{content:"Resume · ";color:var(--muted)}
+  .atlas aside #retry:not([hidden]){padding:8px 12px;background:#222}
+  .course summary>div{display:flex;align-items:baseline;flex:1;justify-content:space-between;gap:10px}
+  .course summary small{flex:none;font-size:13px}
+  .courses{background:#121212;border:1px solid var(--line);border-radius:15px}
+  .course summary{border-radius:12px}
+  .course[open]{background:#1a1a1a}
+}
 @media(max-width:900px){
   .atlas-grid{display:block}
-  #rail{display:none}
   #jump{display:block;max-width:100%;width:100%;height:48px;color:var(--ink)}
   .atlas aside{margin-bottom:20px}
   .atlas aside label{padding:0 0 8px}
@@ -84,8 +93,8 @@
   #find{width:100%}
   .plate{padding:22px;border-radius:20px}
   .plate>div{width:100%}
-  .plate svg{width:120px;right:-24px;top:20px;opacity:.6;mask-image:linear-gradient(black 55%,transparent)}
-  .plate h2{font-size:30px;margin-top:24px}
+  .plate svg{width:120px;right:-24px;top:42px;opacity:.34;mask-image:linear-gradient(black 55%,transparent)}
+  .plate h2{font-size:26px;margin-top:0;max-width:82%}
   .plate p{font-size:15px}
   .actions{gap:8px 12px}
   .actions .btn{padding-inline:14px;font-size:14px}

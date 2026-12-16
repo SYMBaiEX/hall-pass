@@ -1,2 +1,7 @@
 /media/
 /public/
+/.study/
+/public.*/
+/node_modules/
+/.env*
+/server/content.js
