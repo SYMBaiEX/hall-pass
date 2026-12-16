@@ -21,7 +21,7 @@ mv "$guest" public
 # Only the authenticated server may read this directory.
 rm -rf .study
 mkdir -p .study/media
-cp *.css *.js learn.html curriculum.html desktop.html certificates.html .study/
+cp *.css *.js learn.html curriculum.html desktop.html certificates.html profile.html settings.html .study/
 cp dashboard.html .study/index.html
 cp -R public/media/ .study/media/
 for page in home code paths practice awards market finder course-search certificates settings sidebar-collapsed ambient music-player; do

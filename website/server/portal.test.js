@@ -13,9 +13,19 @@ async function request(path, body, cookie = '') {
 }
 
 test('guest pages have no study data and direct links require sign-in', async () => {
-  assert(!(await readdir('public')).includes('data'))
+  const guest = await readdir('public')
+  for (const file of ['data', 'profile.html', 'settings.html', 'account.js']) assert(!guest.includes(file))
+  assert.equal((await request('/api/profile', { displayName: 'Test' })).status, 401)
   assert.match(await readFile('public/pricing.html', 'utf8'), /Request access/)
-  for (const path of ['/learn?id=example', '/curriculum', '/dashboard', '/desktop', '/certificates']) {
+  for (const path of [
+    '/learn?id=example',
+    '/curriculum',
+    '/dashboard',
+    '/desktop',
+    '/certificates',
+    '/profile',
+    '/settings',
+  ]) {
     const page = await request(path)
     assert.equal(page.status, 303)
     assert.equal(page.headers.get('location'), '/?signin=1&next=' + encodeURIComponent(path))
@@ -25,6 +35,7 @@ test('guest pages have no study data and direct links require sign-in', async ()
     '/data/lessons/example.json',
     '/data/assets/cs.json',
     '/learn.js',
+    '/account.js',
     '/media/code.png',
   ]) {
     const res = await request(path)
@@ -60,10 +71,27 @@ test(
       const lesson = path.courses[0].chapters[0].lessons[0]
       assert.equal((await get('/learn?id=' + lesson.id)).status, 200)
       assert.equal((await (await get('/data/lessons/' + lesson.id + '.json')).json()).id, lesson.id)
+      const { name: actor } = await (await request('/api/me', {}, cookie)).json()
+      const displayName = 'Taylor "Lee" & André'
+      const account = async (path) => {
+        const response = await get(path)
+        assert.equal(response.status, 200)
+        assert.match(response.headers.get('cache-control'), /no-store/)
+        return JSON.parse(decodeURIComponent((await response.text()).match(/data-profile="([^"]+)"/)[1]))
+      }
       if (operation === 'sign-up') {
+        assert.equal((await account('/settings')).name, 'Test')
+        const update = (data) => request('/api/profile', { actor, displayName, ...data }, cookie)
+        assert.equal((await update({ actor: 'changed' })).status, 409)
+        for (const invalid of ['  ', 12, 'A'.repeat(65), 'A\nB']) {
+          assert.equal((await update({ displayName: invalid })).status, 400)
+        }
+        assert.equal((await update({ email: 'unrelated@example.test' })).status, 200)
+        assert.equal((await account('/profile')).name, displayName)
+        assert.equal((await account('/profile')).email, email)
         assert.equal((await request('/api/auth/sign-out', {}, cookie)).status, 200)
       } else {
-        const { name: actor } = await (await request('/api/me', {}, cookie)).json()
+        assert.equal((await account('/dashboard')).name, displayName)
         const remove = '/api/auth/delete-user'
         const body = { actor, confirmation: 'DELETE' }
         assert.equal((await request(remove, body)).status, 401)

@@ -4,11 +4,8 @@
     .then((options) => {
       if (!options.signedIn) return
       if (new URLSearchParams(location.search).get('signin') === '1') {
-        location.replace(
-          new URLSearchParams(location.search).get('next') === '/delete-account'
-            ? '/delete-account'
-            : '/dashboard',
-        )
+        const next = new URLSearchParams(location.search).get('next')
+        location.replace(['/profile', '/settings', '/delete-account'].includes(next) ? next : '/dashboard')
         return
       }
       document.querySelectorAll('[data-signin], .signin-link').forEach((button) => {

@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Settings · Hall Pass Labs</title>
+    <link rel="icon" href="/media/AppIcon.svg" />
+    <link rel="stylesheet" href="/base.css" />
+    <link rel="stylesheet" href="/account.css" />
+    <script defer src="/shell.js"></script>
+    <script defer src="/account.js"></script>
+  </head>
+  <body>
+    <header id="site-header"></header>
+    <main id="main">
+      <div class="account-page">
+        <div class="account-title">
+          <h1>Settings</h1>
+          <a class="btn" href="/profile">View profile</a>
+        </div>
+        <form id="preferences">
+          <section>
+            <h2>Account</h2>
+            <div class="setting-row">
+              <label for="display-name">Display name<small data-user-email></small></label>
+              <div class="name-field">
+                <span class="hp-avatar" aria-hidden="true"></span>
+                <input id="display-name" name="displayName" autocomplete="nickname" maxlength="64" required />
+              </div>
+            </div>
+          </section>
+          <section>
+            <h2>Study preferences</h2>
+            <p>Saved for your account in this browser.</p>
+            <div class="setting-row">
+              <label for="weekly-goal"
+                >Weekly goal<small>Track practice days on your dashboard.</small></label
+              >
+              <select class="picker" id="weekly-goal" name="goal">
+                <option value="0">No goal</option>
+                <option value="1">1 day</option>
+                <option value="2">2 days</option>
+                <option value="3">3 days</option>
+                <option value="4">4 days</option>
+                <option value="5">5 days</option>
+                <option value="6">6 days</option>
+                <option value="7">7 days</option>
+              </select>
+            </div>
+            <div class="setting-row">
+              <label for="focus-length"
+                >Focus timer<small>Start each lesson with this timer length.</small></label
+              >
+              <select class="picker" id="focus-length" name="minutes">
+                <option value="10">10 minutes</option>
+                <option value="20">20 minutes</option>
+                <option value="30">30 minutes</option>
+              </select>
+            </div>
+            <div class="setting-row">
+              <label for="text-size">Lesson text<small>You can also change the size in Focus.</small></label>
+              <select class="picker" id="text-size" name="size">
+                <option value="0">Standard</option>
+                <option value="1">Large</option>
+              </select>
+            </div>
+          </section>
+          <div class="setting-actions">
+            <p role="status"></p>
+            <button class="btn-primary" disabled>Save changes</button>
+          </div>
+        </form>
+        <div class="account-help">
+          <a href="/privacy">Privacy policy</a><a href="/delete-account">Delete account</a>
+        </div>
+      </div>
+    </main>
+    <footer id="site-footer"></footer>
+  </body>
+</html>

@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Profile · Hall Pass Labs</title>
+    <link rel="icon" href="/media/AppIcon.svg" />
+    <link rel="stylesheet" href="/base.css" />
+    <link rel="stylesheet" href="/dashboard.css" />
+    <link rel="stylesheet" href="/account.css" />
+    <script defer src="/shell.js"></script>
+    <script defer src="/dashboard.js"></script>
+    <script defer src="/account.js"></script>
+  </head>
+  <body>
+    <header id="site-header"></header>
+    <main id="main">
+      <div class="account-page">
+        <div class="account-title">
+          <h1>Profile</h1>
+          <a class="btn" href="/settings">Edit profile</a>
+        </div>
+        <section class="profile-id">
+          <span class="hp-avatar" aria-hidden="true"></span>
+          <div>
+            <h2 data-user-name></h2>
+            <p data-user-email></p>
+            <small id="joined"></small>
+          </div>
+        </section>
+        <section>
+          <h2>Study activity</h2>
+          <p>Practice saved in this browser.</p>
+          <div class="profile-activity">
+            <div id="profile-week"></div>
+            <div>
+              <div class="metric">Lessons practiced <b id="completed">…</b></div>
+              <div class="metric">Saved drafts <b id="draft-count">…</b></div>
+              <div class="metric">Weekly goal <a href="/settings" id="goal-link"></a></div>
+            </div>
+          </div>
+        </section>
+        <section>
+          <h2>Last lesson</h2>
+          <p id="recent" role="status">Loading your lesson…</p>
+          <a class="btn-primary" id="resume" href="/curriculum">Browse curriculum</a>
+        </section>
+      </div>
+    </main>
+    <footer id="site-footer"></footer>
+  </body>
+</html>

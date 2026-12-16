@@ -2,7 +2,7 @@ import content from '../server/content.js'
 import { createHmac } from 'node:crypto'
 import { auth, db, origin, providers } from '../server/accounts.js'
 
-const pages = new Set(['/dashboard', '/curriculum', '/learn', '/desktop', '/certificates'])
+const pages = new Set(['/dashboard', '/curriculum', '/learn', '/desktop', '/certificates', '/profile', '/settings'])
 const types = {
   css: 'text/css',
   js: 'text/javascript',
@@ -80,6 +80,17 @@ async function route(req) {
     return auth.handler(new Request(origin + path, { method: 'POST', headers: req.headers, body: '{}' }))
   }
 
+  if (path === '/api/profile' && req.method === 'POST') {
+    const session = await currentSession()
+    if (!session) return failure(401)
+    const data = await req.json().catch(() => null)
+    if (data?.actor !== digest('user:' + session.user.id)) return failure(409)
+    const name = typeof data.displayName === 'string' ? data.displayName.trim() : ''
+    if (!name || name.length > 64 || /[\x00-\x1f\x7f]/.test(name)) return failure(400)
+    await auth.api.updateUser({ headers: req.headers, body: { name } })
+    return Response.json({ displayName: name })
+  }
+
   const page = pages.has(path)
   const me = path === '/api/me' && req.method === 'POST'
   if (
@@ -103,7 +114,12 @@ async function route(req) {
   const file = page ? (path === '/dashboard' ? '/index' : path) + '.html' : path
   if (!Object.hasOwn(content, file)) return failure(404)
   const bytes = Buffer.from(content[file], 'base64')
-  const body = page ? bytes.toString().replace('<body>', `<body data-hosted data-actor="${actor}">`) : bytes
+  let body = bytes
+  if (page) {
+    const { name, email, image, createdAt } = session.user
+    const profile = encodeURIComponent(JSON.stringify({ name, email, image, createdAt }))
+    body = bytes.toString().replace('<body>', `<body data-hosted data-actor="${actor}" data-profile="${profile}">`)
+  }
   return new Response(body, { headers: { 'Content-Type': types[file.split('.').pop()] } })
 }
 

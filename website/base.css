@@ -85,3 +85,33 @@ body>main{min-height:calc(100vh - var(--bar) - 70px);display:flow-root}
 }
 @media(max-width:370px){.hp-brand{font-size:16px;gap:5px;margin-left:2px}.hp-actions .btn{padding-inline:8px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition-duration:0s!important;animation-duration:.01ms!important;animation-iteration-count:1!important}}
+
+/* The account control stays outside the scrolling list of learning paths. */
+body[data-hosted] #hp-nav{display:flex;flex-direction:column;overflow:visible;padding:0}
+body[data-hosted] .hp-scroll{flex:1;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;padding:16px 10px}
+.hp-account{position:relative;flex:none;padding:10px 10px max(10px,env(safe-area-inset-bottom));border-top:1px solid var(--line)}
+#hp-user{display:flex;align-items:center;gap:10px;width:100%;padding:10px 9px;border:1px solid #363636;border-radius:13px;background:linear-gradient(115deg,#252525,#191919);text-align:left}
+#hp-user:hover,#hp-user[aria-expanded=true]{border-color:#545454;background:#292929}
+#hp-user .hp-icon{width:15px;height:15px;transition:transform .16s}
+#hp-user[aria-expanded=true] .hp-icon{transform:rotate(180deg);color:var(--accent)}
+.hp-avatar{position:relative;display:grid;place-items:center;flex:none;width:36px;aspect-ratio:1;border-radius:50%;overflow:hidden;background:linear-gradient(140deg,#ffdbad,#e29959);color:#3e220f;font-weight:650;font-size:14px;letter-spacing:-.03em}
+.hp-avatar img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#232323}
+.hp-identity{min-width:0;flex:1;line-height:1.45}
+.hp-identity>*{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hp-identity strong{font-size:14px;font-weight:600}
+.hp-identity small{font-size:12px;color:#bababa}
+#hp-account-links{position:absolute;bottom:100%;inset-inline:10px;max-height:calc(100dvh - var(--bar) - 100px - env(safe-area-inset-bottom));overflow:auto;padding:6px;border-radius:15px;background:#202020;box-shadow:0 0 0 1px #424242,0 8px 28px #000b;overscroll-behavior:contain}
+@media(prefers-reduced-motion:no-preference){#hp-account-links:not([hidden]){animation:account-up .14s ease-out}}
+@keyframes account-up{from{transform:translateY(4px)}}
+#hp-account-links hr{margin:5px 8px;border:0;border-top:1px solid #393939}
+#signout{display:flex;gap:11px;align-items:center;width:100%;padding:10px 11px;border:0;border-radius:10px;color:#dedede;background:none;font-size:14px;font-weight:500}
+#hp-nav #hp-account-links a:hover,#signout:hover{background:#343434}
+#hp-account-links :focus-visible{outline-offset:-2px}
+@media(max-width:900px){#signout{min-height:44px;font-size:15px}}
+
+@media(min-width:901px) and (max-height:825px){
+  body[data-hosted] .hp-scroll{padding-block:10px}
+  body[data-hosted] .hp-scroll .hp-group:not(:first-child),body[data-hosted] #hp-context:not(:empty){margin-top:13px}
+  body[data-hosted] #hp-nav .hp-scroll a{padding-block:7px;min-height:35px}
+  body[data-hosted] #hp-nav #hp-context a{padding-block:6px;min-height:33px}
+}

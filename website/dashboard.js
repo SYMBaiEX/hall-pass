@@ -28,10 +28,11 @@
       return `<div ${i === index ? 'aria-current="date"' : ''} class="${active ? 'studied' : ''}" aria-label="${name}${i === index ? ', today' : ''}${active ? ', practiced' : ''}">${name}<span>${active ? icon('check') : date.getDate()}</span></div>`
     })
     return `<div class="week-title">${icon('week')}This week</div>
-      <div class="day-total"><b>${count}</b> ${goal ? 'of ' + Number(goal) + ' study days' : count === 1 ? 'study day' : 'study days'}</div>
+      <div class="day-total"><b>${count}</b> ${goal ? 'of ' + Number(goal) + (goal === 1 ? ' study day' : ' study days') : count === 1 ? 'study day' : 'study days'}</div>
       <div class="days">${days.join('')}</div>`
   }
 
+  window.HallPass.week = week
   window.HallPass.dashboard = (paths, p, plan) => {
     const host = document.getElementById('dashboard')
     const rows = paths.flatMap((path) =>
@@ -106,7 +107,7 @@
         <div class="lesson-steps" aria-label="Nearby lessons">${steps.join('<i></i>')}</div>
       </div>
       <div class="activity">
-        ${week(p, plan?.goal)}
+        ${week(p, plan?.goal ?? window.HallPass.studyPlan().goal)}
         <div class="metric">Lessons practiced <b>${rows.filter(done).length}</b></div>
         <a class="metric" href="/curriculum?retry=1">Retry missed <b>${retry.length} ${icon('next')}</b></a>
       </div>

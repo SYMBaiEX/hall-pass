@@ -27,6 +27,11 @@
   const pilot = desk || document.body.hasAttribute('data-pilot')
   const mobile = matchMedia('(max-width: 900px)')
   const glyphs = {
+    profile: 'M16 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M4 21a8 7 0 0 1 16 0',
+    settings: 'M3 7h4m4 0h10M3 17h10m4 0h4M11 7a2 2 0 1 1-4 0 2 2 0 1 1 4 0m6 10a2 2 0 1 1-4 0 2 2 0 1 1 4 0',
+    pricing: 'M3 3h9l10 10-9 9L3 12zM8 8h.01',
+    logout: 'M10 4H4v16h6m-1-8h12m-5-5 5 5-5 5',
+    up: 'm6 15 6-6 6 6',
     sidebar: 'M5 3h14q2 0 2 2v14q0 2-2 2H5q-2 0-2-2V5q0-2 2-2M9 3v18',
     search: 'M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0m-2 5 6 6',
     dashboard: 'M3 19a10 10 0 1 1 18 0ZM7 16a6 6 0 0 1 6-8m-2 8 6-7-4 7z',
@@ -71,7 +76,7 @@
   const library = [
     ['/desktop', 'Mac app', 'mac'],
     ['/certificates', 'Certificates', 'certificate'],
-    ['/privacy', 'Privacy', 'privacy'],
+    ...(hosted ? [] : [['/privacy', 'Privacy', 'privacy']]),
   ]
   const links = (list) =>
     list
@@ -87,6 +92,40 @@
       return {}
     }
   }
+  const profile = hosted ? JSON.parse(decodeURIComponent(document.body.dataset.profile)) : null
+  function paintProfile() {
+    for (const el of document.querySelectorAll('[data-user-name]')) el.textContent = profile.name
+    for (const el of document.querySelectorAll('[data-user-email]')) el.textContent = profile.email
+    const initials = profile.name.trim().split(/\s+/u).slice(0, 2).map(word => Array.from(word)[0]).join('')
+    for (const avatar of document.querySelectorAll('.hp-avatar')) {
+      avatar.textContent = initials.toUpperCase() || 'H'
+      if (!profile.image) continue
+      let url
+      try { url = new URL(profile.image) } catch { continue }
+      if (url.protocol !== 'https:' ||
+          !/(^|\.)(googleusercontent\.com|avatars\.githubusercontent\.com|fbcdn\.net|graph\.facebook\.com)$/.test(url.hostname)) continue
+      const photo = new Image()
+      photo.alt = ''
+      photo.referrerPolicy = 'no-referrer'
+      photo.onerror = () => photo.remove()
+      photo.src = url.href
+      avatar.append(photo)
+    }
+  }
+  const accountCard = hosted ? `
+    <div class="hp-account">
+      <button type="button" id="hp-user" aria-expanded="false" aria-controls="hp-account-links" aria-label="Account menu">
+        <span class="hp-avatar" aria-hidden="true"></span>
+        <span class="hp-identity"><strong data-user-name></strong><small data-user-email></small></span>
+        ${icon('up')}
+      </button>
+      <div id="hp-account-links" hidden>
+        ${links([['/profile', 'Profile', 'profile'], ['/settings', 'Settings', 'settings'],
+          ['/pricing', 'Pricing', 'pricing'], ['/privacy', 'Privacy', 'privacy']])}
+        <hr>
+        <button type="button" id="signout">${icon('logout')}<span>Sign out</span></button>
+      </div>
+    </div>` : ''
   const study = path === '/learn'
   header.innerHTML = `<a class="hp-skip" href="#main">Skip to content</a>
     <div class="hp-row">
@@ -95,7 +134,7 @@
       ${brand}
       <div class="hp-actions">${github}
         ${
-          hosted ? '<button id="signout" class="btn">Sign out</button>' : desk
+          hosted ? '' : desk
             ? '<button id="account" class="btn" disabled>Sign in</button>'
             : pilot
               ? '<a class="btn" href="/#account">Account</a>'
@@ -105,11 +144,48 @@
     </div>
     <div class="hp-shade"></div>
     <nav id="hp-nav" aria-label="${pilot ? 'Study desk' : 'Main'}">
-      <div class="hp-group">Learn</div>${links(main)}
-      <div id="hp-context"></div>
-      <div class="hp-group">Library</div>${links(library)}
+      <div class="hp-scroll">
+        <div class="hp-group">Learn</div>${links(main)}
+        <div id="hp-context"></div>
+        <div class="hp-group">Library</div>${links(library)}
+      </div>${accountCard}
     </nav>`
+  const account = header.querySelector('.hp-account')
+  const trigger = header.querySelector('#hp-user')
+  const dropup = header.querySelector('#hp-account-links')
+  function showAccount(open) {
+    if (!dropup) return
+    trigger.setAttribute('aria-expanded', String(open))
+    dropup.hidden = !open
+  }
   if (hosted) {
+    paintProfile()
+    trigger.onclick = () => {
+      trigger.focus({ preventScroll: true })
+      showAccount(dropup.hidden)
+    }
+    account.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && !dropup.hidden) {
+        event.stopPropagation()
+        showAccount(false)
+        trigger.focus()
+      }
+      if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return
+      event.preventDefault()
+      showAccount(true)
+      const items = [...dropup.querySelectorAll('a,button')]
+      const i = items.indexOf(event.target)
+      const last = items.length - 1
+      const next = event.key === 'Home' ? 0 : event.key === 'End' ? last :
+        event.key === 'ArrowUp' ? (i <= 0 ? last : i - 1) : (i + 1) % items.length
+      items[next].focus()
+    })
+    document.addEventListener('pointerdown', event => {
+      if (!account.contains(event.target)) showAccount(false)
+    })
+    document.addEventListener('focusin', event => {
+      if (!account.contains(event.target)) showAccount(false)
+    })
     const logout = document.getElementById('signout')
     logout.onclick = async () => {
       logout.disabled = true
@@ -119,7 +195,7 @@
         window.hpSession?.postMessage('logout')
         location.replace('/')
       } catch {
-        logout.textContent = 'Retry sign out'
+        logout.querySelector('span').textContent = 'Retry sign out'
         logout.disabled = false
       }
     }
@@ -138,6 +214,7 @@
     collapsed = localStorage.getItem('hallpass.sidebar') === 'closed'
   } catch {}
   function menu(open) {
+    showAccount(false)
     document.body.classList.toggle('hp-open', open)
     toggle.setAttribute('aria-expanded', String(open))
     toggle.title = open ? 'Hide sidebar' : 'Show sidebar'
@@ -237,13 +314,18 @@
     context.innerHTML = '<div class="hp-group">Learning paths</div>'
     context.append(rail)
   }
-  if (path === '/desktop' || path === '/privacy') {
+  if (['/desktop', '/privacy', '/settings'].includes(path)) {
     fetch('/data/catalog.json')
       .then((r) => r.json())
       .then((paths) => showPaths(paths))
       .catch(() => {})
   }
-  window.HallPass = { icon, plate, practice, showPaths }
+  function studyPlan() {
+    try {
+      return JSON.parse(localStorage.getItem(window.hpKey('hallpass.desk.v1')))?.plan || {}
+    } catch { return {} }
+  }
+  window.HallPass = { icon, plate, practice, showPaths, studyPlan, profile, paintProfile }
 
   // A single low-contrast tile keeps the desktop's silver grain off text and controls.
   const tile = document.createElement('canvas')

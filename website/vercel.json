@@ -20,6 +20,18 @@
       "destination": "/api/portal"
     },
     {
+      "source": "/api/profile",
+      "destination": "/api/portal"
+    },
+    {
+      "source": "/profile",
+      "destination": "/api/portal"
+    },
+    {
+      "source": "/settings",
+      "destination": "/api/portal"
+    },
+    {
       "source": "/dashboard",
       "destination": "/api/portal"
     },
