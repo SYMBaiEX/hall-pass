@@ -12,7 +12,9 @@ For SpacetimeAuth and cross-device sync, follow the [cloud setup guide](../docs/
 
 Run `sh website/sync.sh` from the repo root before previewing. The build inserts the shared navigation and footer from `frame.html` and `frame.py` into the marketing pages and generated journal. Edit the source pages, then rebuild. Run `node scripts/test-orbit.cjs` and `node scripts/test-workspace-entry.cjs` with Playwright and Chrome installed.
 
-The silent H.264 clips in `films/` are web versions of the corresponding Mac captures in `docs/screens/`. They use 30 fps, CRF 20 and fast start. The Wisp hero is scaled to 560 × 350. Each poster comes from the one-second mark. The browser loads movies as they enter view and uses the posters until playback starts.
+For a new public guide, add a fragment under `website/pages/` with one plain `<h1>` and a `<p class="lead">`. The filename gives the route. The build uses `page.html` for metadata and layout. The header dropdowns and reading sidebar share the menu definitions in `frame.py`. Use `<!-- include:guides -->` or another fragment from `website/components/` to reuse a section. Register its CSS and scripts in `component_assets`. Keep public copy, controls and navigation in the source files. The build replaces `public/` on every run.
+
+The three silent group films in `films/` use the Mac captures from `docs/screens/`. Each individual guide in `films/guides/` has a 640 × 640 H.264 reel, a poster and a smaller selector image. The renderer puts the greeting, celebration and fold at 0, 3 and 6 seconds. To rebuild all six from the native rigs, run `cargo test --release --locked --bin hall-pass export_guide_reels -- --ignored` from the repository root with FFmpeg on PATH or set `HALL_PASS_FFMPEG` to its executable. The picker loads the selected reel when visible and starts with posters for reduced motion or data saving.
 
 ## Production
 

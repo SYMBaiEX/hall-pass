@@ -44,7 +44,7 @@ Click the floating companion to chat, start a tour or search for a lesson. Drag 
 
 ## Study in a browser
 
-The [signed-out homepage](screens/web-home.png) and [phone view](screens/web-home-mobile.png) show Wisp next to a Python example. The workspace tour switches between five Mac screens and the web dashboard. [Meet the guides](https://hallpasslabs.com/#guides) plays the companion lineup, reactions and a practice quiz. Pause motion freezes the animations. Reduced motion starts with still frames. The signal timing demo computes the output from one editable integer without loading a course file.
+The [signed-out homepage](screens/web-home.png), [phone view](screens/web-home-mobile.png) and [Companions page](https://hallpasslabs.com/companions) use the Default theme. Pick Wisp, Kip, Luma, Byte, Puff or Sol and play a greeting, celebration or fold. Arrow keys move between guides. Pause motion freezes the scene. Reduced motion starts with still frames and plays individual reactions on request. The [study desk tour](https://hallpasslabs.com/study-desk) shows five Mac screens and the web dashboard. The [sample lesson](https://hallpasslabs.com/sample-lesson) uses one editable integer without loading a course file.
 
 [Sign in](screens/web-home-signin.png) to reach the study desk. Opening a protected lesson link while signed out opens sign-in and returns you to that lesson afterward.
 
