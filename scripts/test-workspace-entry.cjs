@@ -16,6 +16,8 @@ const assert = require('node:assert/strict')
         const next = new URL(route.request().url()).searchParams.get('next')
         return route.fulfill({ contentType: 'text/html', body: '<script>location.replace(' + JSON.stringify(next) + ')</script>' })
       }
+      if (path === '/sign-in') return route.fulfill({ path: 'website/sign-in.html' })
+      if (path === '/sign-in.js') return route.fulfill({ path: 'website/sign-in.js' })
       if (path === '/pricing') return route.fulfill({ path: 'website/pricing.html' })
       if (['/workspace', '/lab', '/learn', '/dashboard'].includes(path))
         return route.fulfill({ contentType: 'text/html', body: 'destination' })
@@ -29,9 +31,11 @@ const assert = require('node:assert/strict')
       await page.waitForURL(origin + (next.startsWith('//') ? '/dashboard' : next))
     }
     await page.goto(origin + '/')
-    await page.locator('header [data-signin]').click()
-    await page.locator('#hosted-login').click()
-    await page.waitForURL(origin + '/dashboard')
+    await page.locator('header .signin-link').click()
+    await page.waitForURL(origin + '/sign-in')
+    for (const provider of ['google', 'github']) {
+      assert.equal(await page.locator('#' + provider).getAttribute('href'), '/api/auth/login?provider=' + provider)
+    }
     signedIn = true
     for (const path of ['/', '/pricing']) {
       await page.goto(origin + path)

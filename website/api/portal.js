@@ -236,6 +236,7 @@ async function authenticatedRoute(req, current, { url, path, me, profileApi, del
   if (!bytes) return failure(404)
   let body = bytes
   if (page) {
+    const labEnabled = Boolean(process.env.HP_RUNNER_TOKEN && process.env.HP_RUNNER_URL)
     const details = await account(current)
     const profile = encodeURIComponent(
       JSON.stringify({
@@ -247,7 +248,7 @@ async function authenticatedRoute(req, current, { url, path, me, profileApi, del
     )
     body = bytes
       .toString()
-      .replace(/<body([^>]*)>/, `<body$1 data-hosted data-actor="${current.actor}" data-profile="${profile}">`)
+      .replace(/<body([^>]*)>/, `<body$1 data-hosted${labEnabled ? ' data-cloud-lab' : ''} data-actor="${current.actor}" data-profile="${profile}">`)
   }
   return new Response(req.method === 'HEAD' ? null : body, { headers: { 'Content-Type': types[file.split('.').pop()] } })
 }

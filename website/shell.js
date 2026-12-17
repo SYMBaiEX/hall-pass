@@ -1,5 +1,6 @@
 ;(() => {
   const hosted = document.body.hasAttribute('data-hosted')
+  const labEnabled = hosted && document.body.hasAttribute('data-cloud-lab')
   const actor = document.body.dataset.actor
   window.hpKey = key => actor ? key + '.' + actor : key
   const cloudStates = new Set(['offline', 'syncing', 'synced', 'error', 'signin'])
@@ -66,7 +67,7 @@
     <label class="hp-cloud-trusted"><input type="checkbox" data-cloud-trust> <span>This is a trusted private device</span></label>
     <div class="hp-cloud-actions">
       <button type="button" data-cloud-offline disabled>Enable offline downloads</button>
-      <a href="/lab">Open cloud lab</a>
+      ${labEnabled ? '<a href="/lab">Open cloud lab</a>' : ''}
     </div>
     <p class="hp-cloud-note" data-cloud-note>Offline lessons are stored in this browser. Use this only on a device protected by its own sign-in and encryption.</p>`
   function bindCloudUI(root = document) {
@@ -357,7 +358,7 @@
   const library = [
     ['/desktop', 'Mac app', 'mac'],
     ['/certificates', 'Certificates', 'certificate'],
-    ...(hosted ? [['/lab', 'Cloud lab', 'play']] : [['/privacy', 'Privacy', 'privacy']]),
+    ...(labEnabled ? [['/lab', 'Cloud lab', 'play']] : [['/privacy', 'Privacy', 'privacy']]),
   ]
   const links = (list) =>
     list
