@@ -1,9 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { createHash, scryptSync } from 'node:crypto'
+import { createHash } from 'node:crypto'
 import { authRoute, session } from './auth.js'
 import { delivery } from './email.js'
-import { memoryStore } from './auth-fixture.js'
+import { legacyPassword, memoryStore } from './auth-fixture.js'
 
 const origin = 'https://hallpasslabs.com'
 process.env.HP_AUTH_MODE = 'direct'
@@ -100,29 +100,20 @@ test('verified browser and one-use Mac exchange share an actor and reset revokes
   assert.equal((await session(browserRequest(again), {db})).actor, actor)
 })
 
-test('legacy email migration needs the original password and mailbox, recovery is uniform', async () => {
+test('unverified password records cannot sign in, register over existing data or reset', async () => {
   const {call, db, mail} = fixture()
   const unknown = await call(emailPath, recover)
   assert.equal(unknown.status, 202)
-  const salt = 'legacy-salt'
-  const hash = scryptSync(password, salt, 64, { N:32768, r:8, p:3, maxmem:64*1024*1024 }).toString('hex')
-  db.cas(key, 0, {salt,hash})
+  db.cas(key, 0, legacyPassword(password))
   const legacy = await call(emailPath, recover)
   assert.deepEqual(await legacy.json(), await unknown.json())
   assert.equal((await call(emailPath, {...login, password:'wrong password'})).status, 401)
   assert.equal(mail.length, 0)
-  const start = await call(emailPath, login)
-  assert.equal(start.status, 202)
-  assert.deepEqual(await start.json(), {step:'verify'})
-  const code = mail.at(-1).code
-  assert.equal((await call(emailPath, {...login, action:'reset', code})).status, 401)
-  const confirm = {...login, action:'verify', code}
-  assert.equal((await call(emailPath, {...confirm, password:'wrong password'})).status, 401)
-  const response = await call(emailPath, confirm)
-  assert.equal((await session(browserRequest(response), {db})).actor, actor)
-  assert.equal((await call(emailPath, confirm)).status, 401)
-  assert.equal((await call(emailPath, recover)).status, 202)
-  assert.equal(mail.at(-1).purpose, 'reset')
+  assert.equal((await call(emailPath, login)).status, 401)
+  assert.equal((await call(emailPath, register)).status, 202)
+  assert.equal((await call(emailPath, {...login, action:'verify', code:'12345678'})).status, 400)
+  assert.equal(mail.length, 0)
+  assert.equal(db.get(key).version, 1)
 })
 
 test('codes expire, retries and sends are bounded', async () => {

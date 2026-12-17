@@ -20,7 +20,7 @@ This note defines the privacy boundary for the Hall Pass local-to-cloud migratio
 | Runner output | Portal assessment response/state | Standard output, standard error and exit code are returned to the learner | Output may echo input or secrets included in source, so learner input guidance matters |
 | Browser offline lesson downloads | Browser Cache Storage | No network use while offline; later sync occurs only after sign-in | Enable only on a trusted device; Hall Pass does not add a separate cache encryption layer |
 | Desktop profile, notes, certificates, sync snapshot and pending operations | Local SQLite database in Application Support → Hall Pass | Pending operations upload when signed in; remote changes are committed atomically | Protected by the macOS account and device encryption, not a separate Hall Pass passphrase |
-| Access requests | Portal access-request storage | Email and plan preference are used to respond to the request | A short-lived IP digest is used only to limit repeated submissions |
+| Optional plan updates | Portal access-request storage | Email and preference for plan announcements, separate from registration | A short-lived IP digest is used only to limit repeated submissions |
 | Music-provider tokens | macOS Keychain for the Spotify refresh token; memory for access tokens | Not part of cloud progress sync | Removing Hall Pass cloud data does not remove Spotify authorization at Spotify |
 
 ## Cloud flows
@@ -102,7 +102,7 @@ Deletion has these limits:
 1. Browser localStorage, IndexedDB queues, Cache Storage downloads and desktop SQLite copies remain until the user clears them on each device.
 2. The identity-provider account remains governed by that provider.
 3. Spotify or Apple Music authorization is separate and must be disconnected with the music provider or plugin flow.
-4. Access requests may need a separate removal path when they are not tied to a verified account.
+4. Plan update preferences may need a separate removal path when they are not tied to a verified account.
 5. Backups, abuse-prevention records and security logs expire under the operator retention schedule rather than being edited in place. The schedule must be documented before production launch; do not claim immediate erasure from those media.
 6. If a certificate or credential must remain verifiable after account deletion, that exception needs a separate explicit design. Until then, do not promise post-deletion verification.
 

@@ -68,15 +68,18 @@ function proof(key, actor, purpose, nonce, code, password) {
 export async function credentialCurrent(db, identity) {
   if (identity.actor !== passwordActor(identity.email)) return true
   const password = (await db.get('password:' + identity.actor))?.value
-  // A session issued before migration has no credential ID. Once verified,
-  // the same CAS that installs the ID also invalidates all earlier grants.
-  return !!password?.hash && identity.credentialId === password.credentialId
+  return verified(password) && identity.credentialId === password.credentialId
+}
+
+function verified(password) {
+  return !!password?.hash && Number.isSafeInteger(password.verifiedAt) && password.verifiedAt > 0 &&
+    typeof password.credentialId === 'string' && password.credentialId.length > 0
 }
 
 export async function emailLogin(db, req, email, data, mail = delivery(), waitUntil) {
   const { password, code } = data
   const action = data.action ?? (data.register === true ? 'create' : data.register === false ? 'login' : '')
-  const completing = ['verify', 'register', 'reset'].includes(action)
+  const completing = ['register', 'reset'].includes(action)
   if (!completing && !['login', 'create', 'recover'].includes(action)) return { status: 400 }
   if (action !== 'recover' && (typeof password !== 'string' || password.length < 12 || password.length > 256))
     return { status: 400 }
@@ -93,15 +96,13 @@ export async function emailLogin(db, req, email, data, mail = delivery(), waitUn
 
   if (action === 'login') {
     const hash = await hashPassword(password, prior?.salt || randomBytes(24).toString('hex'))
-    if (!prior?.hash || !timingSafeEqual(hash, Buffer.from(prior.hash, 'hex'))) return invalid
-    if (prior.credentialId) {
-      const result = success(prior.credentialId)
-      return await credentialCurrent(db, result.identity) ? result : invalid
-    }
+    if (!verified(prior) || !timingSafeEqual(hash, Buffer.from(prior.hash, 'hex'))) return invalid
+    const result = success(prior.credentialId)
+    return await credentialCurrent(db, result.identity) ? result : invalid
   }
   if (!mail) return unavailable
   if (!completing) {
-    const purpose = action === 'recover' ? 'reset' : action === 'create' ? 'register' : 'verify'
+    const purpose = action === 'recover' ? 'reset' : 'register'
     if (!await allowed(db, actor, req, purpose)) return limited
     const accepted = { status: 202, step: purpose }
     // Hosted recovery has the same synchronous work for every address. The
@@ -115,7 +116,7 @@ export async function emailLogin(db, req, email, data, mail = delivery(), waitUn
   }
 
   const challenge = prior?.challenge
-  if (!challenge || challenge.purpose !== action) return invalid
+  if (!challenge || challenge.purpose !== action || !eligible(action, prior)) return invalid
   if (challenge.expiresAt <= Date.now() || challenge.attempts >= 5) {
     const credential = { ...prior }
     delete credential.challenge
@@ -144,10 +145,14 @@ export async function emailLogin(db, req, email, data, mail = delivery(), waitUn
   return action === 'reset' ? { status: 200, reset: true } : success(credentialId)
 }
 
+function eligible(purpose, prior) {
+  return purpose === 'reset' ? verified(prior) : !prior?.hash
+}
+
 async function issueCode(db, key, record, mail, { actor, email, password, purpose }) {
   const prior = record?.value
   const accepted = { status: 202, step: purpose }
-  if ((purpose === 'reset' && !prior?.credentialId) || (purpose === 'register' && prior?.hash)) return accepted
+  if (!eligible(purpose, prior)) return accepted
   const digits = String(randomInt(100000000)).padStart(8, '0')
   const nonce = randomBytes(16).toString('hex')
   const challenge = {

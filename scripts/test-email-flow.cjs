@@ -19,6 +19,7 @@ async function check(browser, native) {
   const { authRoute, session } = await import('../website/server/auth.js')
   const { memoryStore } = await import('../website/server/auth-fixture.js')
   const db = memoryStore()
+  const actor = createHash('sha256').update('password:' + email).digest('hex')
   let code, firstSession
   const mail = { key: randomBytes(32), async send(message) { code = message.code } }
   const verifier = randomBytes(48).toString('base64url')
@@ -64,9 +65,9 @@ async function check(browser, native) {
   const resend = page.locator('#resend')
   const mode = page.locator('#mode')
   const notice = form.getByRole('alert')
-  // Inject transient errors and the legacy UI state. Drive the remaining
+  // Inject transient errors. Drive the remaining
   // requests through the gateway using the actual body and URL from Chrome.
-  async function post(body, status, json, control = submit, simulate = false) {
+  async function post(body, status, json, control = submit) {
     const before = requests.length
     let release
     response = new Promise((resolve) => { release = resolve })
@@ -77,7 +78,7 @@ async function check(browser, native) {
     assert(await mode.isDisabled())
     assert(await resend.isDisabled())
     assert(await address.evaluate((el) => el.readOnly))
-    if (!simulate && (status < 400 || status === 409)) {
+    if (status < 400 || status === 409) {
       const send = (url, body) => authRoute(new Request(url, {
         method: 'POST', headers: {origin, 'content-type':'application/json'}, body,
       }), {db, mail})
@@ -100,8 +101,7 @@ async function check(browser, native) {
           headers = {cookie:result.headers.get('set-cookie').split(';')[0]}
         }
         const current = new Request(origin, {headers})
-        assert.equal((await session(current, {db})).actor,
-          createHash('sha256').update('password:' + email).digest('hex'))
+        assert.equal((await session(current, {db})).actor, actor)
         firstSession ??= current
       } else assert.deepEqual(actual, json)
       if (actual.reset) assert.equal(await session(firstSession, {db}), null)
@@ -151,15 +151,6 @@ async function check(browser, native) {
   await page.goto(entry)
   await address.fill(email)
   await secret.fill(password)
-  await post(login, 202, { step: 'verify' }, submit, true)
-  await post(login, 202, { step: 'verify' }, resend, true)
-  await otp.fill(code)
-  await post({ email, password, action: 'verify', code }, 503, {error:'sign_in_again'})
-  assert.match(await notice.textContent(), /email is verified/)
-
-  await page.goto(entry)
-  await address.fill(email)
-  await secret.fill(password)
   await page.locator('#forgot').click()
   assert(await secret.isHidden())
   assert.equal(await secret.inputValue(), '')
@@ -183,7 +174,8 @@ async function check(browser, native) {
   await post(recover, 202, { step: 'reset' }, resend)
   assert.equal(await secret.inputValue(), replacement)
   await otp.fill(code)
-  await post({ ...reset, code }, 200, { reset: true })
+  const resetButton = form.getByRole('button', { name: 'Reset password', exact: true })
+  await post({ ...reset, code }, 200, { reset: true }, resetButton)
   assert.match(await notice.textContent(), /Sign in with your new password/)
   assert.equal(await address.inputValue(), email)
   assert.equal(await secret.inputValue(), '')
@@ -192,17 +184,32 @@ async function check(browser, native) {
   assert(await otp.isHidden())
   await secret.fill(replacement)
   await post({ ...login, password: replacement }, 200, { location })
-  const resume = createHash('sha256').update('password:' + email).digest('hex')
+  const resume = actor
   if (!native) {
     await page.goto(entry)
     await page.evaluate(async actor => {
       const {rememberAccount} = await import('/identity.js')
+      rememberAccount('b'.repeat(64), 'google', true)
       rememberAccount(actor, 'email')
+      rememberAccount('c'.repeat(64), 'github')
     }, resume)
     await page.reload()
     await page.locator('#profile-history summary').click()
-    const recent = page.locator('#profile-history a')
-    assert.match(await recent.textContent(), /Email and password/)
+    const history = page.locator('#profile-history a')
+    assert.equal(await history.count(), 3)
+    for (const [method, id, label] of [
+      ['google', 'b'.repeat(64), 'Google'],
+      ['github', 'c'.repeat(64), 'GitHub'],
+    ]) {
+      const link = history.filter({ hasText: label })
+      assert((await link.textContent()).includes(id.slice(0, 8)))
+      assert.equal((await link.textContent()).includes('Changes on this device'), method === 'google')
+      const target = new URL(await link.getAttribute('href'), origin)
+      assert.equal(target.searchParams.get('method'), method)
+      assert.equal(target.searchParams.get('resume'), id)
+      assert.equal(target.searchParams.get('next'), next)
+    }
+    const recent = history.filter({ hasText: 'Email and password' })
     const url = new URL(await recent.getAttribute('href'), origin)
     assert.equal(url.searchParams.get('resume'), resume)
     assert.equal(url.searchParams.get('next'), next)
@@ -240,7 +247,7 @@ async function check(browser, native) {
   assert(await page.locator('#switch-account').isVisible())
   assert.deepEqual(errors, [])
   await page.close()
-  console.log('Email verification, recovery and fresh sign-in passed', native ? 'Mac callback' : 'web')
+  console.log('Registration and recovery passed', native ? 'Mac callback' : 'web')
 }
 
 ;(async () => {

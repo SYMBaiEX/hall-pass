@@ -11,7 +11,8 @@ async function check(browser, width, reduced = false) {
   })
   const errors = [],
     workers = []
-  let calls = 0
+  let calls = 0, signedIn = false
+  const updates = []
   page.setDefaultTimeout(7000)
   page.on('pageerror', (e) => errors.push(e.message))
   page.on('worker', (worker) => workers.push(worker))
@@ -20,7 +21,11 @@ async function check(browser, width, reduced = false) {
     const path = url.pathname
     if (url.origin !== origin) return route.abort()
     if (path === '/auth/options')
-      return route.fulfill({ json: { hosted: true, direct: true, signedIn: false } })
+      return route.fulfill({ json: { hosted: true, direct: true, signedIn } })
+    if (path === '/api/request-access') {
+      updates.push(route.request().postDataJSON())
+      return route.fulfill({ json: { ok: true } })
+    }
     if (path === '/api/auth/login') {
       calls++
       return route.fulfill({ status: 401, json: {} })
@@ -126,9 +131,33 @@ async function check(browser, width, reduced = false) {
   ])
     await visit(path)
   assert.equal(await page.locator('[data-guide][aria-pressed=true]').getAttribute('data-guide'), 'luma')
-  await page.locator('.hero [data-request]').click()
-  await page.locator('dialog[open]').waitFor()
+  assert.equal(await page.locator('.hero [data-study]').getAttribute('href'), '/sign-in')
+  await page.locator('footer [data-request]').click()
+  const dialog = page.getByRole('dialog', { name: 'Get plan updates' })
+  await dialog.waitFor()
+  assert.equal(await dialog.locator('select').inputValue(), 'cloud')
   await page.keyboard.press('Escape')
+  await page.locator('.hero [data-study]').click()
+  await verify('/sign-in')
+  await page.getByRole('button', { name: 'Create an email account' }).click()
+  assert(await page.getByRole('button', { name: 'Create email account' }).isVisible())
+  await visit('/pricing')
+  assert.equal(await page.locator('.hero [data-study]').getAttribute('href'), '/sign-in')
+  await page.locator('[data-request=student]').click()
+  const email = 'reader@example.test'
+  await dialog.getByLabel('Email', { exact: true }).fill(email)
+  await dialog.getByRole('button', { name: 'Get plan updates' }).click()
+  await page.getByRole('heading', { name: 'You’re on the list' }).waitFor()
+  assert.deepEqual(updates, [{ email, interest: 'student' }])
+  await page.keyboard.press('Escape')
+  signedIn = true
+  await page.reload()
+  await page.locator('.hero [data-study][href="/dashboard"]').waitFor()
+  await page.locator('a[href="/"]').first().click()
+  await page.waitForURL(origin + '/')
+  await page.locator('.launch [data-study][href="/dashboard"]').waitFor()
+  assert.deepEqual(await page.locator('main [data-study]').allTextContents(), ['Dashboard', 'Dashboard'])
+  signedIn = false
   await page.reload()
   await page.locator('[data-guide=luma][aria-pressed=true]').waitFor()
   if (!reduced) await canvas.waitFor()

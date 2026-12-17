@@ -229,11 +229,12 @@ async function checkLanding(browser, width, mode) {
   }
   assert.equal(await page.locator('.orbit canvas').count(), mode === 'live' ? 1 : 0)
   assert.equal(await page.locator('header .signin-link').getAttribute('href'), '/sign-in')
-  for (const selector of ['.launch [data-request]', '.hero [data-request]', 'footer [data-request]']) {
-    await page.locator(selector).click()
-    await page.locator('dialog[open]').waitFor()
-    await page.keyboard.press('Escape')
+  for (const selector of ['.launch [data-study]', '.hero [data-study]']) {
+    assert.equal(await page.locator(selector).getAttribute('href'), '/sign-in')
   }
+  await page.locator('footer [data-request]').click()
+  await page.getByRole('dialog', { name: 'Get plan updates' }).waitFor()
+  await page.keyboard.press('Escape')
   assert(![...requests].some((path) => path.startsWith('/gpui/') || path.startsWith('/data/')))
   await page.locator('.hero a[href="/sample-lesson"]').click()
   await page.waitForURL('**/sample-lesson')

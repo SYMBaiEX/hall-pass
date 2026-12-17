@@ -21,7 +21,7 @@ function mountSignIn(signal) {
     ? 'Sign in to the original profile to sync your saved work.' +
       (native ? ' If the browser return times out, restart sign-in from your Mac.' : '')
     : native
-    ? 'Continue to Hall Pass for Mac. You’ll return to the app after signing in. If the window times out, start again from your Mac.'
+    ? 'Sign in or create an account to return to Hall Pass for Mac. If the window times out, start again from your Mac.'
     : description.textContent
 
   function path(provider) {
@@ -109,7 +109,7 @@ function mountSignIn(signal) {
     signup: ['Create account', 'Use your email to start studying.', 'Create email account'],
     recover: [
       'Forgot password?',
-      'Enter your verified Hall Pass email. Unverified accounts need the original password first. If you’ve lost it, keep your local work and check your saved passwords.',
+      'Enter the email you verified with Hall Pass. If you use Google or GitHub, reset your password with that provider.',
       'Send reset code',
     ],
     reset: [
@@ -121,11 +121,6 @@ function mountSignIn(signal) {
       'Verify your email',
       'Check your inbox for a code. It expires in 10 minutes. Already have an account? Sign in instead.',
       'Verify and create account',
-    ],
-    verify: [
-      'Verify your email',
-      'Enter the code we emailed you. It expires in 10 minutes.',
-      'Verify and sign in',
     ],
   }
   let step = 'login'
@@ -204,8 +199,8 @@ function mountSignIn(signal) {
       if (signal?.aborted) return
       busy(false)
       if (result.status === 202) {
-        const expected = request.action === 'recover' ? 'reset' : request.register ? 'register' : 'verify'
-        if (!request.code && data?.step === expected) {
+        const expected = request.action === 'recover' ? 'reset' : request.register ? 'register' : null
+        if (expected && !request.code && data?.step === expected) {
           if (resending) {
             code.value = ''
             code.focus()

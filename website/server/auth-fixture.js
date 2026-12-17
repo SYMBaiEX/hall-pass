@@ -1,3 +1,12 @@
+import { randomUUID, scryptSync } from 'node:crypto'
+
+// Exact record format from before mailbox verification was required.
+export function legacyPassword(password) {
+  const salt = randomUUID()
+  const hash = scryptSync(password, salt, 64, { N: 32768, r: 8, p: 3, maxmem: 64 * 1024 * 1024 })
+  return { salt, hash: hash.toString('hex') }
+}
+
 // Local test double for gateway and browser contract tests.
 export function memoryStore() {
   const records = new Map()

@@ -14,22 +14,25 @@
         )
         return
       }
-      document.querySelectorAll('[data-signin], .signin-link').forEach((button) => {
-        button.textContent = 'Dashboard'
-        if (button.tagName === 'A') button.href = '/dashboard'
-        else button.onclick = () => location.assign('/dashboard')
-      })
+      function showDashboard() {
+        for (const link of document.querySelectorAll('a[data-study], a.signin-link')) {
+          link.textContent = 'Dashboard'
+          link.href = '/dashboard'
+        }
+      }
+      if (window.PublicSite) window.PublicSite.onPage(showDashboard)
+      else showDashboard()
     })
     .catch(() => {})
   const dialog = document.createElement('dialog')
   dialog.setAttribute('aria-labelledby', 'request-heading')
   dialog.innerHTML = `<button class="close" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
- <h2 id="request-heading">Request access</h2>
+ <h2 id="request-heading">Get plan updates</h2>
  <form id="access">
- <p>Anyone can sign up for updates. We’ll use your email to contact you about access and pricing.</p>
+ <p>We’ll email you about the plan you choose. This is optional and won’t create an account, change your study progress or start billing.</p>
  <label>Email<input required type="email" name="email" maxlength="254" autocomplete="email" placeholder="you@example.com"/></label>
- <label>I’m interested in<select class="picker" name="interest"><option value="general">Hall Pass in general</option><option value="student">Student access</option><option value="self-host">Self-hosting</option><option value="cloud">Hall Pass Cloud</option></select></label>
- <button class="btn-primary">Request access</button></form>
+ <label>I’m interested in<select class="picker" name="interest"><option value="general">Hall Pass in general</option><option value="student">Student plan</option><option value="self-host">Self-hosting</option><option value="cloud">Hall Pass Cloud</option></select></label>
+ <button class="btn-primary">Get plan updates</button></form>
  <p role="status"></p>
  <a href="/privacy">Privacy</a>`
   document.body.append(dialog)
@@ -43,13 +46,13 @@
     form.elements.interest.value = b.dataset.request || 'general'
     form.hidden = false
     status.textContent = ''
-    dialog.querySelector('h2').textContent = 'Request access'
+    dialog.querySelector('h2').textContent = 'Get plan updates'
     dialog.showModal()
     form.elements.email.focus()
   })
   form.onsubmit = async (event) => {
     event.preventDefault()
-    status.textContent = 'Saving your request…'
+    status.textContent = 'Saving your preference…'
     submit.disabled = true
     try {
       const res = await fetch('/api/request-access', {
@@ -69,13 +72,13 @@
       if (!res.ok || !data.ok) throw Error()
       form.reset()
       form.hidden = true
-      dialog.querySelector('h2').textContent = data.pilot ? 'Local test saved' : 'Request received'
+      dialog.querySelector('h2').textContent = data.pilot ? 'Local test saved' : 'You’re on the list'
       status.textContent = data.pilot
-        ? 'This test stays on this computer. Visit hallpasslabs.com to request access.'
+        ? 'This test stays on this computer. Visit hallpasslabs.com for plan updates.'
         : 'Thanks for your interest. We’ll contact you by email when we have an update.'
       dialog.querySelector('.close').focus()
     } catch {
-      status.textContent = 'We couldn’t save your request. Check your connection and try again.'
+      status.textContent = 'We couldn’t save your preference. Check your connection and try again.'
     } finally {
       submit.disabled = false
     }

@@ -39,7 +39,12 @@ test('guest pages have no study data and direct links require sign-in', async ()
   const guest = await readdir('public')
   for (const file of ['data', 'profile.html', 'settings.html', 'account.js']) assert(!guest.includes(file))
   assert.equal((await request('/api/profile', { displayName: 'Test' })).status, 401)
-  assert.match(await readFile('public/pricing.html', 'utf8'), /Request access/)
+  for (const path of ['index', 'pricing', 'faq', 'sign-in']) {
+    const page = await readFile('public/' + path + '.html', 'utf8')
+    assert.doesNotMatch(page, /request access|early access/i)
+    assert.match(page, /Get plan updates/)
+    if (path === 'index' || path === 'pricing') assert.match(page, /href="\/sign-in" data-study>Start studying/)
+  }
   for (const path of [
     '/lab',
     '/learn?id=example',

@@ -163,7 +163,11 @@ fn active_actor(ctx: &ReducerContext, session_key: String) -> Result<(String, u6
     if let Some(row) = records.record_key().find(format!("password:{actor}")) {
         let password: serde_json::Value =
             serde_json::from_str(&row.value).map_err(|_| invalid())?;
-        if password["credentialId"] != value["credentialId"] {
+        let credential = password["credentialId"].as_str().ok_or_else(invalid)?;
+        if credential.is_empty()
+            || password["verifiedAt"].as_u64().unwrap_or(0) == 0
+            || value["credentialId"].as_str() != Some(credential)
+        {
             return Err(invalid());
         }
     } else if !value["credentialId"].is_null() {

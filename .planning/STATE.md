@@ -6,7 +6,9 @@
 
 ## Production
 
-[Mac 0.1.20 build 23 · Production acceptance](quick/20261217-mac20-auth-acceptance/SUMMARY.md) · [Plan](quick/20261217-mac20-auth-acceptance/PLAN.md) · Production email signup, password reset and offline resume verified. Published and verified through Sparkle. Live provider switching remains open.
+[Open registration and provider checks](quick/20261217-auth-followthrough/SUMMARY.md) · [BMAD scenarios and GSD checks](quick/20261217-auth-followthrough/PLAN.md) · ACCESS-01 shipped. Live Google and GitHub switching passed. AUTH-01 and AUTH-02 retain specific acceptance checks.
+
+[Mac 0.1.20 build 23 · Production acceptance](quick/20261217-mac20-auth-acceptance/SUMMARY.md) · [Plan](quick/20261217-mac20-auth-acceptance/PLAN.md) · Production email signup, password reset and offline resume verified. Published and verified through Sparkle.
 
 [AUTH-01 and AUTH-02 · Hosted rollout and packaged Mac checks](quick/261217-jdj-auth-01-auth-02-hosted-rollout-and-packa/SUMMARY.md) · Cloudflare Email Sending and Maincloud · Remaining acceptance checks tracked separately.
 
@@ -16,9 +18,9 @@
 
 ## Completed locally
 
-[AUTH-02 · Account identity and offline reauthentication](quick/261217-ing-auth-02-provider-continuity-and-offline-reauth/SUMMARY.md) · [Story and review](quick/261217-ing-auth-02-provider-continuity-and-offline-reauth/PLAN.md) · Cross-provider acceptance pending
+[AUTH-02 · Account identity and offline reauthentication](quick/261217-ing-auth-02-provider-continuity-and-offline-reauth/SUMMARY.md) · [Story and review](quick/261217-ing-auth-02-provider-continuity-and-offline-reauth/PLAN.md) · Provider switching verified in the follow-up
 
-[AUTH-01 · Email verification and recovery](quick/261217-i5f-auth-01-email-verification-and-recovery/SUMMARY.md) · [Story and review](quick/261217-i5f-auth-01-email-verification-and-recovery/PLAN.md) · Hosted reset passed for a verified account. Legacy support remains open.
+[AUTH-01 · Email verification and recovery](quick/261217-i5f-auth-01-email-verification-and-recovery/SUMMARY.md) · [Story and review](quick/261217-i5f-auth-01-email-verification-and-recovery/PLAN.md) · Hosted reset passed for a verified account. Pre-verification upgrades retired by owner decision.
 
 [Companion ranks, weekly quests and medals](quick/20261217-companion/SUMMARY.md) · [Story and review](quick/20261217-companion/PLAN.md)
 

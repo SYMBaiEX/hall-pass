@@ -222,53 +222,35 @@ test('email reset fences in-flight writes in the reducer and preserves the same 
   }
 })
 
-test('a pre-verification password profile keeps progress when it proves mailbox ownership', {
+test('unverified password records cannot authorize gateway or reducer writes', {
   skip: process.env.HP_TEST_DB !== '1' || !process.env.HP_DB_NAME?.startsWith('hall-pass-test-') ||
     process.env.HP_DB_URL !== 'http://127.0.0.1:3700',
 }, async t => {
-  const { scryptSync } = await import('node:crypto')
-  const { authRoute, authenticatedKey, session } = await import('./auth.js')
-  const { withSession, deleteAccountData } = await import('./db.js')
-  const { sync } = await import('./sync.js')
+  const { legacyPassword } = await import('./auth-fixture.js')
+  const { authenticatedKey, session } = await import('./auth.js')
+  const { withSession } = await import('./db.js')
   const origin = 'http://127.0.0.1:7402'
   process.env.HP_AUTH_MODE = 'direct'
   process.env.HP_ORIGIN = origin
   const id = randomUUID()
   const email = id + '@example.invalid'
   const actor = createHash('sha256').update('password:' + email).digest('hex')
-  const password = randomUUID(), salt = randomUUID()
-  const hash = scryptSync(password, salt, 64, { N:32768, r:8, p:3, maxmem:64*1024*1024 }).toString('hex')
+  const password = randomUUID()
   const old = new Request(origin, { headers:{authorization:'Bearer ' + randomBytes(48).toString('base64url')} })
   const key = authenticatedKey(old)
   const createdAt = Date.now()
-  assert(await cas('password:' + actor, 0, {salt, hash}))
+  assert(await cas('password:' + actor, 0, legacyPassword(password)))
   assert(await cas(key, 0, {v:1, actor, email, name:'Reader', createdAt, expiresAt:createdAt + 60000}))
   t.after(async () => {
-    const row = await get(key)
-    if (row) await cas(key, row.version, null)
+    for (const name of [key, 'password:' + actor]) {
+      const row = await get(name)
+      if (row) await cas(name, row.version, null)
+    }
   })
-  assert.equal((await session(old)).actor, actor)
-  const saved = await withSession(key, () => sync(actor, {actor, cursor:0, ops:[
-    {id:randomUUID(), kind:'pref', key:'goal', value:7, at:Date.now()},
-  ]}))
-  assert.equal(saved.acked.length, 1)
-  const mail = {key:randomUUID(), async send(message) { this.code = message.code }}
-  const post = data => authRoute(new Request(origin + '/api/auth/login?provider=email', {
-    method:'POST', headers:{origin, 'content-type':'application/json', 'x-vercel-forwarded-for':id},
-    body:JSON.stringify({email, ...data}),
-  }), {mail})
-  assert.equal((await post({action:'recover'})).status, 202)
-  assert.equal(mail.code, undefined)
-  assert.deepEqual(await (await post({register:false, password})).json(), {step:'verify'})
-  const result = await post({action:'verify', password, code:mail.code})
-  assert.equal(result.status, 200)
-  const fresh = new Request(origin, {headers:{cookie:result.headers.get('set-cookie').split(';')[0]}})
-  assert.equal((await session(fresh)).actor, actor)
   assert.equal(await session(old), null)
-  await assert.rejects(withSession(key, () => deleteAccountData()), error => error.body?.includes('inactive session'))
-  const restored = await withSession(authenticatedKey(fresh), () => sync(actor, {actor, cursor:0, ops:[]}))
-  assert.equal(restored.changes[0].value, 7)
-  await withSession(authenticatedKey(fresh), () => deleteAccountData())
+  await assert.rejects(withSession(key, () => cas('profile:' + actor, 0, {name:'stale'})),
+    error => error.body?.includes('inactive session'))
+  assert.equal(await get('profile:' + actor), null)
 })
 
 test('same-mailbox profiles remain isolated across expiry, switching and offline replay', {
@@ -302,6 +284,20 @@ test('same-mailbox profiles remain isolated across expiry, switching and offline
   const original = cookie(await auth(emailLogin, {email,password,code:mail.code,action:'register'}))
   const {actor,provider} = await session(request('/', null, original))
   assert.equal(provider, 'email')
+  // Plan updates are independent of registration, credentials and study records.
+  const preference = 'access-request:' + createHash('sha256').update('email:' + email).digest('hex')
+  t.after(async () => {
+    const row = await get(preference)
+    if (row) await cas(preference, row.version, null)
+  })
+  assert.equal(await get(preference), null)
+  const records = () => Promise.all(['profile:', 'password:', 'sync:'].map(prefix => get(prefix + actor)))
+  const beforeUpdates = await records()
+  assert.equal((await api(original, 'request-access', {email,interest:'invalid'})).status, 400)
+  assert.equal((await api(original, 'request-access', {email,interest:'cloud'})).status, 200)
+  assert.equal((await get(preference)).value.interest, 'cloud')
+  assert.deepEqual(await records(), beforeUpdates)
+  assert.equal((await session(request('/', null, original))).actor, actor)
   const { read } = await import('./read.js')
   const [course] = JSON.parse(await read('/data/catalog.json'))
   const [lesson] = course.courses[0].chapters[0].lessons

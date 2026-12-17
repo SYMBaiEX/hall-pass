@@ -30,7 +30,7 @@ The Vercel project `hall-pass` serves [Hall Pass Labs](https://hallpasslabs.com)
 
 See [Cloud setup](../docs/CLOUD.md) for the SpacetimeDB server, SpacetimeAuth client, and separate assessment runner. The hosted portal checks its own session against the private database before delivering study data. It does not read the old Neon tables. The local classroom pilot has its own fictional records and login flow.
 
-Access requests record a normalized email and plan interest. They do not start a subscription or require manual approval for study.
+Registration is open through Google, GitHub and verified email on web and Mac. The optional plan updates form uses /api/request-access to store a normalized email and plan interest separately. It never creates a learner, changes access or starts billing.
 
 Run `npm ci && npm test` from `website/` for signed-out checks. Run the authenticated tests using the disposable local identity provider in the cloud setup guide.
 
