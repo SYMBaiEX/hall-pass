@@ -20,17 +20,17 @@ mod components;
 mod insignia;
 mod material;
 use material::Level;
+mod desk;
 mod orbit;
 mod shared;
-mod desk;
 mod surfaces;
 use components::*;
 mod chrome;
 use chrome::stone;
 mod actions;
-mod cloud;
 mod awards;
 mod celebration;
+mod cloud;
 mod dashboard;
 mod discovery;
 mod exercise;
@@ -916,7 +916,9 @@ impl Render for Hall {
             .child(self.study_bar(w, cx))
             .when(self.player.open, |v| v.child(self.player_panel(w, cx)))
             .when(self.finder.open, |v| v.child(self.finder_panel(cx)))
-            .when(self.cloud_needs_overlay(), |v| v.child(self.cloud_overlay(cx)))
+            .when(self.cloud_needs_overlay(), |v| {
+                v.child(self.cloud_overlay(cx))
+            })
     }
 }
 impl Hall {

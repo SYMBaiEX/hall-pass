@@ -1,6 +1,6 @@
 # A self-study route into CS and AI
 
-Open **Dashboard → Study plan**. The plan joins six paths in 12 stages. You can start anywhere, use **Next** across subjects, and return with the same credit and drafts. Choosing a course outside the plan switches back to that path. Blockchain Engineering and Quantum Computing are electives. All materials, programs and model answers are on your laptop.
+Open **Dashboard → Study plan**. The plan joins six paths in 12 stages. Start with the first unfinished lesson. Pass each task to unlock **Next** across subjects. You can review earlier lessons with the same credit and drafts. Choosing a course outside the plan switches back to that path. Blockchain Engineering and Quantum Computing are electives. All materials, programs and model answers are on your laptop.
 
 ## Start here
 
@@ -17,9 +17,9 @@ If you see code, click in the file whose name starts with **main.** The other ta
 3. Try the next lesson about units. When you change minutes to seconds, do you expect the number to grow or shrink? Explain why. Bookmark the lesson if you want to return to it. Close the app, reopen it and look for your progress and your notes.
 4. Stop when you need a break. Next time, count from a new starting amount without looking at the example. In your first Python lesson, try changing one line and predicting what the computer will print before you run it.
 
-## Pick a starting point
+## Check your progress
 
-Start at the first skill that sounds unfamiliar. The questions here are ways to check your readiness before moving on.
+Use these questions to check your understanding as you work through the stages in order.
 
 - **Stages 1–2**. Can you read a short table, calculate a rate with matching units, and point to evidence that supports a claim?
 - **Stage 3**. Can you write a function, use a loop and follow the individual steps of a failing test to find a mistake?
@@ -28,7 +28,7 @@ Start at the first skill that sounds unfamiliar. The questions here are ways to 
 - **Stages 9–10**. Can you build a simple baseline, check a gradient numerically and test a model on data you put aside?
 - **Stages 11–12**. Can you build a working application under constraints, defend a decision and document a revision in your portfolio?
 
-Accelerating a topic is a study choice. Completion certificates still require every lesson on that path. If a checkpoint feels unfamiliar, choose an earlier stage. The assignments include the readings, tools and data you need to work offline.
+Completion certificates require every lesson on that path. If a checkpoint feels unfamiliar, revisit an earlier stage. To focus on one subject, open its first unfinished lesson in **Paths**. The assignments include the readings, tools and data you need to work offline.
 
 ## A week with five hours
 
@@ -47,7 +47,7 @@ For a project spanning several lessons, keep the functions in that project’s l
 
 ## Make self-review useful
 
-Do a first draft without opening the example answer. The writing studio counts words and substantial paragraphs. The assignment may require a longer response, particular data, or a proof of several cases. The length check cannot decide if a theorem follows, a passage supports your interpretation or the model is fair. For each criterion, name the specific sentence, equation, data row or test that supports it. Mark a weakness for revision. Editing clears earlier marks. Read the draft again before submitting.
+Write your draft and check it against the rubric. The model response unlocks after a passing submission. The writing studio counts words and substantial paragraphs. The assignment may require a longer response, particular data, or a proof of several cases. The length check cannot decide if a theorem follows, a passage supports your interpretation or the model is fair. For each criterion, name the specific sentence, equation, data row or test that supports it. Mark a weakness for revision. Editing clears earlier marks. Read the draft again before submitting.
 
 - **Proof**. Examples can suggest a rule. State the assumptions, cover every case and justify your conclusion. Try removing an assumption. Does the proof still work?
 - **Lab**. Could another person reproduce your result? Record inputs, units, method, uncertainty and a limitation. Change one assumption and report the effect.

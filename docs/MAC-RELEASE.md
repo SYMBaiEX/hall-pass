@@ -75,3 +75,13 @@ daily on macOS 12 and later, then uses the version-specific ZIP. Test
 after publishing. Users of version 0.1.16 and earlier install once manually.
 
 [Apple notarization](https://developer.apple.com/documentation/security/customizing-the-notarization-workflow) · [Sparkle configuration](https://sparkle-project.org/documentation/customization/)
+
+## Preview installer artwork
+
+Open the [mascot board](../Art/Mascots/index.html) locally to try all 18 designs.
+The default artwork uses Kip (01). See the [proof instructions](../Art/Mascots/README.md)
+to render another character at 1× and 2× without signing. The optional study
+number is for proofs only. To change the release choice, update the default
+in `scripts/dmg-background.swift` and recapture the mounted window for
+`docs/screens/installer.png` before publishing. Both website guides use that
+capture. Their animation plays only in the browser.

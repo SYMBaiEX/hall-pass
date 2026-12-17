@@ -37,6 +37,7 @@ For exercises with several read-only files, look for **Tests & files** or **Setu
 ## Other pages
 
 - **Dashboard** in Default uses [Chapters](screens/home.png), [Path overview](screens/path-tab.png) and [Rewards](screens/reward-tab.png) tabs. The streak moves below the lesson in narrow windows. Chapter grids respect your preferred maximum column count. [Study plan](screens/plan.png) keeps the stages in order as the window narrows.
+- **[Guide](screens/guide-page.png)** puts the conversation below the live companion when the content area is narrower than 780 pixels. Scroll down to edit a name or color. **Practice exercises** opens the full practice queue.
 - **Courses, Practice and Marketplace** keep search above the results. Use the [subject menu](screens/narrow-subjects.png) and exercise filter in a small Practice window. Each page keeps its own active filters during a session.
 - **Profile** splits a narrow calendar into two consecutive ranges. Hover over a day for its date.
 - **Achievements** fits one to three medal families across. Even at [480 × 440](screens/narrow-awards.png) all five tiers stay together. Select a medal to [pin its details](screens/pinned.png). Switch to [Certificates](screens/certificates.png) to check progress or save a PDF. In narrow windows the action moves below the path title.

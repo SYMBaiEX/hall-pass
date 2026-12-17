@@ -135,6 +135,8 @@ With FFmpeg available, run `scripts/motion.sh` separately. Set `HALL_PASS_FFMPEG
 
 Run `HALL_PASS_RECORD=interactions scripts/motion.sh` for the second clip and `screens/progress.png`. The test uses the live window, drives Find and dashboard actions and updates the temporary profile directly to illustrate progress. The offline regression suite checks actual submissions separately.
 
+Run `HALL_PASS_GUIDE_FPS=36 HALL_PASS_RECORD=guide-chat bash scripts/motion.sh` to capture [a conversation with Wisp](screens/guide-chat.mp4). The test types a greeting and asks for a quiz, a hint and an answer check. The recording samples the native window at 36 frames per second.
+
 Run `HALL_PASS_RECORD=rewards scripts/motion.sh` for `screens/rewards.mp4`. The app submits two reference solutions with a disposable profile and opens the music panel without connecting to a player.
 
 The screenshot script resizes the native frames for the guides. It leaves the historical images in `screens/before` and `screens/prior` intact. Review the updated images, then rebuild the [app and source archives](VERIFICATION.md) to include them.

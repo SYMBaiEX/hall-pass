@@ -302,292 +302,292 @@ step	stage	lesson	skill	support	content_sha256
 301	5	org.hallpass.web/skyroute-queue-the-frontier	Extending lists without changing earlier paths	primer	137e7603bf4eb866bf26a4f1cf565cdf4e6ef8b6fd77e0ae8cde55ffabffffe5
 302	5	org.hallpass.web/skyroute-avoid-cycles	Membership must be recorded immediately	primer	1e2a89eccd93fad6a20741a937df6018bb10ecdd0afd156ac101d32d2e7ba0b8
 303	5	org.hallpass.web/skyroute-find-the-shortest-route	Safely reading missing graph entries	primer	24bd85ca31b4c651d35d296977a22faa11b43cbdd7bce209511d9c745de5aad2
-304	5	org.hallpass.cs/cs11-contrapositive-parity	Forming the contrapositive of an implication	primer	88200b914628d01e2f860ef6eae8e7a6913a4a2240bc36d29e0eed39b6833a19
-305	5	org.hallpass.cs/cs11-counterexample-quantifiers	Testing whether an integer is prime	primer	2627b8190bbf92ecd7c5d28684ef995b65ac3a832101907eaccd321c1fee0bd3
-306	5	org.hallpass.cs/cs11-induction-odd-sums	Translating a numbered sequence into a loop	primer	924f23e771e8b63740096013abb5e55d5bd1651c14708b552de20695b13ca42d
-307	5	org.hallpass.cs/cs11-induction-defense	Expanding a polynomial after substituting	primer	19a379a9e79158565cf84ded3ad5c28e555ccf880762f49c68079b241bbf79ff
-308	5	org.hallpass.cs/cs11-loop-invariant-variant	Checking an invariant after a loop step	primer	5f610db5010eb1cf7850bd04fee0b2f9c86ae0498dac1a90819cb329376f78ac
-309	5	org.hallpass.cs/cs11-half-open-binary-search	Moving boundaries in a half-open search	in lesson	5ed9e5c47bdb2d6a9ff3038baeca21cf2e850d1a03065361dfbc28c924d82464
-310	5	org.hallpass.cs/cs11-hall-pass-audit	Checking adjacent values for strict decrease	primer	ec00b48bb1be7254080439e08a8148bb066f7baf0c0944474055ff3c787d483c
-311	5	org.hallpass.cs/cs11-unseen-transfer-proof	Distinguishing a prefix from the whole list	primer	522a7f64c3cdcad527dd0ba0ddf73d8811b9a4a1d4aedb4e343620872b325649
-312	5	org.hallpass.cs/cs06-paradigms-values	Recognizing changes to an existing object	primer	d9ef1dba4bb74c689a383f90d2e8617b8766055c91173084fea1ec293872bf97
-313	5	org.hallpass.cs/cs06-closures-capture	Capturing and updating an outer variable	in lesson	f71175191711e2aa85760804e4ed7bc1a1a93629a4783c7b8c614c542a57c0fd
-314	5	org.hallpass.cs/cs06-types-invariants	Reading types as operation constraints	in lesson	72a4fc492a38b61c4b37cdd45f5012b526dadbbfca9f690e2e6d1922bd522d8e
-315	5	org.hallpass.cs/cs06-dfa-recording	Starting a fresh run for each string	primer	c1b36cdf04d7dc05cf02b30bfe2df0bb3d470a9536870e9146937067e5f4d1b3
-316	5	org.hallpass.cs/cs06-dfa-design	Checking the allowed input alphabet	primer	1a712f85ccde2ed1537b7a37f3442691192720f0957cfa8a61a7204c3ab39ddb
-317	5	org.hallpass.cs/cs06-regular-expressions	Reading the scope of a repetition mark	primer	a2e5b1bc03a3e8e1e8deea2a9be96a3c68f0d412113b80b81a9d995601831165
-318	5	org.hallpass.cs/cs06-regular-limits	Why repeated states permit pumping	primer	80195b0467868b6c35f3395971779234f80a63f6e004dd46d274d1745be026d3
-319	5	org.hallpass.cs/cs06-grammars-derivations	Reading an intermediate grammar expansion	primer	c4b58154d2065e57c0169e097ffe5dabab5df5ca5885a8163cf2785ee304fa0b
-320	5	org.hallpass.cs/cs06-ambiguity-precedence	Distinguishing parse trees from evaluated values	in lesson	f63cbaaff38bea2cb772aaf711918be19e3ff5aa8d77727cbb24c6a68c9a9dda
-321	5	org.hallpass.cs/cs06-pda-stack	Checking nesting at each closing symbol	in lesson	f23a7a67d20598b7dc2739315e27efefd6061585ad3795ca18eaf9f6e49bf739
-322	5	org.hallpass.cs/cs06-computability	Distinguishing possible inputs from runtime	primer	1f9e4113b1cc8ca39fd2fa6b9d32a3702bb914bfb0c90fbd6caed9a439bbb2d2
-323	5	org.hallpass.cs/cs06-undecidability	Reading a program description as data	primer	d3f1823602da598d997191f0182d57c4416719ee2c06ebd452a74cc39569bfa7
-324	5	org.hallpass.cs/cs06-evaluation-strategies	Tracing the order of argument evaluation	in lesson	a60daad2640f01deace3e0d173de585299b7c44422cd8a12753ac313697b4d47
-325	5	org.hallpass.cs/cs06-translation-application	Identifying the input to each translation stage	in lesson	92e91c4312770f622bf0880c4e26e491f6b3f008f2fb41e558df000473f37b17
-326	5	org.hallpass.cs/cs06-project-overview	Recognizing tokens made of several characters	primer	74e5338a7824627667a04b8c08336462513c9cf5dd263fb8a9d5108cf1072868
-327	5	org.hallpass.cs/cs06-project-lexer	Using a slice to collect characters	primer	745dec8b0b6ef223b5f1f5c0b262f305b3f8d09b270f0a6f110b90b8d01bd511
-328	5	org.hallpass.cs/cs06-project-parser	Following a shared position through nested calls	primer	67c09d4a7a04e4ad77491d902f2342fe729890207ad5ca3f01268afe87bea411
-329	5	org.hallpass.cs/cs06-project-evaluator	Reading operator nodes as tuples	primer	e0a14a320634d11f9d9ce49b8a311a6826a2a86067d79741746aea1b60ca1c94
-330	5	org.hallpass.cs/cs06-project-environments	Testing key presence independently of value	primer	404ceed02f994ce1749cc1aa4fab6ce225196303bf0dc3e1a660b4a265b2a11f
-331	5	org.hallpass.cs/cs06-project-typecheck	Propagating errors through nested calls	primer	be54c65868f3f03d8e9c114a9cd4a8657225d5fb0fc58640abba057f8aacbfc7
-332	5	org.hallpass.cs/cs06-project-codegen	Combining instruction lists in sequence	primer	6d1da6e34a1d4954a559fe541da74195103cc6c2de203fcd4ade00a3a04d3c44
-333	5	org.hallpass.cs/cs06-project-runtime	Splitting a stack instruction into words	primer	0af29a14f0fe5fc6148ec355b0d0f285c8e159a019fe236600f370787413c767
-334	5	org.hallpass.cs/cs06-project-final-pipeline	Building a second dictionary from values	primer	fb5b5798185568e73477f5807cb1f9ff6079ce13b957b7c8bcebd9f009e8a8b5
-335	6	org.hallpass.general/ge08-close-reading-fiction	Reading a minute as a record	primer	a1a852dbd4c5cbebdf6de59a76eae2ee5f1b545aea2f6b7b84c946be1f690852
-336	6	org.hallpass.general/ge08-map-chronology	Converting map length using a scale	in lesson	cb12c5bdc4308cf7ad6a076cf9a5fc4148a62d1f4897caeee69f5674ee83b0d7
-337	6	org.hallpass.general/ge08-corroborating-conflict	Comparing planned events with observed events	in lesson	5e0a7e3d4922c883b9c797bd6329949c4b9eadba2f63ce2e94d9dde9bcea70c7
-338	6	org.hallpass.general/ge08-civic-institutions-comparison	Separating rules from enforcement	primer	bf9ca65e3dd985b95f3bf7d03b4604cf0306685028f0a8c5608df9bd75217a46
-339	6	org.hallpass.general/ge08-missing-voices-lab	Inferring experience without inventing testimony	primer	217a6417dbaa479020db44092b795a6bffbd696f99f682624caa94dbbb639d62
-340	6	org.hallpass.general/ge08-project-source-audit	Distinguishing contradiction from differing implications	primer	5b8b8899240cf08daf88b9db978dadb0d99e34a560e7b8454ba2abc9f4358f1f
-341	6	org.hallpass.general/ge08-project-comparative-draft	Linking a concession to a thesis	primer	7273bed099fd58f50d391b57f63172738fe54f3e3d9d41d2ffd69bea3e27d34d
-342	6	org.hallpass.general/ge08-project-final-historiography	Converting map measurements with scale	primer	e44803ab02c3e809e7e580cb438d3be2ccc82347f5bf4eafec28d30095337a40
-343	6	org.hallpass.general/ge09-close-reading-story	Interpreting personification as textual evidence	primer	4d773b9a52a87793e3e38678dc1b80ac94e9465741b68590ff160dcf370c4d89
-344	6	org.hallpass.general/ge09-meter-voice	Counting syllables across word boundaries	primer	cbf7f479820568c97b4ec199f97979a8fe15191e9947bedac858006174457644
-345	6	org.hallpass.general/ge09-translation-registers	Finding the active subject	primer	c36c5ed7ff393bc3291473cef65edab235cac8a193d340244e65bacb5eb15eda
-346	6	org.hallpass.general/ge09-quotation-integration	Sequencing claim-first quotation integration	in lesson	b5f472bdea1e664f68b299dbefb19800af2ded9010f2cb101b06fd3c504c2055
-347	6	org.hallpass.general/ge09-revision-workshop	Linking a textual detail to a claim	primer	d06bf99367e6acc74826ddc0ff0b18240bbfe334478ce9f7eec8340cce269500
-348	6	org.hallpass.general/ge09-project-comparative-design	Understanding formal contrast	primer	90440e3f6193194894eea846320de7bff46f953af68c6eccf4922ca7522d77f0
-349	6	org.hallpass.general/ge09-project-evidence-matrix	Applying two conditions to each line	primer	aecd8824b96958cd9324b78a152e38ab707a56bcc3b06a9080549b7e2670d382
-350	6	org.hallpass.general/ge09-project-final-essay	Comparing prose sentence and meter	primer	0762f035aea56923ce9112ec3cdae8a173a1a1e9e9ded8115a31544f8124c69e
-351	6	org.hallpass.general/ge10-budget-frontier	Converting savings to affordable hours	primer	7d8f99ace248f43ed086715d8355959f970f9437b3e187af5d18a49595369ed1
-352	6	org.hallpass.general/ge10-opportunity-cost	Comparing alternative uses of one budget	primer	5cd8018a7c800e3d5a70ac9d10e42cb4603765037c2a26babecec1e65dd25f16
-353	6	org.hallpass.general/ge10-distribution-need	Converting a per-thousand rate into hours	primer	2022376f0261bd8ed35b2b1686544f0109ce6c8d3dd9a5dd7dcf3a7d1bef955e
-354	6	org.hallpass.general/ge10-confounding-demand	Ordering a pilot comparison protocol	in lesson	2b678e6c435aed8439fa8448f3fb09509c90757b46008b43842e3052bebf341c
-355	6	org.hallpass.general/ge10-ethics-stakeholder-letters	Calculating surplus in unequal hour swap	primer	a097bc18a8c265dd34628d1b5ad5adb845ca6c67a439bace78505b204b0890c0
-356	6	org.hallpass.general/ge10-project-baseline	Netting released and committed payroll	primer	e8aef2bb20113cd87b5f2ece8daf26fcce7bc7dfcec8c8081fe01f933322a125
-357	6	org.hallpass.general/ge10-project-consultation	Interpreting consultation rates cautiously	in lesson	559a0e34160077509bfa876628316323da52b091806d05782d9b687a482468e1
-358	6	org.hallpass.general/ge10-project-final-memo	Reading the mobile library transfer table	primer	c3d8318a1f720643a2203a1c466f12269ed2d5e447e9765988aa9babf3102931
-359	6	org.hallpass.general/ge11-pulse-proportion	Deriving leftover duration from fractions	primer	4a5817aba94c546164bd9c27665adff7e3eed8e15b89b267357a6d96f06834e9
-360	6	org.hallpass.general/ge11-motif-travel	Recognizing a pattern across performances	in lesson	13593bd46554cbd5b90d5bafa53fc6d204f6b259a315583afa7dd39851e650e6
-361	6	org.hallpass.general/ge11-floor-time	Converting distance into travel time	in lesson	d07986b954b4285d92cc771c845836fcea89bf956c2502a31b0b8957466ba3fb
-362	6	org.hallpass.general/ge11-blocking-narrative	Reading repetition and changed blocking	in lesson	30277d89fa5e7bf7a4adefd16a40e35fa12f82a05bf90e66109a95f7184d1a3a
-363	6	org.hallpass.general/ge11-access-critique	Testing whether planned timing fits movement	primer	2f5ac32a7f4f3d72793ff4ddb787386a1ebd1949f20af764959a9be5c2782642
-364	6	org.hallpass.general/ge11-project-brief	Turning an intention into an observation	primer	d5aacee153eab1a56e9d57edf6f0a8f4c30daf05a69a5eda999a839c7c71e1d1
-365	6	org.hallpass.general/ge11-project-script	Checking cue lengths against travel time	primer	7e10f476da26ecf3a4fbb8e6ccba0994be5efbd3cc12ee78def329349056d2a9
-366	6	org.hallpass.general/ge11-project-constraint-revision	Distinguishing predictions from rehearsal observations	in lesson	b0de5cd5cd80bb606c4e1a8a9032510d3029ea367d6a8c1858a66424d673735e
-367	7	org.hallpass.cs/cs07-process-anatomy	Distinguishing stored instructions from a running instance	in lesson	43be363c4cf42b5b71914dc38402e5c6f933c7659e9dd802ccd9dfc9ba3d496e
-368	7	org.hallpass.cs/cs07-context-switch-cost	Multiplying a cost by an event count	primer	49fcc9d6fd4168c3683bbf4858eb157c7390216df603f14828cc80f311fcfb1c
-369	7	org.hallpass.cs/cs07-round-robin-scheduler	Separating the clock from remaining work	primer	7a5a554ae2e97491de8ab0a3f45b5f9ba265f1f5d33360032eff3f521a105d1f
-370	7	org.hallpass.cs/cs07-priority-aging	Counting completed intervals of waiting	primer	03b8082fd45d1d5aa876d55ff21668e3d0c91a0515bf0337c7ea10bfce6aa446
-371	7	org.hallpass.cs/cs07-thread-sharing	Tracking state during a thread switch	in lesson	fee0756fd5b562968b26b63078ed48a0a61884cd6e0a3bea658d85f24f48199a
-372	7	org.hallpass.cs/cs07-race-interleaving	Modeling persistent private registers precisely	primer	2471b8481838e0a8b94b65495344743424b8fcdbc0773cd163511868c5f9cfb7
-373	7	org.hallpass.cs/cs07-deadlock-lock-order	Applying one global lock ranking	primer	054cba8b4c3b560579e0356baf491f0fed277a872a96e5162de5af9a94966390
-374	7	org.hallpass.cs/cs07-bounded-buffer	Distinguishing mutual exclusion from availability counts	primer	dfa6491e1c7d8addf4fd6c65074bec80fbb6951840190fbab21ae6916d14c37d
-375	7	org.hallpass.cs/cs07-page-translation	Separating a page from its byte offset	primer	c982c1994d4fe4697befb339dde4b4da044acb3cb02b8369930f68ab438dd0f1
-376	7	org.hallpass.cs/cs07-lru-replacement	Moving a used entry to the end	primer	2c87ba4f85e4caed270a32058a691852de6b36c31e7c39395f73cf3f632c42fc
-377	7	org.hallpass.cs/cs07-file-journal	Tracing a journaled update	in lesson	5303776d55f375daf480fb49ce938edf20471953efdca5574d5d502b755ffe3d
-378	7	org.hallpass.cs/cs07-packet-layers	Tracking added information between layers	in lesson	a6efc7f199aa660950c97b16d3181185b1670da3b37a5c7fc23283f91f421ddb
-379	7	org.hallpass.cs/cs07-longest-prefix-routing	Counting how many bits to discard	primer	c572f718e47569572129bed4fce3fa77f63ccc23228dec5c19d6ed9c3231045e
-380	7	org.hallpass.cs/cs07-tcp-reliability	Keeping track of consecutive byte positions	primer	e6f8fb4fa720b89d17aa85df3234aaa94742759e89b923bcfc331288884216dd
-381	7	org.hallpass.cs/cs07-dns-internet-infrastructure	Following a sequence of referrals	in lesson	a8a2dc88607255cc4d0fe9a403d0e46b9c99513f06db526f98e7cd7558f1a873
-382	7	org.hallpass.cs/cs07-distributed-clocks	Comparing logical timestamps with max	in lesson	4a1d4fae0e1ea3408dcce6edbd797205dc1d94ebf22e50ab6d92700f83a857cd
-383	7	org.hallpass.cs/cs07-replication-quorum	Finding the smallest integer above a bound	in lesson	aa108dbf41b75e2fbecca7fada78952654e7f6f8e70a87229dad159c1c9056b5
-384	7	org.hallpass.cs/cs07-partition-choice	Interpreting a consistency requirement under partition	in lesson	d52eb51028efe07179f11dfad0adac21bacb86420a7bab041e39bc867a85ca8f
-385	7	org.hallpass.cs/cs07-end-to-end-trace	Separating elapsed time from event counts	primer	5be28f97cf5d663ce4f6838a46a35a06cfbe47f42f602343fea2ef83d2e1c682
-386	7	org.hallpass.cs/cs07-project-cpu	Recording time before and after a slice	primer	15c4945d529cdc1e3d9809ee0fb9311cbc277202a1f6fb7e48fa66c973bd555e
-387	7	org.hallpass.cs/cs07-project-memory	Joining event markers into a string	primer	ab9c6c343bb8af1fc93bd47aa1cccb0fe3ac8fef9637615f27279243f050b755
-388	7	org.hallpass.cs/cs07-project-network	Separating attempts from completed chunks	primer	baf18ec44aac7798d45b3ae9ffa0e9abc6aed44295c1436be9513cd6d8486531
-389	7	org.hallpass.cs/cs07-project-integration	Reading numbers from a formatted trace	primer	ea0f15d17b887139cc6788cec76dcf77dd89c81278e75973094a9e6b24a7ce6c
-390	7	org.hallpass.web/javascript-move-a-formula-to-javascript	Separating fixed time from repeated time	primer	da28d372c721662c9393817f87a319a62b27269ffdbb0db0e0521a31a765d3ba
-391	7	org.hallpass.web/javascript-convert-a-form-value	Converting decimal strings before addition	in lesson	217bfc94c29d677be906bd576720dae5f44a977ff7ff338a959c5506573bf7da
-392	7	org.hallpass.web/javascript-read-a-record	Looking up a property by name	in lesson	b794ade4b2365c319c9866b920c16a998a11fdfb04afa97046e2dcc66c03f468
-393	7	org.hallpass.web/javascript-pass-a-callback	Reading an arrow function in map	in lesson	73790be6678a84775b8e01f9ba8a4c1f76a694ee75f540732fe601b44c3d36c0
-394	7	org.hallpass.web/javascript-filter-then-sum	Reducing an array of objects	primer	e22e0679009cc2dae9540738e7ea2022ff95b915fdcc3bab6e38c12037a6a106
-395	7	org.hallpass.web/javascript-name-the-control	Matching a label to an input	in lesson	b7dbe7b241d3051cc50733eca0f7338a6b613a3221e01a53cd8c7579c7d051dc
-396	7	org.hallpass.web/javascript-check-labels	Counting matches in a filtered array	primer	6627afc714b974019c592b5797d5071b61f19c332f72fc939d524bf590a0aced
-397	7	org.hallpass.web/javascript-divide-the-workspace	Dividing remaining pixels by track weights	primer	17e9b2b3312cf632d6016b2f40d7de099f0a2531a9c09a05aef3f344d7de1aca
-398	7	org.hallpass.web/javascript-plan-grid-columns	Checking whether an exact fit counts	in lesson	c895c08148df40b7641059bbddd823cd853d2887bd20121022415dc5439173c5
-399	7	org.hallpass.web/javascript-follow-an-interaction	Separating setup from event handling	in lesson	8206bbf40bdb6c28feecd38a38baafd8597bc1ce6757f9b5c2530f6f516f6e63
-400	7	org.hallpass.web/javascript-test-a-button-without-a-browser	Using a remainder for a circular index	in lesson	e4eac23c43f2a2ca937ddc15674ce5d73efcfc2c4e21466bec5f374edc94b310
-401	7	org.hallpass.web/typescript-annotate-a-function	Converting numbers to display text	primer	bf6d6b503489f45fe0e33db8407fc0f550bff69d2ff034c4c82d07cf6cf79a71
-402	7	org.hallpass.web/typescript-shape-a-visit	Recognizing a missing optional field	in lesson	1d645b39391bafd0905554be5fec65b055c07282f1e6073a52810df1323d022c
-403	7	org.hallpass.web/typescript-check-a-list	Projecting one property from each record	primer	e2e7c294e4c09a94da4258f278220d4bcc1d08d26a52cc80ead2def7caad0aeb
-404	7	org.hallpass.web/typescript-handle-a-union	Converting a number to decimal text	in lesson	8dce9952b48279e208f4e483868d21dd6c9c160405cc6dd5ba46de9834784492
-405	7	org.hallpass.web/typescript-validate-external-input	Testing whole numbers by remainder	primer	9c37f8589cb87501251eed0eef05561d898a62e53f2a3bfcd0402562affcc0fa
-406	7	org.hallpass.web/typescript-model-a-request	Reading the conditional operator	primer	0bb57e703a2c4a721b35296a7bbb09067ef9424729287c61f11e0c1cdd1f2586
-407	7	org.hallpass.web/typescript-keep-the-element-type	Converting an element count to an index	primer	6a3f8acc69890a047065cac72a5d2052b346e2dee78c867d4a14c8ec45ae9546
-408	7	org.hallpass.web/typescript-preserve-a-common-field	Preserving every property of a record	primer	3a5bd59f36956f71775353797a5c0b1dead3b000eaa61378e6cc8af3f760dbb7
-409	7	org.hallpass.web/http-dissect-a-url	Identifying punctuation in a URL	primer	78446d62949b7e2086bd27b52f36885d874002133d5c8fab1562a3920baef7ee
-410	7	org.hallpass.web/http-reach-the-endpoint	Identifying dependencies in a first request	in lesson	506110a4fd4fbd23aa038dfebd37731a4e3002d606a70bea0b014aac7e7df52a
-411	7	org.hallpass.web/http-choose-a-method	Recognizing repeated effects on stored data	in lesson	4a3f557b800981eb2cb7b9a6f6af639f157f717368218e045452b1704177e6a5
-412	7	org.hallpass.web/http-decode-in-order	Separating response status from body decoding	in lesson	dc0549ccf68c99fa4b4e8eef46815a7e7292e50aad4e4daf2407be8df2451399
-413	7	org.hallpass.web/http-parse-a-json-response	Distinguishing JSON syntax from data shape	primer	b0def94ea56e0aa888537c9ac5262b82d2b28e6ccd5a208c2babad760114e8a4
-414	7	org.hallpass.web/http-classify-a-response	Sentinel values mark parser failure	primer	e0bcb75b44cd66cd9be031b251bf1ef22e759ffa85e8dca32e3ec6d07a2eceee
-415	7	org.hallpass.web/http-dispatch-a-route	Matching actions to destinations	primer	dd1146497f7fcf29533e0ee4bc27b92435bac5ffba79c0f5ca41f97ba10ed048
-416	7	org.hallpass.web/http-create-a-record	Cleaning before appending a record	primer	01bc1db467ca9763a10b51585dd672f486853c42252945bbe1b29e493df46f48
-417	7	org.hallpass.web/sql-a-row-needs-an-identity	Identifying a row in a table	in lesson	64764e2733a04a5723ca68badcb7871e4a82ecc00619bcad5da58c997e057311
-418	7	org.hallpass.web/sql-allow-or-reject-missing-values	Combining required and range constraints	primer	2e81cf0aef0076e8fcef3956e233e23327161039591a1b1a016dedfaa4a10262
-419	7	org.hallpass.web/sql-project-two-columns	Ordering by an unselected column	primer	4c28f883084a48b932983ce6b85dc34866ddf24836455f48d7321ee619f7a104
-420	7	org.hallpass.web/sql-filter-before-limiting	Choosing a second sorting key	primer	ca6e2178b195ba0b27b50915356a173b9eb8bf390bb94d004198001890e653c3
-421	7	org.hallpass.web/sql-recognize-missing-data	Explicit null tests preserve zeros	in lesson	9e302b6eea23205387d9bdc528f9dace8284a9ce6e7c44537976e102991c4588
-422	7	org.hallpass.web/sql-count-rows-and-readings	Listing several aggregate results	primer	23983eabf4bfbd2103979c09bb436695c1514149bbe7fded5a1451f7eda532df
-423	7	org.hallpass.web/sql-filter-whole-groups	SQL clause order around grouping	primer	a0bc53108e5bba12713e55a6bb1a5070c1045f8144e07acedea5591de6e5ea82
-424	7	org.hallpass.web/sql-join-names-to-events	Table aliases and dotted names	primer	bf4dc9571f556c6f03cfa45b9f5bb1f3032aaa0991d5649ba5cdb43ff4c99d02
-425	7	org.hallpass.web/sql-include-unvisited-targets	Counting absent matches after joins	in lesson	672ecea470e42fef5b8b2e7625b89484f45cb991c8822bc72a6ce1afcfa6e188
-426	7	org.hallpass.web/sql-preserve-empty-nights	Using a fallback for missing totals	primer	4753b10fa9b264f5e73bb955722464f03f2c34372dd9931f3e14dc2e603880d7
-427	7	org.hallpass.web/sql-compare-with-the-mean	Parenthesized scalar subqueries supply comparisons	in lesson	a27989fd40bb6bf72c113ca78b7a0159e2df1fc21af10d56e9335c4f2e4ddc58
-428	7	org.hallpass.web/sql-keep-a-booking-consistent	Distinguishing pending and permanent changes	in lesson	1110732203d58d993c7c4855110a55ae5059dde20a11ff54972b410f84b1b836
-429	7	org.hallpass.web/sql-choose-an-index	Column order inside composite indexes	primer	13b7f92a65bf2201591ff59c447d941534cbaaf670d463d2aba8e23edc9f5464
-430	7	org.hallpass.web/dashboard-produce-the-summary-rows	Naming aggregate columns with aliases	primer	6d4548d4b598871031d289c4338c90d55c96bc10ce1d5797c595e4dc9adad014
-431	7	org.hallpass.web/dashboard-serialize-the-result	Turning tuples into labeled dictionaries	primer	39fc085a9c0fb9ca637610fc80d7dce7c1daa343a570993f0250576c56c8318a
-432	7	org.hallpass.web/dashboard-check-each-incoming-row	Short circuit checks narrow unknown values	primer	24fc4d6ea47ef13c0a19f11d484a56b30232f2ae32b2ccab6d8e403cf37bbdc9
-433	7	org.hallpass.web/dashboard-render-a-concise-summary	Length checks preserve zero readings	in lesson	ac028b6f00e52732fca2b06356b8b38c22e6fdee34a40da3cda3a3e096f3dea7
-434	7	org.hallpass.web/dashboard-connect-the-client	Check a whole list before displaying	primer	ba69ccd49011927715aaaaffa18351c2a325eb68db7f106055208fc78388c74c
-435	7	org.hallpass.web/dashboard-locate-a-broken-contract	Boundary evidence locates the conversion	in lesson	4446dcbb6173355485953c733d31cd24a3d6c80b45fec19512ee3d3976da10c2
-436	7	org.hallpass.cs/cs08-relational-shape	Identifying duplicated facts across rows	in lesson	10fe835c07cc3703595a91b46bf2dc0b2a2d46baaeea73566fa972ef1ae56527
-437	7	org.hallpass.cs/cs08-sql-pipeline	Keeping unmatched rows when filtering joins	in lesson	136ee441eaf4f7df3e4a626b13d8c431499470271b27ad31711db968c9928a56
-438	7	org.hallpass.cs/cs08-pages-indexes	Floor and ceiling in capacity arithmetic	primer	a7e6704b4fdc956f869e39585066da05bf23e225e1289f3e16e0e23bcb54842b
-439	7	org.hallpass.cs/cs08-storage-engines	Following a write across storage levels	in lesson	9434b244714d848bcc8bc36b5efe0c442ed2dbe36a8aa14887b3ee51b117a8ee
-440	7	org.hallpass.cs/cs08-acid-transactions	Booleans are not integer amounts	primer	d0394ac8b28bc2c5b6e3ff769e594afb7a34fa9ad6f199e3c042f232cef90a04
-441	7	org.hallpass.cs/cs08-isolation-anomalies	Comparing reads and changes across transactions	in lesson	99c0c73eebebf87226c1bdf200d6d5c3e5081b3bd0fb1041c2999defd1fe7b4b
-442	7	org.hallpass.cs/cs08-wal-recovery	Tracking transaction status during recovery	in lesson	83948957f0fd7e9b6ce41f717563b1f09c752a6eb7bf4d0d5968e252542b3f84
-443	7	org.hallpass.cs/cs08-pipeline-idempotency	Converting seen lists into sets	primer	f277e48956ca8ba5424034c0c2231a3687a8f67a5cc1d0938202736096e1be60
-444	7	org.hallpass.cs/cs08-design-tradeoffs	Tradeoff records expose chosen sacrifices	in lesson	f95abbff581168ff5a215ae5619f3cb95b4ad8d13932e1db8ce2d141fd81f984
-445	7	org.hallpass.cs/cs08-testing-invariants	Deriving independent violations from rows	primer	6a78cf9da626b8ccc940c2daed93edf7bbd9921deca186e58552756a5e116b0a
-446	7	org.hallpass.cs/cs08-release-deployment	Tracking versions through a gradual release	in lesson	109e9def0b3e099958267c9c24cdb7b8bac7546284331c40a2c7c8482d6d42fd
-447	7	org.hallpass.cs/cs08-reliability-budgets	Converting percentages into failure fractions	primer	b048def55b7b20685a3e2bdbaf8d157c40e882970afcfc735f99f8aa50d379fc
-448	7	org.hallpass.cs/cs08-crypto-boundaries	Matching a guarantee to a task	in lesson	e5f3a7b6e42301082571e098646081f55e83330c032326aae78d7bc9c545d5cf
-449	7	org.hallpass.cs/cs08-least-privilege	Exact tuple matching across roles	primer	8a19d25f00242ffb5c3efd604655d60bb9533e48c23f33ccdf709ccae341ee5c
-450	7	org.hallpass.cs/cs08-consent-retention-capstone	Translating inclusive age boundaries	primer	18b69f9b00b01defa7a230fa95efbe2c21d423aa8c8f432e84f1f9c324c126a0
-451	7	org.hallpass.cs/cs08-project-service-contract	Reading command shapes and alternatives	primer	ef4bc2e8a6f4c5f1ebece43ba734fed063a573ea7bf4569d027d52947df3a173
-452	7	org.hallpass.cs/cs08-project-checkout-state	Copying nested dictionaries without shared edits	primer	eb9b5ec1936b9cd566e5516a1c081c161f42133f26cb899e11f31515b08f40ef
-453	7	org.hallpass.cs/cs08-project-event-log	Separating event identity from loan identity	primer	e60aab781d3f9dc8dcbe6816e73e1b0402d068944ef30c9c5891393bb3aa0b22
-454	7	org.hallpass.cs/cs08-project-privacy-snapshot	Distinguishing boolean consent from truthiness	primer	baac510b533e2657810d7f6efcb89f308ce3cc8d55c073a62d1859a214276011
-455	7	org.hallpass.web/services-a-changing-sky-map	Calculating the time until a freshness limit	primer	9627232a19817fb603306499108807fc26a04d581a0ba8f557028afc057e0a52
-456	7	org.hallpass.web/services-validate-a-cached-copy	Distinguishing cache validation status codes	in lesson	9d4dcf73a009b862a8ad2c92dc2eec9c4642be9ab856e5e56982ee8be871a583
-457	7	org.hallpass.web/services-expire-a-lookup	Calculating remaining cache lifetime	primer	3d7458df71ddce3ad3d94a8e43e3f4fcfda2b9669a6ecfefd2f37eb22cf14c19
-458	7	org.hallpass.web/services-cache-aside	Testing presence instead of truthiness	primer	34faa92041ae26c913da8dd07155108dd2270b16976e876b417d63138dbcd015
-459	7	org.hallpass.web/services-a-missed-event	Recognizing the limits of event delivery	in lesson	ea196c7f838e90e1f534a70215b63527dd4cc1c8a795f25df9681c1255dd99c7
-460	7	org.hallpass.web/services-acknowledge-after-work	Separating job completion from delivery confirmation	in lesson	78580e04e8b133120cb7c3cab37a781eb3b923ada36a5d098ee92d214346b510
-461	7	org.hallpass.web/services-deduplicate-a-batch	Comparing string and integer identifiers	primer	8ba5136cb4f05fa57abf5e1124ab798c9358891134984032d883eeee219b50d7
-462	7	org.hallpass.web/docker-separate-the-template-from-the-process	Counting runtime instances from images	in lesson	58d982fee6ec60d4d5392b1f438f3c2d23fd4ea00a1f2a30cc26995f4110e456
-463	7	org.hallpass.web/docker-identify-the-exact-artifact	Distinguishing tags, indexes, and digests	primer	8ee5d8478fab49dd6a162e286bd04bbb92b92c99ee286afac41332f4992e67ee
-464	7	org.hallpass.web/docker-assemble-the-build	Reading an ordered build recipe	in lesson	9671c12ddb684b41e6f7a313471e2debe3e2f72e17dd409ee5a0cedda6aa9d54
-465	7	org.hallpass.web/docker-keep-dependencies-reusable	Identifying the files a build step reads	primer	ff6b24f17c70495053d8ee5897406536d2965b734a3743c417f5d91f2131834a
-466	7	org.hallpass.web/docker-separate-build-tools	Reading cross-stage copy syntax	primer	807892186bdac8f549c878191579d7bc662496f39e571952d48a59559f5491e8
-467	7	org.hallpass.web/docker-persist-an-observation	Understanding mounted volume paths	primer	91bb549916db4d6430e772242536921206c53a3fff6fdff400b37e37d98ababd
-468	7	org.hallpass.web/docker-translate-a-port-mapping	Reading publish rules left-to-right	primer	78d33ce98e0c8ec1a7efa5770b69866de0c8772d34c7b8169df5d7ab430577b3
-469	7	org.hallpass.web/docker-connect-neighboring-services	Recognizing names on a shared network	primer	b7ba479a96ac499f84831a4e5e06a5c96884c51578933c0500a7dd65962db282
-470	7	org.hallpass.web/docker-resolve-preview	Building a URL from a port pair	primer	7e89e6a3643ac104217cdd8f9c09971331f18a9abf442811fff83730398ec38a
-471	7	org.hallpass.web/docker-wait-for-readiness	Reading indentation in a service configuration	primer	76184c72c51abcfdfd205ec16c527612a15d8db00459dfbbf0cb9fc9082e0a42
-472	7	org.hallpass.web/docker-trace-the-failing-startup	Tracing a log entry to its writer	in lesson	34c883a467c23626196b7429834db7d94ef11f590c2de474186279c2e1a90cbc
-473	7	org.hallpass.web/kubernetes-choose-a-unit-of-scheduling	Addressing helpers within shared namespaces	in lesson	4d6a464eff1e88302b73d42ff5601a9964431cf193ea0d35b1837ca6e0f4aa6a
-474	7	org.hallpass.web/kubernetes-follow-the-controllers	Tracing controller responsibilities in order	in lesson	ea668dc5ecc09c61cd989363b45549c37b5128d49fd57bbd8b12a0720a897f0a
-475	7	org.hallpass.web/kubernetes-recover-from-drift	Computing missing replica gaps	in lesson	b12ce9e2878a3b6d9ffc815d6924aa0198dba38bccfd7ac887bff0adf6c47076
-476	7	org.hallpass.web/kubernetes-select-the-right-pods	Matching all selector labels exactly	in lesson	6b9a9200c1544a92093b456a4d9aaccbd0f676ca4c5c5b90b009cb7c298efda1
-477	7	org.hallpass.web/kubernetes-list-endpoints	Distinguishing empty labels from missing labels	primer	73323a5a3e8cad94eacdb62aca20e8ac087c4a6f0a92f345fc823da589554a00
-478	7	org.hallpass.web/kubernetes-map-service-ports	Mapping Service ports to targets	primer	a02ac62eeecd7d5cc9d1c21adb51b55a5a876f48670a09329b3172fd36de1d18
-479	7	org.hallpass.web/kubernetes-separate-configuration	Comparing process settings over time	in lesson	67c0d6fc715b7b423122f9b4a006ea31f981c708c515e29df58c6ffc413b01fc
-480	7	org.hallpass.web/kubernetes-choose-the-right-probe	Matching probes to recovery actions	in lesson	d53f64e1d1a0d48368b527fa2e90e520e1c6dc5ae8428801d6013c82b809110b
-481	7	org.hallpass.web/kubernetes-budget-cpu-requests	Counting whole reservations within a budget	primer	2c6dcfc21e4b6de886d784bb9debc16531ce64eb032de5b400e4b9cafce7773d
-482	7	org.hallpass.web/kubernetes-survive-one-unavailable-pod	Rounding up for required capacity	primer	ca8a75bfd1a5ac9b02c804755270719c52e890c74be97028e71ff2d6995e1bae
-483	7	org.hallpass.web/kubernetes-constrain-a-rollout	Working out two separate rollout limits	primer	648c76d7863f5322dee2a2c1782d6d34bd8cf51752ea6d3c9ee2e88724b2442b
-484	7	org.hallpass.web/kubernetes-estimate-an-autoscale-decision	Dividing percentages before rounding replicas	primer	5947e70c3a17a12e3b8f2326ffce74d4e910b2708798a78d6492290d15973995
-485	7	org.hallpass.web/kubernetes-a-workload-that-should-finish	Choosing completion-oriented workload objects	in lesson	4f0f29b490e64dce4326b91b73324489cb36df05938b69b7198fac8252586571
-486	7	org.hallpass.web/nightshift-build-a-consistent-summary	Grouping filtered rows with aliases	primer	3410352b8d9d4559a6686c3bec53e13506254953298a456d3ade1e72e7615731
-487	7	org.hallpass.web/nightshift-make-ingestion-retry-safe	Classifying absent identical and conflicting deliveries	primer	86bb365b9dc91ee962dd67b9ab26c335f52222617fee19f7c0e43735d4a33caa
-488	7	org.hallpass.web/nightshift-publish-the-contract	Serializing Python objects as JSON	primer	248d682516f94b15937b0249f6570cd5542854714223e2b4bdb617008c480b4d
-489	7	org.hallpass.web/nightshift-detect-partial-results	Adding values across an array	primer	bc27fdf7902a91a6350e219fed6b79464d887831160d1b0273e69b254df0835f
-490	7	org.hallpass.web/nightshift-replay-the-shift	Grouping stored entries by key	primer	3d6b7603e921fe3e58d1974a8d364f43784ae835de512bf2c5531b5d5fbc1751
-491	7	org.hallpass.web/nightshift-size-a-rolling-release	Rounding division up to whole workers	primer	5348d9e2c8ff17b730736cd0e13933fa4bb46a60e42d0fe07fa8d071acd814e3
-492	7	org.hallpass.web/nightshift-verify-the-release-order	Recognizing an immutable release artifact	primer	f9470835423c9473430e4783d69258cc34e03c520fecc37a8101ebbc15c98f90
-493	8	org.hallpass.cs/cs14-byte-addressed-machine	Wrapping values into one byte	primer	6060a8766100ef49d774f44f161a359635678e17dd806f0af46e3b23b6e52da9
-494	8	org.hallpass.cs/cs14-first-fit-arena	Merging free space on both sides	primer	25d5f9a34991d6d6ace2e9371d1c3b783063827bd9681c1020fcfc04fee1805a
-495	8	org.hallpass.cs/cs14-ownership-invariants	Retiring a handle before reuse	in lesson	85b6bbbee53ad227520e9b6a426f8e71ec261e76bc042f29d381b957b2f53bb3
-496	8	org.hallpass.cs/cs14-locality-trace-cost	Locating the ends of memory lines	primer	2aae59a4bc923bde1113edd5a3aa6264c381fae38ad6c79a20e014249fdecad1
-497	8	org.hallpass.cs/cs14-project-trace-simulator	Distinguishing a valid zero address	primer	41454cb513c8d81683dc276da744a83f2de666611d8bc65216d8ed7cbabc78ea
-498	8	org.hallpass.cs/cs14-project-design-evidence	Comparing designs under hard constraints	in lesson	9b09e464ff75f4f6d895f82ab697ca23918f2ea23acfba7bc2942f3e9c65f871
-499	8	org.hallpass.cs/cs14-project-allocator-report	Making a design assumption testable	primer	71b87a16b909dd165c8b4eff8aa01ecc5f4588dee6f152a0da5bef1b62ad702e
-500	8	org.hallpass.cs/cs15-event-loop-ordering	Breaking ties by event creation	primer	911b44f44d5803bcf85df691de06699e2fa96f697ecc7d1c30e3731c575c3402
-501	8	org.hallpass.cs/cs15-competing-worker-scheduling	Including idle time in total duration	primer	f92b2394b3df95ae1da181407527c93038deff45b9871c5fae19bc7bcbae6139
-502	8	org.hallpass.cs/cs15-replication-delay-visibility	Reading each replica’s own timeline	in lesson	2451c0d9b05f1a8d15f62286f4813ef9ecccd351e0bfc48c8a24178e09eab9b3
-503	8	org.hallpass.cs/cs15-retries-and-duplicate-records	Counting repeated operation identifiers	primer	a0cc23e7643610eb65a1c69447762cc1a24886943cd7ac0a406754555dba727a
-504	8	org.hallpass.cs/cs15-failure-recovery-replay	Resuming from a known checkpoint	in lesson	34f6bf0726841136e523e100d698583a1521a67ef14b02444e06ebd40a83169e
-505	8	org.hallpass.cs/cs15-integrated-crash-simulator	Separating completion from durable storage	primer	ac28d3f2819f603903fdb172d1769803f48a9c756186dd059e307dbec6985446
-506	8	org.hallpass.cs/cs15-latency-budget-accounting	Converting speedup into elapsed time	primer	3f6e152e1bac2e604dc80a58ffde7da4f85e89dadf627a12aa6fad182b32a83f
-507	8	org.hallpass.cs/cs15-independent-design-report	Designing a controlled timing comparison	primer	c7dbfa1dc7c09b82f7ad1f6c6e4772af131f393d842d018c9789e6ca1de0e069
-508	8	org.hallpass.cs/cs16-encoding-sorted-pages	Reading a big-endian two-byte number	primer	9a235f763d7d2aa9ae2df4ac732842313a6fd66566a5483ad10b1334704b5e2b
-509	8	org.hallpass.cs/cs16-range-lookup-over-pages	Keeping earlier equal values in search	primer	bd1293730a1258390178d34a96cfe89ee8c94cae47bc3a1720f0e6138b123ab4
-510	8	org.hallpass.cs/cs16-splitting-a-full-leaf	Splitting ordered data without loss	in lesson	748741ae1f774fada0fe901ea85a215589cc73ed10b352ecc527e27997a54873
-511	8	org.hallpass.cs/cs16-transaction-log-recovery	Keeping pending and visible changes separate	in lesson	e644ad126b891adcb470c9ab1bad89b69254d7d3cc3feaa46929fdc9007db6ab
-512	8	org.hallpass.cs/cs16-retention-privacy-report	Counting fixed and repeated bytes	primer	0abd2beaec90a112c066c8daca7dfe2572ce12446a77101d0213c48f39083d2d
-513	8	org.hallpass.cs/cs16-project-core-engine	Choosing a custom tuple sort key	primer	9d2dbbf8291498e1adbda8d98508e426d5d912031b6c24e65242eacfdafe3245
-514	8	org.hallpass.cs/cs16-project-crash-safe-overlap	Counting inclusive intervals with changes	primer	cfb05340d9a44b119b3a97ceb4dd40b0d31045429c3cd63c67f394970db8f4fa
-515	8	org.hallpass.cs/cs16-project-portfolio-revision	Keeping a replay test reproducible	in lesson	cbc63d1cde6604b251d4a6cb885d12b29af0c8c8512320eaea97170da240ab6a
-516	8	org.hallpass.cs/cs17-time-contracts	Checking ASCII digits before conversion	primer	d908ea656c823627e80245dc19bc84f975cb1c2667c777151b9bc4bd4d6992c1
-517	8	org.hallpass.cs/cs17-boundary-evidence	Choosing informative boundary cases	in lesson	0b1cbbdb7a728535354aabcd5ed18739d4636e618dc61446035da30671efaf87
-518	8	org.hallpass.cs/cs17-version-migration	Checking key presence independently of values	primer	c8a2cca7bd34780ad9c907faf566fabb053285d7f09ff176e64bf8212b4fa02a
-519	8	org.hallpass.cs/cs17-flawed-patch-review	Finding a counterexample to a patch	in lesson	1bb9808fffe88c17a5f2843f0e02818180cc0a24f3e32345338104ba50539f22
-520	8	org.hallpass.cs/cs17-integrated-release-lab	Ordering release checks by dependency	in lesson	b6503aef9ff2dc474778036ca1b08d14aa7abd77947fa833cb198920e502f585
-521	8	org.hallpass.cs/cs17-service-span-feature	Preserving repeated times within groups	primer	1b6665aa3b170715353eb0e2a8074dec666ab0dbe0ab4ec3cb08ade14718a881
-522	8	org.hallpass.cs/cs17-evidence-based-revision	Tracing a change of calendar day	primer	63afd1320bb1d18fd02b324bace20b83848629f3153224279021aa460020aac1
-523	8	org.hallpass.cs/cs09-lesson-coordinate-grids	Measuring position from a negative origin	in lesson	837ca2df75988025c918c426264e917a368b03a9a1677be2fdecea7496ac2333
-524	8	org.hallpass.cs/cs09-lesson-transform-translate-scale	Measuring vertical distance from the top	primer	2655999d872a4662ab7e8eec80f9e52d4d822ffcac6b5b9ec34c6f9770b0913b
-525	8	org.hallpass.cs/cs09-lesson-rotation-transform	Reading a quarter turn from axes	primer	de3a3a0e73e16293cb75375ab388a4cb82f948c43424b4f2ec6c77e6d0ee4a89
-526	8	org.hallpass.cs/cs09-lesson-inverse-picking	Undoing coordinate transforms in reverse	primer	6a685f9792f745a312b987f3e0e07dc53667bad78a1f14b5199979c84492d362
-527	8	org.hallpass.cs/cs09-lesson-rasterization	Locating the center of a pixel	primer	a7baceaa5826c98f4513f186d3edaaa74cd58118df0522148c8bfcf784dd39b8
-528	8	org.hallpass.cs/cs09-lesson-color-luminance	Applying the piecewise sRGB channel rule	primer	aaed6b60d630f2473a67c81a826f66732c67350fab580c5e41cf34c5aae3bd71
-529	8	org.hallpass.cs/cs09-lesson-interpolation	Clamping the interpolation parameter first	primer	4ec204bfa2e838db098b8192398b60960177aec360579e11fc8e30cd5102a189
-530	8	org.hallpass.cs/cs09-lesson-visualization-encoding	Comparing quantitative visual encodings	in lesson	acd4b4127fda37993ad27fcb4623e67ea8a2f409f29a0df77138f2a6e554898b
-531	8	org.hallpass.cs/cs09-lesson-time-steps	Accumulating whole steps and leftover time	primer	cfad4ffcfd2301f69fa2e31536d7d3f5c371af995a3c19b16eee55e58e2b3c04
-532	8	org.hallpass.cs/cs09-lesson-semi-implicit-integration	Reading indexed update notation	primer	1a6b456315ba8df52f14c3a323ef58acdfc8328180d8055a3493ec6eac114d73
-533	8	org.hallpass.cs/cs09-lesson-original-mechanics	Recognizing when a mechanic creates tradeoffs	primer	8ea99ddef85f29b867189cc201850e4d7f2f50528cabd5c1f551ca0947152095
-534	8	org.hallpass.cs/cs09-lesson-interaction-design	Mapping input state and feedback	in lesson	6c4f2b889296178bbcef0047be1e809a2fcece1a5ab022da23174d8b571ea9dd
-535	8	org.hallpass.cs/cs09-lesson-hci-evaluation	Piloting the study procedure before recruitment	primer	929cd9ecbf64d31fc0f2214064949ee05f46090f17ef8084a5b01389abaa86e7
-536	8	org.hallpass.cs/cs09-lesson-inclusive-interaction	Providing equivalent accessible outcomes	in lesson	637c01101f1c5b5c393c4c5762778fe019c4c36a9b2ebab1fa670f9f8cc8019b
-537	8	org.hallpass.cs/cs09-lesson-accessible-sparkline-application	Interpolating at fractional input positions	primer	7df21c6969a092f697d36732d882c47b94ef6f32a243ab1882086eb9a4c70e87
-538	8	org.hallpass.cs/cs09-lesson-project-contract	Writing observable acceptance checks	in lesson	1cc59222c43af9283178312fbc9cb175102a8467dafc023d722243f9ed8d2ba6
-539	8	org.hallpass.cs/cs09-lesson-pulse-cell-rules	Applying bloom priority before growth	in lesson	79e16542ffd52af49e2f0eebc0eca77cca1667b99cac1fd345a9bc3e7d417236
-540	8	org.hallpass.cs/cs09-lesson-accessible-rendering	Joining lines without a trailing newline	primer	73302a574c71132b618788dc7e6361a68c340387b394949466804fbcd64340dd
-541	8	org.hallpass.cs/cs09-lesson-input-feedback	Reading inclusive grid coordinate ranges	primer	36473b83a2432d6d26b92d4d768dd423de1fbcbc654801912249b7b7fc361eb6
-542	8	org.hallpass.cs/cs09-lesson-one-tick-application	Checking neighbor bounds before indexing	primer	93e6a1ae131b12f38c466a8354406efd80248ab91b82b912b2daf0ebb6e10ffb
-543	8	org.hallpass.cs/cs18-homogeneous-transforms	Computing one matrix product entry	primer	b1cb78ffdb9f9963e041db71ae52fcf633105c6b0a738e739c4cf469e29a8675
-544	8	org.hallpass.cs/cs18-clipping-lines	Combining boundary bits as flags	primer	dd8bdb30e002443e75f19a7e5f4f3093387e9ca022593eb50e65052ddb5bed97
-545	8	org.hallpass.cs/cs18-raster-compositing	Comparing edge signs against reference vertices	primer	b6b43ceaeac3c34ec03767c7c0a4819ed61af3c4bad9be1e4457610cf26447fb
-546	8	org.hallpass.cs/cs18-text-alternatives	Writing purposeful visualization text alternatives	in lesson	43f014d9160e22309722bb2a47e6eb4060f061387ecce100d4fa4fef09e1284a
-547	8	org.hallpass.cs/cs18-keyboard-model	Normalizing keyboard input before handling	primer	65075fc8c7da2fbd21141be557c32b04d8fad57fb54cd986a8948bd56e86fbfe
-548	8	org.hallpass.cs/cs18-studio-renderer	Building a pure translation matrix	primer	431548af5af6a2bb8f4c482de4a26ff9d3f5907621961c884e9f6aefbb06c630
-549	8	org.hallpass.cs/cs18-usability-simulation	Averaging successful trial key counts	in lesson	9451f746bc130f9ab46211fd9060e02f4241940458cb11a576471577e99c779d
-550	8	org.hallpass.cs/cs18-accessibility-critique	Choosing denominators for trial metrics	primer	7d310275621e71616730fe5e0271bd31e872b5e7dc885d63f136822b6e5210cd
-551	9	org.hallpass.cs/cs12-vectors-bases-rank	Eliminating entries below a pivot	primer	c7f44dacd6d3ddc002b356c0377909c3adfa2a1c4ac8a3f083723ccce70f0bd9
-552	9	org.hallpass.cs/cs12-projection-line	Reading transpose dot-product notation	primer	78e0a7e2e6bf7639b41858e9a6263e28ea41a482cf279bae55916200c995a18b
-553	9	org.hallpass.cs/cs12-normal-equations	Solving two simultaneous linear equations	primer	6e78265db4e02798aa420ca13846b039f9c7db7df14466ce905f1e5955d31637
-554	9	org.hallpass.cs/cs12-collinearity-cancellation	Computing variance by two passes	primer	133086e6f01bf0253ffa6a576b425ec9776e048502a79b20a445f446f176a0eb
-555	9	org.hallpass.cs/cs12-gradient-finite-differences	Differentiating while holding one variable constant	primer	fb2d468047cf868a581cd80b1eea797157e6bfcbde56224d338568bdd307afa7
-556	9	org.hallpass.cs/cs12-project-fit	Using back substitution in triangular systems	primer	f48e758c0e8b7a607efd43cab2da908b140d98b4b9eda4755bcb9e002463d051
-557	9	org.hallpass.cs/cs12-project-residuals	Interpreting structured residual patterns	in lesson	bd59f1666fcb45bca29ec8e69ac5ab2ec8730e468b252f67f6574d1177e8412c
-558	9	org.hallpass.cs/cs12-project-report	Comparing nested models on evidence	primer	cdc0ea3b7d1d96fc6ce56108bb07d2f086d059fda2941cb8656638925e2080f9
-559	9	org.hallpass.cs/cs13-paired-sampling-design	Keeping paired subtraction direction consistent	primer	be13d65bd725f0e39e6cb9bf5c727b87ed2db24c9a1c38adc45104ca133fcfee
-560	9	org.hallpass.cs/cs13-exact-permutation-enumeration	Reading bit masks as sign choices	primer	a8135d8469a27d6b88de7b9bdfc529cc70232ee956092c8cfc7b2d9e9588f2c2
-561	9	org.hallpass.cs/cs13-bootstrap-confidence-intervals	Following repeated bootstrap sample indices	primer	f407293326fbcb317d9040502cd253fd9a064e9bf93278bc8dec0035388afb53
-562	9	org.hallpass.cs/cs13-power-and-multiple-comparisons	Interpreting alpha as false-positive risk	primer	a49f80e655bb9eef38ed849dafe041d5e479110312c41b92470da7bfa9293511
-563	9	org.hallpass.cs/cs13-power-grid	Adding probabilities of mutually exclusive outcomes	primer	cee9af3498ca09bdc4abc731f4f623a1df37bbdc9e204629605471fac00bb449
-564	9	org.hallpass.cs/cs13-holdout-discipline	Recognizing preprocessing leakage before splitting	primer	9721cebdebd60637d964a9204e1740140f20a17f70da4ac31fa9014fb36e685d
-565	9	org.hallpass.cs/cs13-paired-analysis-pipeline	Interpolating percentiles between ordered values	primer	aa172b17f09273476ede8c60f86e151950388bdfa0f5f4060d172244a3744c72
-566	9	org.hallpass.cs/cs13-original-experiment-defense	Defining a primary estimand precisely	primer	ea214664ce65db08f8b8b0ec96d91720b1ee8c599d310ea1281b153c1c1d429c
-567	9	org.hallpass.cs/cs13-revised-original-experiment-report	Matching sign flips to randomization	primer	722667b86d911d9ce539d83c737b0da710d6b743255278fa499a79973bb9b924
-568	9	org.hallpass.cs/cs10-lesson-state-space-search	Using a moving queue index	primer	e7be1538fb4318fb442ddad0cd9172df556e7d120a35f12aa6a63a3d35f826b1
-569	9	org.hallpass.cs/cs10-lesson-heuristics	Computing Manhattan distance between coordinates	in lesson	fdd902dc7b0992037e947bf17a52ab4a2b122d80575921727345f237dbcaa17a
-570	9	org.hallpass.cs/cs10-lesson-adversarial-search	Backing up minimax values	in lesson	6a4dd373b0705145a55492ce2b125e26cc63bceac1f38686e8e72be68d2e209a
-571	9	org.hallpass.cs/cs10-lesson-learning-as-optimization	Pairing targets and predictions in Python	primer	2cde4556ead57d6a7105fb0e9542afe0ae68815aa26a9c8993b0828c8d666bc1
-572	9	org.hallpass.cs/cs10-lesson-generalization	Reserving test data for final evaluation	in lesson	ae34cb63f005485933a0e5ff715aedac1409005e6015f5409fa748a78420dd22
-573	9	org.hallpass.cs/cs10-lesson-gradient-descent	Updating weight against the gradient	in lesson	42c220a1a9b44e21a49dd1564c6ba9e3d671a2dc729b3149bb33e5e53dc61b15
-574	9	org.hallpass.cs/cs10-lesson-classification-metrics	Combining precision and recall harmonically	in lesson	638502a4ff129b5c5ba413b487bfa2c7304049a02821dd64b51e70e849bc5080
-575	9	org.hallpass.cs/cs10-lesson-linear-neurons	Adding weighted inputs and bias	in lesson	2669ea3333b07eaf33d1412ef93a2616fddeb51152f3295d91a7d8d9d19e8034
-576	9	org.hallpass.cs/cs10-lesson-backpropagation	Applying the chain rule numerically	in lesson	52cf53a72d47b5332125c8fdc02f45940db3fa9d996e855a7e71b18e72c7d5dd
-577	9	org.hallpass.cs/cs10-lesson-nonlinear-deep	Why nonlinear activation enables depth	in lesson	094fb70e3dcd7d89e18c22371a5193d884f6dd91100f08c76218fec5db4e96ae
-578	9	org.hallpass.cs/cs10-lesson-embeddings	Taking a vector’s length in Python	primer	14fb46f1297a9e638866dc3366f10b4c9efd57aa8d16e4b400896090d87f26eb
-579	9	org.hallpass.cs/cs10-lesson-attention-mechanism	Applying stable softmax in order	primer	4abf79747c7e296ff5b7d3190f2cd488ebfe6e25fb413b31302919b227b3493a
-580	9	org.hallpass.cs/cs10-lesson-transformer-flow	Understanding a position-dependent token representation	primer	589f4830197c0a25896930e14d5db8fd33dabf9cc00d8e843f46b2897c089846
-581	9	org.hallpass.cs/cs10-lesson-grounded-generation	Tracing answers to inspectable provenance	in lesson	cee7eb9e1e580504943c87bd021068aa8a38417c9cc3ba75e1cb08358656bab6
-582	9	org.hallpass.cs/cs10-lesson-agent-loop	Bounding actions then verifying observations	in lesson	c52be72212aa6c0a93f7d1e3fb52df930a44abf0e5314f4a283f173ebf6660c0
-583	9	org.hallpass.cs/cs10-lesson-agent-evaluation	Comparing severity beyond average success	in lesson	51d803c67fea801a7335bdf093461e7019a75a4ee8275a1c848066a48de70031
-584	9	org.hallpass.cs/cs10-lesson-emerging-paradigms	Squaring a negative real amplitude	primer	17c3358ecf3e8fdb680ee2a88f3847dd4d68d03ce448fc18de2c140ab0c42fe2
-585	9	org.hallpass.cs/cs10-lesson-responsible-application	Making a design requirement measurable	primer	d47d74ddfa97a469c82db1e85a916086fa46080da7b57c9b8f5fc625d80b516a
-586	9	org.hallpass.cs/cs10-capstone-lesson-data-contract	Accumulating maximal alphanumeric character runs	primer	6384200bd88ac8b2b9941a335e9ae0de5866aa469397da62692e551669f3183d
-587	9	org.hallpass.cs/cs10-capstone-lesson-retrieval-ranker	Ordering relevance tuples deterministically	primer	f7b65c9d36f13b0b901ceeb2792c87d71db93c4e79637e02bf474d7c7e33ecab
-588	9	org.hallpass.cs/cs10-capstone-lesson-slice-validation	Maintaining separate denominators for each slice	primer	f171b40707e85a992ae709af32c765a4c94923090cecba8a673ad5861354af16
-589	9	org.hallpass.cs/cs10-capstone-lesson-release-review	Separating operational controls from performance	primer	771097685b11a4205b6c87f09b4795e72e5172380b5a1ff2e15a2d879ab7020b
+304	5	org.hallpass.cs/cs06-paradigms-values	Recognizing changes to an existing object	primer	d9ef1dba4bb74c689a383f90d2e8617b8766055c91173084fea1ec293872bf97
+305	5	org.hallpass.cs/cs06-closures-capture	Capturing and updating an outer variable	in lesson	f71175191711e2aa85760804e4ed7bc1a1a93629a4783c7b8c614c542a57c0fd
+306	5	org.hallpass.cs/cs06-types-invariants	Reading types as operation constraints	in lesson	72a4fc492a38b61c4b37cdd45f5012b526dadbbfca9f690e2e6d1922bd522d8e
+307	5	org.hallpass.cs/cs06-dfa-recording	Starting a fresh run for each string	primer	c1b36cdf04d7dc05cf02b30bfe2df0bb3d470a9536870e9146937067e5f4d1b3
+308	5	org.hallpass.cs/cs06-dfa-design	Checking the allowed input alphabet	primer	1a712f85ccde2ed1537b7a37f3442691192720f0957cfa8a61a7204c3ab39ddb
+309	5	org.hallpass.cs/cs06-regular-expressions	Reading the scope of a repetition mark	primer	a2e5b1bc03a3e8e1e8deea2a9be96a3c68f0d412113b80b81a9d995601831165
+310	5	org.hallpass.cs/cs06-regular-limits	Why repeated states permit pumping	primer	80195b0467868b6c35f3395971779234f80a63f6e004dd46d274d1745be026d3
+311	5	org.hallpass.cs/cs06-grammars-derivations	Reading an intermediate grammar expansion	primer	c4b58154d2065e57c0169e097ffe5dabab5df5ca5885a8163cf2785ee304fa0b
+312	5	org.hallpass.cs/cs06-ambiguity-precedence	Distinguishing parse trees from evaluated values	in lesson	f63cbaaff38bea2cb772aaf711918be19e3ff5aa8d77727cbb24c6a68c9a9dda
+313	5	org.hallpass.cs/cs06-pda-stack	Checking nesting at each closing symbol	in lesson	f23a7a67d20598b7dc2739315e27efefd6061585ad3795ca18eaf9f6e49bf739
+314	5	org.hallpass.cs/cs06-computability	Distinguishing possible inputs from runtime	primer	1f9e4113b1cc8ca39fd2fa6b9d32a3702bb914bfb0c90fbd6caed9a439bbb2d2
+315	5	org.hallpass.cs/cs06-undecidability	Reading a program description as data	primer	d3f1823602da598d997191f0182d57c4416719ee2c06ebd452a74cc39569bfa7
+316	5	org.hallpass.cs/cs06-evaluation-strategies	Tracing the order of argument evaluation	in lesson	a60daad2640f01deace3e0d173de585299b7c44422cd8a12753ac313697b4d47
+317	5	org.hallpass.cs/cs06-translation-application	Identifying the input to each translation stage	in lesson	92e91c4312770f622bf0880c4e26e491f6b3f008f2fb41e558df000473f37b17
+318	5	org.hallpass.cs/cs06-project-overview	Recognizing tokens made of several characters	primer	74e5338a7824627667a04b8c08336462513c9cf5dd263fb8a9d5108cf1072868
+319	5	org.hallpass.cs/cs06-project-lexer	Using a slice to collect characters	primer	745dec8b0b6ef223b5f1f5c0b262f305b3f8d09b270f0a6f110b90b8d01bd511
+320	5	org.hallpass.cs/cs06-project-parser	Following a shared position through nested calls	primer	67c09d4a7a04e4ad77491d902f2342fe729890207ad5ca3f01268afe87bea411
+321	5	org.hallpass.cs/cs06-project-evaluator	Reading operator nodes as tuples	primer	e0a14a320634d11f9d9ce49b8a311a6826a2a86067d79741746aea1b60ca1c94
+322	5	org.hallpass.cs/cs06-project-environments	Testing key presence independently of value	primer	404ceed02f994ce1749cc1aa4fab6ce225196303bf0dc3e1a660b4a265b2a11f
+323	5	org.hallpass.cs/cs06-project-typecheck	Propagating errors through nested calls	primer	be54c65868f3f03d8e9c114a9cd4a8657225d5fb0fc58640abba057f8aacbfc7
+324	5	org.hallpass.cs/cs06-project-codegen	Combining instruction lists in sequence	primer	6d1da6e34a1d4954a559fe541da74195103cc6c2de203fcd4ade00a3a04d3c44
+325	5	org.hallpass.cs/cs06-project-runtime	Splitting a stack instruction into words	primer	0af29a14f0fe5fc6148ec355b0d0f285c8e159a019fe236600f370787413c767
+326	5	org.hallpass.cs/cs06-project-final-pipeline	Building a second dictionary from values	primer	fb5b5798185568e73477f5807cb1f9ff6079ce13b957b7c8bcebd9f009e8a8b5
+327	6	org.hallpass.general/ge08-close-reading-fiction	Reading a minute as a record	primer	a1a852dbd4c5cbebdf6de59a76eae2ee5f1b545aea2f6b7b84c946be1f690852
+328	6	org.hallpass.general/ge08-map-chronology	Converting map length using a scale	in lesson	cb12c5bdc4308cf7ad6a076cf9a5fc4148a62d1f4897caeee69f5674ee83b0d7
+329	6	org.hallpass.general/ge08-corroborating-conflict	Comparing planned events with observed events	in lesson	5e0a7e3d4922c883b9c797bd6329949c4b9eadba2f63ce2e94d9dde9bcea70c7
+330	6	org.hallpass.general/ge08-civic-institutions-comparison	Separating rules from enforcement	primer	bf9ca65e3dd985b95f3bf7d03b4604cf0306685028f0a8c5608df9bd75217a46
+331	6	org.hallpass.general/ge08-missing-voices-lab	Inferring experience without inventing testimony	primer	217a6417dbaa479020db44092b795a6bffbd696f99f682624caa94dbbb639d62
+332	6	org.hallpass.general/ge08-project-source-audit	Distinguishing contradiction from differing implications	primer	5b8b8899240cf08daf88b9db978dadb0d99e34a560e7b8454ba2abc9f4358f1f
+333	6	org.hallpass.general/ge08-project-comparative-draft	Linking a concession to a thesis	primer	7273bed099fd58f50d391b57f63172738fe54f3e3d9d41d2ffd69bea3e27d34d
+334	6	org.hallpass.general/ge08-project-final-historiography	Converting map measurements with scale	primer	e44803ab02c3e809e7e580cb438d3be2ccc82347f5bf4eafec28d30095337a40
+335	6	org.hallpass.general/ge09-close-reading-story	Interpreting personification as textual evidence	primer	4d773b9a52a87793e3e38678dc1b80ac94e9465741b68590ff160dcf370c4d89
+336	6	org.hallpass.general/ge09-meter-voice	Counting syllables across word boundaries	primer	cbf7f479820568c97b4ec199f97979a8fe15191e9947bedac858006174457644
+337	6	org.hallpass.general/ge09-translation-registers	Finding the active subject	primer	c36c5ed7ff393bc3291473cef65edab235cac8a193d340244e65bacb5eb15eda
+338	6	org.hallpass.general/ge09-quotation-integration	Sequencing claim-first quotation integration	in lesson	b5f472bdea1e664f68b299dbefb19800af2ded9010f2cb101b06fd3c504c2055
+339	6	org.hallpass.general/ge09-revision-workshop	Linking a textual detail to a claim	primer	d06bf99367e6acc74826ddc0ff0b18240bbfe334478ce9f7eec8340cce269500
+340	6	org.hallpass.general/ge09-project-comparative-design	Understanding formal contrast	primer	90440e3f6193194894eea846320de7bff46f953af68c6eccf4922ca7522d77f0
+341	6	org.hallpass.general/ge09-project-evidence-matrix	Applying two conditions to each line	primer	aecd8824b96958cd9324b78a152e38ab707a56bcc3b06a9080549b7e2670d382
+342	6	org.hallpass.general/ge09-project-final-essay	Comparing prose sentence and meter	primer	0762f035aea56923ce9112ec3cdae8a173a1a1e9e9ded8115a31544f8124c69e
+343	6	org.hallpass.general/ge10-budget-frontier	Converting savings to affordable hours	primer	7d8f99ace248f43ed086715d8355959f970f9437b3e187af5d18a49595369ed1
+344	6	org.hallpass.general/ge10-opportunity-cost	Comparing alternative uses of one budget	primer	5cd8018a7c800e3d5a70ac9d10e42cb4603765037c2a26babecec1e65dd25f16
+345	6	org.hallpass.general/ge10-distribution-need	Converting a per-thousand rate into hours	primer	2022376f0261bd8ed35b2b1686544f0109ce6c8d3dd9a5dd7dcf3a7d1bef955e
+346	6	org.hallpass.general/ge10-confounding-demand	Ordering a pilot comparison protocol	in lesson	2b678e6c435aed8439fa8448f3fb09509c90757b46008b43842e3052bebf341c
+347	6	org.hallpass.general/ge10-ethics-stakeholder-letters	Calculating surplus in unequal hour swap	primer	a097bc18a8c265dd34628d1b5ad5adb845ca6c67a439bace78505b204b0890c0
+348	6	org.hallpass.general/ge10-project-baseline	Netting released and committed payroll	primer	e8aef2bb20113cd87b5f2ece8daf26fcce7bc7dfcec8c8081fe01f933322a125
+349	6	org.hallpass.general/ge10-project-consultation	Interpreting consultation rates cautiously	in lesson	559a0e34160077509bfa876628316323da52b091806d05782d9b687a482468e1
+350	6	org.hallpass.general/ge10-project-final-memo	Reading the mobile library transfer table	primer	c3d8318a1f720643a2203a1c466f12269ed2d5e447e9765988aa9babf3102931
+351	6	org.hallpass.general/ge11-pulse-proportion	Deriving leftover duration from fractions	primer	4a5817aba94c546164bd9c27665adff7e3eed8e15b89b267357a6d96f06834e9
+352	6	org.hallpass.general/ge11-motif-travel	Recognizing a pattern across performances	in lesson	13593bd46554cbd5b90d5bafa53fc6d204f6b259a315583afa7dd39851e650e6
+353	6	org.hallpass.general/ge11-floor-time	Converting distance into travel time	in lesson	d07986b954b4285d92cc771c845836fcea89bf956c2502a31b0b8957466ba3fb
+354	6	org.hallpass.general/ge11-blocking-narrative	Reading repetition and changed blocking	in lesson	30277d89fa5e7bf7a4adefd16a40e35fa12f82a05bf90e66109a95f7184d1a3a
+355	6	org.hallpass.general/ge11-access-critique	Testing whether planned timing fits movement	primer	2f5ac32a7f4f3d72793ff4ddb787386a1ebd1949f20af764959a9be5c2782642
+356	6	org.hallpass.general/ge11-project-brief	Turning an intention into an observation	primer	d5aacee153eab1a56e9d57edf6f0a8f4c30daf05a69a5eda999a839c7c71e1d1
+357	6	org.hallpass.general/ge11-project-script	Checking cue lengths against travel time	primer	7e10f476da26ecf3a4fbb8e6ccba0994be5efbd3cc12ee78def329349056d2a9
+358	6	org.hallpass.general/ge11-project-constraint-revision	Distinguishing predictions from rehearsal observations	in lesson	b0de5cd5cd80bb606c4e1a8a9032510d3029ea367d6a8c1858a66424d673735e
+359	7	org.hallpass.cs/cs07-process-anatomy	Distinguishing stored instructions from a running instance	in lesson	43be363c4cf42b5b71914dc38402e5c6f933c7659e9dd802ccd9dfc9ba3d496e
+360	7	org.hallpass.cs/cs07-context-switch-cost	Multiplying a cost by an event count	primer	49fcc9d6fd4168c3683bbf4858eb157c7390216df603f14828cc80f311fcfb1c
+361	7	org.hallpass.cs/cs07-round-robin-scheduler	Separating the clock from remaining work	primer	7a5a554ae2e97491de8ab0a3f45b5f9ba265f1f5d33360032eff3f521a105d1f
+362	7	org.hallpass.cs/cs07-priority-aging	Counting completed intervals of waiting	primer	03b8082fd45d1d5aa876d55ff21668e3d0c91a0515bf0337c7ea10bfce6aa446
+363	7	org.hallpass.cs/cs07-thread-sharing	Tracking state during a thread switch	in lesson	fee0756fd5b562968b26b63078ed48a0a61884cd6e0a3bea658d85f24f48199a
+364	7	org.hallpass.cs/cs07-race-interleaving	Modeling persistent private registers precisely	primer	2471b8481838e0a8b94b65495344743424b8fcdbc0773cd163511868c5f9cfb7
+365	7	org.hallpass.cs/cs07-deadlock-lock-order	Applying one global lock ranking	primer	054cba8b4c3b560579e0356baf491f0fed277a872a96e5162de5af9a94966390
+366	7	org.hallpass.cs/cs07-bounded-buffer	Distinguishing mutual exclusion from availability counts	primer	dfa6491e1c7d8addf4fd6c65074bec80fbb6951840190fbab21ae6916d14c37d
+367	7	org.hallpass.cs/cs07-page-translation	Separating a page from its byte offset	primer	c982c1994d4fe4697befb339dde4b4da044acb3cb02b8369930f68ab438dd0f1
+368	7	org.hallpass.cs/cs07-lru-replacement	Moving a used entry to the end	primer	2c87ba4f85e4caed270a32058a691852de6b36c31e7c39395f73cf3f632c42fc
+369	7	org.hallpass.cs/cs07-file-journal	Tracing a journaled update	in lesson	5303776d55f375daf480fb49ce938edf20471953efdca5574d5d502b755ffe3d
+370	7	org.hallpass.cs/cs07-packet-layers	Tracking added information between layers	in lesson	a6efc7f199aa660950c97b16d3181185b1670da3b37a5c7fc23283f91f421ddb
+371	7	org.hallpass.cs/cs07-longest-prefix-routing	Counting how many bits to discard	primer	c572f718e47569572129bed4fce3fa77f63ccc23228dec5c19d6ed9c3231045e
+372	7	org.hallpass.cs/cs07-tcp-reliability	Keeping track of consecutive byte positions	primer	e6f8fb4fa720b89d17aa85df3234aaa94742759e89b923bcfc331288884216dd
+373	7	org.hallpass.cs/cs07-dns-internet-infrastructure	Following a sequence of referrals	in lesson	a8a2dc88607255cc4d0fe9a403d0e46b9c99513f06db526f98e7cd7558f1a873
+374	7	org.hallpass.cs/cs07-distributed-clocks	Comparing logical timestamps with max	in lesson	4a1d4fae0e1ea3408dcce6edbd797205dc1d94ebf22e50ab6d92700f83a857cd
+375	7	org.hallpass.cs/cs07-replication-quorum	Finding the smallest integer above a bound	in lesson	aa108dbf41b75e2fbecca7fada78952654e7f6f8e70a87229dad159c1c9056b5
+376	7	org.hallpass.cs/cs07-partition-choice	Interpreting a consistency requirement under partition	in lesson	d52eb51028efe07179f11dfad0adac21bacb86420a7bab041e39bc867a85ca8f
+377	7	org.hallpass.cs/cs07-end-to-end-trace	Separating elapsed time from event counts	primer	5be28f97cf5d663ce4f6838a46a35a06cfbe47f42f602343fea2ef83d2e1c682
+378	7	org.hallpass.cs/cs07-project-cpu	Recording time before and after a slice	primer	15c4945d529cdc1e3d9809ee0fb9311cbc277202a1f6fb7e48fa66c973bd555e
+379	7	org.hallpass.cs/cs07-project-memory	Joining event markers into a string	primer	ab9c6c343bb8af1fc93bd47aa1cccb0fe3ac8fef9637615f27279243f050b755
+380	7	org.hallpass.cs/cs07-project-network	Separating attempts from completed chunks	primer	baf18ec44aac7798d45b3ae9ffa0e9abc6aed44295c1436be9513cd6d8486531
+381	7	org.hallpass.cs/cs07-project-integration	Reading numbers from a formatted trace	primer	ea0f15d17b887139cc6788cec76dcf77dd89c81278e75973094a9e6b24a7ce6c
+382	7	org.hallpass.web/javascript-move-a-formula-to-javascript	Separating fixed time from repeated time	primer	da28d372c721662c9393817f87a319a62b27269ffdbb0db0e0521a31a765d3ba
+383	7	org.hallpass.web/javascript-convert-a-form-value	Converting decimal strings before addition	in lesson	217bfc94c29d677be906bd576720dae5f44a977ff7ff338a959c5506573bf7da
+384	7	org.hallpass.web/javascript-read-a-record	Looking up a property by name	in lesson	b794ade4b2365c319c9866b920c16a998a11fdfb04afa97046e2dcc66c03f468
+385	7	org.hallpass.web/javascript-pass-a-callback	Reading an arrow function in map	in lesson	73790be6678a84775b8e01f9ba8a4c1f76a694ee75f540732fe601b44c3d36c0
+386	7	org.hallpass.web/javascript-filter-then-sum	Reducing an array of objects	primer	e22e0679009cc2dae9540738e7ea2022ff95b915fdcc3bab6e38c12037a6a106
+387	7	org.hallpass.web/javascript-name-the-control	Matching a label to an input	in lesson	b7dbe7b241d3051cc50733eca0f7338a6b613a3221e01a53cd8c7579c7d051dc
+388	7	org.hallpass.web/javascript-check-labels	Counting matches in a filtered array	primer	6627afc714b974019c592b5797d5071b61f19c332f72fc939d524bf590a0aced
+389	7	org.hallpass.web/javascript-divide-the-workspace	Dividing remaining pixels by track weights	primer	17e9b2b3312cf632d6016b2f40d7de099f0a2531a9c09a05aef3f344d7de1aca
+390	7	org.hallpass.web/javascript-plan-grid-columns	Checking whether an exact fit counts	in lesson	c895c08148df40b7641059bbddd823cd853d2887bd20121022415dc5439173c5
+391	7	org.hallpass.web/javascript-follow-an-interaction	Separating setup from event handling	in lesson	8206bbf40bdb6c28feecd38a38baafd8597bc1ce6757f9b5c2530f6f516f6e63
+392	7	org.hallpass.web/javascript-test-a-button-without-a-browser	Using a remainder for a circular index	in lesson	e4eac23c43f2a2ca937ddc15674ce5d73efcfc2c4e21466bec5f374edc94b310
+393	7	org.hallpass.web/typescript-annotate-a-function	Converting numbers to display text	primer	bf6d6b503489f45fe0e33db8407fc0f550bff69d2ff034c4c82d07cf6cf79a71
+394	7	org.hallpass.web/typescript-shape-a-visit	Recognizing a missing optional field	in lesson	1d645b39391bafd0905554be5fec65b055c07282f1e6073a52810df1323d022c
+395	7	org.hallpass.web/typescript-check-a-list	Projecting one property from each record	primer	e2e7c294e4c09a94da4258f278220d4bcc1d08d26a52cc80ead2def7caad0aeb
+396	7	org.hallpass.web/typescript-handle-a-union	Converting a number to decimal text	in lesson	8dce9952b48279e208f4e483868d21dd6c9c160405cc6dd5ba46de9834784492
+397	7	org.hallpass.web/typescript-validate-external-input	Testing whole numbers by remainder	primer	9c37f8589cb87501251eed0eef05561d898a62e53f2a3bfcd0402562affcc0fa
+398	7	org.hallpass.web/typescript-model-a-request	Reading the conditional operator	primer	0bb57e703a2c4a721b35296a7bbb09067ef9424729287c61f11e0c1cdd1f2586
+399	7	org.hallpass.web/typescript-keep-the-element-type	Converting an element count to an index	primer	6a3f8acc69890a047065cac72a5d2052b346e2dee78c867d4a14c8ec45ae9546
+400	7	org.hallpass.web/typescript-preserve-a-common-field	Preserving every property of a record	primer	3a5bd59f36956f71775353797a5c0b1dead3b000eaa61378e6cc8af3f760dbb7
+401	7	org.hallpass.web/http-dissect-a-url	Identifying punctuation in a URL	primer	78446d62949b7e2086bd27b52f36885d874002133d5c8fab1562a3920baef7ee
+402	7	org.hallpass.web/http-reach-the-endpoint	Identifying dependencies in a first request	in lesson	506110a4fd4fbd23aa038dfebd37731a4e3002d606a70bea0b014aac7e7df52a
+403	7	org.hallpass.web/http-choose-a-method	Recognizing repeated effects on stored data	in lesson	4a3f557b800981eb2cb7b9a6f6af639f157f717368218e045452b1704177e6a5
+404	7	org.hallpass.web/http-decode-in-order	Separating response status from body decoding	in lesson	dc0549ccf68c99fa4b4e8eef46815a7e7292e50aad4e4daf2407be8df2451399
+405	7	org.hallpass.web/http-parse-a-json-response	Distinguishing JSON syntax from data shape	primer	b0def94ea56e0aa888537c9ac5262b82d2b28e6ccd5a208c2babad760114e8a4
+406	7	org.hallpass.web/http-classify-a-response	Sentinel values mark parser failure	primer	e0bcb75b44cd66cd9be031b251bf1ef22e759ffa85e8dca32e3ec6d07a2eceee
+407	7	org.hallpass.web/http-dispatch-a-route	Matching actions to destinations	primer	dd1146497f7fcf29533e0ee4bc27b92435bac5ffba79c0f5ca41f97ba10ed048
+408	7	org.hallpass.web/http-create-a-record	Cleaning before appending a record	primer	01bc1db467ca9763a10b51585dd672f486853c42252945bbe1b29e493df46f48
+409	7	org.hallpass.web/sql-a-row-needs-an-identity	Identifying a row in a table	in lesson	64764e2733a04a5723ca68badcb7871e4a82ecc00619bcad5da58c997e057311
+410	7	org.hallpass.web/sql-allow-or-reject-missing-values	Combining required and range constraints	primer	2e81cf0aef0076e8fcef3956e233e23327161039591a1b1a016dedfaa4a10262
+411	7	org.hallpass.web/sql-project-two-columns	Ordering by an unselected column	primer	4c28f883084a48b932983ce6b85dc34866ddf24836455f48d7321ee619f7a104
+412	7	org.hallpass.web/sql-filter-before-limiting	Choosing a second sorting key	primer	ca6e2178b195ba0b27b50915356a173b9eb8bf390bb94d004198001890e653c3
+413	7	org.hallpass.web/sql-recognize-missing-data	Explicit null tests preserve zeros	in lesson	9e302b6eea23205387d9bdc528f9dace8284a9ce6e7c44537976e102991c4588
+414	7	org.hallpass.web/sql-count-rows-and-readings	Listing several aggregate results	primer	23983eabf4bfbd2103979c09bb436695c1514149bbe7fded5a1451f7eda532df
+415	7	org.hallpass.web/sql-filter-whole-groups	SQL clause order around grouping	primer	a0bc53108e5bba12713e55a6bb1a5070c1045f8144e07acedea5591de6e5ea82
+416	7	org.hallpass.web/sql-join-names-to-events	Table aliases and dotted names	primer	bf4dc9571f556c6f03cfa45b9f5bb1f3032aaa0991d5649ba5cdb43ff4c99d02
+417	7	org.hallpass.web/sql-include-unvisited-targets	Counting absent matches after joins	in lesson	672ecea470e42fef5b8b2e7625b89484f45cb991c8822bc72a6ce1afcfa6e188
+418	7	org.hallpass.web/sql-preserve-empty-nights	Using a fallback for missing totals	primer	4753b10fa9b264f5e73bb955722464f03f2c34372dd9931f3e14dc2e603880d7
+419	7	org.hallpass.web/sql-compare-with-the-mean	Parenthesized scalar subqueries supply comparisons	in lesson	a27989fd40bb6bf72c113ca78b7a0159e2df1fc21af10d56e9335c4f2e4ddc58
+420	7	org.hallpass.web/sql-keep-a-booking-consistent	Distinguishing pending and permanent changes	in lesson	1110732203d58d993c7c4855110a55ae5059dde20a11ff54972b410f84b1b836
+421	7	org.hallpass.web/sql-choose-an-index	Column order inside composite indexes	primer	13b7f92a65bf2201591ff59c447d941534cbaaf670d463d2aba8e23edc9f5464
+422	7	org.hallpass.web/dashboard-produce-the-summary-rows	Naming aggregate columns with aliases	primer	6d4548d4b598871031d289c4338c90d55c96bc10ce1d5797c595e4dc9adad014
+423	7	org.hallpass.web/dashboard-serialize-the-result	Turning tuples into labeled dictionaries	primer	39fc085a9c0fb9ca637610fc80d7dce7c1daa343a570993f0250576c56c8318a
+424	7	org.hallpass.web/dashboard-check-each-incoming-row	Short circuit checks narrow unknown values	primer	24fc4d6ea47ef13c0a19f11d484a56b30232f2ae32b2ccab6d8e403cf37bbdc9
+425	7	org.hallpass.web/dashboard-render-a-concise-summary	Length checks preserve zero readings	in lesson	ac028b6f00e52732fca2b06356b8b38c22e6fdee34a40da3cda3a3e096f3dea7
+426	7	org.hallpass.web/dashboard-connect-the-client	Check a whole list before displaying	primer	ba69ccd49011927715aaaaffa18351c2a325eb68db7f106055208fc78388c74c
+427	7	org.hallpass.web/dashboard-locate-a-broken-contract	Boundary evidence locates the conversion	in lesson	4446dcbb6173355485953c733d31cd24a3d6c80b45fec19512ee3d3976da10c2
+428	7	org.hallpass.cs/cs08-relational-shape	Identifying duplicated facts across rows	in lesson	10fe835c07cc3703595a91b46bf2dc0b2a2d46baaeea73566fa972ef1ae56527
+429	7	org.hallpass.cs/cs08-sql-pipeline	Keeping unmatched rows when filtering joins	in lesson	136ee441eaf4f7df3e4a626b13d8c431499470271b27ad31711db968c9928a56
+430	7	org.hallpass.cs/cs08-pages-indexes	Floor and ceiling in capacity arithmetic	primer	a7e6704b4fdc956f869e39585066da05bf23e225e1289f3e16e0e23bcb54842b
+431	7	org.hallpass.cs/cs08-storage-engines	Following a write across storage levels	in lesson	9434b244714d848bcc8bc36b5efe0c442ed2dbe36a8aa14887b3ee51b117a8ee
+432	7	org.hallpass.cs/cs08-acid-transactions	Booleans are not integer amounts	primer	d0394ac8b28bc2c5b6e3ff769e594afb7a34fa9ad6f199e3c042f232cef90a04
+433	7	org.hallpass.cs/cs08-isolation-anomalies	Comparing reads and changes across transactions	in lesson	99c0c73eebebf87226c1bdf200d6d5c3e5081b3bd0fb1041c2999defd1fe7b4b
+434	7	org.hallpass.cs/cs08-wal-recovery	Tracking transaction status during recovery	in lesson	83948957f0fd7e9b6ce41f717563b1f09c752a6eb7bf4d0d5968e252542b3f84
+435	7	org.hallpass.cs/cs08-pipeline-idempotency	Converting seen lists into sets	primer	f277e48956ca8ba5424034c0c2231a3687a8f67a5cc1d0938202736096e1be60
+436	7	org.hallpass.cs/cs08-design-tradeoffs	Tradeoff records expose chosen sacrifices	in lesson	f95abbff581168ff5a215ae5619f3cb95b4ad8d13932e1db8ce2d141fd81f984
+437	7	org.hallpass.cs/cs08-testing-invariants	Deriving independent violations from rows	primer	6a78cf9da626b8ccc940c2daed93edf7bbd9921deca186e58552756a5e116b0a
+438	7	org.hallpass.cs/cs08-release-deployment	Tracking versions through a gradual release	in lesson	109e9def0b3e099958267c9c24cdb7b8bac7546284331c40a2c7c8482d6d42fd
+439	7	org.hallpass.cs/cs08-reliability-budgets	Converting percentages into failure fractions	primer	b048def55b7b20685a3e2bdbaf8d157c40e882970afcfc735f99f8aa50d379fc
+440	7	org.hallpass.cs/cs08-crypto-boundaries	Matching a guarantee to a task	in lesson	e5f3a7b6e42301082571e098646081f55e83330c032326aae78d7bc9c545d5cf
+441	7	org.hallpass.cs/cs08-least-privilege	Exact tuple matching across roles	primer	8a19d25f00242ffb5c3efd604655d60bb9533e48c23f33ccdf709ccae341ee5c
+442	7	org.hallpass.cs/cs08-consent-retention-capstone	Translating inclusive age boundaries	primer	18b69f9b00b01defa7a230fa95efbe2c21d423aa8c8f432e84f1f9c324c126a0
+443	7	org.hallpass.cs/cs08-project-service-contract	Reading command shapes and alternatives	primer	ef4bc2e8a6f4c5f1ebece43ba734fed063a573ea7bf4569d027d52947df3a173
+444	7	org.hallpass.cs/cs08-project-checkout-state	Copying nested dictionaries without shared edits	primer	eb9b5ec1936b9cd566e5516a1c081c161f42133f26cb899e11f31515b08f40ef
+445	7	org.hallpass.cs/cs08-project-event-log	Separating event identity from loan identity	primer	e60aab781d3f9dc8dcbe6816e73e1b0402d068944ef30c9c5891393bb3aa0b22
+446	7	org.hallpass.cs/cs08-project-privacy-snapshot	Distinguishing boolean consent from truthiness	primer	baac510b533e2657810d7f6efcb89f308ce3cc8d55c073a62d1859a214276011
+447	7	org.hallpass.web/services-a-changing-sky-map	Calculating the time until a freshness limit	primer	9627232a19817fb603306499108807fc26a04d581a0ba8f557028afc057e0a52
+448	7	org.hallpass.web/services-validate-a-cached-copy	Distinguishing cache validation status codes	in lesson	9d4dcf73a009b862a8ad2c92dc2eec9c4642be9ab856e5e56982ee8be871a583
+449	7	org.hallpass.web/services-expire-a-lookup	Calculating remaining cache lifetime	primer	3d7458df71ddce3ad3d94a8e43e3f4fcfda2b9669a6ecfefd2f37eb22cf14c19
+450	7	org.hallpass.web/services-cache-aside	Testing presence instead of truthiness	primer	34faa92041ae26c913da8dd07155108dd2270b16976e876b417d63138dbcd015
+451	7	org.hallpass.web/services-a-missed-event	Recognizing the limits of event delivery	in lesson	ea196c7f838e90e1f534a70215b63527dd4cc1c8a795f25df9681c1255dd99c7
+452	7	org.hallpass.web/services-acknowledge-after-work	Separating job completion from delivery confirmation	in lesson	78580e04e8b133120cb7c3cab37a781eb3b923ada36a5d098ee92d214346b510
+453	7	org.hallpass.web/services-deduplicate-a-batch	Comparing string and integer identifiers	primer	8ba5136cb4f05fa57abf5e1124ab798c9358891134984032d883eeee219b50d7
+454	7	org.hallpass.web/docker-separate-the-template-from-the-process	Counting runtime instances from images	in lesson	58d982fee6ec60d4d5392b1f438f3c2d23fd4ea00a1f2a30cc26995f4110e456
+455	7	org.hallpass.web/docker-identify-the-exact-artifact	Distinguishing tags, indexes, and digests	primer	8ee5d8478fab49dd6a162e286bd04bbb92b92c99ee286afac41332f4992e67ee
+456	7	org.hallpass.web/docker-assemble-the-build	Reading an ordered build recipe	in lesson	9671c12ddb684b41e6f7a313471e2debe3e2f72e17dd409ee5a0cedda6aa9d54
+457	7	org.hallpass.web/docker-keep-dependencies-reusable	Identifying the files a build step reads	primer	ff6b24f17c70495053d8ee5897406536d2965b734a3743c417f5d91f2131834a
+458	7	org.hallpass.web/docker-separate-build-tools	Reading cross-stage copy syntax	primer	807892186bdac8f549c878191579d7bc662496f39e571952d48a59559f5491e8
+459	7	org.hallpass.web/docker-persist-an-observation	Understanding mounted volume paths	primer	91bb549916db4d6430e772242536921206c53a3fff6fdff400b37e37d98ababd
+460	7	org.hallpass.web/docker-translate-a-port-mapping	Reading publish rules left-to-right	primer	78d33ce98e0c8ec1a7efa5770b69866de0c8772d34c7b8169df5d7ab430577b3
+461	7	org.hallpass.web/docker-connect-neighboring-services	Recognizing names on a shared network	primer	b7ba479a96ac499f84831a4e5e06a5c96884c51578933c0500a7dd65962db282
+462	7	org.hallpass.web/docker-resolve-preview	Building a URL from a port pair	primer	7e89e6a3643ac104217cdd8f9c09971331f18a9abf442811fff83730398ec38a
+463	7	org.hallpass.web/docker-wait-for-readiness	Reading indentation in a service configuration	primer	76184c72c51abcfdfd205ec16c527612a15d8db00459dfbbf0cb9fc9082e0a42
+464	7	org.hallpass.web/docker-trace-the-failing-startup	Tracing a log entry to its writer	in lesson	34c883a467c23626196b7429834db7d94ef11f590c2de474186279c2e1a90cbc
+465	7	org.hallpass.web/kubernetes-choose-a-unit-of-scheduling	Addressing helpers within shared namespaces	in lesson	4d6a464eff1e88302b73d42ff5601a9964431cf193ea0d35b1837ca6e0f4aa6a
+466	7	org.hallpass.web/kubernetes-follow-the-controllers	Tracing controller responsibilities in order	in lesson	ea668dc5ecc09c61cd989363b45549c37b5128d49fd57bbd8b12a0720a897f0a
+467	7	org.hallpass.web/kubernetes-recover-from-drift	Computing missing replica gaps	in lesson	b12ce9e2878a3b6d9ffc815d6924aa0198dba38bccfd7ac887bff0adf6c47076
+468	7	org.hallpass.web/kubernetes-select-the-right-pods	Matching all selector labels exactly	in lesson	6b9a9200c1544a92093b456a4d9aaccbd0f676ca4c5c5b90b009cb7c298efda1
+469	7	org.hallpass.web/kubernetes-list-endpoints	Distinguishing empty labels from missing labels	primer	73323a5a3e8cad94eacdb62aca20e8ac087c4a6f0a92f345fc823da589554a00
+470	7	org.hallpass.web/kubernetes-map-service-ports	Mapping Service ports to targets	primer	a02ac62eeecd7d5cc9d1c21adb51b55a5a876f48670a09329b3172fd36de1d18
+471	7	org.hallpass.web/kubernetes-separate-configuration	Comparing process settings over time	in lesson	67c0d6fc715b7b423122f9b4a006ea31f981c708c515e29df58c6ffc413b01fc
+472	7	org.hallpass.web/kubernetes-choose-the-right-probe	Matching probes to recovery actions	in lesson	d53f64e1d1a0d48368b527fa2e90e520e1c6dc5ae8428801d6013c82b809110b
+473	7	org.hallpass.web/kubernetes-budget-cpu-requests	Counting whole reservations within a budget	primer	2c6dcfc21e4b6de886d784bb9debc16531ce64eb032de5b400e4b9cafce7773d
+474	7	org.hallpass.web/kubernetes-survive-one-unavailable-pod	Rounding up for required capacity	primer	ca8a75bfd1a5ac9b02c804755270719c52e890c74be97028e71ff2d6995e1bae
+475	7	org.hallpass.web/kubernetes-constrain-a-rollout	Working out two separate rollout limits	primer	648c76d7863f5322dee2a2c1782d6d34bd8cf51752ea6d3c9ee2e88724b2442b
+476	7	org.hallpass.web/kubernetes-estimate-an-autoscale-decision	Dividing percentages before rounding replicas	primer	5947e70c3a17a12e3b8f2326ffce74d4e910b2708798a78d6492290d15973995
+477	7	org.hallpass.web/kubernetes-a-workload-that-should-finish	Choosing completion-oriented workload objects	in lesson	4f0f29b490e64dce4326b91b73324489cb36df05938b69b7198fac8252586571
+478	7	org.hallpass.web/nightshift-build-a-consistent-summary	Grouping filtered rows with aliases	primer	3410352b8d9d4559a6686c3bec53e13506254953298a456d3ade1e72e7615731
+479	7	org.hallpass.web/nightshift-make-ingestion-retry-safe	Classifying absent identical and conflicting deliveries	primer	86bb365b9dc91ee962dd67b9ab26c335f52222617fee19f7c0e43735d4a33caa
+480	7	org.hallpass.web/nightshift-publish-the-contract	Serializing Python objects as JSON	primer	248d682516f94b15937b0249f6570cd5542854714223e2b4bdb617008c480b4d
+481	7	org.hallpass.web/nightshift-detect-partial-results	Adding values across an array	primer	bc27fdf7902a91a6350e219fed6b79464d887831160d1b0273e69b254df0835f
+482	7	org.hallpass.web/nightshift-replay-the-shift	Grouping stored entries by key	primer	3d6b7603e921fe3e58d1974a8d364f43784ae835de512bf2c5531b5d5fbc1751
+483	7	org.hallpass.web/nightshift-size-a-rolling-release	Rounding division up to whole workers	primer	5348d9e2c8ff17b730736cd0e13933fa4bb46a60e42d0fe07fa8d071acd814e3
+484	7	org.hallpass.web/nightshift-verify-the-release-order	Recognizing an immutable release artifact	primer	f9470835423c9473430e4783d69258cc34e03c520fecc37a8101ebbc15c98f90
+485	8	org.hallpass.cs/cs09-lesson-coordinate-grids	Measuring position from a negative origin	in lesson	837ca2df75988025c918c426264e917a368b03a9a1677be2fdecea7496ac2333
+486	8	org.hallpass.cs/cs09-lesson-transform-translate-scale	Measuring vertical distance from the top	primer	2655999d872a4662ab7e8eec80f9e52d4d822ffcac6b5b9ec34c6f9770b0913b
+487	8	org.hallpass.cs/cs09-lesson-rotation-transform	Reading a quarter turn from axes	primer	de3a3a0e73e16293cb75375ab388a4cb82f948c43424b4f2ec6c77e6d0ee4a89
+488	8	org.hallpass.cs/cs09-lesson-inverse-picking	Undoing coordinate transforms in reverse	primer	6a685f9792f745a312b987f3e0e07dc53667bad78a1f14b5199979c84492d362
+489	8	org.hallpass.cs/cs09-lesson-rasterization	Locating the center of a pixel	primer	a7baceaa5826c98f4513f186d3edaaa74cd58118df0522148c8bfcf784dd39b8
+490	8	org.hallpass.cs/cs09-lesson-color-luminance	Applying the piecewise sRGB channel rule	primer	aaed6b60d630f2473a67c81a826f66732c67350fab580c5e41cf34c5aae3bd71
+491	8	org.hallpass.cs/cs09-lesson-interpolation	Clamping the interpolation parameter first	primer	4ec204bfa2e838db098b8192398b60960177aec360579e11fc8e30cd5102a189
+492	8	org.hallpass.cs/cs09-lesson-visualization-encoding	Comparing quantitative visual encodings	in lesson	acd4b4127fda37993ad27fcb4623e67ea8a2f409f29a0df77138f2a6e554898b
+493	8	org.hallpass.cs/cs09-lesson-time-steps	Accumulating whole steps and leftover time	primer	cfad4ffcfd2301f69fa2e31536d7d3f5c371af995a3c19b16eee55e58e2b3c04
+494	8	org.hallpass.cs/cs09-lesson-semi-implicit-integration	Reading indexed update notation	primer	1a6b456315ba8df52f14c3a323ef58acdfc8328180d8055a3493ec6eac114d73
+495	8	org.hallpass.cs/cs09-lesson-original-mechanics	Recognizing when a mechanic creates tradeoffs	primer	8ea99ddef85f29b867189cc201850e4d7f2f50528cabd5c1f551ca0947152095
+496	8	org.hallpass.cs/cs09-lesson-interaction-design	Mapping input state and feedback	in lesson	6c4f2b889296178bbcef0047be1e809a2fcece1a5ab022da23174d8b571ea9dd
+497	8	org.hallpass.cs/cs09-lesson-hci-evaluation	Piloting the study procedure before recruitment	primer	929cd9ecbf64d31fc0f2214064949ee05f46090f17ef8084a5b01389abaa86e7
+498	8	org.hallpass.cs/cs09-lesson-inclusive-interaction	Providing equivalent accessible outcomes	in lesson	637c01101f1c5b5c393c4c5762778fe019c4c36a9b2ebab1fa670f9f8cc8019b
+499	8	org.hallpass.cs/cs09-lesson-accessible-sparkline-application	Interpolating at fractional input positions	primer	7df21c6969a092f697d36732d882c47b94ef6f32a243ab1882086eb9a4c70e87
+500	8	org.hallpass.cs/cs09-lesson-project-contract	Writing observable acceptance checks	in lesson	1cc59222c43af9283178312fbc9cb175102a8467dafc023d722243f9ed8d2ba6
+501	8	org.hallpass.cs/cs09-lesson-pulse-cell-rules	Applying bloom priority before growth	in lesson	79e16542ffd52af49e2f0eebc0eca77cca1667b99cac1fd345a9bc3e7d417236
+502	8	org.hallpass.cs/cs09-lesson-accessible-rendering	Joining lines without a trailing newline	primer	73302a574c71132b618788dc7e6361a68c340387b394949466804fbcd64340dd
+503	8	org.hallpass.cs/cs09-lesson-input-feedback	Reading inclusive grid coordinate ranges	primer	36473b83a2432d6d26b92d4d768dd423de1fbcbc654801912249b7b7fc361eb6
+504	8	org.hallpass.cs/cs09-lesson-one-tick-application	Checking neighbor bounds before indexing	primer	93e6a1ae131b12f38c466a8354406efd80248ab91b82b912b2daf0ebb6e10ffb
+505	8	org.hallpass.cs/cs10-lesson-state-space-search	Using a moving queue index	primer	e7be1538fb4318fb442ddad0cd9172df556e7d120a35f12aa6a63a3d35f826b1
+506	8	org.hallpass.cs/cs10-lesson-heuristics	Computing Manhattan distance between coordinates	in lesson	fdd902dc7b0992037e947bf17a52ab4a2b122d80575921727345f237dbcaa17a
+507	8	org.hallpass.cs/cs10-lesson-adversarial-search	Backing up minimax values	in lesson	6a4dd373b0705145a55492ce2b125e26cc63bceac1f38686e8e72be68d2e209a
+508	8	org.hallpass.cs/cs10-lesson-learning-as-optimization	Pairing targets and predictions in Python	primer	2cde4556ead57d6a7105fb0e9542afe0ae68815aa26a9c8993b0828c8d666bc1
+509	8	org.hallpass.cs/cs10-lesson-generalization	Reserving test data for final evaluation	in lesson	ae34cb63f005485933a0e5ff715aedac1409005e6015f5409fa748a78420dd22
+510	8	org.hallpass.cs/cs10-lesson-gradient-descent	Updating weight against the gradient	in lesson	42c220a1a9b44e21a49dd1564c6ba9e3d671a2dc729b3149bb33e5e53dc61b15
+511	8	org.hallpass.cs/cs10-lesson-classification-metrics	Combining precision and recall harmonically	in lesson	638502a4ff129b5c5ba413b487bfa2c7304049a02821dd64b51e70e849bc5080
+512	8	org.hallpass.cs/cs10-lesson-linear-neurons	Adding weighted inputs and bias	in lesson	2669ea3333b07eaf33d1412ef93a2616fddeb51152f3295d91a7d8d9d19e8034
+513	8	org.hallpass.cs/cs10-lesson-backpropagation	Applying the chain rule numerically	in lesson	52cf53a72d47b5332125c8fdc02f45940db3fa9d996e855a7e71b18e72c7d5dd
+514	8	org.hallpass.cs/cs10-lesson-nonlinear-deep	Why nonlinear activation enables depth	in lesson	094fb70e3dcd7d89e18c22371a5193d884f6dd91100f08c76218fec5db4e96ae
+515	8	org.hallpass.cs/cs10-lesson-embeddings	Taking a vector’s length in Python	primer	14fb46f1297a9e638866dc3366f10b4c9efd57aa8d16e4b400896090d87f26eb
+516	8	org.hallpass.cs/cs10-lesson-attention-mechanism	Applying stable softmax in order	primer	4abf79747c7e296ff5b7d3190f2cd488ebfe6e25fb413b31302919b227b3493a
+517	8	org.hallpass.cs/cs10-lesson-transformer-flow	Understanding a position-dependent token representation	primer	589f4830197c0a25896930e14d5db8fd33dabf9cc00d8e843f46b2897c089846
+518	8	org.hallpass.cs/cs10-lesson-grounded-generation	Tracing answers to inspectable provenance	in lesson	cee7eb9e1e580504943c87bd021068aa8a38417c9cc3ba75e1cb08358656bab6
+519	8	org.hallpass.cs/cs10-lesson-agent-loop	Bounding actions then verifying observations	in lesson	c52be72212aa6c0a93f7d1e3fb52df930a44abf0e5314f4a283f173ebf6660c0
+520	8	org.hallpass.cs/cs10-lesson-agent-evaluation	Comparing severity beyond average success	in lesson	51d803c67fea801a7335bdf093461e7019a75a4ee8275a1c848066a48de70031
+521	8	org.hallpass.cs/cs10-lesson-emerging-paradigms	Squaring a negative real amplitude	primer	17c3358ecf3e8fdb680ee2a88f3847dd4d68d03ce448fc18de2c140ab0c42fe2
+522	8	org.hallpass.cs/cs10-lesson-responsible-application	Making a design requirement measurable	primer	d47d74ddfa97a469c82db1e85a916086fa46080da7b57c9b8f5fc625d80b516a
+523	8	org.hallpass.cs/cs10-capstone-lesson-data-contract	Accumulating maximal alphanumeric character runs	primer	6384200bd88ac8b2b9941a335e9ae0de5866aa469397da62692e551669f3183d
+524	8	org.hallpass.cs/cs10-capstone-lesson-retrieval-ranker	Ordering relevance tuples deterministically	primer	f7b65c9d36f13b0b901ceeb2792c87d71db93c4e79637e02bf474d7c7e33ecab
+525	8	org.hallpass.cs/cs10-capstone-lesson-slice-validation	Maintaining separate denominators for each slice	primer	f171b40707e85a992ae709af32c765a4c94923090cecba8a673ad5861354af16
+526	8	org.hallpass.cs/cs10-capstone-lesson-release-review	Separating operational controls from performance	primer	771097685b11a4205b6c87f09b4795e72e5172380b5a1ff2e15a2d879ab7020b
+527	8	org.hallpass.cs/cs11-contrapositive-parity	Forming the contrapositive of an implication	primer	88200b914628d01e2f860ef6eae8e7a6913a4a2240bc36d29e0eed39b6833a19
+528	8	org.hallpass.cs/cs11-counterexample-quantifiers	Testing whether an integer is prime	primer	2627b8190bbf92ecd7c5d28684ef995b65ac3a832101907eaccd321c1fee0bd3
+529	8	org.hallpass.cs/cs11-induction-odd-sums	Translating a numbered sequence into a loop	primer	924f23e771e8b63740096013abb5e55d5bd1651c14708b552de20695b13ca42d
+530	8	org.hallpass.cs/cs11-induction-defense	Expanding a polynomial after substituting	primer	19a379a9e79158565cf84ded3ad5c28e555ccf880762f49c68079b241bbf79ff
+531	8	org.hallpass.cs/cs11-loop-invariant-variant	Checking an invariant after a loop step	primer	5f610db5010eb1cf7850bd04fee0b2f9c86ae0498dac1a90819cb329376f78ac
+532	8	org.hallpass.cs/cs11-half-open-binary-search	Moving boundaries in a half-open search	in lesson	5ed9e5c47bdb2d6a9ff3038baeca21cf2e850d1a03065361dfbc28c924d82464
+533	8	org.hallpass.cs/cs11-hall-pass-audit	Checking adjacent values for strict decrease	primer	ec00b48bb1be7254080439e08a8148bb066f7baf0c0944474055ff3c787d483c
+534	8	org.hallpass.cs/cs11-unseen-transfer-proof	Distinguishing a prefix from the whole list	primer	522a7f64c3cdcad527dd0ba0ddf73d8811b9a4a1d4aedb4e343620872b325649
+535	9	org.hallpass.cs/cs12-vectors-bases-rank	Eliminating entries below a pivot	primer	c7f44dacd6d3ddc002b356c0377909c3adfa2a1c4ac8a3f083723ccce70f0bd9
+536	9	org.hallpass.cs/cs12-projection-line	Reading transpose dot-product notation	primer	78e0a7e2e6bf7639b41858e9a6263e28ea41a482cf279bae55916200c995a18b
+537	9	org.hallpass.cs/cs12-normal-equations	Solving two simultaneous linear equations	primer	6e78265db4e02798aa420ca13846b039f9c7db7df14466ce905f1e5955d31637
+538	9	org.hallpass.cs/cs12-collinearity-cancellation	Computing variance by two passes	primer	133086e6f01bf0253ffa6a576b425ec9776e048502a79b20a445f446f176a0eb
+539	9	org.hallpass.cs/cs12-gradient-finite-differences	Differentiating while holding one variable constant	primer	fb2d468047cf868a581cd80b1eea797157e6bfcbde56224d338568bdd307afa7
+540	9	org.hallpass.cs/cs12-project-fit	Using back substitution in triangular systems	primer	f48e758c0e8b7a607efd43cab2da908b140d98b4b9eda4755bcb9e002463d051
+541	9	org.hallpass.cs/cs12-project-residuals	Interpreting structured residual patterns	in lesson	bd59f1666fcb45bca29ec8e69ac5ab2ec8730e468b252f67f6574d1177e8412c
+542	9	org.hallpass.cs/cs12-project-report	Comparing nested models on evidence	primer	cdc0ea3b7d1d96fc6ce56108bb07d2f086d059fda2941cb8656638925e2080f9
+543	9	org.hallpass.cs/cs13-paired-sampling-design	Keeping paired subtraction direction consistent	primer	be13d65bd725f0e39e6cb9bf5c727b87ed2db24c9a1c38adc45104ca133fcfee
+544	9	org.hallpass.cs/cs13-exact-permutation-enumeration	Reading bit masks as sign choices	primer	a8135d8469a27d6b88de7b9bdfc529cc70232ee956092c8cfc7b2d9e9588f2c2
+545	9	org.hallpass.cs/cs13-bootstrap-confidence-intervals	Following repeated bootstrap sample indices	primer	f407293326fbcb317d9040502cd253fd9a064e9bf93278bc8dec0035388afb53
+546	9	org.hallpass.cs/cs13-power-and-multiple-comparisons	Interpreting alpha as false-positive risk	primer	a49f80e655bb9eef38ed849dafe041d5e479110312c41b92470da7bfa9293511
+547	9	org.hallpass.cs/cs13-power-grid	Adding probabilities of mutually exclusive outcomes	primer	cee9af3498ca09bdc4abc731f4f623a1df37bbdc9e204629605471fac00bb449
+548	9	org.hallpass.cs/cs13-holdout-discipline	Recognizing preprocessing leakage before splitting	primer	9721cebdebd60637d964a9204e1740140f20a17f70da4ac31fa9014fb36e685d
+549	9	org.hallpass.cs/cs13-paired-analysis-pipeline	Interpolating percentiles between ordered values	primer	aa172b17f09273476ede8c60f86e151950388bdfa0f5f4060d172244a3744c72
+550	9	org.hallpass.cs/cs13-original-experiment-defense	Defining a primary estimand precisely	primer	ea214664ce65db08f8b8b0ec96d91720b1ee8c599d310ea1281b153c1c1d429c
+551	9	org.hallpass.cs/cs13-revised-original-experiment-report	Matching sign flips to randomization	primer	722667b86d911d9ce539d83c737b0da710d6b743255278fa499a79973bb9b924
+552	9	org.hallpass.cs/cs14-byte-addressed-machine	Wrapping values into one byte	primer	6060a8766100ef49d774f44f161a359635678e17dd806f0af46e3b23b6e52da9
+553	9	org.hallpass.cs/cs14-first-fit-arena	Merging free space on both sides	primer	25d5f9a34991d6d6ace2e9371d1c3b783063827bd9681c1020fcfc04fee1805a
+554	9	org.hallpass.cs/cs14-ownership-invariants	Retiring a handle before reuse	in lesson	85b6bbbee53ad227520e9b6a426f8e71ec261e76bc042f29d381b957b2f53bb3
+555	9	org.hallpass.cs/cs14-locality-trace-cost	Locating the ends of memory lines	primer	2aae59a4bc923bde1113edd5a3aa6264c381fae38ad6c79a20e014249fdecad1
+556	9	org.hallpass.cs/cs14-project-trace-simulator	Distinguishing a valid zero address	primer	41454cb513c8d81683dc276da744a83f2de666611d8bc65216d8ed7cbabc78ea
+557	9	org.hallpass.cs/cs14-project-design-evidence	Comparing designs under hard constraints	in lesson	9b09e464ff75f4f6d895f82ab697ca23918f2ea23acfba7bc2942f3e9c65f871
+558	9	org.hallpass.cs/cs14-project-allocator-report	Making a design assumption testable	primer	71b87a16b909dd165c8b4eff8aa01ecc5f4588dee6f152a0da5bef1b62ad702e
+559	9	org.hallpass.cs/cs15-event-loop-ordering	Breaking ties by event creation	primer	911b44f44d5803bcf85df691de06699e2fa96f697ecc7d1c30e3731c575c3402
+560	9	org.hallpass.cs/cs15-competing-worker-scheduling	Including idle time in total duration	primer	f92b2394b3df95ae1da181407527c93038deff45b9871c5fae19bc7bcbae6139
+561	9	org.hallpass.cs/cs15-replication-delay-visibility	Reading each replica’s own timeline	in lesson	2451c0d9b05f1a8d15f62286f4813ef9ecccd351e0bfc48c8a24178e09eab9b3
+562	9	org.hallpass.cs/cs15-retries-and-duplicate-records	Counting repeated operation identifiers	primer	a0cc23e7643610eb65a1c69447762cc1a24886943cd7ac0a406754555dba727a
+563	9	org.hallpass.cs/cs15-failure-recovery-replay	Resuming from a known checkpoint	in lesson	34f6bf0726841136e523e100d698583a1521a67ef14b02444e06ebd40a83169e
+564	9	org.hallpass.cs/cs15-integrated-crash-simulator	Separating completion from durable storage	primer	ac28d3f2819f603903fdb172d1769803f48a9c756186dd059e307dbec6985446
+565	9	org.hallpass.cs/cs15-latency-budget-accounting	Converting speedup into elapsed time	primer	3f6e152e1bac2e604dc80a58ffde7da4f85e89dadf627a12aa6fad182b32a83f
+566	9	org.hallpass.cs/cs15-independent-design-report	Designing a controlled timing comparison	primer	c7dbfa1dc7c09b82f7ad1f6c6e4772af131f393d842d018c9789e6ca1de0e069
+567	9	org.hallpass.cs/cs16-encoding-sorted-pages	Reading a big-endian two-byte number	primer	9a235f763d7d2aa9ae2df4ac732842313a6fd66566a5483ad10b1334704b5e2b
+568	9	org.hallpass.cs/cs16-range-lookup-over-pages	Keeping earlier equal values in search	primer	bd1293730a1258390178d34a96cfe89ee8c94cae47bc3a1720f0e6138b123ab4
+569	9	org.hallpass.cs/cs16-splitting-a-full-leaf	Splitting ordered data without loss	in lesson	748741ae1f774fada0fe901ea85a215589cc73ed10b352ecc527e27997a54873
+570	9	org.hallpass.cs/cs16-transaction-log-recovery	Keeping pending and visible changes separate	in lesson	e644ad126b891adcb470c9ab1bad89b69254d7d3cc3feaa46929fdc9007db6ab
+571	9	org.hallpass.cs/cs16-retention-privacy-report	Counting fixed and repeated bytes	primer	0abd2beaec90a112c066c8daca7dfe2572ce12446a77101d0213c48f39083d2d
+572	9	org.hallpass.cs/cs16-project-core-engine	Choosing a custom tuple sort key	primer	9d2dbbf8291498e1adbda8d98508e426d5d912031b6c24e65242eacfdafe3245
+573	9	org.hallpass.cs/cs16-project-crash-safe-overlap	Counting inclusive intervals with changes	primer	cfb05340d9a44b119b3a97ceb4dd40b0d31045429c3cd63c67f394970db8f4fa
+574	9	org.hallpass.cs/cs16-project-portfolio-revision	Keeping a replay test reproducible	in lesson	cbc63d1cde6604b251d4a6cb885d12b29af0c8c8512320eaea97170da240ab6a
+575	9	org.hallpass.cs/cs17-time-contracts	Checking ASCII digits before conversion	primer	d908ea656c823627e80245dc19bc84f975cb1c2667c777151b9bc4bd4d6992c1
+576	9	org.hallpass.cs/cs17-boundary-evidence	Choosing informative boundary cases	in lesson	0b1cbbdb7a728535354aabcd5ed18739d4636e618dc61446035da30671efaf87
+577	9	org.hallpass.cs/cs17-version-migration	Checking key presence independently of values	primer	c8a2cca7bd34780ad9c907faf566fabb053285d7f09ff176e64bf8212b4fa02a
+578	9	org.hallpass.cs/cs17-flawed-patch-review	Finding a counterexample to a patch	in lesson	1bb9808fffe88c17a5f2843f0e02818180cc0a24f3e32345338104ba50539f22
+579	9	org.hallpass.cs/cs17-integrated-release-lab	Ordering release checks by dependency	in lesson	b6503aef9ff2dc474778036ca1b08d14aa7abd77947fa833cb198920e502f585
+580	9	org.hallpass.cs/cs17-service-span-feature	Preserving repeated times within groups	primer	1b6665aa3b170715353eb0e2a8074dec666ab0dbe0ab4ec3cb08ade14718a881
+581	9	org.hallpass.cs/cs17-evidence-based-revision	Tracing a change of calendar day	primer	63afd1320bb1d18fd02b324bace20b83848629f3153224279021aa460020aac1
+582	9	org.hallpass.cs/cs18-homogeneous-transforms	Computing one matrix product entry	primer	b1cb78ffdb9f9963e041db71ae52fcf633105c6b0a738e739c4cf469e29a8675
+583	9	org.hallpass.cs/cs18-clipping-lines	Combining boundary bits as flags	primer	dd8bdb30e002443e75f19a7e5f4f3093387e9ca022593eb50e65052ddb5bed97
+584	9	org.hallpass.cs/cs18-raster-compositing	Comparing edge signs against reference vertices	primer	b6b43ceaeac3c34ec03767c7c0a4819ed61af3c4bad9be1e4457610cf26447fb
+585	9	org.hallpass.cs/cs18-text-alternatives	Writing purposeful visualization text alternatives	in lesson	43f014d9160e22309722bb2a47e6eb4060f061387ecce100d4fa4fef09e1284a
+586	9	org.hallpass.cs/cs18-keyboard-model	Normalizing keyboard input before handling	primer	65075fc8c7da2fbd21141be557c32b04d8fad57fb54cd986a8948bd56e86fbfe
+587	9	org.hallpass.cs/cs18-studio-renderer	Building a pure translation matrix	primer	431548af5af6a2bb8f4c482de4a26ff9d3f5907621961c884e9f6aefbb06c630
+588	9	org.hallpass.cs/cs18-usability-simulation	Averaging successful trial key counts	in lesson	9451f746bc130f9ab46211fd9060e02f4241940458cb11a576471577e99c779d
+589	9	org.hallpass.cs/cs18-accessibility-critique	Choosing denominators for trial metrics	primer	7d310275621e71616730fe5e0271bd31e872b5e7dc885d63f136822b6e5210cd
 590	10	org.hallpass.ai/ml-first-what-makes-a-system-learn	Fitting a parameter from examples	in lesson	ea2051d7eb0bc99a474b9bf945d027dc580c4f3028e4bd343bf802684ca9e9a2
 591	10	org.hallpass.ai/ml-first-build-one-training-row	Separating feature availability from later label	in lesson	b9a1682f687bc47d3ce588a97d3108a84731732a6e5c34f5c5b4ce9684245296
 592	10	org.hallpass.ai/ml-first-three-questions-for-one-table	Matching unlabeled grouping to clustering	in lesson	b048042100dee7220369c6a6d88ad3b534e3d0c63d70102405b63040a4ec5189

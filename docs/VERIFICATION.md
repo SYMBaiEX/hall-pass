@@ -105,7 +105,54 @@ An authorized focus test reproduced the window switch with Spotify’s native pl
 
 Run `CARGO_NET_OFFLINE=true scripts/smoke.sh ambient` separately with an active, unobscured window. The [appearance test](../src/ui/smoke/display.rs) clicks [Bronze](screens/bronze.png) and checks that **Reset background** restores Silver. The [ambient scenario](../src/ui/smoke/lighting.rs) samples movement before any recording. It tests static texture, the off switch, reduced motion and resuming, then captures all seven themes with high intensity enabled.
 
-At 480 × 440, 1030 × 640 and 1320 × 890, the three completed recording runs each counted 26 or 27 moving background renders per window and zero foreground view rebuilds over about 2 seconds per sample. These counts measure GPUI view work in an idle dashboard. They do not measure display refresh rate, GPU utilization or battery life. The check exercised the app preference and left the system preference unchanged.
+With Wisp visible on the idle dashboard, the release build reported an 8.33 ms display interval. Each sample lasted about two seconds. The counters record GPUI scene renders and newly drawn Wisp images, so they cannot establish how many frames reached the display.
+
+| Window | Previous scene renders/s | Display-paced scene renders/s | Wisp images/s | Foreground rebuilds |
+| --- | ---: | ---: | ---: | ---: |
+| 480 × 440 | 37.9 | 120 | 120 | 0 |
+| 1030 × 640 | 36.4 | 120 | 120 | 0 |
+| 1320 × 890 | 30.9 | 120 | 120 | 0 |
+
+On other displays, compare rates with the reported refresh interval. The scenario also checks that Wisp continues moving on a static background and stops generating frames under Reduce motion. It leaves the system preference unchanged.
+
+### Companion rendering
+
+Run these commands separately on an active Mac display. The software override and counters are limited to visual-test builds.
+
+```sh
+HALL_PASS_SOFTWARE_GUIDE=1 bash scripts/smoke.sh ambient
+HALL_PASS_CREW_BENCH=1 bash scripts/smoke.sh ambient
+HALL_PASS_CREW_BENCH=1 HALL_PASS_GUIDE_PAGE_BENCH=1 bash scripts/smoke.sh ambient
+HALL_PASS_PAGES=guide bash scripts/smoke.sh resize
+bash scripts/smoke.sh wisp
+```
+
+Matched release samples on the same Mac measured the whole process CPU time divided by elapsed time. A value of 100% corresponds to one fully occupied core. The frame column measures CPU-side elapsed time in the guide image path including the handoff from Metal. It excludes the rest of GPUI and GPU work still in flight.
+
+| Wisp dashboard | Software CPU | Metal CPU | Software ms/frame | Metal ms/frame |
+| --- | ---: | ---: | ---: | ---: |
+| 480 × 440 | 21.6% | 23.9% | 1.39 | 0.47 |
+| 1030 × 640 | 28.5% | 29.9% | 1.87 | 0.59 |
+| 1320 × 890 | 29.0% | 32.3% | 1.88 | 0.60 |
+
+The Metal path used a little more total process CPU for Wisp in this run while reducing the time spent on the guide image path. The native dashboard generated 118.3–120.0 guide frames per second across the six models at 1320 × 890. The larger [Guide page](screens/guide-page.png) was measured separately at the same size. Both used Metal on every sampled frame and recorded zero foreground rebuilds.
+
+| Guide page | Images/s | Process CPU | Guide ms/frame |
+| --- | ---: | ---: | ---: |
+| Wisp | 120.0 | 28.7% | 0.75 |
+| Kip | 120.0 | 33.5% | 1.14 |
+| Luma | 119.4 | 29.8% | 1.05 |
+| Byte | 120.0 | 30.1% | 0.96 |
+| Puff | 120.0 | 28.0% | 1.05 |
+| Sol | 120.0 | 30.6% | 0.97 |
+
+Each sample lasted about two seconds on a display reporting an 8.33 ms refresh interval. These counters measure draw and image production rates. They cannot confirm physical presentation of every frame or sustained performance during lessons. The [eight-second preview](screens/companions.mp4) uses scripted poses rendered at 60 frames per second.
+
+Run `cargo test --release --locked --bin hall-pass movement_envelope -- --ignored` after changing a model. This test sweeps 400 poses per guide under opposing drag and gaze directions and checks that the outermost pixels stay transparent. To generate the [comparison sheet](screens/companions.png), set `HALL_PASS_SHEET="$PWD/.build/companions.png"` when running the `contact_sheet` test.
+
+To measure the Guide page with 50 saved exchanges per character, run `HALL_PASS_CHAT_BENCH=1 HALL_PASS_GUIDE_PAGE_BENCH=1 HALL_PASS_CREW_BENCH=1 bash scripts/smoke.sh ambient`. At 1320 × 890 the six moving Metal guides produced 119.5–120.0 images/s. The guide renderer took 0.95–1.23 ms per image and the process used 39.3–40.3% of one CPU core. The two-second samples began after the scripted reply finished and included 49–62 foreground draws. This measures generated images. It does not measure display presentation or sustained performance while typing.
+
+The Wisp scenario sets up a guide, checks pickup and release without sending a message, uses Return and Send, switches characters during a reply and checks conversation restoration. It exercises new chats, search by reply, rename, pin, cancellation and confirmed deletion. It answers a quiz, opens Practice, starts a recommended lesson and checks that the floating chat and Guide share the lesson hint and assignment. It also checks reduced motion at minimum size, the picker, dyes, tour, shrinking, search and themes. The appearance scenario checks that the selection and dye persist after relaunch.
 
 The [20-second recording](screens/ambient.mp4) contains 240 frames read from the native app at 12 samples per second. [Recording instructions](GALLERY.md#refresh-the-current-captures) include an optional developer tool for encoding. Theme tests verify the neutral default and sample text contrast at 101 points between the base and maximum light across all seven palettes, the preset colors, black and white.
 
