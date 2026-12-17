@@ -40,8 +40,9 @@
         course.chapters.flatMap((chapter) => chapter.lessons.map((l) => ({ ...l, path, course, chapter }))),
       ),
     )
-    const completed = new Set(Array.isArray(p.completed) ? p.completed : [])
-    const done = (l) => completed.has(l.id) && (!p.versions?.[l.id] || p.versions[l.id] === l.revision)
+    const access = window.hpAccess(paths,p)
+    const done = l => access.get(l.id).done
+    const unlocked = l => !access.get(l.id).required
     const draft = (l) =>
       p.drafts?.[l.id]?.revision === l.revision && p.drafts[l.id].exerciseId === l.exerciseId
     const missed = (l) => p.missed?.[l.id] === l.revision
@@ -49,10 +50,10 @@
     const selection = plan?.path || new URLSearchParams(location.search).get('path')
     const path = paths.find((v) => v.slug === selection) || recent?.path || paths[0]
     const all = rows.filter((l) => l.path === path)
-    const last = recent?.path === path && recent
+    const last = recent?.path === path && unlocked(recent) && recent
     const next =
       (last && (!done(last) || draft(last)) && last) ||
-      all.find(missed) ||
+      all.find(l => unlocked(l) && missed(l)) ||
       all.find((l) => !done(l)) ||
       all[0]
     const { course, chapter } = next
@@ -76,13 +77,14 @@
       .slice(start, start + 5)
       .map(
         (l, i) =>
+          !unlocked(l) ? `<a aria-disabled="true" title="Complete ${esc(access.get(l.id).required.title)} first" aria-label="Lesson ${start+i+1}, locked">${pad(i+start+1)}</a>` :
           `<a href="${lesson(l)}" title="${esc(l.title)}" aria-label="Lesson ${start + i + 1}, ${esc(l.title)}${done(l) ? ', completed' : ''}" ${l.id === next.id ? 'aria-current="step"' : ''} class="${done(l) ? 'finished' : ''}">${done(l) ? icon('check') : l.id === next.id ? icon('play') : ''}${pad(i + start + 1)}</a>`,
       )
     showPaths(paths, path.slug)
     host.innerHTML = `<div class="dashboard-head">
       <div><h1>${plan ? 'Today' : 'Study dashboard'}</h1>
       ${
-        recent && recent.path !== path
+        recent && unlocked(recent) && recent.path !== path
           ? `<a href="${lesson(recent)}">Resume ${esc(recent.title)} in ${esc(recent.path.title)}</a>`
           : plan
             ? `<p>${Number(plan.minutes)} min focus goal · ${plan.level === 'new' ? 'Reading first' : 'Exercise first'}</p>`
@@ -134,7 +136,10 @@
           `<h2>Retry missed</h2>` +
           (retry.length
             ? retry
-                .map((l) => `<a class="review-row" href="${lesson(l)}">${esc(l.title)}${icon('next')}</a>`)
+                .map((l) => {
+                  const {required} = access.get(l.id)
+                  return `<a class="review-row" href="${lesson(required || l)}">${esc(l.title)}${required ? ' · Complete '+esc(required.title)+' first' : ''}${icon('next')}</a>`
+                })
                 .join('')
             : '<p>No missed checks. Questions you miss will appear here for another try.</p>')
         return
@@ -152,8 +157,9 @@
             const active = item === (byCourse ? course : chapter)
             const finished = n === lessons.length
             const target = active ? next : lessons.find((l) => !done(l)) || lessons[0]
-            return `<a href="${byCourse ? courseLink(item) : lesson(target)}" ${active ? 'aria-current="true"' : ''}>
-            <div>${icon(finished ? 'check' : active ? 'play' : 'book')}${finished ? 'Complete' : active ? 'Current' : byCourse ? 'Course' : 'Chapter'} ${pad(i + 1)}<span>${n} / ${lessons.length}</span></div>
+            const locked = !unlocked(target)
+            return `<a href="${byCourse ? courseLink(item) : lesson(access.get(target.id).required || target)}" ${active ? 'aria-current="true"' : ''}>
+            <div>${icon(finished ? 'check' : active ? 'play' : 'book')}${locked ? 'Locked · '+(byCourse ? 'Course' : 'Chapter') : finished ? 'Complete' : active ? 'Current' : byCourse ? 'Course' : 'Chapter'} ${pad(i + 1)}<span>${n} / ${lessons.length}</span></div>
             <strong>${esc(item.title)}</strong><i><span style="width:${(n / lessons.length) * 100}%"></span></i>
           </a>`
           })

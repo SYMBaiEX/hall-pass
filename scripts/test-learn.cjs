@@ -32,6 +32,7 @@ const types = {
   '.html':'text/html; charset=utf-8',
   '.css':'text/css; charset=utf-8',
   '.js':'text/javascript; charset=utf-8',
+  '.wasm':'application/wasm',
   '.json':'application/json; charset=utf-8',
   '.svg':'image/svg+xml',
   '.png':'image/png',
@@ -44,6 +45,7 @@ function resolveFile(requestUrl) {
   if (pathname === '/') return path.join(root, 'index.html')
   const parts = pathname.split('/').filter(Boolean)
   if (parts.some(part => part === '..')) return null
+  if (['runtime','gpui'].includes(parts[0])) return path.join(root,'../public',...parts)
   let file = path.resolve(root, ...parts)
   if (file !== root && !file.startsWith(root + path.sep)) return null
   if (!path.extname(file)) file += '.html'
@@ -94,6 +96,14 @@ async function lessonPage(options={}) {
   const context = await browser.newContext({viewport:options.viewport || {width:1280, height:900}})
   context.setDefaultTimeout(5000)
   contexts.push(context)
+  if (options.earned) {
+    const catalog = require(path.join(root,'data/catalog.json'))
+    const lessons = catalog.map(p=>p.courses.flatMap(c=>c.chapters.flatMap(h=>h.lessons.map(l=>l.id)))).find(ids=>ids.includes(options.id))
+    const completed = lessons.slice(0,lessons.indexOf(options.id))
+    await context.addInitScript(({key,completed}) => {
+      if (window===window.top && !localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify({completed}))
+    },{key:storageKey,completed})
+  }
   if (options.init) await context.addInitScript(options.init)
   if (options.route) await context.route(options.route.url, options.route.handler)
   const page = await context.newPage()
@@ -105,7 +115,7 @@ async function lessonPage(options={}) {
     }
   })
   await page.goto(baseUrl + '/learn?id=' + encodeURIComponent(options.id || firstLesson), {waitUntil:'domcontentloaded'})
-  if (!options.expectError) await waitForTask(page)
+  if (!options.expectError && !options.locked) await waitForTask(page)
   return {context, page}
 }
 async function progress(page) {
@@ -157,9 +167,22 @@ test('numeric units guidance precedes conceptual help and recording stays explic
   const saved = await progress(page)
   assert.equal(saved.completed.filter(id => id === firstLesson).length, 1)
   assert.equal(saved.statuses[firstLesson].status, 'checked')
+  assert.equal(await page.locator('#onward a').innerText(), 'Next lesson →')
   assert.equal(typeof saved.versions[firstLesson], 'string')
   result = await page.locator('#result').innerText()
   assert.match(result, /local practice only/)
+})
+
+test('direct links stop before fetching locked material and point to the missing lesson', async () => {
+  let fetched = false
+  const {page} = await lessonPage({id:codeLesson,locked:true,route:{url:'**/data/lessons/*.json',handler:r=>{fetched=true;return r.continue()}}})
+  const link=page.getByRole('link',{name:'Continue learning'})
+  await link.waitFor()
+  assert.equal(fetched,false)
+  assert.equal(await link.getAttribute('href'),'/learn?id=cs01-algorithms-across-cultures')
+  await link.click()
+  await waitForTask(page)
+  assert.equal(await page.locator('#onward a').count(),0)
 })
 
 test('failed checks preserve the answer, expose adjacent recovery and support retry later', async () => {
@@ -186,8 +209,8 @@ test('failed checks preserve the answer, expose adjacent recovery and support re
   assert.equal((await progress(page)).missed[firstLesson], undefined)
 })
 
-test('untouched or whitespace-only starters cannot be recorded as self-review', async () => {
-  const {page} = await lessonPage({id:codeLesson})
+test('code requires passing tests and editing invalidates a pass', async () => {
+  const {page} = await lessonPage({id:codeLesson,earned:true})
   const answer = page.locator('textarea[name="answer"]')
   const starter = await answer.inputValue()
   await page.locator('#check').click()
@@ -199,14 +222,47 @@ test('untouched or whitespace-only starters cannot be recorded as self-review', 
   assert.equal(await page.locator('#record').isDisabled(), true)
   await answer.fill(starter + '\n# reviewed')
   await page.locator('#check').click()
-  assert.equal(await page.locator('#record').isDisabled(), false)
-  await page.locator('#record').click()
-  assert.equal((await progress(page)).statuses[codeLesson].status, 'self-reviewed')
-  assert.equal((await page.locator('#mark').innerText()).trim(), '✓ Self-reviewed on this device')
+  await page.locator('#result strong').waitFor({timeout:30000})
+  assert.match(await page.locator('#result').innerText(), /Try again/)
+  assert.equal(await page.locator('#record').isVisible(),false)
+  const solution = require(path.join(root,'data/lessons/'+codeLesson+'.json')).exercise.solution
+  await answer.fill(solution)
+  await page.locator('#check').click()
+  await page.locator('#record').waitFor({timeout:30000})
+  await answer.fill(starter)
+  assert.equal(await page.locator('#record').isVisible(),false)
+  await answer.fill(solution)
+  await page.locator('#check').click()
+  await page.locator('#record').click({timeout:30000})
+  assert.equal((await progress(page)).statuses[codeLesson].status, 'checked')
+})
+
+test('simulations use the Rust grader and written work requires structure plus the whole rubric', async () => {
+  for (const id of ['foundations-digital-fingerprints','ge00-revise-notice']) {
+    const {page} = await lessonPage({id,earned:true})
+    const e = require(path.join(root,'data/lessons/'+id+'.json')).exercise
+    const field=page.locator('textarea[name=answer]')
+    await field.fill('wrong')
+    await page.locator('#check').click()
+    await page.locator('#result strong').waitFor({timeout:20000})
+    assert.match(await page.locator('#result').innerText(),/Try again/)
+    assert.equal(await page.locator('#record').isVisible(),false)
+    await field.fill(e.solution)
+    await page.locator('#check').click()
+    const record=page.locator('#record')
+    await record.waitFor()
+    if (e.kind==='portfolio') {
+      assert.equal(await record.isDisabled(),true)
+      for (const box of await page.locator('[data-criterion]').all()) await box.check()
+    }
+    await record.click()
+    assert((await progress(page)).completed.includes(id))
+    assert.equal(await page.locator('#onward a').count(),1)
+  }
 })
 
 test('draft recovery is explicit, exact and deletable on a shared device', async () => {
-  const {page} = await lessonPage({id:codeLesson})
+  const {page} = await lessonPage({id:codeLesson,earned:true})
   const answer = page.locator('textarea[name="answer"]')
   const starter = await answer.inputValue()
   const draftText = 'first line\n    indented answer\nlast line'
@@ -235,7 +291,7 @@ test('draft recovery is explicit, exact and deletable on a shared device', async
 })
 
 test('multiline Enter does not submit and Ctrl+Enter performs one comparison', async () => {
-  const {page} = await lessonPage({id:codeLesson})
+  const {page} = await lessonPage({id:codeLesson,earned:true})
   const answer = page.locator('textarea[name="answer"]')
   const before = await answer.inputValue()
   await answer.focus()
@@ -246,7 +302,7 @@ test('multiline Enter does not submit and Ctrl+Enter performs one comparison', a
   await page.keyboard.press('Control+Enter')
   await page.locator('#result strong').waitFor()
   assert.equal(await page.locator('#result strong').count(), 1)
-  assert.match(await page.locator('#result').innerText(), /Reference solution/)
+  assert.match(await page.locator('#result').innerText(), /Change the starter/)
 })
 
 test('optional task speech requires a voice marked local', async () => {

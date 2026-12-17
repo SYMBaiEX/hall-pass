@@ -238,17 +238,28 @@ async function open() {
   if (!current) throw Error('Unknown lesson link')
   const {path,course,chapter} = current
   window.HallPass.showPaths(paths,path.slug)
+  const {required, done} = window.hpAccess(paths,initialState).get(current.id)
+  if (required) {
+    document.title = 'Lesson locked · Hall Pass'
+    main.innerHTML = '<div class="load-error"><h1>Lesson locked</h1><p>Finish “'+escape(required.title)+'” to continue in '+escape(path.title)+'.</p><div class="load-actions"><a class="btn btn-primary" href="'+url(required.id)+'">Continue learning</a><a class="btn" href="/curriculum?path='+encodeURIComponent(path.slug)+'">Path overview</a></div></div>'
+    find('a').focus()
+    return
+  }
   const lessons = list.filter(entry=>entry.course===course)
   const index = lessons.indexOf(current)
-  const previous = lessons[index-1], next = lessons[index+1]
+  const previous = lessons[index-1], next = list[list.indexOf(current)+1]
+  const onward = next?.path===path ? next : null
   const l = await load('lessons/'+encodeURIComponent(current.id))
   const e = l.exercise
   const revision = l.revision || current.revision
   const pick = e.kind==='pick', order = e.kind==='order', short = e.kind==='answer'
-  const self = !(short || pick || order)
+  const multiline = !(short || pick || order)
+  const writing = e.kind==='portfolio'
+  const code = ['py','js','ts','sql'].includes(e.kind)
   const courseUrl = '/curriculum?path='+encodeURIComponent(path.slug)+'&course='+encodeURIComponent(course.id)
   const status = statusFor(initialState,l.id,revision)
-  const nextLink = next ? url(next.id) : courseUrl
+  const nextLink = onward ? url(onward.id) : courseUrl
+  const nextLabel = !onward ? 'Course overview' : onward.course===course ? 'Next lesson' : 'Next course'
   document.title = l.title+' · Hall Pass Labs'
   const intro = l.id===first
   const labels = {py:'Python',sql:'SQL',js:'JavaScript',ts:'TypeScript',portfolio:'Written response',order:'Sequence',pick:'Multiple choice',answer:'Short answer'}
@@ -288,16 +299,16 @@ async function open() {
             <span id="speech-note">Uses a local voice.</span>
           </div>
           ${short?'<small id="format-help">Follow the format in the question.</small>':''}
-          ${self?'<small id="self-help">Compare your work with the example, then record your own review.</small>':''}
+          ${multiline ? '<small id="self-help">'+(writing ? 'Check the structure of your draft, then review each criterion.' : code ? 'Run your code against the test cases in this browser.' : 'Enter your response in the format shown in the task.')+'</small>' : ''}
           <div id="entry"></div>
           ${e.tests?fold('Test cases',block(e.tests)+block(e.expected||'')):''}
-          ${e.kind==='portfolio'?(e.options||[]).map(t=>'<label><input type="checkbox"> '+escape(t)+'</label>').join(''):''}
+          ${e.kind==='portfolio'?(e.options||[]).map(t=>'<label><input type="checkbox" data-criterion> '+escape(t)+'</label>').join(''):''}
           <small class="privacy-note">Practice stays in this browser. It carries no school credit.</small>
           <div class="study-actions">
-            <button type="submit" class="btn btn-primary" id="check">${self?'Compare solution':'Check answer'}</button>
+            <button type="submit" class="btn btn-primary" id="check">${code?'Run tests':writing?'Check draft':'Check answer'}</button>
             <button type="button" class="btn" id="hint" aria-expanded="false" aria-controls="clue">Show hint</button>
           </div>
-          <small class="keyboard-note">${short?'Press Enter to check.':self?'Use Ctrl or ⌘ + Enter to compare.':''}</small>
+          <small class="keyboard-note">${short?'Press Enter to check.':multiline?'Use Ctrl or ⌘ + Enter to check.':''}</small>
           <div role="status" aria-live="polite" aria-atomic="true" id="result"></div>
           <div class="feedback-actions" id="feedback-actions" hidden>
             <button type="button" id="record" class="btn btn-primary" hidden disabled>Record practice</button>
@@ -323,13 +334,13 @@ async function open() {
         <div class="lesson-step">
           <a href="${previous?url(previous.id):courseUrl}">← ${previous?'Previous':'Course'}</a>
           <span id="mark">${revision && initialState.missed[l.id]===revision?'Saved for retry':escape(progressLabel(status))}</span>
-          <a href="${nextLink}">${next?'Next lesson':'Course overview'} →</a>
+          <span id="onward">${onward && !done ? 'Complete to unlock' : '<a href="'+nextLink+'">'+nextLabel+' →</a>'}</span>
         </div>
       </div>
     </div>`
   saveLast(l.id)
   if (intro) wireTank()
-  if (l.assets?.length) load('assets/'+path.slug).then(assets=>{
+  if (l.assets?.length) Promise.all(l.assets.map(id=>load('assets/'+path.slug+'-'+encodeURIComponent(id)))).then(assets=>{
     find('#assets').innerHTML = assets.filter(a=>l.assets.includes(a.id)).map(a=>
       fold(a.caption || 'Lesson material',a.kind==='text'?prose(a.data):a.kind==='diagram'?diagramAlternative(a.data,a.caption):'<a href="/desktop">Explore this recording on desktop</a>')).join('')
   }).catch(()=>{find('#assets').textContent='Lesson materials unavailable. The task still works; try refreshing for the extra material.'})
@@ -343,6 +354,11 @@ async function open() {
   const existingDraft = validDraft()
   let savedDraft = null
   let evaluation = null
+  let pending = null
+  const criteria = [...form.querySelectorAll('[data-criterion]')]
+  const reviewed = () => criteria.length===e.options.length && criteria.every(box=>box.checked)
+  for (const box of criteria) box.onchange=()=>{if (evaluation==='reviewed') record.disabled=!reviewed()}
+
   let caret = null
   let replaceArmed = null
   let restoreArmed = false
@@ -390,6 +406,10 @@ async function open() {
     }
   }
   function hideFeedback() {
+    if (pending) {
+      pending.abort()
+      pending = null
+    }
     evaluation = null
     result.replaceChildren()
     feedbackActions.hidden = true
@@ -499,6 +519,7 @@ async function open() {
     }
   }
   function afterEdit() {
+    if (writing) for (const box of criteria) box.checked=false
     hideFeedback()
     resetDraftArms()
     noteCaret()
@@ -625,12 +646,17 @@ async function open() {
     return 'The number matches, but this task asks for the number only. Remove the extra unit or letters, then check again.'
   }
   function markDone(kind) {
+    if (window.hpAccess(paths,read()).get(l.id)?.required) {
+      result.textContent='Your progress changed. Reopen the path to continue from the first unfinished lesson.'
+      return
+    }
     const {saved, previous}=recordProgress(l.id,kind,revision)
     if (!saved) {
       result.innerHTML='<strong>Could not save practice</strong><p>Browser storage is unavailable. Your response is still here. Allow storage or free some space, then try recording again.</p>'
       return
     }
-    if (!self) recordedText = currentRaw()
+    find('#onward').innerHTML='<a href="'+nextLink+'">'+nextLabel+' →</a>'
+    recordedText = currentRaw()
     record.hidden=true
     feedbackActions.hidden=true
     find('#mark').textContent=progressLabel(kind)
@@ -638,6 +664,7 @@ async function open() {
     result.innerHTML='<strong class="good">✓ '+escape(progressLabel(kind)).slice(2)+'</strong><p>'+(previous?'Practice already recorded. ':'Recorded on this device. ')+'This '+label+' counts as local practice only.</p>'+prose(e.feedback)
   }
   record.onclick=()=>{
+    if (writing && !reviewed()) return
     if (evaluation==='checked') markDone('checked')
     else if (evaluation==='reviewed') markDone('self-reviewed')
   }
@@ -648,27 +675,66 @@ async function open() {
       form.requestSubmit()
     }
   })
-  form.onsubmit=event=>{
+  form.onsubmit=async event=>{
     event.preventDefault()
     noteCaret()
     resetDraftArms()
     const raw=currentRaw()
     const response=responseForCheck()
-    if (!response || (self && !raw.trim())) {
+    hideFeedback()
+    if (!response || (multiline && !raw.trim())) {
       showFeedback('<strong class="bad">Enter a response first</strong><p>Nothing was checked or recorded. Use Edit answer to return to the same field.</p>',{edit:true})
       return
     }
-    if (self) {
-      const untouched=unchangedStarter(raw)
-      evaluation=untouched?'blocked-review':'reviewed'
-      record.textContent='Record self-review'
-      record.disabled=untouched
-      showFeedback('<strong>Reference solution</strong>'+block(e.solution||'')+(untouched
-        ? '<p>Change the starter before recording your self-review.</p>'
-        : '<p>Compare this with your work. If you reviewed the differences, you may record that self-review locally. It is not school credit.</p>'),{record:true,edit:true})
-      return
+    let passed = response===e.solution
+    if (multiline) {
+      if ((code || writing) && unchangedStarter(raw)) {
+        showFeedback('<strong>Change the starter before checking your work.</strong>',{edit:true})
+        return
+      }
+      const run = new AbortController()
+      pending = run
+      const cancel = ()=>run.abort()
+      signal.addEventListener('abort',cancel,{once:true})
+      result.textContent = code ? 'Running tests…' : 'Checking your work…'
+      try {
+        let output
+        if (code) {
+          const {execute} = await import('/execution.js')
+          run.signal.throwIfAborted()
+          const actual = await execute(e,raw,run.signal)
+          const trim = value => value.replace(/[\r\n]+$/, '')
+          passed = trim(actual)===trim(e.expected)
+          output = 'Expected\n'+e.expected+'\n\nActual\n'+(actual || '(no output)')
+        } else {
+          // Load the shared Rust grader only for simulations and written work.
+          const {default:init,assess} = await import('/gpui/hall.js')
+          await init()
+          const report = JSON.parse(assess(JSON.stringify(e),raw,''))
+          passed = report.pass
+          output = report.output
+        }
+        if (run.signal.aborted || raw!==currentRaw()) return
+        if (!passed) {
+          showFeedback('<strong class="bad">Try again</strong>'+block(output),{hint:true,edit:true})
+          return
+        }
+        if (writing) {
+          evaluation='reviewed'
+          record.textContent='Record self-review'
+          record.disabled=!reviewed()
+          showFeedback('<strong>Review your draft</strong>'+prose(output)+'<p>Confirm each criterion above before recording this self-review.</p>',{record:true,edit:true})
+          return
+        }
+      } catch (err) {
+        if (!run.signal.aborted) showFeedback('<strong>Check could not finish</strong>'+block(err.message || err),{edit:true})
+        return
+      } finally {
+        signal.removeEventListener('abort',cancel)
+        if (pending===run) pending=null
+      }
     }
-    if (response===e.solution) {
+    if (passed) {
       evaluation='checked'
       record.textContent='Record checked practice'
       record.disabled=false

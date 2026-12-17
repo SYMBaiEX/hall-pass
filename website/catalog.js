@@ -21,7 +21,7 @@ window.HallPass.register('/catalog.js', signal => {
     return a
   }
   const {plate} = window.HallPass
-  let paths, all, active, last
+  let paths, all, active, last, access
   const done = new Set(), missed = new Set()
   const retryMode = () => new URLSearchParams(location.search).get('retry') === '1'
   let progress
@@ -52,6 +52,16 @@ window.HallPass.register('/catalog.js', signal => {
   function lessonRow(record, searching = false) {
     const {lesson,path,course} = record
     const row = el('div','lesson-row')
+    const {required} = access.get(lesson.id)
+    if (required) {
+      const label = el('span','lesson-link')
+      label.append(el('span','empty'), el('strong',null,lesson.title))
+      const why = link('Locked · Start here','peek',toLesson(required))
+      why.setAttribute('aria-label', 'Locked. Complete '+required.title+' before '+lesson.title)
+      why.title = 'Complete '+required.title+' first'
+      row.append(label, why)
+      return row
+    }
     const a = link('', 'lesson-link', toLesson(lesson))
     const marker = el('span',done.has(lesson.id) ? 'checked' : 'empty',done.has(lesson.id) ? '✓' : '')
     if (done.has(lesson.id)) marker.setAttribute('aria-label','Completed')
@@ -186,7 +196,8 @@ window.HallPass.register('/catalog.js', signal => {
       $('rail').append(a)
       $('jump').add(new Option(path.title+' · '+path.records.length+' lessons',path.slug))
     })
-    const recent = all.find(r=>r.lesson.id===last)
+    access = window.hpAccess(paths, progress)
+    const recent = all.find(r=>r.lesson.id===(access.get(last)?.required?.id || last))
     if (recent) $('resume').append(el('div','index-label','Last opened'),link(recent.lesson.title+' →',null,toLesson(recent.lesson)))
     $('total').textContent = paths.length+' paths · '+paths.reduce((n,p)=>n+p.courses.length,0)+' courses and projects · '+all.length+' lessons'
     $('jump').onchange = e => {window.HallPass.navigate(new URL('/curriculum?path='+e.target.value, location.href))}
