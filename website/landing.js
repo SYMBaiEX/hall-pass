@@ -46,23 +46,95 @@
           : 'You’re ' + (total - 60) + ' seconds over. Try sending fewer signals.'
     $('#continue').hidden = total !== 60
   }
-  const tour = document.querySelectorAll('[data-shot]')
-  const captions = {
-    'web-gpui': 'Your dashboard shows the next lesson you can take and how often you’ve practiced this week.',
-    code: 'Write and test your solution alongside the lesson. Compare the expected result with your own output.',
-    'guide-recommendation':
-      'On Mac, ask Wisp what to study next. Open a recommendation directly from the conversation.',
+  const shots = {
+    code: ['Python editor', 'Run your solution on your Mac and compare the output with the expected result.'],
+    home: [
+      'Mac dashboard',
+      'Resume a lesson, check your streak and see how close you are to your weekly goal.',
+    ],
+    'guide-recommendation': [
+      'Guide on Mac',
+      'Ask Wisp what to study next. Open the lesson directly from the conversation.',
+    ],
+    market: [
+      'Course marketplace',
+      'Install a community course, or create a module to share with another learner.',
+    ],
+    awards: ['Achievements', 'See the medals you’ve earned and what it takes to reach your next milestone.'],
+    'web-gpui': [
+      'Web dashboard',
+      'Sign in with the same account and method you use on your Mac to pick up in your browser.',
+    ],
+  }
+  const films = {
+    companions: [
+      'Choose your guide',
+      'Wisp, Kip and Luma float above Byte, Puff and Sol. Each guide can fold into an orb and change colors.',
+    ],
+    'guide-emotions': [
+      'Six ways to move',
+      'Watch Kip wave, Luma flap her wings and Sol spin as the guides react.',
+    ],
+    'guide-chat': [
+      'A practice quiz with Wisp',
+      'Start at 2 and double it three times. Wisp gives a hint, then checks the answer, 16.',
+    ],
   }
   const preview = $('#practice .screenshot')
-  for (const button of tour)
-    button.onclick = () => {
-      const shot = button.dataset.shot
-      const image = preview.querySelector('img')
-      for (const other of tour) other.setAttribute('aria-pressed', String(button === other))
-      image.src = preview.href = '/showcase/' + shot + '.png'
-      image.alt = 'Hall Pass · ' + button.textContent
-      $('.tour-caption').textContent = captions[shot]
+  const movie = $('#guides video')
+  function switcher(selector, data, change) {
+    const group = $(selector)
+    const buttons = [...group.querySelectorAll('button')]
+    const pane = group.nextElementSibling
+    for (const [index, button] of buttons.entries()) {
+      button.onclick = () => {
+        if (button.getAttribute('aria-pressed') === 'true') return
+        const key = button.dataset.shot || button.dataset.film
+        for (const other of buttons) other.setAttribute('aria-pressed', String(button === other))
+        const [title, description] = data[key]
+        pane.querySelector('.caption strong').textContent = title
+        pane.querySelector('.caption p').textContent = description
+        change(key, title)
+      }
+      button.onkeydown = (event) => {
+        const next = { ArrowLeft: index - 1, ArrowRight: index + 1, Home: 0, End: buttons.length - 1 }[
+          event.key
+        ]
+        if (next === undefined) return
+        event.preventDefault()
+        const target = buttons[(next + buttons.length) % buttons.length]
+        target.focus()
+        target.click()
+      }
     }
+  }
+  switcher('#tour', shots, (key, title) => {
+    const image = preview.querySelector('img')
+    image.alt = 'Hall Pass · ' + title
+    image.src = preview.href = '/showcase/' + key + '.png'
+    if (!document.body.classList.contains('still'))
+      image.animate(
+        [
+          { opacity: 0.35, translate: '0 8px' },
+          { opacity: 1, translate: '0 0' },
+        ],
+        { duration: 260 },
+      )
+  })
+  switcher('#guides .tabs', films, (key, title) => {
+    movie.setAttribute('aria-label', title)
+    movie.poster = '/films/' + key + '.jpg'
+    movie.src = '/films/' + key + '.mp4'
+    if (!document.body.classList.contains('still')) movie.play().catch(() => {})
+  })
+  function showSubject() {
+    const subject = document.getElementById(location.hash.slice(1))
+    if (!subject?.matches('.subjects details')) return
+    subject.open = true
+    subject.scrollIntoView({ block: 'center' })
+  }
+  window.addEventListener('hashchange', showSubject)
+  showSubject()
   $('.hero a[href="#demo"]').onclick = () => requestAnimationFrame(() => count.focus({ preventScroll: true }))
 
   const form = $('#signin'),

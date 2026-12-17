@@ -1,4 +1,4 @@
-// Keep a single GPU context and set of textures for the three distant sections.
+// Keep a single GPU context and set of textures for the demo and closing sections.
 // Each has its own prerendered backdrop until the first frame is ready.
 ;(() => {
   const motion = document.querySelector('#motion')
@@ -35,8 +35,8 @@
       x += (pointer.x - x) * 0.09
       y += (pointer.y - y) * 0.09
       signal += (Number(!received.hidden) - signal) * 0.12
-      const scene = scenes.indexOf(active)
-      const progress = scene === 0 ? -top / height : (innerHeight - top) / (innerHeight + height) - 0.5
+      const scene = scenes.indexOf(active) + 1
+      const progress = (innerHeight - top) / (innerHeight + height) - 0.5
       renderer.draw(scene, {
         seconds: elapsed,
         travel: progress,
@@ -72,7 +72,7 @@
     try {
       pending ??= import('/orbit/renderer.js').then((module) => module.createRenderer(canvas))
       renderer = await pending
-      await renderer.prepare(scenes.indexOf(next))
+      await renderer.prepare(scenes.indexOf(next) + 1)
       if (active !== next || canvas.isConnected) return
       next.append(canvas)
       draw(performance.now())
@@ -104,44 +104,56 @@
   let effects
   function setup() {
     gsap.registerPlugin(ScrollTrigger)
-    const scrub = (subject, trigger, props, start = 'top bottom', end = 'bottom top') =>
-      gsap.to(subject, { ...props, ease: 'none', scrollTrigger: { trigger, start, end, scrub: 0.4 } })
-    scrub('.flight', '.hero', { yPercent: 24, rotation: -9 }, 'top top')
-    scrub('.intro', '.hero', { yPercent: -17, opacity: 0.12 }, 'top top')
-    gsap.from('#practice>.screenshot', {
-      rotateX: 12,
-      scale: 0.94,
-      y: 50,
-      ease: 'none',
-      scrollTrigger: { trigger: '#practice', start: 'top 85%', end: 'top 8%', scrub: 0.5 },
-    })
-    scrub('.gallery article:nth-child(2)', '#open-source', { yPercent: -7 })
-    scrub('.wordmark', '.site-end', { yPercent: 12 }, 'top bottom', 'bottom bottom')
-    for (const section of document.querySelectorAll('.band,.site-end')) {
-      const elements = section.querySelectorAll(
-        'h2,.eyeline,.features article,#console,.gallery img,.split>div,figure div,details,.notes-list a,.sources a,blockquote',
-      )
-      for (const el of elements) {
-        gsap.from(el, {
-          y: 22,
-          duration: 0.8,
-          ease: 'power3.out',
-          clearProps: 'opacity,transform',
-          scrollTrigger: { trigger: el, start: 'top 96%', once: true },
-        })
-      }
-    }
-    gsap.from('.intro>*', {
-      opacity: 0,
-      y: 18,
-      duration: 0.8,
+    gsap.from('.intro, .desk', {
+      y: 14,
+      duration: 0.7,
       ease: 'power3.out',
-      stagger: 0.09,
-      clearProps: 'opacity,transform',
+      stagger: 0.08,
+      clearProps: 'transform',
     })
+    for (const section of document.querySelectorAll('.gallery,.stories')) {
+      gsap.from(section, {
+        y: 24,
+        duration: 0.7,
+        ease: 'power3.out',
+        clearProps: 'transform',
+        scrollTrigger: { trigger: section, start: 'top 94%', once: true },
+      })
+    }
+  }
+  const visible = new Set()
+  const videos = document.querySelectorAll('video')
+  const playback = new IntersectionObserver(
+    (entries) => {
+      for (const entry of entries) {
+        const video = entry.target
+        if (entry.intersectionRatio >= 0.35) {
+          visible.add(video)
+          if (!paused && !video.dataset.stopped) video.play().catch(() => {})
+        } else {
+          visible.delete(video)
+          video.pause()
+        }
+      }
+    },
+    { threshold: 0.35 },
+  )
+  for (const video of videos) {
+    video.onpause = () => {
+      if (visible.has(video) && !paused && video.readyState) video.dataset.stopped = 'true'
+    }
+    video.onplay = () => delete video.dataset.stopped
+    playback.observe(video)
   }
   function update() {
-    motion.textContent = paused ? '▶  Play motion' : 'Ⅱ  Pause motion'
+    const label = paused ? 'Play motion' : 'Pause motion'
+    motion.setAttribute('aria-label', label)
+    motion.title = label
+    motion.textContent = paused ? '▶' : 'Ⅱ'
+    for (const video of visible) {
+      if (paused) video.pause()
+      else if (!video.dataset.stopped) video.play().catch(() => {})
+    }
     document.body.classList.toggle('still', paused)
     refresh()
     effects?.revert()
@@ -155,8 +167,5 @@
     paused = reduced.matches || saveData
     update()
   }
-  new ResizeObserver(() => {
-    if (!paused) window.ScrollTrigger?.refresh(true)
-  }).observe(document.querySelector('main'))
   update()
 })()
