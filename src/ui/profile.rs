@@ -380,6 +380,7 @@ impl Hall {
                     ),
             )
             .child(hero)
+            .child(self.cloud_controls(cx))
             .when(!p.portfolios.is_empty(), |page| {
                 let content = row()
                     .gap(px(look().space(space::SM)))

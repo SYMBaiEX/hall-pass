@@ -28,6 +28,7 @@ use chrome::stone;
 mod actions;
 mod awards;
 mod celebration;
+mod cloud;
 mod dashboard;
 mod discovery;
 mod exercise;
@@ -359,6 +360,8 @@ struct Hall {
     grain: Arc<Image>,
     sprite: Arc<RenderImage>,
 }
+    cloud: cloud::CloudUi,
+    draft_save: Option<Task<()>>,
 impl Hall {
     fn new(w: &mut Window, cx: &mut Cx) -> Self {
         let lib = Library::scan();
@@ -368,6 +371,12 @@ impl Hall {
             .err()
             .map(|e| {
                 format!("Could not read progress.json. Saving paused to preserve your file. {e}")
+        cx.on_release(|s, _| s.flush_draft()).detach();
+        cx.on_app_quit(|s, _| {
+            s.flush_draft();
+            std::future::ready(())
+        })
+        .detach();
             })
             .unwrap_or_default();
         let read_error = record.is_err();
@@ -403,6 +412,7 @@ impl Hall {
             bridge: None,
             answer_visible: false,
             index: discovery::Index::new(&lib),
+        let cloud = cloud::CloudUi::new(&p);
             lib,
             p,
             page: Page::Home,
@@ -459,6 +469,8 @@ impl Hall {
         };
         let mut mark = stamp(&local());
         let mut day = today();
+            cloud,
+            draft_save: None,
         let mut last_sync = std::time::Instant::now();
         cx.spawn(async move |this, cx| {
             loop {
@@ -466,6 +478,7 @@ impl Hall {
                 #[cfg(target_os = "macos")]
                 if this.update(cx, |_, cx| ambient::sync_motion(cx)).is_err() {
                     break;
+        view.bootstrap_cloud(cx);
                 }
                 if last_sync.elapsed() >= Duration::from_secs(900) {
                     last_sync = std::time::Instant::now();
@@ -475,6 +488,9 @@ impl Hall {
                     {
                         break;
                     }
+                }
+                if this.update(cx, |s, cx| s.cloud_tick(cx)).is_err() {
+                    break;
                 }
                 let new = cx
                     .background_executor()
@@ -526,7 +542,34 @@ impl Hall {
         }
         match self.p.save(&home().join("progress.json")) {
             Ok(()) => {
+    // A bounded window, not a trailing debounce. Continuous typing still saves.
+    fn schedule_draft(&mut self, cx: &mut Cx) {
+        if self.draft_save.is_some() {
+            return;
+        }
+        self.draft_save = Some(cx.spawn(async move |this, cx| {
+            cx.background_executor()
+                .timer(Duration::from_millis(500))
+                .await;
+            let _ = this.update(cx, |s, cx| {
+                if !s.save() {
+                    cx.notify();
+                }
+            });
+        }));
+    }
+
+    fn flush_draft(&mut self) {
+        if self.draft_save.is_some() {
+            self.save();
+        }
+    }
+
                 if self.save_error && self.msg.starts_with("Progress could not be saved") {
+        self.draft_save = None;
+        if self.cloud.using_cloud() {
+            return self.save_cloud_partition();
+        }
                     self.msg.clear();
                 }
                 self.save_error = false;
@@ -539,6 +582,7 @@ impl Hall {
             }
         }
     }
+                self.mirror_local_save();
     fn replace(&mut self, new: Library) {
         if let Page::Study(key) = &self.page {
             let changed = match (self.lib.lookup(key), new.lookup(key)) {
@@ -610,6 +654,7 @@ impl Hall {
                     match &page {
                         Page::Paths => "Find a path by subject, course or lesson",
                         Page::Courses | Page::Map(_) => "Search courses, chapters and lessons",
+        self.flush_draft();
                         Page::Practice => "Find a practice exercise",
                         _ => "Search by name or topic…",
                     },
@@ -727,7 +772,7 @@ impl Hall {
                     if matches!(ev, InputEvent::Change) {
                         s.p.notes
                             .insert(s.p.active.clone(), field.read(cx).value().to_string());
-                        s.save();
+                        s.schedule_draft(cx);
                         cx.notify();
                     }
                 }));
@@ -747,7 +792,7 @@ impl Hall {
         }
         if let Some((m, _, _, l)) = self.lib.lookup(&self.p.active) {
             self.p.set_draft(m, l, value);
-            self.save();
+            self.schedule_draft(cx);
         }
         self.epoch += 1;
         self.busy = false;
@@ -786,6 +831,7 @@ impl Render for Hall {
                         .opacity(extent)
                         .child(self.sidebar_panel(cx)),
                 )
+        self.process_cloud_switch(w, cx);
             })
             .child(content.flex_1().min_w_0().w_auto())
             .when(!docked && extent > 0., |v| {
@@ -848,7 +894,7 @@ impl Render for Hall {
 }
 impl Hall {
     fn frame(&self, cx: &Cx) -> Div {
-        let notice = if self.read_error {
+        let notice = if self.read_error && !self.cloud.using_cloud() {
             "Could not read progress.json. Progress and drafts cannot be saved until the file is restored.".into()
         } else if self.save_error {
             "Could not save progress or drafts. Check the space and permissions in your Hall Pass folder.".into()
@@ -870,6 +916,7 @@ impl Hall {
             .line_height(relative(ty::LEADING))
             .when(look().texture && !look().modern(), |v| {
                 v.child(
+            .when(self.cloud_needs_overlay(), |v| v.child(self.cloud_overlay(cx)))
                     img(self.grain.clone())
                         .absolute()
                         .inset_0()
