@@ -57,6 +57,8 @@ async function checkSyntax(page, language) {
     }
     await page.route('**/*', async (route) => {
       const path = new URL(route.request().url()).pathname
+      // Exercise fixtures run offline. The live shell suite uses an authenticated database.
+      if (path === '/api/sync') return route.abort('internetdisconnected')
       if (path === '/workspace')
         return route.fulfill({
           contentType: 'text/html',
@@ -65,7 +67,7 @@ async function checkSyntax(page, language) {
             '<body data-actor="local" data-hosted>',
           ),
         })
-      if (path.startsWith('/runtime/')) return route.fulfill({ path: 'website/public' + path })
+      if (path.startsWith('/runtime/') || path.startsWith('/media/')) return route.fulfill({ path: 'website/public' + path })
       if (activity && path.startsWith('/data/lessons/')) {
         const lesson = JSON.parse(await fs.readFile('website/.study' + path))
         return route.fulfill({
@@ -93,7 +95,7 @@ async function checkSyntax(page, language) {
     await page.waitForTimeout(1500)
     await page.waitForTimeout(1300)
     for (activity of ['answer', 'js', 'rate', 'portfolio']) {
-      await page.mouse.click(130, 320)
+      await page.mouse.click(343, 380)
       await page.waitForTimeout(400)
       if (activity === 'answer' || activity === 'js') {
         if (activity === 'answer') {
@@ -132,7 +134,7 @@ async function checkSyntax(page, language) {
       )
       assert.equal(await page.locator('dialog').count(), 0)
       await page.evaluate(() => localStorage.clear())
-      await page.mouse.click(65, 25)
+      await page.goBack()
       await page.waitForTimeout(300)
     }
     // The canvas has no DOM controls. Use the fixed viewport and verify the persisted edit.
@@ -156,7 +158,7 @@ async function checkSyntax(page, language) {
     }
     const missing = []
     for (activity of Object.keys(controls)) {
-      await page.mouse.click(130, 320)
+      await page.mouse.click(343, 380)
       await page.waitForTimeout(450)
       await page.mouse.click(...controls[activity])
       if (['hash', 'sig', 'sql', 'py', 'ts'].includes(activity)) {
@@ -178,7 +180,7 @@ async function checkSyntax(page, language) {
       await page.evaluate(() => localStorage.clear())
     }
     activity = 'js'
-    await page.mouse.click(130, 320)
+    await page.mouse.click(343, 380)
     await page.waitForTimeout(500)
     await page.setViewportSize({ width: 390, height: 844 })
     await page.waitForTimeout(500)

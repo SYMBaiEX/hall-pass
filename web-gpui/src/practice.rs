@@ -8,7 +8,7 @@ extern "C" {
     #[wasm_bindgen(catch, js_name = hpExecute)]
     async fn execute(exercise: &str, source: &str) -> Result<JsValue, JsValue>;
     #[wasm_bindgen(js_name = hpCancel)]
-    fn cancel();
+    pub(super) fn cancel();
     #[wasm_bindgen(catch,js_name=hpSaveDraft)]
     fn save_draft(id: &str, exercise: &str, revision: &str, value: &str) -> Result<(), JsValue>;
     #[wasm_bindgen(catch,js_name=hpRecord)]
@@ -17,6 +17,7 @@ extern "C" {
 
 #[derive(Clone)]
 pub enum Act {
+    Nav(Nav),
     Input(String),
     File(usize),
     Run,
@@ -174,10 +175,15 @@ impl Workspace {
         cx.notify();
     }
     pub fn act(&mut self, a: Act, w: &mut Window, cx: &mut Cx) {
+        if let Act::Nav(nav) = a {
+            self.navigate(nav, w, cx);
+            return;
+        }
         let Some(s) = &mut self.practice else { return };
         if matches!(a, Act::Back) {
             cancel();
             self.practice = None;
+            self.leave_reader(cx);
             cx.notify();
             return;
         }
@@ -202,19 +208,13 @@ impl Workspace {
             Act::Hint => s.hint = !s.hint,
             Act::Sample => s.sample = !s.sample,
             Act::Review(i, yes) => s.reviewed[i] = Some(yes),
-            Act::Back | Act::Standard => unreachable!(),
+            Act::Nav(_) | Act::Back | Act::Standard => unreachable!(),
             Act::Next => {
                 if !s.saved {
                     return;
                 }
-                if let Some(next) = self.paths[self.path].courses[self.course]
-                    .chapters
-                    .iter()
-                    .flat_map(|ch| &ch.lessons)
-                    .nth(self.lesson + 1)
-                {
-                    self.lesson += 1;
-                    self.open(next.id.clone(), cx)
+                if let Some(next) = self.next_lesson() {
+                    self.navigate(Nav::Open(next), w, cx)
                 }
             }
             Act::Record => {
@@ -231,6 +231,7 @@ impl Workspace {
                 .ok()
                 .and_then(|s| serde_json::from_str(&s).ok());
                 if let Some(progress) = progress {
+                    self.stats = shell::Stats::from_progress(&self.paths, &progress);
                     self.progress = progress;
                     s.saved = true;
                     s.draft_status = "Practice recorded on this device.";
@@ -335,7 +336,7 @@ impl Workspace {
             .flex_none()
             .p(px(space::SM))
             .justify_between()
-            .child(key_chip(cx, "Back to courses", false, Act::Back))
+            .child(key_chip(cx, "Back", false, Act::Back))
             .when(state.fields.is_some(), |h| {
                 h.child(key_chip(cx, "Standard editor", false, Act::Standard))
             });
@@ -473,15 +474,13 @@ impl Workspace {
                     true,
                 ));
             }
-            if state.saved
-                && self.paths[self.path].courses[self.course]
-                    .chapters
-                    .iter()
-                    .flat_map(|ch| &ch.lessons)
-                    .nth(self.lesson + 1)
-                    .is_some()
-            {
-                work = work.child(key_button(cx, "Next lesson", "", Act::Next, true));
+            if state.saved {
+                let (label, act) = if self.next_lesson().is_some() {
+                    ("Next lesson", Act::Next)
+                } else {
+                    ("Back to overview", Act::Back)
+                };
+                work = work.child(key_button(cx, label, "", act, true))
             }
             if !navigation_tokens::stacked() {
                 return col()
@@ -526,7 +525,7 @@ impl Workspace {
             .child(header)
             .child(
                 div()
-                    .id(("reader", self.generation as usize))
+                    .id(("reader", self.generation))
                     .flex_1()
                     .overflow_y_scroll()
                     .child(body),

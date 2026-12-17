@@ -1,0 +1,215 @@
+//! Desktop and web use the same sidebar and active lesson controls.
+use super::*;
+use material::{Level, fill as finish, surface};
+pub const OPEN: f32 = 208.;
+pub fn navigation(
+    current: Option<usize>,
+    items: impl IntoIterator<Item = (&'static str, Stateful<Div>)>,
+) -> Stateful<Div> {
+    let c = colors();
+    let short = viewport().height < 565.;
+    let mut panel = col()
+        .id("page-navigation")
+        .tab_group()
+        .role(Role::Navigation)
+        .aria_label("Hall Pass")
+        .flex_none()
+        .h_full()
+        .w(px(OPEN))
+        .overflow_hidden()
+        .bg(material::fill(Level::Frame))
+        .border_r_1()
+        .border_color(rgb(c.edge))
+        .p(px(10.))
+        .gap(px(if short { 3. } else { 5. }));
+    for (i, (name, button)) in items.into_iter().enumerate() {
+        if i == 0 || i == 5 {
+            panel = panel
+                .when(!short, |v| {
+                    v.child(
+                        row()
+                            .flex_none()
+                            .h(px(34.))
+                            .pl(px(12.))
+                            .when(i == 5, |r| r.mt(px(space::SM)))
+                            .child(
+                                cap(if i == 0 { "LEARN" } else { "LIBRARY" }).whitespace_nowrap(),
+                            )
+                            .gap(px(space::SM))
+                            .child(div().flex_1().mr(px(space::SM)).h(px(1.)).bg(rgb(c.edge))),
+                    )
+                })
+                .when(short && i == 5, |v| {
+                    v.child(div().h(px(1.)).bg(rgb(c.edge)).my(px(3.)))
+                });
+        }
+        let active = current == Some(i);
+        let color = if active { c.ink } else { c.soft };
+        let button = button
+            .aria_selected(active)
+            .flex()
+            .flex_none()
+            .items_center()
+            .h(px(if short { 35. } else { 41. }))
+            .rounded(px(look().corner(radius::CONTROL)))
+            .relative()
+            .when(active, |v| {
+                material::surface(v, Level::Selected)
+                    .bg(material::light(
+                        mix(c.nav, c.accent, 17),
+                        mix(c.nav, c.accent, 5),
+                        110.,
+                    ))
+                    .child(
+                        div()
+                            .absolute()
+                            .left(px(-1.))
+                            .w(px(3.))
+                            .h(px(16.))
+                            .rounded_full()
+                            .bg(rgb(c.accent)),
+                    )
+            })
+            .when(!active, |v| {
+                v.border_1()
+                    .border_color(rgba(0))
+                    .hover(|h| h.bg(rgb(c.hover)).text_color(rgb(c.ink)))
+            })
+            .text_color(rgb(color))
+            .child(
+                row()
+                    .w(px(39.))
+                    .flex_none()
+                    .justify_center()
+                    .child(sidebar_art::icon(i, active, if short { 22. } else { 25. })),
+            )
+            .child(
+                div()
+                    .flex_none()
+                    .whitespace_nowrap()
+                    .pl(px(3.))
+                    .text_size(px(ty::BODY as f32))
+                    .font_weight(if active {
+                        FontWeight::SEMIBOLD
+                    } else {
+                        FontWeight::MEDIUM
+                    })
+                    .child(name),
+            );
+        panel = panel.child(button);
+    }
+    panel
+}
+pub fn active_lesson<'a>(
+    cx: &Cx,
+    lead: Div,
+    dial: Option<impl IntoElement>,
+    sidebar: bool,
+    narrow: bool,
+    at: usize,
+    steps: impl Iterator<Item = (usize, &'a str, bool, bool, Option<Act>)>,
+) -> Div {
+    let mut show_line = false;
+    let mut rail = row().gap(px(space::XS));
+    if look().dots {
+        for (i, name, done, previous_done, action) in steps {
+            let selected = i == at;
+
+            let color = if done {
+                colors().green
+            } else if selected {
+                colors().ink
+            } else {
+                colors().soft
+            };
+            let label = format!(
+                "Lesson {} · {}{}",
+                i + 1,
+                name,
+                if done {
+                    " · Complete"
+                } else if selected {
+                    " · Current"
+                } else {
+                    ""
+                }
+            );
+            if show_line {
+                rail = rail.child(div().flex_1().h(px(layout::RULE)).bg(rgb(if previous_done {
+                    colors().green
+                } else {
+                    colors().strong_edge
+                })));
+            }
+            show_line = true;
+            let Some(action) = action else {
+                rail = rail.child(row().size(px(layout::ACTION)).justify_center().child(icon(
+                    "lock",
+                    mark::SMALL,
+                    colors().soft,
+                )));
+                continue;
+            };
+            rail = rail.child(
+                tap(cx, label.clone(), action)
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .gap(px(space::XXS))
+                    .h(px(layout::ACTION))
+                    .min_w(px(layout::ACTION))
+                    .px(px(space::XS))
+                    .rounded(px(look().corner(radius::CONTROL)))
+                    .when(pills(), |v| v.rounded_full())
+                    .border_1()
+                    .border_color(rgb(if selected {
+                        colors().selected_edge
+                    } else {
+                        colors().edge
+                    }))
+                    .bg(finish(if selected {
+                        Level::Selected
+                    } else {
+                        Level::Well
+                    }))
+                    .when(selected, |v| {
+                        v.shadow(material::contact())
+                            .border_color(rgb(colors().ink))
+                    })
+                    .hover(|v| v.bg(rgb(colors().hover)))
+                    .tooltip(move |w, cx| {
+                        gpui_component::tooltip::Tooltip::new(label.clone()).build(w, cx)
+                    })
+                    .when(done || selected, |v| {
+                        v.child(icon(
+                            if done { "check" } else { "play" },
+                            mark::SMALL,
+                            color,
+                        ))
+                    })
+                    .child(
+                        txt(format!("{:02}", i + 1), ty::META, color).font_family(look().mono()),
+                    ),
+            );
+        }
+    }
+    surface(col(), Level::Hero)
+        .rounded(px(look().corner(radius::CARD)))
+        .when(sidebar, |v| v.flex_1())
+        .min_w_0()
+        .when(pills(), |v| v.rounded(px(radius::FEATURE)))
+        .px(px(look().space(if narrow {
+            space::MD
+        } else {
+            space::XXL
+        })))
+        .py(px(look().space(space::LG)))
+        .gap(px(look().space(space::SM)))
+        .child(
+            row()
+                .gap(px(space::SM))
+                .child(lead)
+                .when_some(dial, |r, d| r.child(d)),
+        )
+        .when(look().dots, |v| v.child(rail))
+}
