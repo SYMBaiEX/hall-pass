@@ -1,0 +1,144 @@
+;(() => {
+  // Model just the displayed turtle loop. Both inputs are bounded whole numbers.
+  const demo = document.querySelector('#demo')
+  if (!demo) return
+  const form = demo.querySelector('#console')
+  const count = demo.querySelector('#count')
+  const turn = demo.querySelector('#turn')
+  const feedback = demo.querySelector('#feedback')
+  const next = demo.querySelector('#continue')
+  const hint = form.querySelector('[aria-controls="drawing-hint"]')
+  const curves = demo.querySelector('.drawing-curves')
+  const plot = curves.ownerSVGElement
+  const track = demo.querySelector('.turn-track')
+  const needle = demo.querySelector('.turn-needle')
+  const pen = demo.querySelector('.drawing-pen')
+  const label = demo.querySelector('figcaption span')
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)')
+  const stationary = () => reduced.matches || document.body.classList.contains('still')
+  let frame
+  let untouched = true
+
+  hint.onclick = () => {
+    const text = demo.querySelector('#drawing-hint')
+    text.hidden = !text.hidden
+    hint.setAttribute('aria-expanded', String(!text.hidden))
+  }
+
+  function draw(animate = false) {
+    cancelAnimationFrame(frame)
+    pen.style.display = 'none'
+    next.hidden = true
+    if (!count.validity.valid || !turn.validity.valid) {
+      feedback.value = 'Use 4 to 72 circles and a turn of 1° to 90°, in whole numbers.'
+      curves.replaceChildren()
+      needle.style.display = 'none'
+      track.setAttribute('stroke-dasharray', '0 360')
+      label.textContent = '—'
+      return
+    }
+    const n = count.valueAsNumber
+    const angle = turn.valueAsNumber
+    const total = n * angle
+    label.textContent = total + '°'
+    needle.style.display = ''
+    needle.setAttribute('transform', 'rotate(' + -total + ')')
+    track.setAttribute('stroke-dasharray', Math.min(360, total) + ' 360')
+    const delta = total - 360
+    feedback.value =
+      delta === 0
+        ? n + ' × ' + angle + '° = 360°. One complete turn!'
+        : delta < 0
+          ? n + ' turns of ' + angle + '° leave a ' + -delta + '° gap.'
+          : 'You went ' + delta + '° past a full turn. Try a smaller number.'
+    next.hidden = delta !== 0
+
+    // Turtle starts heading right, sweeps counterclockwise, then turns in place.
+    curves.replaceChildren()
+    const paths = Array.from({ length: n }, (_, i) => {
+      const path = document.createElementNS(curves.namespaceURI, 'path')
+      path.setAttribute('d', 'M0 0 A100 100 0 1 0 0 -200 A100 100 0 1 0 0 0')
+      path.setAttribute('transform', 'rotate(' + -i * angle + ')')
+      curves.append(path)
+      return path
+    })
+    if (!animate || stationary()) return
+    pen.style.display = ''
+    const circumference = 200 * Math.PI
+    for (const path of paths) {
+      path.setAttribute('stroke-dasharray', circumference)
+      path.setAttribute('stroke-dashoffset', circumference)
+    }
+    const start = performance.now()
+    const duration = Math.min(2400, 700 + n * 42)
+    let current = 0
+    function trace(now) {
+      const progress = stationary() ? n : Math.min(1, Math.max(0, (now - start) / duration)) * n
+      while (current < Math.floor(progress)) {
+        paths[current++].removeAttribute('stroke-dasharray')
+      }
+      if (current === n) {
+        pen.style.display = 'none'
+        return
+      }
+      const sweep = progress - current
+      paths[current].setAttribute('stroke-dashoffset', (1 - sweep) * circumference)
+      const theta = sweep * Math.PI * 2
+      pen.setAttribute(
+        'transform',
+        'rotate(' +
+          -current * angle +
+          ') translate(' +
+          100 * Math.sin(theta) +
+          ' ' +
+          100 * (Math.cos(theta) - 1) +
+          ')',
+      )
+      frame = requestAnimationFrame(trace)
+    }
+    frame = requestAnimationFrame(trace)
+  }
+
+  // Scrub the same angle input horizontally. Keep vertical swipes for scrolling the page.
+  let drag
+  plot.onpointerdown = (event) => {
+    if (!event.isPrimary || event.button !== 0) return
+    drag = { id: event.pointerId, x: event.clientX, angle: turn.validity.valid ? turn.valueAsNumber : 12 }
+    plot.setPointerCapture(event.pointerId)
+  }
+  plot.onpointermove = (event) => {
+    if (event.pointerId !== drag?.id) return
+    const steps = Math.round((event.clientX - drag.x) / 6)
+    const angle = Math.min(90, Math.max(1, drag.angle + steps))
+    if (angle === turn.valueAsNumber) return
+    turn.value = angle
+    turn.dispatchEvent(new Event('input', { bubbles: true }))
+  }
+  plot.onlostpointercapture = () => (drag = null)
+
+  form.oninput = () => {
+    untouched = false
+    draw()
+  }
+  form.onsubmit = (event) => {
+    event.preventDefault()
+    untouched = false
+    draw(true)
+    if (!next.hidden) document.dispatchEvent(new Event('drawing-complete'))
+  }
+  form.onreset = () => {
+    untouched = false
+    if (hint.getAttribute('aria-expanded') === 'true') hint.click()
+    queueMicrotask(() => draw())
+  }
+  draw()
+  const reveal = new IntersectionObserver(
+    ([entry]) => {
+      if (!entry.isIntersecting) return
+      reveal.disconnect()
+      if (untouched) draw(true)
+    },
+    { threshold: 0.4 },
+  )
+  reveal.observe(plot)
+})()

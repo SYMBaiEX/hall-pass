@@ -1,34 +1,5 @@
 ;(() => {
   const $ = (selector) => document.querySelector(selector)
-  if ($('#console')) {
-    // The demo has one integer input. It never evaluates user code or fetches a lesson.
-    const count = $('#count')
-    count.onfocus = () => count.select()
-    count.oninput = () => {
-      $('#continue').hidden = true
-      $('#feedback').textContent = 'Run the code to check your change.'
-      $('#seconds').value = 'Ready'
-      $('#meter').style.width = '0'
-    }
-    $('#console').onsubmit = (event) => {
-      event.preventDefault()
-      if (!/^(0|[1-9]\d{0,2})$/.test(count.value)) {
-        $('#feedback').textContent = 'Enter a whole number from 0 to 999 without leading zeros.'
-        count.focus()
-        return
-      }
-      const total = Number(count.value) * 3
-      $('#seconds').value = total + ' seconds'
-      $('#meter').style.width = Math.min(100, (total / 60) * 100) + '%'
-      $('#feedback').textContent =
-        total === 60
-          ? 'Signal received! 20 signals × 3 seconds gives you exactly one minute.'
-          : total < 60
-            ? 'You’re ' + (60 - total) + ' seconds short. Try sending more signals.'
-            : 'You’re ' + (total - 60) + ' seconds over. Try sending fewer signals.'
-      $('#continue').hidden = total !== 60
-    }
-  }
   const shots = {
     code: ['Python editor', 'Run your solution on your Mac and compare the output with the expected result.'],
     home: [
@@ -115,12 +86,4 @@
     movie.src = '/films/' + key + '.mp4'
     if (!document.body.classList.contains('still')) movie.play().catch(() => {})
   })
-  function showSubject() {
-    const subject = document.getElementById(location.hash.slice(1))
-    if (!subject?.matches('.subjects details')) return
-    subject.open = true
-    subject.scrollIntoView({ block: 'center' })
-  }
-  window.addEventListener('hashchange', showSubject)
-  showSubject()
 })()

@@ -1,40 +1,84 @@
-<section id="demo" class="band">
-  <div class="orbit" id="lunar" aria-hidden="true"></div>
-  <div class="demo-copy">
-    <h2>Send a signal to the moon</h2>
+<section class="band workbench" id="demo" aria-labelledby="drawing-title">
+  <div class="drawing-task">
+    <h2 id="drawing-title">Draw a flower in Python</h2>
     <p>
-      Each signal takes 3 seconds. Change the number of signals so the transmission lasts exactly 60 seconds.
+      Each pass through the loop draws one circle and turns the pen. Change either number to make the pen turn
+      exactly 360° in total.
     </p>
+    <form id="console" class="instrument">
+      <div class="instrument-head">
+        <span
+          ><svg class="hp-icon" aria-hidden="true"><use href="#i-code" /></svg>flower.py</span
+        >
+        <button type="reset">
+          <svg class="hp-icon" aria-hidden="true"><use href="#i-history" /></svg>Reset
+        </button>
+      </div>
+      <div class="drawing-code">
+        <div><b>from</b> turtle <b>import</b> circle, left</div>
+        <div>
+          <b>for</b> i <b>in</b> range(<input
+            type="number"
+            id="count"
+            value="24"
+            min="4"
+            max="72"
+            inputmode="numeric"
+            aria-label="Number of circles, 4 to 72"
+            required
+          />):
+        </div>
+        <div>circle(100)</div>
+        <div>
+          left(<input
+            type="number"
+            id="turn"
+            value="12"
+            min="1"
+            max="90"
+            inputmode="numeric"
+            aria-label="Left turn in degrees, 1 to 90"
+            required
+          />)
+        </div>
+      </div>
+      <div class="drawing-controls">
+        <button type="submit" class="btn-primary" id="draw">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4v16l13-8z" /></svg>Draw
+        </button>
+        <button type="button" aria-expanded="false" aria-controls="drawing-hint">Hint</button>
+      </div>
+      <p id="drawing-hint" hidden>Keep 24 circles. Divide 360 by 24 to find the angle for each turn.</p>
+      <output id="feedback" for="count turn">24 turns of 12° leave a 72° gap.</output>
+      <a href="/sign-in" class="btn" id="continue" hidden
+        >Start learning <svg aria-hidden="true"><use href="#arrow" /></svg
+      ></a>
+    </form>
   </div>
-  <form id="console">
-    <div class="file">
-      <svg aria-hidden="true"><use href="#i-terminal" /></svg>signal.py<span>Python demo</span>
-    </div>
-    <div class="code">
-      <label
-        ><i>1</i>signals =
-        <input
-          id="count"
-          autocomplete="off"
-          inputmode="numeric"
-          aria-label="Number of signals"
-          value="5"
-          maxlength="3"
-          required
-      /></label>
-      <div><i>2</i>seconds = signals * <b>3</b></div>
-      <div><i>3</i><em>print</em>(seconds)</div>
-    </div>
-    <div class="result">
-      <output id="seconds" for="count">15 seconds</output
-      ><button class="btn-primary">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4v16l13-8z" /></svg>Run code
-      </button>
-    </div>
-    <div class="track"><div id="meter"></div></div>
-    <p id="feedback" role="status">Edit the highlighted number, then run the code.</p>
-    <a href="/sign-in" id="continue" class="btn-primary" hidden>
-      Start learning <svg aria-hidden="true"><use href="#arrow" /></svg>
-    </a>
-  </form>
+  <figure class="drawing-board">
+    <svg viewBox="-250 -250 500 500" fill="none" aria-hidden="true">
+      <g stroke="#555">
+        <circle r="224" stroke-dasharray="1 2" pathLength="360" stroke-width="5" />
+        <circle r="227" stroke-dasharray="1 14" pathLength="360" stroke-width="12" />
+        <circle r="215" stroke="#333" />
+        <path stroke="#333" stroke-dasharray="2 5" d="M-215 0H215M0 -215V215" />
+      </g>
+      <circle
+        class="turn-track"
+        transform="rotate(-90) scale(1 -1)"
+        r="215"
+        stroke="#ddd"
+        stroke-width="1.5"
+        pathLength="360"
+        stroke-dasharray="288 360"
+      />
+      <g class="turn-needle"><circle cy="-215" r="5" fill="white" /></g>
+      <g class="drawing-curves" stroke="#fff" stroke-width="1.4" stroke-opacity=".8"></g>
+      <circle class="drawing-pen" r="4" fill="white" />
+    </svg>
+    <figcaption>
+      <div class="engraved">Total turn <span>288°</span> / 360°</div>
+      <small>Drag left or right to change the angle.</small>
+    </figcaption>
+  </figure>
 </section>

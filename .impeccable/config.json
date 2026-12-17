@@ -122,6 +122,16 @@
         ],
         "createdAt": "2026-12-17T07:46:14.816Z",
         "reason": "The centered .stage inside #films supplies both side insets. Chrome measured 16–120px at seven widths from 320 to 1440px."
+      },
+      {
+        "rule": "nested-cards",
+        "value": "*",
+        "files": [
+          "website/public/index.html",
+          "website/public/teachers.html"
+        ],
+        "createdAt": "2026-12-17T08:18:26.953Z",
+        "reason": "Verified the only match is the Steps / Units segmented button group inside the math review tool. Removing the segments styling alone clears the finding."
       }
     ]
   }

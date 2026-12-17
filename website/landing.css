@@ -456,25 +456,10 @@ main > .band:has(+ .reading) {
   margin: 20px 0;
   max-width: 51ch;
 }
-#demo,
-.syllabus,
-.split {
-  display: grid;
-  grid-template-columns: minmax(0, 0.92fr) minmax(0, 1fr);
-  gap: 8%;
-  align-items: center;
-}
-#demo,
 .launch {
   isolation: isolate;
   position: relative;
   overflow: hidden;
-}
-#demo {
-  background: var(--surface);
-  border-radius: 16px;
-  border: 1px solid var(--edge);
-  padding: clamp(40px, 6vw, 94px) 6%;
 }
 .orbit {
   position: absolute;
@@ -491,115 +476,6 @@ main > .band:has(+ .reading) {
   height: 100%;
   display: block;
 }
-#lunar {
-  background-image: url('/orbit/luna.webp');
-  mask-image: linear-gradient(130deg, transparent 15%, black 75%);
-}
-#demo p {
-  color: var(--muted);
-}
-#console,
-.split figure {
-  background: var(--surface);
-  box-shadow: 0 20px 55px #0007;
-  border: 1px solid var(--edge);
-  border-radius: 14px;
-  overflow: hidden;
-}
-.file,
-.result,
-.split figcaption {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 18px 24px;
-}
-.file,
-.split figcaption {
-  border-bottom: 1px solid var(--line);
-  font-weight: 500;
-}
-.file span {
-  margin-left: auto;
-  color: var(--muted);
-  font-size: 14px;
-}
-.file svg,
-.split svg {
-  width: 20px;
-  height: 20px;
-  stroke: currentColor;
-  fill: none;
-  stroke-width: 1.7;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-.code {
-  padding: 32px 24px;
-  font: 16px/2.1 var(--mono);
-  background: var(--bg);
-}
-.code i {
-  font-style: normal;
-  color: #888;
-  margin-right: 22px;
-}
-.code b {
-  color: var(--ink);
-  font-weight: 400;
-}
-.code em {
-  font-style: normal;
-  color: var(--ink);
-}
-#count {
-  font: inherit;
-  line-height: 1.6;
-  width: 5ch;
-  text-align: center;
-  color: var(--accent);
-  background: #303030;
-  border: 1px solid #858585;
-  border-radius: 6px;
-}
-.result {
-  justify-content: space-between;
-  font-family: var(--mono);
-}
-.result button {
-  font: 500 15px var(--sans);
-  min-height: 40px;
-  padding: 10px 16px;
-}
-.track {
-  height: 4px;
-  border-radius: 4px;
-  background: #282828;
-  margin: 0 24px;
-  overflow: hidden;
-}
-#meter {
-  height: 100%;
-  width: 25%;
-  background: var(--ink);
-  transition: width 0.25s;
-}
-#demo #feedback {
-  padding: 0 24px;
-  font-size: 15px;
-  min-height: 3.1em;
-}
-#continue {
-  margin: 0 24px 24px;
-  font-size: 14px;
-}
-.syllabus,
-#schools {
-  width: var(--page);
-}
-.syllabus .btn {
-  margin-top: 10px;
-}
 summary {
   list-style: none;
   cursor: pointer;
@@ -607,7 +483,6 @@ summary {
 summary::-webkit-details-marker {
   display: none;
 }
-.subjects summary,
 .questions summary,
 .resources a {
   display: flex;
@@ -621,16 +496,13 @@ summary::-webkit-details-marker {
   letter-spacing: -0.025em;
   border-radius: 8px;
 }
-.subjects summary:hover,
 .questions summary:hover,
 .resources a:hover {
   background: var(--edge);
 }
-.subjects details + details,
 .questions details + details {
   border-top: 1px solid var(--edge);
 }
-.subjects summary:after,
 .questions summary:after {
   content: '';
   width: 9px;
@@ -645,8 +517,7 @@ summary::-webkit-details-marker {
 details[open] summary:after {
   rotate: 225deg;
 }
-.questions p,
-.subjects p {
+.questions p {
   margin: 0;
   padding: 6px 22px 26px;
   font-size: 17px;
@@ -748,29 +619,6 @@ details[open] summary:after {
 .gallery a:hover img {
   scale: 1.04;
 }
-.split figure {
-  padding-bottom: 20px;
-}
-.split figure div {
-  background: var(--edge);
-  border: 1px solid var(--edge);
-  padding: 14px 18px;
-  border-radius: 16px;
-  margin: 20px 20px 0;
-}
-.split strong {
-  font-weight: 500;
-  font-size: 14px;
-  color: var(--accent);
-}
-.split figure div:last-child strong {
-  color: var(--ink);
-}
-.split figure p {
-  margin: 6px 0 0;
-  font-size: 16px;
-  color: #ddd;
-}
 .stories {
   margin-top: 36px;
 }
@@ -852,23 +700,6 @@ details[open] summary:after {
     font-size: 14px;
     padding-inline: 14px;
   }
-  #demo {
-    padding: 36px 22px;
-  }
-  .code,
-  .file,
-  .result {
-    padding-inline: 16px;
-  }
-  .code {
-    font-size: 15px;
-  }
-  #demo,
-  .syllabus,
-  .split {
-    gap: 5%;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
   .stage,
   #films .stage {
     grid-template-columns: 100%;
@@ -944,32 +775,19 @@ details[open] summary:after {
   #guides .roster button {
     font-size: 13px;
   }
-  #demo,
-  .syllabus,
-  .split,
   .gallery,
   .resources,
   .stories {
     grid-template-columns: 100%;
     gap: 28px;
   }
-  #demo {
-    padding: 34px 4%;
-    width: 94%;
-  }
-  #lunar {
-    mask-image: linear-gradient(0deg, transparent, black 30%, transparent 90%);
-    background-image: url('/orbit/lunar-mobile.webp');
-  }
   .band p,
   .chapter p {
     font-size: 16px;
   }
-  .subjects summary,
   .questions summary {
     padding: 18px 6px;
   }
-  .subjects p,
   .questions p {
     padding-inline: 6px;
   }
@@ -1024,17 +842,35 @@ details[open] summary:after {
     font-size: 12px;
     border-radius: 11px;
   }
-  .code {
-    font-size: 14px;
+}
+/* In the margin on a wide desk, in the mast on phones. */
+.escort {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 21;
+  width: clamp(64px, 6vw, 116px);
+  aspect-ratio: 1;
+  padding: 0;
+  background: none;
+  border: none;
+  border-radius: 50%;
+  filter: drop-shadow(0 7px 9px #0008);
+}
+.escort canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.following .character {
+  visibility: hidden;
+}
+@media (max-width: 1000px) {
+  .escort {
+    width: 54px;
   }
-  .code i {
-    margin-right: 8px;
-  }
-  .result {
-    font-size: 13px;
-  }
-  .result button {
-    font-size: 13px;
-    padding-inline: 10px;
+  .following .topbar .mast img {
+    visibility: hidden;
   }
 }

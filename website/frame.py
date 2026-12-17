@@ -2,6 +2,8 @@
 from pathlib import Path
 import re
 import sys
+import json
+from html import escape
 
 public = Path(sys.argv[1])
 repo = 'https://github.com/SYMBaiEX/hall-pass'
@@ -9,7 +11,7 @@ source = repo + '/blob/main'
 menus = {
     'Learn': [
         ('desk', 'Study desk', '/study-desk', 'Explore the editor'),
-        ('terminal', 'Try a lesson', '/sample-lesson', 'Send a signal to the moon'),
+        ('terminal', 'Try a lesson', '/sample-lesson', 'Draw with a Python loop'),
         ('layers', 'Learning paths', '/paths', 'Explore the eight subjects'),
         ('book', 'Study guide', '/study-guide', 'Plan your first hour'),
         ('class', 'For teachers', '/teachers', 'Preview classroom review'),
@@ -53,19 +55,56 @@ def column(title, items):
     return f'<nav aria-label="Footer {title}"><strong>{title}</strong>{links}</nav>'
 
 
+# Only public titles and aggregate counts leave the catalog. Keep old fragment IDs linkable.
+def path_plates():
+    motifs = {
+        'web': ('full-stack', 'code-xml'), 'cs': ('computing', 'cpu'),
+        'ai': ('ai', 'brain'), 'agentic-engineering': ('agents', 'bot'),
+        'general': ('general', 'globe'), 'vibe-coding': ('vibe', 'wand-sparkles'),
+        'chain': ('blockchain', 'blocks'), 'quantum': ('quantum', 'atom'),
+    }
+    catalog = {p['slug']: p for p in json.loads(Path('../cloud/catalog.json').read_text())}
+    cards = []
+    for slug, (anchor, motif) in motifs.items():
+        path = catalog[slug]
+        items = path['courses']
+        projects = sum(bool(c['project']) for c in items)
+        courses = len(items) - projects
+        lessons = sum(len(ch['lessons']) for c in items for ch in c['chapters'])
+        stats = ' · '.join(f'{n} {label}{"s" if n != 1 else ""}' for n, label in
+                           [(courses, 'course'), (projects, 'project'), (lessons, 'lesson')])
+        titles = ''.join(f'<li><span>{escape(c["title"])}</span><small>{"Project" if c["project"] else "Course"}</small></li>' for c in items)
+        cards.append(f"""<details class="path-plate" id="{anchor}" name="path">
+          <summary>
+            <img src="/orbit/paths/{motif}.svg" width="280" height="140" alt="">
+            <strong>{escape(path['title'])}</strong><span>{stats}</span>
+            <span class="path-start">Start with {escape(items[0]['title'])}</span>
+            <svg class="hp-icon" aria-hidden="true"><use href="#arrow"/></svg>
+          </summary>
+          <div class="course-map">
+            <ol tabindex="0" aria-label="{escape(path['title'])} course order">{titles}</ol>
+            <a href="/sign-in">Open the study desk →</a>
+          </div>
+        </details>""")
+    return ''.join(cards)
+
+
 def include(match):
-    return Path('components', match[1] + '.html').read_text()
+    fragment = Path('components', match[1] + '.html').read_text()
+    if match[1] == 'subjects':
+        fragment = fragment.replace('<!-- plates -->', path_plates())
+    return fragment
 
 
 component_assets = {
-    'demo': ('landing.css', 'activities.js'),
+    'demo': ('landing.css', 'orbit/drawing.css', 'orbit/drawing.js'),
     'films': ('landing.css', 'activities.js'),
     'guides': ('landing.css', 'activities.js', 'orbit/stage.js', 'sky.js'),
     'installer': ('installer.css', 'installer.js'),
     'practice': ('landing.css', 'activities.js'),
     'questions': ('landing.css',),
-    'schools': ('landing.css',),
-    'subjects': ('landing.css', 'activities.js'),
+    'schools': ('landing.css', 'orbit/review.css', 'orbit/review.js'),
+    'subjects': ('landing.css', 'orbit/paths.css', 'orbit/paths.js'),
 }
 component_pattern = re.compile(r'<!-- include:([a-z-]+) -->')
 
@@ -73,8 +112,11 @@ component_pattern = re.compile(r'<!-- include:([a-z-]+) -->')
 def assets(content):
     files = dict.fromkeys(name for key in component_pattern.findall(content)
                           for name in component_assets[key])
+    if 'class="manual"' in content:
+        files['orbit/manual.css'] = files['orbit/manual.js'] = None
     return '\n'.join(f'<link rel="stylesheet" href="/{name}"/>' if name.endswith('.css')
-                     else f'<script defer src="/{name}"></script>' for name in files)
+                     else f'<script defer src="/{name}"></script>' for name in files
+                     if f'"/{name}"' not in content)
 
 
 def reading_layout(content):
@@ -95,12 +137,15 @@ for path in Path('pages').glob('*.html'):
     title = re.search(r'<h1>(.*?)</h1>', content, re.S)[1]
     lead = re.search(r'<p class="lead">(.*?)</p>', content, re.S)[1]
     description = ' '.join(re.sub('<[^>]+>', '', lead).split()).replace('"', '&quot;')
-    if path.stem not in {'companions', 'study-desk', 'sample-lesson', 'teachers'}:
+    if path.stem not in {'companions', 'study-desk', 'sample-lesson', 'teachers', 'paths'}:
         content = reading_layout(content)
+    if path.stem != 'companions':
+        art = 'earth' if path.stem in {'paths', 'study-guide', 'teachers', 'create-course', 'install'} else 'luna'
+        content = re.sub(r'(<h1>.*?</p>)', rf'<div class="page-intro {art}">\1</div>', content, count=1, flags=re.S)
     output = public / path.name
     assert not output.exists(), output
     output.write_text(template.format(title=title, description=description, slug=path.stem,
-                                      assets=assets(content), content=content))
+                                      content=content))
 
 
 frame = Path('frame.html').read_text()
@@ -109,6 +154,8 @@ header, footer = frame.replace('<!-- menus -->', ''.join(menu(*m) for m in menus
 for page in public.rglob('*.html'):
     html = page.read_text()
     if '<!-- header -->' in html:
+        extra = '<link rel="stylesheet" href="/orbit/components.css"/>' + assets(html)
+        html = html.replace('</head>', extra + '</head>')
         html = component_pattern.sub(include, html)
         assert '<!-- include:' not in html
         assert html.count('<!-- footer -->') == 1

@@ -17,7 +17,7 @@ jobs:
           node-version: 24
       - name: Verify site and media
         run: |
-          for file in website/*.js; do node --check "$file"; done
+          for file in website/*.js website/orbit/*.js; do node --check "$file"; done
           node --check music-auth/return.js
           node scripts/check-callback.mjs
           npm ci --prefix website --ignore-scripts

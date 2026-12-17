@@ -4,6 +4,14 @@
     Start with one lesson, check the answer offline and share your work as a Hall Pass module. A single JSON
     file holds the lesson, exercises and resources.
   </p>
+  <div class="instrument intervals" hidden>
+    <div class="instrument-head">
+      <label for="readings">Readings taken five minutes apart</label>
+      <output for="readings"></output>
+    </div>
+    <div class="ruler" aria-hidden="true"></div>
+    <input type="range" id="readings" min="2" max="10" value="6" />
+  </div>
   <h2>Start with one question</h2>
   <p>
     The
@@ -18,7 +26,7 @@
     explain why the correct answer works.
   </p>
   <h2>Make your own module</h2>
-  <ol>
+  <ol class="module-list">
     <li>
       In the <code>registry</code> folder of the
       <a href="https://github.com/SYMBaiEX/hall-pass">Hall Pass source code</a>, copy

@@ -1,7 +1,18 @@
 <article class="reading">
   <h1>Common questions</h1>
   <p class="lead">Find help with getting started, pricing, accounts and Mac updates.</p>
+  <div class="question-filter" role="search" hidden>
+    <svg class="hp-icon" aria-hidden="true" viewBox="0 0 24 24">
+      <circle cx="10" cy="10" r="7" />
+      <path d="m15 15 6 6" />
+    </svg>
+    <input type="search" aria-label="Search questions and answers" placeholder="Search the FAQ" />
+    <output class="engraved"></output>
+  </div>
   <!-- include:questions -->
+  <p id="no-answers" hidden>
+    No matches. Try “Mac”, “offline” or “pricing”, or <button type="button">clear the search</button>.
+  </p>
   <h2>Help with your Mac</h2>
   <p>
     Follow the <a href="/install">installation walkthrough</a> or learn how to

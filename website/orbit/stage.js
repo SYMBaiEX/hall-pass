@@ -16,10 +16,52 @@ function createGuideStage(character, fallback, highlight) {
   })
   const canvas = document.createElement('canvas')
   canvas.setAttribute('aria-hidden', 'true')
+  // Move the same worker canvas into a small control as the guide leaves
+  // the desk. On compact screens the guide takes the place of the mast icon.
+  const mast = document.querySelector('.topbar .mast img')
+  const escort = document.createElement('button')
+  escort.type = 'button'
+  escort.className = 'escort'
+  escort.hidden = true
+  escort.onclick = () => react(3)
+  document.body.append(escort)
+  let docked = false,
+    lastScroll = scrollY,
+    dockY = 0,
+    dockX = 0,
+    mastX,
+    mastY
+  function dock(value) {
+    if (docked === value) return
+    // Bridge the two render sizes only during a visible handoff.
+    const before = canvas.getBoundingClientRect()
+    docked = value
+    escort.hidden = !value
+    character.inert = value
+    document.body.classList.toggle('following', value)
+    if (value) {
+      escort.setAttribute('aria-label', character.getAttribute('aria-label'))
+      escort.append(canvas)
+      dockY = centerY + body.y - scrollY
+      dockX = centerX + body.x
+    } else {
+      character.append(canvas)
+      body.x = dockX - centerX
+      body.y = dockY + scrollY - centerY
+      body.vx = body.vy = 0
+    }
+    const after = canvas.getBoundingClientRect()
+    if (enabled && !failed && before.bottom > 0 && before.top < innerHeight && after.width) {
+      canvas.animate([{ scale: before.width / after.width }, { scale: 1 }], {
+        duration: 300,
+        easing: 'ease-out',
+      })
+    }
+  }
   const clamp = (v, limit) => Math.max(-limit, Math.min(limit, v))
   const body = { x: 0, y: 0, vx: 0, vy: 0 }
   let flying = false
-  let grip, pointer, moved, worker, ready, busy, enabled, visible, failed
+  let grip, pointer, moved, worker, ready, busy, enabled, failed
   let id = 0,
     cue = 0,
     age = 0,
@@ -32,6 +74,9 @@ function createGuideStage(character, fallback, highlight) {
   let panX = 0,
     panY = 0
   function measure() {
+    const mark = mast.getBoundingClientRect()
+    mastX = mark.left + mark.width / 2
+    mastY = mark.top + mark.height / 2
     const box = root.getBoundingClientRect()
     centerX = box.left + box.width / 2
     centerY = box.top + scrollY + orbit.parentElement.offsetHeight / 2
@@ -52,6 +97,7 @@ function createGuideStage(character, fallback, highlight) {
     clearTimeout(timeout)
     failed = true
     worker?.terminate()
+    dock(false)
     canvas.remove()
     root.classList.remove('live')
     reset()
@@ -83,7 +129,11 @@ function createGuideStage(character, fallback, highlight) {
     cue = next
     age = 0
     highlight(next)
-    if (next !== 3 || !enabled || !visible) return
+    if (next !== 3 || !enabled) return
+    if (docked) {
+      escort.animate([{ scale: 1 }, { scale: 1.28, rotate: '-9deg' }, { scale: 1 }], { duration: 580 })
+      return
+    }
     // A short spray follows the actor, even during a throw.
     for (let i = 0; i < 18; ++i) {
       const star = document.createElement('i')
@@ -129,6 +179,25 @@ function createGuideStage(character, fallback, highlight) {
     if (age >= 3 && cue !== -1) {
       cue = -1
       highlight(-1)
+    }
+    const homeY = centerY + (destination?.y || 0)
+    const compact = innerWidth <= 1000
+    const threshold = destination ? 220 : 130
+    if (ready) dock(!grip && homeY - scrollY < threshold)
+    const velocity = clamp((scrollY - lastScroll) / dt, 1200)
+    lastScroll = scrollY
+    if (docked) {
+      const gutter = Math.max(innerWidth * 0.03, (innerWidth - 1200) / 4)
+      const tx = compact ? mastX : gutter
+      const ty = compact
+        ? mastY
+        : innerHeight * (0.33 + 0.13 * Math.sin(scrollY * 0.0024)) + Math.sin(clock * 2) * 7
+      dockX += (tx - dockX) * Math.min(1, dt * 11)
+      dockY += (ty - dockY) * Math.min(1, dt * 9)
+      dockY = Math.max(28, Math.min(innerHeight - 30, dockY))
+      escort.style.transform = 'translate3d(' + dockX + 'px,' + dockY + 'px,0) translate(-50%,-50%)'
+      pose(now, Math.min(side, 192), dockX, dockY, 0, velocity)
+      return
     }
     const dx = pointer ? (pointer.x - centerX - body.x) / radius : -0.42
     const dy = pointer ? (pointer.y + scrollY - centerY - body.y) / radius : 0.04
@@ -187,26 +256,32 @@ function createGuideStage(character, fallback, highlight) {
       moon.setAttribute('cx', 300 + 294 * Math.cos(a))
       moon.setAttribute('cy', 210 + 92 * Math.sin(a))
     })
-    if (ready && !busy && (!lastDraw || now - lastDraw >= 32)) {
+    pose(now, side, centerX + body.x, centerY + body.y - scrollY, body.vx, body.vy)
+  }
+  function pose(now, size, x, y, vx, vy) {
+    const dx = pointer ? (pointer.x - x) / radius : -0.42
+    const dy = pointer ? (pointer.y - y) / radius : 0.04
+    if (ready && !busy && (!lastDraw || now - lastDraw >= (docked ? 48 : 32))) {
       const seconds = lastDraw ? Math.min(0.08, (now - lastDraw) / 1000) : 1 / 30
       lastDraw = now
       busy = true
       worker.postMessage({
         id,
-        side,
+        side: size,
         dt: seconds,
         cue,
         age,
         x: clamp(dx, 1),
         y: clamp(dy, 1),
-        vx: body.vx,
-        vy: body.vy,
+        vx,
+        vy,
         held: !!grip,
       })
     }
     frame = requestAnimationFrame(tick)
   }
   function reset() {
+    dock(false)
     cancelAnimationFrame(frame)
     frame = previous = lastDraw = grip = null
     character.style.transform = orbit.style.transform = ''
@@ -219,7 +294,7 @@ function createGuideStage(character, fallback, highlight) {
   }
   function refresh() {
     if (failed) return
-    if (!enabled || document.hidden || !visible) {
+    if (!enabled || document.hidden) {
       cancelAnimationFrame(frame)
       frame = previous = lastDraw = grip = null
     } else if (!frame) {
@@ -228,14 +303,9 @@ function createGuideStage(character, fallback, highlight) {
       if (!failed) frame = requestAnimationFrame(tick)
     }
   }
-  const observer = new IntersectionObserver(
-    ([entry]) => {
-      visible = entry.isIntersecting
-      refresh()
-    },
-    { rootMargin: landing ? '290px 0px 0px' : '0px' },
-  )
-  observer.observe(hero)
+  document.addEventListener('drawing-complete', () => {
+    if (enabled && ready && !failed) react(3)
+  })
   document.addEventListener('visibilitychange', refresh)
   window.addEventListener('pointermove', (e) => {
     if (e.pointerType === 'mouse') pointer = { x: e.clientX, y: e.clientY }

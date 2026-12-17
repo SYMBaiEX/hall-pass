@@ -64,3 +64,49 @@
   })
   mobile.onchange = dismiss
 })()
+
+// Reading tools are shared by long-form public pages and never run inside the lesson app.
+;(() => {
+  const line = document.querySelector('.reading-line')
+  const cover = document.querySelector('.page-intro')
+  const article = document.querySelector('.journal article, .info .privacy')
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)')
+  if (article) {
+    const index = document.createElement('nav')
+    index.className = 'chapter-index'
+    index.setAttribute('aria-label', 'On this page')
+    for (const section of article.querySelectorAll('h2')) {
+      section.id ||= section.textContent.toLowerCase().replace(/[^a-z0-9]+/g, '-')
+      const link = document.createElement('a')
+      link.href = '#' + section.id
+      link.textContent = section.textContent
+      index.append(link)
+    }
+    if (index.childElementCount > 1) article.querySelector('h1 + p')?.after(index)
+    if (article.matches('.privacy')) article.prepend(index)
+    for (const image of article.querySelectorAll('img[src^="/showcase"]')) {
+      const link = document.createElement('a')
+      link.href = image.src
+      link.title = 'Open full-size screenshot'
+      image.replaceWith(link)
+      link.append(image)
+    }
+  }
+  let scheduled = false
+  function read() {
+    scheduled = false
+    if (!line || reduced.matches) return
+    const end = Math.max(1, document.documentElement.scrollHeight - innerHeight)
+    line.style.setProperty('--read', Math.min(1, Math.max(0, scrollY / end)))
+    if (cover) cover.style.setProperty('--drift', Math.min(18, scrollY * 0.06) + 'px')
+  }
+  function queue() {
+    if (!scheduled) {
+      scheduled = true
+      requestAnimationFrame(read)
+    }
+  }
+  window.addEventListener('scroll', queue, { passive: true })
+  window.addEventListener('resize', queue)
+  read()
+})()

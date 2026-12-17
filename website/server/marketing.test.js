@@ -46,6 +46,27 @@ test('public pages share navigation and resolve their local destinations', async
   }
 })
 
+test('home and paths publish the same illustrated catalog and course counts', async () => {
+  const catalog = JSON.parse(await readFile('../cloud/catalog.json', 'utf8'))
+  const plates = async (page) => {
+    const html = await readFile('public/' + page + '.html', 'utf8')
+    return html.match(/<details class="path-plate"[\s\S]*?<\/details>/g)
+  }
+  const cards = await plates('paths')
+  assert.deepEqual(await plates('index'), cards)
+  assert.equal(cards.length, catalog.length)
+  const art = new Set()
+  for (const card of cards) {
+    const path = catalog.find((item) => card.includes('<strong>' + item.title + '</strong>'))
+    assert(path)
+    assert.equal(card.match(/<li>/g).length, path.courses.length)
+    const src = card.match(/<img src="([^"]+)"/)[1]
+    assert((await stat('public' + src)).size > 0)
+    art.add(src)
+  }
+  assert.equal(art.size, cards.length)
+})
+
 test('each public companion clip has a video and a still', async () => {
   const html = await readFile('public/index.html', 'utf8')
   const clips = [...html.matchAll(/data-film="([^"]+)"/g)].map((m) => m[1])

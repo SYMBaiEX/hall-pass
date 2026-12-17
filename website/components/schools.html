@@ -1,28 +1,93 @@
-<section class="band" id="schools">
-  <div class="split">
-    <div>
-      <h2>See how a student thinks.</h2>
-      <p>
-        Try a teacher review with a fictional student. Assign a problem, read their reasoning, and ask for a
-        revision before marking it complete.
-      </p>
-      <p>The classroom pilot runs locally. Keep real student records out of it.</p>
+<section id="schools" class="band workbench" aria-labelledby="review-heading">
+  <div>
+    <h2 id="review-heading">Ask Alex to show the math</h2>
+    <p>
+      Alex got the right answer but left out the calculation. Choose a question to ask, then compare the first
+      draft with Alex’s revision.
+    </p>
+    <a class="btn" href="/teachers#pilot">
+      Set up the classroom pilot <svg aria-hidden="true"><use href="#arrow" /></svg>
+    </a>
+  </div>
+  <div class="instrument" id="review">
+    <div class="instrument-head">
+      <span
+        ><svg class="hp-icon" aria-hidden="true"><use href="#i-class" /></svg>Math review</span
+      >
+      <span class="engraved">Fictional student</span>
     </div>
-    <figure>
-      <figcaption>
-        <svg aria-hidden="true" viewBox="0 0 24 24">
-          <path d="M3 2h18v15h-9l-7 5v-5H3ZM7 7h10M7 11h6" />
-        </svg>
-        Example review
-      </figcaption>
+    <div class="review-paper">
       <div>
-        <strong>Student</strong>
-        <p>I got 63 seconds. I counted the first signal twice.</p>
+        <h3>The water tank</h3>
+        <p>
+          A tank holds 1,280 liters. A pump drains 45 liters per minute for 12 minutes. You add 160 liters
+          once. How much water is left?
+        </p>
       </div>
-      <div>
-        <strong>Teacher</strong>
-        <p>What happens if you start your counter at zero? Try it with just two signals.</p>
+      <svg class="review-tank" viewBox="0 0 120 146" aria-hidden="true">
+        <defs>
+          <linearGradient id="tank-steel">
+            <stop stop-color="#2f2f2f" />
+            <stop offset=".18" stop-color="#787878" />
+            <stop offset=".44" stop-color="#444" />
+            <stop offset=".82" stop-color="#171717" />
+            <stop offset="1" stop-color="#515151" />
+          </linearGradient>
+          <linearGradient id="tank-surface" x2="0" y2="1">
+            <stop stop-color="#595959" />
+            <stop offset="1" stop-color="#ddd" />
+          </linearGradient>
+        </defs>
+        <g stroke-width="1.2" stroke="#999">
+          <path d="M9 22v101a51 16 0 0 0 102 0V22" fill="url(#tank-steel)" fill-opacity=".18" />
+          <ellipse cx="60" cy="22" rx="51" ry="16" fill="none" />
+          <path d="M10 123a50 16 0 0 1 100 0" stroke-dasharray="2 4" fill="none" />
+          <path d="M10 123a50 16 0 0 0 100 0" fill="url(#tank-steel)" />
+          <rect class="water-level" x="10" y="52" width="100" height="71" fill="url(#tank-steel)" />
+          <ellipse
+            class="water-surface"
+            cx="60"
+            cy="52"
+            rx="50"
+            ry="16"
+            fill="url(#tank-surface)"
+            stroke="white"
+          />
+          <path
+            d="M43 39h10m-10 10h5m-5 10h5m-5 10h5m-5 10h5m-5 10h10m-10 10h5m-5 10h5m-5 10h5m-5 10h5"
+            stroke="#eee"
+          />
+        </g>
+      </svg>
+      <div class="review-answer">
+        <span class="engraved">Alex’s first draft</span>
+        <strong>900</strong>
       </div>
-    </figure>
+    </div>
+    <div class="review-toolbar">
+      <strong>Ask about</strong>
+      <div class="segments" role="group" aria-label="Feedback for Alex">
+        <button type="button" data-review="steps" aria-pressed="true">Steps</button>
+        <button type="button" data-review="units" aria-pressed="false">Units</button>
+      </div>
+    </div>
+    <div aria-live="polite" aria-atomic="true">
+      <p id="review-feedback">Which amount changes every minute, and which amount do you add just once?</p>
+      <div id="alex-revision" class="review-answer" hidden>
+        <span class="engraved">Alex’s revision</span>
+        <strong>1,280 − (45 × 12) + 160 = 900</strong>
+        <p>The pump drains 540 liters in 12 minutes. That leaves 740 liters before the refill.</p>
+      </div>
+    </div>
+    <button
+      id="compare-drafts"
+      type="button"
+      class="btn-primary"
+      aria-controls="alex-revision"
+      aria-expanded="false"
+    >
+      <svg aria-hidden="true"><use href="#i-layers" /></svg>
+      <span>Compare drafts</span>
+    </button>
   </div>
 </section>

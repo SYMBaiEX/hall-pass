@@ -1,36 +1,19 @@
 <div class="subjects">
-  <details id="full-stack" name="subject" open>
-    <summary>Full-Stack Development</summary>
-    <p>
-      Build a night-sky observation log from your first Python function to an API and a TypeScript dashboard.
-    </p>
-  </details>
-  <details id="computing" name="subject">
-    <summary>Computer Science</summary>
-    <p>Trace an algorithm by hand, build an interpreter and test where your assumptions break.</p>
-  </details>
-  <details id="general" name="subject">
-    <summary>General Education</summary>
-    <p>Use field observations, original texts and local data to build an argument you can defend.</p>
-  </details>
-  <details id="ai" name="subject">
-    <summary>Artificial Intelligence</summary>
-    <p>Train a model, measure its mistakes and compare predictions against evidence.</p>
-  </details>
-  <details id="agents" name="subject">
-    <summary>Agentic Engineering</summary>
-    <p>Give an agent a task, set a budget and design a test that catches an incorrect result.</p>
-  </details>
-  <details id="vibe" name="subject">
-    <summary>Vibe Coding</summary>
-    <p>Turn an idea into a working prototype and check the code an AI tool proposes.</p>
-  </details>
-  <details id="blockchain" name="subject">
-    <summary>Blockchain Engineering</summary>
-    <p>Follow a transaction through signatures, blocks and consensus.</p>
-  </details>
-  <details id="quantum" name="subject">
-    <summary>Quantum Computing</summary>
-    <p>Experiment with gates and predict what a measurement will show.</p>
-  </details>
+  <div class="path-search" hidden>
+    <label>
+      <svg class="hp-icon" viewBox="0 0 24 24" aria-hidden="true">
+        <circle cx="10" cy="10" r="7" />
+        <path d="m15 15 6 6" />
+      </svg>
+      <input
+        type="search"
+        placeholder="Find a path, course or project"
+        aria-label="Find a path, course or project"
+        autocomplete="off"
+      />
+    </label>
+    <span class="engraved" role="status">8 paths</span>
+  </div>
+  <div class="path-grid"><!-- plates --></div>
+  <p hidden class="empty-paths">No matches. Try Python, AI or computing.</p>
 </div>

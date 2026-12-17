@@ -233,4 +233,23 @@ mod tests {
             );
         }
     }
+
+    #[test]
+    #[ignore = "refresh public learning path illustrations"]
+    fn export_path_plates() {
+        let dir = std::path::Path::new("website/orbit/paths");
+        std::fs::create_dir_all(dir).unwrap();
+        for motif in [
+            "globe",
+            "cpu",
+            "code-xml",
+            "brain",
+            "bot",
+            "wand-sparkles",
+            "blocks",
+            "atom",
+        ] {
+            std::fs::write(dir.join(format!("{motif}.svg")), super::drawing(motif)).unwrap();
+        }
+    }
 }

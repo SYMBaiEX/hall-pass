@@ -13,15 +13,9 @@
     <link rel="icon" href="/media/AppIcon.svg" />
     <link rel="apple-touch-icon" href="/media/TouchIcon.png" />
     <link rel="stylesheet" href="/base.css" />
-    <link rel="stylesheet" href="/landing.css" />
-    <link rel="stylesheet" href="/installer.css" />
-    <script defer src="/installer.js"></script>
     <script defer src="/landing.js"></script>
-    <script defer src="/activities.js"></script>
     <script defer src="/gsap.min.js"></script>
     <script defer src="/ScrollTrigger.min.js"></script>
-    <script defer src="/orbit/stage.js"></script>
-    <script defer src="/sky.js"></script>
     <script defer src="/access.js"></script>
     <link rel="stylesheet" href="/site.css" />
   </head>
@@ -55,14 +49,13 @@
       <!-- include:demo -->
 
       <section class="band syllabus" id="paths">
-        <div>
-          <h2>Eight learning paths</h2>
-          <p>
-            Choose from 919 lessons across eight paths. Each path keeps its own progress, so you can change
-            subjects and come back later.
-          </p>
+        <div class="atlas-heading">
+          <div>
+            <h2>Eight learning paths</h2>
+            <p>Find your first course or explore a project across 919 lessons.</p>
+          </div>
           <a class="btn" href="/paths"
-            >Explore learning paths <svg aria-hidden="true"><use href="#arrow" /></svg
+            >Compare paths <svg aria-hidden="true"><use href="#arrow" /></svg
           ></a>
         </div>
         <!-- include:subjects -->
@@ -182,10 +175,10 @@
       <section class="band launch">
         <div class="orbit" id="horizon" aria-hidden="true"></div>
         <h2>Ready to write your first line?</h2>
-        <p>Take two minutes to change a line of code and see how far it takes you.</p>
+        <p>Draw a pattern with a few lines of Python. No account needed.</p>
         <div class="actions">
           <a href="/sample-lesson" class="btn-primary"
-            >Run the demo <svg aria-hidden="true"><use href="#arrow" /></svg></a
+            >Try a lesson <svg aria-hidden="true"><use href="#arrow" /></svg></a
           ><button class="btn" data-request>Request access ↗</button>
         </div>
       </section>

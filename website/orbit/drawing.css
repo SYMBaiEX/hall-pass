@@ -1,0 +1,151 @@
+#demo {
+  position: relative;
+  grid-template-columns: minmax(380px, 0.92fr) minmax(0, 1.08fr);
+  gap: clamp(22px, 4vw, 72px);
+}
+.reading + #demo {
+  margin-block: 0;
+}
+#demo .drawing-task > p {
+  max-width: 41ch;
+  text-wrap: pretty;
+}
+#console {
+  max-width: 490px;
+}
+#console :is(.instrument-head span, .drawing-controls, button) {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+#console button:not(.btn-primary) {
+  font: 500 14px var(--sans);
+  border: 0;
+  border-radius: 20px;
+  color: #c3c3c3;
+  padding: 10px 14px;
+  background: transparent;
+}
+#console .instrument-head {
+  margin-bottom: 10px;
+}
+#console button:not(.btn-primary):is(:hover, [aria-expanded='true']) {
+  color: #fff;
+  background: #303030;
+}
+.drawing-code {
+  background: var(--well);
+  border: 1px solid var(--edge);
+  border-radius: 15px;
+  padding: 14px 18px;
+  font: clamp(14px, 1.13vw, 17px)/2.55 var(--mono);
+  color: #ddd;
+}
+.drawing-code b {
+  font-weight: 400;
+  color: #aaa;
+}
+.drawing-code div:nth-child(n + 3) {
+  padding-left: 4ch;
+}
+.drawing-code input {
+  background: #252525;
+  border: 1px solid #777;
+  border-radius: 8px;
+  font: inherit;
+  line-height: 1.6;
+  padding: 5px 2px;
+  color: #fff;
+  width: 5.7ch;
+  text-align: center;
+}
+.drawing-code input:focus {
+  background: #393939;
+}
+.drawing-controls {
+  margin-top: 18px;
+}
+#demo #drawing-hint,
+#feedback {
+  font-size: 15px;
+  line-height: 1.5;
+  color: #c6c6c6;
+  margin: 16px 0 0;
+}
+#feedback {
+  display: block;
+  font-variant-numeric: tabular-nums;
+}
+#feedback:empty {
+  display: none;
+}
+#continue {
+  margin-top: 16px;
+}
+.drawing-board {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  background: radial-gradient(closest-side, #252525, transparent);
+}
+.drawing-board > svg {
+  touch-action: pan-y pinch-zoom;
+  cursor: ew-resize;
+  user-select: none;
+  border-radius: 50%;
+  width: 100%;
+  max-width: 590px;
+  overflow: visible;
+}
+.drawing-board .drawing-curves {
+  filter: drop-shadow(0 0 3px #fff5);
+}
+.drawing-pen,
+.turn-needle {
+  filter: drop-shadow(0 0 6px #fff);
+}
+.drawing-board figcaption {
+  text-align: center;
+}
+.drawing-board small {
+  color: var(--muted);
+  display: block;
+  margin-top: 6px;
+}
+.drawing-board .engraved {
+  display: flex;
+  align-items: baseline;
+  gap: 9px;
+}
+.drawing-board figcaption span {
+  color: white;
+  font-size: 19px;
+  letter-spacing: 0;
+}
+@media (max-width: 900px) {
+  #demo {
+    grid-template-columns: minmax(0, 1fr);
+    max-width: 540px;
+  }
+  #demo .drawing-task > p,
+  #console {
+    max-width: none;
+  }
+  .drawing-board {
+    width: min(90%, 400px);
+    margin: auto;
+  }
+}
+@media (max-width: 460px) {
+  .drawing-code {
+    font-size: clamp(12px, 3.3vw, 15px);
+    padding: 10px;
+  }
+  .drawing-code input {
+    font-size: 16px;
+    width: 5ch;
+  }
+  #demo .drawing-task > p {
+    margin: 14px 0 20px;
+  }
+}

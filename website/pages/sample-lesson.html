@@ -1,29 +1,37 @@
 <div class="reading">
   <h1>Your first Python exercise</h1>
   <p class="lead">
-    Practice multiplication and variables with a one-minute moon transmission. You can run this example
-    without an account.
+    A computer can draw a whole flower from one circle. Try the loop below and watch what changes when you
+    turn the pen a few degrees further.
   </p>
 </div>
 <!-- include:demo -->
 <article class="reading">
-  <h2>Read the program</h2>
+  <h2>How the loop works</h2>
   <p>
-    The first line stores a count in <code>signals</code>. The second multiplies it by three and stores the
-    duration in <code>seconds</code>. The last line prints that duration.
+    Python’s <code>turtle</code> library moves a pen across the screen. The first line brings in two commands,
+    <code>circle</code> and <code>left</code>. The drawing above previews those commands in your browser.
+  </p>
+  <p>
+    The line with <code>range(24)</code> tells Python to repeat both indented lines 24 times. Each time,
+    <code>circle(100)</code> draws a circle with a radius of 100 and returns the pen to the center of the
+    flower. Then <code>left(12)</code> turns the pen 12 degrees before the next circle.
   </p>
   <details>
-    <summary>Hint</summary>
-    <p>Try 10 signals. How many seconds do they take? What happens if you double the count?</p>
+    <summary>Why is there a gap at first?</summary>
+    <p>
+      24 turns of 12° add up to 288°. That leaves 72° before the pen faces its starting direction again. Set
+      the angle to 15° to make 24 equal turns add up to 360°.
+    </p>
   </details>
-  <details>
-    <summary>Check the arithmetic</summary>
-    <p>Divide 60 seconds by 3 seconds per signal. You can fit exactly 20 signals in a minute.</p>
-  </details>
-  <h2>Change the target</h2>
+  <h2>Can you make a denser flower?</h2>
   <p>
-    How many signals fit into 45 seconds? Try your prediction above and read the printed duration. The meter
-    still measures against one minute.
+    Double the number of circles to 48. To keep the total turn at 360°, you’d need 7.5° per circle. This
+    exercise accepts only whole numbers. Try 45 circles instead. What angle will work now?
   </p>
+  <details>
+    <summary>Check your answer</summary>
+    <p>45 × 8° = 360°. Try 60 circles with 6° turns to fit even more petals into the same space.</p>
+  </details>
   <div class="actions"><a class="btn-primary" href="/paths">Choose a learning path</a></div>
 </article>

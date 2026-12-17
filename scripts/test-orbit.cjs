@@ -158,6 +158,12 @@ async function checkLanding(browser, width, mode) {
   if (width <= 920) await page.keyboard.press('Escape')
   await page.evaluate(() => (location.hash = 'quantum'))
   await page.locator('#quantum[open]').waitFor()
+  const search = page.locator('.path-search input')
+  await search.fill('Python from Scratch')
+  await page.locator('#full-stack[open]').waitFor()
+  await search.fill('zzzzzzzz')
+  await page.locator('.empty-paths').waitFor()
+  await search.fill('')
   await page.locator('#films .stage').evaluate((el) => el.scrollIntoView({ block: 'start' }))
   for (const key of ['companions', 'guide-emotions', 'guide-chat']) {
     const tab = page.locator('[data-film="' + key + '"]')
@@ -183,15 +189,21 @@ async function checkLanding(browser, width, mode) {
   await page.keyboard.press('ArrowRight')
   assert.equal(await page.locator('#tour [aria-pressed=true]').getAttribute('data-shot'), 'code')
   await page.locator('#demo').evaluate((el) => el.scrollIntoView({ block: 'center' }))
-  if (mode === 'live') await page.locator('#lunar canvas').waitFor()
+  if (live) await page.locator('.escort canvas[data-actor="sol"]').waitFor()
   else {
     assert.equal(await page.locator('.orbit canvas').count(), 0)
     assert.equal(requests.has('/orbit/renderer.js'), mode !== 'reduced')
     assert(!requests.has('/orbit/day.webp'))
   }
-  await page.locator('#count').fill('20')
-  await page.locator('.result button').click()
+  await page.locator('#turn').fill('15')
+  await page.locator('#draw').click()
   await page.locator('#continue').waitFor()
+  await page.locator('[data-review="units"]').click()
+  await page.locator('#compare-drafts').click()
+  await page.locator('#alex-revision').waitFor()
+  assert.match(await page.locator('#alex-revision').innerText(), /540/)
+  await page.locator('[data-review="steps"]').click()
+  assert.match(await page.locator('#alex-revision').innerText(), /900/)
   await page.locator('.install-help summary').click()
   await page.locator('.install-demo img').evaluate((image) => image.decode())
   const play = page.locator('.install-play')
@@ -206,7 +218,15 @@ async function checkLanding(browser, width, mode) {
   assert(await page.evaluate(() => document.body.scrollWidth <= innerWidth))
   await page.locator('.install-help summary').click()
   await page.locator('.launch').evaluate((el) => el.scrollIntoView())
-  if (mode === 'live') await page.locator('#horizon canvas').waitFor()
+  if (live) {
+    await page.locator('#horizon canvas').waitFor()
+    const guide = page.locator('.escort canvas[data-actor="sol"]')
+    await guide.waitFor()
+    await page.waitForFunction(() => {
+      const rect = document.querySelector('.escort').getBoundingClientRect()
+      return rect.left >= 0 && rect.bottom <= innerHeight && rect.right < innerWidth * 0.25
+    })
+  }
   assert.equal(await page.locator('.orbit canvas').count(), mode === 'live' ? 1 : 0)
   assert.equal(await page.locator('header .signin-link').getAttribute('href'), '/sign-in')
   for (const selector of ['.launch [data-request]', '.hero [data-request]', 'footer [data-request]']) {
@@ -217,8 +237,8 @@ async function checkLanding(browser, width, mode) {
   assert(![...requests].some((path) => path.startsWith('/gpui/') || path.startsWith('/data/')))
   await page.locator('.hero a[href="/sample-lesson"]').click()
   await page.waitForURL('**/sample-lesson')
-  await page.locator('#count').fill('20')
-  await page.locator('.result button').click()
+  await page.locator('#turn').fill('15')
+  await page.locator('#draw').click()
   await page.locator('#continue').waitFor()
   if (width <= 920) await toggle.click()
   await page.locator('header a[href="/companions"]').click()
@@ -231,6 +251,25 @@ async function checkLanding(browser, width, mode) {
   } else {
     assert(await playing(hero))
     assert.equal(await hero.getAttribute('src'), '/films/guides/luma.mp4')
+  }
+  if (mode === 'live') {
+    for (const route of ['study-guide', 'releases', 'sync', 'install']) {
+      await page.goto('https://test.local/' + route)
+      const switcher = page.locator('[data-switch]').first()
+      await switcher.locator('.segments button').first().press('End')
+      const last = switcher.locator('[data-label]').last()
+      assert(await last.isVisible())
+      await page.reload()
+      assert(await last.isVisible())
+    }
+    await page.goto('https://test.local/faq')
+    const filter = page.locator('.question-filter input')
+    await filter.fill('unknown-query')
+    await page.locator('#no-answers button').click()
+    assert(await page.locator('.questions details').first().isVisible())
+    await page.goto('https://test.local/create-course')
+    await page.locator('#readings').press('End')
+    assert.match(await page.locator('.intervals output').innerText(), /45 min/)
   }
   assert.deepEqual(errors, [])
   console.log(width, mode, 'passed')

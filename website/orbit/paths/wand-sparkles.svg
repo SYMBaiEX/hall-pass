@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="280" height="140" viewBox="0 0 280 140">
+        <defs>
+        <linearGradient id="wire" x2="0.85" y2="0.5"><stop stop-color="#555"/><stop offset=".46" stop-color="#eee"/><stop offset="1" stop-color="#666"/></linearGradient>
+        <linearGradient id="lid" x2="0.8" y2="1"><stop stop-color="#565656"/><stop offset=".5" stop-color="#242424"/><stop offset="1" stop-color="#101010"/></linearGradient>
+        <radialGradient id="pin" cx=".3" cy=".2" r=".74"><stop stop-color="white"/><stop offset="1" stop-color="#555"/></radialGradient>
+        </defs>
+        <g fill="none" stroke="#484848" stroke-width=".8">
+        <path d="M2 92h36q18 0 18-18t18-18h46M165 84h42q16 0 16-16t16-16h39"/>
+        <path stroke-dasharray="2 4" d="M14 31h28q12 0 12 12t12 12M225 68v30q0 12 12 12h22M140 4v131"/>
+        </g><g fill="url(#pin)"><circle cx="38" cy="92" r="3.2"/><circle cx="245" cy="52" r="3.2"/></g>
+        <g fill="none" stroke="url(#wire)" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round"><path d="M23 75 C100 180 110 -75 142 64 S195 173 258 68"/><path d="M23 75 C100 168 110 -59 142 64 S195 161 258 68"/><path d="M23 75 C100 156 110 -43 142 64 S195 149 258 68"/><path d="M23 75 C100 144 110 -27 142 64 S195 137 258 68"/><path d="M23 75 C100 132 110 -11 142 64 S195 125 258 68"/><path d="M23 75 C100 120 110 5 142 64 S195 113 258 68"/><path d="M23 75 C100 108 110 21 142 64 S195 101 258 68"/><path d="M23 75 C100 96 110 37 142 64 S195 89 258 68"/><path d="M23 75 C100 84 110 53 142 64 S195 77 258 68"/><path d="M23 75 C100 72 110 69 142 64 S195 65 258 68"/><path d="M23 75 C100 60 110 85 142 64 S195 53 258 68"/><path d="M23 75 C100 48 110 101 142 64 S195 41 258 68"/><path d="M23 75 C100 36 110 117 142 64 S195 29 258 68"/></g></svg>

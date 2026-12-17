@@ -1,15 +1,13 @@
-// Keep a single GPU context and set of textures across the hero, demo and closing sections.
+// Keep a single GPU context and set of textures across the hero and closing sections.
 // Each has its own prerendered backdrop until the first frame is ready.
 ;(() => {
   const motion = document.querySelector('#motion')
   const reduced = matchMedia('(prefers-reduced-motion: reduce)')
   const scenes = [...document.querySelectorAll('.orbit')]
   const canvas = document.createElement('canvas')
-  const received = document.querySelector('#continue')
   const pointer = { x: 0, y: 0 }
   let x = 0,
-    y = 0,
-    signal = 0
+    y = 0
   const saveData = !!navigator.connection?.saveData
   let paused = reduced.matches || saveData
   let active,
@@ -34,8 +32,7 @@
       }
       x += (pointer.x - x) * 0.09
       y += (pointer.y - y) * 0.09
-      signal += (Number(received && !received.hidden) - signal) * 0.12
-      const scene = scenes.indexOf(active)
+      const scene = active.id === 'sunrise' ? 0 : 2
       const progress =
         scene === 0 ? Math.max(0, -top / height) : (innerHeight - top) / (innerHeight + height) - 0.5
       renderer.draw(scene, {
@@ -43,7 +40,6 @@
         travel: progress,
         x,
         y,
-        received: signal,
         compact: width <= 900,
       })
     }
@@ -73,7 +69,7 @@
     try {
       pending ??= import('/orbit/renderer.js').then((module) => module.createRenderer(canvas))
       renderer = await pending
-      await renderer.prepare(scenes.indexOf(next))
+      await renderer.prepare(next.id === 'sunrise' ? 0 : 2)
       if (active !== next || canvas.isConnected) return
       next.append(canvas)
       draw(performance.now())
@@ -114,6 +110,7 @@
     })
     gsap.from('.planetarium', { scale: 0.74, duration: 1.1, ease: 'power3.out', clearProps: 'transform' })
     function travel(target, trigger, from, start = 'top bottom', end = 'center 62%') {
+      if (typeof trigger === 'string' && !document.querySelector(trigger)) return
       gsap.from(target, { ...from, ease: 'none', scrollTrigger: { trigger, start, end, scrub: 0.32 } })
     }
     gsap.to('.intro', {
@@ -129,7 +126,8 @@
       scale: 0.82,
       transformPerspective: 1100,
     })
-    travel('#console', '#demo', { rotationY: 19, rotationX: 8, xPercent: 8, transformPerspective: 950 })
+    travel('.drawing-board', '#demo', { rotation: -28, scale: 0.8 })
+    travel('#review', '#schools', { rotationX: 14, rotationY: -8, scale: 0.92, transformPerspective: 1000 })
     travel('#films .screen', '#films', { scale: 0.86, rotationX: 22, transformPerspective: 950 })
     for (const row of document.querySelectorAll('.gallery,.stories')) {
       for (const [i, item] of [...row.children].entries()) {

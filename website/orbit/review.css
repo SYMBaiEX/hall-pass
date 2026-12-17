@@ -1,0 +1,111 @@
+#review .instrument-head span:first-child,
+.review-toolbar {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.review-paper {
+  display: grid;
+  grid-template-columns: 1fr 23%;
+  align-items: center;
+  gap: 18px;
+  padding: 20px 0;
+  border-block: 1px solid var(--edge);
+}
+.review-paper h3 {
+  font-size: 21px;
+  font-weight: 550;
+  letter-spacing: -0.025em;
+}
+#review p {
+  margin: 6px 0 0;
+  max-width: none;
+  font-size: 16px;
+  color: #c6c6c6;
+}
+.review-tank {
+  width: 100%;
+  max-width: 132px;
+  justify-self: center;
+  grid-column: 2;
+  grid-row: 1 / span 2;
+}
+.review-answer {
+  display: grid;
+  gap: 5px;
+}
+.review-answer strong {
+  font: 500 clamp(18px, 1.75vw, 26px)/1.4 var(--mono);
+  letter-spacing: -0.04em;
+  text-wrap: balance;
+}
+.review-toolbar {
+  margin: 20px 0 12px;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.review-toolbar strong {
+  font-weight: 550;
+}
+#review #review-feedback {
+  color: var(--ink);
+  min-height: 3.1em;
+}
+#alex-revision {
+  border-top: 1px solid #474747;
+  margin-top: 18px;
+  padding: 16px 0 0;
+}
+#compare-drafts {
+  margin-top: 23px;
+}
+@media (max-width: 540px) {
+  .review-paper {
+    grid-template-columns: 1fr 72px;
+    gap: 12px;
+  }
+  .review-paper > div:first-child {
+    grid-column: 1 / -1;
+  }
+  .review-tank {
+    grid-row: 2;
+  }
+  #review p {
+    font-size: 15px;
+  }
+  #review .instrument-head {
+    gap: 6px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  body:not(.still) #alex-revision:not([hidden]) {
+    animation: show-revision 0.32s var(--ease-out);
+  }
+  body:not(.still) #review:has(#compare-drafts[aria-expanded='true']) .water-level {
+    transform-origin: 60px 123px;
+    animation: pump-refill 1.9s var(--ease-out);
+  }
+  body:not(.still) #review:has(#compare-drafts[aria-expanded='true']) .water-surface {
+    animation: pump-refill 1.9s var(--ease-out);
+    --full: translateY(-30px);
+    --drained: translateY(13px);
+  }
+}
+@keyframes show-revision {
+  from {
+    opacity: 0.25;
+    transform: translateY(-8px);
+  }
+}
+@keyframes pump-refill {
+  0% {
+    transform: var(--full, scaleY(1.42));
+  }
+  60%,
+  72% {
+    transform: var(--drained, scaleY(0.82));
+  }
+  100% {
+    transform: none;
+  }
+}

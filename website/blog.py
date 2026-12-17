@@ -6,12 +6,12 @@ out = Path(sys.argv[1])
 repo = 'https://github.com/SYMBaiEX/hall-pass/blob/main'
 posts = [
     ('signals', 'Practice', 'What a wrong answer can tell you', 'web-gpui',
-     'A three-second radio signal is enough to test a surprisingly useful programming habit.',
-     f"""<p>Imagine a transmitter that takes three seconds to send a signal. You have one minute before the moon slips out of range. How many signals fit?</p>
-     <p>Start the <a href="/sample-lesson">signal demo</a> with the default five. Before you press Run, write down the number you expect to see. Fifteen seconds is a useful answer even though the target is sixty. The transmitter is doing exactly what you told it to do.</p>
+     'An unfinished drawing gives you evidence about how a loop works.',
+     f"""<p>Open the <a href="/sample-lesson">Python drawing lesson</a>. The pen turns 12 degrees after each circle. What will the picture look like after 24 circles?</p>
+     <p>Before you draw, sketch where you expect the last circle to land. Then compare your sketch to the output. Look for the gap where the pen stopped short of a full turn.</p>
      <h2>Choose an informative mistake</h2>
-     <p>Try six next. If the readout changes by three, you have evidence for a rule. Each extra signal adds three seconds. Going straight to the correct answer would have skipped that little experiment.</p>
-     <p>Now put in 21. The readout says 63 seconds. One extra transmission accounts for the entire gap. You can explain both the mistake and the fix without touching the editor again.</p>
+     <p>Keep the angle at 12 degrees and add one circle. The gap shrinks by exactly 12 degrees. You now have a rule you can test with any loop length.</p>
+     <p>The original loop turned through 288 degrees, leaving 72 degrees to go. Six more turns will close the gap. What could you change if you had to keep the original 24 circles?</p>
      <h2>Bring the habit into a lesson</h2>
      <p>In the Mac app, open a programming exercise and compare Expected with Actual. Find the first place they disagree. Before changing your code, write a sentence in My notes explaining which single change you think will move the result closer.</p>
      <p>Keep one failed attempt and its prediction. Tomorrow, cover the result and try to explain it from the code alone. The <a href="{repo}/curriculum/STUDY.md">study guide</a> has a first-hour routine you can use for this.</p>"""),
