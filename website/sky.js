@@ -3,7 +3,7 @@
 ;(() => {
   const motion = document.querySelector('#motion')
   const reduced = matchMedia('(prefers-reduced-motion: reduce)')
-  const scenes = [...document.querySelectorAll('.orbit')]
+  let scenes = []
   const canvas = document.createElement('canvas')
   const pointer = { x: 0, y: 0 }
   let x = 0,
@@ -91,7 +91,6 @@
     refresh()
   })
   const observer = new IntersectionObserver(refresh)
-  scenes.forEach((scene) => observer.observe(scene))
   document.addEventListener('visibilitychange', refresh)
   window.addEventListener('pointermove', (event) => {
     if (event.pointerType !== 'mouse') return
@@ -142,7 +141,6 @@
     }
   }
   const visible = new Set()
-  const videos = document.querySelectorAll('#films video')
   const playback = new IntersectionObserver(
     (entries) => {
       for (const entry of entries) {
@@ -158,13 +156,6 @@
     },
     { threshold: 0.35 },
   )
-  for (const video of videos) {
-    video.onpause = () => {
-      if (video.controls && visible.has(video) && !paused && video.readyState) video.dataset.stopped = 'true'
-    }
-    video.onplay = () => delete video.dataset.stopped
-    playback.observe(video)
-  }
   // Only load a reel if the worker is unavailable or a paused visitor asks for one cue.
   const reel = document.querySelector('.character video')
   const character = reel.parentElement
@@ -218,24 +209,78 @@
     }
     highlight(reel.currentTime)
   }
-  for (const button of guides) {
-    button.onclick = () => {
-      const name = button.textContent.trim()
-      for (const guide of guides) guide.setAttribute('aria-pressed', String(guide === button))
-      document.querySelector('.picker-label strong').textContent = name
-      character.setAttribute('aria-label', 'Make ' + name + ' celebrate')
-      stopAt = null
-      const path = '/films/guides/' + button.dataset.guide
+  const dock = document.querySelector('.escort')
+  const menu = document.querySelector('.guide-menu')
+  const roster = document.querySelector('.roster')
+  const key = 'hallpass.guide'
+  const shortcuts = guides.map((button) => {
+    const option = button.cloneNode(true)
+    option.removeAttribute('data-guide')
+    option.onclick = () => {
+      choose(button)
+      menu.hidePopover()
+      if (!dock.hidden) dock.focus({ preventScroll: true })
+    }
+    menu.querySelector('.guide-options').append(option)
+    button.onclick = () => choose(button)
+    return option
+  })
+  function arrows(group, items) {
+    group.onkeydown = (e) => {
+      const i = items.indexOf(e.target)
+      const next = { ArrowLeft: i - 1, ArrowRight: i + 1, Home: 0, End: items.length - 1 }[e.key]
+      if (i < 0 || next === undefined) return
+      e.preventDefault()
+      const item = items[(next + items.length) % items.length]
+      item.focus()
+      if (items === guides) item.click()
+    }
+  }
+  arrows(roster, guides)
+  arrows(menu, shortcuts)
+  menu.addEventListener('beforetoggle', (e) => {
+    if (e.newState === 'open') {
+      const rect = dock.getBoundingClientRect()
+      menu.style.setProperty('--dock-top', Math.max(76, rect.y - 20) + 'px')
+      menu.style.setProperty('--dock-left', rect.right + 10 + 'px')
+    }
+  })
+  function choose(button, remember = true) {
+    const name = button.textContent.trim()
+    const index = guides.indexOf(button)
+    const slug = button.dataset.guide
+    if (remember) {
+      try {
+        localStorage.setItem(key, slug)
+      } catch {}
+    }
+    for (const options of [guides, shortcuts])
+      options.forEach((item, i) => item.setAttribute('aria-pressed', String(i === index)))
+    document.querySelector('.picker-label strong').textContent = name
+    character.setAttribute('aria-label', 'Make ' + name + ' celebrate')
+    dock.setAttribute('aria-label', 'Change guide, currently ' + name)
+    dock.title = name + ' · Change guide'
+    dock.querySelector('img').src = button.querySelector('img').src
+    stopAt = null
+    const path = '/films/guides/' + slug
+    if (reel.dataset.src !== path + '.mp4') {
       reel.poster = path + '.jpg'
       reel.dataset.src = path + '.mp4'
       reel.removeAttribute('src')
       reel.load()
-      document.querySelector('.roster').style.setProperty('--selected', guides.indexOf(button))
-      stage.select(guides.indexOf(button))
-      highlight(-1)
-      if (!paused) react(0)
     }
+    roster.style.setProperty('--selected', index)
+    stage.select(index)
+    highlight(-1)
+    if (remember && !paused && (stage.active || visible.has(reel))) react(0)
   }
+  let saved
+  try {
+    saved = localStorage.getItem(key)
+  } catch {}
+  choose(guides.find((b) => b.dataset.guide === saved) || guides[0], false)
+  const menuMotion = menu.querySelector('.guide-motion')
+  menuMotion.onclick = () => motion.click()
   function update() {
     stopAt = null
     reel.pause()
@@ -245,6 +290,7 @@
     highlight(-1)
     const label = paused ? 'Play motion' : 'Pause motion'
     motion.setAttribute('aria-label', label)
+    menuMotion.textContent = label
     motion.title = label
     motion.textContent = paused ? '▶' : 'Ⅱ'
     for (const video of visible) {
@@ -255,7 +301,7 @@
     document.body.classList.toggle('still', paused)
     refresh()
     effects?.revert()
-    if (!paused && window.gsap && window.ScrollTrigger) effects = gsap.context(setup)
+    if (scenes.length && !paused && window.gsap && window.ScrollTrigger) effects = gsap.context(setup)
   }
   motion.onclick = () => {
     paused = !paused
@@ -265,5 +311,32 @@
     paused = reduced.matches || saveData
     update()
   }
-  update()
+  window.PublicSite.onPage((signal) => {
+    scenes = [...document.querySelectorAll('.orbit')]
+    scenes.forEach((scene) => observer.observe(scene))
+    const videos = document.querySelectorAll('#films video')
+    for (const video of videos) {
+      video.onpause = () => {
+        if (video.controls && visible.has(video) && !paused && video.readyState)
+          video.dataset.stopped = 'true'
+      }
+      video.onplay = () => delete video.dataset.stopped
+      playback.observe(video)
+    }
+    stage.attach()
+    update()
+    signal.addEventListener('abort', () => {
+      effects?.revert()
+      effects = null
+      observer.disconnect()
+      scenes = []
+      refresh()
+      playback.disconnect()
+      for (const video of videos) {
+        visible.delete(video)
+        video.pause()
+      }
+      menu.hidePopover?.()
+    })
+  })
 })()

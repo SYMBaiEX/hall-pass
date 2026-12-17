@@ -1,4 +1,4 @@
-;(() => {
+window.PublicSite.register('/orbit/drawing.js', (signal) => {
   // Model just the displayed turtle loop. Both inputs are bounded whole numbers.
   const demo = document.querySelector('#demo')
   if (!demo) return
@@ -141,4 +141,8 @@
     { threshold: 0.4 },
   )
   reveal.observe(plot)
-})()
+  signal.addEventListener('abort', () => {
+    reveal.disconnect()
+    cancelAnimationFrame(frame)
+  })
+})

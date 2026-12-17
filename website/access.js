@@ -37,17 +37,16 @@
     status = dialog.querySelector('[role=status]'),
     submit = form.querySelector('button')
   dialog.querySelector('.close').onclick = () => dialog.close()
-  document.querySelectorAll('[data-request]').forEach(
-    (b) =>
-      (b.onclick = () => {
-        form.elements.interest.value = b.dataset.request || 'general'
-        form.hidden = false
-        status.textContent = ''
-        dialog.querySelector('h2').textContent = 'Request access'
-        dialog.showModal()
-        form.elements.email.focus()
-      }),
-  )
+  document.addEventListener('click', (event) => {
+    const b = event.target.closest('[data-request]')
+    if (!b) return
+    form.elements.interest.value = b.dataset.request || 'general'
+    form.hidden = false
+    status.textContent = ''
+    dialog.querySelector('h2').textContent = 'Request access'
+    dialog.showModal()
+    form.elements.email.focus()
+  })
   form.onsubmit = async (event) => {
     event.preventDefault()
     status.textContent = 'Saving your request…'

@@ -63,10 +63,15 @@
     }
   })
   mobile.onchange = dismiss
+  document.addEventListener('page-leave', dismiss)
+  document.querySelector('.to-top').onclick = () => {
+    document.querySelector('.topbar .mast').focus({ preventScroll: true })
+    scrollTo({ top: 0, behavior: document.body.classList.contains('still') ? 'instant' : 'smooth' })
+  }
 })()
 
 // Reading tools are shared by long-form public pages and never run inside the lesson app.
-;(() => {
+window.PublicSite.onPage((signal) => {
   const line = document.querySelector('.reading-line')
   const cover = document.querySelector('.page-intro')
   const article = document.querySelector('.journal article, .info .privacy')
@@ -102,11 +107,11 @@
   }
   function queue() {
     if (!scheduled) {
-      scheduled = true
-      requestAnimationFrame(read)
+      scheduled = requestAnimationFrame(read)
     }
   }
-  window.addEventListener('scroll', queue, { passive: true })
-  window.addEventListener('resize', queue)
+  window.addEventListener('scroll', queue, { passive: true, signal })
+  window.addEventListener('resize', queue, { signal })
+  signal.addEventListener('abort', () => cancelAnimationFrame(scheduled))
   read()
-})()
+})

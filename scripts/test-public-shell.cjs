@@ -1,0 +1,164 @@
+// Run after sh website/sync.sh. Auth responses and accounts here are fixtures only.
+const { chromium } = require('playwright')
+const assert = require('node:assert/strict')
+const fs = require('node:fs')
+const origin = 'https://test.local'
+
+async function check(browser, width, reduced = false) {
+  const page = await browser.newPage({
+    viewport: { width, height: 850 },
+    reducedMotion: reduced ? 'reduce' : 'no-preference',
+  })
+  const errors = [],
+    workers = []
+  let calls = 0
+  page.setDefaultTimeout(7000)
+  page.on('pageerror', (e) => errors.push(e.message))
+  page.on('worker', (worker) => workers.push(worker))
+  await page.route('**/*', (route) => {
+    const url = new URL(route.request().url())
+    const path = url.pathname
+    if (url.origin !== origin) return route.abort()
+    if (path === '/auth/options')
+      return route.fulfill({ json: { hosted: true, direct: true, signedIn: false } })
+    if (path === '/api/auth/login') {
+      calls++
+      return route.fulfill({ status: 401, json: {} })
+    }
+    if (path.startsWith('/api/')) return route.fulfill({ status: 401, json: {} })
+    const file = 'website/public' + (path === '/' ? '/index' : path) + (path.includes('.') ? '' : '.html')
+    if (!fs.existsSync(file)) {
+      errors.push(path)
+      return route.fulfill({ status: 404, body: '' })
+    }
+    return route.fulfill({ path: file })
+  })
+  await page.goto(origin + '/')
+  const canvas = page.locator('canvas[data-actor]')
+  await page.locator('[data-guide=byte]').click()
+  if (!reduced) await page.locator('canvas[data-actor=byte]').waitFor()
+  await page.evaluate(() => {
+    window.initialGuide = document.querySelector('#guides')
+    window.initialRig = document.querySelector('canvas[data-actor]')
+  })
+  async function verify(path) {
+    await page.waitForURL(origin + path)
+    await page.waitForFunction(() => document.querySelector('main').tabIndex === -1)
+    assert(
+      await page.evaluate(
+        () =>
+          window.initialGuide === document.querySelector('#guides') &&
+          window.initialRig === document.querySelector('canvas[data-actor]'),
+      ),
+      path,
+    )
+    assert.equal(workers.length, reduced ? 0 : 1, path)
+    assert.equal(await page.locator('main').count(), 1)
+    assert(await page.evaluate(() => document.body.scrollWidth <= innerWidth), path)
+  }
+  async function visit(path) {
+    const a = page.locator('a[href="' + path + '"]').first()
+    await a.evaluate((el) => el.click())
+    await verify(path)
+  }
+  const menu = page.locator('.nav-toggle')
+  if (await menu.isVisible()) await menu.click()
+  const learn = page.locator('.nav-set button').first()
+  await learn.press('ArrowDown')
+  assert.equal(await learn.getAttribute('aria-expanded'), 'true')
+  assert(
+    await page
+      .locator('.drop a')
+      .first()
+      .evaluate((a) => document.activeElement === a),
+  )
+  await page.keyboard.press('Escape')
+  assert(await learn.evaluate((el) => document.activeElement === el))
+  await learn.press('Enter')
+  await page.locator('header a[href="/paths"]').click()
+  await verify('/paths')
+  await page.locator('.escort').click()
+  await page.locator('.guide-options button').filter({ hasText: 'Luma' }).click()
+  if (!reduced) await page.locator('.escort canvas[data-actor=luma]').waitFor()
+  await visit('/teachers')
+  await page.locator('#compare-drafts').click()
+  await page.locator('#alex-revision').waitFor()
+  await visit('/sample-lesson')
+  await page.locator('#turn').fill('15')
+  await page.locator('#draw').click()
+  await page.locator('#continue').waitFor()
+  await page.goBack()
+  await verify('/teachers')
+  await page.goForward()
+  await verify('/sample-lesson')
+  await visit('/sign-in')
+  await page.locator('#mode').click()
+  assert.equal(await page.locator('h1').innerText(), 'Create account')
+  await page.locator('#reveal').click()
+  assert.equal(await page.locator('#password').getAttribute('type'), 'text')
+  await page.locator('#mode').click()
+  assert.equal(await page.locator('#password').getAttribute('type'), 'password')
+  await page.locator('#email-form input[name=email]').fill('test@example.test')
+  await page.locator('#password').fill('fixture-only-123')
+  await page.locator('#email-form [type=submit]').click()
+  await page.getByText('Check your email and password and try again.').waitFor()
+  assert.equal(calls, 1)
+  for (const path of [
+    '/study-desk',
+    '/study-guide',
+    '/sync',
+    '/install',
+    '/create-course',
+    '/releases',
+    '/faq',
+    '/privacy',
+    '/delete-account',
+    '/desktop',
+    '/pricing',
+    '/blog',
+    '/blog/signals',
+    '/blog',
+    '/blog/offline',
+    '/blog',
+    '/blog/field-notes',
+    '/companions',
+    '/',
+  ])
+    await visit(path)
+  assert.equal(await page.locator('[data-guide][aria-pressed=true]').getAttribute('data-guide'), 'luma')
+  await page.locator('.hero [data-request]').click()
+  await page.locator('dialog[open]').waitFor()
+  await page.keyboard.press('Escape')
+  await page.reload()
+  await page.locator('[data-guide=luma][aria-pressed=true]').waitFor()
+  if (!reduced) await canvas.waitFor()
+  await page.goto(origin + '/sign-in?port=4444&state=abcdef0123456789&challenge=sample&next=%2Flearn')
+  for (const provider of ['google', 'github']) {
+    const href = new URL(await page.locator('#' + provider).getAttribute('href'), origin)
+    assert.deepEqual(Object.fromEntries(href.searchParams), {
+      provider,
+      port: '4444',
+      state: 'abcdef0123456789',
+      challenge: 'sample',
+      next: '/learn',
+    })
+  }
+  await page.locator('[data-guide=luma][aria-pressed=true]').waitFor({ state: 'attached' })
+  assert.deepEqual(errors, [])
+  console.log(
+    'Public navigation, guide continuity, refresh and sign-in checks passed',
+    width,
+    reduced ? 'reduced' : 'live',
+  )
+  await page.close()
+}
+;(async () => {
+  const browser = await chromium.launch({ channel: 'chrome', args: ['--enable-unsafe-swiftshader'] })
+  try {
+    await check(browser, 1440)
+    await check(browser, 390)
+    await check(browser, 320, true)
+  } finally {
+    await browser.close()
+  }
+})()

@@ -1,4 +1,4 @@
-;(() => {
+window.PublicSite.register('/activities.js', (signal) => {
   const $ = (selector) => document.querySelector(selector)
   const shots = {
     code: ['Python editor', 'Run your solution on your Mac and compare the output with the expected result.'],
@@ -53,7 +53,7 @@
       }
     }
   }
-  for (const group of document.querySelectorAll('.roster, .tabs')) {
+  for (const group of document.querySelectorAll('.tabs')) {
     const buttons = [...group.querySelectorAll('button')]
     group.onkeydown = (event) => {
       const index = buttons.indexOf(event.target)
@@ -86,4 +86,4 @@
     movie.src = '/films/' + key + '.mp4'
     if (!document.body.classList.contains('still')) movie.play().catch(() => {})
   })
-})()
+})

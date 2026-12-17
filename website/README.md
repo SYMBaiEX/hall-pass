@@ -10,7 +10,11 @@ For SpacetimeAuth and cross-device sync, follow the [cloud setup guide](../docs/
 
 ## Public site
 
-Run `sh website/sync.sh` from the repo root before previewing. The build inserts the shared navigation and footer from `frame.html` and `frame.py` into the marketing pages and generated journal. Edit the source pages, then rebuild. Run `node scripts/test-orbit.cjs` and `node scripts/test-workspace-entry.cjs` with Playwright and Chrome installed.
+Run `sh website/sync.sh` from the repo root before previewing. The build inserts the shared navigation and footer from `frame.html` and `frame.py` into the marketing pages and generated journal. Edit the source pages, then rebuild. Run `node scripts/test-public-shell.cjs`, `node scripts/test-orbit.cjs` and `node scripts/test-workspace-entry.cjs` with Playwright and Chrome installed.
+
+The public shell in `orbit/shell.js` keeps the header, footer and guide running between public pages. The guide uses the same canvas and worker throughout a visit and stores the chosen character in `localStorage` under `hallpass.guide`. Full loads restore that choice. Auth callbacks, workspace routes and downloads keep normal browser navigation.
+
+Register page scripts with `PublicSite.register('/path.js', mount)` and add their paths to the shell’s controller list. Use the signal passed to `mount` to release listeners, observers and pending work on navigation. Shared scripts can use `PublicSite.onPage(mount)` to attach to each new page.
 
 For a new public guide, add a fragment under `website/pages/` with one plain `<h1>` and a `<p class="lead">`. The filename gives the route. The build uses `page.html` for metadata and layout. The header dropdowns and reading sidebar share the menu definitions in `frame.py`. Use `<!-- include:guides -->` or another fragment from `website/components/` to reuse a section. Register its CSS and scripts in `component_assets`. Keep public copy, controls and navigation in the source files. The build replaces `public/` on every run.
 
@@ -18,7 +22,7 @@ The homepage and the Paths page use the course order in `cloud/catalog.json`. Re
 
 The three silent group films in `films/` use the Mac captures from `docs/screens/`. Run `sh scripts/build-guide-films.sh` to composite the two ensemble clips and posters against the dark studio background. Each individual guide in `films/guides/` has a 640 × 640 H.264 reel, a poster and a smaller selector image. The renderer puts the greeting, celebration and fold at 0, 3 and 6 seconds. To rebuild all six from the native rigs, run `cargo test --release --locked --bin hall-pass export_guide_reels -- --ignored` from the repository root with FFmpeg on PATH or set `HALL_PASS_FFMPEG` to its executable. The picker uses a reel when the browser cannot start the live renderer. Reduced motion and data saving start with posters and allow a single reaction on request.
 
-The homepage and Companions page share the same native models, cloth simulation and expressions as the Mac app. After changing those Rust sources, run `rustup target add wasm32-unknown-unknown` once and `sh scripts/build-web-guide.sh` from the repository root. Include the rebuilt `website/orbit/guide.wasm` with the change. The isolated `web-guide` crate only imports the crew, rig and portable renderer. The worker draws to a transparent canvas and acknowledges each frame before another is queued. The main thread handles pointer input, scroll, springs and the shared WebGL backdrop.
+The public pages share the same native models, cloth simulation and expressions as the Mac app. After changing those Rust sources, run `rustup target add wasm32-unknown-unknown` once and `sh scripts/build-web-guide.sh` from the repository root. Include the rebuilt `website/orbit/guide.wasm` with the change. The isolated `web-guide` crate only imports the crew, rig and portable renderer. The worker draws to a transparent canvas and acknowledges each frame before another is queued. The main thread handles pointer input, scroll, springs and the shared WebGL backdrop.
 
 ## Production
 

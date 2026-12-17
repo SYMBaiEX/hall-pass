@@ -1,4 +1,4 @@
-;(() => {
+window.PublicSite.register('/orbit/paths.js', (signal) => {
   const search = document.querySelector('.path-search')
   const field = search.querySelector('input')
   const status = search.querySelector('[role=status]')
@@ -63,6 +63,6 @@
   }
   search.hidden = false
   field.oninput = filter
-  window.addEventListener('hashchange', reveal)
+  window.addEventListener('hashchange', reveal, { signal })
   reveal()
-})()
+})

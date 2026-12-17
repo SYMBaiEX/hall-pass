@@ -99,7 +99,7 @@ def include(match):
 component_assets = {
     'demo': ('landing.css', 'orbit/drawing.css', 'orbit/drawing.js'),
     'films': ('landing.css', 'activities.js'),
-    'guides': ('landing.css', 'activities.js', 'orbit/stage.js', 'sky.js'),
+    'guides': ('landing.css',),
     'installer': ('installer.css', 'installer.js'),
     'practice': ('landing.css', 'activities.js'),
     'questions': ('landing.css',),
@@ -151,14 +151,20 @@ for path in Path('pages').glob('*.html'):
 frame = Path('frame.html').read_text()
 header, footer = frame.replace('<!-- menus -->', ''.join(menu(*m) for m in menus.items())).replace(
     '<!-- columns -->', ''.join(column(*g) for g in groups.items())).split('<!-- content -->')
-for page in public.rglob('*.html'):
-    html = page.read_text()
-    if '<!-- header -->' in html:
-        extra = '<link rel="stylesheet" href="/orbit/components.css"/>' + assets(html)
-        html = html.replace('</head>', extra + '</head>')
-        html = component_pattern.sub(include, html)
-        assert '<!-- include:' not in html
-        assert html.count('<!-- footer -->') == 1
-        route = '/' + page.relative_to(public).with_suffix('').as_posix()
-        html = html.replace('<!-- header -->', header).replace('<!-- footer -->', footer)
-        page.write_text(mark_current(html, route))
+# Only switch between documents built with this public shell. Auth callbacks,
+# signed-in workspaces and downloads still use normal browser navigation.
+pages = {p: html for p in public.rglob('*.html') if '<!-- header -->' in (html := p.read_text())}
+routes = {p: '/' + p.relative_to(public).with_suffix('').as_posix() for p in pages}
+routes[public / 'index.html'] = '/'
+shell = '<script defer src="/orbit/shell.js" data-routes="' + ' '.join(sorted(routes.values())) + '"></script>'
+guide = Path('components/guides.html').read_text()
+for page, html in pages.items():
+    extra = '<link rel="stylesheet" href="/orbit/components.css"/>' + assets(html) + '<link rel="stylesheet" href="/orbit/chrome.css"/>'
+    html = html.replace('<script ', shell + '\n<script ', 1).replace('</head>', extra + '</head>')
+    html = component_pattern.sub(include, html)
+    if 'id="guides"' not in html:
+        html = html.replace('</main>', '<div hidden>' + guide + '</div></main>')
+    assert '<!-- include:' not in html
+    assert html.count('<!-- footer -->') == 1
+    html = html.replace('<!-- header -->', header).replace('<!-- footer -->', footer)
+    page.write_text(mark_current(html, routes[page]))

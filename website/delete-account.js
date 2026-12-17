@@ -1,4 +1,4 @@
-;(async () => {
+window.PublicSite.register('/delete-account.js', async (signal) => {
   const notice = document.querySelector('#notice')
   const form = document.querySelector('#remove')
   const confirm = document.querySelector('#confirm')
@@ -83,4 +83,4 @@
   } catch {
     notice.textContent = 'We couldn’t check your account. Reload this page to try again.'
   }
-})()
+})

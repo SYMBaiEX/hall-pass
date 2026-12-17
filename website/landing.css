@@ -4,7 +4,7 @@
   z-index: 1;
   background: #060606;
 }
-main:has(#guides) {
+main:has(.hero #guides) {
   overflow-x: clip;
 }
 #sunrise {
@@ -841,36 +841,5 @@ details[open] summary:after {
   #guides .roster button {
     font-size: 12px;
     border-radius: 11px;
-  }
-}
-/* In the margin on a wide desk, in the mast on phones. */
-.escort {
-  position: fixed;
-  top: 0;
-  left: 0;
-  z-index: 21;
-  width: clamp(64px, 6vw, 116px);
-  aspect-ratio: 1;
-  padding: 0;
-  background: none;
-  border: none;
-  border-radius: 50%;
-  filter: drop-shadow(0 7px 9px #0008);
-}
-.escort canvas {
-  display: block;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
-}
-.following .character {
-  visibility: hidden;
-}
-@media (max-width: 1000px) {
-  .escort {
-    width: 54px;
-  }
-  .following .topbar .mast img {
-    visibility: hidden;
   }
 }

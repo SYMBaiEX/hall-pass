@@ -1,5 +1,5 @@
 // A rehearsal using fictional work. No submission, storage or connection to the local pilot.
-;(() => {
+window.PublicSite.register('/orbit/review.js', (signal) => {
   const desk = document.querySelector('#review')
   if (!desk) return
   const compare = desk.querySelector('#compare-drafts')
@@ -32,4 +32,4 @@
     compare.setAttribute('aria-expanded', String(!revision.hidden))
     compare.querySelector('span').textContent = revision.hidden ? 'Compare drafts' : 'Hide revision'
   })
-})()
+})

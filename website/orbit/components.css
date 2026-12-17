@@ -165,11 +165,6 @@
 body:not(.still) .reading-line {
   transform: scaleX(var(--read, 0));
 }
-.auth-art:before {
-  background-image: url('/orbit/vertical.webp');
-  background-position: center bottom;
-  mask-image: linear-gradient(to left, transparent, black 16%);
-}
 .pricing .hero:before {
   background-image: url('/orbit/sunrise.webp');
   background-position: center bottom;
@@ -286,14 +281,6 @@ main :is(h2, h3)[id] {
   .plan-list article:hover {
     transform: translateY(-4px);
     border-color: #626262;
-  }
-  .auth-art .traveller {
-    animation: arrival 1.4s var(--ease-out);
-  }
-  @keyframes arrival {
-    from {
-      transform: translateY(7%) rotate(-6deg) scale(0.88);
-    }
   }
 }
 @media (prefers-reduced-motion: reduce) {

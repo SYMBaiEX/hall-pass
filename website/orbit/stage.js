@@ -1,10 +1,9 @@
-// Shared by the homepage and Companions. Keep the rig's 120 Hz simulation
+// One rig for the public site. Keep the rig's 120 Hz simulation
 // independent of display refresh, the GPU scene and the worker's draw rate.
 function createGuideStage(character, fallback, highlight) {
   const root = character.closest('#guides')
   const orbit = root.querySelector('.orrery')
-  const hero = root.closest('.hero')
-  const landing = document.querySelector('#practice .chapter')
+  let featured, landing
   const moons = [orbit.querySelector('#satellite-a'), orbit.querySelector('#satellite-b')]
   // A short wake in local coordinates follows a thrown guide or a scroll flight.
   const sparks = Array.from({ length: 12 }, (_, index) => {
@@ -19,12 +18,7 @@ function createGuideStage(character, fallback, highlight) {
   // Move the same worker canvas into a small control as the guide leaves
   // the desk. On compact screens the guide takes the place of the mast icon.
   const mast = document.querySelector('.topbar .mast img')
-  const escort = document.createElement('button')
-  escort.type = 'button'
-  escort.className = 'escort'
-  escort.hidden = true
-  escort.onclick = () => react(3)
-  document.body.append(escort)
+  const escort = document.querySelector('.escort')
   let docked = false,
     lastScroll = scrollY,
     dockY = 0,
@@ -40,11 +34,12 @@ function createGuideStage(character, fallback, highlight) {
     character.inert = value
     document.body.classList.toggle('following', value)
     if (value) {
-      escort.setAttribute('aria-label', character.getAttribute('aria-label'))
       escort.append(canvas)
-      dockY = centerY + body.y - scrollY
-      dockX = centerX + body.x
+      dockY = featured ? centerY + body.y - scrollY : mastY
+      dockX = featured ? centerX + body.x : mastX
     } else {
+      const menu = document.querySelector('.guide-menu')
+      menu.hidePopover?.()
       character.append(canvas)
       body.x = dockX - centerX
       body.y = dockY + scrollY - centerY
@@ -80,7 +75,7 @@ function createGuideStage(character, fallback, highlight) {
     const box = root.getBoundingClientRect()
     centerX = box.left + box.width / 2
     centerY = box.top + scrollY + orbit.parentElement.offsetHeight / 2
-    radius = character.offsetWidth / 2
+    radius = character.offsetWidth / 2 || 96
     side = Math.min(480, Math.ceil(radius * 2 * devicePixelRatio))
     destination = null
     if (landing && innerWidth > 1000) {
@@ -89,9 +84,37 @@ function createGuideStage(character, fallback, highlight) {
     }
   }
   const resize = new ResizeObserver(measure)
-  resize.observe(hero)
-  resize.observe(root)
-  if (landing) resize.observe(landing)
+  function attach() {
+    resize.disconnect()
+    const hero = root.closest('.hero, .auth-art')
+    featured = !!hero
+    landing = hero && document.querySelector('#practice .chapter')
+    if (hero) {
+      resize.observe(hero)
+      resize.observe(root)
+    }
+    if (landing) resize.observe(landing)
+    measure()
+    grip = null
+    lastScroll = scrollY
+    // Moving between full-size and docked views does not reset the rig clock.
+    if (ready && enabled && !failed)
+      dock(!featured || centerY + (destination?.y || 0) - scrollY < (destination ? 220 : 130))
+    if (!docked) Object.assign(body, { x: 0, y: 0, vx: 0, vy: 0 })
+    reflect()
+  }
+  // Keep a selectable portrait even without OffscreenCanvas or with motion paused.
+  function reflect() {
+    const still = !enabled || failed
+    escort.classList.toggle('portrait', still || !ready)
+    escort.hidden = !docked && featured
+    if (still) escort.style.removeProperty('transform')
+    if (still && featured) escort.hidden = root.getBoundingClientRect().bottom > 0
+    document.body.classList.toggle('following', !escort.hidden)
+  }
+  new IntersectionObserver(() => {
+    if (failed || !enabled) reflect()
+  }).observe(root)
   window.addEventListener('resize', measure)
   function fail() {
     clearTimeout(timeout)
@@ -101,6 +124,7 @@ function createGuideStage(character, fallback, highlight) {
     canvas.remove()
     root.classList.remove('live')
     reset()
+    reflect()
     fallback()
   }
   function start() {
@@ -116,6 +140,7 @@ function createGuideStage(character, fallback, highlight) {
         ready = true
         if (data === id && enabled && !root.classList.contains('live')) {
           root.classList.add('live')
+          escort.classList.remove('portrait')
           canvas.dataset.actor = root.querySelector('[aria-pressed=true]').dataset.guide
         }
       }
@@ -183,17 +208,21 @@ function createGuideStage(character, fallback, highlight) {
     const homeY = centerY + (destination?.y || 0)
     const compact = innerWidth <= 1000
     const threshold = destination ? 220 : 130
-    if (ready) dock(!grip && homeY - scrollY < threshold)
+    if (ready) dock(!featured || (!grip && homeY - scrollY < threshold))
+    if (!featured && !ready) {
+      frame = requestAnimationFrame(tick)
+      return
+    }
     const velocity = clamp((scrollY - lastScroll) / dt, 1200)
     lastScroll = scrollY
     if (docked) {
       const gutter = Math.max(innerWidth * 0.03, (innerWidth - 1200) / 4)
       const tx = compact ? mastX : gutter
-      const ty = compact
-        ? mastY
-        : innerHeight * (0.33 + 0.13 * Math.sin(scrollY * 0.0024)) + Math.sin(clock * 2) * 7
+      const ty = compact ? mastY : innerHeight * (0.33 + 0.13 * Math.sin(scrollY * 0.0024))
       dockX += (tx - dockX) * Math.min(1, dt * 11)
       dockY += (ty - dockY) * Math.min(1, dt * 9)
+      if (Math.abs(dockX - tx) < 0.5) dockX = tx
+      if (Math.abs(dockY - ty) < 0.5) dockY = ty
       dockY = Math.max(28, Math.min(innerHeight - 30, dockY))
       escort.style.transform = 'translate3d(' + dockX + 'px,' + dockY + 'px,0) translate(-50%,-50%)'
       pose(now, Math.min(side, 192), dockX, dockY, 0, velocity)
@@ -333,6 +362,7 @@ function createGuideStage(character, fallback, highlight) {
   }
   character.onlostpointercapture = () => (grip = null)
   return {
+    attach,
     get active() {
       return enabled && !failed
     },
@@ -361,6 +391,7 @@ function createGuideStage(character, fallback, highlight) {
         reset()
         root.classList.remove('live')
       }
+      reflect()
       refresh()
     },
   }

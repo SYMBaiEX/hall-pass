@@ -1,5 +1,5 @@
 // Keep the complete guide readable without scripting and when printed.
-;(() => {
+window.PublicSite.register('/orbit/manual.js', (signal) => {
   const article = document.querySelector('.reading')
   if (!article) return
 
@@ -50,7 +50,7 @@
     }
     choose(panels[0])
     followLink()
-    window.addEventListener('hashchange', followLink)
+    window.addEventListener('hashchange', followLink, { signal })
   }
 
   const filter = article.querySelector('.question-filter')
@@ -117,4 +117,4 @@
     }
     list.classList.add('checkable')
   }
-})()
+})

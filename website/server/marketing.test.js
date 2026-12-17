@@ -8,6 +8,7 @@ test('public pages share navigation and resolve their local destinations', async
     ...(await readdir('pages')).filter((name) => name.endsWith('.html')).map((name) => name.slice(0, -5)),
     'desktop',
     'pricing',
+    'sign-in',
     'privacy',
     'delete-account',
     'blog',
@@ -16,7 +17,7 @@ test('public pages share navigation and resolve their local destinations', async
     'blog/field-notes',
   ]
   const pages = new Map()
-  for (const path of [...paths, 'sign-in']) {
+  for (const path of paths) {
     pages.set(path, await readFile('public/' + path + '.html', 'utf8'))
   }
   pages.set('learn', await readFile('.study/learn.html', 'utf8'))
@@ -26,6 +27,11 @@ test('public pages share navigation and resolve their local destinations', async
     assert.match(html, /<footer class="site-end">/, path)
     assert.match(html, /src="\/navigation.js"/, path)
     assert.match(html, /src="\/access.js"/, path)
+    const routes = html.match(/src="\/orbit\/shell.js" data-routes="([^"]+)"/)
+    assert(routes, path)
+    assert(routes[1].split(' ').includes(path === 'index' ? '/' : '/' + path), path)
+    assert(html.indexOf(routes[0]) < html.indexOf('src="/navigation.js"'), path)
+    assert.match(html, /id="guides"/, path)
     const ids = [...html.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1])
     assert.equal(new Set(ids).size, ids.length, 'Duplicate ID on ' + path)
     const header = html.match(/<header class="topbar">([\s\S]*?)<\/header>/)[1]
@@ -34,6 +40,7 @@ test('public pages share navigation and resolve their local destinations', async
     assert.equal([...html.matchAll(/<h1[ >]/g)].length, 1, path)
     for (const [, url] of html.matchAll(/<a\s[^>]*?href="([/#][^"]*)"/g)) {
       const { pathname, hash } = new URL(url, 'https://hallpasslabs.com/' + path)
+      if (path === 'sign-in' && pathname === '/api/auth/login') continue
       const route = pathname
       const id = hash.slice(1)
       const target = route.slice(1) || 'index'

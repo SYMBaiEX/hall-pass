@@ -42,5 +42,6 @@
     }
   }
   if (window.HallPass) window.HallPass.register('/installer.js', mount)
+  else if (window.PublicSite) window.PublicSite.register('/installer.js', mount)
   else mount()
 })()

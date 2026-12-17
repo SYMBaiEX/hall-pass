@@ -1,4 +1,4 @@
-;(() => {
+window.PublicSite.register('/desktop.js', (signal) => {
   const buttons = document.querySelectorAll('.mac-preview button')
   const link = document.querySelector('.mac-preview a')
   const image = link.querySelector('img')
@@ -30,4 +30,4 @@
     }
     panel.append(button)
   })
-})()
+})
