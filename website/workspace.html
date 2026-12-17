@@ -24,6 +24,17 @@
         background: #080808;
         z-index: 5;
       }
+      #standard-reader {
+        position: fixed;
+        top: 10px;
+        left: 10px;
+        z-index: 10;
+        background: #171717;
+        color: white;
+        border-radius: 8px;
+      }
+      #standard-reader:not(:focus) { transform: translateY(calc(-100% - 20px)); }
+      #standard-reader:focus { outline: 2px solid currentColor; }
       main { justify-items: center; padding: 24px; }
       h1 { margin: 18px 0 0; letter-spacing: -.035em; }
       p { color: #c8c8cf; margin: 10px 0 32px; }

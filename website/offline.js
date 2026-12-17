@@ -1,4 +1,4 @@
-const OFFLINE_VERSION = '2026.12.17-cloud.2'
+const OFFLINE_VERSION = '2026.12.17-cloud.3'
 const ACTOR_PATTERN = /^(?:local|[a-f0-9]{64})$/
 
 function actor() {

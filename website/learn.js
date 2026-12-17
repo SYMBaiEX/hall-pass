@@ -1,6 +1,7 @@
 window.HallPass.register('/learn.js', signal => {
 'use strict'
 const main = document.querySelector('.study')
+const synced = document.body.hasAttribute('data-hosted') && !!document.body.dataset.actor
 const find = selector => main.querySelector(selector)
 const storage = window.hpKey('hallpass.practice.v1')
 const backupStorage = storage + '.corrupt-backup'
@@ -109,7 +110,7 @@ function clearPracticeStore() {
 function storageText() {
   if (!storageAvailable) return 'Browser storage unavailable. Keep this page open to preserve your work.'
   if (corruptRaw) return 'Old practice data could not be read. A browser backup key is preserved.'
-  return 'Private practice on this device · not school credit'
+  return synced ? 'Saved drafts and progress sync with your profile' : 'Private practice on this device · not school credit'
 }
 function updateStorageNote() {
   const note = find('#storage')
@@ -309,7 +310,7 @@ async function open() {
           <div id="entry"></div>
           ${e.tests?fold('Test cases',block(e.tests)+block(e.expected||'')):''}
           ${e.kind==='portfolio'?(e.options||[]).map(t=>'<label><input type="checkbox" data-criterion> '+escape(t)+'</label>').join(''):''}
-          <small class="privacy-note">Practice stays in this browser. It carries no school credit.</small>
+          <small class="privacy-note">${synced ? 'Saved drafts and progress sync when connected. Keep sensitive information out of answers.' : 'Practice stays in this browser.'} It carries no school credit.</small>
           <div class="study-actions">
             <button type="submit" class="btn btn-primary" id="check">${code?'Run tests':writing?'Check draft':'Check answer'}</button>
             <button type="button" class="btn" id="hint" aria-expanded="false" aria-controls="clue">Show hint</button>
@@ -327,7 +328,7 @@ async function open() {
             <div class="draft-copy">
               <p id="draft-copy">Anyone using this browser can read saved drafts. Delete yours before leaving a shared device.</p>
             </div>
-            <label class="draft-auto"><input type="checkbox" id="draft-auto"> Save edits as a draft on this device</label>
+            <label class="draft-auto"><input type="checkbox" id="draft-auto"> Save edits as a draft${synced ? ' and sync when connected' : ' on this device'}</label>
             <div class="draft-actions">
               <button type="button" class="btn" id="save-draft">Save draft now</button>
               <button type="button" class="btn" id="restore-draft" hidden>Restore saved draft</button>
@@ -442,7 +443,7 @@ async function open() {
     retry.hidden = saved
     retry.textContent = saved ? 'Saved for retry' : 'Retry later'
     result.innerHTML = saved
-      ? '<strong>Added to <a href="/curriculum?retry=1">Retry missed</a></strong><p>Record a correct check to clear it. Your answer stays on this device.</p>'
+      ? '<strong>Added to <a href="/curriculum?retry=1">Retry missed</a></strong><p>Record a correct check to clear it. The retry reminder stays on this device.</p>'
       : '<strong class="bad">Could not save this retry</strong><p>You can keep working here.</p>'
     if (saved) {
       find('#mark').textContent='Saved for retry'
@@ -552,9 +553,12 @@ async function open() {
     })
   }
   if (order) drawOrder()
-  else if (pick) entry.innerHTML=e.options.map((option,i)=>`<label class="option"><input type="radio" name="answer" value="${i}" required aria-required="true"> ${inline(option)}</label>`).join('')
-  else if (short) entry.innerHTML='<input aria-label="Your answer" aria-describedby="format-help" name="answer" placeholder="Enter your answer" required aria-required="true" autocomplete="off">'
-  else entry.innerHTML='<textarea aria-label="Your work" aria-describedby="self-help" name="answer" spellcheck="false" rows="7" placeholder="Write your response" required aria-required="true">'+escape(e.starter||'')+'</textarea>'
+  else if (pick) {
+    entry.setAttribute('role', 'radiogroup')
+    entry.setAttribute('aria-labelledby', 'prompt')
+    entry.innerHTML=e.options.map((option,i)=>`<label class="option"><input type="radio" name="answer" value="${i}" required aria-required="true"> ${inline(option)}</label>`).join('')
+  } else if (short) entry.innerHTML='<input aria-label="Your answer" aria-describedby="prompt format-help" name="answer" placeholder="Enter your answer" required aria-required="true" autocomplete="off">'
+  else entry.innerHTML='<textarea aria-label="Your work" aria-describedby="prompt self-help" name="answer" spellcheck="false" rows="7" placeholder="Write your response" required aria-required="true">'+escape(e.starter||'')+'</textarea>'
   entry.oninput = afterEdit
   entry.addEventListener('keyup',noteCaret)
   entry.addEventListener('click',noteCaret)
@@ -617,7 +621,7 @@ async function open() {
       deleteArmed=true
       deleteDraftButton.textContent='Confirm delete draft'
       restoreArmed=false
-      updateDraftUI('Select Confirm delete draft to remove the saved draft from this browser. The answer in the form stays unchanged.')
+      updateDraftUI('Select Confirm delete draft to remove this browser’s working copy. The answer in the form stays unchanged.' + (synced ? ' This does not remove queued or cloud copies.' : ''))
       return
     }
     resetDraftArms()
@@ -628,14 +632,14 @@ async function open() {
       clearArmed=true
       clearPractice.textContent='Confirm clear all browser practice'
       restoreArmed=deleteArmed=false
-      updateDraftUI('This removes every locally saved practice mark and draft in this browser, including study settings and any local notebook. It cannot be undone.')
+      updateDraftUI('This removes the working copies of practice marks, drafts, study settings and the local notebook for this profile. It cannot be undone.' + (synced ? ' Queued changes and cloud copies can return on sync.' : ''))
       return
     }
     resetDraftArms()
     if (clearPracticeStore()) {
       savedDraft=null
       find('#mark').textContent=''
-      updateDraftUI('All browser practice and drafts were deleted from this device.')
+      updateDraftUI('Local practice and draft working copies were cleared.')
       updateStorageNote()
     } else {
       updateDraftUI('Practice data could not be cleared because browser storage is unavailable.')
@@ -663,11 +667,13 @@ async function open() {
     }
     find('#onward').innerHTML='<a href="'+nextLink+'">'+nextLabel+' →</a>'
     recordedText = currentRaw()
+    const recording = document.activeElement === record
     record.hidden=true
     feedbackActions.hidden=true
     find('#mark').textContent=progressLabel(kind)
     const label=kind==='checked'?'checked practice':'self-review'
-    result.innerHTML='<strong class="good">✓ '+escape(progressLabel(kind)).slice(2)+'</strong><p>'+(previous?'Practice already recorded. ':'Recorded on this device. ')+'This '+label+' counts as local practice only.</p><p><strong>'+stars+'</strong></p>'+prose(e.feedback)
+    if (recording) find('#onward a').focus()
+    result.innerHTML='<strong class="good">✓ '+escape(progressLabel(kind)).slice(2)+'</strong><p>'+(previous?'Practice already recorded. ':'Recorded on this device. ')+(synced ? 'Your profile keeps this practice when synced. It carries no school credit.' : 'This '+label+' counts as local practice only.')+'</p><p><strong>'+stars+'</strong></p>'+prose(e.feedback)
   }
   record.onclick=()=>{
     if (writing && !reviewed()) return
@@ -834,13 +840,15 @@ function loadError(error) {
   if (signal.aborted) return
   main.innerHTML=`<section class="load-error">
     <h1>Lesson unavailable</h1>
-    <p>The lesson or its data could not be opened. Your answer in the previous page is not available here, but no practice was uploaded.</p>
+    <p>The lesson or its data could not be opened. Try loading it again or choose a lesson from the curriculum.</p>
     <p class="error-detail">${escape(error?.message || 'Unknown error')}</p>
     <div class="load-actions"><button type="button" class="btn btn-primary" id="retry-lesson">Try again</button><a class="btn" href="/curriculum">Browse curriculum</a></div>
   </section>`
   find('#retry-lesson').onclick=()=>{
     main.innerHTML='<div role="status">Opening your lesson…</div>'
-    open().catch(loadError)
+    open().then(() => {
+      if (!signal.aborted) find('#lesson-start')?.focus()
+    }).catch(loadError)
   }
   find('#retry-lesson').focus()
 }

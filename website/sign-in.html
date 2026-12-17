@@ -64,7 +64,7 @@
           <label
             >Email
             <input
-              name="email"
+              name="email" aria-describedby="description"
               type="email"
               autocomplete="username"
               maxlength="254"
@@ -107,7 +107,7 @@
             </button>
           </div>
           <small id="minimum" hidden>Use at least 12 characters.</small>
-          <p role="alert"></p>
+          <p id="email-error" role="alert"></p>
           <button class="btn-primary" type="submit">
             <span>Sign in with email</span><svg aria-hidden="true"><use href="#arrow" /></svg>
           </button>
@@ -118,7 +118,7 @@
           <button id="mode" type="button">Create an email account</button>
         </div>
         <a id="switch-account" href="/sign-in" hidden>Use another account</a>
-        <p class="hint">Each sign-in method has its own progress, even with the same email. Use a private device. Drafts and progress stay in this browser after sign-out. <a href="/privacy">Privacy</a> · <a href="/help">Get help</a></p>
+        <p class="hint"><a href="/terms">Independent study guidelines</a>. Each sign-in method has its own progress, even with the same email. Use a private device. Drafts and progress stay in this browser after sign-out. <a href="/privacy">Privacy</a> · <a href="/help">Get help</a></p>
         <noscript>Enable JavaScript for email sign-in.</noscript>
       </section>
     </main>

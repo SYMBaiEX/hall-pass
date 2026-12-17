@@ -106,6 +106,7 @@ window.hpHistory = (page, slug, course, id) => {
   document.title = (id ? 'Lesson' : page) + ' · Hall Pass'
   const hash = '#' + [encodeURIComponent(page), slug, course, id].join('/')
   if (location.hash !== hash) history.pushState({ title: document.title }, '', hash)
+  standardRoute()
   if (cloudRefreshWaiting) queueMicrotask(refreshWorkspace)
 }
 let listenCallback
@@ -133,6 +134,7 @@ window.hpListen = (callback) => {
   window.hpWatchStudyDay(refreshWorkspace)
   addEventListener('popstate', (event) => {
     document.title = event.state?.title || 'Workspace · Hall Pass'
+    standardRoute()
     callback(route(), summary(saved(storage)))
   })
   if (cloudRefreshWaiting) queueMicrotask(refreshWorkspace)
@@ -237,7 +239,12 @@ function ready() {
   clearTimeout(timeout)
   window.removeEventListener('error', fallback)
   window.removeEventListener('unhandledrejection', fallback)
+  // Keep the native reader reachable by keyboard after the canvas mounts.
+  const hadFocus = loading.contains(document.activeElement)
+  standard.id = 'standard-reader'
+  document.body.prepend(standard)
   loading.remove()
+  if (hadFocus) standard.focus()
 }
 let timeout = setTimeout(fallback, 30000)
 window.addEventListener('error', fallback)

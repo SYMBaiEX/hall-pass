@@ -60,16 +60,49 @@ pub fn set_portal(ctx: &ReducerContext, delegate: Identity) -> Result<(), String
     Ok(())
 }
 
+// Every learner record uses the same ownership rule on reads and writes.
+// Only the publisher may access these rows outside an active learner session.
+fn learner_key(key: &str) -> Option<&str> {
+    match key.split_once(':') {
+        Some(("profile" | "sync" | "assessment", actor)) => Some(actor),
+        _ => None,
+    }
+}
+
+fn read_record(ctx: &ReducerContext, key: &str) -> String {
+    match ctx.db.cas_record().record_key().find(key.to_owned()) {
+        None => "null".into(),
+        Some(r) => format!("[{},{}]", r.version, r.value),
+    }
+}
+
 #[spacetimedb::procedure]
 pub fn hp_get(ctx: &mut spacetimedb::ProcedureContext, key: String) -> String {
     ctx.with_tx(|tx| {
-        if require_gateway(tx).is_err() || !valid_key(&key) {
+        let Ok(owner) = require_gateway(tx) else {
+            return "denied".into();
+        };
+        if !valid_key(&key) || (learner_key(&key).is_some() && owner != tx.sender()) {
             return "denied".into();
         }
-        match tx.db.cas_record().record_key().find(key.clone()) {
-            None => "null".into(),
-            Some(r) => format!("[{},{}]", r.version, r.value),
+        read_record(tx, &key)
+    })
+}
+
+#[spacetimedb::procedure]
+pub fn hp_actor_get(
+    ctx: &mut spacetimedb::ProcedureContext,
+    session_key: String,
+    key: String,
+) -> String {
+    ctx.with_tx(|tx| {
+        let Ok(account) = active_actor(tx, session_key.clone()) else {
+            return "inactive session".into();
+        };
+        if learner_key(&key) != Some(account.actor.as_str()) {
+            return "actor mismatch".into();
         }
+        read_record(tx, &key)
     })
 }
 
@@ -248,42 +281,6 @@ fn cleanup(ctx: &ReducerContext) {
     }
 }
 
-// Publisher-only prelaunch migration. The caller supplies the expected row
-// count so a partial or accidentally oversized migration fails atomically.
-#[cfg(feature = "prelaunch-migration")]
-#[spacetimedb::reducer]
-pub fn migrate_study_records(ctx: &ReducerContext, expected: u32) -> Result<(), String> {
-    if require_gateway(ctx)? != ctx.sender() {
-        return Err("publisher only".into());
-    }
-    let records = ctx.db.cas_record();
-    let rows: Vec<_> = records.by_key().filter("sync:".."sync;").take(17).collect();
-    if rows.len() > 16 || rows.len() != expected as usize {
-        return Err("unexpected prelaunch profile count".into());
-    }
-    for mut row in rows {
-        let mut state: serde_json::Value =
-            serde_json::from_str(&row.value).map_err(|_| "invalid sync JSON")?;
-        if state["v"] == 2 && state["resolved"].is_array() {
-            continue;
-        }
-        if state["v"] != 1
-            || !state["events"].is_array()
-            || !state["seen"].is_array()
-            || !state["cursor"].is_u64()
-            || state.get("resolved").is_some()
-        {
-            return Err("unexpected source schema".into());
-        }
-        state["v"] = 2.into();
-        state["resolved"] = serde_json::json!([]);
-        row.value = state.to_string();
-        row.version = row.version.checked_add(1).ok_or("version overflow")?;
-        records.record_key().update(row);
-    }
-    Ok(())
-}
-
 #[spacetimedb::reducer]
 pub fn hp_cleanup(ctx: &ReducerContext) -> Result<(), String> {
     require_gateway(ctx)?;
@@ -335,6 +332,20 @@ pub fn hp_cas(
         return Err("invalid key".to_string());
     }
     let owner = require_gateway(ctx)?;
+    if owner != ctx.sender() && (learner_key(&key).is_some() || key.starts_with("deleted:")) {
+        return Err("session required".into());
+    }
+    write_record(ctx, owner, key, expected_version, value, delete)
+}
+
+fn write_record(
+    ctx: &ReducerContext,
+    owner: Identity,
+    key: String,
+    expected_version: u64,
+    value: String,
+    delete: bool,
+) -> Result<(), String> {
     let current = ctx.db.cas_record().record_key().find(key.clone());
     let version_matches = match &current {
         None => expected_version == 0,
@@ -358,10 +369,7 @@ pub fn hp_cas(
     }
     let json: serde_json::Value =
         serde_json::from_str(&value).map_err(|_| "value must be valid JSON")?;
-    if key.starts_with("sync:")
-        && (json["v"] != 2 || !json["resolved"].is_array())
-        && !(cfg!(feature = "prelaunch-migration") && ctx.sender() == owner)
-    {
+    if key.starts_with("sync:") && (json["v"] != 2 || !json["resolved"].is_array()) {
         return Err("invalid study schema".into());
     }
     if key.starts_with("session:") {
@@ -396,10 +404,16 @@ pub fn hp_cas(
     Ok(())
 }
 
-// Check the session in the same transaction as the write. A request that
-// passed gateway authentication before logout or deletion can still be in flight.
-fn active_actor(ctx: &ReducerContext, session_key: String) -> Result<(String, String), String> {
-    require_gateway(ctx)?;
+struct ActiveAccount {
+    owner: Identity,
+    actor: String,
+    principal: String,
+}
+
+// Recheck authorization in the transaction. Logout, reset and deletion
+// can race a request that already passed gateway authentication.
+fn active_actor(ctx: &ReducerContext, session_key: String) -> Result<ActiveAccount, String> {
+    let owner = require_gateway(ctx)?;
     let invalid = || "inactive session".to_owned();
     if !session_key.starts_with("session:") {
         return Err(invalid());
@@ -412,7 +426,7 @@ fn active_actor(ctx: &ReducerContext, session_key: String) -> Result<(String, St
         return Err(invalid());
     }
     // Re-check the credential generation inside the same transaction as
-    // the protected write. A reset can race an already authorized request.
+    // each protected operation. A reset can race an already authorized request.
     if let Some(row) = records.record_key().find(format!("password:{actor}")) {
         let password: serde_json::Value =
             serde_json::from_str(&row.value).map_err(|_| invalid())?;
@@ -426,7 +440,11 @@ fn active_actor(ctx: &ReducerContext, session_key: String) -> Result<(String, St
     } else if !value["credentialId"].is_null() || value["provider"] == "email" {
         return Err(invalid());
     }
-    Ok((actor, principal))
+    Ok(ActiveAccount {
+        owner,
+        actor,
+        principal,
+    })
 }
 
 #[spacetimedb::reducer]
@@ -437,26 +455,28 @@ pub fn hp_actor_cas(
     expected_version: u64,
     value: String,
 ) -> Result<(), String> {
-    let (actor, _) = active_actor(ctx, session_key)?;
-    if !["sync", "profile", "assessment"]
-        .iter()
-        .any(|prefix| key == format!("{prefix}:{actor}"))
-    {
+    let account = active_actor(ctx, session_key)?;
+    if learner_key(&key) != Some(account.actor.as_str()) {
         return Err("actor mismatch".into());
     }
-    hp_cas(ctx, key, expected_version, value, false)
+    write_record(ctx, account.owner, key, expected_version, value, false)
 }
 
 #[spacetimedb::reducer]
 pub fn hp_delete_account(ctx: &ReducerContext, session_key: String) -> Result<(), String> {
-    let (actor, principal) = active_actor(ctx, session_key.clone())?;
+    let ActiveAccount {
+        owner,
+        actor,
+        principal,
+    } = active_actor(ctx, session_key.clone())?;
     let records = ctx.db.cas_record();
     let marker = format!("deleted:{principal}");
     let version = records
         .record_key()
         .find(marker.clone())
         .map_or(0, |row| row.version);
-    hp_cas(ctx, marker, version, "{}".to_string(), false)?;
+    // Only this authenticated deletion may advance the protected generation.
+    write_record(ctx, owner, marker, version, "{}".to_string(), false)?;
     for prefix in ["sync", "profile", "assessment", "password"] {
         remove(ctx, format!("{prefix}:{actor}"));
     }

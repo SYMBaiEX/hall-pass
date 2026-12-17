@@ -8,6 +8,11 @@ function mountSignIn(signal) {
   const forgot = document.querySelector('#forgot')
   const resend = document.querySelector('#resend')
   const notice = form.querySelector('[role=alert]')
+  function clearInvalidCode() {
+    code.removeAttribute('aria-invalid')
+    code.setAttribute('aria-describedby', 'description')
+  }
+  code.oninput = clearInvalidCode
   const description = document.querySelector('#description')
   const native = params.has('port')
   const resume = params.get('resume')
@@ -127,6 +132,7 @@ function mountSignIn(signal) {
   // Keep the original request only while waiting for a code. Resends use the same credentials.
   let pending = null
   function show(next, request = null) {
+    clearInvalidCode()
     step = next
     pending = request
     const login = step === 'login'
@@ -184,6 +190,8 @@ function mountSignIn(signal) {
   }
   async function send(request) {
     if (submit.disabled || !request) return
+    clearInvalidCode()
+    const previous = document.activeElement
     busy(true)
     const resending = request === pending
     notice.textContent = request.code ? 'Checking code…' : resending ? 'Resending code…' : 'Please wait…'
@@ -239,6 +247,8 @@ function mountSignIn(signal) {
         if (request.code) {
           notice.textContent = 'That code is invalid or expired. Try again or request a new code.'
           code.value = ''
+          code.setAttribute('aria-invalid', 'true')
+          code.setAttribute('aria-describedby', 'email-error')
           code.focus()
         } else if (request.action === 'recover') {
           notice.textContent = 'Check your email address and try again.'
@@ -254,6 +264,11 @@ function mountSignIn(signal) {
       if (signal?.aborted) return
       busy(false)
       notice.textContent = 'Check your connection and try again.'
+    } finally {
+      // Native disabling can blur the submit button. Do not steal focus from
+      // the next form step or a learner who has tabbed away while waiting.
+      if (document.activeElement === document.body && previous?.isConnected && !previous.disabled)
+        previous.focus()
     }
   }
 }

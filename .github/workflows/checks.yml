@@ -35,7 +35,7 @@ jobs:
           npm run test:email
           node --test scripts/test-cloud-client.cjs scripts/test-cloud-recovery.cjs scripts/test-cloud-offline.cjs scripts/test-cloud-lab.cjs
           node scripts/test-account.cjs
-          node --test scripts/test-device-data.cjs
+          node --test scripts/test-device-data.cjs scripts/test-reader-access.cjs
       - name: Verify the local classroom handoff
         run: |
           node --check classroom/app.js

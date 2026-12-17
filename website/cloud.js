@@ -445,6 +445,9 @@ class CloudClient {
       throw cloudError('offline', 'Sync request failed', error)
     }
     if (response.status === 401) throw cloudError('auth', 'Sign in required')
+    // Replaying an unchanged rejected request cannot repair the payload.
+    // Leave the local batch intact for a fresh client or explicit retry.
+    if (response.status === 400) throw cloudError('reload', 'Sync request rejected')
     // A cursor conflict also returns 409. Only show sign-in if the identity changed.
     if (response.status === 409) await this.checkAccount()
     if (!response.ok) throw cloudError('error', 'Sync returned ' + response.status)
@@ -873,6 +876,12 @@ class CloudClient {
     this.running = this.withLock(() => this.runWithScan())
       .catch(error => {
         if (error?.cloudKind === 'auth') this.authFailed = true
+        if (error?.cloudKind === 'reload') {
+          clearTimeout(this.timer)
+          this.timer = null
+          this.emit('reload', this.pendingCount)
+          return false
+        }
         this.failures++
         const state = this.authFailed ? 'signin' : error?.cloudKind === 'offline' ? 'offline' : 'error'
         this.emit(state, this.pendingCount)

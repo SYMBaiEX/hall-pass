@@ -108,6 +108,7 @@ test('concurrent account writes and deletion bind to the authenticated session',
   const { createHash } = await import('node:crypto')
   const actors = ['a'.repeat(64), 'b'.repeat(64)]
   const key = token => 'session:' + createHash('sha256').update(token).digest('hex')
+  let revoked = false
   const sessions = new Map(actors.map(actor => [key(actor), actor]))
   const calls = []
   const original = process.env
@@ -115,6 +116,13 @@ test('concurrent account writes and deletion bind to the authenticated session',
   process.env = { HP_DB_TOKEN: 'synthetic', HP_DB_URL: 'https://fake.invalid' }
   t.mock.method(globalThis, 'fetch', async (url, options) => {
     assert.equal(new URL(url).origin, 'https://fake.invalid')
+    if (new URL(url).pathname.endsWith('/call/hp_actor_get')) {
+      if (revoked) return Response.json('inactive session')
+      const [sessionKey, recordKey] = JSON.parse(options.body)
+      assert.equal(recordKey.split(':')[1], sessions.get(sessionKey))
+      const row = recordKey.startsWith('profile:') ? [1, {name:'Preferred Name'}] : null
+      return Response.json(JSON.stringify(row))
+    }
     if (new URL(url).pathname.endsWith('/call/hp_get')) {
       const actor = sessions.get(JSON.parse(options.body)[0])
       const value = { v: 1, actor, provider: actor === actors[0] ? 'github' : 'google', name: 'Learner', email: 'user@example.test', createdAt: 1, expiresAt: Date.now() + 12000 }
@@ -129,7 +137,9 @@ test('concurrent account writes and deletion bind to the authenticated session',
     body: JSON.stringify(data),
   }))
   const me = await send(actors[0], '/api/me', {actor:actors[0]})
-  assert.equal((await me.json()).provider, 'github')
+  const profile = await me.json()
+  assert.equal(profile.provider, 'github')
+  assert.equal(profile.displayName, 'Preferred Name')
   assert.equal((await (await send(actors[1], '/api/me', {})).json()).provider, 'google')
   assert.equal((await send(actors[0], '/api/me', {actor:actors[1]})).status, 409)
   const batch = {actor:actors[0], cursor:0, ops:[]}
@@ -170,4 +180,9 @@ test('concurrent account writes and deletion bind to the authenticated session',
   assert.equal((await send(actors[0], '/api/auth/delete-user', { actor: actors[0], confirmation: 'DELETE' })).status, 200)
   assert.equal(calls.length, 3)
   assert.deepEqual(calls[2], ['hp_delete_account', key(actors[0])])
+  // Revocation between the portal session check and the protected read.
+  revoked = true
+  assert.equal((await send(actors[0], '/api/me', {})).status, 401)
+  assert.equal((await send(actors[0], '/api/sync', write)).status, 401)
+  assert.equal(calls.length, 3)
 })

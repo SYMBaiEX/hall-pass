@@ -23,14 +23,12 @@ npm test --prefix website
 cmp website/.study/data/catalog.json cloud/catalog.json
 npm run cloud:test
 node scripts/test-account.cjs
-node --test scripts/test-device-data.cjs
+node --test scripts/test-device-data.cjs scripts/test-reader-access.cjs
+node scripts/test-cloud-cutover.cjs
 node scripts/test-public-shell.cjs
 node scripts/test-orbit.cjs
 id="$(date +%s)-$$"
 export HP_LOCAL_DATABASE="hall-pass-test-check-$id" HP_TEST_RESTORE_DATABASE="hall-pass-test-restore-$id"
-HP_TEST_MIGRATION=1 sh scripts/spacetime-local.sh publish
-HP_LOCAL_DATABASE="$HP_TEST_RESTORE_DATABASE" sh scripts/spacetime-local.sh publish
-HP_TEST_MIGRATION=1 sh scripts/spacetime-local.sh test
-# Replace the migration build and repeat all contracts with strict writes.
 sh scripts/spacetime-local.sh publish
+HP_LOCAL_DATABASE="$HP_TEST_RESTORE_DATABASE" sh scripts/spacetime-local.sh publish
 HP_TEST_ROTATION=1 sh scripts/spacetime-local.sh test

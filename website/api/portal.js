@@ -2,7 +2,7 @@ import { waitUntil } from '@vercel/functions'
 import { createHash } from 'node:crypto'
 import { assessment } from '../server/assessment.js'
 import { authenticatedKey, authRoute, session } from '../server/auth.js'
-import { deleteAccountData, get, update, withSession } from '../server/db.js'
+import { InactiveSession, deleteAccountData, get, update, withSession } from '../server/db.js'
 import { observe, pauseResponse, recordBatch } from '../server/operations.js'
 import { sync } from '../server/sync.js'
 
@@ -82,7 +82,7 @@ async function readJson(req, limit) {
 }
 
 async function currentSession(req) {
-  const value = await session(req, { skipProfile: true })
+  const value = await session(req)
   if (!value || !actorPattern.test(value.actor || '')) return null
   return value
 }
@@ -275,6 +275,7 @@ async function handle(request) {
   try {
     return secure(await route(request))
   } catch (error) {
+    if (error instanceof InactiveSession) return secure(failure(401))
     if (error?.code === 'ENOENT') return secure(failure(404))
     console.error('Portal request failed')
     return secure(failure(503))

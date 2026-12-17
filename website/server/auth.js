@@ -774,12 +774,10 @@ export async function session(req, deps = {}) {
     }
     if (!await currentAccount(db, value)) return null
 
-    let name = value.name
-    const profile = deps.skipProfile ? null : await db.get('profile:' + value.actor)
-    if (profile?.value && validDisplayName(profile.value.name)) name = profile.value.name.trim()
+    // Profile overrides are read only inside the authenticated portal scope.
     return {
       actor: value.actor,
-      name,
+      name: value.name,
       email: value.email,
       provider: value.provider,
       createdAt: value.createdAt,

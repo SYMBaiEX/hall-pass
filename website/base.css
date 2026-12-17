@@ -103,6 +103,7 @@ body[data-hosted] .hp-scroll{flex:1;overflow:auto;overscroll-behavior:contain;sc
 #hp-account-links{position:absolute;bottom:100%;inset-inline:10px;max-height:calc(100dvh - var(--bar) - 100px - env(safe-area-inset-bottom));overflow:auto;padding:6px;border-radius:15px;background:#202020;box-shadow:0 0 0 1px #424242,0 8px 28px #000b;overscroll-behavior:contain}
 @media(prefers-reduced-motion:no-preference){#hp-account-links:not([hidden]){animation:account-up .14s ease-out}}
 @keyframes account-up{from{transform:translateY(4px)}}
+#signout-error:not(:empty){padding:12px;line-height:1.5;color:#ffbdb5}
 #hp-account-links hr{margin:5px 8px;border:0;border-top:1px solid #393939}
 #signout{display:flex;gap:11px;align-items:center;width:100%;padding:10px 11px;border:0;border-radius:10px;color:#dedede;background:none;font-size:14px;font-weight:500}
 #hp-nav #hp-account-links a:hover,#signout:hover{background:#343434}

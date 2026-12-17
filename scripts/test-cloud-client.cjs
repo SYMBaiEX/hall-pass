@@ -637,6 +637,29 @@ test('concurrent local draft and preference edits are never overwritten by older
   client.stop()
 })
 
+test('a rejected request stops timed retries and a reload replays the original batch', async () => {
+  let rejected = true
+  const server = makeServer({ onSync: () => rejected ? {status:400, body:{}} : {} })
+  const world = makeWorld(server)
+  const window = world.window(actorA)
+  const events = watch(window)
+  seedPractice(world.group, actorA, { completed:[lesson1.id], versions:{} })
+  const client = await start(window)
+  await until(() => events.status.at(-1)?.state === 'reload', 'reload prompt')
+  assert.equal(events.status.at(-1).pending, 1)
+  assert.equal(client.timer, null)
+  assert.equal(server.calls.length, 1)
+  client.stop()
+  rejected = false
+  const fresh = world.window(actorA)
+  const reopened = watch(fresh)
+  const next = await start(fresh)
+  await until(() => reopened.status.at(-1)?.state === 'synced', 'replay after reload')
+  assert.deepEqual(server.calls[1].ops, server.calls[0].ops)
+  assert.equal(reopened.status.at(-1).pending, 0)
+  next.stop()
+})
+
 test('401 reports signin, preserves queued ops and a manual sync can recover', async () => {
   let unauthorized = true
   const server = makeServer({

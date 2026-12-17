@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { observe, recordBatch, recordRetry, pauseResponse } from './operations.js'
+import { advance, windowReport } from '../../scripts/operation-monitor.mjs'
 import { report } from '../../scripts/operation-report.mjs'
 
 test('concurrent operations emit counts without learner or error data', async t => {
@@ -40,4 +41,41 @@ test('alert on sustained errors and recover on the next healthy window', () => {
   const baseline = Array(20).fill(healthy)
   assert.deepEqual(report([...baseline, sample, sample, sample]).alerts,['sync errors','sync latency'])
   assert.deepEqual(report(baseline).alerts,[])
+})
+
+
+function logs(statuses, group = 'sync', overrides = {}) {
+  const lines = statuses.map(status => JSON.stringify({type:'log',data:{
+    message:JSON.stringify({event:'hp.operation',group,status,ms:12}), path:'/private',
+  }}))
+  lines.push(JSON.stringify({type:'summary',pagination:{hasMore:false},
+    recordsReturned:statuses.length,excludedIntervals:[],...overrides}))
+  return lines.join('\n')
+}
+
+test('an incomplete or malformed log window cannot signal recovery', () => {
+  for (const summary of [{recordsReturned:0},{excludedIntervals:[1]},{pagination:{hasMore:true}}])
+    assert.throws(() => windowReport(logs([200],'sync',summary)), /Incomplete/)
+  assert.throws(() => windowReport(logs([200]).replace('hp.operation','other')), /Invalid/)
+  assert.throws(() => windowReport(logs([600])), /Invalid/)
+  assert.throws(() => windowReport(logs([200], 'unknown')), /Invalid/)
+  assert.throws(() => windowReport(logs([200]).split('\n')[0]), /Incomplete/)
+})
+
+test('sync alert deduplicates, survives quiet or mixed results and clears on a clean sync', () => {
+  const failure = windowReport(logs([400,400,400,200]))
+  assert(!JSON.stringify(failure).includes('private'))
+  const incident = advance([], failure)
+  assert.deepEqual(incident.messages,['Investigate sync requests invalid'])
+  for (const sample of [failure,windowReport(logs([])),windowReport(logs([200],'auth')),
+      windowReport(logs([401])),windowReport(logs([400,200]))]) {
+    assert.deepEqual(advance(incident.alerts,sample).messages,[])
+  }
+  const missing = advance(incident.alerts,{alerts:['monitor unavailable'],rows:[]})
+  assert.deepEqual(missing.messages,['Investigate monitor unavailable'])
+  const quiet = advance(missing.alerts,windowReport(logs([])))
+  assert.deepEqual(quiet.messages,['Recovered · monitor unavailable'])
+  const good = advance(quiet.alerts,windowReport(logs([200])))
+  assert.deepEqual(good.messages,['Recovered · sync requests invalid'])
+  assert.deepEqual(good.alerts,[])
 })

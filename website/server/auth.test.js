@@ -286,7 +286,7 @@ test('profile names override session names, tombstones gate old sessions, and re
   const bearer = { authorization: 'Bearer ' + issued.token }
 
   assert.equal(await db.cas('profile:' + issued.actor, 0, { name: 'Preferred Name' }), true)
-  assert.equal((await session(get('/api/me', bearer), deps)).name, 'Preferred Name')
+  assert.equal((await session(get('/api/me', bearer), deps)).name, issued.name)
 
   assert.equal(await revoke(get('/api/me', bearer), deps), true)
   assert.equal(await session(get('/api/me', bearer), deps), null)

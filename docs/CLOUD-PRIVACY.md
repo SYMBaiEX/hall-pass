@@ -110,25 +110,25 @@ Deletion has these limits:
 
 ## Safe rollout checklist
 
-Use the [release runbook](RELEASE-OPERATIONS.md) and [current evidence](../.planning/quick/20261217-readiness/SUMMARY.md). Check each control on the intended deployment before expanding access.
+Use the [release runbook](RELEASE-OPERATIONS.md) and [current evidence](../.planning/quick/20261217-p0/SUMMARY.md). Checked controls have automated candidate evidence. Hosted observations and remaining independent checks are listed separately in the evidence.
 
-- [ ] Contract conformance tests pass for auth, session, exchange, revoke, profile and delete-user routes.
-- [ ] Desktop login uses random state, S256 PKCE and loopback redirect validation; bad state or redirect fails closed.
-- [ ] `/auth/options` accurately reports hosted and Spacetime support; signed-out users are not offered cloud sync as active.
-- [ ] Browser write requests enforce JSON POST, same origin and no-store; desktop bearer requests remain narrowly scoped.
+- [x] Contract conformance tests pass for auth, session, exchange, revoke, profile and delete-user routes.
+- [x] Desktop login uses random state, S256 PKCE and loopback redirect validation; bad state or redirect fails closed.
+- [x] `/auth/options` accurately reports hosted and Spacetime support; signed-out users are not offered cloud sync as active.
+- [x] Browser write requests enforce JSON POST, same origin and no-store; desktop bearer requests remain narrowly scoped.
 - [ ] Database token appears only in server configuration; no token is present in client bundles, pages, source maps or desktop artifacts.
-- [ ] SpacetimeDB keys match the contract regex and the gateway is publisher or delegated portal.
-- [ ] Sync rejects more than 32 operations, batches over 256 KiB, values over 96 KiB, unknown kinds, bad keys, bad catalogue ids and client-written `verified` operations.
-- [ ] Replayed operation ids are idempotent or rejected deterministically; acknowledgements and rejections are committed atomically on clients.
-- [ ] Cursor handling survives interruption, overlapping tabs/devices and `more` pagination without losing or duplicating operations.
-- [ ] Empty-operation reads are supported and signed-out clients cannot read another actor's state.
-- [ ] Draft conflict behavior is tested with two devices and the `base` operation id.
+- [x] Production uses the delegated portal. Profile, assessment and sync access requires a matching live learner session. The hosted drill covers rotation and invalidation.
+- [x] Sync rejects more than 32 operations, batches over 256 KiB, values over 96 KiB, unknown kinds, bad keys, bad catalogue ids and client-written `verified` operations.
+- [x] Replayed operation ids are idempotent or rejected deterministically; acknowledgements and rejections are committed atomically on clients.
+- [x] Cursor handling survives interruption, overlapping tabs/devices and `more` pagination without losing or duplicating operations.
+- [x] Empty-operation reads are supported and signed-out clients cannot read another actor's state.
+- [x] Draft conflict behavior is tested with two devices and the `base` operation id.
 - [ ] Practice passes are labelled unverified wherever completion or certificates are displayed.
-- [ ] Assessment grading appends verified credit only after a passing server result.
+- [x] Assessment grading appends verified credit only after a passing server result.
 - [ ] Runner service isolation, authentication, timeouts, output limits and resource limits are tested with hostile and oversized source.
 - [ ] Offline consent explains trusted-device risk. Removal distinguishes Cache Storage downloads, IndexedDB sync state and localStorage working copies.
-- [ ] Account deletion test proves cloud state removal and documents remaining local, provider, backup and log copies.
-- [ ] Incident rollback disables sync and assessment writes without deleting local learner data.
+- [x] Account deletion test proves cloud state removal and documents remaining local, provider, backup and log copies.
+- [x] Incident rollback disables sync and assessment writes without deleting local learner data.
 - [ ] A restore rehearsal covers portal database backup and verifies no silent resurrection of deleted accounts.
 
 ## Before public deployment

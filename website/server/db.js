@@ -1,6 +1,8 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { recordRetry } from './operations.js'
 
+export class InactiveSession extends Error {}
+
 const activeSession = new AsyncLocalStorage()
 
 export function withSession(key, callback) {
@@ -48,7 +50,7 @@ async function call(procedure, args) {
   })
   const text = await response.text()
   if (!response.ok) {
-    const error = Error(`SpacetimeDB request failed with HTTP ${response.status}`)
+    const error = text.includes('inactive session') ? new InactiveSession('inactive session') : Error(`SpacetimeDB request failed with HTTP ${response.status}`)
     error.status = response.status
     error.body = text
     throw error
@@ -58,7 +60,12 @@ async function call(procedure, args) {
 
 export async function get(key) {
   checkKey(key)
-  const result = JSON.parse(await call('hp_get', [key]))
+  const session = activeSession.getStore()
+  const result = JSON.parse(session
+    ? await call('hp_actor_get', [session, key])
+    : await call('hp_get', [key]))
+  if (result === 'inactive session') throw new InactiveSession(result)
+  if (result === 'actor mismatch') throw Error(result)
   if (result === 'denied') throw Error('Portal identity is not authorized')
   const row = JSON.parse(result)
   if (row === null) return null

@@ -8,9 +8,6 @@ publish = false
 [lib]
 crate-type = ["cdylib"]
 
-[features]
-prelaunch-migration = []
-
 [dependencies]
 serde_json = "1"
 sha3 = "0.10"

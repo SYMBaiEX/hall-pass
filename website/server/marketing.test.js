@@ -106,3 +106,17 @@ test('the standalone guide renders all six rigs and responds to pickup', async (
   }
   assert.equal(portraits.size, 6)
 })
+
+test('independent learners can review sync, support and Guide disclosure before registration', async () => {
+  const page = name => readFile('public/' + name + '.html', 'utf8')
+  const signIn = (await page('sign-in')).split('<main')[1].split('</main>')[0]
+  for (const path of ['privacy', 'help', 'terms']) assert(signIn.includes('href="/' + path + '"'))
+  const terms = await page('terms')
+  assert.match(terms, /independent practice/)
+  assert.match(terms, /no academic credit/)
+  assert.match(terms, /fictional examples/)
+  const privacy = await page('privacy')
+  assert.match(privacy, /up to three earlier AI exchanges/)
+  assert.match(privacy, /On device in Settings → Chat/)
+  assert.match(privacy, /Queued or synced copies may return/)
+})
