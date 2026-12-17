@@ -52,6 +52,14 @@ Apple accepted the build 23 app archive and disk image separately. Developer ID 
 | Hall-Pass-macOS-arm64.dmg | `392b5d0ca700ad40619c164d4f27543aab1691e4958c9762de870c0cc3125d26` |
 | Hall-Pass-macOS-arm64.zip | `64b6a220d64a67b8f2919dbf4986e28ac66f33746dc94d90e4bbadb6e841c119` |
 
-The [Vercel release pages](https://vercel.com/symbiexs-projects/hall-pass/DWFSRkvjFBpuN95VeGuiRQUiw2cE) were staged without assigning production domains. The only changed inputs relative to the deployed manifest were the homepage, desktop page and release history.
+### Public distribution · December 17, 2026
 
-**Distribution pending.** Build 23 is notarized locally. The tag, GitHub release, production page promotion and public Sparkle discovery check remain outstanding. Build 21 remains the public release.
+[Hall Pass 0.1.20](https://github.com/SYMBaiEX/hall-pass/releases/tag/v0.1.20) shipped at 21:14:52 UTC from [53e56fd](https://github.com/SYMBaiEX/hall-pass/commit/53e56fd70b9bc3a7716aac3c65f832e8f1f92440). The release contains the signed Apple silicon installer and update ZIP, both checksum files and the signed feed. All five downloaded assets matched the notarized originals byte for byte. Both SHA-256 checks passed again. Gatekeeper and the stapled ticket passed on the downloaded installer. The latest installer link returned HTTP 200. The [release commit checks](https://github.com/SYMBaiEX/hall-pass/actions/runs/50159325203) passed, including the browser and Mac callback email tests.
+
+A native Sparkle probe using the signed 0.1.19 build 21 host bundle discovered 0.1.20 build 23 and selected the version-specific ZIP through the public latest feed. This checked update discovery without replacing the personal installation.
+
+The [staged Vercel deployment](https://vercel.com/symbiexs-projects/hall-pass/DWFSRkvjFBpuN95VeGuiRQUiw2cE) was promoted to [hallpasslabs.com](https://hallpasslabs.com/). The changed inputs relative to the prior deployment were the homepage, desktop page and release history. All three returned 200 and displayed 0.1.20. The identity script, sign-in script, offline worker and Wasm binary matched local assets. Direct sign-in and SpacetimeDB were enabled.
+
+After promotion, a clean browser signed back into the same disposable account at cursor 7. The six-day goal, larger text and original draft were intact. The reader restored the saved answer. Both account screens identified the original profile. The QA copy signed out and closed separately from the personal app.
+
+After the test learner reached the shared login rate limit (HTTP 429), the native recheck waited for the ten-minute window to expire. A new PKCE exchange then succeeded, and both current and legacy sync requests returned HTTP 200. Both saw the same three records at cursor 7. The legacy response correctly omitted provider metadata. The native test session signed out successfully.

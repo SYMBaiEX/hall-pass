@@ -1,6 +1,6 @@
 # Hall Pass production readiness
 
-17 December 2026 · Mac 0.1.19 build 21 and hosted self-study · [Tests, measurements and repeatable commands](PRODUCTION-EVIDENCE.md)
+17 December 2026 · Baseline audit of Mac 0.1.19 build 21 and hosted self-study · [0.1.20 release checks](../.planning/quick/20261217-mac20-auth-acceptance/SUMMARY.md) · [Tests, measurements and repeatable commands](PRODUCTION-EVIDENCE.md)
 
 **Recommendation.** Share the signed Apple silicon app with a small group of independent learners who can use it locally. Explain how to back up work and where to get help. Hold a broad invitation to rely on cloud sync until the recovery, identity and operational checks below pass. The portal is already live. Confirm who can register immediately. A pricing page that says “Request access” does not establish an enrollment limit.
 
@@ -109,7 +109,7 @@ The two browser experiences share account-scoped practice storage. The standard 
 
 ### Distribution and maintenance
 
-- [ ] <a id="mac-01"></a>**MAC-01 · Release.** The [release record](../.planning/quick/20261217-mac-release/SUMMARY.md) proves update discovery. Rehearse an installed upgrade with an older real-format profile, custom course, pending queue and unsaved work. Verify interrupted download recovery, restart, data compatibility and manual install on supported systems without automatic updates.
+- [ ] <a id="mac-01"></a>**MAC-01 · Release.** The [0.1.20 release record](../.planning/quick/20261217-mac20-auth-acceptance/SUMMARY.md) proves update discovery from build 21. Rehearse an installed upgrade with an older real-format profile, custom course, pending queue and unsaved work. Verify interrupted download recovery, restart, data compatibility and manual install on supported systems without automatic updates.
 - [ ] <a id="plat-01"></a>**PLAT-01 · QA.** Publish a supported matrix for Apple silicon, minimum macOS, Chrome, Safari, Firefox, mobile browsers, private storage restrictions and hardware GPU availability. Prove each advertised route through sign-in, first pass, resume and sign-out, or clearly direct the learner to a supported alternative.
 - [ ] <a id="sec-02"></a>**SEC-02 · Release.** Inventory the actual shipped Rust, npm, Wasm, embedded interpreters, fonts, music integrations and update components against [notices](../THIRD_PARTY.md). Record provenance, license, versions, responsible maintainer and patch procedure. Validate the update package, notices and artifact hashes on each release.
 - [ ] <a id="sec-03"></a>**SEC-03 · Marketplace.** [Registry validation](../src/registry.rs) checks origin, size and digests. Define publisher review, content rights, local-import warnings, withdrawal and last-known-good recovery. Demonstrate installing, updating and withdrawing an example package without losing local work or granting official credit.

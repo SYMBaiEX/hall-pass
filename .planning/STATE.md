@@ -6,7 +6,7 @@
 
 ## Production
 
-[Mac 0.1.20 build 23 · Production acceptance](quick/20261217-mac20-auth-acceptance/SUMMARY.md) · [Plan](quick/20261217-mac20-auth-acceptance/PLAN.md) · Production email signup, password reset and offline resume verified. Provider checks and publication pending.
+[Mac 0.1.20 build 23 · Production acceptance](quick/20261217-mac20-auth-acceptance/SUMMARY.md) · [Plan](quick/20261217-mac20-auth-acceptance/PLAN.md) · Production email signup, password reset and offline resume verified. Published and verified through Sparkle. Live provider switching remains open.
 
 [AUTH-01 and AUTH-02 · Hosted rollout and packaged Mac checks](quick/261217-jdj-auth-01-auth-02-hosted-rollout-and-packa/SUMMARY.md) · Cloudflare Email Sending and Maincloud · Remaining acceptance checks tracked separately.
 
@@ -26,4 +26,4 @@
 
 ## Release sequence
 
-The gateway and web client went live on December 17, 2026. Mac 0.1.19 build 21 shipped the same day. See [cloud sync](../docs/CLOUD.md#daily-stars-and-study-dates).
+The gateway and web client went live on December 17, 2026. Mac 0.1.20 build 23 followed 0.1.19 build 21 the same day. See [cloud sync](../docs/CLOUD.md#daily-stars-and-study-dates).

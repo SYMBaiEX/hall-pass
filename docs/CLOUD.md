@@ -103,7 +103,7 @@ The canonical origin is `https://hallpasslabs.com`. The Vercel project uses `HP_
 
 The production gateway uses `HP_DB_MODE=portal`, `HP_DB_URL=https://maincloud.spacetimedb.com`, `HP_DB_NAME=hall-pass-labs-prod` and a dedicated server-only `HP_DB_TOKEN`. The module publisher grants a single portal identity via `set_portal`. This identity can call record operations, including `hp_get`, without receiving the publisher's CLI credentials. To rotate, prepare a replacement identity, change the grant and deploy the matching protected Vercel value together. Changing the grant immediately revokes the previous identity. Never put either token in a browser, client binary or Git.
 
-The production site uses device execution for normal exercises. The dedicated cloud lab is available on the local development stack. It requires its own isolated service before remote assessments can run in production. The [0.1.19 Mac release](../.planning/quick/20261217-mac-release/SUMMARY.md) includes sync. Clients on 0.1.17 need to update to use it.
+The production site uses device execution for normal exercises. The dedicated cloud lab is available on the local development stack. It requires its own isolated service before remote assessments can run in production. The [0.1.20 Mac release](../.planning/quick/20261217-mac20-auth-acceptance/SUMMARY.md) includes sync, email recovery and saved-profile resume. Clients on 0.1.17 need to update to use it.
 
 ## Email verification and recovery
 
