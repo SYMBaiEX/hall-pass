@@ -59,6 +59,16 @@ async function check(browser, width, reduced = false) {
     )
     assert.equal(workers.length, reduced ? 0 : 1, path)
     assert.equal(await page.locator('main').count(), 1)
+    const url = new URL(path, origin)
+    if (!['/', '/sign-in'].includes(url.pathname)) {
+      const toggle = page.locator('.directory > button')
+      if (await toggle.isVisible()) {
+        await toggle.click()
+        await page.locator('#site-directory [aria-current]').waitFor()
+        await page.keyboard.press('Escape')
+        assert.equal(await toggle.getAttribute('aria-expanded'), 'false')
+      } else await page.locator('#site-directory [aria-current]').waitFor()
+    }
     assert(await page.evaluate(() => document.body.scrollWidth <= innerWidth), path)
   }
   async function visit(path) {

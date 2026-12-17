@@ -3,7 +3,7 @@
 function createGuideStage(character, fallback, highlight) {
   const root = character.closest('#guides')
   const orbit = root.querySelector('.orrery')
-  let featured, landing
+  let featured, landing, feedback
   const moons = [orbit.querySelector('#satellite-a'), orbit.querySelector('#satellite-b')]
   // A short wake in local coordinates follows a thrown guide or a scroll flight.
   const sparks = Array.from({ length: 12 }, (_, index) => {
@@ -88,6 +88,7 @@ function createGuideStage(character, fallback, highlight) {
     resize.disconnect()
     const hero = root.closest('.hero, .auth-art')
     featured = !!hero
+    feedback = hero && document.querySelector('.lesson-response')
     landing = hero && document.querySelector('#practice .chapter')
     if (hero) {
       resize.observe(hero)
@@ -217,8 +218,13 @@ function createGuideStage(character, fallback, highlight) {
     lastScroll = scrollY
     if (docked) {
       const gutter = Math.max(innerWidth * 0.03, (innerWidth - 1200) / 4)
-      const tx = compact ? mastX : gutter
-      const ty = compact ? mastY : innerHeight * (0.33 + 0.13 * Math.sin(scrollY * 0.0024))
+      // Join the feedback line when the learner is working on their loop.
+      // A reserved space keeps the rig clear of the inputs and focus targets.
+      const note = !compact && feedback?.getBoundingClientRect()
+      const teaching = note && note.top > 120 && note.bottom < innerHeight - 22
+      const tx = teaching ? note.left + 42 : compact ? mastX : gutter
+      const ty = teaching ? note.top + note.height / 2 :
+        compact ? mastY : innerHeight * (0.33 + 0.13 * Math.sin(scrollY * 0.0024))
       dockX += (tx - dockX) * Math.min(1, dt * 11)
       dockY += (ty - dockY) * Math.min(1, dt * 9)
       if (Math.abs(dockX - tx) < 0.5) dockX = tx
@@ -332,6 +338,9 @@ function createGuideStage(character, fallback, highlight) {
       if (!failed) frame = requestAnimationFrame(tick)
     }
   }
+  document.addEventListener('drawing-hint', () => {
+    if (enabled && ready && !failed) react(1)
+  })
   document.addEventListener('drawing-complete', () => {
     if (enabled && ready && !failed) react(3)
   })

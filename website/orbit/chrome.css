@@ -455,3 +455,74 @@ body:has(.guide-menu:popover-open) .escort:after {
     top: var(--bar);
   }
 }
+
+/* Keep the same reading column and navigation origin across public routes. */
+html { scrollbar-gutter: stable; }
+body:has(.manual) > main { width: 100%; max-width: none; padding: 0; margin: 0; }
+.manual {
+  grid-template-columns: 234px minmax(0, 1fr);
+  gap: clamp(36px, 5vw, 76px);
+}
+.manual .document {
+  min-width: 0;
+  --page: 100%;
+  container: document / inline-size;
+}
+.manual .directory {
+  padding-block: 12px 40px;
+  scrollbar-width: thin;
+  scrollbar-color: #474747 transparent;
+  overscroll-behavior: contain;
+}
+.manual .directory > button { display: none; }
+.manual .directory strong { padding-top: 18px; }
+.manual .directory a { min-height: 40px; padding-block: 8px; }
+.manual nav [aria-current='location'] { background: var(--raised); color: white; }
+.manual .document > .reading { max-width: none; }
+.manual .reading + .band, .manual .band:has(+ .reading) { margin-block: 0; }
+.manual .feature { border-radius: 24px; }
+.manual .stage { width: 94%; gap: 4%; }
+.manual .hero:has(#guides) { border-radius: 24px; }
+.manual .hero-inner { width: 94%; gap: 2%; grid-template-columns: 42% 56%; min-height: 670px; }
+.manual .hero .intro h1 { font-size: clamp(38px, 5.6cqi, 56px); }
+.manual .hero .intro p { font-size: 17px; }
+.manual .console { width: 100%; }
+.manual .console .roster img { max-width: 48px; }
+.manual .console .roster button { min-width:0; }
+.manual #guides .reactions button { padding-inline: 10px; }
+.manual .band h2, .manual .feature h2 { font-size: clamp(30px, 4cqi, 42px); }
+@container document (max-width: 840px) {
+  .manual .stage, .manual #demo, .manual .hero-inner, .manual .mac, .manual .guide,
+  .manual .plan-list { grid-template-columns: minmax(0,1fr); gap: 24px; }
+  .manual #demo .drawing-task, .manual #demo #console, .manual .drawing-board { width:100%; max-width:540px; margin-inline:auto; }
+  .manual .hero .intro { text-align:center; }
+  .manual .hero .intro p { margin-inline:auto; }
+  .manual .hero .intro .actions { justify-content:center; }
+  .manual .hero-inner { padding-block:44px; }
+  .manual .stage { padding-inline: 12px; }
+  .manual .roster img { width: 100%; }
+  .manual .path-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .manual .mac, .manual .guide { gap: 28px; }
+}
+@media(max-width:900px) {
+  .manual .directory {
+    position:sticky; top:var(--bar); z-index:6; overflow:visible;
+    background:var(--bg,#0a0a0a); padding-block:0; border-bottom:1px solid var(--edge);
+  }
+  .manual .directory > button {
+    display:flex; width:100%; min-height:48px; align-items:center; gap:9px;
+    background:none; border:0; color:var(--ink); padding: 8px 4px;
+    font:500 14px var(--sans);
+  }
+  .directory button svg { width:17px; height:17px; }
+  .directory button span { margin-left:auto; color:var(--muted); }
+  .directory button:after { content:''; width:7px; height:7px; border:solid currentColor; border-width:0 1px 1px 0; transform:rotate(45deg); margin:-4px 5px 0; }
+  .directory button[aria-expanded=true]:after { transform:rotate(225deg); margin-top:4px; }
+  .manual .directory nav {
+    position:absolute; inset:100% 0 auto; max-height:calc(90dvh - var(--bar) - 52px);
+    overflow-y:auto; background:#121212; border:1px solid #303030;
+    box-shadow:0 20px 44px #0009; padding:6px 10px 18px; border-radius:0 0 18px 18px;
+  }
+  .directory button[aria-expanded=false] + nav { display:none; }
+  .manual .document [id] { scroll-margin-top:calc(var(--bar) + 54px); }
+}

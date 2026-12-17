@@ -1,6 +1,9 @@
 .manual [data-switch] {
   margin-top: 26px;
 }
+.manual [data-switch] .segments {
+  flex-wrap: wrap;
+}
 .manual [data-switch] .segments button {
   flex: auto;
   white-space: nowrap;

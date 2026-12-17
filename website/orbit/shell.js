@@ -131,8 +131,11 @@
       // Adopt the fetched content first. The existing canvas and worker never
       // enter the parser's detached document.
       document.adoptNode(main)
+      const directoryTop = document.querySelector('.directory')?.scrollTop || 0
       slot.replaceWith(document.querySelector('#guides'))
       document.querySelector('main').replaceWith(main)
+      const directory = main.querySelector('.directory')
+      if (directory) directory.scrollTop = directoryTop
       main.tabIndex = -1
       main.focus({ preventScroll: true })
       scrollTo({ top: 0, behavior: 'instant' })
@@ -141,7 +144,7 @@
       if (back && scroll.has(visit)) scrollTo({ top: scroll.get(visit), behavior: 'instant' })
       else if (url.hash) document.getElementById(url.hash.slice(1))?.scrollIntoView()
       if (!document.body.classList.contains('still'))
-        main.animate([{ opacity: 0.5 }, { opacity: 1 }], { duration: 200 })
+        (main.querySelector('.document') || main).animate([{ opacity: 0.5 }, { opacity: 1 }], { duration: 200 })
     } catch (error) {
       if (!signal.aborted) {
         if (back) location.reload()
@@ -183,3 +186,32 @@
     else if (!location.hash) scrollTo(0, 0)
   })
 })()
+
+window.PublicSite.onPage((signal) => {
+  const rail = document.querySelector('.directory')
+  if (!rail) return
+  const toggle = rail.querySelector('button')
+  const links = rail.querySelector('nav')
+  const current = links.querySelector('[aria-current]')
+  const reveal = () => {
+    if (!current) return
+    const scroller = toggle.offsetWidth ? links : rail
+    const item = current.getBoundingClientRect(), bounds = scroller.getBoundingClientRect()
+    if (item.bottom > bounds.bottom || item.top < bounds.top)
+      scroller.scrollTop += item.top - bounds.top - scroller.clientHeight / 2
+  }
+  if (!toggle.offsetWidth) reveal()
+  const close = () => toggle.setAttribute('aria-expanded', 'false')
+  toggle.onclick = () => {
+    if (toggle.getAttribute('aria-expanded') === 'true') return close()
+    toggle.setAttribute('aria-expanded', 'true')
+    reveal()
+  }
+  rail.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && toggle.offsetWidth) { close(); toggle.focus() }
+  })
+  links.addEventListener('click', close)
+  for (const type of ['pointerdown', 'focusin']) document.addEventListener(type, event => {
+    if (!rail.contains(event.target)) close()
+  }, {signal})
+})

@@ -49,10 +49,14 @@
         <button type="button" aria-expanded="false" aria-controls="drawing-hint">Hint</button>
       </div>
       <p id="drawing-hint" hidden>Keep 24 circles. Divide 360 by 24 to find the angle for each turn.</p>
-      <output id="feedback" for="count turn">24 turns of 12° leave a 72° gap.</output>
+      <div class="lesson-response">
+        <strong id="lesson-guide">Wisp</strong>
+        <output id="feedback" for="count turn">24 turns of 12° leave a 72° gap.</output>
+      </div>
       <a href="/sign-in" class="btn" id="continue" hidden
         >Start learning <svg aria-hidden="true"><use href="#arrow" /></svg
       ></a>
+      <button type="button" class="btn" id="guide-pattern" hidden>Put my flower in orbit ↑</button>
     </form>
   </div>
   <figure class="drawing-board">

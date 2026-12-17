@@ -72,7 +72,14 @@
   color: #c6c6c6;
   margin: 16px 0 0;
 }
+.lesson-response {
+  margin-top: 16px;
+  display: grid;
+  align-content: center;
+}
+#lesson-guide { font-size: 15px; }
 #feedback {
+  margin: 2px 0 0;
   display: block;
   font-variant-numeric: tabular-nums;
 }

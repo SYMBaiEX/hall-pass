@@ -119,11 +119,39 @@ def assets(content):
                      if f'"/{name}"' not in content)
 
 
-def reading_layout(content):
+# The header, directory and client router share the generated routes. Nested
+# articles select the parent collection without assigning it page ownership.
+directory = {
+    'Product': [
+        ('desk', 'Study desk', '/study-desk', ''),
+        ('orbit', 'Companions', '/companions', ''),
+        ('monitor', 'Mac app', '/desktop', ''),
+        ('class', 'For teachers', '/teachers', ''),
+        ('layers', 'Pricing', '/pricing', ''),
+    ],
+    'Learn': [item for item in menus['Learn'] if item[2] not in {'/study-desk', '/teachers'}],
+    'Resources': menus['Resources'] + [
+        ('help', 'Get help', '/help', ''),
+        ('book', 'Study guidelines', '/terms', ''),
+        ('sync', 'Privacy', '/privacy', ''),
+        ('history', 'Delete account', '/delete-account', ''),
+    ],
+}
+
+
+def reading_layout(content, route):
     sections = ''.join(f'<strong>{title}</strong>{menu_items(items, hints=False)}'
-                       for title, items in menus.items())
-    return (f'<div class="manual"><nav aria-label="Guides">{sections}</nav>'
-            f'{content}</div>')
+                       for title, items in directory.items())
+    if route.startswith('/blog/'):
+        sections = sections.replace('href="/blog"', 'href="/blog" aria-current="location"')
+    label = next((item[1] for items in directory.values() for item in items
+                  if item[2] == route), 'Field notes')
+    return (f'<div class="manual"><div class="directory">'
+            f'<button type="button" aria-expanded="false" aria-controls="site-directory">'
+            f'<svg class="hp-icon" aria-hidden="true"><use href="#i-layers"/></svg>'
+            f'Browse<span>{label}</span></button>'
+            f'<nav id="site-directory" aria-label="Guides">{sections}</nav></div>'
+            f'<div class="document">{content}</div></div>')
 
 
 def mark_current(markup, route):
@@ -137,8 +165,6 @@ for path in Path('pages').glob('*.html'):
     title = re.search(r'<h1>(.*?)</h1>', content, re.S)[1]
     lead = re.search(r'<p class="lead">(.*?)</p>', content, re.S)[1]
     description = ' '.join(re.sub('<[^>]+>', '', lead).split()).replace('"', '&quot;')
-    if path.stem not in {'companions', 'study-desk', 'sample-lesson', 'teachers', 'paths'}:
-        content = reading_layout(content)
     if path.stem != 'companions':
         art = 'earth' if path.stem in {'paths', 'study-guide', 'teachers', 'create-course', 'install'} else 'luna'
         content = re.sub(r'(<h1>.*?</p>)', rf'<div class="page-intro {art}">\1</div>', content, count=1, flags=re.S)
@@ -159,7 +185,15 @@ routes[public / 'index.html'] = '/'
 shell = '<script defer src="/orbit/shell.js" data-routes="' + ' '.join(sorted(routes.values())) + '"></script>'
 guide = Path('components/guides.html').read_text()
 for page, html in pages.items():
+    route = routes[page]
+    if route not in {'/', '/sign-in'}:
+        html, changed = re.subn(r'(<main\b[^>]*>)(.*?)(</main>)',
+                                lambda m: m[1] + reading_layout(m[2], route) + m[3],
+                                html, count=1, flags=re.S)
+        assert changed, route
     extra = '<link rel="stylesheet" href="/orbit/components.css"/>' + assets(html) + '<link rel="stylesheet" href="/orbit/chrome.css"/>'
+    if route == '/':
+        extra += '<link rel="stylesheet" href="/orbit/font.css"/><link rel="stylesheet" href="/orbit/home.css"/>'
     html = html.replace('<script ', shell + '\n<script ', 1).replace('</head>', extra + '</head>')
     html = component_pattern.sub(include, html)
     if 'id="guides"' not in html:
@@ -167,4 +201,4 @@ for page, html in pages.items():
     assert '<!-- include:' not in html
     assert html.count('<!-- footer -->') == 1
     html = html.replace('<!-- header -->', header).replace('<!-- footer -->', footer)
-    page.write_text(mark_current(html, routes[page]))
+    page.write_text(mark_current(html, route))

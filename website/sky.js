@@ -245,6 +245,32 @@
       menu.style.setProperty('--dock-left', rect.right + 10 + 'px')
     }
   })
+  // The trophy is the learner's own turtle loop. Keep its geometry through site navigation.
+  let flower = 0
+  function showGuide(button) {
+    const speaker = document.querySelector('#lesson-guide')
+    if (speaker) speaker.textContent = button.textContent.trim()
+    const label = document.querySelector('[data-guide-name]')
+    const bloom = document.querySelector('.orbit-bloom')
+    if (!bloom) return
+    bloom.replaceChildren()
+    if (!label) return
+    label.textContent = button.textContent.trim()
+    const petals = flower || [8, 6, 12, 5, 10, 16][guides.indexOf(button)]
+    bloom.classList.toggle('earned', !!flower)
+    for (let i = 0; i < petals; i++) {
+      const petal = document.createElementNS(bloom.namespaceURI, 'circle')
+      petal.setAttribute('cx', 300)
+      petal.setAttribute('cy', 102)
+      petal.setAttribute('r', 108)
+      petal.setAttribute('transform', 'rotate(' + (-360 * i / petals) + ' 300 210)')
+      petal.setAttribute('pathLength', 1)
+      petal.style.animationDelay = (i * 900) / petals + 'ms'
+      bloom.append(petal)
+    }
+    const result = document.querySelector('#pattern-result')
+    result.textContent = flower ? 'Your ' + flower + ' circles are orbiting ' + label.textContent + '.' : ''
+  }
   function choose(button, remember = true) {
     const name = button.textContent.trim()
     const index = guides.indexOf(button)
@@ -270,6 +296,7 @@
       reel.load()
     }
     roster.style.setProperty('--selected', index)
+    showGuide(button)
     stage.select(index)
     highlight(-1)
     if (remember && !paused && (stage.active || visible.has(reel))) react(0)
@@ -323,6 +350,19 @@
       video.onplay = () => delete video.dataset.stopped
       playback.observe(video)
     }
+    const selected = () => guides.find((b) => b.getAttribute('aria-pressed') === 'true')
+    showGuide(selected())
+    document.addEventListener('guide-pattern', ({ detail }) => {
+      if (!Number.isInteger(detail) || detail < 4 || detail > 72 || 360 % detail) return
+      flower = detail
+      const heading = document.querySelector('.hero h1')
+      heading.tabIndex = -1
+      heading.focus({ preventScroll: true })
+      if (location.hash === '#demo') history.replaceState(history.state, '', location.pathname + location.search)
+      scrollTo({ top: 0, behavior: paused ? 'instant' : 'smooth' })
+      showGuide(selected())
+      if (!paused) react(3)
+    }, { signal })
     stage.attach()
     update()
     signal.addEventListener('abort', () => {

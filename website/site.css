@@ -530,7 +530,7 @@ dialog svg,
   width: 100%;
   margin: 0;
 }
-.manual nav {
+.manual .directory {
   align-self: start;
   position: sticky;
   top: var(--bar);
@@ -584,8 +584,12 @@ dialog svg,
   .manual {
     display: block;
   }
-  .manual nav {
-    display: none;
+  .manual .directory {
+    position: relative;
+    top: auto;
+    padding: 0;
+    max-height: none;
+    border: 0;
   }
 }
 /* Shared editorial layout for public guides. */
@@ -861,16 +865,16 @@ dialog [role='status']:not(:empty) {
   margin-top: 14px;
   color: var(--accent);
 }
-body.info > main,
-.journal > main,
+body.info .document,
+.journal .document,
 .pricing .plans,
 .mac-page .wrap {
   width: var(--page);
   margin: auto;
   padding-block: clamp(60px, 8vw, 132px);
 }
-body.info > main,
-.journal > main:has(article) {
+body.info .document,
+.journal .document:has(article) {
   max-width: 760px;
 }
 body.info h1,

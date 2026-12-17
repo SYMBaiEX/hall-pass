@@ -1,0 +1,131 @@
+/* The instrument sits below both columns, leaving the guide free to travel. */
+.home main :is(h1,h2) {
+  font-family:"Bricolage Grotesque",system-ui,sans-serif;
+  font-weight:740;
+  letter-spacing:-.035em;
+  text-wrap:balance;
+}
+.home .hero .intro h1 {
+  font-size:clamp(44px,6.25vw,88px);
+  line-height:1.02;
+  letter-spacing:-.025em;
+}
+.home .intro h1 em {
+  position:relative;
+  display:inline-block;
+  color:#fff;
+}
+.home .intro h1 svg {
+  position:absolute;
+  top:92%;
+  left:-3%;
+  width:111%;
+  height:.2em;
+  color:#bbb;
+  transform:rotate(-2deg);
+}
+.home .intro p {
+  font:460 clamp(18px,1.55vw,23px)/1.42 "Familjen Grotesk",system-ui,sans-serif;
+  color:#c5c5c5;
+  margin-top:1.6em;
+  max-width:35ch;
+}
+.home .intro .lesson-link {
+  display:inline-block;
+  margin-top:22px;
+  color:#bbb;
+  text-underline-offset:4px;
+  font-size:14px;
+}
+.home .lesson-link:hover {color:white;text-decoration:underline}
+.home #pattern-result {font-size:15px;margin:12px 0 0;color:white}
+.home #pattern-result:empty {display:none}
+.home .orbit-bloom {
+  opacity:.26;
+  transform-origin:300px 210px;
+}
+.home .orbit-bloom.earned {opacity:.78}
+.home:not(.still) .orbit-bloom {animation:orbit-turn 110s linear infinite}
+.home:not(.still) .orbit-bloom circle {
+  stroke-dasharray:1;
+  animation:trace-loop .85s ease-in-out backwards;
+}
+@keyframes trace-loop {from {stroke-dashoffset:1} to {stroke-dashoffset:0}}
+@keyframes orbit-turn {to {transform:rotate(-360deg)}}
+.home .hero-inner {padding:28px 0 205px;grid-template-columns:49% 51%}
+.home .character {width:79%}
+.home .console {
+  position:absolute;
+  left:50%;
+  bottom:clamp(46px,8svh,84px);
+  transform:translateX(-50%);
+  width:min(930px,94vw);
+  max-width:none;
+  display:flex;
+  gap:12px;
+  align-items:center;
+  border-radius:30px;
+  border:1px solid #ffffff42;
+  box-shadow:inset 0 1px #fff2, 0 16px 42px #0009;
+  background:linear-gradient(170deg,#242424f5,#0a0a0afb);
+  padding:5px 16px 5px 5px;
+}
+.home .console :is(.reactions,.roster) {
+  background:none;
+  border:none;
+  box-shadow:none;
+}
+.home .roster {order:-1;flex:1}
+.home .picker-label span {display:none}
+.home .picker-label {position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+.home .reactions {margin:0;padding:0}
+.home .reactions:before {
+  content:'';
+  width:1px;
+  height:48px;
+  background:#fff3;
+  margin-right:10px;
+}
+.home #guides .reactions button {padding:6px clamp(9px,1.2vw,16px)}
+.home #guides .roster button {padding:11px 0 14px}
+.home #guide-pattern:not([hidden]) {margin-top:14px}
+.home .chapter h2 {line-height:1.04}
+@media (max-width:960px) {
+  .home .console {gap:5px;padding-right:8px}
+  .home #guides .reactions button {padding:6px;gap:4px;font-size:13px}
+  .home .intro .actions {gap:8px}
+  .home .intro .actions a {padding-inline:15px;font-size:14px}
+}
+@media (max-width:760px) {
+  .home .hero-inner {grid-template-columns:100%;gap:18px;padding:30px 0 50px;min-height:0}
+  .home .hero .intro h1 {font-size:clamp(38px,11.7vw,67px)}
+  .home .intro p {margin:20px auto 18px;font-size:17px}
+  .home .intro .lesson-link {margin-top:15px;font-size:13px}
+  .home .console {
+    position:relative;
+    bottom:auto;
+    left:auto;
+    transform:none;
+    flex-direction:column;
+    padding:3px 3px 8px;
+    width:100%;
+    gap:0;
+    border-radius:24px;
+  }
+  .home .roster {width:100%}
+  .home .reactions:before {content:none}
+  .home .planetarium {margin:0 0 14px}
+  .home #guides .roster button {font-size:12px}
+  .home #guides .reactions button {padding:6px 9px}
+}
+@media (max-width:390px) {
+  .home .intro .actions a {padding-inline:12px;font-size:13px}
+  .home #guides .reactions button {padding:5px}
+}
+@media (min-width:1001px) {
+  .home:has(#guides.live) .lesson-response {
+    min-height:90px;
+    padding-left:96px;
+  }
+  .home .escort {max-width:90px}
+}

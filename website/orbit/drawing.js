@@ -7,6 +7,12 @@ window.PublicSite.register('/orbit/drawing.js', (signal) => {
   const turn = demo.querySelector('#turn')
   const feedback = demo.querySelector('#feedback')
   const next = demo.querySelector('#continue')
+  const pattern = demo.querySelector('#guide-pattern')
+  const home = document.body.classList.contains('home')
+  pattern.onclick = () => {
+    if (next.hidden || !home) return
+    document.dispatchEvent(new CustomEvent('guide-pattern', { detail: count.valueAsNumber }))
+  }
   const hint = form.querySelector('[aria-controls="drawing-hint"]')
   const curves = demo.querySelector('.drawing-curves')
   const plot = curves.ownerSVGElement
@@ -23,12 +29,13 @@ window.PublicSite.register('/orbit/drawing.js', (signal) => {
     const text = demo.querySelector('#drawing-hint')
     text.hidden = !text.hidden
     hint.setAttribute('aria-expanded', String(!text.hidden))
+    if (!text.hidden) document.dispatchEvent(new Event('drawing-hint'))
   }
 
   function draw(animate = false) {
     cancelAnimationFrame(frame)
     pen.style.display = 'none'
-    next.hidden = true
+    next.hidden = pattern.hidden = true
     if (!count.validity.valid || !turn.validity.valid) {
       feedback.value = 'Use 4 to 72 circles and a turn of 1° to 90°, in whole numbers.'
       curves.replaceChildren()
@@ -52,6 +59,7 @@ window.PublicSite.register('/orbit/drawing.js', (signal) => {
           ? n + ' turns of ' + angle + '° leave a ' + -delta + '° gap.'
           : 'You went ' + delta + '° past a full turn. Try a smaller number.'
     next.hidden = delta !== 0
+    pattern.hidden = !home || next.hidden
 
     // Turtle starts heading right, sweeps counterclockwise, then turns in place.
     curves.replaceChildren()

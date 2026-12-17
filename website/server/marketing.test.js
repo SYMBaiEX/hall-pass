@@ -32,6 +32,13 @@ test('public pages share navigation and resolve their local destinations', async
     assert(routes[1].split(' ').includes(path === 'index' ? '/' : '/' + path), path)
     assert(html.indexOf(routes[0]) < html.indexOf('src="/navigation.js"'), path)
     assert.match(html, /id="guides"/, path)
+    const rails = [...html.matchAll(/<nav id="site-directory"[^>]*>([\s\S]*?)<\/nav>/g)]
+    assert.equal(rails.length, ['index','sign-in'].includes(path) ? 0 : 1, path)
+    if (rails.length) {
+      const current = path.startsWith('blog/') ? '/blog' : '/' + path
+      assert(rails[0][1].includes('href="' + current + '" aria-current='), path)
+      assert.equal(rails[0][1].match(/aria-current=/g)?.length, 1, path)
+    }
     const ids = [...html.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1])
     assert.equal(new Set(ids).size, ids.length, 'Duplicate ID on ' + path)
     const header = html.match(/<header class="topbar">([\s\S]*?)<\/header>/)[1]
