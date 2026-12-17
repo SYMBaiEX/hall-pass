@@ -48,6 +48,7 @@
   align-items: start;
 }
 .path-plate {
+  --accent: hsl(var(--tone) 95% 78%);
   --x: 82%;
   --y: 35%;
   background:
@@ -62,8 +63,19 @@
   scroll-margin-top: calc(var(--bar) + 24px);
   transition: border-color 0.25s;
 }
-.path-plate:is(:hover, [open]) {
-  border-color: #747474;
+#full-stack { --tone: 161; }
+#computing { --tone: 40; }
+#ai { --tone: 291; }
+#agents { --tone: 18; }
+#general { --tone: 191; }
+#vibe { --tone: 334; }
+#blockchain { --tone: 76; }
+#quantum { --tone: 256; }
+.path-plate:is(:hover, :focus-within, [open]) {
+  border-color: color-mix(in srgb, var(--accent) 48%, #242424);
+}
+.path-plate:is(:hover, :focus-within, [open]) summary :is(strong, svg) {
+  color: var(--accent);
 }
 .path-plate summary {
   display: grid;
@@ -87,13 +99,14 @@
   width: 115%;
   height: auto;
   justify-self: center;
-  filter: drop-shadow(0 3px 7px #ffffff23);
+  filter: sepia(0) saturate(1) hue-rotate(calc((var(--tone) - 42) * 1deg)) drop-shadow(0 3px 7px #ffffff23);
   transition:
     transform 0.45s var(--ease-out),
     filter 0.35s;
 }
-.path-plate:is(:hover, [open]) img {
-  filter: drop-shadow(0 3px 12px #ffffff40) brightness(1.25);
+.path-plate:is(:hover, :focus-within, [open]) img {
+  filter: sepia(1) saturate(3.5) hue-rotate(calc((var(--tone) - 42) * 1deg))
+    drop-shadow(0 3px 12px hsl(var(--tone) 94% 68% / 45%));
   transform: perspective(450px) rotateY(var(--tilt, 0deg)) scale(1.13);
 }
 .path-plate summary span {

@@ -1,111 +1,126 @@
-#review .instrument-head span:first-child,
-.review-toolbar {
+#review {
+  container-type: inline-size;
+}
+#review h3,
+.review-choices:not([hidden]) {
   display: flex;
+  align-items: center;
   gap: 10px;
-  align-items: center;
 }
-.review-paper {
-  display: grid;
-  grid-template-columns: 1fr 23%;
-  align-items: center;
-  gap: 18px;
-  padding: 20px 0;
-  border-block: 1px solid var(--edge);
-}
-.review-paper h3 {
-  font-size: 21px;
+#review h3 {
+  margin: 0;
+  font-size: clamp(18px, 2vw, 22px);
+  line-height: 1.2;
+  letter-spacing: -.025em;
   font-weight: 550;
-  letter-spacing: -0.025em;
 }
-#review p {
-  margin: 6px 0 0;
-  max-width: none;
-  font-size: 16px;
+#review .instrument-head span,
+.review-work span,
+.review-choices > span {
+  font-size: 14px;
+  color: #bcbcbc;
+  font-weight: 450;
+}
+.review-model {
+  border: 1px solid var(--edge);
+  border-radius: 16px;
+  background: var(--well);
+  overflow: hidden;
+}
+.review-model ol {
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  text-align: center;
+  padding: 18px 0 6px;
+  margin: 0;
+  font-size: 14px;
   color: #c6c6c6;
 }
-.review-tank {
-  width: 100%;
-  max-width: 132px;
-  justify-self: center;
-  grid-column: 2;
-  grid-row: 1 / span 2;
-}
-.review-answer {
+.review-model li {
   display: grid;
+  grid-template-rows: 1fr auto;
+  align-items: end;
   gap: 5px;
+  padding: 0 4px;
 }
-.review-answer strong {
-  font: 500 clamp(18px, 1.75vw, 26px)/1.4 var(--mono);
-  letter-spacing: -0.04em;
-  text-wrap: balance;
-}
-.review-toolbar {
-  margin: 20px 0 12px;
-  justify-content: space-between;
-  flex-wrap: wrap;
-}
-.review-toolbar strong {
-  font-weight: 550;
-}
-#review #review-feedback {
+.review-model strong,
+.review-work strong {
+  font: 500 clamp(16px, 4cqi, 22px)/1.4 var(--mono);
   color: var(--ink);
-  min-height: 3.1em;
+  letter-spacing: -.04em;
 }
-#alex-revision {
-  border-top: 1px solid #474747;
-  margin-top: 18px;
-  padding: 16px 0 0;
+.review-model svg {
+  display: block;
+  width: 100%;
+  height: clamp(54px, 14cqi, 91px);
 }
-#compare-drafts {
-  margin-top: 23px;
+.review-choices {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  margin: 20px 0;
 }
-@media (max-width: 540px) {
-  .review-paper {
-    grid-template-columns: 1fr 72px;
-    gap: 12px;
-  }
-  .review-paper > div:first-child {
-    grid-column: 1 / -1;
-  }
-  .review-tank {
-    grid-row: 2;
-  }
-  #review p {
-    font-size: 15px;
-  }
+.review-choices button {
+  flex: auto;
+}
+.review-work {
+  display: grid;
+  gap: 14px;
+  margin: 18px 0;
+}
+.review-work > div:not([hidden]) {
+  display: grid;
+  gap: 6px;
+}
+#review .first-answer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-block: 1px solid var(--edge);
+  padding-block: 14px;
+}
+#review .review-work p {
+  font-size: 16px;
+  line-height: 1.45;
+  margin: 0;
+  max-width: none;
+}
+@container (max-width: 475px) {
   #review .instrument-head {
     gap: 6px;
+  }
+  .review-choices .segments,
+  #compare-drafts {
+    width: 100%;
+  }
+  .review-choices .segments button {
+    padding: 7px;
+  }
+  .review-model ol {
+    font-size: 13px;
+  }
+  .review-model strong {
+    font-size: clamp(13px, 4cqi, 16px);
+  }
+}
+@container document (max-width: 830px) {
+  #schools {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 28px;
   }
 }
 @media (prefers-reduced-motion: no-preference) {
   body:not(.still) #alex-revision:not([hidden]) {
-    animation: show-revision 0.32s var(--ease-out);
+    animation: show-revision .32s var(--ease-out);
   }
-  body:not(.still) #review:has(#compare-drafts[aria-expanded='true']) .water-level {
-    transform-origin: 60px 123px;
-    animation: pump-refill 1.9s var(--ease-out);
-  }
-  body:not(.still) #review:has(#compare-drafts[aria-expanded='true']) .water-surface {
-    animation: pump-refill 1.9s var(--ease-out);
-    --full: translateY(-30px);
-    --drained: translateY(13px);
+  body:not(.still) #review:has(#compare-drafts[aria-expanded=true]) .level-trace {
+    stroke-dasharray: 1;
+    animation: draw-level 1s var(--ease-out);
   }
 }
 @keyframes show-revision {
-  from {
-    opacity: 0.25;
-    transform: translateY(-8px);
-  }
+  from { opacity: .25; transform: translateY(-6px); }
 }
-@keyframes pump-refill {
-  0% {
-    transform: var(--full, scaleY(1.42));
-  }
-  60%,
-  72% {
-    transform: var(--drained, scaleY(0.82));
-  }
-  100% {
-    transform: none;
-  }
+@keyframes draw-level {
+  from { stroke-dashoffset: 1; }
 }

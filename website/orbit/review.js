@@ -1,35 +1,36 @@
-// A rehearsal using fictional work. No submission, storage or connection to the local pilot.
+// Both examples use the same fictional submission as the local classroom pilot.
 window.PublicSite.register('/orbit/review.js', (signal) => {
   const desk = document.querySelector('#review')
   if (!desk) return
   const compare = desk.querySelector('#compare-drafts')
   const revision = desk.querySelector('#alex-revision')
-  const feedback = desk.querySelector('#review-feedback')
-  const topics = [...desk.querySelectorAll('[data-review]')]
-  const steps = {
-    question: feedback.textContent,
-    answer: revision.querySelector('strong').textContent,
-    explanation: revision.querySelector('p').textContent,
+  const equation = revision.querySelector('strong')
+  const explanation = revision.querySelector('p')
+  const comments = desk.querySelectorAll('[data-review]')
+  const examples = {
+    steps: [equation.textContent, explanation.textContent],
+    units: [
+      '45 L/min × 12 min = 540 L',
+      'Multiplying by minutes gives me liters. After draining 540 L and adding 160 L, I have 900 L.',
+    ],
   }
-  const units = {
-    question: 'The pump rate is in liters per minute. How do you turn that into liters?',
-    answer: '45 L/min × 12 min = 540 L',
-    explanation:
-      'The minutes cancel. I subtract 540 liters from 1,280, then add 160 liters to get 900 liters.',
+  function showRevision(show) {
+    revision.hidden = !show
+    compare.setAttribute('aria-expanded', String(show))
+    compare.querySelector('span').textContent = show ? 'Hide revision' : 'See Alex’s revision'
   }
-  for (const topic of topics) {
-    topic.addEventListener('click', () => {
-      const example = topic.dataset.review === 'steps' ? steps : units
-      for (const button of topics) button.setAttribute('aria-pressed', String(button === topic))
-      feedback.textContent = example.question
-      revision.querySelector('strong').textContent = example.answer
-      revision.querySelector('p').textContent = example.explanation
-    })
+  for (const comment of comments) {
+    comment.addEventListener('click', () => {
+      for (const option of comments) option.setAttribute('aria-pressed', String(option === comment))
+      const [calculation, reason] = examples[comment.dataset.review]
+      equation.textContent = calculation
+      explanation.textContent = reason
+    }, { signal })
   }
   compare.addEventListener('click', () => {
-    revision.hidden = !revision.hidden
-    if (!revision.hidden) compare.scrollIntoView({ block: 'nearest' })
-    compare.setAttribute('aria-expanded', String(!revision.hidden))
-    compare.querySelector('span').textContent = revision.hidden ? 'Compare drafts' : 'Hide revision'
-  })
+    showRevision(revision.hidden)
+    compare.scrollIntoView({ block: 'nearest' })
+  }, { signal })
+  showRevision(false)
+  desk.querySelector('.review-choices').hidden = compare.hidden = false
 })

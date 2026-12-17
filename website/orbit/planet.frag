@@ -125,7 +125,7 @@ void main() {
         center = mix(vec2(1.02,.54),vec2(.78,.188-r),portrait);
     } else if (scene==2) {
         r = max(.73,aspect*1.12);
-        center = vec2(.5,.255-r);
+        center = vec2(.5,.425-r);
         angle = 1.43;
         spin = .77 - seconds*.002 - travel*.05;
     }

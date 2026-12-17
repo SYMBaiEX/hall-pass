@@ -110,7 +110,15 @@
     gsap.from('.planetarium', { scale: 0.74, duration: 1.1, ease: 'power3.out', clearProps: 'transform' })
     function travel(target, trigger, from, start = 'top bottom', end = 'center 62%') {
       if (typeof trigger === 'string' && !document.querySelector(trigger)) return
-      gsap.from(target, { ...from, ease: 'none', scrollTrigger: { trigger, start, end, scrub: 0.32 } })
+      // Keep the vanishing point fixed. Interpolating perspective towards zero
+      // cancels the shrinking tilt until the very last frame.
+      const { transformPerspective, ...pose } = from
+      if (transformPerspective) gsap.set(target, { transformPerspective })
+      gsap.from(target, {
+        ...pose,
+        ease: 'sine.inOut',
+        scrollTrigger: { trigger, start, end, scrub: 0.5 },
+      })
     }
     gsap.to('.intro', {
       yPercent: 17,
@@ -147,7 +155,7 @@
         const video = entry.target
         if (entry.intersectionRatio >= 0.35) {
           visible.add(video)
-          if (!paused && !video.dataset.stopped) video.play().catch(() => {})
+          if (!paused) video.play().catch(() => {})
         } else {
           visible.delete(video)
           video.pause()
@@ -319,11 +327,11 @@
     motion.setAttribute('aria-label', label)
     menuMotion.textContent = label
     motion.title = label
-    motion.textContent = paused ? '▶' : 'Ⅱ'
+    motion.querySelector('span').textContent = paused ? 'Play' : 'Pause'
     for (const video of visible) {
       if (video === reel && stage.active) continue
       if (paused) video.pause()
-      else if (!video.dataset.stopped) video.play().catch(() => {})
+      else video.play().catch(() => {})
     }
     document.body.classList.toggle('still', paused)
     refresh()
@@ -342,14 +350,7 @@
     scenes = [...document.querySelectorAll('.orbit')]
     scenes.forEach((scene) => observer.observe(scene))
     const videos = document.querySelectorAll('#films video')
-    for (const video of videos) {
-      video.onpause = () => {
-        if (video.controls && visible.has(video) && !paused && video.readyState)
-          video.dataset.stopped = 'true'
-      }
-      video.onplay = () => delete video.dataset.stopped
-      playback.observe(video)
-    }
+    for (const video of videos) playback.observe(video)
     const selected = () => guides.find((b) => b.getAttribute('aria-pressed') === 'true')
     showGuide(selected())
     document.addEventListener('guide-pattern', ({ detail }) => {

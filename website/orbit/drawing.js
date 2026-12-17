@@ -32,7 +32,24 @@ window.PublicSite.register('/orbit/drawing.js', (signal) => {
     if (!text.hidden) document.dispatchEvent(new Event('drawing-hint'))
   }
 
+  const steppers = [count, turn].map((input) => {
+    const down = input.previousElementSibling
+    const up = input.nextElementSibling
+    function step(direction) {
+      if (!input.validity.valid) input.value = input.defaultValue
+      input.stepUp(direction)
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+    }
+    down.onclick = () => step(-1)
+    up.onclick = () => step(1)
+    return () => {
+      down.disabled = input.value === input.min
+      up.disabled = input.value === input.max
+    }
+  })
+
   function draw(animate = false) {
+    for (const update of steppers) update()
     cancelAnimationFrame(frame)
     pen.style.display = 'none'
     next.hidden = pattern.hidden = true

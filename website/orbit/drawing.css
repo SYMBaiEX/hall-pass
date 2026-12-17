@@ -12,6 +12,12 @@
 }
 #console {
   max-width: 490px;
+  container-type: inline-size;
+  box-shadow: inset 0 1px #ffffff14, 0 18px 48px #0004;
+}
+#console .instrument-head span {
+  font: 500 14px var(--mono);
+  letter-spacing: normal;
 }
 #console :is(.instrument-head span, .drawing-controls, button) {
   display: flex;
@@ -34,12 +40,29 @@
   background: #303030;
 }
 .drawing-code {
-  background: var(--well);
+  background: linear-gradient(140deg, #101010, #080808);
+  box-shadow: inset 0 1px 6px #0008;
+  counter-reset: line;
   border: 1px solid var(--edge);
   border-radius: 15px;
-  padding: 14px 18px;
-  font: clamp(14px, 1.13vw, 17px)/2.55 var(--mono);
+  padding: 14px 14px 14px 52px;
+  font: clamp(12px, 4cqi, 17px)/1.45 var(--mono);
   color: #ddd;
+}
+.drawing-code > div {
+  position: relative;
+  line-height: 44px;
+  white-space: nowrap;
+  counter-increment: line;
+}
+.drawing-code > div::before {
+  content: counter(line);
+  position: absolute;
+  right: calc(100% + 14px);
+  padding-right: 14px;
+  color: #828282;
+  border-right: 1px solid #282828;
+  font-size: 12px;
 }
 .drawing-code b {
   font-weight: 400;
@@ -48,19 +71,52 @@
 .drawing-code div:nth-child(n + 3) {
   padding-left: 4ch;
 }
-.drawing-code input {
-  background: #252525;
-  border: 1px solid #777;
-  border-radius: 8px;
-  font: inherit;
-  line-height: 1.6;
-  padding: 5px 2px;
-  color: #fff;
-  width: 5.7ch;
+.drawing-stepper {
+  display: inline-flex;
+  vertical-align: middle;
+  align-items: center;
+  background: linear-gradient(#282828, #1a1a1a);
+  border: 1px solid #555;
+  border-radius: 10px;
+  margin-inline: 2px;
+  box-shadow: inset 0 1px #ffffff12, 0 2px 4px #0008;
+}
+.drawing-stepper:focus-within {
+  border-color: #ddd;
+}
+#console .drawing-stepper button {
+  padding: 0;
+  width: 32px;
+  height: 34px;
+  justify-content: center;
+  font: 18px var(--mono);
+  border-radius: 9px;
+}
+#console .drawing-stepper button:disabled {
+  opacity: .35;
+  cursor: default;
+}
+.drawing-stepper input {
+  appearance: textfield;
+  background: #101010;
+  border: 0;
+  border-inline: 1px solid #404040;
+  border-radius: 0;
+  font: 500 16px var(--mono);
+  padding: 0;
+  color: white;
+  height: 34px;
+  width: 38px;
   text-align: center;
 }
-.drawing-code input:focus {
-  background: #393939;
+.drawing-stepper input::-webkit-inner-spin-button,
+.drawing-stepper input::-webkit-outer-spin-button {
+  appearance: none;
+  margin: 0;
+}
+@container (max-width: 320px) {
+  .drawing-code { padding: 10px; }
+  .drawing-code > div::before { display: none; }
 }
 .drawing-controls {
   margin-top: 18px;
@@ -74,6 +130,8 @@
 }
 .lesson-response {
   margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--edge);
   display: grid;
   align-content: center;
 }
@@ -103,9 +161,6 @@
   width: 100%;
   max-width: 590px;
   overflow: visible;
-}
-.drawing-board .drawing-curves {
-  filter: drop-shadow(0 0 3px #fff5);
 }
 .drawing-pen,
 .turn-needle {
@@ -144,14 +199,6 @@
   }
 }
 @media (max-width: 460px) {
-  .drawing-code {
-    font-size: clamp(12px, 3.3vw, 15px);
-    padding: 10px;
-  }
-  .drawing-code input {
-    font-size: 16px;
-    width: 5ch;
-  }
   #demo .drawing-task > p {
     margin: 14px 0 20px;
   }

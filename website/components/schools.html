@@ -1,93 +1,71 @@
 <section id="schools" class="band workbench" aria-labelledby="review-heading">
-  <div>
-    <h2 id="review-heading">Ask Alex to show the math</h2>
+  <div class="review-intro">
+    <h2 id="review-heading">Give feedback on a student’s answer</h2>
     <p>
-      Alex got the right answer but left out the calculation. Choose a question to ask, then compare the first
-      draft with Alex’s revision.
+      Alex wrote “900” and got the answer right. Pick a teacher comment and see how Alex explains the
+      calculation in a second draft.
     </p>
     <a class="btn" href="/teachers#pilot">
-      Set up the classroom pilot <svg aria-hidden="true"><use href="#arrow" /></svg>
+      Try the classroom pilot <svg aria-hidden="true"><use href="#arrow" /></svg>
     </a>
   </div>
   <div class="instrument" id="review">
     <div class="instrument-head">
-      <span
-        ><svg class="hp-icon" aria-hidden="true"><use href="#i-class" /></svg>Math review</span
-      >
-      <span class="engraved">Fictional student</span>
+      <h3><svg class="hp-icon" aria-hidden="true"><use href="#i-class" /></svg>How much water is left?</h3>
+      <span>Sample assignment</span>
     </div>
-    <div class="review-paper">
-      <div>
-        <h3>The water tank</h3>
-        <p>
-          A tank holds 1,280 liters. A pump drains 45 liters per minute for 12 minutes. You add 160 liters
-          once. How much water is left?
-        </p>
-      </div>
-      <svg class="review-tank" viewBox="0 0 120 146" aria-hidden="true">
+    <div class="review-model">
+      <ol aria-label="Tank problem">
+        <li>Start with <strong>1,280 L</strong></li>
+        <li>Drain for 12 min <strong>45 L/min</strong></li>
+        <li>Refill once <strong>+160 L</strong></li>
+      </ol>
+      <svg viewBox="0 0 540 76" preserveAspectRatio="none" aria-hidden="true">
         <defs>
-          <linearGradient id="tank-steel">
-            <stop stop-color="#2f2f2f" />
-            <stop offset=".18" stop-color="#787878" />
-            <stop offset=".44" stop-color="#444" />
-            <stop offset=".82" stop-color="#171717" />
-            <stop offset="1" stop-color="#515151" />
+          <linearGradient id="level-fill" x2="0" y2="1">
+            <stop stop-color="#ffffff" stop-opacity=".22" />
+            <stop offset="1" stop-color="#ffffff" stop-opacity=".02" />
           </linearGradient>
-          <linearGradient id="tank-surface" x2="0" y2="1">
-            <stop stop-color="#595959" />
-            <stop offset="1" stop-color="#ddd" />
-          </linearGradient>
+          <pattern id="level-grid" width="18" height="14" patternUnits="userSpaceOnUse">
+            <circle cx="9" cy="6" r="1" fill="#ffffff40" />
+          </pattern>
         </defs>
-        <g stroke-width="1.2" stroke="#999">
-          <path d="M9 22v101a51 16 0 0 0 102 0V22" fill="url(#tank-steel)" fill-opacity=".18" />
-          <ellipse cx="60" cy="22" rx="51" ry="16" fill="none" />
-          <path d="M10 123a50 16 0 0 1 100 0" stroke-dasharray="2 4" fill="none" />
-          <path d="M10 123a50 16 0 0 0 100 0" fill="url(#tank-steel)" />
-          <rect class="water-level" x="10" y="52" width="100" height="71" fill="url(#tank-steel)" />
-          <ellipse
-            class="water-surface"
-            cx="60"
-            cy="52"
-            rx="50"
-            ry="16"
-            fill="url(#tank-surface)"
-            stroke="white"
-          />
-          <path
-            d="M43 39h10m-10 10h5m-5 10h5m-5 10h5m-5 10h5m-5 10h10m-10 10h5m-5 10h5m-5 10h5m-5 10h5"
-            stroke="#eee"
-          />
+        <path fill="url(#level-grid)" d="M0 0H540V76H0Z" />
+        <path fill="url(#level-fill)" d="M0 12H90L270 39V31H540V76H0Z" />
+        <g fill="none" stroke="#888" stroke-dasharray="2 4">
+          <path d="M90 12V76M270 39V76M450 31V76" />
+        </g>
+        <path class="level-trace" fill="none" stroke="#eee" stroke-width="2" pathLength="1"
+              d="M0 12H90L270 39V31H540" />
+        <g fill="white" stroke="#171717" stroke-width="2">
+          <circle cx="90" cy="12" r="5" />
+          <circle cx="270" cy="39" r="5" />
+          <circle cx="450" cy="31" r="5" />
         </g>
       </svg>
-      <div class="review-answer">
-        <span class="engraved">Alex’s first draft</span>
+    </div>
+    <div class="review-choices" hidden>
+      <span>Teacher comment</span>
+      <div class="segments" role="group" aria-label="Choose a teacher comment">
+        <button type="button" data-review="steps" aria-pressed="true">Show your steps</button>
+        <button type="button" data-review="units" aria-pressed="false">Include units</button>
+      </div>
+    </div>
+    <div class="review-work" aria-live="polite" aria-atomic="true">
+      <div class="first-answer">
+        <span>Alex’s first draft</span>
         <strong>900</strong>
       </div>
-    </div>
-    <div class="review-toolbar">
-      <strong>Ask about</strong>
-      <div class="segments" role="group" aria-label="Feedback for Alex">
-        <button type="button" data-review="steps" aria-pressed="true">Steps</button>
-        <button type="button" data-review="units" aria-pressed="false">Units</button>
+      <div id="alex-revision">
+        <span>Alex’s revision</span>
+        <strong>1,280 − (45 × 12) + 160 = 900 L</strong>
+        <p>The pump removed 540 liters. I added 160 liters to the 740 left in the tank.</p>
       </div>
     </div>
-    <div aria-live="polite" aria-atomic="true">
-      <p id="review-feedback">Which amount changes every minute, and which amount do you add just once?</p>
-      <div id="alex-revision" class="review-answer" hidden>
-        <span class="engraved">Alex’s revision</span>
-        <strong>1,280 − (45 × 12) + 160 = 900</strong>
-        <p>The pump drains 540 liters in 12 minutes. That leaves 740 liters before the refill.</p>
-      </div>
-    </div>
-    <button
-      id="compare-drafts"
-      type="button"
-      class="btn-primary"
-      aria-controls="alex-revision"
-      aria-expanded="false"
-    >
+    <button id="compare-drafts" type="button" class="btn-primary" aria-controls="alex-revision"
+            aria-expanded="true" hidden>
       <svg aria-hidden="true"><use href="#i-layers" /></svg>
-      <span>Compare drafts</span>
+      <span>See Alex’s revision</span>
     </button>
   </div>
 </section>

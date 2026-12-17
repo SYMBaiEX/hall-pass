@@ -2,6 +2,31 @@
 const { chromium } = require('playwright')
 const assert = require('node:assert/strict')
 
+// Sample the scroll animation independently of wheel speed. A changing vanishing
+// point leaves the card severely foreshortened even when its tilt is almost zero.
+async function checkLandings(page) {
+  for (const [section, card] of [['practice', '.screenshot'], ['films', '.screen'], ['schools', '#review']]) {
+    const samples = await page.evaluate(([section, card]) => {
+      const trigger = ScrollTrigger.getAll().find((t) => t.trigger.id === section)
+      const animation = trigger.animation
+      const saved = animation.progress()
+      const element = document.querySelector(card)
+      try {
+        return [0.5, 0.95, 1].map((progress) => {
+          animation.progress(progress)
+          const matrix = new DOMMatrix(getComputedStyle(element).transform)
+          return { tilt: Math.abs(matrix.m23), perspective: matrix.m34 / matrix.m33 }
+        })
+      } finally {
+        animation.progress(saved)
+      }
+    }, [section, card])
+    const [mid, near, end] = samples
+    assert(mid.tilt > 0.05 && near.tilt > 0 && near.tilt < mid.tilt * 0.05 && end.tilt === 0, section)
+    assert(mid.perspective < 0 && Math.abs(mid.perspective - near.perspective) < 0.00001, section)
+  }
+}
+
 async function checkLanding(browser, width, mode) {
   const page = await browser.newPage({
     viewport: { width, height: 850 },
@@ -68,6 +93,7 @@ async function checkLanding(browser, width, mode) {
   if (live) {
     await rendered('wisp')
     await page.locator('#sunrise canvas').waitFor()
+    if (width > 1000) await checkLandings(page)
     const start = await actor.boundingBox()
     const x = start.x + start.width / 2,
       y = start.y + start.height / 2
@@ -165,6 +191,7 @@ async function checkLanding(browser, width, mode) {
   await page.locator('.empty-paths').waitFor()
   await search.fill('')
   await page.locator('#films .stage').evaluate((el) => el.scrollIntoView({ block: 'start' }))
+  assert(await movie.evaluate((v) => v.loop && v.muted && v.playsInline && !v.controls))
   for (const key of ['companions', 'guide-emotions', 'guide-chat']) {
     const tab = page.locator('[data-film="' + key + '"]')
     await tab.click()
@@ -196,7 +223,8 @@ async function checkLanding(browser, width, mode) {
     assert(!requests.has('/orbit/day.webp'))
   }
   assert(await page.locator('#guide-pattern').isHidden())
-  await page.locator('#turn').fill('15')
+  for (let i = 0; i < 3; i++) await page.locator('#turn + button').click()
+  assert.equal(await page.locator('#turn').inputValue(), '15')
   await page.locator('#draw').click()
   await page.locator('#continue').waitFor()
   await page.locator('#guide-pattern').click()
@@ -224,6 +252,11 @@ async function checkLanding(browser, width, mode) {
   assert(await page.evaluate(() => document.body.scrollWidth <= innerWidth))
   await page.locator('.install-help summary').click()
   await page.locator('.launch').evaluate((el) => el.scrollIntoView())
+  assert(await page.evaluate(() => {
+    const footer = document.querySelector('.site-end')
+    return document.querySelector('#horizon').getBoundingClientRect().bottom > footer.getBoundingClientRect().top &&
+      getComputedStyle(footer, '::before').content === 'none'
+  }))
   if (live) {
     await page.locator('#horizon canvas').waitFor()
     const guide = page.locator('.escort canvas[data-actor="sol"]')
