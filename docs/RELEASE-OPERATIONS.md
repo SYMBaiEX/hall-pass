@@ -26,6 +26,8 @@ A sustained sync HTTP 400 alert uses the same three-event and 5% threshold. Chec
 
 ## Restore and deletion
 
+The [checkpoint and restore procedure](BACKUP.md) needs the recovery-capable module. Rehearse it with the release candidate and use independent destinations for the study archive, deletion journal and receipts. The candidate uses worker `2026.12.17-cloud.4`. Confirm deployment before using the new procedures on a hosted database.
+
 Proposed targets are at most one hour of lost acknowledged work and four hours to restore access. The [isolated hosted drill](../.planning/quick/20261217-p0/DATA.md) exercised logical recovery only. Production objectives remain unproven. The service operator must confirm the provider's backup schedule, encryption, restoration rights, retention and purge intervals. Keep the deletion generation journal newer than the backup and independent of its restore point. Without that journal, hold recovery for reconciliation.
 
 Restore into an isolated database, restrict access, invalidate old grants and apply subsequent deletions before opening it. Compare per-profile cursors and draft counts, recover later acknowledged writes, and verify unsent replay and account isolation. A newer device cursor must never be silently reset. Check counts and integrity before reconnecting production. Record timings, loss window and cleanup of test copies. The [two-database drill](../.planning/quick/20261217-readiness/DATA.md) covers synthetic logical records. It does not test provider backups.

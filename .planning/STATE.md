@@ -4,6 +4,8 @@
 
 [Production readiness backlog](../docs/PRODUCTION-READINESS.md) · [Local optimization and audit evidence](../docs/PRODUCTION-EVIDENCE.md)
 
+[Platform and web candidate](quick/20261217-platform/SUMMARY.md) · [Plan](quick/20261217-platform/PLAN.md) · [Delivery](quick/20261217-platform/SECURITY.md) · [Backups](quick/20261217-platform/BACKUP.md) · [Replay](quick/20261217-platform/SYNC.md)
+
 ## Production
 
 [Session-scoped SpacetimeDB, offline recovery and expansion gates](quick/20261217-p0/SUMMARY.md)
