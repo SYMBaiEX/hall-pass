@@ -18,11 +18,11 @@ const assert = require('node:assert/strict')
       }
       if (path === '/sign-in') return route.fulfill({ path: 'website/sign-in.html' })
       if (path === '/sign-in.js') return route.fulfill({ path: 'website/sign-in.js' })
-      if (path === '/pricing') return route.fulfill({ path: 'website/pricing.html' })
+      if (path === '/pricing') return route.fulfill({ path: 'website/public/pricing.html' })
       if (['/workspace', '/lab', '/learn', '/dashboard'].includes(path))
         return route.fulfill({ contentType: 'text/html', body: 'destination' })
       if (path === '/' || ['/access.js', '/landing.js', '/landing.css', '/base.css'].includes(path))
-        return route.fulfill({ path: 'website' + (path === '/' ? '/index.html' : path) })
+        return route.fulfill({ path: 'website/public' + (path === '/' ? '/index.html' : path) })
       return route.abort()
     })
     const origin = 'https://test.local'

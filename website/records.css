@@ -41,14 +41,3 @@ header.wrap{padding-block:24px}
 .deletion button:disabled{opacity:.62}
 .deletion button:enabled{color:#ffc1ac;border-color:#975842}
 .deletion a[href="/privacy"]{text-decoration:underline;text-underline-offset:4px}
-
-.info{background:#0b0f17;--line:#313949}
-.info header{display:flex;align-items:center;gap:22px;border-bottom:1px solid var(--line)}
-.info .brand{display:flex;align-items:center;gap:10px;margin-right:auto;font-weight:600;font-size:20px}
-.info main{padding-top:clamp(32px,5vw,76px);padding-bottom:90px}
-.info h1{font:500 clamp(46px,6vw,78px)/1.07 Alegreya,Georgia,serif;letter-spacing:-.035em;margin-bottom:44px}
-.info .privacy{gap:clamp(36px,7vw,96px)}
-.info .privacy h2,.info .deletion h2{margin:32px 0 12px;font-size:24px;letter-spacing:-.025em}
-.info .privacy p,.info .deletion p{line-height:1.72;color:#c1cad8}
-.info .privacy a,.info .deletion p a{color:#ffdaab;text-underline-offset:4px}
-.info .privacy section{border:0;border-top:1px solid var(--line);border-radius:0;padding:0;background:none}

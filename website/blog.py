@@ -41,13 +41,9 @@ def publish(path, title, body):
     (out / (path + '.html')).write_text(f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{title} — Hall Pass Labs</title><link rel="canonical" href="https://hallpasslabs.com/{path}">
-<link rel="icon" href="/media/AppIcon.svg"><link rel="stylesheet" href="/base.css"><link rel="stylesheet" href="/landing.css"><script src="/access.js" defer></script><link rel="stylesheet" href="/site.css"></head>
-<body class="journal"><header class="topbar">
-      <a href="/" class="mast"><img src="/media/HallPass.svg" width="35" height="35" alt="">Hall Pass</a>
-      <nav aria-label="Main"><a href="/#practice">Workspace</a><a href="/desktop">Mac app</a><a href="/pricing">Pricing</a><a href="/blog">Field notes</a></nav>
-      <a class="signin-link" href="/sign-in">Sign in <span aria-hidden="true">↗</span></a>
-    </header>
-<main>{body}</main><footer class="endbar"><a class="mast" href="/"><img src="/media/HallPass.svg" width="30" height="30" alt="">Hall Pass</a><nav><a href="/#demo">Try the demo</a><a href="/desktop">Mac app</a><a href="/blog">Field notes</a><a href="/pricing">Pricing</a><a href="/privacy">Privacy</a></nav></footer></body></html>""", encoding='utf-8')
+<link rel="icon" href="/media/AppIcon.svg"><link rel="stylesheet" href="/base.css"><script src="/access.js" defer></script><link rel="stylesheet" href="/site.css"></head>
+<body class="journal"><!-- header -->
+<main>{body}</main><!-- footer --></body></html>""", encoding='utf-8')
 
 (out/'blog').mkdir()
 links = ''

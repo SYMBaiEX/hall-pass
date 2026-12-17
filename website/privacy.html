@@ -6,11 +6,7 @@
 <link rel="canonical" href="https://hallpasslabs.com/privacy">
 <link rel="icon" href="/media/AppIcon.svg"><link rel="stylesheet" href="/base.css"><link rel="stylesheet" href="/records.css">
 
-<script defer src="/access.js"></script><link rel="stylesheet" href="/site.css"></head><body class="info"><header class="topbar">
-      <a href="/" class="mast"><img src="/media/HallPass.svg" width="35" height="35" alt="">Hall Pass</a>
-      <nav aria-label="Main"><a href="/#practice">Workspace</a><a href="/desktop">Mac app</a><a href="/pricing">Pricing</a><a href="/blog">Field notes</a></nav>
-      <a class="signin-link" href="/sign-in">Sign in <span aria-hidden="true">↗</span></a>
-    </header><main class="wrap" id="main">
+<script defer src="/access.js"></script><link rel="stylesheet" href="/site.css"></head><body class="info"><!-- header --><main class="wrap" id="main">
 
 <h1>Privacy</h1>
 <div class="privacy"><section>
@@ -28,4 +24,4 @@
 <h2>Optional music</h2><p>If you choose Spotify or Apple Music, Hall Pass asks the Mac app for playback information. Spotify sign-in opens Spotify’s own authorization screen. The callback at auth.hallpasslabs.com receives a temporary code and state, then returns them to Hall Pass on your Mac. The hosting provider may see these request parameters. The app exchanges the code directly with Spotify using a verifier held on your Mac.</p>
 <p>From version 0.1.13, Hall Pass saves a Spotify refresh token in the local macOS Keychain to remember your sign-in on this Mac. Access tokens stay in memory. Disconnecting the player keeps you signed in. Sign out in Spotify library or remove the music plugin to delete the saved sign-in. You can also <a href="https://www.spotify.com/account/apps/">remove Spotify access</a>. Pinned playlist links remain on your Mac until you unpin them. The desktop plugin can be removed from Settings → Workspace.</p>
 <h2>Source and questions</h2><p>Review the <a href="https://github.com/SYMBaiEX/hall-pass/blob/main/docs/CLOUD-PRIVACY.md">cloud privacy and data-handling documentation</a> and the <a href="https://github.com/SYMBaiEX/hall-pass/blob/main/docs/ARCHITECTURE.md">storage and playback documentation</a>. When reporting a problem, keep personal records and authorization details out of public issues.</p></section></div>
-</main><footer class="endbar"><a class="mast" href="/"><img src="/media/HallPass.svg" width="30" height="30" alt="">Hall Pass</a><nav><a href="/#demo">Try the demo</a><a href="/desktop">Mac app</a><a href="/blog">Field notes</a><a href="/pricing">Pricing</a><a href="/privacy">Privacy</a></nav></footer></body></html>
+</main><!-- footer --></body></html>
