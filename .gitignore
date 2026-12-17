@@ -6,3 +6,5 @@
 /dist
 /services/spacetime/target/
 /node_modules/
+.vercel
+.env*

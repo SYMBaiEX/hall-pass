@@ -36,13 +36,51 @@ fn valid_key(key: &str) -> bool {
             .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b':' | b'_' | b'-'))
 }
 
-fn require_owner(ctx: &ReducerContext) -> Result<Identity, String> {
+// The portal may only call record operations. Its identity cannot publish a
+// module, grant access or query private tables directly.
+#[spacetimedb::table(accessor = portal_grant, private)]
+pub struct PortalGrant {
+    #[primary_key]
+    pub id: u64,
+    pub delegate: Identity,
+}
+
+#[spacetimedb::reducer]
+pub fn set_portal(ctx: &ReducerContext, delegate: Identity) -> Result<(), String> {
+    if ctx.db.gateway_owner().id().find(0).map(|r| r.owner) != Some(ctx.sender()) {
+        return Err("publisher only".into());
+    }
+    ctx.db.portal_grant().id().delete(0);
+    if delegate != ctx.sender() {
+        ctx.db
+            .portal_grant()
+            .insert(PortalGrant { id: 0, delegate });
+    }
+    Ok(())
+}
+
+#[spacetimedb::procedure]
+pub fn hp_get(ctx: &mut spacetimedb::ProcedureContext, key: String) -> String {
+    ctx.with_tx(|tx| {
+        if require_gateway(tx).is_err() || !valid_key(&key) {
+            return "denied".into();
+        }
+        match tx.db.cas_record().record_key().find(key.clone()) {
+            None => "null".into(),
+            Some(r) => format!("[{},{}]", r.version, r.value),
+        }
+    })
+}
+
+fn require_gateway(ctx: &ReducerContext) -> Result<Identity, String> {
     let sender = ctx.sender();
     let owner = ctx.db.gateway_owner().id().find(0).map(|row| row.owner);
-    if owner != Some(sender) {
+    if owner != Some(sender)
+        && ctx.db.portal_grant().id().find(0).map(|r| r.delegate) != Some(sender)
+    {
         return Err("gateway owner only".to_string());
     }
-    Ok(sender)
+    owner.ok_or_else(|| "uninitialized".into())
 }
 
 fn valid_json(value: &str) -> bool {
@@ -60,7 +98,7 @@ pub fn hp_cas(
     if !valid_key(&key) {
         return Err("invalid key".to_string());
     }
-    let owner = require_owner(ctx)?;
+    let owner = require_gateway(ctx)?;
     if !delete && !valid_json(&value) {
         return Err("value must be valid JSON".to_string());
     }
@@ -110,7 +148,7 @@ pub fn hp_cas(
 // Check the session in the same transaction as the write. A request that
 // passed gateway authentication before logout or deletion can still be in flight.
 fn active_actor(ctx: &ReducerContext, session_key: String) -> Result<(String, u64), String> {
-    require_owner(ctx)?;
+    require_gateway(ctx)?;
     let invalid = || "inactive session".to_owned();
     if !session_key.starts_with("session:") {
         return Err(invalid());
@@ -163,7 +201,7 @@ pub fn hp_delete_account(ctx: &ReducerContext, session_key: String, at: u64) -> 
         serde_json::json!({"at": at.max(created)}).to_string(),
         false,
     )?;
-    for prefix in ["sync", "profile", "assessment"] {
+    for prefix in ["sync", "profile", "assessment", "password"] {
         records.record_key().delete(format!("{prefix}:{actor}"));
     }
     records.record_key().delete(session_key);

@@ -72,6 +72,15 @@ function rowField(row, index, name) {
 
 export async function get(key) {
   checkKey(key)
+  if (process.env.HP_DB_MODE === 'portal') {
+    const result = JSON.parse(await dbRequest('call/hp_get?confirmed=true', 'application/json', JSON.stringify([key])))
+    if (result === 'denied') throw Error('Portal identity is not authorized')
+    const row = JSON.parse(result)
+    if (row === null) return null
+    if (!Array.isArray(row) || row.length !== 2 || !Number.isSafeInteger(row[0]) || row[0] < 1)
+      throw Error('Invalid database row')
+    return { version: row[0], value: row[1] }
+  }
   const escaped = key.replaceAll("'", "''")
   const results = await sql(`SELECT version, value FROM cas_record WHERE record_key = '${escaped}'`)
   if (!Array.isArray(results) || results.length !== 1 || !Array.isArray(results[0]?.rows))
