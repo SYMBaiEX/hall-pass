@@ -1,0 +1,556 @@
+const OFFLINE_VERSION = '2026.12.16-cloud.1'
+const SHARED_CACHE = 'hallpass-offline-shared-' + OFFLINE_VERSION
+const META_CACHE = 'hallpass-offline-meta-' + OFFLINE_VERSION
+const ACTOR_PREFIX = 'hallpass-offline-actor-' + OFFLINE_VERSION + '-'
+const STATE_PATH = '/__hallpass-offline-state'
+const SHARED_META_PATH = '/__hallpass-offline-shared-meta'
+const ACTOR_META_PATH = '/__hallpass-offline-actor-meta'
+const ACTOR_PATTERN = /^(?:local|[a-f0-9]{64})$/
+const PROTECTED_PAGES = new Set(['/workspace', '/dashboard', '/learn', '/curriculum'])
+const ACCOUNT_PAGES = new Set([...PROTECTED_PAGES, '/settings', '/profile', '/certificates', '/desktop', '/lab'])
+const PAGE_RESOURCES = ['/workspace', '/dashboard', '/dashboard?classic=1', '/learn', '/curriculum']
+const STATIC_RESOURCES = [
+  '/manifest.webmanifest',
+  '/offline.html',
+  '/base.css',
+  '/catalog.css',
+  '/learn.css',
+  '/focus.css',
+  '/dashboard.css',
+  '/home.css',
+  '/shell.js',
+  '/cloud.js',
+  '/offline.js',
+  '/workspace.js',
+  '/execution.js',
+  '/catalog.js',
+  '/learn.js',
+  '/focus.js',
+  '/dashboard.js',
+  '/home.js',
+  '/gpui/hall.js',
+  '/gpui/hall_bg.wasm',
+  '/runtime/pyodide.js',
+  '/runtime/pyodide.asm.js',
+  '/runtime/pyodide.asm.wasm',
+  '/runtime/python_stdlib.zip',
+  '/runtime/pyodide-lock.json',
+  '/runtime/sql-wasm.js',
+  '/runtime/sql-wasm.wasm',
+  '/runtime/typescript.js',
+  '/runtime/lib.es5.d.ts',
+  '/runtime/check-ts.js',
+  '/media/AppIcon.svg',
+  '/media/HallPass.svg',
+  '/media/TouchIcon.png',
+  '/media/Geist-Regular.ttf',
+  '/media/Geist-Medium.ttf',
+  '/media/Geist-SemiBold.ttf',
+  '/media/Geist-Bold.ttf',
+  '/media/GeistMono-Regular.ttf',
+]
+const STATIC_SET = new Set(STATIC_RESOURCES)
+const MAX_LESSONS = 2000
+const MAX_MATERIALS = 4000
+let activeDownload = null
+let sessionEpoch = 0
+
+function absolute(path) {
+  return new URL(path, self.location.origin).href
+}
+
+function validActor(actor) {
+  return typeof actor === 'string' && ACTOR_PATTERN.test(actor)
+}
+
+function actorCache(actor) {
+  return ACTOR_PREFIX + actor
+}
+
+function jsonResponse(value) {
+  return new Response(JSON.stringify(value), {
+    headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
+  })
+}
+
+function authPath(path) {
+  return path.startsWith('/api/') || path.startsWith('/auth/')
+}
+
+function authFailure(response) {
+  return response.redirected || [401, 403, 407, 419, 440].includes(response.status)
+}
+
+function cacheableResponse(response) {
+  return !!(
+    response &&
+    response.ok &&
+    !response.redirected &&
+    !response.headers.get('set-cookie')
+  )
+}
+
+function pageKey(input) {
+  const url = new URL(input, self.location.origin)
+  const classic = url.pathname === '/dashboard' && url.searchParams.get('classic') === '1'
+  return absolute(url.pathname + (classic ? '?classic=1' : ''))
+}
+
+function assetKey(input) {
+  const url = new URL(input, self.location.origin)
+  url.hash = ''
+  return url.href
+}
+
+async function readJson(cache, path) {
+  const response = await cache.match(absolute(path))
+  if (!response) return null
+  try {
+    return await response.json()
+  } catch {
+    return null
+  }
+}
+
+async function writeJson(cache, path, value) {
+  await cache.put(absolute(path), jsonResponse(value))
+}
+
+async function readState() {
+  const cache = await caches.open(META_CACHE)
+  const state = await readJson(cache, STATE_PATH)
+  return {
+    actors: Array.isArray(state?.actors) ? state.actors.filter(validActor) : [],
+    current: validActor(state?.current) ? state.current : null,
+    updatedAt: typeof state?.updatedAt === 'number' ? state.updatedAt : 0,
+  }
+}
+
+async function writeState(state) {
+  const cache = await caches.open(META_CACHE)
+  await writeJson(cache, STATE_PATH, { ...state, updatedAt: Date.now() })
+}
+
+async function rememberActor(actor) {
+  if (!validActor(actor)) return
+  const state = await readState()
+  for (const stale of state.actors.filter((entry) => entry !== actor)) await caches.delete(actorCache(stale))
+  state.actors = [actor]
+  state.current = actor
+  await writeState(state)
+}
+
+async function currentActor() {
+  return (await readState()).current
+}
+
+async function sharedReady() {
+  if (!(await caches.has(SHARED_CACHE))) return false
+  const cache = await caches.open(SHARED_CACHE)
+  const meta = await readJson(cache, SHARED_META_PATH)
+  return meta?.version === OFFLINE_VERSION && meta.complete === true
+}
+
+async function actorReady(actor) {
+  if (!validActor(actor) || !(await caches.has(actorCache(actor)))) return false
+  const cache = await caches.open(actorCache(actor))
+  const meta = await readJson(cache, ACTOR_META_PATH)
+  return meta?.version === OFFLINE_VERSION && meta.actor === actor && meta.complete === true
+}
+
+async function fetchStored(cache, path, expectedActor) {
+  const url = new URL(path, self.location.origin)
+  if (url.origin !== self.location.origin || authPath(url.pathname)) throw Error('Unsafe offline resource')
+  const request = new Request(url, { credentials: 'same-origin', cache: 'no-store' })
+  const response = await fetch(request)
+  if (!cacheableResponse(response)) {
+    const error = new Error(
+      authFailure(response)
+        ? 'Sign in again before downloading offline study.'
+        : 'Offline download failed with status ' + response.status + '.',
+    )
+    error.auth = authFailure(response)
+    throw error
+  }
+  if (expectedActor && await documentActor(response) !== expectedActor) {
+    throw Error('The signed-in account changed. Reload before downloading.')
+  }
+  await cache.put(assetKey(request.url), response.clone())
+  return response
+}
+
+async function mapLimit(items, limit, each, progress) {
+  let index = 0
+  let done = 0
+  async function run() {
+    while (index < items.length) {
+      const item = items[index++]
+      await each(item)
+      done++
+      if (progress && (done === items.length || done % 10 === 0)) progress(done, items.length)
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, run))
+}
+
+function validateCatalog(catalog) {
+  if (!Array.isArray(catalog) || !catalog.length) throw Error('Offline catalog is unavailable.')
+  const lessons = []
+  const ids = new Set()
+  for (const path of catalog) {
+    if (!/^[a-z0-9-]+$/.test(path?.slug || '') || !Array.isArray(path.courses)) throw Error('Offline catalog is invalid.')
+    for (const course of path.courses) {
+      if (!Array.isArray(course?.chapters)) throw Error('Offline catalog is invalid.')
+      for (const chapter of course.chapters) {
+        if (!Array.isArray(chapter?.lessons)) throw Error('Offline catalog is invalid.')
+        for (const lesson of chapter.lessons) {
+          if (
+            !/^[a-z0-9-]+$/.test(lesson?.id || '') ||
+            typeof lesson.exerciseId !== 'string' ||
+            typeof lesson.revision !== 'string' ||
+            ids.has(lesson.id)
+          )
+            throw Error('Offline catalog is invalid.')
+          ids.add(lesson.id)
+          lessons.push({ id: lesson.id, slug: path.slug })
+        }
+      }
+    }
+  }
+  if (!lessons.length || lessons.length > MAX_LESSONS) throw Error('Offline catalog size is unsupported.')
+  return lessons
+}
+
+async function sha256Hex(bytes) {
+  if (!globalThis.crypto?.subtle) return ''
+  const digest = await crypto.subtle.digest('SHA-256', bytes)
+  return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('')
+}
+
+async function downloadShared(report) {
+  const cache = await caches.open(SHARED_CACHE)
+  await writeJson(cache, SHARED_META_PATH, { version: OFFLINE_VERSION, complete: false, createdAt: Date.now() })
+  let count = 0
+  await mapLimit(
+    STATIC_RESOURCES,
+    4,
+    async (path) => {
+      await fetchStored(cache, path)
+      count++
+    },
+    (done, total) => report('assets', done, total),
+  )
+  await writeJson(cache, SHARED_META_PATH, {
+    version: OFFLINE_VERSION,
+    complete: true,
+    resources: count,
+    createdAt: Date.now(),
+  })
+  return count
+}
+
+async function downloadActor(actor, report, checkSession) {
+  const name = actorCache(actor)
+  await caches.delete(name)
+  const cache = await caches.open(name)
+  let count = 0
+  for (const page of PAGE_RESOURCES) {
+    checkSession()
+    await fetchStored(cache, page, actor)
+    count++
+    report('app', count, PAGE_RESOURCES.length + 1)
+  }
+  const catalogResponse = await fetchStored(cache, '/data/catalog.json')
+  count++
+  report('app', count, PAGE_RESOURCES.length + 1)
+  const catalogBytes = await catalogResponse.clone().arrayBuffer()
+  const catalogHash = await sha256Hex(catalogBytes)
+  const catalog = JSON.parse(new TextDecoder().decode(catalogBytes))
+  const lessons = validateCatalog(catalog)
+  const materials = new Set()
+  await mapLimit(
+    lessons,
+    6,
+    async ({ id, slug }) => {
+      const response = await fetchStored(cache, '/data/lessons/' + encodeURIComponent(id) + '.json')
+      count++
+      const lesson = await response.clone().json()
+      if (lesson?.id !== id) throw Error('Offline lesson data is invalid.')
+      for (const material of Array.isArray(lesson.assets) ? lesson.assets : []) {
+        if (!/^[a-z0-9-]+$/.test(material)) throw Error('Offline lesson material is invalid.')
+        materials.add(slug + '-' + material)
+      }
+      if (materials.size > MAX_MATERIALS) throw Error('Offline lesson materials are unsupported.')
+    },
+    (done, total) => report('lessons', done, total),
+  )
+  await mapLimit(
+    [...materials],
+    5,
+    async (id) => {
+      await fetchStored(cache, '/data/assets/' + encodeURIComponent(id) + '.json')
+      count++
+    },
+    (done, total) => report('materials', done, total),
+  )
+  checkSession()
+  const resources = count
+  await writeJson(cache, ACTOR_META_PATH, {
+    version: OFFLINE_VERSION,
+    actor,
+    complete: true,
+    createdAt: Date.now(),
+    catalogHash,
+    lessons: lessons.length,
+    materials: materials.size,
+    resources,
+  })
+  return { resources, catalogHash, lessons: lessons.length, materials: materials.size }
+}
+
+async function download(actor, report) {
+  if (!validActor(actor)) throw Error('This account cannot use offline study.')
+  const epoch = sessionEpoch
+  const checkSession = () => {
+    if (epoch !== sessionEpoch) throw Error('Offline setup was cancelled.')
+  }
+  try {
+    const shared = await downloadShared(report)
+    checkSession()
+    const result = await downloadActor(actor, report, checkSession)
+    checkSession()
+    await rememberActor(actor)
+    checkSession()
+    return { ...result, resources: result.resources + shared }
+  } catch (error) {
+    await caches.delete(actorCache(actor))
+    throw error
+  }
+}
+
+async function clearOfflineCaches() {
+  sessionEpoch++
+  let removed = false
+  for (const key of await caches.keys()) {
+    if (key.startsWith('hallpass-offline-')) removed = (await caches.delete(key)) || removed
+  }
+  await writeState({ actors: [], current: null, updatedAt: Date.now() })
+  return removed
+}
+
+async function documentActor(response) {
+  if (!response.headers.get('content-type')?.includes('text/html')) return null
+  try {
+    const text = await response.clone().text()
+    const match = text.match(/data-actor="((?:local)|(?:[a-f0-9]{64}))"/)
+    if (!match) return null
+    return match[1]
+  } catch {
+    return null
+  }
+}
+
+async function cachedPage(actor, key) {
+  if (!(await actorReady(actor))) return null
+  const cache = await caches.open(actorCache(actor))
+  const page = await cache.match(key)
+  if (!page || await documentActor(page) !== actor || await currentActor() !== actor) return null
+  return page
+}
+
+async function offlineResponse() {
+  const cache = await caches.open(SHARED_CACHE)
+  return (
+    (await cache.match(absolute('/offline.html'))) ||
+    new Response(
+      '<!doctype html><meta charset="utf-8"><title>Offline · Hall Pass</title><h1>Hall Pass is offline</h1><p>Reconnect and reload to continue.</p>',
+      { headers: { 'Content-Type': 'text/html; charset=utf-8' } },
+    )
+  )
+}
+
+async function handlePage(event, url) {
+  const key = pageKey(url)
+  const epoch = sessionEpoch
+  const before = await currentActor(event.clientId)
+  try {
+    const response = await fetch(event.request)
+    if (ACCOUNT_PAGES.has(url.pathname) && authFailure(response)) {
+      try {
+        await clearOfflineCaches()
+      } catch {}
+    }
+    if (ACCOUNT_PAGES.has(url.pathname) && cacheableResponse(response)) {
+      const actor = await documentActor(response)
+      if (!actor || sessionEpoch !== epoch) return response
+      if (before && before !== actor) sessionEpoch++
+      await rememberActor(actor)
+      if (PROTECTED_PAGES.has(url.pathname) && await actorReady(actor)) {
+        const cache = await caches.open(actorCache(actor))
+        await cache.put(key, response.clone())
+      }
+    }
+    return response
+  } catch {
+    const cached = sessionEpoch === epoch && PROTECTED_PAGES.has(url.pathname) ? await cachedPage(before, key) : null
+    return cached || offlineResponse()
+  }
+}
+
+async function networkData(event, key, cache, actor) {
+  try {
+    const response = await fetch(event.request)
+    if (authFailure(response) && actor) {
+      try {
+        await clearOfflineCaches()
+      } catch {}
+    }
+    if (cacheableResponse(response)) await cache.put(key, response.clone())
+    return response
+  } catch {
+    return (await cache.match(key)) || Response.error()
+  }
+}
+
+async function handleData(event, url) {
+  const actor = await currentActor(event.clientId)
+  if (!(await actorReady(actor))) {
+    try {
+      return await fetch(event.request)
+    } catch {
+      return Response.error()
+    }
+  }
+  const cache = await caches.open(actorCache(actor))
+  return networkData(event, assetKey(url), cache, actor)
+}
+
+async function handleStatic(event, url) {
+  if (!(await sharedReady())) {
+    try {
+      return await fetch(event.request)
+    } catch {
+      return Response.error()
+    }
+  }
+  const cache = await caches.open(SHARED_CACHE)
+  const key = assetKey(url)
+  const cached = await cache.match(key)
+  if (cached) {
+    event.waitUntil(
+      fetch(event.request)
+        .then(async (response) => {
+          if (cacheableResponse(response)) await cache.put(key, response.clone())
+        })
+        .catch(() => {}),
+    )
+    return cached
+  }
+  try {
+    const response = await fetch(event.request)
+    if (cacheableResponse(response)) await cache.put(key, response.clone())
+    return response
+  } catch {
+    return Response.error()
+  }
+}
+
+async function watchLogout(event) {
+  const response = await fetch(event.request)
+  if (response.ok || response.status === 401) {
+    try {
+      await clearOfflineCaches()
+    } catch {}
+  }
+  return response
+}
+
+function reply(event, value) {
+  if (event.ports?.length) event.ports[0].postMessage(value)
+  else event.source?.postMessage(value)
+}
+
+self.addEventListener('install', (event) => {
+  event.waitUntil(
+    (async () => {
+      const cache = await caches.open(SHARED_CACHE)
+      const response = await fetch(new Request(absolute('/offline.html'), { cache: 'no-store' }))
+      if (cacheableResponse(response)) await cache.put(absolute('/offline.html'), response)
+      await self.skipWaiting()
+    })(),
+  )
+})
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil(
+    (async () => {
+      const keep = new Set([SHARED_CACHE, META_CACHE])
+      for (const key of await caches.keys()) {
+        if (!key.startsWith('hallpass-offline-')) continue
+        if (!keep.has(key) && !key.startsWith(ACTOR_PREFIX)) await caches.delete(key)
+      }
+      await self.clients.claim()
+    })(),
+  )
+})
+
+self.addEventListener('message', (event) => {
+  const data = event.data || {}
+  if (data.type === 'hp-offline-enable') {
+    event.waitUntil(
+      (async () => {
+        let operation = null
+        try {
+          if (data.version !== OFFLINE_VERSION) throw Error('Offline worker mismatch. Reload and retry.')
+          const report = (phase, done, total) => {
+            try {
+              event.source?.postMessage({ type: 'hp-offline-progress', actor: data.actor, phase, done, total })
+            } catch {}
+          }
+          if (activeDownload) throw Error('An offline download is already running.')
+          operation = download(data.actor, report)
+          activeDownload = operation
+          const result = await operation
+          reply(event, { type: 'hp-offline-ready', actor: data.actor, version: OFFLINE_VERSION, ...result })
+        } catch (error) {
+          reply(event, {
+            type: 'hp-offline-error',
+            actor: data.actor,
+            message: String(error?.message || error || 'Offline download failed.'),
+            auth: error?.auth === true,
+          })
+        } finally {
+          if (operation && activeDownload === operation) activeDownload = null
+        }
+      })(),
+    )
+  }
+  if (data.type === 'hp-offline-clear') {
+    event.waitUntil(
+      clearOfflineCaches().then((removed) => reply(event, { type: 'hp-offline-cleared', actor: data.actor, removed })),
+    )
+  }
+})
+
+self.addEventListener('fetch', (event) => {
+  const request = event.request
+  const url = new URL(request.url)
+  if (url.origin !== self.location.origin || request.headers.has('authorization')) return
+  if (
+    request.method === 'POST' &&
+    (url.pathname === '/api/auth/sign-out' || url.pathname === '/api/auth/delete-user')
+  ) {
+    event.respondWith(watchLogout(event))
+    return
+  }
+  if (request.method !== 'GET' || authPath(url.pathname)) return
+  if (request.mode === 'navigate' || ACCOUNT_PAGES.has(url.pathname)) {
+    event.respondWith(handlePage(event, url))
+    return
+  }
+  if (url.pathname.startsWith('/data/')) {
+    event.respondWith(handleData(event, url))
+    return
+  }
+  if (STATIC_SET.has(url.pathname)) event.respondWith(handleStatic(event, url))
+})

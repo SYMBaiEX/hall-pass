@@ -39,7 +39,7 @@ mv "$guest" public
 # Only the authenticated server may read this directory.
 rm -rf .study
 mkdir -p .study/media
-cp *.css *.js learn.html workspace.html curriculum.html desktop.html certificates.html profile.html settings.html .study/
+cp *.css *.js learn.html workspace.html curriculum.html desktop.html certificates.html profile.html settings.html lab.html .study/
 cp dashboard.html .study/index.html
 cp -R public/media/ .study/media/
 for page in home installer code paths practice awards market finder course-search certificates settings sidebar-collapsed ambient music-player; do
@@ -50,4 +50,3 @@ cp ../Vendor/Alegreya/Alegreya.ttf .study/media/
 cp ../Vendor/Alegreya/OFL.txt .study/media/Alegreya-license.txt
 python3 generate.py
 if [ "${VERCEL:-}" = 1 ]; then python3 server/bundle.py; fi
-if [ "${VERCEL_ENV:-}" = production ]; then node server/migrate.js; fi

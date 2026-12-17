@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#080809" />
+    <meta name="robots" content="noindex" />
+    <title>Offline · Hall Pass</title>
+    <style>
+      :root { color-scheme: dark; }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        display: grid;
+        place-items: center;
+        padding: 24px;
+        background: radial-gradient(ellipse 70% 360px at 50% 0%, #181a20, transparent), #080809;
+        color: #f5f4f1;
+        font: 16px/1.5 system-ui, sans-serif;
+      }
+      main { width: min(460px, 100%); text-align: center; }
+      svg { width: 72px; height: 72px; margin-bottom: 24px; }
+      h1 { margin: 0 0 10px; font-size: clamp(30px, 7vw, 42px); letter-spacing: -0.04em; }
+      p { margin: 0 auto 24px; color: #b9bdc4; max-width: 38rem; }
+      .actions { display: flex; justify-content: center; flex-wrap: wrap; gap: 12px; }
+      a, button {
+        border: 1px solid #3d4047;
+        border-radius: 999px;
+        padding: 10px 18px;
+        background: linear-gradient(#26282d, #181a1e);
+        color: inherit;
+        font: inherit;
+        font-size: 14px;
+        text-decoration: none;
+        cursor: pointer;
+      }
+      .primary { background: linear-gradient(#fff, #dcdcd9); border-color: #eee; color: #111; }
+      a:focus-visible, button:focus-visible { outline: 2px solid #ffc27c; outline-offset: 4px; }
+      small { display: block; margin-top: 22px; color: #858b95; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <svg viewBox="0 0 1024 1024" role="img" aria-label="Hall Pass">
+        <rect fill="#151922" width="1024" height="1024" rx="224" />
+        <g transform="translate(512 33.5) scale(0.788083117444 0.91)">
+          <path fill="#eff3f8" transform="matrix(1 -.5 1 .5 -448 224)" d="M0 0V448H448V346H102V0Z" />
+          <path fill="#c6d0df" transform="matrix(1 .5 0 1 -464 248)" d="M0 0H102V173H346V0H448V448H346V275H102V448H0Z" />
+          <path fill="#8699b4" fill-rule="evenodd" transform="matrix(1 -.5 0 1 16 472)" d="M0 0H448V275H102V448H0ZM102 102V173H346V102Z" />
+        </g>
+      </svg>
+      <h1>You’re offline</h1>
+      <p>Lessons downloaded on this trusted device can still open. If you signed out or your session expired, reconnect to sign in again.</p>
+      <div class="actions">
+        <button class="primary" type="button" onclick="location.reload()">Try again</button>
+        <a href="/workspace">Open downloaded workspace</a>
+      </div>
+      <small>Offline downloads are removed when you sign out.</small>
+    </main>
+  </body>
+</html>

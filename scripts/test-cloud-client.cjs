@@ -1,0 +1,843 @@
+const test = require('node:test')
+const assert = require('node:assert/strict')
+
+const clone = value => value === undefined ? undefined : structuredClone(value)
+const actorA = 'a'.repeat(64)
+const actorB = 'b'.repeat(64)
+
+function makeCatalog(count = 2) {
+  const lessons = Array.from({ length: count }, (_, index) => ({
+    id: 'lesson-' + (index + 1),
+    title: 'Lesson ' + (index + 1),
+    kind: 'answer',
+    exerciseId: 'exercise-' + (index + 1),
+    revision: 'revision-' + (index + 1),
+  }))
+  return [{
+    id: 'path',
+    slug: 'path',
+    title: 'Path',
+    courses: [{ id: 'course', title: 'Course', chapters: [{ id: 'chapter', title: 'Chapter', lessons }] }],
+  }]
+}
+
+const catalog = makeCatalog()
+const lesson1 = catalog[0].courses[0].chapters[0].lessons[0]
+const lesson2 = catalog[0].courses[0].chapters[0].lessons[1]
+const passValue = lesson => ({ exerciseId: lesson.exerciseId, revision: lesson.revision })
+
+class FakeRequest {
+  constructor() {
+    this.result = undefined
+    this.error = null
+  }
+}
+
+class FakeStoreDefinition {
+  constructor(keyPath) {
+    this.keyPath = keyPath
+    this.data = new Map()
+  }
+}
+
+class FakeDatabase {
+  constructor(name) {
+    this.name = name
+    this.stores = new Map()
+    this.objectStoreNames = { contains: key => this.stores.has(key) }
+  }
+
+  createObjectStore(name, options) {
+    const store = new FakeStoreDefinition(options.keyPath)
+    this.stores.set(name, store)
+    return store
+  }
+
+  transaction(name) {
+    return new FakeTransaction(this, name)
+  }
+
+  close() {}
+}
+
+class FakeTransaction {
+  constructor(database, name) {
+    this.database = database
+    this.name = name
+    this.finished = false
+  }
+
+  objectStore(name) {
+    return new FakeObjectStore(this, this.database.stores.get(name))
+  }
+
+  request(store, produce) {
+    const request = new FakeRequest()
+    queueMicrotask(() => {
+      try {
+        request.result = produce()
+        queueMicrotask(() => {
+          request.onsuccess?.()
+          this.complete()
+        })
+      } catch (error) {
+        request.error = error
+        queueMicrotask(() => {
+          request.onerror?.()
+          this.fail(error)
+        })
+      }
+    })
+    return request
+  }
+
+  complete() {
+    if (this.finished) return
+    this.finished = true
+    this.oncomplete?.()
+  }
+
+  fail(error) {
+    if (this.finished) return
+    this.finished = true
+    this.error = error
+    this.onerror?.()
+  }
+}
+
+class FakeObjectStore {
+  constructor(transaction, definition) {
+    this.transaction = transaction
+    this.definition = definition
+  }
+
+  get(key) {
+    return this.transaction.request(this, () => clone(this.definition.data.get(key)))
+  }
+
+  getAll() {
+    return this.transaction.request(this, () => clone([...this.definition.data.values()]))
+  }
+
+  put(value) {
+    return this.transaction.request(this, () => {
+      const key = value[this.definition.keyPath]
+      if (key == null) throw Error('Missing object store key')
+      this.definition.data.set(key, clone(value))
+      return key
+    })
+  }
+
+  delete(key) {
+    return this.transaction.request(this, () => this.definition.data.delete(key))
+  }
+}
+
+class FakeIDBFactory {
+  constructor() {
+    this.databases = new Map()
+  }
+
+  open(name) {
+    const request = new FakeRequest()
+    queueMicrotask(() => {
+      let database = this.databases.get(name)
+      if (!database) {
+        database = new FakeDatabase(name)
+        this.databases.set(name, database)
+        request.result = database
+        request.onupgradeneeded?.()
+      } else request.result = database
+      queueMicrotask(() => request.onsuccess?.())
+    })
+    return request
+  }
+}
+
+function rows(database, store) {
+  return clone([...database.stores.get(store).data.values()])
+}
+
+function record(database, store, key) {
+  return clone(database.stores.get(store).data.get(key))
+}
+
+class FakeCustomEvent {
+  constructor(type, init = {}) {
+    this.type = type
+    this.detail = init.detail
+  }
+}
+
+function makeBroadcastClass() {
+  const channels = new Map()
+  return class FakeBroadcastChannel {
+    constructor(name) {
+      this.name = name
+      this.closed = false
+      if (!channels.has(name)) channels.set(name, new Set())
+      channels.get(name).add(this)
+    }
+
+    postMessage(message) {
+      for (const channel of channels.get(this.name) || []) {
+        if (channel === this || channel.closed) continue
+        queueMicrotask(() => channel.onmessage?.({ data: clone(message) }))
+      }
+    }
+
+    close() {
+      this.closed = true
+      channels.get(this.name)?.delete(this)
+    }
+  }
+}
+
+class StorageGroup {
+  constructor() {
+    this.data = new Map()
+    this.windows = new Set()
+  }
+
+  attach(window) {
+    this.windows.add(window)
+  }
+
+  storage(owner) {
+    const group = this
+    return {
+      get length() { return group.data.size },
+      key(index) { return [...group.data.keys()][index] ?? null },
+      getItem(key) {
+        key = String(key)
+        return group.data.has(key) ? group.data.get(key) : null
+      },
+      setItem(key, value) {
+        key = String(key)
+        group.data.set(key, String(value))
+        group.notify(owner, key)
+      },
+      removeItem(key) {
+        key = String(key)
+        group.data.delete(key)
+        group.notify(owner, key)
+      },
+    }
+  }
+
+  notify(owner, key) {
+    for (const window of this.windows) {
+      if (window === owner) continue
+      queueMicrotask(() => window.dispatchEvent({ type: 'storage', key }))
+    }
+  }
+}
+
+class FakeWindow {
+  constructor({ group, indexedDB, fetch, actor, BroadcastChannel }) {
+    this.listeners = new Map()
+    this.documentListeners = new Map()
+    this.localStorage = group.storage(this)
+    this.indexedDB = indexedDB
+    this.fetch = fetch
+    this.crypto = globalThis.crypto
+    this.navigator = { onLine: true }
+    this.CustomEvent = FakeCustomEvent
+    this.BroadcastChannel = BroadcastChannel
+    this.hpKey = key => key + '.' + actor
+    this.document = {
+      hidden: false,
+      body: { dataset: { actor } },
+      addEventListener: (type, listener) => this.addDocumentListener(type, listener),
+      removeEventListener: (type, listener) => this.removeDocumentListener(type, listener),
+    }
+    group.attach(this)
+  }
+
+  addDocumentListener(type, listener) {
+    if (!this.documentListeners.has(type)) this.documentListeners.set(type, new Set())
+    this.documentListeners.get(type).add(listener)
+  }
+
+  removeDocumentListener(type, listener) {
+    this.documentListeners.get(type)?.delete(listener)
+  }
+
+  addEventListener(type, listener) {
+    if (!this.listeners.has(type)) this.listeners.set(type, new Set())
+    this.listeners.get(type).add(listener)
+  }
+
+  removeEventListener(type, listener) {
+    this.listeners.get(type)?.delete(listener)
+  }
+
+  dispatchEvent(event) {
+    for (const listener of this.listeners.get(event.type) || []) listener.call(this, event)
+    return true
+  }
+}
+
+function makeWorld({ fetch }) {
+  return {
+    indexedDB: new FakeIDBFactory(),
+    group: new StorageGroup(),
+    BroadcastChannel: makeBroadcastClass(),
+    fetch,
+    window(actor) {
+      return new FakeWindow({
+        group: this.group,
+        indexedDB: this.indexedDB,
+        fetch: this.fetch,
+        actor,
+        BroadcastChannel: this.BroadcastChannel,
+      })
+    },
+  }
+}
+
+function jsonResponse(value, status = 200) {
+  return {
+    ok: status >= 200 && status < 300,
+    status,
+    json: async () => clone(value),
+  }
+}
+
+function makeServer({ data = catalog, onSync } = {}) {
+  const calls = []
+  let catalogCalls = 0
+  const fetch = async (url, init = {}) => {
+    if (url === '/data/catalog.json') {
+      catalogCalls++
+      return jsonResponse(data)
+    }
+    if (url !== '/api/sync') throw Error('Unexpected request ' + url)
+    const body = JSON.parse(init.body)
+    calls.push(body)
+    const outcome = await onSync?.(body, calls.length) || {}
+    if (outcome.status) return jsonResponse(outcome.body || {}, outcome.status)
+    const rejected = outcome.rejected ?? []
+    const rejectedIds = new Set(rejected.map(entry => entry.id))
+    return jsonResponse({
+      cursor: outcome.cursor ?? body.cursor + body.ops.length,
+      changes: outcome.changes ?? [],
+      acked: outcome.acked ?? body.ops.filter(op => !rejectedIds.has(op.id)).map(op => op.id),
+      rejected,
+      more: outcome.more ?? false,
+    })
+  }
+  return { fetch, calls, catalogCalls: () => catalogCalls }
+}
+
+async function start(window) {
+  const previous = globalThis.window
+  globalThis.window = window
+  try {
+    const module = await import('../website/cloud.js')
+    return await module.startCloud()
+  } finally {
+    if (previous === undefined) delete globalThis.window
+    else globalThis.window = previous
+  }
+}
+
+async function until(predicate, message = 'condition was not reached') {
+  for (let attempt = 0; attempt < 100; attempt++) {
+    if (predicate()) return
+    await new Promise(resolve => setImmediate(resolve))
+  }
+  assert.fail(message)
+}
+
+function watch(window) {
+  const events = { status: [], changes: [] }
+  window.addEventListener('hp-cloud-status', event => events.status.push(event.detail))
+  window.addEventListener('hp-cloud-change', event => events.changes.push(event.detail))
+  return events
+}
+
+function seedPractice(group, actor, value) {
+  group.data.set('hallpass.practice.v1.' + actor, JSON.stringify(value))
+}
+
+function readPractice(group, actor) {
+  return JSON.parse(group.data.get('hallpass.practice.v1.' + actor))
+}
+
+test('initial import is durable, catalog-exact, actor-scoped and commits acknowledgements', async () => {
+  let release
+  const gate = new Promise(resolve => { release = resolve })
+  const server = makeServer({
+    onSync: async (body, count) => {
+      if (count === 1) await gate
+      return { cursor: 20 }
+    },
+  })
+  const world = makeWorld(server)
+  const window = world.window(actorA)
+  const events = watch(window)
+  seedPractice(world.group, actorA, {
+    completed: [lesson1.id, 'unknown-lesson'],
+    versions: { [lesson1.id]: lesson1.revision },
+    drafts: {
+      [lesson1.id]: { text: 'local draft', exerciseId: lesson1.exerciseId, revision: lesson1.revision },
+      bad: { text: 'wrong exercise', exerciseId: 'wrong', revision: 'wrong' },
+    },
+  })
+  seedPractice(world.group, actorB, { completed: [lesson2.id], versions: {} })
+  world.group.data.set('hallpass.practice.v1', JSON.stringify({ completed: [lesson2.id] }))
+  world.group.data.set('hallpass.desk.v1.' + actorA, JSON.stringify({ plan: { goal: 5, minutes: 20 } }))
+  world.group.data.set('hallpass.reading.large.' + actorA, '1')
+
+  const client = await start(window)
+  await until(() => server.calls.length === 1, 'first sync request')
+  const database = world.indexedDB.databases.get('hallpass-cloud-' + actorA)
+  assert(database, 'actor IndexedDB partition exists')
+  assert.equal(world.indexedDB.databases.has('hallpass-cloud-' + actorB), false)
+  assert.equal(rows(database, 'ops').length, 4, 'ops are durable before the network reply')
+  release()
+  assert.equal(await window.hpSyncNow(), true)
+
+  assert.equal(server.calls.length, 1)
+  const ops = server.calls[0].ops
+  assert.deepEqual(ops.map(op => op.kind), ['pass', 'draft', 'pref', 'pref'])
+  assert.deepEqual(ops[0], {
+    id: ops[0].id,
+    kind: 'pass',
+    key: lesson1.id,
+    value: passValue(lesson1),
+    at: ops[0].at,
+  })
+  assert.equal(ops[1].key, lesson1.id)
+  assert.deepEqual(ops[1].value, {
+    text: 'local draft',
+    exerciseId: lesson1.exerciseId,
+    revision: lesson1.revision,
+    base: '',
+  })
+  assert.deepEqual(ops.slice(2).map(op => [op.key, op.value]), [['goal', 5], ['large', true]])
+  assert.equal(new Set(ops.map(op => op.id)).size, ops.length)
+  assert(ops.every(op => !['unknown-lesson', 'bad', lesson2.id].includes(op.key)))
+  assert.equal(rows(database, 'ops').length, 0)
+  assert.equal(record(database, 'meta', 'cursor').value, 20)
+  assert.equal(record(database, 'meta', 'imported').value, true)
+  assert(record(database, 'snapshots', 'semantic'), 'semantic snapshot exists')
+  assert.deepEqual(events.status.at(-1), { state: 'synced', pending: 0 })
+  client.stop()
+})
+
+test('a lost sync response is retried with the same durable op ids', async () => {
+  let fail = true
+  const server = makeServer({
+    onSync: () => {
+      if (fail) {
+        fail = false
+        throw Error('response lost after write')
+      }
+      return {}
+    },
+  })
+  const world = makeWorld(server)
+  const window = world.window(actorA)
+  const events = watch(window)
+  seedPractice(world.group, actorA, { completed: [lesson1.id], versions: {} })
+  const client = await start(window)
+  assert.equal(await window.hpSyncNow(), false)
+  assert(events.status.some(detail => detail.state === 'offline'))
+  const database = world.indexedDB.databases.get('hallpass-cloud-' + actorA)
+  assert.equal(rows(database, 'ops').length, 1)
+  const firstIds = server.calls[0].ops.map(op => op.id)
+  assert.equal(await window.hpSyncNow(), true)
+  assert.equal(server.calls.length, 2)
+  assert.deepEqual(server.calls[1].ops.map(op => op.id), firstIds)
+  assert.equal(rows(database, 'ops').length, 0)
+  client.stop()
+})
+
+test('rejected ops are removed and are not endlessly retried', async () => {
+  const server = makeServer({
+    onSync: body => ({ rejected: body.ops.map(op => ({ id: op.id, reason: 'stale base' })) }),
+  })
+  const world = makeWorld(server)
+  const window = world.window(actorA)
+  seedPractice(world.group, actorA, {
+    drafts: { [lesson1.id]: { text: 'conflict', exerciseId: lesson1.exerciseId, revision: lesson1.revision } },
+  })
+  const client = await start(window)
+  assert.equal(await window.hpSyncNow(), true)
+  const database = world.indexedDB.databases.get('hallpass-cloud-' + actorA)
+  assert.equal(rows(database, 'ops').length, 0)
+  assert.equal(await window.hpSyncNow(), true)
+  assert.equal(server.calls.length, 2)
+  assert.equal(server.calls[1].ops.length, 0)
+  client.stop()
+})
+
+test('a follow-up draft edit is based on the acknowledged draft op', async () => {
+  const server = makeServer()
+  const world = makeWorld(server)
+  const window = world.window(actorA)
+  seedPractice(world.group, actorA, {
+    drafts: { [lesson1.id]: { text: 'first', exerciseId: lesson1.exerciseId, revision: lesson1.revision } },
+  })
+  const client = await start(window)
+  assert.equal(await window.hpSyncNow(), true)
+  const firstOp = server.calls[0].ops.find(op => op.kind === 'draft')
+  assert.equal(firstOp.value.base, '')
+  const practice = readPractice(world.group, actorA)
+  practice.drafts[lesson1.id].text = 'second'
+  world.group.data.set('hallpass.practice.v1.' + actorA, JSON.stringify(practice))
+  assert.equal(await window.hpSyncNow(), true)
+  const secondOp = server.calls[1].ops.find(op => op.kind === 'draft')
+  assert(secondOp)
+  assert.equal(secondOp.value.text, 'second')
+  assert.equal(secondOp.value.base, firstOp.id)
+  client.stop()
+})
+
+test('remote passes, drafts and preferences apply once and raise hp-cloud-change', async () => {
+  const remote = [
+    { id: 'remote-pass', kind: 'pass', key: lesson1.id, value: passValue(lesson1), at: 1000 },
+    {
+      id: 'remote-draft',
+      kind: 'draft',
+      key: lesson2.id,
+      value: { text: 'server draft', exerciseId: lesson2.exerciseId, revision: lesson2.revision, base: '' },
+      at: 1001,
+    },
+    { id: 'remote-goal', kind: 'pref', key: 'goal', value: 4, at: 1002 },
+    { id: 'remote-large', kind: 'pref', key: 'large', value: true, at: 1003 },
+  ]
+  let first = true
+  const server = makeServer({
+    onSync: body => {
+      if (!first) return { cursor: body.cursor }
+      first = false
+      return { cursor: 4, changes: remote }
+    },
+  })
+  const world = makeWorld(server)
+  const window = world.window(actorA)
+  const events = watch(window)
+  world.group.data.set('hallpass.desk.v1.' + actorA, JSON.stringify({ plan: { minutes: 20 } }))
+  const client = await start(window)
+  assert.equal(await window.hpSyncNow(), true)
+
+  const practice = readPractice(world.group, actorA)
+  assert(practice.completed.includes(lesson1.id))
+  assert.equal(practice.versions[lesson1.id], lesson1.revision)
+  assert.equal(practice.drafts[lesson2.id].text, 'server draft')
+  assert.equal(practice.drafts[lesson2.id].exerciseId, lesson2.exerciseId)
+  const desk = JSON.parse(world.group.data.get('hallpass.desk.v1.' + actorA))
+  assert.deepEqual(desk.plan, { minutes: 20, goal: 4 })
+  assert.equal(world.group.data.get('hallpass.reading.large.' + actorA), '1')
+  assert.equal(events.changes.length, 1)
+  assert.deepEqual([...events.changes[0].keys].sort(), [lesson1.id, lesson2.id, 'goal', 'large'].sort())
+  assert.equal(await window.hpSyncNow(), true)
+  assert.equal(server.calls.length, 2)
+  assert.equal(server.calls[1].ops.length, 0, 'applied remote state is not uploaded again')
+  client.stop()
+})
+
+test('an edit made during an in-flight sync is preserved and uploaded in the follow-through batch', async () => {
+  let release
+  const gate = new Promise(resolve => { release = resolve })
+  const server = makeServer({
+    onSync: async (body, count) => {
+      if (count !== 1) return { cursor: body.cursor + body.ops.length }
+      await gate
+      return {
+        cursor: 8,
+        changes: [{
+          id: 'remote-draft-in-flight',
+          kind: 'draft',
+          key: lesson1.id,
+          value: { text: 'remote', exerciseId: lesson1.exerciseId, revision: lesson1.revision, base: '' },
+          at: 1000,
+        }],
+      }
+    },
+  })
+  const world = makeWorld(server)
+  const window = world.window(actorA)
+  seedPractice(world.group, actorA, {
+    drafts: { [lesson1.id]: { text: 'before sync', exerciseId: lesson1.exerciseId, revision: lesson1.revision } },
+  })
+  const client = await start(window)
+  await until(() => server.calls.length === 1, 'in-flight sync request')
+  const practice = readPractice(world.group, actorA)
+  practice.drafts[lesson1.id].text = 'edited while syncing'
+  world.group.data.set('hallpass.practice.v1.' + actorA, JSON.stringify(practice))
+  release()
+  assert.equal(await window.hpSyncNow(), true)
+  assert.equal(readPractice(world.group, actorA).drafts[lesson1.id].text, 'edited while syncing')
+  assert.equal(server.calls.length, 2, 'the post-commit scan uploads the new edit without another prompt')
+  const followUp = server.calls[1].ops.find(op => op.kind === 'draft')
+  assert(followUp)
+  assert.equal(followUp.value.text, 'edited while syncing')
+  client.stop()
+})
+
+test('concurrent local draft and preference edits are never overwritten by older remote ops', async () => {
+  let first = true
+  const server = makeServer({
+    onSync: body => {
+      if (!first) return { cursor: body.cursor + body.ops.length }
+      first = false
+      return {
+        cursor: 10,
+        changes: [
+          {
+            id: 'remote-draft',
+            kind: 'draft',
+            key: lesson1.id,
+            value: { text: 'remote overwrite', exerciseId: lesson1.exerciseId, revision: lesson1.revision, base: '' },
+            at: 1000,
+          },
+          { id: 'remote-goal', kind: 'pref', key: 'goal', value: 2, at: 1001 },
+        ],
+        acked: body.ops.filter(op => op.kind === 'pref').map(op => op.id),
+        rejected: body.ops.filter(op => op.kind === 'draft').map(op => ({ id: op.id, reason: 'stale base' })),
+      }
+    },
+  })
+  const world = makeWorld(server)
+  const window = world.window(actorA)
+  const events = watch(window)
+  seedPractice(world.group, actorA, {
+    drafts: { [lesson1.id]: { text: 'mine', exerciseId: lesson1.exerciseId, revision: lesson1.revision } },
+  })
+  world.group.data.set('hallpass.desk.v1.' + actorA, JSON.stringify({ plan: { goal: 7 } }))
+  const client = await start(window)
+  assert.equal(await window.hpSyncNow(), true)
+  assert.equal(readPractice(world.group, actorA).drafts[lesson1.id].text, 'mine')
+  assert.equal(JSON.parse(world.group.data.get('hallpass.desk.v1.' + actorA)).plan.goal, 7)
+  assert.equal(events.changes.length, 0)
+
+  const practice = readPractice(world.group, actorA)
+  practice.drafts[lesson1.id].text = 'mine revised after seeing the conflict'
+  world.group.data.set('hallpass.practice.v1.' + actorA, JSON.stringify(practice))
+  assert.equal(await window.hpSyncNow(), true)
+  const upload = server.calls.at(-1).ops.find(op => op.kind === 'draft')
+  assert(upload, 'a later user edit is uploaded')
+  assert.equal(upload.value.text, 'mine revised after seeing the conflict')
+  assert.equal(upload.value.base, 'remote-draft', 'the later edit is based on the newest server draft')
+  client.stop()
+})
+
+test('401 reports signin, preserves queued ops and a manual sync can recover', async () => {
+  let unauthorized = true
+  const server = makeServer({
+    onSync: () => unauthorized ? { status: 401, body: {} } : {},
+  })
+  const world = makeWorld(server)
+  const window = world.window(actorA)
+  const events = watch(window)
+  seedPractice(world.group, actorA, { completed: [lesson1.id], versions: {} })
+  const client = await start(window)
+  assert.equal(await window.hpSyncNow(), false)
+  assert.deepEqual(events.status.at(-1), { state: 'signin', pending: 1 })
+  const database = world.indexedDB.databases.get('hallpass-cloud-' + actorA)
+  assert.equal(rows(database, 'ops').length, 1)
+  const ids = server.calls[0].ops.map(op => op.id)
+  unauthorized = false
+  assert.equal(await window.hpSyncNow(), true)
+  assert.deepEqual(server.calls.at(-1).ops.map(op => op.id), ids)
+  assert.deepEqual(events.status.at(-1), { state: 'synced', pending: 0 })
+  client.stop()
+})
+
+test('multiple tabs share one actor partition without duplicating a batch', async () => {
+  const server = makeServer()
+  const world = makeWorld(server)
+  const one = world.window(actorA)
+  const two = world.window(actorA)
+  seedPractice(world.group, actorA, { completed: [lesson1.id], versions: {} })
+  const first = await start(one)
+  const second = await start(two)
+  await Promise.all([one.hpSyncNow(), two.hpSyncNow()])
+  await until(() => server.calls.length > 0, 'sync request')
+  await new Promise(resolve => setImmediate(resolve))
+  const nonEmpty = server.calls.filter(body => body.ops.length)
+  assert.equal(nonEmpty.length, 1)
+  assert.equal(nonEmpty[0].ops.length, 1)
+  assert.equal(world.indexedDB.databases.size, 1)
+  first.stop()
+  second.stop()
+})
+
+test('a more response is followed immediately by an incremental read', async () => {
+  const server = makeServer({
+    onSync: (body, count) => count === 1 ? { cursor: 1, more: true } : { cursor: body.cursor, more: false },
+  })
+  const world = makeWorld(server)
+  const window = world.window(actorA)
+  const client = await start(window)
+  assert.equal(await window.hpSyncNow(), true)
+  assert.equal(server.calls.length, 2)
+  assert.equal(server.calls[0].cursor, 0)
+  assert.equal(server.calls[1].cursor, 1)
+  assert.equal(server.calls[1].ops.length, 0)
+  client.stop()
+})
+
+test('uploads are packed at 32 ops per batch and all batches flush', async () => {
+  const many = makeCatalog(40)
+  const server = makeServer({ data: many })
+  const world = makeWorld(server)
+  const window = world.window(actorA)
+  seedPractice(world.group, actorA, {
+    completed: many[0].courses[0].chapters[0].lessons.map(lesson => lesson.id),
+    versions: {},
+  })
+  const client = await start(window)
+  assert.equal(await window.hpSyncNow(), true)
+  assert.equal(server.calls.length, 2)
+  assert.equal(server.calls[0].ops.length, 32)
+  assert.equal(server.calls[1].ops.length, 8)
+  assert.equal(new Set(server.calls.flatMap(body => body.ops.map(op => op.id))).size, 40)
+  client.stop()
+})
+
+test('oversized drafts stay local, are not sent and surface an error state', async () => {
+  const server = makeServer()
+  const world = makeWorld(server)
+  const window = world.window(actorA)
+  const events = watch(window)
+  seedPractice(world.group, actorA, {
+    drafts: { [lesson1.id]: { text: 'x'.repeat(97 * 1024), exerciseId: lesson1.exerciseId, revision: lesson1.revision } },
+  })
+  const client = await start(window)
+  assert.equal(await window.hpSyncNow(), true)
+  assert.equal(server.calls.length, 1)
+  assert.equal(server.calls[0].ops.length, 0)
+  assert.equal(readPractice(world.group, actorA).drafts[lesson1.id].text.length, 97 * 1024)
+  assert.deepEqual(events.status.at(-1), { state: 'error', pending: 0 })
+  client.stop()
+})
+
+test('the poll timer performs later incremental reads at the saved cursor', async () => {
+  const server = makeServer({ onSync: body => ({ cursor: body.cursor }) })
+  const world = makeWorld(server)
+  const window = world.window(actorA)
+  const realSetTimeout = globalThis.setTimeout
+  const realClearTimeout = globalThis.clearTimeout
+  const timers = []
+  globalThis.setTimeout = (callback, delay) => {
+    const timer = { callback, delay, cleared: false, unref() { return this } }
+    timers.push(timer)
+    return timer
+  }
+  globalThis.clearTimeout = timer => { if (timer) timer.cleared = true }
+  let client
+  try {
+    client = await start(window)
+    assert.equal(await window.hpSyncNow(), true)
+    assert.equal(server.calls.length, 1)
+    const poll = timers.find(timer => timer.delay === 15000 && !timer.cleared)
+    assert(poll, '15 second incremental poll is scheduled')
+    poll.callback()
+    await until(() => server.calls.length === 2, 'incremental poll request')
+    assert.equal(server.calls[1].cursor, 0)
+    assert.equal(server.calls[1].ops.length, 0)
+  } finally {
+    client?.stop()
+    globalThis.setTimeout = realSetTimeout
+    globalThis.clearTimeout = realClearTimeout
+  }
+})
+
+test('offline mode keeps durable ops local until connectivity returns', async () => {
+  const server = makeServer()
+  const world = makeWorld(server)
+  const window = world.window(actorA)
+  const events = watch(window)
+  window.navigator.onLine = false
+  seedPractice(world.group, actorA, { completed: [lesson1.id], versions: {} })
+  const client = await start(window)
+  assert.equal(await window.hpSyncNow(), false)
+  assert.equal(server.calls.length, 0, 'no network request is attempted while offline')
+  assert(events.status.some(detail => detail.state === 'offline'))
+  const database = world.indexedDB.databases.get('hallpass-cloud-' + actorA)
+  assert.equal(rows(database, 'ops').length, 1)
+  window.navigator.onLine = true
+  assert.equal(await window.hpSyncNow(), true)
+  assert.equal(server.calls.length, 1)
+  assert.equal(server.calls[0].ops.length, 1)
+  client.stop()
+})
+
+test('a page without an actor exposes a fail-closed signin state', async () => {
+  const server = makeServer()
+  const world = makeWorld(server)
+  const window = world.window('')
+  const events = watch(window)
+  const client = await start(window)
+  assert.equal(await window.hpSyncNow(), false)
+  assert.deepEqual(events.status.at(-1), { state: 'signin', pending: 0 })
+  assert.equal(server.calls.length, 0)
+  client.stop()
+})
+
+test('unscoped and other-actor localStorage records are never imported', async () => {
+  const server = makeServer()
+  const world = makeWorld(server)
+  const window = world.window(actorA)
+  world.group.data.set('hallpass.practice.v1', JSON.stringify({ completed: [lesson1.id] }))
+  seedPractice(world.group, actorB, { completed: [lesson1.id], versions: {} })
+  const client = await start(window)
+  assert.equal(await window.hpSyncNow(), true)
+  assert.equal(server.calls.length, 1)
+  assert.equal(server.calls[0].actor, actorA)
+  assert.equal(server.calls[0].ops.length, 0)
+  assert.equal(world.indexedDB.databases.has('hallpass-cloud-' + actorA), true)
+  assert.equal(world.indexedDB.databases.has('hallpass-cloud-' + actorB), false)
+  client.stop()
+})
+
+test('server echoes and offline edits preserve draft lineage, including undo', async () => {
+  const server = makeServer({ onSync: body => ({ changes: body.ops }) })
+  const world = makeWorld(server)
+  const window = world.window(actorA)
+  const save = text => seedPractice(world.group, actorA, {
+    drafts: { [lesson1.id]: { text, exerciseId: lesson1.exerciseId, revision: lesson1.revision } },
+  })
+  save('first')
+  const client = await start(window)
+  await window.hpSyncNow()
+  window.navigator.onLine = false
+  for (const text of ['second', 'third', 'second']) {
+    save(text)
+    await window.hpSyncNow()
+  }
+  window.navigator.onLine = true
+  assert.equal(await window.hpSyncNow(), true)
+  const uploads = server.calls.flatMap(call => call.ops)
+  assert.deepEqual(uploads.map(op => op.value.text), ['first', 'second', 'third', 'second'])
+  assert.deepEqual(uploads.map(op => op.value.base), ['', ...uploads.slice(0, -1).map(op => op.id)])
+  client.stop()
+})
+
+test('acknowledged conflict stays visible until the learner edits the local copy', async () => {
+  const server = makeServer({ onSync: (body, count) => count === 1 ? {
+    changes: [{ kind: 'conflict', key: lesson1.id, id: 'conflict', at: 1000,
+      value: { origin: body.ops[0].id, conflictWith: 'server-head' } }],
+  } : { changes: body.ops } })
+  const world = makeWorld(server)
+  const window = world.window(actorA)
+  const events = watch(window)
+  const save = text => seedPractice(world.group, actorA, {
+    drafts: { [lesson1.id]: { text, exerciseId: lesson1.exerciseId, revision: lesson1.revision } },
+  })
+  save('mine')
+  const client = await start(window)
+  await window.hpSyncNow()
+  await window.hpSyncNow()
+  assert.equal(events.status.at(-1).state, 'error')
+  save('revised')
+  await window.hpSyncNow()
+  assert.equal(server.calls.at(-1).ops[0].value.base, 'server-head')
+  assert.equal(events.status.at(-1).state, 'synced')
+  client.stop()
+})

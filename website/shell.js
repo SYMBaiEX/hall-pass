@@ -2,6 +2,239 @@
   const hosted = document.body.hasAttribute('data-hosted')
   const actor = document.body.dataset.actor
   window.hpKey = key => actor ? key + '.' + actor : key
+  const cloudStates = new Set(['offline', 'syncing', 'synced', 'error', 'signin'])
+  let cloudDetail = { state: hosted && actor ? 'syncing' : 'offline', pending: 0 }
+  const pendingText = () => cloudDetail.pending === 1 ? '1 change pending' : cloudDetail.pending + ' changes pending'
+  function cloudStateText() {
+    if (cloudDetail.state === 'syncing') return 'Syncing…'
+    if (cloudDetail.state === 'synced') return cloudDetail.pending ? pendingText() : 'Synced'
+    if (cloudDetail.state === 'offline') return cloudDetail.pending ? 'Offline · ' + pendingText() : 'Offline'
+    if (cloudDetail.state === 'signin') return 'Sign in to sync'
+    return 'Sync unavailable'
+  }
+  function cloudDetailText() {
+    if (cloudDetail.state === 'syncing') return 'Updating progress, drafts and study preferences.'
+    if (cloudDetail.state === 'synced') return cloudDetail.pending ? 'Some changes are still waiting to upload.' : 'Progress, drafts and study preferences are up to date.'
+    if (cloudDetail.state === 'offline') return 'Changes are saved in this browser and will upload when the connection returns.'
+    if (cloudDetail.state === 'signin') return 'Sign in again to continue cloud sync. Local work stays in this browser.'
+    return 'Cloud sync is unavailable. Local work still stays in this browser.'
+  }
+  let downloadsReady = false
+  async function checkOfflineDownloads() {
+    try {
+      const { offlineReady } = await import('/offline.js')
+      if (await offlineReady()) {
+        downloadsReady = true
+        paintCloudUI()
+      }
+    } catch {}
+  }
+  function paintCloudUI() {
+    document.getElementById('hp-user')?.setAttribute('aria-label', 'Account menu, ' + cloudStateText())
+    for (const el of document.querySelectorAll('[data-cloud-state]')) el.textContent = cloudStateText()
+    for (const el of document.querySelectorAll('[data-cloud-detail]')) el.textContent = cloudDetailText()
+    for (const el of document.querySelectorAll('[data-cloud-dot]')) el.dataset.state = cloudDetail.state
+    const enabled = downloadsReady
+    for (const button of document.querySelectorAll('[data-cloud-offline]')) {
+      const box = button.closest('[data-cloud-ui]')
+      const trust = box?.querySelector('[data-cloud-trust]')
+      if (enabled) {
+        button.disabled = true
+        button.textContent = 'Offline downloads on'
+        if (trust) {
+          trust.checked = true
+          trust.disabled = true
+        }
+      } else if (!button.dataset.busy) {
+        button.disabled = !trust?.checked
+        if (!button.dataset.failed) button.textContent = 'Enable offline downloads'
+      }
+    }
+  }
+  window.addEventListener('hp-cloud-status', event => {
+    const detail = event.detail || {}
+    if (!cloudStates.has(detail.state)) return
+    cloudDetail = {
+      state: detail.state,
+      pending: Number.isFinite(detail.pending) ? Math.max(0, Math.floor(detail.pending)) : 0,
+    }
+    paintCloudUI()
+  })
+  const cloudControls = `
+    <div class="hp-cloud-line"><span class="hp-cloud-dot" data-cloud-dot aria-hidden="true"></span><strong data-cloud-state>Syncing…</strong></div>
+    <p data-cloud-detail></p>
+    <label class="hp-cloud-trusted"><input type="checkbox" data-cloud-trust> <span>This is a trusted private device</span></label>
+    <div class="hp-cloud-actions">
+      <button type="button" data-cloud-offline disabled>Enable offline downloads</button>
+      <a href="/lab">Open cloud lab</a>
+    </div>
+    <p class="hp-cloud-note" data-cloud-note>Offline lessons are stored in this browser. Use this only on a device protected by its own sign-in and encryption.</p>`
+  function bindCloudUI(root = document) {
+    for (const ui of root.querySelectorAll('[data-cloud-ui]')) ui.hidden = false
+    for (const box of root.querySelectorAll('[data-cloud-controls]')) {
+      if (!box.innerHTML.trim()) box.innerHTML = cloudControls
+    }
+    for (const trust of root.querySelectorAll('[data-cloud-trust]')) {
+      if (trust.dataset.bound) continue
+      trust.dataset.bound = '1'
+      trust.addEventListener('change', () => {
+        const box = trust.closest('[data-cloud-ui]')
+        const button = box?.querySelector('[data-cloud-offline]')
+        if (button) {
+          delete button.dataset.failed
+          button.textContent = 'Enable offline downloads'
+          button.disabled = !trust.checked
+        }
+      })
+    }
+    for (const button of root.querySelectorAll('[data-cloud-offline]')) {
+      if (button.dataset.bound) continue
+      button.dataset.bound = '1'
+      button.addEventListener('click', async () => {
+        const box = button.closest('[data-cloud-ui]')
+        const note = box?.querySelector('[data-cloud-note]')
+        button.dataset.busy = '1'
+        button.disabled = true
+        button.textContent = 'Preparing downloads…'
+        try {
+          const { enableOffline } = await import('/offline.js')
+          if (typeof enableOffline !== 'function') throw Error('Offline module unavailable')
+          const result = await enableOffline(detail => {
+            if (detail?.total) {
+              const phase = typeof detail.phase === 'string' ? detail.phase + ' ' : ''
+              button.textContent = 'Downloading ' + phase + Math.min(detail.done || 0, detail.total) + ' of ' + detail.total + '…'
+            }
+          })
+          downloadsReady = true
+          delete button.dataset.failed
+          delete button.dataset.busy
+          button.textContent = 'Offline downloads on'
+          if (note) {
+            note.textContent = Number.isInteger(result?.lessons)
+              ? 'Offline downloads are ready: ' + result.lessons + ' lessons in this browser. Signing out removes them.'
+              : 'Offline lessons are ready in this browser. Signing out removes them.'
+          }
+        } catch {
+          delete button.dataset.busy
+          button.dataset.failed = '1'
+          button.disabled = false
+          button.textContent = 'Retry offline setup'
+          if (note) note.textContent = 'Offline downloads could not be prepared. Cloud sync and local practice are unaffected.'
+        }
+        paintCloudUI()
+      })
+    }
+    for (const control of root.querySelectorAll('[data-cloud-menu]')) {
+      if (control.dataset.bound) continue
+      control.dataset.bound = '1'
+      const panel = document.getElementById(control.getAttribute('aria-controls'))
+      if (!panel) continue
+      const show = open => {
+        control.setAttribute('aria-expanded', String(open))
+        panel.hidden = !open
+      }
+      control.addEventListener('click', () => show(panel.hidden))
+      control.addEventListener('keydown', event => {
+        if (event.key === 'Escape' && !panel.hidden) {
+          event.stopPropagation()
+          show(false)
+          control.focus()
+        }
+      })
+      panel.addEventListener('keydown', event => {
+        if (event.key === 'Escape') {
+          event.stopPropagation()
+          show(false)
+          control.focus()
+        }
+      })
+      document.addEventListener('pointerdown', event => {
+        if (!panel.hidden && !event.target.closest('[data-cloud-ui]')) show(false)
+      })
+    }
+    paintCloudUI()
+  }
+  async function clearOfflineStorage() {
+    downloadsReady = false
+    const jobs = []
+    if ('serviceWorker' in navigator) {
+      jobs.push(
+        navigator.serviceWorker
+          .getRegistrations()
+          .then(registrations => Promise.all(registrations.filter(registration => registration.active?.scriptURL === location.origin + '/offline-worker.js').map(registration => registration.unregister())))
+          .catch(() => {}),
+      )
+    }
+    if ('caches' in window) {
+      jobs.push(
+        caches
+          .keys()
+          .then(names => Promise.all(names.filter(name => name.startsWith('hallpass-offline-')).map(name => caches.delete(name))))
+          .catch(() => {}),
+      )
+    }
+    await Promise.all(jobs)
+  }
+  const syncKeys = new Set([
+    window.hpKey('hallpass.practice.v1'),
+    window.hpKey('hallpass.desk.v1'),
+    window.hpKey('hallpass.reading.large'),
+  ])
+  let syncTimer = 0
+  function queueCloudSync() {
+    if (!(hosted && actor)) return
+    clearTimeout(syncTimer)
+    syncTimer = setTimeout(() => {
+      try {
+        window.hpSyncNow?.()?.catch?.(() => {})
+      } catch {}
+    }, 650)
+  }
+  if (hosted && actor) {
+    if ('caches' in window && navigator.serviceWorker?.controller) checkOfflineDownloads()
+    window.hpLocalChange = queueCloudSync
+    if (!window.hpCloudReady) {
+      window.hpCloudReady = import('/cloud.js')
+        .then(cloud => {
+          if (typeof cloud.startCloud !== 'function') throw Error('Cloud module unavailable')
+          return cloud.startCloud()
+        })
+        .catch(() => {
+          window.dispatchEvent(new CustomEvent('hp-cloud-status', { detail: { state: 'error', pending: 0 } }))
+        })
+    }
+    if (!window.hpCloudStorageHook && 'Storage' in window) {
+      try {
+        window.hpCloudStorageHook = true
+        const write = Storage.prototype.setItem
+        const remove = Storage.prototype.removeItem
+        const watched = (target, name) => {
+          try {
+            if (target === window.localStorage && syncKeys.has(String(name))) queueCloudSync()
+          } catch {}
+        }
+        Storage.prototype.setItem = function (name, value) {
+          const result = write.apply(this, arguments)
+          watched(this, name)
+          return result
+        }
+        Storage.prototype.removeItem = function (name) {
+          const result = remove.apply(this, arguments)
+          watched(this, name)
+          return result
+        }
+      } catch {
+        window.hpCloudStorageHook = false
+      }
+    }
+    if (document.getElementById('workspace-loading') && !document.querySelector('link[href="/base.css"]')) {
+      const style = document.createElement('link')
+      style.rel = 'stylesheet'
+      style.href = '/base.css'
+      document.head.prepend(style)
+    }
+    bindCloudUI()
+  }
   if (actor) {
     // A sign-out in another tab also closes an open lesson here.
     if ('BroadcastChannel' in window) {
@@ -19,6 +252,23 @@
       } catch {}
     })
   }
+  // One frontier per subject. Old credits survive a gap, but cannot bridge it.
+  window.hpAccess = (paths, state) => {
+    const completed = new Set(Array.isArray(state?.completed) ? state.completed : [])
+    const access = new Map()
+    for (const path of paths) {
+      let required = null
+      for (const course of path.courses) for (const chapter of course.chapters) {
+        for (const lesson of chapter.lessons) {
+          const saved = state?.versions?.[lesson.id]
+          const done = completed.has(lesson.id) && (!saved || saved === lesson.revision)
+          access.set(lesson.id, {required, done, revision: lesson.revision})
+          if (!done && !required) required = lesson
+        }
+      }
+    }
+    return access
+  }
   window.hpMarkPractice = (state, id, status, revision) => {
     if (typeof revision === 'string') state.versions[id] = revision
     delete state.missed[id]
@@ -27,10 +277,29 @@
     state.statuses[id] = {status, at:now.toISOString()}
     const pad = n => String(n).padStart(2, '0')
     const day=[now.getFullYear(),pad(now.getMonth()+1),pad(now.getDate())].join('-')
-    state.practiceDays=[...new Set([...(state.practiceDays||[]),day])].slice(-14)
+    state.practiceDays=[...new Set([...(state.practiceDays||[]),day])].slice(-366)
     if (!state.completed.includes(id)) state.completed.push(id)
   }
+  window.hpSignOut = async () => {
+    try {
+      const response = await fetch('/api/auth/sign-out', {method:'POST',headers:{'Content-Type':'application/json'},body:'{}'})
+      if (!response.ok && response.status !== 401) return false
+      await Promise.race([
+        clearOfflineStorage().catch(() => {}),
+        new Promise(resolve => setTimeout(resolve, 1200)),
+      ])
+      window.hpSession?.postMessage('logout')
+      location.replace('/')
+      return true
+    } catch { return false }
+  }
   if (document.getElementById('workspace-loading')) return
+  let classic = hosted && location.pathname === '/dashboard'
+  try {
+    const classicKey = window.hpKey('hallpass.classic')
+    if (classic) sessionStorage.setItem(classicKey, '1')
+    else classic = sessionStorage.getItem(classicKey) === '1'
+  } catch {}
   const repo = 'https://github.com/SYMBaiEX/hall-pass'
   const path = location.pathname.replace(/\.html$/, '').replace(/\/(index)?$/, '') || '/'
   const header = document.querySelector('#site-header')
@@ -88,7 +357,7 @@
   const library = [
     ['/desktop', 'Mac app', 'mac'],
     ['/certificates', 'Certificates', 'certificate'],
-    ...(hosted ? [] : [['/privacy', 'Privacy', 'privacy']]),
+    ...(hosted ? [['/lab', 'Cloud lab', 'play']] : [['/privacy', 'Privacy', 'privacy']]),
   ]
   const links = (list) =>
     list
@@ -139,11 +408,15 @@
       <button type="button" id="hp-user" aria-expanded="false" aria-controls="hp-account-links" aria-label="Account menu">
         <span class="hp-avatar" aria-hidden="true"></span>
         <span class="hp-identity"><strong data-user-name></strong><small data-user-email></small></span>
+        <span class="hp-cloud-dot hp-account-dot" data-cloud-dot aria-hidden="true"></span>
         ${icon('up')}
       </button>
       <div id="hp-account-links" hidden>
         ${links([['/profile', 'Profile', 'profile'], ['/settings', 'Settings', 'settings'],
           ['/pricing', 'Pricing', 'pricing'], ['/privacy', 'Privacy', 'privacy']])}
+        <section class="hp-cloud-card" data-cloud-ui aria-label="Cloud sync and offline downloads">
+          <div data-cloud-controls></div>
+        </section>
         <hr>
         <button type="button" id="signout">${icon('logout')}<span>Sign out</span></button>
       </div>
@@ -156,7 +429,7 @@
       ${brand}
       <div class="hp-actions">${github}
         ${
-          hosted ? '' : desk
+          hosted ? '<a class="btn" href="/workspace">Open app</a>' : desk
             ? '<button id="account" class="btn" disabled>Sign in</button>'
             : pilot
               ? '<a class="btn" href="/#account">Account</a>'
@@ -172,6 +445,7 @@
         <div class="hp-group">Library</div>${links(library)}
       </div>${accountCard}
     </nav>`
+  bindCloudUI(header)
   const account = header.querySelector('.hp-account')
   const trigger = header.querySelector('#hp-user')
   const dropup = header.querySelector('#hp-account-links')
@@ -195,7 +469,7 @@
       if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return
       event.preventDefault()
       showAccount(true)
-      const items = [...dropup.querySelectorAll('a,button')]
+      const items = [...dropup.querySelectorAll('a,button,input')].filter(item => !item.disabled)
       const i = items.indexOf(event.target)
       const last = items.length - 1
       const next = event.key === 'Home' ? 0 : event.key === 'End' ? last :
@@ -211,12 +485,7 @@
     const logout = document.getElementById('signout')
     logout.onclick = async () => {
       logout.disabled = true
-      try {
-        const r = await fetch('/api/auth/sign-out', {method:'POST',headers:{'Content-Type':'application/json'},body:'{}'})
-        if (!r.ok && r.status !== 401) throw Error()
-        window.hpSession?.postMessage('logout')
-        location.replace('/')
-      } catch {
+      if (!await window.hpSignOut()) {
         logout.querySelector('span').textContent = 'Retry sign out'
         logout.disabled = false
       }
@@ -379,6 +648,10 @@
   let pending
   let current = location.href
   async function navigate(url, back = false) {
+    if (hosted && url.pathname === '/dashboard' && !url.searchParams.has('classic')) {
+      if (classic) url.searchParams.set('classic','1')
+      else return location.assign(url)
+    }
     if (!hosted || !actor || !routes.has(url.pathname)) return location.assign(url)
     pending?.abort()
     const request = pending = new AbortController()

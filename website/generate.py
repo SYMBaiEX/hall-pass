@@ -2,6 +2,7 @@
 import hashlib
 import json
 import re
+import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
@@ -24,7 +25,11 @@ def generate():
             raise ValueError(f'Unexpected path {slug}')
         paths[slug] = path
         path['slug'] = slug
-        write(OUT / 'assets' / f'{slug}.json', path.pop('assets', []))
+        assets = {asset['id']: asset for asset in path.pop('assets', [])}
+        for name, asset in assets.items():
+            if not re.fullmatch('[a-z0-9-]+', name):
+                raise ValueError(f'Invalid asset ID {name}')
+            write(OUT / 'assets' / f'{slug}-{name}.json', asset)
         for course in path['courses']:
             for chapter in course['chapters']:
                 index = []
@@ -33,13 +38,24 @@ def generate():
                     if not re.fullmatch('[a-z0-9-]+', key) or key in lessons:
                         raise ValueError(f'Invalid or repeated lesson ID {key}')
                     lessons.add(key)
+                    refs = set(lesson.get('assets', []))
+                    if not refs.issubset(assets):
+                        raise ValueError(f'Missing material for {key}')
+                    if refs:
+                        lesson['assets'] = [name for name in assets if name in refs]
                     raw = json.dumps(lesson['exercise'], sort_keys=True).encode()
                     lesson['revision'] = hashlib.sha256(raw).hexdigest()[:24]
                     write(OUT / 'lessons' / f'{key}.json', lesson)
                     index.append(dict(id=key, title=lesson['title'], kind=lesson['exercise']['kind'],
-                                      exerciseId=lesson['exercise']['id'], revision=lesson['revision']))
+                                      xp=lesson['exercise']['xp'], exerciseId=lesson['exercise']['id'], revision=lesson['revision']))
                 chapter['lessons'] = index
     write(OUT / 'catalog.json', [paths[slug] for slug in ORDER])
+    # Commit this metadata with the desktop release. CI checks it against the web catalog.
+    snapshot = ROOT.parent / 'cloud' / 'catalog.json'
+    if '--update-desktop' in sys.argv:
+        write(snapshot, [paths[slug] for slug in ORDER])
+    elif snapshot.read_bytes() != (OUT / 'catalog.json').read_bytes():
+        raise SystemExit('Stale desktop catalog. Run python3 website/generate.py --update-desktop')
     print(f'Indexed {len(paths)} paths, {len(lessons)} lessons')
 
 

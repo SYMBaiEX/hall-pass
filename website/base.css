@@ -115,3 +115,55 @@ body[data-hosted] .hp-scroll{flex:1;overflow:auto;overscroll-behavior:contain;sc
   body[data-hosted] #hp-nav .hp-scroll a{padding-block:7px;min-height:35px}
   body[data-hosted] #hp-nav #hp-context a{padding-block:6px;min-height:33px}
 }
+
+::selection{background:#fbd29a;color:#1a140f}
+:focus-visible{outline:2px solid #ffcf90;outline-offset:4px}
+html{scrollbar-color:#646b77 #101218}
+input,textarea{caret-color:var(--accent)}
+input::placeholder,textarea::placeholder{color:#adb4bf}
+body[data-hosted]{--muted:#b9bdc4;--line:#303237;--panel:#151619; font-variant-numeric:tabular-nums}
+body[data-hosted] #site-header{border-color:#313236}
+body[data-hosted] .hp-group{letter-spacing:.035em}
+body[data-hosted] main :is(h1,h2,h3){text-wrap:balance}
+body[data-hosted] .account-page{width:min(850px,100% - 2 * var(--pad))}
+body[data-hosted] .account-title{border-bottom:1px solid var(--line);padding-bottom:24px;margin-bottom:24px}
+body[data-hosted] main.account-page h1,body[data-hosted] .account-title h1{font-size:clamp(32px,3.5vw,46px)}
+body[data-hosted] .account-page :is(fieldset,section){background:#141518;border-color:#34363a}
+body[data-hosted] .account-page :is(input,select):not([type=checkbox]){background-color:#0b0c0f;border-color:#535862}
+body[data-hosted] .setting-row{padding-block:17px}
+body[data-hosted] .profile-id .hp-avatar{width:72px;height:72px}
+body[data-hosted] .atlas .mast{border-bottom:1px solid var(--line);padding-bottom:24px;margin-bottom:24px}
+body[data-hosted] .mac .mac-preview img{box-shadow:0 22px 48px #0007}
+body[data-hosted] .study article p{line-height:1.68}
+body[data-hosted] .account-page section {padding:clamp(18px,2.5vw,30px);border:1px solid #34363a;border-radius:14px;margin-top:18px}
+body[data-hosted] .account-page .setting-row:last-child {padding-bottom:0}
+body[data-hosted] .account-page .setting-actions {padding-block:16px}
+body[data-hosted] .account-page .metric {padding-block:12px}
+body[data-hosted] .account-page section h2 {font-size:22px}
+body[data-hosted] .account-page section .btn-primary {margin-top:12px}
+@media(max-width:400px){body[data-hosted] .hp-row{gap:4px}body[data-hosted] .hp-actions .btn{padding-inline:8px;white-space:nowrap}}
+
+.hp-cloud-dot{display:inline-block;flex:none;width:8px;height:8px;border-radius:50%;background:#92979f;box-shadow:0 0 0 3px #92979f22}
+.hp-cloud-dot[data-state=synced]{background:#78d68b;box-shadow:0 0 0 3px #78d68b22}
+.hp-cloud-dot[data-state=syncing]{background:#ffc27c;box-shadow:0 0 0 3px #ffc27c24}
+.hp-cloud-dot[data-state=error],.hp-cloud-dot[data-state=signin]{background:#ef8f8f;box-shadow:0 0 0 3px #ef8f8f22}
+.hp-account-dot{margin-inline:-2px 1px}
+.hp-cloud-line{display:flex;align-items:center;gap:8px;min-width:0;color:#f0f0f1;font-size:13px;line-height:1.35}
+.hp-cloud-line strong{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hp-cloud-card{margin:7px 4px 8px;padding:11px;border:1px solid #383a3e;border-radius:12px;background:#18191c;color:#c9cdd3;font-size:12px;line-height:1.45}
+.hp-cloud-card p,.hp-cloud-panel p{margin:6px 0 0;color:#aeb3ba;font-size:12px;line-height:1.45}
+.hp-cloud-trusted{display:flex;align-items:flex-start;gap:8px;margin-top:10px;color:#d4d7db;font-size:12px;line-height:1.35}
+.hp-cloud-trusted input{width:16px;height:16px;margin:0;accent-color:#ffc27c;flex:none}
+.hp-cloud-actions{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-top:10px}
+.hp-cloud-actions button,#hp-nav .hp-cloud-actions a,.hp-cloud-actions a{display:inline-flex;align-items:center;justify-content:center;min-height:30px;padding:5px 10px;border:1px solid #484b51;border-radius:999px;background:#24262a;color:#e7e8ea;font-size:12px;font-weight:500;line-height:1.3}
+.hp-cloud-actions button:hover:not(:disabled),#hp-nav .hp-cloud-actions a:hover,.hp-cloud-actions a:hover{background:#303238;color:white}
+.hp-cloud-actions button:disabled{opacity:.55}
+.hp-cloud-note{color:#989ea6!important}
+.hp-cloud-dock{position:fixed;right:14px;bottom:52px;z-index:4;color:#e9eaec;font:13px/1.4 var(--sans)}
+.hp-cloud-dock[hidden],.hp-cloud-panel[hidden]{display:none}
+.hp-cloud-pill{display:flex;align-items:center;gap:8px;min-height:32px;max-width:calc(100vw - 28px);padding:6px 11px;border:1px solid #43464c;border-radius:999px;background:#171819e8;color:#e9eaec;box-shadow:0 5px 20px #0009;backdrop-filter:blur(12px);font-size:12px;opacity:.9}
+.hp-cloud-pill:hover,.hp-cloud-pill:focus-visible,.hp-cloud-pill[aria-expanded=true]{background:#24262ae8;opacity:1}
+.hp-cloud-pill span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hp-cloud-panel{position:absolute;right:0;bottom:calc(100% + 9px);width:min(320px,calc(100vw - 28px));padding:14px;border:1px solid #414448;border-radius:14px;background:#171819f5;box-shadow:0 12px 34px #000c;backdrop-filter:blur(14px);font-size:12px;line-height:1.45}
+@media(max-width:500px){.hp-cloud-dock{right:9px;bottom:49px}.hp-cloud-pill{padding-inline:9px;font-size:11px}.hp-cloud-panel{width:calc(100vw - 18px)}}
+@media(forced-colors:active){.hp-cloud-dot{forced-color-adjust:none;border:1px solid CanvasText}.hp-cloud-panel,.hp-cloud-pill,.hp-cloud-card{backdrop-filter:none}}

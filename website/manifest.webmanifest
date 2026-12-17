@@ -1,0 +1,41 @@
+{
+  "id": "/",
+  "name": "Hall Pass",
+  "short_name": "Hall Pass",
+  "description": "Study programming, computer science and AI with offline lessons and exercises.",
+  "start_url": "/workspace",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": ["window-controls-overlay", "standalone", "browser"],
+  "background_color": "#080809",
+  "theme_color": "#080809",
+  "categories": ["education", "productivity"],
+  "icons": [
+    {
+      "src": "/media/AppIcon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "/media/TouchIcon.png",
+      "sizes": "180x180",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Open workspace",
+      "short_name": "Workspace",
+      "url": "/workspace",
+      "icons": [{ "src": "/media/AppIcon.svg", "sizes": "any", "type": "image/svg+xml" }]
+    },
+    {
+      "name": "Browse curriculum",
+      "short_name": "Curriculum",
+      "url": "/curriculum",
+      "icons": [{ "src": "/media/AppIcon.svg", "sizes": "any", "type": "image/svg+xml" }]
+    }
+  ]
+}

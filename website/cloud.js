@@ -1,0 +1,736 @@
+const BATCH_OPS = 32
+const BATCH_BYTES = 256 * 1024
+const VALUE_BYTES = 96 * 1024
+const POLL_MS = 15000
+const RETRIES = [1000, 2000, 5000, 10000, 30000]
+
+const clone = value => value === undefined ? undefined : JSON.parse(JSON.stringify(value))
+const blank = () => ({ passes: {}, drafts: {}, prefs: {} })
+const stable = value => JSON.stringify(value, (_, v) => {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return v
+  return Object.fromEntries(Object.keys(v).sort().map(key => [key, v[key]]))
+})
+const same = (a, b) => stable(a) === stable(b)
+const bytes = text => new TextEncoder().encode(text).length
+const opKey = op => op.kind + ':' + op.key
+
+function requestDone(request) {
+  return new Promise((resolve, reject) => {
+    request.onsuccess = () => resolve(request.result)
+    request.onerror = () => reject(request.error || Error('IndexedDB request failed'))
+  })
+}
+
+function transactionDone(transaction) {
+  return new Promise((resolve, reject) => {
+    transaction.oncomplete = () => resolve()
+    transaction.onerror = () => reject(transaction.error || Error('IndexedDB transaction failed'))
+    transaction.onabort = () => reject(transaction.error || Error('IndexedDB transaction aborted'))
+  })
+}
+
+function cloudError(kind, message, cause) {
+  const error = Error(message)
+  error.cloudKind = kind
+  error.cause = cause
+  return error
+}
+
+function parseObject(raw) {
+  if (raw == null) return { ok: true, value: {} }
+  try {
+    const value = JSON.parse(raw)
+    return value && typeof value === 'object' && !Array.isArray(value)
+      ? { ok: true, value }
+      : { ok: true, value: {} }
+  } catch {
+    return { ok: false, value: {} }
+  }
+}
+
+function lessonIndex(catalog) {
+  const lessons = new Map()
+  if (!Array.isArray(catalog)) return lessons
+  for (const path of catalog) {
+    for (const course of path?.courses || []) {
+      for (const chapter of course?.chapters || []) {
+        for (const lesson of chapter?.lessons || []) {
+          if (
+            typeof lesson?.id === 'string' &&
+            typeof lesson.exerciseId === 'string' &&
+            typeof lesson.revision === 'string' &&
+            !lessons.has(lesson.id)
+          ) {
+            lessons.set(lesson.id, { exerciseId: lesson.exerciseId, revision: lesson.revision })
+          }
+        }
+      }
+    }
+  }
+  return lessons
+}
+
+function largeValue(raw) {
+  if (raw === '1' || raw === 'true') return true
+  if (raw === '0' || raw === 'false') return false
+  return undefined
+}
+
+function extractSemantic(practice, desk, largeRaw, lessons) {
+  const semantic = blank()
+  const versions = practice?.versions && typeof practice.versions === 'object' ? practice.versions : {}
+  for (const id of Array.isArray(practice?.completed) ? practice.completed : []) {
+    const lesson = lessons.get(id)
+    if (!lesson || typeof id !== 'string') continue
+    if (typeof versions[id] === 'string' && versions[id] !== lesson.revision) continue
+    semantic.passes[id] = { exerciseId: lesson.exerciseId, revision: lesson.revision }
+  }
+  for (const [id, draft] of Object.entries(practice?.drafts && typeof practice.drafts === 'object' ? practice.drafts : {})) {
+    const lesson = lessons.get(id)
+    if (!lesson || typeof draft?.text !== 'string') continue
+    if (draft.exerciseId !== lesson.exerciseId || draft.revision !== lesson.revision) continue
+    semantic.drafts[id] = { text: draft.text, exerciseId: lesson.exerciseId, revision: lesson.revision }
+  }
+  const rawGoal = desk?.plan?.goal
+  const goal = typeof rawGoal === 'number' ? rawGoal : typeof rawGoal === 'string' && rawGoal.trim() ? Number(rawGoal) : NaN
+  if (Number.isInteger(goal) && goal >= 0 && goal <= 7) semantic.prefs.goal = goal
+  const large = largeValue(largeRaw)
+  if (large !== undefined) semantic.prefs.large = large
+  return semantic
+}
+
+function randomId(cryptoObject) {
+  if (cryptoObject?.randomUUID) return cryptoObject.randomUUID()
+  const bytes = new Uint8Array(16)
+  cryptoObject.getRandomValues(bytes)
+  return Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('')
+}
+
+function makeOp(kind, key, value, cryptoObject) {
+  return { id: randomId(cryptoObject), kind, key, value, at: Date.now() }
+}
+
+function diffSemantic(before, after, bases, cryptoObject) {
+  const ops = []
+  for (const [key, value] of Object.entries(after.passes)) {
+    if (!same(before.passes[key], value)) ops.push(makeOp('pass', key, clone(value), cryptoObject))
+  }
+  for (const [key, value] of Object.entries(after.drafts)) {
+    if (!same(before.drafts[key], value)) {
+      ops.push(makeOp('draft', key, { ...clone(value), base: bases[key] || '' }, cryptoObject))
+    }
+  }
+  for (const [key, value] of Object.entries(after.prefs)) {
+    if (!same(before.prefs[key], value)) ops.push(makeOp('pref', key, value, cryptoObject))
+  }
+  return ops
+}
+
+function validReply(reply) {
+  return !!reply &&
+    typeof reply.cursor === 'number' && Number.isFinite(reply.cursor) && reply.cursor >= 0 &&
+    Array.isArray(reply.changes) && Array.isArray(reply.acked) && Array.isArray(reply.rejected) &&
+    typeof reply.more === 'boolean' &&
+    reply.acked.every(id => typeof id === 'string') &&
+    reply.rejected.every(entry => entry && typeof entry.id === 'string' && typeof entry.reason === 'string')
+}
+
+function dayStamp(at) {
+  const date = new Date(at)
+  const pad = number => String(number).padStart(2, '0')
+  return [date.getFullYear(), pad(date.getMonth() + 1), pad(date.getDate())].join('-')
+}
+
+class CloudClient {
+  constructor(win, actor) {
+    this.win = win
+    this.actor = actor
+    this.storage = win.localStorage
+    this.crypto = win.crypto || globalThis.crypto
+    this.dbName = 'hallpass-cloud-' + actor
+    this.key = name => {
+      const scoped = typeof win.hpKey === 'function' ? win.hpKey(name) : ''
+      return typeof scoped === 'string' && scoped.endsWith('.' + actor) ? scoped : name + '.' + actor
+    }
+    this.practiceKey = this.key('hallpass.practice.v1')
+    this.deskKey = this.key('hallpass.desk.v1')
+    this.largeKey = this.key('hallpass.reading.large')
+    this.leaseKey = this.key('hallpass.cloud.leader')
+    this.lockName = 'hallpass-cloud-sync-' + actor
+    this.tabId = randomId(this.crypto)
+    this.seq = Date.now() * 1000
+    this.running = null
+    this.timer = null
+    this.stopped = false
+    this.failures = 0
+    this.authFailed = false
+    this.scanError = false
+    this.pendingCount = 0
+    this.catalogData = null
+    this.lessons = null
+    this.db = null
+    this.channel = null
+  }
+
+  async start() {
+    this.win.hpSyncNow = async () => this.synchronize(true)
+    try {
+      if (!this.win.indexedDB) throw Error('IndexedDB unavailable')
+      this.db = await this.open()
+      this.pendingCount = (await this.getOps()).length
+    } catch (error) {
+      this.emit('error', 0)
+      return this
+    }
+    this.listen()
+    this.emit('syncing', this.pendingCount)
+    this.synchronize(true)
+    return this
+  }
+
+  open() {
+    return new Promise((resolve, reject) => {
+      const request = this.win.indexedDB.open(this.dbName, 1)
+      request.onupgradeneeded = () => {
+        const db = request.result
+        if (!db.objectStoreNames.contains('ops')) db.createObjectStore('ops', { keyPath: 'id' })
+        if (!db.objectStoreNames.contains('meta')) db.createObjectStore('meta', { keyPath: 'key' })
+        if (!db.objectStoreNames.contains('snapshots')) db.createObjectStore('snapshots', { keyPath: 'key' })
+      }
+      request.onsuccess = () => resolve(request.result)
+      request.onerror = () => reject(request.error || Error('Could not open cloud database'))
+      request.onblocked = () => reject(Error('Cloud database is blocked by another tab'))
+    })
+  }
+
+  store(store, mode, action) {
+    const transaction = this.db.transaction(store, mode)
+    const result = requestDone(action(transaction.objectStore(store)))
+    const done = transactionDone(transaction)
+    return result.then(async value => {
+      await done
+      return value
+    })
+  }
+
+  get(store, key) {
+    return this.store(store, 'readonly', objectStore => objectStore.get(key))
+  }
+
+  put(store, value) {
+    return this.store(store, 'readwrite', objectStore => objectStore.put(clone(value)))
+  }
+
+  remove(store, key) {
+    return this.store(store, 'readwrite', objectStore => objectStore.delete(key))
+  }
+
+  all(store) {
+    return this.store(store, 'readonly', objectStore => objectStore.getAll())
+  }
+
+  async meta(key, fallback = null) {
+    const record = await this.get('meta', key)
+    return record && typeof record === 'object' ? record.value : fallback
+  }
+
+  async setMeta(key, value) {
+    await this.put('meta', { key, value })
+  }
+
+  async snapshotPart(key, fallback) {
+    const record = await this.get('snapshots', key)
+    const value = record && typeof record === 'object' ? record.value : undefined
+    return value && typeof value === 'object' ? value : clone(fallback)
+  }
+
+  putSnapshotPart(key, value) {
+    return this.put('snapshots', { key, value: clone(value), at: Date.now() })
+  }
+
+  async getOps() {
+    const ops = await this.all('ops')
+    return (Array.isArray(ops) ? ops : [])
+      .filter(op => op && typeof op.id === 'string' && typeof op.kind === 'string' && typeof op.key === 'string')
+      .sort((a, b) => (a.seq || 0) - (b.seq || 0) || a.at - b.at || a.id.localeCompare(b.id))
+  }
+
+  async catalog() {
+    if (this.catalogData) return this.catalogData
+    const fetcher = this.win.fetch || globalThis.fetch
+    let response
+    try {
+      response = await fetcher.call(this.win, '/data/catalog.json', { credentials: 'same-origin' })
+    } catch (error) {
+      throw cloudError('offline', 'Catalog could not be loaded', error)
+    }
+    if (response.status === 401) throw cloudError('auth', 'Sign in required')
+    if (!response.ok) throw cloudError('error', 'Catalog returned ' + response.status)
+    const data = await response.json()
+    if (!Array.isArray(data)) throw cloudError('error', 'Catalog was not a list')
+    this.catalogData = data
+    this.lessons = lessonIndex(data)
+    return data
+  }
+
+  readAll() {
+    const practiceRaw = this.storage.getItem(this.practiceKey)
+    const deskRaw = this.storage.getItem(this.deskKey)
+    const largeRaw = this.storage.getItem(this.largeKey)
+    const practice = parseObject(practiceRaw)
+    const desk = parseObject(deskRaw)
+    const semantic = this.lessons
+      ? extractSemantic(practice.value, desk.value, largeRaw, this.lessons)
+      : blank()
+    return {
+      practiceOk: practice.ok,
+      deskOk: desk.ok,
+      practice: practice.value,
+      desk: desk.value,
+      largeRaw,
+      semantic,
+    }
+  }
+
+  async scan() {
+    await this.catalog()
+    const current = this.readAll()
+    if (!current.practiceOk || !current.deskOk) return 0
+    const before = await this.snapshotPart('semantic', blank())
+    const bases = await this.snapshotPart('draftBases', {})
+    const imported = await this.meta('imported', false)
+    const pending = await this.getOps()
+    // Preserve edit order across reloads. A retry can already be committed
+    // on the server, so never mutate or discard earlier queued operations.
+    const latest = new Map()
+    for (const op of pending) {
+      latest.set(opKey(op), op)
+      this.seq = Math.max(this.seq, op.seq || 0)
+      if (op.kind === 'draft') bases[op.key] = op.id
+    }
+    const ops = diffSemantic(before, current.semantic, bases, this.crypto).filter(op => {
+      const last = latest.get(opKey(op))
+      if (!last) return true
+      if (op.kind !== 'draft') return !same(last.value, op.value)
+      const { base, ...draft } = last.value
+      return !same(draft, current.semantic.drafts[op.key])
+    })
+    const accepted = []
+    let oversized = false
+    for (const op of ops) {
+      if (bytes(JSON.stringify(op.value)) > VALUE_BYTES) {
+        oversized = true
+        if (op.kind === 'pass') delete current.semantic.passes[op.key]
+        if (op.kind === 'draft') delete current.semantic.drafts[op.key]
+        if (op.kind === 'pref') delete current.semantic.prefs[op.key]
+        continue
+      }
+      op.seq = ++this.seq
+      await this.put('ops', op)
+      accepted.push(op)
+    }
+    this.scanError = oversized
+    await this.putSnapshotPart('semantic', current.semantic)
+    if (!imported) await this.setMeta('imported', true)
+    this.pendingCount = (await this.getOps()).length
+    if (accepted.length) this.postMessage({ type: 'queued', count: accepted.length })
+    return accepted.length
+  }
+
+  pack(cursor, ops) {
+    const batch = []
+    for (const op of ops) {
+      if (batch.length >= BATCH_OPS) break
+      const candidate = batch.concat(op)
+      const body = JSON.stringify({ actor: this.actor, cursor, ops: candidate.map(({ seq, ...rest }) => rest) })
+      if (bytes(body) > BATCH_BYTES) break
+      batch.push(op)
+    }
+    return batch
+  }
+
+  wireOp(op) {
+    const { seq, ...wire } = op
+    return wire
+  }
+
+  async post(body) {
+    if (this.win.navigator?.onLine === false) throw cloudError('offline', 'Browser is offline')
+    const fetcher = this.win.fetch || globalThis.fetch
+    let response
+    try {
+      response = await fetcher.call(this.win, '/api/sync', {
+        method: 'POST',
+        credentials: 'same-origin',
+        cache: 'no-store',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      })
+    } catch (error) {
+      throw cloudError('offline', 'Sync request failed', error)
+    }
+    if (response.status === 401) throw cloudError('auth', 'Sign in required')
+    if (!response.ok) throw cloudError('error', 'Sync returned ' + response.status)
+    try {
+      return await response.json()
+    } catch (error) {
+      throw cloudError('error', 'Sync reply was not JSON', error)
+    }
+  }
+
+  validRemote(op) {
+    if (!op || typeof op.id !== 'string' || typeof op.kind !== 'string' || typeof op.key !== 'string' || !Number.isFinite(op.at)) return false
+    if (op.kind === 'pass' || op.kind === 'verified') {
+      const lesson = this.lessons.get(op.key)
+      return !!lesson && op.value?.exerciseId === lesson.exerciseId && op.value?.revision === lesson.revision
+    }
+    if (op.kind === 'draft') {
+      const lesson = this.lessons.get(op.key)
+      return !!lesson && typeof op.value?.text === 'string' &&
+        op.value.exerciseId === lesson.exerciseId && op.value.revision === lesson.revision &&
+        bytes(op.value.text) <= VALUE_BYTES
+    }
+    if (op.kind === 'pref' && op.key === 'goal') {
+      return Number.isInteger(op.value) && op.value >= 0 && op.value <= 7
+    }
+    if (op.kind === 'pref' && op.key === 'large') return typeof op.value === 'boolean'
+    return false
+  }
+
+  async applyChanges(changes, context) {
+    if (!changes.length) return false
+    const semantic = await this.snapshotPart('semantic', blank())
+    const bases = await this.snapshotPart('draftBases', {})
+    const current = this.readAll()
+    const nextSemantic = clone(semantic)
+    const nextBases = { ...bases }
+    const practice = current.practiceOk ? clone(current.practice) : null
+    const desk = current.deskOk ? clone(current.desk) : null
+    let largeRaw = current.largeRaw
+    let practiceDirty = false
+    let deskDirty = false
+    let largeDirty = false
+    let basesDirty = false
+    const appliedKeys = []
+    const ownIds = new Set(context.pendingBefore.map(op => op.id))
+    const settledKeys = new Set(context.batch.map(opKey))
+    const pendingKeys = new Set(context.pendingBefore.filter(op => !context.batchIds.has(op.id)).map(opKey))
+
+    for (const op of changes) {
+      if (!this.validRemote(op)) continue
+      if (op.kind === 'draft') {
+        nextBases[op.key] = op.id
+        basesDirty = true
+      }
+      // The server echoes accepted drafts. Their ids become the next edit bases.
+      if (ownIds.has(op.id)) continue
+      const conflict = pendingKeys.has(opKey(op)) || settledKeys.has(opKey(op))
+      if (op.kind === 'pass' || op.kind === 'verified') {
+        if (!practice) continue
+        const remote = { exerciseId: op.value.exerciseId, revision: op.value.revision }
+        const local = current.semantic.passes[op.key]
+        const snapshot = nextSemantic.passes[op.key]
+        if (same(local, remote)) {
+          nextSemantic.passes[op.key] = clone(remote)
+          continue
+        }
+        if (conflict || (local && !same(local, snapshot))) continue
+        practice.completed = Array.isArray(practice.completed) ? practice.completed : []
+        practice.versions = practice.versions && typeof practice.versions === 'object' ? practice.versions : {}
+        practice.statuses = practice.statuses && typeof practice.statuses === 'object' ? practice.statuses : {}
+        practice.missed = practice.missed && typeof practice.missed === 'object' ? practice.missed : {}
+        if (!practice.completed.includes(op.key)) practice.completed.push(op.key)
+        practice.versions[op.key] = remote.revision
+        delete practice.missed[op.key]
+        if (!practice.statuses[op.key]) {
+          practice.statuses[op.key] = { status: 'practiced', at: new Date(op.at || Date.now()).toISOString() }
+          const day = dayStamp(op.at || Date.now())
+          const days = Array.isArray(practice.practiceDays) ? practice.practiceDays : []
+          practice.practiceDays = [...new Set([...days, day])].slice(-366)
+        }
+        current.semantic.passes[op.key] = clone(remote)
+        nextSemantic.passes[op.key] = clone(remote)
+        practiceDirty = true
+        appliedKeys.push(op.key)
+        continue
+      }
+      if (op.kind === 'draft') {
+        const remote = { text: op.value.text, exerciseId: op.value.exerciseId, revision: op.value.revision }
+        const local = current.semantic.drafts[op.key]
+        const snapshot = nextSemantic.drafts[op.key]
+        if (same(local, remote)) {
+          nextSemantic.drafts[op.key] = clone(remote)
+          continue
+        }
+        if (conflict || !same(local, snapshot) || !practice) continue
+        practice.drafts = practice.drafts && typeof practice.drafts === 'object' ? practice.drafts : {}
+        practice.drafts[op.key] = {
+          text: remote.text,
+          exerciseId: remote.exerciseId,
+          revision: remote.revision,
+          savedAt: new Date(op.at || Date.now()).toISOString(),
+        }
+        current.semantic.drafts[op.key] = clone(remote)
+        nextSemantic.drafts[op.key] = clone(remote)
+        practiceDirty = true
+        appliedKeys.push(op.key)
+        continue
+      }
+      if (op.kind === 'pref') {
+        const local = current.semantic.prefs[op.key]
+        const snapshot = nextSemantic.prefs[op.key]
+        if (same(local, op.value)) {
+          nextSemantic.prefs[op.key] = op.value
+          continue
+        }
+        if (conflict || !same(local, snapshot)) continue
+        if (op.key === 'goal') {
+          if (!desk) continue
+          desk.plan = { ...(desk.plan && typeof desk.plan === 'object' ? desk.plan : {}), goal: op.value }
+          deskDirty = true
+        } else if (op.key === 'large') {
+          largeRaw = op.value ? '1' : '0'
+          largeDirty = true
+        }
+        current.semantic.prefs[op.key] = op.value
+        nextSemantic.prefs[op.key] = op.value
+        appliedKeys.push(op.key)
+      }
+    }
+
+    if (!appliedKeys.length) {
+      if (basesDirty) await this.putSnapshotPart('draftBases', nextBases)
+      return false
+    }
+    const semanticWrite = this.putSnapshotPart('semantic', nextSemantic)
+    const basesWrite = basesDirty ? this.putSnapshotPart('draftBases', nextBases) : Promise.resolve()
+    if (practiceDirty) this.storage.setItem(this.practiceKey, JSON.stringify(practice))
+    if (deskDirty) this.storage.setItem(this.deskKey, JSON.stringify(desk))
+    if (largeDirty) this.storage.setItem(this.largeKey, largeRaw)
+    await Promise.all([semanticWrite, basesWrite])
+    const keys = [...new Set(appliedKeys)]
+    this.dispatch('hp-cloud-change', { keys })
+    this.postMessage({ type: 'applied', keys })
+    return true
+  }
+
+  async commit(reply, batch) {
+    const acked = new Set(reply.acked)
+    const rejected = new Set(reply.rejected.map(entry => entry.id))
+    for (const id of new Set([...acked, ...rejected])) await this.remove('ops', id)
+    const bases = await this.snapshotPart('draftBases', {})
+    let basesDirty = false
+    const failures = new Set(await this.meta('unresolved', []))
+    for (const op of batch) {
+      if (rejected.has(op.id)) failures.add(opKey(op))
+      else failures.delete(opKey(op))
+      if (op.kind !== 'draft' || !acked.has(op.id)) continue
+      const conflict = reply.changes.find(change => change.kind === 'conflict' && change.value?.origin === op.id)
+      if (conflict) {
+        failures.add(opKey(op))
+        bases[op.key] = conflict.value.conflictWith
+        basesDirty = true
+      } else if (!reply.changes.some(change => change.kind === 'draft' && change.key === op.key)) {
+        bases[op.key] = op.id
+        basesDirty = true
+      }
+    }
+    if (basesDirty) await this.putSnapshotPart('draftBases', bases)
+    await this.setMeta('unresolved', [...failures])
+    await this.setMeta('cursor', reply.cursor)
+    this.pendingCount = (await this.getOps()).length
+  }
+
+  validateReply(reply, batch, cursor) {
+    if (!validReply(reply) || reply.cursor < cursor) throw cloudError('error', 'Sync reply was invalid')
+    const settled = new Set([...reply.acked, ...reply.rejected.map(entry => entry.id)])
+    for (const op of batch) {
+      if (!settled.has(op.id)) throw cloudError('error', 'Sync reply did not settle every submitted op')
+    }
+  }
+
+  acquireLease() {
+    try {
+      const now = Date.now()
+      const current = parseObject(this.storage.getItem(this.leaseKey)).value
+      if (current.id && current.id !== this.tabId && Number(current.expires) > now) return false
+      this.storage.setItem(this.leaseKey, JSON.stringify({ id: this.tabId, expires: now + 12000 }))
+      const owner = parseObject(this.storage.getItem(this.leaseKey)).value
+      return owner.id === this.tabId
+    } catch {
+      return false
+    }
+  }
+
+  touchLease() {
+    try {
+      const owner = parseObject(this.storage.getItem(this.leaseKey)).value
+      if (owner.id === this.tabId) {
+        this.storage.setItem(this.leaseKey, JSON.stringify({ id: this.tabId, expires: Date.now() + 12000 }))
+      }
+    } catch {}
+  }
+
+  releaseLease() {
+    try {
+      const owner = parseObject(this.storage.getItem(this.leaseKey)).value
+      if (owner.id === this.tabId) this.storage.removeItem(this.leaseKey)
+    } catch {}
+  }
+
+  async syncLoop() {
+    let more = false
+    let rounds = 0
+    do {
+      const ops = await this.getOps()
+      const cursor = Number(await this.meta('cursor', 0)) || 0
+      const batch = this.pack(cursor, ops)
+      const reply = await this.post({ actor: this.actor, cursor, ops: batch.map(op => this.wireOp(op)) })
+      this.validateReply(reply, batch, cursor)
+      await this.applyChanges(reply.changes, {
+        batch,
+        batchIds: new Set(batch.map(op => op.id)),
+        pendingBefore: ops,
+      })
+      await this.commit(reply, batch)
+      await this.scan()
+      rounds++
+      more = reply.more
+      this.touchLease()
+    } while (!this.stopped && rounds < 50 && (more || (await this.getOps()).length))
+    return this.getOps()
+  }
+
+  async run() {
+    const locks = this.win.navigator?.locks
+    if (locks?.request) return locks.request(this.lockName, () => this.runWithScan())
+    if (!this.acquireLease()) {
+      this.schedule(250)
+      return false
+    }
+    try {
+      return await this.runWithScan()
+    } finally {
+      this.releaseLease()
+    }
+  }
+
+  async runWithScan() {
+    this.emit('syncing', this.pendingCount)
+    await this.scan()
+    this.emit('syncing', this.pendingCount)
+    const remaining = await this.syncLoop()
+    this.failures = 0
+    this.authFailed = false
+    this.pendingCount = remaining.length
+    if (this.scanError || (await this.meta('unresolved', [])).length) this.emit('error', this.pendingCount)
+    else this.emit(this.pendingCount ? 'syncing' : 'synced', this.pendingCount)
+    this.schedule(this.pendingCount ? 0 : POLL_MS)
+    return true
+  }
+
+  async synchronize(force = false) {
+    if (this.stopped || !this.db) return false
+    if (this.authFailed && !force) return false
+    if (this.running) return this.running
+    this.authFailed = false
+    this.running = this.run()
+      .catch(error => {
+        if (error?.cloudKind === 'auth') this.authFailed = true
+        this.failures++
+        const state = this.authFailed ? 'signin' : error?.cloudKind === 'offline' ? 'offline' : 'error'
+        this.emit(state, this.pendingCount)
+        if (!this.authFailed) this.schedule(RETRIES[Math.min(this.failures - 1, RETRIES.length - 1)])
+        return false
+      })
+      .finally(() => {
+        this.running = null
+      })
+    return this.running
+  }
+
+  schedule(delay) {
+    if (this.stopped) return
+    clearTimeout(this.timer)
+    this.timer = setTimeout(() => {
+      this.timer = null
+      this.synchronize(false)
+    }, delay)
+    if (this.timer?.unref) this.timer.unref()
+  }
+
+  emit(state, pending) {
+    this.dispatch('hp-cloud-status', { state, pending })
+  }
+
+  event(name, detail) {
+    const EventType = this.win.CustomEvent || globalThis.CustomEvent
+    return EventType ? new EventType(name, { detail }) : { type: name, detail }
+  }
+
+  dispatch(name, detail) {
+    if (typeof this.win.dispatchEvent === 'function') this.win.dispatchEvent(this.event(name, detail))
+  }
+
+  postMessage(message) {
+    try {
+      this.channel?.postMessage({ ...message, actor: this.actor, source: this.tabId })
+    } catch {}
+  }
+
+  listen() {
+    const watched = new Set([this.practiceKey, this.deskKey, this.largeKey])
+    this.onStorage = event => {
+      if (!event.key || !watched.has(event.key)) return
+      this.synchronize(false)
+    }
+    this.onOnline = () => this.synchronize(false)
+    this.onVisible = () => {
+      if (!this.win.document?.hidden) this.synchronize(false)
+    }
+    this.win.addEventListener?.('storage', this.onStorage)
+    this.win.addEventListener?.('online', this.onOnline)
+    this.win.document?.addEventListener?.('visibilitychange', this.onVisible)
+    const Broadcast = this.win.BroadcastChannel || globalThis.BroadcastChannel
+    if (Broadcast) {
+      this.channel = new Broadcast('hallpass.cloud.' + this.actor)
+      this.channel.onmessage = event => {
+        const data = event.data || {}
+        if (data.actor !== this.actor || data.source === this.tabId) return
+        if (data.type === 'applied') this.dispatch('hp-cloud-change', { keys: data.keys || [] })
+        if (data.type === 'queued') this.synchronize(false)
+      }
+    }
+  }
+
+  stop() {
+    this.stopped = true
+    clearTimeout(this.timer)
+    this.win.removeEventListener?.('storage', this.onStorage)
+    this.win.removeEventListener?.('online', this.onOnline)
+    this.win.document?.removeEventListener?.('visibilitychange', this.onVisible)
+    try {
+      this.channel?.close()
+    } catch {}
+    try {
+      this.db?.close()
+    } catch {}
+  }
+}
+
+export async function startCloud() {
+  const win = globalThis.window
+  const actor = win?.document?.body?.dataset?.actor || ''
+  if (!win) throw Error('Cloud sync requires a browser window')
+  if (!actor) {
+    win.hpSyncNow = async () => false
+    const EventType = win.CustomEvent || globalThis.CustomEvent
+    if (typeof win.dispatchEvent === 'function' && EventType) {
+      win.dispatchEvent(new EventType('hp-cloud-status', { detail: { state: 'signin', pending: 0 } }))
+    }
+    return { stop() {}, syncNow: async () => false }
+  }
+  const client = new CloudClient(win, actor)
+  await client.start()
+  return client
+}

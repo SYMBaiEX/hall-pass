@@ -1,0 +1,406 @@
+const test = require('node:test')
+const assert = require('node:assert/strict')
+const fs = require('node:fs/promises')
+const vm = require('node:vm')
+const { webcrypto } = require('node:crypto')
+
+const ORIGIN = 'https://hallpass.test'
+const ACTOR = 'a'.repeat(64)
+const OTHER_ACTOR = 'b'.repeat(64)
+
+async function source(file) {
+  return fs.readFile(file, 'utf8')
+}
+
+function listed(worker, name) {
+  const block = worker.match(new RegExp('const ' + name + ' = \\[([\\s\\S]*?)\\n\\]'))
+  assert(block, name + ' list missing')
+  return [...block[1].matchAll(/'([^']+)'/g)].map((match) => match[1])
+}
+
+class MemoryCache {
+  constructor() {
+    this.entries = new Map()
+  }
+  key(input) {
+    return typeof input === 'string' ? input : input.url
+  }
+  async put(input, response) {
+    this.entries.set(this.key(input), response.clone())
+  }
+  async match(input) {
+    return this.entries.get(this.key(input))?.clone()
+  }
+}
+
+function memoryCaches() {
+  const stores = new Map()
+  return {
+    stores,
+    async open(name) {
+      if (!stores.has(name)) stores.set(name, new MemoryCache())
+      return stores.get(name)
+    },
+    async delete(name) {
+      return stores.delete(name)
+    },
+    async has(name) {
+      return stores.has(name)
+    },
+    async keys() {
+      return [...stores.keys()]
+    },
+  }
+}
+
+function catalogFixture() {
+  return [
+    {
+      slug: 'general',
+      title: 'General',
+      courses: [
+        {
+          id: 'course',
+          title: 'Course',
+          chapters: [
+            {
+              id: 'chapter',
+              title: 'Chapter',
+              lessons: [
+                {
+                  id: 'one-lesson',
+                  title: 'One lesson',
+                  kind: 'answer',
+                  xp: 1,
+                  exerciseId: 'exercise-one',
+                  revision: 'revision-one',
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    },
+  ]
+}
+
+function contentType(path) {
+  if (path.endsWith('.html') || path.startsWith('/settings') || path.startsWith('/workspace') || path.startsWith('/dashboard') || path.startsWith('/learn') || path.startsWith('/curriculum')) return 'text/html'
+  if (path.endsWith('.json') || path.endsWith('.webmanifest')) return 'application/json'
+  if (path.endsWith('.js')) return 'text/javascript'
+  if (path.endsWith('.css')) return 'text/css'
+  if (path.endsWith('.wasm')) return 'application/wasm'
+  return 'application/octet-stream'
+}
+
+function loadWorker(fetchImpl) {
+  const listeners = {}
+  const caches = memoryCaches()
+  const self = {
+    location: { origin: ORIGIN },
+    addEventListener(type, listener) {
+      listeners[type] ??= []
+      listeners[type].push(listener)
+    },
+    skipWaiting: async () => {},
+    clients: { claim: async () => {} },
+  }
+  const context = vm.createContext({
+    self,
+    caches,
+    fetch: fetchImpl,
+    Request,
+    Response,
+    Headers,
+    URL,
+    TextDecoder,
+    crypto: webcrypto,
+    console,
+  })
+  return { listeners, caches, context }
+}
+
+async function evaluate(worker, file = 'website/offline-worker.js') {
+  const code = await source(file)
+  vm.runInContext(code, worker.context, { filename: file })
+}
+
+function port() {
+  return {
+    messages: [],
+    postMessage(message) {
+      this.messages.push(message)
+    },
+  }
+}
+
+async function message(worker, data, clientId = 'client-one') {
+  const output = port()
+  const progress = []
+  let pending
+  const event = {
+    data,
+    ports: [output],
+    source: { id: clientId, postMessage: (value) => progress.push(value) },
+    waitUntil(promise) {
+      pending = promise
+    },
+  }
+  for (const listener of worker.listeners.message || []) listener(event)
+  assert(pending, 'message handler did not start work')
+  await pending
+  return { message: output.messages.at(-1), progress }
+}
+
+async function fireFetch(worker, input, clientId = 'client-one') {
+  const request = typeof input === 'string' ? new Request(input) : input
+  let answer
+  const pending = []
+  const event = {
+    request,
+    clientId,
+    respondWith(promise) {
+      answer = promise
+    },
+    waitUntil(promise) {
+      pending.push(promise)
+    },
+  }
+  for (const listener of worker.listeners.fetch || []) listener(event)
+  if (!answer) return null
+  const response = await answer
+  await Promise.allSettled(pending)
+  return response
+}
+
+function mockNetwork() {
+  const network = {
+    online: true,
+    actor: ACTOR,
+    authFailures: new Set(),
+    requests: [],
+  }
+  const fetchImpl = async (input) => {
+    const raw = typeof input === 'string' ? input : input.url
+    const url = new URL(raw, ORIGIN)
+    const path = url.pathname + url.search
+    network.requests.push(path)
+    if (!network.online) throw TypeError('offline')
+    if (network.authFailures.has(url.pathname)) {
+      return new Response('authentication required', { status: 401, headers: { 'Content-Type': 'text/plain' } })
+    }
+    let body = 'asset:' + url.pathname
+    if (url.pathname === '/offline.html') body = '<!doctype html><title>Offline</title>You’re offline'
+    else if (url.pathname === '/manifest.webmanifest') body = await source('website/manifest.webmanifest')
+    else if (['/workspace', '/dashboard', '/learn', '/curriculum', '/settings'].includes(url.pathname))
+      body = `<!doctype html><html><head></head><body data-hosted data-actor="${network.actor}" data-profile="%7B%7D"><main id="main">${url.pathname}</main></body></html>`
+    else if (url.pathname === '/data/catalog.json') body = JSON.stringify(catalogFixture())
+    else if (url.pathname === '/data/lessons/one-lesson.json')
+      body = JSON.stringify({ id: 'one-lesson', revision: 'revision-one', assets: ['material'], exercise: { id: 'exercise-one', kind: 'answer' } })
+    else if (url.pathname === '/data/assets/general-material.json')
+      body = JSON.stringify({ id: 'material', kind: 'text', caption: 'Material', data: 'Reference' })
+    return new Response(body, { status: 200, headers: { 'Content-Type': contentType(url.pathname) } })
+  }
+  return { network, fetchImpl }
+}
+
+test('PWA manifest is valid and install-oriented', async () => {
+  const manifest = JSON.parse(await source('website/manifest.webmanifest'))
+  assert.equal(manifest.name, 'Hall Pass')
+  assert.equal(manifest.short_name, 'Hall Pass')
+  assert.equal(manifest.start_url, '/workspace')
+  assert.equal(manifest.scope, '/')
+  assert.equal(manifest.display, 'standalone')
+  assert.match(manifest.theme_color, /^#[0-9a-f]{6}$/i)
+  assert.match(manifest.background_color, /^#[0-9a-f]{6}$/i)
+  assert(manifest.icons.some((icon) => icon.src === '/media/AppIcon.svg' && icon.sizes === 'any'))
+  assert(manifest.icons.some((icon) => icon.src === '/media/TouchIcon.png' && icon.sizes === '180x180'))
+})
+
+test('offline module exports the frozen interface and versions match', async () => {
+  const module = await import('../website/offline.js')
+  assert.equal(typeof module.enableOffline, 'function')
+  assert.equal(typeof module.clearOffline, 'function')
+  const worker = await source('website/offline-worker.js')
+  const client = await source('website/offline.js')
+  const workerVersion = worker.match(/const OFFLINE_VERSION = '([^']+)'/)[1]
+  const clientVersion = client.match(/const OFFLINE_VERSION = '([^']+)'/)[1]
+  assert.equal(workerVersion, clientVersion)
+  assert.equal(module.offlineVersion, workerVersion)
+  assert.match(workerVersion, /^\d{4}\.\d{2}\.\d{2}-cloud\.\d+$/)
+})
+
+test('download manifest covers GPUI, protected data and runtime without auth endpoints', async () => {
+  const worker = await source('website/offline-worker.js')
+  const resources = listed(worker, 'STATIC_RESOURCES')
+  for (const required of [
+    '/shell.js',
+    '/cloud.js',
+    '/offline.js',
+    '/workspace.js',
+    '/execution.js',
+    '/gpui/hall.js',
+    '/gpui/hall_bg.wasm',
+    '/runtime/pyodide.js',
+    '/runtime/pyodide.asm.js',
+    '/runtime/pyodide.asm.wasm',
+    '/runtime/python_stdlib.zip',
+    '/runtime/pyodide-lock.json',
+    '/runtime/sql-wasm.js',
+    '/runtime/sql-wasm.wasm',
+    '/runtime/typescript.js',
+    '/runtime/lib.es5.d.ts',
+    '/runtime/check-ts.js',
+    '/media/HallPass.svg',
+    '/media/Geist-Regular.ttf',
+    '/media/GeistMono-Regular.ttf',
+  ])
+    assert(resources.includes(required), required)
+  assert(!resources.some((path) => path.startsWith('/api/') || path.startsWith('/auth/')))
+  assert(worker.includes("'/data/catalog.json'"))
+  assert(worker.includes("'/data/lessons/'"))
+  assert(worker.includes("'/data/assets/'"))
+  assert(worker.includes("path.startsWith('/api/')"))
+  assert(worker.includes("path.startsWith('/auth/')"))
+  assert(worker.includes("request.headers.has('authorization')"))
+})
+
+test('worker downloads an actor-isolated offline app and serves it without a network', async () => {
+  const { network, fetchImpl } = mockNetwork()
+  const worker = loadWorker(fetchImpl)
+  await evaluate(worker)
+  const enabled = await message(worker, { type: 'hp-offline-enable', actor: ACTOR, version: '2026.12.16-cloud.1' })
+  assert.equal(enabled.message.type, 'hp-offline-ready')
+  assert.equal(enabled.message.lessons, 1)
+  assert.equal(enabled.message.materials, 1)
+  assert(enabled.progress.some((entry) => entry.phase === 'assets'))
+  assert(enabled.progress.some((entry) => entry.phase === 'lessons'))
+
+  network.online = false
+  const page = await fireFetch(worker, ORIGIN + '/workspace')
+  assert.equal(page.status, 200)
+  assert.match(await page.text(), new RegExp('data-actor="' + ACTOR + '"'))
+  const catalog = await fireFetch(worker, ORIGIN + '/data/catalog.json')
+  assert.equal(catalog.status, 200)
+  assert.equal((await catalog.json())[0].slug, 'general')
+  const runtime = await fireFetch(worker, ORIGIN + '/runtime/pyodide.js')
+  assert.equal(runtime.status, 200)
+  assert.match(await runtime.text(), /asset:\/runtime\/pyodide\.js/)
+
+  network.online = true
+  network.authFailures.add('/data/catalog.json')
+  const denied = await fireFetch(worker, ORIGIN + '/data/catalog.json')
+  assert.equal(denied.status, 401)
+  assert.equal(await denied.text(), 'authentication required')
+  assert.equal(worker.caches.stores.has('hallpass-offline-actor-2026.12.16-cloud.1-' + ACTOR), false)
+
+  network.authFailures.clear()
+  const cleared = await message(worker, { type: 'hp-offline-clear', actor: ACTOR })
+  assert.equal(cleared.message.type, 'hp-offline-cleared')
+  assert.equal(worker.caches.stores.has('hallpass-offline-actor-2026.12.16-cloud.1-' + ACTOR), false)
+  assert.equal(worker.caches.stores.has('hallpass-offline-shared-2026.12.16-cloud.1'), false)
+  network.online = false
+  const fallback = await fireFetch(worker, ORIGIN + '/workspace')
+  const fallbackText = await fallback.text()
+  assert.match(fallbackText, /offline/i)
+  assert.doesNotMatch(fallbackText, new RegExp('data-actor="' + ACTOR + '"'))
+})
+
+test('a different signed-in actor cannot use another actor cache', async () => {
+  const { network, fetchImpl } = mockNetwork()
+  const worker = loadWorker(fetchImpl)
+  await evaluate(worker)
+  const enabled = await message(worker, { type: 'hp-offline-enable', actor: ACTOR, version: '2026.12.16-cloud.1' })
+  assert.equal(enabled.message.type, 'hp-offline-ready')
+  const firstCache = 'hallpass-offline-actor-2026.12.16-cloud.1-' + ACTOR
+  assert(worker.caches.stores.has(firstCache))
+
+  network.actor = OTHER_ACTOR
+  const online = await fireFetch(worker, ORIGIN + '/workspace', 'client-two')
+  assert.equal(online.status, 200)
+  network.online = false
+  const offline = await fireFetch(worker, ORIGIN + '/workspace', 'client-two')
+  const body = await offline.text()
+  assert.doesNotMatch(body, new RegExp('data-actor="' + ACTOR + '"'))
+  assert.match(body, /offline/i)
+  assert.equal(worker.caches.stores.has(firstCache), false)
+})
+
+test('successful sign-out response purges the offline account cache', async () => {
+  const { fetchImpl } = mockNetwork()
+  const worker = loadWorker(fetchImpl)
+  await evaluate(worker)
+  await message(worker, { type: 'hp-offline-enable', actor: ACTOR, version: '2026.12.16-cloud.1' })
+  const cache = 'hallpass-offline-actor-2026.12.16-cloud.1-' + ACTOR
+  assert(worker.caches.stores.has(cache))
+  const response = await fireFetch(worker, new Request(ORIGIN + '/api/auth/sign-out', { method: 'POST' }))
+  assert.equal(response.status, 200)
+  assert.equal(worker.caches.stores.has(cache), false)
+})
+
+test('auth and session GET requests bypass the offline worker', async () => {
+  const { fetchImpl } = mockNetwork()
+  const worker = loadWorker(fetchImpl)
+  await evaluate(worker)
+  for (const path of ['/api/me', '/api/sync', '/auth/options', '/api/auth/callback']) {
+    assert.equal(await fireFetch(worker, ORIGIN + path), null, path)
+  }
+})
+
+test('offline fallback page is standalone and explains the trust boundary', async () => {
+  const page = await source('website/offline.html')
+  assert.match(page, /You’re offline/)
+  assert.match(page, /trusted device/)
+  assert.match(page, /removed when you sign out/)
+  assert.doesNotMatch(page, /<script\s+src=/)
+  assert.doesNotMatch(page, /localStorage|indexedDB|password|token/i)
+})
+
+test('a stale tab cannot download pages belonging to another account', async () => {
+  const { network, fetchImpl } = mockNetwork()
+  network.actor = OTHER_ACTOR
+  const worker = loadWorker(fetchImpl)
+  await evaluate(worker)
+  const result = await message(worker, { type: 'hp-offline-enable', actor: ACTOR, version: '2026.12.16-cloud.1' })
+  assert.equal(result.message.type, 'hp-offline-error')
+  assert.equal((await worker.caches.keys()).some(name => name.includes('-actor-')), false)
+  network.online = false
+  const page = await fireFetch(worker, ORIGIN + '/workspace')
+  assert.doesNotMatch(await page.text(), /data-actor=/)
+})
+
+test('logout during asset download prevents late private cache creation', async () => {
+  const { fetchImpl } = mockNetwork()
+  let release, started
+  const gate = new Promise(resolve => { release = resolve })
+  const ready = new Promise(resolve => { started = resolve })
+  const worker = loadWorker(async request => {
+    if (new URL(request.url).pathname === '/shell.js') {
+      started()
+      await gate
+    }
+    return fetchImpl(request)
+  })
+  await evaluate(worker)
+  const download = message(worker, { type: 'hp-offline-enable', actor: ACTOR, version: '2026.12.16-cloud.1' })
+  await ready
+  await fireFetch(worker, new Request(ORIGIN + '/api/auth/sign-out', { method: 'POST' }))
+  release()
+  assert.equal((await download).message.type, 'hp-offline-error')
+  assert.equal((await worker.caches.keys()).some(name => name.includes('-actor-')), false)
+})
+
+test('switching accounts via settings also invalidates offline study', async () => {
+  const { network, fetchImpl } = mockNetwork()
+  const worker = loadWorker(fetchImpl)
+  await evaluate(worker)
+  const result = await message(worker, { type: 'hp-offline-enable', actor: ACTOR, version: '2026.12.16-cloud.1' })
+  assert.equal(result.message.type, 'hp-offline-ready')
+  network.actor = OTHER_ACTOR
+  await fireFetch(worker, ORIGIN + '/settings')
+  network.online = false
+  for (const path of ['/workspace', '/settings']) {
+    const page = await fireFetch(worker, ORIGIN + path)
+    assert.doesNotMatch(await page.text(), /data-actor=/)
+  }
+})

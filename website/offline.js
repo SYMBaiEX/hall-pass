@@ -1,0 +1,141 @@
+const OFFLINE_VERSION = '2026.12.16-cloud.1'
+const ACTOR_PATTERN = /^(?:local|[a-f0-9]{64})$/
+
+function actor() {
+  const value = document.body?.dataset?.actor || ''
+  if (!ACTOR_PATTERN.test(value)) throw Error('Sign in before enabling offline study.')
+  return value
+}
+
+function manifest() {
+  if (document.querySelector('link[rel="manifest"]')) return
+  const link = document.createElement('link')
+  link.rel = 'manifest'
+  link.href = '/manifest.webmanifest'
+  document.head.append(link)
+}
+
+async function readyRegistration() {
+  const registration = await navigator.serviceWorker.register('/offline-worker.js', { scope: '/' })
+  if (registration.active) return registration
+  let timer
+  try {
+    return await Promise.race([
+      navigator.serviceWorker.ready,
+      new Promise((_, reject) => {
+        timer = setTimeout(() => reject(Error('Offline worker did not start. Reload and retry.')), 20000)
+      }),
+    ])
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+function ask(worker, message, ms) {
+  return new Promise((resolve, reject) => {
+    const channel = new MessageChannel()
+    const timer = ms
+      ? setTimeout(() => {
+          channel.port1.close()
+          reject(Error('Offline worker did not answer. Retry when the connection is stable.'))
+        }, ms)
+      : null
+    channel.port1.onmessage = (event) => {
+      if (timer) clearTimeout(timer)
+      channel.port1.close()
+      const data = event.data || {}
+      if (data.type === 'hp-offline-error') {
+        const error = Error(data.message || 'Offline download failed.')
+        error.auth = data.auth === true
+        reject(error)
+      } else resolve(data)
+    }
+    worker.postMessage(message, [channel.port2])
+  })
+}
+
+export async function enableOffline(progress) {
+  if (!window.isSecureContext) throw Error('Offline study requires a secure connection.')
+  if (!('serviceWorker' in navigator) || !('caches' in window))
+    throw Error('This browser does not support offline study.')
+  const owner = actor()
+  manifest()
+  const registration = await readyRegistration()
+  try {
+    await navigator.storage?.persist?.()
+  } catch {}
+  const worker = registration.active
+  if (!worker) throw Error('Offline worker did not start. Reload and retry.')
+  const forward = (event) => {
+    const data = event.data
+    if (data?.type !== 'hp-offline-progress' || data.actor !== owner) return
+    const detail = { phase: data.phase, done: data.done, total: data.total }
+    if (typeof progress === 'function') progress(detail)
+    window.dispatchEvent(new CustomEvent('hp-offline-progress', { detail }))
+  }
+  navigator.serviceWorker.addEventListener('message', forward)
+  try {
+    const result = await ask(
+      worker,
+      { type: 'hp-offline-enable', actor: owner, version: OFFLINE_VERSION },
+      15 * 60 * 1000,
+    )
+    return {
+      actor: owner,
+      version: result.version,
+      resources: result.resources,
+      lessons: result.lessons,
+      materials: result.materials,
+      catalogHash: result.catalogHash,
+    }
+  } finally {
+    navigator.serviceWorker.removeEventListener('message', forward)
+  }
+}
+
+export async function clearOffline() {
+  let owner = null
+  try {
+    owner = actor()
+  } catch {}
+  let ok = true
+  if ('caches' in window) {
+    try {
+      const names = await caches.keys()
+      await Promise.all(names.filter((name) => name.startsWith('hallpass-offline-')).map((name) => caches.delete(name)))
+    } catch {
+      ok = false
+    }
+  }
+  if ('serviceWorker' in navigator) {
+    try {
+      const registration =
+        (await navigator.serviceWorker.getRegistration('/')) || (await navigator.serviceWorker.getRegistration())
+      if (registration?.active) {
+        await ask(registration.active, { type: 'hp-offline-clear', actor: owner, version: OFFLINE_VERSION }, 8000)
+      }
+    } catch {
+      ok = false
+    }
+  }
+  return ok
+}
+
+export const offlineVersion = OFFLINE_VERSION
+
+// Trust the worker's completed download records. Browser eviction or a
+// different account taking over the cache invalidates previous opt-ins.
+export async function offlineReady() {
+  const owner = actor()
+  const read = async (name, path) => {
+    const response = await caches.match(path, { cacheName: 'hallpass-offline-' + name })
+    return response?.json()
+  }
+  const [state, shared, personal] = await Promise.all([
+    read('meta-' + OFFLINE_VERSION, '/__hallpass-offline-state'),
+    read('shared-' + OFFLINE_VERSION, '/__hallpass-offline-shared-meta'),
+    read('actor-' + OFFLINE_VERSION + '-' + owner, '/__hallpass-offline-actor-meta'),
+  ])
+  return state?.current === owner && shared?.complete === true &&
+    personal?.actor === owner && personal.complete === true
+}
