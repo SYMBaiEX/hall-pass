@@ -52,10 +52,29 @@ test('each public companion clip has a video and a still', async () => {
   assert.equal(new Set(clips).size, 3)
   const guides = [...html.matchAll(/data-guide="([^"]+)"/g)].map((m) => m[1])
   assert.deepEqual(guides, ['wisp', 'kip', 'luma', 'byte', 'puff', 'sol'])
-  for (const name of guides) assert((await stat('public/films/guides/' + name + '-small.jpg')).size > 0)
+  for (const name of guides) assert((await stat('public/films/guides/' + name + '-small.png')).size > 0)
   for (const clip of [...clips, ...guides.map((name) => 'guides/' + name)]) {
     for (const extension of ['jpg', 'mp4']) {
       assert((await stat('public/films/' + clip + '.' + extension)).size > 0)
     }
   }
+})
+
+test('the standalone guide renders all six rigs and responds to pickup', async () => {
+  const { instance } = await WebAssembly.instantiate(await readFile('public/orbit/guide.wasm'))
+  const { draw, memory } = instance.exports
+  const portraits = new Set()
+  const size = 128
+  for (let id = 0; id < 6; id++) {
+    function pose(held) {
+      const ptr = draw(id, size, 1 / 30, 0, 0, -0.3, 0.2, held ? 380 : 0, 0, held)
+      return Buffer.from(new Uint8Array(memory.buffer, ptr, 4 * size * size))
+    }
+    const portrait = pose(false)
+    const alpha = portrait.filter((_, i) => i % 4 === 3)
+    assert(alpha.includes(255) && alpha.includes(0))
+    portraits.add(portrait.toString('base64'))
+    assert(!portrait.equals(pose(true)))
+  }
+  assert.equal(portraits.size, 6)
 })

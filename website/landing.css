@@ -1,9 +1,28 @@
 .hero {
   isolation: isolate;
   position: relative;
-  overflow: hidden;
-  background: radial-gradient(ellipse 43% 67% at 74% 39%, #1a1a1a, transparent), var(--bg);
-  border-bottom: 1px solid var(--edge);
+  z-index: 1;
+  background: #060606;
+}
+main:has(#guides) {
+  overflow-x: clip;
+}
+#sunrise {
+  opacity: 1;
+  background-image: url('/orbit/sunrise.webp');
+  background-position: 50% bottom;
+  mask-image: linear-gradient(black 72%, transparent 100%);
+  filter: grayscale(1);
+}
+.hero:after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: -1;
+  background:
+    radial-gradient(ellipse 37% 48% at 73% 33%, #ffffff1c, transparent),
+    radial-gradient(ellipse 36% 50% at 24% 43%, #070707ca, transparent);
 }
 .hero:before {
   content: '';
@@ -21,16 +40,16 @@
   display: grid;
   grid-template-columns: 47% 53%;
   align-items: center;
-  padding: 36px 0 62px;
-  min-height: clamp(640px, 80svh, 824px);
+  padding: 38px 0 80px;
+  min-height: clamp(740px, 91svh, 950px);
 }
 .hero .intro h1 {
-  font-size: clamp(45px, 5.4vw, 74px);
+  font-size: clamp(45px, 5.65vw, 80px);
   line-height: 1.04;
   letter-spacing: -0.05em;
 }
 .hero h1 em {
-  color: #aaa;
+  color: #bbb;
   font-style: normal;
 }
 .intro p {
@@ -65,36 +84,131 @@
   color: var(--muted);
   padding: 0;
 }
+
 .planetarium {
   position: relative;
   display: grid;
   place-items: center;
-  aspect-ratio: 600/380;
+  aspect-ratio: 600/420;
+  perspective: 1150px;
+  margin-bottom: 12px;
 }
-.planetarium svg {
+.orrery {
   position: absolute;
   width: 100%;
-  color: #474747;
   pointer-events: none;
   overflow: visible;
 }
+.stardust {
+  position: absolute;
+  width: 6px;
+  height: 6px;
+  opacity: 0;
+  border-radius: 100%;
+  background: white;
+  box-shadow: 0 0 10px 2px #fffc;
+  pointer-events: none;
+}
+.glints {
+  filter: drop-shadow(0 0 5px #fffa);
+}
+.live .glints use {
+  animation: shimmer 3s ease-in-out infinite alternate;
+}
+.live .glints use:nth-child(even) {
+  animation-delay: -2s;
+}
+@keyframes shimmer {
+  from {
+    opacity: 0.24;
+  }
+  to {
+    opacity: 1;
+  }
+}
+.toss {
+  display: none;
+  position: absolute;
+  right: 3%;
+  top: 8%;
+  font: 13px var(--mono);
+  letter-spacing: -0.03em;
+  color: #d0d0d0;
+  transform: rotate(8deg);
+  pointer-events: none;
+}
+.toss svg {
+  width: 60px;
+  display: block;
+  margin: 4px 0 0 -30px;
+}
+.live .toss {
+  display: block;
+}
+.planetarium:has(:active) .toss {
+  opacity: 0;
+}
 .character {
   position: absolute;
-  width: 65%;
+  width: 73%;
   aspect-ratio: 1;
   border-radius: 50%;
-  mix-blend-mode: lighten;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  z-index: 1;
+}
+.live .character {
+  cursor: grab;
+  touch-action: pan-y pinch-zoom;
+}
+.live .character:active {
+  cursor: grabbing;
+}
+.character :is(video, canvas) {
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none;
+  object-fit: contain;
 }
 .character video {
-  width: 100%;
-  display: block;
-  mask-image: radial-gradient(closest-side, black 77%, transparent 100%);
+  mask-image: radial-gradient(closest-side, black 67%, transparent 96%);
+}
+.live .character video,
+#guides:not(.live) canvas {
+  display: none;
+}
+.character i {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 13px;
+  height: 17px;
+  background: white;
+  clip-path: polygon(50% 0, 61% 40%, 100% 50%, 61% 60%, 50% 100%, 39% 60%, 0% 50%, 39% 40%);
+  pointer-events: none;
+}
+.console {
+  position: relative;
+  max-width: 500px;
+  margin: auto;
+  z-index: 2;
 }
 .reactions {
   display: flex;
+  align-items: center;
+  margin: auto;
   justify-content: center;
-  gap: 8px;
-  margin: 16px 0 32px;
+  width: fit-content;
+  border: 1px solid #444;
+  box-shadow:
+    inset 0 1px #ffffff16,
+    0 10px 26px #0009;
+  border-radius: 30px;
+  background: linear-gradient(#202020, #101010);
+  padding: 5px;
+  gap: 3px;
 }
 #guides .reactions button {
   display: flex;
@@ -104,40 +218,55 @@
   min-height: 40px;
   min-width: 40px;
   font-size: 14px;
-  padding: 6px 14px;
+  padding: 6px 16px;
   border-radius: 24px;
-  border: 1px solid #363636;
-  background: #151515;
-  color: #bcbcbc;
+  border: 1px solid transparent;
+  color: #ddd;
+  transition:
+    background-color 0.2s,
+    color 0.2s;
 }
-#guides .reactions button:hover,
+#guides .reactions button:hover {
+  background-color: #363636;
+}
 #guides .reactions [aria-current='true'] {
-  color: white;
-  border-color: #595959;
-  background: var(--raised);
-  box-shadow: inset 0 1px #ffffff18;
+  color: #131313;
+  background: #ededed;
+  box-shadow:
+    inset 0 1px white,
+    0 1px 6px #0006;
 }
 #guides #motion {
   padding: 0;
   font-size: 15px;
+  background: #0a0a0a;
+  border-color: #393939;
 }
 .picker-label {
   display: flex;
   align-items: center;
-  gap: 12px;
-  color: var(--muted);
+  gap: 0;
+  color: #ddd;
+  text-shadow: 0 1px 6px #000;
   font: 12px var(--mono);
   letter-spacing: 0.07em;
   text-transform: uppercase;
-  margin: 0 auto 13px;
-  max-width: 488px;
+  margin: 18px auto 10px;
+}
+.picker-label span {
+  padding: 5px 14px;
+  border-radius: 20px;
+  background: #090909da;
 }
 .picker-label:before,
 .picker-label:after {
   content: '';
   height: 1px;
   flex: 1;
-  background: var(--edge);
+  background: linear-gradient(90deg, transparent, #888);
+}
+.picker-label:after {
+  transform: scaleX(-1);
 }
 .picker-label strong {
   position: absolute;
@@ -147,45 +276,59 @@
   overflow: hidden;
 }
 .roster {
+  position: relative;
   display: grid;
   grid-template-columns: repeat(6, 1fr);
-  gap: 4px;
-  max-width: 500px;
-  margin: auto;
+  background: linear-gradient(#181818eb, #090909f5);
+  border: 1px solid #ffffff42;
+  border-radius: 25px;
+  box-shadow:
+    inset 0 1px #ffffff0f,
+    0 12px 40px #0009;
+  isolation: isolate;
+}
+.roster:before {
+  content: '';
+  position: absolute;
+  top: 5px;
+  bottom: 5px;
+  left: 5px;
+  width: calc(100% / 6 - 10px);
+  transform: translateX(calc(var(--selected, 0) * (100% + 10px)));
+  background: radial-gradient(ellipse at top, #494949, #232323 90%);
+  border-radius: 20px;
+  box-shadow:
+    inset 0 0 0 1px #777,
+    inset 0 2px #fffa,
+    0 3px 7px #0008;
+  z-index: -1;
+}
+body:not(.still) .roster:before {
+  transition: transform 0.46s cubic-bezier(0.22, 0.9, 0.18, 1);
 }
 #guides .roster button {
   display: grid;
   justify-items: center;
-  gap: 4px;
+  gap: 3px;
   font-size: 14px;
   font-weight: 500;
-  padding: 7px 0 8px;
-  border: 1px solid transparent;
-  border-radius: 16px;
+  padding: 11px 0 15px;
+  color: #bcbcbc;
+  border-radius: 20px;
 }
 .roster img {
   height: auto;
-  width: min(92%, 56px);
-  transition: transform 0.15s;
-  mix-blend-mode: lighten;
+  width: min(94%, 58px);
+  pointer-events: none;
 }
-#guides .roster button:hover {
+body:not(.still) .roster img {
+  transition: transform 0.32s cubic-bezier(0.2, 0.85, 0.25, 1);
+}
+body:not(.still) .roster button:hover img {
+  transform: translateY(-5px) scale(1.15);
+}
+#guides .roster button:is(:hover, [aria-pressed='true']) {
   color: white;
-  background: #1b1b1b;
-}
-#guides .roster button[aria-pressed='true'] {
-  color: white;
-  border-color: #515151;
-  background: var(--raised);
-  box-shadow:
-    inset 0 1px #ffffff0f,
-    0 3px 6px #0004;
-}
-.roster button:hover img {
-  transform: translateY(-3px);
-}
-.still .roster button:hover img {
-  transform: none;
 }
 .band,
 .resources,
@@ -207,7 +350,9 @@
   align-items: center;
 }
 #practice {
-  background: linear-gradient(135deg, #161616, #0e0e0e);
+  background:
+    radial-gradient(ellipse 45% 62% at 68% 45%, #242424, transparent), linear-gradient(#060606, #101010);
+  overflow: clip;
   border-bottom: 1px solid var(--edge);
   padding: clamp(54px, 6vw, 92px) 0;
 }
@@ -257,8 +402,15 @@
   border-radius: 12px;
 }
 .screenshot {
-  box-shadow: 0 14px 32px #0007;
-  background: #111;
+  padding: clamp(5px, 0.8vw, 12px);
+  border: 1px solid #666;
+  border-radius: 24px;
+  background: linear-gradient(135deg, #393939, #101010 40%, #272727);
+  box-shadow:
+    inset 0 1px #fff6,
+    0 3px 0 #262626,
+    0 4px 2px #444,
+    0 24px 60px #0008;
 }
 .screenshot img {
   aspect-ratio: 1320/890;
@@ -737,6 +889,24 @@ details[open] summary:after {
   }
 }
 @media (max-width: 760px) {
+  #sunrise {
+    background-size: auto 77%;
+  }
+
+  .hero:after {
+    background: radial-gradient(ellipse 66% 25% at 50% 56%, #ffffff1c, transparent);
+  }
+  .toss {
+    font-size: 11px;
+    right: 0;
+  }
+  .toss svg {
+    width: 38px;
+    margin: 0 0 0 -12px;
+  }
+  .planetarium {
+    margin-bottom: 6px;
+  }
   .hero-inner {
     grid-template-columns: 100%;
     padding: 36px 0 44px;
@@ -768,7 +938,8 @@ details[open] summary:after {
     gap: 5px;
   }
   .reactions {
-    margin: 8px 0 14px;
+    padding: 3px;
+    gap: 0;
   }
   #guides .roster button {
     font-size: 13px;
@@ -823,6 +994,15 @@ details[open] summary:after {
   }
 }
 @media (max-width: 390px) {
+  .picker-label {
+    margin: 8px 0 6px;
+  }
+  .roster:before {
+    border-radius: 14px;
+    left: 2px;
+    width: calc(100% / 6 - 4px);
+    transform: translateX(calc(var(--selected, 0) * (100% + 4px)));
+  }
   .intro .actions > *:is(.btn, .btn-primary) {
     padding-inline: 10px;
     font-size: 13px;
@@ -839,9 +1019,7 @@ details[open] summary:after {
   #guides .reactions svg {
     display: none;
   }
-  .roster {
-    gap: 1px;
-  }
+
   #guides .roster button {
     font-size: 12px;
     border-radius: 11px;

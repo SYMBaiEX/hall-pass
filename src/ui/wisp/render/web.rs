@@ -68,6 +68,21 @@ fn export_guide_reels() {
             if frame < 0 {
                 continue;
             }
+            // Transparent portraits sit on both the glass dock and its moving selection.
+            if frame == 11 {
+                let mut portrait = renderer.draw(&body, 144, 0xb8cff1);
+                for pixel in portrait.chunks_exact_mut(4) {
+                    pixel.swap(0, 2);
+                }
+                let output = std::fs::File::create(format!("{file}-small.png")).unwrap();
+                let mut png = png::Encoder::new(output, 144, 144);
+                png.set_color(png::ColorType::Rgba);
+                png.set_depth(png::BitDepth::Eight);
+                png.write_header()
+                    .unwrap()
+                    .write_image_data(&portrait)
+                    .unwrap();
+            }
             let mut pixels = renderer.draw(&body, 640, 0xb8cff1);
             for (i, p) in pixels.as_chunks_mut::<4>().0.iter_mut().enumerate() {
                 let x = i % 640;
@@ -84,29 +99,25 @@ fn export_guide_reels() {
         }
         drop(pipe);
         assert!(encoder.wait().unwrap().success());
-        for (suffix, width) in [("", "640:640"), ("-small", "144:144")] {
-            assert!(
-                Command::new(&ffmpeg)
-                    .args([
-                        "-y",
-                        "-loglevel",
-                        "error",
-                        "-ss",
-                        "0.35",
-                        "-i",
-                        &format!("{file}.mp4"),
-                        "-frames:v",
-                        "1",
-                        "-vf",
-                        &format!("scale={width}"),
-                        "-q:v",
-                        "2",
-                        &format!("{file}{suffix}.jpg")
-                    ])
-                    .status()
-                    .unwrap()
-                    .success()
-            );
-        }
+        assert!(
+            Command::new(&ffmpeg)
+                .args([
+                    "-y",
+                    "-loglevel",
+                    "error",
+                    "-ss",
+                    "0.35",
+                    "-i",
+                    &format!("{file}.mp4"),
+                    "-frames:v",
+                    "1",
+                    "-q:v",
+                    "2",
+                    &format!("{file}.jpg")
+                ])
+                .status()
+                .unwrap()
+                .success()
+        );
     }
 }

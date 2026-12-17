@@ -22,6 +22,8 @@ async function checkLanding(browser, width, mode) {
   })
   if (mode === 'no-webgl') {
     await page.addInitScript(() => {
+      // Exercise the MP4 fallback independently of installed browser codecs or Wasm support.
+      window.Worker = undefined
       const getContext = HTMLCanvasElement.prototype.getContext
       HTMLCanvasElement.prototype.getContext = function (kind, ...args) {
         return kind === 'webgl2' ? null : getContext.call(this, kind, ...args)
@@ -34,6 +36,23 @@ async function checkLanding(browser, width, mode) {
   }
   assert(await page.evaluate(() => document.body.scrollWidth <= innerWidth))
   const hero = page.locator('#guides video')
+  const live = mode === 'live'
+  const actor = page.locator('.character')
+  const rendered = async (name) => {
+    const canvas = actor.locator('canvas[data-actor="' + name + '"]')
+    await canvas.waitFor()
+    // Read actual worker pixels, independent of CSS transforms.
+    await page.waitForFunction((name) => {
+      const source = document.querySelector('canvas[data-actor="' + name + '"]')
+      const sample = document.createElement('canvas').getContext('2d')
+      sample.drawImage(source, 0, 0, 48, 48)
+      const pixels = sample.getImageData(0, 0, 48, 48).data
+      let solid = 0
+      for (let i = 3; i < pixels.length; i += 4) if (pixels[i] > 150) solid++
+      return solid > 40 && solid < 2000
+    }, name)
+    assert(await hero.evaluate((v) => v.paused && !v.hasAttribute('src')))
+  }
   const movie = page.locator('#films video')
   const playing = (locator) =>
     locator.evaluate(async (video) => {
@@ -46,7 +65,30 @@ async function checkLanding(browser, width, mode) {
       return false
     })
   assert(!requests.has('/films/companions.mp4'), 'defer videos until visible')
-  if (mode === 'reduced') {
+  if (live) {
+    await rendered('wisp')
+    await page.locator('#sunrise canvas').waitFor()
+    const start = await actor.boundingBox()
+    const x = start.x + start.width / 2,
+      y = start.y + start.height / 2
+    await page.mouse.move(x, y)
+    await page.mouse.down()
+    await page.mouse.move(x - 120, y + 50, { steps: 10 })
+    await page.waitForFunction(
+      (x) => document.querySelector('.character').getBoundingClientRect().left < x - 70,
+      start.x,
+    )
+    await page.mouse.up()
+    await page.waitForFunction(
+      (x) => Math.abs(document.querySelector('.character').getBoundingClientRect().left - x) < 30,
+      start.x,
+    )
+    await page.locator('#motion').click()
+    assert.equal(await actor.locator('canvas').isVisible(), false)
+    await page.locator('#motion').click()
+    await rendered('wisp')
+  } else if (mode === 'reduced') {
+    assert(!requests.has('/orbit/guide-worker.js'))
     assert(!requests.has('/films/guides/wisp.mp4'))
     assert(await hero.evaluate((v) => v.paused))
   } else {
@@ -64,11 +106,12 @@ async function checkLanding(browser, width, mode) {
     await guide.click()
     assert.equal(await guide.getAttribute('aria-pressed'), 'true')
     assert.equal(
-      await hero.getAttribute(mode === 'reduced' ? 'data-src' : 'src'),
+      await hero.getAttribute(mode === 'no-webgl' ? 'src' : 'data-src'),
       '/films/guides/' + name + '.mp4',
     )
     assert.equal(await hero.getAttribute('poster'), '/films/guides/' + name + '.jpg')
-    if (mode === 'reduced') {
+    if (live) await rendered(name)
+    else if (mode === 'reduced') {
       assert(!requests.has('/films/guides/' + name + '.mp4'))
       assert(await hero.evaluate((v) => v.paused))
     } else assert(await playing(hero), name + ' should move')
@@ -77,6 +120,11 @@ async function checkLanding(browser, width, mode) {
   assert.equal(await page.locator('[data-guide][aria-pressed=true]').getAttribute('data-guide'), 'sol')
   for (const start of [3, 6, 0]) {
     await page.locator('[data-cue="' + start + '"]').click()
+    if (live) {
+      await page.locator('[data-cue="' + start + '"][aria-current=true]').waitFor()
+      await rendered('sol')
+      continue
+    }
     await page.waitForFunction((offset) => {
       const v = document.querySelector('#guides video')
       return !v.paused && v.readyState >= 2 && v.currentTime >= offset && v.currentTime < offset + 2
@@ -86,6 +134,15 @@ async function checkLanding(browser, width, mode) {
   if (mode === 'reduced') {
     await page.waitForFunction(() => document.querySelector('#guides video').paused)
     assert(await hero.evaluate((v) => Math.abs(v.currentTime - 3) < 0.4))
+  }
+  if (live && width > 1000) {
+    await page.evaluate(() => scrollTo(0, 650))
+    await page.waitForFunction(() => {
+      const actor = document.querySelector('.character').getBoundingClientRect()
+      const title = document.querySelector('#practice h2').getBoundingClientRect()
+      return actor.x < innerWidth * 0.25 && actor.bottom <= title.y + 4 && actor.y > 75 && actor.width < 185
+    })
+    await page.evaluate(() => scrollTo(0, 0))
   }
   const toggle = page.locator('.nav-toggle')
   if (width <= 920) await toggle.click()
@@ -167,9 +224,14 @@ async function checkLanding(browser, width, mode) {
   await page.locator('header a[href="/companions"]').click()
   await page.waitForURL('**/companions')
   await page.locator('[data-guide="luma"]').click()
-  await page.locator('.character').click()
-  assert(await playing(hero))
-  assert.equal(await hero.getAttribute('src'), '/films/guides/luma.mp4')
+  await actor.press('Enter')
+  if (live) {
+    await rendered('luma')
+    await page.locator('[data-cue="3"][aria-current=true]').waitFor()
+  } else {
+    assert(await playing(hero))
+    assert.equal(await hero.getAttribute('src'), '/films/guides/luma.mp4')
+  }
   assert.deepEqual(errors, [])
   console.log(width, mode, 'passed')
   await page.close()
@@ -179,6 +241,7 @@ async function checkLanding(browser, width, mode) {
   const browser = await chromium.launch({ channel: 'chrome', args: ['--enable-unsafe-swiftshader'] })
   try {
     await checkLanding(browser, 1440, 'live')
+    await checkLanding(browser, 390, 'live')
     await checkLanding(browser, 390, 'no-webgl')
     await checkLanding(browser, 320, 'reduced')
   } finally {

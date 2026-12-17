@@ -1,0 +1,65 @@
+use std::cell::RefCell;
+
+// The desktop crate owns formatting and test-only submodules of this shared renderer.
+#[allow(dead_code)]
+#[path = "../../src/ui/wisp/crew.rs"]
+mod crew;
+#[rustfmt::skip]
+#[allow(dead_code)]
+#[path = "../../src/ui/wisp/render.rs"]
+mod render;
+#[allow(dead_code)]
+#[path = "../../src/ui/wisp/rig.rs"]
+mod rig;
+use crew::{Character, Crew};
+use rig::{Emotion, Rig, V};
+
+#[derive(Default)]
+struct Stage {
+    rig: Rig,
+    renderer: render::Renderer,
+    pixels: Vec<u8>,
+}
+thread_local! {
+    static STAGE: RefCell<Stage> = RefCell::default();
+}
+
+// The returned straight RGBA buffer belongs to the worker's instance until the next draw.
+#[unsafe(no_mangle)]
+pub extern "C" fn draw(
+    id: usize,
+    side: usize,
+    dt: f32,
+    cue: u32,
+    age: f32,
+    gaze_x: f32,
+    gaze_y: f32,
+    vx: f32,
+    vy: f32,
+    held: bool,
+) -> *const u8 {
+    STAGE.with_borrow_mut(|stage| {
+        let actor = Character::ALL[id];
+        if stage.renderer.crew.selected != actor {
+            stage.renderer.crew = Crew::default().pick(actor);
+            stage.rig = Rig::default();
+            stage.rig.simulate_cape = actor == Character::Wisp;
+        }
+        let emotion = match cue {
+            0 if age < 1.5 => Emotion::Greeting,
+            3 if age < 1.9 => Emotion::Celebrating,
+            6 if age < 0.3 => Emotion::Curious,
+            _ => Emotion::Idle,
+        };
+        stage.rig.cue = (emotion, age);
+        let fold = cue == 6 && (0.3..1.65).contains(&age) && !held;
+        stage
+            .rig
+            .advance(dt, V(vx, vy, 0.), V(gaze_x, gaze_y, 0.), held, fold);
+        stage.pixels = stage.renderer.draw(&stage.rig, side, 0xb8cff1);
+        for pixel in stage.pixels.chunks_exact_mut(4) {
+            pixel.swap(0, 2);
+        }
+        stage.pixels.as_ptr()
+    })
+}

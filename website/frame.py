@@ -60,7 +60,7 @@ def include(match):
 component_assets = {
     'demo': ('landing.css', 'activities.js'),
     'films': ('landing.css', 'activities.js'),
-    'guides': ('landing.css', 'activities.js', 'sky.js'),
+    'guides': ('landing.css', 'activities.js', 'orbit/stage.js', 'sky.js'),
     'installer': ('installer.css', 'installer.js'),
     'practice': ('landing.css', 'activities.js'),
     'questions': ('landing.css',),

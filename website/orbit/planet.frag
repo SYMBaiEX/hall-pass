@@ -110,12 +110,16 @@ void main() {
     float portrait = compact;
     vec2 screen = vec2(aspect,1.);
     vec2 p = (uv-.5)*screen;
-    vec3 color = space(p,seconds);
     float r = max(.88,aspect*1.16);
     vec2 center = vec2(.5,mix(.33,.21,portrait)-r);
     float spin = .077 - seconds*.0017 - travel*.065;
     float angle = mix(1.73,1.68,portrait);
-    if (scene==1) {
+    if (scene==0 && framing.z==0.) {
+        // Tilt the terminator toward the guide. Scrolling lifts the planet into view.
+        center = vec2(.71, mix(.26,.25,portrait)-r);
+        angle = mix(1.765,1.47,portrait);
+        p += vec2(.03*travel,.14*travel);
+    } else if (scene==1) {
         angle = mix(2.15,1.98,portrait);
         r = mix(.41,.42*aspect,portrait);
         center = mix(vec2(1.02,.54),vec2(.78,.188-r),portrait);
@@ -125,6 +129,7 @@ void main() {
         angle = 1.43;
         spin = .77 - seconds*.002 - travel*.05;
     }
+    vec3 color = space(p,seconds);
     if (framing.z > 0.) {
         center = framing.xy;
         r = framing.z;
