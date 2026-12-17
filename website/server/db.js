@@ -1,4 +1,5 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
+import { databaseTarget } from './targets.js'
 import { recordRetry } from './operations.js'
 
 export class InactiveSession extends Error {}
@@ -36,9 +37,7 @@ function encodeValue(value) {
 async function call(procedure, args) {
   const token = process.env.HP_DB_TOKEN
   if (!token) throw Error('HP_DB_TOKEN is not configured')
-  const base = (process.env.HP_DB_URL || 'http://127.0.0.1:3700').replace(/\/+$/, '')
-  const database = encodeURIComponent(process.env.HP_DB_NAME || 'hall-pass-local')
-  const response = await fetch(`${base}/v1/database/${database}/call/${procedure}?confirmed=true`, {
+  const response = await fetch(`${databaseTarget()}/call/${procedure}?confirmed=true`, {
     method: 'POST',
     redirect: 'error',
     headers: {

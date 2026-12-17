@@ -1,3 +1,5 @@
+import { runnerTarget } from './targets.js'
+
 const languages = new Set(['python', 'javascript', 'typescript', 'rust', 'go', 'cpp', 'c'])
 const sourceBytes = 64 * 1024
 const stdinBytes = 16 * 1024
@@ -5,18 +7,6 @@ const outputBytes = 64 * 1024
 
 function unavailable() {
   return new Error('Runner unavailable')
-}
-
-function endpointFrom(value) {
-  if (!value) throw unavailable()
-  let base
-  try {
-    base = new URL(value)
-  } catch {
-    throw unavailable()
-  }
-  if (!['http:', 'https:'].includes(base.protocol) || base.username || base.password) throw unavailable()
-  return new URL('/run', base)
 }
 
 async function readJsonLimited(response, limit = 1024 * 1024) {
@@ -55,7 +45,8 @@ export async function run(request) {
   const input = validateInput(request || {})
   const token = process.env.HP_RUNNER_TOKEN
   if (!token || Buffer.byteLength(token, 'utf8') < 32) throw unavailable()
-  const endpoint = endpointFrom(process.env.HP_RUNNER_URL)
+  let endpoint
+  try { endpoint = runnerTarget() } catch { throw unavailable() }
   const timeoutMs = Math.min(30_000, Math.max(1_000, Number(process.env.HP_RUNNER_CLIENT_TIMEOUT_MS) || 25_000))
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), timeoutMs)
@@ -63,6 +54,7 @@ export async function run(request) {
   try {
     response = await fetch(endpoint, {
       method: 'POST',
+      redirect: 'error',
       headers: {
         accept: 'application/json',
         authorization: `Bearer ${token}`,

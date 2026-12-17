@@ -2,10 +2,12 @@
 set -eu
 cd "$(dirname "$0")"
 
-# Direct email sign-in requires working verification and recovery delivery.
-if [ "${VERCEL_ENV:-}" = production ] && [ "${HP_AUTH_MODE:-}" = direct ]; then
+# Validate the deployment before generating any client files.
+if [ "${VERCEL_ENV:-}" = production ]; then
   node --input-type=module -e '
     import { delivery } from "./server/email.js"
+    import { verifyDeployment } from "./server/targets.js"
+    verifyDeployment()
     if (!delivery()) {
       console.error("Configure HP_EMAIL_FROM, HP_EMAIL_ACCOUNT_ID, HP_EMAIL_API_TOKEN and a separate HP_EMAIL_CODE_KEY (32+ bytes).")
       process.exit(1)

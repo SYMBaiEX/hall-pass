@@ -1,0 +1,13 @@
+{
+  "pages": ["/workspace", "/dashboard", "/curriculum", "/learn", "/certificates", "/profile", "/settings", "/lab"],
+  "assets": [
+    "account.css", "account.js", "catalog.css", "catalog.js", "cloud.js",
+    "dashboard.css", "dashboard.js", "execution.js", "focus.css", "focus.js",
+    "home.css", "home.js", "lab.css", "lab.js", "learn.css", "learn.js",
+    "records.js", "shell.js", "workspace.js",
+    "media/ambient.png", "media/awards.png", "media/certificates.png",
+    "media/code.png", "media/course-search.png", "media/finder.png", "media/home.png",
+    "media/interactions.mp4", "media/market.png", "media/music-player.png",
+    "media/paths.png", "media/practice.png", "media/settings.png", "media/sidebar-collapsed.png"
+  ]
+}

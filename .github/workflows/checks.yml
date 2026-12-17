@@ -22,6 +22,7 @@ jobs:
           node scripts/check-callback.mjs
           npm ci --prefix website --ignore-scripts
           npm test --prefix website
+          python3 -B scripts/test-security.py
           test -s website/public/delete-account.html
           test ! -e website/public/server
           test -s website/public/index.html

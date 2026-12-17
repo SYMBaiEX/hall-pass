@@ -1,3 +1,4 @@
+import workspace from '../server/private.json' with { type: 'json' }
 import { waitUntil } from '@vercel/functions'
 import { createHash } from 'node:crypto'
 import { assessment } from '../server/assessment.js'
@@ -6,7 +7,8 @@ import { InactiveSession, deleteAccountData, get, update, withSession } from '..
 import { observe, pauseResponse, recordBatch } from '../server/operations.js'
 import { sync } from '../server/sync.js'
 
-const pages = new Set(['/workspace', '/dashboard', '/curriculum', '/learn', '/desktop', '/certificates', '/profile', '/settings', '/lab'])
+// The static /desktop installation guide is public. Keep direct portal requests gated.
+const pages = new Set([...workspace.pages, '/desktop'])
 const writePaths = new Set([
   '/api/request-access',
   '/api/me',
@@ -266,6 +268,8 @@ async function authenticatedRoute(req, current, { url, path, me, profileApi, del
 function secure(result) {
   result.headers.set('Cache-Control', 'private, no-store')
   result.headers.set('Referrer-Policy', 'no-referrer')
+  result.headers.set('Content-Security-Policy', "frame-ancestors 'none'; base-uri 'self'; object-src 'none'")
+  result.headers.set('X-Frame-Options', 'DENY')
   result.headers.set('X-Robots-Tag', 'noindex')
   result.headers.set('X-Content-Type-Options', 'nosniff')
   return result

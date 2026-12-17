@@ -1,19 +1,20 @@
 """Build an indexed archive of the private workspace outside the static output."""
+import sys
+sys.dont_write_bytecode = True
 import gzip
 import json
 from pathlib import Path
+from delivery import check_site
 
 server = Path(__file__).resolve().parent
 root = server.parent
 study = root / '.study'
+members = check_site(root)
 entries = {}
 with (server / 'content.bin').open('wb') as archive:
-    for file in sorted(study.rglob('*')):
-        if not file.is_file():
-            continue
-        key = '/' + file.relative_to(study).as_posix()
-        if key != '/index.html' and (root / 'public' / key[1:]).exists():
-            continue
+    for name in members:
+        key = '/' + name
+        file = study / name
         data = file.read_bytes()
         compressed = False
         if file.suffix in ('.html', '.json', '.css', '.js'):

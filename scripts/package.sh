@@ -97,6 +97,7 @@ if [ "$#" -eq 2 ]; then
   plutil -insert SUScheduledCheckInterval -integer 86400 "$plist"
 fi
 plutil -lint "$plist"
+.build/python/bin/python3.15 -ISB scripts/check-security.py --mac "$app"
 if [ "$#" -eq 2 ]; then
   .build/python/bin/python3.15 -ISB scripts/sign_macos.py sign "$2" "$app"
 else
