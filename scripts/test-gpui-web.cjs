@@ -128,6 +128,20 @@ async function checkSyntax(page, language) {
       await page.waitForTimeout(350)
       const state = await page.evaluate(() => JSON.parse(localStorage.getItem('hallpass.practice.v1.local')))
       assert.equal(await page.evaluate(value => window.hpDailyStars(value), state), 1)
+      if (activity === 'answer') {
+        // A pending remote completion must be the baseline for the next local save.
+        const repeat = await page.evaluate(async () => {
+          const state = JSON.parse(localStorage.getItem('hallpass.practice.v1.local'))
+          const [, lesson] = (await (await fetch('/data/catalog.json')).json())[0].courses[0].chapters[0].lessons
+          window.hpMarkPractice(state, lesson.id, 'checked', lesson.revision)
+          localStorage.setItem('hallpass.practice.v1.local', JSON.stringify(state))
+          dispatchEvent(new Event('hp-cloud-change'))
+          return JSON.parse(window.hpRecord(lesson.id, lesson.revision, 'checked'))
+        })
+        assert.deepEqual(repeat.before.rewards, repeat.rewards)
+        assert.equal(repeat.before.dailyStars, repeat.dailyStars)
+        assert.equal(repeat.rewards.counts[0], 2)
+      }
       console.log(activity, 'completed')
       assert.equal(
         state?.statuses?.['ge01-arithmetic-with-meaning']?.status,

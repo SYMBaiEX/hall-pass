@@ -47,6 +47,8 @@ mv "$guest" public
 rm -rf .study
 mkdir -p .study/media
 cp *.css *.js learn.html workspace.html curriculum.html certificates.html profile.html settings.html lab.html .study/
+# Classic pages use the same bundled thresholds and names as Rust and Wasm.
+{ printf 'window.hpRewardRules = '; cat ../src/rewards.json; printf ';\n'; cat shell.js; } > .study/shell.js
 cp public/desktop.html .study/desktop.html
 cp dashboard.html .study/index.html
 cp -R public/media/. .study/media/

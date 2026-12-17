@@ -34,6 +34,42 @@ const catalog = require('../website/.study/data/catalog.json')
     const [one, two] = catalog[0].courses[0].chapters[0].lessons
     await go('')
     await start.waitFor()
+    const scenarios = require('../tests/fixtures/weekly-rewards.json')
+    const actual = await page.evaluate(({passes, checkpoints}) => {
+      const lessons = [...new Set(passes.map(([, id]) => id))].map(id => ({ id, revision: 'v1', xp: 10, kind: 'answer' }))
+      const paths = [{ courses: [{ chapters: [{ lessons }] }] }]
+      return checkpoints.map(([day]) => {
+        const state = { completed: [], statuses: {}, versions: {} }
+        for (const [when, id] of passes) {
+          if (when > day) continue
+          const at = when + 'T12:00:00'
+          if (!state.completed.includes(id)) state.completed.push(id)
+          state.versions[id] = 'v1'
+          state.statuses[id] = { at, firstAt: state.statuses[id]?.firstAt || at }
+        }
+        const now = new Date(day + 'T12:00:00')
+        const facts = window.hpRewardFacts(paths, state, now)
+        return [day, facts.week, window.hpRewardRules.ranks.findLastIndex(r => r.goal <= facts.counts[0]),
+          window.hpDailyStars(state, now), facts.counts]
+      })
+    }, scenarios)
+    assert.deepEqual(actual, scenarios.checkpoints)
+    const review = await page.evaluate(() => {
+      const ids = ['a','b','c','d']
+      const state = { completed: [], statuses: {}, versions: {}, missed: {} }
+      const paths = [{ courses: [{ chapters: [{ lessons: ids.map(id => ({ id, revision:'v1', xp:10 })) }] }] }]
+      const now = new Date('2026-12-16T12:00:00')
+      for (const date of [new Date('2026-12-13T12:00:00'), now]) {
+        for (const id of ids) window.hpMarkPractice(state, id, 'checked', 'v1', date)
+      }
+      const after = window.hpRewardFacts(paths, state, now)
+      const reversed = { ...state, practiceDays: ['2026-12-14','2026-02-30'],
+        statuses: { a:{at:'2026-12-16T12:00:00'} }, reviews: { '2026-12-13': {a:'v1'} } }
+      const late = window.hpRewardFacts(paths, reversed, now)
+      return [state.reviews['2026-12-16'], window.hpDailyStars(state, now), after.counts[8],
+        late.week, late.counts[7], late.counts[8]]
+    })
+    assert.deepEqual(review, [{a:'v1', b:'v1', c:'v1', d:'v1'}, 3, 4, [2, 1, 1], 3, 1])
     assert.equal(await start.getAttribute('href'), '/learn?id=' + one.id)
     assert(
       await page
@@ -57,11 +93,28 @@ const catalog = require('../website/.study/data/catalog.json')
     await page.locator('[name=answer]').fill('900')
     await page.locator('[name=answer]').press('Enter')
     await page.locator('#record').click()
+    const feedback = page.locator('#result')
+    assert.match(await feedback.innerText(), /Wisp reached Scout rank/)
+    assert.match(await feedback.innerText(), /Scholar · Bronze medal/)
+    await page.reload()
+    await page.locator('[name=answer]').fill('900')
+    await page.locator('[name=answer]').press('Enter')
+    await page.locator('#record').click()
+    assert.doesNotMatch(await feedback.innerText(), /Scout rank|Bronze medal/)
     await nav.getByText('Dashboard').click()
     await start.waitFor()
     assert.equal(await start.getAttribute('href'), '/learn?id=' + two.id)
     assert.equal(await page.locator('.days .studied').count(), 1)
     assert.equal(await page.locator('.daily-stars .lit').count(), 1)
+    await page.getByRole('button', { name: 'Rewards', exact: true }).click()
+    await page.getByText('Wisp · Scout').waitFor()
+    assert.equal(await page.locator('.medal-board details').count(), 9)
+    await page.locator('.medal-board summary').first().click()
+    await page.getByText('Bronze · 1 ✓ Earned').first().waitFor()
+    await width(320)
+    await fit('weekly quests at 320')
+    await width(1440)
+    await page.getByRole('button', { name: 'Chapters', exact: true }).click()
     const stars = await page.evaluate(([a,b]) => {
       const state = JSON.parse(localStorage.getItem('hallpass.practice.v1'))
       window.hpMarkPractice(state, a.id, 'checked', a.revision)
@@ -112,6 +165,28 @@ const catalog = require('../website/.study/data/catalog.json')
         await fit(route + ' at ' + w)
       }
     }
+    await page.evaluate(l => {
+      localStorage.setItem('hallpass.practice.v1', JSON.stringify({
+        completed: [l.id], versions: {[l.id]:l.revision}, recalled: {[l.id]:l.revision},
+        statuses: {[l.id]:{ at:'2020-01-01T12:00:00', status:'checked' }},
+      }))
+    }, one)
+    await go('learn?id=' + one.id)
+    await page.locator('[name=answer]').waitFor()
+    await go('')
+    await page.reload()
+    await page.getByRole('button', { name: 'Rewards', exact: true }).click()
+    await page.getByText('Recall · 1/5').waitFor()
+    await page.getByText('Second look · 0/1').waitFor()
+    await page.getByText('Show up · 0/3').waitFor()
+    await page.evaluate(() => {
+      const p = JSON.parse(localStorage.getItem('hallpass.practice.v1'))
+      delete p.recalled
+      localStorage.setItem('hallpass.practice.v1', JSON.stringify(p))
+      dispatchEvent(new Event('hp-cloud-change'))
+    })
+    await page.getByText('Recall · 0/5').waitFor()
+    assert.equal(await page.locator('.daily-stars .lit').count(), 0)
     assert.deepEqual(errors, [])
     console.log('Dashboard, resume, review, navigation and responsive checks passed')
   } finally {

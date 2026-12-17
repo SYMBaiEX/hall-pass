@@ -19,6 +19,8 @@ function normalize(value) {
   if (!value || typeof value !== 'object') return clean
   clean.last = typeof value.last === 'string' ? value.last : null
   if (Array.isArray(value.practiceDays)) clean.practiceDays=value.practiceDays.filter(day=>typeof day==='string').slice(-366)
+  if (Number.isSafeInteger(value.bestStreak)) clean.bestStreak = value.bestStreak
+  if (value.recalled && typeof value.recalled === 'object') clean.recalled = value.recalled
   if (value.reviews && typeof value.reviews === 'object') clean.reviews = value.reviews
   clean.draftAuto = value.draftAuto === true
   for (const field of ['missed','versions']) {
@@ -126,11 +128,13 @@ function statusFor(state, id, revision) {
 function recordProgress(id, status, revision, paths) {
   const state = read()
   const previous = statusFor(state, id, revision)
+  const before = window.hpJourney(paths, state)
   window.hpMarkPractice(state, id, status, revision)
   const saved = write(state)
   updateStorageNote()
   const count = window.hpDailyStars(state, new Date(), window.hpAccess(paths, state))
-  return {saved, previous, stars: window.hpStarSummary(count)}
+  const events = window.hpMilestones(before, window.hpJourney(paths, state))
+  return {saved, previous, stars: [window.hpStarSummary(count), ...events].map(escape).join('<br>')}
 }
 async function load(path) {
   const response = await fetch('/data/' + path + '.json', {signal})

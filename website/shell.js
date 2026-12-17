@@ -274,6 +274,19 @@
     const pad = n => String(n).padStart(2, '0')
     return [date.getFullYear(), pad(date.getMonth()+1), pad(date.getDate())].join('-')
   }
+  window.hpWatchStudyDay = (refresh, signal) => {
+    let day = practiceDate(new Date())
+    const check = () => {
+      const current = practiceDate(new Date())
+      if (day === current) return
+      day = current
+      refresh()
+    }
+    addEventListener('focus', check, {signal})
+    document.addEventListener('visibilitychange', check, {signal})
+    const timer = setInterval(check, 30000)
+    signal?.addEventListener('abort', () => clearInterval(timer), {once:true})
+  }
   window.hpDailyStars = (state, date = new Date(), access) => {
     const today = practiceDate(date)
     const reviews = state.reviews?.[today] || {}
@@ -290,21 +303,147 @@
   window.hpStarSummary = count => {
     return count === 3 ? 'All 3 stars earned today!' : 'Daily stars · ' + count + ' of 3'
   }
-  window.hpMarkPractice = (state, id, status, revision) => {
+  const validDay = day => typeof day === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(day) &&
+      Number.isFinite(Date.parse(day)) && new Date(day).toISOString().slice(0,10) === day
+  function bestStreak(state, sortedDays) {
+    let best = Number.isSafeInteger(state.bestStreak) ? state.bestStreak : 0
+    let streak = 0, previous = -Infinity
+    for (const day of sortedDays) {
+      if (!validDay(day)) continue
+      const stamp = Date.parse(day) / 86400000
+      streak = stamp === previous + 1 ? streak + 1 : 1
+      best = Math.max(streak, best)
+      previous = stamp
+    }
+    return best
+  }
+  // Send only aggregates to the Wasm UI. The account ledger remains the source
+  // of truth. Calendar arithmetic uses date labels, independent of DST.
+  window.hpRewardFacts = (paths, state, now = new Date(), access = window.hpAccess(paths, state)) => {
+    const today = practiceDate(now)
+    const monday = new Date(now)
+    monday.setDate(now.getDate() - (now.getDay() + 6) % 7)
+    const start = practiceDate(monday)
+    const days = new Set()
+    const week = new Map()
+    const first = new Map()
+    const reviewed = new Set()
+    let lessons = 0, xp = 0, coding = 0, chapters = 0, courses = 0, projects = 0, returning = 0
+    const mark = (day, id) => {
+      if (!validDay(day)) return
+      const other = first.get(id)
+      if (other && other !== day) reviewed.add(id)
+      if (!other || day < other) first.set(id, day)
+      if (day > today) return
+      days.add(day)
+      if (day >= start) {
+        if (!week.has(day)) week.set(day, new Set())
+        week.get(day).add(id)
+      }
+    }
+    for (const day of Array.isArray(state.practiceDays) ? state.practiceDays : []) {
+      if (validDay(day) && day <= today) days.add(day)
+    }
+    for (const path of paths) for (const course of path.courses) {
+      let finished = true
+      for (const chapter of course.chapters) {
+        let passed = true
+        for (const lesson of chapter.lessons) {
+          const id = lesson.id
+          if (!access.get(id)?.done) {
+            passed = false
+            continue
+          }
+          lessons++
+          if (state.recalled?.[id] === lesson.revision) reviewed.add(id)
+          xp += lesson.xp
+          if (['py','js','ts','sql'].includes(lesson.kind)) coding++
+          const entry = state.statuses?.[id]
+          if (!entry?.at) continue
+          const original = practiceDate(new Date(entry.firstAt || entry.at))
+          mark(original, id)
+          if (entry.firstAt) mark(practiceDate(new Date(entry.at)), id)
+        }
+        if (passed) chapters++
+        else finished = false
+      }
+      if (finished) {
+        if (course.project) projects++
+        else courses++
+      }
+    }
+    for (const [day, entries] of Object.entries(state.reviews || {})) {
+      for (const [id, revision] of Object.entries(entries || {})) {
+        const lesson = access.get(id)
+        if (lesson?.done && lesson.revision === revision) mark(day, id)
+      }
+    }
+    for (const [day, ids] of week) {
+      for (const id of ids) if (first.get(id) < day) returning = 1
+    }
+    const best = bestStreak(state, [...days].sort())
+    const stars = [...week.values()].reduce((n, set) => n + Math.min(3, set.size), 0)
+    return {
+      counts: [lessons, best, coding, chapters, courses, projects, Math.floor(xp / 150) + 1, days.size, reviewed.size],
+      week: [[...days].filter(day => day >= start).length, stars, returning],
+    }
+  }
+
+  window.hpJourney = (paths, state, access) => {
+    const rules = window.hpRewardRules
+    const {counts, week} = window.hpRewardFacts(paths, state, new Date(), access)
+    const rank = rules.ranks.findLastIndex(item => counts[0] >= item.goal)
+    const quests = rules.quests.map((q, i) => ({ ...q, count: Math.min(week[i], q.goal) }))
+    const medals = rules.tracks.map((t, i) => ({
+      ...t, count: counts[i], earned: t.goals.filter(goal => counts[i] >= goal).length,
+    }))
+    let guide = 'wisp'
+    try {
+      const chosen = JSON.parse(localStorage.getItem(window.hpKey('hallpass.workspace.crew')))?.selected
+      if (['wisp','kip','luma','byte','puff','sol'].includes(chosen)) guide = chosen
+    } catch {}
+    return { guide: guide[0].toUpperCase() + guide.slice(1), rank, lessons: counts[0], quests, medals }
+  }
+
+  window.hpMilestones = (before, after) => {
+    const rules = window.hpRewardRules
+    const events = []
+    if (after.rank > before.rank) events.push(after.guide + ' reached ' + rules.ranks[after.rank].name + ' rank')
+    after.quests.forEach((q, i) => {
+      if (q.count === q.goal && before.quests[i].count < q.goal) events.push('Quest complete · ' + q.title)
+    })
+    if (after.quests.every(q => q.count === q.goal) && before.quests.some(q => q.count < q.goal))
+      events.push('All weekly quests complete')
+    after.medals.forEach((track, i) => {
+      for (let tier = before.medals[i].earned; tier < track.earned; tier++)
+        events.push(track.title + ' · ' + rules.tiers[tier] + ' medal')
+    })
+    return events
+  }
+  window.hpRememberDay = (state, day) => {
+    const days = [...new Set([...(Array.isArray(state.practiceDays) ? state.practiceDays : []), day])].sort()
+    state.bestStreak = bestStreak(state, days)
+    state.practiceDays = days.slice(-366)
+  }
+  window.hpMarkPractice = (state, id, status, revision, now = new Date()) => {
     const repeat = state.completed.includes(id) && state.versions[id] === revision
     const previous = state.statuses[id]
     if (typeof revision === 'string') state.versions[id] = revision
     delete state.missed[id]
     state.last = id
-    const now=new Date()
     const day = practiceDate(now)
     const firstAt = repeat && (previous?.firstAt || previous?.at)
     state.statuses[id] = {status, at:now.toISOString(), ...(firstAt ? {firstAt} : {})}
-    state.practiceDays = [...new Set([...(state.practiceDays || []), day])].sort().slice(-366)
+    window.hpRememberDay(state, day)
     if (repeat && revision && (!previous?.at || practiceDate(new Date(previous.at)) !== day)) {
       if (!state.reviews || typeof state.reviews !== 'object' || Array.isArray(state.reviews)) state.reviews = {}
       const reviews = state.reviews[day] = { ...state.reviews[day] }
-      if (Object.keys(reviews).length < 3) reviews[id] = revision
+      // Keep at most three dated reviews plus the first overflow for each
+      // distinct lesson. The portal converts overflow to undated Recall credit.
+      if (Object.keys(reviews).length < 3 ||
+          (state.recalled?.[id] !== revision && !Object.values(state.reviews).some(row => row?.[id] === revision))) {
+        reviews[id] = revision
+      }
       for (const old of Object.keys(state.reviews).sort().slice(0,-366)) delete state.reviews[old]
     }
     if (!state.completed.includes(id)) state.completed.push(id)

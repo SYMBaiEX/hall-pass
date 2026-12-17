@@ -50,6 +50,7 @@ pub struct Practice {
     feedback: String,
     correct: bool,
     saved: bool,
+    milestones: Vec<String>,
     failed: bool,
     running: bool,
     hint: bool,
@@ -223,7 +224,7 @@ impl Workspace {
                 } else {
                     "checked"
                 };
-                let progress = record(
+                let progress: Option<serde_json::Value> = record(
                     s.data["id"].as_str().unwrap(),
                     s.data["revision"].as_str().unwrap(),
                     status,
@@ -231,7 +232,26 @@ impl Workspace {
                 .ok()
                 .and_then(|s| serde_json::from_str(&s).ok());
                 if let Some(progress) = progress {
-                    self.stats = shell::Stats::from_progress(&self.paths, &progress);
+                    let previous = &shell::Stats::journey_for(&progress["before"]);
+                    let stats = shell::Stats::from_progress(&self.paths, &progress);
+                    s.milestones = stats
+                        .journey
+                        .milestones(previous, self.guide.crew.selected.name());
+                    for (old, track) in previous
+                        .medals
+                        .tracks
+                        .iter()
+                        .zip(stats.journey.medals.tracks)
+                    {
+                        for i in old.earned()..track.earned() {
+                            s.milestones.push(format!(
+                                "{}  ·  {} medal",
+                                track.title,
+                                track.tiers()[i].name
+                            ));
+                        }
+                    }
+                    self.stats = stats;
                     self.progress = progress;
                     s.saved = true;
                     s.draft_status = "Practice recorded on this device.";
@@ -483,7 +503,30 @@ impl Workspace {
                 } else {
                     ("Back to overview", Act::Back)
                 };
-                work = work.child(key_button(cx, label, "", act, true))
+                work = work.child(key_button(cx, label, "", act, true));
+                if !state.milestones.is_empty() {
+                    let earned = col()
+                        .gap(px(space::XS))
+                        .children(state.milestones.iter().map(|message| {
+                            row()
+                                .gap(px(space::SM))
+                                .child(icon("trophy", 18, c.xp()))
+                                .child(title(message.clone(), ty::CONTROL).min_w_0().flex_1())
+                        }));
+                    let earned = if fields.p.reduce_motion || self.progress["reduceMotion"] == true
+                    {
+                        earned.into_any_element()
+                    } else {
+                        earned
+                            .with_animation(
+                                ("earned", self.generation as usize),
+                                Animation::new(Duration::from_millis(520)).with_easing(ease_in_out),
+                                |v, t| v.opacity(t).relative().top(px(12. * (1. - t))),
+                            )
+                            .into_any_element()
+                    };
+                    work = work.child(earned);
+                }
             }
             if !navigation_tokens::stacked() {
                 return col()

@@ -129,6 +129,7 @@ addEventListener('hp-cloud-change', () => {
 })
 window.hpListen = (callback) => {
   listenCallback = callback
+  window.hpWatchStudyDay(refreshWorkspace)
   addEventListener('popstate', (event) => {
     document.title = event.state?.title || 'Workspace · Hall Pass'
     callback(route(), summary(saved(storage)))
@@ -142,8 +143,13 @@ function route() {
     return ''
   }
 }
-function summary(state) {
-  const today = new Date()
+function rewardSnapshot(state, today, access = window.hpAccess(paths, state)) {
+  return {
+    dailyStars: window.hpDailyStars(state, today, access),
+    rewards: window.hpRewardFacts(paths, state, today, access),
+  }
+}
+function summary(state, today = new Date(), before) {
   const date = (offset) => {
     const d = new Date(today.getFullYear(), today.getMonth(), today.getDate() + offset)
     return [
@@ -162,6 +168,7 @@ function summary(state) {
       ),
     )
   }
+  const access = window.hpAccess(paths, state)
   const monday = -((today.getDay() + 6) % 7)
   const week = Array.from({ length: 7 }, (_, i) => days.has(date(monday + i)))
   let streak = 0
@@ -179,7 +186,9 @@ function summary(state) {
     large: read(window.hpKey('hallpass.reading.large')) === '1',
     goal: plan?.goal,
     week,
-    dailyStars: window.hpDailyStars(state, today, window.hpAccess(paths, state)),
+    ...rewardSnapshot(state, today, access),
+    before,
+    reduceMotion: matchMedia('(prefers-reduced-motion: reduce)').matches,
     streak,
     name,
     route: route(),
@@ -196,10 +205,13 @@ window.hpRecord = (id, revision, status) => {
   state.statuses ??= {}
   state.versions ??= {}
   state.missed ??= {}
-  window.hpMarkPractice(state, id, status, revision)
+  // A sync may have landed while the open lesson was deferring redraws.
+  const today = new Date()
+  const before = rewardSnapshot(state, today)
+  window.hpMarkPractice(state, id, status, revision, today)
   localStorage.setItem(storage, JSON.stringify(state))
   queueCloudSync()
-  return summary(state)
+  return summary(state, today, before)
 }
 const loading = document.getElementById('workspace-loading')
 function fallback() {

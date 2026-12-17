@@ -101,9 +101,10 @@ impl Hall {
         };
         let n = if submit {
             let p = &mut self.p;
-            let before = r.pass.then(|| achievements::Achievements::from_profile(p));
+            let day = today();
+            let before = r.pass.then(|| achievements::Journey::from_profile(p, day));
             let counts = (p.projects.len(), p.courses.len(), p.chests.len());
-            let xp = p.submit(m, l, r.pass, today());
+            let xp = p.submit(m, l, r.pass, day);
             if r.pass && (l.exercise.code() || l.exercise.portfolio()) {
                 p.record_portfolio(m, l, input);
             }
@@ -117,17 +118,25 @@ impl Hall {
                 } else {
                     "Lesson complete"
                 };
-                celebration::Celebration::earned(xp, p, old, milestone)
+                celebration::Celebration::earned(
+                    xp,
+                    p,
+                    old,
+                    milestone,
+                    day,
+                    self.chat.name(look().crew.selected),
+                )
             });
-            if let Some(reward) = &self.celebration {
-                reward.schedule(cx);
-            }
             xp
         } else {
             0
         };
         self.report = Some((r, submit, n));
-        self.save();
+        if !self.save() {
+            self.celebration = None;
+        } else if let Some(reward) = &self.celebration {
+            reward.schedule(cx);
+        }
         cx.notify();
     }
 

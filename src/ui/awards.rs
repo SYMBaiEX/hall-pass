@@ -1,244 +1,20 @@
 use super::*;
-use hall_pass::achievements::{Achievements, Tier, Track};
 use insignia::{Finish, badge};
-
-// Five badge buttons, focus borders, space between targets and card insets.
-const TRACK_MIN_WIDTH: f32 = 336.;
 const CERTIFICATE_INLINE: f32 = 720.;
 
-#[derive(Clone, Copy)]
-struct Medal {
-    track: Track,
-    tier: Tier,
-    index: usize,
-    color: u32,
-}
-
-impl Medal {
-    fn label(self) -> String {
-        format!("{} · {}", self.track.title, self.tier.name)
-    }
-
-    fn status(self) -> String {
-        if self.tier.unlocked() {
-            "Unlocked".into()
-        } else {
-            format!("Locked · {} to go", self.tier.remaining)
-        }
-    }
-
-    fn image(self, side: f32) -> Div {
-        let state = if self.tier.unlocked() {
-            Finish::Earned
-        } else if self.track.earned() == self.index {
-            Finish::Next
-        } else {
-            Finish::Locked
-        };
-        badge(self.track.symbol, self.index, state, side)
-    }
-    fn details(self) -> Div {
-        let earned = self.tier.unlocked();
-        col()
-            .gap(px(space::XS))
-            .child(
-                row()
-                    .gap(px(space::SM))
-                    .child(self.image(layout::TRACK))
-                    .child(title(self.label(), ty::SMALL_TITLE).flex_1().min_w_0()),
-            )
-            .child(tag(
-                if earned { "badge-check" } else { "lock" },
-                self.status(),
-                if earned { colors().green } else { colors().ink },
-            ))
-            .child(bar(self.track.count, self.tier.goal, earned))
-            .child(txt(
-                self.track.progress(self.tier),
-                ty::CONTROL,
-                colors().ink,
-            ))
-            .child(txt(self.track.instruction, ty::CONTROL, colors().soft))
-    }
-
-    fn button(self, i: usize, selection: Entity<Option<usize>>, open: bool) -> Stateful<Div> {
-        let earned = self.tier.unlocked();
-        let stamp = row()
-            .relative()
-            .justify_center()
-            .size(px(layout::BADGE))
-            .child(self.image(layout::BADGE))
-            .child(
-                row()
-                    .absolute()
-                    .bottom_0()
-                    .right_0()
-                    .rounded_full()
-                    .bg(rgb(colors().deep))
-                    .child(icon(
-                        if earned { "circle-check" } else { "lock" },
-                        mark::SMALL,
-                        if earned {
-                            colors().green
-                        } else {
-                            colors().soft
-                        },
-                    )),
-            );
-        col()
-            .id(("medal", i))
-            .tab_index(0)
-            .role(Role::Button)
-            .aria_label(self.label())
-            .aria_expanded(open)
-            .aria_description(format!(
-                "{}. {}. {}",
-                self.status(),
-                self.track.progress(self.tier),
-                self.track.instruction
-            ))
-            .items_center()
-            .flex_none()
-            .cursor_pointer()
-            .gap(px(space::TINY))
-            .py(px(space::TINY))
-            .rounded(px(look().corner(radius::CHIP)))
-            .border_1()
-            .border_color(if open {
-                rgb(self.color).into()
-            } else {
-                transparent_black()
-            })
-            .when(open, |v| v.bg(material::fill(Level::Selected)))
-            .active(|v| v.bg(material::fill(Level::Well)).opacity(0.88))
-            .focus_visible(|s| s.border_color(rgb(colors().accent)))
-            .hover(move |s| s.bg(rgb(colors().hover)).border_color(rgb(self.color)))
-            .when(!open, |v| v.tooltip(move |_, cx| cx.new(|_| self).into()))
-            .on_click(move |_, _, cx| {
-                selection.update(cx, |state, cx| {
-                    *state = (*state != Some(i)).then_some(i);
-                    cx.notify();
-                });
-            })
-            .child(stamp)
-            .child(txt(
-                self.tier.name,
-                ty::LABEL,
-                if earned { self.color } else { colors().soft },
-            ))
-            .child(material::number(
-                self.tier.goal.to_string(),
-                ty::LABEL,
-                colors().ink,
-            ))
-    }
-}
-
-impl Render for Medal {
-    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-        #[cfg(feature = "visual-tests")]
-        smoke::TOOLTIP.set(Some((
-            self.track.title,
-            self.tier.name,
-            self.tier.remaining,
-        )));
-        material::surface(col(), Level::Floating)
-            .rounded(px(look().corner(radius::CARD)))
-            .border_color(rgb(self.color))
-            .p(px(look().space(space::MD)))
-            .w(px(layout::SIDEBAR))
-            .child(self.details())
-    }
-}
-
-#[derive(IntoElement)]
-struct MedalCard(Track);
-impl RenderOnce for MedalCard {
-    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
-        let track = self.0;
-        let selection =
-            window.use_keyed_state(format!("pinned-{}", track.title), cx, |_, _| None::<usize>);
-        let selected = *selection.read(cx);
-        let tiers = track.tiers();
-        let earned = track.earned();
-        let current = tiers[earned.min(tiers.len() - 1)];
-        let summary = if earned == tiers.len() {
-            format!("All earned  ·  {} {}", track.count, track.unit)
-        } else {
-            format!(
-                "{} / {} {}  ·  {} next",
-                track.count,
-                current.goal,
-                track.goal_unit(current.goal),
-                current.name
-            )
-        };
-        let medals = std::array::from_fn::<_, 5, _>(|i| Medal {
-            track,
-            tier: tiers[i],
-            index: i,
-            color: colors().medals[i],
-        });
-        let buttons = row().justify_between().children(
-            medals
-                .iter()
-                .enumerate()
-                .map(|(i, m)| m.button(i, selection.clone(), selected == Some(i))),
-        );
-        #[cfg(feature = "visual-tests")]
-        let buttons = buttons.when(track.title == "Scholar", |row| {
-            row.on_children_prepainted(move |bounds, _, _| {
-                smoke::MEDAL.set(Some((bounds[2].center(), selected)));
-            })
-        });
-        card()
-            .id(track.title)
-            .flex_1()
-            .min_w_0()
-            .p(px(look().space(space::SM)))
-            .gap(px(space::SM))
-            .child(
-                row()
-                    .gap(px(space::SM))
-                    .child(badge(track.symbol, 0, Finish::Emblem, layout::TRACK))
-                    .child(
-                        col()
-                            .flex_1()
-                            .min_w_0()
-                            .gap(px(space::TINY))
-                            .child(
-                                row()
-                                    .gap(px(space::XS))
-                                    .child(title(track.title, ty::ROW_TITLE).flex_1().min_w_0())
-                                    .child(material::number(
-                                        format!("{earned}/{}", tiers.len()),
-                                        ty::META,
-                                        if earned > 0 {
-                                            colors().ink
-                                        } else {
-                                            colors().soft
-                                        },
-                                    )),
-                            )
-                            .child(txt(summary, ty::META, colors().soft))
-                            .child(bar(track.count, current.goal, true)),
-                    ),
-            )
-            .child(
-                material::surface(col(), Level::Well)
-                    .rounded(px(look().corner(radius::CONTROL)))
-                    .px(px(space::XS))
-                    .child(buttons),
-            )
-            .when_some(selected, |v, i| v.child(rule()).child(medals[i].details()))
-    }
-}
-
 impl Hall {
+    pub(super) fn journey_panel(&self, progress: &achievements::Journey) -> Div {
+        let crew = look().crew;
+        journey::panel(
+            progress,
+            self.chat.name(crew.selected),
+            self.guide_image(crew),
+        )
+    }
     pub fn awards(&self, cx: &Cx) -> Div {
         let p = &self.p;
-        let collection = Achievements::from_profile(p);
-        let columns = viewport().columns(TRACK_MIN_WIDTH, layout::CHAPTER_COLUMNS);
+        let progress = achievements::Journey::from_profile(p, today());
+        let collection = &progress.medals;
         let stacked = viewport().inner() < CERTIFICATE_INLINE;
         let heading = title("Achievements", ty::PAGE);
         let medal_count = tag(
@@ -298,15 +74,9 @@ impl Hall {
                 }),
         );
         if !certs {
-            for group in collection.tracks.chunks(columns) {
-                view = view.child(
-                    row()
-                        .items_stretch()
-                        .gap(px(look().space(space::MD)))
-                        .children(group.iter().copied().map(MedalCard))
-                        .children((group.len()..columns).map(|_| div().flex_1().min_w_0())),
-                );
-            }
+            view = view
+                .child(self.journey_panel(&progress))
+                .child(medals::grid(collection));
             return view;
         }
         let certificates = row()

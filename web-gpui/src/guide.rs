@@ -24,7 +24,7 @@ impl Guide {
             .filter(|crew| crew.valid())
             .unwrap_or_default()
     }
-    fn portrait(&self) -> Arc<RenderImage> {
+    pub(super) fn portrait(&self) -> Arc<RenderImage> {
         let mut cache = self.portrait.borrow_mut();
         if let Some((crew, topic, image)) = cache.as_ref()
             && (*crew, *topic) == (self.crew, self.topic)

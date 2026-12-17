@@ -181,6 +181,7 @@ fn draw(symbol: &str, tier: usize, state: Finish) -> String {
     s
 }
 
+#[cfg(not(target_family = "wasm"))]
 pub fn league(p: &Profile, side: u16) -> Div {
     badge("shield", p.league_index(), Emblem, f32::from(side))
 }
@@ -222,7 +223,7 @@ pub fn collection_sheet() {
     image.save_png(home().join("medals.png")).unwrap();
 }
 
-#[cfg(test)]
+#[cfg(all(test, not(target_family = "wasm")))]
 mod tests {
     use super::{Finish, Profile, SIDE, artwork, draw};
     #[test]

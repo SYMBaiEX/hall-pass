@@ -60,7 +60,15 @@ fn evaluate(e: &Exercise, s: &str) -> grade::Report {
 }
 use tokens::{color::mix, colors, layout, look, radius, space, ty};
 use viewport::{Viewport, viewport};
+#[path = "../../src/achievements.rs"]
+mod achievements;
 mod icons;
+#[path = "../../src/ui/insignia.rs"]
+mod insignia;
+#[path = "../../src/ui/journey.rs"]
+mod journey;
+#[path = "../../src/ui/medals.rs"]
+mod medals;
 mod practice;
 #[path = "../../src/ui/reader.rs"]
 mod reader;

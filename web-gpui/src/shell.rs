@@ -81,6 +81,7 @@ impl Path {
 }
 #[derive(Default)]
 pub struct Stats {
+    pub(super) journey: achievements::Journey,
     done: HashSet<String>,
     front: Vec<Option<(usize, usize)>>,
     xp: usize,
@@ -117,7 +118,16 @@ impl Stats {
             stats.front.push(front);
             stats.counts.push((n, total));
         }
+        stats.journey = Self::journey_for(progress);
         stats
+    }
+    pub(super) fn journey_for(progress: &serde_json::Value) -> achievements::Journey {
+        let facts = &progress["rewards"];
+        achievements::Journey::new(
+            serde_json::from_value(facts["counts"].clone()).unwrap_or_default(),
+            serde_json::from_value(facts["week"].clone()).unwrap_or_default(),
+            progress["dailyStars"].as_u64().unwrap_or_default() as usize,
+        )
     }
     fn available(&self, (p, c, i): Position) -> bool {
         self.front[p].is_none_or(|f| (c, i) <= f)
@@ -1133,13 +1143,49 @@ impl Workspace {
                     &format!("Chat with {} on Mac", self.guide.crew.selected.name()),
                     out("/desktop"),
                 ));
-                body = body.child(self.guide.show(cx, answer))
+                body = body.child(self.guide.show(cx, answer)).child(link(
+                    cx,
+                    &format!(
+                        "Rank {}  ·  {}  ·  View quests",
+                        self.stats.journey.rank + 1,
+                        self.stats.journey.current().name
+                    ),
+                    to(Achievements),
+                ))
             }
             Achievements | Certificates => {
                 if self.page == Certificates {
                     body=body.child(txt("This browser tracks local progress. Certificates are issued for paths completed on Mac.",ty::BODY,c.soft)).child(link(cx,"Preview a Mac certificate",out("/certificates")))
                 } else {
-                    body = body.child(self.week(cx))
+                    let j = &self.stats.journey;
+                    body = body
+                        .child(journey::panel(
+                            j,
+                            self.guide.crew.selected.name(),
+                            self.guide.portrait(),
+                        ))
+                        .child(
+                            row()
+                                .flex_wrap()
+                                .gap(px(space::MD))
+                                .child(title(
+                                    format!(
+                                        "{} / {} medals earned",
+                                        j.medals.earned(),
+                                        j.medals.total()
+                                    ),
+                                    ty::SECTION,
+                                ))
+                                .child(txt(
+                                    "Select a medal to see how to earn it.",
+                                    ty::CONTROL,
+                                    c.soft,
+                                ))
+                                .child(link(cx, "Visit guide", to(Guide))),
+                        )
+                        .child(medals::grid(&j.medals))
+                        .child(self.week(cx))
+                        .child(title("Path progress", ty::SECTION));
                 }
                 for (i, m) in self.paths.iter().enumerate() {
                     let (n, total) = self.stats.counts[i];

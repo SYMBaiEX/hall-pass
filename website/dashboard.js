@@ -123,6 +123,7 @@
       <button aria-pressed="true">${icon('chapters')}Chapters</button>
       <button aria-pressed="false">${icon('map')}Courses</button>
       <button aria-pressed="false">${icon('target')}Review</button>
+      <button aria-pressed="false">${icon('week')}Rewards</button>
     </div><div id="outline"></div>`
     const picker = host.querySelector('#switch-path')
     if (picker)
@@ -136,6 +137,31 @@
     const tabs = [...host.querySelectorAll('.dashboard-tabs button')]
     function browse(index) {
       tabs.forEach((b, i) => b.setAttribute('aria-pressed', i === index))
+      if (index === 3) {
+        const { guide, rank, lessons, quests, medals } = window.hpJourney(paths, p, access)
+        const { ranks, tiers } = window.hpRewardRules
+        const next = ranks[rank + 1]
+        const earned = medals.reduce((n, m) => n + m.earned, 0)
+        outline.innerHTML = `<div class="quest-board">
+          <section><h2>${esc(guide)} · ${ranks[rank].name}</h2>
+            <p>Companion rank ${rank + 1} · ${lessons} lessons passed</p>
+            <progress aria-label="Rank progress" value="${lessons - ranks[rank].goal + (next ? 0 : 1)}"
+              max="${next ? next.goal - ranks[rank].goal : lessons - ranks[rank].goal + 1}"></progress>
+            <p>${next ? next.goal - lessons + ' to go for ' + next.name : 'Highest rank'} · Shared by all guides</p>
+            <details><summary>All companion ranks</summary>
+              ${ranks.map((r, i) => '<p>' + r.name + ' · ' + r.goal + (r.goal === 1 ? ' lesson' : ' lessons') + (i <= rank ? ' ✓' : '') + '</p>').join('')}
+            </details>
+          </section>
+          <section><h2>Weekly quests</h2><p>Resets Monday</p>
+          ${quests.map(q => '<p><b>' + q.title + ' · ' + q.count + '/' + q.goal + '</b><br>' + q.hint + '</p>').join('')}</section></div>
+          <h2>${earned} / ${medals.length * tiers.length} medals earned</h2>
+          <div class="quest-board medal-board">${medals.map(m => `<details>
+            <summary>${m.title} · ${m.earned}/${tiers.length}</summary>
+            <p>${m.instruction}</p><p>${m.count} ${m.unit}</p>
+            ${m.goals.map((goal, i) => '<p>' + tiers[i] + ' · ' + goal + (i < m.earned ? ' ✓ Earned' : ' · ' + (goal - m.count) + ' to go') + '</p>').join('')}
+          </details>`).join('')}</div>`
+        return
+      }
       if (index === 2) {
         outline.innerHTML =
           `<h2>Retry missed</h2>` +

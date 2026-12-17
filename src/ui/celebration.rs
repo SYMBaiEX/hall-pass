@@ -1,6 +1,6 @@
 //! Present only the changes caused by this submission. Nothing here grants credit.
 use super::*;
-use achievements::{Achievements, Track};
+use achievements::{Journey, Track};
 use insignia::Finish;
 use std::{f32::consts::TAU, time::Instant};
 
@@ -48,16 +48,30 @@ impl Celebration {
     pub fn earned(
         xp: u16,
         profile: &Profile,
-        before: Achievements,
+        before: Journey,
         milestone: &'static str,
+        day: chrono::NaiveDate,
+        name: &str,
     ) -> Option<Self> {
-        let after = Achievements::from_profile(profile);
-        let medals: Vec<_> = before
+        let after = Journey::from_profile(profile, day);
+        let events = after.milestones(&before, name);
+        let mut medals: Vec<_> = before
+            .medals
             .tracks
             .into_iter()
-            .zip(after.tracks)
+            .zip(after.medals.tracks)
             .flat_map(|(old, new)| (old.earned()..new.earned()).map(move |i| Unlock::new(new, i)))
             .collect();
+        medals.extend(events.into_iter().map(|name| Unlock {
+            symbol: after.current().symbol,
+            tier: after.current().tier,
+            name,
+            reason: format!(
+                "{}  ·  {} of 3 weekly quests",
+                after.current().name,
+                after.completed()
+            ),
+        }));
         (xp > 0 || !medals.is_empty()).then(|| Self {
             start: Instant::now(),
             medals,
@@ -327,29 +341,32 @@ fn sparks(age: f32, metal: u32) -> impl IntoElement {
 }
 #[cfg(test)]
 mod tests {
-    use super::{Achievements, Celebration, Profile, today};
+    use super::{Celebration, Journey, Profile, today};
 
     #[test]
     fn first_code_pass_yields_all_medals_then_only_new_credit() {
         let mut p = Profile::default();
-        let before = Achievements::from_profile(&p);
+        let before = Journey::from_profile(&p, today());
         let date = today();
         p.days.insert(date);
         p.completed.insert("one".into(), date);
         p.history.push(("one".into(), date, true));
         p.coding.insert("one".into());
         p.points.insert("one".into(), 30);
-        let first = Celebration::earned(30, &p, before, "Lesson complete").unwrap();
+        let first = Celebration::earned(30, &p, before, "Lesson complete", date, "Wisp").unwrap();
         let symbols = first.medals.iter().map(|m| m.symbol).collect::<Vec<_>>();
-        assert_eq!(symbols, ["graduation-cap", "code-xml", "calendar-days"]);
+        assert_eq!(
+            symbols,
+            ["graduation-cap", "code-xml", "calendar-days", "book-check"]
+        );
         assert_eq!(first.medals[1].reason, "Solved 1 coding exercise");
-        let before = Achievements::from_profile(&p);
+        let before = Journey::from_profile(&p, today());
         p.history.push(("one".into(), date, true));
-        assert!(Celebration::earned(0, &p, before, "Review").is_none());
-        let before = Achievements::from_profile(&p);
+        assert!(Celebration::earned(0, &p, before, "Review", date, "Kip").is_none());
+        let before = Journey::from_profile(&p, today());
         p.completed.insert("two".into(), date);
         p.points.insert("two".into(), 10);
-        let next = Celebration::earned(10, &p, before, "Lesson complete").unwrap();
+        let next = Celebration::earned(10, &p, before, "Lesson complete", date, "Wisp").unwrap();
         assert!(next.medals.is_empty());
         assert_eq!((next.xp, next.total), (10, 40));
     }
@@ -361,13 +378,14 @@ mod tests {
         let yesterday = date.pred_opt().unwrap();
         p.days.insert(yesterday);
         p.history.push(("one".into(), yesterday, true));
-        let before = Achievements::from_profile(&p);
+        let before = Journey::from_profile(&p, today());
         p.history.push(("one".into(), date, true));
         p.days.insert(date);
         p.record = 2;
-        let result = Celebration::earned(0, &p, before, "Review").unwrap();
+        let result = Celebration::earned(0, &p, before, "Review", date, "Kip").unwrap();
         assert_eq!(result.xp, 0);
-        assert_eq!(result.medals.len(), 2);
+        assert_eq!(result.medals.len(), 3);
+        assert_eq!(result.medals[2].name, "Quest complete  ·  Second look");
         assert_eq!(result.medals[0].reason, "Studied 2 days in a row");
         assert_eq!(result.medals[1].name, "Recall  ·  Bronze");
     }

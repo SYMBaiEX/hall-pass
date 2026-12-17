@@ -617,3 +617,21 @@
     gap: 8px;
   }
 }
+
+.quest-board {
+  display: grid;
+  grid-template-columns: repeat(auto-fit,minmax(min(280px,100%),1fr));
+  gap: 12px;
+  margin-block: 16px 24px;
+}
+.quest-board > * {
+  padding: 18px;
+  background: #171717;
+  border: 1px solid var(--edge);
+  border-radius: 18px;
+}
+.quest-board p {color: #bbb; line-height: 1.45; margin: 10px 0 0}
+.quest-board b, .quest-board summary {color: #eee; font-weight: 560}
+.quest-board summary {cursor: pointer}
+.quest-board progress {accent-color: #ffae45; width: 100%; margin-top: 12px}
+.dashboard-tabs {flex-wrap: wrap}

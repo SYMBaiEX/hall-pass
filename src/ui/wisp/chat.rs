@@ -1082,6 +1082,14 @@ impl Hall {
                                     format!("{name}  ·  {}", chat.provider_status())
                                 } else if typing {
                                     format!("{name} is typing…")
+                                } else if self.page == Page::Guide {
+                                    let rank =
+                                        achievements::Journey::rank_for(self.p.completed.len());
+                                    format!(
+                                        "{name}  ·  {}  ·  {}",
+                                        achievements::Journey::ranks()[rank].name,
+                                        chat.provider_status()
+                                    )
                                 } else if chat.book.current().is_some() {
                                     format!("{name}  ·  {}", chat.provider_status())
                                 } else {
