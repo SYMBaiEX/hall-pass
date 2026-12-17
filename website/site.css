@@ -44,6 +44,7 @@ body .endbar{min-height:130px;border-top:1px solid var(--line);margin-top:50px}
 .home .syllabus{background:#111b2f}
 .home #open-source{background:#101a2a}
 .home .journal-band a,.home .journal-band h3{color:#142137}
+.home .journal-band .btn{background:#172842;color:#fff;border-color:#172842;box-shadow:none}
 .home .journal-band .cover{border-radius:3px}
 .home .journal-band a:hover h3{text-decoration:underline;text-underline-offset:5px}
 .home .voices{display:none}
@@ -63,6 +64,7 @@ body .endbar{min-height:130px;border-top:1px solid var(--line);margin-top:50px}
 .mac-page .mac-preview img{aspect-ratio:1.48;object-fit:contain;background:#080808}
 .mac-page .details{width:100%;padding:clamp(60px,7vw,114px) max(5.5%,(100% - 1400px)/2)}
 .mac-page .details h2{margin:0 0 48px}
+.mac-page .details kbd{background:#fff;color:var(--ink);border-color:#9ca8b8;box-shadow:0 1px 0 #9ca8b8;padding-inline:7px}
 .mac-page .details h3{color:#13223d}
 .mac-page .guide{padding-block:clamp(64px,9vw,125px)}
 .mac-page #install{background:#111b2f}

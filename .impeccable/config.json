@@ -94,6 +94,16 @@
         ],
         "createdAt": "2026-12-17T05:06:40.907Z",
         "reason": "Chrome at 320, 390, 820 and 1400px shows both transparent privacy sections have zero left and right borders. Each heading sits 32px below its only visible edge, the top rule. The page wrapper provides at least 15px side gutters."
+      },
+      {
+        "rule": "cramped-padding",
+        "value": "*",
+        "files": [
+          "website/public/sign-in.html",
+          "website/sign-in.html"
+        ],
+        "createdAt": "2026-12-17T06:48:12.109Z",
+        "reason": "Chrome at 1440×910 measured 55px minimum inset for the masthead and 61px for the caption in .auth-art. Both use absolute percentage offsets over full-bleed art. The panel is hidden at phone widths."
       }
     ]
   }

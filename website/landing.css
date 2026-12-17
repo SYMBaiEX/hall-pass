@@ -1569,7 +1569,7 @@ header nav a[aria-current] {
   background: #e6ecf5;
 }
 #tour button[aria-pressed='false']:hover {
-  background: #282f3c;
+  background: #dfe5ed;
 }
 #practice > .screenshot {
   width: min(100%, 1100px);
