@@ -6,7 +6,7 @@ This note defines the privacy boundary for the Hall Pass local-to-cloud migratio
 
 | Data | Where it is held | Cloud behavior | Important limit |
 | --- | --- | --- | --- |
-| Identity provider subject, name, email and session expiry | Configured OpenID Connect provider (SpacetimeAuth in hosted deployments); portal session/profile records | Used to sign in and derive the stable actor id | Hall Pass does not keep a cloud-account password database; the identity provider account is not deleted by Hall Pass |
+| Identity provider subject, name, email and session expiry | Configured OpenID Connect provider (SpacetimeAuth in local development, direct provider callbacks or salted email password hashes in production); portal session/profile records | Used to sign in and derive the stable actor id | Hall Pass does not keep a cloud-account password database; the identity provider account is not deleted by Hall Pass |
 | Actor identifier | Portal database and client sync state | SHA-256 hex value stable for the issuer and subject | It identifies sync records without storing the raw issuer subject as the key |
 | Display name | Portal profile record and client cache | Can override the provider name in the portal | Visible to anyone using the same local browser or device profile |
 | Lesson passes | Browser storage or desktop SQLite first; cloud sync when signed in | `pass` operations record self-reported practice progress keyed by exact catalogue lesson id | Practice passes are unverified and must not be presented as assessed achievement |
@@ -72,7 +72,7 @@ Treat all submitted source and output as learner-controlled content. Do not inde
 - TLS for hosted portal traffic; loopback only for the desktop sign-in redirect.
 - OIDC state and S256 PKCE validation; actor bound to issuer and subject, then hashed.
 - Browser writes are same-origin JSON POSTs with `no-store`; desktop bearer requests do not rely on an Origin header.
-- Server-only database token, owner-only private SpacetimeDB gateway, strict key format and no client database credentials.
+- Server-only database token, publisher or delegated portal private SpacetimeDB gateway, strict key format and no client database credentials.
 - Server-side validation of operation kind, key, catalogue id, revision, size, count and authenticated actor.
 - Server-only creation of `verified` operations.
 - Atomic local commit of snapshot, cursor, acknowledgements and rejections so interrupted sync does not duplicate or lose state.
@@ -110,7 +110,7 @@ Before enabling hosted sync for real learners:
 - [ ] `/auth/options` accurately reports hosted and Spacetime support; signed-out users are not offered cloud sync as active.
 - [ ] Browser write requests enforce JSON POST, same origin and no-store; desktop bearer requests remain narrowly scoped.
 - [ ] Database token appears only in server configuration; no token is present in client bundles, pages, source maps or desktop artifacts.
-- [ ] SpacetimeDB keys match the contract regex and the gateway is owner-only.
+- [ ] SpacetimeDB keys match the contract regex and the gateway is publisher or delegated portal.
 - [ ] Sync rejects more than 32 operations, batches over 256 KiB, values over 96 KiB, unknown kinds, bad keys, bad catalogue ids and client-written `verified` operations.
 - [ ] Replayed operation ids are idempotent or rejected deterministically; acknowledgements and rejections are committed atomically on clients.
 - [ ] Cursor handling survives interruption, overlapping tabs/devices and `more` pagination without losing or duplicating operations.

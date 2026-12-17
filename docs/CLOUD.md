@@ -63,6 +63,14 @@ npm run cloud:test:live
 
 The last test deletes the synthetic account and checks revocation across sessions. Restart without the flag for actual sign-in. When changing curriculum, refresh version metadata with `python3 website/generate.py --update-desktop` and review the resulting catalog alongside the module change.
 
-## Before public rollout
+## Production
 
-Deploy the private module and an isolated execution service, register production redirects, and configure the portal's HP_ORIGIN, HP_AUTH_ISSUER, HP_AUTH_CLIENT_ID, HP_DB_URL, HP_DB_NAME, HP_DB_TOKEN, HP_RUNNER_URL and HP_RUNNER_TOKEN in server-side configuration. Keep the production and development identities separate. Test backups, restore, account deletion, distributed load, runner isolation and provider login before switching production. See the [privacy checklist](CLOUD-PRIVACY.md). This setup does not import legacy Neon records.
+The canonical origin is `https://hallpasslabs.com`. The Vercel project uses `HP_AUTH_MODE=direct`. The first-party page at `/sign-in` presents Google, GitHub and email. OAuth uses the existing production `HALL_PASS_GOOGLE_CLIENT_ID`, `HALL_PASS_GOOGLE_CLIENT_SECRET` and corresponding GitHub variables. Callbacks are `/api/auth/callback/google` and `/api/auth/callback/github`. The local SpacetimeAuth issuer and client are separate. Email accounts use salted scrypt hashes. Mailbox verification, recovery and account linking are not implemented. Use the same method on both devices. The Mac app exchanges a single-use loopback code with its own PKCE verifier.
+
+The production gateway uses `HP_DB_MODE=portal`, `HP_DB_URL=https://maincloud.spacetimedb.com`, `HP_DB_NAME=hall-pass-labs-prod` and a dedicated server-only `HP_DB_TOKEN`. The module publisher grants a single portal identity via `set_portal`. This identity can call record operations, including `hp_get`, without receiving the publisher's CLI credentials. To rotate, prepare a replacement identity, change the grant and deploy the matching protected Vercel value together. Changing the grant immediately revokes the previous identity. Never put either token in a browser, client binary or Git.
+
+The production site uses device execution for normal exercises. The dedicated cloud lab is available on the local development stack. It requires its own isolated service before remote assessments can run in production. The 0.1.17 public DMG predates sync. The local 0.1.18 build defaults to the public origin.
+
+## Further rollout checks
+
+For the optional cloud lab, set HP_RUNNER_URL and HP_RUNNER_TOKEN on the server only. Keep the production and development identities separate. Test backups, restore, account deletion, distributed load, runner isolation and provider login before switching production. See the [privacy checklist](CLOUD-PRIVACY.md). This setup does not import legacy Neon records.
