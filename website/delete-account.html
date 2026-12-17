@@ -10,25 +10,24 @@
     <link rel="stylesheet" href="/records.css" />
     <script defer src="/delete-account.js"></script>
   </head>
-  <body>
+  <body class="info">
+    <header class="wrap"><a class="brand" href="/"><img src="/media/HallPass.svg" width="34" height="34" alt="">Hall Pass</a><a href="/privacy">Privacy</a></header>
     <main class="wrap deletion">
-      <a href="/" class="btn">Back to Hall Pass</a>
       <h1>Delete your Hall Pass account</h1>
       <p>
-        Deletion permanently removes your Hall Pass profile, linked sign-ins, stored provider credentials and
-        sessions. It also removes access requests matching a verified account email. Your Google, GitHub or
-        Facebook account stays intact.
+        Deletion permanently removes your Hall Pass Cloud sign-in, profile, sessions and cloud data that
+        the service can associate with this account. It does not remove copies stored only in a browser or
+        in the offline Mac app.
       </p>
       <ol>
         <li>
           <p>
-            Sign in using Google, GitHub or email and password linked to your Hall Pass account.
+            Sign in through Hall Pass Cloud’s secure hosted sign-in.
           </p>
         </li>
         <li>
           <p>
-            Return to this page within 10 minutes of signing in. Check the account email and type
-            <strong>DELETE</strong> below.
+            Return to this page, check the account email and type <strong>DELETE</strong> below.
           </p>
         </li>
         <li>
@@ -48,15 +47,10 @@
         <input id="confirm" type="text" autocomplete="off" required pattern="DELETE" />
         <button class="btn" disabled>Delete my account</button>
       </form>
-      <h2>Local copies and Facebook access</h2>
+      <h2>Local copies and offline data</h2>
       <p>
         This page also tries to clear your practice data in this browser. Clear site data for hallpasslabs.com
         on other devices to remove their local copies. The offline Mac app stores its own data.
-      </p>
-      <p>
-        To revoke Facebook access separately, open Facebook settings, choose
-        <strong>Apps and websites</strong>, select <strong>Hall Pass Labs</strong> and choose
-        <strong>Remove</strong>. This disconnects the former test integration.
       </p>
       <a href="/privacy">Privacy policy</a>
     </main>

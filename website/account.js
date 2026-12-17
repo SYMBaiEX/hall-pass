@@ -1,6 +1,12 @@
 window.HallPass.register('/account.js', signal => {
   const { profile, paintProfile, practice, studyPlan, showPaths, week } = window.HallPass
   const $ = (selector) => document.querySelector(selector)
+  const actor = document.body.dataset.actor || profile?.actor || ''
+  if (profile) {
+    profile.displayName = profile.displayName || profile.name || profile.email || 'Learner'
+    profile.name = profile.displayName
+    paintProfile()
+  }
   const plan = studyPlan()
   const form = $('#preferences')
   if (form) {
@@ -80,11 +86,13 @@ window.HallPass.register('/account.js', signal => {
           const response = await fetch('/api/profile', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ displayName, actor: document.body.dataset.actor }),
+            body: JSON.stringify({ displayName, actor }),
           })
           if ([401, 409].includes(response.status)) return location.reload()
           if (!response.ok) throw Error()
-          profile.name = (await response.json()).displayName
+          const saved = await response.json().catch(() => ({}))
+          profile.name = saved.displayName || saved.name || displayName
+          profile.displayName = profile.name
           fields.displayName.value = profile.name
           paintProfile()
         } catch {
@@ -111,12 +119,15 @@ window.HallPass.register('/account.js', signal => {
   }
 
   const p = practice()
+  const joinedAt = profile.createdAt ? new Date(profile.createdAt) : null
   $('#joined').textContent =
-    'Joined ' +
-    new Date(profile.createdAt).toLocaleDateString(undefined, {
-      month: 'long',
-      year: 'numeric',
-    })
+    joinedAt && !Number.isNaN(joinedAt.valueOf())
+      ? 'Joined ' +
+        joinedAt.toLocaleDateString(undefined, {
+          month: 'long',
+          year: 'numeric',
+        })
+      : 'Hall Pass Cloud account'
   $('#profile-week').innerHTML = week(p, plan.goal)
   $('#goal-link').textContent = plan.goal ? plan.goal + (plan.goal === 1 ? ' day' : ' days') : 'Set goal'
   window.HallPass.catalog(signal)

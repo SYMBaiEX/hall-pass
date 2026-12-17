@@ -360,7 +360,7 @@
       </button>
       <img class="seal" src="/media/HallPass.svg" alt="" />
       <h2 id="heading">Sign in to Hall Pass</h2>
-      <div id="methods">
+      <div id="methods" hidden>
         <button data-provider="google" disabled>
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <path stroke="#4285f4" stroke-width="4" d="M12 12h9q0 5-3 7" />
@@ -384,10 +384,19 @@
             <path d="m3 6 9 7 9-7" /></svg
           >Email &amp; password
         </button>
-        <p id="availability" role="status"></p>
+      </div>
+      <p id="availability" role="status"></p>
+      <div id="hosted" hidden>
+        <p class="hosted-kicker">Secure cloud sign-in</p>
+        <p>
+          Continue through SpacetimeAuth, the hosted sign-in service for Hall Pass Cloud. You’ll return
+          here automatically when you’re done.
+        </p>
+        <button type="button" class="btn-primary" id="hosted-login">Continue to secure sign-in</button>
+        <small>One secure sign-in for web and Mac.</small>
       </div>
       <form id="signin" hidden>
-        <p>Local pilot. Use a fictional email or alias and a unique test password.</p>
+        <p>Local classroom pilot. Use a fictional email or alias and a unique test password.</p>
         <label
           >Email or pilot alias<input
             required

@@ -419,9 +419,38 @@ dialog a {
   margin-top: 18px;
 }
 #methods,
-#signin {
+#signin,
+#hosted {
   display: grid;
   gap: 12px;
+}
+#hosted {
+  padding: 20px;
+  border: 1px solid #4a493d;
+  border-radius: 16px;
+  background:
+    radial-gradient(circle at 50% 0%, #ffd0991f, transparent 58%),
+    linear-gradient(180deg, #242421, #181819);
+  box-shadow: inset 0 1px 0 #ffffff0a;
+}
+#hosted p {
+  margin: 0;
+  line-height: 1.5;
+}
+#hosted .hosted-kicker {
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 650;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+#hosted .btn-primary {
+  width: 100%;
+  margin-top: 6px;
+}
+#hosted small {
+  color: #96969b;
+  font-size: 12px;
 }
 #methods button {
   height: 52px;
@@ -454,6 +483,12 @@ dialog a {
 }
 #methods p {
   margin-top: 8px;
+}
+#availability {
+  margin: 10px 0 0;
+}
+#availability:empty {
+  display: none;
 }
 #signin {
   text-align: left;

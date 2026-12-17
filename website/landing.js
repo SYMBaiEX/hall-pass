@@ -3,7 +3,9 @@
   const dialog = $('dialog')
   const params = new URLSearchParams(location.search)
   const destination = (value) =>
-    /^\/(learn|curriculum|certificates|desktop|dashboard|workspace|profile|settings|delete-account)(\.html)?(\?[^#]*)?$/.test(value)
+    /^\/(lab|learn|curriculum|certificates|desktop|dashboard|workspace|profile|settings|delete-account)(\.html)?(\?[^#]*)?$/.test(
+      value,
+    )
       ? value
       : '/'
   const next = destination(params.get('next'))
@@ -48,85 +50,98 @@
 
   const form = $('#signin'),
     submit = form.querySelector('[type=submit]')
-  let hosted = false
-  const returnTo = () => (hosted && next === '/' ? '/dashboard' : next)
+  const hostedPanel = $('#hosted')
+  const hostedButton = $('#hosted-login')
+  let cloud = false
+  const returnTo = () => (cloud && next === '/' ? '/dashboard' : next)
+  const hostedLogin = () => '/api/auth/login?next=' + encodeURIComponent(returnTo())
   const providers = [...document.querySelectorAll('[data-provider]')]
   function passwordForm(create) {
+    if (cloud) return
     $('#methods').hidden = true
     form.hidden = false
     $('#error').textContent = ''
-    $('#heading').textContent = create ? 'Create your account' : 'Sign in to Hall Pass'
+    $('#heading').textContent = create ? 'Create a pilot account' : 'Sign in to the local pilot'
     submit.value = create ? 'register' : 'login'
     submit.textContent = create ? 'Create account' : 'Sign in'
-    $('#switch').textContent = create ? 'Already have an account? Sign in' : 'Create an account'
+    $('#switch').textContent = create ? 'Already have a pilot account? Sign in' : 'Create an account'
     form.elements.password.autocomplete = create ? 'new-password' : 'current-password'
     form.elements.name.focus()
   }
   function choose() {
     $('#error').textContent = ''
     form.hidden = true
-    $('#methods').hidden = false
+    hostedPanel.hidden = true
+    $('#methods').hidden = true
     $('#heading').textContent = 'Sign in to Hall Pass'
     form.reset()
   }
+  function chooseHosted() {
+    $('#error').textContent = ''
+    form.hidden = true
+    $('#methods').hidden = true
+    hostedPanel.hidden = false
+    hostedButton.disabled = false
+    hostedButton.textContent = 'Continue to secure sign-in'
+    $('#heading').textContent = 'Sign in to Hall Pass Cloud'
+  }
   async function show() {
     choose()
-    dialog.showModal()
+    if (!dialog.open) dialog.showModal()
     $('#availability').textContent = 'Checking sign-in options…'
     try {
       const res = await fetch('/auth/options', { cache: 'no-store' })
       if (!res.ok) throw Error()
       const options = await res.json()
-      hosted = !!options.hosted
-      if (hosted) {
-        form.elements.name.type = 'email'
-        form.elements.name.placeholder = 'you@example.com'
-        form.elements.name.parentNode.firstChild.textContent = 'Email'
-        form.querySelector('p').textContent =
-          'Use your email address and a unique password of at least 12 characters.'
+      if (!dialog.open) return
+      cloud = !!options.spacetime
+      if (options.signedIn) {
+        location.replace(returnTo())
+        return
       }
+      if (cloud) {
+        chooseHosted()
+        $('#availability').textContent = ''
+        if (params.get('signin') === '1') {
+          hostedButton.disabled = true
+          hostedButton.textContent = 'Opening secure sign-in…'
+          location.assign(hostedLogin())
+          return
+        }
+        hostedButton.focus()
+        return
+      }
+      if (options.hosted) {
+        $('#methods').hidden = true
+        $('#availability').textContent = ''
+        $('#error').textContent = 'Hosted sign-in is being updated. Please try again soon.'
+        return
+      }
+      $('#methods').hidden = false
+      const enabled = Array.isArray(options.providers) ? options.providers : []
       for (const button of providers) {
-        button.disabled = !options.providers.includes(button.dataset.provider)
-        button.hidden = hosted && button.disabled
-        button.onclick = async () => {
-          if (hosted) {
-            button.disabled = true
-            try {
-              const result = await fetch('/api/auth/sign-in/social', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                  provider: button.dataset.provider,
-                  callbackURL: returnTo(),
-                  errorCallbackURL: '/?signin=error',
-                  disableRedirect: true,
-                }),
-              })
-              const data = await result.json()
-              if (!result.ok || !data.url) throw Error()
-              location.assign(data.url)
-            } catch {
-              $('#error').textContent = 'Couldn’t start sign-in. Try again or use email.'
-            } finally {
-              button.disabled = false
-            }
-            return
-          }
+        button.disabled = !enabled.includes(button.dataset.provider)
+        button.onclick = () => {
           try {
             sessionStorage.setItem('hp.next', next)
           } catch {}
           location.assign('/auth/' + button.dataset.provider + '/start')
         }
       }
-      $('#email').disabled = !options.password
-      $('#availability').textContent =
-        !hosted && providers.some((b) => b.disabled)
-          ? 'Local pilot · Dimmed sign-in options aren’t connected.'
-          : ''
+      $('#email').disabled = options.password !== true
+      $('#availability').textContent = providers.some((b) => b.disabled)
+        ? 'Local classroom pilot · Dimmed sign-in options aren’t connected.'
+        : 'Local classroom pilot · Use fictional test accounts only.'
     } catch {
       $('#availability').textContent = 'Sign-in is unavailable here. Close this window to try the demo.'
       for (const b of [...providers, $('#email')]) b.disabled = true
     }
+  }
+  hostedButton.onclick = () => {
+    if (hostedButton.disabled) return
+    hostedButton.disabled = true
+    hostedButton.textContent = 'Opening secure sign-in…'
+    location.assign(hostedLogin())
   }
   $('.close').onclick = () => dialog.close()
   dialog.onclick = (event) => {
@@ -142,6 +157,9 @@
   }
   dialog.onclose = () => {
     form.reset()
+    cloud = false
+    hostedButton.disabled = false
+    hostedButton.textContent = 'Continue to secure sign-in'
     if (params.has('signin') || location.hash === '#account') history.replaceState(null, '', '/')
   }
   document.querySelectorAll('[data-signin]').forEach((b) => (b.onclick = show))
@@ -149,54 +167,46 @@
   $('#switch').onclick = () => passwordForm(submit.value === 'login')
   $('#back').onclick = () => {
     choose()
+    $('#methods').hidden = false
     $('#email').focus()
   }
   form.onsubmit = async (event) => {
     event.preventDefault()
+    if (cloud) return
     const operation = submit.value
     const body = { name: form.elements.name.value.trim(), password: form.elements.password.value }
     $('#error').textContent = ''
     for (const b of form.querySelectorAll('button')) b.disabled = true
     submit.textContent = operation === 'login' ? 'Signing in…' : 'Creating account…'
     try {
-      const endpoint = hosted
-        ? '/api/auth/' + (operation === 'login' ? 'sign-in' : 'sign-up') + '/email'
-        : '/api/' + operation
-      if (hosted) {
-        body.email = body.name
-        body.name = 'Learner'
-      }
-      const result = await fetch(endpoint, {
+      const result = await fetch('/api/' + operation, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body),
       })
       if (!result.ok) {
-        $('#error').textContent = hosted
-          ? result.status === 429
-            ? 'Too many attempts. Please wait a minute and try again.'
-            : operation === 'login'
-              ? 'Check your email and password or try the provider you used to sign up.'
-              : 'Couldn’t create an account. Check your details or sign in with your existing account.'
-          : operation === 'login'
-            ? 'Check your email or alias and password, then try again.'
-            : 'Try a different email or lowercase alias (3–32 letters, digits or hyphens) and a password of 12–128 bytes.'
+        $('#error').textContent =
+          operation === 'login'
+            ? 'Check your pilot email or alias and password, then try again.'
+            : 'Try a different pilot email or lowercase alias (3–32 letters, digits or hyphens) and a test password of 12–128 bytes.'
         return
       }
       location.replace(returnTo())
     } catch {
-      $('#error').textContent = 'Couldn’t reach Hall Pass. Check your connection and try again.'
+      $('#error').textContent = 'Couldn’t reach the local pilot. Check your connection and try again.'
     } finally {
       for (const b of form.querySelectorAll('button')) b.disabled = false
       submit.textContent = operation === 'login' ? 'Sign in' : 'Create account'
     }
   }
   if (params.has('signin') || location.hash === '#account') {
-    show()
+    const opened = show()
     if (params.get('signin') === 'error')
-      $('#error').textContent =
-        params.get('error') === 'account_not_linked'
-          ? 'This email already has an account. Use your original sign-in method.'
-          : 'Sign-in didn’t finish. Try again or use email.'
+      opened.then(
+        () => {
+          if (dialog.open) $('#error').textContent = 'Sign-in didn’t finish. Try again.'
+        },
+        () => {},
+      )
   }
 })()

@@ -4,6 +4,7 @@
   const confirm = document.querySelector('#confirm')
   const submit = form.querySelector('button')
   const login = document.querySelector('#login')
+  let spacetime = false
   const send = (url, data = {}) =>
     fetch(url, {
       method: 'POST',
@@ -12,10 +13,24 @@
     })
   function signIn() {
     form.hidden = true
-    notice.textContent = 'Sign in again to confirm your identity.'
+    notice.textContent = spacetime
+      ? 'Continue through secure hosted sign-in to confirm your identity.'
+      : 'Sign in again to confirm your identity.'
     login.hidden = false
   }
   try {
+    try {
+      const optionsResponse = await fetch('/auth/options', { cache: 'no-store' })
+      if (optionsResponse.ok) {
+        const options = await optionsResponse.json()
+        spacetime = !!options.spacetime
+        if (spacetime) {
+          login.href = '/api/auth/login?next=%2Fdelete-account'
+          login.textContent = 'Continue to secure sign-in'
+        }
+      }
+    } catch {}
+
     const res = await send('/api/me')
     if (res.status === 401) return signIn()
     if (!res.ok) throw Error()
@@ -24,7 +39,9 @@
       notice.textContent = 'Use hallpasslabs.com to manage your hosted account.'
       return
     }
-    notice.textContent = 'Signed in as ' + account.email
+    const actor = account.actor || account.name
+    if (!actor) throw Error()
+    notice.textContent = 'Signed in as ' + (account.email || account.displayName || 'your Hall Pass account')
     form.hidden = false
     confirm.oninput = () => {
       submit.disabled = confirm.value !== 'DELETE'
@@ -36,21 +53,22 @@
       confirm.disabled = true
       try {
         const result = await send('/api/auth/delete-user', {
-          actor: account.name,
+          actor,
           confirmation: confirm.value,
         })
         if ([400, 401, 409].includes(result.status)) {
           if (result.status === 400) await send('/api/auth/sign-out')
           return signIn()
         }
-        if (!result.ok || !(await result.json()).success) throw Error()
+        const data = await result.json().catch(() => ({}))
+        if (!result.ok || data.success === false) throw Error()
         form.hidden = true
         notice.textContent = 'Your Hall Pass account has been deleted.'
         try {
           for (const key of Object.keys(localStorage)) {
             if (
               key.startsWith('hallpass.') &&
-              (key.endsWith('.' + account.name) || key.endsWith('.' + account.name + '.corrupt-backup'))
+              (key.endsWith('.' + actor) || key.endsWith('.' + actor + '.corrupt-backup'))
             )
               localStorage.removeItem(key)
           }
