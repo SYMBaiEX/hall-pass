@@ -1149,6 +1149,25 @@ mod tests {
         );
     }
 
+    // These POST fixtures send an empty object. Drain it before closing the socket,
+    // even if the body arrives separately, so the client always receives the status.
+    fn read_fixture_post(stream: &TcpStream) {
+        stream
+            .set_read_timeout(Some(Duration::from_secs(2)))
+            .unwrap();
+        let mut reader = BufReader::new(stream.take(MAX_HEAD));
+        loop {
+            let mut line = String::new();
+            assert!(reader.read_line(&mut line).unwrap() > 0);
+            if line == "\r\n" {
+                break;
+            }
+        }
+        let mut body = [0; 2];
+        reader.read_exact(&mut body).unwrap();
+        assert_eq!(&body, b"{}");
+    }
+
     #[test]
     fn expired_sync_guides_reauthentication_only_for_authenticated_requests() {
         let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
@@ -1156,7 +1175,7 @@ mod tests {
         let server = std::thread::spawn(move || {
             for _ in 0..2 {
                 let (mut stream, _) = listener.accept().unwrap();
-                read_head(&stream).unwrap();
+                read_fixture_post(&stream);
                 stream.write_all(b"HTTP/1.1 401 Unauthorized\r\nContent-Length: 0\r\nConnection: close\r\n\r\n").unwrap();
             }
         });
@@ -1189,13 +1208,17 @@ mod tests {
         let server = std::thread::spawn(move || {
             for (status, delay, _) in cases {
                 let (mut stream, _) = listener.accept().unwrap();
-                read_head(&stream).unwrap();
+                read_fixture_post(&stream);
                 write!(stream, "HTTP/1.1 {status} Error\r\nRetry-After: {delay}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n").unwrap();
             }
         });
         for (_, _, expected) in cases {
             let error = send_json(&origin, "/api/sync", &json!({}), Some("fixture")).unwrap_err();
-            assert_eq!(error.downcast_ref::<SyncHold>().copied(), expected);
+            assert_eq!(
+                error.downcast_ref::<SyncHold>().copied(),
+                expected,
+                "{error:#}"
+            );
             assert!(!error.is::<SignInRequired>());
         }
         server.join().unwrap();

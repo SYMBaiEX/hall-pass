@@ -43,12 +43,16 @@ async function check(browser, width, reduced = false) {
   await page.locator('[data-guide=byte]').click()
   if (!reduced) await page.locator('canvas[data-actor=byte]').waitFor()
   await page.evaluate(() => {
+    window.previousMain = document.querySelector('main')
     window.initialGuide = document.querySelector('#guides')
     window.initialRig = document.querySelector('canvas[data-actor]')
   })
   async function verify(path) {
     await page.waitForURL(origin + path)
-    await page.waitForFunction(() => document.querySelector('main').tabIndex === -1)
+    // History updates the URL before the new document and styles have arrived.
+    await page.waitForFunction(() => document.querySelector('main') !== window.previousMain)
+    await page.evaluate(() => { window.previousMain = document.querySelector('main') })
+    assert.equal(await page.locator('main').getAttribute('tabindex'), '-1', path)
     assert(
       await page.evaluate(
         () =>
