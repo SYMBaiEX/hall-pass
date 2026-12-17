@@ -134,13 +134,33 @@ pub struct Stage {
     companion: Entity<wisp::Companion>,
     hall: Entity<Hall>,
     clock: Clock,
+    refresh_on_show: bool,
 }
 impl Stage {
     pub fn new(hall: Entity<Hall>, w: &mut Window, cx: &mut Context<Self>) -> Self {
         cx.observe_window_activation(w, |_, _, cx| cx.notify())
             .detach();
-        cx.observe_window_visibility(w, |_, _, _, cx| cx.notify())
-            .detach();
+        // A hidden window receives no frames. Keep a pending refresh across
+        // occlusion so the cached workspace is rebuilt as soon as it is visible.
+        cx.subscribe_in(&hall, w, |stage, _, _: &cloud::ProfileSynced, w, _| {
+            stage.refresh_on_show = !w.is_visible();
+            #[cfg(feature = "visual-tests")]
+            {
+                smoke::SYNC_REFRESH.set(smoke::SYNC_REFRESH.get() + 1);
+                smoke::DEFERRED_REFRESH.set(stage.refresh_on_show);
+            }
+            if !stage.refresh_on_show {
+                w.refresh();
+            }
+        })
+        .detach();
+        cx.observe_window_visibility(w, |stage, visibility, w, cx| {
+            if visibility.is_visible() && std::mem::take(&mut stage.refresh_on_show) {
+                w.refresh();
+            }
+            cx.notify();
+        })
+        .detach();
         Self {
             settings: cx.new(|cx| {
                 cx.observe(&hall, |_, _, cx| cx.notify()).detach();
@@ -149,6 +169,7 @@ impl Stage {
             companion: cx.new(|cx| wisp::Companion::new(hall.clone(), w, cx)),
             hall,
             clock: Clock::default(),
+            refresh_on_show: false,
         }
     }
 }

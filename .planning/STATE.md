@@ -1,5 +1,9 @@
 # Hall Pass delivery
 
+## Production
+
+[Mac refresh and hosted sync verification](quick/20261217-mac-sync/SUMMARY.md) · [Acceptance criteria](quick/20261217-mac-sync/PLAN.md)
+
 ## Completed locally
 
 [Companion ranks, weekly quests and medals](quick/20261217-companion/SUMMARY.md) · [Story and review](quick/20261217-companion/PLAN.md)
@@ -8,4 +12,4 @@
 
 ## Release sequence
 
-Update the portal gateway before distributing new clients. See [cloud sync](../docs/CLOUD.md#daily-stars-and-study-dates).
+The gateway and web client went live on December 17, 2026. Mac distribution remains pending. See [cloud sync](../docs/CLOUD.md#daily-stars-and-study-dates).

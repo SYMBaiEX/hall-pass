@@ -25,6 +25,7 @@ scripts/package.sh
 scripts/offline.sh | tee "$log/packaged"
 export HALL_PASS_BUNDLE="$PWD/dist/Hall Pass.app"
 scripts/smoke.sh navigation | tee "$log/navigation"
+scripts/smoke.sh cloud | tee "$log/cloud"
 scripts/smoke.sh wisp | tee "$log/wisp"
 scripts/smoke.sh music | tee "$log/music"
 scripts/smoke.sh appearance | tee "$log/appearance"

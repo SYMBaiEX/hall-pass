@@ -13,6 +13,15 @@ struct Medal {
     color: u32,
 }
 
+// GPUI can retain a visible tooltip across a redraw. Read the latest
+// medal values from the card while keeping the button and focus IDs stable.
+struct CardState {
+    pinned: Option<usize>,
+    medals: std::cell::Cell<[Medal; 5]>,
+}
+
+struct MedalTooltip(Entity<CardState>, usize);
+
 impl Medal {
     fn label(self) -> String {
         format!("{} · {}", self.track.title, self.tier.name)
@@ -60,7 +69,7 @@ impl Medal {
             .child(txt(self.track.instruction, ty::CONTROL, colors().soft))
     }
 
-    fn button(self, i: usize, selection: Entity<Option<usize>>, open: bool) -> Stateful<Div> {
+    fn button(self, i: usize, selection: Entity<CardState>, open: bool) -> Stateful<Div> {
         let earned = self.tier.unlocked();
         let stamp = row()
             .relative()
@@ -112,10 +121,13 @@ impl Medal {
             .active(|v| v.bg(material::fill(Level::Well)).opacity(0.88))
             .focus_visible(|s| s.border_color(rgb(colors().accent)))
             .hover(move |s| s.bg(rgb(colors().hover)).border_color(rgb(self.color)))
-            .when(!open, |v| v.tooltip(move |_, cx| cx.new(|_| self).into()))
+            .when(!open, |v| {
+                let card = selection.clone();
+                v.tooltip(move |_, cx| cx.new(|_| MedalTooltip(card.clone(), i)).into())
+            })
             .on_click(move |_, _, cx| {
                 selection.update(cx, |state, cx| {
-                    *state = (*state != Some(i)).then_some(i);
+                    state.pinned = (state.pinned != Some(i)).then_some(i);
                     cx.notify();
                 });
             })
@@ -133,20 +145,21 @@ impl Medal {
     }
 }
 
-impl Render for Medal {
-    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+impl Render for MedalTooltip {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let medal = self.0.read(cx).medals.get()[self.1];
         #[cfg(feature = "visual-tests")]
         smoke::TOOLTIP.set(Some((
-            self.track.title,
-            self.tier.name,
-            self.tier.remaining,
+            medal.track.title,
+            medal.tier.name,
+            medal.tier.remaining,
         )));
         material::surface(col(), Level::Floating)
             .rounded(px(look().corner(radius::CARD)))
-            .border_color(rgb(self.color))
+            .border_color(rgb(medal.color))
             .p(px(look().space(space::MD)))
             .w(px(layout::SIDEBAR))
-            .child(self.details())
+            .child(medal.details())
     }
 }
 
@@ -155,9 +168,6 @@ struct MedalCard(Track);
 impl RenderOnce for MedalCard {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let track = self.0;
-        let selection =
-            window.use_keyed_state(format!("pinned-{}", track.title), cx, |_, _| None::<usize>);
-        let selected = *selection.read(cx);
         let tiers = track.tiers();
         let earned = track.earned();
         let current = tiers[earned.min(tiers.len() - 1)];
@@ -178,6 +188,14 @@ impl RenderOnce for MedalCard {
             index: i,
             color: colors().medals[i],
         });
+        let selection =
+            window.use_keyed_state(format!("pinned-{}", track.title), cx, |_, _| CardState {
+                pinned: None,
+                medals: std::cell::Cell::new(medals),
+            });
+        let state = selection.read(cx);
+        state.medals.set(medals);
+        let selected = state.pinned;
         let buttons = row().justify_between().flex_wrap().children(
             medals
                 .iter()

@@ -480,7 +480,7 @@ impl Hall {
             grain: stone(),
             sprite: chrome::sprites(),
         };
-        view.bootstrap_cloud(cx);
+        view.bootstrap_cloud(w, cx);
         let mut mark = stamp(&local());
         let mut day = today();
         let mut last_sync = std::time::Instant::now();

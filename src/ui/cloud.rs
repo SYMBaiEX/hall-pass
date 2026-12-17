@@ -9,6 +9,9 @@ use std::{
 };
 
 const SYNC_SECONDS: u64 = 15;
+
+pub(super) struct ProfileSynced;
+impl EventEmitter<ProfileSynced> for Hall {}
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum CloudAct {
     SignIn,
@@ -400,18 +403,21 @@ fn cloud_button(
 }
 
 impl Hall {
-    pub(super) fn bootstrap_cloud(&mut self, cx: &mut Cx) {
+    pub(super) fn bootstrap_cloud(&mut self, w: &Window, cx: &mut Cx) {
         if self.cloud.booting || cloud_bypass() {
             self.cloud.bootstrapped = true;
             return;
         }
         self.cloud.booting = true;
-        cx.spawn(async move |this, cx| {
+        cx.spawn_in(w, async move |this, cx| {
             let boot = cx
                 .background_executor()
                 .spawn(async move { load_boot() })
                 .await;
-            this.update(cx, |s, cx| {
+            let Some(this) = this.upgrade() else {
+                return;
+            };
+            this.update_in(cx, |s, w, cx| {
                 s.cloud.booting = false;
                 s.cloud.bootstrapped = true;
                 s.cloud.prefs = boot.prefs.clone();
@@ -439,6 +445,7 @@ impl Hall {
                     s.cloud.account = Some(account);
                     s.cloud.dirty = true;
                 }
+                s.process_cloud_switch(w, cx);
                 cx.notify();
             })
             .ok();
@@ -446,6 +453,8 @@ impl Hall {
         .detach();
     }
 
+    // Apply auth changes on completion even if macOS has suspended drawing.
+    // Rendering also retries a deferred switch after a failed draft save.
     pub(super) fn process_cloud_switch(&mut self, w: &mut Window, cx: &mut Cx) {
         let Some(switch) = self.cloud.pending_switch.take() else {
             return;
@@ -589,6 +598,9 @@ impl Hall {
         if self.cloud.syncing {
             return;
         }
+        if self.save_error {
+            cx.notify();
+        }
         if !self.save() {
             self.cloud.error = Some("Fix local cloud storage before syncing.".into());
             cx.notify();
@@ -609,7 +621,6 @@ impl Hall {
                 .await;
             this.update(cx, |s, cx| {
                 s.finish_cloud_sync(generation, outcome, cx);
-                cx.notify();
             })
             .ok();
         })
@@ -619,6 +630,9 @@ impl Hall {
     fn finish_cloud_sync(&mut self, generation: u64, outcome: anyhow::Result<Value>, cx: &mut Cx) {
         if generation != self.cloud.generation {
             return;
+        }
+        if self.page == Page::Profile || self.cloud_needs_overlay() || self.save_error {
+            cx.notify();
         }
         self.cloud.syncing = false;
         let actor = self.cloud.active_actor.clone();
@@ -638,6 +652,7 @@ impl Hall {
                     && !self.save()
                 {
                     self.cloud.dirty = true;
+                    cx.notify();
                     return;
                 }
                 let changes = match store::replayable_changes(&cloud_dir(), &actor, &reply) {
@@ -661,7 +676,14 @@ impl Hall {
                     self.cloud.dirty = true;
                     return;
                 }
+                // Compare only populated batches. Acknowledging our own writes
+                // or receiving an empty poll should not invalidate the full window.
+                let changed = !changes.is_empty() && !same_profile(&self.p, &profile);
                 self.p = profile;
+                if changed {
+                    cx.notify();
+                    cx.emit(ProfileSynced);
+                }
                 self.cloud.saved_profile = Some(self.p.clone());
                 self.cloud.rejected_ops += reply
                     .get("rejected")
@@ -697,14 +719,14 @@ impl Hall {
 
     fn cloud_action(&mut self, action: CloudAct, w: &mut Window, cx: &mut Cx) {
         match action {
-            CloudAct::SignIn => self.cloud_sign_in(cx),
+            CloudAct::SignIn => self.cloud_sign_in(w, cx),
             CloudAct::StayLocal => {
                 self.complete_setup();
                 self.cloud.error = None;
                 self.msg =
                     "Staying local · progress remains in progress.json on this device.".into();
             }
-            CloudAct::SignOut => self.cloud_sign_out(cx),
+            CloudAct::SignOut => self.cloud_sign_out(w, cx),
             CloudAct::SyncNow => self.cloud_sync(cx),
             CloudAct::OpenLab => cx.open_url(&lab()),
             CloudAct::Merge => self.cloud_merge(w, cx),
@@ -713,7 +735,7 @@ impl Hall {
         cx.notify();
     }
 
-    fn cloud_sign_in(&mut self, cx: &mut Cx) {
+    fn cloud_sign_in(&mut self, w: &Window, cx: &mut Cx) {
         if offline() {
             self.cloud.error = Some("Offline mode is on. Turn it off before signing in.".into());
             return;
@@ -728,12 +750,15 @@ impl Hall {
         self.complete_setup();
         self.cloud.signing_in = true;
         self.cloud.error = None;
-        cx.spawn(async move |this, cx| {
+        cx.spawn_in(w, async move |this, cx| {
             let outcome = cx
                 .background_executor()
                 .spawn(async move { sign_in_outcome() })
                 .await;
-            this.update(cx, |s, cx| {
+            let Some(this) = this.upgrade() else {
+                return;
+            };
+            this.update_in(cx, |s, w, cx| {
                 s.cloud.signing_in = false;
                 match outcome {
                     Err(e) => {
@@ -759,6 +784,7 @@ impl Hall {
                         s.cloud.dirty = true;
                     }
                 }
+                s.process_cloud_switch(w, cx);
                 cx.notify();
             })
             .ok();
@@ -766,7 +792,7 @@ impl Hall {
         .detach();
     }
 
-    fn cloud_sign_out(&mut self, cx: &mut Cx) {
+    fn cloud_sign_out(&mut self, w: &Window, cx: &mut Cx) {
         if self.cloud.signing_out {
             return;
         }
@@ -778,7 +804,7 @@ impl Hall {
         self.cloud.syncing = false;
         self.cloud.signing_out = true;
         self.cloud.error = None;
-        cx.spawn(async move |this, cx| {
+        cx.spawn_in(w, async move |this, cx| {
             let outcome = cx
                 .background_executor()
                 .spawn(async move {
@@ -791,7 +817,10 @@ impl Hall {
                     (logout, signed_out, local)
                 })
                 .await;
-            this.update(cx, |s, cx| {
+            let Some(this) = this.upgrade() else {
+                return;
+            };
+            this.update_in(cx, |s, w, cx| {
                 s.cloud.signing_out = false;
                 let (logout, signed_out, local) = outcome;
                 s.cloud.error = logout.err();
@@ -815,6 +844,7 @@ impl Hall {
                         }
                     }
                 }
+                s.process_cloud_switch(w, cx);
                 cx.notify();
             })
             .ok();
@@ -1050,6 +1080,80 @@ impl Hall {
     pub(super) fn cloud_needs_overlay(&self) -> bool {
         self.cloud.merge.is_some() || self.cloud.setup_visible()
     }
+}
+
+/// Exercise the real commit and cached Achievements view without a network,
+/// input events, focus changes, or forcing a visible window to redraw.
+#[cfg(feature = "visual-tests")]
+pub(super) async fn check_refresh(this: WeakEntity<Hall>, cx: &mut AsyncWindowContext) {
+    use serde_json::json;
+    let actor = "a".repeat(64);
+    cx.update(|w, cx| {
+        this.update(cx, |v, cx| {
+            v.p.reduce_motion = true;
+            v.cloud.active_actor = actor.clone();
+            v.cloud.saved_profile = Some(v.p.clone());
+            store::save(&cloud_dir(), &actor, &v.p, &[]).unwrap();
+            v.go(Page::Awards, w, cx);
+            cx.notify();
+        })
+        .unwrap()
+    })
+    .unwrap();
+    for expected in [0, 10] {
+        for _ in 0..100 {
+            cx.background_executor()
+                .timer(Duration::from_millis(50))
+                .await;
+            if smoke::SCHOLAR_COUNT.get() == Some(expected) {
+                break;
+            }
+        }
+        if smoke::SCHOLAR_COUNT.get() != Some(expected) {
+            // An occluded window has no display link. Verify that Stage queued
+            // the refresh before sampling the offscreen contents separately.
+            cx.update(|w, cx| {
+                assert!(
+                    !w.is_visible(),
+                    "visible window failed to refresh to {expected}"
+                );
+                if expected != 0 {
+                    assert!(smoke::DEFERRED_REFRESH.get());
+                }
+                println!("occluded window, sampling offscreen frame at {expected}");
+                w.draw(cx).clear(cx);
+            })
+            .unwrap();
+        }
+        assert_eq!(smoke::SCHOLAR_COUNT.get(), Some(expected));
+        if expected == 0 {
+            this.update(cx, |v, cx| {
+                let m: Module =
+                    serde_json::from_str(include_str!("../../modules/8-org.hallpass.general.json"))
+                        .unwrap();
+                let mut remote = v.p.clone();
+                for step in m.path().into_iter().take(10) {
+                    remote.submit(&m, step, true, today());
+                }
+                let changes = bridge::diff(&v.p, &remote);
+                let mut reply =
+                    json!({"acked":[],"rejected":[],"changes":changes,"cursor":10,"more":false});
+                // Replaying the same batch and polling again should not produce extra refreshes.
+                for _ in 0..2 {
+                    v.finish_cloud_sync(v.cloud.generation, Ok(reply.clone()), cx);
+                    assert!(v.cloud.error.is_none(), "{:?}", v.cloud.error);
+                }
+                reply["changes"] = json!([]);
+                v.finish_cloud_sync(v.cloud.generation, Ok(reply), cx);
+                assert!(v.cloud.error.is_none(), "{:?}", v.cloud.error);
+                assert!(v.celebration.is_none());
+            })
+            .unwrap();
+        }
+    }
+    assert_eq!(smoke::SYNC_REFRESH.get(), 1);
+    std::fs::write(home().join("complete"), "cloud").unwrap();
+    cx.update(|_, cx| cx.quit()).unwrap();
 }
 
 #[cfg(test)]
