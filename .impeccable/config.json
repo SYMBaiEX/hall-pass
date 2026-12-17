@@ -104,6 +104,24 @@
         ],
         "createdAt": "2026-12-17T06:48:12.109Z",
         "reason": "Chrome at 1440×910 measured 55px minimum inset for the masthead and 61px for the caption in .auth-art. Both use absolute percentage offsets over full-bleed art. The panel is hidden at phone widths."
+      },
+      {
+        "rule": "cramped-padding",
+        "value": "*",
+        "files": [
+          "website/public/sample-lesson.html"
+        ],
+        "createdAt": "2026-12-17T07:46:14.803Z",
+        "reason": "Chrome at seven widths from 320 to 1440px measured 13.8–87.4px on each side of #demo content. The percentage insets are present."
+      },
+      {
+        "rule": "cramped-padding",
+        "value": "*",
+        "files": [
+          "website/public/companions.html"
+        ],
+        "createdAt": "2026-12-17T07:46:14.816Z",
+        "reason": "The centered .stage inside #films supplies both side insets. Chrome measured 16–120px at seven widths from 320 to 1440px."
       }
     ]
   }

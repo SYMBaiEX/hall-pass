@@ -383,9 +383,8 @@ dialog svg,
   color: white;
 }
 .manual nav [aria-current='page'] {
-  border-color: #494949;
+  border-color: #707070;
   background: var(--raised);
-  box-shadow: inset 2px 0 white;
   color: white;
   font-weight: 500;
 }
