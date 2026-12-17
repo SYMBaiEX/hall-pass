@@ -146,7 +146,7 @@ test('keyboard route survives graphics startup and opens the same lesson', {
 }, async t => {
   const page = await fixture(t)
   await page.goto(origin + '/workspace#Lessons/general/0/' + lesson)
-  await page.locator('canvas').waitFor({timeout:20000})
+  await page.locator('canvas:not(#workspace-guide)').waitFor({timeout:20000})
   const skip = page.getByRole('link',{name:'Continue this lesson in the standard reader'})
   await skip.waitFor()
   assert.equal(await skip.getAttribute('href'), '/learn?id='+lesson)
@@ -154,4 +154,45 @@ test('keyboard route survives graphics startup and opens the same lesson', {
   assert((await skip.boundingBox()).y > 0)
   await page.keyboard.press('Enter')
   await page.waitForURL(origin + '/learn?id='+lesson)
+})
+
+test('the signed-in workspace reuses a live guide and respects motion changes', {
+  skip: process.platform !== 'darwin' && 'Requires the Mac Chrome WebGPU release environment',
+}, async t => {
+  const page = await fixture(t,1400)
+  await page.emulateMedia({reducedMotion:'no-preference'})
+  await page.addInitScript(() => localStorage.setItem('hallpass.guide','luma'))
+  await page.goto(origin + '/workspace#Dashboard/general/0/')
+  const guide = page.locator('#workspace-guide[data-actor="2"]')
+  await guide.waitFor({timeout:20000})
+  const original = await guide.elementHandle()
+  await page.goto(origin + '/workspace#Guide/general/0/')
+  await page.waitForFunction(canvas => canvas.offsetWidth > 200, original)
+  // Sample the actual rig, independent of CSS positioning and the GPUI scene.
+  await page.waitForFunction(canvas => {
+    const sample = document.createElement('canvas')
+    sample.width = sample.height = 64
+    const ctx = sample.getContext('2d')
+    ctx.drawImage(canvas,0,0,64,64)
+    if (!ctx.getImageData(0,0,64,64).data.some(n => n)) return false
+    const pixels = sample.toDataURL()
+    window.firstPose ??= pixels
+    return pixels !== window.firstPose
+  },original)
+  await page.goto(origin + '/workspace#Settings/general/0/')
+  await page.waitForFunction(canvas => canvas.offsetWidth > 90 && canvas.offsetWidth < 200, original)
+  for (const [id,x] of [[1,500],[3,621],[4,687],[5,744],[0,445],[2,561]]) {
+    await page.mouse.click(x,543)
+    await page.waitForFunction(({canvas,id}) => canvas.isConnected && !canvas.hidden &&
+      canvas.dataset.actor === String(id), {canvas:original,id})
+  }
+  await page.goto(origin + '/workspace#Lessons/general/0/' + lesson)
+  await page.waitForFunction(canvas => canvas.offsetWidth === 38, original)
+  const lessonUrl = page.url()
+  await page.emulateMedia({reducedMotion:'reduce'})
+  await page.locator('#workspace-guide').waitFor({state:'detached'})
+  await page.emulateMedia({reducedMotion:'no-preference'})
+  await guide.waitFor({timeout:10000})
+  assert.equal(page.url(), lessonUrl)
+  assert.equal((await guide.boundingBox()).width,38)
 })

@@ -37,6 +37,7 @@ pub extern "C" fn draw(
     vx: f32,
     vy: f32,
     held: bool,
+    tint: u32,
 ) -> *const u8 {
     STAGE.with_borrow_mut(|stage| {
         let actor = Character::ALL[id];
@@ -45,7 +46,10 @@ pub extern "C" fn draw(
             stage.rig = Rig::default();
             stage.rig.simulate_cape = actor == Character::Wisp;
         }
+        // Zero is the original material. Offset by one to support pure black.
+        stage.renderer.crew = stage.renderer.crew.dyed(tint.checked_sub(1));
         let emotion = match cue {
+            1 if age < 1.5 => Emotion::Curious,
             0 if age < 1.5 => Emotion::Greeting,
             3 if age < 1.9 => Emotion::Celebrating,
             6 if age < 0.3 => Emotion::Curious,

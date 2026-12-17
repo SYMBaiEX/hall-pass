@@ -26,7 +26,7 @@ const assert = require('node:assert/strict')
   try {
     await page.goto(origin + '/api/auth/login?next=/dashboard')
     await page.waitForURL((url) => url.pathname === '/dashboard')
-    await page.locator('canvas').waitFor()
+    await page.locator('canvas:not(#workspace-guide)').waitFor()
     await page.waitForTimeout(1400)
     await click(100, 180)
     await expectPage('Study plan')

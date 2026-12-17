@@ -352,11 +352,22 @@ impl Workspace {
     pub fn reader(&self, state: &Practice, cx: &Context<Self>) -> Div {
         let c = colors();
         let data = &state.data;
+        guide::begin_frame(false);
         let header = row()
             .flex_none()
             .p(px(space::SM))
             .justify_between()
             .child(key_chip(cx, "Back", false, Act::Back))
+            .when(viewport().width >= 370., |h| {
+                let cue = if state.correct {
+                    3
+                } else if state.hint || !state.feedback.is_empty() {
+                    1
+                } else {
+                    0
+                };
+                h.child(self.guide.actor(38., cue))
+            })
             .when(state.fields.is_some(), |h| {
                 h.child(key_chip(cx, "Standard editor", false, Act::Standard))
             });

@@ -1,5 +1,5 @@
 // The same geometry, clothing and expression rig as the Mac Guide. Rasterize
-// once per change. Never run the software renderer in a browser frame loop.
+// still poses only when motion is disabled or the browser lacks worker rendering.
 use super::*;
 #[path = "../../src/ui/wisp/crew.rs"]
 mod crew;
@@ -10,6 +10,16 @@ mod rig;
 pub use crew::{Character, Crew};
 use rig::{Emotion, Rig, V};
 use std::cell::RefCell;
+
+#[wasm_bindgen]
+extern "C" {
+    #[wasm_bindgen(js_name = hpGuideEnabled)]
+    fn enabled() -> bool;
+    #[wasm_bindgen(js_name = hpGuideFrame)]
+    pub fn begin_frame(covered: bool);
+    #[wasm_bindgen(js_name = hpGuidePaint)]
+    fn paint(id: usize, tint: u32, cue: u32, x: f32, y: f32, side: f32, top: f32, bottom: f32);
+}
 
 #[derive(Default)]
 pub struct Guide {
@@ -52,11 +62,37 @@ impl Guide {
         *cache = Some((self.crew, self.topic, image.clone()));
         image
     }
+    // GPUI owns layout, scroll clipping and hit testing. Publish just the visible
+    // square to the browser. No per-frame GPUI notification or texture upload.
+    pub fn actor(&self, side: f32, cue: u32) -> AnyElement {
+        if !enabled() {
+            return img(self.portrait()).size(px(side)).into_any_element();
+        }
+        let crew = self.crew;
+        canvas(
+            |_, _, _| (),
+            move |b, _, window, _| {
+                let mask = window.content_mask().bounds;
+                paint(
+                    crew.selected as usize,
+                    crew.dye().map_or(0, |color| color + 1),
+                    cue,
+                    b.left().into(),
+                    b.top().into(),
+                    b.size.width.into(),
+                    mask.top().into(),
+                    mask.bottom().into(),
+                )
+            },
+        )
+        .size(px(side))
+        .into_any_element()
+    }
     pub fn show(&self, cx: &Cx, reply: Div) -> Div {
         let size = (viewport().inner() * 0.42).clamp(165., 375.);
         let narrow = viewport().inner() < 740.;
         let primary = self.crew.selected;
-        let portrait = img(self.portrait()).size(px(size));
+        let portrait = self.actor(size, [0, 3, 1].get(self.topic).copied().unwrap_or(0));
         let left = col()
             .items_center()
             .justify_center()
@@ -99,7 +135,7 @@ impl Guide {
         row()
             .when(viewport().inner() < 570., |r| r.flex_col())
             .gap(px(14.))
-            .child(img(self.portrait()).size(px(148.)))
+            .child(self.actor(148., 0))
             .child(
                 col()
                     .flex_1()

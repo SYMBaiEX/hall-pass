@@ -9,7 +9,7 @@ extern "C" {
     #[wasm_bindgen(js_name = hpHistory)]
     fn history(page: &str, slug: &str, course: usize, lesson: &str);
     #[wasm_bindgen(js_name = hpListen)]
-    fn listen(callback: &JsValue);
+    fn listen(callback: &JsValue, repaint: &JsValue);
     #[wasm_bindgen(js_name = hpPreference)]
     fn preference(key: &str, value: &str) -> bool;
     #[wasm_bindgen(js_name=hpSignOut)]
@@ -215,7 +215,15 @@ impl Workspace {
                 v.route(&s, cx)
             });
         }) as Box<dyn FnMut(String, String)>);
-        listen(cb.as_ref());
+        // Motion changes should only invalidate paint. Reloading a route would
+        // reset a lesson in progress or move focus out of an active field.
+        let weak = cx.weak_entity();
+        let mut app = cx.to_async();
+        let repaint = Closure::wrap(Box::new(move || {
+            let _ = weak.update(&mut app, |_, cx| cx.notify());
+        }) as Box<dyn FnMut()>);
+        listen(cb.as_ref(), repaint.as_ref());
+        repaint.forget();
         cb.forget();
     }
     pub fn leave_reader(&mut self, cx: &mut Cx) {
@@ -395,6 +403,7 @@ impl Workspace {
     pub fn shell(&self, cx: &Cx) -> Div {
         let c = colors();
         let wide = viewport().width >= 950.;
+        guide::begin_frame(self.drawer && !wide);
         let dock = wide && !self.collapsed;
         let small = viewport().width < 550.;
         let xp = self.stats.xp;
@@ -432,6 +441,16 @@ impl Workspace {
                     .when(!small, |a| a.child(title("Hall Pass", ty::PAGE))),
             )
             .child(div().flex_1())
+            .when(
+                !matches!(self.page, Guide | Settings) && !self.drawer && viewport().width >= 380.,
+                |bar| {
+                    bar.child(
+                        tap(cx, "Visit guide", to(Guide))
+                            .flex_none()
+                            .child(self.guide.actor(if small { 38. } else { 50. }, 0)),
+                    )
+                },
+            )
             .child(tool("Settings", "settings", to(Settings)))
             .child(
                 col()

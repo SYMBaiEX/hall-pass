@@ -270,14 +270,14 @@ test('worker downloads an actor-isolated offline app and serves it without a net
   const { network, fetchImpl } = mockNetwork()
   const worker = loadWorker(fetchImpl)
   await evaluate(worker)
-  const enabled = await message(worker, { type: 'hp-offline-enable', actor: ACTOR, version: '2026.12.17-cloud.3' })
+  const enabled = await message(worker, { type: 'hp-offline-enable', actor: ACTOR, version: '2026.12.17-cloud.4' })
   assert.equal(enabled.message.type, 'hp-offline-ready')
   assert.equal(enabled.message.lessons, 1)
   assert.equal(enabled.message.materials, 1)
   assert(enabled.progress.some((entry) => entry.phase === 'assets'))
   assert(enabled.progress.some((entry) => entry.phase === 'lessons'))
 
-  const shared = await worker.caches.open('hallpass-offline-shared-2026.12.17-cloud.3')
+  const shared = await worker.caches.open('hallpass-offline-shared-2026.12.17-cloud.4')
   shared.entries.delete(ORIGIN + '/identity.js')
   let upgrade
   worker.listeners.install[0]({waitUntil(promise) { upgrade = promise }})
@@ -299,13 +299,13 @@ test('worker downloads an actor-isolated offline app and serves it without a net
   const denied = await fireFetch(worker, ORIGIN + '/data/catalog.json')
   assert.equal(denied.status, 401)
   assert.equal(await denied.text(), 'authentication required')
-  assert.equal(worker.caches.stores.has('hallpass-offline-actor-2026.12.17-cloud.3-' + ACTOR), false)
+  assert.equal(worker.caches.stores.has('hallpass-offline-actor-2026.12.17-cloud.4-' + ACTOR), false)
 
   network.authFailures.clear()
   const cleared = await message(worker, { type: 'hp-offline-clear', actor: ACTOR })
   assert.equal(cleared.message.type, 'hp-offline-cleared')
-  assert.equal(worker.caches.stores.has('hallpass-offline-actor-2026.12.17-cloud.3-' + ACTOR), false)
-  assert.equal(worker.caches.stores.has('hallpass-offline-shared-2026.12.17-cloud.3'), false)
+  assert.equal(worker.caches.stores.has('hallpass-offline-actor-2026.12.17-cloud.4-' + ACTOR), false)
+  assert.equal(worker.caches.stores.has('hallpass-offline-shared-2026.12.17-cloud.4'), false)
   network.online = false
   const fallback = await fireFetch(worker, ORIGIN + '/workspace')
   const fallbackText = await fallback.text()
@@ -317,9 +317,9 @@ test('a different signed-in actor cannot use another actor cache', async () => {
   const { network, fetchImpl } = mockNetwork()
   const worker = loadWorker(fetchImpl)
   await evaluate(worker)
-  const enabled = await message(worker, { type: 'hp-offline-enable', actor: ACTOR, version: '2026.12.17-cloud.3' })
+  const enabled = await message(worker, { type: 'hp-offline-enable', actor: ACTOR, version: '2026.12.17-cloud.4' })
   assert.equal(enabled.message.type, 'hp-offline-ready')
-  const firstCache = 'hallpass-offline-actor-2026.12.17-cloud.3-' + ACTOR
+  const firstCache = 'hallpass-offline-actor-2026.12.17-cloud.4-' + ACTOR
   assert(worker.caches.stores.has(firstCache))
 
   network.actor = OTHER_ACTOR
@@ -337,8 +337,8 @@ test('successful sign-out response purges the offline account cache', async () =
   const { fetchImpl } = mockNetwork()
   const worker = loadWorker(fetchImpl)
   await evaluate(worker)
-  await message(worker, { type: 'hp-offline-enable', actor: ACTOR, version: '2026.12.17-cloud.3' })
-  const cache = 'hallpass-offline-actor-2026.12.17-cloud.3-' + ACTOR
+  await message(worker, { type: 'hp-offline-enable', actor: ACTOR, version: '2026.12.17-cloud.4' })
+  const cache = 'hallpass-offline-actor-2026.12.17-cloud.4-' + ACTOR
   assert(worker.caches.stores.has(cache))
   const response = await fireFetch(worker, new Request(ORIGIN + '/api/auth/sign-out', { method: 'POST' }))
   assert.equal(response.status, 200)
@@ -368,7 +368,7 @@ test('a stale tab cannot download pages belonging to another account', async () 
   network.actor = OTHER_ACTOR
   const worker = loadWorker(fetchImpl)
   await evaluate(worker)
-  const result = await message(worker, { type: 'hp-offline-enable', actor: ACTOR, version: '2026.12.17-cloud.3' })
+  const result = await message(worker, { type: 'hp-offline-enable', actor: ACTOR, version: '2026.12.17-cloud.4' })
   assert.equal(result.message.type, 'hp-offline-error')
   assert.equal((await worker.caches.keys()).some(name => name.includes('-actor-')), false)
   network.online = false
@@ -389,7 +389,7 @@ test('logout during asset download prevents late private cache creation', async 
     return fetchImpl(request)
   })
   await evaluate(worker)
-  const download = message(worker, { type: 'hp-offline-enable', actor: ACTOR, version: '2026.12.17-cloud.3' })
+  const download = message(worker, { type: 'hp-offline-enable', actor: ACTOR, version: '2026.12.17-cloud.4' })
   await ready
   await fireFetch(worker, new Request(ORIGIN + '/api/auth/sign-out', { method: 'POST' }))
   release()
@@ -401,7 +401,7 @@ test('switching accounts via settings also invalidates offline study', async () 
   const { network, fetchImpl } = mockNetwork()
   const worker = loadWorker(fetchImpl)
   await evaluate(worker)
-  const result = await message(worker, { type: 'hp-offline-enable', actor: ACTOR, version: '2026.12.17-cloud.3' })
+  const result = await message(worker, { type: 'hp-offline-enable', actor: ACTOR, version: '2026.12.17-cloud.4' })
   assert.equal(result.message.type, 'hp-offline-ready')
   network.actor = OTHER_ACTOR
   await fireFetch(worker, ORIGIN + '/settings')

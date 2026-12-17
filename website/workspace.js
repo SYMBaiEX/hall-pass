@@ -109,6 +109,15 @@ window.hpHistory = (page, slug, course, id) => {
   standardRoute()
   if (cloudRefreshWaiting) queueMicrotask(refreshWorkspace)
 }
+// Use a public guide choice as the starting point only. An existing learner's
+// guide and custom colors take precedence on shared devices.
+function currentCrew() {
+  const crew = saved(key('crew'))
+  if (crew.selected) return crew
+  const selected = read('hallpass.guide')
+  return selected ? { selected } : {}
+}
+
 let listenCallback
 let cloudRefreshWaiting = false
 function lessonOpen(value = route()) {
@@ -129,7 +138,8 @@ addEventListener('hp-cloud-change', () => {
   cloudRefreshWaiting = true
   refreshWorkspace()
 })
-window.hpListen = (callback) => {
+window.hpListen = (callback, repaint) => {
+  window.hpRefreshGuide = repaint
   listenCallback = callback
   window.hpWatchStudyDay(refreshWorkspace)
   addEventListener('popstate', (event) => {
@@ -197,7 +207,7 @@ function summary(state, today = new Date(), before) {
     providerLabel: window.hpIdentityLabel?.() || 'Original sign-in method',
     route: route(),
     collapsed: read(key('collapsed')) === '1',
-    crew: saved(key('crew')),
+    crew: currentCrew(),
     scheme: read(key('scheme')),
     path: read(key('path')),
   })

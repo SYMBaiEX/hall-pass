@@ -124,7 +124,7 @@ async function checkSyntax(page, language) {
     assert.equal(resume.searchParams.get('resume'), actor)
     expired = false
     await page.locator('#hp-resume button').click()
-    await page.locator('canvas').waitFor({timeout:12000})
+    await page.locator('canvas:not(#workspace-guide)').waitFor({timeout:12000})
     await page.locator('#hp-resume').waitFor({state:'hidden'})
     await page.unroute('**/*', startup)
     console.log('Workspace startup resumed in place after catalog session expiry')
@@ -240,7 +240,7 @@ async function checkSyntax(page, language) {
     await page.mouse.wheel(0, 6000)
     await page.waitForTimeout(500)
     await page.screenshot({ path: '.build/workspace.png' })
-    assert.equal(await page.locator('canvas').count(), 1)
+    assert.equal(await page.locator('canvas:not(#workspace-guide)').count(), 1)
     assert.deepEqual(errors, [])
     assert.deepEqual(missing, [])
   } finally {

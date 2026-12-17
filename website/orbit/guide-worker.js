@@ -11,7 +11,7 @@ self.onmessage = async ({ data }) => {
       return
     }
     const { id, side, dt, cue, age, x, y, vx, vy, held } = data
-    const ptr = rig.draw(id, side, dt, cue, age, x, y, vx, vy, held)
+    const ptr = rig.draw(id, side, dt, cue, age, x, y, vx, vy, held, data.tint || 0)
     // Rust can grow memory when changing character, invalidating a previous view.
     if (context.canvas.width !== side) context.canvas.width = context.canvas.height = side
     if (image?.data.buffer !== rig.memory.buffer || image.data.byteOffset !== ptr || image.width !== side) {
