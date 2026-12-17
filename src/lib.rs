@@ -1,5 +1,7 @@
 //! Hall Pass contracts shared by the desktop app, author tools and future clients.
 mod portfolio;
+#[cfg(feature = "desktop")]
+pub mod cloud;
 pub mod progress;
 pub use portfolio::WorkSample;
 pub use progress::*;

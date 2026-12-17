@@ -1,0 +1,1109 @@
+//! Blocking desktop transport for the hosted Hall Pass portal.
+//!
+//! Credentials stay in the macOS Keychain, scoped to the exact configured
+//! origin. Network calls are blocking, small, JSON-only, and never follow
+//! redirects. Non-macOS builds fail closed.
+
+use anyhow::Result;
+use serde_json::Value;
+
+#[cfg(target_os = "macos")]
+use anyhow::{Context, bail, ensure};
+#[cfg(target_os = "macos")]
+use base64::{Engine as _, engine::general_purpose::URL_SAFE_NO_PAD};
+#[cfg(target_os = "macos")]
+use serde::{Deserialize, Serialize};
+#[cfg(target_os = "macos")]
+use serde_json::json;
+#[cfg(target_os = "macos")]
+use sha2::{Digest, Sha256};
+#[cfg(target_os = "macos")]
+use std::{
+    collections::HashSet,
+    io::{BufRead, BufReader, Read, Write},
+    net::{Ipv4Addr, TcpListener, TcpStream},
+    sync::Mutex,
+    time::{Duration, Instant, SystemTime, UNIX_EPOCH},
+};
+#[cfg(target_os = "macos")]
+use url::{Host, Url};
+
+#[derive(Clone, Debug)]
+pub struct Account {
+    pub actor: String,
+    pub name: String,
+    pub email: String,
+    pub expires_at: u64,
+}
+
+#[cfg(not(target_os = "macos"))]
+const NON_MAC: &str = "Hall Pass Cloud is only available on macOS.";
+
+#[cfg(target_os = "macos")]
+const DEFAULT_ORIGIN: &str = "https://hallpasslabs.com";
+#[cfg(target_os = "macos")]
+const OFFLINE_ERROR: &str = "Offline mode is on. Hall Pass Cloud did not use the network.";
+#[cfg(target_os = "macos")]
+const SERVICE: &str = "Hall Pass · Cloud";
+#[cfg(target_os = "macos")]
+const NOT_FOUND: i32 = -25300; // errSecItemNotFound
+#[cfg(target_os = "macos")]
+const LOGIN_TIMEOUT: Duration = Duration::from_secs(120);
+#[cfg(target_os = "macos")]
+const REQUEST_LIMIT: usize = 256 * 1024;
+#[cfg(target_os = "macos")]
+const REPLY_LIMIT: u64 = 1024 * 1024;
+#[cfg(target_os = "macos")]
+const OP_VALUE_LIMIT: usize = 96 * 1024;
+#[cfg(target_os = "macos")]
+const MAX_HEAD: u64 = 8192;
+#[cfg(target_os = "macos")]
+static KEYCHAIN: Mutex<()> = Mutex::new(());
+
+#[cfg(target_os = "macos")]
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Credential {
+    version: u8,
+    origin: String,
+    token: String,
+    actor: String,
+    name: String,
+    email: String,
+    expires_at: u64,
+}
+
+#[cfg(target_os = "macos")]
+impl Credential {
+    fn account(&self) -> Account {
+        Account {
+            actor: self.actor.clone(),
+            name: self.name.clone(),
+            email: self.email.clone(),
+            expires_at: self.expires_at,
+        }
+    }
+}
+
+#[cfg(target_os = "macos")]
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ExchangeReply {
+    token: String,
+    actor: String,
+    name: String,
+    email: String,
+    #[serde(rename = "expiresAt")]
+    expires_at: u64,
+}
+
+#[cfg(target_os = "macos")]
+fn offline() -> bool {
+    std::env::var("HALL_PASS_OFFLINE").is_ok_and(|value| value == "1")
+}
+
+#[cfg(target_os = "macos")]
+fn now_ms() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_millis().min(u128::from(u64::MAX)) as u64)
+        .unwrap_or(0)
+}
+
+#[cfg(target_os = "macos")]
+fn root_only(raw: &str) -> bool {
+    let Some((scheme, rest)) = raw.split_once("://") else {
+        return false;
+    };
+    if scheme.is_empty() || rest.is_empty() {
+        return false;
+    }
+    match rest.find(['/', '?', '#', '\\']) {
+        None => true,
+        Some(index) => &rest[index..] == "/",
+    }
+}
+
+#[cfg(target_os = "macos")]
+fn validate_origin(raw: &str) -> Result<String> {
+    ensure!(
+        !raw.is_empty() && raw.len() <= 200 && raw.bytes().all(|b| (0x21..=0x7e).contains(&b)),
+        "invalid HP_ORIGIN"
+    );
+    ensure!(root_only(raw), "HP_ORIGIN must be an origin only");
+    let url = Url::parse(raw).context("invalid HP_ORIGIN")?;
+    ensure!(
+        url.username().is_empty() && url.password().is_none(),
+        "HP_ORIGIN must not contain credentials"
+    );
+    ensure!(
+        matches!(url.path(), "" | "/") && url.query().is_none() && url.fragment().is_none(),
+        "HP_ORIGIN must be an origin only"
+    );
+    let host = url.host().context("HP_ORIGIN needs a host")?;
+    let loopback = match &host {
+        Host::Ipv4(ip) => ip.is_loopback(),
+        Host::Ipv6(ip) => ip.is_loopback(),
+        Host::Domain(_) => false,
+    };
+    match url.scheme() {
+        "https" => {}
+        "http" => ensure!(loopback, "plain HTTP is only allowed on a loopback origin"),
+        _ => bail!("HP_ORIGIN must use HTTPS, or HTTP only on loopback"),
+    }
+    let mut normalized = format!("{}://{}", url.scheme(), host);
+    if let Some(port) = url.port() {
+        normalized = format!("{normalized}:{port}");
+    }
+    Ok(normalized)
+}
+
+#[cfg(target_os = "macos")]
+fn origin() -> Result<String> {
+    validate_origin(&std::env::var("HP_ORIGIN").unwrap_or_else(|_| DEFAULT_ORIGIN.to_owned()))
+}
+
+#[cfg(target_os = "macos")]
+fn valid_actor(actor: &str) -> bool {
+    actor.len() == 64
+        && actor
+            .bytes()
+            .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+}
+
+#[cfg(target_os = "macos")]
+fn valid_secret(token: &str) -> bool {
+    !token.is_empty() && token.len() <= 4096 && token.bytes().all(|b| (0x21..=0x7e).contains(&b))
+}
+
+#[cfg(target_os = "macos")]
+fn clean_text(value: &str, max: usize) -> bool {
+    value.len() <= max && value.chars().all(|c| !c.is_control())
+}
+
+#[cfg(target_os = "macos")]
+fn validate_account(actor: &str, name: &str, email: &str) -> Result<()> {
+    ensure!(valid_actor(actor), "portal returned an invalid actor");
+    ensure!(clean_text(name, 200), "portal returned an invalid name");
+    ensure!(clean_text(email, 320), "portal returned an invalid email");
+    Ok(())
+}
+
+#[cfg(target_os = "macos")]
+fn make_credential(origin: &str, token: String, account: &Account) -> Result<Credential> {
+    validate_account(&account.actor, &account.name, &account.email)?;
+    ensure!(valid_secret(&token), "portal returned an invalid token");
+    ensure!(
+        account.expires_at > now_ms(),
+        "portal returned an expired sign-in"
+    );
+    Ok(Credential {
+        version: 1,
+        origin: origin.to_owned(),
+        token,
+        actor: account.actor.clone(),
+        name: account.name.clone(),
+        email: account.email.clone(),
+        expires_at: account.expires_at,
+    })
+}
+
+#[cfg(target_os = "macos")]
+fn validate_credential(credential: &Credential, origin: &str) -> Result<()> {
+    ensure!(
+        credential.version == 1 && credential.origin == origin,
+        "stored cloud sign-in is for another origin"
+    );
+    validate_account(&credential.actor, &credential.name, &credential.email)?;
+    ensure!(
+        valid_secret(&credential.token),
+        "stored cloud token is invalid"
+    );
+    Ok(())
+}
+
+#[cfg(target_os = "macos")]
+fn key_options(origin: &str) -> security_framework::passwords::PasswordOptions {
+    use security_framework::passwords::PasswordOptions;
+    let digest = format!("{:x}", Sha256::digest(origin.as_bytes()));
+    let account = format!("cloud-{}", &digest[..32]);
+    let mut options = PasswordOptions::new_generic_password(SERVICE, &account);
+    options.set_access_synchronized(Some(false));
+    options
+}
+
+#[cfg(target_os = "macos")]
+fn load_credential(origin: &str) -> Result<Option<Credential>> {
+    use security_framework::passwords::generic_password;
+    let _lock = KEYCHAIN
+        .lock()
+        .map_err(|_| anyhow::anyhow!("Keychain access is unavailable"))?;
+    match generic_password(key_options(origin)) {
+        Ok(bytes) => {
+            let credential: Credential = serde_json::from_slice(&bytes)
+                .map_err(|_| anyhow::anyhow!("stored cloud sign-in is invalid"))?;
+            validate_credential(&credential, origin)?;
+            Ok(Some(credential))
+        }
+        Err(e) if e.code() == NOT_FOUND => Ok(None),
+        Err(_) => Err(anyhow::anyhow!(
+            "could not read Hall Pass Cloud from Keychain"
+        )),
+    }
+}
+
+#[cfg(target_os = "macos")]
+fn save_credential(origin: &str, credential: &Credential) -> Result<()> {
+    use security_framework::passwords::set_generic_password_options;
+    validate_credential(credential, origin)?;
+    let bytes = serde_json::to_vec(credential).context("could not encode cloud sign-in")?;
+    let _lock = KEYCHAIN
+        .lock()
+        .map_err(|_| anyhow::anyhow!("Keychain access is unavailable"))?;
+    set_generic_password_options(&bytes, key_options(origin))
+        .map_err(|_| anyhow::anyhow!("could not save Hall Pass Cloud in Keychain"))
+}
+
+#[cfg(target_os = "macos")]
+fn clear_credential(origin: &str) -> Result<()> {
+    use security_framework::passwords::delete_generic_password_options;
+    let _lock = KEYCHAIN
+        .lock()
+        .map_err(|_| anyhow::anyhow!("Keychain access is unavailable"))?;
+    match delete_generic_password_options(key_options(origin)) {
+        Ok(()) => Ok(()),
+        Err(e) if e.code() == NOT_FOUND => Ok(()),
+        Err(_) => Err(anyhow::anyhow!(
+            "could not clear Hall Pass Cloud from Keychain"
+        )),
+    }
+}
+
+#[cfg(target_os = "macos")]
+fn expired(expires_at: u64, now: u64) -> bool {
+    expires_at <= now
+}
+
+#[cfg(target_os = "macos")]
+fn credential_for_network() -> Result<(String, Credential)> {
+    ensure!(!offline(), OFFLINE_ERROR);
+    let origin = origin()?;
+    let credential = load_credential(&origin)?.context("sign in to Hall Pass Cloud first")?;
+    if expired(credential.expires_at, now_ms()) {
+        let _ = clear_credential(&origin);
+        bail!("Hall Pass Cloud sign-in expired. Sign in again.");
+    }
+    Ok((origin, credential))
+}
+
+#[cfg(target_os = "macos")]
+fn validate_api_path(path: &str) -> Result<()> {
+    ensure!(
+        path.starts_with("/api/")
+            && path.len() <= 180
+            && !path.contains("//")
+            && !path.contains(['?', '#', '\\', '%'])
+            && path.bytes().all(|b| (0x21..=0x7e).contains(&b))
+            && path.split('/').all(|part| part != "." && part != ".."),
+        "invalid portal API path"
+    );
+    Ok(())
+}
+
+#[cfg(target_os = "macos")]
+fn endpoint(origin: &str, path: &str) -> Result<String> {
+    validate_api_path(path)?;
+    let joined = format!("{origin}{path}");
+    let parsed = Url::parse(&joined).context("invalid portal endpoint")?;
+    ensure!(
+        parsed.as_str() == joined.as_str()
+            && parsed.username().is_empty()
+            && parsed.password().is_none()
+            && parsed.query().is_none()
+            && parsed.fragment().is_none(),
+        "portal endpoint failed strict validation"
+    );
+    let origin_url = Url::parse(origin).context("invalid portal origin")?;
+    ensure!(
+        parsed.scheme() == origin_url.scheme()
+            && parsed.host_str() == origin_url.host_str()
+            && parsed.port() == origin_url.port(),
+        "portal endpoint origin mismatch"
+    );
+    Ok(joined)
+}
+
+#[cfg(target_os = "macos")]
+fn loopback_origin(origin: &str) -> bool {
+    Url::parse(origin).ok().is_some_and(|url| match url.host() {
+        Some(Host::Ipv4(ip)) => ip.is_loopback(),
+        Some(Host::Ipv6(ip)) => ip.is_loopback(),
+        _ => false,
+    })
+}
+
+#[cfg(target_os = "macos")]
+fn agent(direct: bool) -> ureq::Agent {
+    let builder = ureq::Agent::config_builder()
+        .timeout_global(Some(Duration::from_secs(12)))
+        .max_redirects(0)
+        .http_status_as_error(false)
+        .max_response_header_size(16 * 1024)
+        .user_agent("hall-pass-desktop");
+    let builder = if direct { builder.proxy(None) } else { builder };
+    ureq::Agent::new_with_config(builder.build())
+}
+
+#[cfg(target_os = "macos")]
+fn send_json(origin: &str, path: &str, body: &Value, bearer: Option<&str>) -> Result<Vec<u8>> {
+    ensure!(!offline(), OFFLINE_ERROR);
+    ensure!(body.is_object(), "portal writes require a JSON object");
+    if let Some(token) = bearer {
+        ensure!(valid_secret(token), "invalid stored cloud token");
+    }
+    let encoded = serde_json::to_string(body).context("could not encode portal request")?;
+    ensure!(
+        encoded.len() <= REQUEST_LIMIT,
+        "portal request is too large"
+    );
+    let url = endpoint(origin, path)?;
+    let direct = loopback_origin(origin);
+    let mut request = agent(direct)
+        .post(url)
+        .content_type("application/json")
+        .header("Accept", "application/json")
+        .header("Cache-Control", "no-store");
+    if let Some(token) = bearer {
+        request = request.header("Authorization", format!("Bearer {token}"));
+    }
+    let mut response = request.send(encoded).context("portal request failed")?;
+    ensure!(
+        response.status().is_success(),
+        "portal HTTP {}",
+        response.status().as_u16()
+    );
+    response
+        .body_mut()
+        .with_config()
+        .limit(REPLY_LIMIT)
+        .read_to_vec()
+        .context("could not read portal response")
+}
+
+#[cfg(target_os = "macos")]
+fn parse_json(bytes: &[u8]) -> Result<Value> {
+    if bytes.is_empty() {
+        return Ok(Value::Null);
+    }
+    serde_json::from_slice(bytes).context("portal returned invalid JSON")
+}
+
+#[cfg(target_os = "macos")]
+fn authenticated_post(path: &str, body: &Value) -> Result<Value> {
+    let (origin, credential) = credential_for_network()?;
+    parse_json(&send_json(&origin, path, body, Some(&credential.token))?)
+}
+
+#[cfg(target_os = "macos")]
+fn revoke_token(origin: &str, token: &str) -> Result<()> {
+    send_json(origin, "/api/auth/sign-out", &json!({}), Some(token)).map(|_| ())
+}
+
+#[cfg(target_os = "macos")]
+fn random_token() -> Result<String> {
+    let mut bytes = [0u8; 32];
+    getrandom::fill(&mut bytes)
+        .map_err(|_| anyhow::anyhow!("could not create sign-in randomness"))?;
+    Ok(URL_SAFE_NO_PAD.encode(bytes))
+}
+
+#[cfg(target_os = "macos")]
+fn constant_time_eq(a: &[u8], b: &[u8]) -> bool {
+    if a.len() != b.len() {
+        return false;
+    }
+    a.iter().zip(b).fold(0u8, |acc, (x, y)| acc | (x ^ y)) == 0
+}
+
+#[cfg(target_os = "macos")]
+fn callback_code(target: &str, expected_state: &str) -> Option<String> {
+    if target.len() > 4096 || !target.starts_with("/callback?") {
+        return None;
+    }
+    let query = target.strip_prefix("/callback?")?;
+    let mut state_seen = false;
+    let mut error_seen = false;
+    let mut code: Option<String> = None;
+    for (key, value) in url::form_urlencoded::parse(query.as_bytes()) {
+        match key.as_ref() {
+            "state" => {
+                if state_seen || !constant_time_eq(value.as_bytes(), expected_state.as_bytes()) {
+                    return None;
+                }
+                state_seen = true;
+            }
+            "code" => {
+                if code.is_some()
+                    || value.is_empty()
+                    || value.len() > 2048
+                    || !value.bytes().all(|b| (0x21..=0x7e).contains(&b))
+                {
+                    return None;
+                }
+                code = Some(value.into_owned());
+            }
+            "error" => error_seen = true,
+            _ => {}
+        }
+    }
+    if state_seen && !error_seen {
+        code
+    } else {
+        None
+    }
+}
+
+#[cfg(target_os = "macos")]
+fn host_matches<'a>(lines: impl Iterator<Item = &'a str>, port: u16) -> bool {
+    let expected = format!("127.0.0.1:{port}");
+    let mut found = false;
+    for line in lines {
+        if line.is_empty() {
+            break;
+        }
+        let Some((name, value)) = line.split_once(':') else {
+            return false;
+        };
+        if name.trim().eq_ignore_ascii_case("host") {
+            if found || value.trim() != expected {
+                return false;
+            }
+            found = true;
+        }
+    }
+    found
+}
+
+#[cfg(target_os = "macos")]
+fn callback_code_from_head(head: &str, state: &str, port: u16) -> Option<String> {
+    let mut lines = head.lines();
+    let first = lines.next()?;
+    let mut parts = first.split_whitespace();
+    if parts.next()? != "GET" {
+        return None;
+    }
+    let target = parts.next()?;
+    if parts.next()? != "HTTP/1.1" || parts.next().is_some() {
+        return None;
+    }
+    if !host_matches(lines, port) {
+        return None;
+    }
+    callback_code(target, state)
+}
+
+#[cfg(target_os = "macos")]
+fn read_head(conn: &TcpStream) -> Option<String> {
+    let mut reader = BufReader::new(conn.take(MAX_HEAD));
+    let mut head = String::new();
+    for _ in 0..64 {
+        let mut line = String::new();
+        let read = reader.read_line(&mut line).ok()?;
+        if read == 0 {
+            return None;
+        }
+        head.push_str(&line);
+        if line == "\r\n" || line == "\n" {
+            return Some(head);
+        }
+    }
+    None
+}
+
+#[cfg(target_os = "macos")]
+fn write_callback_response(conn: &mut TcpStream, success: bool) {
+    let (status, message) = if success {
+        (
+            "200 OK",
+            "Sign-in finished. Return to Hall Pass; you can close this tab.",
+        )
+    } else {
+        (
+            "400 Bad Request",
+            "This sign-in link is not valid. Return to Hall Pass and try again.",
+        )
+    };
+    let body = format!(
+        r#"<!doctype html><html lang="en"><meta charset="utf-8"><title>Hall Pass sign-in</title><script>history.replaceState(null,"","/done")</script><style>body{{background:#101011;color:#eee;font:17px system-ui;margin:18vh auto;max-width:26em;padding:2em}}p{{color:#ccc}}</style><h1>Hall Pass</h1><p>{message}</p></html>"#
+    );
+    let _ = write!(
+        conn,
+        "HTTP/1.1 {status}\r\nReferrer-Policy: no-referrer\r\nContent-Type: text/html; charset=utf-8\r\nCache-Control: no-store\r\nConnection: close\r\nContent-Length: {}\r\n\r\n{}",
+        body.len(),
+        body
+    );
+}
+
+#[cfg(target_os = "macos")]
+fn wait_for_code(listener: &TcpListener, state: &str, port: u16) -> Result<String> {
+    let started = Instant::now();
+    loop {
+        ensure!(
+            started.elapsed() < LOGIN_TIMEOUT,
+            "sign-in timed out before the browser returned"
+        );
+        match listener.accept() {
+            Ok((mut conn, peer)) => {
+                if !peer.ip().is_loopback() {
+                    continue;
+                }
+                let _ = conn.set_read_timeout(Some(Duration::from_millis(900)));
+                let code =
+                    read_head(&conn).and_then(|head| callback_code_from_head(&head, state, port));
+                write_callback_response(&mut conn, code.is_some());
+                if let Some(code) = code {
+                    return Ok(code);
+                }
+            }
+            Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => {
+                std::thread::sleep(Duration::from_millis(80));
+            }
+            Err(e) => return Err(e).context("loopback sign-in listener failed"),
+        }
+    }
+}
+
+#[cfg(target_os = "macos")]
+fn parse_exchange(bytes: &[u8], now: u64) -> Result<(String, Account)> {
+    let reply: ExchangeReply = serde_json::from_slice(bytes)
+        .map_err(|_| anyhow::anyhow!("portal returned an invalid sign-in"))?;
+    validate_account(&reply.actor, &reply.name, &reply.email)?;
+    ensure!(
+        valid_secret(&reply.token),
+        "portal returned an invalid token"
+    );
+    ensure!(reply.expires_at > now, "portal returned an expired sign-in");
+    Ok((
+        reply.token,
+        Account {
+            actor: reply.actor,
+            name: reply.name,
+            email: reply.email,
+            expires_at: reply.expires_at,
+        },
+    ))
+}
+
+#[cfg(target_os = "macos")]
+use super::valid_op_id;
+
+#[cfg(target_os = "macos")]
+fn valid_key(key: &str) -> bool {
+    !key.is_empty()
+        && key.len() <= 180
+        && key
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b"-_:.".contains(&b))
+}
+
+#[cfg(target_os = "macos")]
+fn required_string<'a>(
+    object: &'a serde_json::Map<String, Value>,
+    key: &str,
+    max: usize,
+) -> Result<&'a str> {
+    let value = object
+        .get(key)
+        .and_then(Value::as_str)
+        .filter(|s| !s.is_empty() && s.len() <= max)
+        .with_context(|| format!("invalid sync {key}"))?;
+    Ok(value)
+}
+
+#[cfg(target_os = "macos")]
+fn validate_ops(ops: &[Value]) -> Result<()> {
+    ensure!(ops.len() <= 32, "sync batch has more than 32 ops");
+    let mut ids = HashSet::new();
+    for op in ops {
+        let object = op.as_object().context("sync op must be an object")?;
+        ensure!(object.len() == 5, "sync op has unexpected fields");
+        let id = object
+            .get("id")
+            .and_then(Value::as_str)
+            .filter(|id| valid_op_id(id))
+            .context("sync op has an invalid id")?;
+        ensure!(
+            ids.insert(id.to_owned()),
+            "sync batch has a duplicate op id"
+        );
+        let kind = object
+            .get("kind")
+            .and_then(Value::as_str)
+            .context("sync op is missing kind")?;
+        let key = object
+            .get("key")
+            .and_then(Value::as_str)
+            .filter(|key| valid_key(key))
+            .context("sync op has an invalid key")?;
+        ensure!(
+            object
+                .get("at")
+                .and_then(Value::as_u64)
+                .is_some_and(|at| at > 0),
+            "sync op has an invalid timestamp"
+        );
+        let value = object.get("value").context("sync op is missing value")?;
+        ensure!(
+            serde_json::to_vec(value)?.len() <= OP_VALUE_LIMIT,
+            "sync op value is too large"
+        );
+        match kind {
+            "pass" => {
+                let value = value.as_object().context("pass value must be an object")?;
+                ensure!(value.len() == 2, "pass value has unexpected fields");
+                required_string(value, "exerciseId", 180)?;
+                required_string(value, "revision", 180)?;
+            }
+            "draft" => {
+                let value = value.as_object().context("draft value must be an object")?;
+                ensure!(
+                    matches!(value.len(), 3 | 4),
+                    "draft value has unexpected fields"
+                );
+                required_string(value, "exerciseId", 180)?;
+                required_string(value, "revision", 180)?;
+                ensure!(
+                    value.get("text").is_some_and(Value::is_string),
+                    "draft text must be a string"
+                );
+                if let Some(base) = value.get("base") {
+                    let base = base.as_str().context("draft base must be a string")?;
+                    ensure!(
+                        base.is_empty() || valid_op_id(base),
+                        "draft base is invalid"
+                    );
+                }
+            }
+            "pref" => match key {
+                "goal" => ensure!(
+                    value.as_u64().is_some_and(|goal| goal <= 7),
+                    "goal preference must be 0 through 7"
+                ),
+                "large" => ensure!(value.is_boolean(), "large preference must be boolean"),
+                _ => bail!("unknown preference key"),
+            },
+            "verified" => bail!("verified ops are server-only"),
+            _ => bail!("unknown sync op kind"),
+        }
+    }
+    Ok(())
+}
+
+#[cfg(target_os = "macos")]
+fn validate_sync_reply(reply: &Value) -> Result<()> {
+    let object = reply.as_object().context("sync reply must be an object")?;
+    ensure!(object.len() == 5, "sync reply has unexpected fields");
+    ensure!(
+        object.get("cursor").is_some_and(Value::is_u64),
+        "sync cursor is invalid"
+    );
+    let changes = object
+        .get("changes")
+        .and_then(Value::as_array)
+        .context("sync changes are invalid")?;
+    for change in changes {
+        let change = change
+            .as_object()
+            .context("sync change must be an object")?;
+        ensure!(
+            change.len() == 5
+                && change.get("id").is_some_and(Value::is_string)
+                && change.get("kind").is_some_and(Value::is_string)
+                && change.get("key").is_some_and(Value::is_string)
+                && change.contains_key("value")
+                && change.get("at").is_some_and(Value::is_u64),
+            "sync change has an invalid shape"
+        );
+    }
+    ensure!(
+        object
+            .get("acked")
+            .and_then(Value::as_array)
+            .is_some_and(|ids| ids.iter().all(Value::is_string)),
+        "sync acked list is invalid"
+    );
+    let rejected = object
+        .get("rejected")
+        .and_then(Value::as_array)
+        .context("sync rejected list is invalid")?;
+    ensure!(
+        rejected.iter().all(|item| {
+            item.as_object().is_some_and(|item| {
+                item.len() == 2
+                    && item.get("id").is_some_and(Value::is_string)
+                    && item.get("reason").is_some_and(Value::is_string)
+            })
+        }),
+        "sync rejection is invalid"
+    );
+    ensure!(
+        object.get("more").is_some_and(Value::is_boolean),
+        "sync more flag is invalid"
+    );
+    Ok(())
+}
+
+/// Open the system browser for hosted sign-in, wait for the loopback PKCE
+/// callback, exchange the code, and store the bearer token in Keychain.
+#[cfg(target_os = "macos")]
+pub fn login() -> Result<Account> {
+    ensure!(!offline(), OFFLINE_ERROR);
+    let origin = origin()?;
+    let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0))
+        .context("could not start the loopback sign-in listener")?;
+    listener
+        .set_nonblocking(true)
+        .context("could not configure the loopback sign-in listener")?;
+    let port = listener.local_addr()?.port();
+    let state = random_token()?;
+    let verifier = random_token()?;
+    let challenge = URL_SAFE_NO_PAD.encode(Sha256::digest(verifier.as_bytes()));
+    let mut login_url =
+        Url::parse(&format!("{origin}/api/auth/login")).context("invalid portal login URL")?;
+    {
+        let port = port.to_string();
+        let mut query = login_url.query_pairs_mut();
+        query.append_pair("port", &port);
+        query.append_pair("state", &state);
+        query.append_pair("challenge", &challenge);
+    }
+    open::that_detached(login_url.as_str()).context("could not open the system browser")?;
+    let code = wait_for_code(&listener, &state, port)?;
+    let bytes = send_json(
+        &origin,
+        "/api/auth/exchange",
+        &json!({"code": code, "verifier": verifier}),
+        None,
+    )?;
+    let (token, account) = parse_exchange(&bytes, now_ms())?;
+    let credential = make_credential(&origin, token, &account)?;
+    if let Err(error) = save_credential(&origin, &credential) {
+        let _ = revoke_token(&origin, &credential.token);
+        return Err(error);
+    }
+    Ok(account)
+}
+
+/// Read the current unexpired account from Keychain. This performs no network access.
+#[cfg(target_os = "macos")]
+pub fn current() -> Result<Option<Account>> {
+    let origin = origin()?;
+    let Some(credential) = load_credential(&origin)? else {
+        return Ok(None);
+    };
+    if expired(credential.expires_at, now_ms()) {
+        let _ = clear_credential(&origin);
+        return Ok(None);
+    }
+    Ok(Some(credential.account()))
+}
+
+/// Revoke the server token when possible and always clear the local Keychain item.
+#[cfg(target_os = "macos")]
+pub fn logout() -> Result<()> {
+    let origin = origin()?;
+    let Some(credential) = load_credential(&origin)? else {
+        return Ok(());
+    };
+    let revoked = if offline() {
+        Ok(())
+    } else {
+        revoke_token(&origin, &credential.token)
+    };
+    let cleared = clear_credential(&origin);
+    cleared?;
+    revoked.context("signed out locally, but the portal did not revoke the token")
+}
+
+/// Submit one sync batch and return the portal's validated JSON reply.
+#[cfg(target_os = "macos")]
+pub fn sync(actor: &str, cursor: u64, ops: &[Value]) -> Result<Value> {
+    ensure!(valid_actor(actor), "sync actor must be a sha256 hex string");
+    validate_ops(ops)?;
+    let body = json!({"actor": actor, "cursor": cursor, "ops": ops});
+    ensure!(
+        serde_json::to_vec(&body)?.len() <= REQUEST_LIMIT,
+        "sync batch is too large"
+    );
+    let (origin, credential) = credential_for_network()?;
+    ensure!(
+        credential.actor == actor,
+        "sync actor does not match the signed-in account"
+    );
+    let reply = parse_json(&send_json(
+        &origin,
+        "/api/sync",
+        &body,
+        Some(&credential.token),
+    )?)?;
+    validate_sync_reply(&reply)?;
+    Ok(reply)
+}
+
+/// Make an authenticated JSON POST to a portal `/api/` path.
+#[cfg(target_os = "macos")]
+pub fn post(path: &str, body: &Value) -> Result<Value> {
+    validate_api_path(path)?;
+    authenticated_post(path, body)
+}
+
+#[cfg(not(target_os = "macos"))]
+pub fn login() -> Result<Account> {
+    Err(anyhow::anyhow!(NON_MAC))
+}
+
+#[cfg(not(target_os = "macos"))]
+pub fn current() -> Result<Option<Account>> {
+    Err(anyhow::anyhow!(NON_MAC))
+}
+
+#[cfg(not(target_os = "macos"))]
+pub fn logout() -> Result<()> {
+    Err(anyhow::anyhow!(NON_MAC))
+}
+
+#[cfg(not(target_os = "macos"))]
+pub fn sync(_actor: &str, _cursor: u64, _ops: &[Value]) -> Result<Value> {
+    Err(anyhow::anyhow!(NON_MAC))
+}
+
+#[cfg(not(target_os = "macos"))]
+pub fn post(_path: &str, _body: &Value) -> Result<Value> {
+    Err(anyhow::anyhow!(NON_MAC))
+}
+
+#[cfg(all(test, target_os = "macos"))]
+mod tests {
+    use super::*;
+
+    fn actor() -> String {
+        "a".repeat(64)
+    }
+
+    fn pass_op(id: &str) -> Value {
+        json!({
+            "id": id,
+            "kind": "pass",
+            "key": "ge01-arithmetic-with-meaning",
+            "value": {"exerciseId": "exercise", "revision": "revision"},
+            "at": 1
+        })
+    }
+
+    #[test]
+    fn origins_are_strict() {
+        assert_eq!(validate_origin(DEFAULT_ORIGIN).unwrap(), DEFAULT_ORIGIN);
+        assert_eq!(
+            validate_origin("https://hallpasslabs.com/").unwrap(),
+            DEFAULT_ORIGIN
+        );
+        assert_eq!(
+            validate_origin("http://127.0.0.1:7402").unwrap(),
+            "http://127.0.0.1:7402"
+        );
+        assert_eq!(
+            validate_origin("http://[::1]:7402").unwrap(),
+            "http://[::1]:7402"
+        );
+        for bad in [
+            "http://hallpasslabs.com",
+            "http://localhost:7402",
+            "https://user@hallpasslabs.com",
+            "https://hallpasslabs.com/api",
+            "https://hallpasslabs.com/./",
+            "https://hallpasslabs.com/../",
+            "https://hallpasslabs.com\\api",
+            "https:hallpasslabs.com",
+            "https://hallpasslabs.com/?x=1",
+            "ftp://hallpasslabs.com",
+            "https://hallpasslabs.com/with space",
+        ] {
+            assert!(validate_origin(bad).is_err(), "{bad}");
+        }
+    }
+
+    #[test]
+    fn api_paths_are_strict() {
+        assert!(validate_api_path("/api/sync").is_ok());
+        assert!(validate_api_path("/api/auth/sign-out").is_ok());
+        for bad in [
+            "/sync",
+            "/api//sync",
+            "/api/../sync",
+            "/api/sync?x=1",
+            "/api/sync%2e%2e",
+            "/api/sync\\x",
+            "/api/space here",
+        ] {
+            assert!(validate_api_path(bad).is_err(), "{bad}");
+        }
+    }
+
+    #[test]
+    fn callback_requires_exact_state_code_and_loopback_host() {
+        let head = "GET /callback?code=abc123XYZ&state=exact-state HTTP/1.1\r\nHost: 127.0.0.1:43210\r\nUser-Agent: browser\r\n\r\n";
+        assert_eq!(
+            callback_code_from_head(head, "exact-state", 43210).as_deref(),
+            Some("abc123XYZ")
+        );
+        assert!(callback_code_from_head(head, "other-state", 43210).is_none());
+        assert!(callback_code_from_head(head, "exact-state", 43211).is_none());
+    }
+
+    #[test]
+    fn callback_rejects_tampering() {
+        let port = 43210;
+        for target in [
+            "/cb?code=abc&state=s",
+            "/callback?code=abc&state=s&state=s",
+            "/callback?code=abc&code=def&state=s",
+            "/callback?code=&state=s",
+            "/callback?code=abc&state=s&error=access_denied",
+            "/callback?state=s",
+        ] {
+            let head = format!("GET {target} HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\n\r\n");
+            assert!(
+                callback_code_from_head(&head, "s", port).is_none(),
+                "{target}"
+            );
+        }
+        let duplicate_host = "GET /callback?code=abc&state=s HTTP/1.1\r\nHost: 127.0.0.1:43210\r\nHost: 127.0.0.1:43210\r\n\r\n";
+        assert!(callback_code_from_head(duplicate_host, "s", port).is_none());
+        let wrong_method =
+            "POST /callback?code=abc&state=s HTTP/1.1\r\nHost: 127.0.0.1:43210\r\n\r\n";
+        assert!(callback_code_from_head(wrong_method, "s", port).is_none());
+    }
+
+    #[test]
+    fn pkce_values_are_url_safe() {
+        let verifier = random_token().unwrap();
+        assert_eq!(verifier.len(), 43);
+        assert!(
+            verifier
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
+        );
+        let challenge = URL_SAFE_NO_PAD.encode(Sha256::digest(verifier.as_bytes()));
+        assert_eq!(challenge.len(), 43);
+        assert!(!challenge.contains(['+', '/', '=']));
+    }
+
+    #[test]
+    fn ops_are_client_bounded() {
+        let valid = pass_op("0123456789abcdef");
+        assert!(validate_ops(std::slice::from_ref(&valid)).is_ok());
+        assert!(validate_ops(&[valid.clone(), valid]).is_err());
+        let verified =
+            json!({"id":"0123456789abcdef","kind":"verified","key":"k","value":{},"at":1});
+        assert!(validate_ops(&[verified]).is_err());
+        let mut many = Vec::new();
+        for i in 0..33 {
+            many.push(pass_op(&format!("{i:016x}")));
+        }
+        assert!(validate_ops(&many).is_err());
+        let oversized = json!({
+            "id":"0123456789abcdef",
+            "kind":"draft",
+            "key":"ge01-arithmetic-with-meaning",
+            "value":{"text":"x".repeat(OP_VALUE_LIMIT),"exerciseId":"exercise","revision":"revision","base":""},
+            "at":1
+        });
+        assert!(validate_ops(&[oversized]).is_err());
+        let goal = json!({"id":"0123456789abcdef","kind":"pref","key":"goal","value":7,"at":1});
+        assert!(validate_ops(&[goal]).is_ok());
+        let bad_goal = json!({"id":"0123456789abcdef","kind":"pref","key":"goal","value":8,"at":1});
+        assert!(validate_ops(&[bad_goal]).is_err());
+    }
+
+    #[test]
+    fn sync_reply_shape_is_strict() {
+        let valid = json!({"cursor":2,"changes":[],"acked":["0123456789abcdef"],"rejected":[],"more":false});
+        assert!(validate_sync_reply(&valid).is_ok());
+        for bad in [
+            json!({"cursor":2,"changes":[],"acked":[],"rejected":[]}),
+            json!({"cursor":"2","changes":[],"acked":[],"rejected":[],"more":false}),
+            json!({"cursor":2,"changes":[{}],"acked":[],"rejected":[],"more":false}),
+            json!({"cursor":2,"changes":[{"id":"x","kind":"pass","key":"k","value":{},"at":1,"extra":true}],"acked":[],"rejected":[],"more":false}),
+            json!({"cursor":2,"changes":[],"acked":[],"rejected":[{"id":"x"}],"more":false}),
+            json!({"cursor":2,"changes":[],"acked":[],"rejected":[{"id":"x","reason":"bad","extra":true}],"more":false}),
+        ] {
+            assert!(validate_sync_reply(&bad).is_err(), "{bad}");
+        }
+    }
+
+    #[test]
+    fn exchange_shape_is_strict() {
+        let expires = now_ms() + 60_000;
+        let bytes = serde_json::to_vec(&json!({
+            "token":"token-123",
+            "actor":actor(),
+            "name":"Learner",
+            "email":"learner@example.com",
+            "expiresAt":expires
+        }))
+        .unwrap();
+        let (token, account) = parse_exchange(&bytes, now_ms()).unwrap();
+        assert_eq!(token, "token-123");
+        assert_eq!(account.actor, actor());
+        assert_eq!(account.expires_at, expires);
+
+        let bad = serde_json::to_vec(&json!({
+            "token":"token-123",
+            "actor":"not-hex",
+            "name":"Learner",
+            "email":"learner@example.com",
+            "expiresAt":expires
+        }))
+        .unwrap();
+        assert!(parse_exchange(&bad, now_ms()).is_err());
+    }
+
+    #[test]
+    fn credentials_are_origin_bound() {
+        let credential = make_credential(
+            DEFAULT_ORIGIN,
+            "token-123".into(),
+            &Account {
+                actor: actor(),
+                name: "Learner".into(),
+                email: "learner@example.com".into(),
+                expires_at: now_ms() + 60_000,
+            },
+        )
+        .unwrap();
+        validate_credential(&credential, DEFAULT_ORIGIN).unwrap();
+        assert!(validate_credential(&credential, "https://example.com").is_err());
+    }
+
+    #[test]
+    #[ignore = "uses a disposable macOS Keychain item"]
+    fn keychain_roundtrip() {
+        let origin = "http://127.0.0.1:43999";
+        let credential = make_credential(
+            origin,
+            "token-123".into(),
+            &Account {
+                actor: actor(),
+                name: "Learner".into(),
+                email: "learner@example.com".into(),
+                expires_at: now_ms() + 60_000,
+            },
+        )
+        .unwrap();
+        save_credential(origin, &credential).unwrap();
+        let loaded = load_credential(origin).unwrap().unwrap();
+        assert_eq!(loaded.account().actor, actor());
+        clear_credential(origin).unwrap();
+        assert!(load_credential(origin).unwrap().is_none());
+    }
+}
