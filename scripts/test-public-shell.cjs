@@ -60,15 +60,24 @@ async function check(browser, width, reduced = false) {
     assert.equal(workers.length, reduced ? 0 : 1, path)
     assert.equal(await page.locator('main').count(), 1)
     const url = new URL(path, origin)
-    if (!['/', '/sign-in'].includes(url.pathname)) {
+    const current = url.pathname.startsWith('/blog/') ? '/blog' : url.pathname
+    const headerLink = page.locator('.nav-set .drop a[href="' + current + '"]')
+    if (await headerLink.count()) {
+      const section = await headerLink.evaluate((a) => a.closest('.nav-set').querySelector('button').textContent)
+      assert.equal(await page.locator('#site-directory').getAttribute('aria-label'), section, path)
+      const active = current === url.pathname ? 'page' : 'location'
+      assert.equal(await headerLink.getAttribute('aria-current'), active, path)
+      const selected = page.locator('#site-directory [aria-current]')
+      assert.equal(await selected.getAttribute('href'), current, path)
+      assert.equal(await selected.getAttribute('aria-current'), active, path)
       const toggle = page.locator('.directory > button')
       if (await toggle.isVisible()) {
         await toggle.click()
-        await page.locator('#site-directory [aria-current]').waitFor()
+        await selected.waitFor()
         await page.keyboard.press('Escape')
         assert.equal(await toggle.getAttribute('aria-expanded'), 'false')
-      } else await page.locator('#site-directory [aria-current]').waitFor()
-    }
+      } else await selected.waitFor()
+    } else assert.equal(await page.locator('.directory').count(), 0, path)
     assert(await page.evaluate(() => document.body.scrollWidth <= innerWidth), path)
   }
   async function visit(path) {
@@ -106,6 +115,11 @@ async function check(browser, width, reduced = false) {
   await verify('/teachers')
   await page.goForward()
   await verify('/sample-lesson')
+  await visit('/companions')
+  await page.goBack()
+  await verify('/sample-lesson')
+  await page.goForward()
+  await verify('/companions')
   await visit('/sign-in')
   await page.locator('#mode').click()
   assert.equal(await page.locator('h1').innerText(), 'Create account')
@@ -126,6 +140,8 @@ async function check(browser, width, reduced = false) {
     '/create-course',
     '/releases',
     '/faq',
+    '/help',
+    '/terms',
     '/privacy',
     '/delete-account',
     '/desktop',

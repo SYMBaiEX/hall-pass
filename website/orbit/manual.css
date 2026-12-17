@@ -1,24 +1,24 @@
-.manual [data-switch] {
+.reading [data-switch] {
   margin-top: 26px;
 }
-.manual [data-switch] .segments {
+.reading [data-switch] .segments {
   flex-wrap: wrap;
 }
-.manual [data-switch] .segments button {
+.reading [data-switch] .segments button {
   flex: auto;
   white-space: nowrap;
 }
-.manual [data-label] h2:first-child,
-.manual [data-label] .engraved + h2 {
+.reading [data-label] h2:first-child,
+.reading [data-label] .engraved + h2 {
   margin-top: 10px;
 }
-.manual [data-label] > :last-child {
+.reading [data-label] > :last-child {
   margin-bottom: 0;
 }
-.manual [data-label] ol {
+.reading [data-label] ol {
   padding-left: 1.4em;
 }
-.manual [data-label] summary {
+.reading [data-label] summary {
   font-weight: 550;
   cursor: pointer;
   padding-block: 12px;
@@ -40,7 +40,7 @@
 .first-hour:has(#reflect:not([hidden])) .hour-track span:last-child {
   color: var(--ink);
 }
-.manual .transfer {
+.reading .transfer {
   display: grid;
   grid-template-columns: auto 1fr auto;
   gap: 16px;
@@ -169,7 +169,7 @@
   color: var(--ink);
 }
 @media (max-width: 480px) {
-  .manual .segments button {
+  .reading .segments button {
     font-size: 13px;
   }
   .question-filter {
@@ -183,7 +183,7 @@
     position: absolute;
     clip-path: inset(50%);
   }
-  .manual .transfer {
+  .reading .transfer {
     gap: 8px;
   }
   .transfer span {
@@ -191,7 +191,7 @@
   }
 }
 @media (prefers-reduced-motion: no-preference) {
-  body:not(.still) .manual [data-label]:not([hidden]) {
+  body:not(.still) .reading [data-label]:not([hidden]) {
     animation: guide-step 0.3s var(--ease-out);
   }
   body:not(.still) .transfer span:before,
@@ -212,10 +212,10 @@
   }
 }
 @media print {
-  .manual [data-label][hidden] {
+  .reading [data-label][hidden] {
     display: block !important;
   }
-  .manual [data-switch] > .instrument-head,
+  .reading [data-switch] > .instrument-head,
   .question-filter {
     display: none;
   }

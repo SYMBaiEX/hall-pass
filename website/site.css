@@ -264,7 +264,7 @@ dialog svg,
   color: var(--muted);
 }
 
-.drop [aria-current='page'] {
+.drop [aria-current] {
   background: #ffffff0c;
 }
 .drop .hp-icon {
@@ -569,7 +569,7 @@ dialog svg,
   background: var(--surface);
   color: white;
 }
-.manual nav [aria-current='page'] {
+.manual nav [aria-current] {
   border-color: #707070;
   background: var(--raised);
   color: white;
@@ -865,7 +865,7 @@ dialog [role='status']:not(:empty) {
   margin-top: 14px;
   color: var(--accent);
 }
-body.info .document,
+body.info > main.wrap,
 .journal .document,
 .pricing .plans,
 .mac-page .wrap {
@@ -873,7 +873,7 @@ body.info .document,
   margin: auto;
   padding-block: clamp(60px, 8vw, 132px);
 }
-body.info .document,
+body.info > main.wrap,
 .journal .document:has(article) {
   max-width: 760px;
 }

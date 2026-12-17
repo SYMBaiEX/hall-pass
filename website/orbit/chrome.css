@@ -477,32 +477,16 @@ body:has(.manual) > main { width: 100%; max-width: none; padding: 0; margin: 0; 
 .manual .directory > button { display: none; }
 .manual .directory strong { padding-top: 18px; }
 .manual .directory a { min-height: 40px; padding-block: 8px; }
-.manual nav [aria-current='location'] { background: var(--raised); color: white; }
 .manual .document > .reading { max-width: none; }
 .manual .reading + .band, .manual .band:has(+ .reading) { margin-block: 0; }
 .manual .feature { border-radius: 24px; }
 .manual .stage { width: 94%; gap: 4%; }
-.manual .hero:has(#guides) { border-radius: 24px; }
-.manual .hero-inner { width: 94%; gap: 2%; grid-template-columns: 42% 56%; min-height: 670px; }
-.manual .hero .intro h1 { font-size: clamp(38px, 5.6cqi, 56px); }
-.manual .hero .intro p { font-size: 17px; }
-.manual .console { width: 100%; }
-.manual .console .roster img { max-width: 48px; }
-.manual .console .roster button { min-width:0; }
-.manual #guides .reactions button { padding-inline: 10px; }
 .manual .band h2, .manual .feature h2 { font-size: clamp(30px, 4cqi, 42px); }
 @container document (max-width: 840px) {
-  .manual .stage, .manual #demo, .manual .hero-inner, .manual .mac, .manual .guide,
-  .manual .plan-list { grid-template-columns: minmax(0,1fr); gap: 24px; }
+  .manual .stage, .manual #demo { grid-template-columns: minmax(0,1fr); gap: 24px; }
   .manual #demo .drawing-task, .manual #demo #console, .manual .drawing-board { width:100%; max-width:540px; margin-inline:auto; }
-  .manual .hero .intro { text-align:center; }
-  .manual .hero .intro p { margin-inline:auto; }
-  .manual .hero .intro .actions { justify-content:center; }
-  .manual .hero-inner { padding-block:44px; }
   .manual .stage { padding-inline: 12px; }
-  .manual .roster img { width: 100%; }
   .manual .path-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
-  .manual .mac, .manual .guide { gap: 28px; }
 }
 @media(max-width:900px) {
   .manual .directory {

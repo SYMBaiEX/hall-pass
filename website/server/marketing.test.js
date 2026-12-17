@@ -17,6 +17,10 @@ test('public pages share navigation and resolve their local destinations', async
     'blog/field-notes',
   ]
   const pages = new Map()
+  const directories = {
+    Learn: ['/study-desk', '/sample-lesson', '/paths', '/study-guide', '/teachers'],
+    Resources: ['/blog', '/sync', '/install', '/create-course', '/releases', '/faq'],
+  }
   for (const path of paths) {
     pages.set(path, await readFile('public/' + path + '.html', 'utf8'))
   }
@@ -32,13 +36,16 @@ test('public pages share navigation and resolve their local destinations', async
     assert(routes[1].split(' ').includes(path === 'index' ? '/' : '/' + path), path)
     assert(html.indexOf(routes[0]) < html.indexOf('src="/navigation.js"'), path)
     assert.match(html, /id="guides"/, path)
-    const rails = [...html.matchAll(/<nav id="site-directory"[^>]*>([\s\S]*?)<\/nav>/g)]
-    assert.equal(rails.length, ['index','sign-in'].includes(path) ? 0 : 1, path)
-    if (rails.length) {
-      const current = path.startsWith('blog/') ? '/blog' : '/' + path
-      assert(rails[0][1].includes('href="' + current + '" aria-current='), path)
-      assert.equal(rails[0][1].match(/aria-current=/g)?.length, 1, path)
-    }
+    const current = path.startsWith('blog/') ? '/blog' : '/' + path
+    const section = Object.keys(directories).find((name) => directories[name].includes(current))
+    if (section) {
+      const rail = html.match(/<nav id="site-directory" aria-label="([^"]+)">([\s\S]*?)<\/nav>/)
+      assert.equal(rail?.[1], section, path)
+      assert.deepEqual([...rail[2].matchAll(/<a href="([^"]+)"/g)].map((m) => m[1]), directories[section], path)
+      const active = path.startsWith('blog/') ? 'location' : 'page'
+      assert(rail[2].includes(`href="${current}" aria-current="${active}"`), path)
+      assert.equal(rail[2].match(/aria-current=/g)?.length, 1, path)
+    } else assert.doesNotMatch(html, /id="site-directory"|class="manual"/, path)
     const ids = [...html.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1])
     assert.equal(new Set(ids).size, ids.length, 'Duplicate ID on ' + path)
     const header = html.match(/<header class="topbar">([\s\S]*?)<\/header>/)[1]

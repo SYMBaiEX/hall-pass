@@ -120,9 +120,15 @@
       document.head.append(...next.querySelectorAll(meta))
       document.title = next.title
       document.body.className = next.body.className
+      // Match direct entry, including the parent collection on nested articles.
+      const activeLinks = new Map(
+        [...next.querySelectorAll('.topbar a[aria-current], .site-end a[aria-current]')].map((link) => [
+          link.getAttribute('href'), link.getAttribute('aria-current'),
+        ]),
+      )
       for (const a of document.querySelectorAll('.topbar a, .site-end a')) {
-        if (a.origin === location.origin && a.pathname === url.pathname)
-          a.setAttribute('aria-current', 'page')
+        const value = activeLinks.get(a.getAttribute('href'))
+        if (value) a.setAttribute('aria-current', value)
         else a.removeAttribute('aria-current')
       }
       document.querySelector('.hp-skip')?.remove()
@@ -131,11 +137,13 @@
       // Adopt the fetched content first. The existing canvas and worker never
       // enter the parser's detached document.
       document.adoptNode(main)
-      const directoryTop = document.querySelector('.directory')?.scrollTop || 0
+      const previousDirectory = document.querySelector('#site-directory')
+      const directory = main.querySelector('#site-directory')
+      const directoryTop = directory && previousDirectory && directory.ariaLabel === previousDirectory.ariaLabel
+        ? previousDirectory.parentElement.scrollTop : 0
       slot.replaceWith(document.querySelector('#guides'))
       document.querySelector('main').replaceWith(main)
-      const directory = main.querySelector('.directory')
-      if (directory) directory.scrollTop = directoryTop
+      if (directoryTop) directory.parentElement.scrollTop = directoryTop
       main.tabIndex = -1
       main.focus({ preventScroll: true })
       scrollTo({ top: 0, behavior: 'instant' })

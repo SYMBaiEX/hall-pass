@@ -112,51 +112,36 @@ component_pattern = re.compile(r'<!-- include:([a-z-]+) -->')
 def assets(content):
     files = dict.fromkeys(name for key in component_pattern.findall(content)
                           for name in component_assets[key])
-    if 'class="manual"' in content:
+    if 'class="manual"' in content or 'data-switch=' in content:
         files['orbit/manual.css'] = files['orbit/manual.js'] = None
     return '\n'.join(f'<link rel="stylesheet" href="/{name}"/>' if name.endswith('.css')
                      else f'<script defer src="/{name}"></script>' for name in files
                      if f'"/{name}"' not in content)
 
 
-# The header, directory and client router share the generated routes. Nested
-# articles select the parent collection without assigning it page ownership.
-directory = {
-    'Product': [
-        ('desk', 'Study desk', '/study-desk', ''),
-        ('orbit', 'Companions', '/companions', ''),
-        ('monitor', 'Mac app', '/desktop', ''),
-        ('class', 'For teachers', '/teachers', ''),
-        ('layers', 'Pricing', '/pricing', ''),
-    ],
-    'Learn': [item for item in menus['Learn'] if item[2] not in {'/study-desk', '/teachers'}],
-    'Resources': menus['Resources'] + [
-        ('help', 'Get help', '/help', ''),
-        ('book', 'Study guidelines', '/terms', ''),
-        ('sync', 'Privacy', '/privacy', ''),
-        ('history', 'Delete account', '/delete-account', ''),
-    ],
-}
+# Only pages in a header dropdown get a directory. Nested articles belong
+# to Field notes but the collection link is not the current article.
+sections = {url: (title, label) for title, items in menus.items()
+            for _, label, url, _ in items}
 
 
-def reading_layout(content, route):
-    sections = ''.join(f'<strong>{title}</strong>{menu_items(items, hints=False)}'
-                       for title, items in directory.items())
-    if route.startswith('/blog/'):
-        sections = sections.replace('href="/blog"', 'href="/blog" aria-current="location"')
-    label = next((item[1] for items in directory.values() for item in items
-                  if item[2] == route), 'Field notes')
+def reading_layout(content, title, label):
+    links = menu_items(menus[title], hints=False)
     return (f'<div class="manual"><div class="directory">'
             f'<button type="button" aria-expanded="false" aria-controls="site-directory">'
             f'<svg class="hp-icon" aria-hidden="true"><use href="#i-layers"/></svg>'
-            f'Browse<span>{label}</span></button>'
-            f'<nav id="site-directory" aria-label="Guides">{sections}</nav></div>'
+            f'{title}<span>{label}</span></button>'
+            f'<nav id="site-directory" aria-label="{title}"><strong>{title}</strong>{links}</nav></div>'
             f'<div class="document">{content}</div></div>')
 
 
-def mark_current(markup, route):
+def mark_current(markup, route, section):
     link = f'href="{route}"'
-    return markup.replace(link, link + ' aria-current="page"')
+    markup = markup.replace(link, link + ' aria-current="page"')
+    if section != route:
+        parent = f'href="{section}"'
+        markup = markup.replace(parent, parent + ' aria-current="location"')
+    return markup
 
 
 template = Path('page.html').read_text()
@@ -186,9 +171,10 @@ shell = '<script defer src="/orbit/shell.js" data-routes="' + ' '.join(sorted(ro
 guide = Path('components/guides.html').read_text()
 for page, html in pages.items():
     route = routes[page]
-    if route not in {'/', '/sign-in'}:
+    section = '/blog' if route.startswith('/blog/') else route
+    if section in sections:
         html, changed = re.subn(r'(<main\b[^>]*>)(.*?)(</main>)',
-                                lambda m: m[1] + reading_layout(m[2], route) + m[3],
+                                lambda m: m[1] + reading_layout(m[2], *sections[section]) + m[3],
                                 html, count=1, flags=re.S)
         assert changed, route
     extra = '<link rel="stylesheet" href="/orbit/components.css"/>' + assets(html) + '<link rel="stylesheet" href="/orbit/chrome.css"/>'
@@ -201,4 +187,4 @@ for page, html in pages.items():
     assert '<!-- include:' not in html
     assert html.count('<!-- footer -->') == 1
     html = html.replace('<!-- header -->', header).replace('<!-- footer -->', footer)
-    page.write_text(mark_current(html, route))
+    page.write_text(mark_current(html, route, section))
