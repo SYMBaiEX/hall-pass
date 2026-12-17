@@ -1,0 +1,41 @@
+<section class="feature" id="films">
+  <div class="stage">
+    <div class="chapter">
+      <h2>A study partner on Mac</h2>
+      <p>Ask for a hint, try a quiz or let your companion suggest a lesson.</p>
+      <div class="tabs" role="group" aria-label="Companion videos">
+        <button aria-pressed="true" data-film="companions">
+          <svg class="hp-icon"><use href="#i-orbit" /></svg>Guides
+        </button>
+        <button aria-pressed="false" data-film="guide-emotions">
+          <svg class="hp-icon"><use href="#i-sync" /></svg>Motion
+        </button>
+        <button aria-pressed="false" data-film="guide-chat">
+          <svg class="hp-icon"><use href="#i-desk" /></svg>Quiz me
+        </button>
+      </div>
+    </div>
+    <div class="pane">
+      <div class="screen">
+        <video
+          aria-label="Hall Pass study companions"
+          aria-describedby="film-description"
+          muted
+          playsinline
+          controls
+          loop
+          preload="none"
+          poster="/films/companions.jpg"
+          src="/films/companions.mp4"
+        ></video>
+      </div>
+      <div class="caption" aria-live="polite">
+        <strong>Choose your guide</strong>
+        <p id="film-description">
+          Wisp, Kip and Luma float above Byte, Puff and Sol. Each guide can fold into an orb and change
+          colors.
+        </p>
+      </div>
+    </div>
+  </div>
+</section>

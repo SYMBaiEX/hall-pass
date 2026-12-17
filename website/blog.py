@@ -8,7 +8,7 @@ posts = [
     ('signals', 'Practice', 'What a wrong answer can tell you', 'web-gpui',
      'A three-second radio signal is enough to test a surprisingly useful programming habit.',
      f"""<p>Imagine a transmitter that takes three seconds to send a signal. You have one minute before the moon slips out of range. How many signals fit?</p>
-     <p>Start the <a href="/#demo">signal demo</a> with the default five. Before you press Run, write down the number you expect to see. Fifteen seconds is a useful answer even though the target is sixty. The transmitter is doing exactly what you told it to do.</p>
+     <p>Start the <a href="/sample-lesson">signal demo</a> with the default five. Before you press Run, write down the number you expect to see. Fifteen seconds is a useful answer even though the target is sixty. The transmitter is doing exactly what you told it to do.</p>
      <h2>Choose an informative mistake</h2>
      <p>Try six next. If the readout changes by three, you have evidence for a rule. Each extra signal adds three seconds. Going straight to the correct answer would have skipped that little experiment.</p>
      <p>Now put in 21. The readout says 63 seconds. One extra transmission accounts for the entire gap. You can explain both the mistake and the fix without touching the editor again.</p>

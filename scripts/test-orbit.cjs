@@ -17,7 +17,8 @@ async function checkLanding(browser, width, mode) {
     if (path === '/auth/options') {
       return route.fulfill({ json: { spacetime: true, hosted: true, signedIn: false } })
     }
-    return route.fulfill({ path: 'website/public' + (path === '/' ? '/index.html' : path) })
+    const file = path === '/' ? '/index.html' : path.includes('.') ? path : path + '.html'
+    return route.fulfill({ path: 'website/public' + file })
   })
   if (mode === 'no-webgl') {
     await page.addInitScript(() => {
@@ -32,8 +33,8 @@ async function checkLanding(browser, width, mode) {
     await page.locator(mark).evaluate((image) => image.decode())
   }
   assert(await page.evaluate(() => document.body.scrollWidth <= innerWidth))
-  const hero = page.locator('.bubble video')
-  const movie = page.locator('#guides video')
+  const hero = page.locator('#guides video')
+  const movie = page.locator('#films video')
   const playing = (locator) =>
     locator.evaluate(async (video) => {
       const start = video.currentTime
@@ -46,7 +47,7 @@ async function checkLanding(browser, width, mode) {
     })
   assert(!requests.has('/films/companions.mp4'), 'defer videos until visible')
   if (mode === 'reduced') {
-    assert(!requests.has('/films/wisp-motion.mp4'))
+    assert(!requests.has('/films/guides/wisp.mp4'))
     assert(await hero.evaluate((v) => v.paused))
   } else {
     assert(await playing(hero), 'Wisp should move')
@@ -57,21 +58,50 @@ async function checkLanding(browser, width, mode) {
     await page.locator('#motion').click()
     assert(await playing(hero), 'Wisp should resume')
   }
+  assert(!requests.has('/films/guides/kip.mp4'))
+  for (const name of ['kip', 'luma', 'byte', 'puff', 'sol', 'wisp']) {
+    const guide = page.locator('[data-guide="' + name + '"]')
+    await guide.click()
+    assert.equal(await guide.getAttribute('aria-pressed'), 'true')
+    assert.equal(
+      await hero.getAttribute(mode === 'reduced' ? 'data-src' : 'src'),
+      '/films/guides/' + name + '.mp4',
+    )
+    assert.equal(await hero.getAttribute('poster'), '/films/guides/' + name + '.jpg')
+    if (mode === 'reduced') {
+      assert(!requests.has('/films/guides/' + name + '.mp4'))
+      assert(await hero.evaluate((v) => v.paused))
+    } else assert(await playing(hero), name + ' should move')
+  }
+  await page.keyboard.press('ArrowLeft')
+  assert.equal(await page.locator('[data-guide][aria-pressed=true]').getAttribute('data-guide'), 'sol')
+  for (const start of [3, 6, 0]) {
+    await page.locator('[data-cue="' + start + '"]').click()
+    await page.waitForFunction((offset) => {
+      const v = document.querySelector('#guides video')
+      return !v.paused && v.readyState >= 2 && v.currentTime >= offset && v.currentTime < offset + 2
+    }, start)
+    assert(await playing(hero))
+  }
+  if (mode === 'reduced') {
+    await page.waitForFunction(() => document.querySelector('#guides video').paused)
+    assert(await hero.evaluate((v) => Math.abs(v.currentTime - 3) < 0.4))
+  }
   const toggle = page.locator('.nav-toggle')
   if (width <= 920) await toggle.click()
-  const product = page.locator('.nav-set button').first()
-  if (width > 920) await product.hover()
-  else await product.click()
-  await page.locator('#menu-Product').waitFor()
+  const learn = page.locator('.nav-set button').first()
+  if (width > 920) await learn.hover()
+  else await learn.click()
+  await page.locator('#menu-Learn').waitFor()
   await page.keyboard.press('Escape')
-  assert.equal(await product.getAttribute('aria-expanded'), 'false')
+  assert.equal(await learn.getAttribute('aria-expanded'), 'false')
   await page.keyboard.press('ArrowDown')
-  assert.equal(await page.evaluate(() => document.activeElement.getAttribute('href')), '/#practice')
+  assert.equal(await page.evaluate(() => document.activeElement.getAttribute('href')), '/study-desk')
   await page.keyboard.press('Escape')
   if (width <= 920) await page.keyboard.press('Escape')
-  await page.locator('.subjects-index a[href="#quantum"]').click()
+  await page.evaluate(() => (location.hash = 'quantum'))
   await page.locator('#quantum[open]').waitFor()
-  await page.locator('#guides .stage').evaluate((el) => el.scrollIntoView({ block: 'start' }))
+  await page.locator('#films .stage').evaluate((el) => el.scrollIntoView({ block: 'start' }))
   for (const key of ['companions', 'guide-emotions', 'guide-chat']) {
     const tab = page.locator('[data-film="' + key + '"]')
     await tab.click()
@@ -95,7 +125,7 @@ async function checkLanding(browser, width, mode) {
   assert(await movie.evaluate((v) => v.paused))
   await page.keyboard.press('ArrowRight')
   assert.equal(await page.locator('#tour [aria-pressed=true]').getAttribute('data-shot'), 'code')
-  await page.locator('.hero a[href="#demo"]').click()
+  await page.locator('#demo').evaluate((el) => el.scrollIntoView({ block: 'center' }))
   if (mode === 'live') await page.locator('#lunar canvas').waitFor()
   else {
     assert.equal(await page.locator('.orbit canvas').count(), 0)
@@ -128,6 +158,18 @@ async function checkLanding(browser, width, mode) {
     await page.keyboard.press('Escape')
   }
   assert(![...requests].some((path) => path.startsWith('/gpui/') || path.startsWith('/data/')))
+  await page.locator('.hero a[href="/sample-lesson"]').click()
+  await page.waitForURL('**/sample-lesson')
+  await page.locator('#count').fill('20')
+  await page.locator('.result button').click()
+  await page.locator('#continue').waitFor()
+  if (width <= 920) await toggle.click()
+  await page.locator('header a[href="/companions"]').click()
+  await page.waitForURL('**/companions')
+  await page.locator('[data-guide="luma"]').click()
+  await page.locator('.character').click()
+  assert(await playing(hero))
+  assert.equal(await hero.getAttribute('src'), '/films/guides/luma.mp4')
   assert.deepEqual(errors, [])
   console.log(width, mode, 'passed')
   await page.close()

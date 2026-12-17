@@ -104,7 +104,7 @@
   let effects
   function setup() {
     gsap.registerPlugin(ScrollTrigger)
-    gsap.from('.intro, .desk', {
+    gsap.from('.intro', {
       y: 14,
       duration: 0.7,
       ease: 'power3.out',
@@ -140,12 +140,65 @@
   )
   for (const video of videos) {
     video.onpause = () => {
-      if (visible.has(video) && !paused && video.readyState) video.dataset.stopped = 'true'
+      if (video.controls && visible.has(video) && !paused && video.readyState) video.dataset.stopped = 'true'
     }
     video.onplay = () => delete video.dataset.stopped
     playback.observe(video)
   }
+  // One reel per guide. The native renderer puts a keyframe at each cue.
+  const reel = document.querySelector('.character video')
+  const character = reel.parentElement
+  const guides = [...document.querySelectorAll('[data-guide]')]
+  const cues = [...document.querySelectorAll('[data-cue]')]
+  let stopAt = null
+  function highlight(time) {
+    for (const cue of cues) {
+      const start = Number(cue.dataset.cue)
+      cue.setAttribute('aria-current', String(time >= start && time < start + 3))
+    }
+  }
+  function loadReel() {
+    if (!reel.hasAttribute('src')) reel.src = reel.dataset.src
+  }
+  function react(start) {
+    loadReel()
+    stopAt = paused ? start + 3 : null
+    reel.loop = !paused
+    reel.currentTime = start
+    highlight(start)
+    reel.play().catch(() => {})
+  }
+  character.onclick = () => react(3)
+  for (const button of cues) button.onclick = () => react(Number(button.dataset.cue))
+  reel.ontimeupdate = () => {
+    if (stopAt !== null && reel.currentTime >= stopAt - 0.05) {
+      reel.pause()
+      stopAt = null
+    }
+    highlight(reel.currentTime)
+  }
+  for (const button of guides) {
+    button.onclick = () => {
+      const name = button.textContent.trim()
+      for (const guide of guides) guide.setAttribute('aria-pressed', String(guide === button))
+      document.querySelector('.picker-label strong').textContent = name
+      character.setAttribute('aria-label', 'Make ' + name + ' celebrate')
+      stopAt = null
+      const path = '/films/guides/' + button.dataset.guide
+      reel.poster = path + '.jpg'
+      reel.dataset.src = path + '.mp4'
+      if (paused) {
+        reel.removeAttribute('src')
+        reel.load()
+      } else reel.src = reel.dataset.src
+      highlight(0)
+      if (!paused && visible.has(reel)) reel.play().catch(() => {})
+    }
+  }
   function update() {
+    stopAt = null
+    reel.loop = !paused
+    if (!paused) loadReel()
     const label = paused ? 'Play motion' : 'Pause motion'
     motion.setAttribute('aria-label', label)
     motion.title = label

@@ -442,21 +442,25 @@ async fn main() -> Result<()> {
     let mut router = private
         .route_layer(axum::middleware::from_fn_with_state(state.clone(), gate))
         .route("/api/{op}", post(api))
-        .route_service(
-            "/pricing",
-            get_service(ServeFile::new("website/public/pricing.html")),
-        )
-        .route_service(
-            "/delete-account",
-            get_service(ServeFile::new("website/public/delete-account.html")),
-        )
+        .route("/sign-in", get(|| async { Redirect::to("/?signin=1") }))
         .route("/auth/options", get(signon::options))
         .route("/auth/{provider}/start", get(signon::start))
-        .route("/auth/{provider}/callback", get(signon::callback))
-        .route_service(
-            "/privacy",
-            get_service(ServeFile::new("website/public/privacy.html")),
-        );
+        .route("/auth/{provider}/callback", get(signon::callback));
+    // Match the hosted clean URLs without changing the pilot's session-gated routes.
+    for directory in ["website/public", "website/public/blog"] {
+        for entry in std::fs::read_dir(directory)? {
+            let file = entry?.path();
+            if file.extension().and_then(|ext| ext.to_str()) != Some("html") {
+                continue;
+            }
+            let path = file.strip_prefix("website/public")?.with_extension("");
+            let route = path.to_string_lossy().replace('\\', "/");
+            if !matches!(route.as_str(), "index" | "desktop" | "sign-in") {
+                router =
+                    router.route_service(&format!("/{route}"), get_service(ServeFile::new(file)));
+            }
+        }
+    }
     for f in std::fs::read_dir("website/public/media")? {
         let file = f?.path();
         router = router.route_service(

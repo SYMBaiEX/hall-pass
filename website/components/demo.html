@@ -1,0 +1,40 @@
+<section id="demo" class="band">
+  <div class="orbit" id="lunar" aria-hidden="true"></div>
+  <div class="demo-copy">
+    <h2>Send a signal to the moon</h2>
+    <p>
+      Each signal takes 3 seconds. Change the number of signals so the transmission lasts exactly 60 seconds.
+    </p>
+  </div>
+  <form id="console">
+    <div class="file">
+      <svg aria-hidden="true"><use href="#i-terminal" /></svg>signal.py<span>Python demo</span>
+    </div>
+    <div class="code">
+      <label
+        ><i>1</i>signals =
+        <input
+          id="count"
+          autocomplete="off"
+          inputmode="numeric"
+          aria-label="Number of signals"
+          value="5"
+          maxlength="3"
+          required
+      /></label>
+      <div><i>2</i>seconds = signals * <b>3</b></div>
+      <div><i>3</i><em>print</em>(seconds)</div>
+    </div>
+    <div class="result">
+      <output id="seconds" for="count">15 seconds</output
+      ><button class="btn-primary">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4v16l13-8z" /></svg>Run code
+      </button>
+    </div>
+    <div class="track"><div id="meter"></div></div>
+    <p id="feedback" role="status">Edit the highlighted number, then run the code.</p>
+    <a href="/sign-in" id="continue" class="btn-primary" hidden>
+      Start learning <svg aria-hidden="true"><use href="#arrow" /></svg>
+    </a>
+  </form>
+</section>

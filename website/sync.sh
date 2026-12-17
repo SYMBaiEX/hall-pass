@@ -27,7 +27,7 @@ fi
 python3 blog.py "$guest"
 cp site.css navigation.js sign-in.html sign-in.js desktop.html desktop.js desktop.css "$guest/"
 cp offline-worker.js manifest.webmanifest offline.html "$guest/"
-cp delete-account.html delete-account.js pricing.html access.js index.html landing.css landing.js sky.js base.css privacy.html records.css installer.css installer.js robots.txt "$guest/"
+cp delete-account.html delete-account.js pricing.html access.js index.html landing.css landing.js activities.js sky.js base.css privacy.html records.css installer.css installer.js robots.txt "$guest/"
 cp ../Vendor/Geist/Geist-*.ttf ../Vendor/GeistMono/GeistMono-Regular.ttf ../Art/AppIcon.svg ../Art/Brand/HallPass.svg ../Art/Brand/TouchIcon.png "$guest/media/"
 cp ../Vendor/Geist/OFL.txt "$guest/media/Geist-license.txt"
 cp ../Vendor/GeistMono/OFL.txt "$guest/media/GeistMono-license.txt"

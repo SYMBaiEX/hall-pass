@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <meta name="theme-color" content="#080809" />
+    <meta name="theme-color" content="#0a0a0a" />
     <meta
       name="description"
       content="Try a two-minute coding challenge in your browser. Sign in to Hall Pass to work through lessons, test your answers and track your progress."
@@ -17,6 +17,7 @@
     <link rel="stylesheet" href="/installer.css" />
     <script defer src="/installer.js"></script>
     <script defer src="/landing.js"></script>
+    <script defer src="/activities.js"></script>
     <script defer src="/gsap.min.js"></script>
     <script defer src="/ScrollTrigger.min.js"></script>
     <script defer src="/sky.js"></script>
@@ -24,296 +25,51 @@
     <link rel="stylesheet" href="/site.css" />
   </head>
   <body class="home">
-    <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-      <symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7" /></symbol>
-      <symbol id="terminal" viewBox="0 0 24 24"><path d="m4 5 7 7-7 7m9 0h8" /></symbol>
-    </svg>
     <a class="hp-skip" href="#demo">Skip to demo</a>
     <!-- header -->
     <main>
       <section class="hero">
         <div class="hero-inner">
-          <a class="ribbon" href="/desktop#backup"
-            ><b>Mac 0.1.18</b><span>Sync your work across Mac and web</span> →</a
-          >
           <div class="intro">
-            <h1>Learn to code</h1>
+            <h1>Learn to code<br /><em>with a guide.</em></h1>
             <p>
-              <span>Write</span>, run and test your code in short lessons. Start in your browser or take all
-              919 lessons offline on your Mac.
+              Write and test code in 919 short lessons. Start in your browser or study offline on Mac with a
+              companion who can give hints and quiz you.
             </p>
             <div class="actions">
-              <a href="#demo" class="btn-primary">Try a lesson</a>
-              <button class="btn" data-request>Request access <span aria-hidden="true">↗</span></button>
+              <a href="/sample-lesson" class="btn-primary"
+                >Try a lesson <svg aria-hidden="true"><use href="#arrow" /></svg
+              ></a>
+              <button class="btn" data-request>Request access</button>
             </div>
+            <a class="release" href="/sync"
+              ><svg class="hp-icon" aria-hidden="true"><use href="#i-sync" /></svg> Mac 0.1.18 · Sync with the
+              web →</a
+            >
           </div>
-          <div class="scene">
-            <div class="desk" id="editor-scene" aria-hidden="true">
-              <div class="editor">
-                <div class="editor-bar">
-                  <svg class="hp-icon"><use href="#i-code" /></svg> orbit.py <small>Python 3</small>
-                </div>
-                <pre><i>1</i> <b>def</b> <em>distance</em>(speed, time):
-<i>2</i>     <b>return</b> speed * time
-<i>3</i>
-<i>4</i> <em>print</em>(distance(<strong>8</strong>, <strong>12</strong>))</pre>
-                <div class="verdict"><span>✓</span> All tests passed <small>96 km</small></div>
-              </div>
-              <div class="rail">
-                <span><img src="/media/HallPass.svg" alt="" /> Hall Pass</span>
-                <span
-                  ><svg class="hp-icon"><use href="#i-desk" /></svg>Dashboard</span
-                >
-                <span
-                  ><svg class="hp-icon"><use href="#i-history" /></svg>Study plan</span
-                >
-                <span
-                  ><svg class="hp-icon"><use href="#i-layers" /></svg>Paths</span
-                >
-                <span
-                  ><svg class="hp-icon"><use href="#i-book" /></svg>Courses</span
-                >
-                <span
-                  ><svg class="hp-icon"><use href="#i-orbit" /></svg>Guide</span
-                >
-              </div>
-              <div class="bubble">
-                <video
-                  muted
-                  loop
-                  playsinline
-                  preload="none"
-                  poster="/films/wisp-motion.jpg"
-                  src="/films/wisp-motion.mp4"
-                ></video>
-                <div>
-                  <strong>Wisp</strong>
-                  <p>Nice work! How far would you travel in twice the time?</p>
-                </div>
-              </div>
-            </div>
-            <button
-              id="motion"
-              type="button"
-              aria-controls="editor-scene guides lunar horizon"
-              aria-label="Pause motion"
-            ></button>
-          </div>
+          <!-- include:guides -->
         </div>
       </section>
-      <nav class="subjects-index" aria-label="Explore the learning paths">
-        <a href="#full-stack"
-          ><svg class="hp-icon"><use href="#i-code" /></svg>Full-Stack</a
-        >
-        <a href="#computing"
-          ><svg class="hp-icon"><use href="#i-terminal" /></svg>Computer Science</a
-        >
-        <a href="#general"
-          ><svg class="hp-icon"><use href="#i-book" /></svg>General Education</a
-        >
-        <a href="#ai"
-          ><svg class="hp-icon"><use href="#i-layers" /></svg>Artificial Intelligence</a
-        >
-        <a href="#agents"
-          ><svg class="hp-icon"><use href="#i-sync" /></svg>Agentic Engineering</a
-        >
-        <a href="#vibe"
-          ><svg class="hp-icon"><use href="#i-desk" /></svg>Vibe Coding</a
-        >
-        <a href="#blockchain"
-          ><svg class="hp-icon"><use href="#i-medal" /></svg>Blockchain</a
-        >
-        <a href="#quantum"
-          ><svg class="hp-icon"><use href="#i-orbit" /></svg>Quantum Computing</a
-        >
-      </nav>
-      <section class="feature" id="practice">
-        <h2>
-          One place to practice.
-          <span>Read a lesson, write your answer and check the result side by side.</span>
-        </h2>
-        <div class="stage">
-          <div class="tabs" id="tour" role="group" aria-label="Explore the app">
-            <button aria-pressed="true" data-shot="code">
-              <span class="bend" aria-hidden="true"></span
-              ><svg class="hp-icon"><use href="#i-code" /></svg>Editor
-            </button>
-            <button aria-pressed="false" data-shot="home">
-              <span class="bend" aria-hidden="true"></span
-              ><svg class="hp-icon"><use href="#i-desk" /></svg>Home
-            </button>
-            <button aria-pressed="false" data-shot="guide-recommendation">
-              <span class="bend" aria-hidden="true"></span
-              ><svg class="hp-icon"><use href="#i-orbit" /></svg>Guide
-            </button>
-            <button aria-pressed="false" data-shot="market">
-              <span class="bend" aria-hidden="true"></span
-              ><svg class="hp-icon"><use href="#i-layers" /></svg>Courses
-            </button>
-            <button aria-pressed="false" data-shot="awards">
-              <span class="bend" aria-hidden="true"></span
-              ><svg class="hp-icon"><use href="#i-medal" /></svg>Awards
-            </button>
-            <button aria-pressed="false" data-shot="web-gpui">
-              <span class="bend" aria-hidden="true"></span
-              ><svg class="hp-icon"><use href="#i-monitor" /></svg>Web
-            </button>
-          </div>
-          <div class="pane">
-            <a href="/showcase/code.png" class="screenshot" title="Open full-size screenshot">
-              <img
-                loading="lazy"
-                width="1320"
-                height="890"
-                src="/showcase/code.png"
-                alt="Binary search lesson with the Python editor on Mac"
-              />
-            </a>
-            <div class="caption" aria-live="polite">
-              <strong>Python editor</strong>
-              <p>Run your solution on your Mac and compare the output with the expected result.</p>
-            </div>
-          </div>
-        </div>
-      </section>
-      <section class="feature" id="guides">
-        <h2>
-          Meet your study companions.
-          <span>Choose a guide on Mac to give you hints, quiz you and find your next lesson.</span>
-        </h2>
-        <div class="stage">
-          <div class="tabs" role="group" aria-label="Companion videos">
-            <button aria-pressed="true" data-film="companions">
-              <span class="bend" aria-hidden="true"></span
-              ><svg class="hp-icon"><use href="#i-orbit" /></svg>Guides
-            </button>
-            <button aria-pressed="false" data-film="guide-emotions">
-              <span class="bend" aria-hidden="true"></span
-              ><svg class="hp-icon"><use href="#i-sync" /></svg>Motion
-            </button>
-            <button aria-pressed="false" data-film="guide-chat">
-              <span class="bend" aria-hidden="true"></span
-              ><svg class="hp-icon"><use href="#i-desk" /></svg>Quiz me
-            </button>
-          </div>
-          <div class="pane">
-            <div class="screen">
-              <video
-                aria-label="Hall Pass study companions"
-                aria-describedby="film-description"
-                muted
-                playsinline
-                controls
-                loop
-                preload="none"
-                poster="/films/companions.jpg"
-                src="/films/companions.mp4"
-              ></video>
-            </div>
-            <div class="caption" aria-live="polite">
-              <strong>Choose your guide</strong>
-              <p id="film-description">
-                Wisp, Kip and Luma float above Byte, Puff and Sol. Each guide can fold into an orb and change
-                colors.
-              </p>
-            </div>
-          </div>
-        </div>
-      </section>
-      <section id="demo" class="band">
-        <div class="orbit" id="lunar" aria-hidden="true"></div>
-        <div class="demo-copy">
-          <h2>Send a signal to the moon</h2>
-          <p>
-            Each signal takes 3 seconds. Change the number of signals so the transmission lasts exactly 60
-            seconds.
-          </p>
-        </div>
-        <form id="console">
-          <div class="file">
-            <svg aria-hidden="true"><use href="#terminal" /></svg>signal.py<span>Python demo</span>
-          </div>
-          <div class="code">
-            <label
-              ><i>1</i>signals =
-              <input
-                id="count"
-                autocomplete="off"
-                inputmode="numeric"
-                aria-label="Number of signals"
-                value="5"
-                maxlength="3"
-                required
-            /></label>
-            <div><i>2</i>seconds = signals * <b>3</b></div>
-            <div><i>3</i><em>print</em>(seconds)</div>
-          </div>
-          <div class="result">
-            <output id="seconds" for="count">15 seconds</output
-            ><button class="btn-primary">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4v16l13-8z" /></svg>Run code
-            </button>
-          </div>
-          <div class="track"><div id="meter"></div></div>
-          <p id="feedback" role="status">Edit the highlighted number, then run the code.</p>
-          <button type="button" id="continue" class="btn-primary" data-signin hidden>
-            Sign in to start learning <svg aria-hidden="true"><use href="#arrow" /></svg>
-          </button>
-        </form>
-      </section>
+      <!-- include:practice -->
+      <!-- include:demo -->
 
       <section class="band syllabus" id="paths">
         <div>
-          <h2>Eight learning paths. <span>Where will you start?</span></h2>
+          <h2>Eight learning paths</h2>
           <p>
             Choose from 919 lessons across eight paths. Each path keeps its own progress, so you can change
             subjects and come back later.
           </p>
-          <a class="btn" href="#demo"
-            >Try a sample exercise <svg aria-hidden="true"><use href="#arrow" /></svg
+          <a class="btn" href="/paths"
+            >Explore learning paths <svg aria-hidden="true"><use href="#arrow" /></svg
           ></a>
         </div>
-        <div class="subjects">
-          <details id="full-stack" name="subject" open>
-            <summary>Full-Stack Development</summary>
-            <p>
-              Build a night-sky observation log from your first Python function to an API and a TypeScript
-              dashboard.
-            </p>
-          </details>
-          <details id="computing" name="subject">
-            <summary>Computer Science</summary>
-            <p>Trace an algorithm by hand, build an interpreter and test where your assumptions break.</p>
-          </details>
-          <details id="general" name="subject">
-            <summary>General Education</summary>
-            <p>Use field observations, original texts and local data to build an argument you can defend.</p>
-          </details>
-          <details id="ai" name="subject">
-            <summary>Artificial Intelligence</summary>
-            <p>Train a model, measure its mistakes and compare predictions against evidence.</p>
-          </details>
-          <details id="agents" name="subject">
-            <summary>Agentic Engineering</summary>
-            <p>Give an agent a task, set a budget and design a test that catches an incorrect result.</p>
-          </details>
-          <details id="vibe" name="subject">
-            <summary>Vibe Coding</summary>
-            <p>Turn an idea into a working prototype and check the code an AI tool proposes.</p>
-          </details>
-          <details id="blockchain" name="subject">
-            <summary>Blockchain Engineering</summary>
-            <p>Follow a transaction through signatures, blocks and consensus.</p>
-          </details>
-          <details id="quantum" name="subject">
-            <summary>Quantum Computing</summary>
-            <p>Experiment with gates and predict what a measurement will show.</p>
-          </details>
-        </div>
+        <!-- include:subjects -->
       </section>
 
+      <!-- include:films -->
       <section class="band" id="open-source">
-        <h2>Take your lessons offline. <span>Pick up on the web when you reconnect.</span></h2>
+        <h2>Take your lessons offline</h2>
         <p>
           The open-source Mac app is free. Sign in with the same method on both devices to sync passed
           exercises, compatible drafts, your weekly goal and reading size.
@@ -337,15 +93,7 @@
             Open the DMG in Downloads. Drag Hall Pass onto Applications and wait for the copy to finish. Eject
             the disk in Finder, then open Hall Pass from Applications.
           </p>
-          <div class="install-demo">
-            <img
-              loading="lazy"
-              width="1360"
-              height="1064"
-              src="/media/installer.png"
-              alt="Drag Hall Pass on the left onto Applications on the right."
-            />
-          </div>
+          <!-- include:installer -->
         </details>
         <div class="gallery">
           <article>
@@ -374,37 +122,10 @@
           </article>
         </div>
       </section>
-      <section class="band" id="schools">
-        <div class="split">
-          <div>
-            <h2>See how a student thinks.</h2>
-            <p>
-              Try a teacher review with a fictional student. Assign a problem, read their reasoning, and ask
-              for a revision before marking it complete.
-            </p>
-            <p>The classroom pilot runs locally. Keep real student records out of it.</p>
-          </div>
-          <figure>
-            <figcaption>
-              <svg aria-hidden="true" viewBox="0 0 24 24">
-                <path d="M3 2h18v15h-9l-7 5v-5H3ZM7 7h10M7 11h6" />
-              </svg>
-              Example review
-            </figcaption>
-            <div>
-              <strong>Student</strong>
-              <p>I got 63 seconds. I counted the first signal twice.</p>
-            </div>
-            <div>
-              <strong>Teacher</strong>
-              <p>What happens if you start your counter at zero? Try it with just two signals.</p>
-            </div>
-          </figure>
-        </div>
-      </section>
+      <!-- include:schools -->
 
       <section class="feature" id="stories">
-        <h2>Field notes. <span>Ideas for your next lesson, from both sides of the desk.</span></h2>
+        <h2>Field notes</h2>
         <div class="stories">
           <a href="/blog/offline"
             ><img src="/orbit/offline.webp" alt="" loading="lazy" />
@@ -421,19 +142,15 @@
             <h3>Turn a field observation into a lesson</h3>
             <strong>Course design</strong><span>Read story →</span></a
           >
-          <a href="https://github.com/SYMBaiEX/hall-pass/blob/main/curriculum/STUDY.md"
-            ><img src="/orbit/sunrise.webp" alt="" loading="lazy" />
-            <h3>Plan your first hour of study</h3>
-            <strong>Study guide</strong><span>Read guide ↗</span></a
-          >
-          <a href="https://github.com/SYMBaiEX/hall-pass/blob/main/registry/CONTRIBUTING.md"
-            ><img src="/orbit/luna.webp" alt="" loading="lazy" />
-            <h3>Publish your own course</h3>
-            <strong>Marketplace</strong><span>Read guide ↗</span></a
-          >
         </div>
       </section>
       <section class="resources" id="references">
+        <div>
+          <h2>Study guides</h2>
+          <a href="/study-guide">Plan your first hour <span>→</span></a>
+          <a href="/create-course">Publish a course <span>→</span></a>
+          <a href="/paths">Explore the paths <span>→</span></a>
+        </div>
         <div>
           <h2>Open source</h2>
           <a href="https://github.com/SYMBaiEX/hall-pass">Hall Pass on GitHub <span>↗</span></a>
@@ -459,64 +176,14 @@
       </section>
       <section class="band" id="faq">
         <h2>Frequently asked questions</h2>
-        <div class="questions">
-          <details open>
-            <summary>Can I try Hall Pass before signing in?</summary>
-            <p>
-              Yes. Run the <a href="#demo">signal demo</a> as often as you like. Sign in to open the full web
-              curriculum and practice exercises.
-            </p>
-          </details>
-          <details>
-            <summary>How much does Hall Pass cost?</summary>
-            <p>
-              Pricing is coming soon. We plan to offer free access for students and self-hosting, with a paid
-              cloud plan for other learners. <a href="/pricing">Compare plans and request access</a>.
-            </p>
-          </details>
-          <details>
-            <summary>Do I need programming experience?</summary>
-            <p>
-              You can start from scratch. The demo lets you change one number and see how the output changes.
-            </p>
-          </details>
-          <details>
-            <summary>Where does my progress go?</summary>
-            <p>
-              Hall Pass saves work in your browser and syncs lesson passes, drafts, your weekly goal and
-              reading size when signed in. On a shared device, sign out and clear your local copies.
-            </p>
-          </details>
-          <details>
-            <summary>How do I update Hall Pass on my Mac?</summary>
-            <p>
-              Using 0.1.16 or earlier? <a href="/desktop">Install the latest Mac app</a> once. On macOS 12 or
-              later, Hall Pass checks daily if automatic updates are enabled. Choose Hall Pass → Check for
-              Updates… to check now, or open Settings → Workspace to change automatic updates. On macOS 11,
-              use the DMG for each update.
-            </p>
-          </details>
-          <details>
-            <summary>Can I study offline?</summary>
-            <p>
-              Yes.
-              <a
-                href="https://github.com/SYMBaiEX/hall-pass/releases/latest/download/Hall-Pass-macOS-arm64.dmg"
-                >Download Hall Pass for Apple silicon</a
-              >
-              and open the DMG. Drag Hall Pass to Applications, eject the disk, and open the app. The lessons,
-              editor, and tests work offline without an account. When you reconnect, use the same account and
-              sign-in method on both devices to sync your progress.
-            </p>
-          </details>
-        </div>
+        <!-- include:questions -->
       </section>
       <section class="band launch">
         <div class="orbit" id="horizon" aria-hidden="true"></div>
         <h2>Ready to write your first line?</h2>
         <p>Take two minutes to change a line of code and see how far it takes you.</p>
         <div class="actions">
-          <a href="#demo" class="btn-primary"
+          <a href="/sample-lesson" class="btn-primary"
             >Run the demo <svg aria-hidden="true"><use href="#arrow" /></svg></a
           ><button class="btn" data-request>Request access ↗</button>
         </div>
