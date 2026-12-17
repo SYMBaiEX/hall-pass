@@ -71,7 +71,7 @@ fn export_guide_reels() {
             // Transparent portraits sit on both the glass dock and its moving selection.
             if frame == 11 {
                 let mut portrait = renderer.draw(&body, 144, 0xb8cff1);
-                for pixel in portrait.chunks_exact_mut(4) {
+                for pixel in portrait.as_chunks_mut::<4>().0 {
                     pixel.swap(0, 2);
                 }
                 let output = std::fs::File::create(format!("{file}-small.png")).unwrap();

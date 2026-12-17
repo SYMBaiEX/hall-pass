@@ -105,10 +105,11 @@ fn completing_the_example_counts_code_projects_courses_and_levels_separately() -
 #[test]
 fn mac_and_web_weekly_scenarios() -> Result<()> {
     use hall_pass::achievements::Journey;
+    type Checkpoint = (String, [usize; 3], usize, usize, [usize; 9]);
     #[derive(serde::Deserialize)]
     struct Scenario {
         passes: Vec<(String, String)>,
-        checkpoints: Vec<(String, [usize; 3], usize, usize, [usize; 9])>,
+        checkpoints: Vec<Checkpoint>,
     }
     let scenario: Scenario = serde_json::from_str(include_str!("fixtures/weekly-rewards.json"))?;
     for (day, expected, rank, stars, counts) in scenario.checkpoints {

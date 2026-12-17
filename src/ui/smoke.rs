@@ -13,7 +13,8 @@ type MedalProbe = (Point<Pixels>, Option<usize>);
 thread_local! {
     pub(super) static DEFERRED_REFRESH: Cell<bool> = const { Cell::new(false) };
     pub(super) static SYNC_REFRESH: Cell<usize> = const { Cell::new(0) };
-    pub(super) static SCHOLAR_COUNT: Cell<Option<usize>> = const { Cell::new(None) };
+    pub(super) static VISIBLE_FRAME: Cell<bool> = const { Cell::new(false) };
+    pub(super) static SCHOLAR_COUNT: Cell<Option<(usize, bool)>> = const { Cell::new(None) };
     pub(super) static FOREGROUND: Cell<usize> = const { Cell::new(0) };
     pub(super) static METAL_FRAMES: Cell<usize> = const { Cell::new(0) };
     pub(super) static WISP_FRAMES: Cell<usize> = const { Cell::new(0) };
@@ -107,7 +108,7 @@ fn seed_before(v: &mut Hall, key: &str, plan: bool) {
 pub(super) fn start(w: &Window, cx: &mut Cx) {
     assert!(home().join(".test-profile").is_file() && remote().is_none() && offline());
     let mode = std::env::var("HALL_PASS_SMOKE").unwrap_or_default();
-    if mode == "cloud" {
+    if matches!(mode.as_str(), "cloud" | "cloud-reveal") {
         return cx.spawn_in(w, cloud::check_refresh).detach();
     }
     if mode == "wisp" {

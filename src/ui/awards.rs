@@ -16,7 +16,10 @@ impl Hall {
         let progress = achievements::Journey::from_profile(p, today());
         let collection = &progress.medals;
         #[cfg(feature = "visual-tests")]
-        smoke::SCHOLAR_COUNT.set(Some(collection.tracks[0].count));
+        smoke::SCHOLAR_COUNT.set(Some((
+            collection.tracks[0].count,
+            smoke::VISIBLE_FRAME.get(),
+        )));
         let stacked = viewport().inner() < CERTIFICATE_INLINE;
         let heading = title("Achievements", ty::PAGE);
         let medal_count = tag(

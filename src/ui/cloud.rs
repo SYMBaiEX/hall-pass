@@ -1082,11 +1082,42 @@ impl Hall {
     }
 }
 
+#[cfg(feature = "visual-tests")]
+fn session_locked() -> bool {
+    // Only the opt-in, interactive Mac smoke run reads the session flag.
+    let state = std::process::Command::new("/usr/sbin/ioreg")
+        .args(["-n", "Root", "-d1"])
+        .output()
+        .expect("read Mac session state");
+    assert!(state.status.success());
+    let flags = String::from_utf8_lossy(&state.stdout);
+    assert!(flags.contains("kCGSSessionOnConsoleKey"));
+    flags.contains("CGSSessionScreenIsLocked\"=Yes")
+}
+
+#[cfg(feature = "visual-tests")]
+async fn wait_for_visibility(cx: &mut AsyncWindowContext, visible: bool, manual: bool) {
+    let deadline = Instant::now() + Duration::from_secs(if manual { 600 } else { 15 });
+    while cx.update(|w, _| w.is_visible()).unwrap() != visible
+        || (manual && session_locked() == visible)
+    {
+        assert!(
+            Instant::now() < deadline,
+            "window visibility never reached {visible}"
+        );
+        cx.background_executor()
+            .timer(Duration::from_millis(100))
+            .await;
+    }
+}
+
 /// Exercise the real commit and cached Achievements view without a network,
 /// input events, focus changes, or forcing a visible window to redraw.
 #[cfg(feature = "visual-tests")]
 pub(super) async fn check_refresh(this: WeakEntity<Hall>, cx: &mut AsyncWindowContext) {
     use serde_json::json;
+    let reveal = std::env::var("HALL_PASS_SMOKE").as_deref() == Ok("cloud-reveal");
+    let manual = reveal && std::env::var_os("HALL_PASS_WAIT_FOR_UNLOCK").is_some();
     let actor = "a".repeat(64);
     cx.update(|w, cx| {
         this.update(cx, |v, cx| {
@@ -1101,15 +1132,20 @@ pub(super) async fn check_refresh(this: WeakEntity<Hall>, cx: &mut AsyncWindowCo
     })
     .unwrap();
     for expected in [0, 10] {
+        let rendered = || {
+            smoke::SCHOLAR_COUNT.get().is_some_and(|(count, visible)| {
+                count == expected && (!reveal || expected == 0 || visible)
+            })
+        };
         for _ in 0..100 {
             cx.background_executor()
                 .timer(Duration::from_millis(50))
                 .await;
-            if smoke::SCHOLAR_COUNT.get() == Some(expected) {
+            if rendered() {
                 break;
             }
         }
-        if smoke::SCHOLAR_COUNT.get() != Some(expected) {
+        if !reveal && !rendered() {
             // An occluded window has no display link. Verify that Stage queued
             // the refresh before sampling the offscreen contents separately.
             cx.update(|w, cx| {
@@ -1125,8 +1161,20 @@ pub(super) async fn check_refresh(this: WeakEntity<Hall>, cx: &mut AsyncWindowCo
             })
             .unwrap();
         }
-        assert_eq!(smoke::SCHOLAR_COUNT.get(), Some(expected));
+        assert!(
+            rendered(),
+            "Scholar {expected} missing, last frame {:?}",
+            smoke::SCHOLAR_COUNT.get()
+        );
         if expected == 0 {
+            if reveal {
+                wait_for_visibility(cx, true, manual).await;
+                println!("Scholar 0 visible, waiting for window to be hidden");
+                if !manual {
+                    cx.update(|_, cx| cx.hide()).unwrap();
+                }
+                wait_for_visibility(cx, false, manual).await;
+            }
             this.update(cx, |v, cx| {
                 let m: Module =
                     serde_json::from_str(include_str!("../../modules/8-org.hallpass.general.json"))
@@ -1149,8 +1197,17 @@ pub(super) async fn check_refresh(this: WeakEntity<Hall>, cx: &mut AsyncWindowCo
                 assert!(v.celebration.is_none());
             })
             .unwrap();
+            if reveal {
+                assert!(smoke::DEFERRED_REFRESH.get());
+                println!("Scholar 10 committed while hidden, waiting for visibility");
+                if !manual {
+                    cx.update(|_, cx| cx.activate(true)).unwrap();
+                }
+                wait_for_visibility(cx, true, manual).await;
+            }
         }
     }
+    println!("Scholar 10 rendered, one sync event");
     assert_eq!(smoke::SYNC_REFRESH.get(), 1);
     std::fs::write(home().join("complete"), "cloud").unwrap();
     cx.update(|_, cx| cx.quit()).unwrap();

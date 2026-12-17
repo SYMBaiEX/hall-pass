@@ -832,7 +832,10 @@ impl Hall {
 impl Render for Hall {
     fn render(&mut self, w: &mut Window, cx: &mut Cx) -> impl IntoElement {
         #[cfg(feature = "visual-tests")]
-        smoke::FOREGROUND.set(smoke::FOREGROUND.get() + 1);
+        {
+            smoke::FOREGROUND.set(smoke::FOREGROUND.get() + 1);
+            smoke::VISIBLE_FRAME.set(w.is_visible());
+        }
         self.process_cloud_switch(w, cx);
         Viewport::update(w.viewport_size());
         self.landmarks.clear();
