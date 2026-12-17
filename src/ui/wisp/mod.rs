@@ -1,0 +1,659 @@
+//! Window-local companion. This entity is a sibling of the cached workspace:
+//! a physics tick never needs to rebuild the editor, sidebar or lesson.
+mod chat;
+pub(super) use chat::{AgentControl, Chat, Choice};
+mod crew;
+pub(super) use crew::{Character, Crew};
+mod flight;
+mod guide;
+#[cfg(target_os = "macos")]
+mod metal;
+mod render;
+mod rig;
+use super::*;
+use rig::{Rig, V};
+use std::{cell::Cell, rc::Rc, time::Instant};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Stop {
+    Lesson,
+    Sidebar,
+    Plan,
+    Guide,
+    Search,
+    Settings,
+}
+const TOUR: [Stop; 6] = [
+    Stop::Lesson,
+    Stop::Sidebar,
+    Stop::Plan,
+    Stop::Guide,
+    Stop::Search,
+    Stop::Settings,
+];
+#[derive(Default)]
+pub(super) struct Landmarks(Rc<[Cell<Option<Bounds<Pixels>>>; TOUR.len()]>);
+impl Landmarks {
+    pub fn clear(&self) {
+        for slot in self.0.iter() {
+            slot.set(None)
+        }
+    }
+    pub fn mark(&self, id: Stop) -> impl IntoElement + use<> {
+        let slots = self.0.clone();
+        canvas(
+            move |b, _, _| slots[id as usize].set(Some(b)),
+            |_, _, _, _| (),
+        )
+        .absolute()
+        .inset_0()
+        .size_full()
+    }
+    fn stops(&self, size: V) -> Vec<(Stop, Bounds<Pixels>)> {
+        TOUR.into_iter()
+            .filter_map(|id| {
+                let b = self.0[id as usize].get()?;
+                let (x, y) = (f32::from(b.left()), f32::from(b.top()));
+                (x >= 0.
+                    && y >= 0.
+                    && f32::from(b.right()) <= size.0
+                    && f32::from(b.bottom()) <= size.1 - 44.
+                    && b.size.width > px(16.)
+                    && b.size.height > px(16.)
+                    && (id != Stop::Lesson || y >= viewport().header()))
+                .then_some((id, b))
+            })
+            .collect()
+    }
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum Panel {
+    Hidden,
+    Hello,
+    Tour(Stop),
+}
+#[derive(Clone, Copy)]
+enum Command {
+    Toggle,
+    Rest,
+    Close,
+    Visit(Stop),
+    Find,
+    OpenGuide,
+}
+const GUIDE_WIDTH: f32 = 348.;
+const GUIDE_GAP: f32 = 60.;
+#[derive(PartialEq)]
+struct FrameKey {
+    side: usize,
+    accent: u32,
+    pose: rig::Pose,
+    crew: Crew,
+}
+struct Grab {
+    start: V,
+    offset: V,
+    moved: bool,
+}
+type Wcx<'a> = Context<'a, Companion>;
+fn pos(p: Point<Pixels>) -> V {
+    V(p.x.into(), p.y.into(), 0.)
+}
+fn clamp(p: V, size: V, r: f32) -> V {
+    V(
+        p.0.clamp(r, (size.0 - r).max(r)),
+        p.1.clamp(66. + r, (size.1 - 46. - r).max(66. + r)),
+        0.,
+    )
+}
+pub(super) struct Companion {
+    hall: Entity<Hall>,
+    chat_view: Entity<chat::MiniChat>,
+    focus: FocusHandle,
+    body: Rig,
+    flight: flight::Flight,
+    renderer: render::Renderer,
+    center: V,
+    velocity: V,
+    home: Option<V>,
+    grab: Option<Grab>,
+    last: Option<Instant>,
+    panel: Panel,
+    small: bool,
+    page: Page,
+    texture: Option<(FrameKey, Arc<RenderImage>)>,
+}
+impl Companion {
+    pub fn new(hall: Entity<Hall>, w: &mut Window, cx: &mut Wcx) -> Self {
+        cx.observe(&hall, |_, _, cx| cx.notify()).detach();
+        cx.observe_window_activation(w, |s, w, cx| {
+            if !w.is_window_active() {
+                s.grab = None;
+                s.last = None;
+            }
+            cx.notify()
+        })
+        .detach();
+        cx.observe_window_visibility(w, |_, _, _, cx| cx.notify())
+            .detach();
+        Self {
+            chat_view: cx.new(|cx| chat::MiniChat::new(hall.clone(), cx)),
+            hall,
+            focus: cx.focus_handle(),
+            body: Rig::default(),
+            flight: flight::Flight::default(),
+            renderer: render::Renderer::default(),
+            center: V::default(),
+            velocity: V::default(),
+            home: None,
+            grab: None,
+            last: None,
+            panel: Panel::Hidden,
+            small: false,
+            page: Page::Home,
+            texture: None,
+        }
+    }
+    fn panel_width(&self, screen: V) -> f32 {
+        if self.panel == Panel::Hello {
+            (screen.0 - 132.).clamp(GUIDE_WIDTH, 402.)
+        } else {
+            GUIDE_WIDTH
+        }
+    }
+    fn command(&mut self, cmd: Command, w: &mut Window, cx: &mut Wcx) {
+        if matches!(cmd, Command::Visit(_))
+            || matches!(cmd, Command::Toggle) && self.panel == Panel::Hidden
+        {
+            w.focus(&self.focus, cx);
+        } else if self.focus.contains_focused(w, cx) {
+            w.focus(&self.hall.read(cx).focus.clone(), cx);
+        }
+        self.panel = match cmd {
+            Command::Toggle if self.panel == Panel::Hidden => {
+                self.small = false;
+                self.hall.read(cx).chat.show_latest();
+                let chat = &self.hall.read(cx).chat;
+                let focus = chat.input_focus(cx);
+                w.focus(&focus, cx);
+                Panel::Hello
+            }
+            Command::Visit(stop) => Panel::Tour(stop),
+            Command::Rest => {
+                self.small = true;
+                Panel::Hidden
+            }
+            Command::OpenGuide => {
+                self.hall
+                    .update(cx, |h, cx| h.act(Act::Go(Page::Guide), w, cx));
+                Panel::Hidden
+            }
+            Command::Find => {
+                self.hall.update(cx, |h, cx| h.act(Act::Finder, w, cx));
+                Panel::Hidden
+            }
+            _ => Panel::Hidden,
+        };
+        cx.notify()
+    }
+    fn release(&mut self, p: V, w: &mut Window, cx: &mut Wcx) {
+        if let Some(g) = self.grab.take() {
+            if g.moved || (p - g.start).len() > 4. {
+                self.home = Some(p + g.offset);
+                self.velocity = self.velocity.cap(460.);
+                cx.notify()
+            } else {
+                self.command(Command::Toggle, w, cx)
+            }
+        }
+    }
+    fn image(&mut self, w: &mut Window, side: usize, crew: Crew) -> Arc<RenderImage> {
+        let key = FrameKey {
+            side,
+            accent: colors().accent,
+            pose: self.body.pose(),
+            crew,
+        };
+        if let Some((k, image)) = &self.texture
+            && *k == key
+        {
+            return image.clone();
+        }
+        #[cfg(feature = "visual-tests")]
+        let start = Instant::now();
+        self.renderer.stream &= self.texture.as_ref().is_some_and(|(old, _)| {
+            old.crew == key.crew && old.accent == key.accent && old.side == side
+        });
+        self.renderer.crew = key.crew;
+        let raw = self.renderer.draw(&self.body, side, key.accent);
+        let pixels =
+            image::RgbaImage::from_raw(side as u32, side as u32, raw).expect("BGRA surface");
+        let texture = Arc::new(RenderImage::new(vec![image::Frame::new(pixels)]));
+        if let Some((_, old)) = self.texture.replace((key, texture.clone())) {
+            let _ = w.drop_image(old);
+        }
+        #[cfg(feature = "visual-tests")]
+        {
+            if self.renderer.accelerated() {
+                smoke::METAL_FRAMES.set(smoke::METAL_FRAMES.get() + 1);
+            }
+            smoke::WISP_FRAMES.set(smoke::WISP_FRAMES.get() + 1);
+            smoke::WISP_COST.set(smoke::WISP_COST.get() + start.elapsed());
+        }
+        texture
+    }
+
+    fn update_pose(
+        &mut self,
+        dest: V,
+        screen: V,
+        target: Option<Bounds<Pixels>>,
+        mini: bool,
+        w: &mut Window,
+        cx: &mut Wcx,
+    ) -> (V, bool) {
+        let now = Instant::now();
+        let dt = self
+            .last
+            .replace(now)
+            .map_or(0., |last| (now - last).as_secs_f32().min(0.067));
+        let reduced = self.hall.read(cx).p.reduce_motion || cx.reduce_motion();
+        let awake = w.is_visible() && w.is_window_active() && !reduced;
+        if !awake || self.center.0 == 0. {
+            self.center = dest;
+            self.velocity = V::default();
+        } else if self.grab.is_some() {
+            self.velocity = self
+                .velocity
+                .mix((dest - self.center) * (1. / dt.max(0.005)), 0.48);
+            self.center = dest
+        } else {
+            let steps = (dt * 120.).ceil().max(1.);
+            for _ in 0..steps as usize {
+                let k = if target.is_some() { 10. } else { 13. };
+                let accel = (dest - self.center) * (k * k) - self.velocity * (1.75 * k);
+                self.velocity = self.velocity + accel * (dt / steps);
+                self.center = self.center + self.velocity * (dt / steps)
+            }
+        }
+        self.center = clamp(self.center, screen, if mini { 27. } else { 58. });
+        // Small adjustments to make room for the guide should keep Wisp unfolded.
+        let distance = (dest - self.center).len();
+        let flying = self.grab.is_none()
+            && distance > 22.
+            && (target.is_some() || distance > 115. || self.body.pose().orb > 0.35);
+        let gaze = target.map_or_else(|| pos(w.mouse_position()), |b| pos(b.center()));
+        let resting = mini
+            && self.body.pose().orb > 0.997
+            && !flying
+            && self.velocity.len() < 4.
+            && self.grab.is_none();
+        if reduced || resting || !awake {
+            if reduced && self.body.pose().phase != 0. {
+                self.body = Rig::default();
+            }
+            let face = if self.panel == Panel::Hello
+                && dest.0 + GUIDE_GAP + GUIDE_WIDTH + space::SM > screen.0
+            {
+                -0.45
+            } else {
+                0.45
+            };
+            let still = target.map_or(V(face, -0.55, 0.), |_| {
+                ((gaze - self.center) * 0.01).cap(1.)
+            });
+            self.body.pause(mini, still);
+        } else {
+            self.body.cue = if self.panel == Panel::Hello && self.grab.is_none() {
+                self.hall.read(cx).chat.cue()
+            } else {
+                (rig::Emotion::Idle, 0.)
+            };
+            self.body.articulation = if self.panel == Panel::Hello && self.grab.is_none() {
+                self.hall.read(cx).chat.articulation()
+            } else {
+                V::default()
+            };
+            self.body.simulate_cape = look().crew.selected == Character::Wisp;
+            self.body.advance(
+                dt,
+                self.velocity,
+                (gaze - self.center) * 0.007,
+                self.grab.is_some(),
+                mini || flying,
+            );
+            // The stage already draws this layer on every ambient frame.
+            // Themes with stationary backgrounds need their own frame request.
+            let glow = look().glow();
+            if !glow.enabled || !glow.animate {
+                w.request_animation_frame();
+            }
+        }
+        let bob = if awake && !resting && self.grab.is_none() {
+            (self.body.pose().phase * 2.3).sin() * 3.
+        } else {
+            0.
+        };
+        let center = self.center + V(0., bob, 0.);
+        (center, flying)
+    }
+}
+impl Render for Companion {
+    fn render(&mut self, w: &mut Window, cx: &mut Wcx) -> impl IntoElement {
+        let root = div().absolute().inset_0().size_full().id("workspace-guide");
+        let hall = self.hall.read(cx);
+        if (!hall.settings.a.wisp && hall.page != Page::Guide)
+            || hall.finder.open
+            || hall.settings.open
+            || hall.player.open
+            || hall.sidebar.drawer
+        {
+            self.grab = None;
+            self.panel = Panel::Hidden;
+            self.last = None;
+            if let Some((_, old)) = self.texture.take() {
+                let _ = w.drop_image(old);
+            }
+            return root;
+        }
+        if self.page != hall.page {
+            if self.page == Page::Guide || hall.page == Page::Guide {
+                self.body.cue = (rig::Emotion::Idle, 0.);
+                self.flight = flight::Flight::default();
+                self.last = None;
+                self.center = V::default();
+                self.velocity = V::default();
+            }
+            self.page = hall.page.clone();
+            self.panel = Panel::Hidden;
+            self.grab = None;
+        }
+
+        if self.page == Page::Guide {
+            let ink = hall.chat.ink_layer(
+                hall.p.reduce_motion || cx.reduce_motion(),
+                Some(self.flight.offset),
+            );
+            return root.child(self.stage_portrait(w, cx)).child(ink);
+        }
+        let size = w.viewport_size();
+        let screen = V(size.width.into(), size.height.into(), 0.);
+        let stops = hall.landmarks.stops(screen);
+        let target = if let Panel::Tour(stop) = self.panel {
+            stops.iter().find(|(id, _)| *id == stop).map(|(_, b)| *b)
+        } else {
+            None
+        };
+        if matches!(self.panel, Panel::Tour(_)) && target.is_none() {
+            self.panel = Panel::Hello
+        }
+        let mini = self.panel == Panel::Hidden
+            && (self.small || self.page != Page::Home)
+            && !self.grab.as_ref().is_some_and(|g| g.moved);
+        let mouse = pos(w.mouse_position());
+        let home = self.home.unwrap_or(V(screen.0 - 73., screen.1 - 119., 0.));
+        let mut dest = if let Some(b) = target {
+            let mut v = pos(b.center());
+            if v.1 < 66. {
+                v.1 = 139.;
+            } else if v.0 < screen.0 * 0.5 {
+                v.0 = f32::from(b.right()) + 66.
+            } else {
+                v.0 = f32::from(b.left()) - 66.
+            }
+            v
+        } else {
+            home
+        };
+        if let Some(ref g) = self.grab {
+            dest = mouse + g.offset;
+        } else if self.panel != Panel::Hidden {
+            if self.panel == Panel::Hello {
+                dest.1 = dest
+                    .1
+                    .min(screen.1 - if hall.p.large { 219. } else { 177. });
+            }
+            // On narrow windows slide to the nearer margin, keeping the guide
+            // and its dismiss control clear of both the helmet and the spotlight.
+            let room = self.panel_width(screen) + GUIDE_GAP + space::SM;
+            if dest.0.max(screen.0 - dest.0) < room {
+                dest.0 = if dest.0 < screen.0 * 0.5 {
+                    screen.0 - room
+                } else {
+                    room
+                };
+                if let Some(b) = target
+                    && b.top() >= px(66.)
+                {
+                    dest.1 = if dest.1 < screen.1 * 0.5 {
+                        f32::from(b.bottom()) + 108.
+                    } else {
+                        f32::from(b.top()) - 155.
+                    };
+                }
+            }
+        }
+        dest = clamp(dest, screen, if mini { 27. } else { 58. });
+        let (center, flying) = self.update_pose(dest, screen, target, mini, w, cx);
+        let side = if screen.0 < 700. {
+            124.
+        } else if self.panel != Panel::Hidden {
+            174.
+        } else {
+            152.
+        };
+        let resolution = (side * w.scale_factor()).clamp(140., 300.) as usize;
+        self.renderer.stream = !self.hall.read(cx).p.reduce_motion
+            && !cx.reduce_motion()
+            && w.is_window_active()
+            && w.is_visible()
+            && self.body.pose().orb < 0.99;
+        let texture = self.image(w, resolution, look().crew);
+        let name = self.hall.read(cx).chat.name(look().crew.selected);
+        let pose = self.body.pose();
+        let hit = (0.62 - 0.31 * pose.orb) * side;
+        #[cfg(feature = "visual-tests")]
+        smoke::companion::remember(
+            look().crew.selected.name(),
+            point(px(center.0), px(center.1)),
+        );
+        let mut layer = root;
+        if let Some(b) = target {
+            // Keep the active control at full contrast and soften everything
+            // around it with the current theme's workspace overlay.
+            let shade = |x: Pixels, y: Pixels, width: Pixels, height: Pixels| {
+                div()
+                    .absolute()
+                    .left(x)
+                    .top(y)
+                    .w(width)
+                    .h(height)
+                    .bg(rgba(colors().workspace_overlay))
+                    .opacity(0.72)
+            };
+            layer = layer
+                .child(shade(px(0.), px(0.), size.width, b.top()))
+                .child(shade(
+                    px(0.),
+                    b.bottom(),
+                    size.width,
+                    size.height - b.bottom(),
+                ))
+                .child(shade(px(0.), b.top(), b.left(), b.size.height))
+                .child(shade(
+                    b.right(),
+                    b.top(),
+                    size.width - b.right(),
+                    b.size.height,
+                ));
+        }
+        if flying && pose.orb > 0.35 {
+            let direction = self.velocity.unit();
+            let normal = V(-direction.1, direction.0, 0.);
+            let reach = (self.velocity.len() * 0.046).min(88.);
+            for k in 1..=5 {
+                let t = k as f32 / 5.;
+                let p = center - direction * (16. + t * reach)
+                    + normal * ((pose.phase * 14. - t * 7.).sin() * t * 10.);
+                layer = layer.child(
+                    icon("sparkle", 16 - k * 2, colors().accent)
+                        .absolute()
+                        .left(px(p.0 - 6.))
+                        .top(px(p.1 - 6.))
+                        .opacity((1. - t * 0.7) * pose.orb),
+                );
+            }
+        }
+        if let Some(b) = target {
+            layer = layer.child(
+                div()
+                    .absolute()
+                    .left(b.left() - px(3.))
+                    .top(b.top() - px(3.))
+                    .w(b.size.width + px(6.))
+                    .h(b.size.height + px(6.))
+                    .rounded(px(if self.panel == Panel::Tour(Stop::Lesson) && pills() {
+                        f32::from(b.size.height) / 2. + 3.
+                    } else {
+                        look().corner(radius::CONTROL)
+                    }))
+                    .border_2()
+                    .border_color(rgb(colors().accent))
+                    .bg(rgba((colors().accent << 8) | 0x18)),
+            );
+        }
+        let entity = cx.weak_entity();
+        let is_dragging = self.grab.is_some();
+        let canvas = canvas(
+            |_, _, _| (),
+            move |area, _, w, _| {
+                let _ = w.paint_image(area, area, Corners::default(), texture, 0, false);
+                let handle = entity.clone();
+                w.on_mouse_event(move |e: &MouseUpEvent, phase, w, cx| {
+                    if phase == DispatchPhase::Capture && e.button == MouseButton::Left {
+                        let _ = handle.update(cx, |s, cx| {
+                            if s.grab.is_some() {
+                                s.release(pos(e.position), w, cx);
+                                cx.stop_propagation();
+                            }
+                        });
+                    }
+                });
+                if is_dragging {
+                    w.on_mouse_event(move |e: &MouseMoveEvent, phase, w, cx| {
+                        if phase == DispatchPhase::Capture {
+                            let _ = entity.update(cx, |s, cx| {
+                                if e.pressed_button != Some(MouseButton::Left) {
+                                    s.release(pos(e.position), w, cx)
+                                } else if let Some(g) = &mut s.grab {
+                                    if (pos(e.position) - g.start).len() > 4. {
+                                        g.moved = true;
+                                        s.panel = Panel::Hidden;
+                                    }
+                                    cx.notify();
+                                    cx.stop_propagation();
+                                }
+                            });
+                        }
+                    });
+                }
+            },
+        )
+        .absolute()
+        .left(px(center.0 - side / 2.))
+        .top(px(center.1 - side / 2.))
+        .size(px(side));
+        layer = layer.child(canvas).child(
+            div()
+                .id("wisp")
+                .absolute()
+                .left(px(center.0 - hit / 2.))
+                .top(px(center.1 - hit / 2. - side * 0.049 * (1. - pose.orb)))
+                .w(px(hit))
+                .h(px(hit * 1.13))
+                .occlude()
+                .tab_index(0)
+                .role(Role::Button)
+                .aria_label(format!("{name}, your Hall Pass guide"))
+                .cursor(if is_dragging {
+                    CursorStyle::ClosedHand
+                } else {
+                    CursorStyle::OpenHand
+                })
+                .on_mouse_down(
+                    MouseButton::Left,
+                    cx.listener(|s, e: &MouseDownEvent, w, cx| {
+                        let start = pos(e.position);
+                        s.grab = Some(Grab {
+                            start,
+                            offset: s.center - start,
+                            moved: false,
+                        });
+                        w.prevent_default();
+                        cx.stop_propagation();
+                        cx.notify()
+                    }),
+                )
+                .on_key_down(cx.listener(|s, e: &KeyDownEvent, w, cx| {
+                    if matches!(e.keystroke.key.as_str(), "space" | "enter") {
+                        if !e.is_held {
+                            s.command(Command::Toggle, w, cx);
+                        }
+                        w.prevent_default();
+                        cx.stop_propagation();
+                    }
+                })),
+        );
+        if self.panel != Panel::Hidden && !flying {
+            layer = layer.child(
+                self.card(&stops, screen, dest, cx)
+                    .id("wisp-popover")
+                    .track_focus(&self.focus)
+                    .tab_group()
+                    .capture_key_down(cx.listener(|s, e: &KeyDownEvent, w, cx| {
+                        if e.keystroke.key == "escape" && s.panel != Panel::Hidden {
+                            s.command(Command::Close, w, cx);
+                            cx.stop_propagation();
+                        }
+                    }))
+                    .role(Role::Group)
+                    .aria_label(format!("{name} workspace guide"))
+                    .on_mouse_down_out(cx.listener(move |s, e: &MouseDownEvent, w, cx| {
+                        let d = pos(e.position) - center;
+                        if d.0.abs() > hit * 0.5 || d.1.abs() > hit * 0.64 {
+                            s.command(Command::Close, w, cx);
+                        }
+                    })),
+            )
+        }
+        if self.panel == Panel::Hello && !flying {
+            let hall = self.hall.read(cx);
+            layer = layer.child(
+                hall.chat
+                    .ink_layer(hall.p.reduce_motion || cx.reduce_motion(), None),
+            );
+        }
+        layer
+    }
+}
+
+// Static portraits share the model and dye of the moving guide. Generate once per
+// palette, even when the settings layer is being resized or scrolled.
+pub(super) fn portrait(crew: Crew, accent: u32) -> Arc<RenderImage> {
+    const N: usize = 192;
+    // Reuse one synchronous pipeline for the picker, independent of the
+    // moving guide's in-flight frame. No extra display link or timer.
+    thread_local! {
+        static PORTRAITS: std::cell::RefCell<render::Renderer> = Default::default();
+    }
+    let mut body = Rig::default();
+    body.pause(false, V(0.42, -0.24, 0.));
+    let raw = PORTRAITS.with_borrow_mut(|renderer| {
+        renderer.crew = crew;
+        renderer.draw(&body, N, accent)
+    });
+    Arc::new(RenderImage::new(vec![image::Frame::new(
+        image::RgbaImage::from_raw(N as u32, N as u32, raw).unwrap(),
+    )]))
+}

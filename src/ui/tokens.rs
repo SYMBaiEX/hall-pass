@@ -77,7 +77,6 @@ pub mod mark {
 pub mod effect {
     pub const MEDAL_SECONDS: f32 = 3.6;
     pub const XP_SECONDS: f32 = 2.8;
-    pub const AMBIENT_TICK_MS: u64 = 67;
     pub const AMBIENT_FIELD: u32 = 320;
     pub const FILM_TILE: u32 = 384;
     pub const AMBIENT_PREVIEW: f32 = 82.;
@@ -306,6 +305,17 @@ mod tests {
     }
 }
 pub mod settings {
+    pub const GUIDE_DYES: [(&str, u32); 9] = [
+        ("Coral", 0xef5768),
+        ("Tangerine", 0xf98a31),
+        ("Honey", 0xf8c43b),
+        ("Jade", 0x22ae8a),
+        ("Sky", 0x35bcea),
+        ("Cobalt", 0x426be4),
+        ("Orchid", 0x9c67e7),
+        ("Rose", 0xee78bd),
+        ("Midnight", 0x303855),
+    ];
     pub const WIDTH: f32 = 856.;
     pub const HEIGHT: f32 = 586.;
     pub const SIDEBAR: f32 = 188.;

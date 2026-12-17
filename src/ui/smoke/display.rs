@@ -70,6 +70,10 @@ fn custom() -> Appearance {
         rewards: false,
         overview: false,
         sidebar_collapsed: true,
+        wisp: false,
+        crew: wisp::Crew::default()
+            .pick(wisp::Character::Sol)
+            .dyed(Some(0x9944ee)),
         xp_bar: false,
         dots: false,
     }
@@ -96,7 +100,9 @@ async fn exercise_display(this: WeakEntity<Hall>, cx: &mut AsyncWindowContext) {
                 }
             );
             assert_eq!(look(), v.settings.a);
-            v.plan_queue()[277].clone()
+            let key = v.plan_queue()[277].clone();
+            seed_before(v, &key, true);
+            key
         })
         .unwrap();
     if restarting {
@@ -137,6 +143,7 @@ async fn exercise_display(this: WeakEntity<Hall>, cx: &mut AsyncWindowContext) {
             (1, "typography"),
             (2, "workspace-settings"),
             (3, "dashboard-settings"),
+            (5, "guide"),
             (4, "ambient"),
         ] {
             act(cx, Act::Settings(Change::Tab(tab)));

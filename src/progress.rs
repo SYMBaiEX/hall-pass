@@ -105,7 +105,7 @@ impl Profile {
         Ok(profile)
     }
     pub fn save(&self, file: &Path) -> Result<()> {
-        atomic(file, &serde_json::to_vec_pretty(self)?)
+        atomic(file, &serde_json::to_vec(self)?)
     }
     pub fn begin_practice(&mut self) {
         if self.practice_origin.is_none() {
@@ -209,6 +209,17 @@ impl Profile {
             .is_some_and(|(_, date, pass)| !*pass && self.miss_matches(m, l, *date))
     }
     pub fn submit(&mut self, m: &Module, l: &Lesson, pass: bool, date: NaiveDate) -> u16 {
+        // Never record a grade against a later step or a detached lesson.
+        let Some(step) = m
+            .ordered()
+            .find(|step| step.id == l.id || !self.done(m, step))
+        else {
+            return 0;
+        };
+        if step.id != l.id || step.exercise.id != l.exercise.id {
+            return 0;
+        }
+        let l = step;
         let id = m.credit(l);
         let uid = m.uid(l);
         let mut earned = 0;

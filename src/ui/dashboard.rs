@@ -32,9 +32,8 @@ impl Hall {
             .then(|| {
                 study::PLAN.iter().enumerate().find(|(_, stage)| {
                     stage
-                        .lessons(&self.lib)
-                        .iter()
-                        .any(|(m, l)| m.uid(l) == key)
+                        .iter(&self.lib)
+                        .any(|(path, step)| path.id == m.id && step.id == l.id)
                 })
             })
             .flatten();
@@ -73,6 +72,8 @@ impl Hall {
                 Act::Go(Page::Study(key.clone())),
                 true,
             )
+            .relative()
+            .child(self.landmarks.mark(wisp::Stop::Lesson))
             .h(px(layout::ACTIVE_NODE))
             .px(px(space::XL));
             let tint = if self.p.done(m, l) {
@@ -107,97 +108,22 @@ impl Hall {
                 action,
                 reward,
             );
-            let mut rail = row().gap(px(space::XS));
-            if look().dots {
-                for (i, step) in ls.iter().enumerate().skip(first).take(5) {
-                    let selected = i == at;
-                    let done = self.p.done(m, step);
-                    let color = if done {
-                        colors().green
-                    } else if selected {
-                        colors().ink
-                    } else {
-                        colors().soft
-                    };
-                    let label = format!(
-                        "Lesson {} · {}{}",
-                        i + 1,
-                        step.title,
-                        if done {
-                            " · Complete"
-                        } else if selected {
-                            " · Current"
-                        } else {
-                            ""
-                        }
-                    );
-                    if i > first {
-                        rail = rail.child(div().flex_1().h(px(layout::RULE)).bg(rgb(
-                            if self.p.done(m, ls[i - 1]) {
-                                colors().green
-                            } else {
-                                colors().strong_edge
-                            },
-                        )));
-                    }
-                    rail = rail.child(
-                        tap(cx, label.clone(), Act::Go(Page::Study(m.uid(step))))
-                            .flex()
-                            .items_center()
-                            .justify_center()
-                            .gap(px(space::XXS))
-                            .h(px(layout::ACTION))
-                            .min_w(px(layout::ACTION))
-                            .px(px(space::XS))
-                            .rounded(px(look().corner(radius::CONTROL)))
-                            .when(pills(), |v| v.rounded_full())
-                            .border_1()
-                            .border_color(rgb(if selected {
-                                colors().selected_edge
-                            } else {
-                                colors().edge
-                            }))
-                            .bg(finish(if selected {
-                                Level::Selected
-                            } else {
-                                Level::Well
-                            }))
-                            .when(selected, |v| {
-                                v.shadow(material::contact())
-                                    .border_color(rgb(colors().ink))
-                            })
-                            .hover(|v| v.bg(rgb(colors().hover)))
-                            .tooltip(move |w, cx| {
-                                gpui_component::tooltip::Tooltip::new(label.clone()).build(w, cx)
-                            })
-                            .when(done || selected, |v| {
-                                v.child(icon(
-                                    if done { "check" } else { "play" },
-                                    mark::SMALL,
-                                    color,
-                                ))
-                            })
-                            .child(
-                                txt(format!("{:02}", i + 1), ty::META, color)
-                                    .font_family(look().mono()),
-                            ),
-                    );
-                }
-            }
-            surface(col(), Level::Hero)
-                .rounded(px(look().corner(radius::CARD)))
-                .when(sidebar, |v| v.flex_1())
-                .min_w_0()
-                .when(pills(), |v| v.rounded(px(radius::FEATURE)))
-                .px(px(look().space(if narrow {
-                    space::MD
-                } else {
-                    space::XXL
-                })))
-                .py(px(look().space(space::LG)))
-                .gap(px(look().space(space::SM)))
-                .child(row().gap(px(space::SM)).child(lead).child(dial()))
-                .when(look().dots, |v| v.child(rail))
+            let steps = ls.iter().enumerate().skip(first).take(5).map(|(i, step)| {
+                let action = (i == at
+                    || self
+                        .lib
+                        .prerequisite(&self.p, &m.uid(step), self.p.in_plan)
+                        .is_none())
+                .then(|| Act::Go(Page::Study(m.uid(step))));
+                (
+                    i,
+                    step.title.as_str(),
+                    self.p.done(m, step),
+                    i > 0 && self.p.done(m, ls[i - 1]),
+                    action,
+                )
+            });
+            desk::active_lesson(cx, lead, Some(dial()), sidebar, narrow, at, steps)
                 .when_some(stage, |v, (i, _)| {
                     v.child(self.warmup(i, &bridges()[i], cx))
                 })
@@ -231,6 +157,22 @@ impl Hall {
                 } else {
                     (colors().orb_top, colors().orb_bottom)
                 };
+                if !selected
+                    && self
+                        .lib
+                        .prerequisite(&self.p, &m.uid(v), self.p.in_plan)
+                        .is_some()
+                {
+                    rail = rail.child(
+                        row()
+                            .size(px(d))
+                            .justify_center()
+                            .rounded_full()
+                            .bg(rgb(colors().deep))
+                            .child(icon("lock", mark::SMALL, colors().soft)),
+                    );
+                    continue;
+                }
                 let node = tap(cx, v.title.clone(), Act::Go(Page::Study(m.uid(v))))
                     .flex()
                     .size(px(d))
@@ -319,13 +261,17 @@ impl Hall {
                     row()
                         .flex_wrap()
                         .gap(px(space::SM))
-                        .child(button(
-                            cx,
-                            start_label,
-                            "play",
-                            Act::Go(Page::Study(key.clone())),
-                            true,
-                        ))
+                        .child(
+                            button(
+                                cx,
+                                start_label,
+                                "play",
+                                Act::Go(Page::Study(key.clone())),
+                                true,
+                            )
+                            .relative()
+                            .child(self.landmarks.mark(wisp::Stop::Lesson)),
+                        )
                         .child(reward),
                 );
             surface(col(), Level::Hero)
@@ -360,6 +306,14 @@ impl Hall {
                 let chapter = r * chapters + i + 1;
                 let done = count == total;
                 let state = match (current, done) {
+                    (false, _)
+                        if self
+                            .lib
+                            .prerequisite(&self.p, &m.uid(target), false)
+                            .is_some() =>
+                    {
+                        "LOCKED"
+                    }
                     (true, true) => "REVIEW",
                     (true, _) => "CURRENT",
                     (_, true) => "COMPLETE",
@@ -957,7 +911,7 @@ impl Hall {
                     .child(tip.flex_1().min_w_0()),
             )
         };
-        let introduction = "Start at the first unfamiliar skill. Each stage uses your existing credit. Follow Next across courses, or return here to choose a stage. Everything works on this laptop.";
+        let introduction = "Pass each lesson to unlock the next. Your existing credit counts here too. Review completed stages anytime, or start a separate subject in Paths.";
         let mut page = col()
             .gap(px(look().space(if narrow { space::SM } else { space::MD })))
             .child(heading)
@@ -1016,7 +970,10 @@ impl Hall {
                 .copied()
                 .find(|(m, l)| !self.p.done(m, l))
                 .unwrap_or(first);
-            let label = if finished {
+            let locked = !active && !finished;
+            let label = if locked {
+                "Locked"
+            } else if finished {
                 "Review"
             } else if done > 0 {
                 "Continue"
@@ -1032,7 +989,13 @@ impl Hall {
             let action = button(
                 cx,
                 label,
-                if finished { "circle-check" } else { "play" },
+                if locked {
+                    "lock"
+                } else if finished {
+                    "circle-check"
+                } else {
+                    "play"
+                },
                 Act::Go(Page::Study(m.uid(l))),
                 active,
             );

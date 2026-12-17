@@ -122,6 +122,8 @@ pub(super) fn start(w: &Window, cx: &mut Cx) {
             .await;
         this.update(cx, |v, _| assert!(!v.sidebar.drawer)).unwrap();
         key(cx, find);
+        this.update(cx, |v, _| seed_before(v, &lesson, false))
+            .unwrap();
         enter(cx, "binary search");
         capture(cx, "narrow-finder").await;
         key(cx, "down");
@@ -285,6 +287,12 @@ pub(super) fn start(w: &Window, cx: &mut Cx) {
         .unwrap();
         act(cx, Act::Input("900".into()));
         act(cx, Act::Back);
+        this.update(cx, |v, _| {
+            let saved = Profile::load(&home().join("progress.json")).unwrap();
+            let (m, _, _, l) = v.lib.lookup(&pump).unwrap();
+            assert_eq!(saved.drafts[&m.credit(l)], "900");
+        })
+        .unwrap();
         act(cx, Act::Go(Page::Study(pump)));
         this.update(cx, |v, cx| {
             assert_eq!(v.entry.read(cx).value().as_str(), "900");

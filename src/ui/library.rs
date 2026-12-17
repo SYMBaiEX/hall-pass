@@ -229,8 +229,7 @@ impl Hall {
         let done = self.p.count(m, &lessons);
         let next = lessons
             .iter()
-            .find(|l| m.uid(l) == self.p.active && !self.p.done(m, l))
-            .or_else(|| lessons.iter().find(|l| !self.p.done(m, l)))
+            .find(|l| !self.p.done(m, l))
             .unwrap_or(&lessons[0]);
         let action = if done == lessons.len() {
             "Review path"
@@ -545,7 +544,13 @@ impl Hall {
         );
         let syllabus = Act::Go(Page::Syllabus(m.id.clone(), c.id.clone()));
         let next = r.hit.unwrap_or(r.next);
-        let action = if r.hit.is_some() {
+        let locked = self
+            .lib
+            .prerequisite(&self.p, &m.uid(next), false)
+            .is_some();
+        let action = if locked {
+            "Locked"
+        } else if r.hit.is_some() {
             "Open lesson"
         } else if r.completed == r.total {
             "Review"
@@ -619,14 +624,20 @@ impl Hall {
                     button(
                         cx,
                         action,
-                        if r.hit.is_some() {
+                        if locked {
+                            "lock"
+                        } else if r.hit.is_some() {
                             "arrow-right"
                         } else if r.completed == r.total {
                             "rotate-ccw"
                         } else {
                             "play"
                         },
-                        Act::Go(Page::Study(m.uid(next))),
+                        if locked {
+                            Act::Go(Page::Syllabus(m.id.clone(), c.id.clone()))
+                        } else {
+                            Act::Go(Page::Study(m.uid(next)))
+                        },
                         false,
                     )
                     .when(r.started && r.completed < r.total, |v| {
@@ -708,6 +719,10 @@ impl Hall {
         let ls = c.lessons();
         let next = ls.iter().find(|l| !self.p.done(m, l)).unwrap_or(&ls[0]);
         let n = self.p.count(m, &ls);
+        let required = self
+            .lib
+            .prerequisite(&self.p, &m.uid(next), false)
+            .map(|(_, l)| l);
         let mut v = col()
             .gap(px(look().space(space::LG)))
             .child(
@@ -745,7 +760,9 @@ impl Hall {
                     )
                     .child(button(
                         cx,
-                        if n == ls.len() {
+                        if required.is_some() {
+                            "Go to prerequisite"
+                        } else if n == ls.len() {
                             "Review"
                         } else if n == 0 {
                             "Start learning"
@@ -753,11 +770,23 @@ impl Hall {
                             "Continue learning"
                         },
                         "play",
-                        Act::Go(Page::Study(m.uid(next))),
+                        Act::Go(Page::Study(m.uid(required.unwrap_or(next)))),
                         true,
                     )),
             )
-            .child(bar(n, ls.len(), true));
+            .child(bar(n, ls.len(), true))
+            .when_some(required, |v, l| {
+                v.child(
+                    row()
+                        .gap(px(space::SM))
+                        .child(icon("lock", mark::SMALL, colors().soft))
+                        .child(txt(
+                            format!("Complete “{}” to continue this path.", l.title),
+                            ty::BODY,
+                            colors().soft,
+                        )),
+                )
+            });
         let compact = viewport().inner() < 720.;
         let padding = look().space(if compact { space::MD } else { space::LG });
         for (i, h) in c.chapters.iter().enumerate() {
@@ -781,6 +810,26 @@ impl Hall {
                     ),
             );
             for (j, l) in h.lessons.iter().enumerate() {
+                if self.lib.prerequisite(&self.p, &m.uid(l), false).is_some() {
+                    panel = panel.child(rule()).child(
+                        row()
+                            .px(px(padding))
+                            .py(px(space::SM))
+                            .gap(px(space::SM))
+                            .child(icon("lock", mark::SMALL, colors().soft))
+                            .child(
+                                txt(
+                                    format!("{}.{}    {}", i + 1, j + 1, l.title),
+                                    ty::READING,
+                                    colors().soft,
+                                )
+                                .flex_1()
+                                .min_w_0(),
+                            )
+                            .child(txt("Locked", ty::CONTROL, colors().soft)),
+                    );
+                    continue;
+                }
                 let kind = || txt(l.exercise.label().to_owned(), ty::CONTROL, colors().soft);
                 let name = txt(
                     format!("{}.{}    {}", i + 1, j + 1, l.title),
@@ -820,7 +869,7 @@ impl Hall {
         v
     }
     pub fn filtered(&self, cx: &Cx) -> Vec<String> {
-        practice::queue(
+        practice::available(
             &self.lib,
             &self.p,
             &self.query(cx),
@@ -921,7 +970,7 @@ impl Hall {
             let label = if name.is_empty() { "All" } else { name };
             chip(cx, label, name == self.filter, Act::Filter(name.into()))
         });
-        let description = "Retry a missed exercise now. Each successful review spaces the next one further apart, up to 30 days.";
+        let description = "Practice completed lessons or try the next task in each path. Pass a task to unlock the following lesson.";
         let wide = look().modern()
             && viewport().inner() >= 840.
             && viewport().height >= layout::COMPACT_HEIGHT;

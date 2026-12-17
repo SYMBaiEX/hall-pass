@@ -17,6 +17,7 @@ fn missed_filter_is_recent_first_distinct_and_searchable() {
     let misses =
         |p: &Profile, query| practice::queue(&library, p, query, &module.category, "Missed");
     assert!(misses(&profile, "").is_empty());
+    profile.submit(module, path[0], true, today());
     for index in [0, 1, 0] {
         profile.submit(module, path[index], false, today());
     }

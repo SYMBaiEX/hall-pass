@@ -318,7 +318,7 @@ impl Hall {
                 self.lab(e, cx)
             });
         }
-        let controls = self.exercise_controls(e, cx);
+        let controls = self.exercise_controls(e, self.p.done(m, l), cx);
         // In a short window Results brings the same comparison above the fold.
         // No second assessment is triggered, and the draft stays in its editor.
         let (before, after) = if results || inline_result {
@@ -480,7 +480,7 @@ impl Hall {
         self.lesson_panes(id, nav, left, right)
     }
 
-    fn exercise_controls(&self, e: &Exercise, cx: &Cx) -> Div {
+    fn exercise_controls(&self, e: &Exercise, earned: bool, cx: &Cx) -> Div {
         let compact = nav::work_width() < 520.;
         if self.confirm == self.p.active {
             let target = if e.code() {
@@ -602,29 +602,31 @@ impl Hall {
                 .shadow(vec![])
                 .hover(|v| v.border_color(rgb(colors().red))),
             )
-            .child(
-                key_button(
-                    cx,
-                    if self.show_solution && compact {
-                        "Hide"
-                    } else if self.show_solution {
-                        "Hide solution"
+            .when(earned, |v| {
+                v.child(
+                    key_button(
+                        cx,
+                        if self.show_solution && compact {
+                            "Hide"
+                        } else if self.show_solution {
+                            "Hide solution"
+                        } else {
+                            "Solution"
+                        },
+                        if compact { "" } else { "eye" },
+                        Act::Solution,
+                        false,
+                    )
+                    .bg(material::fill(if self.show_solution {
+                        Level::Selected
                     } else {
-                        "Solution"
-                    },
-                    if compact { "" } else { "eye" },
-                    Act::Solution,
-                    false,
+                        Level::Well
+                    }))
+                    .shadow(vec![])
+                    .aria_expanded(self.show_solution)
+                    .hover(|v| v.border_color(rgb(colors().lilac))),
                 )
-                .bg(material::fill(if self.show_solution {
-                    Level::Selected
-                } else {
-                    Level::Well
-                }))
-                .shadow(vec![])
-                .aria_expanded(self.show_solution)
-                .hover(|v| v.border_color(rgb(colors().lilac))),
-            )
+            })
     }
 
     pub(super) fn lesson_panes(&self, id: &str, nav: Div, left: Div, right: Div) -> Div {

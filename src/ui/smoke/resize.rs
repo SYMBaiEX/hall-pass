@@ -92,6 +92,7 @@ async fn live_editor(this: &WeakEntity<Hall>, cx: &mut AsyncWindowContext, id: &
     const DRAFT: &str = "// Draft while resizing\nfunction choose() { return false; }";
     cx.update(|w, cx| {
         this.update(cx, |v, cx| {
+            seed_before(v, id, true);
             v.act(Act::Go(Page::Study(id.into())), w, cx);
             v.act(Act::ShowTask(true), w, cx);
         })
@@ -152,6 +153,7 @@ pub(super) fn start(w: &Window, cx: &mut Cx) {
                         Page::Syllabus(module.id.clone(), chapter.id.clone()),
                     ),
                     ("courses", Page::Courses),
+                    ("guide", Page::Guide),
                     ("practice", Page::Practice),
                     ("home", Page::Home),
                     ("plan", Page::Plan),
@@ -248,6 +250,9 @@ pub(super) fn start(w: &Window, cx: &mut Cx) {
                         if v.settings.open {
                             v.act(Act::Settings(Change::Toggle), w, cx);
                         }
+                        if let Page::Study(key) = page {
+                            seed_before(v, key, true);
+                        }
                         v.act(Act::Go(page.clone()), w, cx);
                         if name.starts_with("lab-")
                             || matches!(*name, "code" | "report" | "writing" | "answer")
@@ -294,6 +299,7 @@ pub(super) fn start(w: &Window, cx: &mut Cx) {
                             | "plan"
                             | "profile"
                             | "market"
+                            | "guide"
                             | "practice"
                             | "courses"
                             | "awards"

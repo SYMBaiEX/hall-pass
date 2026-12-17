@@ -91,20 +91,72 @@ fn rewards(frame: usize, this: &WeakEntity<Hall>, cx: &mut AsyncWindowContext) {
     .unwrap();
 }
 
+// Use the same input, Return handler and animation clock as the workspace.
+fn guide_chat(frame: usize, this: &WeakEntity<Hall>, cx: &mut AsyncWindowContext) {
+    if frame == 0 {
+        cx.update(|w, cx| {
+            this.update(cx, |v, cx| {
+                v.act(Act::Go(Page::Guide), w, cx);
+                v.act(Act::Chat(wisp::Choice::Save), w, cx);
+            })
+            .unwrap()
+        })
+        .unwrap();
+        return;
+    }
+    for (start, text) in [
+        (10, "Hi Wisp!"),
+        (55, "Quiz me"),
+        (104, "I'm stuck"),
+        (165, "16"),
+        (205, "Thanks!"),
+    ] {
+        if frame == start + text.len() + 3 {
+            display::key(cx, "enter");
+        } else if (start..start + text.len()).contains(&frame) {
+            cx.update(|w, cx| {
+                this.update(cx, |v, cx| {
+                    v.chat.composer.update(cx, |field, cx| {
+                        field.focus(w, cx);
+                        field.set_value(&text[..=frame - start], w, cx);
+                    });
+                })
+                .unwrap()
+            })
+            .unwrap();
+        }
+    }
+}
+
 async fn record(this: &WeakEntity<Hall>, cx: &mut AsyncWindowContext, mode: &str) {
-    let interactive = matches!(mode, "interactions" | "rewards");
+    let interactive = matches!(mode, "interactions" | "rewards" | "guide-chat");
     let directory = home().join("frames");
     std::fs::create_dir(&directory).unwrap();
     let mut pending = Vec::new();
     let mut times = String::new();
+    // The other recordings keep their existing event schedule. Sample
+    // between Guide inputs to capture the fast glyph and flight motion.
+    let samples = if mode == "guide-chat" {
+        match std::env::var("HALL_PASS_GUIDE_FPS").as_deref() {
+            Ok("60") => 5,
+            Ok("36") => 3,
+            Ok("12") => 1,
+            _ => 2,
+        }
+    } else {
+        1
+    };
+    let rate = 12 * samples;
+    std::fs::write(directory.join("fps"), rate.to_string()).unwrap();
     let start = Instant::now();
-    for i in 0..240 {
-        let due = Duration::from_secs_f64(i as f64 / 12.);
+    for i in 0..240 * samples {
+        let due = Duration::from_secs_f64(i as f64 / rate as f64);
         cx.background_executor()
             .timer(due.saturating_sub(start.elapsed()))
             .await;
         match mode {
             "interactions" => interaction(i, this, cx),
+            "guide-chat" if i % samples == 0 => guide_chat(i / samples, this, cx),
             "rewards" => rewards(i, this, cx),
             _ => {}
         }
@@ -130,26 +182,71 @@ async fn record(this: &WeakEntity<Hall>, cx: &mut AsyncWindowContext, mode: &str
         task.await;
     }
     std::fs::write(directory.join("timestamps.csv"), times).unwrap();
-    println!("240 frames in {:?}", start.elapsed());
+    println!("{} frames in {:?}", 240 * samples, start.elapsed());
 }
 
 pub(super) fn start(w: &Window, cx: &mut Cx) {
     cx.spawn_in(w, run).detach()
+}
+#[cfg(target_os = "macos")]
+fn cpu_seconds() -> f64 {
+    unsafe extern "C" {
+        fn hp_cpu_seconds() -> f64;
+    }
+    // SAFETY: no arguments or borrowed memory, returns the process clock in seconds.
+    unsafe { hp_cpu_seconds() }
 }
 async fn run(this: WeakEntity<Hall>, cx: &mut AsyncWindowContext) {
     let act = |cx: &mut AsyncWindowContext, a| {
         cx.update(|w, cx| this.update(cx, |v, cx| v.act(a, w, cx)).unwrap())
             .unwrap()
     };
+    let guide_page = std::env::var_os("HALL_PASS_GUIDE_PAGE_BENCH").is_some();
+    if guide_page {
+        act(cx, Act::Go(Page::Guide));
+        act(cx, Act::Chat(wisp::Choice::Save));
+    }
     let original = look();
     assert!(original.glow().enabled);
     let reduced = cx.update(|_, cx| cx.reduce_motion()).unwrap();
-    for (width, height) in [(480., 440.), (1030., 640.), (1320., 890.)] {
+    let mut runs = vec![
+        (480., 440., original.crew),
+        (1030., 640., original.crew),
+        (1320., 890., original.crew),
+    ];
+    if std::env::var_os("HALL_PASS_CREW_BENCH").is_some() {
+        runs.extend(
+            wisp::Character::ALL
+                .iter()
+                .skip(1)
+                .map(|&id| (1320., 890., original.crew.pick(id))),
+        );
+    }
+    for (width, height, crew) in runs {
+        if crew != look().crew {
+            act(
+                cx,
+                Act::Settings(Change::Apply(appearance::Appearance { crew, ..original })),
+            );
+        }
+        if guide_page && std::env::var_os("HALL_PASS_CHAT_BENCH").is_some() {
+            for _ in 0..25 {
+                act(cx, Act::Chat(wisp::Choice::Next));
+                act(cx, Act::Chat(wisp::Choice::Progress));
+            }
+            wait(cx, 3150).await;
+        }
         cx.update(|w, _| w.resize(size(px(width), px(height))))
             .unwrap();
         wait(cx, 450).await;
+        let refresh = cx.update(|w, cx| w.refresh_interval(cx)).unwrap();
+        METAL_FRAMES.set(0);
+        WISP_FRAMES.set(0);
+        WISP_COST.set(Duration::ZERO);
         let before = (MOTION.get(), FOREGROUND.get());
         let start = Instant::now();
+        #[cfg(target_os = "macos")]
+        let cpu = cpu_seconds();
         wait(cx, 2000).await;
         let active = cx
             .update(|w, _| w.is_window_active() && w.is_visible())
@@ -159,16 +256,46 @@ async fn run(this: WeakEntity<Hall>, cx: &mut AsyncWindowContext) {
             "{width}x{height} active={active} reduced={reduced} in {:?} moving={ticks} foreground={content}",
             start.elapsed()
         );
+        let elapsed = start.elapsed().as_secs_f64();
+        #[cfg(target_os = "macos")]
+        println!(
+            "process CPU {:.1}% of one core",
+            100. * (cpu_seconds() - cpu) / elapsed
+        );
+        let frames = WISP_FRAMES.get();
+        println!(
+            "{} metal={}/{} refresh={refresh:?} stage={:.1}/s guide={:.1}/s render={:.2}ms/frame",
+            crew.selected.name(),
+            METAL_FRAMES.get(),
+            frames,
+            ticks as f64 / elapsed,
+            frames as f64 / elapsed,
+            1000. * WISP_COST.get().as_secs_f64() / frames.max(1) as f64
+        );
         if reduced {
             assert_eq!(ticks, 0)
         } else if active {
             assert!(ticks > 0);
+            assert!(frames > 0, "Wisp must animate with the background");
         }
+    }
+    if guide_page {
+        act(cx, Act::Go(Page::Home));
+    }
+    if look() != original {
+        act(cx, Act::Settings(Change::Apply(original)));
     }
     if std::env::var_os("HALL_PASS_RECORD").is_some() {
         assert!(!reduced && cx.update(|w, _| w.is_window_active()).unwrap());
         let mode = std::env::var("HALL_PASS_RECORD").unwrap();
         record(&this, cx, &mode).await;
+        if mode == "guide-chat" {
+            this.update(cx, |v, _| assert_eq!(v.chat.topic, wisp::Choice::Thanks))
+                .unwrap();
+            std::fs::write(home().join("complete"), "guide-chat").unwrap();
+            cx.update(|_, cx| cx.quit()).unwrap();
+            return;
+        }
         if mode == "rewards" {
             this.update(cx, |v, _| {
                 assert_eq!(v.p.completed.len(), 2);
@@ -211,7 +338,9 @@ async fn run(this: WeakEntity<Hall>, cx: &mut AsyncWindowContext) {
     act(cx, Act::Settings(Change::Apply(original)));
     engineering::capture(cx, "still").await;
     let n = MOTION.get();
+    let resting = WISP_FRAMES.get();
     wait(cx, 500).await;
+    assert_eq!(WISP_FRAMES.get(), resting, "Reduced motion must stop Wisp");
     assert_eq!(MOTION.get(), n);
     act(cx, Act::Motion);
     wait(cx, 450).await;
@@ -227,7 +356,18 @@ async fn run(this: WeakEntity<Hall>, cx: &mut AsyncWindowContext) {
     );
     wait(cx, 200).await;
     let n = MOTION.get();
+    let before = WISP_FRAMES.get();
     wait(cx, 350).await;
+    if !reduced
+        && cx
+            .update(|w, _| w.is_window_active() && w.is_visible())
+            .unwrap()
+    {
+        assert!(
+            WISP_FRAMES.get() > before,
+            "Wisp must animate on a static theme"
+        );
+    }
     assert_eq!(MOTION.get(), n);
     for scheme in Scheme::ALL {
         let a = appearance::Appearance { scheme, ..original };

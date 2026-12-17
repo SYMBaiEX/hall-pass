@@ -2,14 +2,14 @@
 use super::*;
 use std::time::Instant;
 
-const OPEN: f32 = 208.;
+use desk::OPEN;
 const FADE: f32 = 0.235;
 const SECTIONS: [(Page, &str); 8] = [
     (Page::Home, "Dashboard"),
     (Page::Plan, "Study plan"),
     (Page::Paths, "Paths"),
     (Page::Courses, "Courses"),
-    (Page::Practice, "Practice"),
+    (Page::Guide, "Guide"),
     (Page::Shop, "Marketplace"),
     (Page::Awards, "Achievements"),
     (Page::Certificates, "Certificates"),
@@ -90,7 +90,8 @@ impl Hall {
             Page::Map(_) => &Page::Paths,
             Page::Syllabus(..) => &Page::Courses,
             Page::Study(_) if self.p.in_plan => &Page::Plan,
-            Page::Study(_) if !self.queue.is_empty() => &Page::Practice,
+            Page::Study(_) if !self.queue.is_empty() => &Page::Guide,
+            Page::Practice => &Page::Guide,
             Page::Study(_) => &Page::Courses,
             _ => &self.page,
         };
@@ -161,98 +162,21 @@ impl Hall {
     pub fn sidebar_panel(&self, cx: &Cx) -> impl IntoElement + use<> {
         let c = colors();
         let dock = docked();
-        let short = viewport().height < 565.;
         let current = self.current_section();
-        let mut panel = col()
-            .id("page-navigation")
-            .tab_group()
-            .role(Role::Navigation)
-            .aria_label("Hall Pass")
-            .flex_none()
-            .h_full()
-            .w(px(OPEN))
-            .overflow_hidden()
-            .bg(material::fill(Level::Frame))
-            .border_r_1()
-            .border_color(rgb(c.edge))
-            .p(px(10.))
-            .gap(px(if short { 3. } else { 5. }));
-        for (i, (page, name)) in SECTIONS.into_iter().enumerate() {
-            if i == 0 || i == 5 {
-                panel = panel
-                    .when(!short, |v| {
-                        v.child(
-                            row()
-                                .flex_none()
-                                .h(px(34.))
-                                .pl(px(12.))
-                                .when(i == 5, |r| r.mt(px(space::SM)))
-                                .child(
-                                    cap(if i == 0 { "LEARN" } else { "LIBRARY" })
-                                        .whitespace_nowrap(),
-                                )
-                                .gap(px(space::SM))
-                                .child(div().flex_1().mr(px(space::SM)).h(px(1.)).bg(rgb(c.edge))),
-                        )
-                    })
-                    .when(short && i == 5, |v| v.child(rule().my(px(3.))));
-            }
-            let active = current == Some(i);
-            let color = if active { c.ink } else { c.soft };
-            let button = tap(cx, name, Act::Go(page))
-                .track_focus(&self.sidebar.links[i])
-                .aria_selected(active)
-                .flex()
-                .flex_none()
-                .items_center()
-                .h(px(if short { 35. } else { 41. }))
-                .rounded(px(look().corner(radius::CONTROL)))
-                .relative()
-                .when(active, |v| {
-                    material::surface(v, Level::Selected)
-                        .bg(material::light(
-                            mix(c.nav, c.accent, 17),
-                            mix(c.nav, c.accent, 5),
-                            110.,
-                        ))
-                        .child(
-                            div()
-                                .absolute()
-                                .left(px(-1.))
-                                .w(px(3.))
-                                .h(px(16.))
-                                .rounded_full()
-                                .bg(rgb(c.accent)),
-                        )
-                })
-                .when(!active, |v| {
-                    v.border_1()
-                        .border_color(rgba(0))
-                        .hover(|h| h.bg(rgb(c.hover)).text_color(rgb(c.ink)))
-                })
-                .text_color(rgb(color))
-                .child(
-                    row()
-                        .w(px(39.))
-                        .flex_none()
-                        .justify_center()
-                        .child(sidebar_art::icon(i, active, if short { 22. } else { 25. })),
-                )
-                .child(
-                    div()
-                        .flex_none()
-                        .whitespace_nowrap()
-                        .pl(px(3.))
-                        .text_size(px(ty::BODY as f32))
-                        .font_weight(if active {
-                            FontWeight::SEMIBOLD
-                        } else {
-                            FontWeight::MEDIUM
-                        })
-                        .child(name),
-                );
-            panel = panel.child(button);
-        }
+        let mut panel = desk::navigation(
+            current,
+            SECTIONS.into_iter().enumerate().map(|(i, (page, name))| {
+                let stop = match page {
+                    Page::Plan => Some(wisp::Stop::Plan),
+                    Page::Guide => Some(wisp::Stop::Guide),
+                    _ => None,
+                };
+                let button = tap(cx, name, Act::Go(page))
+                    .when_some(stop, |b, stop| b.child(self.landmarks.mark(stop)))
+                    .track_focus(&self.sidebar.links[i]);
+                (name, button)
+            }),
+        );
         if dock && viewport().height >= 780. {
             let key = if self.p.active.is_empty() {
                 self.lib.next(&self.p)

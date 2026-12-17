@@ -1,10 +1,12 @@
 use crate::{Lesson, Library, Profile, today};
 use chrono::{Datelike, Duration, NaiveDate};
 use serde::Serialize;
-use std::collections::BTreeSet;
 
 #[derive(Debug, Serialize)]
 pub struct Week {
+    /// Monday first. Keep the tool payload limited to aggregate counts.
+    #[serde(skip)]
+    pub studied: [bool; 7],
     pub days: usize,
     pub target: usize,
     pub attempts: usize,
@@ -23,16 +25,19 @@ pub struct Topic {
 pub fn week(profile: &Profile, day: chrono::NaiveDate, target: u8) -> Week {
     let start = day - Duration::days(i64::from(day.weekday().num_days_from_monday()));
     let current = |date: &NaiveDate| *date >= start && *date <= day;
-    let days = profile
+    let mut studied = [false; 7];
+    for date in profile
         .history
         .iter()
         .map(|item| &item.1)
         .chain(profile.days.iter())
         .filter(|date| current(date))
-        .collect::<BTreeSet<_>>()
-        .len();
+    {
+        studied[date.weekday().num_days_from_monday() as usize] = true;
+    }
     Week {
-        days,
+        studied,
+        days: studied.iter().filter(|day| **day).count(),
         target: usize::from(target.clamp(1, 7)),
         attempts: profile
             .history
@@ -133,6 +138,10 @@ mod tests {
             profile.history.push((key.into(), date, true));
         }
         let stats = week(&profile, day, 9);
+        assert_eq!(
+            stats.studied,
+            [true, true, true, false, false, false, false]
+        );
         assert_eq!((stats.days, stats.target, stats.attempts), (3, 7, 3));
         assert_eq!(week(&profile, day, 0).target, 1);
     }

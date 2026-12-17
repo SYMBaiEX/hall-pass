@@ -133,24 +133,30 @@ impl Hall {
         let uid = m.uid(l);
         let practicing = self.queue.contains(&uid);
         let planned = practicing && self.p.in_plan;
+        // Borrow the existing queue. A plan can contain hundreds of lessons.
+        let path;
         let seq = if practicing {
-            let available: HashSet<_> = self
-                .lib
-                .modules
-                .iter()
-                .flat_map(|m| m.path().into_iter().map(move |l| m.uid(l)))
-                .collect();
-            self.queue
-                .iter()
-                .filter(|id| available.contains(id.as_str()))
-                .cloned()
-                .collect::<Vec<_>>()
+            &self.queue
         } else {
-            m.path().into_iter().map(|l| m.uid(l)).collect()
+            path = m.ordered().map(|step| m.uid(step)).collect::<Vec<_>>();
+            &path
         };
-        let allowed: HashSet<_> = seq.iter().map(String::as_str).collect();
+        let limit = if planned {
+            study::route(&self.lib)
+                .take_while(|(path, step)| self.p.done(path, step))
+                .count()
+                + 1
+        } else if practicing {
+            seq.len()
+        } else {
+            m.ordered().take_while(|step| self.p.done(m, step)).count() + 1
+        };
+        let allowed: HashSet<_> = seq.iter().take(limit).map(String::as_str).collect();
         let pos = seq.iter().position(|id| id == &uid).unwrap_or(0);
-        let next = if let Some(k) = seq.get(pos + 1) {
+        let next = if let Some(k) = seq
+            .get(pos + 1)
+            .filter(|k| allowed.contains(k.as_str()) && self.p.done(m, l))
+        {
             ("Next", Act::Go(Page::Study(k.clone())))
         } else if planned {
             ("Study plan", Act::Go(Page::Plan))

@@ -1,0 +1,334 @@
+//! Shape complete words in the real bubble, then paint the incoming glyphs
+//! on the companion display clock. This keeps the lesson and old turns cached.
+use super::*;
+use std::cell::RefCell;
+
+pub(super) const SETTLE: u64 = 215;
+type InkLayout = (TextLayout, ContentMask<Pixels>);
+#[derive(Default, Clone)]
+pub(super) struct Ink {
+    layout: Rc<RefCell<Option<InkLayout>>>,
+    times: Rc<[f32]>,
+    destination: Rc<Cell<Option<Point<Pixels>>>>,
+}
+impl Ink {
+    pub fn new(turn: &Turn) -> Self {
+        // GPUI glyph clusters are indexed by UTF-8 byte offset. All the
+        // bytes in a character share the same onset. Pause at phrase ends.
+        let mut total = 0f32;
+        let mut times = Vec::with_capacity(turn.reply.len());
+        for ch in turn.reply.chars() {
+            times.extend(std::iter::repeat_n(total, ch.len_utf8()));
+            total += match ch {
+                '?' | '!' | '.' | '…' => 5.4,
+                ',' | '—' | '\n' => 3.2,
+                ' ' => 0.62,
+                _ => 1.,
+            };
+        }
+        for time in &mut times {
+            *time *= turn.duration() as f32 / total.max(1.);
+        }
+        Self {
+            destination: Default::default(),
+            layout: Default::default(),
+            times: times.into(),
+        }
+    }
+    // Keep the onsets of existing glyphs when a new token arrives. Switch
+    // to the shared rich reader for formatted and longer responses.
+    pub fn update_stream(&mut self, text: &str, ms: u64) {
+        if !Self::simple(text) {
+            self.times = Rc::default();
+            *self.layout.borrow_mut() = None;
+            return;
+        }
+        let mut times = self.times.to_vec();
+        times.resize(text.len(), ms.saturating_sub(dialogue::THINK_MS) as f32);
+        self.times = times.into();
+    }
+    pub fn simple(text: &str) -> bool {
+        !text.is_empty() && text.len() <= 720 && !text.contains(['*', '`', '#', '$', '[', '\n'])
+    }
+    pub fn voiced(&self, ms: u64, turn: &Turn) -> u64 {
+        let Some(t) = ms.checked_sub(dialogue::THINK_MS) else {
+            return ms;
+        };
+        if t >= turn.duration() || self.times.is_empty() {
+            return ms;
+        }
+        let index = self
+            .times
+            .partition_point(|&x| x <= t as f32)
+            .saturating_sub(1);
+        dialogue::THINK_MS + (index as u64 * turn.duration()).div_ceil(self.times.len() as u64)
+    }
+    pub fn thinking(&self) -> Div {
+        let destination = self.destination.clone();
+        div().w(px(38.)).h(px(22.)).child(
+            canvas(
+                move |b, w, _| {
+                    destination.set(
+                        w.content_mask()
+                            .bounds
+                            .contains(&b.center())
+                            .then_some(b.center()),
+                    );
+                },
+                |_, _, _, _| (),
+            )
+            .size_full(),
+        )
+    }
+
+    // The guide casts a spark into the next bubble. Keep the arc local
+    // when the portrait is above the viewport or the learner scrolls away.
+    fn cast(&self, ms: u64, origin: Option<Point<Pixels>>, crew: Crew, w: &mut Window) {
+        let Some(end) = self.destination.get() else {
+            return;
+        };
+        let c = colors();
+        let color = mix(crew.color(), c.lilac, 44);
+        let start = origin.unwrap_or(end - point(px(18.), px(0.)));
+        let progress = ms as f32 / dialogue::THINK_MS as f32;
+        for i in -1..=1 {
+            let phase = progress * std::f32::consts::TAU + i as f32 * 2.09;
+            glint(
+                w,
+                end + point(px(11. * phase.cos()), px(5. * phase.sin())),
+                3.5,
+                mix(color, c.ink, 45),
+                0.93,
+            );
+        }
+        if origin.is_none() {
+            return;
+        }
+        let delta = end - start;
+        let lift = px((f32::from(delta.x).abs() * 0.3).clamp(20., 79.));
+        let curve = |t: f32| {
+            let t = t * t * (3. - 2. * t);
+            start + point(delta.x * t, delta.y * t - lift * (4. * t * (1. - t)))
+        };
+        for i in (0..24).rev() {
+            let tail = i as f32 / 24.;
+            let t = progress - 0.36 * tail;
+            if t < 0. {
+                continue;
+            }
+            let wave = (1. - tail) * (progress * 8.).min(1.) * ((1. - progress) * 6.).min(1.);
+            let at = curve(t);
+            let paint = mix(color, c.ink, (wave * 51.) as u32);
+            if i == 0 {
+                glint(w, at, 11., paint, wave);
+            } else {
+                let r = px(0.44 + wave * 1.76);
+                let center =
+                    at + point(px(0.), px((tail * 11. + progress * 17.).sin() * 8. * tail));
+                w.paint_quad(quad(
+                    Bounds::new(center - point(r, r), size(r * 2., r * 2.)),
+                    r,
+                    rgb(paint).opacity(wave),
+                    px(0.),
+                    rgb(paint),
+                    BorderStyle::Solid,
+                ));
+                if i % 5 == 1 {
+                    glint(
+                        w,
+                        at + point(px(0.), px((tail * 37.).cos() * 11.)),
+                        4.3 * wave,
+                        paint,
+                        wave,
+                    );
+                }
+            }
+        }
+    }
+
+    pub fn measure(&self, text: &str, type_size: u16) -> Div {
+        let styled = StyledText::new(text.to_owned());
+        let layout = styled.layout().clone();
+        let slot = self.layout.clone();
+        div()
+            .relative()
+            .text_size(px(type_size as f32))
+            .line_height(relative(ty::LEADING))
+            .child(div().opacity(0.).child(styled))
+            .child(
+                canvas(
+                    move |_, w, _| *slot.borrow_mut() = Some((layout, w.content_mask())),
+                    |_, _, _, _| (),
+                )
+                .absolute()
+                .inset_0(),
+            )
+    }
+    fn paint(&self, ms: u64, crew: Crew, w: &mut Window) {
+        let view = self.layout.borrow();
+        let Some((layout, mask)) = view.as_ref() else {
+            return;
+        };
+        let c = colors();
+        let accent = mix(c.lilac, crew.color(), 58);
+        let height = layout.line_height();
+        let origin = layout.bounds().origin;
+        let mut top = origin.y;
+        let mut start = 0;
+        let mut head = None;
+        w.with_content_mask(Some(*mask), |w| {
+            for line in layout.line_layouts() {
+                let raw = &line.unwrapped_layout;
+                let mut baseline = top + (height + raw.ascent - raw.descent) / 2.;
+                let mut wrap = line.wrap_boundaries.iter().peekable();
+                let mut anchor = px(0.);
+                for (ri, run) in raw.runs.iter().enumerate() {
+                    for (gi, g) in run.glyphs.iter().enumerate() {
+                        if wrap
+                            .peek()
+                            .is_some_and(|b| b.run_ix == ri && b.glyph_ix == gi)
+                        {
+                            wrap.next();
+                            anchor = g.position.x;
+                            baseline += height;
+                        }
+                        let index = start + g.index;
+                        let Some(&at) = self.times.get(index) else {
+                            continue;
+                        };
+                        let age = ms as f32 - at;
+                        if age < 0. {
+                            continue;
+                        }
+                        let t = (age / SETTLE as f32).min(1.);
+                        let u = 1. - t;
+                        let x = origin.x + (g.position.x - anchor);
+                        let y = baseline + g.position.y;
+                        let from = point(x, y);
+                        if age < 75. {
+                            head = Some(from);
+                        }
+                        let offset = if t >= 1. {
+                            Point::default()
+                        } else {
+                            let curl = (index as f32 * 0.61).sin();
+                            point(
+                                px(u * u * (6. + 3. * curl)),
+                                px(u * u * (8. + 4. * curl)
+                                    - 2.7 * (t * std::f32::consts::PI).sin()),
+                            )
+                        };
+                        let ink = mix(c.ink, accent, (u * 74.) as u32);
+                        if g.is_emoji {
+                            let _ = w.paint_emoji(from + offset, run.font_id, g.id, raw.font_size);
+                        } else {
+                            let alpha = (t * 2.6).min(1.);
+                            let _ = w.paint_glyph(
+                                from + offset,
+                                run.font_id,
+                                g.id,
+                                raw.font_size,
+                                rgb(ink).opacity(alpha).into(),
+                            );
+                        }
+                    }
+                }
+                start += line.len() + 1;
+                top += line.size(height).height;
+            }
+            if let Some(point_at) = head {
+                // A single moving pen point with short-lived, dye-colored sparks.
+                let time = ms as f32 * 0.001;
+                let tip = point_at + point(px(8.), px(-6.));
+                glint(
+                    w,
+                    tip,
+                    6.2 + 1.7 * (time * 21.).sin(),
+                    mix(c.ink, accent, 33),
+                    0.94,
+                );
+                for i in 0..5 {
+                    let v = (time * 3.3 + i as f32 * 0.21).fract();
+                    let phase = time * 4. + i as f32 * 2.4;
+                    let at = tip
+                        + point(
+                            px(v * (phase.cos() * 20. - 7.)),
+                            px(v * (phase.sin() * 13. - 8.)),
+                        );
+                    glint(
+                        w,
+                        at,
+                        2.7 * (1. - v),
+                        mix(c.ink, accent, 64),
+                        0.85 * (1. - v),
+                    );
+                }
+            }
+        });
+    }
+}
+
+impl Chat {
+    pub(in crate::ui::wisp) fn ink_layer(
+        &self,
+        reduced: bool,
+        stage: Option<V>,
+    ) -> impl IntoElement + use<> {
+        let slot = self.slot.clone();
+        let live = (self.typing.is_some() || self.agent.streaming())
+            && self.library.is_none()
+            && !reduced
+            && !(stage.is_some() && self.editing());
+        let ink = self.ink.clone();
+        let elapsed = self.elapsed();
+        let crew = look().crew;
+        canvas(
+            |_, _, _| (),
+            move |_, _, w, _| {
+                if !live {
+                    return;
+                }
+                if let Some(t) = elapsed.checked_sub(dialogue::THINK_MS) {
+                    ink.paint(t, crew, w);
+                } else {
+                    let origin = stage.and_then(|drift| {
+                        let (b, mask) = slot.0.get()?;
+                        let side = b.size.width;
+                        let source =
+                            b.center() + point(side * (drift.0 + 0.13), side * (drift.1 - 0.10));
+                        (mask.bounds.contains(&source) && side > px(295.)).then_some(source)
+                    });
+                    ink.cast(elapsed, origin, crew, w);
+                }
+            },
+        )
+        .absolute()
+        .inset_0()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Choice, Ink, Turn, dialogue::THINK_MS};
+    #[test]
+    fn letter_timing_and_voice_share_the_pause() {
+        let t = Turn {
+            offers: vec![],
+            sent_at: None,
+            question: String::new(),
+            reply: "Hi! 🌙 Hello.".into(),
+            topic: Choice::Hello,
+            lesson: None,
+        };
+        let ink = Ink::new(&t);
+        assert_eq!(ink.times.len(), t.reply.len());
+        assert_eq!(ink.times[4], ink.times[7]);
+        assert!(ink.times[3] - ink.times[2] > 4. * ink.times[1]);
+        let mut previous = 0;
+        for ms in 0..=THINK_MS + t.duration() {
+            let time = ink.voiced(ms, &t);
+            assert!(time >= previous);
+            previous = time;
+        }
+    }
+}

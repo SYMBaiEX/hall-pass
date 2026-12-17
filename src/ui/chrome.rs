@@ -148,6 +148,8 @@ impl Hall {
                     .flex_none()
                     .child(
                         tap(cx, label, Act::ToggleSidebar)
+                            .relative()
+                            .child(self.landmarks.mark(wisp::Stop::Sidebar))
                             .track_focus(&self.sidebar.toggle)
                             .aria_expanded(expanded)
                             .aria_keyshortcuts(if cfg!(target_os = "macos") {
@@ -177,6 +179,8 @@ impl Hall {
                     )
                     .child(
                         tap(cx, "Find in Hall Pass", Act::Finder)
+                            .relative()
+                            .child(self.landmarks.mark(wisp::Stop::Search))
                             .flex()
                             .flex_none()
                             .h(px(layout::ACTION))
@@ -245,6 +249,8 @@ impl Hall {
             )
             .child(
                 tap(cx, "Settings", Act::Settings(appearance::Change::Toggle))
+                    .relative()
+                    .child(self.landmarks.mark(wisp::Stop::Settings))
                     .flex()
                     .items_center()
                     .justify_center()

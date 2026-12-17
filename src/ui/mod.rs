@@ -10,6 +10,7 @@ mod tokens;
 #[cfg(target_os = "macos")]
 mod updates;
 mod viewport;
+mod wisp;
 use gpui_component::scroll::ScrollableElement;
 use tokens::{color::*, colors, effect, layout, look, mark, radius, space, ty};
 use viewport::{Viewport, viewport};
@@ -21,6 +22,7 @@ mod material;
 use material::Level;
 mod orbit;
 mod shared;
+mod desk;
 mod surfaces;
 use components::*;
 mod chrome;
@@ -207,6 +209,7 @@ enum Page {
     Map(String),
     Courses,
     Syllabus(String, String),
+    Guide,
     Practice,
     Awards,
     Certificates,
@@ -225,6 +228,8 @@ struct BrowseFilters {
 
 #[derive(Clone)]
 enum Act {
+    Chat(wisp::Choice),
+    GuideDraft(String),
     ToggleSidebar,
     Music(music::Control),
     Settings(appearance::Change),
@@ -300,6 +305,8 @@ mod key_controls;
 use key_controls::*;
 
 struct Hall {
+    chat: wisp::Chat,
+    landmarks: wisp::Landmarks,
     settings: appearance::Settings,
     focus: FocusHandle,
     primer_open: Option<bool>,
@@ -407,7 +414,9 @@ impl Hall {
         w.focus(&focus, cx);
         let cloud = cloud::CloudUi::new(&p);
         let mut view = Self {
+            landmarks: Default::default(),
             settings: appearance::Settings::new(w, cx),
+            chat: wisp::Chat::new(w, cx),
             focus,
             primer_open: None,
             bridge: None,
@@ -592,7 +601,7 @@ impl Hall {
                 }
                 _ => true,
             };
-            if changed {
+            if changed || new.prerequisite(&self.p, key, self.p.in_plan).is_some() {
                 self.reset_workspace();
                 self.p.end_practice();
                 self.trail.clear();
@@ -628,7 +637,20 @@ impl Hall {
         self.notebook = None;
         self.notebook_subscription = None;
     }
+    fn blocked(&mut self, page: &Page, plan: bool, cx: &mut Cx) -> bool {
+        if let Page::Study(key) = page
+            && let Some((_, required)) = self.lib.prerequisite(&self.p, key, plan)
+        {
+            self.msg = format!("Locked · Complete “{}” first.", required.title);
+            cx.notify();
+            return true;
+        }
+        false
+    }
     fn go(&mut self, page: Page, w: &mut Window, cx: &mut Cx) {
+        if self.blocked(&page, self.p.in_plan, cx) {
+            return;
+        }
         if self.page == page {
             return;
         }
@@ -699,6 +721,9 @@ impl Hall {
         w.focus(&self.focus, cx);
         self.reset_workspace();
         self.page = page;
+        if self.page == Page::Guide {
+            self.chat.resume(w, cx);
+        }
         if let Page::Study(id) = &self.page {
             let Some((m, _, _, l)) = self.lib.lookup(id) else {
                 self.p.end_practice();
@@ -808,6 +833,7 @@ impl Render for Hall {
         smoke::FOREGROUND.set(smoke::FOREGROUND.get() + 1);
         self.process_cloud_switch(w, cx);
         Viewport::update(w.viewport_size());
+        self.landmarks.clear();
         reset_ids();
         let extent = self
             .sidebar
@@ -974,12 +1000,30 @@ impl Hall {
             Page::Map(id) => self.map(id, cx),
             Page::Courses => self.courses(cx),
             Page::Syllabus(id, c) => self.syllabus(id, c, cx),
+            Page::Guide => self.guide_page(cx),
             Page::Practice => self.practice(cx),
             Page::Shop => self.market(cx),
             Page::Awards | Page::Certificates => self.awards(cx),
             Page::Profile => self.profile(cx),
             _ => div(),
         };
+        if self.page == Page::Guide && self.chat.full_height() {
+            return root.child(
+                col().flex_1().min_h_0().items_center().child(
+                    panel
+                        .flex_1()
+                        .min_h_0()
+                        .w_full()
+                        .max_w(px(layout::CONTENT))
+                        .px(px(viewport().gutter()))
+                        .py(px(if viewport().height < 600. {
+                            space::XS
+                        } else {
+                            space::LG
+                        })),
+                ),
+            );
+        }
         root.child(
             col()
                 .flex_1()

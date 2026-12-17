@@ -70,6 +70,7 @@ impl Hall {
             ("Learning paths", "route", Page::Paths),
             ("Courses", "book-open", Page::Courses),
             ("Study plan", "list-tree", Page::Plan),
+            ("Guide", "sparkles", Page::Guide),
             ("Practice", "list-checks", Page::Practice),
             ("Marketplace", "package-open", Page::Shop),
             ("Achievements", "award", Page::Awards),
@@ -98,6 +99,19 @@ impl Hall {
             .search(&self.lib, &self.p, &q, "", Default::default());
         for r in matches {
             if let Some(l) = r.hit {
+                if self
+                    .lib
+                    .prerequisite(&self.p, &r.path.uid(l), false)
+                    .is_some()
+                {
+                    entries.push(Entry::new(
+                        &l.title,
+                        &format!("Locked · View {}", r.course.title),
+                        "lock",
+                        Page::Syllabus(r.path.id.clone(), r.course.id.clone()),
+                    ));
+                    continue;
+                }
                 entries.push(Entry::new(
                     &l.title,
                     &format!("Lesson  ·  {}", r.course.title),

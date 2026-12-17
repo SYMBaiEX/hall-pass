@@ -112,7 +112,7 @@ impl Index {
                 let active = lessons
                     .iter()
                     .copied()
-                    .find(|l| m.uid(l) == p.active && !p.done(m, l));
+                    .find(|l| p.active.split_once('/') == Some((&m.id, &l.id)) && !p.done(m, l));
                 let started =
                     completed > 0 || active.is_some() || lessons.iter().any(|l| p.started(m, l));
                 let saved = || {
@@ -131,8 +131,10 @@ impl Index {
                 if !include {
                     continue;
                 }
-                let next = active
-                    .or_else(|| lessons.iter().copied().find(|l| !p.done(m, l)))
+                let next = lessons
+                    .iter()
+                    .copied()
+                    .find(|l| !p.done(m, l))
                     .unwrap_or(lessons[0]);
                 let mut add = |hit| {
                     results.push(Match {

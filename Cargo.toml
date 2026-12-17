@@ -1,6 +1,6 @@
 [package]
 name = "hall-pass"
-version = "0.1.17"
+version = "0.1.18"
 edition = "2024"
 license = "MIT"
 description = "An offline programming and computer science academy built with GPUI"
@@ -55,3 +55,6 @@ strip = "symbols"
 default = ["desktop"]
 desktop = ["dep:security-framework","dep:objc2","dep:block2","dep:objc2-foundation","dep:getrandom", "dep:objc2-app-kit", "dep:gpui", "dep:gpui_platform", "dep:gpui-component", "dep:gpui-kit-assets", "dep:pulldown-cmark", "dep:image", "dep:open", "dep:printpdf", "dep:mermaid-rs-renderer", "dep:resvg"]
 visual-tests = ["desktop", "gpui_platform/test-support"]
+
+[build-dependencies]
+cc = "1"

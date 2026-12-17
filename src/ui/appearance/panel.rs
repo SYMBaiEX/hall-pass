@@ -153,7 +153,7 @@ fn swatch(
     theme: bool,
     action: Act,
 ) -> Stateful<Div> {
-    tap(cx, label.clone(), action)
+    key_tap(cx, label.clone(), action)
         .tooltip(move |w, cx| gpui_component::tooltip::Tooltip::new(label.clone()).build(w, cx))
         .aria_selected(selected)
         .flex()
@@ -571,6 +571,115 @@ impl Hall {
                 colors().soft,
             ))
     }
+    pub(in crate::ui) fn guide_image(&self, crew: wisp::Crew) -> Arc<RenderImage> {
+        let id = crew.selected;
+        let mut portraits = self.settings.portraits.borrow_mut();
+        if let Some((_, cached)) = portraits.iter().find(|(key, _)| *key == id) {
+            cached.clone()
+        } else {
+            let image = wisp::portrait(crew, colors().accent);
+            portraits.push((id, image.clone()));
+            image
+        }
+    }
+    fn guide_panel(&self, cx: &Cx) -> Div {
+        let a = look();
+        let c = colors();
+        let current = a.crew.selected;
+        let mut panel = col()
+            .gap(px(space::SM))
+            .child(flag(
+                cx,
+                "Show workspace guide",
+                a.wisp,
+                change(Appearance { wisp: !a.wisp, ..a }),
+            ))
+            .child(txt(
+                "Click to chat, ask for a lesson hint or take a tour. Drag to move.",
+                ty::META,
+                c.soft,
+            ));
+        for line in wisp::Character::ALL.chunks(3) {
+            let mut cards = row().gap(px(space::SM));
+            for &id in line {
+                let crew = a.crew.pick(id);
+                let selected = id == current;
+                let image = self.guide_image(crew);
+                cards = cards.child(
+                    key_tap(cx, id.name(), change(Appearance { crew, ..a }))
+                        .aria_selected(selected)
+                        .flex()
+                        .flex_col()
+                        .flex_1()
+                        .min_w_0()
+                        .items_center()
+                        .rounded(px(a.corner(radius::CARD)))
+                        .border_2()
+                        .border_color(rgb(if selected { c.accent } else { c.edge }))
+                        .bg(rgb(if selected { c.selected } else { c.panel }))
+                        .hover(|v| v.border_color(rgb(c.accent)))
+                        .pb(px(space::SM))
+                        .child(gpui::img(image).size(px(if viewport().width < 540. {
+                            70.
+                        } else {
+                            94.
+                        })))
+                        .child(
+                            row()
+                                .gap(px(space::XS))
+                                .child(
+                                    txt(id.name(), ty::CONTROL, c.ink)
+                                        .font_weight(FontWeight::SEMIBOLD),
+                                )
+                                .when(selected, |v| {
+                                    v.child(icon("circle-check", mark::SMALL, c.accent))
+                                }),
+                        ),
+                );
+            }
+            panel = panel.child(cards);
+        }
+        panel
+            .child(rule())
+            .child(
+                txt(format!("{} color", current.part()), ty::BODY, c.ink)
+                    .font_weight(FontWeight::MEDIUM),
+            )
+            .child(self.guide_palette(cx, None))
+    }
+    pub(in crate::ui) fn guide_palette(&self, cx: &Cx, preview: Option<wisp::Crew>) -> Div {
+        let a = look();
+        let crew = preview.unwrap_or(a.crew);
+        let dye = |color| {
+            if preview.is_some() {
+                return Act::Chat(wisp::Choice::Tint(color));
+            }
+            change(Appearance {
+                crew: a.crew.dyed(color),
+                ..a
+            })
+        };
+        let mut palette = row().flex_wrap().gap(px(space::XS)).child(key_chip(
+            cx,
+            "Original",
+            crew.dye().is_none(),
+            dye(None),
+        ));
+        for (name, color) in ui::GUIDE_DYES {
+            let swatch = swatch(
+                cx,
+                name.into(),
+                color,
+                crew.dye() == Some(color),
+                false,
+                dye(Some(color)),
+            );
+            #[cfg(feature = "visual-tests")]
+            let swatch = smoke::companion::probe(swatch, name);
+            palette = palette.child(swatch);
+        }
+        palette
+    }
     fn workspace_panel(&self, cx: &Cx) -> Div {
         let a = look();
         let sample = div()
@@ -657,6 +766,20 @@ impl Hall {
                     .p(px(12.))
                     .gap(px(6.))
                     .child(txt("Interface plugins", ty::META, colors().soft))
+                    .child(setting(
+                        "Workspace guide",
+                        button(
+                            cx,
+                            if a.wisp {
+                                a.crew.selected.name()
+                            } else {
+                                "Off"
+                            },
+                            "sparkles",
+                            Act::Settings(Change::Tab(5)),
+                            false,
+                        ),
+                    ))
                     .child(setting(
                         "Study music",
                         button(
@@ -761,14 +884,17 @@ impl Hall {
             ("panels-top-left", "Workspace"),
             ("layout-dashboard", "Dashboard"),
             ("orbit", "Ambient"),
+            ("sparkles", "Guide"),
+            ("message-circle", "Chat"),
         ]
         .into_iter()
         .enumerate()
         {
             let active = self.settings.tab == i;
-            let name = if width < 560. {
+            let name = if width < 640. {
                 match i {
                     1 => "Type",
+                    2 if width < 470. => "Work",
                     3 => "Home",
                     _ => name,
                 }
@@ -781,7 +907,7 @@ impl Hall {
                 colors().soft
             };
             tabs = tabs.child(
-                tap(cx, name, Act::Settings(Change::Tab(i)))
+                key_tap(cx, name, Act::Settings(Change::Tab(i)))
                     .aria_selected(active)
                     .flex()
                     .items_center()
@@ -808,7 +934,9 @@ impl Hall {
             1 => self.typography_panel(cx),
             2 => self.workspace_panel(cx),
             3 => self.home_panel(cx),
-            4 => self.ambient_panel(phase, cx),
+            AMBIENT_TAB => self.ambient_panel(phase, cx),
+            5 => self.guide_panel(cx),
+            CHAT_TAB => self.chat.agent_settings(cx),
             _ => self.palette_panel(cx),
         };
         let status = if !self.settings.error.is_empty() {

@@ -281,14 +281,20 @@ pub fn parse(bytes: &[u8], official: bool) -> Result<Module> {
 }
 
 impl Module {
+    pub fn ordered(&self) -> impl Iterator<Item = &Lesson> {
+        self.courses
+            .iter()
+            .flat_map(|c| &c.chapters)
+            .flat_map(|h| &h.lessons)
+    }
     pub fn path(&self) -> Vec<&Lesson> {
-        self.courses.iter().flat_map(Course::lessons).collect()
+        self.ordered().collect()
     }
     pub fn uid(&self, l: &Lesson) -> String {
-        format!("{}/{}", self.id, l.id)
+        [self.id.as_str(), "/", &l.id].concat()
     }
     pub fn credit(&self, l: &Lesson) -> String {
-        format!("{}/exercise/{}", self.id, l.exercise.id)
+        [self.id.as_str(), "/exercise/", &l.exercise.id].concat()
     }
 }
 impl Course {

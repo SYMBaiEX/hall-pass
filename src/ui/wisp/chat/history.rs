@@ -1,0 +1,641 @@
+//! Local conversation storage. A blank chat has no id until its first message.
+use super::*;
+use anyhow::{Context as _, ensure};
+use chrono::{DateTime, Local, Utc};
+use serde::{Deserialize, Serialize};
+
+#[derive(Debug, Default, Deserialize, Serialize)]
+pub(super) struct Book {
+    revision: u64,
+    pub active: Option<u64>,
+    pub threads: Vec<Thread>,
+}
+
+#[derive(Debug, Deserialize, Serialize)]
+pub(super) struct Thread {
+    pub id: u64,
+    pub title: String,
+    pub updated: DateTime<Utc>,
+    pub pinned: bool,
+    #[serde(default)]
+    renamed: bool,
+    pub turns: Vec<Turn>,
+}
+
+fn title_for(first: &Turn) -> String {
+    let text = match first.topic {
+        LessonHint | LessonTask => first
+            .reply
+            .split_once(" — ")
+            .map_or(&*first.question, |(title, _)| title),
+        Quiz(_) => &first.reply,
+        _ => &first.question,
+    };
+    text.split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
+        .chars()
+        .take(80)
+        .collect()
+}
+impl Thread {
+    pub fn heading<'a>(&'a self, lesson: Option<&'a str>) -> &'a str {
+        if !self.renamed
+            && self.title.chars().count() > 36
+            && let Some(title) = lesson
+        {
+            return title;
+        }
+        &self.title
+    }
+
+    fn preview(&self) -> String {
+        let Some(last) = self.turns.last() else {
+            return String::new();
+        };
+        let mut preview = String::new();
+        for event in pulldown_cmark::Parser::new(&last.reply) {
+            use pulldown_cmark::Event::*;
+            match event {
+                Text(t) | Code(t) => preview.extend(t.chars().take(140)),
+                SoftBreak | HardBreak | End(pulldown_cmark::TagEnd::Paragraph) => preview.push(' '),
+                _ => {}
+            }
+            if preview.len() >= 140 {
+                break;
+            }
+        }
+        preview.split_whitespace().collect::<Vec<_>>().join(" ")
+    }
+
+    pub fn date(&self) -> String {
+        let stamp = self.updated.with_timezone(&Local);
+        stamp
+            .format(if stamp.date_naive() == Local::now().date_naive() {
+                "%H:%M"
+            } else {
+                "%b %-d, %Y"
+            })
+            .to_string()
+    }
+    pub fn matches(&self, q: &str) -> bool {
+        q.is_empty()
+            || self.title.to_lowercase().contains(q)
+            || self.turns.iter().any(|t| {
+                t.question.to_lowercase().contains(q) || t.reply.to_lowercase().contains(q)
+            })
+    }
+}
+impl Book {
+    pub fn current(&self) -> Option<&Thread> {
+        self.threads.iter().find(|t| Some(t.id) == self.active)
+    }
+    pub fn turns(&self) -> &[Turn] {
+        self.current().map_or(&[], |t| &t.turns)
+    }
+    fn start(&mut self, id: u64, turns: Vec<Turn>, updated: DateTime<Utc>) {
+        self.active = Some(id);
+        self.threads.insert(
+            0,
+            Thread {
+                id,
+                title: title_for(&turns[0]),
+                turns,
+                pinned: false,
+                renamed: false,
+                updated,
+            },
+        );
+    }
+    pub fn read(path: &Path) -> anyhow::Result<Self> {
+        if !path.try_exists()? {
+            return Ok(Self::default());
+        }
+        let data = hall_pass::read(path)?;
+        let book = if data.iter().find(|b| !b.is_ascii_whitespace()) == Some(&b'[') {
+            let mut b = Self::default();
+            let turns: Vec<Turn> = serde_json::from_slice(&data)?;
+            if !turns.is_empty() {
+                b.start(1, turns, path.metadata()?.modified()?.into());
+                b.revision = 1;
+            }
+            b
+        } else {
+            serde_json::from_slice(&data)?
+        };
+        let mut seen = std::collections::HashSet::new();
+        for t in &book.threads {
+            ensure!(
+                t.id > 0
+                    && t.id <= book.revision
+                    && seen.insert(t.id)
+                    && !t.turns.is_empty()
+                    && t.turns.iter().all(Turn::valid),
+                "Invalid conversation"
+            );
+        }
+        ensure!(
+            book.active.is_none_or(|id| seen.contains(&id)),
+            "Missing conversation"
+        );
+        Ok(book)
+    }
+    // Apply edits to a separate copy so a failed write never loses the
+    // current thread or shows a message that hasn't actually been saved.
+    pub fn commit(&mut self, path: &Path, change: Edit) -> anyhow::Result<()> {
+        let mut b = Self::read(path)?;
+        ensure!(
+            b.revision == self.revision && b.active == self.active,
+            "Chat history changed"
+        );
+        b.revision = b.revision.checked_add(1).context("Too many edits")?;
+        match change {
+            Edit::Send(mut turn) => {
+                turn.sent_at = Some(Utc::now());
+                if let Some(id) = b.active {
+                    let i = b
+                        .threads
+                        .iter()
+                        .position(|t| t.id == id)
+                        .context("Missing chat")?;
+                    let mut t = b.threads.remove(i);
+                    // Replace a greeting with the first study topic, but never
+                    // change a title the learner has set.
+                    if !t.renamed
+                        && matches!(t.turns[0].topic, Hello | CheckIn | Introduce)
+                        && t.title == title_for(&t.turns[0])
+                        && !matches!(turn.topic, Hello | CheckIn | Introduce | Thanks)
+                    {
+                        t.title = title_for(&turn);
+                    }
+                    t.turns.push(turn);
+                    t.updated = Utc::now();
+                    b.threads.insert(0, t);
+                } else {
+                    b.start(b.revision, vec![turn], Utc::now());
+                }
+            }
+            Edit::Open(id) => {
+                ensure!(
+                    id.is_none_or(|id| b.threads.iter().any(|t| t.id == id)),
+                    "Missing chat"
+                );
+                b.active = id;
+            }
+            Edit::Pin(id) => {
+                let t = b
+                    .threads
+                    .iter_mut()
+                    .find(|t| t.id == id)
+                    .context("Missing chat")?;
+                t.pinned = !t.pinned;
+            }
+            Edit::Rename(id, title) => {
+                let t = b
+                    .threads
+                    .iter_mut()
+                    .find(|t| t.id == id)
+                    .context("Missing chat")?;
+                t.title = title;
+                t.renamed = true;
+            }
+            Edit::Delete(id) => {
+                b.threads.retain(|t| t.id != id);
+                if b.active == Some(id) {
+                    b.active = None;
+                }
+            }
+        }
+        let bytes = serde_json::to_vec(&b)?;
+        ensure!(bytes.len() <= 16 * 1024 * 1024, "Chat file full");
+        atomic(path, &bytes)?;
+        *self = b;
+        Ok(())
+    }
+}
+pub(super) enum Edit {
+    Send(Turn),
+    Open(Option<u64>),
+    Pin(u64),
+    Rename(u64, String),
+    Delete(u64),
+}
+
+impl Chat {
+    pub(super) fn manage(&mut self, choice: Choice, id: Character, w: &mut Window, cx: &mut Cx) {
+        let mut mode = Some(History);
+        let before = self.library;
+        match choice {
+            History => {
+                if self.library.is_none() {
+                    self.search.update(cx, |s, cx| s.set_value("", w, cx));
+                    self.list_scroll = ScrollHandle::new();
+                }
+                self.search.update(cx, |s, cx| s.focus(w, cx));
+            }
+            BackToChat => {
+                mode = None;
+                self.composer.update(cx, |s, cx| s.focus(w, cx));
+            }
+            Earlier => {
+                // Child zero is the spacer. Keep the previous first exchange
+                // at the top, accounting for the disappearing paging button.
+                let earlier = self.book.turns().len().saturating_sub(self.visible);
+                let added = earlier.min(50);
+                self.visible += added;
+                self.scroll
+                    .scroll_to_top_of_item(1 + usize::from(earlier > added) + added);
+                return;
+            }
+            RenameChat(key) => {
+                let Some(t) = self.book.threads.iter().find(|t| t.id == key) else {
+                    return;
+                };
+                self.rename.update(cx, |s, cx| {
+                    s.set_value(t.title.clone(), w, cx);
+                    s.focus(w, cx);
+                });
+                mode = Some(choice);
+            }
+            DeleteChat(_) => {
+                mode = Some(choice);
+            }
+            SaveTitle => {
+                let Some(RenameChat(key)) = self.library else {
+                    return;
+                };
+                let value = self.rename.read(cx).value();
+                let title = value.trim();
+                if title.is_empty()
+                    || title.chars().count() > 80
+                    || title.chars().any(char::is_control)
+                {
+                    self.error = Some("Use 1 to 80 characters for the chat title.");
+                    return;
+                }
+                if !self.commit(id, Edit::Rename(key, title.into())) {
+                    return;
+                }
+                self.search.update(cx, |s, cx| s.set_value("", w, cx));
+            }
+            PinChat(key) => {
+                if !self.commit(id, Edit::Pin(key)) {
+                    return;
+                }
+            }
+            NewChat | OpenChat(_) | ConfirmDelete => {
+                let old = self.book.active;
+                let edit = match choice {
+                    OpenChat(key) => Edit::Open(Some(key)),
+                    ConfirmDelete => {
+                        let Some(DeleteChat(key)) = self.library else {
+                            return;
+                        };
+                        Edit::Delete(key)
+                    }
+                    _ => Edit::Open(None),
+                };
+                if !self.commit(id, edit) {
+                    return;
+                }
+                if old != self.book.active {
+                    let value = self.composer.read(cx).value();
+                    if !value.is_empty() && choice != ConfirmDelete {
+                        self.drafts.insert((id, old), value.to_string());
+                    }
+                    let draft = self
+                        .drafts
+                        .remove(&(id, self.book.active))
+                        .unwrap_or_default();
+                    self.composer.update(cx, |s, cx| s.set_value(draft, w, cx));
+                    self.reset_thread();
+                }
+                if let Some(DeleteChat(key)) = before
+                    && choice == ConfirmDelete
+                {
+                    self.drafts.remove(&(id, Some(key)));
+                }
+                if choice != ConfirmDelete {
+                    mode = None;
+                    self.composer.update(cx, |s, cx| s.focus(w, cx));
+                }
+            }
+            _ => return,
+        }
+        self.library = mode;
+        self.error = None;
+    }
+
+    pub(super) fn tool(
+        &self,
+        cx: &Cx,
+        label: &'static str,
+        symbol: &str,
+        choice: Choice,
+    ) -> Stateful<Div> {
+        let c = colors();
+        let button = key_tap(cx, label, Act::Chat(choice))
+            .flex()
+            .items_center()
+            .justify_center()
+            .size(px(32.))
+            .rounded_full()
+            .flex_none()
+            .hover(|v| v.bg(rgb(c.hover)))
+            .tooltip(move |w, cx| gpui_component::tooltip::Tooltip::new(label).build(w, cx))
+            .child(icon(
+                symbol,
+                mark::LARGE,
+                if matches!(choice, PinChat(_)) && label == "Unpin" {
+                    c.accent
+                } else {
+                    c.soft
+                },
+            ));
+        #[cfg(feature = "visual-tests")]
+        let button = smoke::companion::probe(button, label);
+        button
+    }
+
+    pub(super) fn library_view(&self, mode: Choice, cx: &Cx) -> Div {
+        let c = colors();
+        let button = |label: &'static str, symbol: &str, choice, primary| {
+            let b = key_button(cx, label, symbol, Act::Chat(choice), primary);
+            #[cfg(feature = "visual-tests")]
+            let b = smoke::companion::probe(b, label);
+            b
+        };
+        let pane = col().size_full().min_h_0().flex_1().gap(px(space::SM));
+        if let RenameChat(key) | DeleteChat(key) = mode
+            && let Some(t) = self.book.threads.iter().find(|t| t.id == key)
+        {
+            let rename = matches!(mode, RenameChat(_));
+            return pane
+                .justify_center()
+                .child(title(
+                    if rename {
+                        "Rename chat"
+                    } else {
+                        "Delete this chat?"
+                    },
+                    ty::ROW_TITLE,
+                ))
+                .when(rename, |v| {
+                    v.child(Input::new(&self.rename).aria_label("Chat title"))
+                })
+                .when(!rename, |v| {
+                    v.child(txt(t.title.clone(), ty::BODY, c.ink).truncate())
+                        .child(txt(
+                            "This permanently removes the conversation from this device.",
+                            ty::META,
+                            c.soft,
+                        ))
+                })
+                .child(
+                    row()
+                        .gap(px(space::XS))
+                        .child(button("Cancel", "", History, false))
+                        .child(if rename {
+                            button("Save", "check", SaveTitle, true)
+                        } else {
+                            button("Delete", "trash", ConfirmDelete, true)
+                        }),
+                );
+        }
+        let query = self.search.read(cx).value().trim().to_lowercase();
+        let mut list = col()
+            .min_h_0()
+            .flex_1()
+            .id("guide-library")
+            .overflow_y_scroll()
+            .track_scroll(&self.list_scroll)
+            .pr(px(space::XS));
+        let mut count = 0;
+        for pinned in [true, false] {
+            let mut first = true;
+            for t in self
+                .book
+                .threads
+                .iter()
+                .filter(|t| t.pinned == pinned && t.matches(&query))
+            {
+                if first {
+                    list = list.child(
+                        txt(if pinned { "Pinned" } else { "Recent" }, ty::CONTROL, c.ink)
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .py(px(space::XS))
+                            .flex_none(),
+                    );
+                    first = false;
+                }
+                let current = self.book.active == Some(t.id);
+                let open = key_tap(cx, format!("Open {}", t.title), Act::Chat(OpenChat(t.id)))
+                    .flex()
+                    .flex_col()
+                    .flex_1()
+                    .min_w_0()
+                    .aria_selected(current)
+                    .gap(px(space::TINY))
+                    .py(px(space::SM))
+                    .child(
+                        txt(t.title.clone(), ty::BODY, c.ink)
+                            .truncate()
+                            .font_weight(FontWeight::SEMIBOLD),
+                    )
+                    .child(txt(t.preview(), ty::CONTROL, c.soft).truncate())
+                    .child(
+                        row()
+                            .gap(px(space::XXS))
+                            .when(current, |v| {
+                                v.child(
+                                    txt("Current", ty::LABEL, c.accent)
+                                        .font_weight(FontWeight::SEMIBOLD),
+                                )
+                            })
+                            .child(
+                                txt(
+                                    format!("{}  ·  {} messages", t.date(), t.turns.len() * 2),
+                                    ty::LABEL,
+                                    c.soft,
+                                )
+                                .min_w_0()
+                                .truncate(),
+                            ),
+                    );
+                #[cfg(feature = "visual-tests")]
+                let open = smoke::companion::probe(open, "Open conversation");
+                list = list.child(
+                    row()
+                        .px(px(space::XS))
+                        .flex_none()
+                        .rounded(px(look().corner(radius::CARD)))
+                        .when(current, |v| v.bg(rgb(c.selected)))
+                        .hover(|v| v.bg(rgb(c.hover)))
+                        .child(open)
+                        .child(self.tool(
+                            cx,
+                            if pinned { "Unpin" } else { "Pin" },
+                            if pinned { "pin-off" } else { "pin" },
+                            PinChat(t.id),
+                        ))
+                        .child(self.tool(cx, "Rename", "pencil", RenameChat(t.id)))
+                        .child(self.tool(cx, "Delete chat", "trash", DeleteChat(t.id))),
+                );
+                count += 1;
+            }
+        }
+        if count == 0 {
+            list = list.child(
+                txt(
+                    if query.is_empty() {
+                        "Send a message to save your first chat."
+                    } else {
+                        "No matching conversations."
+                    },
+                    ty::BODY,
+                    c.soft,
+                )
+                .py(px(space::MD)),
+            );
+        }
+        pane.child(
+            row()
+                .gap(px(space::XS))
+                .child(self.tool(cx, "Back to chat", "arrow-left", BackToChat))
+                .child(
+                    txt(
+                        format!("Chats with {}", self.name(look().crew.selected)),
+                        ty::ROW_TITLE,
+                        c.ink,
+                    )
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .min_w_0()
+                    .flex_1()
+                    .truncate(),
+                )
+                .child(button("New chat", "plus", NewChat, false)),
+        )
+        .child(Input::new(&self.search).aria_label("Search conversations"))
+        .child(list.vertical_scrollbar(&self.list_scroll))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Book, Choice::*, Edit, Turn, atomic};
+    fn exchange(i: usize) -> Turn {
+        Turn {
+            offers: vec![],
+            sent_at: None,
+            question: format!("Study {i}"),
+            reply: format!("Reply {i}"),
+            topic: Quiz(1),
+            lesson: None,
+        }
+    }
+
+    #[test]
+    fn suggestions_and_times_stay_with_their_reply() {
+        let temp = tempfile::tempdir().unwrap();
+        let path = temp.path().join("guide-chat.json");
+        let mut book = Book::default();
+        let mut first = exchange(1);
+        first.topic = AgentReply;
+        first.offers.push(super::dialogue::Offer {
+            kind: "page".into(),
+            value: "study plan".into(),
+        });
+        book.commit(&path, Edit::Send(first)).unwrap();
+        book.commit(&path, Edit::Send(exchange(2))).unwrap();
+        let restored = Book::read(&path).unwrap();
+        assert_eq!(restored.turns()[0].offers[0].value, "study plan");
+        assert!(restored.turns()[0].sent_at.is_some());
+        assert!(restored.turns()[1].offers.is_empty());
+    }
+    #[test]
+    fn recommendations_supply_context_and_plain_previews_after_restart() {
+        let tmp = tempfile::tempdir().unwrap();
+        let path = tmp.path().join("chat.json");
+        let mut first = exchange(0);
+        first.topic = AgentReply;
+        first.reply = "**Try** a `variable`.\n\nNext line.".into();
+        first.offers.push(super::dialogue::Offer {
+            kind: "lesson".into(),
+            value: "variables".into(),
+        });
+        Book::default().commit(&path, Edit::Send(first)).unwrap();
+        let book = Book::read(&path).unwrap();
+        assert_eq!(
+            book.current().unwrap().preview(),
+            "Try a variable. Next line."
+        );
+        let mut turn = book.turns()[0].clone();
+        assert_eq!(turn.focus_lesson(), Some("variables"));
+        turn.offers.push(super::dialogue::Offer {
+            kind: "lesson".into(),
+            value: "types".into(),
+        });
+        assert_eq!(turn.focus_lesson(), None);
+        turn.lesson = Some("original".into());
+        assert_eq!(turn.focus_lesson(), Some("original"));
+    }
+    #[test]
+    fn migrate_and_resume_separate_conversations() {
+        let temp = tempfile::tempdir().unwrap();
+        let path = temp.path().join("guide-chat.json");
+        let legacy = serde_json::to_vec(&[exchange(0)]).unwrap();
+        atomic(&path, &legacy).unwrap();
+        let mut book = Book::read(&path).unwrap();
+        assert_eq!(std::fs::read(&path).unwrap(), legacy);
+        let first = book.active.unwrap();
+        book.commit(&path, Edit::Open(None)).unwrap();
+        book.commit(&path, Edit::Open(None)).unwrap();
+        assert_eq!(book.threads.len(), 1);
+        for i in 1..=60 {
+            book.commit(&path, Edit::Send(exchange(i))).unwrap();
+        }
+        let second = book.active.unwrap();
+        assert_ne!(first, second);
+        book.commit(&path, Edit::Rename(second, "Night shift".into()))
+            .unwrap();
+        book.commit(&path, Edit::Pin(second)).unwrap();
+        book.commit(&path, Edit::Open(Some(first))).unwrap();
+        let mut book = Book::read(&path).unwrap();
+        assert_eq!(book.turns()[0].question, "Study 0");
+        book.commit(&path, Edit::Delete(first)).unwrap();
+        assert_eq!(book.active, None);
+        book.commit(&path, Edit::Open(Some(second))).unwrap();
+        let chat = book.current().unwrap();
+        assert!(
+            chat.pinned
+                && chat.matches("night")
+                && chat.matches("reply 60")
+                && chat.matches("study 1")
+        );
+        assert!(!chat.matches("study 0"));
+        assert_eq!(chat.turns.len(), 60);
+        assert_eq!(chat.turns.last().unwrap().topic, Quiz(1));
+    }
+
+    #[test]
+    fn preserve_unreadable_or_changed_history() {
+        let temp = tempfile::tempdir().unwrap();
+        let path = temp.path().join("guide-chat.json");
+        let mut stale = Book::default();
+        Book::default()
+            .commit(&path, Edit::Send(exchange(1)))
+            .unwrap();
+        assert!(stale.commit(&path, Edit::Send(exchange(2))).is_err());
+        assert_eq!(Book::read(&path).unwrap().turns()[0].question, "Study 1");
+        for topic in [History, DeleteChat(2), Quiz(999), Answer(0, 123)] {
+            let data = serde_json::to_vec(&[Turn {
+                topic,
+                ..exchange(0)
+            }])
+            .unwrap();
+            atomic(&path, &data).unwrap();
+            assert!(stale.commit(&path, Edit::Open(None)).is_err());
+            assert_eq!(std::fs::read(&path).unwrap(), data);
+        }
+    }
+}

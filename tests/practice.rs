@@ -23,7 +23,16 @@ fn leaving_practice_or_quitting_mid_queue_preserves_the_original_route() -> Resu
     let (m, _, _, l) = lib.lookup("org.hallpass.chain/elapsed").unwrap();
     for (active, in_plan, next) in [
         ("", true, "org.hallpass.general/elapsed"),
-        ("org.hallpass.web/elapsed", true, "org.hallpass.web/elapsed"),
+        (
+            "org.hallpass.web/elapsed",
+            true,
+            "org.hallpass.general/elapsed",
+        ),
+        (
+            "org.hallpass.web/elapsed",
+            false,
+            "org.hallpass.web/elapsed",
+        ),
         (
             "org.hallpass.general/elapsed",
             false,

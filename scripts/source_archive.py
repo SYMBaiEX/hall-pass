@@ -6,8 +6,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / 'dist/Hall-Pass-source.zip'
 TREES = ('Art', 'Vendor', 'src', 'tests', 'docs', 'modules', 'curriculum',
-         'registry', 'scripts', 'templates', 'music-auth')
-FILES = ('.gitignore', 'Cargo.lock', 'Cargo.toml', 'package.json', 'LICENSE', 'README.md', 'THIRD_PARTY.md')
+         'registry', 'scripts', 'templates', 'music-auth', '.agents/skills/hall-pass-companion')
+FILES = ('.gitignore', 'build.rs', 'Cargo.lock', 'Cargo.toml', 'package.json', 'LICENSE', 'README.md', 'THIRD_PARTY.md')
 
 
 def files():

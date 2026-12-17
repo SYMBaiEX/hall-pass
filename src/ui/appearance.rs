@@ -74,6 +74,10 @@ pub struct Appearance {
     pub rewards: bool,
     pub overview: bool,
     pub sidebar_collapsed: bool,
+    #[cfg(not(target_family = "wasm"))]
+    pub wisp: bool,
+    #[cfg(not(target_family = "wasm"))]
+    pub crew: wisp::Crew,
     pub xp_bar: bool,
     pub dots: bool,
 }
@@ -98,6 +102,10 @@ impl Default for Appearance {
             rewards: true,
             overview: true,
             sidebar_collapsed: false,
+            #[cfg(not(target_family = "wasm"))]
+            wisp: true,
+            #[cfg(not(target_family = "wasm"))]
+            crew: Default::default(),
             xp_bar: true,
             dots: true,
         }
@@ -138,6 +146,7 @@ impl Appearance {
                 && [13, 14, 16, 18].contains(&a.editor)
                 && [42, 49, 56].contains(&a.reading)
                 && a.backgrounds.valid()
+                && a.crew.valid()
                 && a.accent.is_none_or(|c| c <= tokens::color::RGB_MAX),
             "Unsupported display value"
         );
@@ -184,10 +193,14 @@ impl Appearance {
     }
 }
 #[cfg(not(target_family = "wasm"))]
+pub(super) const AMBIENT_TAB: usize = 4;
+pub(super) const CHAT_TAB: usize = 6;
+#[cfg(not(target_family = "wasm"))]
 pub(super) struct Settings {
     pub a: Appearance,
     pub open: bool,
     pub tab: usize,
+    portraits: std::cell::RefCell<Vec<(wisp::Character, Arc<RenderImage>)>>,
     pub error: String,
     pub focus: FocusHandle,
     before: Option<FocusHandle>,
@@ -209,6 +222,7 @@ impl Settings {
             a,
             open: false,
             tab: 0,
+            portraits: Default::default(),
             error,
             focus: cx.focus_handle(),
             before: None,
@@ -225,6 +239,8 @@ pub(super) enum Change {
     AutomaticChecks(bool),
     #[cfg(target_os = "macos")]
     AutomaticDownloads(bool),
+    #[cfg(not(target_family = "wasm"))]
+    Agent(wisp::AgentControl),
     InstallMusic(bool),
     Toggle,
     Tab(usize),
@@ -257,6 +273,7 @@ impl Hall {
             Change::AutomaticDownloads(value) => {
                 return cx.global::<updates::Updates>().set_downloads(value);
             }
+            Change::Agent(ctrl) => return self.agent_control(ctrl, w, cx),
             Change::InstallMusic(value) => return self.set_music_installed(value, w, cx),
             Change::Toggle => {
                 settings.open = !settings.open;
@@ -296,6 +313,9 @@ impl Hall {
                     ..settings.a
                 }
             }
+            Change::Reset if settings.tab == CHAT_TAB => {
+                return self.agent_control(wisp::AgentControl::Reset, w, cx);
+            }
             Change::Reset => {
                 self.p.large = false;
                 self.p.reduce_motion = false;
@@ -317,6 +337,20 @@ impl Hall {
             self.settings
                 .glow_hex
                 .update(cx, |s, cx| s.set_value("", w, cx));
+        }
+        let old = self.settings.a;
+        self.settings.portraits.get_mut().retain(|(id, img)| {
+            if old.crew.pick(*id).color() != next.crew.pick(*id).color()
+                || old.accent != next.accent
+                || old.scheme != next.scheme
+            {
+                let _ = w.drop_image(img.clone());
+                return false;
+            }
+            true
+        });
+        if old.crew.selected != next.crew.selected {
+            self.chat.switch(next.crew.selected, w, cx);
         }
         self.settings.a = next;
         self.settings.hex.update(cx, |s, cx| s.set_value("", w, cx));
@@ -383,6 +417,29 @@ mod tests {
             );
         }
     }
+    #[test]
+    fn guide_colors_survive_switches_and_legacy_profiles() {
+        use super::wisp::Character;
+        let mut a: Appearance = serde_json::from_str(r#"{"wisp":false}"#).unwrap();
+        assert!(!a.wisp);
+        assert_eq!(a.crew.selected, Character::Wisp);
+        for (i, &id) in Character::ALL.iter().enumerate() {
+            a.crew = a.crew.pick(id).dyed(Some(i as u32));
+        }
+        let restored: Appearance =
+            serde_json::from_slice(&serde_json::to_vec(&a).unwrap()).unwrap();
+        for (i, &id) in Character::ALL.iter().enumerate() {
+            assert_eq!(restored.crew.pick(id).color(), i as u32);
+            assert_eq!(restored.crew.pick(id).dyed(None).color(), id.original());
+        }
+        assert!(
+            !restored
+                .crew
+                .dyed(Some(super::tokens::color::RGB_MAX + 1))
+                .valid()
+        );
+    }
+
     #[test]
     fn hex_input_is_exact() {
         for bad in ["", "##abcdef", "aaaaa", "rrggbb", "1111111", "-fffff"] {

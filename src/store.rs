@@ -27,7 +27,7 @@ pub fn read(path: &Path) -> Result<Vec<u8>> {
         m.is_file() && !m.is_symlink() && m.len() <= MAX,
         "use a regular file up to 16 MiB"
     );
-    let mut data = Vec::new();
+    let mut data = Vec::with_capacity(m.len() as usize + 1);
     File::open(path)?.take(MAX + 1).read_to_end(&mut data)?;
     ensure!(data.len() as u64 <= MAX, "file exceeds size limit");
     Ok(data)
@@ -60,40 +60,50 @@ impl Library {
         }
         None
     }
+    /// A path is independent. In plan mode the interleaved route is stricter.
+    /// Recompute from credits so edits, restored profiles and new units cannot skip gaps.
+    pub fn prerequisite(&self, p: &Profile, key: &str, plan: bool) -> Option<(&Module, &Lesson)> {
+        let (m, _, _, l) = self.lookup(key)?;
+        if plan {
+            let mut first = None;
+            for (path, step) in study::route(self) {
+                if path.id == m.id && step.id == l.id {
+                    return first;
+                }
+                if first.is_none() && !p.done(path, step) {
+                    first = Some((path, step));
+                }
+            }
+        }
+        m.ordered()
+            .take_while(|step| step.id != l.id)
+            .find(|step| !p.done(m, step))
+            .map(|step| (m, step))
+    }
+
     pub fn next(&self, p: &Profile) -> Option<String> {
         let (active, in_plan) = p.resume_position();
         if in_plan {
-            let route = crate::study::PLAN
-                .iter()
-                .flat_map(|stage| stage.lessons(self))
-                .collect::<Vec<_>>();
-            if !route.is_empty() {
-                let at = route
-                    .iter()
-                    .position(|(m, l)| m.uid(l) == active)
-                    .unwrap_or(0);
-                return route
-                    .iter()
-                    .cycle()
-                    .skip(at)
-                    .take(route.len())
-                    .find(|(m, l)| !p.done(m, l))
-                    .or_else(|| route.get(at))
-                    .map(|(m, l)| m.uid(l));
+            let mut fallback = None;
+            let selected = active.split_once('/');
+            for (m, l) in study::route(self) {
+                if !p.done(m, l) {
+                    return Some(m.uid(l));
+                }
+                if fallback.is_none() || selected == Some((&m.id, &l.id)) {
+                    fallback = Some((m, l));
+                }
+            }
+            if let Some((m, l)) = fallback {
+                return Some(m.uid(l));
             }
         }
-        let m = self
-            .lookup(active)
-            .map(|t| t.0)
-            .or_else(|| self.modules.first())?;
-        let path = m.path();
-        let start = path.iter().position(|l| m.uid(l) == active).unwrap_or(0);
-        path.iter()
-            .cycle()
-            .skip(start)
-            .take(path.len())
+        let current = self.lookup(active);
+        let m = current.map(|t| t.0).or_else(|| self.modules.first())?;
+        m.ordered()
             .find(|l| !p.done(m, l))
-            .or_else(|| path.get(start))
+            .or_else(|| current.map(|t| t.3))
+            .or_else(|| m.ordered().next())
             .map(|l| m.uid(l))
     }
     pub fn scan() -> Self {

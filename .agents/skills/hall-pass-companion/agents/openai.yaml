@@ -1,0 +1,4 @@
+interface:
+  display_name: "Hall Pass Companion"
+  short_description: "Build animated 3D guides for the Hall Pass desktop app"
+  default_prompt: "Use $hall-pass-companion to turn this reference into a selectable Hall Pass companion."

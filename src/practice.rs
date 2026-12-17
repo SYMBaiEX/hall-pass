@@ -53,11 +53,9 @@ fn matches(
     if !category.is_empty() && category != m.category {
         return false;
     }
-    let key = m.uid(l);
     let include = match filter {
-        "Due" => profile.due(m, l),
         "Unfinished" => !profile.done(m, l),
-        "Bookmarks" => profile.bookmarks.contains(&key),
+        "Bookmarks" => profile.bookmarks.contains(&m.uid(l)),
         "Code" => l.exercise.code(),
         "Labs" => l.exercise.lab(),
         "Started" => profile.started(m, l),
@@ -105,6 +103,20 @@ pub fn recommend_from(lib: &Library, profile: &Profile, list: &[String]) -> Opti
     if list.is_empty() {
         return None;
     }
+    // Fully completed histories commonly have no work due. Avoid the history
+    // index and the search through both plan and independent route in that case.
+    let today = crate::today();
+    let due = profile.reviews.values().any(|(date, _)| *date <= today);
+    if !due
+        && profile.missed.is_empty()
+        && !profile.completed.is_empty()
+        && lib
+            .modules
+            .iter()
+            .all(|m| m.ordered().all(|l| profile.done(m, l)))
+    {
+        return None;
+    }
     let visible: HashSet<_> = list.iter().collect();
     let retries = missed(lib, profile)
         .into_iter()
@@ -116,15 +128,19 @@ pub fn recommend_from(lib: &Library, profile: &Profile, list: &[String]) -> Opti
             count: retries.len(),
         });
     }
-    if !profile.reviews.is_empty() {
+    if due {
         let latest = profile
             .history
             .iter()
             .map(|(key, _, pass)| (key, *pass))
             .collect::<HashMap<_, _>>();
         for m in &lib.modules {
-            for l in m.path() {
-                if !profile.due(m, l) {
+            for l in m.ordered() {
+                if profile
+                    .reviews
+                    .get(&m.credit(l))
+                    .is_none_or(|(date, _)| *date > today)
+                {
                     continue;
                 }
                 let key = m.uid(l);
@@ -139,28 +155,32 @@ pub fn recommend_from(lib: &Library, profile: &Profile, list: &[String]) -> Opti
     }
     let (active, _) = profile.resume_position();
     if let Some((m, c, _, _)) = lib.lookup(active) {
-        for l in c.lessons() {
+        for l in c.chapters.iter().flat_map(|h| &h.lessons) {
             if profile.started(m, l) && visible.contains(&m.uid(l)) {
                 return Some(Recommendation::ContinueCourse { key: m.uid(l) });
             }
         }
-        for l in c.lessons() {
+        for l in c.chapters.iter().flat_map(|h| &h.lessons) {
             if !profile.done(m, l) && visible.contains(&m.uid(l)) {
                 return Some(Recommendation::NextInCourse { key: m.uid(l) });
             }
         }
     }
-    let plan = crate::study::PLAN
-        .iter()
-        .flat_map(|stage| stage.lessons(lib));
-    let other = lib
-        .modules
-        .iter()
-        .flat_map(|m| m.path().into_iter().map(move |l| (m, l)));
-    plan.chain(other).find_map(|(m, l)| {
+    // Look for plan work first. Only walk the other paths if no plan lesson matches.
+    let candidate = |(m, l): (&Module, &Lesson)| {
+        if profile.done(m, l) {
+            return None;
+        }
         let key = m.uid(l);
-        (visible.contains(&key) && !profile.done(m, l)).then_some(Recommendation::Suggested { key })
-    })
+        visible.contains(&key).then_some(key)
+    };
+    let key = crate::study::route(lib).find_map(candidate).or_else(|| {
+        lib.modules
+            .iter()
+            .flat_map(|m| m.ordered().map(move |l| (m, l)))
+            .find_map(candidate)
+    })?;
+    Some(Recommendation::Suggested { key })
 }
 
 pub fn recommendation(
@@ -180,14 +200,38 @@ pub fn queue(
     category: &str,
     filter: &str,
 ) -> Vec<String> {
+    build_queue(lib, profile, query, category, filter, false)
+}
+
+/// Practice uses the same earned prefix as the lesson picker, even for search hits.
+pub fn available(
+    lib: &Library,
+    profile: &Profile,
+    query: &str,
+    category: &str,
+    filter: &str,
+) -> Vec<String> {
+    build_queue(lib, profile, query, category, filter, true)
+}
+
+fn build_queue(
+    lib: &Library,
+    profile: &Profile,
+    query: &str,
+    category: &str,
+    filter: &str,
+    earned: bool,
+) -> Vec<String> {
     let q = query.trim().to_lowercase();
     let mut out = Vec::new();
     if filter == "Missed" {
         return missed(lib, profile)
             .into_iter()
             .filter(|key| {
-                lib.lookup(key)
-                    .is_some_and(|(m, c, _, l)| matches(m, c, l, profile, &q, category, ""))
+                (!earned || lib.prerequisite(profile, key, false).is_none())
+                    && lib
+                        .lookup(key)
+                        .is_some_and(|(m, c, _, l)| matches(m, c, l, profile, &q, category, ""))
             })
             .collect();
     }
@@ -201,16 +245,36 @@ pub fn queue(
     } else {
         HashMap::new()
     };
+    let today = crate::today();
+    let has_due = profile.reviews.values().any(|(d, _)| *d <= today);
+    if filter == "Due" && !has_due {
+        return Vec::new();
+    }
     for m in &lib.modules {
-        for c in &m.courses {
-            for l in c.lessons() {
+        if !category.is_empty() && category != m.category {
+            continue;
+        }
+        let mut locked = false;
+        'path: for c in &m.courses {
+            for l in c.chapters.iter().flat_map(|h| &h.lessons) {
+                if locked {
+                    break 'path;
+                }
+                locked = earned && !profile.done(m, l);
                 let key = m.uid(l);
                 if (filter == "History" && !recent.contains_key(&key))
                     || !matches(m, c, l, profile, &q, category, filter)
                 {
                     continue;
                 }
-                let due = profile.due(m, l);
+                let due = has_due
+                    && profile
+                        .reviews
+                        .get(&m.credit(l))
+                        .is_some_and(|(d, _)| *d <= today);
+                if filter == "Due" && !due {
+                    continue;
+                }
                 let rank = if filter == "History" {
                     usize::MAX - recent[&key]
                 } else {

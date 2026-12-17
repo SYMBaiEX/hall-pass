@@ -45,6 +45,9 @@ fn installed_example_is_searchable_and_reviews_survive_an_update() -> Result<()>
     assert_eq!(labs.len(), 1);
     assert_eq!(queue(&lib, &p, "", "Data Science", "Code").len(), 2);
     let (m, _, _, l) = lib.lookup(&labs[0]).unwrap();
+    for step in m.ordered().take_while(|step| step.id != l.id) {
+        p.completed.insert(m.credit(step), today());
+    }
     p.submit(m, l, false, today());
     p.bookmarks.insert(m.uid(l));
     assert_eq!(queue(&lib, &p, "", "", "")[0], labs[0]);

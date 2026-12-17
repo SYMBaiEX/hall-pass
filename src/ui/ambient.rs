@@ -118,10 +118,22 @@ impl Clock {
     }
 }
 
+// Keep settings controls out of the display loop. Only the live lighting
+// preview needs the clock phase, so that tab bypasses the cache.
+struct SettingsLayer(Entity<Hall>);
+impl Render for SettingsLayer {
+    fn render(&mut self, w: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        Viewport::update(w.viewport_size());
+        reset_ids();
+        self.0.update(cx, |hall, cx| hall.settings_panel(0., cx))
+    }
+}
+
 pub struct Stage {
+    settings: Entity<SettingsLayer>,
+    companion: Entity<wisp::Companion>,
     hall: Entity<Hall>,
     clock: Clock,
-    pending: bool,
 }
 impl Stage {
     pub fn new(hall: Entity<Hall>, w: &mut Window, cx: &mut Context<Self>) -> Self {
@@ -130,26 +142,14 @@ impl Stage {
         cx.observe_window_visibility(w, |_, _, _, cx| cx.notify())
             .detach();
         Self {
+            settings: cx.new(|cx| {
+                cx.observe(&hall, |_, _, cx| cx.notify()).detach();
+                SettingsLayer(hall.clone())
+            }),
+            companion: cx.new(|cx| wisp::Companion::new(hall.clone(), w, cx)),
             hall,
             clock: Clock::default(),
-            pending: false,
         }
-    }
-    fn schedule(&mut self, cx: &mut Context<Self>) {
-        if self.pending {
-            return;
-        }
-        self.pending = true;
-        cx.spawn(async move |this, cx| {
-            cx.background_executor()
-                .timer(Duration::from_millis(effect::AMBIENT_TICK_MS))
-                .await;
-            let _ = this.update(cx, |stage, cx| {
-                stage.pending = false;
-                cx.notify();
-            });
-        })
-        .detach();
     }
 }
 impl Render for Stage {
@@ -166,7 +166,9 @@ impl Render for Stage {
         if moving {
             #[cfg(feature = "visual-tests")]
             smoke::MOTION.set(smoke::MOTION.get() + 1);
-            self.schedule(cx);
+            // Pace the whole animated scene on one platform display link. Hall
+            // stays cached unless the workspace itself has been invalidated.
+            w.request_animation_frame();
         }
         div()
             .relative()
@@ -178,13 +180,21 @@ impl Render for Stage {
                     .clone()
                     .cached(StyleRefinement::default().size_full()),
             )
+            .child(self.companion.clone())
             // The preview shares the window clock without invalidating the lesson.
             .when(self.hall.read(cx).settings.open, |v| {
-                Viewport::update(w.viewport_size());
-                reset_ids();
-                let panel = self
-                    .hall
-                    .update(cx, |hall, cx| hall.settings_panel(phase, cx));
+                let panel = if self.hall.read(cx).settings.tab == appearance::AMBIENT_TAB {
+                    Viewport::update(w.viewport_size());
+                    reset_ids();
+                    self.hall
+                        .update(cx, |hall, cx| hall.settings_panel(phase, cx))
+                        .into_any_element()
+                } else {
+                    self.settings
+                        .clone()
+                        .cached(StyleRefinement::default().size_full())
+                        .into_any_element()
+                };
                 v.child(
                     div()
                         .absolute()

@@ -1,6 +1,7 @@
 //! Native GPUI visual and persistence checks, only compiled with visual-tests.
 use super::*;
 use std::cell::Cell;
+pub(super) mod companion;
 mod display;
 mod engineering;
 mod flow;
@@ -11,6 +12,9 @@ pub(super) mod resize;
 type MedalProbe = (Point<Pixels>, Option<usize>);
 thread_local! {
     pub(super) static FOREGROUND: Cell<usize> = const { Cell::new(0) };
+    pub(super) static METAL_FRAMES: Cell<usize> = const { Cell::new(0) };
+    pub(super) static WISP_FRAMES: Cell<usize> = const { Cell::new(0) };
+    pub(super) static WISP_COST: Cell<Duration> = const { Cell::new(Duration::ZERO) };
     pub(super) static MOTION: Cell<usize> = const { Cell::new(0) };
     pub(super) static MEDAL: Cell<Option<MedalProbe>> = const { Cell::new(None) };
     pub(super) static TOOLTIP: Cell<Option<(&'static str, &'static str, usize)>> = const { Cell::new(None) };
@@ -40,7 +44,7 @@ async fn check_medal(cx: &mut AsyncWindowContext) {
     }
     cx.update(|w, cx| {
         w.draw(cx).clear(cx);
-        assert_eq!(TOOLTIP.get(), Some(("Scholar", "Gold", 40)));
+        assert_eq!(TOOLTIP.get(), Some(("Scholar", "Gold", 8)));
         w.render_to_image()
             .unwrap()
             .save(home().join("hover.png"))
@@ -82,9 +86,27 @@ async fn check_medal(cx: &mut AsyncWindowContext) {
     println!("verified medal tooltip and pinned details");
 }
 
+// Visual fixtures exercise deep lessons without changing production navigation.
+fn seed_before(v: &mut Hall, key: &str, plan: bool) {
+    assert!(home().join(".test-profile").is_file());
+    let (m, _, _, l) = v.lib.lookup(key).unwrap();
+    if plan && study::route(&v.lib).any(|(p, s)| p.id == m.id && s.id == l.id) {
+        for (path, step) in study::route(&v.lib).take_while(|(p, s)| p.id != m.id || s.id != l.id) {
+            v.p.completed.insert(path.credit(step), today());
+        }
+    } else {
+        for step in m.ordered().take_while(|s| s.id != l.id) {
+            v.p.completed.insert(m.credit(step), today());
+        }
+    }
+}
+
 pub(super) fn start(w: &Window, cx: &mut Cx) {
     assert!(home().join(".test-profile").is_file() && remote().is_none() && offline());
     let mode = std::env::var("HALL_PASS_SMOKE").unwrap_or_default();
+    if mode == "wisp" {
+        return companion::start(w, cx);
+    }
     if mode == "music" {
         return player::start(w, cx);
     }
@@ -172,6 +194,13 @@ pub(super) fn start(w: &Window, cx: &mut Cx) {
                     }
                     "practice" => v.act(Act::Go(Page::Practice), w, cx),
                     "code" => {
+                        let locked = "org.hallpass.chain/chain-receipt-make-a-leaf";
+                        let active = v.p.active.clone();
+                        v.act(Act::Go(Page::Study(locked.into())), w, cx);
+                        assert_eq!(v.page, Page::Practice);
+                        assert_eq!(active, v.p.active);
+                        assert!(v.p.practice_origin.is_none() && v.msg.contains("Locked"));
+                        seed_before(v, locked, false);
                         let k = v
                             .filtered(cx)
                             .into_iter()
@@ -289,7 +318,10 @@ pub(super) fn start(w: &Window, cx: &mut Cx) {
                     }
                     "level-up" => v.act(Act::Run(true), w, cx),
                     "music" => {
-                        assert_eq!(v.celebration.as_ref().unwrap().receipt().count(), 2);
+                        assert_eq!(v.celebration.as_ref().unwrap().receipt().count(), 3);
+                        v.act(Act::Solution, w, cx);
+                        assert!(v.show_solution);
+                        v.act(Act::Solution, w, cx);
                         v.act(Act::Music(music::Control::Panel), w, cx);
                         assert!(v.player.open);
                     }
@@ -303,7 +335,7 @@ pub(super) fn start(w: &Window, cx: &mut Cx) {
                     "profile" => {
                         assert_eq!(v.p.xp(), 175);
                         assert!(v.celebration.is_none());
-                        assert_eq!(v.p.completed.len(), 10);
+                        assert_eq!(v.p.completed.len(), 32 + 10);
                         assert!(achievements::Achievements::from_profile(&v.p).earned() >= 6);
                         v.act(Act::Go(Page::Profile), w, cx);
                     }
@@ -311,7 +343,7 @@ pub(super) fn start(w: &Window, cx: &mut Cx) {
                         assert_eq!(v.p.xp(), 175);
                         assert_eq!(v.p.level(), 2);
                         assert_eq!(v.p.projects.len(), 1);
-                        assert_eq!(v.p.courses.len(), 2);
+                        assert_eq!(v.p.courses.len(), 4);
                         assert!(v.p.bookmarks.contains(key));
                         assert_eq!(v.p.notes[key], "Five gaps");
                         assert_eq!(v.p.history.len(), 13);

@@ -284,6 +284,12 @@ pub(super) fn start(w: &Window, cx: &mut Cx, academy: bool) {
             })
             .unwrap();
         }
+        // Each independent module is traversed in its authored order.
+        cx.update(|w, cx| {
+            this.update(cx, |v, cx| v.act(Act::Go(Page::Paths), w, cx))
+                .unwrap()
+        })
+        .unwrap();
         for key in lessons {
             let (id, e) = cx
                 .update(|w, cx| {
@@ -345,7 +351,7 @@ pub(super) fn start(w: &Window, cx: &mut Cx, academy: bool) {
                     cx.update(|w, cx| {
                         this.update(cx, |v, cx| {
                             v.act(Act::Solution, w, cx);
-                            assert!(v.show_solution);
+                            assert!(!v.show_solution);
                             assert_eq!(v.editor.read(cx).value().as_str(), e.starter);
                             v.act(Act::Solution, w, cx);
                         })
@@ -383,8 +389,7 @@ pub(super) fn start(w: &Window, cx: &mut Cx, academy: bool) {
                 cx.update(|w, cx| {
                     this.update(cx, |v, cx| {
                         v.act(Act::Solution, w, cx);
-                        assert!(v.show_solution);
-                        v.act(Act::Solution, w, cx);
+                        assert!(!v.show_solution);
                         v.act(Act::Input(format!("{}\nRevision", e.solution)), w, cx);
                         for i in 0..e.options.len() {
                             v.act(Act::Review(i, i != 0), w, cx);

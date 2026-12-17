@@ -43,7 +43,14 @@ impl Hall {
         })
         .detach();
     }
+    fn can_grade(&self) -> bool {
+        matches!(&self.page, Page::Study(key) if *key == self.p.active
+            && self.lib.prerequisite(&self.p, key, self.p.in_plan).is_none())
+    }
     fn execute(&mut self, submit: bool, cx: &mut Cx) {
+        if !self.can_grade() {
+            return;
+        }
         if self.busy {
             return;
         }
@@ -86,6 +93,9 @@ impl Hall {
         .detach();
     }
     pub(super) fn finish_check(&mut self, r: Report, submit: bool, input: &str, cx: &mut Cx) {
+        if !self.can_grade() {
+            return;
+        }
         let Some((m, _, _, l)) = self.lib.lookup(&self.p.active) else {
             return;
         };
@@ -202,6 +212,20 @@ impl Hall {
             self.toggle_sidebar(w, cx);
         }
         match a {
+            Chat(choice) => self.chat_choice(choice, w, cx),
+            GuideDraft(text) => {
+                self.chat.composer.update(cx, |s, cx| {
+                    let draft = s.value();
+                    let value = if draft.is_empty() {
+                        text
+                    } else {
+                        format!("{draft}\n{text}")
+                    };
+                    s.set_value(value, w, cx);
+                    s.focus(w, cx);
+                });
+                self.chat.show_latest();
+            }
             ToggleSidebar => self.toggle_sidebar(w, cx),
             Music(control) => self.music(control, w, cx),
             ShowTask(active) => self.show_task = active,
@@ -216,8 +240,11 @@ impl Hall {
                 if let Page::Study(key) = &page
                     && !matches!(self.page, Page::Study(_))
                 {
-                    let plan =
-                        self.page == Page::Plan || (self.page == Page::Home && self.p.in_plan);
+                    let plan = self.page == Page::Plan
+                        || (matches!(self.page, Page::Home | Page::Guide) && self.p.in_plan);
+                    if self.blocked(&page, plan, cx) {
+                        return;
+                    }
                     self.queue = if plan {
                         self.plan_queue()
                     } else if self.page == Page::Practice {
@@ -232,6 +259,9 @@ impl Hall {
             }
             Back => {
                 if let Some(visit) = self.trail.pop() {
+                    if self.blocked(&visit.page, visit.plan, cx) {
+                        return;
+                    }
                     let prev = std::mem::take(&mut self.trail);
                     if matches!(visit.page, Page::Study(_)) {
                         if visit.practice {
@@ -250,6 +280,9 @@ impl Hall {
             Finder => self.toggle_finder(w, cx),
             Pick(dest) => {
                 self.toggle_finder(w, cx);
+                if self.blocked(&dest, false, cx) {
+                    return;
+                }
                 if dest != self.page && matches!(dest, Page::Study(_)) {
                     self.p.end_practice();
                     self.queue.clear();
@@ -427,6 +460,13 @@ impl Hall {
             }
             Hint => self.show_hint = !self.show_hint,
             Solution => {
+                if !self
+                    .lib
+                    .lookup(&self.p.active)
+                    .is_some_and(|(m, _, _, l)| self.p.done(m, l))
+                {
+                    return;
+                }
                 self.show_solution = !self.show_solution;
                 if !self.review.is_empty() {
                     self.show_task = !self.show_solution;

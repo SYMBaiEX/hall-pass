@@ -81,6 +81,9 @@ fn work_samples_are_bounded_frozen_and_safe_to_export() -> anyhow::Result<()> {
             .find(|(_, l)| l.exercise.kind == kind)
             .unwrap();
         let key = m.credit(l);
+        for step in m.ordered().take_while(|step| step.id != l.id) {
+            p.submit(m, step, true, day);
+        }
         p.submit(m, l, false, day);
         p.record_portfolio(m, l, "bad submission");
         assert!(!p.portfolios.contains_key(&key));
@@ -142,7 +145,9 @@ fn plan_resume_crosses_module_boundaries_and_respects_credit() -> anyhow::Result
         in_plan: true,
         ..Profile::default()
     };
-    profile.submit(m, l, true, date("2026-12-15")?);
+    for &(path, step) in ls.iter().take_while(|(path, _)| path.id == m.id) {
+        profile.submit(path, step, true, date("2026-12-15")?);
+    }
     let file = tempfile::NamedTempFile::new()?;
     profile.save(file.path())?;
     let mut restored = Profile::load(file.path())?;
@@ -322,4 +327,51 @@ fn display_upgrade_preserves_credit_and_work_from_012() -> anyhow::Result<()> {
         serde_json::to_value(original.portfolios)?
     );
     Ok(())
+}
+
+#[test]
+fn every_plan_step_is_reachable_without_skipping_a_path() {
+    let lib = official();
+    let mut p = Profile {
+        in_plan: true,
+        ..Profile::default()
+    };
+    let day = date("2026-12-15").unwrap();
+    for (m, l) in hall_pass::study::route(&lib) {
+        let key = m.uid(l);
+        assert_eq!(lib.next(&p), Some(key.clone()));
+        assert!(lib.prerequisite(&p, &key, true).is_none());
+        assert!(lib.prerequisite(&p, &key, false).is_none(), "{key}");
+        assert_eq!(p.submit(m, l, true, day), l.exercise.xp);
+    }
+}
+
+#[test]
+fn only_passes_unlock_and_old_gaps_keep_credit_without_skipping() {
+    let lib = official();
+    let day = date("2026-12-15").unwrap();
+    let m = &lib.modules[0];
+    let path = m.path();
+    let next_course = m.courses[1].lessons()[0];
+    let mut p = Profile {
+        active: m.uid(next_course),
+        ..Default::default()
+    };
+    let first = m.uid(path[0]);
+    assert_eq!(lib.next(&p), Some(first.clone()));
+    assert_eq!(p.submit(m, next_course, true, day), 0);
+    assert!(p.history.is_empty() && p.completed.is_empty());
+    p.set_draft(m, path[0], "draft".into());
+    p.submit(m, path[0], false, day);
+    assert_eq!(lib.next(&p), Some(first));
+    p.completed.insert(m.credit(path[1]), day);
+    assert!(lib.prerequisite(&p, &m.uid(path[2]), false).is_some());
+    let available = hall_pass::practice::available(&lib, &p, "", "", "");
+    assert_eq!(available.len(), lib.modules.len());
+    assert!(!available.contains(&m.uid(path[1])));
+    p.submit(m, path[0], true, day);
+    assert_eq!(lib.next(&p), Some(m.uid(path[2])));
+    assert_eq!(p.submit(m, path[0], true, day), 0);
+    assert!(lib.prerequisite(&p, &m.uid(path[1]), false).is_none());
+    assert!(lib.prerequisite(&p, &m.uid(next_course), false).is_some());
 }

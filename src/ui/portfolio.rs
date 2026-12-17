@@ -162,20 +162,22 @@ impl Hall {
                         ))
                     })
                     .child(div().flex_1())
-                    .child(chip(
-                        cx,
-                        if self.show_solution {
-                            if preview {
-                                "Show draft"
+                    .when(earned, |v| {
+                        v.child(chip(
+                            cx,
+                            if self.show_solution {
+                                if preview {
+                                    "Show draft"
+                                } else {
+                                    "Show assignment"
+                                }
                             } else {
-                                "Show assignment"
-                            }
-                        } else {
-                            "Model response"
-                        },
-                        self.show_solution,
-                        Act::Solution,
-                    )),
+                                "Model response"
+                            },
+                            self.show_solution,
+                            Act::Solution,
+                        ))
+                    }),
             )
             .child(rule());
         if let Some(xp) = submitted {
