@@ -644,7 +644,7 @@
   }
   preparePage()
 
-  const routes = new Set(['/dashboard', '/curriculum', '/learn', '/desktop', '/certificates', '/profile', '/settings'])
+  const routes = new Set(['/dashboard', '/curriculum', '/learn', '/certificates', '/profile', '/settings'])
   let pending
   let current = location.href
   async function navigate(url, back = false) {

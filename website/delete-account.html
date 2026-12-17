@@ -9,9 +9,13 @@
     <link rel="stylesheet" href="/base.css" />
     <link rel="stylesheet" href="/records.css" />
     <script defer src="/delete-account.js"></script>
-  </head>
+  <script defer src="/access.js"></script><link rel="stylesheet" href="/site.css"></head>
   <body class="info">
-    <header class="wrap"><a class="brand" href="/"><img src="/media/HallPass.svg" width="34" height="34" alt="">Hall Pass</a><a href="/privacy">Privacy</a></header>
+    <header class="topbar">
+      <a href="/" class="mast"><img src="/media/HallPass.svg" width="35" height="35" alt="">Hall Pass</a>
+      <nav aria-label="Main"><a href="/#practice">Workspace</a><a href="/desktop">Mac app</a><a href="/pricing">Pricing</a><a href="/blog">Field notes</a></nav>
+      <a class="signin-link" href="/sign-in">Sign in <span aria-hidden="true">↗</span></a>
+    </header>
     <main class="wrap deletion">
       <h1>Delete your Hall Pass account</h1>
       <p>
@@ -22,7 +26,7 @@
       <ol>
         <li>
           <p>
-            Sign in through Hall Pass Cloud’s secure hosted sign-in.
+            Use the same sign-in method you used to create your account.
           </p>
         </li>
         <li>
@@ -54,5 +58,5 @@
       </p>
       <a href="/privacy">Privacy policy</a>
     </main>
-  </body>
+  <footer class="endbar"><a class="mast" href="/"><img src="/media/HallPass.svg" width="30" height="30" alt="">Hall Pass</a><nav><a href="/#demo">Try the demo</a><a href="/desktop">Mac app</a><a href="/blog">Field notes</a><a href="/pricing">Pricing</a><a href="/privacy">Privacy</a></nav></footer></body>
 </html>

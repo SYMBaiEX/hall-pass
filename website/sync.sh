@@ -24,13 +24,17 @@ if [ -d node_modules/pyodide ] || [ "${VERCEL:-}" = 1 ]; then
   cp ../src/typescript.js "$guest/runtime/check-ts.js"
 fi
 python3 blog.py "$guest"
+cp site.css sign-in.html sign-in.js desktop.html desktop.js desktop.css "$guest/"
 cp offline-worker.js manifest.webmanifest offline.html "$guest/"
-cp delete-account.html delete-account.js pricing.html access.js index.html landing.css landing.js sky.js base.css privacy.html records.css robots.txt "$guest/"
+cp delete-account.html delete-account.js pricing.html access.js index.html landing.css landing.js sky.js base.css privacy.html records.css installer.css installer.js robots.txt "$guest/"
 cp ../Vendor/Geist/Geist-*.ttf ../Vendor/GeistMono/GeistMono-Regular.ttf ../Art/AppIcon.svg ../Art/Brand/HallPass.svg ../Art/Brand/TouchIcon.png "$guest/media/"
 cp ../Vendor/Geist/OFL.txt "$guest/media/Geist-license.txt"
 cp ../Vendor/GeistMono/OFL.txt "$guest/media/GeistMono-license.txt"
 mkdir "$guest/showcase"
-for page in web-dashboard market awards; do
+cp ../docs/screens/installer.png "$guest/media/"
+cp ../Vendor/Alegreya/Alegreya.ttf "$guest/media/"
+cp ../Vendor/Alegreya/OFL.txt "$guest/media/Alegreya-license.txt"
+for page in web-gpui guide-recommendation code market awards home guide-page certificates finder settings music-player; do
   cp "../docs/screens/$page.png" "$guest/showcase/"
 done
 chmod 755 "$guest"
@@ -43,7 +47,7 @@ mkdir -p .study/media
 cp *.css *.js learn.html workspace.html curriculum.html desktop.html certificates.html profile.html settings.html lab.html .study/
 cp dashboard.html .study/index.html
 cp -R public/media/ .study/media/
-for page in home installer code paths practice awards market finder course-search certificates settings sidebar-collapsed ambient music-player; do
+for page in home code paths practice awards market finder course-search certificates settings sidebar-collapsed ambient music-player; do
   cp "../docs/screens/$page.png" .study/media/
 done
 cp ../docs/screens/interactions.mp4 .study/media/

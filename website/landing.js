@@ -46,7 +46,24 @@
           : 'You’re ' + (total - 60) + ' seconds over. Try sending fewer signals.'
     $('#continue').hidden = total !== 60
   }
-  $('.hero a').onclick = () => requestAnimationFrame(() => count.focus({ preventScroll: true }))
+  const tour = document.querySelectorAll('[data-shot]')
+  const captions = {
+    'web-gpui': 'Your dashboard shows the next lesson you can take and how often you’ve practiced this week.',
+    code: 'Write and test your solution alongside the lesson. Compare the expected result with your own output.',
+    'guide-recommendation':
+      'On Mac, ask Wisp what to study next. Open a recommendation directly from the conversation.',
+  }
+  const preview = $('#practice .screenshot')
+  for (const button of tour)
+    button.onclick = () => {
+      const shot = button.dataset.shot
+      const image = preview.querySelector('img')
+      for (const other of tour) other.setAttribute('aria-pressed', String(button === other))
+      image.src = preview.href = '/showcase/' + shot + '.png'
+      image.alt = 'Hall Pass · ' + button.textContent
+      $('.tour-caption').textContent = captions[shot]
+    }
+  $('.hero a[href="#demo"]').onclick = () => requestAnimationFrame(() => count.focus({ preventScroll: true }))
 
   const form = $('#signin'),
     submit = form.querySelector('[type=submit]')
@@ -86,6 +103,10 @@
     $('#heading').textContent = 'Sign in to Hall Pass Cloud'
   }
   async function show() {
+    if (location.hostname === 'hallpasslabs.com' || location.hostname === 'www.hallpasslabs.com') {
+      location.assign('/sign-in?next=' + encodeURIComponent(next === '/' ? '/dashboard' : next))
+      return
+    }
     choose()
     if (!dialog.open) dialog.showModal()
     $('#availability').textContent = 'Checking sign-in options…'
@@ -97,6 +118,10 @@
       cloud = !!options.spacetime
       if (options.signedIn) {
         location.replace(returnTo())
+        return
+      }
+      if (options.direct) {
+        location.assign('/sign-in?next=' + encodeURIComponent(returnTo()))
         return
       }
       if (cloud) {

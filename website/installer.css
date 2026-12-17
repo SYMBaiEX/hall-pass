@@ -1,0 +1,155 @@
+.install-demo {
+  position: relative;
+  width: 100%;
+  max-width: 540px;
+  margin: 20px auto 0;
+  isolation: isolate;
+}
+.install-demo > img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 3%;
+}
+button.install-play[type='button'] {
+  display: block;
+  margin: 12px auto;
+  padding: 10px 20px;
+  border: 1px solid #818999;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 15px;
+  border-radius: 24px;
+  cursor: pointer;
+}
+.install-play:hover {
+  border-color: currentColor;
+}
+.install-play:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 3px;
+}
+/* The Finder capture is 680 × 532 points including its title bar.
+   The icon centers are (149,281) and (531,281). */
+.install-path,
+.install-copy,
+.install-target {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.install-copy,
+.install-target {
+  opacity: 0;
+}
+.install-copy {
+  background: url('/media/TouchIcon.png') 17.6% 53.5% / 13.235% auto no-repeat;
+}
+.install-copy svg {
+  position: absolute;
+  left: 23%;
+  top: 55%;
+  width: 4.7%;
+  height: auto;
+}
+.install-target {
+  inset: auto;
+  width: 18%;
+  aspect-ratio: 1;
+  top: 52%;
+  left: 78.09%;
+  transform: translate(-50%, -50%);
+  border: 3px solid #ffbd68;
+  border-radius: 50%;
+}
+.pointing .install-target {
+  opacity: 1;
+}
+@media (prefers-reduced-motion: no-preference) {
+  body:not(.still) .playing .install-copy {
+    animation: install-drag 3s ease-in-out both;
+  }
+  body:not(.still) .playing .install-target {
+    animation: install-drop 3s ease-out both;
+  }
+}
+@keyframes install-drag {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  10%,
+  22% {
+    opacity: 1;
+    transform: translate(0, 0);
+    animation-timing-function: ease-in;
+  }
+  50% {
+    opacity: 0.95;
+    transform: translate(28.09%, -5%);
+    animation-timing-function: ease-out;
+  }
+  78%,
+  84% {
+    opacity: 0.93;
+    transform: translate(56.18%, 0);
+  }
+  93%,
+  100% {
+    opacity: 0;
+    transform: translate(56.18%, 0);
+  }
+}
+@keyframes install-drop {
+  0%,
+  60%,
+  100% {
+    opacity: 0;
+  }
+  75%,
+  93% {
+    opacity: 1;
+  }
+}
+.install-target {
+  color: #ffd79e;
+  text-align: center;
+  font-size: clamp(18px, 3vw, 32px);
+  line-height: 1;
+  text-indent: 95%;
+}
+.install-target::before,
+.install-target::after {
+  content: '✦';
+  position: absolute;
+  text-indent: 0;
+  font-size: 0.66em;
+}
+.install-target::before {
+  left: -11%;
+  top: 17%;
+}
+.install-target::after {
+  right: -6%;
+  bottom: 9%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  body:not(.still) .playing .install-target::before,
+  body:not(.still) .playing .install-target::after {
+    animation: install-stars 0.72s 2.18s ease-out both;
+  }
+}
+@keyframes install-stars {
+  from {
+    scale: 0.1;
+    rotate: -50deg;
+  }
+  60% {
+    scale: 1.4;
+  }
+  to {
+    scale: 1;
+    rotate: 15deg;
+  }
+}

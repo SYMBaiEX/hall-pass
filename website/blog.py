@@ -5,7 +5,7 @@ import sys
 out = Path(sys.argv[1])
 repo = 'https://github.com/SYMBaiEX/hall-pass/blob/main'
 posts = [
-    ('signals', 'Practice', 'What a wrong answer can tell you', 'web-dashboard',
+    ('signals', 'Practice', 'What a wrong answer can tell you', 'web-gpui',
      'A three-second radio signal is enough to test a surprisingly useful programming habit.',
      f"""<p>Imagine a transmitter that takes three seconds to send a signal. You have one minute before the moon slips out of range. How many signals fit?</p>
      <p>Start the <a href="/#demo">signal demo</a> with the default five. Before you press Run, write down the number you expect to see. Fifteen seconds is a useful answer even though the target is sixty. The transmitter is doing exactly what you told it to do.</p>
@@ -41,14 +41,18 @@ def publish(path, title, body):
     (out / (path + '.html')).write_text(f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{title} — Hall Pass Labs</title><link rel="canonical" href="https://hallpasslabs.com/{path}">
-<link rel="icon" href="/media/AppIcon.svg"><link rel="stylesheet" href="/base.css"><link rel="stylesheet" href="/landing.css"></head>
-<body class="journal"><nav><a class="brand" href="/"><img src="/media/HallPass.svg" width="36" height="36" alt="">Hall Pass</a><a href="/blog">Blog</a><a href="/?signin=1">Sign in ↗</a></nav>
-<main>{body}</main><nav><a href="/#demo">Try the demo →</a><a href="/pricing">Pricing</a><a href="/privacy">Privacy</a></nav></body></html>""", encoding='utf-8')
+<link rel="icon" href="/media/AppIcon.svg"><link rel="stylesheet" href="/base.css"><link rel="stylesheet" href="/landing.css"><script src="/access.js" defer></script><link rel="stylesheet" href="/site.css"></head>
+<body class="journal"><header class="topbar">
+      <a href="/" class="mast"><img src="/media/HallPass.svg" width="35" height="35" alt="">Hall Pass</a>
+      <nav aria-label="Main"><a href="/#practice">Workspace</a><a href="/desktop">Mac app</a><a href="/pricing">Pricing</a><a href="/blog">Field notes</a></nav>
+      <a class="signin-link" href="/sign-in">Sign in <span aria-hidden="true">↗</span></a>
+    </header>
+<main>{body}</main><footer class="endbar"><a class="mast" href="/"><img src="/media/HallPass.svg" width="30" height="30" alt="">Hall Pass</a><nav><a href="/#demo">Try the demo</a><a href="/desktop">Mac app</a><a href="/blog">Field notes</a><a href="/pricing">Pricing</a><a href="/privacy">Privacy</a></nav></footer></body></html>""", encoding='utf-8')
 
 (out/'blog').mkdir()
 links = ''
 for i,(slug, category, title, picture, summary, body) in enumerate(posts):
-    links += f'<a href="/blog/{slug}"><small>0{i+1} / {category}</small><div><h2>{title}</h2><p>{summary}</p></div><span>↗</span></a>'
+    links += f'<a href="/blog/{slug}"><img src="/orbit/{slug.replace("field-notes","field")}.webp" alt=""/><div><h2>{title}</h2><p>{summary}</p></div><span>↗</span></a>'
     following = posts[(i+1)%len(posts)]
-    publish('blog/'+slug, title, f'<article><small>{category}</small><h1>{title}</h1><p>{summary}</p><img src="/showcase/{picture}.png" alt="Hall Pass {picture.replace("-", " ")}">{body}<aside>Read next<br><a href="/blog/{following[0]}">{following[2]} →</a></aside></article>')
-publish('blog','Field notes',f'<small>Hall Pass Labs / Blog</small><h1>Field notes</h1><p>Lessons from building and using Hall Pass.</p><div class="notes-list">{links}</div>')
+    publish('blog/'+slug, title, f'<article><h1>{title}</h1><p>{summary}</p><img src="/showcase/{picture}.png" alt="Hall Pass {picture.replace("-", " ")}">{body}<aside>Read next<br><a href="/blog/{following[0]}">{following[2]} →</a></aside></article>')
+publish('blog','Field notes',f'<h1>Field <em>notes</em></h1><p>Lessons from building and using Hall Pass.</p><div class="notes-list">{links}</div>')

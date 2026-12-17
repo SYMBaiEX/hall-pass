@@ -14,95 +14,77 @@
     <link rel="apple-touch-icon" href="/media/TouchIcon.png" />
     <link rel="stylesheet" href="/base.css" />
     <link rel="stylesheet" href="/landing.css" />
+    <link rel="stylesheet" href="/installer.css" />
+    <script defer src="/installer.js"></script>
     <script defer src="/landing.js"></script>
     <script defer src="/gsap.min.js"></script>
     <script defer src="/ScrollTrigger.min.js"></script>
     <script defer src="/sky.js"></script>
     <script defer src="/access.js"></script>
-  </head>
+  <link rel="stylesheet" href="/site.css"></head>
   <body class="home">
     <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
       <symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7" /></symbol>
       <symbol id="terminal" viewBox="0 0 24 24"><path d="m4 5 7 7-7 7m9 0h8" /></symbol>
     </svg>
     <a class="hp-skip" href="#demo">Skip to demo</a>
-    <header>
-      <nav aria-label="Main">
-        <a href="/pricing">Pricing</a><a href="#open-source">Mac app</a><a href="/blog">Blog</a>
-      </nav>
-      <a href="/" class="brand"
-        ><img src="/media/HallPass.svg" width="36" height="36" alt="" />Hall Pass</a
-      >
-      <button data-signin>
-        Sign in <svg aria-hidden="true"><use href="#arrow" /></svg>
-      </button>
+    <header class="topbar">
+      <a href="/" class="mast"><img src="/media/HallPass.svg" width="35" height="35" alt="">Hall Pass</a>
+      <nav aria-label="Main"><a href="/#practice">Workspace</a><a href="/desktop">Mac app</a><a href="/pricing">Pricing</a><a href="/blog">Field notes</a></nav>
+      <a class="signin-link" href="/sign-in">Sign in <span aria-hidden="true">↗</span></a>
     </header>
     <main>
       <section class="hero">
-        <span class="scroll-cue" aria-hidden="true">Scroll to explore</span>
         <div class="orbit" id="sky" aria-hidden="true"></div>
-        <button id="motion" type="button" aria-controls="sky lunar horizon">Ⅱ Pause motion</button>
+        <button id="motion" type="button" aria-controls="sky lunar horizon">Pause motion</button>
         <div class="intro">
-          <h1>Learn to code<br />by writing it.</h1>
-          <p>
-            Write and run code in your browser. Get instant feedback on each lesson and pick up where you left off.
-          </p>
+          <a class="kicker" href="#paths">8 study paths <i></i> 919 lessons <span>→</span></a>
+          <h1>Learn to code by<br><em>writing it.</em></h1>
+          <p>Work through real problems in a live editor. Test your ideas, get a hint from Wisp and pick up where you left off.</p>
           <div class="actions">
-            <button class="btn-primary" data-request>
-              Request access <svg aria-hidden="true"><use href="#arrow" /></svg>
-            </button>
-            <a href="#demo" class="btn"
-              ><svg aria-hidden="true"><use href="#terminal" /></svg>Try the 2-minute demo</a
-            >
+            <a href="#demo" class="btn-primary">Try a lesson <svg aria-hidden="true"><use href="#arrow"/></svg></a>
+            <button class="btn" data-request>Request access</button>
           </div>
-          <small>No account needed for the demo</small>
         </div>
+        <div class="flight" aria-hidden="true"><img src="/orbit/wisp.png" fetchpriority="high" width="900" height="900" alt=""></div>
+        <a href="#practice" class="scroll-cue">↓ &nbsp; Explore the desk</a>
       </section>
       <section class="band" id="practice">
-        <small class="eyeline">01 &nbsp; / &nbsp; The workspace</small>
-        <h2>Inside your study desk</h2>
-        <p>
-          Sign in to study programming, computer science, and AI. Your dashboard shows what you’ve practiced
-          and which lesson comes next.
-        </p>
-        <a href="/showcase/web-dashboard.png" class="screenshot"
-          ><img
-            loading="lazy"
-            width="1440"
-            height="900"
-            src="/showcase/web-dashboard.png"
-            alt="Hall Pass web dashboard with weekly study days and chapter progress"
-        /></a>
-        <div class="features">
-          <article>
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path d="m2 6 7-3 6 3 7-3v15l-7 3-6-3-7 3zM9 3v15m6-12v15" />
-            </svg>
-            <h3>Choose a path</h3>
-            <p>Follow a sequence of short lessons. See how many days you’ve studied this week.</p>
-          </article>
-          <article>
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path d="m7 6-5 6 5 6m10-12 5 6-5 6M14 3 10 21" />
-            </svg>
-            <h3>Test an idea</h3>
-            <p>Make a prediction, try it, and use the feedback to decide what to change.</p>
-          </article>
-          <article>
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M3 10a9 9 0 1 1 2 8M3 4v6h6m3-3v5l4 2" />
-            </svg>
-            <h3>Revisit a tricky problem</h3>
-            <p>Return to earlier exercises, review your attempts, and try a different approach.</p>
-          </article>
+        <div class="desk-copy">
+          <h2>Your study desk.</h2>
+          <p>Start with a question. Work through it in the editor. Each exercise you pass opens the next one.</p>
+          <div id="tour" role="group" aria-label="Explore the app">
+            <button aria-pressed="true" data-shot="web-gpui">Study desk</button>
+            <button aria-pressed="false" data-shot="code">Editor</button>
+            <button aria-pressed="false" data-shot="guide-recommendation">Guide on Mac</button>
+          </div>
         </div>
-        <button class="btn-primary" data-signin>
-          Sign in to Hall Pass <svg aria-hidden="true"><use href="#arrow" /></svg>
-        </button>
+        <a href="/showcase/web-gpui.png" class="screenshot">
+          <img loading="lazy" width="1400" height="880" src="/showcase/web-gpui.png"
+            alt="Browser dashboard with the next available exercise, chapter locks and weekly study days" />
+        </a>
+        <p class="tour-caption" aria-live="polite">Your dashboard shows the next lesson you can take and how often you’ve practiced this week.</p>
+        <button class="btn-primary" data-signin>Sign in to Hall Pass <svg aria-hidden="true"><use href="#arrow" /></svg></button>
+      </section>
+      <section class="band syllabus" id="paths">
+        <div>
+          <h2>Where will you start?</h2>
+          <p>Choose from 919 lessons across eight paths. Each path keeps its own progress, so you can change subjects and come back later.</p>
+          <a class="btn" href="#demo">Try a sample exercise <svg aria-hidden="true"><use href="#arrow" /></svg></a>
+        </div>
+        <div class="subjects">
+          <details name="subject" open><summary>Full-Stack Development</summary><p>Build a night-sky observation log from your first Python function to an API and a TypeScript dashboard.</p></details>
+          <details name="subject"><summary>Computer Science</summary><p>Trace an algorithm by hand, build an interpreter and test where your assumptions break.</p></details>
+          <details name="subject"><summary>General Education</summary><p>Use field observations, original texts and local data to build an argument you can defend.</p></details>
+          <details name="subject"><summary>Artificial Intelligence</summary><p>Train a model, measure its mistakes and compare predictions against evidence.</p></details>
+          <details name="subject"><summary>Agentic Engineering</summary><p>Give an agent a task, set a budget and design a test that catches an incorrect result.</p></details>
+          <details name="subject"><summary>Vibe Coding</summary><p>Turn an idea into a working prototype and check the code an AI tool proposes.</p></details>
+          <details name="subject"><summary>Blockchain Engineering</summary><p>Follow a transaction through signatures, blocks and consensus.</p></details>
+          <details name="subject"><summary>Quantum Computing</summary><p>Experiment with gates and predict what a measurement will show.</p></details>
+        </div>
       </section>
 
       <section id="demo" class="band">
-        <small class="eyeline">02 &nbsp; / &nbsp; Live exercise</small>
         <div class="orbit" id="lunar" aria-hidden="true"></div>
         <h2>Send a signal to the moon</h2>
         <p>
@@ -143,17 +125,25 @@
       </section>
 
       <section class="band" id="open-source">
-        <small class="eyeline">03 &nbsp; / &nbsp; Desktop edition</small>
-        <h2>Hall Pass for Mac</h2>
+        <h2>Take the whole course offline.</h2>
         <p>
-          Take all 919 lessons offline. The free, open-source app saves your drafts and progress on your Mac.
+          Hall Pass for Mac is free and open source. All 919 lessons run locally on Apple silicon.
           No account required.
         </p>
         <div class="actions">
           <a class="btn btn-primary" href="https://github.com/SYMBaiEX/hall-pass/releases/latest/download/Hall-Pass-macOS-arm64.dmg">Download for Mac ↓</a>
           <a class="btn" href="https://github.com/SYMBaiEX/hall-pass">View source on GitHub <svg aria-hidden="true"><use href="#arrow" /></svg></a>
         </div>
-        <p class="download-info">Apple silicon · DMG installer · Notarized by Apple</p>
+        <p class="download-info">Apple silicon · Notarized by Apple · <a href="/desktop">Explore the Mac app →</a></p>
+        <details class="install-help">
+          <summary>How to install Hall Pass</summary>
+          <p>Open the DMG in Downloads. Drag Hall Pass onto Applications and wait for the copy to finish.
+            Eject the disk in Finder, then open Hall Pass from Applications.</p>
+          <div class="install-demo">
+            <img loading="lazy" width="1360" height="1064" src="/media/installer.png"
+              alt="Drag Hall Pass on the left onto Applications on the right." />
+          </div>
+        </details>
         <div class="gallery">
           <article>
             <a class="screenshot" href="/showcase/market.png"
@@ -187,15 +177,13 @@
           </article>
         </div>
         <p>
-          Open the DMG and drag Hall Pass to Applications. Eject the disk, then open Hall Pass from Applications.
           <a href="https://github.com/SYMBaiEX/hall-pass/releases/latest">Release notes and checksum ↗</a>
         </p>
       </section>
       <section class="band" id="schools">
         <div class="split">
           <div>
-            <small class="eyeline">04 &nbsp; / &nbsp; Classroom pilot</small>
-            <h2>For schools</h2>
+            <h2>See how a student thinks.</h2>
             <p>
               Try a teacher review with a fictional student. Assign a problem, read their reasoning, and ask
               for a revision before marking it complete.
@@ -222,8 +210,8 @@
       </section>
 
       <section class="band voices">
-        <small>Illustrative testimonials · Fictional learners</small>
-        <h2>What a study session can feel like</h2>
+        <h2>Two ways to practice</h2>
+        <small>Illustrative testimonials from fictional learners</small>
         <div>
           <blockquote>
             “I finally figured out why my loop ran one time too many. I drew the steps on paper, fixed one
@@ -236,7 +224,7 @@
         </div>
       </section>
       <section class="band journal-band">
-        <h2>From the Hall Pass blog</h2>
+        <h2>Field notes</h2>
         <div class="notes-list">
           <a href="/blog/signals"
             ><div class="cover"><img src="/orbit/signals.webp" alt="" loading="lazy" width="960" height="560" /></div>
@@ -260,7 +248,7 @@
         <a class="btn" href="/blog">Read the blog →</a>
       </section>
       <section class="band" id="faq">
-        <h2>Frequently asked questions</h2>
+        <h2>Questions before you start?</h2>
         <div class="questions">
           <details open>
             <summary>Can I try Hall Pass before signing in?</summary>
@@ -292,7 +280,7 @@
           <details>
             <summary>How do I update Hall Pass on my Mac?</summary>
             <p>
-              Using 0.1.16 or earlier? <a href="#open-source">Install the latest Mac app</a> once.
+              Using 0.1.16 or earlier? <a href="/desktop">Install the latest Mac app</a> once.
               On macOS 12 or later, Hall Pass checks daily and installs updates when you quit.
               Choose Hall Pass → Check for Updates… to check now, or open Settings → Workspace to change
               automatic updates. On macOS 11, use the DMG for each update.
@@ -303,7 +291,7 @@
             <p>
               Yes. <a href="https://github.com/SYMBaiEX/hall-pass/releases/latest/download/Hall-Pass-macOS-arm64.dmg">Download Hall Pass for Apple silicon</a>
               and open the DMG. Drag Hall Pass to Applications, eject the disk, and open the app. The lessons, editor, and
-              tests work offline without an account. Your Mac and browser save progress separately.
+              tests work offline without an account. Sign in on both devices with the same method to sync compatible versions.
             </p>
           </details>
         </div>
@@ -324,7 +312,7 @@
       </section>
       <section class="band launch">
         <div class="orbit" id="horizon" aria-hidden="true"></div>
-        <h2>Send your first signal.</h2>
+        <h2>Ready to write your first line?</h2>
         <p>Take two minutes to change a line of code and see how far it takes you.</p>
         <div class="actions">
           <a href="#demo" class="btn-primary"
@@ -342,7 +330,7 @@
         ><a href="#schools">For schools</a><button data-signin>Sign in</button>
       </div>
       <div>
-        <strong>Explore</strong><a href="https://github.com/SYMBaiEX/hall-pass/releases/latest/download/Hall-Pass-macOS-arm64.dmg">Download for Mac ↓</a><a href="/blog">Blog</a><a href="#open-source">Open source</a
+        <strong>Explore</strong><a href="/desktop">Mac app</a><a href="https://github.com/SYMBaiEX/hall-pass/releases/latest/download/Hall-Pass-macOS-arm64.dmg">Download for Mac ↓</a><a href="/blog">Blog</a><a href="#open-source">Open source</a
         ><a href="#references">References</a><a href="https://github.com/SYMBaiEX/hall-pass">GitHub ↗</a>
       </div>
       <div>
@@ -389,9 +377,7 @@
       <div id="hosted" hidden>
         <p class="hosted-kicker">Secure cloud sign-in</p>
         <p>
-          Continue through SpacetimeAuth, the hosted sign-in service for Hall Pass Cloud. You’ll return
-          here automatically when you’re done.
-        </p>
+          Choose a sign-in method to continue.</p>
         <button type="button" class="btn-primary" id="hosted-login">Continue to secure sign-in</button>
         <small>One secure sign-in for web and Mac.</small>
       </div>

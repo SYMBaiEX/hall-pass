@@ -111,11 +111,12 @@ void main() {
     vec2 screen = vec2(aspect,1.);
     vec2 p = (uv-.5)*screen;
     vec3 color = space(p,seconds);
-    float r = mix(min(.67,.35*aspect),max(.31,.66*aspect),portrait);
-    vec2 center = mix(vec2(.884,.235),vec2(.57,.268-r),portrait);
+    float r = max(.88,aspect*1.16);
+    vec2 center = vec2(.5,mix(.33,.21,portrait)-r);
     float spin = .077 - seconds*.0017 - travel*.065;
-    float angle = mix(2.31,1.98,portrait);
+    float angle = mix(1.73,1.68,portrait);
     if (scene==1) {
+        angle = mix(2.15,1.98,portrait);
         r = mix(.41,.42*aspect,portrait);
         center = mix(vec2(1.02,.54),vec2(.78,.188-r),portrait);
     } else if (scene==2) {

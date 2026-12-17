@@ -7,21 +7,27 @@
 <title>Hall Pass for Mac — Desktop guide and installation</title>
 <meta name="description" content="Download the Apple-notarized Hall Pass app for Macs with Apple silicon, explore the native workspace and learn how to back up your courses and progress.">
 <link rel="canonical" href="https://hallpasslabs.com/desktop">
-<meta property="og:image" content="https://hallpasslabs.com/media/code.png">
+<meta property="og:image" content="https://hallpasslabs.com/showcase/code.png">
 <link rel="icon" href="/media/AppIcon.svg">
 <link rel="stylesheet" href="/base.css">
 <link rel="stylesheet" href="/desktop.css">
-<script defer src="/shell.js"></script>
+<link rel="stylesheet" href="/installer.css">
+
+<script defer src="/installer.js"></script>
 <script defer src="/desktop.js"></script>
-</head>
-<body>
-<header id="site-header"></header>
+<script defer src="/access.js"></script><link rel="stylesheet" href="/site.css"></head>
+<body class="mac-page">
+<header class="topbar">
+      <a href="/" class="mast"><img src="/media/HallPass.svg" width="35" height="35" alt="">Hall Pass</a>
+      <nav aria-label="Main"><a href="/#practice">Workspace</a><a href="/desktop">Mac app</a><a href="/pricing">Pricing</a><a href="/blog">Field notes</a></nav>
+      <a class="signin-link" href="/sign-in">Sign in <span aria-hidden="true">↗</span></a>
+    </header>
 <main id="main">
 <section class="mac wrap">
 <div class="mac-copy">
-<img src="/media/TouchIcon.png" width="86" height="86" alt="">
-<h1>Hall Pass<br>for Mac</h1>
-<p>Read, write code and run tests in one window. All 919 lessons work offline without an account. Your drafts and progress stay on this Mac.</p>
+<span class="edition">Open source · Apple silicon</span>
+<h1>Hall Pass<br><em>for Mac.</em></h1>
+<p>Read, write code and run tests in one window. All 919 lessons work offline without an account. Keep your work on your Mac. Builds with cloud support also let you sign in and sync.</p>
 <div class="mac-actions">
 <a href="https://github.com/SYMBaiEX/hall-pass/releases/latest/download/Hall-Pass-macOS-arm64.dmg" class="btn btn-primary">Download for Mac ↓</a>
 <a href="#install" class="btn">How to install</a>
@@ -29,30 +35,30 @@
 <p class="download-info">Apple silicon · DMG installer · Notarized by Apple</p>
 </div>
 <figure class="mac-preview">
-<a href="/media/code.png" aria-label="Open the full size desktop screenshot"><img src="/media/code.png" width="1320" height="890" alt="Python editor and binary search lesson"></a>
+<a href="/showcase/code.png" aria-label="Open the full size desktop screenshot"><img src="/showcase/code.png" width="1320" height="890" alt="Python editor and binary search lesson"></a>
 <figcaption>
 <div role="group" aria-label="Preview the Mac app">
 <button aria-pressed="true" data-image="code">Editor</button>
-<button aria-pressed="false" data-image="sidebar-collapsed">Dashboard</button>
-<button aria-pressed="false" data-image="practice">Practice</button>
+<button aria-pressed="false" data-image="home">Dashboard</button>
+<button aria-pressed="false" data-image="guide-page">Guide</button>
 <button aria-pressed="false" data-image="certificates">Certificates</button>
 </div></figcaption></figure>
 </section>
 <section class="details wrap">
-<h2>Make room for focus.</h2>
+<h2>Make the desk your own.</h2>
 <div class="tools">
 <article>
-<div class="crop search"><img src="/media/finder.png" loading="lazy" alt="Search results for binary search in Hall Pass"></div>
+<div class="crop search"><img src="/showcase/finder.png" loading="lazy" alt="Search results for binary search in Hall Pass"></div>
 <h3>Jump to a lesson</h3>
 <p>Press <kbd>⌘ K</kbd> and type a topic, course or page. Use the arrow keys to choose a result, then press Return.</p>
 </article>
 <article>
-<div class="crop settings"><img src="/media/settings.png" loading="lazy" alt="Seven theme previews and custom accent controls"></div>
+<div class="crop settings"><img src="/showcase/settings.png" loading="lazy" alt="Seven theme previews and custom accent controls"></div>
 <h3>Set up your reading space</h3>
 <p>Press <kbd>⌘ ,</kbd> to choose a theme, change type size or move your editor to the left. Your settings stay on this Mac.</p>
 </article>
 <article>
-<div class="crop music"><img src="/media/music-player.png" loading="lazy" alt="The mini player showing sample album artwork and playback controls"></div>
+<div class="crop music"><img src="/showcase/music-player.png" loading="lazy" alt="The mini player showing sample album artwork and playback controls"></div>
 <h3>Keep music close</h3>
 <p>Control Apple Music or Spotify from the study bar. You can remove the music plugin in Workspace settings. Music services may need a connection.</p>
 </article>
@@ -62,7 +68,7 @@
 <div class="guide wrap">
 <div><h2>Install Hall Pass</h2>
 <p>Choose About This Mac from the Apple menu. If the chip is an Apple M-series chip, you can use this download. On an Intel Mac, <a href="/learn">study in your browser</a>.</p>
-<img class="installer" src="/media/installer.png" loading="lazy" alt="Hall Pass installer showing the app and the Applications shortcut connected by a gold arrow">
+<div class="install-demo"><img src="/media/installer.png" width="1360" height="1064" loading="lazy" alt="Drag Hall Pass on the left onto Applications on the right."></div>
 <a href="https://github.com/SYMBaiEX/hall-pass/releases/latest" class="detail-link">Release notes and checksum ↗</a><br>
 <a href="https://github.com/SYMBaiEX/hall-pass#build-from-source" class="detail-link">Build from source ↗</a></div>
 <ol>
@@ -96,5 +102,5 @@
 </div>
 </section>
 </main>
-<footer id="site-footer"></footer>
+<footer class="endbar"><a class="mast" href="/"><img src="/media/HallPass.svg" width="30" height="30" alt="">Hall Pass</a><nav><a href="/#demo">Try the demo</a><a href="/desktop">Mac app</a><a href="/blog">Field notes</a><a href="/pricing">Pricing</a><a href="/privacy">Privacy</a></nav></footer>
 </body></html>

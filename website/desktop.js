@@ -1,10 +1,10 @@
-window.HallPass.register('/desktop.js', signal => {
+;(() => {
   const buttons = document.querySelectorAll('.mac-preview button')
   const link = document.querySelector('.mac-preview a')
   const image = link.querySelector('img')
   buttons.forEach(button => button.onclick = () => {
     buttons.forEach(b => b.setAttribute('aria-pressed',b === button))
-    link.href = image.src = '/media/' + button.dataset.image + '.png'
+    link.href = image.src = '/showcase/' + button.dataset.image + '.png'
     image.alt = 'Hall Pass for Mac · ' + button.textContent
   })
 
@@ -30,4 +30,4 @@ window.HallPass.register('/desktop.js', signal => {
     }
     panel.append(button)
   })
-})
+})()

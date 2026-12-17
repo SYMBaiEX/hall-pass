@@ -14,7 +14,7 @@
   function signIn() {
     form.hidden = true
     notice.textContent = spacetime
-      ? 'Continue through secure hosted sign-in to confirm your identity.'
+      ? 'Sign in to Hall Pass to confirm your identity.'
       : 'Sign in again to confirm your identity.'
     login.hidden = false
   }
@@ -26,7 +26,7 @@
         spacetime = !!options.spacetime
         if (spacetime) {
           login.href = '/api/auth/login?next=%2Fdelete-account'
-          login.textContent = 'Continue to secure sign-in'
+          login.textContent = 'Sign in to Hall Pass'
         }
       }
     } catch {}

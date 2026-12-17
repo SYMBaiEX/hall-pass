@@ -106,10 +106,11 @@
     gsap.registerPlugin(ScrollTrigger)
     const scrub = (subject, trigger, props, start = 'top bottom', end = 'bottom top') =>
       gsap.to(subject, { ...props, ease: 'none', scrollTrigger: { trigger, start, end, scrub: 0.4 } })
+    scrub('.flight', '.hero', { yPercent: 24, rotation: -9 }, 'top top')
     scrub('.intro', '.hero', { yPercent: -17, opacity: 0.12 }, 'top top')
     gsap.from('#practice>.screenshot', {
-      rotateX: 27,
-      scale: 0.76,
+      rotateX: 12,
+      scale: 0.94,
       y: 50,
       ease: 'none',
       scrollTrigger: { trigger: '#practice', start: 'top 85%', end: 'top 8%', scrub: 0.5 },
@@ -122,8 +123,7 @@
       )
       for (const el of elements) {
         gsap.from(el, {
-          opacity: 0,
-          y: 32,
+          y: 22,
           duration: 0.8,
           ease: 'power3.out',
           clearProps: 'opacity,transform',

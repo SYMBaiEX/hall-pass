@@ -1423,3 +1423,487 @@ summary:after {
   width: 0;
   height: 0;
 }
+
+.install-help {
+  border: 0;
+  max-width: 540px;
+  margin: 0 auto;
+}
+.install-help summary {
+  font-size: 16px;
+  justify-content: center;
+  gap: 14px;
+  padding: 14px 0;
+}
+.install-help p {
+  text-wrap: pretty;
+  line-height: 1.55;
+  font-size: 16px;
+  color: var(--muted);
+  margin: 8px 0;
+}
+
+/* The display serif also appears on the certificates in the app. */
+@font-face {
+  font-family: Alegreya;
+  src: url('/media/Alegreya.ttf');
+  font-weight: 400 900;
+  font-display: swap;
+}
+body {
+  --accent: #ffd39a;
+  --line: #323743;
+  --muted: #bac2cf;
+  background: #070a11;
+}
+.home h1,
+.pricing h1 {
+  letter-spacing: -0.04em;
+}
+h1 em,
+.voices blockquote,
+.syllabus h2,
+.journal article h1,
+.journal-band h2 {
+  font-family: Alegreya, Georgia, serif;
+  font-weight: 500;
+  letter-spacing: -0.025em;
+  font-style: normal;
+}
+h1 em {
+  color: var(--accent);
+  font-size: 1.08em;
+}
+.home h1 {
+  font-size: clamp(64px, 7.2vw, 96px);
+  line-height: 1.01;
+}
+.home .hero {
+  padding-inline: max(7%, (100% - 1420px)/2);
+  min-height: clamp(735px, 96svh, 1060px);
+}
+.intro p {
+  max-width: 38ch;
+  color: #d4dce7;
+  margin-block: 26px 32px;
+}
+.home .intro .btn-primary,
+.pricing .hero .btn-primary {
+  background: #ffdaab;
+  color: #1a1009;
+  border-color: transparent;
+}
+.home .intro .btn-primary:hover,
+.pricing .hero .btn-primary:hover {
+  background: #ffecd3;
+}
+header nav a {
+  padding: 10px 0;
+}
+header nav a[aria-current] {
+  color: var(--accent);
+}
+.flight {
+  position: absolute;
+  top: 47%;
+  left: 71%;
+  width: clamp(460px, min(47vw, 78svh), 750px);
+  translate: -50% -50%;
+  pointer-events: none;
+}
+.flight img {
+  display: block;
+  width: 100%;
+  height: auto;
+  animation: float-guide 7s ease-in-out infinite;
+  filter: drop-shadow(0 32px 26px #03081247);
+}
+@keyframes float-guide {
+  0%,
+  100% {
+    transform: translate3d(0, 1%, 0) rotate(-4deg);
+  }
+  50% {
+    transform: translate3d(1%, -3.5%, 0) rotate(2deg);
+  }
+}
+.home .scroll-cue {
+  left: 7%;
+  font: 500 14px var(--sans);
+  letter-spacing: 0;
+  text-transform: none;
+}
+.home .band:before,
+.pricing .band:before,
+.pricing .band:after {
+  display: none;
+}
+.home #practice,
+.home .journal-band,
+.pricing .plans {
+  background: #0d111b;
+}
+.desk-copy > p,
+.syllabus p {
+  font-size: clamp(17px, 1.4vw, 20px);
+  margin: 20px auto 30px;
+  max-width: 51ch;
+}
+#tour {
+  display: inline-flex;
+  gap: 3px;
+  border: 1px solid #40495c;
+  padding: 4px;
+  border-radius: 30px;
+  max-width: 100%;
+}
+#tour button {
+  padding: 10px 19px;
+  color: #c7d1df;
+  border-radius: 24px;
+  font-size: 15px;
+  font-weight: 500;
+}
+#tour button[aria-pressed='true'] {
+  color: #12151b;
+  background: #e6ecf5;
+}
+#tour button[aria-pressed='false']:hover {
+  background: #282f3c;
+}
+#practice > .screenshot {
+  width: min(100%, 1100px);
+  margin: 36px auto 0;
+  display: block;
+  background: #232b38;
+  border-radius: 15px;
+  box-shadow: 0 28px 54px #0005;
+  padding: 6px;
+}
+#practice > .screenshot img {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1400/880;
+  object-fit: contain;
+  background: #090909;
+  border-radius: 10px;
+}
+#practice > .tour-caption {
+  font-size: 16px;
+  max-width: 60ch;
+  color: #cdd6e5;
+  position: relative;
+}
+.home .syllabus,
+.home #faq {
+  display: grid;
+  grid-template-columns: 0.85fr 1.15fr;
+  align-items: start;
+  gap: 8vw;
+  text-align: left;
+  padding-inline: max(6vw, (100% - 1180px)/2);
+  background: #080b12;
+}
+.syllabus h2,
+.journal-band h2 {
+  font-size: clamp(46px, 5.8vw, 84px);
+  line-height: 1.02;
+}
+.subjects details,
+.questions details {
+  border-top: 1px solid var(--line);
+  padding: 0;
+}
+.subjects summary,
+.questions summary {
+  padding: 22px 0;
+  line-height: 1.3;
+  font-size: clamp(18px, 1.5vw, 22px);
+  letter-spacing: -0.02em;
+}
+.subjects p,
+.subjects details p,
+.questions details p {
+  font-size: 17px;
+  margin: 0 24px 22px 0;
+  padding: 0;
+}
+.subjects [open] summary,
+.questions [open] summary {
+  color: var(--accent);
+}
+#faq .questions {
+  margin: 0;
+  width: 100%;
+}
+.home #open-source {
+  background: #10141c;
+}
+.home #schools {
+  background: #172030;
+}
+.home .voices {
+  background: #f3eadd;
+  color: #1e2026;
+}
+.voices small,
+.voices cite {
+  color: #4c4843;
+  font: 500 15px var(--sans);
+  letter-spacing: 0;
+}
+.voices blockquote {
+  border-color: #b3a89a;
+  font-size: clamp(24px, 2.3vw, 34px);
+}
+.voices h2 {
+  margin-bottom: 12px;
+}
+.home #references {
+  background: #101520;
+}
+.home .launch {
+  background: #02040a;
+}
+.home .wordmark {
+  font-family: Alegreya, Georgia, serif;
+  letter-spacing: -0.04em;
+  color: #e8e4de;
+  font-weight: 500;
+}
+.pricing header {
+  width: min(88%, 1480px);
+}
+.pricing header .brand {
+  grid-area: 1/1;
+  justify-self: start;
+}
+.pricing header nav {
+  grid-area: 1/2;
+}
+.pricing header .signin-link {
+  grid-area: 1/3;
+}
+.pricing .hero {
+  background: #050812 url(/orbit/sunrise.webp) center bottom/cover no-repeat;
+  min-height: 620px;
+  padding: 132px 20px 145px;
+}
+.pricing .hero p {
+  font-size: 18px;
+  color: #e2e8f2;
+}
+.pricing .plans {
+  text-align: left;
+  padding-inline: max(6%, (100% - 1090px)/2);
+}
+.plans > p {
+  text-wrap: pretty;
+  margin-inline: 0;
+  max-width: 60ch;
+}
+.plans .plan-list {
+  max-width: none;
+}
+.plans h3 {
+  font-size: 26px;
+}
+.plan-list article {
+  padding-block: 36px;
+}
+.plan-list strong {
+  color: #ffdda6;
+}
+.journal {
+  background: #0a0e16;
+}
+.journal nav,
+.journal main {
+  width: min(88%, 1120px);
+}
+.journal .notes-list {
+  max-width: none;
+  margin-top: 56px;
+}
+.journal .notes-list a {
+  gap: 4%;
+  padding: 28px 0;
+  grid-template-columns: 31% 1fr auto;
+}
+.journal .notes-list img {
+  width: 100%;
+  aspect-ratio: 1.8;
+  object-fit: cover;
+  border-radius: 12px;
+}
+.journal .notes-list h2 {
+  font-size: clamp(26px, 3vw, 40px);
+  line-height: 1.14;
+}
+.journal article h1 {
+  font-size: clamp(45px, 6.4vw, 82px);
+}
+.journal article p {
+  color: #cbd1db;
+  font-size: clamp(18px, 1.5vw, 20px);
+  line-height: 1.75;
+}
+.journal article p:first-of-type {
+  font-size: clamp(21px, 2vw, 25px);
+  color: #f0e1cd;
+}
+.journal article img {
+  width: 100%;
+  height: auto;
+}
+@media (min-width: 1060px) {
+  .journal article img {
+    width: 126%;
+    max-width: none;
+    margin: 28px -13%;
+  }
+}
+@media (max-width: 900px) {
+  .home .hero {
+    padding: 116px 18px 340px;
+    min-height: max(845px, 100svh);
+  }
+  .home .flight {
+    left: 48%;
+    top: auto;
+    bottom: 2%;
+    width: min(430px, 108vw);
+    translate: -50% 12%;
+  }
+  .home .intro p {
+    font-size: 17px;
+    margin: 18px auto 22px;
+  }
+  .home .intro {
+    align-self: start;
+  }
+  .home h1 {
+    font-size: clamp(48px, 11vw, 75px);
+  }
+  .home .syllabus,
+  .home #faq {
+    grid-template-columns: 1fr;
+    gap: 36px;
+    padding: 70px 6%;
+  }
+  .syllabus p {
+    margin-left: 0;
+  }
+  .pricing .hero {
+    padding-top: 128px;
+  }
+  body header nav a:nth-child(3) {
+    display: inline;
+  }
+  body header nav a:first-child {
+    display: none;
+  }
+  .home .scroll-cue {
+    display: none;
+  }
+  .home header nav,
+  .pricing header nav {
+    gap: 16px;
+  }
+}
+@media (max-width: 680px) {
+  .home .hero {
+    padding: 105px 18px 300px;
+    min-height: max(790px, 98svh);
+  }
+  .home .flight {
+    bottom: 3%;
+    width: min(370px, 100vw);
+  }
+  .home .intro .actions {
+    gap: 9px;
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+  .home .intro .actions > * {
+    padding: 12px 14px;
+    min-width: auto;
+    width: auto;
+    font-size: 14px;
+  }
+  .home .intro .actions .btn svg {
+    display: none;
+  }
+  .home .intro small {
+    font-size: 13px;
+  }
+  .home .intro p {
+    max-width: 33ch;
+  }
+  .pricing header {
+    width: 90%;
+    grid-template-columns: auto 1fr auto;
+  }
+  .pricing header nav {
+    justify-self: end;
+    margin-right: 14px;
+  }
+  .pricing .hero {
+    min-height: 580px;
+  }
+  .pricing .hero p {
+    font-size: 16px;
+    max-width: 34ch;
+  }
+  .journal .notes-list a {
+    display: block;
+    padding-bottom: 30px;
+  }
+  .journal .notes-list img {
+    margin-bottom: 16px;
+  }
+  .journal .notes-list span {
+    display: none;
+  }
+  .journal nav {
+    font-size: 14px;
+    gap: 14px;
+    width: 91%;
+  }
+  .journal .brand {
+    font-size: 17px;
+  }
+  .journal nav a[href='/pricing'] {
+    display: none;
+  }
+  #tour button {
+    padding: 10px 12px;
+    font-size: 13px;
+  }
+  .home #practice {
+    padding-inline: 4%;
+  }
+}
+@media (max-width: 420px) {
+  .home .intro .actions {
+    flex-direction: column;
+  }
+  .home .intro .actions > * {
+    width: min(258px, 100%);
+  }
+  .home .hero {
+    min-height: 820px;
+  }
+  .home .flight {
+    width: 320px;
+    bottom: 4%;
+  }
+  #tour button {
+    padding-inline: 9px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .flight img {
+    animation: none;
+  }
+}
