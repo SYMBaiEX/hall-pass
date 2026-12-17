@@ -841,3 +841,50 @@ test('acknowledged conflict stays visible until the learner edits the local copy
   assert.equal(events.status.at(-1).state, 'synced')
   client.stop()
 })
+
+test('offline reviews retain distinct calendar dates and never replace the original pass', async () => {
+  const server = makeServer()
+  const world = makeWorld(server)
+  const window = world.window(actorA)
+  const firstAt = '2026-01-01T18:12:00.000Z'
+  const key = lesson1.id
+  seedPractice(world.group, actorA, {
+    completed: [key], versions: { [key]: lesson1.revision },
+    statuses: { [key]: { status: 'checked', at: '2026-01-03T12:00:00Z', firstAt } },
+    reviews: {
+      '2026-01-02': { [key]: lesson1.revision },
+      '2026-01-03': { [key]: lesson1.revision },
+      '2026-01-04': { [key]: 'outdated' },
+    },
+  })
+  const client = await start(window)
+  await window.hpSyncNow()
+  const ops = server.calls.flatMap(call => call.ops)
+  assert.deepEqual(ops.map(op => op.kind), ['pass', 'review', 'review'])
+  assert.equal(ops[0].at, Date.parse(firstAt))
+  assert.deepEqual(ops.slice(1).map(op => new Date(op.at).toISOString()), [
+    '2026-01-02T12:00:00.000Z', '2026-01-03T12:00:00.000Z',
+  ])
+  client.stop()
+})
+
+test('another device restores a review without replaying it or erasing a retry', async () => {
+  const key = lesson1.id
+  const review = { id: 'remote-review', kind: 'review', key, value: passValue(lesson1), at: Date.parse('2026-01-02T12:00:00Z') }
+  const server = makeServer({ onSync: (body, count) => ({ cursor: 2, changes: count === 1 ? [review] : [] }) })
+  const world = makeWorld(server)
+  const window = world.window(actorA)
+  seedPractice(world.group, actorA, {
+    completed: [key], versions: { [key]: lesson1.revision }, missed: { [key]: lesson1.revision },
+  })
+  const client = await start(window)
+  await window.hpSyncNow()
+  const p = readPractice(world.group, actorA)
+  assert.deepEqual(p.completed, [key])
+  assert.equal(p.missed[key], lesson1.revision)
+  assert.deepEqual(p.practiceDays, ['2026-01-02'])
+  assert.equal(p.reviews['2026-01-02'][key], lesson1.revision)
+  await window.hpSyncNow()
+  assert.deepEqual(server.calls.at(-1).ops, [])
+  client.stop()
+})

@@ -10,6 +10,7 @@ This note defines the privacy boundary for the Hall Pass local-to-cloud migratio
 | Actor identifier | Portal database and client sync state | SHA-256 hex value stable for the issuer and subject | It identifies sync records without storing the raw issuer subject as the key |
 | Display name | Portal profile record and client cache | Can override the provider name in the portal | Visible to anyone using the same local browser or device profile |
 | Lesson passes | Browser storage or desktop SQLite first; cloud sync when signed in | `pass` operations record self-reported practice progress keyed by exact catalogue lesson id | Practice passes are unverified and must not be presented as assessed achievement |
+| Successful review dates | Local practice history and the signed-in account's sync record | `review` records a previously passed lesson, exercise ID, revision and calendar date | Sync returns up to three distinct review lessons per day for 366 days. Older entries are removed on the next write. No answers or failed attempts are included. |
 | Exercise drafts | Browser storage or desktop SQLite first; cloud sync when signed in | `draft` operations synchronize the entered text and catalogue revision | Drafts can contain whatever the learner types; warn users not to enter passwords, keys or unrelated personal records |
 | Study preferences | Browser storage or desktop SQLite first; cloud sync when signed in | `pref` operations synchronize the small supported preference values | No free-form profile fields belong in preference operations |
 | Verified assessment credit | Server-owned sync state | Appended only by the server after the assessment service accepts a submission | Clients must not create or forge `verified` operations |
@@ -90,7 +91,7 @@ Treat all submitted source and output as learner-controlled content. Do not inde
 
 ## Deletion semantics and limits
 
-Account deletion should close active Hall Pass sessions and delete the cloud profile, linked sign-ins, sync state, passes, drafts, preferences, assessment state and server-owned verified credit associated with the actor. It should fail closed if the request is unauthenticated, for another actor or lacks the required confirmation.
+Account deletion should close active Hall Pass sessions and delete the cloud profile, linked sign-ins, sync state, passes, review dates, drafts, preferences, assessment state and server-owned verified credit associated with the actor. It should fail closed if the request is unauthenticated, for another actor or lacks the required confirmation.
 
 Deletion has these limits:
 

@@ -5,6 +5,11 @@ const MAX_BATCH_BYTES = 256 * 1024
 const MAX_VALUE_BYTES = 96 * 1024
 const PAGE_OPS = 32
 const PAGE_BYTES = 192 * 1024
+// A review carries a learner's calendar date encoded as UTC noon. It may
+// preserve a streak but never unlock a lesson, grant XP or replace a pass.
+const DAY_MS = 86400000
+const REVIEW_DAYS = 366
+const DAILY_STARS = 3
 const SEEN_LIMIT = 512
 const CONFLICTS_PER_KEY = 4
 const CONFLICTS_TOTAL = 32
@@ -128,7 +133,7 @@ function validateOperation(op, catalog) {
     if (op.key === 'large') return typeof op.value === 'boolean' ? null : 'invalid reading preference'
     return 'unknown preference'
   }
-  if (op.kind !== 'pass' && op.kind !== 'draft') return 'unknown operation kind'
+  if (op.kind !== 'pass' && op.kind !== 'review' && op.kind !== 'draft') return 'unknown operation kind'
   const lesson = catalog.lessons.get(op.key)
   if (!lesson) return 'unknown lesson'
   if (!op.value || typeof op.value !== 'object' || Array.isArray(op.value)) return 'invalid ' + op.kind
@@ -137,6 +142,12 @@ function validateOperation(op, catalog) {
     op.value.revision !== lesson.revision
   )
     return 'exercise or revision mismatch'
+  if (op.kind === 'review') {
+    // A local calendar date may already be tomorrow in the learner's timezone.
+    if (op.at % DAY_MS !== DAY_MS / 2 || Math.floor(op.at / DAY_MS) > Math.floor(Date.now() / DAY_MS) + 1)
+      return 'invalid review date'
+    return exactKeys(op.value, ['exerciseId', 'revision']) ? null : 'invalid review'
+  }
   if (op.kind === 'pass') return exactKeys(op.value, ['exerciseId', 'revision']) ? null : 'invalid pass'
   const draftKeys = exactKeys(op.value, ['base', 'exerciseId', 'revision', 'text'])
   const draftKeysWithoutBase = exactKeys(op.value, ['exerciseId', 'revision', 'text'])
@@ -229,9 +240,13 @@ function normalizeState(value) {
 }
 
 function derive(state) {
-  const result = { pass: new Map(), draft: new Map(), pref: new Map(), verified: new Map(), conflicts: [] }
+  const result = { pass: new Map(), reviews: new Map(), draft: new Map(), pref: new Map(), verified: new Map(), conflicts: [] }
   for (const event of state.events) {
-    if (event.kind === 'conflict') result.conflicts.push(event)
+    if (event.kind === 'review') {
+      const day = result.reviews.get(event.at) || new Map()
+      day.set(event.key, event.value)
+      result.reviews.set(event.at, day)
+    } else if (event.kind === 'conflict') result.conflicts.push(event)
     else if (CANONICAL_KINDS.has(event.kind)) result[event.kind].set(event.key, event)
   }
   return result
@@ -298,10 +313,20 @@ function findSeen(state, id) {
   return null
 }
 
+function firstReviewDay() {
+  return (Math.floor(Date.now() / DAY_MS) - REVIEW_DAYS + 1) * DAY_MS
+}
+
 function compactState(state) {
+  const cutoff = firstReviewDay()
   const latest = new Map()
   const conflicts = []
   for (const event of state.events) {
+    if (event.kind === 'review') {
+      if (event.at >= cutoff)
+        latest.set('review:' + event.at + ':' + event.key, event)
+      continue
+    }
     if (event.kind === 'conflict') conflicts.push(event)
     else latest.set(event.kind + '\0' + event.key, event)
   }
@@ -396,6 +421,18 @@ function applyBatch(previous, ops, catalog, makeId = randomUUID, cursor = previo
         derived.pass.set(op.key, event)
         completed.add(op.key)
       }
+    } else if (op.kind === 'review') {
+      if (!completed.has(op.key)) {
+        rejected.push({ id: op.id, reason: 'review needs an existing pass' })
+        continue
+      }
+      const day = derived.reviews.get(op.at) || new Map()
+      if (op.at >= firstReviewDay() && (day.size < DAILY_STARS || day.has(op.key)) &&
+          !sameJson(day.get(op.key), op.value)) {
+        event = appendEvent(state, op)
+        day.set(op.key, op.value)
+        derived.reviews.set(op.at, day)
+      }
     } else if (op.kind === 'pref') {
       const existing = derived.pref.get(op.key)
       if (!existing || !sameJson(existing.value, op.value)) {
@@ -453,7 +490,11 @@ function publicOp(event) {
 function pageChanges(state, requestedCursor) {
   if (requestedCursor > state.cursor) throw new SyncError('cursor is ahead of the server', 409)
   const start = requestedCursor
-  const pending = state.events.filter((event) => event.seq > start)
+  // An inactive account may not have had a compacting write in a long time.
+  const cutoff = firstReviewDay()
+  const pending = state.events.filter((event) =>
+    event.seq > start && (event.kind !== 'review' || event.at >= cutoff),
+  )
   const changes = []
   let bytes = 2
   let last = start

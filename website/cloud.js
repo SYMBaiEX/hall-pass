@@ -5,14 +5,14 @@ const POLL_MS = 15000
 const RETRIES = [1000, 2000, 5000, 10000, 30000]
 
 const clone = value => value === undefined ? undefined : JSON.parse(JSON.stringify(value))
-const blank = () => ({ passes: {}, drafts: {}, prefs: {} })
+const blank = () => ({ passes: {}, reviews: {}, drafts: {}, prefs: {} })
 const stable = value => JSON.stringify(value, (_, v) => {
   if (!v || typeof v !== 'object' || Array.isArray(v)) return v
   return Object.fromEntries(Object.keys(v).sort().map(key => [key, v[key]]))
 })
 const same = (a, b) => stable(a) === stable(b)
 const bytes = text => new TextEncoder().encode(text).length
-const opKey = op => op.kind + ':' + op.key
+const opKey = op => op.kind + ':' + op.key + (op.kind === 'review' ? ':' + op.at : '')
 
 function requestDone(request) {
   return new Promise((resolve, reject) => {
@@ -85,6 +85,13 @@ function extractSemantic(practice, desk, largeRaw, lessons) {
     if (typeof versions[id] === 'string' && versions[id] !== lesson.revision) continue
     semantic.passes[id] = { exerciseId: lesson.exerciseId, revision: lesson.revision }
   }
+  for (const [day, entries] of Object.entries(practice?.reviews || {})) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || !Number.isFinite(Date.parse(day))) continue
+    for (const [key, revision] of Object.entries(entries || {})) {
+      const value = semantic.passes[key]
+      if (value && value.revision === revision) semantic.reviews[day + '/' + key] = value
+    }
+  }
   for (const [id, draft] of Object.entries(practice?.drafts && typeof practice.drafts === 'object' ? practice.drafts : {})) {
     const lesson = lessons.get(id)
     if (!lesson || typeof draft?.text !== 'string') continue
@@ -110,10 +117,21 @@ function makeOp(kind, key, value, cryptoObject) {
   return { id: randomId(cryptoObject), kind, key, value, at: Date.now() }
 }
 
-function diffSemantic(before, after, bases, cryptoObject) {
+function diffSemantic(before, after, bases, cryptoObject, practice) {
   const ops = []
   for (const [key, value] of Object.entries(after.passes)) {
-    if (!same(before.passes[key], value)) ops.push(makeOp('pass', key, clone(value), cryptoObject))
+    if (same(before.passes[key], value)) continue
+    const op = makeOp('pass', key, clone(value), cryptoObject)
+    const entry = practice?.statuses?.[key]
+    const first = Date.parse(entry?.firstAt || entry?.at)
+    if (first > 0 && first <= op.at) op.at = first
+    ops.push(op)
+  }
+  for (const [slot, value] of Object.entries(after.reviews)) {
+    if (same(before.reviews?.[slot], value)) continue
+    const day = slot.slice(0, 10)
+    const key = slot.slice(11)
+    ops.push({ ...makeOp('review', key, clone(value), cryptoObject), at: Date.parse(day + 'T12:00:00Z') })
   }
   for (const [key, value] of Object.entries(after.drafts)) {
     if (!same(before.drafts[key], value)) {
@@ -308,7 +326,7 @@ class CloudClient {
       this.seq = Math.max(this.seq, op.seq || 0)
       if (op.kind === 'draft') bases[op.key] = op.id
     }
-    const ops = diffSemantic(before, current.semantic, bases, this.crypto).filter(op => {
+    const ops = diffSemantic(before, current.semantic, bases, this.crypto, current.practice).filter(op => {
       const last = latest.get(opKey(op))
       if (!last) return true
       if (op.kind !== 'draft') return !same(last.value, op.value)
@@ -380,7 +398,8 @@ class CloudClient {
 
   validRemote(op) {
     if (!op || typeof op.id !== 'string' || typeof op.kind !== 'string' || typeof op.key !== 'string' || !Number.isFinite(op.at)) return false
-    if (op.kind === 'pass' || op.kind === 'verified') {
+    if (op.kind === 'review' && (op.at % 86400000 !== 43200000 || op.at < 0 || op.at > 4102444800000)) return false
+    if (op.kind === 'review' || op.kind === 'pass' || op.kind === 'verified') {
       const lesson = this.lessons.get(op.key)
       return !!lesson && op.value?.exerciseId === lesson.exerciseId && op.value?.revision === lesson.revision
     }
@@ -425,6 +444,22 @@ class CloudClient {
       // The server echoes accepted drafts. Their ids become the next edit bases.
       if (ownIds.has(op.id)) continue
       const conflict = pendingKeys.has(opKey(op)) || settledKeys.has(opKey(op))
+      if (op.kind === 'review') {
+        // Add date evidence only. Keep the learner's completion, draft and retry state intact.
+        if (!practice || !same(current.semantic.passes[op.key], op.value)) continue
+        const day = new Date(op.at).toISOString().slice(0, 10)
+        if (!practice.reviews || typeof practice.reviews !== 'object' || Array.isArray(practice.reviews)) practice.reviews = {}
+        const entries = practice.reviews[day] = { ...practice.reviews[day] }
+        entries[op.key] = op.value.revision
+        for (const old of Object.keys(practice.reviews).sort().slice(0,-366)) delete practice.reviews[old]
+        const days = Array.isArray(practice.practiceDays) ? practice.practiceDays : []
+        practice.practiceDays = [...new Set([...days, day])].sort().slice(-366)
+        nextSemantic.reviews ||= {}
+        nextSemantic.reviews[day + '/' + op.key] = clone(op.value)
+        practiceDirty = true
+        appliedKeys.push(op.key)
+        continue
+      }
       if (op.kind === 'pass' || op.kind === 'verified') {
         if (!practice) continue
         const remote = { exerciseId: op.value.exerciseId, revision: op.value.revision }

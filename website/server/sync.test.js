@@ -254,3 +254,47 @@ test('retained conflicts deduplicate lost replies even after the recent ID windo
   assert.equal(retry.changed, false)
   assert.deepEqual(retry.state, state)
 })
+
+test('reviews require existing current practice and never add credit or move the first pass', () => {
+  const index = catalog(4)
+  const noon = Math.floor(Date.now() / 86400000) * 86400000 + 43200000
+  const review = (id, at = noon) => ({ ...pass(hex(id)), kind: 'review', at })
+  assert.equal(applyBatch(null, [review(2)], index).rejected.length, 1)
+  const first = pass(hex(1))
+  const before = applyBatch(null, [first], index)
+  const valid = review(2)
+  const after = applyBatch(before.state, [
+    valid, review(3), review(4, noon + 1), review(5, noon + 86400000 * 3),
+    { ...review(6), value: { ...valid.value, revision: 'old' } },
+    { ...review(7), value: { ...valid.value, xp: 100 } },
+    review(8, noon - 86400000 * 400),
+  ], index)
+  assert.equal(after.rejected.length, 4)
+  assert.deepEqual(ids(after), [first.id, valid.id])
+  assert.deepEqual(pageChanges(after.state, 1).changes, [valid])
+  assert.equal(applyBatch(after.state, [valid], index).changed, false)
+  assert.equal(pageChanges(after.state, 0).changes[0].at, first.at)
+})
+
+test('only three different review lessons are retained per day', () => {
+  const index = catalog(4)
+  const noon = Math.floor(Date.now() / 86400000) * 86400000 + 43200000
+  const lessons = ['01', '02', '03', '04'].map((n, i) => pass(hex(i+1), 'l'+n, 'e'+n, 'r'+n))
+  const reviews = lessons.map((p, i) => ({ ...p, at: noon, kind: 'review', id: hex(i+11) }))
+  const {state} = applyBatch(null, [...lessons, ...reviews], index)
+  assert.equal(state.events.length, 7)
+  assert.equal(state.cursor, 7)
+})
+
+test('a fresh device skips expired reviews and still advances its cursor', () => {
+  const index = catalog()
+  const day = 86400000
+  const noon = Math.floor(Date.now() / day) * day + day / 2
+  const first = { ...pass(hex(1)), at: noon - 400 * day }
+  const review = { ...pass(hex(2)), kind: 'review', at: noon - 365 * day }
+  const { state } = applyBatch(null, [first, review], index)
+  assert.deepEqual(pageChanges(state, 1).changes, [review])
+  state.events[1].at -= day
+  assert.deepEqual(pageChanges(state, 0), { changes: [first], cursor: 2, more: false })
+  assert.deepEqual(testing.compactState(state).events.map(event => event.id), [first.id])
+})

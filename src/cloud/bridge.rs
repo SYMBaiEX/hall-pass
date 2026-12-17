@@ -1,6 +1,6 @@
 use crate::progress::Profile;
 use anyhow::{Result, anyhow, bail};
-use chrono::{Days, NaiveDate, TimeZone};
+use chrono::{NaiveDate, TimeZone};
 use serde_json::{Value, json};
 use std::{
     collections::{BTreeMap, BTreeSet, HashSet},
@@ -55,6 +55,7 @@ struct Catalog {
     lessons: Vec<OfficialLesson>,
     by_lesson: BTreeMap<String, OfficialLesson>,
     by_credit: BTreeMap<String, OfficialLesson>,
+    by_uid: BTreeMap<String, String>,
     modules: BTreeMap<String, ModuleInfo>,
 }
 
@@ -140,6 +141,9 @@ fn parse_catalog() -> Option<Catalog> {
                     {
                         repeated_credits.insert(official.credit.clone());
                     }
+                    parsed
+                        .by_uid
+                        .insert(official.uid.clone(), official.lesson.clone());
                     parsed.lessons.push(official);
                 }
                 course_info.chapters.push(chapter_info);
@@ -261,6 +265,50 @@ pub fn diff(before: &Profile, after: &Profile) -> Vec<Value> {
         ));
     }
 
+    // Sync successful reviews separately from the immutable first pass.
+    // A newly linked profile can contain several days of offline work.
+    if after.history.len() > before.history.len() {
+        let mut seen = before
+            .history
+            .iter()
+            .filter(|entry| entry.2)
+            .map(|(uid, day, _)| (uid, day))
+            .collect::<BTreeSet<_>>();
+        for (uid, day, passed) in &after.history {
+            if !passed || !seen.insert((uid, day)) {
+                continue;
+            }
+            let Some(official) = catalog
+                .by_uid
+                .get(uid)
+                .and_then(|id| catalog.by_lesson.get(id))
+            else {
+                continue;
+            };
+            if !after
+                .completed
+                .get(&official.credit)
+                .is_some_and(|first| first < day)
+            {
+                continue;
+            }
+            let Some(noon) = day.and_hms_opt(12, 0, 0) else {
+                continue;
+            };
+            let Ok(at) = u64::try_from(noon.and_utc().timestamp_millis()) else {
+                continue;
+            };
+            ops.push(op(
+                "review",
+                &official.lesson,
+                json!({
+                    "exerciseId": official.exercise, "revision": official.revision,
+                }),
+                at,
+            ));
+        }
+    }
+
     let drafts = before
         .drafts
         .keys()
@@ -298,6 +346,7 @@ pub fn diff(before: &Profile, after: &Profile) -> Vec<Value> {
 
 enum Change {
     Pass(OfficialLesson, NaiveDate),
+    Review(OfficialLesson, NaiveDate),
     Draft(OfficialLesson, String),
     Goal(u8),
     Large(bool),
@@ -359,7 +408,7 @@ fn change(op: &Value, catalog: &Catalog) -> Result<Option<Change>> {
         bail!("sync op id must be random hex or a UUID");
     }
     let kind = required(op, "kind")?;
-    if !matches!(kind, "pass" | "verified" | "draft" | "pref") {
+    if !matches!(kind, "pass" | "review" | "verified" | "draft" | "pref") {
         return Ok(None);
     }
     let key = required(op, "key")?;
@@ -371,7 +420,7 @@ fn change(op: &Value, catalog: &Catalog) -> Result<Option<Change>> {
         .get("value")
         .ok_or_else(|| anyhow!("sync op missing value"))?;
     match kind {
-        "pass" => {
+        "pass" | "review" => {
             if !exact_keys(value, &["exerciseId", "revision"]) {
                 bail!("pass value has unexpected fields");
             }
@@ -380,6 +429,13 @@ fn change(op: &Value, catalog: &Catalog) -> Result<Option<Change>> {
             };
             if !exact(official, value)? {
                 return Ok(None);
+            }
+            if kind == "review" {
+                let day = chrono::DateTime::from_timestamp_millis(at)
+                    .filter(|_| at % 86_400_000 == 43_200_000)
+                    .ok_or_else(|| anyhow!("invalid review date"))?
+                    .date_naive();
+                return Ok(Some(Change::Review(official.clone(), day)));
             }
             Ok(Some(Change::Pass(official.clone(), date(at)?)))
         }
@@ -486,6 +542,33 @@ fn derive_awards(p: &mut Profile, catalog: &Catalog, module_id: &str, date: Naiv
     }
 }
 
+fn record_success(p: &mut Profile, official: &OfficialLesson, day: NaiveDate) {
+    p.days.insert(day);
+    // A delayed review can fill a gap in an existing streak.
+    let mut end = day;
+    while let Some(next) = end.succ_opt().filter(|date| p.days.contains(date)) {
+        end = next;
+    }
+    p.record = p.record.max(p.streak(end));
+
+    // A date-only import can't establish that a same-day retry was resolved.
+    let insert_at = p
+        .history
+        .iter()
+        .position(|(uid, date, _)| uid == &official.uid && *date >= day)
+        .unwrap_or(p.history.len());
+    p.history
+        .insert(insert_at, (official.uid.clone(), day, true));
+    if p.missed
+        .get(&official.uid)
+        .is_some_and(|miss| miss.date >= day)
+    {
+        return;
+    }
+    p.missed.remove(&official.uid);
+    p.schedule_review(&official.credit, day);
+}
+
 fn apply_pass(
     p: &mut Profile,
     catalog: &Catalog,
@@ -497,19 +580,8 @@ fn apply_pass(
     p.points
         .entry(official.credit.clone())
         .or_insert(official.xp);
-    p.missed.remove(&official.uid);
-    p.days.insert(day);
-    p.record = p.record.max(p.streak(day));
     if record_history {
-        p.history.push((official.uid.clone(), day, true));
-    }
-    if record_history {
-        let (due, gap) = p.reviews.get(&official.credit).copied().unwrap_or((day, 0));
-        if due <= day {
-            let gap = gap.saturating_mul(2).clamp(1, 30);
-            p.reviews
-                .insert(official.credit.clone(), (day + Days::new(gap), gap));
-        }
+        record_success(p, official, day);
     }
     if matches!(official.kind.as_str(), "py" | "js" | "ts" | "sql") {
         p.coding.insert(official.credit.clone());
@@ -534,6 +606,16 @@ pub fn apply(p: &mut Profile, changes: &[Value]) -> Result<()> {
                     .iter()
                     .any(|(lesson, date, pass)| lesson == &official.uid && *date == day && *pass);
                 apply_pass(p, catalog, &official, day, record_history);
+            }
+            Change::Review(official, day) => {
+                if p.completed.contains_key(&official.credit)
+                    && !p
+                        .history
+                        .iter()
+                        .any(|(uid, d, pass)| uid == &official.uid && *d == day && *pass)
+                {
+                    record_success(p, &official, day);
+                }
             }
             Change::Draft(official, text) => {
                 if text.is_empty() {
@@ -614,6 +696,97 @@ mod tests {
         after.history.push((official.uid.clone(), day(), true));
         let ops = diff(&before, &after);
         assert!(ops.iter().all(|op| op["kind"] != "pass"));
+    }
+
+    #[test]
+    fn reviews_sync_once_without_reissuing_credit() -> Result<()> {
+        let lesson = official();
+        let mut first = Profile::default();
+        apply(&mut first, &[pass(&lesson)])?;
+        let tomorrow = day().succ_opt().unwrap();
+        let mut local = first.clone();
+        local.history.push((lesson.uid.clone(), tomorrow, false));
+        assert_eq!(local.daily_stars(tomorrow), 0);
+        assert!(diff(&first, &local).is_empty());
+        for _ in 0..2 {
+            local.history.push((lesson.uid.clone(), tomorrow, true));
+        }
+        let changes = diff(&first, &local);
+        assert_eq!(changes.len(), 1);
+        assert_eq!(changes[0]["kind"], "review");
+        assert_eq!(changes[0]["at"].as_u64().unwrap() % 86_400_000, 43_200_000);
+        let mut other = Profile::default();
+        apply(&mut other, &changes)?;
+        assert_eq!(other.xp(), 0);
+        assert!(other.history.is_empty());
+        let mut retry = first.clone();
+        retry.history.push((lesson.uid.clone(), tomorrow, false));
+        retry.missed.insert(
+            lesson.uid.clone(),
+            crate::progress::MissedEvidence {
+                exercise: lesson.credit.clone(),
+                digest: "local".into(),
+                date: tomorrow,
+            },
+        );
+        retry.reviews.insert(lesson.credit.clone(), (tomorrow, 0));
+        apply(&mut retry, &changes)?;
+        assert!(!retry.history.last().unwrap().2);
+        assert!(retry.missed.contains_key(&lesson.uid));
+        assert_eq!(retry.reviews[&lesson.credit], (tomorrow, 0));
+        assert_eq!(retry.daily_stars(tomorrow), 1);
+
+        other = first.clone();
+        apply(&mut other, &changes)?;
+        apply(&mut other, &changes)?;
+        assert_eq!(other.xp(), first.xp());
+        assert_eq!(other.completed, first.completed);
+        assert_eq!(other.history.len(), 2);
+        assert_eq!(other.streak(tomorrow), 2);
+        assert_eq!(other.daily_stars(tomorrow), 1);
+        assert_eq!(other.daily_stars(tomorrow.succ_opt().unwrap()), 0);
+        for id in ["b", "c", "d"] {
+            other.history.push((id.into(), tomorrow, true))
+        }
+        assert_eq!(other.daily_stars(tomorrow), 3);
+        Ok(())
+    }
+
+    #[test]
+    fn offline_review_survives_restart_and_closes_a_streak_gap() -> Result<()> {
+        use crate::cloud::store;
+        let dir = tempfile::tempdir()?;
+        let actor = "a".repeat(64);
+        let lesson = official();
+        let mut first = Profile::default();
+        apply(&mut first, &[pass(&lesson)])?;
+        let second = day().succ_opt().unwrap();
+        let third = second.succ_opt().unwrap();
+        let mut offline = first.clone();
+        record_success(&mut offline, &lesson, second);
+        let ops = diff(&first, &offline);
+        store::save(dir.path(), &actor, &offline, &ops)?;
+        let restored = store::load(dir.path(), &actor)?.unwrap();
+        assert_eq!(restored.daily_stars(second), 1);
+        let (cursor, pending) = store::pending(dir.path(), &actor)?;
+        assert_eq!(cursor, 0);
+        assert_eq!(pending, ops);
+        let mut other = first;
+        record_success(&mut other, &lesson, third);
+        assert_eq!(other.record, 1);
+        apply(&mut other, &pending)?;
+        assert_eq!(other.record, 3);
+        assert_eq!(other.xp(), restored.xp());
+        store::commit(
+            dir.path(),
+            &actor,
+            &restored,
+            &json!({
+                "cursor": 2, "changes": pending, "acked": [ops[0]["id"]], "rejected": [], "more": false,
+            }),
+        )?;
+        assert_eq!(store::pending(dir.path(), &actor)?, (2, vec![]));
+        Ok(())
     }
 
     #[test]

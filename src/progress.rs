@@ -146,6 +146,20 @@ impl Profile {
     pub fn done(&self, m: &Module, l: &Lesson) -> bool {
         self.completed.contains_key(&m.credit(l))
     }
+    /// Count different successful lessons, including reviews, once per local day.
+    pub fn daily_stars(&self, day: NaiveDate) -> usize {
+        let mut ids = BTreeSet::new();
+        for (uid, date, passed) in self.history.iter().rev() {
+            if *passed && *date == day {
+                ids.insert(uid);
+                if ids.len() == 3 {
+                    break;
+                }
+            }
+        }
+        ids.len()
+    }
+
     pub fn xp(&self) -> usize {
         self.points.values().map(|&x| x as usize).sum()
     }
@@ -208,6 +222,15 @@ impl Profile {
             .find(|(k, _, _)| k == &key)
             .is_some_and(|(_, date, pass)| !*pass && self.miss_matches(m, l, *date))
     }
+    pub(crate) fn schedule_review(&mut self, credit: &str, date: NaiveDate) {
+        let (due, gap) = self.reviews.get(credit).copied().unwrap_or((date, 0));
+        if due <= date {
+            let gap = gap.saturating_mul(2).clamp(1, 30);
+            self.reviews
+                .insert(credit.to_owned(), (date + Days::new(gap), gap));
+        }
+    }
+
     pub fn submit(&mut self, m: &Module, l: &Lesson, pass: bool, date: NaiveDate) -> u16 {
         // Never record a grade against a later step or a detached lesson.
         let Some(step) = m
@@ -233,11 +256,7 @@ impl Profile {
                 self.points.insert(id.clone(), earned);
                 self.completed.insert(id.clone(), date);
             }
-            let (due, gap) = self.reviews.get(&id).copied().unwrap_or((date, 0));
-            if due <= date {
-                let gap = (2 * gap).clamp(1, 30);
-                self.reviews.insert(id, (date + Days::new(gap), gap));
-            }
+            self.schedule_review(&id, date);
             if l.exercise.code() {
                 self.coding.insert(m.credit(l));
             }

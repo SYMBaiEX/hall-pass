@@ -72,3 +72,43 @@ test('spacetime database CAS records', { skip: process.env.HP_TEST_DB !== '1' },
   assert.equal(await get(key), null)
   assert.equal(await cas(key, 0, null), false)
 })
+
+test('two devices converge on one pass and one review per day in SpacetimeDB',
+  { skip: process.env.HP_TEST_DB !== '1' }, async (t) => {
+    const { randomBytes } = await import('node:crypto')
+    const { sync } = await import('./sync.js')
+    const { withSession } = await import('./db.js')
+    const { read } = await import('./read.js')
+    const [path] = JSON.parse(await read('/data/catalog.json'))
+    const [lesson] = path.courses[0].chapters[0].lessons
+    const actor = randomBytes(32).toString('hex')
+    const sessions = [0, 1].map(() => 'session:' + randomUUID())
+    t.after(async () => {
+      for (const key of [...sessions, 'sync:' + actor]) {
+        const row = await get(key)
+        if (row) await cas(key, row.version, null)
+      }
+    })
+    for (const key of sessions) assert(await cas(key, 0, { actor, createdAt: Date.now() }))
+    const run = (device, cursor, ops) =>
+      withSession(sessions[device], () => sync(actor, { actor, cursor, ops }))
+    const noon = Math.floor(Date.now() / 86400000) * 86400000 + 43200000
+    const event = (kind, at) => ({
+      id: randomUUID(), kind, at, key: lesson.id,
+      value: { exerciseId: lesson.exerciseId, revision: lesson.revision },
+    })
+    const initial = event('pass', noon - 2 * 86400000)
+    assert.deepEqual((await run(0, 0, [initial])).acked, [initial.id])
+    const yesterday = event('review', noon - 86400000)
+    const today = event('review', noon)
+    const replies = await Promise.all([run(0, 1, [yesterday, today]), run(1, 1, [event('review', noon)])])
+    for (const result of replies) assert.deepEqual(result.rejected, [])
+    const saved = await get('sync:' + actor)
+    await run(1, 1, [yesterday, today])
+    assert.equal((await get('sync:' + actor)).version, saved.version, 'replay does not write again')
+    const fresh = await run(1, 0, [])
+    assert.equal(fresh.cursor, 3)
+    assert.deepEqual(fresh.changes.filter(op => op.kind === 'pass'), [initial])
+    assert.deepEqual(fresh.changes.filter(op => op.kind === 'review').map(op => op.at).sort(), [yesterday.at, noon])
+    assert.deepEqual((await run(0, fresh.cursor, [])).changes, [])
+  })

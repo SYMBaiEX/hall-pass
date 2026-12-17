@@ -7,7 +7,7 @@ Run `npm run cloud:dev` from the repository root. Open [the local portal](http:/
 1. On Mac, choose local study or sign in through the browser. The profile page lets you switch later. Local mode keeps the device's progress file. During sign-in choose whether to merge local practice. If the same lesson has two existing drafts, the account copy wins the initial merge and the original local file remains.
 2. Sign in on the web with the same identity. The server derives an account from issuer and subject. Never assume two different providers with the same email belong to one account.
 3. The web cloud menu shows sync status. On a private computer, opt into the offline download and wait for it to finish before disconnecting. Reopen the same origin and browser profile. A new browser needs an online sign-in. Cache Storage holds downloaded content and IndexedDB holds the sync queue. Sign-out clears downloads. Clear site data separately to remove working copies, after syncing wanted edits.
-4. Practice passes, matching lesson drafts, weekly goal and large reading text sync. Desktop notes, custom modules, portfolio files, Guide conversations, local certificates and device settings stay local. A server-checked Python milestone is shown in the cloud lab. The Mac opens that lab in the browser.
+4. Practice passes, successful review dates, matching lesson drafts, weekly goal and large reading text sync. Desktop notes, custom modules, portfolio files, Guide conversations, local certificates and device settings stay local. A server-checked Python milestone is shown in the cloud lab. The Mac opens that lab in the browser.
 
 Both clients save locally before syncing. Desktop stores cloud snapshots, draft parents, cursors and outgoing edits per account in SQLite, with session credentials in the macOS Keychain. Browser edits use account-scoped storage. Clients poll the portal with a cursor, send bounded batches and retry after reconnection. Stale preference writes are rejected. Conflicting drafts have bounded retention. Capture both versions before editing the same draft offline on two devices, as the UI does not yet provide a full conflict editor.
 
@@ -48,6 +48,18 @@ The portal on port 7402 uses a private SpacetimeDB database on port 3700. The de
 Set `HP_AUTH_CLIENT_ID` to a public SpacetimeAuth web client's ID or use the existing local setup. The issuer is `https://auth.spacetimedb.com/oidc`. Register the exact redirect `http://127.0.0.1:7402/api/auth/callback`, use authorization code with S256 PKCE and token endpoint authentication method `none`. The Mac exchanges a separate one-use loopback code. Configure upstream Google and GitHub clients in the SpacetimeAuth project using the provider-specific callback shown there. Keep their secrets in the provider dashboard.
 
 The gateway authenticates each request, binds writes to the session, and uses owner-only reducers to store versioned records in private tables. Each account has a compacted sync record. Its write cost grows with saved work. The clients have no database owner token. The classroom simulator on port 7401 is separate.
+
+### Daily stars and study dates
+
+Each different lesson passed on a local calendar day earns one star, up to three. The immutable first pass supplies XP. A later successful review can extend a streak and earn a star. Failed attempts and custom lessons stay on the original device.
+
+For a previously passed catalog lesson, the client sends a `review` with the lesson key, exercise ID and revision. Its `at` field represents the learner's calendar date as noon UTC. Read the UTC date directly, without converting to the receiving device's time zone. First passes retain their existing timestamps. A review cannot satisfy a prerequisite or add verified credit.
+
+The gateway validates the matching pass and current revision, then uses the same per-account compare-and-swap operation and cursor as other practice edits. Retries reuse the operation ID. Concurrent reviews of the same lesson and date count once. Sync returns at most three distinct review lessons per date in a rolling 366-day window. Older reviews drop out of reads and are compacted on the next write. The Mac keeps its full local history, so detailed attempt counts can differ between devices.
+
+Deploy the gateway with `review` support before updating clients. No SpacetimeDB table migration is required. Older gateways reject the new operation.
+
+### Server assessments
 
 Practice runs on device and can be repeated offline. Prerequisite and catalog checks enforce ordering on sync. A practice pass is self-reported and cannot establish mastery. Only the server can write verified credit. The online lab sends source to a separate service on port 7420. It uses disposable, resource-limited rootless containers without network, with randomized single-use challenges and hidden cases for the Python milestone. Never paste credentials into source. Run the service on dedicated isolated infrastructure before exposing it to public traffic.
 

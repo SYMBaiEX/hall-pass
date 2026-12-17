@@ -658,7 +658,7 @@ fn validate_ops(ops: &[Value]) -> Result<()> {
             "sync op value is too large"
         );
         match kind {
-            "pass" => {
+            "pass" | "review" => {
                 let value = value.as_object().context("pass value must be an object")?;
                 ensure!(value.len() == 2, "pass value has unexpected fields");
                 required_string(value, "exerciseId", 180)?;

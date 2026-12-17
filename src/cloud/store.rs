@@ -476,7 +476,7 @@ fn validate_ops(ops: &[Value]) -> Result<()> {
             "cloud operation value exceeds 96 KiB"
         );
         match kind {
-            "pass" => {
+            "pass" | "review" => {
                 let value = value.as_object().context("pass value must be an object")?;
                 ensure!(value.len() == 2, "pass value has unexpected fields");
                 required_value_string(value, "exerciseId")?;
