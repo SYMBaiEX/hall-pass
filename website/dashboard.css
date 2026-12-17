@@ -195,6 +195,34 @@
   justify-content: space-between;
   padding: 21px 20px 9px;
 }
+.daily-stars {
+  grid-column: 1 / -1;
+  padding-block: 7px;
+  border-top: 1px solid var(--edge);
+}
+.daily-stars > div, .daily-stars span {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+.daily-stars strong { font-size: 14px; font-weight: 550 }
+.daily-stars small { color: #bbb; font-size: 13px }
+.daily-stars i {
+  width: 25px;
+  line-height: 23px;
+  text-align: center;
+  border: 1px solid #505050;
+  border-radius: 50%;
+  font-style: normal;
+  color: #909090;
+}
+.daily-stars .lit {
+  background: #eee;
+  color: #151515;
+  border-color: white;
+}
 .week-title {
   font-size: 16px;
   font-weight: 550;

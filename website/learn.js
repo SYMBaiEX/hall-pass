@@ -18,7 +18,8 @@ function normalize(value) {
   const clean = blank()
   if (!value || typeof value !== 'object') return clean
   clean.last = typeof value.last === 'string' ? value.last : null
-  if (Array.isArray(value.practiceDays)) clean.practiceDays=value.practiceDays.filter(day=>typeof day==='string').slice(-14)
+  if (Array.isArray(value.practiceDays)) clean.practiceDays=value.practiceDays.filter(day=>typeof day==='string').slice(-366)
+  if (value.reviews && typeof value.reviews === 'object') clean.reviews = value.reviews
   clean.draftAuto = value.draftAuto === true
   for (const field of ['missed','versions']) {
     for (const [key, revision] of Object.entries(value[field] || {})) {
@@ -32,7 +33,7 @@ function normalize(value) {
     for (const [id, entry] of Object.entries(value.statuses)) {
       const status = typeof entry === 'string' ? entry : entry?.status
       if (['checked','self-reviewed','practiced'].includes(status)) {
-        clean.statuses[id] = {status, at:typeof entry?.at === 'string' ? entry.at : null}
+        clean.statuses[id] = {status, at:typeof entry?.at === 'string' ? entry.at : null, firstAt:entry?.firstAt || undefined}
       }
     }
   }
@@ -122,13 +123,14 @@ function statusFor(state, id, revision) {
   if (state.versions[id] && state.versions[id] !== revision) return null
   return state.statuses[id]?.status || (state.completed.includes(id) ? 'practiced' : null)
 }
-function recordProgress(id, status, revision) {
+function recordProgress(id, status, revision, paths) {
   const state = read()
   const previous = statusFor(state, id, revision)
   window.hpMarkPractice(state, id, status, revision)
   const saved = write(state)
   updateStorageNote()
-  return {saved, previous}
+  const count = window.hpDailyStars(state, new Date(), window.hpAccess(paths, state))
+  return {saved, previous, stars: window.hpStarSummary(count)}
 }
 async function load(path) {
   const response = await fetch('/data/' + path + '.json', {signal})
@@ -650,7 +652,7 @@ async function open() {
       result.textContent='Your progress changed. Reopen the path to continue from the first unfinished lesson.'
       return
     }
-    const {saved, previous}=recordProgress(l.id,kind,revision)
+    const {saved, previous, stars}=recordProgress(l.id, kind, revision, paths)
     if (!saved) {
       result.innerHTML='<strong>Could not save practice</strong><p>Browser storage is unavailable. Your response is still here. Allow storage or free some space, then try recording again.</p>'
       return
@@ -661,7 +663,7 @@ async function open() {
     feedbackActions.hidden=true
     find('#mark').textContent=progressLabel(kind)
     const label=kind==='checked'?'checked practice':'self-review'
-    result.innerHTML='<strong class="good">✓ '+escape(progressLabel(kind)).slice(2)+'</strong><p>'+(previous?'Practice already recorded. ':'Recorded on this device. ')+'This '+label+' counts as local practice only.</p>'+prose(e.feedback)
+    result.innerHTML='<strong class="good">✓ '+escape(progressLabel(kind)).slice(2)+'</strong><p>'+(previous?'Practice already recorded. ':'Recorded on this device. ')+'This '+label+' counts as local practice only.</p><p><strong>'+stars+'</strong></p>'+prose(e.feedback)
   }
   record.onclick=()=>{
     if (writing && !reviewed()) return

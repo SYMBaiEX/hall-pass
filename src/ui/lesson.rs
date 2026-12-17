@@ -373,6 +373,9 @@ impl Hall {
                             v.child(key_button(cx, next.0, "arrow-right", next.1.clone(), false))
                         }),
                 );
+            if r.pass && *submitted {
+                info = info.child(daily_stars(self.p.daily_stars(today())));
+            }
             if !r.pass {
                 let input = if e.code() {
                     self.editor.read(cx).value().to_string()

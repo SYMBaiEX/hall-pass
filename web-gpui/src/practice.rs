@@ -475,6 +475,9 @@ impl Workspace {
                 ));
             }
             if state.saved {
+                work = work.child(daily_stars(
+                    self.progress["dailyStars"].as_u64().unwrap_or(0) as usize,
+                ));
                 let (label, act) = if self.next_lesson().is_some() {
                     ("Next lesson", Act::Next)
                 } else {

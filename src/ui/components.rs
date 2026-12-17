@@ -68,6 +68,38 @@ pub use super::shared::{cap, col, row, title, txt};
 pub fn grad(a: u32, b: u32) -> Background {
     material::light(a, b, 180.)
 }
+/// Shared by the Mac and browser workspaces. Keep the count legible without color.
+pub fn daily_stars(count: usize) -> Div {
+    let c = colors();
+    let count = count.min(3);
+    let hint = match count {
+        0 => "Pass or review 3 different lessons.",
+        1 => "2 more lessons to go.",
+        2 => "One more lesson to go.",
+        _ => "All 3 stars earned today!",
+    };
+    col()
+        .gap(px(space::XS))
+        .child(
+            row()
+                .gap(px(space::MD))
+                .flex_wrap()
+                .child(title(format!("Daily stars   {count}/3"), ty::CONTROL))
+                .child(row().gap(px(4.)).children((0..3).map(|index| {
+                    let lit = index < count;
+                    row()
+                        .size(px(27.))
+                        .rounded_full()
+                        .justify_center()
+                        .bg(rgb(if lit { c.xp() } else { c.bg }))
+                        .border_1()
+                        .border_color(rgb(if lit { c.xp() } else { c.strong_edge }))
+                        .child(icon("sparkles", 16, if lit { c.bg } else { c.soft }))
+                }))),
+        )
+        .child(txt(hint, ty::META, c.soft))
+}
+
 pub fn card() -> Div {
     material::surface(col(), Level::Panel).rounded(px(look().corner(radius::CARD)))
 }

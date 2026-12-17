@@ -179,6 +179,7 @@ function summary(state) {
     large: read(window.hpKey('hallpass.reading.large')) === '1',
     goal: plan?.goal,
     week,
+    dailyStars: window.hpDailyStars(state, today, window.hpAccess(paths, state)),
     streak,
     name,
     route: route(),

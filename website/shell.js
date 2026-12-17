@@ -270,15 +270,43 @@
     }
     return access
   }
+  function practiceDate(date) {
+    const pad = n => String(n).padStart(2, '0')
+    return [date.getFullYear(), pad(date.getMonth()+1), pad(date.getDate())].join('-')
+  }
+  window.hpDailyStars = (state, date = new Date(), access) => {
+    const today = practiceDate(date)
+    const reviews = state.reviews?.[today] || {}
+    const lessons = new Set()
+    for (const id of Array.isArray(state.completed) ? state.completed : []) {
+      if (access && !access.get(id)?.done) continue
+      const at = state.statuses?.[id]?.at
+      if ((at && practiceDate(new Date(at)) === today) ||
+          (typeof reviews[id] === 'string' && reviews[id] === state.versions?.[id])) lessons.add(id)
+      if (lessons.size === 3) break
+    }
+    return lessons.size
+  }
+  window.hpStarSummary = count => {
+    return count === 3 ? 'All 3 stars earned today!' : 'Daily stars · ' + count + ' of 3'
+  }
   window.hpMarkPractice = (state, id, status, revision) => {
+    const repeat = state.completed.includes(id) && state.versions[id] === revision
+    const previous = state.statuses[id]
     if (typeof revision === 'string') state.versions[id] = revision
     delete state.missed[id]
     state.last = id
     const now=new Date()
-    state.statuses[id] = {status, at:now.toISOString()}
-    const pad = n => String(n).padStart(2, '0')
-    const day=[now.getFullYear(),pad(now.getMonth()+1),pad(now.getDate())].join('-')
-    state.practiceDays=[...new Set([...(state.practiceDays||[]),day])].slice(-366)
+    const day = practiceDate(now)
+    const firstAt = repeat && (previous?.firstAt || previous?.at)
+    state.statuses[id] = {status, at:now.toISOString(), ...(firstAt ? {firstAt} : {})}
+    state.practiceDays = [...new Set([...(state.practiceDays || []), day])].sort().slice(-366)
+    if (repeat && revision && (!previous?.at || practiceDate(new Date(previous.at)) !== day)) {
+      if (!state.reviews || typeof state.reviews !== 'object' || Array.isArray(state.reviews)) state.reviews = {}
+      const reviews = state.reviews[day] = { ...state.reviews[day] }
+      if (Object.keys(reviews).length < 3) reviews[id] = revision
+      for (const old of Object.keys(state.reviews).sort().slice(0,-366)) delete state.reviews[old]
+    }
     if (!state.completed.includes(id)) state.completed.push(id)
   }
   window.hpSignOut = async () => {

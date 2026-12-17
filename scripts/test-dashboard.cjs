@@ -1,6 +1,7 @@
 // Run after sh website/sync.sh, with Playwright and Chrome installed.
 const { chromium } = require('playwright')
 const path = require('node:path')
+const { existsSync } = require('node:fs')
 const assert = require('node:assert/strict')
 const catalog = require('../website/.study/data/catalog.json')
 
@@ -15,6 +16,10 @@ const catalog = require('../website/.study/data/catalog.json')
       const url = new URL(route.request().url())
       if (url.host !== 'test.local') return route.abort()
       const file = url.pathname === '/' ? '/index.html' : url.pathname
+      if (file === '/auth/options') return route.fulfill({ json: {} })
+      if (path.extname(file) && !existsSync('website/.study' + file) && existsSync('website/public' + file)) {
+        return route.fulfill({ path: 'website/public' + file })
+      }
       return route.fulfill({ path: 'website/.study' + file + (path.extname(file) ? '' : '.html') })
     })
     const go = (route) => page.goto('https://test.local/' + route)
@@ -56,6 +61,18 @@ const catalog = require('../website/.study/data/catalog.json')
     await start.waitFor()
     assert.equal(await start.getAttribute('href'), '/learn?id=' + two.id)
     assert.equal(await page.locator('.days .studied').count(), 1)
+    assert.equal(await page.locator('.daily-stars .lit').count(), 1)
+    const stars = await page.evaluate(([a,b]) => {
+      const state = JSON.parse(localStorage.getItem('hallpass.practice.v1'))
+      window.hpMarkPractice(state, a.id, 'checked', a.revision)
+      const repeat = window.hpDailyStars(state)
+      window.hpMarkPractice(state, b.id, 'checked', b.revision)
+      const second = window.hpDailyStars(state)
+      const tomorrow = new Date()
+      tomorrow.setDate(tomorrow.getDate() + 1)
+      return [repeat, second, window.hpDailyStars(state, tomorrow)]
+    }, [one, two])
+    assert.deepEqual(stars, [1, 2, 0])
     assert.equal(await page.locator('.lesson-steps .finished').count(), 1)
     await page.evaluate(
       ([a, b]) => {
@@ -70,6 +87,7 @@ const catalog = require('../website/.study/data/catalog.json')
     await page.reload()
     await start.waitFor()
     assert.equal(await page.locator('.lesson-steps .finished').count(), 0)
+    assert.equal(await page.locator('.daily-stars .lit').count(), 0)
     assert.equal(await start.getAttribute('href'), '/learn?id=' + one.id)
     assert.equal(await page.locator('.lesson-steps a[aria-disabled=true][href]').count(),0)
     await page.getByRole('button', { name: 'Review', exact: true }).click()
@@ -88,7 +106,7 @@ const catalog = require('../website/.study/data/catalog.json')
     assert(!(await page.locator('main').evaluate((el) => el.inert)))
     for (const route of ['', 'curriculum', 'learn', 'desktop', 'certificates']) {
       await go(route)
-      await page.locator('#hp-context a').first().waitFor()
+      await page.locator(route === 'desktop' ? '.mac-preview' : '#hp-context a').first().waitFor()
       for (const w of [320, 375, 768, 900, 901, 1024, 1280, 1440, 1920]) {
         await width(w)
         await fit(route + ' at ' + w)

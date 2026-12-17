@@ -127,6 +127,7 @@ async function checkSyntax(page, language) {
       await page.mouse.click(800, { answer: 386, js: 504, rate: 477, portfolio: 807 }[activity])
       await page.waitForTimeout(350)
       const state = await page.evaluate(() => JSON.parse(localStorage.getItem('hallpass.practice.v1.local')))
+      assert.equal(await page.evaluate(value => window.hpDailyStars(value), state), 1)
       console.log(activity, 'completed')
       assert.equal(
         state?.statuses?.['ge01-arithmetic-with-meaning']?.status,

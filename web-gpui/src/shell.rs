@@ -807,6 +807,9 @@ impl Workspace {
                     .child(txt("Lessons passed", ty::BODY, c.soft))
                     .child(title(self.stats.done.len().to_string(), ty::BODY)),
             )
+            .child(daily_stars(
+                self.progress["dailyStars"].as_u64().unwrap_or(0) as usize,
+            ))
             .child(link(cx, "View achievements", to(Achievements)))
     }
     fn library(&self, cx: &Cx) -> Div {

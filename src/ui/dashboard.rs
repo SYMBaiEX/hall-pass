@@ -834,6 +834,8 @@ impl Hall {
                     .p(px(space::XS))
                     .rounded(px(look().corner(radius::CONTROL))),
             )
+            .child(rule())
+            .child(daily_stars(self.p.daily_stars(d)))
             .when(look().modern(), |v| {
                 v.child(
                     row()

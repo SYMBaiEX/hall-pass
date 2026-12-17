@@ -41,6 +41,7 @@
       ),
     )
     const access = window.hpAccess(paths,p)
+    const stars = window.hpDailyStars(p, new Date(), access)
     const done = l => access.get(l.id).done
     const unlocked = l => !access.get(l.id).required
     const draft = (l) =>
@@ -110,6 +111,10 @@
       </div>
       <div class="activity">
         ${week(p, plan?.goal ?? window.HallPass.studyPlan().goal)}
+        <div class="daily-stars">
+          <div><strong>${window.hpStarSummary(stars)}</strong><span aria-hidden="true">${[0,1,2].map(i => '<i class="' + (i < stars ? 'lit' : '') + '">✦</i>').join('')}</span></div>
+          <small>${['Pass or review 3 different lessons.', '2 more lessons to go.', 'One more lesson to go.', 'Come back tomorrow for another 3.'][stars]}</small>
+        </div>
         <div class="metric">Lessons practiced <b>${rows.filter(done).length}</b></div>
         <a class="metric" href="/curriculum?retry=1">Retry missed <b>${retry.length} ${icon('next')}</b></a>
       </div>

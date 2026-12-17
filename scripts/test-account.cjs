@@ -25,6 +25,10 @@ const profile = { name: 'Taylor Lee', email: 'taylor.lee@example.test', createdA
         signedOut = true
         return route.fulfill({ json: { success: true } })
       }
+      if (file === '/api/sync') {
+        const { cursor, ops } = req.postDataJSON()
+        return route.fulfill({ json: { cursor, acked: ops.map(op => op.id), rejected: [], changes: [], more: false } })
+      }
       if (file === '/api/profile') {
         assert.equal(req.postDataJSON().actor, 'test-actor')
         profile.name = req.postDataJSON().displayName
@@ -98,13 +102,15 @@ const profile = { name: 'Taylor Lee', email: 'taylor.lee@example.test', createdA
     await visit('curriculum', '#rail a:first-child')
     await visit('learn', '#focus-tools .focus-toggle')
     await visit('certificates', '#path')
-    await visit('desktop', '.mac-preview')
+    // The Mac guide is a public document. Check history with two authenticated pages.
+    assert.equal(await page.locator('#hp-nav a[href="/desktop"]').count(), 1)
+    await visit('dashboard', '.lesson-go a')
     await page.goBack()
     await page.locator('#path').waitFor()
     await sameShell()
     await page.goForward()
-    await page.locator('.mac-preview').waitFor()
-    await visit('dashboard', '.lesson-go a')
+    await page.locator('.lesson-go a').waitFor()
+    await sameShell()
     assert.equal(catalogLoads, previousLoads)
 
     await go('/dashboard')
