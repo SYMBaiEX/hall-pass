@@ -44,9 +44,9 @@ Click the floating companion to chat, start a tour or search for a lesson. Drag 
 
 ## Study in a browser
 
-The [signed-out homepage](screens/web-home.png) and [phone view](screens/web-home-mobile.png) introduce Wisp above a rotating Earth. Pause motion freezes the scene. The signal timing demo computes the output from one editable integer without loading a course file.
+The [signed-out homepage](screens/web-home.png) and [phone view](screens/web-home-mobile.png) show Wisp next to a Python example. The workspace tour switches between five Mac screens and the web dashboard. [Meet the guides](https://hallpasslabs.com/#guides) plays the companion lineup, reactions and a practice quiz. Pause motion freezes the animations. Reduced motion starts with still frames. The signal timing demo computes the output from one editable integer without loading a course file.
 
-[Sign in](screens/web-home-signin.png) to reach the study desk. Opening a protected lesson link while signed out brings up the same dialog and returns you to that lesson after sign-in.
+[Sign in](screens/web-home-signin.png) to reach the study desk. Opening a protected lesson link while signed out opens sign-in and returns you to that lesson afterward.
 
 The [browser dashboard](screens/web-gpui.png) uses the desktop GPUI layout and shows the next unlocked lesson. Desktop XP and certificates stay separate.
 

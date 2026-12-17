@@ -8,6 +8,12 @@ For SpacetimeAuth and cross-device sync, follow the [cloud setup guide](../docs/
 - `website/.study/` contains the lesson index, individual exercises, desktop tour, screenshots and test fixtures. Keep it outside any public file server. The local Rust service checks the session before sending study pages or data. The standalone dashboard fixture supports browser regression tests.
 - The Vercel build generates a private `server/content.bin` archive and its `server/content.js` index for the Node function in `api/portal.js`. Keep this bundle private. The function checks the database session on each protected request. Signed-out readers see the demo and sign-in dialog. The public repository and offline Mac edition remain open.
 
+## Public site
+
+Run `sh website/sync.sh` from the repo root before previewing. The build inserts the shared navigation and footer from `frame.html` and `frame.py` into the marketing pages and generated journal. Edit the source pages, then rebuild. Run `node scripts/test-orbit.cjs` and `node scripts/test-workspace-entry.cjs` with Playwright and Chrome installed.
+
+The silent H.264 clips in `films/` are web versions of the corresponding Mac captures in `docs/screens/`. They use 30 fps, CRF 20 and fast start. The Wisp hero is scaled to 560 × 350. Each poster comes from the one-second mark. The browser loads movies as they enter view and uses the posters until playback starts.
+
 ## Production
 
 The Vercel project `hall-pass` serves [Hall Pass Labs](https://hallpasslabs.com) with root directory `website/`, access to shared files outside that directory, and production branch `main`. Run the deployment from the repository root. The separate `hall-pass-music` project serves the Spotify callback. Keep all credentials in Vercel.
