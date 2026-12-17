@@ -407,6 +407,9 @@ case "$command_name" in
     verify_owner
     HP_DB_TOKEN=$(owner_token) || die "could not read local owner token"
     export HP_DB_URL HP_DB_NAME HP_DB_TOKEN HP_TEST_DB=1
+    if [ "${HP_TEST_ROTATION:-}" = 1 ]; then
+      export HP_TEST_PUBLISHER="$identity"
+    fi
     exec node --test website/server/db.test.js
     ;;
   dev)

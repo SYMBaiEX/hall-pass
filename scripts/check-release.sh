@@ -33,4 +33,4 @@ HP_LOCAL_DATABASE="$HP_TEST_RESTORE_DATABASE" sh scripts/spacetime-local.sh publ
 HP_TEST_MIGRATION=1 sh scripts/spacetime-local.sh test
 # Replace the migration build and repeat all contracts with strict writes.
 sh scripts/spacetime-local.sh publish
-sh scripts/spacetime-local.sh test
+HP_TEST_ROTATION=1 sh scripts/spacetime-local.sh test

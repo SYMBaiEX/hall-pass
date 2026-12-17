@@ -37,6 +37,49 @@ test('only the migration build accepts v1 and upgrades every study row exactly o
   for (const key of keys) assert.deepEqual(await get(key), {version:2, value:{...prior,v:2,resolved:[]}})
 })
 
+test('rotating a portal grant preserves state and retires the previous delegate', {
+  skip: process.env.HP_TEST_DB !== '1' || process.env.HP_TEST_ROTATION !== '1',
+}, async () => {
+  const {HP_DB_URL:base, HP_DB_NAME:name, HP_DB_TOKEN:owner, HP_TEST_PUBLISHER:publisher} = process.env
+  assert.equal(base, 'http://127.0.0.1:3700')
+  assert.match(name, /^hall-pass-test-check-[0-9]+-[0-9]+$/)
+  assert.match(publisher, /^[a-f0-9]{64}$/)
+  const identity = async () => {
+    const response = await fetch(base + '/v1/identity', {method:'POST', redirect:'error'})
+    assert(response.ok)
+    return response.json()
+  }
+  const grant = async id => {
+    const response = await fetch(base + '/v1/database/' + name + '/call/set_portal?confirmed=true', {
+      method:'POST', redirect:'error',
+      headers:{authorization:'Bearer ' + owner, 'content-type':'application/json'},
+      // Identity is a product wrapping an unsigned 256-bit integer.
+      body:JSON.stringify([['0x' + id]]),
+    })
+    assert(response.ok, 'grant failed with HTTP ' + response.status)
+  }
+  const first = await identity()
+  const next = await identity()
+  const key = 'sync:' + randomBytes(32).toString('hex')
+  const study = {v:2, cursor:0, events:[], seen:[], resolved:[]}
+  try {
+    await grant(first.identity)
+    process.env.HP_DB_TOKEN = first.token
+    assert(await cas(key, 0, study))
+    await grant(next.identity)
+    await assert.rejects(() => get(key), /not authorized/)
+    await assert.rejects(() => cas(key, 1, study), error => error.body?.includes('gateway owner only'))
+    process.env.HP_DB_TOKEN = next.token
+    assert.deepEqual(await get(key), {version:1, value:study})
+    assert(await cas(key, 1, study))
+  } finally {
+    process.env.HP_DB_TOKEN = owner
+    await grant(publisher)
+    const row = await get(key)
+    if (row) await cas(key, row.version, null)
+  }
+})
+
 test('spacetime database CAS records', { skip: process.env.HP_TEST_DB !== '1' }, async (t) => {
   assert.ok(process.env.HP_DB_TOKEN, 'HP_TEST_DB=1 requires HP_DB_TOKEN')
   const key = `test:${randomUUID()}`

@@ -21,3 +21,11 @@ Promoted dpl_AbZBFDJ66MJ3cJSzRvp2rWpAsXTg to hallpasslabs.com. Checked direct ac
 ## Remaining proof
 
 The [backlog](../../../docs/PRODUCTION-READINESS.md#expansion) distinguishes the hosted and fixture checks. This run did not exercise another physical device, VoiceOver, a live reset submission, hosted disaster recovery, production account deletion, inbox intake, external paging or policy approval.
+
+## Distribution and final checks
+
+[Release v0.1.21](https://github.com/SYMBaiEX/hall-pass/releases/tag/v0.1.21) points to 9c3d3c6. [CI passed](https://github.com/SYMBaiEX/hall-pass/actions/runs/50170636793). All five uploaded artifact digests and sizes matched the local files. The public latest appcast matched the signed feed byte-for-byte. The installed Mac app was updated from 0.1.19, relaunched and accepted by Gatekeeper. This was a local installation of the signed archive. The in-app updater and interactive signed-in behavior were not exercised on this build.
+
+Enabled aggregate operation events in Vercel Production and rechecked hosted pages on desktop and mobile after the Git deployment. The Maincloud schema exposed the current procedures without the one-time migration. The mobile and desktop checks used public routes.
+
+The follow-up gate ran eight tests with the migration module and nine with the final module. Two fresh portal identities on an isolated loopback host exercised grant rotation. The old delegate lost both read and write access. The replacement read the unchanged v2 record and advanced it with a conditional write. The test revoked the remaining grant and removed its fixture. No production credential changed. A filename check found no environment files, provisioning keys, owner files, portal implementation or source maps in the public build or installed app. This is a packaging check only.

@@ -13,6 +13,10 @@ A fresh database starts at v2. Publish the default module. Only a populated v1 d
 3. Replace the migration module with the default build and promote the matching gateway and site. Run `hp_cleanup` and verify `SELECT done FROM retention_cursor` and the original study row count. Confirm the deployed module no longer exposes the migration. Check login, draft receipts, sign-out and cross-device replay before expanding access. The [rehearsal](../scripts/check-release.sh) exercises both builds on the same database.
 4. Roll forward with the v2 schema. A v1 deployment cannot read the current state. No publisher token belongs on a device or in the portal.
 
+## Gateway identity rotation
+
+The module grants one delegate at a time. The release check exercises replacement against an isolated database, then verifies that the old identity cannot read or update the study record. Use a fresh portal identity separate from the publisher. Prepare the replacement deployment with the new protected value, change the grant with the publisher, promote promptly and verify a profile read and queued write. If promotion fails, restore the previous grant only if that identity is still trusted. Otherwise issue another fresh delegate. Retire stale deployments and credentials after verifying the transition. Never record identity secrets in the release notes.
+
 ## Service interruption
 
 For a suspected loss of drafts or repeated server errors, preserve local queues and deploy the current gateway with `HP_PAUSE_STUDY_WRITES=1`. Confirm a nonempty batch and assessment writes receive 503 with a 60-second retry interval. Reads, account deletion and sign-out remain available. Other authentication writes continue. This switch does not freeze the database.
