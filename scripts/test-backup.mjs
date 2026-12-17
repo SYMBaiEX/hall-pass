@@ -3,7 +3,7 @@ import test from 'node:test'
 import { testing as sync } from '../website/server/sync.js'
 import assert from 'node:assert/strict'
 import { createHash, randomBytes, randomUUID } from 'node:crypto'
-import { execFileSync, spawn } from 'node:child_process'
+import { execFileSync, spawn, spawnSync } from 'node:child_process'
 import { once } from 'node:events'
 import { chmodSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -110,6 +110,21 @@ test('publisher recovery and an independent deletion fence on isolated databases
   await ok(source,'set_portal',[['0x'+delegate.identity]])
   await run(['capture',source,archive], {token:delegate.token,fail:/Snapshot refused/})
   const command = ['checkpoint',source,exportDir,journalDir,receipts]
+  // No extra descriptors, environment credentials or loopback flag.
+  function health(expected, database = source) {
+    const result = spawnSync(process.execPath,
+      ['scripts/backup.mjs','health',database,exportDir,journalDir,receipts],
+      {cwd:root, env:{}, encoding:'utf8', timeout:5000})
+    assert.equal(result.status, expected ? 1 : 0, result.stderr)
+    const output = result.stdout + result.stderr
+    for (const privateValue of [source, database, exportDir, journalDir, receipts, 'sensitive'])
+      assert(!output.includes(privateValue))
+    if (expected instanceof RegExp) return assert.match(result.stderr, expected)
+    const report = JSON.parse(result.stdout)
+    assert.equal(report.status, expected || 'current')
+    assert(report.snapshotAgeSeconds >= report.journalAgeSeconds)
+  }
+  health(/No checkpoint/)
   await run([...command.slice(0,-1),journalDir],{fail:/separate/})
   const {checkpoint} = await run(command)
   const receiptFile = join(receipts,checkpoint+'.json')
@@ -122,6 +137,25 @@ test('publisher recovery and an independent deletion fence on isolated databases
   assert.equal(pin.snapshotReceipt,createHash('sha256').update(readFileSync(studyFile)).digest('hex'))
   const checked = await run(['verify',source,studyFile,join(journalDir,checkpoint+'.journal'),pin.journalReceipt])
   assert.equal(checked.records,5)
+  health()
+  health(/Unexpected source/,target)
+  const updatePin = changes => writeFileSync(receiptFile,JSON.stringify({...pin,...changes}))
+  updatePin({snapshotAt:pin.snapshotAt - 3600_000_000})
+  health('stale')
+  updatePin({journalAt:pin.journalAt + 3600_000_000})
+  health(/future/)
+  updatePin({snapshotReceipt:nonce()})
+  health(/mismatch for snapshot/)
+  updatePin({journalReceipt:nonce()})
+  health(/mismatch for journal/)
+  updatePin({})
+  const later = await run(command)
+  health()
+  rmSync(join(receipts,later.checkpoint+'.json'))
+  health(/missing receipt/)
+  rmSync(join(journalDir,later.checkpoint+'.journal'))
+  health(/missing journal/)
+  rmSync(join(exportDir,later.checkpoint+'.study'))
   const early = await run(['journal',source,journal+'.before'])
   const snapshot = await run(['capture',source,archive])
   assert.equal(snapshot.records,5)

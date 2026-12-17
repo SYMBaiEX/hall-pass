@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { observe, recordBatch, recordRetry, pauseResponse } from './operations.js'
-import { advance, windowReport } from '../../scripts/operation-monitor.mjs'
+import { advance, incidentWindow, windowReport } from '../../scripts/operation-monitor.mjs'
 import { report } from '../../scripts/operation-report.mjs'
 
 test('concurrent operations emit counts without learner or error data', async t => {
@@ -75,7 +75,50 @@ test('sync alert deduplicates, survives quiet or mixed results and clears on a c
   assert.deepEqual(missing.messages,['Investigate monitor unavailable'])
   const quiet = advance(missing.alerts,windowReport(logs([])))
   assert.deepEqual(quiet.messages,['Recovered · monitor unavailable'])
-  const good = advance(quiet.alerts,windowReport(logs([200])))
+  assert.deepEqual(advance(quiet.alerts,windowReport(logs([200]))).messages,[])
+  const good = advance(quiet.alerts,report([{event:'hp.operation',group:'sync',status:200,accepted:1}]))
   assert.deepEqual(good.messages,['Recovered · sync requests invalid'])
   assert.deepEqual(good.alerts,[])
+})
+
+test('sync alerts count affected requests and require clean write evidence', () => {
+  const ok = {event:'hp.operation', group:'sync', status:200, accepted:1}
+  for (const [fields,alert] of [
+    [{status:413,accepted:0},'sync requests invalid'],
+    [{status:429,accepted:0},'sync throttled'],
+    [{rejected:12},'sync writes rejected'],
+    [{retries:8},'sync database retries'],
+  ]) {
+    const bad = {...ok,...fields}
+    const sustained = Array(3).fill(bad)
+    assert.deepEqual(report([bad]).alerts,[])
+    assert.deepEqual(report([...sustained,...Array(58).fill(ok)]).alerts,[])
+    const current = report([...sustained,...Array(57).fill(ok)])
+    assert.deepEqual(current.alerts,[alert])
+    assert.deepEqual(advance(current.alerts,report([ok,bad])).alerts,[alert])
+    assert.deepEqual(advance(current.alerts,report([ok])).alerts,[])
+  }
+})
+
+test('escalation uses separate failing windows and acknowledgement expires on recovery', () => {
+  const bad = windowReport(logs([429,429,429]))
+  const min = 60000
+  const first = incidentWindow({}, bad, [], min)
+  assert.deepEqual(first.messages,['Investigate sync throttled'])
+  const receipt = first.state.incidents
+  assert.deepEqual(incidentWindow(first.state,bad,[],2*min).messages,[])
+  assert.deepEqual(incidentWindow(first.state,report([]),[],6*min).messages,[])
+  const second = incidentWindow(first.state,bad,[],6*min)
+  assert.deepEqual(second.messages,['Escalate sync throttled · unacknowledged'])
+  assert.deepEqual(incidentWindow(second.state,bad,[],11*min).messages,[])
+  assert.deepEqual(incidentWindow(second.state,bad,[],21*min).messages,second.messages)
+  const seen = incidentWindow(second.state,bad,receipt,21*min)
+  assert.deepEqual(seen.messages,[])
+  assert.equal(seen.state.incidents[0].acknowledged,true)
+  const ok = report([{event:'hp.operation',group:'sync',status:200,accepted:1}])
+  const recovered = incidentWindow(seen.state,ok,receipt,22*min)
+  assert.deepEqual(recovered.messages,['Recovered · sync throttled'])
+  const recurrence = incidentWindow(recovered.state,bad,receipt,23*min)
+  assert.equal(recurrence.state.incidents[0].acknowledged,false)
+  assert.deepEqual(recurrence.messages,first.messages)
 })

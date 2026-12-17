@@ -29,6 +29,24 @@ Each run creates uniquely named `.study` and `.journal` files. It reads both bac
 
 Keep a separate, current deletion journal for the interval after the checkpoint. Before recovery, account for later deletions and writes through the incident cutoff. A scheduled pair alone cannot establish what happened after its timestamp. No scheduler or storage location is provisioned by the CLI.
 
+## Offline health check
+
+Run this read-only check after each scheduled checkpoint exits and from a separate watchdog every five minutes. Use dedicated private directories per source. Serialize the writer and watchdog so the watchdog never reads a partial run. The watchdog needs neither the data key nor a publisher token.
+
+```sh
+node scripts/backup.mjs health "$SOURCE_ID" "$SNAPSHOT_DIR" "$JOURNAL_DIR" "$RECEIPT_DIR"
+```
+
+The newest checkpoint ID must agree across all three directories. Both encrypted files must match the independent receipt. The watchdog measures age using database timestamps in that receipt. Recopying files cannot refresh their age. Keep the watchdog clock synchronized.
+
+| Result | Operator action |
+| --- | --- |
+| Exit 0, JSON status `current` | Record `snapshotAgeSeconds` and `journalAgeSeconds`. |
+| Exit 1, JSON status `stale` | The snapshot is at least one hour old. Alert the operator, check the last scheduled job and run a fresh checkpoint. |
+| Exit 1 with a diagnostic on stderr, or no watchdog result | Alert the operator. Check the scheduler, storage mounts, receipt store and clocks. Keep suspect files for investigation. Never use an older successful pair to silence a missing receipt. |
+
+This check trusts the independently administered receipt store. It cannot detect removal of a complete run from all three stores within the age window. Monitor the scheduler separately and retain the latest receipt outside the backup system. Continue to rehearse decryption, later deletion coverage and restore.
+
 ## Capture and verify
 
 Run from the repository root. `SOURCE_ID`, `SNAPSHOT` and `JOURNAL` are the source identity and two fresh file paths. The commands report counts, database timestamps in microseconds and encrypted artifact receipts. A failed write may leave a partial file. Use a new filename on retry.

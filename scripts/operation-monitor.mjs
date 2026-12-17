@@ -27,7 +27,9 @@ export function advance(previous, current) {
     const group = prior.split(' ')[0]
     if (prior === 'monitor unavailable' || alerts.includes(prior)) continue
     const row = current.rows.find(r => r.group === group)
-    if (!row || row.failed || row.paused || row.invalid || row.requests <= row.denied ||
+    const unhealthySync = group === 'sync' && row && (row.throttled || row.rejected || row.retries ||
+      (prior !== 'sync latency' && !row.accepted))
+    if (!row || row.failed || row.paused || row.invalid || unhealthySync || row.requests <= row.denied ||
         (prior === 'sync latency' && row.requests < 20)) alerts.push(prior)
   }
   const opened = alerts.filter(a => !previous.includes(a))
@@ -36,6 +38,29 @@ export function advance(previous, current) {
   if (opened.length) messages.push('Investigate ' + opened.join(', '))
   if (closed.length) messages.push('Recovered · ' + closed.join(', '))
   return { alerts, messages }
+}
+
+const windowMs = 5 * 60 * 1000
+
+// A separate receipt lets an operator acknowledge a notification without
+// overwriting a monitor update. A recurrence has a new opening timestamp.
+export function incidentWindow(previous, current, receipt, now = Date.now()) {
+  const { alerts, messages } = advance(previous.alerts ?? [], current)
+  const incidents = alerts.map(alert => {
+    const prior = previous.incidents?.find(item => item.alert === alert)
+    const openedAt = prior?.openedAt ?? now
+    const acknowledged = receipt.some(item => item.alert === alert && item.openedAt === openedAt)
+    let escalatedAt = prior?.escalatedAt
+    // Only a second failing window can escalate. Do not count a carried alert
+    // in a quiet period or a second poll of the same five-minute interval.
+    if (current.alerts.includes(alert) && now - openedAt >= windowMs &&
+        (!escalatedAt || (!acknowledged && now - escalatedAt >= 3 * windowMs))) {
+      messages.push('Escalate ' + alert + (acknowledged ? ' · acknowledged' : ' · unacknowledged'))
+      escalatedAt = now
+    }
+    return {alert, openedAt, acknowledged, escalatedAt}
+  })
+  return {messages, state:{checkedAt:new Date(now).toISOString(), alerts, incidents, rows:current.rows}}
 }
 
 function production() {
@@ -54,7 +79,29 @@ function notify(message) {
     {timeout:10000,stdio:'ignore'})
 }
 
+function load(path, fallback) {
+  try { return JSON.parse(readFileSync(path, 'utf8')) }
+  catch (error) { if (error.code !== 'ENOENT') throw error }
+  return fallback
+}
+
+function save(path, state) {
+  const tmp = path + '.' + process.pid
+  writeFileSync(tmp, JSON.stringify(state) + '\n', {mode:0o600, flag:'wx'})
+  renameSync(tmp, path)
+}
+
 function check(mode) {
+  const root = join(homedir(), 'Library', 'Application Support', 'Hall Pass Operations')
+  const path = join(root, 'window.json')
+  const receipt = join(root, 'acknowledged.json')
+  if (mode === '--ack') {
+    const {incidents = []} = load(path, {})
+    if (!incidents.length) throw Error('No active incidents to acknowledge')
+    save(receipt, incidents.map(({alert, openedAt}) => ({alert, openedAt})))
+    console.log('Acknowledged locally · ' + incidents.map(i => i.alert).join(', '))
+    return
+  }
   const sample = production()
   if (mode === '--check') {
     console.table(sample.rows)
@@ -62,36 +109,31 @@ function check(mode) {
     process.exitCode = sample.alerts.length ? 1 : 0
     return
   }
-  const root = join(homedir(), 'Library', 'Application Support', 'Hall Pass Operations')
   mkdirSync(root, { recursive:true, mode:0o700 })
-  const path = join(root, 'window.json')
-  let previous = []
-  try { previous = JSON.parse(readFileSync(path, 'utf8')).alerts }
-  catch (error) { if (error.code !== 'ENOENT') throw error }
-  const {alerts, messages} = advance(previous, sample)
+  const {state, messages} = incidentWindow(load(path, {}), sample, load(receipt, []))
   for (const message of messages) notify(message)
-  const state = { checkedAt:new Date().toISOString(), alerts, rows:sample.rows }
-  const tmp = path + '.' + process.pid
-  writeFileSync(tmp, JSON.stringify(state) + '\n', { mode:0o600 })
-  renameSync(tmp, path)
+  save(path, state)
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const mode = process.argv[2] || '--check'
-  if (!['--check', '--notify', '--watch', '--drill'].includes(mode)) throw Error('Expected --check, --notify, --watch or --drill')
+  if (!['--check', '--notify', '--watch', '--drill', '--ack'].includes(mode)) throw Error('Expected --check, --notify, --watch, --drill or --ack')
   if (mode === '--drill') {
-    const rejection = {event:'hp.operation', status:400, group:'sync', ms:30}
-    let previous = []
+    const rejection = {event:'hp.operation', group:'sync', ms:30}
+    let previous = {}
+    let now = Date.now()
     for (const status of [400,400,200]) {
-      const result = advance(previous, report(Array(5).fill({...rejection,status})))
+      const sample = {...rejection,status,accepted:status === 200 ? 1 : 0}
+      const result = incidentWindow(previous, report(Array(5).fill(sample)), [], now)
       for (const message of result.messages) {
         notify('Test · ' + message)
         console.log('Test · ' + message)
       }
-      previous = result.alerts
+      previous = result.state
+      now += windowMs
     }
   } else {
     check(mode)
-    if (mode === '--watch') setInterval(() => check(mode), 5 * 60 * 1000)
+    if (mode === '--watch') setInterval(() => check(mode), windowMs)
   }
 }

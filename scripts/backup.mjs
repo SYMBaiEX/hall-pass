@@ -1,6 +1,6 @@
 // Publisher tool. Data and credentials never travel in arguments, URLs or output.
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'node:crypto'
-import { closeSync, constants, fstatSync, fsyncSync, openSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
+import { closeSync, constants, fstatSync, fsyncSync, openSync, readdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { isDeepStrictEqual } from 'node:util'
@@ -38,11 +38,56 @@ function save(path, bytes) {
 }
 
 function load(path) {
-  const fd = openSync(path, constants.O_RDONLY | constants.O_NOFOLLOW)
+  const fd = openSync(path, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK)
   try {
     privateFile(fd, false)
     return readFileSync(fd)
   } finally { closeSync(fd) }
+}
+
+// A monitor with read-only access checks the independent pins and ciphertext.
+// It never receives a publisher credential or decryption key.
+function checkpointHealth(source, snapshotDir, journalDir, receiptDir) {
+  const files = [
+    [snapshotDir, '.study', 'snapshot'],
+    [journalDir, '.journal', 'journal'],
+    [receiptDir, '.json', 'receipt'],
+  ]
+  const latest = files.map(([dir, suffix]) => {
+    const fd = openSync(dir, constants.O_RDONLY | constants.O_DIRECTORY | constants.O_NOFOLLOW)
+    try { privateFile(fd, true) } finally { closeSync(fd) }
+    let newest = ''
+    for (const file of readdirSync(dir)) {
+      if (!file.endsWith(suffix)) continue
+      const id = file.slice(0, -suffix.length)
+      requireCheck(/^\d{4}-\d\d-\d\dT\d\d-\d\d-\d\d\.\d{3}Z-[a-f0-9]{24}$/.test(id),
+        'Unexpected checkpoint filename')
+      if (id > newest) newest = id
+    }
+    return newest
+  })
+  // Compare all three stores, including partial runs newer than the last pin.
+  const newest = [...latest].sort().at(-1)
+  requireCheck(newest, 'No checkpoint found')
+  for (const [i, [, , label]] of files.entries())
+    requireCheck(latest[i] === newest, 'Latest checkpoint missing ' + label)
+  const pin = JSON.parse(load(join(receiptDir, newest + '.json')))
+  requireCheck(pin.source === source && pin.checkpoint === newest, 'Unexpected source or checkpoint')
+  const {snapshotAt, journalAt} = pin
+  requireCheck(Number.isSafeInteger(snapshotAt) && Number.isSafeInteger(journalAt) &&
+    snapshotAt > 0 && snapshotAt < journalAt, 'Invalid receipt timestamps')
+  for (const [dir, suffix, label] of files.slice(0, 2)) {
+    const bytes = load(join(dir, newest + suffix))
+    requireCheck(bytes.length > 28 && digest(bytes) === pin[label + 'Receipt'],
+      'Receipt mismatch for ' + label)
+  }
+  const now = Date.now()
+  const snapshotAgeSeconds = Math.floor((now - Math.floor(snapshotAt / 1000)) / 1000)
+  const journalAgeSeconds = Math.floor((now - Math.floor(journalAt / 1000)) / 1000)
+  requireCheck(journalAgeSeconds >= 0, 'Receipt timestamp is in the future')
+  const status = snapshotAgeSeconds >= 3600 ? 'stale' : 'current'
+  if (status === 'stale') process.exitCode = 1
+  return {kind:'health', status, snapshotAgeSeconds, journalAgeSeconds}
 }
 
 function context(kind, source) {
@@ -117,8 +162,13 @@ async function run() {
   const test = args[0] === '--loopback'
   if (test) args.shift()
   const [kind, source, path, journalPath, head, target] = args
-  const arity = {capture:3, journal:3, checkpoint:5, verify:5, restore:6}
+  const arity = {capture:3, journal:3, checkpoint:5, health:5, verify:5, restore:6}
   requireCheck(args.length === arity[kind] && hex.test(source), 'See docs/BACKUP.md for arguments')
+  if (kind === 'checkpoint' || kind === 'health') {
+    const roots = [path, journalPath, head].map(dir => realpathSync(dir))
+    requireCheck(new Set(roots).size === 3, 'Use separate snapshot, journal and receipt directories')
+    if (kind === 'health') return checkpointHealth(source, path, journalPath, head)
+  }
   const key = readFileSync(3)
   requireCheck(key.length === 32, 'Descriptor 3 must supply a 32-byte data key')
   const host = test ? 'http://127.0.0.1:3700' : 'https://maincloud.spacetimedb.com'
@@ -152,8 +202,6 @@ async function run() {
   let snapshotFile = path, journalFile = journalPath, expected = head
   let checkpoint, archive
   if (scheduled) {
-    const roots = [path, journalPath, head].map(dir => realpathSync(dir))
-    requireCheck(new Set(roots).size === 3, 'Use separate snapshot, journal and receipt directories')
     checkpoint = new Date().toISOString().replaceAll(':','-') + '-' + randomBytes(12).toString('hex')
     snapshotFile = join(path, checkpoint + '.study')
     journalFile = join(journalPath, checkpoint + '.journal')

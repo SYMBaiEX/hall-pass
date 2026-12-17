@@ -14,8 +14,11 @@ export function report(samples) {
     const times = items.map(s => count(s.ms)).sort((a,b) => a-b)
     const row = {
       group, requests: items.length, p95ms: times[Math.ceil(times.length * .95)-1],
-      failed: items.filter(s => s.status >= 500 && !s.paused).length,
-      invalid: items.filter(s => s.status === 400).length,
+      failed: items.filter(s => s.status >= 500 && s.paused !== true).length,
+      invalid: items.filter(s => s.status === 400 || s.status === 413).length,
+      throttled: items.filter(s => s.status === 429).length,
+      retriedRequests: items.filter(s => count(s.retries)).length,
+      rejectedRequests: items.filter(s => count(s.rejected)).length,
       paused: items.filter(s => s.paused === true).length,
       denied: items.filter(s => s.status >= 400 && s.status < 500).length,
       retries:sum('retries'), accepted:sum('accepted'), rejected:sum('rejected'),
@@ -23,9 +26,16 @@ export function report(samples) {
       oldestBatchSeconds:items.reduce((max,s) => Math.max(max, count(s.oldestBatchSeconds)), 0),
     }
     rows.push(row)
-    if (row.failed >= 3 && row.failed / row.requests >= .05) alerts.push(group + ' errors')
-    if (group === 'sync' && row.invalid >= 3 && row.invalid / row.requests >= .05) alerts.push('sync requests invalid')
-    if (group === 'sync' && row.requests >= 20 && row.p95ms >= 5000) alerts.push('sync latency')
+    // Measure affected requests. One large batch or one long retry loop counts once.
+    const sustained = n => n >= 3 && n / row.requests >= .05
+    if (sustained(row.failed)) alerts.push(group + ' errors')
+    if (group === 'sync') {
+      if (sustained(row.invalid)) alerts.push('sync requests invalid')
+      if (sustained(row.throttled)) alerts.push('sync throttled')
+      if (sustained(row.retriedRequests)) alerts.push('sync database retries')
+      if (sustained(row.rejectedRequests)) alerts.push('sync writes rejected')
+      if (row.requests >= 20 && row.p95ms >= 5000) alerts.push('sync latency')
+    }
     if (row.paused) alerts.push(group + ' paused')
   }
   return {rows, alerts}
