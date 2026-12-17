@@ -23,7 +23,7 @@ posts = [
      <h2>The exercise needs a runtime</h2>
      <p>A Python example in a document is just text. For a learner to try a different expression and see its output, a Python interpreter has to run somewhere. The Mac edition ships one with the app. You can inspect the <a href="{repo}/src/grade/runner.rs">runner</a> to see how Hall Pass starts a local process.</p>
      <h2>Your next session needs a starting point</h2>
-     <p>On your Mac, progress and drafts live under <code>~/Library/Application Support/Hall Pass</code>. Back up that folder before moving to a new computer. Browser practice has its own storage in your browser profile. Signing in on another device won’t bring your Mac drafts along.</p>
+     <p>On your Mac, progress and drafts live under <code>~/Library/Application Support/Hall Pass</code>. Back up that folder before moving to a new computer. Starting with Hall Pass 0.1.18, you can sync compatible drafts and passed exercises when you reconnect. Use the same account and sign-in method on your Mac and <a href="/sign-in">in your browser</a>. Choose <strong>Stay local</strong> if you want to keep your work on this Mac.</p>
      <p>When you reconnect, try a community module. Bringing in a new course and running one you already have are separate operations. That distinction is why you can keep working on a train.</p>"""),
     ('field-notes', 'Course design', 'Turn a field observation into a lesson', 'market',
      'Use the course marketplace to build a short assignment another learner can open offline.',

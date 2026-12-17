@@ -15,6 +15,7 @@ test('Mac download links point directly to the Apple silicon release', async () 
   const dmg = 'https://github.com/SYMBaiEX/hall-pass/releases/latest/download/Hall-Pass-macOS-arm64.dmg'
   for (const path of [
     'public/index.html',
+    'public/desktop.html',
     'public/pricing.html',
     'public/blog/offline.html',
     '.study/desktop.html',
