@@ -1,8 +1,21 @@
-import content from '../server/content.js'
-import { createHmac } from 'node:crypto'
-import { auth, db, origin, providers } from '../server/accounts.js'
+import { createHash } from 'node:crypto'
+import { assessment } from '../server/assessment.js'
+import { authenticatedKey, authRoute, session } from '../server/auth.js'
+import { deleteAccountData, get, update, withSession } from '../server/db.js'
+import { sync } from '../server/sync.js'
 
-const pages = new Set(['/workspace', '/dashboard', '/curriculum', '/learn', '/desktop', '/certificates', '/profile', '/settings'])
+const pages = new Set(['/workspace', '/dashboard', '/curriculum', '/learn', '/desktop', '/certificates', '/profile', '/settings', '/lab'])
+const writePaths = new Set([
+  '/api/request-access',
+  '/api/me',
+  '/api/profile',
+  '/api/auth/delete-user',
+  '/api/sync',
+  '/api/run',
+  '/api/assess/start',
+  '/api/assess/submit',
+  '/api/assess/status',
+])
 const types = {
   css: 'text/css',
   js: 'text/javascript',
@@ -13,127 +26,248 @@ const types = {
   html: 'text/html',
 }
 const failure = (status) => Response.json({ ok: false }, { status })
-const digest = (value) => createHmac('sha256', process.env.BETTER_AUTH_SECRET).update(value).digest('hex')
+const origin = new URL(process.env.HP_ORIGIN || 'https://hallpasslabs.com').origin
+const sha256 = (value) => createHash('sha256').update(value).digest('hex')
+const actorPattern = /^[0-9a-f]{64}$/
+const syncLimit = 256 * 1024
+const smallLimit = 16 * 1024
+
+function writeAllowed(req, path) {
+  if (req.headers.get('content-type')?.split(';', 1)[0].trim().toLowerCase() !== 'application/json') return false
+  const source = req.headers.get('origin')
+  if (source) {
+    try {
+      return new URL(source).origin === origin
+    } catch {
+      return false
+    }
+  }
+  if (/^bearer\s+\S+$/i.test(req.headers.get('authorization') || '')) return true
+  return path === '/api/auth/exchange'
+}
+
+function bodyLimit(path) {
+  return path === '/api/sync' || path === '/api/run' || path.startsWith('/api/assess/') ? syncLimit : smallLimit
+}
+
+async function readJson(req, limit) {
+  if (!req.body) return { value: {} }
+  const reader = req.body.getReader()
+  const chunks = []
+  let size = 0
+  for (;;) {
+    const { done, value } = await reader.read()
+    if (done) break
+    size += value.byteLength
+    if (size > limit) {
+      await reader.cancel().catch(() => {})
+      return { status: 413 }
+    }
+    chunks.push(value)
+  }
+  if (!size) return { value: {} }
+  const bytes = new Uint8Array(size)
+  let offset = 0
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset)
+    offset += chunk.byteLength
+  }
+  try {
+    return { value: JSON.parse(new TextDecoder().decode(bytes)) }
+  } catch {
+    return { status: 400 }
+  }
+}
+
+async function currentSession(req) {
+  const value = await session(req, { skipProfile: true })
+  if (!value || !actorPattern.test(value.actor || '')) return null
+  return value
+}
+
+function validName(name) {
+  return typeof name === 'string' && name.trim().length > 0 && name.length <= 64 && !/[\x00-\x1f\x7f]/.test(name)
+}
+
+async function account(current) {
+  const profile = await get('profile:' + current.actor)
+  const override = profile?.value?.name
+  return { ...current, displayName: validName(override) ? override.trim() : current.name }
+}
 
 async function requestAccess(req) {
-  const data = await req.json().catch(() => null)
+  const body = await readJson(req, smallLimit)
+  if (body.status) return failure(body.status)
+  const data = body.value
   const email = typeof data?.email === 'string' ? data.email.trim().toLowerCase() : ''
   if (
     email.length > 254 ||
     !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ||
-    !['general', 'student', 'self-host', 'cloud'].includes(data.interest)
+    !['general', 'student', 'self-host', 'cloud'].includes(data?.interest)
   )
     return failure(400)
-  const bucket = digest(
-    'request:' + (req.headers.get('x-vercel-forwarded-for') || req.headers.get('x-real-ip') || 'local'),
+  const ip =
+    req.headers.get('x-vercel-forwarded-for')?.split(',', 1)[0].trim() ||
+    req.headers.get('x-real-ip') ||
+    'local'
+  const now = Date.now()
+  const bucket = await update('access-limit:' + sha256('ip:' + ip), (previous) => {
+    const expired = !previous || typeof previous.expiresAt !== 'number' || previous.expiresAt <= now
+    const attempts = expired ? 0 : Number.isInteger(previous.attempts) && previous.attempts > 0 ? previous.attempts : 0
+    return { attempts: attempts + 1, expiresAt: expired ? now + 10 * 60 * 1000 : previous.expiresAt }
+  })
+  if (bucket.attempts > 12) return failure(429)
+  await update(
+    'access-request:' + sha256('email:' + email),
+    (previous) => previous || { email, interest: data.interest, at: now },
   )
-  await db.query('DELETE FROM access_limits WHERE expires_at < now()')
-  const { rows } = await db.query(
-    `INSERT INTO access_limits VALUES ($1,1,now()+interval '10 minutes')
-    ON CONFLICT (bucket) DO UPDATE SET attempts=access_limits.attempts+1 RETURNING attempts`,
-    [bucket],
-  )
-  if (rows[0].attempts > 12) return failure(429)
-  await db.query('INSERT INTO access_requests(email,interest) VALUES ($1,$2) ON CONFLICT DO NOTHING', [
-    email,
-    data.interest,
-  ])
   return Response.json({ ok: true })
+}
+
+async function deleteAccount(req, current) {
+  const body = await readJson(req, smallLimit)
+  if (body.status) return failure(body.status)
+  const data = body.value
+  if (data?.confirmation !== 'DELETE' || data.actor !== current.actor) return failure(409)
+  await deleteAccountData()
+  return Response.json({ success: true })
+}
+
+async function updateProfile(req, current) {
+  const body = await readJson(req, smallLimit)
+  if (body.status) return failure(body.status)
+  const data = body.value
+  if (data?.actor !== current.actor) return failure(409)
+  const name = typeof data.displayName === 'string' ? data.displayName.trim() : ''
+  if (!validName(name)) return failure(400)
+  await update('profile:' + current.actor, () => ({ name }))
+  return Response.json({ displayName: name })
 }
 
 async function route(req) {
   const url = new URL(req.url)
   const path = url.pathname
+  if (!['GET', 'HEAD', 'POST'].includes(req.method)) return failure(405)
   if (req.method === 'POST') {
-    if (
-      req.headers.get('origin') !== origin ||
-      req.headers.get('content-type')?.split(';')[0] !== 'application/json'
-    )
-      return failure(403)
-    if (Number(req.headers.get('content-length')) > 8192) return failure(413)
-  } else if (req.method !== 'GET' && req.method !== 'HEAD') return failure(405)
-  const currentSession = () => req.headers.get('cookie') && auth.api.getSession({ headers: req.headers })
-  if (path === '/auth/options')
-    return Response.json({
-      hosted: true,
-      password: true,
-      providers,
-      signedIn: !!(await currentSession()),
-    })
+    if (!writeAllowed(req, path)) return failure(403)
+    const length = req.headers.get('content-length')
+    if (length !== null && (!/^\d+$/.test(length) || Number(length) > bodyLimit(path))) return failure(413)
+  }
+
+  if (path.startsWith('/api/auth/')) {
+    const response = await authRoute(req)
+    if (response) return response
+  }
+  if (path === '/auth/options') {
+    if (req.method !== 'GET') return failure(405)
+    return Response.json({ hosted: true, spacetime: true, signedIn: !!(await currentSession(req)) })
+  }
   if (path === '/api/request-access' && req.method === 'POST') return requestAccess(req)
-  if (
-    (req.method === 'POST' &&
-      /^\/api\/auth\/(sign-up\/email|sign-in\/(social|email)|sign-out)$/.test(path)) ||
-    (req.method === 'GET' && /^\/api\/auth\/callback\/(google|github)$/.test(path))
-  ) {
-    return auth.handler(req)
-  }
 
-  if (path === '/api/auth/delete-user' && req.method === 'POST') {
-    const session = await currentSession()
-    if (!session) return failure(401)
-    const data = await req.json().catch(() => null)
-    if (data?.confirmation !== 'DELETE' || data.actor !== digest('user:' + session.user.id))
-      return failure(409)
-    // Only the current, recently authenticated session can delete its own account.
-    return auth.handler(new Request(origin + path, { method: 'POST', headers: req.headers, body: '{}' }))
-  }
-
-  if (path === '/api/profile' && req.method === 'POST') {
-    const session = await currentSession()
-    if (!session) return failure(401)
-    const data = await req.json().catch(() => null)
-    if (data?.actor !== digest('user:' + session.user.id)) return failure(409)
-    const name = typeof data.displayName === 'string' ? data.displayName.trim() : ''
-    if (!name || name.length > 64 || /[\x00-\x1f\x7f]/.test(name)) return failure(400)
-    await auth.api.updateUser({ headers: req.headers, body: { name } })
-    return Response.json({ displayName: name })
-  }
-
-  const page = pages.has(path)
+  if (writePaths.has(path) && req.method !== 'POST') return failure(405)
   const me = path === '/api/me' && req.method === 'POST'
-  if (
-    !me &&
-    !page &&
-    !/^\/(data\/(catalog|(?:assets|lessons)\/[a-z0-9-]+)\.json|media\/[\w-]+\.(png|ttf|mp4)|[a-z-]+\.(css|js))$/.test(
-      path,
-    )
+  const profileApi = path === '/api/profile' && req.method === 'POST'
+  const deleteApi = path === '/api/auth/delete-user' && req.method === 'POST'
+  const syncApi = path === '/api/sync' && req.method === 'POST'
+  const assessApi =
+    req.method === 'POST' && (path === '/api/run' || ['/api/assess/start', '/api/assess/submit', '/api/assess/status'].includes(path))
+  const page = pages.has(path)
+  const asset = /^\/(data\/(catalog|(?:assets|lessons)\/[a-z0-9-]+)\.json|media\/[\w-]+\.(png|ttf|mp4)|[a-z-]+\.(css|js))$/.test(
+    path,
   )
-    return failure(404)
-  const session = await currentSession()
-  if (!session) {
+  if (!me && !profileApi && !deleteApi && !syncApi && !assessApi && !page && !asset) return failure(404)
+
+  const current = await currentSession(req)
+  if (!current) {
     if (!page) return failure(401)
     return new Response(null, {
       status: 303,
       headers: { Location: '/?signin=1&next=' + encodeURIComponent(path + url.search) },
     })
   }
-  const actor = digest('user:' + session.user.id)
-  if (me) return Response.json({ name: actor, hosted: true, email: session.user.email })
-  const file = page ? (path === '/dashboard' ? '/index' : path) + '.html' : path
-  if (!Object.hasOwn(content, file)) return failure(404)
-  const bytes = Buffer.from(content[file], 'base64')
+
+  return withSession(authenticatedKey(req), () =>
+    authenticatedRoute(req, current, { url, path, me, profileApi, deleteApi, syncApi, assessApi, page }),
+  )
+}
+
+async function authenticatedRoute(req, current, { url, path, me, profileApi, deleteApi, syncApi, assessApi, page }) {
+  if (me) {
+    const body = await readJson(req, smallLimit)
+    if (body.status) return failure(body.status)
+    if (body.value?.actor !== undefined && body.value.actor !== current.actor) return failure(409)
+    const details = await account(current)
+    return Response.json({
+      name: current.actor,
+      actor: current.actor,
+      hosted: true,
+      email: current.email,
+      displayName: details.displayName,
+      expiresAt: current.expiresAt,
+    })
+  }
+  if (profileApi) return updateProfile(req, current)
+  if (deleteApi) return deleteAccount(req, current)
+  if (syncApi) {
+    const body = await readJson(req, syncLimit)
+    if (body.status) return failure(body.status)
+    const data = body.value
+    if (!data || typeof data !== 'object' || Array.isArray(data) || typeof data.actor !== 'string') return failure(400)
+    if (data.actor !== current.actor) return failure(409)
+    if (!Number.isSafeInteger(data.cursor) || data.cursor < 0 || !Array.isArray(data.ops)) return failure(400)
+    if (data.ops.length > 32) return failure(413)
+    try {
+      return Response.json(await sync(current.actor, data))
+    } catch (error) {
+      if (error?.name === 'SyncError' && Number.isInteger(error.status) && error.status >= 400 && error.status < 500)
+        return failure(error.status)
+      throw error
+    }
+  }
+  if (assessApi) {
+    const response = await assessment(req, current.actor)
+    return response || failure(404)
+  }
+
+  const dashboard = url.searchParams.get('classic') === '1' ? '/index' : '/workspace'
+  const file = page ? (path === '/dashboard' ? dashboard : path) + '.html' : path
+  const { read } = await import('../server/read.js')
+  const bytes = await read(file)
+  if (!bytes) return failure(404)
   let body = bytes
   if (page) {
-    const { name, email, image, createdAt } = session.user
-    const profile = encodeURIComponent(JSON.stringify({ name, email, image, createdAt }))
-    body = bytes.toString().replace('<body>', `<body data-hosted data-actor="${actor}" data-profile="${profile}">`)
+    const details = await account(current)
+    const profile = encodeURIComponent(
+      JSON.stringify({
+        name: details.displayName,
+        email: current.email,
+        createdAt: current.createdAt,
+        expiresAt: current.expiresAt,
+      }),
+    )
+    body = bytes
+      .toString()
+      .replace(/<body([^>]*)>/, `<body$1 data-hosted data-actor="${current.actor}" data-profile="${profile}">`)
   }
-  return new Response(body, { headers: { 'Content-Type': types[file.split('.').pop()] } })
+  return new Response(req.method === 'HEAD' ? null : body, { headers: { 'Content-Type': types[file.split('.').pop()] } })
+}
+
+function secure(result) {
+  result.headers.set('Cache-Control', 'private, no-store')
+  result.headers.set('Referrer-Policy', 'no-referrer')
+  result.headers.set('X-Robots-Tag', 'noindex')
+  result.headers.set('X-Content-Type-Options', 'nosniff')
+  return result
 }
 
 export default {
   async fetch(request) {
     try {
-      const result = await route(request)
-      result.headers.set('Cache-Control', 'private, no-store')
-      result.headers.set('X-Robots-Tag', 'noindex')
-      result.headers.set('X-Content-Type-Options', 'nosniff')
-      return result
+      return secure(await route(request))
     } catch (e) {
-      if (e.code === 'ENOENT') return failure(404)
-      console.error('Portal request failed', e.name, e.code)
-      return failure(503)
+      if (e?.code === 'ENOENT') return secure(failure(404))
+      console.error('Portal request failed', e?.name, e?.code)
+      return secure(failure(503))
     }
   },
 }

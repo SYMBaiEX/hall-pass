@@ -1,10 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { randomBytes, randomUUID } from 'node:crypto'
 import { readFile, readdir } from 'node:fs/promises'
-process.env.BETTER_AUTH_SECRET = randomBytes(48).toString('hex')
+const origin = process.env.HP_ORIGIN = 'http://127.0.0.1:7402'
 const { default: portal } = await import('../api/portal.js')
-const { db, origin } = await import('./accounts.js')
+
 async function request(path, body, cookie = '') {
   const headers = { cookie, origin, 'content-type': 'application/json', 'x-real-ip': '127.0.0.1' }
   return portal.fetch(
@@ -39,6 +38,7 @@ test('guest pages have no study data and direct links require sign-in', async ()
   assert.equal((await request('/api/profile', { displayName: 'Test' })).status, 401)
   assert.match(await readFile('public/pricing.html', 'utf8'), /Request access/)
   for (const path of [
+    '/lab',
     '/learn?id=example',
     '/curriculum',
     '/dashboard',
@@ -68,66 +68,72 @@ test('guest pages have no study data and direct links require sign-in', async ()
   }
 })
 
-test(
-  'access requests, registration, lessons, sign out and return',
-  { skip: !process.env.HALL_PASS_TEST_DATABASE_URL },
-  async (t) => {
-    assert.equal(process.env.DATABASE_URL, process.env.HALL_PASS_TEST_DATABASE_URL)
-    const email = randomUUID() + '@example.test',
-      password = randomUUID()
-    t.after(() => db.end())
-    const registration = { email, password, name: 'Test' }
-    for (let i = 0; i < 2; i++) {
-      assert.equal((await request('/api/request-access', { email, interest: 'cloud' })).status, 200)
+test('account, sync and execution operations require an authenticated session', async () => {
+  for (const path of ['/api/me', '/api/sync','/api/assess/start','/api/assess/submit','/api/assess/status','/api/run','/api/auth/delete-user']) {
+    assert.equal((await request(path, {})).status, 401, path)
+  }
+  for (const path of ['/api/auth/sign-up/email','/api/auth/sign-in/email','/api/auth/sign-in/social']) {
+    assert.equal((await request(path, {})).status, 404, path)
+  }
+  assert.equal((await portal.fetch(new Request(origin+'/api/sync', {method:'POST',headers:{origin:'https://example.org','content-type':'application/json'},body:'{}'}))).status,403)
+})
+
+test('private archive returns exact generated files and rejects other keys', async () => {
+  const { read } = await import('./read.js')
+  const { default: index } = await import('./content.js')
+  assert.equal(await read('/../server/accounts.js'), null)
+  assert.equal(await read('constructor'), null)
+  assert.ok(index['/data/catalog.json'] && index['/index.html'])
+  for (const key of Object.keys(index)) {
+    assert.deepEqual(await read(key), await readFile('.study' + key), key)
+  }
+  const paths = JSON.parse(await read('/data/catalog.json'))
+  for (const path of paths) for (const course of path.courses) for (const chapter of course.chapters) {
+    for (const {id} of chapter.lessons) {
+      const lesson = JSON.parse(await read('/data/lessons/'+id+'.json'))
+      for (const asset of lesson.assets || []) assert.ok(index['/data/assets/'+path.slug+'-'+asset+'.json'])
     }
-    assert.equal((await db.query('select * from access_requests where email=$1', [email])).rowCount, 1)
-    for (const operation of ['sign-up', 'sign-in']) {
-      const res = await request('/api/auth/' + operation + '/email', registration)
-      assert.equal(res.status, 200)
-      const cookie = res.headers
-        .getSetCookie()
-        .map((v) => v.split(';')[0])
-        .join('; ')
-      const get = (path) => request(path, undefined, cookie)
-      assert.match(await (await get('/dashboard')).text(), /data-hosted data-actor=/)
-      assert.match(await (await get('/workspace')).text(), /data-hosted data-actor=/)
-      for (const module of ['/execution.js', '/workspace.js'])
-        assert.equal((await get(module)).status, 200)
-      assert.equal((await get('/curriculum')).status, 200)
-      const [path] = await (await get('/data/catalog.json')).json()
-      const lesson = path.courses[0].chapters[0].lessons[0]
-      assert.equal((await get('/learn?id=' + lesson.id)).status, 200)
-      assert.equal((await (await get('/data/lessons/' + lesson.id + '.json')).json()).id, lesson.id)
-      const { name: actor } = await (await request('/api/me', {}, cookie)).json()
-      const displayName = 'Taylor "Lee" & André'
-      const account = async (path) => {
-        const response = await get(path)
-        assert.equal(response.status, 200)
-        assert.match(response.headers.get('cache-control'), /no-store/)
-        return JSON.parse(decodeURIComponent((await response.text()).match(/data-profile="([^"]+)"/)[1]))
-      }
-      if (operation === 'sign-up') {
-        assert.equal((await account('/settings')).name, 'Test')
-        const update = (data) => request('/api/profile', { actor, displayName, ...data }, cookie)
-        assert.equal((await update({ actor: 'changed' })).status, 409)
-        for (const invalid of ['  ', 12, 'A'.repeat(65), 'A\nB']) {
-          assert.equal((await update({ displayName: invalid })).status, 400)
-        }
-        assert.equal((await update({ email: 'unrelated@example.test' })).status, 200)
-        assert.equal((await account('/profile')).name, displayName)
-        assert.equal((await account('/profile')).email, email)
-        assert.equal((await request('/api/auth/sign-out', {}, cookie)).status, 200)
-      } else {
-        assert.equal((await account('/dashboard')).name, displayName)
-        const remove = '/api/auth/delete-user'
-        const body = { actor, confirmation: 'DELETE' }
-        assert.equal((await request(remove, body)).status, 401)
-        assert.equal((await request(remove, { ...body, actor: 'changed' }, cookie)).status, 409)
-        assert.equal((await request(remove, { actor }, cookie)).status, 409)
-        assert.equal((await request(remove, body, cookie)).status, 200)
-        assert.equal((await db.query('select id from "user" where email=$1', [email])).rowCount, 0)
-      }
-      assert.equal((await get('/data/catalog.json')).status, 401)
+  }
+})
+
+test('concurrent account writes and deletion bind to the authenticated session', async (t) => {
+  const { createHash } = await import('node:crypto')
+  const actors = ['a'.repeat(64), 'b'.repeat(64)]
+  const key = token => 'session:' + createHash('sha256').update(token).digest('hex')
+  const sessions = new Map(actors.map(actor => [key(actor), actor]))
+  const calls = []
+  const original = process.env
+  t.after(() => { process.env = original })
+  process.env = { HP_DB_TOKEN: 'synthetic', HP_DB_URL: 'https://fake.invalid' }
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    assert.equal(new URL(url).origin, 'https://fake.invalid')
+    if (url.endsWith('/sql')) {
+      const actor = sessions.get(options.body.match(/session:[a-f0-9]{64}/)?.[0])
+      const value = { v: 1, actor, name: 'Learner', email: 'user@example.test', createdAt: 1, expiresAt: Date.now() + 12000 }
+      return Response.json([{ rows: actor ? [[1, JSON.stringify(value)]] : [] }])
     }
-  },
-)
+    calls.push([new URL(url).pathname.split('/').pop(), ...JSON.parse(options.body)])
+    return new Response('')
+  })
+  const send = (actor, path, data) => portal.fetch(new Request(origin + path, {
+    method: 'POST',
+    headers: { authorization: 'Bearer ' + actor, 'content-type': 'application/json' },
+    body: JSON.stringify(data),
+  }))
+  assert.equal((await send(actors[0], '/api/profile', { actor: actors[1], displayName: 'Other' })).status, 409)
+  assert.equal((await send(actors[0], '/api/sync', { actor: actors[0], cursor: 1, ops: [
+    { id: 'a'.repeat(16), kind: 'pref', key: 'goal', value: 4, at: 1 },
+  ] })).status, 409)
+  assert.deepEqual(calls, [])
+  await Promise.all(actors.map(async actor => {
+    assert.equal((await send(actor, '/api/profile', { actor, displayName: 'Learner' })).status, 200)
+  }))
+  assert.equal(calls.length, 2)
+  for (const [name, sessionKey, recordKey] of calls) {
+    assert.equal(name, 'hp_actor_cas')
+    assert.equal(recordKey, 'profile:' + sessions.get(sessionKey))
+  }
+  assert.equal((await send(actors[0], '/api/auth/delete-user', { actor: actors[0], confirmation: 'DELETE' })).status, 200)
+  assert.equal(calls.length, 3)
+  assert.deepEqual(calls[2].slice(0, 2), ['hp_delete_account', key(actors[0])])
+})

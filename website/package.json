@@ -3,14 +3,13 @@
   "version": "1.0.0",
   "description": "Hall Pass Labs website and hosted study desk",
   "scripts": {
-    "test": "node --test server/portal.test.js",
+    "test": "node --test server/*.test.js",
     "pretest": "sh sync.sh && python3 server/bundle.py"
   },
   "type": "module",
   "dependencies": {
-    "better-auth": "1.7.30",
     "gsap": "3.15.1",
-    "pg": "8.23.1",
+    "jose": "^6.3.1",
     "pyodide": "^0.27.7",
     "sql.js": "^1.13.0"
   },
