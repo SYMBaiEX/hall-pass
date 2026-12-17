@@ -6,7 +6,7 @@
       if (new URLSearchParams(location.search).get('signin') === '1') {
         const next = new URLSearchParams(location.search).get('next')
         location.replace(
-          /^\/(learn|curriculum|certificates|desktop|dashboard|workspace|profile|settings|delete-account)(\.html)?(\?[^#]*)?$/.test(
+          /^\/(lab|learn|curriculum|certificates|desktop|dashboard|workspace|profile|settings|delete-account)(\.html)?(\?[^#]*)?$/.test(
             next,
           )
             ? next
