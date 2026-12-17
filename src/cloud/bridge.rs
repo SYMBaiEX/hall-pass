@@ -224,7 +224,14 @@ fn day_ms(day: NaiveDate) -> u64 {
     chrono::Local
         .from_local_datetime(&noon)
         .single()
-        .map(|time| time.timestamp_millis().max(0) as u64)
+        .map(|time| {
+            // At extreme UTC offsets local noon can land on another UTC day.
+            // Match the gateway's calendar label while keeping the local day.
+            let start = noon.and_utc().timestamp_millis() - 43_200_000;
+            time.timestamp_millis()
+                .clamp(start, start + 86_399_999)
+                .max(0) as u64
+        })
         .unwrap_or_else(now)
 }
 
@@ -347,6 +354,7 @@ pub fn diff(before: &Profile, after: &Profile) -> Vec<Value> {
 enum Change {
     Pass(OfficialLesson, NaiveDate),
     Review(OfficialLesson, NaiveDate),
+    Recall(OfficialLesson),
     Draft(OfficialLesson, String),
     Goal(u8),
     Large(bool),
@@ -408,7 +416,10 @@ fn change(op: &Value, catalog: &Catalog) -> Result<Option<Change>> {
         bail!("sync op id must be random hex or a UUID");
     }
     let kind = required(op, "kind")?;
-    if !matches!(kind, "pass" | "review" | "verified" | "draft" | "pref") {
+    if !matches!(
+        kind,
+        "pass" | "review" | "recall" | "verified" | "draft" | "pref"
+    ) {
         return Ok(None);
     }
     let key = required(op, "key")?;
@@ -420,7 +431,7 @@ fn change(op: &Value, catalog: &Catalog) -> Result<Option<Change>> {
         .get("value")
         .ok_or_else(|| anyhow!("sync op missing value"))?;
     match kind {
-        "pass" | "review" => {
+        "pass" | "review" | "recall" => {
             if !exact_keys(value, &["exerciseId", "revision"]) {
                 bail!("pass value has unexpected fields");
             }
@@ -429,6 +440,12 @@ fn change(op: &Value, catalog: &Catalog) -> Result<Option<Change>> {
             };
             if !exact(official, value)? {
                 return Ok(None);
+            }
+            if kind == "recall" {
+                if at != 0 {
+                    bail!("recall markers must be undated");
+                }
+                return Ok(Some(Change::Recall(official.clone())));
             }
             if kind == "review" {
                 let day = chrono::DateTime::from_timestamp_millis(at)
@@ -607,6 +624,11 @@ pub fn apply(p: &mut Profile, changes: &[Value]) -> Result<()> {
                     .any(|(lesson, date, pass)| lesson == &official.uid && *date == day && *pass);
                 apply_pass(p, catalog, &official, day, record_history);
             }
+            Change::Recall(official) => {
+                if p.completed.contains_key(&official.credit) {
+                    p.recalled.insert(official.uid);
+                }
+            }
             Change::Review(official, day) => {
                 if p.completed.contains_key(&official.credit)
                     && !p
@@ -645,6 +667,19 @@ mod tests {
 
     fn at() -> i64 {
         day_ms(day()) as i64
+    }
+
+    #[test]
+    fn pass_preserves_local_and_gateway_calendar_dates() -> Result<()> {
+        let stamp = day_ms(day()) as i64;
+        assert_eq!(date(stamp)?, day());
+        assert_eq!(
+            chrono::DateTime::from_timestamp_millis(stamp)
+                .unwrap()
+                .date_naive(),
+            day()
+        );
+        Ok(())
     }
 
     fn pass(official: &OfficialLesson) -> Value {
@@ -749,6 +784,28 @@ mod tests {
             other.history.push((id.into(), tomorrow, true))
         }
         assert_eq!(other.daily_stars(tomorrow), 3);
+        Ok(())
+    }
+
+    #[test]
+    fn undated_recall_can_only_advance_an_existing_lesson_once() -> Result<()> {
+        let lesson = official();
+        let mut p = Profile::default();
+        let mut marker = pass(&lesson);
+        marker["kind"] = json!("recall");
+        marker["at"] = json!(0);
+        apply(&mut p, &[marker.clone()])?;
+        assert!(p.recalled.is_empty());
+        apply(&mut p, &[pass(&lesson)])?;
+        let before = p.clone();
+        apply(&mut p, &[marker.clone(), marker])?;
+        assert_eq!(p.history, before.history);
+        assert_eq!(p.xp(), before.xp());
+        let j = crate::achievements::Journey::from_profile(&p, day());
+        assert_eq!(j.stars, 1);
+        assert_eq!(j.medals.tracks[8].count, 1);
+        assert_eq!(j.quests[2].count, 0);
+        assert!(diff(&before, &p).is_empty());
         Ok(())
     }
 

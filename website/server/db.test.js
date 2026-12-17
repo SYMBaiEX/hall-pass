@@ -107,8 +107,37 @@ test('two devices converge on one pass and one review per day in SpacetimeDB',
     await run(1, 1, [yesterday, today])
     assert.equal((await get('sync:' + actor)).version, saved.version, 'replay does not write again')
     const fresh = await run(1, 0, [])
-    assert.equal(fresh.cursor, 3)
+    assert.equal(fresh.cursor, 4)
     assert.deepEqual(fresh.changes.filter(op => op.kind === 'pass'), [initial])
     assert.deepEqual(fresh.changes.filter(op => op.kind === 'review').map(op => op.at).sort(), [yesterday.at, noon])
     assert.deepEqual((await run(0, fresh.cursor, [])).changes, [])
+
+    // A fourth review can advance Recall, but cannot mint a fourth daily star.
+    const extra = path.courses.flatMap(c => c.chapters.flatMap(h => h.lessons)).slice(1, 4)
+    const batch = kind => extra.map(l => ({
+      ...event(kind, kind === 'pass' ? noon - 86400000 : noon),
+      key: l.id, value: { exerciseId: l.exerciseId, revision: l.revision },
+    }))
+    const ops = [...batch('pass'), ...batch('review')]
+    const quests = await run(0, fresh.cursor, ops)
+    const version = (await get('sync:' + actor)).version
+    assert.deepEqual((await run(0, fresh.cursor, ops)).changes, quests.changes)
+    assert.equal((await get('sync:' + actor)).version, version)
+    assert.deepEqual(quests.rejected, [])
+    const remote = await run(1, fresh.cursor, [])
+    assert.deepEqual(remote.changes, quests.changes)
+    assert.equal(remote.changes.filter(op => op.kind === 'review').length, 2)
+    const markers = remote.changes.filter(op => op.kind === 'recall')
+    assert.deepEqual(markers.map(op => op.key), extra.map(l => l.id))
+    assert(markers.every(op => op.at === 0))
+    const other = randomBytes(32).toString('hex')
+    const empty = await sync(other, { actor: other, cursor: 0, ops: [] })
+    assert.deepEqual(empty.changes, [])
+    assert.equal(empty.cursor, 0)
+    await assert.rejects(sync(actor, { actor: other, cursor: 0, ops: [] }))
+    const forged = ['quest', 'rank', 'medal', 'recall'].map(kind => event(kind, noon))
+    const denied = await run(1, remote.cursor, forged)
+    assert.equal(denied.rejected.length, forged.length)
+    assert.equal(denied.cursor, remote.cursor)
+    assert.deepEqual(denied.changes, [])
   })

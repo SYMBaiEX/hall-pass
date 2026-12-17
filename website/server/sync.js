@@ -18,7 +18,7 @@ const ACTOR = /^[0-9a-f]{64}$/
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
 const HEX = /^[0-9a-f]{16,128}$/i
 const KEY = /^[a-z0-9][a-z0-9:._-]{0,179}$/i
-const CANONICAL_KINDS = new Set(['pass', 'draft', 'pref', 'verified'])
+const CANONICAL_KINDS = new Set(['pass', 'draft', 'pref', 'verified', 'recall'])
 
 export class SyncError extends Error {
   constructor(message, status = 400) {
@@ -126,7 +126,7 @@ function validateOperation(op, catalog) {
   if (!isJson(op.value)) return 'value must be JSON'
   const size = jsonBytes(op.value)
   if (size === null || size > MAX_VALUE_BYTES) return 'value exceeds 96KiB'
-  if (op.kind === 'verified' || op.kind === 'conflict') return op.kind + ' operations are server-only'
+  if (op.kind === 'verified' || op.kind === 'conflict' || op.kind === 'recall') return op.kind + ' operations are server-only'
   if (op.kind === 'pref') {
     if (op.key === 'goal')
       return Number.isInteger(op.value) && op.value >= 0 && op.value <= 7 ? null : 'invalid goal preference'
@@ -240,7 +240,7 @@ function normalizeState(value) {
 }
 
 function derive(state) {
-  const result = { pass: new Map(), reviews: new Map(), draft: new Map(), pref: new Map(), verified: new Map(), conflicts: [] }
+  const result = { pass: new Map(), reviews: new Map(), recall: new Map(), draft: new Map(), pref: new Map(), verified: new Map(), conflicts: [] }
   for (const event of state.events) {
     if (event.kind === 'review') {
       const day = result.reviews.get(event.at) || new Map()
@@ -432,6 +432,15 @@ function applyBatch(previous, ops, catalog, makeId = randomUUID, cursor = previo
         event = appendEvent(state, op)
         day.set(op.key, op.value)
         derived.reviews.set(op.at, day)
+      }
+      // One undated marker per lesson survives review expiry and the daily
+      // cap. The first pass may arrive from a device that studied later.
+      const first = derived.pass.get(op.key)
+      if (op.at >= firstReviewDay() && first &&
+          Math.floor(first.at / DAY_MS) !== Math.floor(op.at / DAY_MS) &&
+          !sameJson(derived.recall.get(op.key)?.value, op.value)) {
+        const marker = appendEvent(state, { ...op, id: makeId(), kind: 'recall', at: 0 })
+        derived.recall.set(op.key, marker)
       }
     } else if (op.kind === 'pref') {
       const existing = derived.pref.get(op.key)

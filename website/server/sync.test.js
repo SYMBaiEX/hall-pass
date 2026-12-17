@@ -270,8 +270,10 @@ test('reviews require existing current practice and never add credit or move the
     review(8, noon - 86400000 * 400),
   ], index)
   assert.equal(after.rejected.length, 4)
-  assert.deepEqual(ids(after), [first.id, valid.id])
-  assert.deepEqual(pageChanges(after.state, 1).changes, [valid])
+  const changes = pageChanges(after.state, 1).changes
+  assert.deepEqual(changes.map(op => op.kind), ['review', 'recall'])
+  assert.deepEqual(changes[0], valid)
+  assert.deepEqual(ids(after), [first.id, valid.id, changes[1].id])
   assert.equal(applyBatch(after.state, [valid], index).changed, false)
   assert.equal(pageChanges(after.state, 0).changes[0].at, first.at)
 })
@@ -282,8 +284,15 @@ test('only three different review lessons are retained per day', () => {
   const lessons = ['01', '02', '03', '04'].map((n, i) => pass(hex(i+1), 'l'+n, 'e'+n, 'r'+n))
   const reviews = lessons.map((p, i) => ({ ...p, at: noon, kind: 'review', id: hex(i+11) }))
   const {state} = applyBatch(null, [...lessons, ...reviews], index)
-  assert.equal(state.events.length, 7)
-  assert.equal(state.cursor, 7)
+  assert.equal(state.events.filter(e => e.kind === 'review').length, 3)
+  const markers = state.events.filter(e => e.kind === 'recall')
+  assert.deepEqual(markers.map(e => e.key), lessons.map(e => e.key))
+  assert(markers.every(e => e.at === 0))
+  const sameDay = applyBatch(null, [...lessons.map(l => ({ ...l, at: noon - 1 })), ...reviews], index)
+  assert(!sameDay.state.events.some(e => e.kind === 'recall'))
+  const forged = { ...reviews[3], kind: 'recall', at: 0, id: hex(25) }
+  assert.match(applyBatch(state, [forged], index).rejected[0].reason, /server-only/)
+  assert.equal(applyBatch(state, [{ ...reviews[3], id: hex(26) }], index).state.cursor, state.cursor)
 })
 
 test('a fresh device skips expired reviews and still advances its cursor', () => {
@@ -293,8 +302,10 @@ test('a fresh device skips expired reviews and still advances its cursor', () =>
   const first = { ...pass(hex(1)), at: noon - 400 * day }
   const review = { ...pass(hex(2)), kind: 'review', at: noon - 365 * day }
   const { state } = applyBatch(null, [first, review], index)
-  assert.deepEqual(pageChanges(state, 1).changes, [review])
+  const [dated, marker] = pageChanges(state, 1).changes
+  assert.deepEqual(dated, review)
+  assert.equal(marker.kind, 'recall')
   state.events[1].at -= day
-  assert.deepEqual(pageChanges(state, 0), { changes: [first], cursor: 2, more: false })
-  assert.deepEqual(testing.compactState(state).events.map(event => event.id), [first.id])
+  assert.deepEqual(pageChanges(state, 0), { changes: [first, marker], cursor: 3, more: false })
+  assert.deepEqual(testing.compactState(state).events.map(event => event.id), [first.id, marker.id])
 })

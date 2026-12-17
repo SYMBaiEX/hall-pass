@@ -124,7 +124,12 @@ function diffSemantic(before, after, bases, cryptoObject, practice) {
     const op = makeOp('pass', key, clone(value), cryptoObject)
     const entry = practice?.statuses?.[key]
     const first = Date.parse(entry?.firstAt || entry?.at)
-    if (first > 0 && first <= op.at) op.at = first
+    if (first > 0 && first <= op.at) {
+      // Align the day used by the gateway with the learner's calendar
+      // even for late-night passes that fall on a different UTC date.
+      const start = Date.parse(dayStamp(first))
+      op.at = Math.min(Math.max(start, first), start + 86400000 - 1)
+    }
     ops.push(op)
   }
   for (const [slot, value] of Object.entries(after.reviews)) {
@@ -398,8 +403,9 @@ class CloudClient {
 
   validRemote(op) {
     if (!op || typeof op.id !== 'string' || typeof op.kind !== 'string' || typeof op.key !== 'string' || !Number.isFinite(op.at)) return false
+    if (op.kind === 'recall' && op.at !== 0) return false
     if (op.kind === 'review' && (op.at % 86400000 !== 43200000 || op.at < 0 || op.at > 4102444800000)) return false
-    if (op.kind === 'review' || op.kind === 'pass' || op.kind === 'verified') {
+    if (op.kind === 'recall' || op.kind === 'review' || op.kind === 'pass' || op.kind === 'verified') {
       const lesson = this.lessons.get(op.key)
       return !!lesson && op.value?.exerciseId === lesson.exerciseId && op.value?.revision === lesson.revision
     }
@@ -444,6 +450,13 @@ class CloudClient {
       // The server echoes accepted drafts. Their ids become the next edit bases.
       if (ownIds.has(op.id)) continue
       const conflict = pendingKeys.has(opKey(op)) || settledKeys.has(opKey(op))
+      if (op.kind === 'recall') {
+        if (!practice || !same(current.semantic.passes[op.key], op.value)) continue
+        practice.recalled = { ...practice.recalled, [op.key]: op.value.revision }
+        practiceDirty = true
+        appliedKeys.push(op.key)
+        continue
+      }
       if (op.kind === 'review') {
         // Add date evidence only. Keep the learner's completion, draft and retry state intact.
         if (!practice || !same(current.semantic.passes[op.key], op.value)) continue

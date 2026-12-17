@@ -1,17 +1,22 @@
 //! Derive medals from persistent learner records. Viewing the collection never grants credit.
+#[cfg(not(target_family = "wasm"))]
 use crate::{Profile, XP_PER_LEVEL};
-use std::collections::HashMap;
+use serde::Deserialize;
+use std::sync::LazyLock;
+#[cfg(target_family = "wasm")]
+const XP_PER_LEVEL: usize = 150;
 
-const TIERS: [&str; 5] = ["Bronze", "Silver", "Gold", "Crystal", "Master"];
+const TIER_COUNT: usize = 5;
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, Deserialize)]
 pub struct Track {
     pub title: &'static str,
     pub symbol: &'static str,
     pub unit: &'static str,
     pub instruction: &'static str,
+    #[serde(skip)]
     pub count: usize,
-    goals: [usize; TIERS.len()],
+    goals: [usize; TIER_COUNT],
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -28,9 +33,9 @@ impl Tier {
 }
 
 impl Track {
-    pub fn tiers(self) -> [Tier; TIERS.len()] {
+    pub fn tiers(self) -> [Tier; TIER_COUNT] {
         std::array::from_fn(|i| Tier {
-            name: TIERS[i],
+            name: RULES.tiers[i],
             goal: self.goals[i],
             remaining: self.goals[i].saturating_sub(self.count),
         })
@@ -70,7 +75,7 @@ impl Track {
     }
 }
 
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct Achievements {
     pub tracks: [Track; 9],
 }
@@ -81,95 +86,174 @@ impl Achievements {
     }
 
     pub fn total(&self) -> usize {
-        self.tracks.len() * TIERS.len()
+        self.tracks.len() * TIER_COUNT
     }
 
+    fn from_counts(counts: [usize; 9]) -> Self {
+        let mut tracks = RULES.tracks;
+        for (track, count) in tracks.iter_mut().zip(counts) {
+            track.count = count;
+        }
+        Self { tracks }
+    }
+
+    #[cfg(not(target_family = "wasm"))]
     pub fn from_profile(p: &Profile) -> Self {
-        // Reviewing a lesson on multiple dates earns one credit for that lesson.
-        // Repeated attempts in one sitting cannot increase this count.
-        let mut reviews = HashMap::new();
-        for (id, day, pass) in &p.history {
-            if *pass {
-                let (first, reviewed) = reviews.entry(id).or_insert((day, false));
-                *reviewed |= *first != day;
+        Journey::from_profile(p, crate::today()).medals
+    }
+}
+
+#[derive(Clone, Copy, Debug, Deserialize)]
+pub struct Rank {
+    pub symbol: &'static str,
+    pub tier: usize,
+    pub name: &'static str,
+    pub goal: usize,
+}
+
+#[derive(Clone, Copy, Debug, Deserialize)]
+pub struct Quest {
+    pub title: &'static str,
+    pub hint: &'static str,
+    pub goal: usize,
+    #[serde(skip)]
+    pub count: usize,
+}
+
+#[derive(Deserialize)]
+#[serde(bound(deserialize = "'de: 'static"))]
+struct Rules {
+    tiers: [&'static str; TIER_COUNT],
+    tracks: [Track; 9],
+    ranks: [Rank; 8],
+    quests: [Quest; 3],
+}
+
+static RULES: LazyLock<Rules> = LazyLock::new(|| {
+    serde_json::from_str(include_str!("rewards.json")).expect("valid bundled study rewards")
+});
+
+/// Rebuilt from the practice ledger. No separate mutable counter or XP grant.
+#[derive(Clone, Debug)]
+pub struct Journey {
+    pub medals: Achievements,
+    pub quests: [Quest; 3],
+    pub rank: usize,
+    pub stars: usize,
+}
+
+impl Default for Journey {
+    fn default() -> Self {
+        Self::new([0; 9], [0; 3], 0)
+    }
+}
+
+impl Journey {
+    pub fn new(counts: [usize; 9], week: [usize; 3], stars: usize) -> Self {
+        let mut quests = RULES.quests;
+        for (quest, value) in quests.iter_mut().zip(week) {
+            quest.count = value.min(quest.goal);
+        }
+        Self {
+            medals: Achievements::from_counts(counts),
+            rank: Self::rank_for(counts[0]),
+            quests,
+            stars,
+        }
+    }
+    pub fn ranks() -> &'static [Rank] {
+        &RULES.ranks
+    }
+    pub fn rank_for(lessons: usize) -> usize {
+        RULES.ranks.partition_point(|r| r.goal <= lessons) - 1
+    }
+    pub fn current(&self) -> Rank {
+        RULES.ranks[self.rank]
+    }
+    pub fn next(&self) -> Option<Rank> {
+        RULES.ranks.get(self.rank + 1).copied()
+    }
+    pub fn completed(&self) -> usize {
+        self.quests.iter().filter(|q| q.count == q.goal).count()
+    }
+    pub fn milestones(&self, before: &Self, name: &str) -> Vec<String> {
+        let mut events = Vec::new();
+        if self.rank > before.rank {
+            events.push(format!("{name} reached {} rank", self.current().name));
+        }
+        if self.stars == 3 && before.stars < 3 {
+            events.push("All 3 daily stars earned".into());
+        }
+        for (q, old) in self.quests.iter().zip(before.quests) {
+            if q.count == q.goal && old.count < q.goal {
+                events.push(format!("Quest complete  ·  {}", q.title));
             }
         }
-        let reviewed = reviews.values().filter(|(_, again)| *again).count();
-        Self {
-            tracks: [
-                Track {
-                    title: "Scholar",
-                    symbol: "graduation-cap",
-                    unit: "lessons",
-                    instruction: "Pass a new lesson with Submit. Each lesson counts once, including project steps.",
-                    count: p.completed.len(),
-                    goals: [1, 10, 50, 150, 300],
-                },
-                Track {
-                    title: "Daily ritual",
-                    symbol: "flame",
-                    unit: "consecutive days",
-                    instruction: "Submit a passing answer each day. Your longest streak keeps its medals after a break.",
-                    count: p.record,
-                    goals: [2, 5, 10, 30, 100],
-                },
-                Track {
-                    title: "Code artisan",
-                    symbol: "code-xml",
-                    unit: "coding exercises",
-                    instruction: "Use Run to test your work. Submit a passing solution to a new Python, JavaScript, TypeScript or SQL exercise.",
-                    count: p.coding.len(),
-                    goals: [1, 5, 20, 50, 100],
-                },
-                Track {
-                    title: "Chapter chests",
-                    symbol: "package-open",
-                    unit: "chapters",
-                    instruction: "Pass every exercise in a chapter to open its chest. Both courses and projects count.",
-                    count: p.chests.len(),
-                    goals: [1, 5, 15, 40, 80],
-                },
-                Track {
-                    title: "Pathfinder",
-                    symbol: "compass",
-                    unit: "courses",
-                    instruction: "Finish all chapters of a course. Guided projects earn Builder medals separately.",
-                    count: p.courses.len(),
-                    goals: [1, 3, 6, 12, 24],
-                },
-                Track {
-                    title: "Builder",
-                    symbol: "hammer",
-                    unit: "projects",
-                    instruction: "Choose a project from Learning paths and pass every step of the build.",
-                    count: p.projects.len(),
-                    goals: [1, 2, 4, 6, 10],
-                },
-                Track {
-                    title: "Level up",
-                    symbol: "crown",
-                    unit: "levels",
-                    instruction: "Earn XP the first time you pass each exercise. Your XP carries across all paths.",
-                    count: p.level(),
-                    goals: [2, 4, 9, 17, 30],
-                },
-                Track {
-                    title: "Field journal",
-                    symbol: "calendar-days",
-                    unit: "study days",
-                    instruction: "Pass at least one exercise on each study day. Days can be weeks apart and reviews count too.",
-                    count: p.days.len(),
-                    goals: [1, 7, 30, 90, 180],
-                },
-                Track {
-                    title: "Recall",
-                    symbol: "book-check",
-                    unit: "lessons reviewed",
-                    instruction: "Pass a lesson, then pass it again on a different day. Each lesson earns one review credit.",
-                    count: reviewed,
-                    goals: [1, 5, 15, 30, 60],
-                },
-            ],
+        if self.completed() == 3 && before.completed() < 3 {
+            events.push("All weekly quests complete".into());
         }
+        events
+    }
+
+    #[cfg(not(target_family = "wasm"))]
+    pub fn from_profile(p: &Profile, today: chrono::NaiveDate) -> Self {
+        use chrono::Datelike;
+        use std::collections::{HashMap, HashSet};
+        let weekday = today.weekday().num_days_from_monday() as i64;
+        let mut days: [HashSet<&String>; 7] = Default::default();
+        let mut dates = HashMap::new();
+        for (id, day, passed) in &p.history {
+            if !passed {
+                continue;
+            }
+            let (first, last) = dates.entry(id).or_insert((*day, *day));
+            *first = (*first).min(*day);
+            *last = (*last).max(*day);
+            let age = (today - *day).num_days();
+            if (0..=weekday).contains(&age) {
+                days[age as usize].insert(id);
+            }
+        }
+        let mut reviewed: HashSet<_> = p.recalled.iter().collect();
+        let mut this_week = 0;
+        for (id, (first, last)) in dates {
+            if first < last {
+                reviewed.insert(id);
+                if days
+                    .iter()
+                    .enumerate()
+                    .any(|(age, set)| set.contains(id) && (today - first).num_days() > age as i64)
+                {
+                    this_week += 1;
+                }
+            }
+        }
+        Self::new(
+            [
+                p.completed.len(),
+                p.record,
+                p.coding.len(),
+                p.chests.len(),
+                p.courses.len(),
+                p.projects.len(),
+                p.level(),
+                p.days.len(),
+                reviewed.len(),
+            ],
+            [
+                days.iter()
+                    .enumerate()
+                    .filter(|(age, day)| {
+                        !day.is_empty()
+                            || (*age as i64 <= weekday
+                                && p.days
+                                    .contains(&(today - chrono::Duration::days(*age as i64))))
+                    })
+                    .count(),
+                days.iter().map(|day| day.len().min(3)).sum(),
+                this_week,
+            ],
+            days[0].len().min(3),
+        )
     }
 }

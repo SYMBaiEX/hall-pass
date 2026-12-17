@@ -846,7 +846,7 @@ test('offline reviews retain distinct calendar dates and never replace the origi
   const server = makeServer()
   const world = makeWorld(server)
   const window = world.window(actorA)
-  const firstAt = '2026-01-01T18:12:00.000Z'
+  const firstAt = new Date(2026, 0, 1, 12, 12).toISOString()
   const key = lesson1.id
   seedPractice(world.group, actorA, {
     completed: [key], versions: { [key]: lesson1.revision },
@@ -861,11 +861,32 @@ test('offline reviews retain distinct calendar dates and never replace the origi
   await window.hpSyncNow()
   const ops = server.calls.flatMap(call => call.ops)
   assert.deepEqual(ops.map(op => op.kind), ['pass', 'review', 'review'])
-  assert.equal(ops[0].at, Date.parse(firstAt))
+  assert.equal(new Date(ops[0].at).getDate(), 1)
+  assert.equal(new Date(ops[0].at).toISOString().slice(0, 10), '2026-01-01')
+  if (firstAt.startsWith('2026-01-01')) assert.equal(ops[0].at, Date.parse(firstAt))
   assert.deepEqual(ops.slice(1).map(op => new Date(op.at).toISOString()), [
     '2026-01-02T12:00:00.000Z', '2026-01-03T12:00:00.000Z',
   ])
   client.stop()
+})
+
+test('passes near local midnight keep the same date at the gateway', async () => {
+  for (const hour of [0, 23]) {
+    const server = makeServer()
+    const world = makeWorld(server)
+    const key = lesson1.id
+    const at = new Date(2026, 0, 1, hour, 30).toISOString()
+    seedPractice(world.group, actorA, {
+      completed: [key], versions: { [key]: lesson1.revision }, statuses: { [key]: { status: 'checked', at } },
+    })
+    const window = world.window(actorA)
+    const client = await start(window)
+    await window.hpSyncNow()
+    const [pass] = server.calls.flatMap(call => call.ops)
+    assert.equal(new Date(pass.at).getDate(), 1)
+    assert.equal(new Date(pass.at).toISOString().slice(0, 10), '2026-01-01')
+    client.stop()
+  }
 })
 
 test('another device restores a review without replaying it or erasing a retry', async () => {
@@ -884,6 +905,23 @@ test('another device restores a review without replaying it or erasing a retry',
   assert.equal(p.missed[key], lesson1.revision)
   assert.deepEqual(p.practiceDays, ['2026-01-02'])
   assert.equal(p.reviews['2026-01-02'][key], lesson1.revision)
+  await window.hpSyncNow()
+  assert.deepEqual(server.calls.at(-1).ops, [])
+  client.stop()
+})
+
+test('undated Recall markers survive refresh without affecting the current day or echoing', async () => {
+  const key = lesson1.id
+  const marker = { id: 'recall-marker', kind: 'recall', key, value: passValue(lesson1), at: 0 }
+  const pass = { ...marker, id: 'restore-pass', kind: 'pass', at: Date.parse('2026-01-01T12:00Z') }
+  const server = makeServer({ onSync: (body, count) => ({ cursor: 2, changes: count === 1 ? [pass, marker] : [] }) })
+  const world = makeWorld(server)
+  const window = world.window(actorA)
+  const client = await start(window)
+  await window.hpSyncNow()
+  const practice = readPractice(world.group, actorA)
+  assert.equal(practice.recalled[key], lesson1.revision)
+  assert.equal(practice.practiceDays.length, 1)
   await window.hpSyncNow()
   assert.deepEqual(server.calls.at(-1).ops, [])
   client.stop()

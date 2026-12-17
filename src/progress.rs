@@ -53,6 +53,9 @@ pub struct Profile {
     pub portfolios: BTreeMap<String, Vec<crate::WorkSample>>,
     pub reviews: BTreeMap<String, (NaiveDate, u64)>,
     pub history: Vec<(String, NaiveDate, bool)>,
+    // Undated review evidence survives the rolling limit on synchronized dates.
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    pub recalled: BTreeSet<String>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub missed: BTreeMap<String, MissedEvidence>,
     pub credentials: BTreeMap<String, NaiveDate>,

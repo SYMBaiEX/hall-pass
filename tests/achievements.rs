@@ -101,3 +101,69 @@ fn completing_the_example_counts_code_projects_courses_and_levels_separately() -
     assert_eq!(track(&p, "Scholar").count, 8);
     Ok(())
 }
+
+#[test]
+fn mac_and_web_weekly_scenarios() -> Result<()> {
+    use hall_pass::achievements::Journey;
+    #[derive(serde::Deserialize)]
+    struct Scenario {
+        passes: Vec<(String, String)>,
+        checkpoints: Vec<(String, [usize; 3], usize, usize, [usize; 9])>,
+    }
+    let scenario: Scenario = serde_json::from_str(include_str!("fixtures/weekly-rewards.json"))?;
+    for (day, expected, rank, stars, counts) in scenario.checkpoints {
+        let now = date(&day)?;
+        let mut p = Profile::default();
+        for (when, id) in scenario.passes.iter().rev() {
+            let d = date(when)?;
+            if d > now {
+                continue;
+            }
+            p.completed.insert(id.clone(), d);
+            p.days.insert(d);
+            p.history.push((id.clone(), d, true));
+        }
+        p.record = p.days.iter().map(|day| p.streak(*day)).max().unwrap_or(0);
+        if p.completed.len() == 7 {
+            p.chests.insert("chapter".into());
+            p.courses.insert("course".into());
+        }
+        p.history.push(("miss".into(), now, false));
+        let current = Journey::from_profile(&p, now);
+        assert_eq!(current.quests.map(|q| q.count), expected, "{day}");
+        assert_eq!((current.rank, current.stars), (rank, stars));
+        assert_eq!(
+            current.medals.tracks.map(|track| track.count),
+            counts,
+            "{day}"
+        );
+        assert!(current.milestones(&current, "Wisp").is_empty());
+    }
+    Ok(())
+}
+
+#[test]
+fn each_promotion_is_shared_and_celebrated_once() {
+    use hall_pass::achievements::Journey;
+    let mut previous = Journey::default();
+    for lessons in 1..=350 {
+        let mut counts = [0; 9];
+        counts[0] = lessons;
+        let current = Journey::new(counts, [0; 3], 0);
+        let promoted = previous.next().is_some_and(|next| next.goal == lessons);
+        for guide in ["Wisp", "Kip", "Luma", "Byte", "Puff", "Sol"] {
+            let messages = current.milestones(&previous, guide);
+            assert_eq!(messages.len(), usize::from(promoted));
+            if promoted {
+                assert!(messages[0].contains(guide));
+            }
+            assert!(current.milestones(&current, guide).is_empty());
+        }
+        previous = current;
+    }
+    assert!(previous.next().is_none());
+    let before = Journey::new([0; 9], [2, 5, 0], 2);
+    let after = Journey::new([0; 9], [3, 6, 1], 3);
+    assert_eq!(after.milestones(&before, "Wisp").len(), 5);
+    assert!(before.milestones(&after, "Wisp").is_empty());
+}

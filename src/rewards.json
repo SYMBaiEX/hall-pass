@@ -1,0 +1,195 @@
+{
+  "tiers": [
+    "Bronze",
+    "Silver",
+    "Gold",
+    "Crystal",
+    "Master"
+  ],
+  "ranks": [
+    {
+      "name": "Hatchling",
+      "goal": 0,
+      "symbol": "shield",
+      "tier": 0
+    },
+    {
+      "name": "Scout",
+      "goal": 1,
+      "symbol": "book-check",
+      "tier": 0
+    },
+    {
+      "name": "Explorer",
+      "goal": 5,
+      "symbol": "compass",
+      "tier": 1
+    },
+    {
+      "name": "Navigator",
+      "goal": 15,
+      "symbol": "ribbon",
+      "tier": 1
+    },
+    {
+      "name": "Pathfinder",
+      "goal": 35,
+      "symbol": "graduation-cap",
+      "tier": 2
+    },
+    {
+      "name": "Stargazer",
+      "goal": 75,
+      "symbol": "xp",
+      "tier": 2
+    },
+    {
+      "name": "Luminary",
+      "goal": 150,
+      "symbol": "trophy",
+      "tier": 3
+    },
+    {
+      "name": "Polaris",
+      "goal": 300,
+      "symbol": "crown",
+      "tier": 4
+    }
+  ],
+  "quests": [
+    {
+      "title": "Show up",
+      "hint": "Pass a lesson on 3 different days.",
+      "goal": 3
+    },
+    {
+      "title": "Star collector",
+      "hint": "Earn 6 daily stars. Up to 3 count each day.",
+      "goal": 6
+    },
+    {
+      "title": "Second look",
+      "hint": "Pass a lesson again on a later day.",
+      "goal": 1
+    }
+  ],
+  "tracks": [
+    {
+      "title": "Scholar",
+      "symbol": "graduation-cap",
+      "unit": "lessons",
+      "instruction": "Pass a new lesson with Submit. Each lesson counts once, including project steps.",
+      "goals": [
+        1,
+        10,
+        50,
+        150,
+        300
+      ]
+    },
+    {
+      "title": "Daily ritual",
+      "symbol": "flame",
+      "unit": "consecutive days",
+      "instruction": "Submit a passing answer each day. Your longest streak keeps its medals after a break.",
+      "goals": [
+        2,
+        5,
+        10,
+        30,
+        100
+      ]
+    },
+    {
+      "title": "Code artisan",
+      "symbol": "code-xml",
+      "unit": "coding exercises",
+      "instruction": "Use Run to test your work. Submit a passing solution to a new Python, JavaScript, TypeScript or SQL exercise.",
+      "goals": [
+        1,
+        5,
+        20,
+        50,
+        100
+      ]
+    },
+    {
+      "title": "Chapter chests",
+      "symbol": "package-open",
+      "unit": "chapters",
+      "instruction": "Pass every exercise in a chapter to open its chest. Both courses and projects count.",
+      "goals": [
+        1,
+        5,
+        15,
+        40,
+        80
+      ]
+    },
+    {
+      "title": "Pathfinder",
+      "symbol": "compass",
+      "unit": "courses",
+      "instruction": "Finish all chapters of a course. Guided projects earn Builder medals separately.",
+      "goals": [
+        1,
+        3,
+        6,
+        12,
+        24
+      ]
+    },
+    {
+      "title": "Builder",
+      "symbol": "hammer",
+      "unit": "projects",
+      "instruction": "Choose a project from Learning paths and pass every step of the build.",
+      "goals": [
+        1,
+        2,
+        4,
+        6,
+        10
+      ]
+    },
+    {
+      "title": "Level up",
+      "symbol": "crown",
+      "unit": "levels",
+      "instruction": "Earn XP the first time you pass each exercise. Your XP carries across all paths.",
+      "goals": [
+        2,
+        4,
+        9,
+        17,
+        30
+      ]
+    },
+    {
+      "title": "Field journal",
+      "symbol": "calendar-days",
+      "unit": "study days",
+      "instruction": "Pass at least one exercise on each study day. Days can be weeks apart and reviews count too.",
+      "goals": [
+        1,
+        7,
+        30,
+        90,
+        180
+      ]
+    },
+    {
+      "title": "Recall",
+      "symbol": "book-check",
+      "unit": "lessons reviewed",
+      "instruction": "Pass a lesson, then pass it again on a different day. Each lesson earns one review credit.",
+      "goals": [
+        1,
+        5,
+        15,
+        30,
+        60
+      ]
+    }
+  ]
+}
