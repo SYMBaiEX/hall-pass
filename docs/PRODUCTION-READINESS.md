@@ -10,7 +10,7 @@ The working launch assumption is self-directed practice on a personal device, wi
 
 [Session isolation and recovery results](../.planning/quick/20261217-p0/SUMMARY.md) · [0.1.21 rollout and test evidence](../.planning/quick/20261217-readiness/SUMMARY.md) · [Operator runbook](RELEASE-OPERATIONS.md)
 
-[Platform candidate and verification](../.planning/quick/20261217-platform/SUMMARY.md) · [Delivery controls](SECURITY-DELIVERY.md) · [Backup and restore](BACKUP.md)
+[0.1.22 production verification](../.planning/quick/20261217-ship22/SUMMARY.md) · [Platform candidate and verification](../.planning/quick/20261217-platform/SUMMARY.md) · [Delivery controls](SECURITY-DELIVERY.md) · [Backup and restore](BACKUP.md)
 
 ## Start here
 
