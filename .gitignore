@@ -4,3 +4,4 @@
 .swiftpm/
 /target
 /dist
+/services/spacetime/target/
