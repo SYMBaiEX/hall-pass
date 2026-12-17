@@ -160,7 +160,7 @@ async function route(req) {
   }
   if (path === '/auth/options') {
     if (req.method !== 'GET') return failure(405)
-    return Response.json({ hosted: true, spacetime: true, signedIn: !!(await currentSession(req)) })
+    return Response.json({ hosted: true, spacetime: true, direct: process.env.HP_AUTH_MODE === 'direct', signedIn: !!(await currentSession(req)) })
   }
   if (path === '/api/request-access' && req.method === 'POST') return requestAccess(req)
 
@@ -182,7 +182,7 @@ async function route(req) {
     if (!page) return failure(401)
     return new Response(null, {
       status: 303,
-      headers: { Location: '/?signin=1&next=' + encodeURIComponent(path + url.search) },
+      headers: { Location: (process.env.HP_AUTH_MODE === 'direct' ? '/sign-in?next=' : '/?signin=1&next=') + encodeURIComponent(path + url.search) },
     })
   }
 

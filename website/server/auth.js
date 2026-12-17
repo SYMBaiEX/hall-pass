@@ -1,3 +1,4 @@
+import { authorize, identify, passwordIdentity } from './providers.js'
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto'
 import { createRemoteJWKSet, customFetch, jwtVerify } from 'jose'
 
@@ -107,6 +108,12 @@ function parseUrl(value) {
 }
 
 function getConfig() {
+  if (process.env.HP_AUTH_MODE === 'direct') {
+    const origin = process.env.HP_ORIGIN || 'https://hallpasslabs.com'
+    if (origin !== 'https://hallpasslabs.com' && !/^http:\/\/127\.0\.0\.1:\d+$/.test(origin))
+      throw new AuthError(503, 'auth_unavailable')
+    return { origin, direct: true }
+  }
   const issuerValue = (process.env.HP_AUTH_ISSUER || '').trim()
   const clientId = (process.env.HP_AUTH_CLIENT_ID || '').trim()
   if (!issuerValue || !clientId) throw new AuthError(503, 'auth_unavailable')
@@ -243,7 +250,83 @@ function validStoredFlow(flow) {
   )
 }
 
-async function login(url, deps) {
+function signInPage(url) {
+  const params = new URLSearchParams()
+  for (const key of ['next', 'state', 'port', 'challenge']) {
+    if (url.searchParams.has(key)) params.set(key, url.searchParams.get(key))
+  }
+  return redirect('/sign-in?' + params)
+}
+
+async function directLogin(req, url, deps, config, flow) {
+  const provider = url.searchParams.get('provider')
+  if (!provider) return signInPage(url)
+  const db = await database(deps)
+  if (provider === 'email') {
+    if (req.method !== 'POST' || req.headers.get('origin') !== config.origin) return failure(403)
+    checkWriteRequest(req, config)
+    const data = await readJson(req)
+    const email = typeof data.email === 'string' && data.email.trim().toLowerCase()
+    if (!validEmail(email) || typeof data.password !== 'string' || data.password.length < 12 ||
+        data.password.length > 256 || typeof data.register !== 'boolean') return failure(400)
+    const identity = await passwordIdentity(db, req, email, data.password, data.register)
+    if (identity?.limited) return failure(429)
+    if (!identity) return failure(401)
+    return completeDirect(db, flow, identity, config, true)
+  }
+  if (req.method !== 'GET' || !['github', 'google'].includes(provider)) return failure(400)
+  // Keep the native PKCE challenge separate from the provider exchange.
+  const state = randomUrlSafe(), verifier = randomUrlSafe(48), binding = randomUrlSafe()
+  const location = authorize(provider, config.origin, state, flow.nonce, sha256Base64Url(verifier))
+  const record = { ...flow, provider, verifier, cookieHash: sha256Hex(binding) }
+  if (!await db.cas(stateKey(state), 0, record)) return failure(409)
+  return redirect(location, { 'set-cookie': flowCookieFor(binding, config) })
+}
+
+async function completeDirect(db, flow, identity, config, isJson = false) {
+  if (!validEmail(identity.email)) return failure(401)
+  if (!validDisplayName(identity.name)) identity.name = 'Learner'
+  const respond = url => isJson ? json(200, { location: url }) : redirect(url)
+  if (flow.kind === 'desktop') {
+    const code = randomUrlSafe(48)
+    const pending = { v: 1, identity, nonce: flow.nonce, challenge: flow.challenge,
+      issued: Date.now(), expiresAt: Date.now() + 60000 }
+    if (!await db.cas(codeKey(code), 0, pending)) return failure(409)
+    const target = new URL('http://127.0.0.1:' + flow.port + '/callback')
+    target.search = new URLSearchParams({ code, state: flow.state })
+    return respond(target.href)
+  }
+  const active = await createSession(db, identity)
+  const response = respond(flow.next)
+  response.headers.append('set-cookie', cookieFor(active.token, active.expiresAt, config))
+  return response
+}
+
+async function directCallback(req, url, deps) {
+  const config = getConfig()
+  const state = url.searchParams.get('state')
+  if (!validState(state)) return failure(400)
+  const db = await database(deps)
+  const record = await db.get(stateKey(state))
+  const flow = record?.value
+  const binding = cookieValue(req, flowCookieName)
+  if (!validStoredFlow(flow) || flow.expiresAt <= Date.now() || !validToken(binding) ||
+      !equal(flow.cookieHash, sha256Hex(binding)) || url.pathname !== '/api/auth/callback/' + flow.provider ||
+      !await db.cas(stateKey(state), record.version, null)) return redirect('/sign-in?error=expired')
+  const retry = new URLSearchParams({ error: 'provider' })
+  if (flow.kind === 'desktop') {
+    for (const key of ['port','challenge','state']) retry.set(key, flow[key])
+  } else retry.set('next', flow.next)
+  const code = url.searchParams.get('code')
+  if (!validCode(code)) return redirect('/sign-in?' + retry)
+  const identity = await identify(flow, code, config.origin, deps.fetch).catch(() => null)
+  if (!identity) return redirect('/sign-in?' + retry)
+  const result = await completeDirect(db, flow, identity, config)
+  result.headers.append('set-cookie', clearFlowCookie(config))
+  return result
+}
+
+async function login(req, url, deps) {
   const config = getConfig()
   const nextValue = url.searchParams.get('next') || '/dashboard'
   if (!validNext(nextValue)) throw new AuthError(400, 'invalid_next')
@@ -289,6 +372,7 @@ async function login(url, deps) {
     }
   }
 
+  if (config.direct) return directLogin(req, url, deps, config, flow)
   const metadata = await discover(config, deps)
   const db = await database(deps)
   if (!(await db.cas(stateKey(state), 0, flow))) throw new AuthError(409, 'state_in_use')
@@ -566,7 +650,9 @@ async function desktopExchange(req, deps) {
     throw new AuthError(401, 'invalid_grant')
   if (!equal(pending.challenge, sha256Base64Url(verifier))) throw new AuthError(401, 'invalid_grant')
 
-  const identity = await exchangeOidcCode(code, verifier, pending.nonce, config, deps)
+  if (config.direct && (!pending.identity || await tombstoned(db, pending.identity.actor, pending.issued)))
+    return failure(401, 'invalid_grant')
+  const identity = config.direct ? pending.identity : await exchangeOidcCode(code, verifier, pending.nonce, config, deps)
   const session = await createSession(db, identity)
   return json(200, {
     token: session.token,
@@ -703,11 +789,16 @@ export async function authRoute(req, deps = {}) {
     return failure(400)
   }
   const path = url.pathname
+  if (process.env.HP_AUTH_MODE === 'direct' && req.method === 'GET' &&
+      ['/api/auth/callback/google', '/api/auth/callback/github'].includes(path))
+    return directCallback(req, url, deps).catch(() => redirect('/sign-in?error=provider'))
   const known = ['/api/auth/login', '/api/auth/callback', '/api/auth/exchange', '/api/auth/sign-out'].includes(path)
   if (!known) return null
 
   try {
-    if (path === '/api/auth/login' && req.method === 'GET') return await login(url, deps)
+    if (path === '/api/auth/login' && (req.method === 'GET' || (process.env.HP_AUTH_MODE === 'direct' && req.method === 'POST')))
+      return await login(req, url, deps)
+    if (path === '/api/auth/callback' && process.env.HP_AUTH_MODE === 'direct') return failure(404)
     if (path === '/api/auth/callback' && req.method === 'GET') return await callback(req, url, deps)
     if (path === '/api/auth/exchange' && req.method === 'POST') return await desktopExchange(req, deps)
     if (path === '/api/auth/sign-out' && req.method === 'POST') return await signOut(req, deps)
