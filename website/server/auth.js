@@ -297,6 +297,9 @@ async function login(url, deps) {
   authorization.searchParams.set('response_type', 'code')
   authorization.searchParams.set('client_id', config.clientId)
   authorization.searchParams.set('redirect_uri', config.redirectUri)
+  // A deliberate sign-in must let a shared-device user choose their identity,
+  // even when the issuer still remembers the last Hall Pass account.
+  authorization.searchParams.set('prompt', 'login')
   authorization.searchParams.set('scope', 'openid profile email')
   authorization.searchParams.set('state', state)
   authorization.searchParams.set('nonce', flow.nonce)

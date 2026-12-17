@@ -146,6 +146,7 @@ test('login validates redirects and desktop parameters before opening the provid
   const target = new URL(valid.headers.get('location'))
   assert.equal(target.origin, issuer)
   assert.equal(target.pathname, '/authorize')
+  assert.equal(target.searchParams.get('prompt'), 'login')
   assert.equal(target.searchParams.get('response_type'), 'code')
   assert.equal(target.searchParams.get('client_id'), clientId)
   assert.equal(target.searchParams.get('redirect_uri'), origin + '/api/auth/callback')
