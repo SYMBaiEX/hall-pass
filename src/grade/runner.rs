@@ -9,14 +9,54 @@ use std::{
     io::{Read, Write},
     process::{Command, Stdio},
 };
+
+const INPUT_LIMIT: usize = 96_000;
+const OUTPUT_LIMIT: usize = 32_768;
+const ERROR_LIMIT: usize = 3_000;
+const JAVASCRIPT_MEMORY_LIMIT: usize = 200 * 1024 * 1024;
+
 pub(super) fn execute(e: &Exercise, s: &str) -> Result<String> {
-    ensure!(s.len() < 96000, "Editor limit is 96 KB");
+    validate(e, s)?;
+    execute_inner(e, s).map_err(bounded_error)
+}
+
+fn validate(e: &Exercise, s: &str) -> Result<()> {
+    ensure!(s.len() < INPUT_LIMIT, "Editor limit is 96 KB.");
+    ensure!(
+        matches!(e.kind.as_str(), "py" | "js" | "ts" | "sql"),
+        "Unsupported exercise runtime."
+    );
+    ensure!(
+        e.files.len() <= 6 && e.files.keys().all(|name| crate::slug(name)),
+        "Invalid exercise files."
+    );
+    let harness = e.tests.len() + e.files.values().map(String::len).sum::<usize>();
+    ensure!(harness < INPUT_LIMIT, "Exercise harness limit is 96 KB.");
+    Ok(())
+}
+
+fn bounded_error(err: anyhow::Error) -> anyhow::Error {
+    let text = format!("{err:#}");
+    if text.len() <= ERROR_LIMIT {
+        return err;
+    }
+    let mut start = text.len() - ERROR_LIMIT;
+    while !text.is_char_boundary(start) {
+        start += 1;
+    }
+    anyhow::anyhow!("{}", &text[start..])
+}
+
+fn execute_inner(e: &Exercise, s: &str) -> Result<String> {
     if e.kind == "sql" {
         let mut out = query(&e.tests, s)?;
         for (name, setup) in &e.files {
             out.push_str(&format!("--- {name} ---\n"));
             out.push_str(&query(setup, s).map_err(|err| anyhow::anyhow!("{name}: {err:#}"))?);
-            ensure!(out.len() < 32768, "Limit the combined result to 32 KB");
+            ensure!(
+                out.len() < OUTPUT_LIMIT,
+                "Limit the combined result to 32 KB"
+            );
         }
         return Ok(out);
     }
@@ -36,6 +76,27 @@ pub(super) fn execute(e: &Exercise, s: &str) -> Result<String> {
 fn python(_s: &str) -> Result<String> {
     bail!("Python requires a packaged isolated runner for this platform.")
 }
+// Darwin rejects Linux-style address space limits for the bundled interpreter.
+// Measure the child from the parent so learner code cannot disable the check.
+#[cfg(target_os = "macos")]
+fn python_resident_bytes(pid: u32) -> Option<u64> {
+    use libc::{PROC_PIDTASKINFO, proc_pidinfo, proc_taskinfo};
+    let mut info = std::mem::MaybeUninit::<proc_taskinfo>::uninit();
+    let len = std::mem::size_of::<proc_taskinfo>() as i32;
+    // SAFETY: PROC_PIDTASKINFO writes exactly one proc_taskinfo to our buffer.
+    // Read it only after checking the kernel returned the full structure.
+    unsafe {
+        let n = proc_pidinfo(
+            pid as i32,
+            PROC_PIDTASKINFO,
+            0,
+            info.as_mut_ptr().cast(),
+            len,
+        );
+        (n == len).then(|| info.assume_init().pti_resident_size)
+    }
+}
+
 #[cfg(target_os = "macos")]
 fn python(s: &str) -> Result<String> {
     let mut dir = resources().join("python");
@@ -78,16 +139,33 @@ exec(compile(sys.stdin.read(),'main.py','exec'),{'__name__':'__main__'})";
     fn capture(r: impl Read + Send + 'static) -> std::thread::JoinHandle<Vec<u8>> {
         std::thread::spawn(move || {
             let mut b = Vec::new();
-            let _ = r.take(32768).read_to_end(&mut b);
+            let _ = r.take(OUTPUT_LIMIT as u64).read_to_end(&mut b);
             b
         })
     }
     let out = capture(child.stdout.take().unwrap());
     let err = capture(child.stderr.take().unwrap());
     let start = Instant::now();
+    let mut missed_samples = 0;
     let status = loop {
         if let Some(s) = child.try_wait()? {
             break s;
+        }
+        match python_resident_bytes(child.id()) {
+            Some(bytes) if bytes <= 512 * 1024 * 1024 => missed_samples = 0,
+            // Darwin may temporarily hide task information during exec or exit.
+            // Recheck wait status on the next tick, but bound the monitoring gap.
+            None if missed_samples < 2 => missed_samples += 1,
+
+            size => {
+                if let Some(status) = child.try_wait()? {
+                    break status;
+                }
+                let _ = child.kill();
+                let _ = child.wait();
+                ensure!(size.is_some(), "Cannot monitor Python memory usage.");
+                bail!("Memory limit reached. Try a smaller input.");
+            }
         }
         if start.elapsed() > Duration::from_secs(5) {
             let _ = child.kill();
@@ -103,13 +181,16 @@ exec(compile(sys.stdin.read(),'main.py','exec'),{'__name__':'__main__'})";
         String::from_utf8_lossy(&stderr)
     );
     let output = out.join().unwrap_or_default();
-    ensure!(output.len() < 32768, "Too much output. Print fewer rows.");
+    ensure!(
+        output.len() < OUTPUT_LIMIT,
+        "Too much output. Print fewer rows."
+    );
     Ok(String::from_utf8_lossy(&output).into())
 }
 fn javascript(s: &str, ts: bool) -> Result<String> {
     use rquickjs::{CatchResultExt, Context, Runtime};
     let rt = Runtime::new()?;
-    rt.set_memory_limit(200 * 1024 * 1024);
+    rt.set_memory_limit(JAVASCRIPT_MEMORY_LIMIT);
     rt.set_max_stack_size(2 * 1024 * 1024);
     let start = Instant::now();
     rt.set_interrupt_handler(Some(Box::new(move || {
@@ -117,21 +198,47 @@ fn javascript(s: &str, ts: bool) -> Result<String> {
     })));
     let ctx = Context::full(&rt)?;
     ctx.with(|cx| -> Result<String> {
-        let eval = |src: &str| cx.eval::<String,_>(src).catch(&cx).map_err(|e|anyhow::anyhow!("{e}"));
+        let eval = |src: &str| {
+            cx.eval::<String, _>(src)
+                .catch(&cx)
+                .map_err(|e| anyhow::anyhow!("{e}"))
+        };
         let src = if ts {
             let root = resources().join("Vendor/TypeScript/lib");
-            cx.globals().set("lesson",s)?;
+            cx.globals().set("lesson", s)?;
             let types = std::fs::read_to_string(root.join("lib.es5.d.ts"))?;
-            cx.globals().set("library",types)?;
+            cx.globals().set("library", types)?;
             let compiler = std::fs::read_to_string(root.join("typescript.js"))?;
-            cx.eval::<(),_>(compiler).catch(&cx).map_err(|e|anyhow::anyhow!("{e}"))?;
+            cx.eval::<(), _>(compiler)
+                .catch(&cx)
+                .map_err(|e| anyhow::anyhow!("{e}"))?;
             eval(include_str!("../typescript.js"))?
         } else {
             s.to_owned()
         };
-        let log = "const output=[]; const console={log:(...args)=>output.push(args.map(String).join(' '))};";
-        let output = eval(&format!("{log}\n{src}\n;output.join('\\n').slice(0,32768)"))?;
-        ensure!(output.len()<32768,"Limit console output to 32 KB");
+        let log = r#"const output=[];
+const console=(()=>{
+let outputBytes=0;
+return {log:(...args)=>{
+  const line=args.map(String).join(' ');
+  let size=0;
+  for(let i=0;i<line.length;i++){
+    const code=line.charCodeAt(i);
+    if(code<128) size+=1;
+    else if(code<2048) size+=2;
+    else if(code>=55296&&code<=56319&&i+1<line.length&&line.charCodeAt(i+1)>=56320&&line.charCodeAt(i+1)<=57343){
+      size+=4;
+      i++;
+    } else size+=3;
+  }
+  outputBytes+=size+1;
+  if(outputBytes>=32768) throw Error('Limit console output to 32 KB');
+  output.push(line);
+}}})();"#;
+        let output = eval(&format!(
+            "{log}\n{src}\n;output.length?output.join('\\n')+'\\n':''"
+        ))?;
+        ensure!(output.len() < OUTPUT_LIMIT, "Limit console output to 32 KB");
         Ok(output)
     })
 }
@@ -145,7 +252,14 @@ fn query(schema: &str, s: &str) -> Result<String> {
         AuthAction::Attach { .. }
         | AuthAction::Detach { .. }
         | AuthAction::Pragma { .. }
-        | AuthAction::CreateVtable { .. } => Authorization::Deny,
+        | AuthAction::CreateVtable { .. }
+        | AuthAction::DropVtable { .. }
+        | AuthAction::Unknown { .. } => Authorization::Deny,
+        AuthAction::Function { function_name }
+            if function_name.eq_ignore_ascii_case("load_extension") =>
+        {
+            Authorization::Deny
+        }
         _ => Authorization::Allow,
     }));
     let start = Instant::now();
@@ -169,12 +283,12 @@ fn query(schema: &str, s: &str) -> Result<String> {
             };
         }
         out.push('\n');
-        ensure!(out.len() < 32768, "Limit the result set to 32 KB")
+        ensure!(out.len() < OUTPUT_LIMIT, "Limit the result set to 32 KB")
     }
     Ok(out)
 }
 
 pub(super) fn experiment(text: &str) -> Result<String> {
-    ensure!(text.len() < 96000, "Lab limit is 96 KB");
-    python(text)
+    ensure!(text.len() < INPUT_LIMIT, "Lab limit is 96 KB.");
+    python(text).map_err(bounded_error)
 }
