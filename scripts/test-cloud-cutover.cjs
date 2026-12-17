@@ -168,6 +168,9 @@ async function drill(browser, candidate, previous, control, macFirst) {
     await context.setOffline(false)
     assert.equal(await sync(page), false)
     assert.equal((await paused).headers()['retry-after'], '60')
+    const retryAt = await page.evaluate(async () => (await window.hpCloudReady).meta('retryAt'))
+    assert(retryAt > Date.now() && retryAt <= Date.now() + 60000)
+    assert.equal(await sync(page), false)
     assert.deepEqual(await queued(), before)
     await context.setOffline(true)
     // Roll the server back while Chrome has a live offline tab and Mac has a durable outbox.
@@ -176,6 +179,9 @@ async function drill(browser, candidate, previous, control, macFirst) {
       signal('mac-online')
       await wait('sent')
     }
+    // Fast-forward only the test tab past the server's hold. Native transport
+    // is exercised directly, with desktop scheduling checked in Rust.
+    await page.clock.setFixedTime(new Date(retryAt + 1))
     await context.setOffline(false)
     assert(await sync(page))
     if (!macFirst) {

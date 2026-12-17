@@ -32,7 +32,7 @@
       if (/^[a-f0-9]{64}$/.test(actor)) el.href = '/delete-account?' + new URLSearchParams({ resume: actor, method: provider })
     }
   }
-  const cloudStates = new Set(['offline', 'syncing', 'synced', 'error', 'signin', 'reload'])
+  const cloudStates = new Set(['offline', 'syncing', 'synced', 'error', 'signin', 'reload', 'paused'])
   let cloudDetail = { state: hosted && actor ? 'syncing' : 'offline', pending: 0 }
   const pendingText = () => cloudDetail.pending === 1 ? '1 change pending' : cloudDetail.pending + ' changes pending'
   function cloudStateText() {
@@ -40,6 +40,7 @@
     if (cloudDetail.state === 'synced') return cloudDetail.pending ? pendingText() : 'Synced'
     if (cloudDetail.state === 'offline') return cloudDetail.pending ? 'Offline · ' + pendingText() : 'Offline'
     if (cloudDetail.state === 'signin') return 'Sign in to sync'
+    if (cloudDetail.state === 'paused') return 'Sync paused'
     if (cloudDetail.state === 'reload') return 'Reload to retry sync'
     if (cloudDetail.conflicts) return 'Drafts need review'
     return 'Sync unavailable'
@@ -49,6 +50,7 @@
     if (cloudDetail.state === 'synced') return cloudDetail.pending ? 'Some changes are still waiting to upload.' : 'Progress, drafts and study preferences are up to date.'
     if (cloudDetail.state === 'offline') return 'Changes are saved in this browser and will upload when the connection returns.'
     if (cloudDetail.state === 'signin') return 'Sync paused. Sign in to this profile in a new tab, then return here. Local changes stay in this browser.'
+    if (cloudDetail.state === 'paused') return 'The server asked us to wait. Changes stay in this browser. Sync will retry automatically.'
     if (cloudDetail.state === 'reload') return 'The server could not accept this sync request. Reload this tab. Your saved changes stay in this browser. If it happens again, contact support before clearing site data.'
     if (cloudDetail.conflicts) return 'Compare the saved versions and choose what to keep.'
     return 'Cloud sync is unavailable. Local work still stays in this browser.'
@@ -245,9 +247,7 @@
     if (!(hosted && actor)) return
     clearTimeout(syncTimer)
     syncTimer = setTimeout(() => {
-      try {
-        window.hpSyncNow?.()?.catch?.(() => {})
-      } catch {}
+      window.hpCloudReady?.then(cloud => cloud?.localChange()).catch(() => {})
     }, 650)
   }
   if (hosted && actor) {

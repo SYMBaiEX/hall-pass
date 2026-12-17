@@ -54,6 +54,25 @@ impl Provider {
     }
 }
 
+/// Automatic retry policy for an intact sync batch. No edits are settled on these replies.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum SyncHold {
+    RetryAfter(u64),
+    UpdateRequired,
+}
+
+impl std::fmt::Display for SyncHold {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::RetryAfter(seconds) => write!(f, "Sync paused for {seconds} seconds."),
+            Self::UpdateRequired => {
+                f.write_str("Update Hall Pass and retry sync. Your changes are saved on this Mac.")
+            }
+        }
+    }
+}
+impl std::error::Error for SyncHold {}
+
 /// A typed signal lets the UI pause retries without inspecting network error text.
 #[derive(Debug)]
 pub struct SignInRequired;
@@ -446,6 +465,26 @@ fn send_json(origin: &str, path: &str, body: &Value, bearer: Option<&str>) -> Re
     let mut response = request.send(encoded).context("portal request failed")?;
     if response.status().as_u16() == 401 && bearer.is_some() {
         return Err(SignInRequired.into());
+    }
+    if path == "/api/sync" {
+        match response.status().as_u16() {
+            400 | 413 => return Err(SyncHold::UpdateRequired.into()),
+            429 | 503 => {
+                // Our gateway emits Retry-After in seconds. Reject malformed or
+                // unbounded values so a bad clock/header cannot disable sync.
+                if let Some(seconds) = response
+                    .headers()
+                    .get("retry-after")
+                    .and_then(|header| header.to_str().ok())
+                    .filter(|value| value.bytes().all(|b| b.is_ascii_digit()))
+                    .and_then(|value| value.parse::<u64>().ok())
+                    .filter(|seconds| (1..=3600).contains(seconds))
+                {
+                    return Err(SyncHold::RetryAfter(seconds).into());
+                }
+            }
+            _ => {}
+        }
     }
     if response.status().as_u16() == 409 && path == "/api/auth/exchange" {
         bail!("That account does not match. Try again with your original sign-in method.");
@@ -1130,6 +1169,35 @@ mod tests {
             .unwrap_err()
             .to_string();
         assert_eq!(exchange, "portal HTTP 401");
+        server.join().unwrap();
+    }
+
+    #[test]
+    fn sync_delay_only_applies_to_bounded_gateway_responses() {
+        let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
+        let origin = format!("http://{}", listener.local_addr().unwrap());
+        let cases = [
+            (503, "60", Some(SyncHold::RetryAfter(60))),
+            (429, "5", Some(SyncHold::RetryAfter(5))),
+            (400, "60", Some(SyncHold::UpdateRequired)),
+            (413, "60", Some(SyncHold::UpdateRequired)),
+            (503, "0", None),
+            (503, "3601", None),
+            (503, "later", None),
+            (409, "60", None),
+        ];
+        let server = std::thread::spawn(move || {
+            for (status, delay, _) in cases {
+                let (mut stream, _) = listener.accept().unwrap();
+                read_head(&stream).unwrap();
+                write!(stream, "HTTP/1.1 {status} Error\r\nRetry-After: {delay}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n").unwrap();
+            }
+        });
+        for (_, _, expected) in cases {
+            let error = send_json(&origin, "/api/sync", &json!({}), Some("fixture")).unwrap_err();
+            assert_eq!(error.downcast_ref::<SyncHold>().copied(), expected);
+            assert!(!error.is::<SignInRequired>());
+        }
         server.join().unwrap();
     }
 

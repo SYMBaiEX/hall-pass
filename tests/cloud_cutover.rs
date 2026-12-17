@@ -89,7 +89,10 @@ fn offline_cutover() -> Result<()> {
     assert!(queue.iter().any(|op| op["kind"] == "draft"));
     signal(control, "queued", "paused")?;
     let paused = transport::sync(actor, cursor, &queue).unwrap_err();
-    assert_eq!(paused.to_string(), "portal HTTP 503");
+    assert_eq!(
+        paused.downcast_ref::<transport::SyncHold>(),
+        Some(&transport::SyncHold::RetryAfter(60))
+    );
     assert_eq!(store::pending(dir, actor)?, (cursor, queue));
     let cancelled = transport::LoginAttempt::default();
     assert!(cancelled.cancel());

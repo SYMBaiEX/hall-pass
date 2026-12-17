@@ -189,6 +189,7 @@ class CloudClient {
     this.seq = Date.now() * 1000
     this.running = null
     this.timer = null
+    this.reloadRequired = false
     this.stopped = false
     this.failures = 0
     this.authFailed = false
@@ -447,7 +448,16 @@ class CloudClient {
     if (response.status === 401) throw cloudError('auth', 'Sign in required')
     // Replaying an unchanged rejected request cannot repair the payload.
     // Leave the local batch intact for a fresh client or explicit retry.
-    if (response.status === 400) throw cloudError('reload', 'Sync request rejected')
+    if ([400, 413].includes(response.status)) throw cloudError('reload', 'Sync request rejected')
+    if ([429, 503].includes(response.status)) {
+      const delay = response.headers?.get('Retry-After')
+      // The gateway uses delta seconds. Ignore malformed or unbounded values.
+      if (/^[0-9]+$/.test(delay) && Number(delay) > 0 && Number(delay) <= 3600) {
+        const pause = cloudError('paused', 'Sync paused by the server')
+        pause.retryAt = Date.now() + Number(delay) * 1000
+        throw pause
+      }
+    }
     // A cursor conflict also returns 409. Only show sign-in if the identity changed.
     if (response.status === 409) await this.checkAccount()
     if (!response.ok) throw cloudError('error', 'Sync returned ' + response.status)
@@ -814,7 +824,17 @@ class CloudClient {
       const ops = await this.getOps()
       const cursor = Number(await this.meta('cursor', 0)) || 0
       const batch = this.pack(cursor, ops)
-      const reply = await this.post(this.syncBody(cursor, batch))
+      let reply
+      try {
+        reply = await this.post(this.syncBody(cursor, batch))
+      } catch (error) {
+        if (error?.cloudKind === 'paused') {
+          // Fence the cooldown like the outbox. Another tab or a reopened
+          // lesson must observe it even after this tab has gone away.
+          await this.atomic(revision, tx => tx.meta('retryAt', error.retryAt))
+        }
+        throw error
+      }
       this.validateReply(reply, batch, cursor)
       this.reportProvider(reply.provider)
       const idle = !batch.length && reply.cursor === cursor && !reply.more &&
@@ -833,11 +853,11 @@ class CloudClient {
     return this.getOps()
   }
 
-  async withLock(action) {
+  async withLock(action, force = false) {
     const locks = this.win.navigator?.locks
     if (locks?.request) return locks.request(this.lockName, action)
     if (!this.acquireLease()) {
-      this.schedule(250, this.authFailed)
+      this.schedule(250, force && this.authFailed)
       return false
     }
     try {
@@ -847,14 +867,27 @@ class CloudClient {
     }
   }
 
-  async runWithScan() {
+  async runWithScan(force) {
     // Snapshot local edits even if the current browser cookie has changed.
     // No queued operation leaves this partition until the actor matches.
     await this.scan()
     if (this.authFailed) {
+      if (!force) {
+        this.emit('signin', this.pendingCount)
+        return false
+      }
       await this.checkAccount()
       this.authFailed = false
       this.dispatch('hp-auth-restored')
+    }
+    // Always collect local edits first. A new edit, foreground or reconnect
+    // must not resubmit an unchanged invalid request or shorten a pause.
+    if (this.reloadRequired) throw cloudError('reload', 'Sync request rejected')
+    const delay = (await this.meta('retryAt', 0)) - Date.now()
+    if (delay > 0 && delay <= 3600000) {
+      this.emit('paused', this.pendingCount)
+      this.schedule(delay)
+      return false
     }
     this.emit('syncing', this.pendingCount)
     const remaining = await this.syncLoop()
@@ -869,14 +902,26 @@ class CloudClient {
     return true
   }
 
+  // An edit can arrive while a request is in flight. Even if that request
+  // ends in a 401, capture the edit under the original actor after it settles.
+  async localChange() {
+    if (this.running) await this.running
+    return this.synchronize()
+  }
+
   async synchronize(force = false) {
     if (this.stopped || !this.db) return false
-    if (this.authFailed && !force) return false
     if (this.running) return this.running
-    this.running = this.withLock(() => this.runWithScan())
+    this.running = this.withLock(() => this.runWithScan(force), force)
       .catch(error => {
         if (error?.cloudKind === 'auth') this.authFailed = true
+        if (error?.cloudKind === 'paused') {
+          this.emit('paused', this.pendingCount)
+          this.schedule(Math.max(0, error.retryAt - Date.now()))
+          return false
+        }
         if (error?.cloudKind === 'reload') {
+          this.reloadRequired = true
           clearTimeout(this.timer)
           this.timer = null
           this.emit('reload', this.pendingCount)
@@ -927,7 +972,7 @@ class CloudClient {
     const watched = new Set([this.practiceKey, this.deskKey, this.largeKey])
     this.onStorage = event => {
       if (!event.key || !watched.has(event.key)) return
-      this.synchronize(false)
+      this.localChange()
     }
     this.onRecovery = event => {
       if (!event.target.closest?.('[data-draft-recovery]')) return

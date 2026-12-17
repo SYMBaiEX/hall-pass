@@ -321,7 +321,10 @@ function makeServer({ data = catalog, onSync, onIdentity } = {}) {
     const body = JSON.parse(init.body)
     calls.push(body)
     const outcome = await onSync?.(body, calls.length) || {}
-    if (outcome.status) return jsonResponse(outcome.body || {}, outcome.status)
+    if (outcome.status) return {
+      ...jsonResponse(outcome.body || {}, outcome.status),
+      headers:new Headers(outcome.headers || {}),
+    }
     const rejected = outcome.rejected ?? []
     const rejectedIds = new Set(rejected.map(entry => entry.id))
     return jsonResponse({
@@ -637,6 +640,64 @@ test('concurrent local draft and preference edits are never overwritten by older
   client.stop()
 })
 
+test('gateway pause defers all retries across restarts while queuing new work per account', async t => {
+  let clock = Date.now()
+  t.mock.method(Date, 'now', () => clock)
+  const server = makeServer({onSync: (_, n) => n === 1 ? {status:503, headers:{'Retry-After':'60'}} : {}})
+  const world = makeWorld(server)
+  seedPractice(world.group, actorA, {completed:[lesson1.id], versions:{}})
+  const first = world.window(actorA)
+  const events = watch(first)
+  const client = await start(first)
+  t.after(() => client.stop())
+  assert.equal(await first.hpSyncNow(), false)
+  assert.deepEqual(events.status.at(-1), {state:'paused',pending:1})
+  assert.equal(await client.meta('retryAt'), clock + 60000)
+  const [original] = server.calls[0].ops
+  clock += 15000
+  first.dispatchEvent({type:'online'})
+  assert.equal(await first.hpSyncNow(), false)
+  assert.equal(server.calls.length, 1)
+  client.stop()
+  const fresh = world.window(actorA)
+  const reopened = watch(fresh)
+  const next = await start(fresh)
+  t.after(() => next.stop())
+  assert.equal(await fresh.hpSyncNow(), false)
+  const state = readPractice(world.group, actorA)
+  state.drafts = {[lesson1.id]:{text:'new edit during pause',...passValue(lesson1)}}
+  world.group.data.set('hallpass.practice.v1.' + actorA, JSON.stringify(state))
+  clock += 44999
+  assert.equal(await fresh.hpSyncNow(), false)
+  assert.deepEqual(reopened.status.at(-1), {state:'paused',pending:2})
+  assert.equal(server.calls.length, 1)
+  const other = world.window(actorB)
+  const second = await start(other)
+  t.after(() => second.stop())
+  assert.equal(await other.hpSyncNow(), true)
+  assert.deepEqual(server.calls[1].ops, [])
+  clock++
+  assert.equal(await fresh.hpSyncNow(), true)
+  assert.equal(server.calls.length, 3)
+  assert.deepEqual(server.calls[2].ops[0], original)
+  assert.equal(server.calls[2].ops[1].value.text, 'new edit during pause')
+  assert.deepEqual(await next.getOps(), [])
+})
+
+test('invalid retry headers cannot block a client indefinitely', async t => {
+  for (const delay of ['0','1.5','-5','later','3601']) {
+    const server = makeServer({onSync: () => ({status:429, headers:{'Retry-After':delay}})})
+    const win = makeWorld(server).window(actorA)
+    const events = watch(win)
+    const client = await start(win)
+    t.after(() => client.stop())
+    assert.equal(await win.hpSyncNow(), false)
+    assert.equal(events.status.at(-1).state, 'error')
+    assert.equal(await client.meta('retryAt'), null)
+    client.stop()
+  }
+})
+
 test('a rejected request stops timed retries and a reload replays the original batch', async () => {
   let rejected = true
   const server = makeServer({ onSync: () => rejected ? {status:400, body:{}} : {} })
@@ -648,6 +709,8 @@ test('a rejected request stops timed retries and a reload replays the original b
   await until(() => events.status.at(-1)?.state === 'reload', 'reload prompt')
   assert.equal(events.status.at(-1).pending, 1)
   assert.equal(client.timer, null)
+  window.dispatchEvent({type:'online'})
+  assert.equal(await window.hpSyncNow(), false)
   assert.equal(server.calls.length, 1)
   client.stop()
   rejected = false
@@ -658,6 +721,41 @@ test('a rejected request stops timed retries and a reload replays the original b
   assert.deepEqual(server.calls[1].ops, server.calls[0].ops)
   assert.equal(reopened.status.at(-1).pending, 0)
   next.stop()
+})
+
+test('edits during and after a 401 are queued without new identity probes until retry', async t => {
+  let release
+  let probes = 0
+  const server = makeServer({
+    onSync: (_, n) => n === 1 ? new Promise(resolve => { release = resolve }) : {},
+    onIdentity: actor => {
+      probes++
+      return jsonResponse({actor})
+    },
+  })
+  const world = makeWorld(server)
+  const win = world.window(actorA)
+  const events = watch(win)
+  const client = await start(win)
+  t.after(() => client.stop())
+  await until(() => !!release)
+  const edit = text => {
+    seedPractice(world.group, actorA, {drafts:{[lesson1.id]:{text,...passValue(lesson1)}}})
+    return client.localChange()
+  }
+  const during = edit('typed during request')
+  release({status:401})
+  assert.equal(await during, false)
+  assert.equal(await edit('typed while signed out'), false)
+  assert.equal(probes, 0)
+  assert.equal(server.calls.length, 1)
+  const queued = await client.getOps()
+  assert.deepEqual(queued.map(op => op.value.text), ['typed during request','typed while signed out'])
+  assert.deepEqual(events.status.at(-1), {state:'signin',pending:2})
+  assert.equal(await win.hpSyncNow(), true)
+  assert.equal(probes, 1)
+  assert.deepEqual(server.calls.at(-1).ops.map(op => op.id), queued.map(op => op.id))
+  assert.deepEqual(await client.getOps(), [])
 })
 
 test('401 reports signin, preserves queued ops and a manual sync can recover', async () => {

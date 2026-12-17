@@ -41,6 +41,8 @@ struct CloudPrefs {
     merge_decided: BTreeSet<String>,
     // Hints only. No names, email, credentials or authority to open a profile.
     methods: BTreeMap<String, transport::Provider>,
+    // A restart must not cause a paused account to hammer the gateway.
+    retry_at_ms: BTreeMap<String, u64>,
 }
 
 impl CloudPrefs {
@@ -104,6 +106,7 @@ pub(super) struct CloudUi {
     error: Option<String>,
     local_store_error: Option<String>,
     last_attempt: Option<Instant>,
+    update_required: bool,
 }
 
 impl CloudUi {
@@ -133,6 +136,7 @@ impl CloudUi {
             error: None,
             local_store_error: None,
             last_attempt: None,
+            update_required: false,
         }
     }
     // A newly adopted partition and a failed attempt both start dirty.
@@ -158,10 +162,28 @@ impl CloudUi {
         ));
     }
 
+    fn paused(&self, now: u64) -> bool {
+        self.prefs
+            .retry_at_ms
+            .get(&self.active_actor)
+            .is_some_and(|until| (1..=3_600_000).contains(&until.saturating_sub(now)))
+    }
+
     fn sync_failed(&mut self, error: anyhow::Error) {
         self.needs_sign_in = error.is::<transport::SignInRequired>();
-        self.error = (!self.needs_sign_in).then(|| format!("Sync failed · {error:#}"));
         self.dirty = true;
+        self.error = None;
+        match error.downcast_ref::<transport::SyncHold>() {
+            Some(transport::SyncHold::RetryAfter(seconds)) => {
+                self.prefs.retry_at_ms.insert(
+                    self.active_actor.clone(),
+                    now_ms().saturating_add(seconds * 1000),
+                );
+            }
+            Some(transport::SyncHold::UpdateRequired) => self.update_required = true,
+            None if !self.needs_sign_in => self.error = Some(format!("Sync failed · {error:#}")),
+            None => {}
+        }
     }
 
     fn identity(&self) -> String {
@@ -249,6 +271,12 @@ impl CloudUi {
         };
         if account.actor != self.active_actor {
             return "Signed in · choose whether to merge this device’s progress.".into();
+        }
+        if self.paused(now_ms()) {
+            return "Sync paused by the server. Changes stay on this Mac and will retry automatically.".into();
+        }
+        if self.update_required {
+            return transport::SyncHold::UpdateRequired.to_string();
         }
         let conflicts = self.saved_profile.draft_conflicts.len();
         if conflicts > 0 {
@@ -630,6 +658,7 @@ impl Hall {
         self.cloud.retry = None;
         self.cloud.remove_local = false;
         self.cloud.last_attempt = None;
+        self.cloud.update_required = false;
         self.trail.clear();
         self.queue.clear();
         self.reset_workspace();
@@ -678,6 +707,7 @@ impl Hall {
             match store::clear_account(&cloud_dir(), &actor) {
                 Ok(()) => {
                     self.cloud.prefs.methods.remove(&actor);
+                    self.cloud.prefs.retry_at_ms.remove(&actor);
                     self.cloud.prefs.merge_decided.remove(&actor);
                     if let Err(error) = self.cloud.prefs.save() {
                         self.cloud.error =
@@ -764,6 +794,8 @@ impl Hall {
         if self.cloud.signing_out
             || self.cloud.login.is_some()
             || self.cloud.needs_sign_in
+            || self.cloud.update_required
+            || self.cloud.paused(now_ms())
             || self.cloud.pending_switch.is_some()
         {
             return;
@@ -834,7 +866,15 @@ impl Hall {
         self.cloud.syncing = false;
         let actor = self.cloud.active_actor.clone();
         match outcome {
-            Err(e) => self.cloud.sync_failed(e),
+            Err(e) => {
+                self.cloud.sync_failed(e);
+                if self.cloud.paused(now_ms())
+                    && let Err(error) = self.cloud.prefs.save()
+                {
+                    self.cloud.error =
+                        Some(format!("Could not save the sync retry time · {error:#}"));
+                }
+            }
             Ok(SyncPoll {
                 reply,
                 idle,
@@ -972,7 +1012,10 @@ impl Hall {
                 self.cloud.confirming_sign_out =
                     !self.cloud.signing_out && self.cloud.account.is_some();
             }
-            CloudAct::SyncNow => self.cloud_sync(cx),
+            CloudAct::SyncNow => {
+                self.cloud.update_required = false;
+                self.cloud_sync(cx);
+            }
             CloudAct::OpenLab => cx.open_url(&lab()),
             CloudAct::Merge => self.cloud_merge(w, cx),
             CloudAct::KeepSeparate => self.cloud_keep_separate(),
@@ -1754,6 +1797,41 @@ mod tests {
             provider: transport::Provider::Google,
             expires_at: u64::MAX,
         }
+    }
+
+    #[test]
+    fn paused_sync_survives_restart_and_does_not_follow_another_actor() {
+        let mut ui = CloudUi::new(&Profile::default());
+        ui.active_actor = "a".repeat(64);
+        ui.account = Some(identity(&ui.active_actor));
+        ui.pending_ops = 2;
+        ui.sync_failed(transport::SyncHold::RetryAfter(60).into());
+        let deadline = ui.prefs.retry_at_ms[&ui.active_actor];
+        assert!(ui.paused(super::now_ms()));
+        assert!(ui.status().contains("automatically"));
+        let encoded = serde_json::to_vec(&ui.prefs).unwrap();
+        let mut reopened = CloudUi::new(&ui.saved_profile);
+        reopened.prefs = serde_json::from_slice(&encoded).unwrap();
+        reopened.active_actor = "b".repeat(64);
+        assert!(!reopened.paused(deadline - 1));
+        reopened.active_actor = ui.active_actor.clone();
+        assert!(reopened.paused(deadline - 1));
+        assert!(!reopened.paused(deadline));
+        assert!(!reopened.paused(deadline - 3_600_001));
+        assert_eq!(ui.pending_ops, 2);
+        assert!(ui.dirty && !ui.needs_sign_in);
+    }
+
+    #[test]
+    fn rejected_request_keeps_edits_and_requires_an_explicit_retry() {
+        let mut ui = CloudUi::new(&Profile::default());
+        ui.active_actor = "a".repeat(64);
+        ui.account = Some(identity(&ui.active_actor));
+        ui.pending_ops = 3;
+        ui.sync_failed(transport::SyncHold::UpdateRequired.into());
+        assert!(ui.update_required && !ui.needs_sign_in);
+        assert_eq!(ui.pending_ops, 3);
+        assert!(ui.status().contains("Update Hall Pass"));
     }
 
     #[test]
