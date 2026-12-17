@@ -38,8 +38,7 @@ function requireAccess(id, state, revision) {
 }
 window.hpOpenLesson = async (id, slug) => {
   requireAccess(id, JSON.parse(localStorage.getItem(storage)))
-  const response = await fetch('/data/lessons/' + encodeURIComponent(id) + '.json')
-  if (response.status === 401) location.replace('/?signin=1&next=/workspace')
+  const response = await (window.hpFetchStudy || fetch)('/data/lessons/' + encodeURIComponent(id) + '.json')
   if (!response.ok) throw Error('Lesson unavailable')
   const lesson = await response.json()
   if (lesson.assets?.length) {
@@ -123,6 +122,8 @@ function refreshWorkspace() {
   cloudRefreshWaiting = false
   listenCallback(current, summary(saved(storage)))
 }
+addEventListener('hp-cloud-provider', () => refreshWorkspace())
+addEventListener('hp-identity-ready', () => refreshWorkspace())
 addEventListener('hp-cloud-change', () => {
   cloudRefreshWaiting = true
   refreshWorkspace()
@@ -191,6 +192,7 @@ function summary(state, today = new Date(), before) {
     reduceMotion: matchMedia('(prefers-reduced-motion: reduce)').matches,
     streak,
     name,
+    providerLabel: window.hpIdentityLabel?.() || 'Original sign-in method',
     route: route(),
     collapsed: read(key('collapsed')) === '1',
     crew: saved(key('crew')),
@@ -218,7 +220,7 @@ function fallback() {
   loading.querySelector('p').textContent = 'The graphics workspace could not start in this browser.'
   document.body.append(loading)
 }
-const timeout = setTimeout(fallback, 30000)
+let timeout = setTimeout(fallback, 30000)
 window.addEventListener('error', fallback)
 window.addEventListener('unhandledrejection', fallback)
 try {
@@ -232,8 +234,15 @@ try {
       await init()
       return start
     }),
-    fetch('/data/catalog.json').then((response) => {
-      if (response.status === 401) location.replace('/?signin=1&next=/workspace')
+    (window.hpFetchStudy || fetch)('/data/catalog.json', {
+      waiting(paused) {
+        clearTimeout(timeout)
+        loading.querySelector('p').textContent = paused
+          ? 'Sign in again to open your study desk.'
+          : 'Preparing your study desk…'
+        if (!paused) timeout = setTimeout(fallback, 30000)
+      },
+    }).then((response) => {
       if (!response.ok) throw Error('Catalog unavailable')
       return response.text()
     }),

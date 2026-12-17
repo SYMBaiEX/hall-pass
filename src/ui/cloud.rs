@@ -3,7 +3,7 @@ use hall_pass::cloud::{bridge, store, transport};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::{
-    collections::BTreeSet,
+    collections::{BTreeMap, BTreeSet},
     path::PathBuf,
     time::{Instant, SystemTime, UNIX_EPOCH},
 };
@@ -12,9 +12,13 @@ const SYNC_SECONDS: u64 = 15;
 
 pub(super) struct ProfileSynced;
 impl EventEmitter<ProfileSynced> for Hall {}
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 enum CloudAct {
     SignIn,
+    Resume(String),
+    CancelSignIn,
+    ConfirmSignOut,
+    StaySignedIn,
     StayLocal,
     SignOut,
     SyncNow,
@@ -29,6 +33,8 @@ struct CloudPrefs {
     seen_setup: bool,
     #[serde(alias = "merge_declined")]
     merge_decided: BTreeSet<String>,
+    // Hints only. No names, email, credentials or authority to open a profile.
+    methods: BTreeMap<String, transport::Provider>,
 }
 
 impl CloudPrefs {
@@ -72,11 +78,15 @@ pub(super) struct CloudUi {
     booting: bool,
     pub(super) account: Option<transport::Account>,
     pub(super) active_actor: String,
-    saved_profile: Option<Profile>,
+    saved_profile: Profile,
     pending_switch: Option<PendingSwitch>,
     merge: Option<MergePrompt>,
     prefs: CloudPrefs,
-    signing_in: bool,
+    login: Option<transport::LoginAttempt>,
+    needs_sign_in: bool,
+    confirming_sign_out: bool,
+    pending_accounts: BTreeMap<String, usize>,
+    checked_method: bool,
     signing_out: bool,
     syncing: bool,
     dirty: bool,
@@ -95,11 +105,15 @@ impl CloudUi {
             booting: false,
             account: None,
             active_actor: "local".into(),
-            saved_profile: Some(profile.clone()),
+            saved_profile: profile.clone(),
             pending_switch: None,
             merge: None,
             prefs: CloudPrefs::default(),
-            signing_in: false,
+            login: None,
+            needs_sign_in: false,
+            confirming_sign_out: false,
+            pending_accounts: BTreeMap::new(),
+            checked_method: false,
             signing_out: false,
             syncing: false,
             dirty: false,
@@ -111,6 +125,11 @@ impl CloudUi {
             last_attempt: None,
         }
     }
+    // A newly adopted partition and a failed attempt both start dirty.
+    fn needs_snapshot(&self, profile: &Profile, save_error: bool) -> bool {
+        self.dirty || save_error || self.saved_profile != *profile
+    }
+
     fn setup_visible(&self) -> bool {
         self.bootstrapped && !self.prefs.seen_setup && self.account.is_none() && !cloud_bypass()
     }
@@ -122,6 +141,74 @@ impl CloudUi {
             .as_ref()
             .is_some_and(|account| account.actor == self.active_actor)
     }
+    fn sync_failed(&mut self, error: anyhow::Error) {
+        self.needs_sign_in = error.is::<transport::SignInRequired>();
+        self.error = (!self.needs_sign_in).then(|| format!("Sync failed · {error:#}"));
+        self.dirty = true;
+    }
+
+    fn identity(&self) -> String {
+        self.account
+            .as_ref()
+            .map(|account| {
+                format!(
+                    "{} · {} · account {}",
+                    account.provider.label(),
+                    account.email,
+                    account.actor.chars().take(8).collect::<String>(),
+                )
+            })
+            .unwrap_or_else(|| "Local profile".into())
+    }
+
+    fn remember(&mut self, mut account: transport::Account) {
+        let previous = self.prefs.methods.get(&account.actor).copied();
+        if account.provider == transport::Provider::Unknown {
+            account.provider = previous.unwrap_or_default();
+        }
+        self.checked_method = account.provider != transport::Provider::Unknown;
+        if previous != Some(account.provider) {
+            self.prefs
+                .methods
+                .insert(account.actor.clone(), account.provider);
+            if let Err(error) = self.prefs.save() {
+                self.error = Some(format!("Could not save the sign-in method · {error:#}"));
+            }
+        }
+        self.needs_sign_in = false;
+        self.account = Some(account);
+    }
+
+    fn accept_account(
+        &mut self,
+        account: transport::Account,
+        cloud_profile: Option<Profile>,
+        current: &Profile,
+    ) {
+        let actor = account.actor.clone();
+        self.remember(account);
+        self.dirty = true;
+        self.last_attempt = None;
+        // Reauthentication must not replace a live draft with an older snapshot.
+        if actor == self.active_actor {
+            return;
+        }
+        let fresh = cloud_profile.is_none();
+        let profile = cloud_profile.unwrap_or_default();
+        if !self.using_cloud()
+            && !self.prefs.merge_decided.contains(&actor)
+            && !merge_ops(&profile, current).is_empty()
+        {
+            self.merge = Some(MergePrompt {
+                actor: actor.clone(),
+                local: current.clone(),
+                cloud: Some(profile.clone()),
+                fresh,
+            });
+        }
+        self.pending_switch = Some(PendingSwitch::Cloud { actor, profile });
+    }
+
     fn status(&self) -> String {
         if offline() {
             return "Offline mode · cloud sync paused.".into();
@@ -129,11 +216,14 @@ impl CloudUi {
         if let Some(error) = &self.error {
             return format!("Cloud needs attention · {error}");
         }
-        if self.signing_in {
-            return "Opening the secure Hall Pass sign-in page…".into();
+        if self.login.is_some() {
+            return "Finish in your browser. If you closed it, cancel and try again.".into();
         }
         if self.signing_out {
             return "Signing out…".into();
+        }
+        if self.needs_sign_in {
+            return "Sync paused. Sign in again to send changes saved on this Mac.".into();
         }
         if self.syncing {
             return "Syncing progress…".into();
@@ -179,12 +269,8 @@ fn cloud_bypass() -> bool {
         || std::env::var_os("HALL_PASS_SMOKE").is_some()
 }
 
-fn same_profile(a: &Profile, b: &Profile) -> bool {
-    serde_json::to_vec(a).ok() == serde_json::to_vec(b).ok()
-}
-
 fn merge_profiles(cloud: &Profile, local: &Profile) -> Profile {
-    if same_profile(cloud, &Profile::default()) {
+    if cloud == &Profile::default() {
         return local.clone();
     }
     let mut merged = cloud.clone();
@@ -276,7 +362,7 @@ fn merge_ops(cloud: &Profile, local: &Profile) -> Vec<Value> {
 fn import_local_store(local: &Profile) -> anyhow::Result<()> {
     let dir = cloud_dir();
     let stored = store::load(&dir, "local")?;
-    if stored.as_ref().is_some_and(|old| same_profile(old, local)) {
+    if stored.as_ref() == Some(local) {
         return Ok(());
     }
     store::save(&dir, "local", local, &[])
@@ -284,13 +370,12 @@ fn import_local_store(local: &Profile) -> anyhow::Result<()> {
 
 struct Boot {
     prefs: CloudPrefs,
+    pending_accounts: BTreeMap<String, usize>,
     account: Option<transport::Account>,
     account_error: Option<String>,
     cloud_profile: Option<Profile>,
     cloud_error: Option<String>,
     migration_error: Option<String>,
-    local: Profile,
-    merge_needed: bool,
 }
 
 fn load_boot() -> Boot {
@@ -313,53 +398,98 @@ fn load_boot() -> Boot {
     };
     let mut cloud_profile = None;
     let mut cloud_error = None;
-    let mut merge_needed = false;
+    let pending_accounts = store::pending_accounts(&cloud_dir()).unwrap_or_else(|e| {
+        cloud_error = Some(format!("Could not read saved work · {e:#}"));
+        BTreeMap::new()
+    });
     if let Some(account) = &account {
         match store::load(&cloud_dir(), &account.actor) {
             Ok(profile) => {
                 cloud_profile = profile;
-                let base = cloud_profile.clone().unwrap_or_default();
-                merge_needed = !merge_ops(&base, &local).is_empty();
             }
             Err(e) => cloud_error = Some(format!("{e:#}")),
         }
     }
     Boot {
         prefs,
+        pending_accounts,
         account,
         account_error,
         cloud_profile,
         cloud_error,
         migration_error,
-        local,
-        merge_needed,
     }
 }
 
 struct SignInOutcome {
     account: transport::Account,
     cloud_profile: Option<Profile>,
-    local: Profile,
-    merge_needed: bool,
 }
 
-fn sign_in_outcome() -> anyhow::Result<SignInOutcome> {
-    let account = transport::login()?;
-    let local = Profile::load(&home().join("progress.json")).unwrap_or_default();
-    let cloud_profile = store::load(&cloud_dir(), &account.actor)?;
-    let base = cloud_profile.clone().unwrap_or_default();
-    let merge_needed = !merge_ops(&base, &local).is_empty();
+fn sign_in_outcome(
+    attempt: &transport::LoginAttempt,
+    expected: Option<(String, transport::Provider)>,
+    active: &str,
+) -> anyhow::Result<SignInOutcome> {
+    let account = transport::login_for(
+        attempt,
+        expected
+            .as_ref()
+            .map(|(actor, method)| (actor.as_str(), *method)),
+    )?;
+    if account.actor == active {
+        // Keep the live editor. A browser login may span many autosaves.
+        return Ok(SignInOutcome {
+            account,
+            cloud_profile: None,
+        });
+    }
+    let cloud_profile = store::load(&cloud_dir(), &account.actor).inspect_err(|_| {
+        // Do not keep a newly installed credential if its partition cannot load.
+        let _ = transport::logout();
+    })?;
     Ok(SignInOutcome {
         account,
         cloud_profile,
-        local,
-        merge_needed,
     })
 }
 
-fn sync_roundtrip(actor: &str) -> anyhow::Result<Value> {
+struct SyncPoll {
+    reply: Value,
+    idle: bool,
+    method: Option<transport::Provider>,
+}
+
+impl SyncPoll {
+    fn new(cursor: u64, sent: usize, reply: Value) -> Self {
+        // A cursor can advance without visible changes (e.g. expired reviews).
+        let idle = sent == 0
+            && reply["cursor"].as_u64() == Some(cursor)
+            && reply["more"] == false
+            && ["changes", "acked", "rejected"]
+                .iter()
+                .all(|key| reply[*key].as_array().is_some_and(Vec::is_empty));
+        Self {
+            reply,
+            idle,
+            method: None,
+        }
+    }
+}
+
+fn sync_roundtrip(actor: &str, lookup_method: bool) -> anyhow::Result<SyncPoll> {
     let (cursor, ops) = store::pending(&cloud_dir(), actor)?;
-    transport::sync(actor, cursor, &ops)
+    let reply = transport::sync(actor, cursor, &ops)?;
+    let mut poll = SyncPoll::new(cursor, ops.len(), reply);
+    if lookup_method {
+        // Upgrade pre-provider Keychain records from the authenticated session.
+        // A missing label must not discard a successful sync acknowledgment.
+        poll.method = transport::post("/api/me", &serde_json::json!({"actor":actor}))
+            .ok()
+            .filter(|me| me["actor"] == actor)
+            .map(|me| serde_json::from_value(me["provider"].clone()).unwrap_or_default());
+    }
+    Ok(poll)
 }
 
 fn lab() -> String {
@@ -381,14 +511,15 @@ fn lab() -> String {
 
 fn cloud_button(
     cx: &Cx,
-    label: &'static str,
+    label: &str,
     symbol: &'static str,
     gold: bool,
     action: CloudAct,
 ) -> Stateful<Div> {
-    let control = interactive(("cloud-action", next_id()), label);
+    let control = interactive(("cloud-action", next_id()), label.to_owned());
+    let click = action.clone();
     styled_button(control, label, symbol, gold)
-        .on_click(cx.listener(move |s, _, w, cx| s.cloud_action(action, w, cx)))
+        .on_click(cx.listener(move |s, _, w, cx| s.cloud_action(click.clone(), w, cx)))
         .on_key_down(cx.listener(move |s, e: &KeyDownEvent, w, cx| {
             if matches!(e.keystroke.key.as_str(), "enter" | "space")
                 && e.keystroke.modifiers == Modifiers::default()
@@ -396,7 +527,7 @@ fn cloud_button(
                 cx.stop_propagation();
                 w.prevent_default();
                 if !e.is_held {
-                    s.cloud_action(action, w, cx)
+                    s.cloud_action(action.clone(), w, cx)
                 }
             }
         }))
@@ -420,7 +551,11 @@ impl Hall {
             this.update_in(cx, |s, w, cx| {
                 s.cloud.booting = false;
                 s.cloud.bootstrapped = true;
-                s.cloud.prefs = boot.prefs.clone();
+                s.cloud.prefs = boot.prefs;
+                s.cloud.pending_accounts = boot.pending_accounts;
+                for actor in s.cloud.pending_accounts.keys() {
+                    s.cloud.prefs.methods.entry(actor.clone()).or_default();
+                }
                 s.cloud.local_store_error = boot.migration_error;
                 if let Some(error) = boot.account_error {
                     s.cloud.error = Some(error);
@@ -428,22 +563,7 @@ impl Hall {
                 if let Some(error) = boot.cloud_error {
                     s.cloud.error = Some(format!("Cloud storage is unavailable · {error}"));
                 } else if let Some(account) = boot.account {
-                    let fresh = boot.cloud_profile.is_none();
-                    let decided = s.cloud.prefs.merge_decided.contains(&account.actor);
-                    if boot.merge_needed && !decided {
-                        s.cloud.merge = Some(MergePrompt {
-                            actor: account.actor.clone(),
-                            local: boot.local,
-                            cloud: boot.cloud_profile.clone(),
-                            fresh,
-                        });
-                    }
-                    s.cloud.pending_switch = Some(PendingSwitch::Cloud {
-                        actor: account.actor.clone(),
-                        profile: boot.cloud_profile.unwrap_or_default(),
-                    });
-                    s.cloud.account = Some(account);
-                    s.cloud.dirty = true;
+                    s.cloud.accept_account(account, boot.cloud_profile, &s.p);
                 }
                 s.process_cloud_switch(w, cx);
                 cx.notify();
@@ -496,8 +616,14 @@ impl Hall {
     fn adopt_cloud(&mut self, actor: String, profile: Profile, w: &mut Window, cx: &mut Cx) {
         self.prepare_profile_switch();
         self.p = profile;
+        self.cloud.pending_ops = self
+            .cloud
+            .pending_accounts
+            .get(&actor)
+            .copied()
+            .unwrap_or_default();
         self.cloud.active_actor = actor;
-        self.cloud.saved_profile = Some(self.p.clone());
+        self.cloud.saved_profile = self.p.clone();
         self.cloud.dirty = true;
         self.read_error = false;
         self.save_error = false;
@@ -507,10 +633,20 @@ impl Hall {
     }
 
     fn adopt_local(&mut self, profile: Profile, w: &mut Window, cx: &mut Cx) {
+        // The final save, including edits made while sign-out was pending,
+        // has already updated this actor's count. Boot reloads all counts.
+        let actor = self.cloud.active_actor.clone();
+        if self.cloud.pending_ops == 0 {
+            self.cloud.pending_accounts.remove(&actor);
+        } else {
+            self.cloud
+                .pending_accounts
+                .insert(actor, self.cloud.pending_ops);
+        }
         self.prepare_profile_switch();
         self.p = profile;
         self.cloud.active_actor = "local".into();
-        self.cloud.saved_profile = Some(self.p.clone());
+        self.cloud.saved_profile = self.p.clone();
         self.cloud.dirty = false;
         self.cloud.pending_ops = 0;
         self.save_error = false;
@@ -521,11 +657,11 @@ impl Hall {
 
     pub(super) fn save_cloud_partition(&mut self) -> bool {
         let actor = self.cloud.active_actor.clone();
-        let base = self.cloud.saved_profile.clone().unwrap_or_default();
-        let ops = if same_profile(&base, &self.p) {
+        let base = &self.cloud.saved_profile;
+        let ops = if base == &self.p {
             Vec::new()
         } else {
-            bridge::diff(&base, &self.p)
+            bridge::diff(base, &self.p)
         };
         match store::save(&cloud_dir(), &actor, &self.p, &ops) {
             Ok(()) => {
@@ -533,7 +669,7 @@ impl Hall {
                     self.msg.clear();
                 }
                 self.save_error = false;
-                self.cloud.saved_profile = Some(self.p.clone());
+                self.cloud.saved_profile = self.p.clone();
                 self.cloud.dirty = true;
                 self.cloud.pending_ops += ops.len();
                 self.cloud.error = None;
@@ -550,7 +686,7 @@ impl Hall {
     pub(super) fn mirror_local_save(&mut self) {
         match store::save(&cloud_dir(), "local", &self.p, &[]) {
             Ok(()) => {
-                self.cloud.saved_profile = Some(self.p.clone());
+                self.cloud.saved_profile = self.p.clone();
                 self.cloud.local_store_error = None;
             }
             Err(e) => self.cloud.local_store_error = Some(format!("{e:#}")),
@@ -558,7 +694,11 @@ impl Hall {
     }
 
     pub(super) fn cloud_tick(&mut self, cx: &mut Cx) {
-        if !self.cloud.bootstrapped || offline() || self.cloud.signing_in || self.cloud.signing_out
+        if !self.cloud.bootstrapped
+            || offline()
+            || self.cloud.login.is_some()
+            || self.cloud.signing_out
+            || self.cloud.needs_sign_in
         {
             return;
         }
@@ -575,7 +715,11 @@ impl Hall {
     }
 
     pub(super) fn cloud_sync(&mut self, cx: &mut Cx) {
-        if self.cloud.signing_out || self.cloud.signing_in || self.cloud.pending_switch.is_some() {
+        if self.cloud.signing_out
+            || self.cloud.login.is_some()
+            || self.cloud.needs_sign_in
+            || self.cloud.pending_switch.is_some()
+        {
             return;
         }
         if offline() {
@@ -592,7 +736,9 @@ impl Hall {
             return;
         }
         if account.expires_at != 0 && account.expires_at <= now_ms() {
-            self.cloud.error = Some("Your sign-in expired. Sign in again.".into());
+            self.cloud.needs_sign_in = true;
+            self.cloud.error = None;
+            cx.notify();
             return;
         }
         if self.cloud.syncing {
@@ -601,7 +747,7 @@ impl Hall {
         if self.save_error {
             cx.notify();
         }
-        if !self.save() {
+        if self.cloud.needs_snapshot(&self.p, self.save_error) && !self.save() {
             self.cloud.error = Some("Fix local cloud storage before syncing.".into());
             cx.notify();
             return;
@@ -614,10 +760,11 @@ impl Hall {
         self.cloud.generation += 1;
         let generation = self.cloud.generation;
         let actor = account.actor.clone();
+        let lookup_method = !self.cloud.checked_method;
         cx.spawn(async move |this, cx| {
             let outcome = cx
                 .background_executor()
-                .spawn(async move { sync_roundtrip(&actor) })
+                .spawn(async move { sync_roundtrip(&actor, lookup_method) })
                 .await;
             this.update(cx, |s, cx| {
                 s.finish_cloud_sync(generation, outcome, cx);
@@ -627,7 +774,12 @@ impl Hall {
         .detach();
     }
 
-    fn finish_cloud_sync(&mut self, generation: u64, outcome: anyhow::Result<Value>, cx: &mut Cx) {
+    fn finish_cloud_sync(
+        &mut self,
+        generation: u64,
+        outcome: anyhow::Result<SyncPoll>,
+        cx: &mut Cx,
+    ) {
         if generation != self.cloud.generation {
             return;
         }
@@ -637,22 +789,27 @@ impl Hall {
         self.cloud.syncing = false;
         let actor = self.cloud.active_actor.clone();
         match outcome {
-            Err(e) => {
-                self.cloud.error = Some(format!("Sync failed · {e:#}"));
-                self.cloud.dirty = true;
-            }
-            Ok(reply) => {
+            Err(e) => self.cloud.sync_failed(e),
+            Ok(SyncPoll {
+                reply,
+                idle,
+                method,
+            }) => {
+                if let (Some(provider), Some(mut account)) = (method, self.cloud.account.clone()) {
+                    account.provider = provider;
+                    self.cloud.remember(account);
+                    self.cloud.checked_method = true;
+                }
                 // A reply can beat the draft autosave timer. Persist any new
                 // edits before advancing the saved snapshot or the cursor.
-                if self
-                    .cloud
-                    .saved_profile
-                    .as_ref()
-                    .is_none_or(|p| !same_profile(p, &self.p))
-                    && !self.save()
-                {
+                if (self.save_error || self.cloud.saved_profile != self.p) && !self.save() {
                     self.cloud.dirty = true;
                     cx.notify();
+                    return;
+                }
+                // An edit saved during transport still needs the normal queue drain.
+                if idle && !self.cloud.dirty {
+                    self.cloud.pending_ops = 0;
                     return;
                 }
                 let changes = match store::replayable_changes(&cloud_dir(), &actor, &reply) {
@@ -678,13 +835,13 @@ impl Hall {
                 }
                 // Compare only populated batches. Acknowledging our own writes
                 // or receiving an empty poll should not invalidate the full window.
-                let changed = !changes.is_empty() && !same_profile(&self.p, &profile);
+                let changed = !changes.is_empty() && self.p != profile;
                 self.p = profile;
                 if changed {
                     cx.notify();
                     cx.emit(ProfileSynced);
                 }
-                self.cloud.saved_profile = Some(self.p.clone());
+                self.cloud.saved_profile = self.p.clone();
                 self.cloud.rejected_ops += reply
                     .get("rejected")
                     .and_then(Value::as_array)
@@ -719,14 +876,32 @@ impl Hall {
 
     fn cloud_action(&mut self, action: CloudAct, w: &mut Window, cx: &mut Cx) {
         match action {
-            CloudAct::SignIn => self.cloud_sign_in(w, cx),
+            CloudAct::SignIn => self.cloud_sign_in(None, w, cx),
+            CloudAct::Resume(actor) => self.cloud_sign_in(Some(actor), w, cx),
+            CloudAct::CancelSignIn => {
+                if self
+                    .cloud
+                    .login
+                    .as_ref()
+                    .is_some_and(|attempt| attempt.cancel())
+                {
+                    self.cloud.login = None;
+                    self.cloud.error = None;
+                    self.msg = "Sign-in cancelled. Your saved work remains on this Mac.".into();
+                }
+            }
+            CloudAct::ConfirmSignOut => self.cloud_sign_out(w, cx),
+            CloudAct::StaySignedIn => self.cloud.confirming_sign_out = false,
             CloudAct::StayLocal => {
                 self.complete_setup();
                 self.cloud.error = None;
                 self.msg =
                     "Staying local · progress remains in progress.json on this device.".into();
             }
-            CloudAct::SignOut => self.cloud_sign_out(w, cx),
+            CloudAct::SignOut => {
+                self.cloud.confirming_sign_out =
+                    !self.cloud.signing_out && self.cloud.account.is_some();
+            }
             CloudAct::SyncNow => self.cloud_sync(cx),
             CloudAct::OpenLab => cx.open_url(&lab()),
             CloudAct::Merge => self.cloud_merge(w, cx),
@@ -735,53 +910,67 @@ impl Hall {
         cx.notify();
     }
 
-    fn cloud_sign_in(&mut self, w: &Window, cx: &mut Cx) {
+    fn cloud_sign_in(&mut self, resume: Option<String>, w: &Window, cx: &mut Cx) {
         if offline() {
             self.cloud.error = Some("Offline mode is on. Turn it off before signing in.".into());
             return;
         }
         if self.cloud.booting
-            || self.cloud.signing_in
+            || self.cloud.login.is_some()
             || self.cloud.signing_out
-            || self.cloud.account.is_some()
+            || self.cloud.pending_switch.is_some()
+            || (self.cloud.account.is_some()
+                && !(self.cloud.needs_sign_in
+                    && resume.as_deref() == Some(self.cloud.active_actor.as_str())))
         {
             return;
         }
         self.complete_setup();
-        self.cloud.signing_in = true;
+        let attempt = transport::LoginAttempt::default();
+        let active = self.cloud.active_actor.clone();
+        let expected = resume.map(|actor| {
+            let provider = self
+                .cloud
+                .prefs
+                .methods
+                .get(&actor)
+                .copied()
+                .unwrap_or_default();
+            (actor, provider)
+        });
+        self.cloud.login = Some(attempt.clone());
+        self.cloud.confirming_sign_out = false;
         self.cloud.error = None;
         cx.spawn_in(w, async move |this, cx| {
+            let pending = attempt.clone();
             let outcome = cx
                 .background_executor()
-                .spawn(async move { sign_in_outcome() })
+                .spawn(async move { sign_in_outcome(&pending, expected, &active) })
                 .await;
             let Some(this) = this.upgrade() else {
                 return;
             };
             this.update_in(cx, |s, w, cx| {
-                s.cloud.signing_in = false;
+                if !s
+                    .cloud
+                    .login
+                    .as_ref()
+                    .is_some_and(|current| current.same_attempt(&attempt))
+                {
+                    return;
+                }
+                s.cloud.login = None;
                 match outcome {
                     Err(e) => {
                         s.cloud.error = Some(format!("Sign-in did not finish · {e:#}"));
                     }
                     Ok(outcome) => {
-                        let fresh = outcome.cloud_profile.is_none();
-                        let decided = s.cloud.prefs.merge_decided.contains(&outcome.account.actor);
-                        if outcome.merge_needed && !decided {
-                            s.cloud.merge = Some(MergePrompt {
-                                actor: outcome.account.actor.clone(),
-                                local: outcome.local,
-                                cloud: outcome.cloud_profile.clone(),
-                                fresh,
-                            });
-                        }
-                        s.cloud.pending_switch = Some(PendingSwitch::Cloud {
-                            actor: outcome.account.actor.clone(),
-                            profile: outcome.cloud_profile.unwrap_or_default(),
-                        });
-                        s.cloud.account = Some(outcome.account);
                         s.cloud.error = None;
-                        s.cloud.dirty = true;
+                        s.cloud
+                            .accept_account(outcome.account, outcome.cloud_profile, &s.p);
+                        if s.cloud.signed_in_here() {
+                            s.cloud_sync(cx);
+                        }
                     }
                 }
                 s.process_cloud_switch(w, cx);
@@ -793,7 +982,11 @@ impl Hall {
     }
 
     fn cloud_sign_out(&mut self, w: &Window, cx: &mut Cx) {
-        if self.cloud.signing_out {
+        if !self.cloud.confirming_sign_out
+            || self.cloud.signing_out
+            || self.cloud.login.is_some()
+            || self.cloud.pending_switch.is_some()
+        {
             return;
         }
         if self.cloud.using_cloud() && !self.save() {
@@ -803,6 +996,7 @@ impl Hall {
         self.cloud.generation += 1;
         self.cloud.syncing = false;
         self.cloud.signing_out = true;
+        self.cloud.confirming_sign_out = false;
         self.cloud.error = None;
         cx.spawn_in(w, async move |this, cx| {
             let outcome = cx
@@ -822,10 +1016,12 @@ impl Hall {
             };
             this.update_in(cx, |s, w, cx| {
                 s.cloud.signing_out = false;
+                s.cloud.confirming_sign_out = false;
                 let (logout, signed_out, local) = outcome;
                 s.cloud.error = logout.err();
                 if signed_out {
                     s.cloud.account = None;
+                    s.cloud.needs_sign_in = false;
                     s.cloud.merge = None;
                     s.cloud.syncing = false;
                     s.cloud.generation += 1;
@@ -870,7 +1066,9 @@ impl Hall {
             Ok(()) => {
                 self.cloud.merge = None;
                 self.cloud.prefs.merge_decided.insert(prompt.actor.clone());
+                let queued = self.cloud.pending_ops + ops.len();
                 self.adopt_cloud(prompt.actor, merged, w, cx);
+                self.cloud.pending_ops = queued;
                 self.cloud.error = self
                     .cloud
                     .prefs
@@ -914,17 +1112,19 @@ impl Hall {
                     .child(icon("cloud", mark::LARGE, colors().accent))
                     .child(
                         col()
+                            .flex_1()
+                            .min_w_0()
                             .gap(px(space::TINY))
-                            .child(title("Choose where your progress lives", ty::SECTION))
+                            .child(title("Where to save your progress", ty::SECTION))
                             .child(txt(
-                                "Hall Pass works fully offline. Cloud sync is optional and uses a separate account partition.",
+                                "You can study offline either way.",
                                 ty::CONTROL,
                                 colors().soft,
                             )),
                     ),
             )
             .child(txt(
-                "Sign in to synchronize passes, drafts and study preferences. Or stay local; nothing is uploaded and progress.json remains the device copy.",
+                "Sign in to sync completed exercises, drafts and study preferences across devices. Choose Stay local to keep your progress on this Mac.",
                 ty::BODY,
                 colors().ink,
             ))
@@ -961,6 +1161,7 @@ impl Hall {
             .border_color(rgb(colors().strong_edge))
             .shadow(vec![material::shade(12., 38., -4., 185)])
             .child(title(title_text, ty::SECTION))
+            .child(txt(self.cloud.identity(), ty::CONTROL, colors().accent))
             .child(txt(
                 format!(
                     "This device has {} and {}. Merge adds missing cloud-syncable work to the signed-in account. If both copies have the same draft, the cloud copy wins; the original progress.json is not changed or deleted.",
@@ -1003,51 +1204,89 @@ impl Hall {
 
     pub(super) fn cloud_controls(&self, cx: &Cx) -> Div {
         let signed_in = self.cloud.account.is_some();
-        let active = self.cloud.signed_in_here();
-        let mut detail = if let Some(account) = &self.cloud.account {
-            format!(
-                "{} · {} · account {}",
-                account.name,
-                account.email,
-                account.actor.chars().take(10).collect::<String>()
-            )
+        let mut detail = if signed_in {
+            self.cloud.identity()
         } else {
-            "Optional sync for passes, drafts, study goal and text size.".into()
+            "Sign in to resume your saved account or use a different method for a separate profile."
+                .into()
         };
-        if active {
-            detail.push_str(" · this account partition is active");
-        } else if signed_in {
-            detail.push_str(" · local partition is active");
+        if signed_in && !self.cloud.signed_in_here() {
+            detail.push_str(" · Local profile still active");
         }
         let mut controls = row().flex_wrap().gap(px(space::XS));
-        if signed_in {
+        if self.cloud.signing_out {
+            detail.push_str(" · Signing out…");
+        } else if self.cloud.login.is_some() {
+            controls = controls.child(cloud_button(
+                cx,
+                "Cancel sign-in",
+                "x",
+                false,
+                CloudAct::CancelSignIn,
+            ));
+        } else if self.cloud.confirming_sign_out {
+            detail.push_str(" · Sign out of this account? Unsent changes stay on this Mac. Resume this same account to sync them.");
             controls = controls
                 .child(cloud_button(
+                    cx,
+                    "Stay signed in",
+                    "check",
+                    true,
+                    CloudAct::StaySignedIn,
+                ))
+                .child(cloud_button(
+                    cx,
+                    "Confirm sign out",
+                    "log-out",
+                    false,
+                    CloudAct::ConfirmSignOut,
+                ));
+        } else if signed_in {
+            if self.cloud.needs_sign_in {
+                controls = controls.child(cloud_button(
+                    cx,
+                    "Sign in again",
+                    "log-in",
+                    true,
+                    CloudAct::Resume(self.cloud.active_actor.clone()),
+                ));
+            } else {
+                controls = controls.child(cloud_button(
                     cx,
                     "Sync now",
                     "refresh-cw",
                     true,
                     CloudAct::SyncNow,
-                ))
-                .child(cloud_button(
-                    cx,
-                    "Sign out",
-                    "log-out",
-                    false,
-                    CloudAct::SignOut,
                 ));
-        } else {
+            }
             controls = controls.child(cloud_button(
                 cx,
-                if self.cloud.signing_in {
-                    "Signing in…"
-                } else {
-                    "Sign in"
-                },
-                "log-in",
-                true,
-                CloudAct::SignIn,
+                "Sign out",
+                "log-out",
+                false,
+                CloudAct::SignOut,
             ));
+        } else {
+            for (actor, provider) in &self.cloud.prefs.methods {
+                let short = actor.chars().take(8).collect::<String>();
+                let mut label = format!("Resume {} · {short}", provider.label());
+                if let Some(n) = self.cloud.pending_accounts.get(actor) {
+                    label.push_str(&format!(" · {} saved here", count(*n, "edit", "edits")));
+                }
+                controls = controls.child(cloud_button(
+                    cx,
+                    &label,
+                    "log-in",
+                    false,
+                    CloudAct::Resume(actor.clone()),
+                ));
+            }
+            let label = if self.cloud.prefs.methods.is_empty() {
+                "Sign in"
+            } else {
+                "Use another account"
+            };
+            controls = controls.child(cloud_button(cx, label, "log-in", true, CloudAct::SignIn));
         }
         controls = controls.child(cloud_button(
             cx,
@@ -1123,7 +1362,7 @@ pub(super) async fn check_refresh(this: WeakEntity<Hall>, cx: &mut AsyncWindowCo
         this.update(cx, |v, cx| {
             v.p.reduce_motion = true;
             v.cloud.active_actor = actor.clone();
-            v.cloud.saved_profile = Some(v.p.clone());
+            v.cloud.saved_profile = v.p.clone();
             store::save(&cloud_dir(), &actor, &v.p, &[]).unwrap();
             v.go(Page::Awards, w, cx);
             cx.notify();
@@ -1188,11 +1427,26 @@ pub(super) async fn check_refresh(this: WeakEntity<Hall>, cx: &mut AsyncWindowCo
                     json!({"acked":[],"rejected":[],"changes":changes,"cursor":10,"more":false});
                 // Replaying the same batch and polling again should not produce extra refreshes.
                 for _ in 0..2 {
-                    v.finish_cloud_sync(v.cloud.generation, Ok(reply.clone()), cx);
+                    v.finish_cloud_sync(
+                        v.cloud.generation,
+                        Ok(SyncPoll::new(0, 0, reply.clone())),
+                        cx,
+                    );
                     assert!(v.cloud.error.is_none(), "{:?}", v.cloud.error);
                 }
                 reply["changes"] = json!([]);
-                v.finish_cloud_sync(v.cloud.generation, Ok(reply), cx);
+                // A second connection sees the data version change if the UI
+                // commits again, even if it rewrites an identical snapshot.
+                let monitor =
+                    rusqlite::Connection::open(cloud_dir().join("cloud.sqlite3")).unwrap();
+                let version = || {
+                    monitor
+                        .pragma_query_value(None, "data_version", |row| row.get::<_, i64>(0))
+                        .unwrap()
+                };
+                let before = version();
+                v.finish_cloud_sync(v.cloud.generation, Ok(SyncPoll::new(10, 0, reply)), cx);
+                assert_eq!(version(), before, "idle sync wrote to SQLite");
                 assert!(v.cloud.error.is_none(), "{:?}", v.cloud.error);
                 assert!(v.celebration.is_none());
             })
@@ -1215,7 +1469,85 @@ pub(super) async fn check_refresh(this: WeakEntity<Hall>, cx: &mut AsyncWindowCo
 
 #[cfg(test)]
 mod tests {
-    use super::{Profile, merge_profiles, same_profile};
+    use super::{CloudUi, Profile, SyncPoll, merge_profiles, transport};
+
+    fn identity(actor: &str) -> transport::Account {
+        transport::Account {
+            actor: actor.into(),
+            name: "Reader".into(),
+            email: "reader@example.test".into(),
+            provider: transport::Provider::Google,
+            expires_at: u64::MAX,
+        }
+    }
+
+    #[test]
+    fn reauthentication_keeps_the_live_profile_and_queue() {
+        let actor = "a".repeat(64);
+        let mut profile = Profile::default();
+        profile.drafts.insert(
+            "org.hallpass.general/exercise/ge01-tank-change-checkpoint".into(),
+            "offline".into(),
+        );
+        let mut state = CloudUi::new(&profile);
+        state.active_actor = actor.clone();
+        state.account = Some(identity(&actor));
+        state.pending_ops = 3;
+        state.sync_failed(anyhow::anyhow!("offline"));
+        assert!(!state.needs_sign_in);
+        state.sync_failed(transport::SignInRequired.into());
+        assert!(state.needs_sign_in && state.signed_in_here());
+        assert_eq!(state.pending_ops, 3);
+        state
+            .prefs
+            .methods
+            .insert(actor.clone(), transport::Provider::Google);
+        profile.drafts.insert(
+            "org.hallpass.general/exercise/ge01-tank-change-checkpoint".into(),
+            "typed during login".into(),
+        );
+        state.accept_account(identity(&actor), Some(Profile::default()), &profile);
+        assert!(state.pending_switch.is_none() && state.merge.is_none());
+        assert_eq!(state.active_actor, actor);
+        assert!(!state.needs_sign_in && state.signed_in_here());
+        assert_eq!(state.pending_ops, 3);
+        assert!(state.needs_snapshot(&profile, false));
+        assert_eq!(
+            state.saved_profile.drafts["org.hallpass.general/exercise/ge01-tank-change-checkpoint"],
+            "offline"
+        );
+        assert!(state.identity().contains("Google"));
+    }
+
+    #[test]
+    fn returning_method_is_discoverable_without_storing_email_and_merge_needs_consent() {
+        let actor = "b".repeat(64);
+        let mut local = Profile::default();
+        local.drafts.insert(
+            "org.hallpass.general/exercise/ge01-tank-change-checkpoint".into(),
+            "on this device".into(),
+        );
+        let mut state = CloudUi::new(&local);
+        state
+            .prefs
+            .methods
+            .insert(actor.clone(), transport::Provider::Google);
+        let encoded = serde_json::to_string(&state.prefs).unwrap();
+        assert!(!encoded.contains("reader@example.test"));
+        state.prefs = serde_json::from_str(&encoded).unwrap();
+        let mut legacy = identity(&actor);
+        legacy.provider = transport::Provider::Unknown;
+        state.accept_account(legacy, None, &local);
+        assert!(state.identity().contains("Google"));
+        assert_eq!(state.active_actor, "local");
+        let prompt = state.merge.unwrap();
+        assert_eq!(prompt.actor, actor);
+        assert_eq!(
+            prompt.local.drafts["org.hallpass.general/exercise/ge01-tank-change-checkpoint"],
+            "on this device"
+        );
+        assert!(prompt.cloud.unwrap().drafts.is_empty());
+    }
 
     #[test]
     fn merge_unions_progress_and_keeps_cloud_conflict_winner() {
@@ -1247,6 +1579,38 @@ mod tests {
             ..Default::default()
         };
         let merged = merge_profiles(&Profile::default(), &local);
-        assert!(same_profile(&merged, &local));
+        assert_eq!(merged, local);
+    }
+
+    #[test]
+    fn poll_preserves_edits_retries_and_initial_snapshots() {
+        let mut p = Profile::default();
+        let mut cloud = CloudUi::new(&p);
+        assert!(!cloud.needs_snapshot(&p, false));
+        assert!(cloud.needs_snapshot(&p, true));
+        cloud.dirty = true;
+        assert!(cloud.needs_snapshot(&p, false));
+        cloud.dirty = false;
+        p.drafts.insert("lesson".into(), "new edit".into());
+        assert!(cloud.needs_snapshot(&p, false));
+    }
+
+    #[test]
+    fn idle_requires_an_empty_round_trip_at_the_same_cursor() {
+        use serde_json::json;
+        let reply = json!({"cursor":7,"more":false,"changes":[],"acked":[],"rejected":[]});
+        assert!(SyncPoll::new(7, 0, reply.clone()).idle);
+        assert!(!SyncPoll::new(6, 0, reply.clone()).idle);
+        assert!(!SyncPoll::new(7, 1, reply.clone()).idle);
+        for key in ["changes", "acked", "rejected", "more", "cursor"] {
+            for value in [json!(null), json!([{}]), json!(true)] {
+                let mut changed = reply.clone();
+                changed[key] = value;
+                assert!(!SyncPoll::new(7, 0, changed).idle);
+            }
+        }
     }
 }
+
+#[cfg(test)]
+mod idle_bench;

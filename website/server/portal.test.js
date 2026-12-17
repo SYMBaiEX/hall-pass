@@ -112,7 +112,7 @@ test('concurrent account writes and deletion bind to the authenticated session',
     assert.equal(new URL(url).origin, 'https://fake.invalid')
     if (url.endsWith('/sql')) {
       const actor = sessions.get(options.body.match(/session:[a-f0-9]{64}/)?.[0])
-      const value = { v: 1, actor, name: 'Learner', email: 'user@example.test', createdAt: 1, expiresAt: Date.now() + 12000 }
+      const value = { v: 1, actor, provider: actor === actors[0] ? 'github' : undefined, name: 'Learner', email: 'user@example.test', createdAt: 1, expiresAt: Date.now() + 12000 }
       return Response.json([{ rows: actor ? [[1, JSON.stringify(value)]] : [] }])
     }
     calls.push([new URL(url).pathname.split('/').pop(), ...JSON.parse(options.body)])
@@ -123,6 +123,19 @@ test('concurrent account writes and deletion bind to the authenticated session',
     headers: { authorization: 'Bearer ' + actor, 'content-type': 'application/json' },
     body: JSON.stringify(data),
   }))
+  const me = await send(actors[0], '/api/me', {actor:actors[0]})
+  assert.equal((await me.json()).provider, 'github')
+  assert.equal((await (await send(actors[1], '/api/me', {})).json()).provider, 'unknown')
+  assert.equal((await send(actors[0], '/api/me', {actor:actors[1]})).status, 409)
+  const batch = {actor:actors[0], cursor:0, ops:[]}
+  const oldMac = await (await send(actors[0], '/api/sync', batch)).json()
+  assert.equal(Object.keys(oldMac).length, 5)
+  const web = await (await send(actors[0], '/api/sync', {...batch, includeProvider:true})).json()
+  assert.deepEqual(web, {...oldMac, provider:'github'})
+  const page = await portal.fetch(new Request(origin + '/profile', {headers:{authorization:'Bearer ' + actors[0]}}))
+  assert.match(await page.text(), /data-provider="github"/)
+  assert.equal((await send(actors[0], '/api/auth/delete-user', {actor:actors[0], confirmation:''})).status, 400)
+  assert.equal((await send(actors[0], '/api/auth/delete-user', {actor:actors[1], confirmation:'DELETE'})).status, 409)
   assert.equal((await send(actors[0], '/api/profile', { actor: actors[1], displayName: 'Other' })).status, 409)
   assert.equal((await send(actors[0], '/api/sync', { actor: actors[0], cursor: 1, ops: [
     { id: 'a'.repeat(16), kind: 'pref', key: 'goal', value: 4, at: 1 },

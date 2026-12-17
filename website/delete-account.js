@@ -31,17 +31,35 @@ window.PublicSite.register('/delete-account.js', async (signal) => {
       }
     } catch {}
 
-    const res = await send('/api/me')
-    if (res.status === 401) return signIn()
+    const { providerLabel, resumeURL, forgetAccount } = await import('/identity.js')
+    if (signal?.aborted) return
+    const params = new URLSearchParams(location.search)
+    const expected = params.get('resume')
+    if (expected !== null && !/^[a-f0-9]{64}$/.test(expected)) throw Error()
+    const res = await send('/api/me', expected ? { actor: expected } : {})
+    if (signal?.aborted) return
+    if (res.status === 401 || res.status === 409) {
+      signIn()
+      if (expected) {
+        const provider = params.get('method')
+        notice.textContent = 'Confirm your original profile before deletion · ' + providerLabel(provider) + ' · ' + expected.slice(0, 8)
+        login.href = resumeURL(expected, provider, '/delete-account')
+      }
+      return
+    }
     if (!res.ok) throw Error()
     const account = await res.json()
     if (!account.hosted) {
       notice.textContent = 'Use hallpasslabs.com to manage your hosted account.'
       return
     }
+    if (signal?.aborted) return
     const actor = account.actor || account.name
-    if (!actor) throw Error()
-    notice.textContent = 'Signed in as ' + (account.email || account.displayName || 'your Hall Pass account')
+    if (!actor || (expected && actor !== expected)) throw Error()
+    const method = providerLabel(account.provider)
+    const label = method + ' · ' + actor.slice(0, 8)
+    notice.textContent = 'Signed in as ' + (account.email || account.displayName || 'your Hall Pass account') +
+      ' · ' + label + '. Only this profile will be deleted.'
     form.hidden = false
     confirm.oninput = () => {
       submit.disabled = confirm.value !== 'DELETE'
@@ -56,12 +74,19 @@ window.PublicSite.register('/delete-account.js', async (signal) => {
           actor,
           confirmation: confirm.value,
         })
-        if ([400, 401, 409].includes(result.status)) {
-          if (result.status === 400) await send('/api/auth/sign-out')
-          return signIn()
+        if (result.status === 400) {
+          notice.textContent = 'We couldn’t process the request. Reload this page and check your confirmation.'
+          return
+        }
+        if ([401, 409].includes(result.status)) {
+          signIn()
+          notice.textContent = 'Your sign-in changed. Return to ' + label + ' before confirming deletion.'
+          login.href = resumeURL(actor, account.provider, '/delete-account')
+          return
         }
         const data = await result.json().catch(() => ({}))
         if (!result.ok || data.success === false) throw Error()
+        forgetAccount(actor)
         form.hidden = true
         notice.textContent = 'Your Hall Pass account has been deleted.'
         try {
@@ -75,7 +100,7 @@ window.PublicSite.register('/delete-account.js', async (signal) => {
         } catch {
           notice.textContent += ' Clear site data in your browser to remove local practice.'
         }
-        if ('BroadcastChannel' in window) new BroadcastChannel('hallpass.session').postMessage('logout')
+        if ('BroadcastChannel' in window) new BroadcastChannel('hallpass.session').postMessage({type:'logout', actor})
       } catch {
         notice.textContent = 'We couldn’t confirm deletion. Reload the page to check your account.'
       }

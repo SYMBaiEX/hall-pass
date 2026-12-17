@@ -1,4 +1,5 @@
-import { authorize, identify, passwordIdentity } from './providers.js'
+import { authorize, identify } from './providers.js'
+import { credentialCurrent, emailLogin, passwordActor } from './email.js'
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto'
 import { createRemoteJWKSet, customFetch, jwtVerify } from 'jose'
 
@@ -250,9 +251,27 @@ function validStoredFlow(flow) {
   )
 }
 
+const methods = new Set(['email', 'github', 'google', 'oidc'])
+
+// Older sessions do not identify their provider. Only password actors can be
+// reconstructed from the stored address. Never guess a provider by email.
+function providerOf(identity) {
+  if (methods.has(identity.provider)) return identity.provider
+  return identity.actor === passwordActor(identity.email) ? 'email' : 'unknown'
+}
+
+function retrySignIn(flow, error) {
+  const params = new URLSearchParams({error})
+  const keys = flow.kind === 'desktop' ? ['port', 'challenge', 'state'] : ['next']
+  for (const key of [...keys, 'resume', 'method']) {
+    if (flow[key]) params.set(key, flow[key])
+  }
+  return redirect('/sign-in?' + params)
+}
+
 function signInPage(url) {
   const params = new URLSearchParams()
-  for (const key of ['next', 'state', 'port', 'challenge']) {
+  for (const key of ['next', 'state', 'port', 'challenge', 'resume', 'method']) {
     if (url.searchParams.has(key)) params.set(key, url.searchParams.get(key))
   }
   return redirect('/sign-in?' + params)
@@ -261,18 +280,27 @@ function signInPage(url) {
 async function directLogin(req, url, deps, config, flow) {
   const provider = url.searchParams.get('provider')
   if (!provider) return signInPage(url)
+  if (flow.resume && flow.method && flow.method !== provider)
+    return provider === 'email' ? failure(409, 'account_mismatch') : retrySignIn(flow, 'account')
   const db = await database(deps)
   if (provider === 'email') {
     if (req.method !== 'POST' || req.headers.get('origin') !== config.origin) return failure(403)
     checkWriteRequest(req, config)
     const data = await readJson(req)
     const email = typeof data.email === 'string' && data.email.trim().toLowerCase()
-    if (!validEmail(email) || typeof data.password !== 'string' || data.password.length < 12 ||
-        data.password.length > 256 || typeof data.register !== 'boolean') return failure(400)
-    const identity = await passwordIdentity(db, req, email, data.password, data.register)
-    if (identity?.limited) return failure(429)
-    if (!identity) return failure(401)
-    return completeDirect(db, flow, identity, config, true)
+    if (!validEmail(email)) return failure(400)
+    if (flow.resume && (passwordActor(email) !== flow.resume || data.register === true ||
+        ['create', 'register'].includes(data.action))) return failure(409, 'account_mismatch')
+    const result = await emailLogin(db, req, email, data, deps.mail, deps.waitUntil)
+    if (result.identity) {
+      const response = await completeDirect(db, flow, result.identity, config, true).catch(() => null)
+      if (response?.ok) return response
+      // Verification already committed. Retrying a consumed code cannot sign in.
+      return failure(503, result.identity.credentialId && data.code ? 'sign_in_again' : 'auth_unavailable')
+    }
+    if (result.step) return json(202, { step: result.step })
+    if (result.reset) return json(200, { reset: true })
+    return failure(result.status)
   }
   if (req.method !== 'GET' || !['github', 'google'].includes(provider)) return failure(400)
   // Keep the native PKCE challenge separate from the provider exchange.
@@ -285,6 +313,8 @@ async function directLogin(req, url, deps, config, flow) {
 
 async function completeDirect(db, flow, identity, config, isJson = false) {
   if (!validEmail(identity.email)) return failure(401)
+  if (flow.resume && flow.resume !== identity.actor)
+    return isJson ? failure(409, 'account_mismatch') : retrySignIn(flow, 'account')
   if (!validDisplayName(identity.name)) identity.name = 'Learner'
   const respond = url => isJson ? json(200, { location: url }) : redirect(url)
   if (flow.kind === 'desktop') {
@@ -310,17 +340,15 @@ async function directCallback(req, url, deps) {
   const record = await db.get(stateKey(state))
   const flow = record?.value
   const binding = cookieValue(req, flowCookieName)
-  if (!validStoredFlow(flow) || flow.expiresAt <= Date.now() || !validToken(binding) ||
+  if (!validStoredFlow(flow) || !validToken(binding) ||
       !equal(flow.cookieHash, sha256Hex(binding)) || url.pathname !== '/api/auth/callback/' + flow.provider ||
       !await db.cas(stateKey(state), record.version, null)) return redirect('/sign-in?error=expired')
-  const retry = new URLSearchParams({ error: 'provider' })
-  if (flow.kind === 'desktop') {
-    for (const key of ['port','challenge','state']) retry.set(key, flow[key])
-  } else retry.set('next', flow.next)
+  if (flow.expiresAt <= Date.now()) return retrySignIn(flow, 'expired')
   const code = url.searchParams.get('code')
-  if (!validCode(code)) return redirect('/sign-in?' + retry)
+  if (url.searchParams.has('error') || !validCode(code))
+    return retrySignIn(flow, url.searchParams.get('error') === 'access_denied' ? 'cancelled' : 'provider')
   const identity = await identify(flow, code, config.origin, deps.fetch).catch(() => null)
-  if (!identity) return redirect('/sign-in?' + retry)
+  if (!identity) return retrySignIn(flow, 'provider')
   const result = await completeDirect(db, flow, identity, config)
   result.headers.append('set-cookie', clearFlowCookie(config))
   return result
@@ -372,6 +400,19 @@ async function login(req, url, deps) {
     }
   }
 
+  const resume = url.searchParams.get('resume')
+  const method = url.searchParams.get('method')
+  if (resume !== null) {
+    if (!/^[a-f0-9]{64}$/.test(resume)) return failure(400, 'invalid_resume')
+    flow.resume = resume
+  }
+  if (method && method !== 'unknown') {
+    if (!methods.has(method)) return failure(400, 'invalid_method')
+    flow.method = method
+  }
+  const available = config.direct ? flow.method !== 'oidc' : flow.method === 'oidc'
+  if (flow.resume && flow.method && !available)
+    return retrySignIn(flow, 'unavailable')
   if (config.direct) return directLogin(req, url, deps, config, flow)
   const metadata = await discover(config, deps)
   const db = await database(deps)
@@ -487,6 +528,7 @@ async function verifyIdentity(tokens, metadata, nonce, config, deps) {
   if (!name) name = email.split('@')[0] || 'Learner'
   return {
     actor: sha256Hex(config.issuer + ':' + payload.sub),
+    provider: 'oidc',
     name,
     email,
   }
@@ -583,7 +625,10 @@ async function callback(req, url, deps) {
     const failedState = url.searchParams.get('state') || ''
     if (validState(failedState)) {
       const db = await database(deps)
-      await consume(db, stateKey(failedState)).catch(() => null)
+      const flow = await consume(db, stateKey(failedState)).catch(() => null)
+      if (validStoredFlow(flow) && flow.state === failedState &&
+          (flow.kind === 'desktop' || flow.cookieHash === sha256Hex(cookieValue(req, flowCookieName) || '')))
+        return retrySignIn({...flow, method:'oidc'}, url.searchParams.get('error') === 'access_denied' ? 'cancelled' : 'provider')
     }
     throw new AuthError(400, 'authorization_failed')
   }
@@ -604,6 +649,7 @@ async function callback(req, url, deps) {
       challenge: flow.challenge,
       nonce: flow.nonce,
       expiresAt: flow.expiresAt,
+      resume: flow.resume,
     }
     if (!(await db.cas(codeKey(code), 0, pendingCode))) throw new AuthError(503, 'auth_unavailable')
     const target = new URL('http://127.0.0.1:' + flow.port + '/callback')
@@ -622,6 +668,8 @@ async function callback(req, url, deps) {
   )
     throw new AuthError(400, 'invalid_callback')
   const identity = await exchangeOidcCode(code, flow.verifier, flow.nonce, config, deps)
+  if (flow.resume && identity.actor !== flow.resume)
+    return retrySignIn({...flow, method:'oidc'}, 'account')
   const session = await createSession(db, identity)
   const response = redirect(flow.next)
   response.headers.append('set-cookie', cookieFor(session.token, session.expiresAt, config))
@@ -650,11 +698,15 @@ async function desktopExchange(req, deps) {
     throw new AuthError(401, 'invalid_grant')
   if (!equal(pending.challenge, sha256Base64Url(verifier))) throw new AuthError(401, 'invalid_grant')
 
-  if (config.direct && (!pending.identity || await tombstoned(db, pending.identity.actor, pending.issued)))
+  if (config.direct && (!pending.identity || !await credentialCurrent(db, pending.identity) ||
+      await tombstoned(db, pending.identity.actor, pending.issued)))
     return failure(401, 'invalid_grant')
   const identity = config.direct ? pending.identity : await exchangeOidcCode(code, verifier, pending.nonce, config, deps)
+  if (pending.resume && identity.actor !== pending.resume) return failure(409, 'account_mismatch')
   const session = await createSession(db, identity)
   return json(200, {
+    // Released Mac clients reject extra response fields.
+    ...(data.includeProvider === true ? {provider: providerOf(identity)} : {}),
     token: session.token,
     actor: session.actor,
     name: session.name,
@@ -736,7 +788,7 @@ export async function session(req, deps = {}) {
       await db.cas(sessionKey(token), record.version, null).catch(() => false)
       return null
     }
-    if (await tombstoned(db, value.actor, value.createdAt)) return null
+    if (await tombstoned(db, value.actor, value.createdAt) || !await credentialCurrent(db, value)) return null
 
     let name = value.name
     const profile = deps.skipProfile ? null : await db.get('profile:' + value.actor)
@@ -745,6 +797,7 @@ export async function session(req, deps = {}) {
       actor: value.actor,
       name,
       email: value.email,
+      provider: providerOf(value),
       createdAt: value.createdAt,
       expiresAt: value.expiresAt,
     }
@@ -753,13 +806,15 @@ export async function session(req, deps = {}) {
   }
 }
 
-async function revokeStrict(req, deps) {
+async function revokeStrict(req, deps, expectedActor) {
   const token = tokenFrom(req)
   if (!token) return false
   const db = await database(deps)
   const key = sessionKey(token)
   const record = await db.get(key)
   if (!record) return false
+  if (expectedActor !== undefined && expectedActor !== record.value.actor)
+    throw new AuthError(409, 'account_mismatch')
   return !!(await db.cas(key, record.version, null))
 }
 
@@ -776,8 +831,8 @@ async function signOut(req, deps) {
   checkWriteRequest(req, config)
   if (!req.headers.get('origin') && !/^bearer\s+\S+$/i.test(req.headers.get('authorization') || ''))
     throw new AuthError(403, 'forbidden')
-  await readJson(req)
-  await revokeStrict(req, deps)
+  const data = await readJson(req)
+  await revokeStrict(req, deps, data.actor)
   return json(200, { ok: true }, { 'set-cookie': clearCookie(config) })
 }
 

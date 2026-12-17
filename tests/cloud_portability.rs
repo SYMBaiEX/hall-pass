@@ -85,7 +85,10 @@ fn native_legacy_profile_stays_local_until_merge() -> anyhow::Result<()> {
 #[ignore = "requires scripts/cloud-dev.mjs --test-idp and an empty local development account slot"]
 fn browser_and_native_session() -> anyhow::Result<()> {
     use hall_pass::cloud::transport;
-    anyhow::ensure!(std::env::var("HP_ORIGIN").as_deref() == Ok("http://127.0.0.1:7402"));
+    anyhow::ensure!(matches!(
+        std::env::var("HP_ORIGIN").as_deref(),
+        Ok("http://127.0.0.1:7402" | "http://127.0.0.1:17402")
+    ));
     anyhow::ensure!(transport::current()?.is_none());
     let account = transport::login()?;
     struct SignOut;
@@ -117,6 +120,17 @@ fn browser_and_native_session() -> anyhow::Result<()> {
     store::save(temp.path(), actor, &profile, &ops)?;
     let (cursor, queue) = store::pending(temp.path(), actor)?;
     assert_eq!(queue, ops);
+    assert_eq!(account.provider, transport::Provider::Oidc);
+    transport::post("/api/auth/sign-out", &json!({"actor":actor}))?;
+    let expired = transport::sync(actor, cursor, &queue).unwrap_err();
+    assert!(expired.is::<transport::SignInRequired>());
+    let resumed = transport::login_for(
+        &transport::LoginAttempt::default(),
+        Some((actor, account.provider)),
+    )?;
+    assert_eq!(resumed.actor, *actor);
+    assert_eq!(resumed.provider, account.provider);
+    assert_eq!(store::pending(temp.path(), actor)?.1, queue);
     let reply = transport::sync(actor, cursor, &queue)?;
     assert_eq!(reply["acked"][0], ops[0]["id"]);
     store::commit(temp.path(), actor, &profile, &reply)?;

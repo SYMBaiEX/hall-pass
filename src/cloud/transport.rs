@@ -11,12 +11,15 @@ use serde_json::Value;
 use anyhow::{Context, bail, ensure};
 #[cfg(target_os = "macos")]
 use base64::{Engine as _, engine::general_purpose::URL_SAFE_NO_PAD};
-#[cfg(target_os = "macos")]
 use serde::{Deserialize, Serialize};
 #[cfg(target_os = "macos")]
 use serde_json::json;
 #[cfg(target_os = "macos")]
 use sha2::{Digest, Sha256};
+use std::sync::{
+    Arc,
+    atomic::{AtomicBool, Ordering},
+};
 #[cfg(target_os = "macos")]
 use std::{
     collections::HashSet,
@@ -28,8 +31,68 @@ use std::{
 #[cfg(target_os = "macos")]
 use url::{Host, Url};
 
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Provider {
+    Google,
+    Github,
+    Email,
+    Oidc,
+    #[default]
+    Unknown,
+}
+
+impl Provider {
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Google => "Google",
+            Self::Github => "GitHub",
+            Self::Email => "Email and password",
+            Self::Oidc => "SpacetimeAuth",
+            Self::Unknown => "Original sign-in method",
+        }
+    }
+}
+
+/// A typed signal lets the UI pause retries without inspecting network error text.
+#[derive(Debug)]
+pub struct SignInRequired;
+
+impl std::fmt::Display for SignInRequired {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("Sign in again with the same account. Your local progress stays on this Mac.")
+    }
+}
+impl std::error::Error for SignInRequired {}
+
+/// Cancellation and credential installation compete to finish the same attempt.
+/// A late browser callback cannot replace an account after cancellation.
+#[derive(Clone, Debug, Default)]
+pub struct LoginAttempt(Arc<AtomicBool>);
+
+impl LoginAttempt {
+    pub fn same_attempt(&self, other: &Self) -> bool {
+        Arc::ptr_eq(&self.0, &other.0)
+    }
+
+    pub fn cancel(&self) -> bool {
+        self.claim()
+    }
+
+    fn claim(&self) -> bool {
+        !self.0.swap(true, Ordering::AcqRel)
+    }
+
+    #[cfg(target_os = "macos")]
+    fn ensure_pending(&self) -> Result<()> {
+        ensure!(!self.0.load(Ordering::Acquire), "Sign-in cancelled.");
+        Ok(())
+    }
+}
+
 #[derive(Clone, Debug)]
 pub struct Account {
+    pub provider: Provider,
     pub actor: String,
     pub name: String,
     pub email: String,
@@ -48,7 +111,8 @@ const SERVICE: &str = "Hall Pass · Cloud";
 #[cfg(target_os = "macos")]
 const NOT_FOUND: i32 = -25300; // errSecItemNotFound
 #[cfg(target_os = "macos")]
-const LOGIN_TIMEOUT: Duration = Duration::from_secs(120);
+// Allow the shared browser flow to complete email verification and sign in again.
+const LOGIN_TIMEOUT: Duration = Duration::from_secs(15 * 60);
 #[cfg(target_os = "macos")]
 const REQUEST_LIMIT: usize = 256 * 1024;
 #[cfg(target_os = "macos")]
@@ -80,6 +144,9 @@ impl Credential {
             actor: self.actor.clone(),
             name: self.name.clone(),
             email: self.email.clone(),
+            // Keep the Keychain encoding readable by earlier releases.
+            // The UI restores the method from its account hint or /api/me.
+            provider: Provider::Unknown,
             expires_at: self.expires_at,
         }
     }
@@ -93,6 +160,8 @@ struct ExchangeReply {
     actor: String,
     name: String,
     email: String,
+    #[serde(default)]
+    provider: Provider,
     #[serde(rename = "expiresAt")]
     expires_at: u64,
 }
@@ -288,10 +357,10 @@ fn expired(expires_at: u64, now: u64) -> bool {
 fn credential_for_network() -> Result<(String, Credential)> {
     ensure!(!offline(), OFFLINE_ERROR);
     let origin = origin()?;
-    let credential = load_credential(&origin)?.context("sign in to Hall Pass Cloud first")?;
+    let credential = load_credential(&origin)?.ok_or(SignInRequired)?;
     if expired(credential.expires_at, now_ms()) {
         let _ = clear_credential(&origin);
-        bail!("Hall Pass Cloud sign-in expired. Sign in again.");
+        return Err(SignInRequired.into());
     }
     Ok((origin, credential))
 }
@@ -377,6 +446,12 @@ fn send_json(origin: &str, path: &str, body: &Value, bearer: Option<&str>) -> Re
         request = request.header("Authorization", format!("Bearer {token}"));
     }
     let mut response = request.send(encoded).context("portal request failed")?;
+    if response.status().as_u16() == 401 && bearer.is_some() {
+        return Err(SignInRequired.into());
+    }
+    if response.status().as_u16() == 409 && path == "/api/auth/exchange" {
+        bail!("That account does not match. Try again with your original sign-in method.");
+    }
     ensure!(
         response.status().is_success(),
         "portal HTTP {}",
@@ -525,7 +600,7 @@ fn write_callback_response(conn: &mut TcpStream, success: bool) {
     let (status, message) = if success {
         (
             "200 OK",
-            "Sign-in finished. Return to Hall Pass; you can close this tab.",
+            "Return to Hall Pass on your Mac to finish signing in. You can close this tab.",
         )
     } else {
         (
@@ -545,19 +620,33 @@ fn write_callback_response(conn: &mut TcpStream, success: bool) {
 }
 
 #[cfg(target_os = "macos")]
-fn wait_for_code(listener: &TcpListener, state: &str, port: u16) -> Result<String> {
-    let started = Instant::now();
+fn wait_for_code(
+    listener: &TcpListener,
+    state: &str,
+    port: u16,
+    elapsed: impl Fn() -> Duration,
+    attempt: &LoginAttempt,
+) -> Result<String> {
     loop {
+        attempt.ensure_pending()?;
         ensure!(
-            started.elapsed() < LOGIN_TIMEOUT,
-            "sign-in timed out before the browser returned"
+            elapsed() < LOGIN_TIMEOUT,
+            "Sign-in timed out. Start sign-in again from your Mac."
         );
         match listener.accept() {
             Ok((mut conn, peer)) => {
                 if !peer.ip().is_loopback() {
                     continue;
                 }
-                let _ = conn.set_read_timeout(Some(Duration::from_millis(900)));
+                // The listener polls, but a browser can split its request over
+                // several packets. Give the accepted socket a bounded read.
+                let timeout = Some(Duration::from_millis(900));
+                if conn.set_nonblocking(false).is_err()
+                    || conn.set_read_timeout(timeout).is_err()
+                    || conn.set_write_timeout(timeout).is_err()
+                {
+                    continue;
+                }
                 let code =
                     read_head(&conn).and_then(|head| callback_code_from_head(&head, state, port));
                 write_callback_response(&mut conn, code.is_some());
@@ -589,6 +678,7 @@ fn parse_exchange(bytes: &[u8], now: u64) -> Result<(String, Account)> {
             actor: reply.actor,
             name: reply.name,
             email: reply.email,
+            provider: reply.provider,
             expires_at: reply.expires_at,
         },
     ))
@@ -755,9 +845,28 @@ fn validate_sync_reply(reply: &Value) -> Result<()> {
 
 /// Open the system browser for hosted sign-in, wait for the loopback PKCE
 /// callback, exchange the code, and store the bearer token in Keychain.
-#[cfg(target_os = "macos")]
 pub fn login() -> Result<Account> {
+    login_for(&LoginAttempt::default(), None)
+}
+
+#[cfg(target_os = "macos")]
+fn check_return(expected: Option<(&str, Provider)>, account: &Account) -> Result<()> {
+    if let Some((actor, method)) = expected {
+        ensure!(
+            actor == account.actor
+                && (method == Provider::Unknown
+                    || account.provider == Provider::Unknown
+                    || method == account.provider),
+            "That account does not match. Sign in with the original account to resume your saved work."
+        );
+    }
+    Ok(())
+}
+
+#[cfg(target_os = "macos")]
+pub fn login_for(attempt: &LoginAttempt, expected: Option<(&str, Provider)>) -> Result<Account> {
     ensure!(!offline(), OFFLINE_ERROR);
+    attempt.ensure_pending()?;
     let origin = origin()?;
     let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0))
         .context("could not start the loopback sign-in listener")?;
@@ -776,17 +885,39 @@ pub fn login() -> Result<Account> {
         query.append_pair("port", &port);
         query.append_pair("state", &state);
         query.append_pair("challenge", &challenge);
+        if let Some((actor, method)) = expected {
+            ensure!(valid_actor(actor), "Invalid saved profile");
+            query.append_pair("resume", actor);
+            if let Value::String(label) = json!(method) {
+                query.append_pair("method", &label);
+            }
+        }
     }
+    attempt.ensure_pending()?;
     open::that_detached(login_url.as_str()).context("could not open the system browser")?;
-    let code = wait_for_code(&listener, &state, port)?;
+    let started = Instant::now();
+    let code = wait_for_code(&listener, &state, port, || started.elapsed(), attempt)?;
     let bytes = send_json(
         &origin,
         "/api/auth/exchange",
-        &json!({"code": code, "verifier": verifier}),
+        &json!({"code": code, "verifier": verifier, "includeProvider": true}),
         None,
     )?;
-    let (token, account) = parse_exchange(&bytes, now_ms())?;
+    let (token, mut account) = parse_exchange(&bytes, now_ms())?;
+    if let Err(error) = check_return(expected, &account) {
+        let _ = revoke_token(&origin, &token);
+        return Err(error);
+    }
+    if let Some((_, method)) = expected
+        && account.provider == Provider::Unknown
+    {
+        account.provider = method;
+    }
     let credential = make_credential(&origin, token, &account)?;
+    if !attempt.claim() {
+        let _ = revoke_token(&origin, &credential.token);
+        bail!("Sign-in cancelled.");
+    }
     if let Err(error) = save_credential(&origin, &credential) {
         let _ = revoke_token(&origin, &credential.token);
         return Err(error);
@@ -858,7 +989,7 @@ pub fn post(path: &str, body: &Value) -> Result<Value> {
 }
 
 #[cfg(not(target_os = "macos"))]
-pub fn login() -> Result<Account> {
+pub fn login_for(_attempt: &LoginAttempt, _expected: Option<(&str, Provider)>) -> Result<Account> {
     Err(anyhow::anyhow!(NON_MAC))
 }
 
@@ -898,6 +1029,81 @@ mod tests {
             "value": {"exerciseId": "exercise", "revision": "revision"},
             "at": 1
         })
+    }
+
+    #[test]
+    fn email_callback_survives_three_minutes_and_expires_at_fifteen() {
+        let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
+        listener.set_nonblocking(true).unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let mut browser = TcpStream::connect(listener.local_addr().unwrap()).unwrap();
+        browser
+            .write_all(b"GET /callback?code=abc123XYZ&state=exact-state HTTP/1.1\r\n")
+            .unwrap();
+        let sender = std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_millis(25));
+            write!(browser, "Host: 127.0.0.1:{port}\r\n\r\n").unwrap();
+            browser
+                .set_read_timeout(Some(Duration::from_secs(2)))
+                .unwrap();
+            assert!(read_head(&browser).unwrap().contains("200 OK"));
+        });
+        let start = Instant::now();
+        let elapsed = || {
+            if start.elapsed() < Duration::from_secs(2) {
+                Duration::from_secs(180)
+            } else {
+                LOGIN_TIMEOUT
+            }
+        };
+        assert_eq!(
+            wait_for_code(
+                &listener,
+                "exact-state",
+                port,
+                elapsed,
+                &LoginAttempt::default()
+            )
+            .unwrap(),
+            "abc123XYZ"
+        );
+        sender.join().unwrap();
+        assert_eq!(LOGIN_TIMEOUT, Duration::from_secs(900));
+        assert!(
+            wait_for_code(
+                &listener,
+                "exact-state",
+                port,
+                || LOGIN_TIMEOUT,
+                &LoginAttempt::default()
+            )
+            .unwrap_err()
+            .to_string()
+            .contains("timed out")
+        );
+    }
+
+    #[test]
+    fn expired_sync_guides_reauthentication_only_for_authenticated_requests() {
+        let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
+        let origin = format!("http://{}", listener.local_addr().unwrap());
+        let server = std::thread::spawn(move || {
+            for _ in 0..2 {
+                let (mut stream, _) = listener.accept().unwrap();
+                read_head(&stream).unwrap();
+                stream.write_all(b"HTTP/1.1 401 Unauthorized\r\nContent-Length: 0\r\nConnection: close\r\n\r\n").unwrap();
+            }
+        });
+        let sync = send_json(&origin, "/api/sync", &json!({}), Some("fixture")).unwrap_err();
+        assert!(sync.is::<SignInRequired>());
+        let sync = sync.to_string();
+        assert!(sync.contains("Sign in again with the same account"));
+        assert!(sync.contains("local progress stays"));
+        let exchange = send_json(&origin, "/api/auth/exchange", &json!({}), None)
+            .unwrap_err()
+            .to_string();
+        assert_eq!(exchange, "portal HTTP 401");
+        server.join().unwrap();
     }
 
     #[test]
@@ -1056,6 +1262,12 @@ mod tests {
         assert_eq!(token, "token-123");
         assert_eq!(account.actor, actor());
         assert_eq!(account.expires_at, expires);
+        assert_eq!(account.provider, Provider::Unknown);
+        let mut advertised: Value = serde_json::from_slice(&bytes).unwrap();
+        advertised["provider"] = json!("github");
+        let (_, account) =
+            parse_exchange(&serde_json::to_vec(&advertised).unwrap(), now_ms()).unwrap();
+        assert_eq!(account.provider, Provider::Github);
 
         let bad = serde_json::to_vec(&json!({
             "token":"token-123",
@@ -1069,6 +1281,39 @@ mod tests {
     }
 
     #[test]
+    fn same_email_cannot_resume_another_actor() {
+        let identity = Account {
+            actor: actor(),
+            email: "same@example.test".into(),
+            name: "A".into(),
+            provider: Provider::Google,
+            expires_at: now_ms() + 60000,
+        };
+        assert!(check_return(Some((&actor(), Provider::Google)), &identity).is_ok());
+        assert!(check_return(Some((&actor(), Provider::Unknown)), &identity).is_ok());
+        assert!(check_return(Some((&"b".repeat(64), Provider::Google)), &identity).is_err());
+        assert!(check_return(Some((&actor(), Provider::Email)), &identity).is_err());
+        let record =
+            serde_json::to_value(make_credential(DEFAULT_ORIGIN, "new".into(), &identity).unwrap())
+                .unwrap();
+        assert!(record.get("provider").is_none());
+        let legacy: Credential = serde_json::from_value(record).unwrap();
+        assert_eq!(legacy.account().provider, Provider::Unknown);
+    }
+
+    #[test]
+    fn cancelled_sign_in_cannot_claim_a_late_return() {
+        let attempt = LoginAttempt::default();
+        let pending = attempt.clone();
+        assert!(attempt.cancel());
+        assert!(pending.ensure_pending().is_err());
+        assert!(!pending.claim());
+        let finished = LoginAttempt::default();
+        assert!(finished.claim());
+        assert!(!finished.cancel());
+    }
+
+    #[test]
     fn credentials_are_origin_bound() {
         let credential = make_credential(
             DEFAULT_ORIGIN,
@@ -1077,6 +1322,7 @@ mod tests {
                 actor: actor(),
                 name: "Learner".into(),
                 email: "learner@example.com".into(),
+                provider: Provider::Email,
                 expires_at: now_ms() + 60_000,
             },
         )
@@ -1096,6 +1342,7 @@ mod tests {
                 actor: actor(),
                 name: "Learner".into(),
                 email: "learner@example.com".into(),
+                provider: Provider::Email,
                 expires_at: now_ms() + 60_000,
             },
         )

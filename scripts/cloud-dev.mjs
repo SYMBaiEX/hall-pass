@@ -8,7 +8,9 @@ import path from 'node:path'
 import { Readable } from 'node:stream'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
-export const LOCAL_ORIGIN = 'http://127.0.0.1:7402'
+// Keep the synthetic handoff independent of a running development account.
+const portalPort = process.argv.includes('--test-idp') && process.env.HP_TEST_ALT_PORT === '1' ? 17402 : 7402
+export const LOCAL_ORIGIN = 'http://127.0.0.1:' + portalPort
 export const IDP_CLIENT_ID = 'hall-pass-local'
 export const TEST_ACCOUNT = Object.freeze({
   sub: 'hall-pass-local-test-user',
@@ -289,7 +291,7 @@ function loopbackRedirect(value) {
   }
   const loopback = url.hostname === '127.0.0.1' || url.hostname === 'localhost' || url.hostname === '[::1]'
   if (!loopback || url.protocol !== 'http:' || url.username || url.password || url.hash || url.search) return false
-  if (url.port === '7402' && url.pathname === '/api/auth/callback') return true
+  if (url.port === String(portalPort) && url.pathname === '/api/auth/callback') return true
   return url.pathname === '/callback' && Number(url.port) > 0 && Number(url.port) < 65536
 }
 
@@ -475,7 +477,7 @@ async function main() {
 
   const server = createDevServer()
   try {
-    await listen(server, 7402)
+    await listen(server, portalPort)
   } catch (error) {
     if (idp) await new Promise((resolve) => idp.server.close(resolve))
     throw error

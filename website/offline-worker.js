@@ -20,6 +20,7 @@ const STATIC_RESOURCES = [
   '/home.css',
   '/shell.js',
   '/cloud.js',
+  '/identity.js',
   '/offline.js',
   '/workspace.js',
   '/execution.js',
@@ -476,6 +477,9 @@ self.addEventListener('install', (event) => {
       const cache = await caches.open(SHARED_CACHE)
       const response = await fetch(new Request(absolute('/offline.html'), { cache: 'no-store' }))
       if (cacheableResponse(response)) await cache.put(absolute('/offline.html'), response)
+      // Existing downloads use stale-while-revalidate for workspace.js.
+      // Seed its dependency before this worker can take over that cache.
+      if (await sharedReady()) await fetchStored(cache, '/identity.js')
       await self.skipWaiting()
     })(),
   )

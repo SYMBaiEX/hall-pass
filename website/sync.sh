@@ -2,6 +2,17 @@
 set -eu
 cd "$(dirname "$0")"
 
+# A production direct-auth build must support the migration before it can ship.
+if [ "${VERCEL_ENV:-}" = production ] && [ "${HP_AUTH_MODE:-}" = direct ]; then
+  node --input-type=module -e '
+    import { delivery } from "./server/email.js"
+    if (!delivery()) {
+      console.error("Configure HP_EMAIL_FROM, HP_EMAIL_ACCOUNT_ID, HP_EMAIL_API_TOKEN and a separate HP_EMAIL_CODE_KEY (32+ bytes).")
+      process.exit(1)
+    }
+  '
+fi
+
 # Replace the entire generated tree, including files from older, public lesson builds.
 guest=$(mktemp -d ./public.XXXXXX)
 trap 'rm -rf "$guest"' EXIT
@@ -25,7 +36,7 @@ if [ -d node_modules/pyodide ] || [ "${VERCEL:-}" = 1 ]; then
   cp ../src/typescript.js "$guest/runtime/check-ts.js"
 fi
 python3 blog.py "$guest"
-cp site.css navigation.js sign-in.html sign-in.js desktop.html desktop.js desktop.css "$guest/"
+cp site.css identity.js navigation.js sign-in.html sign-in.js desktop.html desktop.js desktop.css "$guest/"
 cp offline-worker.js manifest.webmanifest offline.html "$guest/"
 cp delete-account.html delete-account.js pricing.html access.js index.html landing.css landing.js activities.js sky.js base.css privacy.html records.css installer.css installer.js robots.txt "$guest/"
 cp ../Vendor/Geist/Geist-*.ttf ../Vendor/GeistMono/GeistMono-Regular.ttf ../Art/AppIcon.svg ../Art/Brand/HallPass.svg ../Art/Brand/TouchIcon.png "$guest/media/"

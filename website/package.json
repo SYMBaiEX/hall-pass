@@ -8,6 +8,7 @@
   },
   "type": "module",
   "dependencies": {
+    "@vercel/functions": "4.0.3",
     "gsap": "3.15.1",
     "jose": "^6.3.1",
     "pyodide": "^0.27.7",

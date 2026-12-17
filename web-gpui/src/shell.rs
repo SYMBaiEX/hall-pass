@@ -1069,7 +1069,12 @@ impl Workspace {
                     .child(self.week(cx))
                     .child(line(
                         "Sign out".into(),
-                        "Your practice stays in this browser.".into(),
+                        format!(
+                            "{} · Practice stays in this browser.",
+                            self.progress["providerLabel"]
+                                .as_str()
+                                .unwrap_or("Hall Pass")
+                        ),
                         Some(Act::Nav(Nav::SignOut)),
                         "arrow-right",
                     ))

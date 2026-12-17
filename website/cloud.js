@@ -331,7 +331,12 @@ class CloudClient {
       this.seq = Math.max(this.seq, op.seq || 0)
       if (op.kind === 'draft') bases[op.key] = op.id
     }
-    const ops = diffSemantic(before, current.semantic, bases, this.crypto, current.practice).filter(op => {
+    const changes = diffSemantic(before, current.semantic, bases, this.crypto, current.practice)
+    // The wire diff only reports additions and updates. A local removal
+    // still has to replace the snapshot, even if there is nothing to send.
+    const snapshotChanged = !imported || changes.length > 0 || Object.entries(current.semantic)
+      .some(([group, values]) => Object.keys(values).length !== Object.keys(before[group] || {}).length)
+    const ops = changes.filter(op => {
       const last = latest.get(opKey(op))
       if (!last) return true
       if (op.kind !== 'draft') return !same(last.value, op.value)
@@ -353,7 +358,7 @@ class CloudClient {
       accepted.push(op)
     }
     this.scanError = oversized
-    await this.putSnapshotPart('semantic', current.semantic)
+    if (snapshotChanged) await this.putSnapshotPart('semantic', current.semantic)
     if (!imported) await this.setMeta('imported', true)
     this.pendingCount = (await this.getOps()).length
     if (accepted.length) this.postMessage({ type: 'queued', count: accepted.length })
@@ -365,11 +370,35 @@ class CloudClient {
     for (const op of ops) {
       if (batch.length >= BATCH_OPS) break
       const candidate = batch.concat(op)
-      const body = JSON.stringify({ actor: this.actor, cursor, ops: candidate.map(({ seq, ...rest }) => rest) })
+      const body = JSON.stringify(this.syncBody(cursor, candidate))
       if (bytes(body) > BATCH_BYTES) break
       batch.push(op)
     }
     return batch
+  }
+
+  syncBody(cursor, batch) {
+    return { actor: this.actor, includeProvider: true, cursor, ops: batch.map(op => this.wireOp(op)) }
+  }
+
+  // A tab can outlive its cookie. Re-check the original actor before retrying
+  // its outbox, even when another method uses the very same email.
+  async checkAccount() {
+    const response = await this.win.fetch('/api/me', {
+      method: 'POST', credentials: 'same-origin', cache: 'no-store',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ actor: this.actor }),
+    })
+    if ([401, 409].includes(response.status)) throw cloudError('auth', 'Sign in required')
+    if (!response.ok) throw cloudError('error', 'Could not check account')
+    const account = await response.json()
+    if (account.actor !== this.actor) throw cloudError('auth', 'Account changed')
+    this.reportProvider(account.provider)
+  }
+
+  reportProvider(provider) {
+    if (!provider || provider === this.win.document.body.dataset.provider) return
+    this.dispatch('hp-cloud-provider', { actor: this.actor, provider })
   }
 
   wireOp(op) {
@@ -393,6 +422,8 @@ class CloudClient {
       throw cloudError('offline', 'Sync request failed', error)
     }
     if (response.status === 401) throw cloudError('auth', 'Sign in required')
+    // A cursor conflict also returns 409. Only show sign-in if the identity changed.
+    if (response.status === 409) await this.checkAccount()
     if (!response.ok) throw cloudError('error', 'Sync returned ' + response.status)
     try {
       return await response.json()
@@ -633,14 +664,18 @@ class CloudClient {
       const ops = await this.getOps()
       const cursor = Number(await this.meta('cursor', 0)) || 0
       const batch = this.pack(cursor, ops)
-      const reply = await this.post({ actor: this.actor, cursor, ops: batch.map(op => this.wireOp(op)) })
+      const reply = await this.post(this.syncBody(cursor, batch))
       this.validateReply(reply, batch, cursor)
+      this.reportProvider(reply.provider)
       await this.applyChanges(reply.changes, {
         batch,
         batchIds: new Set(batch.map(op => op.id)),
         pendingBefore: ops,
       })
-      await this.commit(reply, batch)
+      const idle = !batch.length && reply.cursor === cursor && !reply.more &&
+        !reply.changes.length && !reply.acked.length && !reply.rejected.length
+      if (!idle) await this.commit(reply, batch)
+      // Always rescan. The learner may have typed while the request was in flight.
       await this.scan()
       rounds++
       more = reply.more
@@ -653,7 +688,7 @@ class CloudClient {
     const locks = this.win.navigator?.locks
     if (locks?.request) return locks.request(this.lockName, () => this.runWithScan())
     if (!this.acquireLease()) {
-      this.schedule(250)
+      this.schedule(250, this.authFailed)
       return false
     }
     try {
@@ -664,12 +699,18 @@ class CloudClient {
   }
 
   async runWithScan() {
-    this.emit('syncing', this.pendingCount)
+    // Snapshot local edits even if the current browser cookie has changed.
+    // No queued operation leaves this partition until the actor matches.
     await this.scan()
+    if (this.authFailed) {
+      await this.checkAccount()
+      this.authFailed = false
+      this.dispatch('hp-auth-restored')
+    }
     this.emit('syncing', this.pendingCount)
     const remaining = await this.syncLoop()
+    if (this.authFailed) throw cloudError('auth', 'Sign in required')
     this.failures = 0
-    this.authFailed = false
     this.pendingCount = remaining.length
     if (this.scanError || (await this.meta('unresolved', [])).length) this.emit('error', this.pendingCount)
     else this.emit(this.pendingCount ? 'syncing' : 'synced', this.pendingCount)
@@ -681,7 +722,6 @@ class CloudClient {
     if (this.stopped || !this.db) return false
     if (this.authFailed && !force) return false
     if (this.running) return this.running
-    this.authFailed = false
     this.running = this.run()
       .catch(error => {
         if (error?.cloudKind === 'auth') this.authFailed = true
@@ -697,12 +737,12 @@ class CloudClient {
     return this.running
   }
 
-  schedule(delay) {
+  schedule(delay, force = false) {
     if (this.stopped) return
     clearTimeout(this.timer)
     this.timer = setTimeout(() => {
       this.timer = null
-      this.synchronize(false)
+      this.synchronize(force)
     }, delay)
     if (this.timer?.unref) this.timer.unref()
   }
@@ -732,12 +772,14 @@ class CloudClient {
       if (!event.key || !watched.has(event.key)) return
       this.synchronize(false)
     }
-    this.onOnline = () => this.synchronize(false)
+    this.onOnline = () => this.synchronize(true)
+    this.onAuthRequired = () => { this.authFailed = true }
     this.onVisible = () => {
-      if (!this.win.document?.hidden) this.synchronize(false)
+      if (!this.win.document?.hidden) this.synchronize(true)
     }
     this.win.addEventListener?.('storage', this.onStorage)
     this.win.addEventListener?.('online', this.onOnline)
+    this.win.addEventListener?.('hp-auth-required', this.onAuthRequired)
     this.win.document?.addEventListener?.('visibilitychange', this.onVisible)
     const Broadcast = this.win.BroadcastChannel || globalThis.BroadcastChannel
     if (Broadcast) {
@@ -756,6 +798,7 @@ class CloudClient {
     clearTimeout(this.timer)
     this.win.removeEventListener?.('storage', this.onStorage)
     this.win.removeEventListener?.('online', this.onOnline)
+    this.win.removeEventListener?.('hp-auth-required', this.onAuthRequired)
     this.win.document?.removeEventListener?.('visibilitychange', this.onVisible)
     try {
       this.channel?.close()

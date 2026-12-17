@@ -167,3 +167,12 @@ body[data-hosted] .account-page section .btn-primary {margin-top:12px}
 .hp-cloud-panel{position:absolute;right:0;bottom:calc(100% + 9px);width:min(320px,calc(100vw - 28px));padding:14px;border:1px solid #414448;border-radius:14px;background:#171819f5;box-shadow:0 12px 34px #000c;backdrop-filter:blur(14px);font-size:12px;line-height:1.45}
 @media(max-width:500px){.hp-cloud-dock{right:9px;bottom:49px}.hp-cloud-pill{padding-inline:9px;font-size:11px}.hp-cloud-panel{width:calc(100vw - 18px)}}
 @media(forced-colors:active){.hp-cloud-dot{forced-color-adjust:none;border:1px solid CanvasText}.hp-cloud-panel,.hp-cloud-pill,.hp-cloud-card{backdrop-filter:none}}
+.hp-profile-method{display:flex;gap:7px;flex-wrap:wrap;align-items:center;justify-content:space-between;padding-bottom:9px;margin-bottom:10px;border-bottom:1px solid #363636}
+.hp-profile-method strong{font-size:13px;color:#f0f0f1}
+#hp-nav .hp-profile-method a,.hp-profile-method a{padding:0;min-height:0;font-size:12px;line-height:1.5;color:#ccc;text-decoration:underline;text-underline-offset:3px}
+#hp-resume{position:fixed;z-index:8;bottom:max(12px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:max-content;max-width:calc(100vw - 28px);display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px 14px;padding:10px 14px;border:1px solid #474747;border-radius:16px;background:#171717;color:#d6d6d6;box-shadow:0 6px 20px #0008;font:13px/1.4 var(--sans)}
+#hp-resume a,#hp-resume button{display:inline-flex;align-items:center;min-height:32px;padding:6px 12px;border-radius:999px;font:inherit}
+#hp-resume a{background:#eee;color:#111;text-decoration:none}
+#hp-resume button{background:#252525;border:1px solid #484848;color:#eee}
+#hp-resume[hidden],#hp-resume a[hidden],#hp-nav a[data-switch-account][hidden],#hp-nav a[data-resume][hidden],.hp-cloud-actions a[hidden],.hp-profile-method a[hidden]{display:none}
+.hp-cloud-panel{max-height:calc(100dvh - 105px);overflow:auto}

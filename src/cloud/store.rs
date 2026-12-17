@@ -3,7 +3,7 @@ use anyhow::{Context, Result, bail, ensure};
 use rusqlite::{Connection, OpenFlags, OptionalExtension, TransactionBehavior, params};
 use serde_json::Value;
 use std::{
-    collections::BTreeSet,
+    collections::{BTreeMap, BTreeSet},
     fs::{self, OpenOptions},
     path::{Path, PathBuf},
     time::Duration,
@@ -110,6 +110,29 @@ pub fn save(dir: &Path, actor: &str, profile: &Profile, ops: &[Value]) -> Result
     harden_permissions(&database_path(dir))?;
     tx.commit()?;
     Ok(())
+}
+
+/// Discover queues after sign-out, expiry or restart without loading another
+/// account's drafts. Counts include operations beyond the first network batch.
+pub fn pending_accounts(dir: &Path) -> Result<BTreeMap<String, usize>> {
+    if !database_exists(dir)? {
+        return Ok(BTreeMap::new());
+    }
+    let mut conn = connect(dir, false)?;
+    migrate(&mut conn)?;
+    harden_permissions(&database_path(dir))?;
+    let mut statement = conn.prepare(
+        "SELECT actor, COUNT(*) FROM operations
+         WHERE status = 'pending' AND actor != 'local' GROUP BY actor",
+    )?;
+    let mut counts = BTreeMap::new();
+    let mut rows = statement.query([])?;
+    while let Some(row) = rows.next()? {
+        let actor: String = row.get(0)?;
+        validate_actor(&actor)?;
+        counts.insert(actor, row.get(1)?);
+    }
+    Ok(counts)
 }
 
 /// Return the last committed server cursor and pending operations in insertion order.
@@ -786,6 +809,38 @@ mod tests {
     const ID_B: &str = "bb02bb02bb02bb02bb02bb02bb02bb02";
     const ID_C: &str = "cc03cc03cc03cc03cc03cc03cc03cc03";
     const ID_D: &str = "dd04dd04dd04dd04dd04dd04dd04dd04";
+
+    #[test]
+    fn switching_profiles_does_not_drain_or_copy_another_queue() {
+        let dir = tempfile::tempdir().unwrap();
+        let dir = dir.path();
+        let original = actor();
+        let other = "b".repeat(64);
+        assert!(pending_accounts(dir).unwrap().is_empty());
+        let changes = (0..40)
+            .map(|i| draft(&format!("{i:032x}"), "offline"))
+            .collect::<Vec<_>>();
+        save(dir, &original, &Profile::default(), &changes).unwrap();
+        let saved = pending(dir, &original).unwrap();
+        assert_eq!(saved.1.len(), MAX_BATCH_OPS);
+        save(dir, &other, &Profile::default(), &[op(ID_A)]).unwrap();
+        assert_eq!(pending_accounts(dir).unwrap()[&original], 40);
+        assert_eq!(pending(dir, &other).unwrap().1, vec![op(ID_A)]);
+        commit(
+            dir,
+            &other,
+            &Profile::default(),
+            &json!({
+                "acked":[ID_A], "changes":[], "cursor":1, "rejected":[], "more":false
+            }),
+        )
+        .unwrap();
+        assert_eq!(pending(dir, &original).unwrap(), saved);
+        assert_eq!(
+            pending_accounts(dir).unwrap(),
+            BTreeMap::from([(original, 40)])
+        );
+    }
 
     #[test]
     fn rejects_invalid_actor() {

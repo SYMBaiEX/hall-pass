@@ -5,11 +5,27 @@ Run `npm run cloud:dev` from the repository root. Open [the local portal](http:/
 ## Study on more than one device
 
 1. On Mac, choose local study or sign in through the browser. The profile page lets you switch later. Local mode keeps the device's progress file. During sign-in choose whether to merge local practice. If the same lesson has two existing drafts, the account copy wins the initial merge and the original local file remains.
-2. Sign in on the web with the same identity. The server derives an account from issuer and subject. Never assume two different providers with the same email belong to one account.
+2. Sign in on the web with the same identity. The server derives an account ID from the provider and its stable subject, or from the normalized address for an email and password account. Never assume two different providers with the same email belong to one account.
 3. The web cloud menu shows sync status. On a private computer, opt into the offline download and wait for it to finish before disconnecting. Reopen the same origin and browser profile. A new browser needs an online sign-in. Cache Storage holds downloaded content and IndexedDB holds the sync queue. Sign-out clears downloads. Clear site data separately to remove working copies, after syncing wanted edits.
 4. Practice passes, successful review dates, matching lesson drafts, weekly goal and large reading text sync. Desktop notes, custom modules, portfolio files, Guide conversations, local certificates and device settings stay local. A server-checked Python milestone is shown in the cloud lab. The Mac opens that lab in the browser.
 
 Both clients save locally before syncing. Desktop stores cloud snapshots, draft parents, cursors and outgoing edits per account in SQLite, with session credentials in the macOS Keychain. Browser edits use account-scoped storage. Clients poll the portal with a cursor, send bounded batches and retry after reconnection. Stale preference writes are rejected. Conflicting drafts have bounded retention. Capture both versions before editing the same draft offline on two devices, as the UI does not yet provide a full conflict editor.
+
+## Returning to the same account
+
+Check the sign-in method and the first eight characters of the account ID on both devices. Two profiles can use the same email address. If a profile looks empty, compare the IDs before merging or deleting anything. A legacy session can show “Original sign-in method” until a successful sign-in supplies a label.
+
+- **Mac** · Choose **Sign in again** after expiry. Continue with the original account in the system browser. A cancelled or timed-out return leaves the editor and its queue on the Mac. Cancel the waiting attempt and start again from the app. To change accounts, sign out and select another profile. A local merge requires a separate choice.
+- **Web** · Keep the original tab open and choose **Sign in again**. After authentication, return to the original tab. It checks the signed-in account before sending pending edits. **Retry sync** repeats the check. A different account can use this browser while the original queue waits. After signing out, use **Profiles on this browser** on the sign-in page to return to an earlier account. Save form changes explicitly after returning.
+- **Both** · The short ID is a visual hint. The gateway compares the full expected ID with the authenticated identity. A wrong account cannot complete a resumed handoff. Deleting local storage before pending edits reach the cloud can permanently remove them.
+
+### AUTH-02 rollout and acceptance
+
+Apply the [email rollout](#email-verification-and-recovery) first if AUTH-01 is still pending. Deploy the gateway and matching site, including `identity.js`, the offline worker and workspace Wasm, before distributing the new Mac build. AUTH-02 adds optional provider metadata to private session records and pending sign-ins. It preserves the existing SpacetimeDB schema, actor IDs and sync records. Exchange and sync include the extra response field only for clients requesting `includeProvider: true`. Older Mac decoders require the original response shape.
+
+For isolated local acceptance, use the synthetic identity provider in [Verification](#verification). With the default development port occupied, set `HP_TEST_ALT_PORT=1` for both the local test server and `node scripts/test-cloud-handoff.cjs` to use port 17402. Use a disposable local test database and an empty development Keychain slot. This test revokes synthetic sessions and checks browser and native replay.
+
+Before release, test the installed Mac candidate and the hosted web candidate with a test learner. Compare the IDs and methods, save a draft offline, expire the session, cancel consent, try another profile with the same mailbox, then resume the original one. Confirm the other profile is unchanged and the new draft appears once on both clients. Repeat in reverse. Verify the Mac timeout, explicit merge choice, sign-out and deletion confirmation. Use a disposable account for any completed deletion.
 
 ## Bootstrap a fresh development host
 
@@ -83,11 +99,27 @@ The last test deletes the synthetic account and checks revocation across session
 
 ## Production
 
-The canonical origin is `https://hallpasslabs.com`. The Vercel project uses `HP_AUTH_MODE=direct`. The first-party page at `/sign-in` presents Google, GitHub and email. OAuth uses the existing production `HALL_PASS_GOOGLE_CLIENT_ID`, `HALL_PASS_GOOGLE_CLIENT_SECRET` and corresponding GitHub variables. Callbacks are `/api/auth/callback/google` and `/api/auth/callback/github`. The local SpacetimeAuth issuer and client are separate. Email accounts use salted scrypt hashes. Mailbox verification, recovery and account linking are not implemented. Use the same method on both devices. The Mac app exchanges a single-use loopback code with its own PKCE verifier.
+The canonical origin is `https://hallpasslabs.com`. The Vercel project uses `HP_AUTH_MODE=direct`. The first-party page at `/sign-in` presents Google, GitHub and email. OAuth uses the existing production `HALL_PASS_GOOGLE_CLIENT_ID`, `HALL_PASS_GOOGLE_CLIENT_SECRET` and corresponding GitHub variables. Callbacks are `/api/auth/callback/google` and `/api/auth/callback/github`. The local SpacetimeAuth issuer and client are separate. Email accounts use salted scrypt hashes. See the [email rollout](#email-verification-and-recovery) before deploying the new gateway. Provider accounts remain separate. Use the same method on both devices. The Mac app exchanges a single-use loopback code with its own PKCE verifier.
 
 The production gateway uses `HP_DB_MODE=portal`, `HP_DB_URL=https://maincloud.spacetimedb.com`, `HP_DB_NAME=hall-pass-labs-prod` and a dedicated server-only `HP_DB_TOKEN`. The module publisher grants a single portal identity via `set_portal`. This identity can call record operations, including `hp_get`, without receiving the publisher's CLI credentials. To rotate, prepare a replacement identity, change the grant and deploy the matching protected Vercel value together. Changing the grant immediately revokes the previous identity. Never put either token in a browser, client binary or Git.
 
-The production site uses device execution for normal exercises. The dedicated cloud lab is available on the local development stack. It requires its own isolated service before remote assessments can run in production. The 0.1.17 public DMG predates sync. The local 0.1.18 build defaults to the public origin.
+The production site uses device execution for normal exercises. The dedicated cloud lab is available on the local development stack. It requires its own isolated service before remote assessments can run in production. The [0.1.19 Mac release](../.planning/quick/20261217-mac-release/SUMMARY.md) includes sync. Clients on 0.1.17 need to update to use it.
+
+## Email verification and recovery
+
+The production gateway uses Cloudflare Email Sending. See the [rollout record](../.planning/quick/261217-jdj-auth-01-auth-02-hosted-rollout-and-packa/SUMMARY.md) for verified flows and outstanding acceptance checks.
+
+- Use the same email and password method on both clients. New accounts need an eight-digit code before a password or session is issued. Codes expire after ten minutes, allow five incorrect entries and are replaced on successful resend.
+- Existing password users enter their current password, then verify their mailbox once. The existing actor and study records stay in place. A mailbox alone cannot recover a previously unverified account. Preserve local data and check saved passwords in this case. Decide on a private support process before inviting affected learners. Never ask for a password or code in a support ticket.
+- Forgot password sends a reset code only for a verified password account. Google and GitHub users recover through their provider. The public response is the same for unknown and ineligible accounts. The hosted handler uses [Vercel waitUntil](https://vercel.com/docs/functions/functions-api-reference/vercel-functions-package) to keep delivery off the response path. Acknowledgment does not guarantee delivery. Monitor generic send failures and provider delivery status without logging addresses or codes.
+- The private password record uses the same actor and salt/hash format as before. A conditional write consumes the proof and changes the credential ID. The gateway checks this ID for sessions and Mac exchanges. The reducer checks it in the protected write transaction. Verification of a legacy account and completed resets invalidate previous sessions. Sign in again on each device. On Mac, sign out first if the old account is still shown. A new Mac build allows 15 minutes for the browser to return.
+
+### Release order
+
+1. Configure server-only Vercel variables in the target environment. Use a dedicated Cloudflare token with only Email Sending Write for the sending account in `HP_EMAIL_API_TOKEN`, its account ID in `HP_EMAIL_ACCOUNT_ID`, a bare sender address on an enabled domain in `HP_EMAIL_FROM` and an independent high-entropy `HP_EMAIL_CODE_KEY` of at least 32 bytes shared by all gateway instances. Rotation of the code key invalidates pending codes. See the [Cloudflare Email Sending](https://developers.cloudflare.com/email-service/api/send-emails/rest-api/) and [recovery guidance](https://cheatsheetseries.owasp.org/cheatsheets/Forgot_Password_Cheat_Sheet.html). Production direct-auth builds check for these settings. This check cannot validate delivery.
+2. Publish the matching SpacetimeDB module first, preserving the existing database. No table change is required. Deploy the gateway and sign-in page together, then distribute the Mac update. Keep the credential checks in place during rollback. An older gateway cannot enforce credential rotation.
+3. In an isolated environment with authorized inboxes, check delivery, resend, existing-account verification and password reset. Confirm the same profile, study goal, progress and pending edits after signing back in on both clients. Check that the old browser, old Mac session and earlier pending exchange are refused. Repeat on the intended hosted candidate before closing AUTH-01.
+4. Run `npm test --prefix website` and `npm run cloud:test` with root and website dependencies installed. With the local service running, publish to a fresh `HP_LOCAL_DATABASE=hall-pass-test-<unique>` via `sh scripts/spacetime-local.sh publish`. Use that same variable for `HP_DB_MODE=portal sh scripts/spacetime-local.sh test`. These tests use synthetic mail. Automated removal of abandoned records is tracked in DATA-01.
 
 ## Further rollout checks
 

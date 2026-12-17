@@ -3,6 +3,35 @@
   const labEnabled = hosted && document.body.hasAttribute('data-cloud-lab')
   const actor = document.body.dataset.actor
   window.hpKey = key => actor ? key + '.' + actor : key
+  let identity
+  let provider = document.body.dataset.provider || 'unknown'
+  const providerLabel = () => identity?.providerLabel(provider) || 'Original sign-in method'
+  window.hpIdentityLabel = () => providerLabel() + (actor ? ' · ' + actor.slice(0, 8) : '')
+  const returnTo = () => location.pathname + location.search + location.hash
+  function signInURL() {
+    if (identity) return identity.resumeURL(actor, provider, returnTo())
+    // An older offline download may not yet include the profile hints module.
+    const query = new URLSearchParams({ resume: actor, method: provider })
+    if (returnTo().length <= 512) query.set('next', returnTo())
+    return '/api/auth/login?' + query
+  }
+  function paintIdentity() {
+    const label = window.hpIdentityLabel()
+    for (const el of document.querySelectorAll('[data-signin-method]')) el.textContent = label
+    for (const el of document.querySelectorAll('[data-resume]')) {
+      el.href = signInURL()
+      el.hidden = cloudDetail.state !== 'signin'
+    }
+    for (const el of document.querySelectorAll('[data-switch-account]')) {
+      const query = new URLSearchParams({ next: '/dashboard' })
+      if (provider !== 'unknown' && provider !== 'oidc') query.set('method', provider)
+      el.href = '/api/auth/login?' + query
+      el.hidden = cloudDetail.state === 'signin'
+    }
+    for (const el of document.querySelectorAll('[data-delete-account]')) {
+      if (/^[a-f0-9]{64}$/.test(actor)) el.href = '/delete-account?' + new URLSearchParams({ resume: actor, method: provider })
+    }
+  }
   const cloudStates = new Set(['offline', 'syncing', 'synced', 'error', 'signin'])
   let cloudDetail = { state: hosted && actor ? 'syncing' : 'offline', pending: 0 }
   const pendingText = () => cloudDetail.pending === 1 ? '1 change pending' : cloudDetail.pending + ' changes pending'
@@ -17,7 +46,7 @@
     if (cloudDetail.state === 'syncing') return 'Updating progress, drafts and study preferences.'
     if (cloudDetail.state === 'synced') return cloudDetail.pending ? 'Some changes are still waiting to upload.' : 'Progress, drafts and study preferences are up to date.'
     if (cloudDetail.state === 'offline') return 'Changes are saved in this browser and will upload when the connection returns.'
-    if (cloudDetail.state === 'signin') return 'Sign in again to continue cloud sync. Local work stays in this browser.'
+    if (cloudDetail.state === 'signin') return 'Sync paused. Sign in to this profile in a new tab, then return here. Local changes stay in this browser.'
     return 'Cloud sync is unavailable. Local work still stays in this browser.'
   }
   let downloadsReady = false
@@ -31,6 +60,9 @@
     } catch {}
   }
   function paintCloudUI() {
+    paintIdentity()
+    const prompt = document.getElementById('hp-resume')
+    if (prompt) prompt.hidden = cloudDetail.state !== 'signin'
     document.getElementById('hp-user')?.setAttribute('aria-label', 'Account menu, ' + cloudStateText())
     for (const el of document.querySelectorAll('[data-cloud-state]')) el.textContent = cloudStateText()
     for (const el of document.querySelectorAll('[data-cloud-detail]')) el.textContent = cloudDetailText()
@@ -55,15 +87,47 @@
   window.addEventListener('hp-cloud-status', event => {
     const detail = event.detail || {}
     if (!cloudStates.has(detail.state)) return
+    if (detail.pending > 0 || (detail.state === 'synced' && (cloudDetail.pending || cloudDetail.state !== 'synced'))) {
+      identity?.rememberAccount(actor, provider, detail.pending > 0)
+    }
+    if (detail.state === 'synced') window.dispatchEvent(new Event('hp-auth-restored'))
     cloudDetail = {
       state: detail.state,
       pending: Number.isFinite(detail.pending) ? Math.max(0, Math.floor(detail.pending)) : 0,
     }
     paintCloudUI()
   })
+  window.hpRequireSignIn = () => {
+    window.dispatchEvent(new Event('hp-auth-required'))
+    cloudDetail.state = 'signin'
+    paintCloudUI()
+  }
+  // Re-run interrupted reads in place. Never replay a form submission here.
+  window.hpFetchStudy = async (path, { signal, waiting } = {}) => {
+    let response = await fetch(path, { signal })
+    while (hosted && actor && response.status === 401) {
+      signal?.throwIfAborted()
+      window.hpRequireSignIn()
+      waiting?.(true)
+      await new Promise((resolve, reject) => {
+        const abort = () => reject(signal.reason)
+        const resume = () => {
+          signal?.removeEventListener('abort', abort)
+          resolve()
+        }
+        signal?.addEventListener('abort', abort, { once: true })
+        addEventListener('hp-auth-restored', resume, { signal, once: true })
+      })
+      waiting?.(false)
+      response = await fetch(path, { signal })
+    }
+    return response
+  }
   const cloudControls = `
+    <div class="hp-profile-method"><strong data-signin-method></strong> <a data-switch-account>Switch account</a></div>
     <div class="hp-cloud-line"><span class="hp-cloud-dot" data-cloud-dot aria-hidden="true"></span><strong data-cloud-state>Syncing…</strong></div>
     <p data-cloud-detail></p>
+    <div class="hp-cloud-actions"><a data-resume target="_blank" rel="noopener" hidden>Sign in again ↗</a></div>
     <label class="hp-cloud-trusted"><input type="checkbox" data-cloud-trust> <span>This is a trusted private device</span></label>
     <div class="hp-cloud-actions">
       <button type="button" data-cloud-offline disabled>Enable offline downloads</button>
@@ -192,6 +256,45 @@
     }, 650)
   }
   if (hosted && actor) {
+    const bar = document.createElement('aside')
+    bar.id = 'hp-resume'
+    bar.hidden = true
+    bar.innerHTML = `<span role="status">Sync paused · <strong data-signin-method></strong></span>
+      <a data-resume target="_blank" rel="noopener" hidden>Sign in again ↗</a>
+      <button type="button">Retry sync</button>`
+    bar.querySelector('button').onclick = async () => {
+      const cloud = await window.hpCloudReady
+      if (cloud?.db) return window.hpSyncNow()
+      // No IndexedDB or cloud client. Confirm identity before retrying reads.
+      try {
+        const res = await fetch('/api/me', {
+          method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({actor}),
+        })
+        if (!res.ok || (await res.json()).actor !== actor) return
+        window.dispatchEvent(new Event('hp-auth-restored'))
+        window.dispatchEvent(new CustomEvent('hp-cloud-status', { detail: { state: 'error' } }))
+      } catch {}
+    }
+    document.body.append(bar)
+    addEventListener('hp-cloud-provider', ({detail}) => {
+      if (detail.actor !== actor || !detail.provider || detail.provider === 'unknown') return
+      provider = document.body.dataset.provider = detail.provider
+      identity?.rememberAccount(actor, provider)
+      paintIdentity()
+    })
+    import('/identity.js').then(module => {
+      identity = module
+      const prior = identity.recentAccounts().find(item => item.actor === actor)
+      if (provider === 'unknown' && prior) provider = document.body.dataset.provider = prior.provider
+      identity.rememberAccount(actor, provider, cloudDetail.pending > 0 || undefined)
+      paintIdentity()
+      window.dispatchEvent(new Event('hp-identity-ready'))
+    }).catch(() => {})
+    // The SPA and graphics workspace update history without a full navigation.
+    document.addEventListener('click', event => {
+      const link = event.target.closest?.('[data-resume]')
+      if (link) link.href = signInURL()
+    })
     if ('caches' in window && navigator.serviceWorker?.controller) checkOfflineDownloads()
     window.hpLocalChange = queueCloudSync
     if (!window.hpCloudReady) {
@@ -240,17 +343,12 @@
     // A sign-out in another tab also closes an open lesson here.
     if ('BroadcastChannel' in window) {
       window.hpSession = new BroadcastChannel('hallpass.session')
-      window.hpSession.onmessage = () => location.replace('/')
+      window.hpSession.onmessage = ({data}) => {
+        if (data === 'logout' || (data?.type === 'logout' && data.actor === actor)) location.replace('/')
+      }
     }
     window.addEventListener('pageshow', event => {
       if (event.persisted) location.reload()
-    })
-    document.addEventListener('visibilitychange', async () => {
-      if (document.hidden) return
-      try {
-        const r = await fetch('/api/me', {method:'POST',headers:{'Content-Type':'application/json'},body:'{}'})
-        if (r.status === 401 || (r.ok && (await r.json()).name !== actor)) location.replace('/')
-      } catch {}
     })
   }
   // One frontier per subject. Old credits survive a gap, but cannot bridge it.
@@ -450,13 +548,14 @@
   }
   window.hpSignOut = async () => {
     try {
-      const response = await fetch('/api/auth/sign-out', {method:'POST',headers:{'Content-Type':'application/json'},body:'{}'})
+      const response = await fetch('/api/auth/sign-out', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({actor})})
+      if (response.status === 409) window.hpRequireSignIn()
       if (!response.ok && response.status !== 401) return false
       await Promise.race([
         clearOfflineStorage().catch(() => {}),
         new Promise(resolve => setTimeout(resolve, 1200)),
       ])
-      window.hpSession?.postMessage('logout')
+      window.hpSession?.postMessage({type:'logout', actor})
       location.replace('/')
       return true
     } catch { return false }
@@ -556,6 +655,7 @@
     } catch {}
   }
   function paintProfile() {
+    paintIdentity()
     for (const el of document.querySelectorAll('[data-user-name]')) el.textContent = profile.name
     for (const el of document.querySelectorAll('[data-user-email]')) el.textContent = profile.email
     const initials = profile.name.trim().split(/\s+/u).slice(0, 2).map(word => Array.from(word)[0]).join('')
@@ -637,7 +737,7 @@
       if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return
       event.preventDefault()
       showAccount(true)
-      const items = [...dropup.querySelectorAll('a,button,input')].filter(item => !item.disabled)
+      const items = [...dropup.querySelectorAll('a,button,input')].filter(item => !item.disabled && !item.hidden)
       const i = items.indexOf(event.target)
       const last = items.length - 1
       const next = event.key === 'Home' ? 0 : event.key === 'End' ? last :
@@ -763,7 +863,7 @@
   let index
   async function catalog(signal) {
     if (!index) {
-      const response = await fetch('/data/catalog.json', { signal })
+      const response = await window.hpFetchStudy('/data/catalog.json', { signal })
       if (!response.ok) throw Error('Catalog unavailable')
       const data = await response.json()
       signal.throwIfAborted()
@@ -828,10 +928,22 @@
     signal.addEventListener('abort', () => styles.forEach(style => style.remove()))
     try {
       const response = await fetch(url, { signal })
+      const destination = response.redirected ? new URL(response.url) : null
+      if (response.status === 401 || destination?.pathname === '/sign-in' ||
+          (destination?.pathname === '/' && destination.searchParams.get('signin') === '1')) {
+        if (back) history.replaceState(null, '', current)
+        window.hpRequireSignIn()
+        return
+      }
       if (!response.ok || response.redirected) throw Error('Use server navigation')
       const next = new DOMParser().parseFromString(await response.text(), 'text/html')
       if (signal.aborted) return
       const main = next.querySelector('main#main')
+      if (next.body.dataset.actor && next.body.dataset.actor !== actor) {
+        if (back) history.replaceState(null, '', current)
+        window.hpRequireSignIn()
+        return
+      }
       if (!main || next.body.dataset.actor !== actor) throw Error('Session changed')
       const scripts = Array.from(next.querySelectorAll('script[src]'), s => s.getAttribute('src'))
         .filter(src => src !== '/shell.js')

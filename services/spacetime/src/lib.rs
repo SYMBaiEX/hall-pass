@@ -158,6 +158,17 @@ fn active_actor(ctx: &ReducerContext, session_key: String) -> Result<(String, u6
     let value: serde_json::Value = serde_json::from_str(&session.value).map_err(|_| invalid())?;
     let actor = value["actor"].as_str().ok_or_else(invalid)?;
     let created = value["createdAt"].as_u64().ok_or_else(invalid)?;
+    // Re-check the credential generation inside the same transaction as
+    // the protected write. A reset can race an already authorized request.
+    if let Some(row) = records.record_key().find(format!("password:{actor}")) {
+        let password: serde_json::Value =
+            serde_json::from_str(&row.value).map_err(|_| invalid())?;
+        if password["credentialId"] != value["credentialId"] {
+            return Err(invalid());
+        }
+    } else if !value["credentialId"].is_null() {
+        return Err(invalid());
+    }
     if let Some(row) = records.record_key().find(format!("deleted:{actor}")) {
         let marker: serde_json::Value = serde_json::from_str(&row.value).map_err(|_| invalid())?;
         if marker["at"].as_u64().ok_or_else(invalid)? >= created {

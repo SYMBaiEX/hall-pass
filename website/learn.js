@@ -137,7 +137,7 @@ function recordProgress(id, status, revision, paths) {
   return {saved, previous, stars: [window.hpStarSummary(count), ...events].map(escape).join('<br>')}
 }
 async function load(path) {
-  const response = await fetch('/data/' + path + '.json', {signal})
+  const response = await (window.hpFetchStudy || fetch)('/data/' + path + '.json', {signal})
   if (!response.ok) throw Error('Lesson data returned ' + response.status)
   const data = await response.json()
   signal.throwIfAborted()

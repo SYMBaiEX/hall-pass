@@ -31,6 +31,7 @@ Commands:
   install       Download, verify, and install pinned SpacetimeDB v2.18.0 binaries
   start         Run the local database in the foreground on 127.0.0.1:3700
   publish       Build services/spacetime and publish to the local development database
+  test          Run database contract tests against the running local development database
   dev [args]    Run scripts/cloud-dev.mjs with local database credentials;
                 forwards args such as --test-idp
 EOF
@@ -392,6 +393,14 @@ case "$command_name" in
   publish)
     [ $# -eq 0 ] || { usage; exit 1; }
     publish_module
+    ;;
+  test)
+    [ $# -eq 0 ] || { usage; exit 1; }
+    need_cmd node
+    verify_owner
+    HP_DB_TOKEN=$(owner_token) || die "could not read local owner token"
+    export HP_DB_URL HP_DB_NAME HP_DB_TOKEN HP_TEST_DB=1
+    exec node --test website/server/db.test.js
     ;;
   dev)
     dev_server "$@"

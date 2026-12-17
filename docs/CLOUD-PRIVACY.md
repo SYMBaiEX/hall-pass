@@ -6,8 +6,9 @@ This note defines the privacy boundary for the Hall Pass local-to-cloud migratio
 
 | Data | Where it is held | Cloud behavior | Important limit |
 | --- | --- | --- | --- |
-| Identity provider subject, name, email and session expiry | Configured OpenID Connect provider (SpacetimeAuth in local development, direct provider callbacks or salted email password hashes in production); portal session/profile records | Used to sign in and derive the stable actor id | Hall Pass does not keep a cloud-account password database; the identity provider account is not deleted by Hall Pass |
-| Actor identifier | Portal database and client sync state | SHA-256 hex value stable for the issuer and subject | It identifies sync records without storing the raw issuer subject as the key |
+| Identity, name, email and session expiry | Production uses Google, GitHub or direct email accounts. Development also supports SpacetimeAuth. The portal stores identity and session records. | After verification, the direct email record stores a random salt, scrypt hash, verification time and rotating credential ID. | Each method has a separate profile. Deleting it leaves external provider accounts intact. |
+| Mailbox verification and recovery | Cloudflare Email Service receives the destination address and code. The private password record holds a keyed proof, nonce, purpose, attempt count and deadline. | Codes expire after ten minutes. Confirmation removes the proof. Expired proofs are cleared on attempted use or replaced on resend. | Abandoned challenges and rate counters can outlive logical expiry. Track physical cleanup under DATA-01. |
+| Actor identifier | Portal database and client sync state | Stable SHA-256 identifier derived from the provider and subject or the direct email namespace and normalized email | Use the same sign-in method on each device. |
 | Display name | Portal profile record and client cache | Can override the provider name in the portal | Visible to anyone using the same local browser or device profile |
 | Lesson passes | Browser storage or desktop SQLite first; cloud sync when signed in | `pass` operations record self-reported practice progress keyed by exact catalogue lesson id | Practice passes are unverified and must not be presented as assessed achievement |
 | Recall medal evidence | Signed-in account sync record and local progress | The server keeps one undated lesson key, exercise ID and revision for a successful repeat on another date | Retained with account progress after dated reviews expire. No answers, extra dates or XP are stored in the marker. |
@@ -26,13 +27,15 @@ This note defines the privacy boundary for the Hall Pass local-to-cloud migratio
 
 ### Sign-in and sessions
 
-Cloud authentication uses OpenID Connect with PKCE. Browser sign-in uses the portal callback and a session cookie. Desktop sign-in opens the portal login URL with a loopback port, random state and S256 challenge, then exchanges the returned code for a bearer session. Loopback redirects must stay restricted to `http://127.0.0.1:PORT/callback` with the matching state.
+Production uses [direct sign-in](CLOUD.md#production). The development OIDC flow uses PKCE. Browser sign-in establishes a portal session cookie. Desktop sign-in opens the portal with a loopback port, random state and S256 challenge, then exchanges the returned code for a bearer session. Loopback redirects are restricted to `http://127.0.0.1:PORT/callback` with matching state.
 
-The portal derives `actor` as a stable SHA-256 hex value from the issuer and subject. It stores or returns the actor, name, email and expiry needed by the client. The database token remains only in the server environment. No client, browser page, desktop binary or offline bundle may contain a direct SpacetimeDB credential.
+The portal derives `actor` as a stable SHA-256 hex value within each sign-in method. It stores or returns the actor, sign-in method, name, email and expiry needed by the client. The database token remains only in the server environment. No client, browser page, desktop binary or offline bundle may contain a direct SpacetimeDB credential.
 
 ### Local-first storage
 
-Desktop study remains usable without sign-in. The web app requires sign-in before a first download. Browser progress, drafts, preferences and settings continue to use existing browser storage. Optional offline study copies lesson material into Cache Storage only after the learner chooses it. The desktop app uses a local SQLite database for the profile, drafts, notes, certificates, cloud snapshot, cursor and pending operations. Local copies can be read by other people using the same unlocked browser or operating-system profile, so shared devices are outside the trusted-device case.
+Desktop study remains usable without sign-in. The web app requires sign-in before a first download. Browser progress, drafts, preferences and settings continue to use existing browser storage. Optional offline study copies lesson material into Cache Storage only after the learner chooses it. Mac keeps the local profile in `progress.json` and mirrors it to SQLite. Signed-in snapshots, draft heads, cursors and outgoing operations live in per-actor SQLite records. See [local storage](ARCHITECTURE.md#local-data-and-offline-operation). Anyone with the same browser or operating-system profile may be able to read local copies.
+
+The browser stores account IDs and provider labels in `hallpass.signin.profiles.v1`. It keeps four recent entries plus hints flagged for pending edits. The flag helps locate work. IndexedDB holds the actual queue. Mac stores account IDs and provider labels alongside the existing merge choices in `cloud-ui.json` and finds pending changes in SQLite. These hints omit email addresses, names, passwords and tokens. They can survive sign-out. A return URL can include the full pseudonymous actor and method in browser history and server logs. Neither grants access. The gateway verifies the authenticated identity separately.
 
 ### Synchronization
 
@@ -44,7 +47,7 @@ Deletion or corruption of local data does not delete cloud state. Conversely, cl
 
 ### Assessment and code execution
 
-Practice code and assessment submissions are sent to the private isolated runner service through server-held configuration. The portal, database and web host must not execute learner source directly. The runner boundary covers the supported languages in the contract: Python, JavaScript, TypeScript, Rust, Go, C++ and C.
+Ordinary practice executes on the device. When signed in, code drafts can still sync as text. Only the optional cloud lab sends assessment submissions to the private runner. See the [runner contract](../services/runner/README.md). The portal, database and web host must not execute learner source directly.
 
 Treat all submitted source and output as learner-controlled content. Do not index it for a public feature, use it as authentication material or expose it to other learners. The product should tell learners not to include credentials or unrelated personal information in code or drafts.
 
@@ -72,12 +75,12 @@ Treat all submitted source and output as learner-controlled content. Do not inde
 ### Required controls
 
 - TLS for hosted portal traffic; loopback only for the desktop sign-in redirect.
-- OIDC state and S256 PKCE validation; actor bound to issuer and subject, then hashed.
+- State and S256 PKCE validation for OIDC and the Mac handoff. Keep direct provider and password identities separate.
 - Browser writes are same-origin JSON POSTs with `no-store`; desktop bearer requests do not rely on an Origin header.
 - Server-only database token, publisher or delegated portal private SpacetimeDB gateway, strict key format and no client database credentials.
 - Server-side validation of operation kind, key, catalogue id, revision, size, count and authenticated actor.
 - Server-only creation of `verified` operations.
-- Atomic local commit of snapshot, cursor, acknowledgements and rejections so interrupted sync does not duplicate or lose state.
+- Atomic local commit of snapshot, cursor, acknowledgements and rejections. Mac uses a SQLite transaction. Browser crash recovery across separate storage operations remains a [release gate](PRODUCTION-READINESS.md#sync-01).
 - Isolated runner service reached only with server-held runner configuration; no unsandboxed execution in the portal or database.
 - Sign-out and session revocation on the server; local sign-out removes the client credential.
 - Plain-language trusted-device warnings for localStorage, IndexedDB and SQLite copies.
@@ -121,7 +124,7 @@ Before enabling hosted sync for real learners:
 - [ ] Practice passes are labelled unverified wherever completion or certificates are displayed.
 - [ ] Assessment grading appends verified credit only after a passing server result.
 - [ ] Runner service isolation, authentication, timeouts, output limits and resource limits are tested with hostile and oversized source.
-- [ ] Offline download consent explains trusted-device risk and provides a working removal path for IndexedDB data.
+- [ ] Offline consent explains trusted-device risk. Removal distinguishes Cache Storage downloads, IndexedDB sync state and localStorage working copies.
 - [ ] Account deletion test proves cloud state removal and documents remaining local, provider, backup and log copies.
 - [ ] Incident rollback disables sync and assessment writes without deleting local learner data.
 - [ ] A restore rehearsal covers portal database backup and verifies no silent resurrection of deleted accounts.

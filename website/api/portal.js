@@ -1,3 +1,4 @@
+import { waitUntil } from '@vercel/functions'
 import { createHash } from 'node:crypto'
 import { assessment } from '../server/assessment.js'
 import { authenticatedKey, authRoute, session } from '../server/auth.js'
@@ -128,7 +129,8 @@ async function deleteAccount(req, current) {
   const body = await readJson(req, smallLimit)
   if (body.status) return failure(body.status)
   const data = body.value
-  if (data?.confirmation !== 'DELETE' || data.actor !== current.actor) return failure(409)
+  if (data?.actor !== current.actor) return failure(409)
+  if (data.confirmation !== 'DELETE') return failure(400)
   await deleteAccountData()
   return Response.json({ success: true })
 }
@@ -155,7 +157,7 @@ async function route(req) {
   }
 
   if (path.startsWith('/api/auth/')) {
-    const response = await authRoute(req)
+    const response = await authRoute(req, { waitUntil })
     if (response) return response
   }
   if (path === '/auth/options') {
@@ -201,6 +203,7 @@ async function authenticatedRoute(req, current, { url, path, me, profileApi, del
       name: current.actor,
       actor: current.actor,
       hosted: true,
+      provider: current.provider,
       email: current.email,
       displayName: details.displayName,
       expiresAt: current.expiresAt,
@@ -217,6 +220,11 @@ async function authenticatedRoute(req, current, { url, path, me, profileApi, del
     if (!Number.isSafeInteger(data.cursor) || data.cursor < 0 || !Array.isArray(data.ops)) return failure(400)
     if (data.ops.length > 32) return failure(413)
     try {
+      // Preserve the five-field wire format required by older Mac builds.
+      if (data.includeProvider === true) {
+        const {includeProvider, ...payload} = data
+        return Response.json({...await sync(current.actor, payload), provider:current.provider})
+      }
       return Response.json(await sync(current.actor, data))
     } catch (error) {
       if (error?.name === 'SyncError' && Number.isInteger(error.status) && error.status >= 400 && error.status < 500)
@@ -241,6 +249,7 @@ async function authenticatedRoute(req, current, { url, path, me, profileApi, del
     const profile = encodeURIComponent(
       JSON.stringify({
         name: details.displayName,
+        provider: current.provider,
         email: current.email,
         createdAt: current.createdAt,
         expiresAt: current.expiresAt,
@@ -248,7 +257,7 @@ async function authenticatedRoute(req, current, { url, path, me, profileApi, del
     )
     body = bytes
       .toString()
-      .replace(/<body([^>]*)>/, `<body$1 data-hosted${labEnabled ? ' data-cloud-lab' : ''} data-actor="${current.actor}" data-profile="${profile}">`)
+      .replace(/<body([^>]*)>/, `<body$1 data-hosted${labEnabled ? ' data-cloud-lab' : ''} data-actor="${current.actor}" data-provider="${current.provider}" data-profile="${profile}">`)
   }
   return new Response(req.method === 'HEAD' ? null : body, { headers: { 'Content-Type': types[file.split('.').pop()] } })
 }

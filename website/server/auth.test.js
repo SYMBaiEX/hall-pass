@@ -220,13 +220,13 @@ test('browser authorization code flow uses server PKCE, verifies nonce and sets 
   assert.equal(badNonce.status, 401)
 })
 
-async function desktopLogin(db, oidc) {
+async function desktopLogin(db, oidc, suffix = '') {
   const verifier = randomBytes(32).toString('base64url')
   const state = randomBytes(24).toString('base64url')
   const challenge = pkce(verifier)
   const deps = depsFor(db, oidc)
   const login = await authRoute(
-    get('/api/auth/login?port=43123&state=' + state + '&challenge=' + challenge),
+    get('/api/auth/login?port=43123&state=' + state + '&challenge=' + challenge + suffix),
     deps,
   )
   assert.equal(login.status, 303)
@@ -261,6 +261,7 @@ test('desktop callback is restricted to loopback and exchange returns a revocabl
   const response = await authRoute(exchange, deps)
   assert.equal(response.status, 200)
   const body = await response.json()
+  assert.equal('provider' in body, false, 'released Mac clients require the original exchange shape')
   assert.match(body.token, /^[A-Za-z0-9_-]{32,128}$/)
   assert.match(body.actor, /^[a-f0-9]{64}$/)
   assert.equal(body.name, 'Test Learner')
@@ -375,4 +376,36 @@ test('authorization body limits stop reading oversized streams without a content
   })
   assert.equal((await authRoute(req, deps)).status, 413)
   assert.equal(cancelled, true)
+})
+
+test('OIDC resume verifies the original subject for browser and Mac before session creation', async () => {
+  const db = memoryDb()
+  const oidc = await fakeOidc()
+  const deps = depsFor(db, oidc)
+  const other = 'f'.repeat(64)
+  const actor = createHash('sha256').update(issuer + ':user-123').digest('hex')
+  async function finish(resume, outcome) {
+    const start = await authRoute(get('/api/auth/login?resume=' + resume + '&method=oidc&next=/profile'), deps)
+    const auth = new URL(start.headers.get('location'))
+    oidc.nonce = auth.searchParams.get('nonce')
+    const cookie = start.headers.get('set-cookie').split(';')[0]
+    return authRoute(get('/api/auth/callback?' + outcome + '&state=' + auth.searchParams.get('state'), {cookie}), deps)
+  }
+  const cancelled = await finish(actor, 'error=access_denied')
+  const retry = new URL(cancelled.headers.get('location'), origin)
+  assert.equal(retry.searchParams.get('resume'), actor)
+  assert.equal(retry.searchParams.get('method'), 'oidc')
+  assert.equal(retry.searchParams.get('next'), '/profile')
+  const mismatch = await finish(other, 'code=other')
+  assert.match(mismatch.headers.get('location'), /error=account/)
+  const {code,verifier} = await desktopLogin(db, oidc, '&resume=' + other)
+  const wrong = await authRoute(postDesktop('/api/auth/exchange', {code,verifier}), deps)
+  assert.equal(wrong.status, 409)
+  assert(![...db.rows.keys()].some(key => key.startsWith('session:')))
+  const success = await finish(actor, 'code=correct')
+  assert.equal(success.headers.get('location'), '/profile')
+  const cookie = success.headers.get('set-cookie').split(';')[0]
+  const account = await session(get('/api/me', {cookie}), deps)
+  assert.equal(account.provider, 'oidc')
+  assert.equal(account.actor, actor)
 })

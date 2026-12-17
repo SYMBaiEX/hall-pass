@@ -238,6 +238,7 @@ test('download manifest covers GPUI, protected data and runtime without auth end
     '/cloud.js',
     '/offline.js',
     '/workspace.js',
+    '/identity.js',
     '/execution.js',
     '/gpui/hall.js',
     '/gpui/hall_bg.wasm',
@@ -276,7 +277,13 @@ test('worker downloads an actor-isolated offline app and serves it without a net
   assert(enabled.progress.some((entry) => entry.phase === 'assets'))
   assert(enabled.progress.some((entry) => entry.phase === 'lessons'))
 
+  const shared = await worker.caches.open('hallpass-offline-shared-2026.12.16-cloud.1')
+  shared.entries.delete(ORIGIN + '/identity.js')
+  let upgrade
+  worker.listeners.install[0]({waitUntil(promise) { upgrade = promise }})
+  await upgrade
   network.online = false
+  assert.equal(await (await fireFetch(worker, ORIGIN + '/identity.js')).text(), 'asset:/identity.js')
   const page = await fireFetch(worker, ORIGIN + '/workspace')
   assert.equal(page.status, 200)
   assert.match(await page.text(), new RegExp('data-actor="' + ACTOR + '"'))

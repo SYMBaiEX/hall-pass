@@ -304,13 +304,18 @@ function jsonResponse(value, status = 200) {
   }
 }
 
-function makeServer({ data = catalog, onSync } = {}) {
+function makeServer({ data = catalog, onSync, onIdentity } = {}) {
   const calls = []
   let catalogCalls = 0
   const fetch = async (url, init = {}) => {
     if (url === '/data/catalog.json') {
       catalogCalls++
       return jsonResponse(data)
+    }
+    if (url === '/api/me') {
+      const {actor} = JSON.parse(init.body)
+      if (onIdentity) return onIdentity(actor)
+      return jsonResponse({actor})
     }
     if (url !== '/api/sync') throw Error('Unexpected request ' + url)
     const body = JSON.parse(init.body)
@@ -321,6 +326,7 @@ function makeServer({ data = catalog, onSync } = {}) {
     const rejectedIds = new Set(rejected.map(entry => entry.id))
     return jsonResponse({
       cursor: outcome.cursor ?? body.cursor + body.ops.length,
+      ...(body.includeProvider && outcome.provider ? {provider:outcome.provider} : {}),
       changes: outcome.changes ?? [],
       acked: outcome.acked ?? body.ops.filter(op => !rejectedIds.has(op.id)).map(op => op.id),
       rejected,
@@ -925,4 +931,140 @@ test('undated Recall markers survive refresh without affecting the current day o
   await window.hpSyncNow()
   assert.deepEqual(server.calls.at(-1).ops, [])
   client.stop()
+})
+
+test('an idle poll still reads the server without rewriting any IndexedDB stores', async t => {
+  const server = makeServer({ onSync: (_, n) => n === 3 ? { cursor: 9 } : {} })
+  const world = makeWorld(server)
+  const window = world.window(actorA)
+  const client = await start(window)
+  t.after(() => client.stop())
+  assert.equal(await window.hpSyncNow(), true)
+  const writes = []
+  const transaction = client.db.transaction.bind(client.db)
+  client.db.transaction = (store, mode) => {
+    if (mode === 'readwrite') writes.push(store)
+    return transaction(store, mode)
+  }
+  assert.equal(await window.hpSyncNow(), true)
+  assert.equal(server.calls.length, 2)
+  assert.deepEqual(writes, [])
+  assert.equal(await window.hpSyncNow(), true)
+  assert.equal(await client.meta('cursor'), 9)
+})
+
+test('an edit during an empty poll uploads immediately and local removal updates the snapshot', async t => {
+  const draft = { text: 'entered during poll', ...passValue(lesson1) }
+  const server = makeServer({ onSync: (_, n) => {
+    if (n === 2) seedPractice(world.group, actorA, { drafts: { [lesson1.id]: draft } })
+  } })
+  const world = makeWorld(server)
+  const window = world.window(actorA)
+  const client = await start(window)
+  t.after(() => client.stop())
+  assert.equal(await window.hpSyncNow(), true)
+  assert.equal(await window.hpSyncNow(), true)
+  assert.equal(server.calls[2].ops[0].value.text, draft.text)
+  seedPractice(world.group, actorA, { drafts: {} })
+  assert.equal(await window.hpSyncNow(), true)
+  assert.deepEqual((await client.snapshotPart('semantic', {})).drafts, {})
+})
+
+test('a different profile cannot consume an offline draft and switching back retries the same operation', async () => {
+  let activeActor = actorB
+  const server = makeServer({
+    onSync: body => body.actor === activeActor ? {provider:'github'} : {status:409},
+    onIdentity: actor => jsonResponse({actor:activeActor, provider:'github'}, actor === activeActor ? 200 : 409),
+  })
+  const world = makeWorld(server)
+  const original = world.window(actorA)
+  const events = watch(original)
+  const providers = []
+  original.addEventListener('hp-cloud-provider', event => providers.push(event.detail))
+  seedPractice(world.group, actorA, {
+    drafts: { [lesson1.id]: {text:'first draft', ...passValue(lesson1)} },
+  })
+  original.navigator.onLine = false
+  const first = await start(original)
+  assert.equal(await original.hpSyncNow(), false)
+  const pending = world.indexedDB.databases.get('hallpass-cloud-' + actorA)
+  const [queued] = rows(pending, 'ops')
+  assert.equal(queued.kind, 'draft')
+  original.navigator.onLine = true
+  assert.equal(await original.hpSyncNow(), false)
+  assert.deepEqual(events.status.at(-1), {state:'signin',pending:1})
+  const other = world.window(actorB)
+  const second = await start(other)
+  assert.equal(await other.hpSyncNow(), true)
+  assert.equal(server.calls.filter(body => body.actor === actorB).flatMap(body => body.ops).length, 0)
+  const beforeRetry = server.calls.length
+  assert.equal(await original.hpSyncNow(), false)
+  assert.equal(server.calls.length, beforeRetry, 're-auth checks actor before replay')
+  assert.equal(rows(pending, 'ops')[0].id, queued.id)
+  const practice = readPractice(world.group, actorA)
+  practice.drafts[lesson1.id].text = 'edited while signed out'
+  world.group.data.set('hallpass.practice.v1.' + actorA, JSON.stringify(practice))
+  assert.equal(await original.hpSyncNow(), false)
+  assert.deepEqual(events.status.at(-1), {state:'signin',pending:2})
+  assert.equal(server.calls.length, beforeRetry)
+  activeActor = actorA
+  world.group.data.set(first.leaseKey, JSON.stringify({id:'another-tab',expires:Date.now()+12000}))
+  original.dispatchEvent({type:'online'})
+  assert.equal(await first.running, false)
+  world.group.data.delete(first.leaseKey)
+  for (let i = 0; i < 100 && events.status.at(-1).state !== 'synced'; i++)
+    await new Promise(resolve => setTimeout(resolve, 20))
+  assert.equal(events.status.at(-1).state, 'synced')
+  const sent = server.calls.at(-1)
+  assert.equal(sent.actor, actorA)
+  assert.equal(sent.ops[0].id, queued.id)
+  assert.equal(sent.ops[1].value.base, queued.id)
+  assert.equal(sent.ops[1].value.text, 'edited while signed out')
+  assert.deepEqual(providers.at(-1), {actor:actorA, provider:'github'})
+  assert.equal(rows(pending, 'ops').length, 0)
+  first.stop()
+  second.stop()
+})
+
+test('a cursor conflict with the same account does not request another sign-in', async () => {
+  const server = makeServer({onSync: () => ({status:409})})
+  const world = makeWorld(server)
+  const window = world.window(actorA)
+  const events = watch(window)
+  const client = await start(window)
+  assert.equal(await window.hpSyncNow(), false)
+  assert.equal(events.status.at(-1).state, 'error')
+  client.stop()
+})
+
+test('recent account hints retain only actor and original method, and keep resumptions scoped', async t => {
+  const original = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
+  const world = makeWorld(makeServer())
+  Object.defineProperty(globalThis, 'localStorage', {configurable:true, value:world.window(actorA).localStorage})
+  t.after(() => {
+    if (original) Object.defineProperty(globalThis, 'localStorage', original)
+    else delete globalThis.localStorage
+  })
+  const {rememberAccount, recentAccounts, forgetAccount, providerLabel, resumeURL} = await import('../website/identity.js')
+  rememberAccount(actorA, 'github')
+  rememberAccount(actorB, 'github')
+  rememberAccount(actorA, 'unknown')
+  rememberAccount('learner@example.test', 'email')
+  const expected = [{actor:actorA, provider:'github'}, {actor:actorB, provider:'github'}]
+  assert.deepEqual(recentAccounts(), expected)
+  assert.deepEqual(JSON.parse(world.group.data.get('hallpass.signin.profiles.v1')), expected)
+  assert.equal(providerLabel('constructor'), providerLabel('unknown'))
+  const next = '/dashboard?classic=1#Lessons/general/0/unit'
+  const url = new URL(resumeURL(actorA, 'github', next), 'https://test.local')
+  assert.equal(url.pathname, '/api/auth/login')
+  assert.deepEqual(Object.fromEntries(url.searchParams), {resume:actorA, method:'github', next})
+  assert.equal(resumeURL(actorA, 'unknown', '//example.test'), '/api/auth/login?resume=' + actorA)
+  forgetAccount(actorA)
+  assert.deepEqual(recentAccounts(), [expected[1]])
+  rememberAccount(actorB, 'github', true)
+  for (const digit of '12345') rememberAccount(digit.repeat(64), 'email')
+  assert.equal(recentAccounts().length, 5)
+  assert.deepEqual(recentAccounts().at(-1), {...expected[1], pending:true})
+  rememberAccount(actorB, 'github', false)
+  assert.equal(recentAccounts().length, 4)
 })

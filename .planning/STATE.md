@@ -1,6 +1,14 @@
 # Hall Pass delivery
 
+## Next work
+
+[Production readiness backlog](../docs/PRODUCTION-READINESS.md) · [Local optimization and audit evidence](../docs/PRODUCTION-EVIDENCE.md)
+
 ## Production
+
+[Mac 0.1.20 build 23 · Production acceptance](quick/20261217-mac20-auth-acceptance/SUMMARY.md) · [Plan](quick/20261217-mac20-auth-acceptance/PLAN.md) · Production email signup, password reset and offline resume verified. Provider checks and publication pending.
+
+[AUTH-01 and AUTH-02 · Hosted rollout and packaged Mac checks](quick/261217-jdj-auth-01-auth-02-hosted-rollout-and-packa/SUMMARY.md) · Cloudflare Email Sending and Maincloud · Remaining acceptance checks tracked separately.
 
 [Mac 0.1.19 release and verification](quick/20261217-mac-release/SUMMARY.md) · [Plan and review](quick/20261217-mac-release/PLAN.md)
 
@@ -8,10 +16,14 @@
 
 ## Completed locally
 
+[AUTH-02 · Account identity and offline reauthentication](quick/261217-ing-auth-02-provider-continuity-and-offline-reauth/SUMMARY.md) · [Story and review](quick/261217-ing-auth-02-provider-continuity-and-offline-reauth/PLAN.md) · Cross-provider acceptance pending
+
+[AUTH-01 · Email verification and recovery](quick/261217-i5f-auth-01-email-verification-and-recovery/SUMMARY.md) · [Story and review](quick/261217-i5f-auth-01-email-verification-and-recovery/PLAN.md) · Hosted reset passed for a verified account. Legacy support remains open.
+
 [Companion ranks, weekly quests and medals](quick/20261217-companion/SUMMARY.md) · [Story and review](quick/20261217-companion/PLAN.md)
 
 [Daily stars and synchronized reviews](quick/20261217-daily-stars/SUMMARY.md) · [Story and acceptance criteria](quick/20261217-daily-stars/PLAN.md)
 
 ## Release sequence
 
-The gateway and web client went live on December 17, 2026. Mac 0.1.19 build 21 shipped the same day. The physical screen-unlock check remains open. See [cloud sync](../docs/CLOUD.md#daily-stars-and-study-dates).
+The gateway and web client went live on December 17, 2026. Mac 0.1.19 build 21 shipped the same day. See [cloud sync](../docs/CLOUD.md#daily-stars-and-study-dates).

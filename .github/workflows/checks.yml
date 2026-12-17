@@ -28,6 +28,11 @@ jobs:
           test -s website/.study/data/catalog.json
           test ! -e website/public/data
           test ! -e website/public/learn.html
+      - name: Verify email sign-in on web and the Mac callback
+        run: |
+          npm ci --ignore-scripts
+          npx --no-install playwright install --with-deps chromium
+          npm run test:email
       - name: Verify the local classroom handoff
         run: |
           node --check classroom/app.js

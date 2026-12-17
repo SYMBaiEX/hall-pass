@@ -91,6 +91,43 @@ async function checkSyntax(page, language) {
       if (path === '/learn') return route.fulfill({ body: 'lesson' })
       return route.fulfill({ path: 'website' + path })
     })
+    // The initial catalog read can be the first request to see an expired session.
+    const actor = 'a'.repeat(64)
+    let expired = true
+    const startup = async route => {
+      const path = new URL(route.request().url()).pathname
+      if (path === '/workspace') return route.fulfill({
+        contentType: 'text/html',
+        body: (await fs.readFile('website/workspace.html', 'utf8')).replace(
+          '<body>', `<body data-actor="${actor}" data-provider="github" data-hosted>`,
+        ),
+      })
+      if (path === '/data/catalog.json' && expired) return route.fulfill({status:401, json:{}})
+      if (path === '/api/me' || path === '/api/sync') {
+        const body = route.request().postDataJSON()
+        assert.equal(body.actor, actor)
+        if (expired) return route.fulfill({status:401, json:{}})
+        if (path === '/api/me') return route.fulfill({json:{actor, provider:'github'}})
+        return route.fulfill({json:{cursor:body.cursor, acked:body.ops.map(op => op.id), rejected:[], changes:[], more:false}})
+      }
+      return route.fallback()
+    }
+    await page.route('**/*', startup)
+    await page.goto('https://test.local/workspace#Dashboard/general/0/', {waitUntil:'commit'})
+    await page.getByText('Sign in again to open your study desk.').waitFor({timeout:6000})
+    // Startup can check /api/me or /api/sync depending on when the catalog
+    // fails. Let that attempt settle before restoring the simulated session.
+    await page.evaluate(async () => { await (await window.hpCloudReady).running })
+    await page.locator('#hp-resume button').waitFor({state:'visible'})
+    const resume = new URL(await page.locator('#hp-resume a').getAttribute('href'), page.url())
+    assert.equal(resume.searchParams.get('next'), '/workspace#Dashboard/general/0/')
+    assert.equal(resume.searchParams.get('resume'), actor)
+    expired = false
+    await page.locator('#hp-resume button').click()
+    await page.locator('canvas').waitFor({timeout:12000})
+    await page.locator('#hp-resume').waitFor({state:'hidden'})
+    await page.unroute('**/*', startup)
+    console.log('Workspace startup resumed in place after catalog session expiry')
     await page.goto('https://test.local/workspace')
     await page.waitForTimeout(1500)
     await page.waitForTimeout(1300)

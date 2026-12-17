@@ -6,6 +6,8 @@ An offline learning app for computer science, programming, engineering and gener
 
 [Browser dashboard](docs/DESIGN.md#study-in-a-browser) · [Visit Hall Pass](https://hallpasslabs.com/) · [Run the web pilot](platform/README.md) · [Watch a study session](docs/screens/interactions.mp4) · [Explore the workspace](docs/screens/code.png) · [Customize Hall Pass](docs/DESIGN.md) · [Before and after](docs/GALLERY.md)
 
+[Production readiness and prioritized work](docs/PRODUCTION-READINESS.md) · [Performance measurements and release evidence](docs/PRODUCTION-EVIDENCE.md)
+
 ## Start learning
 
 [Download Hall Pass for Mac](https://github.com/SYMBaiEX/hall-pass/releases/latest/download/Hall-Pass-macOS-arm64.dmg) · Apple silicon · [Release notes and checksum](https://github.com/SYMBaiEX/hall-pass/releases/latest)

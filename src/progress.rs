@@ -11,7 +11,7 @@ use std::{
     path::Path,
 };
 
-#[derive(Clone, Serialize, Deserialize, Debug)]
+#[derive(Clone, Serialize, Deserialize, Debug, PartialEq, Eq)]
 pub struct PracticeOrigin {
     active: String,
     in_plan: bool,
@@ -29,7 +29,7 @@ fn fingerprint(e: &Exercise) -> String {
     format!("{:x}", Sha256::digest(encoded))
 }
 
-#[derive(Clone, Default, Serialize, Deserialize, Debug)]
+#[derive(Clone, Default, Serialize, Deserialize, Debug, PartialEq, Eq)]
 #[serde(default)]
 pub struct Profile {
     pub name: String,

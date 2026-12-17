@@ -88,7 +88,12 @@ window.HallPass.register('/account.js', signal => {
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ displayName, actor }),
           })
-          if ([401, 409].includes(response.status)) return location.reload()
+          if ([401, 409].includes(response.status)) {
+            window.hpRequireSignIn()
+            submit.disabled = false
+            status.textContent = 'Sign in to this profile, then save your changes here.'
+            return
+          }
           if (!response.ok) throw Error()
           const saved = await response.json().catch(() => ({}))
           profile.name = saved.displayName || saved.name || displayName

@@ -4,33 +4,43 @@ const assert = require('node:assert/strict')
 const fs = require('node:fs/promises')
 const path = require('node:path')
 const profile = { name: 'Taylor Lee', email: 'taylor.lee@example.test', createdAt: '2026-12-01T12:30:00Z' }
+const actor = 'a'.repeat(64)
+const other = 'b'.repeat(64)
+const provider = 'github'
 
 ;(async () => {
   const browser = await chromium.launch(process.env.CI ? {} : { channel: 'chrome' })
   try {
-    const page = await browser.newPage({ viewport: { width: 1220, height: 780 }, reducedMotion: 'reduce' })
-    page.setDefaultTimeout(4500)
+    const context = await browser.newContext({ viewport: { width: 1220, height: 780 }, reducedMotion: 'reduce' })
+    context.setDefaultTimeout(4500)
+    const page = await context.newPage()
     const errors = []
-    page.on('pageerror', (e) => errors.push(e.message))
+    context.on('weberror', e => errors.push(e.error().message))
     let signedOut = false
+    let current = actor
     let catalogLoads = 0
-    await page.route('**/*', async (route) => {
+    await context.route('**/*', async (route) => {
       const req = route.request()
       const url = new URL(req.url())
       if (url.host !== 'test.local') return route.abort()
       const file = url.pathname
       if (file === '/data/catalog.json') catalogLoads++
       if (file === '/') return route.fulfill({ body: 'Signed out' })
+      if (['/api/me', '/api/auth/sign-out', '/api/sync', '/api/profile'].includes(file)) {
+        const expected = req.postDataJSON().actor
+        if (file === '/api/auth/sign-out' || file === '/api/profile') assert.equal(expected, actor)
+        if (current !== expected) return route.fulfill({ status: current ? 409 : 401, json: {} })
+      }
+      if (file === '/api/me') return route.fulfill({ json: { actor:current, provider, hosted: true, ...profile } })
       if (file === '/api/auth/sign-out') {
         signedOut = true
         return route.fulfill({ json: { success: true } })
       }
       if (file === '/api/sync') {
         const { cursor, ops } = req.postDataJSON()
-        return route.fulfill({ json: { cursor, acked: ops.map(op => op.id), rejected: [], changes: [], more: false } })
+        return route.fulfill({ json: { cursor, provider, acked: ops.map(op => op.id), rejected: [], changes: [], more: false } })
       }
       if (file === '/api/profile') {
-        assert.equal(req.postDataJSON().actor, 'test-actor')
         profile.name = req.postDataJSON().displayName
         return route.fulfill({ json: { displayName: profile.name } })
       }
@@ -42,7 +52,7 @@ const profile = { name: 'Taylor Lee', email: 'taylor.lee@example.test', createdA
       const data = encodeURIComponent(JSON.stringify(profile))
       return route.fulfill({
         contentType: 'text/html',
-        body: html.replace('<body>', `<body data-hosted data-actor="test-actor" data-profile="${data}">`),
+        body: html.replace('<body>', `<body data-hosted data-actor="${current}" data-provider="${provider}" data-profile="${data}">`),
       })
     })
     const go = (route) => page.goto('https://test.local' + route)
@@ -70,6 +80,11 @@ const profile = { name: 'Taylor Lee', email: 'taylor.lee@example.test', createdA
     await page.keyboard.press('Escape')
     assert(!(await menu.isVisible()))
     await card.click()
+    await page.getByText('GitHub · aaaaaaaa', {exact:true}).filter({visible:true}).first().waitFor()
+    const switchURL = new URL(await page.locator('[data-switch-account]').first().getAttribute('href'), page.url())
+    assert.equal(switchURL.searchParams.get('method'), provider)
+    assert(!switchURL.searchParams.has('resume'))
+    assert.deepEqual(await page.evaluate(async () => (await import('/identity.js')).recentAccounts()), [{actor, provider}])
     await shot('account-menu')
     await page.locator('h1').click()
     assert(!(await menu.isVisible()))
@@ -88,6 +103,70 @@ const profile = { name: 'Taylor Lee', email: 'taylor.lee@example.test', createdA
     await page.selectOption('#weekly-goal', '4')
     await page.selectOption('#focus-length', '20')
     await page.selectOption('#text-size', '1')
+    current = null
+    // The OIDC gateway redirects expired page loads to /?signin=1.
+    await page.evaluate(() => {
+      const request = window.fetch
+      window.fetch = async (url, init) => {
+        if (String(url) !== location.origin + '/profile') return request(url, init)
+        window.fetch = request
+        return { status: 200, ok: true, redirected: true, url: location.origin + '/?signin=1&next=%2Fprofile' }
+      }
+    })
+    await page.getByText('View profile').click()
+    const resume = page.locator('#hp-resume a')
+    await resume.waitFor()
+    assert.equal(page.url(), 'https://test.local/settings')
+    assert.equal(await page.locator('#display-name').inputValue(), 'Taylor Rose')
+    await page.getByText('Save changes').click()
+    await page.getByText('Sign in to this profile, then save your changes here.').waitFor()
+    const login = new URL(await resume.getAttribute('href'), page.url())
+    assert.equal(login.searchParams.get('resume'), actor)
+    assert.equal(login.searchParams.get('method'), provider)
+    assert.equal(login.searchParams.get('next'), '/settings')
+    assert.equal(await resume.getAttribute('target'), '_blank')
+    await shot('account-reauth')
+    current = other
+    assert.equal(await page.evaluate(() => window.hpSyncNow()), false)
+    assert.equal(await page.evaluate(() => window.hpSignOut()), false)
+    assert(!signedOut)
+    assert.equal(await page.locator('#display-name').inputValue(), 'Taylor Rose')
+    // Opening account deletion from a stale tab must not target the new cookie.
+    const deletion = await context.newPage()
+    await deletion.route('**/*', async route => {
+      const file = new URL(route.request().url()).pathname
+      if (file === '/auth/options') return route.fulfill({json: {hosted:true, direct:true}})
+      if (file === '/api/auth/delete-user') {
+        assert.deepEqual(route.request().postDataJSON(), {actor, confirmation:'DELETE'})
+        return route.fulfill({status: current === actor ? 400 : 409, json:{}})
+      }
+      if (file.startsWith('/api/')) return route.fallback()
+      return route.fulfill({ path: 'website/public' + (file === '/delete-account' ? file + '.html' : file) })
+    })
+    await deletion.goto(await page.locator('[data-delete-account]').evaluate(el => el.href))
+    await deletion.locator('#login').waitFor()
+    assert(!(await deletion.locator('#remove').isVisible()))
+    const reconfirm = new URL(await deletion.locator('#login').getAttribute('href'), deletion.url())
+    assert.equal(reconfirm.searchParams.get('resume'), actor)
+    assert.equal(reconfirm.searchParams.get('method'), provider)
+    current = actor
+    await deletion.reload()
+    await deletion.locator('#confirm').fill('DELETE')
+    assert.match(await deletion.locator('#notice').textContent(), /GitHub · aaaaaaaa/)
+    await deletion.locator('#remove button').click()
+    await deletion.getByText(/couldn’t process the request/).waitFor()
+    assert(!(await deletion.locator('#login').isVisible()))
+    assert(!signedOut)
+    await deletion.reload()
+    await deletion.locator('#confirm').fill('DELETE')
+    current = other
+    await deletion.locator('#remove button').click()
+    await deletion.locator('#login').waitFor()
+    assert.equal(await deletion.locator('#login').getAttribute('href'), reconfirm.pathname + reconfirm.search)
+    await deletion.close()
+    current = actor
+    assert.equal(await page.evaluate(() => window.hpSyncNow()), true)
+    await resume.waitFor({ state: 'hidden' })
     await page.getByText('Save changes').click()
     await page.getByText('Changes saved').waitFor()
     assert.equal(await card.locator('strong').textContent(), 'Taylor Rose')
@@ -139,13 +218,25 @@ const profile = { name: 'Taylor Lee', email: 'taylor.lee@example.test', createdA
       await page.locator('#recent').waitFor()
       await shot('account-profile-' + width)
     }
+    const sibling = await context.newPage()
+    await sibling.goto('https://test.local/settings')
+    await sibling.locator('#display-name').waitFor()
+    current = other
+    const separate = await context.newPage()
+    await separate.goto('https://test.local/settings')
+    await separate.locator('#display-name').fill('Private unsaved name')
+    current = actor
+    await page.bringToFront()
     await page.click('#hp-toggle')
     await card.click()
     await menu.getByText('Sign out').click()
     await page.waitForURL('https://test.local/')
+    await sibling.waitForURL('https://test.local/', {timeout:4500})
+    assert.equal(separate.url(), 'https://test.local/settings')
+    assert.equal(await separate.locator('#display-name').inputValue(), 'Private unsaved name')
     assert(signedOut)
     assert.deepEqual(errors, [])
-    console.log('Persistent navigation, catalog reuse, account menu, profile, preferences, responsive layout and sign-out passed')
+    console.log('Account settings, responsive navigation, OIDC expiry, actor-bound retry and scoped sign-out passed')
   } finally {
     await browser.close()
   }

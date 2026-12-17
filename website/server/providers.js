@@ -1,8 +1,6 @@
 import { createRemoteJWKSet, jwtVerify } from 'jose'
-import { createHash, randomBytes, scrypt, timingSafeEqual } from 'node:crypto'
-import { promisify } from 'node:util'
+import { createHash } from 'node:crypto'
 
-const derive = promisify(scrypt)
 const googleKeys = createRemoteJWKSet(new URL('https://www.googleapis.com/oauth2/v3/certs'))
 const providers = {
   google: ['https://accounts.google.com/o/oauth2/v2/auth', 'https://oauth2.googleapis.com/token', 'openid email profile'],
@@ -48,7 +46,7 @@ export async function identify(flow, code, origin, request = fetch) {
     })
     if (payload.nonce !== flow.nonce || payload.email_verified !== true || !payload.sub ||
         (payload.azp && payload.azp !== settings.client_id)) throw Error('Invalid Google account')
-    return { actor: digest('google:' + payload.sub), email: payload.email, name: payload.name }
+    return { provider, actor: digest('google:' + payload.sub), email: payload.email, name: payload.name }
   }
   if (!tokens.access_token) throw Error('GitHub authorization failed')
   async function github(path) {
@@ -62,26 +60,5 @@ export async function identify(flow, code, origin, request = fetch) {
   const [user, addresses] = await Promise.all([github(''), github('/emails')])
   const email = addresses.find(a => a.primary && a.verified)?.email
   if (!email || !Number.isSafeInteger(user.id)) throw Error('Invalid GitHub account')
-  return { actor: digest('github:' + user.id), email, name: user.name || user.login }
-}
-
-// Distinct namespaces prevent unverified addresses from claiming provider accounts.
-export async function passwordIdentity(db, req, email, password, register) {
-  const actor = digest('password:' + email)
-  const ip = req.headers.get('x-vercel-forwarded-for')?.split(',')[0]?.trim() || 'local'
-  const now = Date.now()
-  const allowed = await Promise.all([digest('ip:' + ip), actor].map(async id => {
-    const bucket = await db.update('login-limit:' + id, old =>
-      old?.until > now ? { ...old, attempts: old.attempts + 1 } : { until: now + 600000, attempts: 1 })
-    return bucket.attempts <= 12
-  }))
-  if (!allowed.every(Boolean)) return { limited: true }
-  const key = 'password:' + actor
-  const prior = (await db.get(key))?.value
-  const salt = prior?.salt || randomBytes(24).toString('hex')
-  const hash = await derive(password, salt, 64, { N: 32768, r: 8, p: 3, maxmem: 64 * 1024 * 1024 })
-  if (register) {
-    if (prior || !await db.cas(key, 0, { salt, hash: hash.toString('hex') })) return null
-  } else if (!prior || !timingSafeEqual(hash, Buffer.from(prior.hash, 'hex'))) return null
-  return { actor, email, name: email.split('@')[0].slice(0, 64) }
+  return { provider, actor: digest('github:' + user.id), email, name: user.name || user.login }
 }
