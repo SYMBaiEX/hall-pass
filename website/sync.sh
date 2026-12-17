@@ -24,6 +24,7 @@ if [ -d node_modules/pyodide ] || [ "${VERCEL:-}" = 1 ]; then
   cp ../src/typescript.js "$guest/runtime/check-ts.js"
 fi
 python3 blog.py "$guest"
+cp offline-worker.js manifest.webmanifest offline.html "$guest/"
 cp delete-account.html delete-account.js pricing.html access.js index.html landing.css landing.js sky.js base.css privacy.html records.css robots.txt "$guest/"
 cp ../Vendor/Geist/Geist-*.ttf ../Vendor/GeistMono/GeistMono-Regular.ttf ../Art/AppIcon.svg ../Art/Brand/HallPass.svg ../Art/Brand/TouchIcon.png "$guest/media/"
 cp ../Vendor/Geist/OFL.txt "$guest/media/Geist-license.txt"

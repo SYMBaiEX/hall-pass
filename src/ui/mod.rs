@@ -26,9 +26,9 @@ use components::*;
 mod chrome;
 use chrome::stone;
 mod actions;
+mod cloud;
 mod awards;
 mod celebration;
-mod cloud;
 mod dashboard;
 mod discovery;
 mod exercise;
@@ -353,6 +353,8 @@ struct Hall {
     reset_focus: FocusHandle,
     read_error: bool,
     save_error: bool,
+    cloud: cloud::CloudUi,
+    draft_save: Option<Task<()>>,
     queue: Vec<String>,
     notebook: Option<notebook::Notebook>,
     notebook_subscription: Option<Subscription>,
@@ -360,10 +362,14 @@ struct Hall {
     grain: Arc<Image>,
     sprite: Arc<RenderImage>,
 }
-    cloud: cloud::CloudUi,
-    draft_save: Option<Task<()>>,
 impl Hall {
     fn new(w: &mut Window, cx: &mut Cx) -> Self {
+        cx.on_release(|s, _| s.flush_draft()).detach();
+        cx.on_app_quit(|s, _| {
+            s.flush_draft();
+            std::future::ready(())
+        })
+        .detach();
         let lib = Library::scan();
         let record = Profile::load(&home().join("progress.json"));
         let msg = record
@@ -371,12 +377,6 @@ impl Hall {
             .err()
             .map(|e| {
                 format!("Could not read progress.json. Saving paused to preserve your file. {e}")
-        cx.on_release(|s, _| s.flush_draft()).detach();
-        cx.on_app_quit(|s, _| {
-            s.flush_draft();
-            std::future::ready(())
-        })
-        .detach();
             })
             .unwrap_or_default();
         let read_error = record.is_err();
@@ -405,6 +405,7 @@ impl Hall {
         .detach();
         let focus = cx.focus_handle();
         w.focus(&focus, cx);
+        let cloud = cloud::CloudUi::new(&p);
         let mut view = Self {
             settings: appearance::Settings::new(w, cx),
             focus,
@@ -412,7 +413,6 @@ impl Hall {
             bridge: None,
             answer_visible: false,
             index: discovery::Index::new(&lib),
-        let cloud = cloud::CloudUi::new(&p);
             lib,
             p,
             page: Page::Home,
@@ -460,6 +460,8 @@ impl Hall {
             reset_focus: cx.focus_handle(),
             read_error,
             save_error: false,
+            cloud,
+            draft_save: None,
             queue: vec![],
             subscriptions: vec![],
             notebook: None,
@@ -467,10 +469,9 @@ impl Hall {
             grain: stone(),
             sprite: chrome::sprites(),
         };
+        view.bootstrap_cloud(cx);
         let mut mark = stamp(&local());
         let mut day = today();
-            cloud,
-            draft_save: None,
         let mut last_sync = std::time::Instant::now();
         cx.spawn(async move |this, cx| {
             loop {
@@ -478,7 +479,9 @@ impl Hall {
                 #[cfg(target_os = "macos")]
                 if this.update(cx, |_, cx| ambient::sync_motion(cx)).is_err() {
                     break;
-        view.bootstrap_cloud(cx);
+                }
+                if this.update(cx, |s, cx| s.cloud_tick(cx)).is_err() {
+                    break;
                 }
                 if last_sync.elapsed() >= Duration::from_secs(900) {
                     last_sync = std::time::Instant::now();
@@ -488,9 +491,6 @@ impl Hall {
                     {
                         break;
                     }
-                }
-                if this.update(cx, |s, cx| s.cloud_tick(cx)).is_err() {
-                    break;
                 }
                 let new = cx
                     .background_executor()
@@ -533,15 +533,6 @@ impl Hall {
         }
         view
     }
-    fn save(&mut self) -> bool {
-        if self.read_error {
-            if self.msg.is_empty() {
-                self.msg = "Saving paused to preserve the unreadable progress.json file.".into();
-            }
-            return false;
-        }
-        match self.p.save(&home().join("progress.json")) {
-            Ok(()) => {
     // A bounded window, not a trailing debounce. Continuous typing still saves.
     fn schedule_draft(&mut self, cx: &mut Cx) {
         if self.draft_save.is_some() {
@@ -565,14 +556,24 @@ impl Hall {
         }
     }
 
-                if self.save_error && self.msg.starts_with("Progress could not be saved") {
+    fn save(&mut self) -> bool {
         self.draft_save = None;
         if self.cloud.using_cloud() {
             return self.save_cloud_partition();
         }
+        if self.read_error {
+            if self.msg.is_empty() {
+                self.msg = "Saving paused to preserve the unreadable progress.json file.".into();
+            }
+            return false;
+        }
+        match self.p.save(&home().join("progress.json")) {
+            Ok(()) => {
+                if self.save_error && self.msg.starts_with("Progress could not be saved") {
                     self.msg.clear();
                 }
                 self.save_error = false;
+                self.mirror_local_save();
                 true
             }
             Err(e) => {
@@ -582,7 +583,6 @@ impl Hall {
             }
         }
     }
-                self.mirror_local_save();
     fn replace(&mut self, new: Library) {
         if let Page::Study(key) = &self.page {
             let changed = match (self.lib.lookup(key), new.lookup(key)) {
@@ -632,6 +632,7 @@ impl Hall {
         if self.page == page {
             return;
         }
+        self.flush_draft();
         // Share one search field, but keep each browser's filters for the session.
         if self.page.browsable() {
             self.browsing.insert(
@@ -654,7 +655,6 @@ impl Hall {
                     match &page {
                         Page::Paths => "Find a path by subject, course or lesson",
                         Page::Courses | Page::Map(_) => "Search courses, chapters and lessons",
-        self.flush_draft();
                         Page::Practice => "Find a practice exercise",
                         _ => "Search by name or topic…",
                     },
@@ -806,6 +806,7 @@ impl Render for Hall {
     fn render(&mut self, w: &mut Window, cx: &mut Cx) -> impl IntoElement {
         #[cfg(feature = "visual-tests")]
         smoke::FOREGROUND.set(smoke::FOREGROUND.get() + 1);
+        self.process_cloud_switch(w, cx);
         Viewport::update(w.viewport_size());
         reset_ids();
         let extent = self
@@ -831,7 +832,6 @@ impl Render for Hall {
                         .opacity(extent)
                         .child(self.sidebar_panel(cx)),
                 )
-        self.process_cloud_switch(w, cx);
             })
             .child(content.flex_1().min_w_0().w_auto())
             .when(!docked && extent > 0., |v| {
@@ -890,6 +890,7 @@ impl Render for Hall {
             .child(self.study_bar(w, cx))
             .when(self.player.open, |v| v.child(self.player_panel(w, cx)))
             .when(self.finder.open, |v| v.child(self.finder_panel(cx)))
+            .when(self.cloud_needs_overlay(), |v| v.child(self.cloud_overlay(cx)))
     }
 }
 impl Hall {
@@ -916,7 +917,6 @@ impl Hall {
             .line_height(relative(ty::LEADING))
             .when(look().texture && !look().modern(), |v| {
                 v.child(
-            .when(self.cloud_needs_overlay(), |v| v.child(self.cloud_overlay(cx)))
                     img(self.grain.clone())
                         .absolute()
                         .inset_0()
