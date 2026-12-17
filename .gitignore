@@ -5,3 +5,4 @@
 /target
 /dist
 /services/spacetime/target/
+/node_modules/

@@ -1,0 +1,98 @@
+// Only run against a local disposable instance with the loopback test IdP.
+const { chromium } = require('playwright')
+const assert = require('node:assert/strict')
+;(async () => {
+  const origin = 'http://127.0.0.1:7402'
+  const provider = await fetch('http://127.0.0.1:7411/.well-known/openid-configuration')
+  assert.equal((await provider.json()).issuer,'http://127.0.0.1:7411')
+  const browser = await chromium.launch({ channel: 'chrome', args: ['--enable-unsafe-swiftshader'] })
+  const page = await browser.newPage({ viewport: { width: 1400, height: 880 } })
+  page.setDefaultTimeout(10000)
+  const errors = [],
+    lessons = []
+  let loads = 0
+  page.on('pageerror', (e) => errors.push(e.message))
+  page.on('request', req => {
+    const url = new URL(req.url())
+    if (url.pathname.startsWith('/data/lessons/')) lessons.push(url.pathname)
+    if (url.pathname === '/gpui/hall_bg.wasm') loads++
+  })
+  const click = async (x, y) => {
+    await page.mouse.click(x, y)
+    await page.waitForTimeout(260)
+  }
+  const expectPage = async (name) =>
+    page.waitForURL((url) => url.hash.startsWith('#' + encodeURIComponent(name) + '/'))
+  try {
+    await page.goto(origin + '/api/auth/login?next=/dashboard')
+    await page.waitForURL((url) => url.pathname === '/dashboard')
+    await page.locator('canvas').waitFor()
+    await page.waitForTimeout(1400)
+    await click(100, 180)
+    await expectPage('Study plan')
+    await click(85, 226)
+    await expectPage('Paths')
+    await click(100, 315)
+    await expectPage('Guide')
+    await click(1192, 32)
+    await expectPage('Settings')
+    const pref = (name) => page.evaluate((name) => localStorage.getItem(window.hpKey(name)), name)
+    await click(565, 293)
+    assert(JSON.parse(await pref('hallpass.desk.v1')).plan.goal > 0)
+    for (const [name, x] of Object.entries({
+      kip: 500,
+      byte: 621,
+      puff: 687,
+      sol: 744,
+      wisp: 445,
+      luma: 561,
+    })) {
+      await click(x, 543)
+      assert.equal(JSON.parse(await pref('hallpass.workspace.crew')).selected, name)
+    }
+    await click(560, 586)
+    assert(JSON.parse(await pref('hallpass.workspace.crew')).luma)
+    await click(100, 315)
+    await expectPage('Guide')
+    await page.goBack()
+    await expectPage('Settings')
+    assert.equal(await page.title(), 'Settings · Hall Pass')
+    await page.goForward()
+    await expectPage('Guide')
+    await page.evaluate(() => {
+      location.hash = 'Lessons/general/0/ge01-units-and-conversions'
+    })
+    await page.waitForTimeout(300)
+    assert.deepEqual(lessons, [], 'locked lessons stay closed')
+    await click(100, 133)
+    await expectPage('Dashboard')
+    await click(352, 383)
+    await page.waitForURL(/ge01-arithmetic-with-meaning/)
+    await page.waitForTimeout(300)
+    assert.deepEqual(lessons, ['/data/lessons/ge01-arithmetic-with-meaning.json'])
+    assert.equal(loads, 1)
+    await page.goBack()
+    await page.setViewportSize({ width: 390, height: 840 })
+    await page.waitForTimeout(400)
+    await click(29, 28)
+    await click(84, 251)
+    await expectPage('Guide')
+    assert.deepEqual(errors, [])
+    await page.addInitScript(() => Object.defineProperty(navigator, 'gpu', { value: undefined }))
+    await page.goto(origin + '/dashboard').catch((e) => {
+      if (!e.message.includes('interrupted')) throw e
+    })
+    await page.waitForURL('**/dashboard?classic=1')
+    await page.locator('.lesson-go a').waitFor()
+    assert.equal(loads, 1)
+    console.log(
+      'Authenticated GPUI navigation, history, guide preferences, lesson locks, mobile menu and HTML fallback passed',
+    )
+  } catch (e) {
+    console.error(page.url().split('#').pop(), errors)
+    await page.screenshot({ path: '.build/gpui-shell-error.png' })
+    throw e
+  } finally {
+    await browser.close()
+  }
+})()

@@ -17,7 +17,7 @@ fn local_restart_replay_and_another_device() -> anyhow::Result<()> {
     let other = tempfile::tempdir()?;
     let actor = "a".repeat(64);
     let m = module();
-    let first = m.ordered().next().unwrap();
+    let first = m.path()[0];
     let mut p = Profile::default();
     let before = p.clone();
     p.submit(
@@ -158,7 +158,7 @@ fn replay_protects_later_batches_and_edits_during_a_request() -> anyhow::Result<
     let temp = tempfile::tempdir()?;
     let actor = &"d".repeat(64);
     let m = module();
-    let lesson = m.ordered().next().unwrap();
+    let lesson = m.path()[0];
     let credit = m.credit(lesson);
     let mut p = Profile::default();
     let mut ops = (0..32)
