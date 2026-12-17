@@ -92,10 +92,12 @@ pub fn reset_ids() {
 pub fn next_id() -> usize {
     ID.replace(ID.get() + 1)
 }
-pub fn tap(cx: &Cx, label: impl Into<SharedString>, act: Act) -> Stateful<Div> {
-    let id = next_id();
-    let control = div()
-        .id(("action", id))
+pub(super) fn interactive(
+    id: impl Into<ElementId>,
+    label: impl Into<SharedString>,
+) -> Stateful<Div> {
+    div()
+        .id(id)
         .tab_index(0)
         .role(Role::Button)
         .aria_label(label)
@@ -114,7 +116,10 @@ pub fn tap(cx: &Cx, label: impl Into<SharedString>, act: Act) -> Stateful<Div> {
                 ring(layout::RULE, colors().deep),
                 ring(layout::INDICATOR + layout::RULE, colors().ink),
             ])
-        });
+        })
+}
+pub fn tap(cx: &Cx, label: impl Into<SharedString>, act: Act) -> Stateful<Div> {
+    let control = interactive(("action", next_id()), label);
     #[cfg(not(target_family = "wasm"))]
     let control = control.when_some(
         if let Act::Music(control) = &act {
@@ -144,13 +149,21 @@ pub fn pills() -> bool {
         && look().style != appearance::Style::Terminal
 }
 pub fn button(cx: &Cx, t: &str, symbol: &str, a: Act, gold: bool) -> Stateful<Div> {
+    styled_button(tap(cx, t.to_owned(), a), t, symbol, gold)
+}
+pub(super) fn styled_button(
+    control: Stateful<Div>,
+    t: &str,
+    symbol: &str,
+    gold: bool,
+) -> Stateful<Div> {
     let round = pills() || (!look().flat() && look().corners != appearance::Corners::Square);
     let c = if gold {
         colors().on_primary
     } else {
         colors().ink
     };
-    tap(cx, t.to_owned(), a)
+    control
         .flex()
         .flex_none()
         .items_center()
