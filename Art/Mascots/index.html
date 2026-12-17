@@ -1,0 +1,514 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Meet the crew · Hall Pass Labs</title>
+  <link rel="stylesheet" href="../../website/installer.css" />
+  <style>
+    .install-demo .install-copy {
+      background-image: url(../Brand/TouchIcon.png);
+    }
+    @font-face {
+      font-family: Geist;
+      src: url('../../Vendor/Geist/Geist-Medium.ttf');
+    }
+    @font-face {
+      font-family: Geist;
+      src: url('../../Vendor/Geist/Geist-SemiBold.ttf');
+      font-weight: 600;
+    }
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: #f8f8f5;
+      color: #171d2a;
+      font:
+        16px Geist,
+        system-ui,
+        sans-serif;
+    }
+    main {
+      max-width: 1510px;
+      margin: auto;
+      padding: 24px 4vw 44px;
+    }
+    header,
+    nav,
+    .row,
+    .badge,
+    .controls {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+    header {
+      border-bottom: 1px solid #d6d9dd;
+      padding-bottom: 16px;
+    }
+    .badge {
+      font-weight: 600;
+      font-size: 13px;
+      letter-spacing: 0.16em;
+    }
+    .mono,
+    .row small {
+      font:
+        12px ui-monospace,
+        monospace;
+      letter-spacing: 0.06em;
+      color: #536071;
+    }
+    nav {
+      margin: 26px 0;
+      flex-wrap: wrap;
+    }
+    h1,
+    h2,
+    p {
+      margin: 0;
+    }
+    h1,
+    h2 {
+      font-size: clamp(32px, 4vw, 54px);
+      font-weight: 600;
+      letter-spacing: -0.055em;
+      line-height: 1.08;
+    }
+    p {
+      line-height: 1.55;
+      color: #505965;
+      margin-top: 8px;
+    }
+    button {
+      font: inherit;
+      color: inherit;
+      background: none;
+      border: 0;
+      cursor: pointer;
+      border-radius: 10px;
+      padding: 0;
+    }
+    button:focus-visible {
+      outline: 3px solid #195bda;
+      outline-offset: 2px;
+    }
+    .controls {
+      justify-content: flex-start;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .controls button {
+      padding: 9px 14px;
+      border: 1px solid #c7cbd1;
+      border-radius: 28px;
+      font-size: 14px;
+    }
+    .controls button:hover {
+      border-color: #191c29;
+    }
+    .controls button[aria-pressed='true'],
+    #save[aria-pressed='true'] {
+      background: #151e30;
+      color: white;
+      border-color: #151e30;
+    }
+    #grid {
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 14px;
+    }
+    article {
+      position: relative;
+      border: 1px solid #dfe2e6;
+      background: #fff;
+      border-radius: 18px;
+      transition: border-color 0.16s;
+    }
+    article:hover {
+      border-color: #778599;
+    }
+    .view {
+      display: block;
+      width: 100%;
+      padding: 11% 8% 8%;
+      border-radius: 18px;
+    }
+    .row {
+      gap: 4px;
+      text-align: left;
+      font-size: clamp(14px, 1.2vw, 18px);
+      letter-spacing: -0.03em;
+    }
+    .art {
+      display: block;
+      aspect-ratio: 1;
+      width: 89%;
+      margin: 0 auto 9%;
+      background-size: 300% 200%;
+      background-repeat: no-repeat;
+    }
+    .star {
+      position: absolute;
+      top: 2px;
+      right: 2px;
+      width: 39px;
+      height: 39px;
+      color: #697685;
+      font-size: 23px;
+    }
+    .star[aria-pressed='true'] {
+      color: #d74a08;
+    }
+    .star:hover {
+      color: #a33600;
+    }
+    footer {
+      margin-top: 20px;
+      font-size: 14px;
+      color: #526073;
+    }
+    dialog {
+      background: #f8f8f5;
+      color: inherit;
+      padding: 0;
+      border: none;
+      border-radius: 22px;
+      width: min(1060px, 94vw);
+      max-height: 94dvh;
+    }
+    dialog::backdrop {
+      background: #06101dcc;
+    }
+    body:has(dialog[open]) {
+      overflow: hidden;
+    }
+    dialog .row {
+      padding: 12px 22px;
+      border-bottom: 1px solid #d8dde5;
+    }
+    #close {
+      width: 38px;
+      height: 38px;
+      font-size: 25px;
+    }
+    #demo {
+      display: grid;
+      grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+      gap: 30px;
+      padding: 24px;
+      align-items: center;
+    }
+    #portrait {
+      width: clamp(124px, 15vw, 220px);
+      margin: 0 auto 12px;
+    }
+    #mini {
+      width: 36px;
+      display: inline-block;
+      vertical-align: middle;
+      margin: 0 12px 0 0;
+    }
+    #crew {
+      position: absolute;
+      top: 6.015%;
+      left: 67.059%;
+      width: 23.382%;
+      margin: 0;
+    }
+    #name {
+      margin: 6px 0 0;
+      font-size: 36px;
+    }
+    #bio {
+      min-height: 4.7em;
+    }
+    #demo .controls {
+      margin-top: 18px;
+    }
+    #demo small {
+      display: block;
+      margin: 14px 0;
+      color: #536071;
+      font-size: 13px;
+      line-height: 1.5;
+    }
+    #demo .install-demo {
+      max-width: 100%;
+    }
+    @media (max-width: 1100px) {
+      #grid {
+        grid-template-columns: repeat(4, 1fr);
+      }
+    }
+    @media (max-width: 820px) {
+      #grid {
+        grid-template-columns: repeat(3, 1fr);
+      }
+      #demo {
+        display: flex;
+        flex-direction: column-reverse;
+        gap: 20px;
+        padding: 16px;
+      }
+      #demo > div {
+        width: 100%;
+      }
+      #portrait {
+        float: right;
+        margin-left: 8px;
+        width: 26%;
+      }
+      #bio {
+        min-height: auto;
+      }
+    }
+    @media (max-width: 540px) {
+      #grid {
+        grid-template-columns: repeat(2, 1fr);
+        gap: 10px;
+      }
+      header .mono {
+        display: none;
+      }
+      .controls button {
+        font-size: 13px;
+        padding: 8px 11px;
+      }
+      .view {
+        padding-top: 19%;
+      }
+    }
+    @media (prefers-reduced-motion: no-preference) {
+      dialog[open] #crew {
+        animation: float 3.6s ease-in-out 1;
+      }
+      @keyframes float {
+        50% {
+          transform: translateY(-4%) rotate(-4deg);
+        }
+      }
+    }
+  </style>
+  <main>
+    <header>
+      <span class="badge"
+        ><img src="../Brand/HallPass-Ink.svg" width="30" height="30" alt="" />HALL PASS LABS</span
+      ><span class="mono">MASCOT EXPLORATION &nbsp; / &nbsp; 01–18</span>
+    </header>
+    <nav>
+      <div>
+        <h1>Meet the crew</h1>
+        <p>Try a character in the installer. Star your favorites to compare them.</p>
+      </div>
+      <div class="controls" id="filters" aria-label="Filter designs" role="group">
+        <button aria-pressed="true">All 18</button><button>Pilots</button><button>Wildlife</button
+        ><button>Objects</button><button id="saved">★ 0</button>
+      </div>
+    </nav>
+    <div id="grid"></div>
+    <p id="empty" hidden>Star a character in the full lineup to add it here.</p>
+    <footer>
+      Design picks &nbsp; 01 Kip for the welcome, 14 Fold for a wearable mark, 13 Byte for coding feedback.
+    </footer>
+  </main>
+  <dialog aria-labelledby="name">
+    <div class="row">
+      <span class="mono" id="category"></span><button id="close" aria-label="Close preview">×</button>
+    </div>
+    <div id="demo">
+      <div>
+        <div class="install-demo">
+          <img
+            src="window.png"
+            width="680"
+            height="532"
+            alt="Finder preview with Hall Pass and the Applications folder"
+          />
+          <span id="crew" class="art"></span>
+        </div>
+        <small>Motion preview for the web guide · Finder uses a still image</small>
+      </div>
+      <div>
+        <span id="portrait" class="art"></span>
+        <span class="mono"><span class="art" id="mini"></span>36 PX</span>
+        <h2 id="name"></h2>
+        <p id="bio"></p>
+        <div class="controls">
+          <button id="previous" aria-label="Previous character">←</button
+          ><button id="next" aria-label="Next character">→</button><button id="save"></button>
+        </div>
+      </div>
+    </div>
+  </dialog>
+  <script>
+    const concepts = [
+      [
+        'Kip',
+        'A scarf, a wave and a visor that doubles as a tiny display. Kip greets new learners, then swaps the smile for a check when their first test passes.',
+      ],
+      [
+        'Vega',
+        'A cartographer who sketches the route through a course. Her star map unfolds one branch at a time as learners choose their next topic.',
+      ],
+      [
+        'Port',
+        'A patient deep diver. The brass helmet lights up one porthole at a time when a learner steps through a tricky loop.',
+      ],
+      [
+        'Wisp',
+        'A quiet companion for late study sessions. The tiny constellation on the cloak traces the last few lessons you finished.',
+      ],
+      [
+        'Dash',
+        'A racing pilot for timed practice. The visor drops at the start of a challenge and lifts for a victory pose at the finish.',
+      ],
+      [
+        'Puff',
+        'A round, reassuring flight suit with one springy antenna. The antenna picks up a signal when the next offline course is ready.',
+      ],
+      [
+        'Flint',
+        'A sly guide for debugging. A shooting star in the tail points to the first clue without giving away the fix.',
+      ],
+      [
+        'Luma',
+        'A manta that swims through the night sky. Its wing lights pulse in sequence to trace the flow of data through a program.',
+      ],
+      [
+        'Quill',
+        'A stern little librarian with enormous headphones. The bookmark saves your place and one ear lifts when a hint is available.',
+      ],
+      [
+        'Pip',
+        'An axolotl with a bubble helmet and a talent for growing things back. A friendly face for retries, restores and fresh starts.',
+      ],
+      [
+        'Hex',
+        'A solar-powered mechanic. Each working piece of a project fills a cell in the wings until Hex is ready for takeoff.',
+      ],
+      [
+        'Crux',
+        'A climber who carries the tools for the next ascent. A good fit for the course map, with a flag at every milestone.',
+      ],
+      [
+        'Byte',
+        'A tiny terminal with a keyboard for a belly. The screen can show a cursor, a pair of brackets or a pixel grin in just a few strokes.',
+      ],
+      [
+        'Fold',
+        'A hall pass folded into a bird. Unfold it to reveal a course certificate, or reduce it to two ink colors for a shirt.',
+      ],
+      [
+        'Sol',
+        'A miniature sunrise with an orbit for a progress meter. One loop marks a completed study session.',
+      ],
+      [
+        'Scout',
+        'An all-terrain rover for exploring the course library. Scout plants an orange flag when a learner saves a course for offline use.',
+      ],
+      [
+        'Folio',
+        'A flying field guide. Pages turn to a worked example, and the ribbon slips back to the line where you left off.',
+      ],
+      [
+        'Bit',
+        'A geometric cousin of the Hall Pass cube. The three small blocks snap into place when the parts of a function fit together.',
+      ],
+    ]
+    const $ = (s) => document.querySelector(s)
+    const modal = $('dialog'),
+      filters = [...$('#filters').children]
+    const key = 'hall-pass-mascots-v1'
+    let saved = new Set(),
+      filter = 0,
+      current = 0,
+      visible
+    try {
+      saved = new Set(JSON.parse(localStorage.getItem(key) || '[]'))
+    } catch {}
+    const num = (i) => String(i + 1).padStart(2, '0')
+    function art(target, i) {
+      target.style.backgroundImage = 'url(' + ['pilots', 'wildlife', 'objects'][Math.floor(i / 6)] + '.png)'
+      target.style.backgroundPosition = (i % 3) * 50 + '% ' + (Math.floor(i / 3) % 2) * 100 + '%'
+    }
+    function toggle(i) {
+      saved.has(i) ? saved.delete(i) : saved.add(i)
+      try {
+        localStorage.setItem(key, JSON.stringify([...saved]))
+      } catch {}
+      render()
+      if (modal.open) {
+        if (!visible.length) return modal.close()
+        show(visible.includes(i) ? i : visible[0])
+      } else ($('#star' + i) || $('#saved')).focus({ preventScroll: true })
+    }
+    function render() {
+      filters.forEach((b, i) => b.setAttribute('aria-pressed', i === filter))
+      $('#saved').textContent = '★ ' + saved.size
+      $('#saved').setAttribute('aria-label', 'Favorites, ' + saved.size)
+      visible = []
+      $('#grid').replaceChildren()
+      concepts.forEach(([name], i) => {
+        if (filter === 4 ? !saved.has(i) : filter && Math.floor(i / 6) !== filter - 1) return
+        visible.push(i)
+        const card = document.createElement('article')
+        card.innerHTML =
+          '<button class="view"><span class="art"></span><span class="row">' +
+          name +
+          '<small>' +
+          num(i) +
+          '</small></span></button><button class="star" id="star' +
+          i +
+          '" aria-label="Favorite ' +
+          name +
+          '" aria-pressed="' +
+          saved.has(i) +
+          '">' +
+          (saved.has(i) ? '★' : '☆') +
+          '</button>'
+        art(card.querySelector('.art'), i)
+        card.firstChild.onclick = () => show(i)
+        card.lastChild.onclick = () => toggle(i)
+        $('#grid').append(card)
+      })
+      $('#empty').hidden = !!visible.length
+    }
+    function show(i) {
+      current = i
+      $('#category').textContent =
+        num(i) + ' / ' + ['Pilots', 'Wildlife', 'Objects'][Math.floor(i / 6)].toUpperCase()
+      $('#name').textContent = concepts[i][0]
+      $('#bio').textContent = concepts[i][1]
+      modal.querySelectorAll('.art').forEach((el) => art(el, i))
+      $('#save').textContent = saved.has(i) ? '★ Saved' : '☆ Favorite'
+      $('#save').setAttribute('aria-pressed', saved.has(i))
+      $('#next').disabled = $('#previous').disabled = visible.length < 2
+      if (!modal.open) modal.showModal()
+    }
+    filters.forEach(
+      (b, i) =>
+        (b.onclick = () => {
+          filter = i
+          render()
+        }),
+    )
+    function step(delta) {
+      show(visible[(visible.indexOf(current) + delta + visible.length) % visible.length])
+    }
+    $('#next').onclick = () => step(1)
+    $('#previous').onclick = () => step(-1)
+    $('#close').onclick = () => modal.close()
+    $('#save').onclick = () => toggle(current)
+    modal.onkeydown = (e) => {
+      if (e.key === 'ArrowLeft') step(-1)
+      if (e.key === 'ArrowRight') step(1)
+    }
+    modal.onclose = () =>
+      ($('#star' + current)?.previousElementSibling || filters[filter]).focus({ preventScroll: true })
+    render()
+  </script>
+  <script src="../../website/installer.js"></script>
+</html>

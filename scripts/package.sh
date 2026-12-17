@@ -42,10 +42,13 @@ cp -R music-auth/{.gitignore,index.html,return.js,style.css,spotify,vercel.json}
 cp -R registry/{.github,.gitattributes,.gitignore,packages,schemas,templates} "$res/registry/"
 cp registry/{catalog.json,catalog.py,test_catalog.py,LICENSE,README.md,CONTRIBUTING.md} "$res/registry/"
 cp Courses/*-sources.md "$res/Courses/"
-cp LICENSE THIRD_PARTY.md README.md Cargo.lock Cargo.toml "$res/"
+cp LICENSE THIRD_PARTY.md README.md build.rs Cargo.lock Cargo.toml "$res/"
+mkdir -p "$res/.agents/skills"
+cp -R .agents/skills/hall-pass-companion "$res/.agents/skills/"
 cargo metadata --format-version 1 --locked --offline --filter-platform aarch64-apple-darwin \
   | .build/python/bin/python3.15 -ISB scripts/notices.py > "$res/Cargo-notices.txt"
-cp -R docs curriculum scripts tests "$res/"
+# Exclude Finder metadata from screenshots and other bundled documentation.
+cp -RX docs curriculum scripts tests "$res/"
 tar xzf .build/cpython.tgz -C "$res"
 cat > "$app/Contents/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>
@@ -56,8 +59,8 @@ cat > "$app/Contents/Info.plist" <<'PLIST'
 <key>CFBundleDisplayName</key><string>Hall Pass</string>
 <key>CFBundleIdentifier</key><string>org.hallpass.desktop</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleShortVersionString</key><string>0.1.17</string>
-<key>CFBundleVersion</key><string>19</string>
+<key>CFBundleShortVersionString</key><string>0.1.18</string>
+<key>CFBundleVersion</key><string>20</string>
 <key>NSAppleEventsUsageDescription</key><string>Show the current song, cover and playlist, and control playback in the music app you choose.</string>
 <key>LSApplicationCategoryType</key><string>public.app-category.education</string>
 <key>NSHighResolutionCapable</key><true/>

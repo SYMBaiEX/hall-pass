@@ -40,114 +40,80 @@ func label(_ text: String, _ x: CGFloat, _ y: CGFloat, _ size: CGFloat,
 }
 
 let logo = NSImage(contentsOfFile: "Art/Brand/HallPass.png")!
-let sunrise = NSImage(contentsOfFile: "Art/Installer/sunrise.webp")!
+let dawn = NSImage(contentsOfFile: "Art/Installer/dawn.png")!
+// The contact sheets contain six 512px square studies, left to right,
+// top row first. Use a single cell at Retina resolution without resampling it twice.
+let sheets = ["pilots", "wildlife", "objects"]
+let choice = Int(CommandLine.arguments.dropFirst(2).first ?? "1") ?? -1
+precondition((0...18).contains(choice), "Pass 1–18 for a mascot or 0 for a clean proof.")
 
-func astronaut() {
-    NSGraphicsContext.saveGraphicsState()
-    var transform = AffineTransform()
-    transform.translate(x: 560, y: height-85)
-    transform.rotate(byDegrees: -13)
-    transform.translate(x: 0, y: -height)
-    (transform as NSAffineTransform).concat()
-    func panel(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat, _ r: CGFloat,
-               _ top: Int = 0xffffff, _ bottom: Int = 0x91abc9) {
-        let path = NSBezierPath(roundedRect: rect(x,y,w,h), xRadius: r, yRadius: r)
-        stroke(path, color(0x142644), 2.5)
-        shade(path, top, bottom)
-    }
-    func limb(_ x: CGFloat, _ y: CGFloat, _ dx: CGFloat, _ dy: CGFloat) {
-        let path = NSBezierPath()
-        path.move(to: point(x,y))
-        path.line(to: point(dx,dy))
-        stroke(path, color(0x142644), 18)
-        stroke(path, color(0xaec1d9), 15)
-        stroke(path, color(0xf1f7ff), 10)
-    }
-    // Boots, life support pack and two mittens, one waving.
-    limb(-10,30,-17,50)
-    limb(9,30,14,47)
-    panel(-29,44,21,13,6,0xc2d2e9,0x6483a5)
-    panel(7,42,20,13,6,0xc2d2e9,0x6483a5)
-    panel(-27,2,54,35,9,0x6083a9,0x253e64)
-    limb(-17,14,-34,26)
-    panel(-44,19,16,16,8)
-    limb(17,16,34,14)
-    limb(34,14,42,-4)
-    panel(34,-17,17,22,8)
-    panel(30,-11,9,12,4)
-    panel(-19,2,38,38,12)
-    panel(-11,15,22,17,4,0x354860,0x101a32)
-    logo.draw(in: rect(-7,16,14,14))
-    // Helmet, reflective visor and constellation.
-    panel(-39,-28,78,31,9,0xfab759,0xd9781c)
-    panel(-34,-47,68,61,30)
-    panel(-28,-37,56,44,22,0x244975,0x070e1f)
-    let glint = NSBezierPath()
-    glint.move(to: point(-21,-22))
-    glint.curve(to: point(-7,-32), controlPoint1: point(-20,-28), controlPoint2: point(-13,-32))
-    stroke(glint,color(0x97d4ff,0.77),3)
-    for x: CGFloat in [-10,10] {
-        color(0xffcb77).setFill()
-        NSBezierPath(roundedRect: rect(x-2,-20,4,9), xRadius: 2,yRadius: 2).fill()
-    }
-    let smile = NSBezierPath()
-    smile.move(to: point(-4,-9))
-    smile.curve(to: point(4,-9), controlPoint1: point(-2,-5), controlPoint2: point(2,-5))
-    stroke(smile,color(0xffcb77),2)
-    sparkle(16,-28,4,color(0xd2eeff))
-    NSGraphicsContext.restoreGraphicsState()
+func mascot() {
+    guard choice > 0 else { return }
+    let index = choice - 1
+    let sheet = NSImage(contentsOfFile: "Art/Mascots/\(sheets[index / 6]).png")!
+    let tile = NSRect(x: CGFloat(index % 3) * 512, y: index % 6 < 3 ? 512 : 0,
+                      width: 512, height: 512)
+    sheet.size = NSSize(width: 1536, height: 1024)
+    sheet.draw(in: rect(456, 0, 159, 159), from: tile, operation: .sourceOver, fraction: 1)
 }
 
 func artwork() {
-    let sky = NSBezierPath(rect: rect(0,0,width,height))
-    shade(sky,0x0b1323,0x03050a)
-    sunrise.draw(in: rect(0,0,width,532))
-    NSGradient(starting:color(0x080e1b),ending:color(0x080e1b,0))!
-        .draw(in:rect(0,0,width,326),angle:-90)
+    NSGraphicsContext.current?.imageInterpolation = .high
+    dawn.draw(in: rect(-60,-46,770,578))
+    NSGradient(starting:color(0x112141,0.64),ending:color(0x08112a,0))!
+        .draw(in:rect(0,0,width,366),angle:-90)
     // Use the same sky for standard and Retina displays.
     var seed: UInt64 = 1917
     func unit() -> CGFloat {
         seed = 6364136223846793005 &* seed &+ 1
         return CGFloat(seed >> 32) / CGFloat(UInt32.max)
     }
-    for _ in 0..<470 {
+    for _ in 0..<290 {
         let x = unit()*width, y = unit()*370, radius = 0.5 + unit()*1.2
-        if x < 495 && y < 145 && x > 38 && y > 20 { continue }
+        if x < 389 && y < 163 && x > 38 && y > 20 { continue }
         color(0xbedcff, unit()*0.61).setFill()
         NSBezierPath(ovalIn:rect(x,y,radius,radius)).fill()
     }
-    for (x,y,r) in [(CGFloat(481),CGFloat(63),CGFloat(6)),(629,47,8),(500,135,4),
-                     (40,283,5),(636,214,6),(333,171,4),(284,302,4)] {
-        sparkle(x,y,r,color(0xffcb77))
+    for (x,y,r) in [(CGFloat(403),CGFloat(67),CGFloat(7)),(636,39,5),(453,151,5),
+                    (38,277,4),(642,213,6),(371,192,3),(306,317,5)] {
+        sparkle(x,y,r,color(0xffc175))
     }
-    logo.draw(in:rect(44,26,30,30))
-    label("HALL PASS LABS",82,34,11,.bold,color(0xd3deef),spacing:2)
-    label("Welcome to Hall Pass",44,65,35,.bold,.white,spacing:-1)
-    label("Drag Hall Pass to Applications, then eject this disk.",46,116,16,.medium,color(0xd1dbee))
-    let cord = NSBezierPath()
-    cord.move(to:point(570,114))
-    cord.curve(to:point(704,124),controlPoint1:point(611,210),controlPoint2:point(641,63))
-    stroke(cord,color(0x9cb7e2,0.55),2)
-    astronaut()
-    for x: CGFloat in [158,522] {
-        let ring = NSBezierPath(ovalIn:rect(x-78,161,156,156))
-        shade(ring,0x27344c,0x0b101e)
-        stroke(ring,color(0x7589ad,0.65),1)
-        stroke(NSBezierPath(ovalIn:rect(x-86,153,172,172)),color(0x6689bd,0.28),1)
+    logo.draw(in:rect(43,22,28,28))
+    label("HALL PASS LABS",79,29,11,.bold,color(0xd6e2f6),spacing:2)
+    label("Install Hall Pass",42,56,43,.bold,.white,spacing:-1.4)
+    label("Drag Hall Pass into Applications.",45,114,17,.medium,color(0xe1eafb))
+    label("Once it’s copied, eject this disk.",45,138,17,.regular,color(0xb9c9e6))
+    mascot()
+
+    for x: CGFloat in [149,531] {
+        let ring = NSBezierPath(ovalIn:rect(x-73,176,146,146))
+        shade(ring,0x283653,0x0d1325)
+        stroke(ring,color(0xb8d4ff,0.55),1)
+        stroke(NSBezierPath(ovalIn:rect(x-82,167,164,164)),color(0x7799d1,0.43),0.75)
+        // Registration ticks around each docking position.
+        for step in 0..<60 {
+            let a = CGFloat(step) * .pi / 30
+            let tick = NSBezierPath()
+            let outer: CGFloat = step % 5 == 0 ? 88 : 85
+            tick.move(to:point(x+82*cos(a),249+82*sin(a)))
+            tick.line(to:point(x+outer*cos(a),249+outer*sin(a)))
+            stroke(tick,color(0xabc5ee,step % 5 == 0 ? 0.68 : 0.36),1)
+        }
         // Finder uses dark text over custom image backgrounds.
-        color(0xeff4ff).setFill()
-        NSBezierPath(roundedRect:rect(x-72,299,144,32),xRadius:16,yRadius:16).fill()
+        let badge = NSBezierPath(roundedRect:rect(x-74,308,148,30),xRadius:15,yRadius:15)
+        shade(badge,0xe9f1ff,0xb0c1de)
+        stroke(badge,color(0xffffff,0.8),1)
     }
     let orbit = NSBezierPath()
-    orbit.move(to:point(259,245))
-    orbit.curve(to:point(416,234),controlPoint1:point(310,199),controlPoint2:point(364,207))
-    orbit.setLineDash([3,7],count:2,phase:0)
-    stroke(orbit,color(0xffc671),2.6)
+    orbit.move(to:point(253,253))
+    orbit.curve(to:point(424,250),controlPoint1:point(303,211),controlPoint2:point(373,211))
+    orbit.setLineDash([2,7],count:2,phase:0)
+    stroke(orbit,color(0xffb066),3)
     let arrow = NSBezierPath()
-    arrow.move(to:point(407,219))
-    arrow.line(to:point(420,236))
-    arrow.line(to:point(399,239))
-    stroke(arrow,color(0xffc671),3.5)
+    arrow.move(to:point(414,233))
+    arrow.line(to:point(426,251))
+    arrow.line(to:point(405,254))
+    stroke(arrow,color(0xffb066),3.5)
 }
 
 for scale in [1, 2] {

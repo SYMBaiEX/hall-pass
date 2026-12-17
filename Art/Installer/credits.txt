@@ -1,3 +1,8 @@
+dawn.png — Solar installer concept. Generated with the built-in imagegen tool.
+See ../Mascots/README.md for the brief and the three character sheets.
+
+sunrise.webp — Original 0.1.17 installer background
+
 Hall Pass Labs | Orbital scenes
 
 The Earth, lunar and sunrise views, including the stills used for reduced motion
