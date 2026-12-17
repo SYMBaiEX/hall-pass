@@ -50,6 +50,10 @@ Each row of five medals goes from Bronze to Master. Read the next goal above the
 
 **Daily stars.** Pass three different lessons in a day to fill all three stars on your dashboard. Reviewing a lesson you passed earlier counts, even if you have already earned its XP. Running code or repeating the same lesson on the same day adds no extra stars. You can earn stars offline. When you sign in, [cloud sync](docs/CLOUD.md) carries eligible review dates to your other devices.
 
+**Companions and weekly quests.** Open Achievements on Mac or in the web workspace, or Rewards on the classic dashboard. Select any of the eight crests to see how many different lessons you need for that rank. Switch guides whenever you like. All six share your progress.
+
+Each Monday starts a new set of goals. Study on three days, earn six daily stars, and return to a lesson you passed on an earlier day. One successful review can advance all three goals. Select a medal to see its requirements and what you have left to do.
+
 [Watch a lesson earn medals and XP](docs/screens/rewards.mp4). The study bar shows each new medal, its tier and what you did to earn it. You can keep working while it plays. Look in the lesson results to read the details again. **Settings → Workspace → Reduce motion** keeps the feedback still.
 
 ## Listen while you study

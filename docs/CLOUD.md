@@ -53,11 +53,17 @@ The gateway authenticates each request, binds writes to the session, and uses ow
 
 Each different lesson passed on a local calendar day earns one star, up to three. The immutable first pass supplies XP. A later successful review can extend a streak and earn a star. Failed attempts and custom lessons stay on the original device.
 
-For a previously passed catalog lesson, the client sends a `review` with the lesson key, exercise ID and revision. Its `at` field represents the learner's calendar date as noon UTC. Read the UTC date directly, without converting to the receiving device's time zone. First passes retain their existing timestamps. A review cannot satisfy a prerequisite or add verified credit.
+For a previously passed catalog lesson, the client sends a `review` with the lesson key, exercise ID and revision. Its `at` field represents the learner's calendar date as noon UTC. Read the UTC date directly, without converting to the receiving device's time zone. Existing first passes keep their timestamps. New clients keep the first pass within the intersection of its local and UTC calendar day so the gateway can compare its day with a review. The browser preserves the original time locally. A review cannot satisfy a prerequisite or add verified credit.
 
 The gateway validates the matching pass and current revision, then uses the same per-account compare-and-swap operation and cursor as other practice edits. Retries reuse the operation ID. Concurrent reviews of the same lesson and date count once. Sync returns at most three distinct review lessons per date in a rolling 366-day window. Older reviews drop out of reads and are compacted on the next write. The Mac keeps its full local history, so detailed attempt counts can differ between devices.
 
-Deploy the gateway with `review` support before updating clients. No SpacetimeDB table migration is required. Older gateways reject the new operation.
+### Companion ranks, weekly quests and medals
+
+The shared [reward rules](../src/rewards.json) define the eight ranks, three weekly goals and 45 medals. The Rust and Wasm views use the same journey and medal components. The classic browser receives the same definitions during `website/sync.sh`. Each client calculates the current week from local Monday through Sunday. A promotion or medal appears only when a successful local save crosses its threshold. Refreshing an account updates progress silently.
+
+For a current revision with a pass and a review on different dates, the gateway retains one undated `recall` marker per lesson, including reviews beyond the three daily slots. The marker has `at = 0` and the exercise ID and revision. It survives expiration of the dated evidence. A client applies it only to a matching completion. It contributes to the Recall medal alone. Clients cannot write markers, ranks, quests or medals. Practice remains self-reported and separate from verified assessments.
+
+Deploy the gateway before updating clients. No SpacetimeDB table migration is required. Older gateways do not generate markers. Previously expired or unsent history cannot be reconstructed on a fresh device. Different local dates, old first-pass timestamps near midnight, custom lessons, and older local-only study records can yield different totals. Guide selection and appearance remain device preferences.
 
 ### Server assessments
 
