@@ -1,3 +1,5 @@
+mod recovery;
+
 use sha3::{Digest, Sha3_256};
 use spacetimedb::{Identity, ReducerContext, Table};
 

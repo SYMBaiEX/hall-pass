@@ -1,0 +1,190 @@
+// Only freshly provisioned loopback databases. No environment tokens or production state.
+import test from 'node:test'
+import { testing as sync } from '../website/server/sync.js'
+import assert from 'node:assert/strict'
+import { createHash, randomBytes, randomUUID } from 'node:crypto'
+import { execFileSync, spawn } from 'node:child_process'
+import { once } from 'node:events'
+import { chmodSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const host = 'http://127.0.0.1:3700/v1'
+const root = fileURLToPath(new URL('../', import.meta.url))
+const nonce = () => randomBytes(32).toString('hex')
+const digest = value => createHash('sha3-256').update(value).digest('hex')
+
+test('publisher recovery and an independent deletion fence on isolated databases', async t => {
+  execFileSync('cargo', ['build','--release','--locked','--target','wasm32-unknown-unknown',
+    '--manifest-path','services/spacetime/Cargo.toml'], {cwd:root})
+  const wasm = readFileSync(join(root,'services/spacetime/target/wasm32-unknown-unknown/release/hall_pass_spacetime.wasm'))
+  const createIdentity = async () => (await fetch(host+'/identity', {method:'POST',redirect:'error'})).json()
+  const publisher = await createIdentity()
+  const delegate = await createIdentity()
+  const headers = token => ({authorization:'Bearer '+token})
+  async function create() {
+    const name = 'hall-pass-test-backup-' + nonce().slice(0,16)
+    const response = await fetch(host+'/database/'+name, {method:'PUT',redirect:'error',body:wasm,
+      headers:{...headers(publisher.token),'content-type':'application/wasm'}})
+    assert.equal(response.ok,true)
+    const {Success:{database_identity:id,op}} = await response.json()
+    assert.equal(op,'created')
+    assert.match(id,/^[a-f0-9]{64}$/)
+    t.after(async () => {
+      const response = await fetch(host+'/database/'+id,{method:'DELETE',redirect:'error',headers:headers(publisher.token)})
+      assert(response.ok, 'Failed to remove isolated test database')
+    })
+    return id
+  }
+  const source = await create(), target = await create()
+  const call = (id, method, args, token = publisher.token) =>
+    fetch(host+'/database/'+id+'/call/'+method+'?confirmed=true', {
+      method:'POST', redirect:'error', headers:{...headers(token),'content-type':'application/json'},
+      body:JSON.stringify(args),
+    })
+  async function ok(id, method, args) {
+    const result = await call(id, method, args)
+    assert(result.ok, method + ' failed ' + result.status)
+    return result.text()
+  }
+  const write = (key, value, version = 0) => ok(source,'hp_cas',[key,version,JSON.stringify(value),false])
+  const read = async key => JSON.parse(JSON.parse(await ok(target, 'hp_get', [key])))
+  const exportDir = mkdtempSync(join(tmpdir(), 'study-'))
+  const journalDir = mkdtempSync(join(tmpdir(), 'fence-'))
+  const receipts = mkdtempSync(join(tmpdir(), 'receipts-'))
+  t.after(() => {
+    for (const dir of [exportDir,journalDir,receipts]) rmSync(dir,{recursive:true,force:true})
+  })
+  const archive = join(exportDir,'archive')
+  const journal = join(journalDir,'journal')
+  const key = randomBytes(32)
+  async function run(args, {secret=key,token=publisher.token,fail}={}) {
+    const p = spawn(process.execPath, ['scripts/backup.mjs','--loopback',...args], {
+      cwd:root, env:{}, stdio:['ignore','pipe','pipe','pipe','pipe'],
+    })
+    let out = '', err = ''
+    p.stdout.on('data', data => { out += data })
+    p.stderr.on('data', data => { err += data })
+    p.stdio[3].end(secret)
+    if (args[0] !== 'verify') p.stdio[4].end(token)
+    const [status] = await once(p,'close')
+    assert(!out.includes('sensitive') && !err.includes('sensitive'))
+    if (fail) {
+      assert.equal(status,1,'unexpected success')
+      assert.match(err,fail)
+      return
+    }
+    assert.equal(status,0,err)
+    return JSON.parse(out)
+  }
+
+  const principal = nonce()
+  const learner = nonce()
+  const session = 'session:'+nonce()
+  const courses = JSON.parse(readFileSync(join(root,'cloud/catalog.json')))
+  const catalog = sync.indexCatalog(courses)
+  const [lesson] = catalog.lessons.values()
+  const draft = (text, base = '') => ({
+    id:randomUUID(), kind:'draft', key:lesson.id, at:Date.now(),
+    value:{text, base, exerciseId:lesson.exerciseId, revision:lesson.revision},
+  })
+  const saved = draft('sensitive draft ☾')
+  const state = sync.applyBatch(null,[saved],catalog).state
+  assert.equal(state.cursor,1)
+  const remove = async generation => {
+    const actor = generation ? digest('hall-pass/account:'+principal+':'+generation) : principal
+    const grant = 'session:'+nonce()
+    await write(grant,{actor,principal,provider:'oidc',expiresAt:Date.now()+60000})
+    await ok(source,'hp_delete_account',[grant])
+  }
+  await remove(0)
+  const old = digest('hall-pass/account:'+principal+':1')
+  await write('profile:'+old,{name:'sensitive erased name'})
+  await write('sync:'+old,state)
+  await write('profile:'+learner,{name:'sensitive saved name'})
+  await write('sync:'+learner,state)
+  await write('sync:'+learner,state,1)
+  await write('assessment:'+learner,{private:'sensitive assessment'})
+  await write(session,{actor:learner,provider:'oidc',expiresAt:Date.now()+60000})
+  await ok(source,'set_portal',[['0x'+delegate.identity]])
+  await run(['capture',source,archive], {token:delegate.token,fail:/Snapshot refused/})
+  const command = ['checkpoint',source,exportDir,journalDir,receipts]
+  await run([...command.slice(0,-1),journalDir],{fail:/separate/})
+  const {checkpoint} = await run(command)
+  const receiptFile = join(receipts,checkpoint+'.json')
+  assert.equal(statSync(receiptFile).mode & 0o777,0o600)
+  const pin = JSON.parse(readFileSync(receiptFile))
+  assert.equal(pin.source,source)
+  assert.equal(pin.checkpoint,checkpoint)
+  assert(pin.snapshotAt < pin.journalAt)
+  const studyFile = join(exportDir,checkpoint+'.study')
+  assert.equal(pin.snapshotReceipt,createHash('sha256').update(readFileSync(studyFile)).digest('hex'))
+  const checked = await run(['verify',source,studyFile,join(journalDir,checkpoint+'.journal'),pin.journalReceipt])
+  assert.equal(checked.records,5)
+  const early = await run(['journal',source,journal+'.before'])
+  const snapshot = await run(['capture',source,archive])
+  assert.equal(snapshot.records,5)
+  assert.equal(statSync(archive).mode & 0o777,0o600)
+  assert(!readFileSync(archive).includes('sensitive'))
+  await run(['capture',source,archive],{fail:/Recovery failed/})
+  await remove(1)
+  await remove(2)
+  const {receipt} = await run(['journal',source,journal])
+  const args = ['verify',source,archive,journal,receipt]
+  await run(['verify',source,archive,archive,receipt],{fail:/Independent journal/})
+  await run(['verify',source,archive,journal+'.missing',receipt],{fail:/Recovery failed/})
+  assert.equal((await run(args)).records,3)
+  await run(['verify',source,archive,journal+'.before',early.receipt],{fail:/later deletion journal/})
+  await run(['verify',source,archive,journal,nonce()],{fail:/receipt mismatch/})
+  await run(['verify',target,archive,journal,receipt],{fail:/Recovery failed/})
+  await run(args,{secret:randomBytes(32),fail:/Recovery failed/})
+  const damaged = readFileSync(archive)
+  damaged[22] ^= 1
+  writeFileSync(archive+'.bad',damaged,{mode:0o600})
+  await run(['verify',source,archive+'.bad',journal,receipt],{fail:/Recovery failed/})
+  chmodSync(archive,0o644)
+  await run(args,{fail:/private operator/})
+  chmodSync(archive,0o600)
+  const restore = ['restore',source,archive,journal,receipt]
+  await run([...restore,source],{fail:/Separate destination/})
+  await run([...restore,target],{token:delegate.token,fail:/Database refused/})
+  await ok(target,'set_portal',[['0x'+delegate.identity]])
+  await run([...restore,target],{fail:/Database refused/})
+  await ok(target,'set_portal',[['0x'+publisher.identity]])
+  const bad = JSON.stringify({['profile:'+learner]:[1,'{"name":"ok"}'],[session]:[1,'{}']})
+  const fakeManifest = JSON.stringify({['profile:'+learner]:[1,digest('{"name":"ok"}')],[session]:[1,digest('{}')]})
+  const badRead = await call(target,'hp_restore_study',[source,target,bad,fakeManifest])
+  assert.equal(badRead.ok,false)
+  assert.match(await badRead.text(),/unsupported recovery row/)
+  const row = 'profile:'+learner
+  const data = JSON.stringify({[row]:[1,'{"name":"ok"}']})
+  const wrong = JSON.stringify({[row]:[1,digest('not the original')]})
+  const mismatch = await call(target,'hp_restore_study',[source,target,data,wrong])
+  assert.equal(mismatch.ok,false)
+  assert.match(await mismatch.text(),/recovery journal mismatch/)
+  assert.equal(await read('profile:'+learner),null)
+  assert.equal((await run([...restore,target])).records,3)
+  assert.deepEqual(await read('sync:'+learner),[2,state])
+  assert.deepEqual(await read('profile:'+learner),[1,{name:'sensitive saved name'}])
+  assert.deepEqual(await read('deleted:'+principal),[3,{}])
+  for (const key of [session,'assessment:'+learner,'profile:'+old,'sync:'+old])
+    assert.equal(await read(key),null)
+  await run([...restore,target],{fail:/Database refused/})
+
+  // An offline device replays the saved op and one unsent draft. The original
+  // acknowledgement is preserved and the new edit advances the cursor once.
+  const pending = draft('offline edit',saved.id)
+  const recovered = (await read('sync:'+learner))[1]
+  const replay = sync.applyBatch(recovered,[saved,pending],catalog)
+  assert.deepEqual(replay.acked,[saved.id,pending.id])
+  assert.equal(replay.state.cursor,2)
+  assert.equal(sync.applyBatch(replay.state,[pending],catalog).changed,false)
+
+  // A later journal must reject this snapshot once another write was accepted.
+  await write('sync:'+learner,replay.state,2)
+  const newer = await run(['journal',source,journal+'.new'])
+  await run(['verify',source,archive,journal+'.new',newer.receipt],{fail:/diverged/})
+  await write('sync:'+learner,{...state, cursor:-1},3)
+  await run(['capture',source,archive+'.corrupt'],{fail:/Invalid study record/})
+})

@@ -196,7 +196,7 @@ function blankState() {
   return { v: 2, cursor: 0, events: [], seen: [], resolved: [] }
 }
 
-function normalizeState(value) {
+export function normalizeState(value) {
   if (value === null || value === undefined) return blankState()
   if (
     !value ||
