@@ -144,8 +144,7 @@ impl Credential {
             actor: self.actor.clone(),
             name: self.name.clone(),
             email: self.email.clone(),
-            // Keep the Keychain encoding readable by earlier releases.
-            // The UI restores the method from its account hint or /api/me.
+            // Provider hints live outside the Keychain and refresh on each sync.
             provider: Provider::Unknown,
             expires_at: self.expires_at,
         }
@@ -160,7 +159,6 @@ struct ExchangeReply {
     actor: String,
     name: String,
     email: String,
-    #[serde(default)]
     provider: Provider,
     #[serde(rename = "expiresAt")]
     expires_at: u64,
@@ -671,6 +669,10 @@ fn parse_exchange(bytes: &[u8], now: u64) -> Result<(String, Account)> {
         valid_secret(&reply.token),
         "portal returned an invalid token"
     );
+    ensure!(
+        reply.provider != Provider::Unknown,
+        "portal returned an invalid provider"
+    );
     ensure!(reply.expires_at > now, "portal returned an expired sign-in");
     Ok((
         reply.token,
@@ -757,7 +759,12 @@ fn validate_ops(ops: &[Value]) -> Result<()> {
             "draft" => {
                 let value = value.as_object().context("draft value must be an object")?;
                 ensure!(
-                    matches!(value.len(), 3 | 4),
+                    matches!(value.len(), 3 | 4)
+                        || (value.len() == 5
+                            && value.contains_key("base")
+                            && value
+                                .get("resolves")
+                                .is_some_and(super::bridge::valid_resolutions)),
                     "draft value has unexpected fields"
                 );
                 required_string(value, "exerciseId", 180)?;
@@ -792,7 +799,33 @@ fn validate_ops(ops: &[Value]) -> Result<()> {
 #[cfg(target_os = "macos")]
 fn validate_sync_reply(reply: &Value) -> Result<()> {
     let object = reply.as_object().context("sync reply must be an object")?;
-    ensure!(object.len() == 5, "sync reply has unexpected fields");
+    ensure!(object.len() == 8, "sync reply has unexpected fields");
+    ensure!(
+        serde_json::from_value::<Provider>(reply["provider"].clone())
+            .is_ok_and(|provider| provider != Provider::Unknown),
+        "sync provider is invalid"
+    );
+    ensure!(
+        reply["draftResults"]
+            .as_array()
+            .is_some_and(|rows| rows.len() <= 32
+                && rows.iter().all(|row| {
+                    row["id"].as_str().is_some_and(valid_op_id)
+                        && ["headId", "conflictId"].iter().all(|field| {
+                            row[field]
+                                .as_str()
+                                .is_some_and(|id| id.is_empty() || valid_op_id(id))
+                        })
+                })),
+        "sync draft results are invalid"
+    );
+    ensure!(
+        reply["resolvedConflictIds"]
+            .as_array()
+            .is_some_and(|rows| rows.len() <= 128
+                && rows.iter().all(|id| id.as_str().is_some_and(valid_op_id))),
+        "sync conflict resolutions are invalid"
+    );
     ensure!(
         object.get("cursor").is_some_and(Value::is_u64),
         "sync cursor is invalid"
@@ -853,10 +886,7 @@ pub fn login() -> Result<Account> {
 fn check_return(expected: Option<(&str, Provider)>, account: &Account) -> Result<()> {
     if let Some((actor, method)) = expected {
         ensure!(
-            actor == account.actor
-                && (method == Provider::Unknown
-                    || account.provider == Provider::Unknown
-                    || method == account.provider),
+            actor == account.actor && (method == Provider::Unknown || method == account.provider),
             "That account does not match. Sign in with the original account to resume your saved work."
         );
     }
@@ -888,7 +918,9 @@ pub fn login_for(attempt: &LoginAttempt, expected: Option<(&str, Provider)>) -> 
         if let Some((actor, method)) = expected {
             ensure!(valid_actor(actor), "Invalid saved profile");
             query.append_pair("resume", actor);
-            if let Value::String(label) = json!(method) {
+            if method != Provider::Unknown
+                && let Value::String(label) = json!(method)
+            {
                 query.append_pair("method", &label);
             }
         }
@@ -900,18 +932,13 @@ pub fn login_for(attempt: &LoginAttempt, expected: Option<(&str, Provider)>) -> 
     let bytes = send_json(
         &origin,
         "/api/auth/exchange",
-        &json!({"code": code, "verifier": verifier, "includeProvider": true}),
+        &json!({"code": code, "verifier": verifier}),
         None,
     )?;
-    let (token, mut account) = parse_exchange(&bytes, now_ms())?;
+    let (token, account) = parse_exchange(&bytes, now_ms())?;
     if let Err(error) = check_return(expected, &account) {
         let _ = revoke_token(&origin, &token);
         return Err(error);
-    }
-    if let Some((_, method)) = expected
-        && account.provider == Provider::Unknown
-    {
-        account.provider = method;
     }
     let credential = make_credential(&origin, token, &account)?;
     if !attempt.claim() {
@@ -1233,7 +1260,7 @@ mod tests {
 
     #[test]
     fn sync_reply_shape_is_strict() {
-        let valid = json!({"cursor":2,"changes":[],"acked":["0123456789abcdef"],"rejected":[],"more":false});
+        let valid = json!({"provider":"email","draftResults":[],"resolvedConflictIds":[],"cursor":2,"changes":[],"acked":["0123456789abcdef"],"rejected":[],"more":false});
         assert!(validate_sync_reply(&valid).is_ok());
         for bad in [
             json!({"cursor":2,"changes":[],"acked":[],"rejected":[]}),
@@ -1258,15 +1285,14 @@ mod tests {
             "expiresAt":expires
         }))
         .unwrap();
-        let (token, account) = parse_exchange(&bytes, now_ms()).unwrap();
+        assert!(parse_exchange(&bytes, now_ms()).is_err());
+        let mut advertised: Value = serde_json::from_slice(&bytes).unwrap();
+        advertised["provider"] = json!("github");
+        let (token, account) =
+            parse_exchange(&serde_json::to_vec(&advertised).unwrap(), now_ms()).unwrap();
         assert_eq!(token, "token-123");
         assert_eq!(account.actor, actor());
         assert_eq!(account.expires_at, expires);
-        assert_eq!(account.provider, Provider::Unknown);
-        let mut advertised: Value = serde_json::from_slice(&bytes).unwrap();
-        advertised["provider"] = json!("github");
-        let (_, account) =
-            parse_exchange(&serde_json::to_vec(&advertised).unwrap(), now_ms()).unwrap();
         assert_eq!(account.provider, Provider::Github);
 
         let bad = serde_json::to_vec(&json!({
@@ -1297,8 +1323,8 @@ mod tests {
             serde_json::to_value(make_credential(DEFAULT_ORIGIN, "new".into(), &identity).unwrap())
                 .unwrap();
         assert!(record.get("provider").is_none());
-        let legacy: Credential = serde_json::from_value(record).unwrap();
-        assert_eq!(legacy.account().provider, Provider::Unknown);
+        let keychain_record: Credential = serde_json::from_value(record).unwrap();
+        assert_eq!(keychain_record.account().provider, Provider::Unknown);
     }
 
     #[test]

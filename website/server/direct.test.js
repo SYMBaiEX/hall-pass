@@ -302,7 +302,7 @@ test('Mac resume retains the callback after cancelled consent and rejects anothe
   const success = await github(call, params)
   const callback = new URL(success.headers.get('location'))
   assert.equal(callback.origin, 'http://127.0.0.1:4343')
-  const grant = await call('exchange', {code:callback.searchParams.get('code'), verifier, includeProvider:true})
+  const grant = await call('exchange', {code:callback.searchParams.get('code'), verifier})
   const identity = await grant.json()
   assert.equal(identity.provider, 'github')
   assert.equal(identity.actor, params.resume)

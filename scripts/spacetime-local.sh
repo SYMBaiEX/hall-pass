@@ -267,7 +267,14 @@ build_module() {
   need_cmd node
 
   echo "Building services/spacetime for wasm32-unknown-unknown"
-  cargo build --locked --release --target wasm32-unknown-unknown --manifest-path "$MODULE_DIR/Cargo.toml" || die "module build failed"
+  set --
+  if [ "${HP_TEST_MIGRATION:-}" = 1 ]; then
+    case "$HP_DB_NAME" in
+      hall-pass-test-*) set -- --features prelaunch-migration ;;
+      *) die "migration rehearsal requires an isolated test database" ;;
+    esac
+  fi
+  cargo build "$@" --locked --release --target wasm32-unknown-unknown --manifest-path "$MODULE_DIR/Cargo.toml" || die "module build failed"
 
   if ! metadata=$(cargo metadata --no-deps --format-version 1 --manifest-path "$MODULE_DIR/Cargo.toml"); then
     die "could not read cargo metadata"

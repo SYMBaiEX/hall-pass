@@ -115,10 +115,10 @@ test('concurrent account writes and deletion bind to the authenticated session',
   process.env = { HP_DB_TOKEN: 'synthetic', HP_DB_URL: 'https://fake.invalid' }
   t.mock.method(globalThis, 'fetch', async (url, options) => {
     assert.equal(new URL(url).origin, 'https://fake.invalid')
-    if (url.endsWith('/sql')) {
-      const actor = sessions.get(options.body.match(/session:[a-f0-9]{64}/)?.[0])
-      const value = { v: 1, actor, provider: actor === actors[0] ? 'github' : undefined, name: 'Learner', email: 'user@example.test', createdAt: 1, expiresAt: Date.now() + 12000 }
-      return Response.json([{ rows: actor ? [[1, JSON.stringify(value)]] : [] }])
+    if (new URL(url).pathname.endsWith('/call/hp_get')) {
+      const actor = sessions.get(JSON.parse(options.body)[0])
+      const value = { v: 1, actor, provider: actor === actors[0] ? 'github' : 'google', name: 'Learner', email: 'user@example.test', createdAt: 1, expiresAt: Date.now() + 12000 }
+      return Response.json(JSON.stringify(actor ? [1, value] : null))
     }
     calls.push([new URL(url).pathname.split('/').pop(), ...JSON.parse(options.body)])
     return new Response('')
@@ -130,13 +130,26 @@ test('concurrent account writes and deletion bind to the authenticated session',
   }))
   const me = await send(actors[0], '/api/me', {actor:actors[0]})
   assert.equal((await me.json()).provider, 'github')
-  assert.equal((await (await send(actors[1], '/api/me', {})).json()).provider, 'unknown')
+  assert.equal((await (await send(actors[1], '/api/me', {})).json()).provider, 'google')
   assert.equal((await send(actors[0], '/api/me', {actor:actors[1]})).status, 409)
   const batch = {actor:actors[0], cursor:0, ops:[]}
-  const oldMac = await (await send(actors[0], '/api/sync', batch)).json()
-  assert.equal(Object.keys(oldMac).length, 5)
-  const web = await (await send(actors[0], '/api/sync', {...batch, includeProvider:true})).json()
-  assert.deepEqual(web, {...oldMac, provider:'github'})
+  const result = await (await send(actors[0], '/api/sync', batch)).json()
+  assert.equal(result.provider, 'github')
+  assert.deepEqual(Object.keys(result).sort(),
+    ['acked','changes','cursor','draftResults','more','provider','rejected','resolvedConflictIds'])
+  process.env.HP_PAUSE_STUDY_WRITES = '1'
+  const write = {...batch, ops:[{id:'a'.repeat(16), kind:'pref', key:'goal', value:4, at:1}]}
+  for (const path of ['/api/sync','/api/assess/start','/api/assess/submit','/api/run']) {
+    const paused = await send(actors[0], path, write)
+    assert.equal(paused.status, 503)
+    assert.equal(paused.headers.get('Retry-After'), '60')
+  }
+  assert.equal((await send(actors[0], '/api/sync', batch)).status, 200)
+  assert.equal((await send(actors[0], '/api/sync', {...write, actor:actors[1]})).status, 409)
+  assert.deepEqual(calls, [])
+  delete process.env.HP_PAUSE_STUDY_WRITES
+  assert.equal((await send(actors[0], '/api/sync', write)).status, 200)
+  assert.equal(calls.pop()[0], 'hp_actor_cas')
   const page = await portal.fetch(new Request(origin + '/profile', {headers:{authorization:'Bearer ' + actors[0]}}))
   assert.match(await page.text(), /data-provider="github"/)
   assert.equal((await send(actors[0], '/api/auth/delete-user', {actor:actors[0], confirmation:''})).status, 400)
@@ -156,5 +169,5 @@ test('concurrent account writes and deletion bind to the authenticated session',
   }
   assert.equal((await send(actors[0], '/api/auth/delete-user', { actor: actors[0], confirmation: 'DELETE' })).status, 200)
   assert.equal(calls.length, 3)
-  assert.deepEqual(calls[2].slice(0, 2), ['hp_delete_account', key(actors[0])])
+  assert.deepEqual(calls[2], ['hp_delete_account', key(actors[0])])
 })

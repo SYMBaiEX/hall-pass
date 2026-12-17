@@ -366,11 +366,13 @@ impl Workspace {
             .max_w(px(layout::SUMMARY_WIDTH))
             .mx_auto();
         if state.failed {
-            body = body.child(txt(
-                "Lesson unavailable. Return to courses and try again.",
-                ty::BODY,
-                c.ink,
-            ));
+            let message = "Lesson unavailable. Return to courses and try again.";
+            body = body.child(
+                txt(message, ty::BODY, c.ink)
+                    .id("lesson-error")
+                    .role(Role::Status)
+                    .aria_label(message),
+            );
         } else if data.is_null() {
             body = body.child(cap("Opening lesson…"));
         } else {
@@ -455,9 +457,22 @@ impl Workspace {
                 work = work.child(reader::rich(&e.hint, self.large));
             }
             if !state.feedback.is_empty() {
-                if !e.code() {
-                    work = work.child(txt(state.feedback.clone(), ty::BODY, c.ink));
-                }
+                let summary = if state.correct {
+                    "Check passed."
+                } else {
+                    "Check did not pass."
+                };
+                let feedback = if e.code() {
+                    summary.to_owned()
+                } else {
+                    state.feedback.clone()
+                };
+                work = work.child(
+                    txt(feedback.clone(), ty::BODY, c.ink)
+                        .id("practice-feedback")
+                        .role(Role::Status)
+                        .aria_label(feedback),
+                );
                 if state.correct {
                     work = work.child(reader::rich(&e.feedback, self.large));
                     if portfolio {
@@ -479,7 +494,12 @@ impl Workspace {
                 }
             }
             if !state.draft_status.is_empty() {
-                work = work.child(txt(state.draft_status, ty::META, c.soft));
+                work = work.child(
+                    txt(state.draft_status, ty::META, c.soft)
+                        .id("draft-status")
+                        .role(Role::Status)
+                        .aria_label(state.draft_status),
+                );
             }
             if state.can_record() {
                 work = work.child(key_button(

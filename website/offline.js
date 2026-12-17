@@ -1,4 +1,4 @@
-const OFFLINE_VERSION = '2026.12.16-cloud.1'
+const OFFLINE_VERSION = '2026.12.17-cloud.2'
 const ACTOR_PATTERN = /^(?:local|[a-f0-9]{64})$/
 
 function actor() {
@@ -93,32 +93,23 @@ export async function enableOffline(progress) {
   }
 }
 
-export async function clearOffline() {
-  let owner = null
-  try {
-    owner = actor()
-  } catch {}
-  let ok = true
-  if ('caches' in window) {
-    try {
-      const names = await caches.keys()
-      await Promise.all(names.filter((name) => name.startsWith('hallpass-offline-')).map((name) => caches.delete(name)))
-    } catch {
-      ok = false
-    }
-  }
+export async function clearOffline(owner = actor()) {
+  if (!ACTOR_PATTERN.test(owner)) throw Error('Invalid profile')
   if ('serviceWorker' in navigator) {
-    try {
-      const registration =
-        (await navigator.serviceWorker.getRegistration('/')) || (await navigator.serviceWorker.getRegistration())
-      if (registration?.active) {
-        await ask(registration.active, { type: 'hp-offline-clear', actor: owner, version: OFFLINE_VERSION }, 8000)
-      }
-    } catch {
-      ok = false
+    const registration = await navigator.serviceWorker.getRegistration('/')
+    if (registration?.active) {
+      const result = await ask(registration.active,
+        { type: 'hp-offline-clear', actor: owner, version: OFFLINE_VERSION }, 8000)
+      return result.type === 'hp-offline-cleared' && result.actor === owner
     }
   }
-  return ok
+  // No worker controls this browser. Only evict this profile's documents.
+  if ('caches' in window) {
+    const names = await caches.keys()
+    await Promise.all(names.filter(name => name.startsWith('hallpass-offline-actor-') &&
+      name.endsWith('-' + owner)).map(name => caches.delete(name)))
+  }
+  return true
 }
 
 export const offlineVersion = OFFLINE_VERSION

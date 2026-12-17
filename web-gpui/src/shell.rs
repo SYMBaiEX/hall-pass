@@ -840,7 +840,12 @@ impl Workspace {
             .gap(px(12.))
             .when(self.page != Guide, |a| a.child(title(heading, ty::PAGE)))
             .when(!self.notice.is_empty(), |a| {
-                a.child(txt(self.notice.clone(), ty::BODY, c.xp()))
+                a.child(
+                    txt(self.notice.clone(), ty::BODY, c.xp())
+                        .id("workspace-notice")
+                        .role(Role::Status)
+                        .aria_label(self.notice.clone()),
+                )
             });
         let line = |label: String, detail: String, action: Option<Act>, symbol: &str| {
             let enabled = action.is_some();

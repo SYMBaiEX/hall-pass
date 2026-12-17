@@ -82,7 +82,15 @@
             <button class="btn-primary" disabled>Save changes</button>
           </div>
         </form>
+        <section class="device-data" aria-labelledby="device-title" data-device-data hidden>
+          <h2 id="device-title">On this browser</h2>
+          <p>Use a private device. Signing out removes lesson downloads and keeps your practice and pending edits. An export includes your code and queued changes. Keep the file private.</p>
+          <p role="status" data-device-status></p>
+          <button type="button" class="btn" data-export>Export study data</button>
+          <button type="button" class="btn" data-remove-downloads>Remove lesson downloads</button>
+        </section>
         <div class="account-help">
+          <a href="/help">Get help</a>
           <a href="/privacy">Privacy policy</a><a href="/delete-account" data-delete-account>Delete account</a>
         </div>
       </div>

@@ -178,7 +178,7 @@ function summary(state, today = new Date(), before) {
   const plan = saved(window.hpKey('hallpass.desk.v1')).plan
   let name
   try {
-    name = JSON.parse(decodeURIComponent(document.body.dataset.profile)).name
+    name = JSON.parse(decodeURIComponent(document.body.dataset.profile)).displayName
   } catch {}
   return JSON.stringify({
     last: state.last,
@@ -216,17 +216,35 @@ window.hpRecord = (id, revision, status) => {
   return summary(state, today, before)
 }
 const loading = document.getElementById('workspace-loading')
+const standard = loading.querySelector('a')
+const status = loading.querySelector('[role="status"]')
+const retry = loading.querySelector('button')
+function standardRoute() {
+  const match = /^Lessons\/[a-z0-9-]+\/\d+\/([a-z0-9-]+)$/.exec(route())
+  // The reader independently checks the catalog, prerequisites and draft revision.
+  standard.href = match ? '/learn?id=' + encodeURIComponent(match[1]) : '/dashboard?classic=1'
+  standard.textContent = match ? 'Continue this lesson in the standard reader' : 'Use the standard dashboard'
+}
+standardRoute()
+retry.onclick = () => location.reload()
 function fallback() {
-  loading.querySelector('p').textContent = 'The graphics workspace could not start in this browser.'
-  document.body.append(loading)
+  clearTimeout(timeout)
+  standardRoute()
+  status.textContent = 'The graphics workspace couldn’t start. Retry or use the standard view with your saved work.'
+  retry.hidden = false
+}
+function ready() {
+  clearTimeout(timeout)
+  window.removeEventListener('error', fallback)
+  window.removeEventListener('unhandledrejection', fallback)
+  loading.remove()
 }
 let timeout = setTimeout(fallback, 30000)
 window.addEventListener('error', fallback)
 window.addEventListener('unhandledrejection', fallback)
 try {
-  // Let the browser stream and compile the module while the catalog loads.
   if (!navigator.gpu) {
-    if (location.pathname === '/dashboard') location.replace('/dashboard?classic=1')
+    if (location.pathname === '/dashboard') location.replace(standard.href)
     throw Error('WebGPU unavailable')
   }
   const [start, catalog] = await Promise.all([
@@ -237,7 +255,7 @@ try {
     (window.hpFetchStudy || fetch)('/data/catalog.json', {
       waiting(paused) {
         clearTimeout(timeout)
-        loading.querySelector('p').textContent = paused
+        status.textContent = paused
           ? 'Sign in again to open your study desk.'
           : 'Preparing your study desk…'
         if (!paused) timeout = setTimeout(fallback, 30000)
@@ -263,20 +281,16 @@ try {
     history.replaceState({ title: document.title }, '', '#Dashboard/' + slug + '/0/')
   }
   start(catalog, summary(current))
-  const ready = new MutationObserver(() => {
-    if (document.querySelector('canvas')) {
-      ready.disconnect()
-      clearTimeout(timeout)
-      loading.remove()
-    }
-  })
-  ready.observe(document.body, { childList: true })
-  if (document.querySelector('canvas')) {
-    ready.disconnect()
-    clearTimeout(timeout)
-    loading.remove()
+  if (document.querySelector('canvas')) ready()
+  else {
+    const observer = new MutationObserver(() => {
+      if (document.querySelector('canvas')) {
+        observer.disconnect()
+        ready()
+      }
+    })
+    observer.observe(document.body, { childList: true, subtree: true })
   }
 } catch {
-  clearTimeout(timeout)
   fallback()
 }

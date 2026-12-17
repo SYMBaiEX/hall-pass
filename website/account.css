@@ -178,3 +178,8 @@
   color: var(--accent);
   margin-bottom: 10px;
 }
+
+.device-data p { margin: 12px 0; line-height: 1.55; }
+.device-data [role="status"] { color: var(--ink); }
+.device-data .btn { margin: 4px 8px 4px 0; }
+.account-help { flex-wrap: wrap; }

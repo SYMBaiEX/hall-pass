@@ -33,6 +33,9 @@ jobs:
           npm ci --ignore-scripts
           npx --no-install playwright install --with-deps chromium
           npm run test:email
+          node --test scripts/test-cloud-client.cjs scripts/test-cloud-recovery.cjs scripts/test-cloud-offline.cjs scripts/test-cloud-lab.cjs
+          node scripts/test-account.cjs
+          node --test scripts/test-device-data.cjs
       - name: Verify the local classroom handoff
         run: |
           node --check classroom/app.js

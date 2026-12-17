@@ -28,7 +28,7 @@ menus = {
 groups = {
     'Product': [('Workspace', '/study-desk'), ('Mac app', '/desktop'), ('Sync and backup', '/sync'), ('Pricing', '/pricing')],
     'Study': [('Sample lesson', '/sample-lesson'), ('Learning paths', '/paths'), ('Companions', '/companions'), ('Classroom pilot', '/teachers')],
-    'Resources': [('Field notes', '/blog'), ('Study guide', '/study-guide'), ('Install on Mac', '/install'), ('FAQ', '/faq')],
+    'Resources': [('Field notes', '/blog'), ('Study guide', '/study-guide'), ('Install on Mac', '/install'), ('FAQ', '/faq'), ('Get help', '/help')],
     'Open source': [('GitHub ↗', repo), ('Releases', '/releases'), ('Architecture ↗', source + '/docs/ARCHITECTURE.md'), ('Write a module', '/create-course')],
 }
 

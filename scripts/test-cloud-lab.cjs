@@ -6,7 +6,7 @@ const path = require('node:path')
 
 const origin = 'https://test.local'
 const actor = 'test-actor'
-const profile = { name: 'Taylor Lee', email: 'taylor.lee@example.test', createdAt: '2026-12-01T12:30:00Z' }
+const profile = { displayName: 'Taylor Lee', email: 'taylor.lee@example.test', createdAt: '2026-12-01T12:30:00Z' }
 const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" fill="#191919"/><text x="16" y="21" text-anchor="middle" fill="#ffc27c" font-size="16">H</text></svg>'
 
 test('cloud lab sandbox, assessment, offline, XSS safety, responsive layout and sign-out', async () => {
@@ -64,10 +64,9 @@ test('cloud lab sandbox, assessment, offline, XSS safety, responsive layout and 
           return route.fulfill({
             json: {
               actor,
-              name: actor,
               hosted: true,
               email: profile.email,
-              displayName: profile.name,
+              displayName: profile.displayName,
               expiresAt: Date.now() + 3600000,
             },
           })

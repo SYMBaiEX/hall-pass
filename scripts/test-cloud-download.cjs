@@ -1,7 +1,7 @@
 // Opt in on a fresh disposable Chrome profile, then navigate without the server.
 const { chromium } = require('playwright')
 const assert = require('node:assert/strict')
-const origin = 'http://127.0.0.1:7402'
+const origin = 'http://127.0.0.1:' + (process.env.HP_TEST_ALT_PORT === '1' ? 17402 : 7402)
 ;(async () => {
   const provider = await fetch('http://127.0.0.1:7411/.well-known/openid-configuration')
   assert.equal((await provider.json()).issuer,'http://127.0.0.1:7411')

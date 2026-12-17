@@ -3,5 +3,6 @@
 set -eu
 cd "$(dirname "$0")/../web-guide"
 cargo build --locked --release --target wasm32-unknown-unknown --target-dir target
-cp target/wasm32-unknown-unknown/release/hall_pass_guide.wasm ../website/orbit/guide.wasm
-chmod 644 ../website/orbit/guide.wasm
+out=${HP_GUIDE_OUT:-../website/orbit/guide.wasm}
+cp target/wasm32-unknown-unknown/release/hall_pass_guide.wasm "$out"
+chmod 644 "$out"

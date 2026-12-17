@@ -20,7 +20,7 @@ test('public pages share navigation and resolve their local destinations', async
   for (const path of paths) {
     pages.set(path, await readFile('public/' + path + '.html', 'utf8'))
   }
-  pages.set('learn', await readFile('.study/learn.html', 'utf8'))
+  for (const path of ['learn', 'settings']) pages.set(path, await readFile('.study/' + path + '.html', 'utf8'))
   for (const path of paths) {
     const html = pages.get(path)
     assert.match(html, /<header class="topbar">/, path)

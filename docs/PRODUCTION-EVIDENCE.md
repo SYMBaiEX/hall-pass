@@ -76,8 +76,7 @@ cargo test --offline --manifest-path platform/Cargo.toml --locked
 ```sh
 export HP_LOCAL_DATABASE="hall-pass-test-launch-$(date +%s)"
 sh scripts/spacetime-local.sh publish
-HP_DB_MODE=direct sh scripts/spacetime-local.sh test
-HP_DB_MODE=portal sh scripts/spacetime-local.sh test
+sh scripts/spacetime-local.sh test
 unset HP_LOCAL_DATABASE
 ```
 

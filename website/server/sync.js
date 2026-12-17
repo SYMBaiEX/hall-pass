@@ -13,6 +13,7 @@ const DAILY_STARS = 3
 const SEEN_LIMIT = 512
 const CONFLICTS_PER_KEY = 4
 const CONFLICTS_TOTAL = 32
+const RESOLVED_LIMIT = 128
 const MAX_AT = 4102444800000
 const ACTOR = /^[0-9a-f]{64}$/
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
@@ -150,12 +151,16 @@ function validateOperation(op, catalog) {
   }
   if (op.kind === 'pass') return exactKeys(op.value, ['exerciseId', 'revision']) ? null : 'invalid pass'
   const draftKeys = exactKeys(op.value, ['base', 'exerciseId', 'revision', 'text'])
-  const draftKeysWithoutBase = exactKeys(op.value, ['exerciseId', 'revision', 'text'])
-  if (!draftKeys && !draftKeysWithoutBase) return 'invalid draft'
+  if (!draftKeys) {
+    const ids = op.value.resolves
+    if (!exactKeys(op.value, ['base', 'exerciseId', 'resolves', 'revision', 'text']) ||
+        !Array.isArray(ids) || ids.length < 1 || ids.length > CONFLICTS_TOTAL ||
+        ids.some(id => typeof id !== 'string' || !validId(id)) || new Set(ids).size !== ids.length)
+      return 'invalid draft'
+  }
   if (typeof op.value.text !== 'string') return 'draft text must be a string'
   if (
-    op.value.base !== undefined &&
-    (typeof op.value.base !== 'string' || (op.value.base !== '' && !validId(op.value.base)))
+    typeof op.value.base !== 'string' || (op.value.base !== '' && !validId(op.value.base))
   )
     return 'invalid draft base'
   return null
@@ -188,7 +193,7 @@ function validateBody(actor, body) {
 }
 
 function blankState() {
-  return { v: 1, cursor: 0, events: [], seen: [] }
+  return { v: 2, cursor: 0, events: [], seen: [], resolved: [] }
 }
 
 function normalizeState(value) {
@@ -196,11 +201,14 @@ function normalizeState(value) {
   if (
     !value ||
     typeof value !== 'object' ||
-    value.v !== 1 ||
+    value.v !== 2 ||
     !Number.isSafeInteger(value.cursor) ||
     value.cursor < 0 ||
     !Array.isArray(value.events) ||
-    !Array.isArray(value.seen)
+    !Array.isArray(value.seen) ||
+    !Array.isArray(value.resolved) ||
+    value.resolved.length > RESOLVED_LIMIT ||
+    value.resolved.some(id => typeof id !== 'string' || !validId(id))
   )
     throw new SyncError('sync state is corrupt', 500)
   let previous = 0
@@ -232,10 +240,11 @@ function normalizeState(value) {
       throw new SyncError('sync state is corrupt', 500)
   }
   return {
-    v: 1,
+    v: 2,
     cursor: value.cursor,
     events: [...value.events],
     seen: [...value.seen],
+    resolved: [...value.resolved],
   }
 }
 
@@ -291,8 +300,12 @@ function appendEvent(state, op) {
   return event
 }
 
-function rememberSeen(state, op, seq) {
-  const entry = { id: op.id, fingerprint: fingerprint(op), seq }
+function rememberSeen(state, op, event) {
+  const entry = { id: op.id, fingerprint: fingerprint(op), seq: event?.seq || state.cursor }
+  if (event?.kind === 'conflict') {
+    entry.conflictId = event.id
+    entry.key = event.key
+  }
   state.seen = state.seen.filter((seen) => seen.id !== op.id)
   state.seen.push(entry)
   if (state.seen.length > SEEN_LIMIT) state.seen.splice(0, state.seen.length - SEEN_LIMIT)
@@ -327,8 +340,9 @@ function compactState(state) {
         latest.set('review:' + event.at + ':' + event.key, event)
       continue
     }
-    if (event.kind === 'conflict') conflicts.push(event)
-    else latest.set(event.kind + '\0' + event.key, event)
+    if (event.kind === 'conflict') {
+      if (!state.resolved.includes(event.id)) conflicts.push(event)
+    } else latest.set(event.kind + '\0' + event.key, event)
   }
   const keep = new Set([...latest.values()].map((event) => event.seq))
   const perKey = new Map()
@@ -360,16 +374,7 @@ function normalizedOp(input) {
     !Object.hasOwn(input, 'value')
   )
     return null
-  const op = clone(input)
-  if (
-    op.kind === 'draft' &&
-    op.value &&
-    typeof op.value === 'object' &&
-    !Array.isArray(op.value) &&
-    op.value.base === undefined
-  )
-    op.value.base = ''
-  return op
+  return clone(input)
 }
 
 function applyBatch(previous, ops, catalog, makeId = randomUUID, cursor = previous?.cursor ?? 0) {
@@ -456,16 +461,28 @@ function applyBatch(previous, ops, catalog, makeId = randomUUID, cursor = previo
       }
     } else {
       const head = derived.draft.get(op.key)
-      const base = op.value.base || ''
+      const base = op.value.base
       const unchanged =
         head &&
         head.value.text === op.value.text &&
         head.value.exerciseId === op.value.exerciseId &&
         head.value.revision === op.value.revision
-      if (!unchanged || (head && head.id === base)) {
+      // Only an explicit choice against the current head can dismiss another
+      // copy. A concurrent edit is a new conflict, even on a resolution.
+      const resolves = op.value.resolves ?? []
+      if (resolves.some(id => !state.resolved.includes(id) &&
+          !derived.conflicts.some(c => c.id === id && c.key === op.key) &&
+          !state.seen.some(c => c.conflictId === id && c.key === op.key))) {
+        rejected.push({ id: op.id, reason: 'unknown draft conflict' })
+        continue
+      }
+      if (!unchanged || (head && head.id === base) || resolves.length) {
         if ((head && head.id === base) || (!head && !base)) {
           event = appendEvent(state, op)
           derived.draft.set(op.key, event)
+          if (resolves.length) {
+            state.resolved = [...state.resolved.filter(id => !resolves.includes(id)), ...resolves].slice(-RESOLVED_LIMIT)
+          }
         } else {
           const conflict = {
             id: makeId(),
@@ -487,9 +504,20 @@ function applyBatch(previous, ops, catalog, makeId = randomUUID, cursor = previo
 
     acknowledge(op.id)
     changed = true
-    rememberSeen(state, op, event?.seq || state.cursor)
+    rememberSeen(state, op, event)
   }
-  return { state: compactState(state), acked, rejected, changed }
+  // Return the outcome even if a page ends before the conflict, compaction
+  // drops a copy, or a client retries a batch after losing the response.
+  const drafts = new Map(ops.filter(op => op?.kind === 'draft').map(op => [op.id, op]))
+  const draftResults = []
+  for (const id of acked) {
+    const op = drafts.get(id)
+    if (!op) continue
+    const conflictId = derived.conflicts.find(c => c.value.origin === id)?.id ??
+      state.seen.find(c => c.id === id)?.conflictId ?? ''
+    draftResults.push({ id, headId: derived.draft.get(op.key)?.id ?? '', conflictId })
+  }
+  return { state: compactState(state), acked, rejected, changed, draftResults }
 }
 
 function publicOp(event) {
@@ -548,7 +576,7 @@ export async function sync(actor, body) {
     const record = await db.get(key)
     const state = normalizeState(record?.value)
     const page = pageChanges(state, body.cursor)
-    return { cursor: page.cursor, changes: page.changes, acked: [], rejected: [], more: page.more }
+    return { ...page, acked: [], rejected: [], draftResults: [], resolvedConflictIds: state.resolved }
   }
   let plan
   await db.update(key, (previous) => {
@@ -561,6 +589,8 @@ export async function sync(actor, body) {
     changes: page.changes,
     acked: plan.acked,
     rejected: plan.rejected,
+    draftResults: plan.draftResults,
+    resolvedConflictIds: plan.state.resolved,
     more: page.more,
   }
 }

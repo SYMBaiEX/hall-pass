@@ -9,7 +9,8 @@
     "cloud:dev": "sh scripts/cloud-local.sh",
     "cloud:desktop": "HP_ORIGIN=http://127.0.0.1:7402 cargo run --release --locked --bin hall-pass",
     "test:email": "node scripts/test-email-flow.cjs",
-    "cloud:test": "npm run test:email && node --test website/server/direct.test.js website/server/auth.test.js website/server/assessment.test.js website/server/sync.test.js services/runner/runner.test.js scripts/test-cloud-client.cjs scripts/test-cloud-offline.cjs scripts/test-cloud-lab.cjs && cargo test --release --locked --test cloud_portability --test runner_limits",
+    "check:release": "bash scripts/check-release.sh",
+    "cloud:test": "npm run test:email && node --test website/server/direct.test.js website/server/auth.test.js website/server/assessment.test.js website/server/sync.test.js services/runner/runner.test.js scripts/test-cloud-client.cjs scripts/test-cloud-recovery.cjs scripts/test-cloud-offline.cjs scripts/test-cloud-lab.cjs && cargo test --release --locked --test cloud_portability --test runner_limits",
     "cloud:test:live": "node scripts/test-gpui-shell.cjs && node scripts/test-cloud-e2e.cjs && node scripts/test-cloud-credit.cjs && node scripts/test-cloud-download.cjs && node scripts/test-cloud-handoff.cjs && node scripts/test-cloud-delete.cjs",
     "test:checkpoints": "python3 scripts/test-checkpoint.py"
   },

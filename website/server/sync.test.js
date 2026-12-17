@@ -67,7 +67,7 @@ test('operation validation enforces exact catalog exercise data and server-only 
   assert.equal(validateOperation({ ...pass(hex(1)), actor }, index), 'malformed operation')
   const withoutBase = draft(hex(2), 'text')
   delete withoutBase.value.base
-  assert.equal(validateOperation(withoutBase, index), null)
+  assert.equal(validateOperation(withoutBase, index), 'invalid draft')
   assert.equal(validateOperation(draft(hex(3), 'x'.repeat(96 * 1024)), index), 'value exceeds 96KiB')
   assert.equal(
     validateOperation({ ...pass(hex(4)), at: Number.MAX_SAFE_INTEGER }, index),
@@ -308,4 +308,52 @@ test('a fresh device skips expired reviews and still advances its cursor', () =>
   state.events[1].at -= day
   assert.deepEqual(pageChanges(state, 0), { changes: [first, marker], cursor: 3, more: false })
   assert.deepEqual(testing.compactState(state).events.map(event => event.id), [first.id, marker.id])
+})
+
+test('draft receipts survive paging, compaction and a lost response', () => {
+  const index = catalog()
+  const base = draft(hex(10), 'server')
+  const copies = Array.from({ length:6 }, (_,i) => draft(hex(11+i), String(i).repeat(36000)))
+  const batch = [base, ...copies]
+  const result = applyBatch(null, batch, index)
+  assert.equal(pageChanges(result.state, 0).more, false)
+  assert.equal(result.draftResults.length, batch.length)
+  assert.equal(result.state.events.length, 1 + testing.CONFLICTS_PER_KEY)
+  for (const [i, receipt] of result.draftResults.entries()) {
+    assert.equal(receipt.id, batch[i].id)
+    assert.equal(receipt.headId, base.id)
+    assert.equal(Boolean(receipt.conflictId), i > 0)
+  }
+  assert.deepEqual(applyBatch(result.state, batch, index).draftResults, result.draftResults)
+  const latest = draft(hex(20), 'x'.repeat(80000), base.id)
+  const next = applyBatch(result.state, [latest], index)
+  const page = pageChanges(next.state, 0)
+  assert.equal(page.more, true)
+  assert.equal(pageChanges(next.state, page.cursor).changes.at(-1).id, latest.id)
+  assert.equal(next.state.events.filter(e => e.kind === 'conflict').length, 4)
+})
+
+test('explicit resolution requires a matching head, survives ordinary edits and propagates on replay', () => {
+  const index = catalog()
+  const base = draft(hex(10), 'server')
+  const stale = draft(hex(11), 'device')
+  const initial = applyBatch(null, [base,stale], index)
+  const [,{ conflictId }] = initial.draftResults
+  const resolve = draft(hex(12), 'device', base.id)
+  resolve.value.resolves = [conflictId]
+  assert.equal(validateOperation(resolve, index), null)
+  assert.equal(validateOperation({...resolve,value:{...resolve.value,resolves:[1]}}, index), 'invalid draft')
+  const edit = draft(hex(13), 'later edit', base.id)
+  const raced = applyBatch(initial.state, [edit, resolve], index)
+  assert.deepEqual(raced.state.resolved, [])
+  assert.ok(raced.draftResults[1].conflictId)
+  const choice = draft(hex(14), 'device', edit.id)
+  choice.value.resolves = [conflictId, raced.draftResults[1].conflictId]
+  const result = applyBatch(raced.state, [choice], index)
+  assert.deepEqual(result.state.resolved, choice.value.resolves)
+  assert.equal(result.state.events.length, 1)
+  assert.deepEqual(result.draftResults, [{id:choice.id,headId:choice.id,conflictId:''}])
+  const next = applyBatch(result.state, [draft(hex(15), 'updated', choice.id)], index)
+  assert.deepEqual(next.state.resolved, choice.value.resolves)
+  assert.deepEqual(applyBatch(next.state, [choice], index).state, next.state)
 })

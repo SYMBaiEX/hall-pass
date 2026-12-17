@@ -4,7 +4,7 @@ window.PublicSite.register('/delete-account.js', async (signal) => {
   const confirm = document.querySelector('#confirm')
   const submit = form.querySelector('button')
   const login = document.querySelector('#login')
-  let spacetime = false
+  const device = document.querySelector('[data-device-data]')
   const send = (url, data = {}) =>
     fetch(url, {
       method: 'POST',
@@ -13,24 +13,13 @@ window.PublicSite.register('/delete-account.js', async (signal) => {
     })
   function signIn() {
     form.hidden = true
-    notice.textContent = spacetime
-      ? 'Sign in to Hall Pass to confirm your identity.'
-      : 'Sign in again to confirm your identity.'
+    device.hidden = true
+    notice.textContent = 'Sign in to Hall Pass to confirm your identity.'
     login.hidden = false
   }
   try {
-    try {
-      const optionsResponse = await fetch('/auth/options', { cache: 'no-store' })
-      if (optionsResponse.ok) {
-        const options = await optionsResponse.json()
-        spacetime = !!options.spacetime
-        if (spacetime) {
-          login.href = '/api/auth/login?next=%2Fdelete-account'
-          login.textContent = 'Sign in to Hall Pass'
-        }
-      }
-    } catch {}
-
+    login.href = '/api/auth/login?next=%2Fdelete-account'
+    const { bindDeviceData, clearDeviceData } = await import('/device-data.js')
     const { providerLabel, resumeURL, forgetAccount } = await import('/identity.js')
     if (signal?.aborted) return
     const params = new URLSearchParams(location.search)
@@ -54,12 +43,13 @@ window.PublicSite.register('/delete-account.js', async (signal) => {
       return
     }
     if (signal?.aborted) return
-    const actor = account.actor || account.name
-    if (!actor || (expected && actor !== expected)) throw Error()
+    const actor = account.actor
+    if (!/^[a-f0-9]{64}$/.test(actor) || (expected && actor !== expected)) throw Error()
     const method = providerLabel(account.provider)
     const label = method + ' · ' + actor.slice(0, 8)
     notice.textContent = 'Signed in as ' + (account.email || account.displayName || 'your Hall Pass account') +
       ' · ' + label + '. Only this profile will be deleted.'
+    bindDeviceData(device, actor, signal)
     form.hidden = false
     confirm.oninput = () => {
       submit.disabled = confirm.value !== 'DELETE'
@@ -69,6 +59,8 @@ window.PublicSite.register('/delete-account.js', async (signal) => {
       if (submit.disabled || confirm.value !== 'DELETE') return
       submit.disabled = true
       confirm.disabled = true
+      const erase = document.querySelector('#erase-local')
+      erase.disabled = true
       try {
         const result = await send('/api/auth/delete-user', {
           actor,
@@ -88,21 +80,25 @@ window.PublicSite.register('/delete-account.js', async (signal) => {
         if (!result.ok || data.success === false) throw Error()
         forgetAccount(actor)
         form.hidden = true
+        device.hidden = true
         notice.textContent = 'Your Hall Pass account has been deleted.'
         try {
-          for (const key of Object.keys(localStorage)) {
-            if (
-              key.startsWith('hallpass.') &&
-              (key.endsWith('.' + actor) || key.endsWith('.' + actor + '.corrupt-backup'))
-            )
-              localStorage.removeItem(key)
+          if ('BroadcastChannel' in window) {
+            const channel = new BroadcastChannel('hallpass.session')
+            channel.postMessage({type:'logout', actor})
+            channel.close()
           }
+          if (erase.checked) await clearDeviceData(actor)
+          const { clearOffline } = await import('/offline.js')
+          if (!await clearOffline(actor)) throw Error()
+          notice.textContent += erase.checked ? ' Local work removed.' : ' Local work kept on this device.'
         } catch {
-          notice.textContent += ' Clear site data in your browser to remove local practice.'
+          notice.textContent += ' Local removal may be incomplete. Close other tabs and check browser storage.'
         }
-        if ('BroadcastChannel' in window) new BroadcastChannel('hallpass.session').postMessage({type:'logout', actor})
       } catch {
         notice.textContent = 'We couldn’t confirm deletion. Reload the page to check your account.'
+      } finally {
+        erase.disabled = confirm.disabled = submit.disabled = false
       }
     }
   } catch {

@@ -3,7 +3,7 @@ const { chromium } = require('playwright')
 const assert = require('node:assert/strict')
 const fs = require('node:fs/promises')
 const path = require('node:path')
-const profile = { name: 'Taylor Lee', email: 'taylor.lee@example.test', createdAt: '2026-12-01T12:30:00Z' }
+const profile = { displayName: 'Taylor Lee', email: 'taylor.lee@example.test', createdAt: '2026-12-01T12:30:00Z' }
 const actor = 'a'.repeat(64)
 const other = 'b'.repeat(64)
 const provider = 'github'
@@ -38,11 +38,11 @@ const provider = 'github'
       }
       if (file === '/api/sync') {
         const { cursor, ops } = req.postDataJSON()
-        return route.fulfill({ json: { cursor, provider, acked: ops.map(op => op.id), rejected: [], changes: [], more: false } })
+        return route.fulfill({ json: { cursor, provider, acked: ops.map(op => op.id), rejected: [], changes: [], draftResults: [], resolvedConflictIds: [], more: false } })
       }
       if (file === '/api/profile') {
-        profile.name = req.postDataJSON().displayName
-        return route.fulfill({ json: { displayName: profile.name } })
+        profile.displayName = req.postDataJSON().displayName
+        return route.fulfill({ json: { displayName: profile.displayName } })
       }
       if (path.extname(file)) return route.fulfill({ path: 'website/.study' + file })
       const html = await fs.readFile(
@@ -74,7 +74,7 @@ const provider = 'github'
       await page.locator(ready).waitFor()
       await sameShell()
     }
-    assert.equal(await card.locator('strong').textContent(), profile.name)
+    assert.equal(await card.locator('strong').textContent(), profile.displayName)
     await card.press('ArrowDown')
     assert(await menu.getByText('Profile').evaluate((el) => el === document.activeElement))
     await page.keyboard.press('Escape')
@@ -197,7 +197,7 @@ const provider = 'github'
     await page.locator('.lesson-go a').click()
     await page.locator('.study.reading-large').waitFor()
     assert.equal(await page.locator('#focus-minutes').inputValue(), '1200')
-    profile.name = 'LongDisplayName'.repeat(4)
+    profile.displayName = 'LongDisplayName'.repeat(4)
     for (const [width, height] of [
       [390, 844],
       [320, 568],

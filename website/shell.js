@@ -10,7 +10,7 @@
   const returnTo = () => location.pathname + location.search + location.hash
   function signInURL() {
     if (identity) return identity.resumeURL(actor, provider, returnTo())
-    // An older offline download may not yet include the profile hints module.
+    // Identity is loaded asynchronously. Preserve the return route during startup.
     const query = new URLSearchParams({ resume: actor, method: provider })
     if (returnTo().length <= 512) query.set('next', returnTo())
     return '/api/auth/login?' + query
@@ -40,6 +40,7 @@
     if (cloudDetail.state === 'synced') return cloudDetail.pending ? pendingText() : 'Synced'
     if (cloudDetail.state === 'offline') return cloudDetail.pending ? 'Offline · ' + pendingText() : 'Offline'
     if (cloudDetail.state === 'signin') return 'Sign in to sync'
+    if (cloudDetail.conflicts) return 'Drafts need review'
     return 'Sync unavailable'
   }
   function cloudDetailText() {
@@ -47,6 +48,7 @@
     if (cloudDetail.state === 'synced') return cloudDetail.pending ? 'Some changes are still waiting to upload.' : 'Progress, drafts and study preferences are up to date.'
     if (cloudDetail.state === 'offline') return 'Changes are saved in this browser and will upload when the connection returns.'
     if (cloudDetail.state === 'signin') return 'Sync paused. Sign in to this profile in a new tab, then return here. Local changes stay in this browser.'
+    if (cloudDetail.conflicts) return 'Compare the saved versions and choose what to keep.'
     return 'Cloud sync is unavailable. Local work still stays in this browser.'
   }
   let downloadsReady = false
@@ -93,6 +95,7 @@
     if (detail.state === 'synced') window.dispatchEvent(new Event('hp-auth-restored'))
     cloudDetail = {
       state: detail.state,
+      conflicts: detail.conflicts || 0,
       pending: Number.isFinite(detail.pending) ? Math.max(0, Math.floor(detail.pending)) : 0,
     }
     paintCloudUI()
@@ -128,6 +131,7 @@
     <div class="hp-cloud-line"><span class="hp-cloud-dot" data-cloud-dot aria-hidden="true"></span><strong data-cloud-state>Syncing…</strong></div>
     <p data-cloud-detail></p>
     <div class="hp-cloud-actions"><a data-resume target="_blank" rel="noopener" hidden>Sign in again ↗</a></div>
+    <div class="hp-cloud-actions"><button type="button" data-draft-recovery hidden>Review draft conflicts</button></div>
     <label class="hp-cloud-trusted"><input type="checkbox" data-cloud-trust> <span>This is a trusted private device</span></label>
     <div class="hp-cloud-actions">
       <button type="button" data-cloud-offline disabled>Enable offline downloads</button>
@@ -219,27 +223,16 @@
     }
     paintCloudUI()
   }
-  async function clearOfflineStorage() {
+  window.addEventListener('hp-offline-cleared', () => {
     downloadsReady = false
-    const jobs = []
-    if ('serviceWorker' in navigator) {
-      jobs.push(
-        navigator.serviceWorker
-          .getRegistrations()
-          .then(registrations => Promise.all(registrations.filter(registration => registration.active?.scriptURL === location.origin + '/offline-worker.js').map(registration => registration.unregister())))
-          .catch(() => {}),
-      )
+    for (const trust of document.querySelectorAll('[data-cloud-trust]')) {
+      trust.checked = trust.disabled = false
     }
-    if ('caches' in window) {
-      jobs.push(
-        caches
-          .keys()
-          .then(names => Promise.all(names.filter(name => name.startsWith('hallpass-offline-')).map(name => caches.delete(name))))
-          .catch(() => {}),
-      )
+    for (const note of document.querySelectorAll('[data-cloud-note]')) {
+      note.textContent = 'Offline lessons removed from this browser.'
     }
-    await Promise.all(jobs)
-  }
+    paintCloudUI()
+  })
   const syncKeys = new Set([
     window.hpKey('hallpass.practice.v1'),
     window.hpKey('hallpass.desk.v1'),
@@ -344,7 +337,10 @@
     if ('BroadcastChannel' in window) {
       window.hpSession = new BroadcastChannel('hallpass.session')
       window.hpSession.onmessage = ({data}) => {
-        if (data === 'logout' || (data?.type === 'logout' && data.actor === actor)) location.replace('/')
+        if (data?.type === 'logout' && data.actor === actor) {
+          window.hpStopCloud?.()
+          location.replace('/')
+        }
       }
     }
     window.addEventListener('pageshow', event => {
@@ -552,9 +548,10 @@
       if (response.status === 409) window.hpRequireSignIn()
       if (!response.ok && response.status !== 401) return false
       await Promise.race([
-        clearOfflineStorage().catch(() => {}),
+        import('/offline.js').then(module => module.clearOffline(actor)).catch(() => {}),
         new Promise(resolve => setTimeout(resolve, 1200)),
       ])
+      window.hpStopCloud?.()
       window.hpSession?.postMessage({type:'logout', actor})
       location.replace('/')
       return true
@@ -656,9 +653,9 @@
   }
   function paintProfile() {
     paintIdentity()
-    for (const el of document.querySelectorAll('[data-user-name]')) el.textContent = profile.name
+    for (const el of document.querySelectorAll('[data-user-name]')) el.textContent = profile.displayName
     for (const el of document.querySelectorAll('[data-user-email]')) el.textContent = profile.email
-    const initials = profile.name.trim().split(/\s+/u).slice(0, 2).map(word => Array.from(word)[0]).join('')
+    const initials = profile.displayName.trim().split(/\s+/u).slice(0, 2).map(word => Array.from(word)[0]).join('')
     const source = profilePhoto()
     for (const avatar of document.querySelectorAll('.hp-avatar')) {
       avatar.textContent = initials.toUpperCase() || 'H'

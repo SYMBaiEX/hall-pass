@@ -16,8 +16,7 @@
       <h1>Delete your Hall Pass account</h1>
       <p>
         Deletion permanently removes your Hall Pass Cloud sign-in, profile, sessions and cloud data that
-        the service can associate with this account. It does not remove copies stored only in a browser or
-        in the offline Mac app.
+        the service can associate with this account. It can’t remove copies stored on other devices.
       </p>
       <ol>
         <li>
@@ -42,15 +41,23 @@
       <a class="btn-primary" id="login" href="/?signin=1&amp;next=%2Fdelete-account" hidden
         >Sign in to Hall Pass</a
       >
+      <section hidden data-device-data>
+        <h2>Save your work first</h2>
+        <p>Pending changes won’t upload after deletion. Your export contains local progress, drafts and queued changes. Keep this file private. It is a readable copy, not an account backup.</p>
+        <p data-device-status role="status">Checking for pending changes…</p>
+        <button class="btn" type="button" data-export>Export study data</button>
+      </section>
       <form hidden id="remove">
+        <label><input type="checkbox" id="erase-local" checked /> Also erase this profile’s local work in this browser</label>
         <label for="confirm">Type DELETE to confirm</label>
         <input id="confirm" type="text" autocomplete="off" required pattern="DELETE" />
         <button class="btn" disabled>Delete my account</button>
+        <a href="/settings">Cancel</a>
       </form>
       <h2>Local copies and offline data</h2>
       <p>
-        This page also tries to clear your practice data in this browser. Clear site data for hallpasslabs.com
-        on other devices to remove their local copies. The offline Mac app stores its own data.
+        Signing out removes downloaded lessons. Keeping local work leaves drafts and the sync queue on this device. Registering again creates a new profile with no access to that queue.
+        Export before deleting. <a href="/help">Get help with a copy on another device</a>.
       </p>
       <a href="/privacy">Privacy policy</a>
     </main>

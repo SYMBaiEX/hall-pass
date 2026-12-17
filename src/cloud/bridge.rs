@@ -1,4 +1,4 @@
-use crate::progress::Profile;
+use crate::progress::{DraftConflict, Profile};
 use anyhow::{Result, anyhow, bail};
 use chrono::{NaiveDate, TimeZone};
 use serde_json::{Value, json};
@@ -351,11 +351,86 @@ pub fn diff(before: &Profile, after: &Profile) -> Vec<Value> {
     ops
 }
 
+/// Device imports are private until a learner explicitly chooses the imported text.
+pub fn preserve_device_draft(profile: &mut Profile, credit: &str, text: &str) {
+    if profile
+        .draft_conflicts
+        .values()
+        .any(|existing| existing.credit == credit && existing.text == text)
+    {
+        return;
+    }
+    let lesson = catalog()
+        .by_credit
+        .get(credit)
+        .map_or(credit, |entry| &entry.lesson);
+    profile.draft_conflicts.insert(
+        op_id(),
+        DraftConflict {
+            lesson: lesson.to_owned(),
+            credit: credit.to_owned(),
+            text: text.to_owned(),
+            from_device: true,
+        },
+    );
+}
+
+/// Return the snapshot and operation to persist in a single store transaction.
+/// Keeping the current version still needs an explicit cloud resolution.
+pub fn resolve_draft(profile: &Profile, id: &str, restore: bool) -> Result<(Profile, Vec<Value>)> {
+    let mut next = profile.clone();
+    if next.draft_choices.contains_key(id) {
+        bail!("Waiting for the previous choice to sync");
+    }
+    let copy = next
+        .draft_conflicts
+        .get(id)
+        .ok_or_else(|| anyhow!("Draft already reviewed"))?;
+    if restore {
+        if copy.text.is_empty() {
+            next.drafts.remove(&copy.credit);
+        } else {
+            next.drafts.insert(copy.credit.clone(), copy.text.clone());
+        }
+    }
+    if copy.from_device {
+        let edits = diff(profile, &next);
+        if profile.drafts != next.drafts
+            && catalog().by_credit.contains_key(&copy.credit)
+            && edits.is_empty()
+        {
+            bail!("Draft too large for sync. Export it before continuing.");
+        }
+        next.draft_conflicts.remove(id);
+        return Ok((next, edits));
+    }
+    let official = catalog()
+        .by_credit
+        .get(&copy.credit)
+        .ok_or_else(|| anyhow!("Lesson unavailable. Export the draft first."))?;
+    let value = json!({
+        "exerciseId": official.exercise, "revision": official.revision,
+        "text": next.drafts.get(&copy.credit).map_or("", String::as_str),
+        "base":"", "resolves":[id],
+    });
+    let edit = op("draft", &official.lesson, value, now());
+    next.draft_choices
+        .insert(id.to_owned(), required(&edit, "id")?.to_owned());
+    Ok((next, vec![edit]))
+}
+
+pub(super) fn valid_resolutions(ids: &Value) -> bool {
+    ids.as_array().is_some_and(|list| {
+        (1..=32).contains(&list.len()) && list.iter().all(|v| v.as_str().is_some_and(valid_op_id))
+    })
+}
+
 enum Change {
     Pass(OfficialLesson, NaiveDate),
     Review(OfficialLesson, NaiveDate),
     Recall(OfficialLesson),
     Draft(OfficialLesson, String),
+    Conflict(String, DraftConflict),
     Goal(u8),
     Large(bool),
 }
@@ -418,7 +493,7 @@ fn change(op: &Value, catalog: &Catalog) -> Result<Option<Change>> {
     let kind = required(op, "kind")?;
     if !matches!(
         kind,
-        "pass" | "review" | "recall" | "verified" | "draft" | "pref"
+        "pass" | "review" | "recall" | "verified" | "draft" | "conflict" | "pref"
     ) {
         return Ok(None);
     }
@@ -457,9 +532,34 @@ fn change(op: &Value, catalog: &Catalog) -> Result<Option<Change>> {
             Ok(Some(Change::Pass(official.clone(), date(at)?)))
         }
         "verified" => Ok(None),
+        "conflict" => {
+            let Some(official) = catalog.by_lesson.get(key) else {
+                return Ok(None);
+            };
+            if !exact(official, value)? {
+                return Ok(None);
+            }
+            let text = required(value, "text")?;
+            if text.len() > MAX_VALUE {
+                bail!("conflicting draft exceeds 96 KiB");
+            }
+            Ok(Some(Change::Conflict(
+                required(op, "id")?.to_owned(),
+                DraftConflict {
+                    lesson: key.to_owned(),
+                    credit: official.credit.clone(),
+                    text: text.to_owned(),
+                    from_device: false,
+                },
+            )))
+        }
         "draft" => {
             if !exact_keys(value, &["exerciseId", "revision", "text"])
                 && !exact_keys(value, &["base", "exerciseId", "revision", "text"])
+                && !(exact_keys(
+                    value,
+                    &["base", "exerciseId", "revision", "text", "resolves"],
+                ) && valid_resolutions(&value["resolves"]))
             {
                 bail!("draft value has unexpected fields");
             }
@@ -645,6 +745,9 @@ pub fn apply(p: &mut Profile, changes: &[Value]) -> Result<()> {
                 } else {
                     p.drafts.insert(official.credit.clone(), text);
                 }
+            }
+            Change::Conflict(id, copy) => {
+                p.draft_conflicts.insert(id, copy);
             }
             Change::Goal(goal) => p.weekly_goal = goal,
             Change::Large(large) => p.large = large,

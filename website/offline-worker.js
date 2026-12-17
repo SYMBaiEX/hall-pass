@@ -1,4 +1,4 @@
-const OFFLINE_VERSION = '2026.12.16-cloud.1'
+const OFFLINE_VERSION = '2026.12.17-cloud.2'
 const SHARED_CACHE = 'hallpass-offline-shared-' + OFFLINE_VERSION
 const META_CACHE = 'hallpass-offline-meta-' + OFFLINE_VERSION
 const ACTOR_PREFIX = 'hallpass-offline-actor-' + OFFLINE_VERSION + '-'
@@ -329,13 +329,16 @@ async function download(actor, report) {
   }
 }
 
-async function clearOfflineCaches() {
+async function clearOfflineCaches(owner) {
+  if (owner !== undefined && !validActor(owner)) throw Error('Missing offline profile')
+  const state = await readState()
+  if (owner && state.current && owner !== state.current) return caches.delete(actorCache(owner))
   sessionEpoch++
-  let removed = false
-  for (const key of await caches.keys()) {
-    if (key.startsWith('hallpass-offline-')) removed = (await caches.delete(key)) || removed
-  }
-  await writeState({ actors: [], current: null, updatedAt: Date.now() })
+  const target = owner || state.current
+  const removed = target ? await caches.delete(actorCache(target)) : false
+  const actors = state.actors.filter(entry => entry !== target)
+  if (!actors.length) await caches.delete(SHARED_CACHE)
+  await writeState({ actors, current: null })
   return removed
 }
 
@@ -378,7 +381,7 @@ async function handlePage(event, url) {
     const response = await fetch(event.request)
     if (ACCOUNT_PAGES.has(url.pathname) && authFailure(response)) {
       try {
-        await clearOfflineCaches()
+        await clearOfflineCaches(before || undefined)
       } catch {}
     }
     if (ACCOUNT_PAGES.has(url.pathname) && cacheableResponse(response)) {
@@ -403,7 +406,7 @@ async function networkData(event, key, cache, actor) {
     const response = await fetch(event.request)
     if (authFailure(response) && actor) {
       try {
-        await clearOfflineCaches()
+        await clearOfflineCaches(actor)
       } catch {}
     }
     if (cacheableResponse(response)) await cache.put(key, response.clone())
@@ -457,10 +460,11 @@ async function handleStatic(event, url) {
 }
 
 async function watchLogout(event) {
+  const owner = await currentActor()
   const response = await fetch(event.request)
   if (response.ok || response.status === 401) {
     try {
-      await clearOfflineCaches()
+      await clearOfflineCaches(owner || undefined)
     } catch {}
   }
   return response
@@ -531,7 +535,9 @@ self.addEventListener('message', (event) => {
   }
   if (data.type === 'hp-offline-clear') {
     event.waitUntil(
-      clearOfflineCaches().then((removed) => reply(event, { type: 'hp-offline-cleared', actor: data.actor, removed })),
+      clearOfflineCaches(data.actor)
+        .then(removed => reply(event, { type: 'hp-offline-cleared', actor: data.actor, removed }))
+        .catch(() => reply(event, { type: 'hp-offline-error', message: 'Could not remove downloads.' })),
     )
   }
 })

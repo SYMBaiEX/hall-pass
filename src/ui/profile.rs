@@ -557,7 +557,13 @@ impl Hall {
         self.save_document(document, "Hall-Pass-portfolio.md", "md", cx);
     }
 
-    fn save_document(&self, document: String, name: &'static str, ext: &'static str, cx: &mut Cx) {
+    pub(super) fn save_document(
+        &self,
+        document: String,
+        name: &'static str,
+        ext: &'static str,
+        cx: &mut Cx,
+    ) {
         let rx = cx.prompt_for_new_path(&dirs::download_dir().unwrap_or_else(home), Some(name));
         cx.spawn(async move |this, cx| {
             if let Ok(Ok(Some(path))) = rx.await {

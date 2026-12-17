@@ -19,12 +19,11 @@ if [[ $(gh api "repos/$repo/commits/$tag" --jq .sha) != "$(git rev-parse HEAD)" 
   exit 1
 fi
 previous=$(gh api "repos/$repo/releases/latest" --jq .tag_name)
-if [[ $previous != v0.1.16 ]]; then
-  old=$(mktemp -d "$PWD/.build/previous-feed.XXXXXX")
-  trap 'rm -rf "$old"' EXIT
-  gh release download "$previous" --repo "$repo" -p appcast.xml -D "$old"
-  "$sdk/bin/sign_update" --account org.hallpass.desktop --verify "$old/appcast.xml"
-  "$python" -ISB - "$old/appcast.xml" "$assets/appcast.xml" <<'PY'
+old=$(mktemp -d "$PWD/.build/previous-feed.XXXXXX")
+trap 'rm -rf "$old"' EXIT
+gh release download "$previous" --repo "$repo" -p appcast.xml -D "$old"
+"$sdk/bin/sign_update" --account org.hallpass.desktop --verify "$old/appcast.xml"
+"$python" -ISB - "$old/appcast.xml" "$assets/appcast.xml" <<'PY'
 import sys
 import xml.etree.ElementTree as ET
 
@@ -34,7 +33,6 @@ def number(file):
 if number(sys.argv[2]) <= number(sys.argv[1]):
     raise SystemExit("Increase CFBundleVersion before publishing")
 PY
-fi
 gh release create "$tag" --repo "$repo" --verify-tag --latest --title "Hall Pass $version" \
   --notes-file "$notes" "$assets/$base.dmg" "$assets/$base.dmg.sha256" \
   "$assets/$base.zip" "$assets/$base.zip.sha256" "$assets/appcast.xml"

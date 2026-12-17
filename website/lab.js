@@ -608,7 +608,7 @@ async function boot(signal) {
   try {
     const me = await post('/api/me', {}, signal)
     if (signal?.aborted || mounted !== generation) return
-    const responseActor = typeof me.actor === 'string' ? me.actor : me.name
+    const responseActor = me.actor
     if (responseActor !== actor || me.hosted !== true)
       throw problem('auth', 'The signed-in account changed. Sign in again to use the cloud lab.')
     state.authenticated = true

@@ -1,0 +1,182 @@
+// Real browser storage and two tabs. Only the network is simulated.
+const test = require('node:test')
+const assert = require('node:assert/strict')
+const { chromium } = require('playwright')
+const { existsSync, readFileSync } = require('node:fs')
+const { join } = require('node:path')
+
+const actor = 'a'.repeat(64)
+const lesson = { id: 'lesson', title: 'A first program', exerciseId: 'exercise', revision: 'revision' }
+const identity = { exerciseId: lesson.exerciseId, revision: lesson.revision }
+const catalog = [{ courses: [{ chapters: [{ lessons: [lesson] }] }] }]
+const practiceKey = 'hallpass.practice.v1.' + actor
+const draft = text => ({ drafts: { lesson: { ...identity, text } } })
+const origin = 'https://hallpass.test'
+const source = name => readFileSync(join(__dirname, '../website', name), 'utf8')
+const windowHtml = `<!doctype html><link rel="stylesheet" href="/base.css"><body data-actor="${actor}">
+  <div class="hp-cloud-actions"><button data-draft-recovery hidden>Review draft conflicts</button></div></body>`
+
+let browser
+test.before(async () => {
+  const useChrome = process.env.HP_TEST_CHROME || (!existsSync(chromium.executablePath()) &&
+    existsSync('/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'))
+  browser = await chromium.launch(useChrome ? { channel: 'chrome' } : {})
+})
+test.after(async () => browser?.close())
+
+async function setup(t, onSync) {
+  const context = await browser.newContext({ viewport: { width: 375, height: 720 } })
+  t.after(() => context.close())
+  const calls = []
+  await context.route('**/*', async route => {
+    const request = route.request()
+    const path = new URL(request.url()).pathname
+    if (path === '/') return route.fulfill({ contentType: 'text/html', body: windowHtml })
+    if (path === '/cloud.js') return route.fulfill({ contentType: 'application/javascript', body: source('cloud.js') })
+    if (path === '/base.css') return route.fulfill({ contentType: 'text/css', body: source('base.css') })
+    if (path === '/data/catalog.json') return route.fulfill({ json: catalog })
+    if (path !== '/api/sync') return route.abort()
+    const body = request.postDataJSON()
+    calls.push(body)
+    return route.fulfill({ json: {
+      cursor: body.cursor + body.ops.length,
+      provider: 'github', resolvedConflictIds: [], more: false, changes: [],
+      acked: body.ops.map(op => op.id), rejected: [],
+      draftResults: body.ops.filter(op => op.kind === 'draft').map(op => ({ id: op.id, headId: op.id, conflictId: '' })),
+      ...onSync(body, calls.length),
+    } })
+  })
+  async function open() {
+    const page = await context.newPage()
+    await page.goto(origin)
+    return page
+  }
+  return { open, calls }
+}
+
+async function start(page) {
+  return page.evaluate(async () => {
+    window.states = []
+    addEventListener('hp-cloud-status', e => states.push(e.detail.state))
+    window.client = await (await import('/cloud.js')).startCloud()
+    return hpSyncNow()
+  })
+}
+
+for (const boundary of ['scan', 'journal', 'practice', 'desk', 'reading', 'cursor', 'settled']) {
+  test('reopen two tabs after interruption at ' + boundary, async t => {
+    const { open, calls } = await setup(t, body => body.cursor === 0 ? {
+      cursor: 9,
+      changes: [
+        ...body.ops,
+        { id: 'credit', kind: 'pass', key: 'lesson', value: identity, at: 1000 },
+        { id: 'goal', kind: 'pref', key: 'goal', value: 4, at: 1000 },
+        { id: 'large', kind: 'pref', key: 'large', value: true, at: 1000 },
+      ],
+    } : {})
+    const page = await open()
+    await page.evaluate(({ boundary, practiceKey, initial }) => {
+      localStorage.setItem(practiceKey, JSON.stringify(initial))
+      const put = IDBObjectStore.prototype.put
+      IDBObjectStore.prototype.put = function (row, ...args) {
+        const request = put.call(this, row, ...args)
+        if ((boundary === 'scan' && this.name === 'ops') ||
+            (boundary === 'journal' && row.key === 'journal' && row.value) ||
+            (boundary === 'cursor' && row.key === 'cursor')) this.transaction.abort()
+        return request
+      }
+      const set = Storage.prototype.setItem
+      Storage.prototype.setItem = function (key, value) {
+        if (key.startsWith('hallpass.' + boundary + '.')) throw Error('Stopped at ' + boundary)
+        return set.call(this, key, value)
+      }
+    }, { boundary, practiceKey, initial: draft('first') })
+    assert.equal(await start(page), boundary === 'settled')
+    const saved = await page.evaluate(async () => ({
+      cursor: await client.meta('cursor', 0), journal: !!await client.meta('journal'),
+      queue: (await client.getOps()).length, reported: states.includes('synced'),
+    }))
+    assert.deepEqual(saved, {
+      cursor: boundary === 'settled' ? 9 : 0,
+      journal: ['practice', 'desk', 'reading', 'cursor'].includes(boundary),
+      queue: ['scan', 'settled'].includes(boundary) ? 0 : 1,
+      reported: boundary === 'settled',
+    })
+    await page.close()
+    const [left, right] = await Promise.all([open(), open()])
+    await left.evaluate(key => {
+      const practice = JSON.parse(localStorage.getItem(key))
+      practice.drafts.lesson.text = 'newer'
+      localStorage.setItem(key, JSON.stringify(practice))
+    }, practiceKey)
+    await Promise.all([start(left), start(right)])
+    const state = await right.evaluate(async key => ({
+      practice: JSON.parse(localStorage.getItem(key)),
+      goal: JSON.parse(localStorage.getItem(client.deskKey))?.plan?.goal, large: localStorage.getItem(client.largeKey),
+      cursor: await client.meta('cursor'), journal: await client.meta('journal'), queue: await client.getOps(),
+    }), practiceKey)
+    assert.deepEqual(state.practice.completed, ['lesson'])
+    assert.equal(state.practice.practiceDays.length, 1)
+    assert.equal(state.practice.drafts.lesson.text, 'newer')
+    assert.equal(state.goal, 4)
+    assert.equal(state.large, '1')
+    assert.deepEqual(state.queue, [])
+    assert.equal(state.journal, null)
+    assert(state.cursor >= 9)
+    const sent = calls.flatMap(call => call.ops)
+    assert(sent.every(op => op.kind === 'draft'), 'no credit or setting replay')
+    if (boundary !== 'scan') assert.equal(sent.at(-1).value.base, sent[0].id)
+    if (boundary === 'journal') assert.equal(sent[1].id, sent[0].id)
+    assert.equal(sent.filter(op => op.value.text === 'newer').length, 1)
+    for (let i = 1; i < calls.length; i++) assert(calls[i].cursor >= calls[i - 1].cursor)
+  })
+}
+
+test('competing draft survives paging and restart, export and resolution from the dialog', async t => {
+  const { open, calls } = await setup(t, (body, n) => {
+    if (n === 1) return {
+      more: true, cursor: 1,
+      draftResults: [{ id: body.ops[0].id, headId: 'head', conflictId: 'alternate' }],
+    }
+    if (n === 2) return {
+      cursor: 3, changes: [
+        { id: 'head', key: 'lesson', kind: 'draft', at: 1, value: { ...identity, text: 'winning draft' } },
+        { id: 'alternate', key: 'lesson', kind: 'conflict', at: 2,
+          value: { ...identity, text: 'competing draft', origin: calls[0].ops[0].id, conflictWith: 'head' } },
+      ],
+    }
+    return body.ops.length ? { resolvedConflictIds: ['alternate'], changes: body.ops } : {}
+  })
+  const page = await open()
+  await page.evaluate(([key, initial]) => localStorage.setItem(key, JSON.stringify(initial)), [practiceKey, draft('competing draft')])
+  await start(page)
+  assert.equal(await page.evaluate(() => states.at(-1)), 'error')
+  await page.close()
+  const next = await open()
+  await start(next)
+  await next.locator('[data-draft-recovery]').click()
+  const dialog = next.locator('dialog')
+  await dialog.waitFor({ timeout: 3000 })
+  assert.deepEqual(await dialog.locator('pre').allTextContents(), ['winning draft', 'competing draft'])
+  assert(await dialog.evaluate(element => element.scrollWidth <= element.clientWidth))
+  await next.evaluate(() => Object.defineProperty(navigator, 'clipboard', {
+    value: { writeText: async text => { window.copied = text } },
+  }))
+  await dialog.locator('section button').first().click()
+  assert.equal(await next.evaluate(() => window.copied), 'winning draft')
+  const download = next.waitForEvent('download')
+  await dialog.locator('[data-export]').click()
+  const [exported] = JSON.parse(readFileSync(await (await download).path(), 'utf8'))
+  assert.equal(exported.lesson, lesson.title)
+  assert.equal(exported.alternate, 'competing draft')
+  assert.equal(exported.cloud, 'winning draft')
+  await dialog.locator('[value=cloud]').check()
+  await dialog.locator('[type=submit]').click()
+  await dialog.waitFor({ state: 'hidden', timeout: 3000 })
+  const resolution = calls.at(-1).ops[0]
+  assert.deepEqual(resolution.value.resolves, ['alternate'])
+  assert.equal(resolution.value.base, 'head')
+  assert.equal(resolution.value.text, 'winning draft')
+  assert.equal(await next.evaluate(() => states.at(-1)), 'synced')
+  assert.deepEqual(await next.evaluate(() => hpDraftRecovery.list()), [])
+})

@@ -37,7 +37,10 @@ header.wrap{padding-block:24px}
 .deletion h2{font-size:25px;margin-bottom:16px}
 .deletion strong,#notice{color:var(--ink)}
 .deletion #remove{max-width:24rem}
-.deletion input{display:block;padding:12px 14px;border-radius:10px;border:1px solid #555;background:var(--panel);width:100%;margin:10px 0 18px}
+.deletion input[type="text"]{display:block;padding:12px 14px;border-radius:10px;border:1px solid #555;background:var(--panel);width:100%;margin:10px 0 18px}
 .deletion button:disabled{opacity:.62}
-.deletion button:enabled{color:#ffc1ac;border-color:#975842}
+.deletion #remove button:enabled{color:#ffc1ac;border-color:#975842}
 .deletion a[href="/privacy"]{text-decoration:underline;text-underline-offset:4px}
+
+.deletion #remove label{display:block;margin-block:18px}
+.deletion #remove a{margin-inline:16px;text-decoration:underline}

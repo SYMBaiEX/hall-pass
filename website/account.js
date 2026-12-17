@@ -1,11 +1,12 @@
 window.HallPass.register('/account.js', signal => {
   const { profile, paintProfile, practice, studyPlan, showPaths, week } = window.HallPass
   const $ = (selector) => document.querySelector(selector)
-  const actor = document.body.dataset.actor || profile?.actor || ''
-  if (profile) {
-    profile.displayName = profile.displayName || profile.name || profile.email || 'Learner'
-    profile.name = profile.displayName
-    paintProfile()
+  const actor = document.body.dataset.actor
+  const device = $('[data-device-data]')
+  if (device && actor) {
+    import('/device-data.js').then(({bindDeviceData}) => {
+      if (!signal?.aborted) bindDeviceData(device, actor, signal)
+    }).catch(() => { device.hidden = true })
   }
   const plan = studyPlan()
   const form = $('#preferences')
@@ -62,7 +63,7 @@ window.HallPass.register('/account.js', signal => {
     }
     const deskKey = window.hpKey('hallpass.desk.v1')
     const readingKey = window.hpKey('hallpass.reading.large')
-    fields.displayName.value = profile.name
+    fields.displayName.value = profile.displayName
     fields.goal.value = plan.goal ?? 0
     fields.minutes.value = plan.minutes ?? 10
     try {
@@ -80,7 +81,7 @@ window.HallPass.register('/account.js', signal => {
       submit.disabled = true
       const displayName = fields.displayName.value.trim()
       status.textContent = 'Saving…'
-      if (displayName !== profile.name) {
+      if (displayName !== profile.displayName) {
         fields.displayName.disabled = true
         try {
           const response = await fetch('/api/profile', {
@@ -96,9 +97,8 @@ window.HallPass.register('/account.js', signal => {
           }
           if (!response.ok) throw Error()
           const saved = await response.json().catch(() => ({}))
-          profile.name = saved.displayName || saved.name || displayName
-          profile.displayName = profile.name
-          fields.displayName.value = profile.name
+          profile.displayName = saved.displayName
+          fields.displayName.value = profile.displayName
           paintProfile()
         } catch {
           status.textContent = 'Couldn’t save your name. Check your connection and try again.'

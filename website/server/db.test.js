@@ -3,6 +3,40 @@ import assert from 'node:assert/strict'
 import { randomUUID, createHash, randomBytes } from 'node:crypto'
 import { get, cas, update } from './db.js'
 
+test('only the migration build accepts v1 and upgrades every study row exactly once', {
+  skip: process.env.HP_TEST_DB !== '1' || !process.env.HP_DB_NAME?.startsWith('hall-pass-test-'),
+}, async t => {
+  const {HP_DB_NAME:name, HP_DB_URL:base, HP_DB_TOKEN:token} = process.env
+  assert.equal(base, 'http://127.0.0.1:3700')
+  assert.match(name, /^hall-pass-test-[a-z0-9-]+$/)
+  const migrate = count => fetch(base + '/v1/database/' + name + '/call/migrate_study_records?confirmed=true', {
+    method:'POST', headers:{authorization:'Bearer ' + token, 'content-type':'application/json'},
+    body:JSON.stringify([count]),
+  })
+  const keys = [randomBytes(32), randomBytes(32)].map(id => 'sync:' + id.toString('hex'))
+  const prior = {v:1, cursor:8, events:[{seq:8, id:randomUUID(), kind:'draft', key:'lesson',
+    value:{text:'  hello ☾', base:''}, at:1}], seen:[]}
+  t.after(async () => {
+    for (const key of keys) {
+      const row = await get(key)
+      if (row) await cas(key, row.version, null)
+    }
+  })
+  if (process.env.HP_TEST_MIGRATION !== '1') {
+    await assert.rejects(() => cas(keys[0], 0, prior), error => error.body?.includes('invalid study schema'))
+    assert.equal(await get(keys[0]), null)
+    return
+  }
+  for (const key of keys) assert(await cas(key, 0, prior))
+  assert.equal((await migrate(1)).ok, false)
+  assert.equal((await get(keys[0])).version, 1)
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const response = await migrate(2)
+    assert(response.ok, await response.text())
+  }
+  for (const key of keys) assert.deepEqual(await get(key), {version:2, value:{...prior,v:2,resolved:[]}})
+})
+
 test('spacetime database CAS records', { skip: process.env.HP_TEST_DB !== '1' }, async (t) => {
   assert.ok(process.env.HP_DB_TOKEN, 'HP_TEST_DB=1 requires HP_DB_TOKEN')
   const key = `test:${randomUUID()}`
@@ -91,7 +125,7 @@ test('two devices converge on one pass and one review per day in SpacetimeDB',
         if (row) await cas(key, row.version, null)
       }
     })
-    for (const key of sessions) assert(await cas(key, 0, { actor, createdAt: Date.now() }))
+    for (const key of sessions) assert(await cas(key, 0, { actor, provider:'oidc', createdAt: Date.now(), expiresAt: Date.now() + 60000 }))
     const run = (device, cursor, ops) =>
       withSession(sessions[device], () => sync(actor, { actor, cursor, ops }))
     const noon = Math.floor(Date.now() / 86400000) * 86400000 + 43200000
@@ -240,7 +274,9 @@ test('unverified password records cannot authorize gateway or reducer writes', {
   const key = authenticatedKey(old)
   const createdAt = Date.now()
   assert(await cas('password:' + actor, 0, legacyPassword(password)))
-  assert(await cas(key, 0, {v:1, actor, email, name:'Reader', createdAt, expiresAt:createdAt + 60000}))
+  await assert.rejects(cas(key, 0, {v:1, actor, email, createdAt, expiresAt:createdAt + 60000}),
+    error => error.body?.includes('inactive session'))
+  assert(await cas(key, 0, {v:1, actor, email, provider:'email', name:'Reader', createdAt, expiresAt:createdAt + 60000}))
   t.after(async () => {
     for (const name of [key, 'password:' + actor]) {
       const row = await get(name)
@@ -327,7 +363,7 @@ test('same-mailbox profiles remain isolated across expiry, switching and offline
   const handoff = await auth(emailLogin + '&' + params, {email,password,register:false})
   const callback = new URL((await handoff.json()).location)
   assert.equal(callback.searchParams.get('state'), params.get('state'))
-  const mac = await (await auth('exchange', {code:callback.searchParams.get('code'),verifier,includeProvider:true})).json()
+  const mac = await (await auth('exchange', {code:callback.searchParams.get('code'),verifier})).json()
   assert.equal(mac.actor, actor)
   assert.equal(mac.provider, provider)
   const nativeSync = async () => {
@@ -336,17 +372,195 @@ test('same-mailbox profiles remain isolated across expiry, switching and offline
     return (await portal.fetch(upload)).json()
   }
   const committed = await nativeSync()
-  assert.equal(committed.provider, undefined)
+  assert.deepEqual(committed.draftResults, [{id:pending.ops[0].id,headId:pending.ops[0].id,conflictId:''}])
+  assert.deepEqual(committed.resolvedConflictIds, [])
+  assert.equal(committed.provider, provider)
   assert.deepEqual(committed.acked, [pending.ops[0].id])
   assert.equal((await nativeSync()).cursor, committed.cursor)
-  const replay = await (await api(fresh, 'sync', {actor, cursor:0, ops:[], includeProvider:true})).json()
+  const replay = await (await api(fresh, 'sync', {actor, cursor:0, ops:[]})).json()
   assert.equal(replay.provider, provider)
   assert.equal(replay.cursor, committed.cursor)
   assert.equal(replay.changes.length, 1)
   assert.equal(replay.changes[0].kind, 'draft')
   assert.equal(replay.changes[0].value.text, value.text)
   assert.equal(await get('sync:' + account.actor), null)
+  const pendingGrant = new URL((await (await auth(emailLogin + '&' + params, {email,password,register:false})).json()).location)
+  const grantCode = pendingGrant.searchParams.get('code')
+  const grantKey = 'auth:code:' + createHash('sha256').update(grantCode).digest('hex')
+  const macRequest = new Request(origin, {headers:{authorization:'Bearer ' + mac.token}})
+  const macKey = authenticatedKey(macRequest)
+  const macRecord = (await get(macKey)).value
+  assert(await get(grantKey))
   for (const [user,owner] of [[other,account.actor],[fresh,actor]]) {
     assert.equal((await api(user, 'auth/delete-user', {actor:owner, confirmation:'DELETE'})).status, 200)
   }
+
+  for (const key of [macKey,grantKey,'sync:' + actor,'password:' + actor,'profile:' + actor,'assessment:' + actor])
+    assert.equal(await get(key), null)
+  assert.equal((await auth('exchange', {code:grantCode, verifier})).status, 401)
+  assert.equal(await session(macRequest), null)
+  const {withSession} = await import('./db.js')
+  await assert.rejects(withSession(macKey, () => cas('sync:' + actor, 0, pending)),
+    error => error.body?.includes('inactive session'))
+  // A grant racing deletion must fail even when its write arrives afterwards.
+  await assert.rejects(cas(macKey, 0, macRecord), error => error.body?.includes('inactive session'))
+
+  // Re-register twice with the same email and login method. Returning through
+  // the old native resume URL or retrying the old web queue cannot repopulate it.
+  let deleted = actor
+  for (let pass = 1; pass <= 2; pass++) {
+    assert.equal((await auth(emailLogin, {email,password,register:true})).status, 202)
+    const again = cookie(await auth(emailLogin, {email,password,code:mail.code,action:'register'}))
+    const current = await (await api(again, 'me', {})).json()
+    assert.notEqual(current.actor, actor)
+    assert.notEqual(current.actor, deleted)
+    assert.equal(current.provider, 'email')
+    assert.equal((await auth(emailLogin + '&resume=' + deleted + '&method=email', {email,password,register:false})).status, 409)
+    assert.equal((await auth(emailLogin + '&resume=' + current.actor + '&method=email', {email,password,register:false})).status, 200)
+    assert.equal((await api(again, 'sync', pending)).status, 409)
+    assert.equal((await api(fresh, 'sync', pending)).status, 401)
+    assert.equal(await get('sync:' + current.actor), null)
+    assert.equal((await api(again, 'sync', {...pending,actor:current.actor})).status, 200)
+    assert.equal((await api(again, 'auth/delete-user', {actor:current.actor, confirmation:'DELETE'})).status, 200)
+    assert.equal(await get('sync:' + current.actor), null)
+    assert.equal(await get('password:' + current.actor), null)
+    assert.deepEqual(await get('deleted:' + actor), {version:pass + 1, value:{}})
+    assert.equal(await get('deleted:' + current.actor), null)
+    deleted = current.actor
+  }
+  const next = await auth('login?provider=github')
+  const nextState = new URL(next.headers.get('location')).searchParams.get('state')
+  const github = cookie(await auth('callback/github?code=fixture&state=' + nextState, null, cookie(next)))
+  const renewed = await (await api(github, 'me', {})).json()
+  assert.equal(renewed.provider, 'github')
+  assert.notEqual(renewed.actor, account.actor)
+  assert.equal((await api(github, 'sync', {...pending,actor:account.actor})).status, 409)
+  assert.equal((await api(github, 'auth/delete-user', {actor:renewed.actor, confirmation:'DELETE'})).status, 200)
+})
+
+test('retention removes expired transient rows and only the challenge of a verified password', {
+  skip: process.env.HP_TEST_DB !== '1' || !process.env.HP_DB_NAME?.startsWith('hall-pass-test-') ||
+    process.env.HP_DB_URL !== 'http://127.0.0.1:3700',
+}, async () => {
+  const expired = Date.now() - 60000
+  const actor = randomBytes(32).toString('hex')
+  const grant = {actor, provider:'google', createdAt:expired - 1, expiresAt:expired}
+  for (const [prefix,value] of [
+    ['session:',grant], ['auth:code:',{identity:grant,expiresAt:expired}],
+    ['auth:state:',{expiresAt:expired}], ['access-limit:',{expiresAt:expired}],
+    ['login-limit:',{until:expired}], ['mail-limit:reset:',{until:expired}], ['code-limit:',{until:expired}],
+    ['password:',{challenge:{expiresAt:expired}}], ['access-request:',{at:expired - 90*86400000}],
+  ]) {
+    const key = prefix + actor
+    assert(await cas(key, 0, value))
+    assert.equal(await get(key), null, prefix)
+  }
+  const key = 'password:' + actor
+  const credential = {hash:randomUUID(),credentialId:randomUUID(),verifiedAt:expired}
+  assert(await cas(key, 0, {...credential, challenge:{expiresAt:expired}}))
+  assert.deepEqual(await get(key), {version:2, value:credential})
+  const active = {...credential, challenge:{expiresAt:Date.now() + 60000}}
+  assert(await cas(key, 2, active))
+  assert.deepEqual(await get(key), {version:3, value:active})
+  assert(await cas(key, 3, null))
+})
+
+// Opt in with a second, independently published disposable database. The
+// restore fixture deliberately excludes credentials, sessions and real data.
+test('isolated restore reconciles later deletion, catches up a newer cursor and retries an unsent draft', {
+  skip: process.env.HP_TEST_DB !== '1' || !process.env.HP_TEST_RESTORE_DATABASE,
+}, async t => {
+  const { mkdtemp, readFile, rm, writeFile } = await import('node:fs/promises')
+  const { tmpdir } = await import('node:os')
+  const { join } = await import('node:path')
+  const { withSession, deleteAccountData } = await import('./db.js')
+  const { sync } = await import('./sync.js')
+  const { read } = await import('./read.js')
+  const source = process.env.HP_DB_NAME
+  const target = process.env.HP_TEST_RESTORE_DATABASE
+  assert.equal(process.env.HP_DB_URL, 'http://127.0.0.1:3700')
+  assert.match(source, /^hall-pass-test-[a-z0-9-]+$/)
+  assert.match(target, /^hall-pass-test-restore-[a-z0-9-]+$/)
+  assert.notEqual(source, target)
+  const folder = await mkdtemp(join(tmpdir(), 'hp-test-restore-'))
+  t.after(async () => {
+    process.env.HP_DB_NAME = source
+    await rm(folder, {force:true, recursive:true})
+  })
+  const save = (name, data) => writeFile(join(folder, name), JSON.stringify(data), {mode:0o600})
+  const load = async name => JSON.parse(await readFile(join(folder, name), 'utf8'))
+  const [one, two] = [randomBytes(32).toString('hex'), randomBytes(32).toString('hex')]
+  const [course] = JSON.parse(await read('/data/catalog.json'))
+  const [lesson] = course.courses[0].chapters[0].lessons
+  const draft = (text, base = '') => ({
+    id:randomUUID(), kind:'draft', key:lesson.id, at:Date.now(),
+    value:{text, base, exerciseId:lesson.exerciseId, revision:lesson.revision},
+  })
+  const open = async actor => {
+    const key = 'session:' + randomUUID()
+    assert(await cas(key, 0, {actor, provider:'oidc', createdAt:Date.now(), expiresAt:Date.now() + 60000}))
+    return {
+      run:(cursor, ops) => withSession(key, () => sync(actor, {actor, cursor, ops})),
+      remove:() => withSession(key, deleteAccountData),
+    }
+  }
+
+  const first = await open(one), second = await open(two)
+  const initial = draft('before backup')
+  await first.run(0, [initial])
+  await second.run(0, [draft('removed after backup')])
+  const snapshot = await Promise.all([one, two].map(async actor => ({
+    actor, value:(await get('sync:' + actor)).value,
+  })))
+  await save('snapshot', snapshot)
+  const confirmed = draft('acknowledged after backup', initial.id)
+  const client = await first.run(1, [confirmed])
+  assert.equal(client.cursor, 2)
+  assert.deepEqual(client.acked, [confirmed.id])
+  const unsent = draft('unsent edit ✓', confirmed.id)
+  await save('client', {cursor:client.cursor, ops:[unsent]})
+  await second.remove()
+  await save('journal', {deletion:await get('deleted:' + two), commits:[confirmed]})
+
+  const start = performance.now()
+  process.env.HP_DB_NAME = target
+  assert.equal(await get('sync:' + one), null)
+  const journal = await load('journal')
+  assert.deepEqual(journal.deletion, {version:1, value:{}})
+  assert(await cas('deleted:' + two, 0, journal.deletion.value))
+  const restored = await load('snapshot')
+  assert.deepEqual(restored, snapshot)
+  for (const {actor, value} of restored) {
+    if (await get('deleted:' + actor)) continue
+    assert(await cas('sync:' + actor, 0, value))
+  }
+  assert.equal(await get('sync:' + two), null)
+  await assert.rejects(open(two), error => error.body?.includes('inactive session'))
+
+  const recovery = await open(one)
+  const queued = await load('client')
+  const before = await get('sync:' + one)
+  // A device ahead of the backup must stop. Never rewind its cursor.
+  await assert.rejects(recovery.run(queued.cursor, queued.ops), error => error.status === 409)
+  assert.deepEqual(await get('sync:' + one), before)
+  assert.deepEqual(await load('client'), queued)
+  const caughtUp = await recovery.run(before.value.cursor, journal.commits)
+  assert.equal(caughtUp.cursor, queued.cursor)
+  assert.deepEqual(caughtUp.changes, [confirmed])
+  const replay = await recovery.run(queued.cursor, queued.ops)
+  assert.deepEqual(replay.acked, [unsent.id])
+  assert.deepEqual(replay.rejected, [])
+  const final = await get('sync:' + one)
+  assert.deepEqual(await recovery.run(queued.cursor, queued.ops), replay)
+  assert.deepEqual(await get('sync:' + one), final)
+  const fresh = await open(one)
+  const check = await fresh.run(0, [])
+  assert.equal(check.cursor, 3)
+  assert.deepEqual(check.changes, [unsent])
+  assert.equal(await get('sync:' + two), null)
+  t.diagnostic('Isolated logical restore through final integrity checks took ' +
+    Math.ceil(performance.now() - start) + ' ms for two synthetic actors, one deletion and one replay.')
+  await recovery.remove()
+  process.env.HP_DB_NAME = source
+  await first.remove()
 })

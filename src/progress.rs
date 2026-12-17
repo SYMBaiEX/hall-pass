@@ -29,6 +29,15 @@ fn fingerprint(e: &Exercise) -> String {
     format!("{:x}", Sha256::digest(encoded))
 }
 
+/// A competing draft retained in this account's snapshot until reviewed.
+#[derive(Clone, Serialize, Deserialize, Debug, PartialEq, Eq)]
+pub struct DraftConflict {
+    pub lesson: String,
+    pub credit: String,
+    pub text: String,
+    pub from_device: bool,
+}
+
 #[derive(Clone, Default, Serialize, Deserialize, Debug, PartialEq, Eq)]
 #[serde(default)]
 pub struct Profile {
@@ -49,6 +58,14 @@ pub struct Profile {
     pub bookmarks: BTreeSet<String>,
     pub notes: BTreeMap<String, String>,
     pub drafts: BTreeMap<String, String>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub draft_conflicts: BTreeMap<String, DraftConflict>,
+    // A queued resolution must not erase the alternate until the server agrees.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub draft_choices: BTreeMap<String, String>,
+    // Cursor pages can arrive before a newer local edit has left the queue.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub deferred_heads: BTreeMap<String, serde_json::Value>,
     pub experiments: BTreeMap<String, String>,
     pub portfolios: BTreeMap<String, Vec<crate::WorkSample>>,
     pub reviews: BTreeMap<String, (NaiveDate, u64)>,

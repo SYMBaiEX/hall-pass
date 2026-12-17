@@ -176,3 +176,19 @@ body[data-hosted] .account-page section .btn-primary {margin-top:12px}
 #hp-resume button{background:#252525;border:1px solid #484848;color:#eee}
 #hp-resume[hidden],#hp-resume a[hidden],#hp-nav a[data-switch-account][hidden],#hp-nav a[data-resume][hidden],.hp-cloud-actions a[hidden],.hp-profile-method a[hidden]{display:none}
 .hp-cloud-panel{max-height:calc(100dvh - 105px);overflow:auto}
+
+/* Hosted cloud recovery, shared by Settings and the account menu. */
+.hp-cloud-actions [data-draft-recovery][hidden]{display:none}
+#hp-draft-recovery{margin:auto;width:min(94vw,620px);max-height:90svh;padding:clamp(16px,4vw,28px);border:1px solid #414144;border-radius:20px;background:#131315;color:#f4f4f4;text-align:left;overflow:auto;overscroll-behavior:contain}
+#hp-draft-recovery::backdrop{background:#000b}
+#hp-draft-recovery :is(header,footer,section,label){display:flex;flex-wrap:wrap;align-items:center;gap:10px;justify-content:space-between}
+#hp-draft-recovery h2{font-size:22px;letter-spacing:-.03em;margin:0}
+#hp-draft-recovery p{margin:16px 0;color:#c4c4c8;line-height:1.5;font-size:14px}
+#hp-draft-recovery p:empty{display:none}
+#hp-draft-recovery>label{margin-top:18px;font-size:13px}
+#hp-draft-recovery select{width:100%;padding:10px 12px;border-radius:10px;border:1px solid #444;background:#222;color:inherit;font:inherit}
+#hp-draft-recovery section{padding:14px;margin-top:12px;background:#1c1c1e;border:1px solid #39393d;border-radius:14px}
+#hp-draft-recovery section:has(:checked){border-color:#ccc}
+#hp-draft-recovery input{accent-color:white;width:16px;height:16px}
+#hp-draft-recovery pre{margin:0;flex-basis:100%;min-width:0;max-height:18svh;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;font:14px/1.5 ui-monospace,monospace;color:#ddd}
+#hp-draft-recovery button:disabled{opacity:.5;cursor:default}

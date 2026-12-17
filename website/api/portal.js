@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto'
 import { assessment } from '../server/assessment.js'
 import { authenticatedKey, authRoute, session } from '../server/auth.js'
 import { deleteAccountData, get, update, withSession } from '../server/db.js'
+import { observe, pauseResponse, recordBatch } from '../server/operations.js'
 import { sync } from '../server/sync.js'
 
 const pages = new Set(['/workspace', '/dashboard', '/curriculum', '/learn', '/desktop', '/certificates', '/profile', '/settings', '/lab'])
@@ -200,7 +201,6 @@ async function authenticatedRoute(req, current, { url, path, me, profileApi, del
     if (body.value?.actor !== undefined && body.value.actor !== current.actor) return failure(409)
     const details = await account(current)
     return Response.json({
-      name: current.actor,
       actor: current.actor,
       hosted: true,
       provider: current.provider,
@@ -219,13 +219,12 @@ async function authenticatedRoute(req, current, { url, path, me, profileApi, del
     if (data.actor !== current.actor) return failure(409)
     if (!Number.isSafeInteger(data.cursor) || data.cursor < 0 || !Array.isArray(data.ops)) return failure(400)
     if (data.ops.length > 32) return failure(413)
+    const pause = pauseResponse(path, data.ops.length)
+    if (pause) return pause
     try {
-      // Preserve the five-field wire format required by older Mac builds.
-      if (data.includeProvider === true) {
-        const {includeProvider, ...payload} = data
-        return Response.json({...await sync(current.actor, payload), provider:current.provider})
-      }
-      return Response.json(await sync(current.actor, data))
+      const result = await sync(current.actor, data)
+      recordBatch(data.ops, result)
+      return Response.json({ ...result, provider: current.provider })
     } catch (error) {
       if (error?.name === 'SyncError' && Number.isInteger(error.status) && error.status >= 400 && error.status < 500)
         return failure(error.status)
@@ -233,6 +232,8 @@ async function authenticatedRoute(req, current, { url, path, me, profileApi, del
     }
   }
   if (assessApi) {
+    const pause = pauseResponse(path)
+    if (pause) return pause
     const response = await assessment(req, current.actor)
     return response || failure(404)
   }
@@ -248,7 +249,7 @@ async function authenticatedRoute(req, current, { url, path, me, profileApi, del
     const details = await account(current)
     const profile = encodeURIComponent(
       JSON.stringify({
-        name: details.displayName,
+        displayName: details.displayName,
         provider: current.provider,
         email: current.email,
         createdAt: current.createdAt,
@@ -270,14 +271,14 @@ function secure(result) {
   return result
 }
 
-export default {
-  async fetch(request) {
-    try {
-      return secure(await route(request))
-    } catch (e) {
-      if (e?.code === 'ENOENT') return secure(failure(404))
-      console.error('Portal request failed', e?.name, e?.code)
-      return secure(failure(503))
-    }
-  },
+async function handle(request) {
+  try {
+    return secure(await route(request))
+  } catch (error) {
+    if (error?.code === 'ENOENT') return secure(failure(404))
+    console.error('Portal request failed')
+    return secure(failure(503))
+  }
 }
+
+export default { fetch: request => observe(request, handle) }

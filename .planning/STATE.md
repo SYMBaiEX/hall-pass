@@ -6,6 +6,8 @@
 
 ## Production
 
+[Mac 0.1.21 and study sync v2](quick/20261217-readiness/SUMMARY.md) · [Release operations](../docs/RELEASE-OPERATIONS.md)
+
 [Open registration and provider checks](quick/20261217-auth-followthrough/SUMMARY.md) · [BMAD scenarios and GSD checks](quick/20261217-auth-followthrough/PLAN.md) · ACCESS-01 shipped. Live Google and GitHub switching passed. AUTH-01 and AUTH-02 retain specific acceptance checks.
 
 [Mac 0.1.20 build 23 · Production acceptance](quick/20261217-mac20-auth-acceptance/SUMMARY.md) · [Plan](quick/20261217-mac20-auth-acceptance/PLAN.md) · Production email signup, password reset and offline resume verified. Published and verified through Sparkle.

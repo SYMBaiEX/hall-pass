@@ -253,11 +253,20 @@ function validStoredFlow(flow) {
 
 const methods = new Set(['email', 'github', 'google', 'oidc'])
 
-// Older sessions do not identify their provider. Only password actors can be
-// reconstructed from the stored address. Never guess a provider by email.
-function providerOf(identity) {
-  if (methods.has(identity.provider)) return identity.provider
-  return identity.actor === passwordActor(identity.email) ? 'email' : 'unknown'
+// One versioned marker per provider subject. Deletion advances its version
+// atomically, so offline queues addressed to the old actor cannot follow a new
+// signup. Neither principal nor the marker is sent to the client.
+async function account(db, identity) {
+  const principal = identity.actor
+  const marker = await db.get('deleted:' + principal)
+  if (!marker) return identity
+  const actor = createHash('sha3-256').update('hall-pass/account:' + principal + ':' + marker.version).digest('hex')
+  return { ...identity, principal, actor }
+}
+
+async function currentAccount(db, identity) {
+  const current = await account(db, {actor: identity.principal ?? identity.actor})
+  return current.actor === identity.actor && methods.has(identity.provider) && await credentialCurrent(db, identity)
 }
 
 function retrySignIn(flow, error) {
@@ -289,9 +298,10 @@ async function directLogin(req, url, deps, config, flow) {
     const data = await readJson(req)
     const email = typeof data.email === 'string' && data.email.trim().toLowerCase()
     if (!validEmail(email)) return failure(400)
-    if (flow.resume && (passwordActor(email) !== flow.resume || data.register === true ||
+    const identity = await account(db, {actor: passwordActor(email), email, provider: 'email'})
+    if (flow.resume && (identity.actor !== flow.resume || data.register === true ||
         ['create', 'register'].includes(data.action))) return failure(409, 'account_mismatch')
-    const result = await emailLogin(db, req, email, data, deps.mail, deps.waitUntil)
+    const result = await emailLogin(db, req, identity, data, deps.mail, deps.waitUntil)
     if (result.identity) {
       const response = await completeDirect(db, flow, result.identity, config, true).catch(() => null)
       if (response?.ok) return response
@@ -349,7 +359,7 @@ async function directCallback(req, url, deps) {
     return retrySignIn(flow, url.searchParams.get('error') === 'access_denied' ? 'cancelled' : 'provider')
   const identity = await identify(flow, code, config.origin, deps.fetch).catch(() => null)
   if (!identity) return retrySignIn(flow, 'provider')
-  const result = await completeDirect(db, flow, identity, config)
+  const result = await completeDirect(db, flow, await account(db, identity), config)
   result.headers.append('set-cookie', clearFlowCookie(config))
   return result
 }
@@ -667,7 +677,7 @@ async function callback(req, url, deps) {
     !equal(flow.cookieHash, sha256Hex(browserBinding))
   )
     throw new AuthError(400, 'invalid_callback')
-  const identity = await exchangeOidcCode(code, flow.verifier, flow.nonce, config, deps)
+  const identity = await account(db, await exchangeOidcCode(code, flow.verifier, flow.nonce, config, deps))
   if (flow.resume && identity.actor !== flow.resume)
     return retrySignIn({...flow, method:'oidc'}, 'account')
   const session = await createSession(db, identity)
@@ -698,15 +708,13 @@ async function desktopExchange(req, deps) {
     throw new AuthError(401, 'invalid_grant')
   if (!equal(pending.challenge, sha256Base64Url(verifier))) throw new AuthError(401, 'invalid_grant')
 
-  if (config.direct && (!pending.identity || !await credentialCurrent(db, pending.identity) ||
-      await tombstoned(db, pending.identity.actor, pending.issued)))
+  if (config.direct && (!pending.identity || !await currentAccount(db, pending.identity)))
     return failure(401, 'invalid_grant')
-  const identity = config.direct ? pending.identity : await exchangeOidcCode(code, verifier, pending.nonce, config, deps)
+  const identity = config.direct ? pending.identity : await account(db, await exchangeOidcCode(code, verifier, pending.nonce, config, deps))
   if (pending.resume && identity.actor !== pending.resume) return failure(409, 'account_mismatch')
   const session = await createSession(db, identity)
   return json(200, {
-    // Released Mac clients reject extra response fields.
-    ...(data.includeProvider === true ? {provider: providerOf(identity)} : {}),
+    provider: identity.provider,
     token: session.token,
     actor: session.actor,
     name: session.name,
@@ -746,30 +754,6 @@ function validSessionRecord(value) {
   )
 }
 
-function tombstoneTime(value) {
-  if (typeof value === 'number' && Number.isFinite(value)) return value
-  if (typeof value === 'string') {
-    const numeric = Number(value)
-    if (Number.isFinite(numeric)) return numeric
-    const parsed = Date.parse(value)
-    if (Number.isFinite(parsed)) return parsed
-  }
-  if (value && typeof value === 'object') {
-    for (const key of ['deletedAt', 'at', 'time', 'createdAt']) {
-      const time = tombstoneTime(value[key])
-      if (time !== null) return time
-    }
-  }
-  return null
-}
-
-async function tombstoned(db, actor, createdAt) {
-  const tombstone = await db.get('deleted:' + actor)
-  if (!tombstone) return false
-  const time = tombstoneTime(tombstone.value)
-  return time === null || createdAt <= time
-}
-
 export function authenticatedKey(req) {
   const token = tokenFrom(req)
   if (!token) throw new AuthError(401, 'invalid_session')
@@ -788,7 +772,7 @@ export async function session(req, deps = {}) {
       await db.cas(sessionKey(token), record.version, null).catch(() => false)
       return null
     }
-    if (await tombstoned(db, value.actor, value.createdAt) || !await credentialCurrent(db, value)) return null
+    if (!await currentAccount(db, value)) return null
 
     let name = value.name
     const profile = deps.skipProfile ? null : await db.get('profile:' + value.actor)
@@ -797,7 +781,7 @@ export async function session(req, deps = {}) {
       actor: value.actor,
       name,
       email: value.email,
-      provider: providerOf(value),
+      provider: value.provider,
       createdAt: value.createdAt,
       expiresAt: value.expiresAt,
     }

@@ -66,7 +66,8 @@ function proof(key, actor, purpose, nonce, code, password) {
 }
 
 export async function credentialCurrent(db, identity) {
-  if (identity.actor !== passwordActor(identity.email)) return true
+  if (identity.provider !== 'email') return !identity.credentialId
+  if ((identity.principal ?? identity.actor) !== passwordActor(identity.email)) return false
   const password = (await db.get('password:' + identity.actor))?.value
   return verified(password) && identity.credentialId === password.credentialId
 }
@@ -76,7 +77,7 @@ function verified(password) {
     typeof password.credentialId === 'string' && password.credentialId.length > 0
 }
 
-export async function emailLogin(db, req, email, data, mail = delivery(), waitUntil) {
+export async function emailLogin(db, req, identity, data, mail = delivery(), waitUntil) {
   const { password, code } = data
   const action = data.action ?? (data.register === true ? 'create' : data.register === false ? 'login' : '')
   const completing = ['register', 'reset'].includes(action)
@@ -85,14 +86,14 @@ export async function emailLogin(db, req, email, data, mail = delivery(), waitUn
     return { status: 400 }
   if (completing && (typeof code !== 'string' || !/^[0-9]{8}$/.test(code))) return { status: 400 }
 
-  const actor = passwordActor(email)
+  const { actor, email } = identity
   const key = 'password:' + actor
   // A successful two-step sign-up consumes one request from each budget.
   // Code checks share a budget across purposes, in addition to the per-code cap.
   if (!await allowed(db, actor, req, completing ? 'code' : null)) return limited
   const record = await db.get(key)
   const prior = record?.value
-  const success = credentialId => ({ identity: { actor, email, provider: 'email', name: email.split('@')[0].slice(0, 64), credentialId } })
+  const success = credentialId => ({ identity: { ...identity, name: email.split('@')[0].slice(0, 64), credentialId } })
 
   if (action === 'login') {
     const hash = await hashPassword(password, prior?.salt || randomBytes(24).toString('hex'))

@@ -22,12 +22,12 @@ function op(kind, key, value) {
 function passOp(lesson) {
   return op('pass', lesson.id, { exerciseId: lesson.exerciseId, revision: lesson.revision })
 }
-function draftOp(lesson, text) {
+function draftOp(lesson, text, base) {
   return op('draft', lesson.id, {
     text,
     exerciseId: lesson.exerciseId,
     revision: lesson.revision,
-    base: '',
+    base,
   })
 }
 function assertSync(reply) {
@@ -261,7 +261,8 @@ function captureLoopback() {
       assert(cookies.some((cookie) => cookie.httpOnly), 'expected an HttpOnly session cookie')
       const me = await browserPost(page, '/api/me', {})
       assert.equal(me.status, 200, me.text)
-      assert.equal(me.json.name, actor)
+      assert.equal(me.json.actor, actor)
+      assert.equal('name' in me.json, false)
       assert.equal(me.json.actor, actor)
       assert.equal(me.json.hosted, true)
       assert.equal(me.json.email, TESTER.email)
@@ -300,9 +301,11 @@ function captureLoopback() {
     })
 
     await step('browser cookie sync accepts a draft and the first unlocked practice pass', async () => {
-      browserDraft = draftOp(current.lesson, 'browser cloud e2e draft ' + crypto.randomUUID())
+      const head = initial.changes.findLast(change => change.kind === 'draft' && change.key === current.lesson.id)
+      browserDraft = draftOp(current.lesson, 'browser cloud e2e draft ' + crypto.randomUUID(), head?.id || '')
       browserPass = passOp(current.lesson)
       const reply = await syncBrowser(page, actor, initial.cursor, [browserDraft, browserPass])
+      assert(reply.draftResults.some(entry => entry.headId === browserDraft.id))
       assert(reply.acked.includes(browserDraft.id), 'browser draft was not acknowledged')
       assert(reply.acked.includes(browserPass.id), 'browser pass was not acknowledged')
       assert(!reply.rejected.some((item) => item.id === browserDraft.id || item.id === browserPass.id))

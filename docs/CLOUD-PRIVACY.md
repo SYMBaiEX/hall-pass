@@ -7,8 +7,8 @@ This note defines the privacy boundary for the Hall Pass local-to-cloud migratio
 | Data | Where it is held | Cloud behavior | Important limit |
 | --- | --- | --- | --- |
 | Identity, name, email and session expiry | Production uses Google, GitHub or direct email accounts. Development also supports SpacetimeAuth. The portal stores identity and session records. | After verification, the direct email record stores a random salt, scrypt hash, verification time and rotating credential ID. | Each method has a separate profile. Deleting it leaves external provider accounts intact. |
-| Mailbox verification and recovery | Cloudflare Email Service receives the destination address and code. The private password record holds a keyed proof, nonce, purpose, attempt count and deadline. | Codes expire after ten minutes. Confirmation removes the proof. Expired proofs are cleared on attempted use or replaced on resend. | Abandoned challenges and rate counters can outlive logical expiry. Track physical cleanup under DATA-01. |
-| Actor identifier | Portal database and client sync state | Stable SHA-256 identifier derived from the provider and subject or the direct email namespace and normalized email | Use the same sign-in method on each device. |
+| Mailbox verification and recovery | Cloudflare Email Service receives the destination address and code. The private password record holds a keyed proof, nonce, purpose, attempt count and deadline. | Codes expire after ten minutes. Confirmation removes the proof. Expired proofs are cleared on attempted use or replaced on resend. | The module cleans abandoned proofs and rate counters in bounded batches after expiry. |
+| Actor identifier | Portal database and client sync state | Provider-specific digest and account generation. Each new registration after deletion has a fresh actor. | Use the same sign-in method on each device. |
 | Display name | Portal profile record and client cache | Can override the provider name in the portal | Visible to anyone using the same local browser or device profile |
 | Lesson passes | Browser storage or desktop SQLite first; cloud sync when signed in | `pass` operations record self-reported practice progress keyed by exact catalogue lesson id | Practice passes are unverified and must not be presented as assessed achievement |
 | Recall medal evidence | Signed-in account sync record and local progress | The server keeps one undated lesson key, exercise ID and revision for a successful repeat on another date | Retained with account progress after dated reviews expire. No answers, extra dates or XP are stored in the marker. |
@@ -20,7 +20,9 @@ This note defines the privacy boundary for the Hall Pass local-to-cloud migratio
 | Runner output | Portal assessment response/state | Standard output, standard error and exit code are returned to the learner | Output may echo input or secrets included in source, so learner input guidance matters |
 | Browser offline lesson downloads | Browser Cache Storage | No network use while offline; later sync occurs only after sign-in | Enable only on a trusted device; Hall Pass does not add a separate cache encryption layer |
 | Desktop profile, notes, certificates, sync snapshot and pending operations | Local SQLite database in Application Support → Hall Pass | Pending operations upload when signed in; remote changes are committed atomically | Protected by the macOS account and device encryption, not a separate Hall Pass passphrase |
-| Optional plan updates | Portal access-request storage | Email and preference for plan announcements, separate from registration | A short-lived IP digest is used only to limit repeated submissions |
+| Mac Guide | Local conversation history, optional Codex processing | Message, lesson or page, nickname, recent excerpts and requested progress or lesson context | See [Guide context](GUIDE-INTEGRATION.md#context-and-access). Scripted replies stay local. |
+| Private help | Mail sent to hallpass@symbaiex.com | Reply address and learner-supplied report | Ask for a lesson, time and symptoms only. Keep exports and codes out of email. |
+| Optional plan updates | Portal access-request storage | Email and preference for plan announcements, separate from registration | 90-day preference lifetime. A short-lived IP digest limits repeat submissions. |
 | Music-provider tokens | macOS Keychain for the Spotify refresh token; memory for access tokens | Not part of cloud progress sync | Removing Hall Pass cloud data does not remove Spotify authorization at Spotify |
 
 ## Cloud flows
@@ -39,11 +41,11 @@ The browser stores account IDs and provider labels in `hallpass.signin.profiles.
 
 ### Synchronization
 
-Signed-in clients send small batches to `/api/sync` and receive a cursor, remote changes, acknowledgements, rejections and a `more` flag. The sync limits are 32 operations and 256 KiB per batch, with each value at most 96 KiB. Operation ids must be unique random hex or UUID values. The server must bind operations to the authenticated actor, validate catalogue identifiers and revisions, reject malformed kinds and fail closed on size or validation errors.
+Signed-in clients send small batches to `/api/sync` and receive the provider, cursor, remote changes, acknowledgements, rejections, draft results, resolved conflict IDs and a `more` flag. The sync limits are 32 operations and 256 KiB per batch, with each value at most 96 KiB. Operation ids must be unique random hex or UUID values. The server must bind operations to the authenticated actor, validate catalogue identifiers and revisions, reject malformed kinds and fail closed on size or validation errors.
 
 `pass` and unverified practice state are learner-controlled. They are useful continuity data, not proof of mastery. `verified` operations are server-only and are appended through the assessment/grader path. A signed-in client must not be able to write them through ordinary sync.
 
-Deletion or corruption of local data does not delete cloud state. Conversely, cloud account deletion does not reach into a browser profile or Mac and erase local copies. Both facts must be visible in product copy.
+Deletion or corruption of local data does not delete cloud state. The deletion form offers a separate choice to erase this browser’s copy. Remove copies on other devices independently. Both facts must be visible in product copy.
 
 ### Assessment and code execution
 
@@ -95,11 +97,11 @@ Treat all submitted source and output as learner-controlled content. Do not inde
 
 ## Deletion semantics and limits
 
-Account deletion should close active Hall Pass sessions and delete the cloud profile, linked sign-ins, sync state, passes, review dates, drafts, preferences, assessment state and server-owned verified credit associated with the actor. It should fail closed if the request is unauthenticated, for another actor or lacks the required confirmation.
+A permanent digest and generation counter per deleted principal separate future registrations from old offline changes. Outstanding sessions are invalidated immediately and cleanup processes remaining grants in batches. Account deletion removes the cloud profile, linked sign-ins, sync state, passes, review dates, drafts, preferences, assessment state and server-owned verified credit associated with the actor. It should fail closed if the request is unauthenticated, for another actor or lacks the required confirmation.
 
 Deletion has these limits:
 
-1. Browser localStorage, IndexedDB queues, Cache Storage downloads and desktop SQLite copies remain until the user clears them on each device.
+1. The browser offers an export and a choice to remove the selected profile’s localStorage and IndexedDB data. Sign-out evicts downloaded lessons. On Mac, resolve pending work before removing a local copy. Clear other devices separately.
 2. The identity-provider account remains governed by that provider.
 3. Spotify or Apple Music authorization is separate and must be disconnected with the music provider or plugin flow.
 4. Plan update preferences may need a separate removal path when they are not tied to a verified account.
@@ -108,7 +110,7 @@ Deletion has these limits:
 
 ## Safe rollout checklist
 
-Before enabling hosted sync for real learners:
+Use the [release runbook](RELEASE-OPERATIONS.md) and [current evidence](../.planning/quick/20261217-readiness/SUMMARY.md). Check each control on the intended deployment before expanding access.
 
 - [ ] Contract conformance tests pass for auth, session, exchange, revoke, profile and delete-user routes.
 - [ ] Desktop login uses random state, S256 PKCE and loopback redirect validation; bad state or redirect fails closed.

@@ -969,6 +969,7 @@ impl Hall {
                         div()
                             .id("notice-text")
                             .role(Role::Status)
+                            .aria_label(notice.clone())
                             .flex_1()
                             .min_w_0()
                             .max_h(px(viewport().height * 0.20))

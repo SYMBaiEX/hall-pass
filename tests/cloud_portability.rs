@@ -59,7 +59,7 @@ fn local_restart_replay_and_another_device() -> anyhow::Result<()> {
 }
 
 #[test]
-fn native_legacy_profile_stays_local_until_merge() -> anyhow::Result<()> {
+fn native_device_profile_stays_local_until_merge() -> anyhow::Result<()> {
     let temp = tempfile::tempdir()?;
     let file = temp.path().join("progress.json");
     let mut p = Profile {
@@ -216,5 +216,145 @@ fn replay_protects_later_batches_and_edits_during_a_request() -> anyhow::Result<
     assert_eq!(remaining.len(), 2);
     assert_eq!(remaining[0]["id"], ops[32]["id"]);
     assert_eq!(remaining[1], edit[0]);
+    Ok(())
+}
+
+#[test]
+fn export_and_clear_are_scoped_and_pending_work_is_protected() -> anyhow::Result<()> {
+    let dir = tempfile::tempdir()?;
+    let (a, b) = ("a".repeat(64), "b".repeat(64));
+    let mut first = Profile::default();
+    first
+        .notes
+        .insert("device".into(), "private account A".into());
+    let second = Profile {
+        weekly_goal: 6,
+        ..Default::default()
+    };
+    let edits = bridge::diff(&Profile::default(), &second);
+    store::save(dir.path(), &a, &first, &[])?;
+    store::save(dir.path(), &b, &second, &edits)?;
+    let export = store::export_account(dir.path(), &b, &second)?;
+    assert!(!export.contains("private account A"));
+    assert!(export.contains(edits[0]["id"].as_str().unwrap()));
+    assert!(store::clear_account(dir.path(), &b).is_err());
+    assert!(store::clear_account(dir.path(), "local").is_err());
+    store::clear_account(dir.path(), &a)?;
+    assert!(store::load(dir.path(), &a)?.is_none());
+    assert_eq!(store::load(dir.path(), &b)?, Some(second));
+    assert_eq!(store::pending(dir.path(), &b)?.1, edits);
+    Ok(())
+}
+
+// Exercise the production JS reducer and pager in memory, without credentials,
+// network access or a standalone mock of their retention rules.
+fn gateway(state: &mut Value, cursor: u64, ops: &[Value]) -> anyhow::Result<Value> {
+    use std::{
+        io::Write,
+        process::{Command, Stdio},
+    };
+    let mut child = Command::new("node")
+        .args([
+            "--input-type=module",
+            "-e",
+            r#"
+        import fs from 'node:fs'
+        import {testing} from './website/server/sync.js'
+        const {state, cursor, ops} = JSON.parse(fs.readFileSync(0,'utf8'))
+        const index = testing.indexCatalog(JSON.parse(fs.readFileSync('cloud/catalog.json','utf8')))
+        const plan = testing.applyBatch(state,ops,index,undefined,cursor)
+        const {acked,rejected,draftResults} = plan
+        process.stdout.write(JSON.stringify({state:plan.state,reply:{
+            ...testing.pageChanges(plan.state, cursor),acked,rejected,draftResults,
+            resolvedConflictIds:plan.state.resolved,provider:'google'
+        }}))
+    "#,
+        ])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()?;
+    child.stdin.take().unwrap().write_all(&serde_json::to_vec(
+        &json!({"state":state,"cursor":cursor,"ops":ops}),
+    )?)?;
+    let out = child.wait_with_output()?;
+    anyhow::ensure!(out.status.success(), "gateway reducer failed");
+    let mut result: Value = serde_json::from_slice(&out.stdout)?;
+    *state = result["state"].take();
+    let reply = result["reply"].take();
+    assert_eq!(reply["rejected"], json!([]));
+    Ok(reply)
+}
+
+#[test]
+#[ignore = "requires Node.js for the actual gateway reducer"]
+fn gateway_compaction_reconnect_resolution_and_restart() -> anyhow::Result<()> {
+    let actor = &"a".repeat(64);
+    let m = module();
+    let credit = m.credit(m.path()[0]);
+    for early_head in [true, false] {
+        let home = tempfile::tempdir()?;
+        let dir = home.path();
+        let mut state = Value::Null;
+        let mut working = Profile::default();
+        let mut other = Profile::default();
+        other.drafts.insert(credit.clone(), "remote".repeat(7500));
+        let remote = bridge::diff(&working, &other);
+        gateway(&mut state, 0, &remote)?;
+        for n in 0..5 {
+            let before = working.clone();
+            working
+                .drafts
+                .insert(credit.clone(), format!("local{n}").repeat(7500));
+            store::save(dir, actor, &working, &bridge::diff(&before, &working))?;
+        }
+        if early_head {
+            let page = gateway(&mut state, 0, &[])?;
+            working = store::replay_profile(dir, actor, &working, &page)?;
+            assert!(working.drafts[&credit].starts_with("local4"));
+            store::commit(dir, actor, &working, &page)?;
+        }
+        let (cursor, edits) = store::pending(dir, actor)?;
+        assert_eq!(edits.len(), 5);
+        let page = gateway(&mut state, cursor, &edits)?;
+        assert_eq!(page["more"], !early_head);
+        let original = store::load(dir, actor)?.unwrap();
+        let next = store::replay_profile(dir, actor, &original, &page)?;
+        assert_eq!(next.draft_conflicts.len(), 5);
+        assert_eq!(next.drafts[&credit], other.drafts[&credit]);
+        // Crash before committing the reply. The retry must retain all copies.
+        assert_eq!(store::pending(dir, actor)?.1, edits);
+        let replay = gateway(&mut state, cursor, &edits)?;
+        let retry = store::replay_profile(dir, actor, &original, &replay)?;
+        assert_eq!(retry, next);
+        store::commit(dir, actor, &retry, &replay)?;
+        let (cursor, queue) = store::pending(dir, actor)?;
+        assert!(queue.is_empty());
+        let page = gateway(&mut state, cursor, &[])?;
+        let recovered =
+            store::replay_profile(dir, actor, &store::load(dir, actor)?.unwrap(), &page)?;
+        assert_eq!(recovered.draft_conflicts.len(), 5);
+        store::commit(dir, actor, &recovered, &page)?;
+        assert!(store::clear_account(dir, actor).is_err());
+        let selected = recovered
+            .draft_conflicts
+            .iter()
+            .find(|(_, c)| c.text.starts_with("local0"))
+            .unwrap()
+            .0;
+        let (chosen, edits) = bridge::resolve_draft(&recovered, selected, !early_head)?;
+        assert_eq!(edits.len(), 1);
+        assert!(chosen.draft_conflicts.contains_key(selected));
+        store::save(dir, actor, &chosen, &edits)?;
+        let (cursor, queue) = store::pending(dir, actor)?;
+        assert_eq!(queue[0]["value"]["base"], remote[0]["id"]);
+        let page = gateway(&mut state, cursor, &queue)?;
+        let settled = store::replay_profile(dir, actor, &chosen, &page)?;
+        store::commit(dir, actor, &settled, &page)?;
+        let reloaded = store::load(dir, actor)?.unwrap();
+        assert!(!reloaded.draft_conflicts.contains_key(selected));
+        assert!(reloaded.draft_choices.is_empty());
+        assert_eq!(reloaded.draft_conflicts.len(), 4);
+        assert!(reloaded.drafts[&credit].starts_with(if early_head { "remote" } else { "local0" }));
+    }
     Ok(())
 }

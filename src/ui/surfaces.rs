@@ -160,6 +160,11 @@ pub fn editor(state: &Entity<EditorState>, height: f32) -> Div {
             material::surface(col(), Level::Well)
                 .rounded(px(look().corner(radius::CONTROL)))
                 .overflow_hidden()
-                .child(Editor::new(state).bordered(false).h(px(height))),
+                .child(
+                    Editor::new(state)
+                        .aria_label("Code editor")
+                        .bordered(false)
+                        .h(px(height)),
+                ),
         )
 }

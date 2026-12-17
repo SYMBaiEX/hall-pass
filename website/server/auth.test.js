@@ -261,7 +261,7 @@ test('desktop callback is restricted to loopback and exchange returns a revocabl
   const response = await authRoute(exchange, deps)
   assert.equal(response.status, 200)
   const body = await response.json()
-  assert.equal('provider' in body, false, 'released Mac clients require the original exchange shape')
+  assert.equal(body.provider, 'oidc')
   assert.match(body.token, /^[A-Za-z0-9_-]{32,128}$/)
   assert.match(body.actor, /^[a-f0-9]{64}$/)
   assert.equal(body.name, 'Test Learner')

@@ -2,7 +2,7 @@
 const { chromium } = require('playwright')
 const assert = require('node:assert/strict')
 ;(async () => {
-  const origin = 'http://127.0.0.1:7402'
+  const origin = 'http://127.0.0.1:' + (process.env.HP_TEST_ALT_PORT === '1' ? 17402 : 7402)
   const provider = await fetch('http://127.0.0.1:7411/.well-known/openid-configuration')
   assert.equal((await provider.json()).issuer,'http://127.0.0.1:7411')
   const browser = await chromium.launch({ channel: 'chrome', args: ['--enable-unsafe-swiftshader'] })
@@ -85,6 +85,21 @@ const assert = require('node:assert/strict')
     await page.waitForURL('**/dashboard?classic=1')
     await page.locator('.lesson-go a').waitFor()
     assert.equal(loads, 1)
+    const id = 'ge01-arithmetic-with-meaning'
+    await page.evaluate(async id => {
+      const lesson = await (await fetch('/data/lessons/' + id + '.json')).json()
+      const key = window.hpKey('hallpass.practice.v1')
+      const state = JSON.parse(localStorage.getItem(key) || '{}')
+      state.drafts ??= {}
+      state.drafts[id] = {exerciseId:lesson.exercise.id, revision:lesson.revision, text:'37'}
+      localStorage.setItem(key, JSON.stringify(state))
+    }, id)
+    await page.goto(origin + '/dashboard#Lessons/general/0/' + id).catch(error => {
+      if (!error.message.includes('interrupted')) throw error
+    })
+    await page.waitForURL('**/learn?id=' + id)
+    await page.getByRole('button',{name:'Restore saved draft'}).press('Enter')
+    assert.equal(await page.locator('[name=answer]').first().inputValue(), '37')
     console.log(
       'Authenticated GPUI navigation, history, guide preferences, lesson locks, mobile menu and HTML fallback passed',
     )

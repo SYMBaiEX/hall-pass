@@ -2,7 +2,7 @@
 set -eu
 cd "$(dirname "$0")"
 
-# A production direct-auth build must support the migration before it can ship.
+# Direct email sign-in requires working verification and recovery delivery.
 if [ "${VERCEL_ENV:-}" = production ] && [ "${HP_AUTH_MODE:-}" = direct ]; then
   node --input-type=module -e '
     import { delivery } from "./server/email.js"
@@ -36,7 +36,7 @@ if [ -d node_modules/pyodide ] || [ "${VERCEL:-}" = 1 ]; then
   cp ../src/typescript.js "$guest/runtime/check-ts.js"
 fi
 python3 blog.py "$guest"
-cp site.css identity.js navigation.js sign-in.html sign-in.js desktop.html desktop.js desktop.css "$guest/"
+cp site.css device-data.js offline.js identity.js navigation.js sign-in.html sign-in.js desktop.html desktop.js desktop.css "$guest/"
 cp offline-worker.js manifest.webmanifest offline.html "$guest/"
 cp delete-account.html delete-account.js pricing.html access.js index.html landing.css landing.js activities.js sky.js base.css privacy.html records.css installer.css installer.js robots.txt "$guest/"
 cp ../Vendor/Geist/Geist-*.ttf ../Vendor/GeistMono/GeistMono-Regular.ttf ../Art/AppIcon.svg ../Art/Brand/HallPass.svg ../Art/Brand/TouchIcon.png "$guest/media/"

@@ -171,9 +171,118 @@ pub fn pending(dir: &Path, actor: &str) -> Result<(u64, Vec<Value>)> {
     Ok((cursor, ops))
 }
 
+/// A learner-requested download contains only the active profile and outstanding
+/// edits, including rejections and every pending page. No credential data.
+pub fn export_account(dir: &Path, actor: &str, profile: &Profile) -> Result<String> {
+    validate_actor(actor)?;
+    let mut conn = connect(dir, false)?;
+    migrate(&mut conn)?;
+    let mut stmt = conn.prepare("SELECT op, status, reason FROM operations WHERE actor = ? AND status != 'acked' ORDER BY seq")?;
+    let mut rows = stmt.query(params![actor])?;
+    let mut edits = Vec::new();
+    while let Some(row) = rows.next()? {
+        let edit: Value = serde_json::from_str(&row.get::<_, String>(0)?)?;
+        edits.push(serde_json::json!({"edit": edit, "status": row.get::<_, String>(1)?, "reason": row.get::<_, Option<String>>(2)?}));
+    }
+    Ok(serde_json::to_string_pretty(
+        &serde_json::json!({"profile":profile,"edits":edits}),
+    )?)
+}
+
+pub fn rejected_count(dir: &Path, actor: &str) -> Result<usize> {
+    validate_actor(actor)?;
+    if !database_exists(dir)? {
+        return Ok(0);
+    }
+    let mut conn = connect(dir, false)?;
+    migrate(&mut conn)?;
+    Ok(conn.query_row(
+        "SELECT count(*) FROM operations WHERE actor=? AND status='rejected'",
+        params![actor],
+        |row| row.get(0),
+    )?)
+}
+
+/// Only called after signing out and confirming removal of one local cache.
+pub fn clear_account(dir: &Path, actor: &str) -> Result<()> {
+    validate_actor(actor)?;
+    ensure!(
+        actor != "local",
+        "The local profile is separate from signed-in accounts."
+    );
+    if !database_exists(dir)? {
+        return Ok(());
+    }
+    let mut conn = connect(dir, false)?;
+    migrate(&mut conn)?;
+    let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
+    let unfinished: bool = tx.query_row(
+        "SELECT EXISTS(SELECT 1 FROM operations WHERE actor=? AND status != 'acked')",
+        params![actor],
+        |row| row.get(0),
+    )?;
+    ensure!(
+        !unfinished,
+        "Resume this account to sync or export outstanding edits first."
+    );
+    if let Some(snapshot) = tx
+        .query_row(
+            "SELECT snapshot FROM profiles WHERE actor=?",
+            params![actor],
+            |row| row.get::<_, String>(0),
+        )
+        .optional()?
+    {
+        let profile: Profile = serde_json::from_str(&snapshot)?;
+        ensure!(
+            profile.draft_conflicts.is_empty() && profile.deferred_heads.is_empty(),
+            "Resume this account and review its drafts first."
+        );
+    }
+    tx.execute("DELETE FROM operations WHERE actor=?", params![actor])?;
+    tx.execute("DELETE FROM profiles WHERE actor=?", params![actor])?;
+    tx.execute("DELETE FROM sync_state WHERE actor=?", params![actor])?;
+    tx.execute("DELETE FROM draft_heads WHERE actor=?", params![actor])?;
+    tx.commit()?;
+    Ok(())
+}
+
 /// Protect edits from every pending batch, including edits saved during the request.
 /// The original reply still goes to commit so draft ancestry and the cursor advance.
 pub fn replayable_changes(dir: &Path, actor: &str, reply: &Value) -> Result<Vec<Value>> {
+    replay_plan(dir, actor, reply, &mut BTreeMap::new())
+}
+
+/// Keep withheld heads in the actor's snapshot. A later page can acknowledge
+/// the last pending edit without repeating the winning text from an earlier page.
+pub fn replay_profile(
+    dir: &Path,
+    actor: &str,
+    current: &Profile,
+    reply: &Value,
+) -> Result<Profile> {
+    let mut profile = current.clone();
+    let changes = replay_plan(dir, actor, reply, &mut profile.deferred_heads)?;
+    super::bridge::apply(&mut profile, &changes)?;
+    if !profile.draft_choices.is_empty() {
+        let result = CommitReply::parse(reply)?;
+        profile.draft_choices.retain(|_, op| {
+            !result.acked.contains(op) && !result.rejected.iter().any(|row| &row.id == op)
+        });
+    }
+    for id in string_list(reply.get("resolvedConflictIds"), "resolvedConflictIds")? {
+        profile.draft_choices.remove(&id);
+        profile.draft_conflicts.remove(&id);
+    }
+    Ok(profile)
+}
+
+fn replay_plan(
+    dir: &Path,
+    actor: &str,
+    reply: &Value,
+    deferred: &mut BTreeMap<String, Value>,
+) -> Result<Vec<Value>> {
     validate_actor(actor)?;
     let changes = reply["changes"]
         .as_array()
@@ -182,28 +291,62 @@ pub fn replayable_changes(dir: &Path, actor: &str, reply: &Value) -> Result<Vec<
     let mut conn = connect(dir, false)?;
     migrate(&mut conn)?;
     let mut stmt = conn.prepare(
-        "SELECT id, json_extract(op,'$.kind'), json_extract(op,'$.key')
+        "SELECT id, json_extract(op,'$.kind'), json_extract(op,'$.key'), op
          FROM operations WHERE actor=? AND status='pending'",
     )?;
     let mut protected = BTreeSet::new();
     let mut rows = stmt.query(params![actor])?;
+    let mut events = Vec::new();
+    let mut winners = BTreeMap::new();
     while let Some(row) = rows.next()? {
         let id: String = row.get(0)?;
         let kind: String = row.get(1)?;
-        if matches!(kind.as_str(), "pref" | "draft") && !acked.contains(&id) {
-            protected.insert((kind, row.get::<_, String>(2)?));
+        let key: String = row.get(2)?;
+        if !acked.contains(&id) {
+            if matches!(kind.as_str(), "pref" | "draft") {
+                protected.insert((kind, key));
+            }
+        } else if kind == "draft"
+            && let Some(results) = reply["draftResults"].as_array()
+        {
+            let result = results
+                .iter()
+                .find(|r| r["id"] == id)
+                .context("missing draft acknowledgment")?;
+            let head = result["headId"].as_str().context("missing draft head")?;
+            winners.insert(key, head);
+            let conflict = result["conflictId"]
+                .as_str()
+                .context("missing draft outcome")?;
+            if !conflict.is_empty() {
+                // The server may compact a conflict before the next page. Archive
+                // our own payload before commit replaces it with a tombstone.
+                let mut copy: Value = serde_json::from_str(&row.get::<_, String>(3)?)?;
+                copy["kind"] = Value::from("conflict");
+                copy["id"] = Value::from(conflict);
+                events.push(copy);
+            }
         }
     }
-    Ok(changes
-        .iter()
-        .filter(|op| {
-            let (Some(kind), Some(key)) = (op["kind"].as_str(), op["key"].as_str()) else {
-                return true;
-            };
-            !protected.contains(&(kind.to_owned(), key.to_owned()))
-        })
-        .cloned()
-        .collect())
+    for (key, event) in std::mem::take(deferred) {
+        if protected.contains(&("draft".to_owned(), key.clone())) {
+            deferred.insert(key, event);
+        } else if winners.get(&key).is_none_or(|id| event["id"] == *id) {
+            events.push(event);
+        }
+    }
+    for op in changes {
+        if let (Some(kind), Some(key)) = (op["kind"].as_str(), op["key"].as_str())
+            && protected.contains(&(kind.to_owned(), key.to_owned()))
+        {
+            if kind == "draft" {
+                deferred.insert(key.to_owned(), op.clone());
+            }
+        } else {
+            events.push(op.clone());
+        }
+    }
+    Ok(events)
 }
 
 /// Atomically record a server reply, the merged local snapshot, and the server cursor.
@@ -508,7 +651,12 @@ fn validate_ops(ops: &[Value]) -> Result<()> {
             "draft" => {
                 let value = value.as_object().context("draft value must be an object")?;
                 ensure!(
-                    matches!(value.len(), 3 | 4),
+                    matches!(value.len(), 3 | 4)
+                        || (value.len() == 5
+                            && value.contains_key("base")
+                            && value
+                                .get("resolves")
+                                .is_some_and(super::bridge::valid_resolutions)),
                     "draft value has unexpected fields"
                 );
                 required_value_string(value, "exerciseId")?;

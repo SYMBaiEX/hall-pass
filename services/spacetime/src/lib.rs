@@ -1,3 +1,4 @@
+use sha3::{Digest, Sha3_256};
 use spacetimedb::{Identity, ReducerContext, Table};
 
 #[spacetimedb::table(accessor = gateway_owner, private)]
@@ -7,7 +8,7 @@ pub struct GatewayOwner {
     pub owner: Identity,
 }
 
-#[spacetimedb::table(accessor = cas_record, private)]
+#[spacetimedb::table(accessor = cas_record, private, index(accessor = by_key, btree(columns = [record_key, version])))]
 pub struct CasRecord {
     #[primary_key]
     pub record_key: String,
@@ -83,8 +84,243 @@ fn require_gateway(ctx: &ReducerContext) -> Result<Identity, String> {
     owner.ok_or_else(|| "uninitialized".into())
 }
 
-fn valid_json(value: &str) -> bool {
-    serde_json::from_str::<serde_json::Value>(value).is_ok()
+// Materialize expiry and grant ownership in the same transaction as the
+// record. Never walk a learner's study history to find expired credentials.
+#[spacetimedb::table(accessor = retention, private)]
+pub struct Retention {
+    #[primary_key]
+    pub key: String,
+    #[index(btree)]
+    pub due: u64,
+    #[index(btree)]
+    pub actor: String,
+}
+
+#[spacetimedb::table(accessor = retention_cursor, private)]
+pub struct RetentionCursor {
+    #[primary_key]
+    pub id: u8,
+    pub after: String,
+    pub done: bool,
+}
+
+fn now_ms(ctx: &ReducerContext) -> u64 {
+    (ctx.timestamp.to_micros_since_unix_epoch() / 1000).max(0) as u64
+}
+
+fn index_record(ctx: &ReducerContext, key: &str, data: &serde_json::Value) {
+    let (due, actor) = match key.split(':').next().unwrap_or_default() {
+        "session" => (data["expiresAt"].as_u64(), data["actor"].as_str()),
+        "auth" => (
+            data["expiresAt"].as_u64(),
+            data["identity"]["actor"].as_str(),
+        ),
+        "access-limit" => (data["expiresAt"].as_u64(), None),
+        "access-request" => (
+            data["at"]
+                .as_u64()
+                .map(|at| at.saturating_add(90 * 86400000)),
+            None,
+        ),
+        "mail-limit" | "login-limit" | "code-limit" => (data["until"].as_u64(), None),
+        "password" => (data["challenge"]["expiresAt"].as_u64(), None),
+        _ => return,
+    };
+    let index = ctx.db.retention();
+    index.key().delete(key.to_owned());
+    if let Some(due) = due {
+        index.insert(Retention {
+            key: key.to_owned(),
+            due,
+            actor: actor.unwrap_or_default().to_owned(),
+        });
+    }
+}
+
+fn remove(ctx: &ReducerContext, key: String) {
+    ctx.db.retention().key().delete(key.clone());
+    ctx.db.cas_record().record_key().delete(key);
+}
+
+const SWEEP: usize = 16;
+
+// The secondary index also covers records created before this module was
+// published. Backfill just once, in restartable pages, avoiding a large init.
+fn backfill(ctx: &ReducerContext) {
+    let cursor = ctx.db.retention_cursor();
+    let state = cursor.id().find(0);
+    if state.as_ref().is_some_and(|c| c.done) {
+        return;
+    }
+    let mut after = state.map(|c| c.after).unwrap_or_default();
+    let mut count = 0;
+    // Every valid key character sorts after '!'. Start strictly beyond
+    // the last key, including any longer keys sharing that prefix.
+    let start = format!("{after}!");
+    for row in ctx
+        .db
+        .cas_record()
+        .by_key()
+        .filter(start.as_str()..)
+        .take(SWEEP)
+    {
+        after = row.record_key;
+        count += 1;
+        if !after.starts_with("sync:")
+            && let Ok(json) = serde_json::from_str(&row.value)
+        {
+            index_record(ctx, &after, &json);
+        }
+    }
+    cursor.id().delete(0);
+    let done = count < SWEEP;
+    if done {
+        after.clear();
+    }
+    cursor.insert(RetentionCursor { id: 0, after, done });
+}
+
+// Keep draining past logical expiry even during idle periods. Stop the
+// schedule when no records or migration pages remain.
+#[spacetimedb::table(accessor = retention_job, private, scheduled(sweep_expired))]
+pub struct RetentionJob {
+    #[primary_key]
+    #[auto_inc]
+    pub scheduled_id: u64,
+    pub scheduled_at: spacetimedb::ScheduleAt,
+}
+
+#[spacetimedb::reducer]
+pub fn sweep_expired(ctx: &ReducerContext, _job: RetentionJob) -> Result<(), String> {
+    if ctx.sender() != ctx.database_identity() {
+        return Err("scheduled only".into());
+    }
+    backfill(ctx);
+    cleanup(ctx);
+    Ok(())
+}
+
+fn cleanup(ctx: &ReducerContext) {
+    let index = ctx.db.retention();
+    let expired: Vec<_> = index.due().filter(..=now_ms(ctx)).take(SWEEP).collect();
+    for item in expired {
+        index.key().delete(item.key.clone());
+        let records = ctx.db.cas_record();
+        if item.key.starts_with("password:") {
+            let Some(mut row) = records.record_key().find(item.key.clone()) else {
+                continue;
+            };
+            let Ok(mut data) = serde_json::from_str::<serde_json::Value>(&row.value) else {
+                continue;
+            };
+            // An expired reset must never remove the learner's credential.
+            if data["hash"].is_string() {
+                if let Some(fields) = data.as_object_mut() {
+                    fields.remove("challenge");
+                    row.value = data.to_string();
+                    row.version += 1;
+                    records.record_key().update(row);
+                }
+                continue;
+            }
+        }
+        records.record_key().delete(item.key);
+    }
+    let jobs = ctx.db.retention_job();
+    let pending = index.count() > 0
+        || ctx
+            .db
+            .retention_cursor()
+            .id()
+            .find(0)
+            .is_some_and(|cursor| !cursor.done);
+    match (pending, jobs.count()) {
+        (true, 0) => {
+            jobs.insert(RetentionJob {
+                scheduled_id: 1,
+                scheduled_at: spacetimedb::TimeDuration::from_micros(60_000_000).into(),
+            });
+        }
+        (false, 1) => {
+            jobs.scheduled_id().delete(1);
+        }
+        _ => {}
+    }
+}
+
+// Publisher-only prelaunch migration. The caller supplies the expected row
+// count so a partial or accidentally oversized migration fails atomically.
+#[cfg(feature = "prelaunch-migration")]
+#[spacetimedb::reducer]
+pub fn migrate_study_records(ctx: &ReducerContext, expected: u32) -> Result<(), String> {
+    if require_gateway(ctx)? != ctx.sender() {
+        return Err("publisher only".into());
+    }
+    let records = ctx.db.cas_record();
+    let rows: Vec<_> = records.by_key().filter("sync:".."sync;").take(17).collect();
+    if rows.len() > 16 || rows.len() != expected as usize {
+        return Err("unexpected prelaunch profile count".into());
+    }
+    for mut row in rows {
+        let mut state: serde_json::Value =
+            serde_json::from_str(&row.value).map_err(|_| "invalid sync JSON")?;
+        if state["v"] == 2 && state["resolved"].is_array() {
+            continue;
+        }
+        if state["v"] != 1
+            || !state["events"].is_array()
+            || !state["seen"].is_array()
+            || !state["cursor"].is_u64()
+            || state.get("resolved").is_some()
+        {
+            return Err("unexpected source schema".into());
+        }
+        state["v"] = 2.into();
+        state["resolved"] = serde_json::json!([]);
+        row.value = state.to_string();
+        row.version = row.version.checked_add(1).ok_or("version overflow")?;
+        records.record_key().update(row);
+    }
+    Ok(())
+}
+
+#[spacetimedb::reducer]
+pub fn hp_cleanup(ctx: &ReducerContext) -> Result<(), String> {
+    require_gateway(ctx)?;
+    backfill(ctx);
+    cleanup(ctx);
+    Ok(())
+}
+
+fn account(ctx: &ReducerContext, value: &serde_json::Value) -> Result<(String, String), String> {
+    let invalid = || "inactive session".to_owned();
+    let actor = value["actor"].as_str().ok_or_else(invalid)?;
+    let principal = value["principal"].as_str().unwrap_or(actor);
+    if principal.len() != 64
+        || !principal.bytes().all(|b| b.is_ascii_hexdigit())
+        || !matches!(
+            value["provider"].as_str(),
+            Some("email" | "github" | "google" | "oidc")
+        )
+    {
+        return Err(invalid());
+    }
+    let marker = ctx
+        .db
+        .cas_record()
+        .record_key()
+        .find(format!("deleted:{principal}"));
+    let current = match marker {
+        Some(m) => format!(
+            "{:x}",
+            Sha3_256::digest(format!("hall-pass/account:{principal}:{}", m.version))
+        ),
+        None => principal.to_owned(),
+    };
+    if current != actor {
+        return Err(invalid());
+    }
+    Ok((current, principal.to_owned()))
 }
 
 #[spacetimedb::reducer]
@@ -99,9 +335,6 @@ pub fn hp_cas(
         return Err("invalid key".to_string());
     }
     let owner = require_gateway(ctx)?;
-    if !delete && !valid_json(&value) {
-        return Err("value must be valid JSON".to_string());
-    }
     let current = ctx.db.cas_record().record_key().find(key.clone());
     let version_matches = match &current {
         None => expected_version == 0,
@@ -110,6 +343,8 @@ pub fn hp_cas(
     if !version_matches {
         return Err("cas version mismatch".to_string());
     }
+    // Page the committed index before this transaction adds its own record.
+    backfill(ctx);
     if delete {
         let Some(row) = current else {
             return Err("cas version mismatch".to_string());
@@ -117,9 +352,24 @@ pub fn hp_cas(
         if row.owner != owner {
             return Err("record owner mismatch".to_string());
         }
-        ctx.db.cas_record().record_key().delete(key);
+        remove(ctx, key);
+        cleanup(ctx);
         return Ok(());
     }
+    let json: serde_json::Value =
+        serde_json::from_str(&value).map_err(|_| "value must be valid JSON")?;
+    if key.starts_with("sync:")
+        && (json["v"] != 2 || !json["resolved"].is_array())
+        && !(cfg!(feature = "prelaunch-migration") && ctx.sender() == owner)
+    {
+        return Err("invalid study schema".into());
+    }
+    if key.starts_with("session:") {
+        account(ctx, &json)?;
+    } else if key.starts_with("auth:code:") && !json["identity"].is_null() {
+        account(ctx, &json["identity"])?;
+    }
+    index_record(ctx, &key, &json);
     if let Some(row) = current {
         if row.owner != owner {
             return Err("record owner mismatch".to_string());
@@ -142,12 +392,13 @@ pub fn hp_cas(
             owner,
         });
     }
+    cleanup(ctx);
     Ok(())
 }
 
 // Check the session in the same transaction as the write. A request that
 // passed gateway authentication before logout or deletion can still be in flight.
-fn active_actor(ctx: &ReducerContext, session_key: String) -> Result<(String, u64), String> {
+fn active_actor(ctx: &ReducerContext, session_key: String) -> Result<(String, String), String> {
     require_gateway(ctx)?;
     let invalid = || "inactive session".to_owned();
     if !session_key.starts_with("session:") {
@@ -156,8 +407,10 @@ fn active_actor(ctx: &ReducerContext, session_key: String) -> Result<(String, u6
     let records = ctx.db.cas_record();
     let session = records.record_key().find(session_key).ok_or_else(invalid)?;
     let value: serde_json::Value = serde_json::from_str(&session.value).map_err(|_| invalid())?;
-    let actor = value["actor"].as_str().ok_or_else(invalid)?;
-    let created = value["createdAt"].as_u64().ok_or_else(invalid)?;
+    let (actor, principal) = account(ctx, &value)?;
+    if value["expiresAt"].as_u64().ok_or_else(invalid)? <= now_ms(ctx) {
+        return Err(invalid());
+    }
     // Re-check the credential generation inside the same transaction as
     // the protected write. A reset can race an already authorized request.
     if let Some(row) = records.record_key().find(format!("password:{actor}")) {
@@ -170,16 +423,10 @@ fn active_actor(ctx: &ReducerContext, session_key: String) -> Result<(String, u6
         {
             return Err(invalid());
         }
-    } else if !value["credentialId"].is_null() {
+    } else if !value["credentialId"].is_null() || value["provider"] == "email" {
         return Err(invalid());
     }
-    if let Some(row) = records.record_key().find(format!("deleted:{actor}")) {
-        let marker: serde_json::Value = serde_json::from_str(&row.value).map_err(|_| invalid())?;
-        if marker["at"].as_u64().ok_or_else(invalid)? >= created {
-            return Err(invalid());
-        }
-    }
-    Ok((actor.to_owned(), created))
+    Ok((actor, principal))
 }
 
 #[spacetimedb::reducer]
@@ -201,24 +448,30 @@ pub fn hp_actor_cas(
 }
 
 #[spacetimedb::reducer]
-pub fn hp_delete_account(ctx: &ReducerContext, session_key: String, at: u64) -> Result<(), String> {
-    let (actor, created) = active_actor(ctx, session_key.clone())?;
+pub fn hp_delete_account(ctx: &ReducerContext, session_key: String) -> Result<(), String> {
+    let (actor, principal) = active_actor(ctx, session_key.clone())?;
     let records = ctx.db.cas_record();
-    let marker = format!("deleted:{actor}");
+    let marker = format!("deleted:{principal}");
     let version = records
         .record_key()
         .find(marker.clone())
         .map_or(0, |row| row.version);
-    hp_cas(
-        ctx,
-        marker,
-        version,
-        serde_json::json!({"at": at.max(created)}).to_string(),
-        false,
-    )?;
+    hp_cas(ctx, marker, version, "{}".to_string(), false)?;
     for prefix in ["sync", "profile", "assessment", "password"] {
-        records.record_key().delete(format!("{prefix}:{actor}"));
+        remove(ctx, format!("{prefix}:{actor}"));
     }
-    records.record_key().delete(session_key);
+    remove(ctx, session_key);
+    // The marker revokes every outstanding grant even if a large account
+    // exceeds this transaction's physical deletion budget.
+    let grants: Vec<_> = ctx
+        .db
+        .retention()
+        .actor()
+        .filter(&actor)
+        .take(128)
+        .collect();
+    for grant in grants {
+        remove(ctx, grant.key);
+    }
     Ok(())
 }

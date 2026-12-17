@@ -1,7 +1,7 @@
 // Only for the disposable test-idp stack. Check account deletion across two sessions.
 const assert = require('node:assert/strict')
 const {request} = require('playwright')
-const origin = 'http://127.0.0.1:7402'
+const origin = 'http://127.0.0.1:' + (process.env.HP_TEST_ALT_PORT === '1' ? 17402 : 7402)
 ;(async () => {
   const discovery = await fetch('http://127.0.0.1:7411/.well-known/openid-configuration')
   assert.equal((await discovery.json()).issuer, 'http://127.0.0.1:7411')
@@ -31,7 +31,9 @@ const origin = 'http://127.0.0.1:7402'
     await client.dispose()
   }
   const fresh = await login()
-  assert.deepEqual((await (await fresh.post('sync',sync)).json()).changes,[])
+  assert.notEqual(fresh.actor, actor)
+  assert.equal((await fresh.post('sync',sync)).status(),409)
+  assert.deepEqual((await (await fresh.post('sync',{...sync, actor:fresh.actor})).json()).changes,[])
   assert.equal((await (await fresh.post('assess/status')).json()).verified,false)
   await fresh.post('auth/sign-out')
   await fresh.client.dispose()

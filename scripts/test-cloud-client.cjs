@@ -326,7 +326,12 @@ function makeServer({ data = catalog, onSync, onIdentity } = {}) {
     const rejectedIds = new Set(rejected.map(entry => entry.id))
     return jsonResponse({
       cursor: outcome.cursor ?? body.cursor + body.ops.length,
-      ...(body.includeProvider && outcome.provider ? {provider:outcome.provider} : {}),
+      provider: outcome.provider || 'email',
+      resolvedConflictIds: outcome.resolvedConflictIds || [],
+      draftResults: outcome.draftResults || body.ops.filter(op => op.kind === 'draft' && !rejectedIds.has(op.id)).map(op => {
+        const conflict = outcome.changes?.find(change => change.kind === 'conflict' && change.value.origin === op.id)
+        return { id: op.id, headId: conflict?.value.conflictWith ?? op.id, conflictId: conflict?.id || '' }
+      }),
       changes: outcome.changes ?? [],
       acked: outcome.acked ?? body.ops.filter(op => !rejectedIds.has(op.id)).map(op => op.id),
       rejected,
@@ -825,7 +830,7 @@ test('server echoes and offline edits preserve draft lineage, including undo', a
   client.stop()
 })
 
-test('acknowledged conflict stays visible until the learner edits the local copy', async () => {
+test('acknowledged conflict stays visible until the learner explicitly resolves it', async () => {
   const server = makeServer({ onSync: (body, count) => count === 1 ? {
     changes: [{ kind: 'conflict', key: lesson1.id, id: 'conflict', at: 1000,
       value: { origin: body.ops[0].id, conflictWith: 'server-head' } }],
@@ -844,6 +849,12 @@ test('acknowledged conflict stays visible until the learner edits the local copy
   save('revised')
   await window.hpSyncNow()
   assert.equal(server.calls.at(-1).ops[0].value.base, 'server-head')
+  assert.equal(events.status.at(-1).state, 'error')
+  const [entry] = await window.hpDraftRecovery.list()
+  assert.equal(entry.alternate, 'mine')
+  assert.equal(entry.local, 'revised')
+  await window.hpDraftRecovery.resolve(entry, 'local')
+  assert.deepEqual(server.calls.at(-1).ops[0].value.resolves, ['conflict'])
   assert.equal(events.status.at(-1).state, 'synced')
   client.stop()
 })
@@ -1067,4 +1078,169 @@ test('recent account hints retain only actor and original method, and keep resum
   assert.deepEqual(recentAccounts().at(-1), {...expected[1], pending:true})
   rememberAccount(actorB, 'github', false)
   assert.equal(recentAccounts().length, 4)
+})
+
+// Use the same compaction and acknowledgement code as the hosted gateway.
+async function gatewayServer() {
+  const { testing } = await import('../website/server/sync.js')
+  const index = testing.indexCatalog(catalog)
+  let state = testing.blankState()
+  const server = makeServer({ onSync: body => {
+    testing.validateBody(actorA, body)
+    const plan = testing.applyBatch(state, body.ops, index, undefined, body.cursor)
+    state = plan.state
+    return {
+      ...testing.pageChanges(state, body.cursor),
+      acked: plan.acked, rejected: plan.rejected,
+      draftResults: plan.draftResults, resolvedConflictIds: state.resolved,
+    }
+  } })
+  return { ...server, state: () => state }
+}
+
+for (const first of [0, 1]) {
+  test('gateway conflict round trip with device ' + first + ' reconnecting first', async t => {
+    const server = await gatewayServer()
+    const worlds = [makeWorld(server), makeWorld(server)]
+    const devices = worlds.map(world => world.window(actorA))
+    const observations = devices.map(watch)
+    const texts = ['one', 'two']
+    const clients = []
+    t.after(() => clients.forEach(client => client.stop()))
+    for (const [i, device] of devices.entries()) {
+      seedPractice(worlds[i].group, actorA, { drafts: { [lesson1.id]: { ...passValue(lesson1), text: texts[i] } } })
+      device.navigator.onLine = false
+      clients.push(await start(device))
+      assert.equal(await device.hpSyncNow(), false)
+    }
+    for (const i of [first, 1 - first]) {
+      devices[i].navigator.onLine = true
+      assert.equal(await devices[i].hpSyncNow(), true)
+    }
+    await devices[first].hpSyncNow()
+    for (const [i, device] of devices.entries()) {
+      const [entry] = await device.hpDraftRecovery.list()
+      assert.equal(entry.cloud, texts[first])
+      assert.equal(entry.alternate, texts[1 - first])
+      assert.equal(entry.local, texts[i])
+      assert.equal(observations[i].status.at(-1).state, 'error')
+    }
+    const device = devices[1 - first]
+    const [entry] = await device.hpDraftRecovery.list()
+    device.navigator.onLine = false
+    await device.hpDraftRecovery.resolve(entry, 'alternate')
+    assert.equal((await device.hpDraftRecovery.list())[0].pending, true)
+    device.navigator.onLine = true
+    await device.hpSyncNow()
+    await devices[first].hpSyncNow()
+    for (const [i, other] of devices.entries()) {
+      assert.deepEqual(await other.hpDraftRecovery.list(), [])
+      assert.equal(readPractice(worlds[i].group, actorA).drafts[lesson1.id].text, texts[1 - first])
+      assert.equal(observations[i].status.at(-1).state, 'synced')
+    }
+    assert.equal(server.state().events.filter(event => event.kind === 'conflict').length, 0)
+  })
+}
+
+test('all six offline versions survive a four-conflict gateway limit and restart', async t => {
+  const server = await gatewayServer()
+  const owner = makeWorld(server)
+  const world = makeWorld(server)
+  const save = (where, text) => seedPractice(where.group, actorA, {
+    drafts: { [lesson1.id]: { ...passValue(lesson1), text } },
+  })
+  save(owner, 'original')
+  const first = await start(owner.window(actorA))
+  t.after(() => first.stop())
+  await first.win.hpSyncNow()
+  const device = world.window(actorA)
+  device.navigator.onLine = false
+  const second = await start(device)
+  const texts = Array.from({ length: 6 }, (_, i) => 'alternative ' + i)
+  for (const text of texts) {
+    save(world, text)
+    await device.hpSyncNow()
+  }
+  device.navigator.onLine = true
+  await device.hpSyncNow()
+  second.stop()
+  assert.equal(server.state().events.filter(event => event.kind === 'conflict').length, 4)
+  const reopened = await start(world.window(actorA))
+  t.after(() => reopened.stop())
+  await reopened.win.hpSyncNow()
+  const recovered = await reopened.recoveryList()
+  assert.deepEqual(recovered.map(entry => entry.alternate), texts)
+  assert(recovered.every(entry => entry.cloud === 'original'))
+  save(world, 'new text while dialog open')
+  await assert.rejects(() => reopened.resolveDraft(recovered[0], 'cloud'), /Draft changed/)
+  assert.equal(readPractice(world.group, actorA).drafts[lesson1.id].text, 'new text while dialog open')
+})
+
+test('a page limit never reports fully synced while another page remains', async t => {
+  const server = makeServer({ onSync: (body, count) => ({ cursor: count, more: count <= 50 }) })
+  const world = makeWorld(server)
+  const window = world.window(actorA)
+  const events = watch(window)
+  const client = await start(window)
+  t.after(() => client.stop())
+  await window.hpSyncNow()
+  assert.equal(server.calls.length, 50)
+  assert.equal(events.status.at(-1).state, 'syncing')
+  await window.hpSyncNow()
+  assert.equal(events.status.at(-1).state, 'synced')
+})
+
+test('an edit during a download uses the last observed parent, preserving both copies', async t => {
+  const server = await gatewayServer()
+  const world = makeWorld(server)
+  const first = await start(world.window(actorA))
+  t.after(() => first.stop())
+  await first.win.hpSyncNow()
+  const other = makeWorld(server)
+  const draft = text => ({ drafts: { [lesson1.id]: { text, ...passValue(lesson1) } } })
+  seedPractice(other.group, actorA, draft('their version'))
+  const second = await start(other.window(actorA))
+  t.after(() => second.stop())
+  await second.win.hpSyncNow()
+  let edited = false
+  first.win.fetch = async (url, options) => {
+    const response = await server.fetch(url, options)
+    if (!edited && url === '/api/sync') {
+      edited = true
+      seedPractice(world.group, actorA, draft('typed during the download'))
+    }
+    return response
+  }
+  await first.win.hpSyncNow()
+  const [entry] = await first.recoveryList()
+  assert.equal(entry.cloud, 'their version')
+  assert.equal(entry.alternate, 'typed during the download')
+  assert.equal(entry.local, entry.alternate)
+  assert.equal(server.calls.at(-1).ops[0].value.base, '')
+})
+
+test('a delayed tab cannot commit an old page after losing its lease', async t => {
+  let release
+  const delayed = new Promise(resolve => { release = resolve })
+  const server = makeServer({ onSync: async (body, count) => {
+    if (count === 1) await delayed
+    return {
+      cursor: count,
+      changes: [{ kind: 'draft', key: lesson1.id, id: 'head' + count, at: 1000,
+        value: { text: 'page ' + count, ...passValue(lesson1) } }],
+    }
+  } })
+  const world = makeWorld(server)
+  const first = await start(world.window(actorA))
+  t.after(() => first.stop())
+  await until(() => server.calls.length === 1)
+  world.group.data.delete(first.leaseKey)
+  const second = await start(world.window(actorA))
+  t.after(() => second.stop())
+  assert.equal(await second.win.hpSyncNow(), true)
+  release()
+  assert.equal(await first.running, false)
+  assert.equal(await first.meta('cursor'), 2)
+  assert.equal(readPractice(world.group, actorA).drafts[lesson1.id].text, 'page 2')
+  assert.equal((await first.snapshotPart('draftBases', {}))[lesson1.id], 'head2')
 })
