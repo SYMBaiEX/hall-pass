@@ -105,9 +105,7 @@ fn modal_height(height: f32, header: f32) -> f32 {
     bottom - top
 }
 fn results_height(height: f32, header: f32) -> f32 {
-    let available = (modal_height(height, header) - modal_chrome(height))
-        .max(0.)
-        .min(RESULTS_MAX);
+    let available = (modal_height(height, header) - modal_chrome(height)).clamp(0., RESULTS_MAX);
     if compact_finder(height) {
         let row = compact_row_height(height);
         let rows = (available / row).floor() - 1.;
@@ -356,7 +354,10 @@ impl Hall {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{
+        RESULTS_MAX, compact_row_height, layout, modal_bounds, modal_chrome, modal_height,
+        results_height,
+    };
 
     #[test]
     fn modal_bounds_clear_the_window_chrome_at_supported_heights() {

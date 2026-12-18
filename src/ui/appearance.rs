@@ -473,15 +473,16 @@ mod tests {
 
     #[test]
     fn hex_fields_format_the_current_color() {
-        assert_eq!(hex_text(0xd55d), "#00D55D");
+        assert_eq!(hex_text(parse_hex("#00d55d").unwrap()), "#00D55D");
         assert_eq!(hex_text(0), "#000000");
-        assert_eq!(accent_source(Appearance::default()), 0xe5e5e5);
+        assert_eq!(hex_text(accent_source(Appearance::default())), "#E5E5E5");
+        let custom = parse_hex("#abcdef").unwrap();
         assert_eq!(
             accent_source(Appearance {
-                accent: Some(0xabcdef),
+                accent: Some(custom),
                 ..Appearance::default()
             }),
-            0xabcdef
+            custom
         );
     }
 

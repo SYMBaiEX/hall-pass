@@ -39,13 +39,7 @@ impl Stop {
 impl Companion {
     fn control(label: &'static str, cmd: Command, primary: bool, cx: &Wcx) -> Stateful<Div> {
         let base = interactive(label, label);
-        let control = if label == "Open Guide" {
-            base.flex()
-                .items_center()
-                .gap(px(space::XS))
-                .child(cap("OPEN GUIDE"))
-                .child(icon("arrow-up-right", mark::SMALL, colors().accent))
-        } else if label == "Close guide" {
+        let control = if label == "Close guide" {
             base.flex()
                 .items_center()
                 .justify_center()
@@ -56,14 +50,23 @@ impl Companion {
         } else {
             let symbol = match label {
                 "Search" => "search",
+                "Shrink" => "chevron-down",
                 "Next" => "arrow-right",
                 "Back" => "arrow-left",
                 "Finish" => "check",
                 _ => "",
             };
-            styled_button(base, label, symbol, primary)
-                .h(px(layout::ACTION))
-                .px(px(space::SM))
+            if matches!(label, "Search" | "Shrink") {
+                styled_button(base, "", symbol, primary)
+                    .size(px(space::LG))
+                    .gap(px(0.))
+                    .px(px(0.))
+                    .tooltip(move |w, cx| gpui_component::tooltip::Tooltip::new(label).build(w, cx))
+            } else {
+                styled_button(base, label, symbol, primary)
+                    .h(px(layout::ACTION))
+                    .px(px(space::SM))
+            }
         };
         let control = control
             .on_click(cx.listener(move |s, _, w, cx| s.command(cmd, w, cx)))
@@ -89,6 +92,18 @@ impl Companion {
         );
         control
     }
+
+    fn compact_control(
+        label: &'static str,
+        cmd: Command,
+        primary: bool,
+        cx: &Wcx,
+    ) -> Stateful<Div> {
+        Self::control(label, cmd, primary, cx)
+            .h(px(space::LG))
+            .px(px(space::XXS))
+    }
+
     pub(super) fn card(&self, stops: &[(Stop, Bounds<Pixels>)], screen: V, at: V, cx: &Wcx) -> Div {
         let c = colors();
         let pad = look().space(space::MD);
@@ -153,6 +168,7 @@ impl Companion {
             let top = (at.1 - height * 0.68)
                 .clamp(space::XS, screen.1 - height - space::XS - layout::STUDY_BAR);
             header = header
+                .gap(px(space::TINY))
                 .child(
                     txt(name.to_owned(), ty::ROW_TITLE, c.ink)
                         .font_weight(FontWeight::SEMIBOLD)
@@ -160,27 +176,30 @@ impl Companion {
                         .flex_1()
                         .truncate(),
                 )
-                .child(Self::control("Open Guide", Command::OpenGuide, false, cx))
-                .child(Self::control("Close guide", Command::Close, false, cx));
-            buttons = buttons
                 .when_some(stops.first(), |v, (stop, _)| {
-                    v.child(Self::control(
+                    v.child(Self::compact_control(
                         "Take a tour",
                         Command::Visit(*stop),
                         true,
                         cx,
                     ))
                 })
+                .child(Self::compact_control(
+                    "Open Guide",
+                    Command::OpenGuide,
+                    false,
+                    cx,
+                ))
                 .child(Self::control("Search", Command::Find, false, cx))
-                .child(div().flex_1())
-                .child(Self::control("Shrink", Command::Rest, false, cx));
+                .child(Self::control("Shrink", Command::Rest, false, cx))
+                .child(Self::control("Close guide", Command::Close, false, cx));
             return material::surface(col(), Level::Floating)
                 .absolute()
                 .left(px(x))
                 .top(px(top))
                 .w(px(width))
                 .h(px(height))
-                .p(px(space::SM))
+                .p(px(space::XS))
                 .gap(px(space::XS))
                 .occlude()
                 .when(look().modern(), |v| v.font_family(ty::SANS))
@@ -192,9 +211,7 @@ impl Companion {
                             .clone()
                             .cached(StyleRefinement::default().size_full()),
                     ),
-                )
-                .child(rule())
-                .child(buttons.flex_none());
+                );
         };
         material::surface(col(), Level::Floating)
             .absolute()

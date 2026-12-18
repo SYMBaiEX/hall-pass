@@ -24,6 +24,25 @@ fn editor_height(height: f32, available: f32, has_report: bool, side_by_side: bo
     }
 }
 
+// The Mac keeps its report on Hall. The browser owns it in the practice
+// session, outside the shared editor fields.
+#[derive(Clone, Copy)]
+pub(super) enum CodeStatus {
+    Retry,
+    Passed,
+    Submitted,
+}
+
+impl CodeStatus {
+    pub(super) fn from_check(passed: bool, submitted: bool) -> Self {
+        match (passed, submitted) {
+            (false, _) => Self::Retry,
+            (true, false) => Self::Passed,
+            (true, true) => Self::Submitted,
+        }
+    }
+}
+
 impl Hall {
     // Main and Tests occupy the first two slots. Keep every named file's
     // index stable when a learner resizes the window after running tests.
@@ -31,7 +50,14 @@ impl Hall {
         e.code() && self.tab == e.files.len() + 2
     }
 
-    pub(super) fn code(&self, e: &Exercise, height: f32, result: Option<Div>, cx: &Cx) -> Div {
+    pub(super) fn code(
+        &self,
+        e: &Exercise,
+        height: f32,
+        status: Option<CodeStatus>,
+        result: Option<Div>,
+        cx: &Cx,
+    ) -> Div {
         let ext = e.kind.as_str();
         let modern = look().modern();
         let width = nav::work_width() - 2. * nav::inset(nav::work_width());
@@ -39,29 +65,25 @@ impl Hall {
         let setup = if ext == "sql" { "Setup" } else { "Tests" };
         let files = std::iter::once(setup.to_owned())
             .chain(e.files.keys().map(|file| format!("{file}.{ext}")));
-        let outcome = self.report.as_ref().map(|(r, submitted, _)| {
-            if r.pass && *submitted {
-                (
-                    "circle-check",
-                    "Submitted",
-                    colors().green,
-                    "Practice recorded. Open Results for the receipt and output.",
-                )
-            } else if r.pass {
-                (
-                    "circle-check",
-                    "Passed",
-                    colors().green,
-                    "Practice check passed. Open Results for details.",
-                )
-            } else {
-                (
-                    "circle-x",
-                    "Try again",
-                    colors().red,
-                    "Practice check failed. Open Results to compare expected and actual output.",
-                )
-            }
+        let outcome = status.map(|check| match check {
+            CodeStatus::Submitted => (
+                "circle-check",
+                "Submitted",
+                colors().green,
+                "Practice recorded. Open Results for the receipt and output.",
+            ),
+            CodeStatus::Passed => (
+                "circle-check",
+                "Passed",
+                colors().green,
+                "Practice check passed. Open Results for details.",
+            ),
+            CodeStatus::Retry => (
+                "circle-x",
+                "Try again",
+                colors().red,
+                "Practice check failed. Open Results to compare expected and actual output.",
+            ),
         });
         let outcome_width = outcome.map_or(0., |(_, label, _, _)| {
             if width >= 500. {
@@ -213,7 +235,7 @@ impl Hall {
                 editor_height(
                     height,
                     nav::work_height(),
-                    self.report.is_some(),
+                    status.is_some(),
                     !nav::stacked(),
                 ),
             ))

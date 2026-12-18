@@ -70,7 +70,7 @@ impl Hall {
                 self.p.reduce_motion || cx.reduce_motion(),
             )
         };
-        let visual = (!compact_hero).then(|| dial());
+        let visual = (!compact_hero).then(dial);
         let active = if look().modern() {
             let action = button(
                 cx,
@@ -606,14 +606,26 @@ impl Hall {
                 )
                 .child(syllabus)
         };
-        let mut page = col()
-            .gap(px(look().space(if narrow { space::SM } else { space::LG })))
-            .child(heading_actions(
-                heading,
-                row()
-                    .gap(px(look().space(space::LG)))
-                    .when(narrow, |v| v.justify_between())
-                    .child(button(
+        let compact_heading = narrow && viewport().height < layout::COMPACT_HEIGHT;
+        let actions = |compact: bool| {
+            row()
+                .gap(px(look().space(if compact {
+                    space::MD
+                } else {
+                    space::LG
+                })))
+                .when(narrow && !compact, |v| v.justify_between())
+                .child(if compact {
+                    styled_button(
+                        tap(cx, "Study plan", Act::Go(Page::Plan)),
+                        "Study plan",
+                        "route",
+                        false,
+                    )
+                    .h(px(layout::ACTION - space::TINY))
+                    .px(px(space::SM))
+                } else {
+                    button(
                         cx,
                         if stage.is_some() {
                             "Study plan"
@@ -623,10 +635,31 @@ impl Hall {
                         "route",
                         Act::Go(Page::Plan),
                         false,
-                    ))
-                    .child(link(cx, "Switch path", Act::Go(Page::Paths))),
-                narrow,
-            ))
+                    )
+                })
+                .child(link(cx, "Switch path", Act::Go(Page::Paths)))
+        };
+        let masthead = if let Some((i, stage)) = stage.filter(|_| compact_heading) {
+            col()
+                .gap(px(space::XS))
+                .child(
+                    row()
+                        .gap(px(space::SM))
+                        .child(
+                            cap(format!("CS & AI / STAGE {} / {}", i + 1, study::PLAN.len()))
+                                .flex_1()
+                                .min_w_0()
+                                .truncate(),
+                        )
+                        .child(actions(true).flex_none()),
+                )
+                .child(title(stage.title, ty::ROW_TITLE).min_w_0().truncate())
+        } else {
+            heading_actions(heading, actions(false), narrow)
+        };
+        let mut page = col()
+            .gap(px(look().space(if narrow { space::SM } else { space::LG })))
+            .child(masthead)
             .child(if sidebar {
                 div()
                     .flex()

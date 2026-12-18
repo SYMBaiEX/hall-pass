@@ -143,7 +143,9 @@ async function checkSyntax(page, language) {
     await page.reload()
     await page.locator('canvas:not(#workspace-guide)').waitFor({timeout:12000})
     await page.waitForTimeout(1700)
-    await page.mouse.click(1180, 566) // Second look
+    // GPUI draws one Review action under Next with Kip when Second look
+    // recommends the same lesson. Its quest row only explains the shared credit.
+    await page.mouse.click(668, 520)
     await page.waitForURL('**/' + one.id)
     await page.waitForTimeout(500)
     await page.mouse.click(754, 222)

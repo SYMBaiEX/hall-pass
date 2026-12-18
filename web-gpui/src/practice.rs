@@ -422,7 +422,16 @@ impl Workspace {
                 .child(reader::rich(&e.task, self.large));
             if e.code() {
                 let result = (!state.feedback.is_empty()).then(|| reader::block(&state.feedback));
-                work = work.child(fields.code(e, navigation_tokens::editor_height(), result, cx));
+                let status = result.as_ref().map(|_| {
+                    super::exercise_view::CodeStatus::from_check(state.correct, state.saved)
+                });
+                work = work.child(fields.code(
+                    e,
+                    navigation_tokens::editor_height(),
+                    status,
+                    result,
+                    cx,
+                ));
             } else if portfolio {
                 let (words, paragraphs) = grade::portfolio_counts(&fields.value(cx));
                 work = work

@@ -190,7 +190,7 @@ impl Celebration {
             .iter()
             .enumerate()
             .map(|(i, m)| medal_row(i, m))
-            .chain((!hidden.is_empty()).then(|| more_row(hidden)).into_iter())
+            .chain((!hidden.is_empty()).then(|| more_row(hidden)))
     }
 
     fn interval(&self) -> f32 {

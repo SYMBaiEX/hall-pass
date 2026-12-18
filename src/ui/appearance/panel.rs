@@ -584,12 +584,21 @@ impl Hall {
             image
         }
     }
-    fn guide_panel(&self, cx: &Cx) -> Div {
+    fn guide_panel(&self, compact: bool, cx: &Cx) -> Div {
         let a = look();
         let c = colors();
         let current = a.crew.selected;
+        let grid_gap = if compact { space::XS } else { space::SM };
+        let card_padding = if compact { space::XXS } else { space::SM };
+        let portrait = if compact {
+            48.
+        } else if viewport().width < 540. {
+            70.
+        } else {
+            94.
+        };
         let mut panel = col()
-            .gap(px(space::SM))
+            .gap(px(grid_gap))
             .child(flag(
                 cx,
                 "Show workspace guide",
@@ -602,7 +611,7 @@ impl Hall {
                 c.soft,
             ));
         for line in wisp::Character::ALL.chunks(3) {
-            let mut cards = row().gap(px(space::SM));
+            let mut cards = row().gap(px(grid_gap));
             for &id in line {
                 let crew = a.crew.pick(id);
                 let selected = id == current;
@@ -611,7 +620,10 @@ impl Hall {
                     key_tap(cx, id.name(), change(Appearance { crew, ..a }))
                         .aria_selected(selected)
                         .flex()
-                        .flex_col()
+                        .when(compact, |v| {
+                            v.flex_row().justify_center().gap(px(space::XS))
+                        })
+                        .when(!compact, |v| v.flex_col())
                         .flex_1()
                         .min_w_0()
                         .items_center()
@@ -620,12 +632,9 @@ impl Hall {
                         .border_color(rgb(if selected { c.accent } else { c.edge }))
                         .bg(rgb(if selected { c.selected } else { c.panel }))
                         .hover(|v| v.border_color(rgb(c.accent)))
-                        .pb(px(space::SM))
-                        .child(gpui::img(image).size(px(if viewport().width < 540. {
-                            70.
-                        } else {
-                            94.
-                        })))
+                        .when(compact, |v| v.py(px(card_padding)))
+                        .when(!compact, |v| v.pb(px(card_padding)))
+                        .child(gpui::img(image).size(px(portrait)))
                         .child(
                             row()
                                 .gap(px(space::XS))
@@ -937,7 +946,7 @@ impl Hall {
             2 => self.workspace_panel(cx),
             3 => self.home_panel(cx),
             AMBIENT_TAB => self.ambient_panel(phase, cx),
-            5 => self.guide_panel(cx),
+            5 => self.guide_panel(height < 540., cx),
             CHAT_TAB => self.chat.agent_settings(cx),
             _ => self.palette_panel(cx),
         };

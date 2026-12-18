@@ -28,6 +28,7 @@ function build(tmp, revision) {
     execFileSync('git', ['archive','-o',file,revision,...sources], {cwd:root})
     execFileSync('tar', ['-xf',file,'-C',directory])
   } else {
+    sources.push('launch-film/Hall-Pass-Launch.en.srt')
     const files = execFileSync('git',['ls-files','-co','--exclude-standard','-z','--',...sources],{cwd:root})
     const file = path.join(tmp,'candidate.tar')
     execFileSync('tar',['-cf',file,'--null','-T','-'],{cwd:root,input:files})
