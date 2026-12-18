@@ -34,7 +34,7 @@ export async function verifyOffer(config) {
   ])
   const recurring = price.recurring
   const features = portal.features
-  if (!price.active || price.id !== config.price || price.unit_amount !== 1200 || price.currency !== 'usd' ||
+  if (!price.active || price.id !== config.price || price.unit_amount !== 1199 || price.currency !== 'usd' ||
       recurring?.interval !== 'month' || recurring.interval_count !== 1 || recurring.usage_type !== 'licensed' ||
       recurring.trial_period_days || price.transform_quantity || !portal.active || portal.id !== config.portal ||
       !features?.subscription_cancel?.enabled || features.subscription_cancel.mode !== 'immediately' ||

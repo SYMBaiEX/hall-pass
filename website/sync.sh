@@ -60,7 +60,7 @@ import { verifyOffer } from './server/billing.js'
 await verifyOffer(billingTarget())
 const file = process.argv[2]
 writeFileSync(file, readFileSync(file, 'utf8')
-  .replace(/<!-- cloud-offer -->.*<!-- \/cloud-offer -->/, 'New Cloud profiles get 7 days free with a card. Then $12 USD monthly until canceled. Cancel in Cloud plan before your trial ends to avoid a charge.')
+  .replace(/<!-- cloud-offer -->.*<!-- \/cloud-offer -->/, 'New Cloud profiles get 7 days free with a card. Then $11.99 USD monthly until canceled. Cancel in Cloud plan before your trial ends to avoid a charge.')
   .replace('href="/sign-in" data-study>Start studying', 'href="/billing">View Cloud plan'))
 NODE
 fi

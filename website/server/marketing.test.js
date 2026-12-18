@@ -135,3 +135,11 @@ test('independent learners can review sync, support and Guide disclosure before 
   assert.match(privacy, /On device in Settings → Chat/)
   assert.match(privacy, /Queued or synced copies may return/)
 })
+
+test('the launch price agrees across signup, checkout, FAQ and billing terms', async () => {
+  for (const file of ['pricing.html', 'billing.js', 'faq.html', 'terms.html']) {
+    const content = await readFile('public/' + file, 'utf8')
+    assert.ok(content.includes('$11.99'), file)
+    assert.doesNotMatch(content, /\$12\b/)
+  }
+})

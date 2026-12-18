@@ -9,7 +9,7 @@ const { default: portal } = await import('../api/portal.js')
 const config = { HP_STRIPE_KEY: 'rk_test_fixture', HP_STRIPE_PRICE: 'price_cloud',
   HP_STRIPE_PORTAL: 'bpc_cloud', HP_ORIGIN: origin }
 const end = Math.floor(Date.now() / 1000) + 600
-const price = { id: 'price_cloud', active: true, unit_amount: 1200, currency: 'usd',
+const price = { id: 'price_cloud', active: true, unit_amount: 1199, currency: 'usd',
   recurring: { interval: 'month', interval_count: 1, usage_type: 'licensed' } }
 
 test('incomplete billing configuration and crossed environments cannot enable checkout', () => {
@@ -151,7 +151,7 @@ test('checkout is bound to the actor, deduplicated and retained across profile c
 
 test('mismatched price and Stripe outages fail closed', async t => {
   const f = fixture(t)
-  f.price = { ...price, unit_amount: 3000 }
+  f.price = { ...price, unit_amount: 1200 }
   assert.equal((await f.checkout()).status, 503)
   assert.equal(f.sessions.length, 0)
   f.price = price

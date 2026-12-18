@@ -23,19 +23,19 @@ function display(state) {
       show('Open access', 'No payment is required. We’ll ask you to opt in before any billing starts.', 'study', 'settings')
       break
     case 'active':
-      show('Subscribed · $12 USD / month', 'Current period ends ' + date(state.until) + '. ' + cancel, 'study', ...manage)
+      show('Subscribed · $11.99 USD / month', 'Current period ends ' + date(state.until) + '. ' + cancel, 'study', ...manage)
       break
     case 'trialing':
-      show('Trial ends ' + date(state.until), 'Then $12 USD monthly until canceled. Cancel before the trial ends to avoid the first charge.', 'study', ...manage)
+      show('Trial ends ' + date(state.until), 'Then $11.99 USD monthly until canceled. Cancel before the trial ends to avoid the first charge.', 'study', ...manage)
       break
     case 'attention':
       show('Check your subscription', 'Review your payment method and invoices in Stripe. Your saved work stays on this device.', ...manage, 'refresh')
       break
     case 'ended':
-      show('Restart for $12 USD / month', 'Your first payment is due when you confirm in Stripe. Renews monthly until canceled. ' + cancel, 'checkout', ...manage)
+      show('Restart for $11.99 USD / month', 'Your first payment is due when you confirm in Stripe. Renews monthly until canceled. ' + cancel, 'checkout', ...manage)
       break
     case 'new':
-      show('7 days free, then $12 USD / month', 'Card required. If you start now, expect your first charge on ' + date(state.firstCharge) + '. Renews monthly until canceled. Cancel in Stripe before your trial ends to avoid the first charge.', 'checkout', ...manage)
+      show('7 days free, then $11.99 USD / month', 'Card required. If you start now, expect your first charge on ' + date(state.firstCharge) + '. Renews monthly until canceled. Cancel in Stripe before your trial ends to avoid the first charge.', 'checkout', ...manage)
       break
     default: throw Error()
   }
