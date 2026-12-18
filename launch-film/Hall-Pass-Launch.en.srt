@@ -1,0 +1,54 @@
+1
+00:00:00,000 --> 00:00:03,666
+[Instrumental music]
+Can you draw a flower with one circle?
+
+2
+00:00:03,966 --> 00:00:06,633
+Turn the pen. Repeat 24 times.
+
+3
+00:00:06,666 --> 00:00:09,566
+[Each circle turns 15 degrees.
+A glowing flower takes shape.]
+
+4
+00:00:09,666 --> 00:00:11,866
+Your first Python loop.
+
+5
+00:00:12,233 --> 00:00:15,000
+Code offline on your Mac.
+
+6
+00:00:15,033 --> 00:00:17,600
+[The cursor selects Run code
+in the Python editor.]
+
+7
+00:00:18,066 --> 00:00:20,633
+Keep going in your browser.
+
+8
+00:00:21,033 --> 00:00:23,733
+Hall Pass Cloud
+919 lessons across eight paths.
+
+9
+00:00:24,033 --> 00:00:26,066
+What should I study next?
+
+10
+00:00:26,100 --> 00:00:29,666
+Ask Wisp.
+[Wisp suggests a math lesson.]
+
+11
+00:00:29,966 --> 00:00:33,566
+Choose your guide.
+Wisp, Kip, Luma, Byte, Puff or Sol.
+
+12
+00:00:34,100 --> 00:00:37,966
+Hall Pass. Draw your first flower.
+hallpasslabs.com

@@ -1,0 +1,22 @@
+// The center of each circle is a radius away from the turtle, rotated 15 degrees.
+uniform float circles;
+uniform float clock;
+uniform float burst;
+half4 main(float2 p){
+    float2 v=p-float2(500.,500.);
+    float3 total=float3(0.);
+    float2 c=float2(0.,-194.);
+    for(int i=0;i<24;i++){
+        float step_i=float(i);
+        float2 path=v-c;
+        float d=abs(length(path)-194.);
+        float phase=mod(atan(c.y,c.x)-atan(path.y,path.x)+9.424778,6.283185)/6.283185;
+        float a=smoothstep(-.005,.002,circles-step_i-phase);
+        float3 ink=mix(float3(1.,.29,.052),float3(1.,.91,.66),.5+.5*sin(3.1*clock+step_i*.391));
+        total+=ink*a*(1.70*exp(-.51*d*d)+.30*exp(-.22*d)+.055*exp(-.041*d));
+        c=float2(.9659258*c.x+.258819*c.y,.9659258*c.y-.258819*c.x);
+    }
+    total+=burst*float3(6.,4.,2.)*exp(-.008*length(v));
+    float3 color=(1.-exp(-total))*(1.-smoothstep(406.,499.,length(v)));
+    return half4(half3(color),half(max(max(color.r,color.g),color.b)));
+}

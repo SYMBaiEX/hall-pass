@@ -1,0 +1,56 @@
+// Star field with three depths of parallax. Daybreak traces the arc of the circle.
+uniform float iTime;
+uniform float sweep;
+uniform float horizon;
+uniform float bloom;
+uniform float flare;
+float rnd(float2 p) {
+    float3 q = fract(float3(p.x,p.y,p.x)*float3(.1031,.1030,.0973));
+    q+=dot(q,q.yzx+33.33);
+    return fract((q.x+q.y)*q.z);
+}
+float noise2(float2 p){
+    float2 i=floor(p),f=fract(p);
+    f=f*f*(3.-2.*f);
+    return mix(mix(rnd(i),rnd(i+float2(1,0)),f.x),mix(rnd(i+float2(0,1)),rnd(i+1.),f.x),f.y);
+}
+float dust(float2 p,float z){
+    p+=float2(61.,-14.)*z*(0.16*iTime+sweep);
+    p+=float2(37.*sin(0.21*iTime),12.*cos(0.5*iTime))*z;
+    float w=53.*z;
+    float2 cell=floor(p/w);
+    float v=rnd(cell);
+    float2 d=(fract(p/w)-.12-.76*float2(rnd(cell+12.),rnd(cell-6.)))*w;
+    float a=dot(d,d);
+    float radius=z*(.25+v*v*v*.9);
+    return (.34+.66*v)*(.64+.32*sin(1.9*iTime+v*27.))*(exp(-a/(.5+radius*radius))+.062*exp(-a/42.));
+}
+half4 main(float2 p){
+    float2 uv=(p-float2(960,540))/1080.;
+    float2 r=uv*2.+float2(iTime*.026,0.);
+    float f=0.;
+    for(int i=0;i<5;i++){
+        f+=noise2(r)*(.43/(float(i)+1.));
+        r=2.04*float2(r.x*.8-r.y*.6,r.y*.8+r.x*.6)+1.41;
+    }
+    float neb=pow(f,2.6)*exp(-3.*abs(uv.y+.4*uv.x+.16*sin(uv.x*3.+.14*iTime)));
+    float3 color=float3(.024,.024,.031)+neb*float3(.32,.30,.33);
+    color+=dust(p,.66)*.42+dust(p,1.2)*.77+dust(p,2.2);
+    float d=length(p-float2(1350.,535.));
+    color+=float3(.27,.105,.035)*bloom*exp(-d*d/145000.);
+    float2 q=p-float2(960.,horizon+2010.);
+    float edge=length(q)-2010.;
+    float2 land=float2(q.x+iTime*13.,sqrt(max(0.,-edge))*94.)*.009;
+    float height=0.;
+    for(int i=0;i<6;i++){
+        height+=noise2(land)/float(i+1);
+        land=land*2.13+.26;
+    }
+    float rim=exp(-abs(edge)*.14)+.39*exp(-abs(edge)*.023)+.16*exp(-abs(edge)*.008);
+    float sun=exp(-abs(q.x+320.-iTime*19.)*.0018);
+    if(edge<0.)color=float3(.027)+float3(.33,.31,.295)*pow(.40*height,2.)*exp(edge*.008);
+    color+=rim*(float3(.23)+float3(1.2,.83,.50)*sun);
+    color+=flare*(float3(1.,.75,.43)+.3*float3(1.))*exp(-1.5*dot(uv,uv));
+    color+=(rnd(p)*.017-.008);
+    return half4(half3(color),1.);
+}
