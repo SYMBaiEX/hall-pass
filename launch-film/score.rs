@@ -440,6 +440,10 @@ pub fn compose() {
 
     // Picture cues use absolute seconds. Let the hammers breathe between
     // the lesson click, the 15° keystroke and the opening of the petals.
+    s.glass(0.31, 81, 0.23, 0.40);
+    s.glass(0.625, 86, 0.24, 0.34);
+    s.glass(1.25, 90, 0.28, 0.26);
+    s.touch(2.34, 915., 0.52);
     s.halo(3.55, 1.93, [74, 81], 0.34);
     s.glass(4.07, 79, 0.40, 0.33);
     s.glass(4.375, 83, 0.54, 0.08);

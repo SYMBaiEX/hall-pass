@@ -95,7 +95,7 @@ fn tutoring(t: f32) -> Svgr<'static> {
     let arrive = ease((t - 14.59) / 0.77);
     let hint = ease((t - 16.99) / 0.41);
     let lift = ease((t - 19.8) / 0.62);
-    let answer = ease((t - 24.02) / 0.48);
+    let answer = ease((t - 24.76) / 0.38);
     svgr!(<g>
       <g opacity={arrive*(1.-hint)} transform={pose(0.,14.*(1.-arrive)-15.*hint,1.,0.)}>
         <path d="M121 -11 Q163 19 208 19 Q186 7 184 -22 Z" fill="#242424"/>
@@ -119,6 +119,14 @@ fn tutoring(t: f32) -> Svgr<'static> {
 fn measure(t: f32) -> Svgr<'static> {
     let gap = show(t, 14.63, 19.97);
     let points = show(t, 20., 26.62);
+    // Isolate a single interval on the ruler in the unused part of the turn.
+    // Two adjacent notches, spaced exactly 360/24 degrees apart, bound it.
+    let slice = show(t, 22.47, 26.37);
+    let advance = ease((t - 22.47) / 0.96);
+    let angle = (2. + advance) * PI / 12.;
+    let tip_x = 404. * angle.sin();
+    let tip_y = -404. * angle.cos();
+    let sector = format!("M0 0 L202 -349.874 A404 404 0 0 1 {tip_x} {tip_y} Z");
     let ticks = (0..24)
         .map(|i| {
             let a = i as f32 * PI / 12.;
@@ -132,10 +140,18 @@ fn measure(t: f32) -> Svgr<'static> {
         {middle(284.,-366.,48.,"72°",ROSE)}
       </g>
       <g opacity={points}>{ticks}</g>
+      <g opacity={slice}>
+        <path d={sector} fill={ORCHID} fill-opacity="0.18" stroke={ORCHID} stroke-width="3"/>
+        <circle cx="202" cy="-349.874" r="10" fill={ORCHID}/>
+        {glint(tip_x,tip_y,0.55,[1.,0.26,0.78])}
+        <circle cx={tip_x} cy={tip_y} r="10" fill="#fff"/>
+        <g opacity={show(t,23.23,24.75)}>{middle(292.,-360.,51.,"?",ORCHID)}</g>
+        <g opacity={ease((t-24.76)/0.38)}>{middle(292.,-360.,51.,"15°",ORCHID)}</g>
+      </g>
     </g>)
 }
 
-impl LaunchFilmVideo {
+impl<const RATE: usize> LaunchFilmVideo<RATE> {
     pub(super) fn lesson(&self, t: f32, frame: &Frame) -> Svgr<'static> {
         if !(9.5..30.).contains(&t) {
             return svgr!(<g/>);
@@ -160,7 +176,8 @@ impl LaunchFilmVideo {
             ShaderUniforms::new()
                 .float("clock", t)
                 .float("circles", circles)
-                .float("exposure", circles - strokes(t - 1. / 30.))
+                .float("nib", show(t, 10.44, 14.98) + show(t, 26.29, 28.66))
+                .float("exposure", circles - strokes(t - 1. / frame.fps as f32))
                 .float("angle", if redraw { 15. } else { 12. })
                 .float("guide", show(t, 11.56, 26.55) + show(t, 26.55, 28.59))
                 .float("measure", show(t, 19.9, 26.55))

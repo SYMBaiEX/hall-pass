@@ -1624,6 +1624,7 @@ dependencies = [
  "fframes_native_player",
  "fframes_skia_renderer",
  "hound",
+ "png 0.18.1",
  "serde",
 ]
 

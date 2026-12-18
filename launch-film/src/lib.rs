@@ -4,6 +4,7 @@ use fframes::{
 include_media_dir!(pub struct LaunchFilmMedia, "media", stereo);
 pub const WIDTH: usize = 1920;
 pub const HEIGHT: usize = 1080;
+pub const DEFAULT_FPS: usize = 60;
 mod tokens {
     pub mod color {
         pub const RGB_MAX: u32 = 0xffffff;
@@ -72,7 +73,7 @@ fn mascot(id: usize, t: f32, x: f32, y: f32, size: f32, angle: f32) -> Svgr<'sta
     } else {
         336
     };
-    let photo = cast::portrait(id, (t * 30.).round() as _, side);
+    let photo = cast::portrait(id, cast::tick(t), side);
     svgr!(<g transform={pose(x,y,1.,angle)}>
       <image href={photo} x={-size/2.} y={-size/2.} width={size} height={size}/>
     </g>)
@@ -87,7 +88,7 @@ fn glint(x: f32, y: f32, size: f32, tint: [f32; 3]) -> Svgr<'static> {
     static SPARK: LazyLock<Shader> = LazyLock::new(|| Shader::sksl(include_str!("spark.sksl")));
     let [r, g, b] = tint;
     let light = SPARK.draw(
-        &Frame::new(0, 0, 30),
+        &Frame::new(0, 0, DEFAULT_FPS),
         ShaderUniforms::new().float3("tint", r, g, b),
     );
     svgr!(<g transform={pose(x,y,size,0.)}>
@@ -112,7 +113,7 @@ fn sparks(t: f32, cx: f32, cy: f32, r: f32, n: usize) -> Svgr<'static> {
     svgr!(<g>{stars}</g>)
 }
 #[derive(Debug)]
-pub struct LaunchFilmVideo {
+pub struct LaunchFilmVideo<const RATE: usize = DEFAULT_FPS> {
     captions: Option<fframes_media::CaptionTrack>,
     sky: Shader,
     day: fframes_media::ImageData<'static>,
@@ -124,7 +125,7 @@ pub struct LaunchFilmVideo {
     paper: Shader,
     portal: Shader,
 }
-impl LaunchFilmVideo {
+impl<const RATE: usize> LaunchFilmVideo<RATE> {
     pub fn with_captions(mut self, enabled: bool) -> Self {
         // Keep the external SRT and the social cut on a single time base.
         self.captions = enabled.then(|| {
@@ -167,8 +168,8 @@ impl LaunchFilmVideo {
             )
             .expect("lunar albedo"),
             relief: fframes_media::ImageData::new_from_bytes(
-                "relief.webp",
-                include_bytes!("../../website/orbit/relief.webp"),
+                "lola.png",
+                include_bytes!("../lunar/lola.png"),
             )
             .expect("lunar relief"),
             flower: Shader::sksl(include_str!("flower.sksl")),
@@ -184,8 +185,8 @@ mod journey;
 mod pass;
 mod relay;
 mod rim;
-impl Video for LaunchFilmVideo {
-    const FPS: usize = 30;
+impl<const RATE: usize> Video for LaunchFilmVideo<RATE> {
+    const FPS: usize = RATE;
     const WIDTH: usize = WIDTH;
     const HEIGHT: usize = HEIGHT;
     const BACKGROUND_COLOR: Color = Color::BLACK;
@@ -201,18 +202,18 @@ impl Video for LaunchFilmVideo {
         let read = |clip, cue, db| AudioTrack::new(clip, Second(cue)..Eof).voice().gain_db(db);
         AudioMap::from([
             AudioTrack::new("Orbit.wav", Second(0.)..Eof),
-            read("vo01.wav", 0.23, 0.65),
-            read("vo02.wav", 5.03, 2.1),
-            read("vo03.wav", 10.26, 0.45),
-            read("vo04.wav", 14.98, 0.7),
-            read("vo05.wav", 19.95, 0.45),
-            read("vo06.wav", 25.04, 0.3),
-            read("vo07.wav", 30.32, 1.25),
-            read("vo08.wav", 35.37, 0.95),
-            read("vo09.wav", 40.30, -1.25),
-            read("vo10.wav", 45.34, 1.5),
-            read("vo11.wav", 49.34, -0.35),
-            read("vo12.wav", 56.16, 0.85),
+            read("vo01.wav", 0.23, 2.35),
+            read("vo02.wav", 5.03, 2.35),
+            read("vo03.wav", 10.26, 2.35),
+            read("vo04.wav", 14.98, 2.35),
+            read("vo05.wav", 19.95, 2.35),
+            read("vo06.wav", 25.04, 2.35),
+            read("vo07.wav", 30.32, 2.35),
+            read("vo08.wav", 35.37, 2.35),
+            read("vo09.wav", 40.30, 2.35),
+            read("vo10.wav", 45.34, 2.35),
+            read("vo11.wav", 49.34, 2.35),
+            read("vo12.wav", 56.16, 2.35),
         ])
     }
     fn render_frame<'a>(&'a self, frame: Frame, ctx: &FFramesContext<'a, '_>) -> Svgr<'a> {
@@ -255,7 +256,7 @@ impl Video for LaunchFilmVideo {
                {relay::baton(t)}
             </g>)
         } else {
-            self.relay(t, ctx)
+            self.relay(&frame)
         };
         let ticket = self.ticket(t, &frame);
         let (camera, caption) = if let Some(track) = &self.captions {
@@ -283,5 +284,23 @@ impl Video for LaunchFilmVideo {
             <image href={sky.href()} width="1920" height="1080"/>
             <g transform={camera}>{stop}</g>{ticket}{caption}
         </svg>)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn each_output_frame_advances_the_rig_at_the_same_wall_time() {
+        for (fps, stride) in [
+            (LaunchFilmVideo::<60>::FPS, 2),
+            (LaunchFilmVideo::<120>::FPS, 1),
+        ] {
+            for i in 0..60 * fps {
+                let frame = Frame::new(i, i, fps);
+                assert_eq!(cast::tick(frame.seconds()), i as i32 * stride);
+            }
+        }
     }
 }

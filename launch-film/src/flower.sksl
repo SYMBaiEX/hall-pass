@@ -2,6 +2,7 @@
 uniform float clock;
 uniform float circles;
 uniform float exposure;
+uniform float nib;
 uniform float burst;
 uniform float angle;
 uniform float guide;
@@ -26,6 +27,19 @@ half4 main(float2 p) {
     float3 iridescence = opal(.5 + .5*cos(sweep));
     float3 light = float3(0.);
     float3 facets = float3(0.);
+    // Integrate fast motion into the stroke. At 60 Hz even .06 of a turn
+    // moves the tip almost seventy pixels between samples.
+    float smear = smoothstep(.012,.063,exposure);
+    // Track the pen independently of the loop. It can rest at the origin
+    // between circles while the first line of code is being explained.
+    if (nib > 0. && smear < 1.) {
+        float start = floor(circles) * rad;
+        float end = start + fract(circles) * 6.283185;
+        float2 tip = 185. * (float2(sin(end),cos(end))-float2(sin(start),cos(start)));
+        float pen = dot(v-tip,v-tip);
+        light += nib*(1.-smear)*(float3(8.,6.,7.)*exp(-.03*pen)
+               + iridescence*(2.8*exp(-.003*pen)+.62*exp(-.00045*pen)));
+    }
     for (int i = 0; i < 24; i++) {
         float step_i = float(i);
         float progress = circles - step_i;
@@ -33,23 +47,13 @@ half4 main(float2 p) {
             float2 path = v - c;
             float d = abs(length(path) - 185.);
             float intensity = .91 + .09 * cos(clock * 2.6 - step_i * .67);
-            // Integrate the part of the stroke traversed since the last
-            // shutter. A fast pen leaves a tapered trail, not isolated flashes.
             if (progress < 1. + exposure) {
                 float phase = mod(atan(c.y,c.x) - atan(path.y,path.x) + 9.424778,6.283185)/6.283185;
                 float age=progress-phase;
-                float k=smoothstep(.033,.24,exposure);
                 float trail=clamp(age/max(exposure,.001),0.,1.);
-                intensity*=mix(smoothstep(-.004,.002,age),smoothstep(0.,1.,trail),k);
-                light+=iridescence*k*max(0.,4.*trail*(1.-trail))*
+                intensity*=mix(smoothstep(-.004,.002,age),smoothstep(0.,1.,trail),smear);
+                light+=iridescence*smear*max(0.,4.*trail*(1.-trail))*
                     (2.3*exp(-.057*d*d)+.74*exp(-.006*d*d));
-                if (progress<1. && k<1.) {
-                    float a = step_i * rad + progress * 6.283185;
-                    float2 pt = path - 185.*float2(sin(a),cos(a));
-                    float pen = dot(pt,pt);
-                    light += (1.-k)*(float3(8.,6.,7.)*exp(-.03*pen)
-                           + iridescence*(2.8*exp(-.003*pen)+.62*exp(-.00045*pen)));
-                }
             }
             // Bright, narrow specular threads over a diffuse, colored halo.
             float3 tint = opal(.5+.5*cos(sweep+step_i*.34));
@@ -82,8 +86,7 @@ half4 main(float2 p) {
         c = float2(co*c.x+si*c.y, co*c.y-si*c.x);
     }
     // A final pulse of light travels from the pen to all 24 aligned tips.
-    float onset = clock < 9.5 ? 8.14 : 28.;
-    float wave = r - 370.*smoothstep(onset,onset+.81,clock);
+    float wave = r - 370.*smoothstep(28.,28.81,clock);
     float tips = pow(max(0.,cos(theta*24.)),28.);
     light += burst * (.69*iridescence + float3(3.,2.3,3.5)*tips) * exp(-.0041*wave*wave);
     light += burst * facets * smoothstep(42.,295.,r);

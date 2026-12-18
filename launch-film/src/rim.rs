@@ -9,20 +9,17 @@ static RIM: LazyLock<Shader> = LazyLock::new(|| {
 });
 
 pub(super) fn lit_wisp(
-    t: f32,
+    frame: &Frame,
     x: f32,
     y: f32,
     size: f32,
     angle: f32,
     (cx, cy, radius): (f32, f32, f32),
 ) -> Svgr<'static> {
-    // The actor rig steps at 30 Hz. Keep its silhouette and light on the same frame.
-    let index = (t * 30.).round() as usize;
-    let frame = Frame::new(index, index, 30);
-    let portrait = cast::portrait(0, index as i32, 960);
+    let portrait = cast::portrait(0, cast::tick(frame.seconds()), 960);
     let (sin, cos) = angle.to_radians().sin_cos();
     let layer = RIM.draw(
-        &frame,
+        frame,
         ShaderUniforms::new()
             .float("side", portrait.width as f32)
             .float3("ring", x - cx, y - cy, radius)

@@ -89,13 +89,14 @@ fn act(id: usize, t: f32) -> Action {
         ..Default::default()
     };
     if t < 5. && id == 0 {
-        // Follow the nib, then meet the viewer's eye before diving through the lens.
-        let underline = span(t, 0.74, 1.68);
+        // Watch the flower, follow the spark to the argument, then look up.
+        let flower = 1. - rise((t - 1.19) / 0.5);
+        let underline = span(t, 1.55, 2.63);
         let hello = span(t, 1.88, 3.44);
         let dive = rise((t - 3.52) / 0.71);
         a.look = V(
-            -0.73 * underline - 0.8 * dive,
-            0.53 * underline - 0.54 * dive + 0.19 * beat(t, 2.68, 0.32),
+            0.73 * flower - 0.73 * underline - 0.8 * dive,
+            -0.65 * flower + 0.53 * underline - 0.54 * dive + 0.19 * beat(t, 2.68, 0.32),
             0.,
         );
         a.lean = 0.2 * underline - 0.15 * hello + 0.08 * (t * 5.).sin();
@@ -224,6 +225,12 @@ fn act(id: usize, t: f32) -> Action {
     a.look = a.look.cap(1.);
     a
 }
+// Advance the original rig on its own 120 Hz simulation clock. A 60 fps
+// export samples every second pose, including after seeks and warm-up.
+const TICKS_PER_SECOND: i32 = 120;
+pub(super) fn tick(seconds: f32) -> i32 {
+    (seconds * TICKS_PER_SECOND as f32).round() as i32
+}
 struct Stage {
     rig: Rig,
     renderer: render::Renderer,
@@ -238,7 +245,9 @@ impl Stage {
         Self {
             rig,
             renderer,
-            next: -25 - id as i32 * 10,
+            // V4 integrated through the end of its first 1/30s interval at
+            // frame zero. Preserve all 104 + 40 * id steps, including zero.
+            next: 1 - (104 + id as i32 * 40),
         }
     }
     fn perform(&mut self, id: usize, frame: i32) {
@@ -246,12 +255,12 @@ impl Stage {
             *self = Self::new(id)
         }
         while self.next <= frame {
-            let t = self.next as f32 / 30.;
+            let t = self.next as f32 / TICKS_PER_SECOND as f32;
             let a = act(id, t);
             let phase = t * 1.9 + id as f32;
             self.rig.articulation = a.speech;
             self.rig.advance(
-                1. / 30.,
+                1. / TICKS_PER_SECOND as f32,
                 a.recoil + V(103. * phase.cos(), 78. * phase.sin(), 0.),
                 a.look,
                 false,
@@ -259,7 +268,7 @@ impl Stage {
             );
             self.next += 1;
         }
-        let a = act(id, frame as f32 / 30.);
+        let a = act(id, frame as f32 / TICKS_PER_SECOND as f32);
         let mut p = self.rig.physics.pose();
         // Cancel the desktop's fixed three-quarter bias. The actors now face
         // their partner instead of facing away on opposite sides of the frame.

@@ -135,7 +135,8 @@ pub(super) fn baton(t: f32) -> Svgr<'static> {
         {nova(x,y,(1.16+0.15*(t*12.).sin()+arrive*0.45)*(1.-split),132.*t)}
     </g>)
 }
-fn ensemble(t: f32) -> Svgr<'static> {
+fn ensemble(frame: &Frame) -> Svgr<'static> {
+    let t = frame.seconds();
     let crew=(0..6).filter(|&i|recede(i,t)<1.).map(|i|{
         let (x,y,w)=landing(i,t);
         let age=t-catch(i);
@@ -146,7 +147,7 @@ fn ensemble(t: f32) -> Svgr<'static> {
         let rot=4.*(t*2.5+i as f32).sin()+arc*(age*PI*2.).sin()*(-age.abs()*3.).exp()+lean;
         let star=show(t,catch(i)-0.14,catch(i)+1.13);
         let actor=if i==5 && t>=55.55 {
-            rim::lit_wisp(t,x,y,w,rot,(1527.,485.,326.))
+            rim::lit_wisp(frame,x,y,w,rot,(1527.,485.,326.))
         } else {
             mascot((i+1)%6,t,x,y,w,rot)
         };
@@ -178,14 +179,15 @@ fn ensemble(t: f32) -> Svgr<'static> {
        {crew}
     </g>)
 }
-impl LaunchFilmVideo {
-    pub(super) fn relay<'a>(&self, t: f32, _ctx: &FFramesContext<'a, '_>) -> Svgr<'a> {
-        let stage = ensemble(t);
+impl<const RATE: usize> LaunchFilmVideo<RATE> {
+    pub(super) fn relay(&self, frame: &Frame) -> Svgr<'static> {
+        let t = frame.seconds();
+        let stage = ensemble(frame);
         let fold = (t >= CAST).then(|| {
             let full = lockup(t);
             let spark = path(t);
             let layer = IDENT.draw(
-                &Frame::new(0, 0, 30),
+                frame,
                 ShaderUniforms::new()
                     .float("clock", t - 53.75)
                     .float("dock", full)

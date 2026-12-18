@@ -10,13 +10,16 @@ use fframes_dylib as _;
 use fframes_skia_renderer::{
     SkiaFFramesRenderer, SkiaPipelineConcurrencyPolicy, SkiaPipelineConfig, metal::SkiaMetalCtx,
 };
-use launch_film::{HEIGHT, LaunchFilmMedia, LaunchFilmVideo, WIDTH};
+use launch_film::{DEFAULT_FPS, HEIGHT, LaunchFilmMedia, LaunchFilmVideo, WIDTH};
 use std::process::ExitCode;
 
 /// Flags of this video next to the standard ones of `fframes::cli` (render, frame, strip,
 /// inspect, audio, ...). Run `cargo run --release -- --help`.
 #[derive(Debug, clap::Args)]
 struct VideoArgs {
+    /// Native animation and encoding rate, including preview and frame inspection.
+    #[arg(long, global = true, default_value = "60", value_parser = ["60", "120"])]
+    fps: String,
     /// Render the same English cues as the sidecar into the picture for autoplay.
     #[arg(long, global = true)]
     open_captions: bool,
@@ -24,8 +27,17 @@ struct VideoArgs {
 
 fn main() -> ExitCode {
     let args = cli::parse::<VideoArgs>();
+    // Preview seeks and CLI frame ranges use Video::FPS, so select the time
+    // base before resolving any timestamps, even for a single-frame render.
+    match args.app.fps.as_str() {
+        "120" => run::<120>(args),
+        _ => run::<DEFAULT_FPS>(args),
+    }
+}
+
+fn run<const RATE: usize>(args: cli::Cli<VideoArgs>) -> ExitCode {
     let media = LaunchFilmMedia::prepare().expect("media");
-    let video = LaunchFilmVideo::new(&media).with_captions(args.app.open_captions);
+    let video = LaunchFilmVideo::<RATE>::new(&media).with_captions(args.app.open_captions);
     let gpu = SkiaMetalCtx::new(WIDTH, HEIGHT).expect("GPU context");
 
     cli::new(
@@ -33,7 +45,7 @@ fn main() -> ExitCode {
         RenderOptions {
             media: Some(&media),
             audio_mix: fframes::AudioMixOptions {
-                master_gain_db: 0.65,
+                master_gain_db: 2.10,
                 limiter: Some(fframes::LimiterOptions {
                     ceiling_db: -1.6,
                     ..Default::default()

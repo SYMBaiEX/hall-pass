@@ -104,30 +104,69 @@ float3 earthrise(float2 p,float3 sky){
     return sky/(1.+.12*sky);
 }
 
-float3 moonrise(float2 p,float3 sky){
-    // Same LROC albedo and LOLA height maps as the website. The camera faces
-    // the limb, so the camera-plane Y axis points along the lunar equator.
-    float2 q=p-float2(960.,horizon+2080.);
-    float edge=length(q)-2080.;
-    float nearSide=sqrt(max(.0,1.-dot(q,q)/4326400.));
-    float3 n=normalize(float3(q/2080.,nearSide));
-    float2 geo=float2(.47+atan(n.x,-n.y)*.159155+iTime*.0012,.67-asin(nearSide)*.31831);
-    float rim=exp(-abs(edge)*.23)+.32*exp(-abs(edge)*.045)+.13*exp(-abs(edge)*.007);
-    float sun=exp(-abs(q.x+280.-iTime*10.)*.0032);
-    if(edge<1.) {
-        float2 texel=geo*float2(1080.,540.);
-        float h=terrain.eval(texel).r;
-        float2 grad=h-float2(terrain.eval(texel+float2(1.,0.)).r,terrain.eval(texel+float2(0.,1.)).r);
-        float3 normal=normalize(n+float3(grad.x,0.,grad.y)*2.75);
-        float diffuse=max(.0,dot(normal,normalize(float3(-.35,-.47,-.88))));
-        float2 uv=geo*float2(2048.,1024.);
-        float3 lunar=rock.eval(uv).rgb;
-        float3 soft=.5*(rock.eval(uv-float2(1.8,1.2)).rgb+rock.eval(uv+float2(1.8,1.2)).rgb);
-        lunar+=.52*(lunar-soft);
-        float3 surface=lunar*(float3(.088,.10,.145)+float3(1.27,1.22,1.18)*pow(diffuse,.74));
-        sky=mix(surface,sky,smoothstep(-.78,.78,edge));
+// NASA CGI Moon Kit, LOLA 64 samples per degree. R and G hold both
+// bytes of the original half-metre elevation, one texel spans 473.8 m.
+float elevation(float2 st) {
+    return (dot(float2(terrain.eval(st).rg),float2(65280.,255.))-20000.)/947.6;
+}
+
+float3 regolith(float2 st,float3 sun){
+    float h=elevation(st);
+    float2 slope=.5*float2(
+        elevation(st+float2(1,0))-elevation(st-float2(1,0)),
+        elevation(st+float2(0,1))-elevation(st-float2(0,1)));
+    float3 normal=normalize(float3(-1.25*slope,1.));
+    // Cast a grazing ray along the local terrain. Include the planetary
+    // curvature when testing distant peaks against the solar disc.
+    float2 ray=normalize(sun.xy);
+    float obstacle=-.10;
+    float run=1.55;
+    for(int i=0;i<8;i++){
+        obstacle=max(obstacle,(elevation(st+ray*run)-h)*1.25/run-.000136*run);
+        run=run*1.58+1.;
     }
-    return sky+rim*(float3(.29,.28,.365)+float3(1.1,.94,.80)*sun);
+    float visible=smoothstep(-.037,.042,sun.z-obstacle);
+    float light=max(.0,dot(normal,sun));
+    float3 albedo=rock.eval(float2(841.956,466.489)+st/11.25).rgb;
+    float direct=visible*sqrt(light)*1.32;
+    float3 soil=albedo*(float3(.105,.129,.17)+direct*float3(1.05,1.,.95));
+    soil*=.95+.10*noise2(st*.43);
+    // Roll off the brightest facets without compressing the shadows.
+    float3 spec=max(float3(0.),soil-.67);
+    return min(soil,float3(.67))+.308*spec/(.308+spec);
+}
+
+float3 moonrise(float2 p,float3 sky){
+    float radius=2390.;
+    float2 q=p-float2(960.,horizon+radius);
+    float depth=radius-length(q);
+    float lon=atan(q.x,-q.y)+.0045*(iTime-57.);
+    float2 limb=float2(2048.+3666.93*lon,192.+6.*(iTime-57.));
+    float edge=-depth;
+    if (edge<6.) edge-=.65*elevation(limb);
+    if (edge<1.) {
+        float arc=acos(clamp(1.-depth/radius,0.,1.));
+        float2 st=limb+float2(0.,3666.93*arc);
+        // Rotate the distant sun into the east/south/up frame of each
+        // crater. A low angle lights the rim before it reaches the floor.
+        float altitude=.32+.76*lon-.50*arc;
+        float3 sun=normalize(float3(.84-.39*lon,-.52-.32*arc,altitude));
+        // The pixel footprint lengthens along meridians near the limb.
+        // Integrate five staggered subpixels so that craters stay stable
+        // as the camera drifts, independently of the output frame rate.
+        float2 footprint=float2(1.54,1.54/max(.11,sin(arc)));
+        float3 soil=regolith(st,sun);
+        soil+=regolith(st+footprint*float2(.22,.40),sun);
+        soil+=regolith(st-footprint*float2(.22,.40),sun);
+        soil+=regolith(st+footprint*float2(-.38,.20),sun);
+        soil+=regolith(st-footprint*float2(-.38,.20),sun);
+        float3 farSide=float3(.53,.51,.52)*smoothstep(-.12,.35,sun.z);
+        soil=mix(farSide,soil*.2,smoothstep(.02,.155,arc));
+        sky=mix(soil,sky,smoothstep(-.75,.75,edge));
+    }
+    float rim=exp(-abs(edge)*.67)+.21*exp(-abs(edge)*.117)+.059*exp(-abs(edge)*.018);
+    float gleam=exp(-abs(q.x-156.+iTime*1.5)*.0048);
+    return sky+rim*(float3(.12,.13,.165)+float3(.46,.37,.33)*gleam);
 }
 
 half4 main(float2 p){

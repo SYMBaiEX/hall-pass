@@ -1,18 +1,18 @@
 1
-00:00:00,230 --> 00:00:01,980
-Hall Pass teaches you to code,
+00:00:00,230 --> 00:00:01,940
+Can you make this flower bloom
 
 2
-00:00:02,000 --> 00:00:04,390
-one hands-on lesson at a time.
+00:00:01,980 --> 00:00:04,090
+by changing just one number?
 
 3
-00:00:05,030 --> 00:00:06,620
-Let’s try one in Python.
+00:00:05,030 --> 00:00:06,760
+Let’s find out in Hall Pass,
 
 4
-00:00:06,700 --> 00:00:08,970
-Can you turn a circle into a flower?
+00:00:06,800 --> 00:00:08,860
+with a hands-on Python lesson.
 
 5
 00:00:10,260 --> 00:00:12,130
@@ -23,44 +23,44 @@ This loop draws 24 circles,
 turning 12 degrees each time.
 
 7
-00:00:14,980 --> 00:00:16,080
-See that gap?
+00:00:14,980 --> 00:00:15,910
+See the gap?
 
 8
-00:00:16,130 --> 00:00:19,380
-Let’s ask Wisp, our study companion, for a hint.
+00:00:15,950 --> 00:00:18,990
+Let’s ask Wisp, your study companion, for a hint.
 
 9
 00:00:19,950 --> 00:00:22,520
 A full turn is 360 degrees.
 
 10
-00:00:22,600 --> 00:00:24,350
-Divide by 24.
+00:00:22,600 --> 00:00:24,460
+Divide that by 24.
 
 11
-00:00:25,040 --> 00:00:26,230
-15 degrees!
+00:00:25,040 --> 00:00:26,120
+15 degrees.
 
 12
-00:00:26,270 --> 00:00:27,470
-Let’s run it again.
+00:00:26,150 --> 00:00:27,470
+Run it again!
 
 13
-00:00:30,320 --> 00:00:31,550
-Want to learn more?
+00:00:30,320 --> 00:00:31,540
+You just used a loop.
 
 14
-00:00:31,580 --> 00:00:34,280
-Pick a path, from computer science to AI.
+00:00:31,580 --> 00:00:33,920
+Let’s see where else it can take you.
 
 15
-00:00:35,370 --> 00:00:37,090
-Put loops to work on your Mac,
+00:00:35,370 --> 00:00:37,960
+On your Mac, try adding up numbers with a loop,
 
 16
-00:00:37,110 --> 00:00:38,570
-even when you’re offline.
+00:00:38,000 --> 00:00:39,350
+even offline.
 
 17
 00:00:40,300 --> 00:00:41,640
@@ -71,12 +71,12 @@ With Hall Pass Cloud,
 pick up where you left off in your browser.
 
 19
-00:00:45,340 --> 00:00:47,490
-Wisp is just one of six companions
+00:00:45,340 --> 00:00:47,290
+Wisp is one of six companions.
 
 20
-00:00:47,510 --> 00:00:48,930
-you can choose.
+00:00:47,330 --> 00:00:48,930
+Who’s coming with you?
 
 21
 00:00:49,340 --> 00:00:50,630
@@ -87,5 +87,5 @@ Try a lesson for free.
 No account needed.
 
 23
-00:00:56,160 --> 00:00:58,410
+00:00:56,160 --> 00:00:58,610
 Your hall pass to knowledge.

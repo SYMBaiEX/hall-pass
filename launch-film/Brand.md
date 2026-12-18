@@ -2,23 +2,23 @@
 
 **Hall Pass teaches you to code, one hands-on lesson at a time.**
 
-A school hall pass lets you go somewhere. Here, you decide where. Wisp takes you from Earth through the ring on the pass, straight into a lesson. The spark that draws the first circle returns in the hands of the six companions. When the Moon comes into view, we’ve earned the line **Your hall pass to knowledge.**
+A school hall pass lets you go somewhere. Here, you decide where. Wisp invites you through the ring to try a Python lesson. The loop that draws a flower can also add a list of numbers. Where will you use it next?
 
 ## Launch film
 
-**Title**  Learn to code with Wisp | Hall Pass
+**Title**  Can you make it bloom? Learn to code with Hall Pass
 
 **Description**
 
-Learn to code in interactive lessons for Mac and web. In this one, a Python loop draws a flower with a gap. Wisp has a question that might help you close it.
+Can you make a flower bloom by changing one number? In this Python lesson, a loop draws 24 circles and leaves a gap. Wisp has a hint. See if you can find the answer before the flower opens.
 
 [Try the free lesson](https://hallpasslabs.com/sample-lesson). No account needed.
 
-Learn to code offline on Mac or continue in your browser with Hall Pass Cloud. The local Mac app is free. [Compare plans](https://hallpasslabs.com/pricing).
+Hall Pass brings coding lessons to Mac and web. Study offline on your Mac or continue in your browser with Hall Pass Cloud. [Compare plans](https://hallpasslabs.com/pricing).
 
 **Film credits for publication**
 
-Earth imagery by NASA Earth Observatory, Reto Stöckli and Joshua Stevens. Cloud texture by [Solar System Scope](https://www.solarsystemscope.com/textures/), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), resampled and animated with custom lighting by Hall Pass Labs. Lunar maps by NASA’s Scientific Visualization Studio, Ernie Wright. Original score by Hall Pass Labs. Narration synthesized with Qwen3-TTS.
+Earth imagery by NASA Earth Observatory, Reto Stöckli and Joshua Stevens. Cloud texture by [Solar System Scope](https://www.solarsystemscope.com/textures/), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), resampled and animated with custom lighting by Hall Pass Labs. Lunar imagery and elevation from the [NASA CGI Moon Kit](https://svs.gsfc.nasa.gov/4720/) by Ernie Wright, NASA’s Scientific Visualization Studio. Original score by Hall Pass Labs. Narration synthesized with Kokoro.
 
 ## Product Hunt draft
 
