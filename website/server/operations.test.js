@@ -1,7 +1,12 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { observe, recordBatch, recordRetry, pauseResponse } from './operations.js'
-import { advance, incidentWindow, windowReport } from '../../scripts/operation-monitor.mjs'
+import { chmodSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { execFileSync } from 'node:child_process'
+import { manage } from '../../scripts/operation-agent.mjs'
+import { advance, poll, monitorStatus, readDelivery, incidentWindow, windowReport } from '../../scripts/operation-monitor.mjs'
 import { report } from '../../scripts/operation-report.mjs'
 
 test('concurrent operations emit counts without learner or error data', async t => {
@@ -122,3 +127,117 @@ test('escalation uses separate failing windows and acknowledgement expires on re
   assert.equal(recurrence.state.incidents[0].acknowledged,false)
   assert.deepEqual(recurrence.messages,first.messages)
 })
+
+function temporary(t) {
+  const dir = mkdtempSync(join(tmpdir(), 'hp-ops-'))
+  t.after(() => rmSync(dir, {force:true, recursive:true}))
+  return dir
+}
+
+test('watchdog flags a missing or hung poll once and reports when polling resumes', async t => {
+  const root = temporary(t)
+  const alerts = []
+  const run = (watchdog, mins) => poll({
+    root, watchdog, now:mins * 60000, sample:() => report([]), local:m => alerts.push(m),
+  })
+  await run(true, 0)
+  await run(true, 1)
+  assert.deepEqual(alerts,['Investigate missing monitor heartbeat'])
+  await run(false, 2)
+  await run(true, 3)
+  assert.equal(alerts.pop(), 'Recovered · monitor heartbeat')
+  assert.equal(monitorStatus(root, 3 * 60000).healthy,true)
+  await run(true, 11)
+  assert.equal(alerts.length, 1)
+  await run(true, 12)
+  assert.equal(alerts.pop(), 'Investigate missing monitor heartbeat')
+  assert.equal(monitorStatus(root, 12 * 60000).healthy,false)
+  await run(false, 15)
+  await run(true, 16)
+  assert.equal(alerts.pop(), 'Recovered · monitor heartbeat')
+  assert.equal(alerts.pop(), 'Review missed gateway checks')
+  assert.equal(monitorStatus(root, 16 * 60000).healthy,true)
+  assert.equal(monitorStatus(root, 26 * 60000).watching,false)
+})
+
+test('failed alert delivery is retried before recovery without resending successful notifications', async t => {
+  const root = temporary(t)
+  const endpoints = {incidents:'https://alert.invalid/private',heartbeat:'https://beat.invalid/private'}
+  writeFileSync(join(root,'delivery.json'),JSON.stringify(endpoints), {mode:0o600})
+  const external = [], notifications = []
+  const options = {root, now:0, local:m => notifications.push(m), send:async (url,body) => {
+    external.push({url,body})
+    if (external.length === 1) throw Error('private delivery error')
+  }}
+  const first = await poll({...options, sample:() => windowReport(logs([429,429,429]))})
+  assert.equal(first.deliveryError,true)
+  assert.equal(external.length,1)
+  assert.equal(first.outbox.length,1)
+  assert.equal(notifications.length,1)
+  const file = join(root,'window.json')
+  assert(!readFileSync(file,'utf8').includes('private'))
+  assert.equal(statSync(file).mode & 0o777, 0o600)
+  const good = report([{event:'hp.operation',group:'sync',status:200,accepted:1}])
+  const next = await poll({...options,now:240000,sample:() => good})
+  assert.equal(next.outbox.length, 0)
+  assert.deepEqual(notifications,['Investigate sync throttled','Recovered · sync throttled'])
+  assert.deepEqual(external[0],external[1])
+  assert.deepEqual(external[2].body.messages,[notifications[1]])
+  assert.equal(external[3].url,endpoints.heartbeat)
+  assert(!JSON.stringify(external.map(e => e.body)).includes('private'))
+  await poll({...options,now:480000,sample:() => ({alerts:['monitor unavailable'],rows:[]})})
+  assert.equal(external.length,5)
+  assert.deepEqual(external[4].body.messages,['Investigate monitor unavailable'])
+})
+
+test('a failing local notification cannot suppress external paging', async t => {
+  const root = temporary(t)
+  writeFileSync(join(root,'delivery.json'),'{"incidents":"https://alert.invalid"}', {mode:0o600})
+  const alerts = []
+  const inputs = {root, sample:() => windowReport(logs([503,503,503])),send:(url,body) => alerts.push(body)}
+  const first = await poll({...inputs,local:() => {throw Error('failed')}})
+  assert.equal(alerts.length,1)
+  assert.equal(first.outbox.length,1)
+  const next = await poll({...inputs,local:() => {}})
+  assert.equal(alerts.length,1)
+  assert.equal(next.outbox.length,0)
+})
+
+test('delivery settings must be private HTTPS endpoints and never appear in errors', t => {
+  const root = temporary(t)
+  for (const url of ['http://example.invalid/private','https://private@example.invalid','non-url-sensitive','https://a.invalid/#private']) {
+    writeFileSync(join(root,'delivery.json'),JSON.stringify({incidents:url}),{mode:0o600})
+    assert.throws(() => readDelivery(root), e => !e.message.includes(url))
+  }
+  rmSync(join(root,'delivery.json'))
+  writeFileSync(join(root,'delivery.json'),'{"heartbeat":"https://beat.invalid/private"}',{mode:0o644})
+  chmodSync(join(root,'delivery.json'),0o644)
+  assert.throws(() => readDelivery(root), /private delivery/)
+})
+
+test('launch agent install, replacement and removal use fixed jobs without environment secrets',
+  {skip:process.platform !== 'darwin'}, t => {
+    const root = temporary(t)
+    const dir = join(root,'Launch Agents')
+    const registered = new Set()
+    const control = (action, target, file) => {
+      if (action === 'bootstrap') {
+        const spec = JSON.parse(execFileSync('/usr/bin/plutil',['-convert','json','-o','-',file]))
+        assert.equal(statSync(file).mode & 0o777,0o600)
+        assert.equal(spec.ProgramArguments[1],join(root,'operation-monitor.mjs'))
+        assert.equal(spec.StartInterval, spec.ProgramArguments[2] === '--notify' ? 240 : 60)
+        assert.deepEqual(Object.keys(spec.EnvironmentVariables), ['PATH'])
+        registered.add(target + '/' + spec.Label)
+      } else if (action === 'bootout') assert(registered.delete(target))
+      else if (!registered.has(target)) throw Object.assign(Error('missing'),{status:113})
+    }
+    const run = command => manage(command,root,dir,control)
+    const {files} = run('plan')
+    assert.equal(registered.size,0)
+    run('install')
+    run('install')
+    assert.equal(run('status').registered.length,2)
+    run('uninstall')
+    assert.equal(registered.size,0)
+    for (const file of files) assert.throws(() => statSync(file), {code:'ENOENT'})
+  })

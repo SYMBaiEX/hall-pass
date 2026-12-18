@@ -1,0 +1,23 @@
+name: Hall Pass availability
+on:
+  schedule:
+    - cron: '7,22,37,52 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  production:
+    if: github.repository == 'SYMBaiEX/hall-pass'
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            scripts/operation-probe.mjs
+          sparse-checkout-cone-mode: false
+      - name: Check production and the independent monitor signal
+        env:
+          HP_MONITOR_PULSE: ${{ vars.HP_MONITOR_PULSE }}
+        run: node scripts/operation-probe.mjs
