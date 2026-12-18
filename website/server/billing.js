@@ -154,6 +154,11 @@ export async function startSubscription(config, customer, days, attempt) {
   const back = config.origin + '/billing'
   const session = await stripe(config, 'checkout/sessions', {
     customer, mode: 'subscription', payment_method_collection: 'always',
+    // This merchant also serves other products. Brand only our Checkout.
+    'branding_settings[display_name]': 'Hall Pass Labs',
+    'branding_settings[button_color]': '#191919',
+    'branding_settings[icon][type]': 'url',
+    'branding_settings[icon][url]': 'https://hallpasslabs.com/media/TouchIcon.png',
     'line_items[0][price]': config.price, 'line_items[0][quantity]': '1',
     ...(days ? { 'subscription_data[trial_period_days]': String(days) } : {}),
     success_url: back + '?success=1', cancel_url: back,

@@ -1,6 +1,8 @@
 # Hall Pass Cloud activation
 
-Unconfigured installs and the hosted preview accept signups without charging anyone. The Mac app, sample lesson and self-hosting stay free. Checkout belongs to one authenticated profile, including its sign-in method. A subscription covers online lessons, the hosted workspace, assessments, execution and sync. Local copies and queued edits remain on the device. Profile management, export of local data, billing and support remain available.
+Registration is free. Hosted Cloud access requires a trial or active subscription. The Mac app, sample lesson and self-hosting stay free. Checkout belongs to one authenticated profile, including its sign-in method. A subscription covers online lessons, the hosted workspace, assessments, execution and sync. Local copies and queued edits remain on the device. Profile management, export of local data, billing and support remain available.
+
+Checkout uses the Hall Pass Labs name and icon for new sessions. The customer portal and receipts can show the merchant's public name. Keep merchant-wide settings separate from the product's session branding.
 
 Use .99 endings for all paid plans. Store prices in integer cents and verify each amount before sending customers to Stripe.
 
@@ -21,5 +23,18 @@ Run the website tests and the cloud client tests with isolated fixtures. Run nod
 - Verify cancellation and failed payment, including when the browser already has queued offline work. Check the plan, change the payment method, resume sync and confirm that the original operations arrive once. A repeat checkout must have no trial.
 - Check invoices, support and account deletion. Handle refunds in the Stripe dashboard for the matched customer and invoice. Review the subscription separately since refunding a payment does not necessarily end the subscription.
 - In production, verify the intended merchant, customer portal, plan page and hosted Checkout summary before soliciting payments. Never use test cards on live Checkout.
+
+### Mac and browser checks
+
+Use a disposable loopback SpacetimeDB database and the local test identity provider. Set the local gateway's test Stripe configuration including an explicit sandbox portal ID. Use the same loopback origin for both clients. Verify the active profile on `/billing` before running `node scripts/test-cloud-handoff.cjs`. The test changes a synthetic learner's weekly goal, disconnects Chrome, signs back in, and checks native replay through the Mac Keychain and SQLite. Set `HP_TEST_ALT_PORT=1` on both commands when using port 17402.
+
+After canceling the test plan, return to the billing page to refresh the subscription and run the following from the repository root. Use the gateway's actual port. The test expects a local login with an empty development Keychain slot and no active plan.
+
+```sh
+HP_ORIGIN=http://127.0.0.1:17402 HP_TEST_BILLING_HOLD=1 \
+  cargo test --release --locked --test cloud_portability browser_and_native_session -- --ignored --exact
+```
+
+The expected result is a subscription hold with the queued edit and session intact. Restart in Stripe test mode, confirm an immediate USD 11.99 invoice, rerun the handoff test and cancel the test subscription. The isolated database suite also checks the email signup and two-device access transitions with simulated mail and subscription responses.
 
 The gateway reads the configured price’s subscriptions from Stripe on demand. The success URL cannot unlock access. Positive grants expire within 30 seconds or sooner at the end of the trial or billing period. Billing and deletion refresh the subscription directly. No webhook receiver or signing secret is needed for this pull model. Monitor Stripe errors, checkout completion and trial conversion before scaling traffic. The gateway logs operation names and status codes only. Never log billing URLs or credentials.

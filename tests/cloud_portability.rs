@@ -103,6 +103,26 @@ fn browser_and_native_session() -> anyhow::Result<()> {
     assert_eq!(transport::current()?.unwrap().actor, *actor);
     let temp = tempfile::tempdir()?;
     let mut profile = Profile::default();
+    // Exercise the same native login against an isolated, unsubscribed
+    // profile. A billing hold must leave both the session and edit intact.
+    if std::env::var_os("HP_TEST_BILLING_HOLD").is_some() {
+        let before = profile.clone();
+        profile.weekly_goal = if before.weekly_goal == 4 { 6 } else { 4 };
+        let ops = bridge::diff(&before, &profile);
+        assert_eq!(ops.len(), 1);
+        store::save(temp.path(), actor, &profile, &ops)?;
+        let (cursor, queue) = store::pending(temp.path(), actor)?;
+        let err = transport::sync(actor, cursor, &queue).unwrap_err();
+        assert!(matches!(
+            err.downcast_ref::<transport::SyncHold>(),
+            Some(transport::SyncHold::SubscriptionRequired)
+        ));
+        assert_eq!(store::pending(temp.path(), actor)?, (cursor, ops));
+        assert_eq!(transport::current()?.unwrap().actor, *actor);
+        drop(guard);
+        assert!(transport::current()?.is_none());
+        return Ok(());
+    }
     let initial = transport::sync(actor, 0, &[])?;
     bridge::apply(&mut profile, initial["changes"].as_array().unwrap())?;
     store::save(temp.path(), actor, &profile, &[])?;

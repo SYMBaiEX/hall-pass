@@ -524,7 +524,10 @@ mod tests {
     fn live_codex_conversation() {
         assert!(!hall_pass::registry::offline());
         let mut adapter: Box<dyn Harness> = Box::<Codex>::default();
-        let mut prefs = Preferences::default();
+        let mut prefs = Preferences {
+            model: std::env::var("HP_TEST_GUIDE_MODEL").unwrap_or_else(|_| DEFAULT_MODEL.into()),
+            ..Preferences::default()
+        };
         let mut tools = 0;
         let mut deltas = 0;
         for i in 0..3 {
@@ -547,7 +550,11 @@ mod tests {
                         match result.unwrap() {
                             Outcome::Ready(models) => {
                                 prefs.reconcile(&models);
-                                assert!(models.iter().any(|m| m.id == DEFAULT_MODEL));
+                                assert!(
+                                    models.iter().any(|m| m.id == prefs.model),
+                                    "Requested Guide model {} is unavailable",
+                                    prefs.model
+                                );
                                 eprintln!(
                                     "{} models. Testing {} at {} effort.",
                                     models.len(),

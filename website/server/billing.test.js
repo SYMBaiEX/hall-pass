@@ -114,6 +114,8 @@ test('checkout is bound to the actor, deduplicated and retained across profile c
   assert.equal(f.sessions.length, 1)
   const body = f.sessions[0]
   assert.equal(body.customer, 'cus_A')
+  assert.equal(body['branding_settings[display_name]'], 'Hall Pass Labs')
+  assert.equal(body['branding_settings[icon][url]'], 'https://hallpasslabs.com/media/TouchIcon.png')
   assert.equal(body['line_items[0][price]'], price.id)
   assert.equal(body['subscription_data[trial_period_days]'], '7')
   assert.equal(body.payment_method_collection, 'always')

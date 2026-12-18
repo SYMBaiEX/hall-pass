@@ -180,7 +180,7 @@ test('two devices converge on one pass and one review per day in SpacetimeDB',
     assert.deepEqual(denied.changes, [])
   })
 
-test('email reset fences in-flight writes in the reducer and preserves the same learner', {
+test('verified email, Cloud access and password reset preserve one learner on Mac and web', {
   skip: process.env.HP_TEST_DB !== '1' || !process.env.HP_DB_NAME?.startsWith('hall-pass-test-') ||
     process.env.HP_DB_URL !== 'http://127.0.0.1:3700',
 }, async t => {
@@ -225,6 +225,47 @@ test('email reset fences in-flight writes in the reducer and preserves the same 
   const mac = await macLogin(password)
   assert.equal((await session(mac)).actor, actor)
   const original = authenticatedKey(first)
+  await t.test('both sessions see the same trial, hold and reactivation', async subtest => {
+    const { default: gateway } = await import('../api/portal.js')
+    const env = process.env
+    const price = 'price_test'
+    const customer = 'cus_' + randomBytes(12).toString('hex')
+    process.env = { ...env, HP_STRIPE_KEY: 'rk_test_fixture', HP_STRIPE_PRICE: price, HP_STRIPE_PORTAL: 'bpc_test' }
+    subtest.after(() => { process.env = env })
+    // Keep the real session, profile and sync reducers. Only the Stripe
+    // subscription lookup is simulated, with a fresh customer for this run.
+    let status = 'trialing'
+    const request = globalThis.fetch
+    const until = Math.floor(Date.now() / 1000) + 600
+    subtest.mock.method(globalThis, 'fetch', (input, options) => {
+      const url = new URL(input)
+      if (url.origin !== 'https://api.stripe.com') return request(input, options)
+      assert.equal(url.pathname, '/v1/subscriptions')
+      assert.equal(url.searchParams.get('customer'), customer)
+      assert.equal(url.searchParams.get('price'), price)
+      return Response.json({object:'list', data:[{
+        status, customer, livemode:false, trial_end:until,
+        items:{data:[{price:{id:price}, current_period_end:until}]},
+      }]})
+    })
+    const post = (device, route, data = {}) => gateway.fetch(new Request(origin + '/api/' + route, {
+      method:'POST', headers:{...Object.fromEntries(device.headers), origin, 'content-type':'application/json'},
+      body:JSON.stringify(data),
+    }))
+    const plan = async device => (await post(device, 'billing/status')).json()
+    const pull = device => post(device, 'sync', {actor, cursor:0, ops:[]})
+    assert.equal((await plan(first)).trialDays, 7)
+    assert.equal((await pull(mac)).status, 402)
+    await withSession(original, () => update('profile:' + actor, p => ({...p, billing:{customer}})))
+    assert.equal((await plan(mac)).status, 'trialing')
+    assert.equal((await pull(first)).status, 200)
+    status = 'canceled'
+    assert.equal((await plan(first)).trialDays, 0)
+    assert.equal((await pull(mac)).status, 402)
+    status = 'active'
+    assert.equal((await plan(first)).access, true)
+    assert.equal((await pull(mac)).status, 200)
+  })
   const saved = await withSession(original, () => sync(actor, {actor, cursor:0, ops:[
     {id:randomUUID(), kind:'pref', key:'goal', value:5, at:Date.now()},
   ]}))

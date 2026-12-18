@@ -30,6 +30,8 @@ Run `HALL_PASS_CHAT_TEST=1 bash scripts/smoke.sh wisp` for the offline [composer
 
 The opt-in command `cargo test --release --locked --bin hall-pass live_codex_conversation -- --ignored --nocapture` uses an existing ChatGPT session and consumes account usage. It sends synthetic progress data, checks a tool result and follows up in the same thread. In one local run with Codex 0.178.0-alpha.5, Luna reported 5,023 input tokens on the first generation and 5,077 cached out of 5,134 input tokens on the follow-up. Totals include harness overhead and vary by version and request.
 
+To verify a specific model, set `HP_TEST_GUIDE_MODEL=gpt-6.3-astra` for that command. The test requires the requested model to appear in the account's model list and the adapter checks the model returned by the server. This option only affects the test. In the app select GPT-6.3 Astra in Chat settings if your account offers it.
+
 ## Hall Pass inside ChatGPT or Codex
 
 After installation, ChatGPT can select an enabled plugin for a relevant request. A learner can also mention it explicitly with @. A second ChatGPT login is unnecessary. The separate Sign in with ChatGPT beta shares basic identity details and requires separate permission for data access. See [Using plugins](https://learn.chatgpt.com/docs/plugins).
