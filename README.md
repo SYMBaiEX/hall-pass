@@ -4,7 +4,7 @@
 
 [![Watch Learn with Wisp, the one-minute Hall Pass launch film](website/films/learn-with-wisp.jpg)](https://hallpasslabs.com/#watch)
 
-[Watch the film](https://hallpasslabs.com/#watch) · [Try the lesson without an account](https://hallpasslabs.com/sample-lesson) · [Explore all eight paths](https://hallpasslabs.com/paths) · [Film credits](website/orbit/credits.txt)
+[Watch on YouTube](https://www.youtube.com/watch?v=E3wgwAXLH1A) · [Watch with transcript](https://hallpasslabs.com/#watch) · [Try the lesson without an account](https://hallpasslabs.com/sample-lesson) · [Explore all eight paths](https://hallpasslabs.com/paths) · [Film credits](website/orbit/credits.txt)
 
 The free Mac app includes 919 lessons, a grader, language runtimes and a practice queue. Study offline from the first launch without an account or API key. Optional [Hall Pass Cloud](https://hallpasslabs.com/pricing) lets you sync progress and compatible drafts when you reconnect and continue in your browser.
 

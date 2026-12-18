@@ -6,7 +6,9 @@ A school hall pass lets you go somewhere. Here, you decide where. Learn how a lo
 
 ## Launch film
 
-**Title**  Learn with Wisp | Hall Pass
+[Your Hall Pass to Knowledge | From Python to Poetry with Wisp](https://www.youtube.com/watch?v=E3wgwAXLH1A)
+
+The YouTube upload uses the captioned 120 fps master. The [website player](https://hallpasslabs.com/#watch) uses the 60 fps web edition with optional captions and a transcript.
 
 **Description**
 
