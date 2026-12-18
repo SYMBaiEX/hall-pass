@@ -9,6 +9,7 @@ use std::{
 };
 
 const SYNC_SECONDS: u64 = 15;
+const STATUS_ACTIONS_INLINE: f32 = 900.;
 
 pub(super) struct ProfileSynced;
 impl EventEmitter<ProfileSynced> for Hall {}
@@ -1601,6 +1602,33 @@ impl Hall {
             .border_color(rgb(colors().selected_edge))
             .bg(material::fill(Level::Selected))
             .child(icon("cloud", mark::MEDIUM, colors().accent));
+        let status_text = txt(status.clone(), ty::BODY, colors().ink)
+            .id("welcome-sync-state")
+            .role(Role::Status)
+            .aria_label(status);
+        let notice_text = notice.map(|(message, color)| txt(message, ty::CONTROL, color));
+        let status_controls =
+            if viewport().inner() >= STATUS_ACTIONS_INLINE && notice_text.is_none() {
+                row()
+                    .items_center()
+                    .justify_between()
+                    .gap(px(space::MD))
+                    .child(
+                        col()
+                            .flex_1()
+                            .min_w_0()
+                            .gap(px(space::XXS))
+                            .child(status_text)
+                            .children(notice_text),
+                    )
+                    .child(controls.flex_none())
+            } else {
+                col()
+                    .gap(px(space::SM))
+                    .child(status_text)
+                    .children(notice_text)
+                    .child(controls)
+            };
         let review = self.draft_review(cx);
         card()
             .p(px(look().space(space::MD)))
@@ -1628,16 +1656,9 @@ impl Hall {
                             )
                             .child(status_pill),
                     )
-                    .child(
-                        txt(status.clone(), ty::BODY, colors().ink)
-                            .id("welcome-sync-state")
-                            .role(Role::Status)
-                            .aria_label(status),
-                    )
-                    .children(notice.map(|(message, color)| txt(message, ty::CONTROL, color)))
-                    .child(controls)
+                    .child(status_controls)
                     .child(txt(
-                        "Each account keeps its cloud progress separate. Notes, portfolios and custom module data stay on this Mac; progress.json remains the local backup.",
+                        "Cloud progress is separate for each account. Notes, portfolios and custom module data stay on this Mac; progress.json is the local backup.",
                         ty::META,
                         colors().soft,
                     ))
