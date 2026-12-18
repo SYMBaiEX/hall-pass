@@ -167,9 +167,21 @@ impl Index {
                 }
             }
         }
-        // Show a first course from each path before deeper material. Within one
-        // subject the curriculum's own order is the navigation order.
-        results.sort_by_key(|r| (r.rank, r.index));
+        // Rank first, then put actionable work ahead of locked material. Locked
+        // courses precede project checkpoints, and completed units remain
+        // available as review at the end.
+        results.sort_by_key(|r| {
+            let stage: u8 = if r.completed == r.total {
+                3
+            } else if lib.prerequisite(p, &r.path.uid(r.next), false).is_none() {
+                0
+            } else if r.course.project {
+                2
+            } else {
+                1
+            };
+            (r.rank, stage, r.index)
+        });
         results
     }
 }
