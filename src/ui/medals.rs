@@ -20,6 +20,10 @@ struct CardState {
     medals: std::cell::Cell<[Medal; 5]>,
 }
 
+fn activation_key(key: &str, modifiers: Modifiers) -> bool {
+    matches!(key, "enter" | "space") && modifiers == Modifiers::default()
+}
+
 fn next_pin(pinned: Option<usize>, index: usize) -> Option<usize> {
     (pinned != Some(index)).then_some(index)
 }
@@ -152,7 +156,7 @@ impl Medal {
             .on_key_down(move |event: &KeyDownEvent, window, cx| {
                 let key = event.keystroke.key.as_str();
                 let modifiers = event.keystroke.modifiers;
-                if matches!(key, "enter" | "space") && modifiers == Modifiers::default() {
+                if activation_key(key, modifiers) {
                     cx.stop_propagation();
                     window.prevent_default();
                     if activation_press(key, modifiers, event.is_held) {
@@ -161,6 +165,12 @@ impl Medal {
                             cx.notify();
                         });
                     }
+                }
+            })
+            .capture_key_up(move |event: &KeyUpEvent, window, cx| {
+                if activation_key(event.keystroke.key.as_str(), event.keystroke.modifiers) {
+                    cx.stop_propagation();
+                    window.prevent_default();
                 }
             })
             .child(stamp)
@@ -326,7 +336,9 @@ mod tests {
     #[cfg(feature = "visual-tests")]
     mod keyboard {
         use super::super::{CardState, Medal};
-        use gpui::{AppContext, Context, Entity, Render, TestAppContext, Window};
+        use gpui::{
+            AppContext, Context, Entity, KeyUpEvent, Keystroke, Render, TestAppContext, Window,
+        };
         use hall_pass::achievements::Journey;
 
         struct Harness {
@@ -371,18 +383,17 @@ mod tests {
             });
 
             for key in ["enter", "space"] {
-                cx.simulate_keystrokes(key);
-                assert_eq!(
-                    selection.read_with(cx, |state, _| state.pinned),
-                    Some(2),
-                    "{key} should open the focused medal"
-                );
-                cx.simulate_keystrokes(key);
-                assert_eq!(
-                    selection.read_with(cx, |state, _| state.pinned),
-                    None,
-                    "{key} should close the focused medal"
-                );
+                for expected in [Some(2), None] {
+                    cx.simulate_keystrokes(key);
+                    cx.simulate_event(KeyUpEvent {
+                        keystroke: Keystroke::parse(key).unwrap(),
+                    });
+                    assert_eq!(
+                        selection.read_with(cx, |state, _| state.pinned),
+                        expected,
+                        "a full {key} press should toggle the focused medal once"
+                    );
+                }
             }
         }
     }
