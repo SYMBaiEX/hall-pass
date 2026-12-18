@@ -489,7 +489,11 @@ async function checkLanding(browser, width, mode) {
     assert(await playing(movie), key + ' should play')
   }
   assert(await hero.evaluate((v) => v.paused))
-  assert.equal(await page.locator('.subjects details').count(), 8)
+  const catalog = require('../website/.study/data/catalog.json')
+  const paths = await page.locator('.subjects details .course-map a').evaluateAll(
+    links => links.map(link => link.getAttribute('href')),
+  )
+  assert.deepEqual(paths.sort(), catalog.map(path => '/curriculum?path=' + path.slug).sort())
   for (const shot of ['home', 'code', 'market', 'awards', 'guide-recommendation', 'web-gpui']) {
     const tab = page.locator(`[data-shot="${shot}"]`)
     await tab.click()
