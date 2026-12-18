@@ -76,6 +76,9 @@ const NAV_TARGET: f32 = 44.;
 const COMPACT_PICKER_MAX: f32 = 224.;
 const COMPACT_PICKER_MIN: f32 = 176.;
 const COMPACT_TOOLBAR_CHROME: f32 = 256.;
+const MEDIUM_PICKER_MAX: f32 = 420.;
+const MEDIUM_PICKER_MIN: f32 = 240.;
+const MEDIUM_TOOLBAR_CHROME: f32 = 340.;
 
 fn control_height() -> f32 {
     if viewport().width < COMPACT_OUTLINE {
@@ -89,14 +92,8 @@ fn compact_picker_width(width: f32) -> f32 {
     (width - COMPACT_TOOLBAR_CHROME).clamp(COMPACT_PICKER_MIN, COMPACT_PICKER_MAX)
 }
 
-fn picker_widths(width: f32) -> (f32, f32) {
-    if width >= nav::SPLIT {
-        return (nav::CHAPTER, nav::LESSON);
-    }
-    // Leave room for the syllabus, Back and both step buttons in narrow panes.
-    let room = (width - 240.).min(nav::CHAPTER + nav::LESSON);
-    let chapter = (room * 0.47).floor();
-    (chapter, room - chapter)
+fn medium_picker_width(width: f32) -> f32 {
+    (width - MEDIUM_TOOLBAR_CHROME).clamp(MEDIUM_PICKER_MIN, MEDIUM_PICKER_MAX)
 }
 
 fn nav_icon(cx: &Cx, label: &'static str, symbol: &str, act: Act) -> Stateful<Div> {
@@ -204,6 +201,7 @@ impl Hall {
         };
         let width = viewport().width;
         let compact_outline = width < COMPACT_OUTLINE;
+        let combined_outline = width < nav::SPLIT;
         let mut chapters = vec![];
         let mut lessons = vec![];
         let mut outline = vec![];
@@ -233,7 +231,7 @@ impl Hall {
                 }
                 let status = if passed { " · Complete" } else { "" };
                 let active = key == uid;
-                if compact_outline {
+                if combined_outline {
                     chapter_lessons.push(Destination {
                         uid: key.clone(),
                         label: format!("{}. {}{status}", i + 1, lesson.title),
@@ -262,7 +260,7 @@ impl Hall {
                     current: selected,
                 });
             }
-            if compact_outline && !chapter_lessons.is_empty() {
+            if combined_outline && !chapter_lessons.is_empty() {
                 if !outline.is_empty() {
                     outline.push(MenuEntry::Separator);
                 }
@@ -342,7 +340,6 @@ impl Hall {
         )
         .whitespace_nowrap()
         .flex_none();
-        let (chapter_width, lesson_width) = picker_widths(width);
         let mut bar = row()
             .flex_none()
             .min_w_0()
@@ -393,20 +390,28 @@ impl Hall {
                 compact_picker_width(width),
                 outline,
             ));
+        } else if combined_outline {
+            bar = bar.child(selector(
+                cx,
+                "outline",
+                format!("Ch. {chapter_number} · L{lesson_number}  {}", l.title),
+                medium_picker_width(width),
+                outline,
+            ));
         } else {
             bar = bar
                 .child(selector(
                     cx,
                     "chapter",
                     format!("Ch. {chapter_number}  {}", h.title),
-                    chapter_width,
+                    nav::CHAPTER,
                     chapters.into_iter().map(MenuEntry::Target).collect(),
                 ))
                 .child(selector(
                     cx,
                     "lesson",
                     format!("L{lesson_number}  {}", l.title),
-                    lesson_width,
+                    nav::LESSON,
                     lessons.into_iter().map(MenuEntry::Target).collect(),
                 ));
         }
@@ -461,8 +466,8 @@ impl Hall {
 #[cfg(test)]
 mod tests {
     use super::{
-        COMPACT_OUTLINE, COMPACT_PICKER_MIN, COMPACT_TOOLBAR_CHROME, compact_picker_width,
-        dot_range, layout, nav, picker_widths,
+        COMPACT_OUTLINE, COMPACT_PICKER_MIN, COMPACT_TOOLBAR_CHROME, MEDIUM_PICKER_MIN,
+        MEDIUM_TOOLBAR_CHROME, compact_picker_width, dot_range, layout, medium_picker_width, nav,
     };
 
     #[test]
@@ -475,11 +480,11 @@ mod tests {
     }
 
     #[test]
-    fn split_pickers_leave_room_for_back_syllabus_and_both_arrows() {
+    fn medium_outline_leaves_room_for_back_syllabus_and_both_arrows() {
         for width in COMPACT_OUTLINE as usize..nav::SPLIT as usize {
-            let (chapter, lesson) = picker_widths(width as f32);
-            assert!(chapter >= 110. && lesson >= 125.);
-            assert!(chapter + lesson + 240. <= width as f32);
+            let picker = medium_picker_width(width as f32);
+            assert!(picker >= MEDIUM_PICKER_MIN);
+            assert!(picker + MEDIUM_TOOLBAR_CHROME <= width as f32);
         }
     }
     #[test]
