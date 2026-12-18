@@ -108,7 +108,6 @@ impl Stats {
                             .is_none_or(|v| v == l.revision)
                     {
                         stats.done.insert(l.id.clone());
-                        stats.xp += l.xp;
                         n += 1;
                     } else if front.is_none() {
                         front = Some((c, i))
@@ -118,6 +117,9 @@ impl Stats {
             stats.front.push(front);
             stats.counts.push((n, total));
         }
+        // The path list contains only this browser's installs. Account totals
+        // also include valid credits earned on other devices.
+        stats.xp = progress["rewards"]["xp"].as_u64().unwrap_or_default() as usize;
         stats.journey = Self::journey_for(progress);
         stats
     }
@@ -131,6 +133,9 @@ impl Stats {
     }
     fn available(&self, (p, c, i): Position) -> bool {
         self.front[p].is_none_or(|f| (c, i) <= f)
+    }
+    fn lessons_passed(&self) -> usize {
+        self.journey.medals.tracks[0].count
     }
     fn done(&self, l: &Lesson) -> bool {
         self.done.contains(&l.id)
@@ -550,7 +555,7 @@ impl Workspace {
                     .when(!small, |r| {
                         r.child(tag(
                             "circle-check",
-                            format!("{} lessons passed", self.stats.done.len()),
+                            format!("{} lessons passed", self.stats.lessons_passed()),
                             c.soft,
                         ))
                     })
@@ -864,7 +869,7 @@ impl Workspace {
                 row()
                     .justify_between()
                     .child(txt("Lessons passed", ty::BODY, c.soft))
-                    .child(title(self.stats.done.len().to_string(), ty::BODY)),
+                    .child(title(self.stats.lessons_passed().to_string(), ty::BODY)),
             )
             .child(daily_stars(
                 self.progress["dailyStars"].as_u64().unwrap_or(0) as usize,
@@ -1222,7 +1227,7 @@ impl Workspace {
                     1 => {
                         answer = answer
                             .child(title(
-                                format!("{} lessons passed", self.stats.done.len()),
+                                format!("{} lessons passed", self.stats.lessons_passed()),
                                 ty::SECTION,
                             ))
                             .child(self.week(cx));
@@ -1232,7 +1237,7 @@ impl Workspace {
                             .child(title("Try something different", ty::SECTION))
                             .child(line(
                                 "Find a topic".into(),
-                                "Search all eight paths and revisit earlier lessons.".into(),
+                                "Search your library and revisit earlier lessons.".into(),
                                 Some(to(Search)),
                                 "search",
                             ))

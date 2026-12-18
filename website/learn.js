@@ -126,18 +126,18 @@ function statusFor(state, id, revision) {
   if (state.versions[id] && state.versions[id] !== revision) return null
   return state.statuses[id]?.status || (state.completed.includes(id) ? 'practiced' : null)
 }
-function recordProgress(id, status, revision, paths, pathSlug) {
+function recordProgress(id, status, revision, paths, pathSlug, catalog) {
   const state = read()
   const previous = statusFor(state, id, revision)
   const now = new Date()
   const access = window.hpAccess(paths, state)
-  const before = window.hpJourney(paths, state, access, now, pathSlug)
+  const before = window.hpJourney(paths, state, access, now, pathSlug, catalog)
   // Check this lesson separately so the daily cap cannot hide a same-day repeat.
   const repeated = window.hpPassedOn(state, id, now, access)
   window.hpMarkPractice(state, id, status, revision, now)
   const saved = write(state)
   updateStorageNote()
-  const after = window.hpJourney(paths, state, undefined, now, pathSlug)
+  const after = window.hpJourney(paths, state, undefined, now, pathSlug, catalog)
   const events = window.hpMilestones(before, after)
   const stars = [window.hpStarSummary(after.stars, before.stars), ...events].map(escape).join('<br>')
   return {saved, previous, stars, guide:after.guide, suggestion:repeated ? null : after.suggestion}
@@ -240,7 +240,8 @@ function canonicalNumber(text) {
   return sign + integer + (fraction ? '.' + fraction : '')
 }
 async function open() {
-  const paths = await window.HallPass.catalog(signal)
+  const catalog = await window.HallPass.marketplace(signal)
+  const paths = window.hpLibrary.installed(catalog)
   signal.throwIfAborted()
   const id = new URLSearchParams(location.search).get('id')
   const list = paths.flatMap(path=>path.courses.flatMap(course=>course.chapters.flatMap(chapter=>
@@ -248,8 +249,7 @@ async function open() {
   const initialState = read()
   const current = list.find(item=>item.id===(id || initialState.last)) || (!id && list[0])
   if (!current && document.body.hasAttribute('data-hosted')) {
-    const available = await window.HallPass.marketplace(signal)
-    const requested = available.find(p => p.courses.some(c => c.chapters.some(ch => ch.lessons.some(l => l.id === id))))
+    const requested = catalog.find(p => p.courses.some(c => c.chapters.some(ch => ch.lessons.some(l => l.id === id))))
     signal.throwIfAborted()
     window.HallPass.showPaths(paths)
     document.title = 'Choose a learning path · Hall Pass'
@@ -698,7 +698,7 @@ async function open() {
       result.textContent='Your progress changed. Reopen the path to continue from the first unfinished lesson.'
       return
     }
-    const {saved, previous, stars, guide, suggestion}=recordProgress(l.id, kind, revision, paths, path.slug)
+    const {saved, previous, stars, guide, suggestion}=recordProgress(l.id, kind, revision, paths, path.slug, catalog)
     if (!saved) {
       result.innerHTML='<strong>Could not save practice</strong><p>Browser storage is unavailable. Your response is still here. Allow storage or free some space, then try recording again.</p>'
       return

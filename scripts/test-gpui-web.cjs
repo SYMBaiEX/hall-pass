@@ -131,10 +131,33 @@ async function checkSyntax(page, language) {
     await page.locator('#hp-resume button').click()
     await page.locator('canvas:not(#workspace-guide)').waitFor({timeout:12000})
     await page.locator('#hp-resume').waitFor({state:'hidden'})
-    await page.unroute('**/*', startup)
     console.log('Workspace startup resumed in place after catalog session expiry')
+    const catalog = JSON.parse(await fs.readFile('website/.study/data/catalog.json'))
+    const [one, two] = catalog[0].courses[0].chapters[0].lessons
+    const [older, today, stale] = catalog.find(p => p.id === 'edu.fieldnotes').courses[0].chapters[0].lessons
+    // Only General is installed. Mac credits still affect the before/after
+    // receipt, without unlocking Field Notes or offering it for review.
+    const receipt = await page.evaluate(({ older, today, stale, one }) => {
+      const state = { completed: [], versions: {}, statuses: {}, missed: {} }
+      const yesterday = new Date()
+      yesterday.setDate(yesterday.getDate() - 1)
+      window.hpMarkPractice(state, older.id, 'checked', older.revision, yesterday)
+      window.hpMarkPractice(state, today.id, 'checked', today.revision)
+      window.hpMarkPractice(state, stale.id, 'checked', 'old')
+      localStorage.setItem(window.hpKey('hallpass.practice.v1'), JSON.stringify(state))
+      return JSON.parse(window.hpRecord(one.id, one.revision, 'checked'))
+    }, { older, today, stale, one })
+    assert.equal(receipt.before.rewards.counts[0], 2)
+    assert.equal(receipt.before.rewards.xp, older.xp + today.xp)
+    assert.equal(receipt.before.dailyStars, 1)
+    assert.equal(receipt.rewards.counts[0], 3)
+    assert.equal(receipt.rewards.xp, older.xp + today.xp + one.xp)
+    assert.equal(receipt.dailyStars, 2)
+    assert.equal(receipt.rewards.reviewId, null)
+    await assert.rejects(page.evaluate(l => window.hpRecord(l.id, l.revision, 'checked'), older), /Reopen this lesson/)
+    await page.unroute('**/*', startup)
+    console.log('Wasm receipts retain valid off-device credit and restrict actions to installed paths')
     // Use the real first lesson for a dated review before switching to exercise fixtures.
-    const [one, two] = JSON.parse(await fs.readFile('website/.study/data/catalog.json'))[0].courses[0].chapters[0].lessons
     await page.evaluate(({id, revision}) => {
       const yesterday = new Date()
       yesterday.setDate(yesterday.getDate() - 1)

@@ -19,7 +19,8 @@ function listed(worker, name) {
 }
 
 class MemoryCache {
-  constructor() {
+  constructor(fetchImpl) {
+    this.fetch = fetchImpl
     this.entries = new Map()
   }
   key(input) {
@@ -27,6 +28,11 @@ class MemoryCache {
   }
   async put(input, response) {
     this.entries.set(this.key(input), response.clone())
+  }
+  async addAll(requests) {
+    const responses = await Promise.all(requests.map(this.fetch))
+    if (responses.some(response => !response.ok)) throw TypeError('cache addAll failed')
+    await Promise.all(requests.map((request, index) => this.put(request, responses[index])))
   }
   async match(input) {
     return this.entries.get(this.key(input))?.clone()
@@ -36,12 +42,12 @@ class MemoryCache {
   }
 }
 
-function memoryCaches() {
+function memoryCaches(fetchImpl) {
   const stores = new Map()
   return {
     stores,
     async open(name) {
-      if (!stores.has(name)) stores.set(name, new MemoryCache())
+      if (!stores.has(name)) stores.set(name, new MemoryCache(fetchImpl))
       return stores.get(name)
     },
     async delete(name) {
@@ -99,7 +105,7 @@ function contentType(path) {
 
 function loadWorker(fetchImpl) {
   const listeners = {}
-  const caches = memoryCaches()
+  const caches = memoryCaches(fetchImpl)
   const self = {
     location: { origin: ORIGIN },
     addEventListener(type, listener) {
@@ -286,12 +292,21 @@ test('worker downloads an actor-isolated offline app and serves it without a net
   assert(enabled.progress.some((entry) => entry.phase === 'lessons'))
 
   const shared = await worker.caches.open('hallpass-offline-shared-2026.12.18-cloud.1')
-  shared.entries.delete(ORIGIN + '/identity.js')
-  let upgrade
-  worker.listeners.install[0]({waitUntil(promise) { upgrade = promise }})
-  await upgrade
+  const bundle = ['/identity.js', '/shell.js', '/home.js', '/dashboard.js', '/learn.js',
+    '/workspace.js', '/gpui/hall.js', '/gpui/hall_bg.wasm']
+  for (const file of bundle) await shared.put(ORIGIN + file, new Response('previous'))
+  const install = () => {
+    let upgrade
+    worker.listeners.install[0]({waitUntil(promise) { upgrade = promise }})
+    return upgrade
+  }
+  network.authFailures.add('/gpui/hall_bg.wasm')
+  await assert.rejects(install())
+  for (const file of bundle) assert.equal(await (await shared.match(ORIGIN + file)).text(), 'previous')
+  network.authFailures.clear()
+  await install()
   network.online = false
-  assert.equal(await (await fireFetch(worker, ORIGIN + '/identity.js')).text(), 'asset:/identity.js')
+  for (const file of bundle) assert.equal(await (await fireFetch(worker, ORIGIN + file)).text(), 'asset:' + file)
   const page = await fireFetch(worker, ORIGIN + '/workspace')
   assert.equal(page.status, 200)
   assert.match(await page.text(), new RegExp('data-actor="' + ACTOR + '"'))
