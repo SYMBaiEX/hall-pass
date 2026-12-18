@@ -1,6 +1,8 @@
 //! Local writing workspace. Structure is checked by the grader and content by the learner.
 use super::{lesson::rich, navigation_tokens as nav, *};
 
+const OVERLAY_SAFE_RIGHT: f32 = layout::ACTION + space::XS;
+
 impl Hall {
     pub(super) fn check_portfolio(&mut self, submit: bool, cx: &mut Cx) {
         let Some((_, _, _, l)) = self.lib.lookup(&self.p.active) else {
@@ -170,26 +172,27 @@ impl Hall {
                         let met = words >= minimum && !high;
                         let range = maximum
                             .map_or_else(|| format!("{minimum}+"), |n| format!("{minimum}–{n}"));
-                        row.child(txt(
-                            format!("{words}/{range} words"),
-                            ty::META,
-                            if high {
-                                colors().red
-                            } else if met {
-                                colors().green
-                            } else {
-                                colors().soft
-                            },
-                        ))
-                        .child(txt(
-                            format!("{paragraphs}/{PORTFOLIO_MIN_PARAGRAPHS}+ paragraphs"),
-                            ty::META,
-                            if paragraphs >= PORTFOLIO_MIN_PARAGRAPHS {
-                                colors().green
-                            } else {
-                                colors().soft
-                            },
-                        ))
+                        row.pr(px(OVERLAY_SAFE_RIGHT))
+                            .child(txt(
+                                format!("{words}/{range} words"),
+                                ty::META,
+                                if high {
+                                    colors().red
+                                } else if met {
+                                    colors().green
+                                } else {
+                                    colors().soft
+                                },
+                            ))
+                            .child(txt(
+                                format!("{paragraphs}/{PORTFOLIO_MIN_PARAGRAPHS}+ paragraphs"),
+                                ty::META,
+                                if paragraphs >= PORTFOLIO_MIN_PARAGRAPHS {
+                                    colors().green
+                                } else {
+                                    colors().soft
+                                },
+                            ))
                     })
                     .when(earned, |v| {
                         v.child(chip(
@@ -366,6 +369,7 @@ impl Hall {
                     .flex_none()
                     .flex_wrap()
                     .gap(px(space::XS))
+                    .pr(px(OVERLAY_SAFE_RIGHT))
                     .child(txt("Clear your draft?", ty::CONTROL, colors().accent).flex_1())
                     .child(button(cx, "Cancel", "x", Act::Dismiss, false))
                     .child(button(cx, "Clear draft", "rotate-ccw", Act::Reset, false)),
@@ -376,6 +380,7 @@ impl Hall {
                     .flex_none()
                     .flex_wrap()
                     .gap(px(space::XS))
+                    .pr(px(OVERLAY_SAFE_RIGHT))
                     .child(button(
                         cx,
                         "Check draft",
