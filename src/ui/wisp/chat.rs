@@ -892,20 +892,34 @@ impl Hall {
         let typing = chat.typing.is_some() && !self.p.reduce_motion && !cx.reduce_motion();
         let ms = chat.elapsed();
         let bubble = |user: bool| {
+            let light = look().scheme.light();
             div()
                 .flex_none()
-                .max_w(relative(0.88))
+                .max_w(relative(if compact {
+                    0.88
+                } else if user {
+                    0.76
+                } else {
+                    0.84
+                }))
                 .px(px(space::SM))
                 .py(px(space::XS))
                 .rounded(px(look().corner(radius::CARD)))
+                .border_1()
                 .when(user, |v| {
                     v.self_end()
-                        .bg(rgb(c.primary_bottom))
+                        .bg(grad(c.primary_top, c.primary_bottom))
+                        .border_color(rgb(c.primary_edge))
                         .rounded_br(px(look().corner(2.)))
                 })
                 .when(!user, |v| {
                     v.self_start()
-                        .bg(material::fill(Level::Tile))
+                        .bg(material::light(
+                            mix(c.panel, c.ink, if light { 5 } else { 9 }),
+                            mix(c.panel, c.ink, if light { 9 } else { 5 }),
+                            173.,
+                        ))
+                        .border_color(rgb(mix(c.edge, c.ink, 8)))
                         .rounded_bl(px(look().corner(2.)))
                 })
         };
@@ -927,7 +941,7 @@ impl Hall {
             .track_scroll(&chat.scroll)
             .when(!welcome, |v| v.pr(px(space::SM)))
             .py(px(space::XS))
-            .gap(px(if compact { space::XS } else { space::MD }))
+            .gap(px(if compact { space::SM } else { space::LG }))
             // This spacer collapses to zero for overflowing conversations.
             // End justification would make the first messages unreachable.
             .child(div().flex_grow(1.).min_h_0())
@@ -966,7 +980,7 @@ impl Hall {
             let exchange = col()
                 .flex_none()
                 .min_w_0()
-                .gap(px(space::SM))
+                .gap(px(space::XS))
                 .child(bubble(true).child(txt(turn.question.clone(), type_size, c.on_primary)));
             let reply = if text.is_empty() {
                 bubble(false).child(chat.ink.thinking())
@@ -991,21 +1005,26 @@ impl Hall {
                 });
         }
         if let Some(t) = &chat.agent.pending {
-            thread =
-                thread.child(bubble(true).child(txt(t.question.clone(), type_size, c.on_primary)));
+            let mut exchange = col()
+                .flex_none()
+                .min_w_0()
+                .gap(px(space::XS))
+                .child(bubble(true).child(txt(t.question.clone(), type_size, c.on_primary)));
             let animate = streaming && !self.p.reduce_motion && !cx.reduce_motion();
             if animate && t.reply.is_empty() {
-                thread = thread.child(bubble(false).child(chat.ink.thinking()));
+                exchange = exchange.child(bubble(false).child(chat.ink.thinking()));
             } else if animate && ink::Ink::simple(&t.reply) {
-                thread = thread.child(bubble(false).child(chat.ink.measure(&t.reply, type_size)));
+                exchange =
+                    exchange.child(bubble(false).child(chat.ink.measure(&t.reply, type_size)));
             } else if !t.reply.is_empty() {
-                thread = thread.child(
+                exchange = exchange.child(
                     col()
                         .flex_none()
                         .min_w_0()
                         .child(reader::rich(&t.reply, self.p.large)),
                 );
             }
+            thread = thread.child(exchange);
             if streaming {
                 thread = thread.child(
                     txt(chat.agent.status().to_owned(), ty::META, c.soft)
