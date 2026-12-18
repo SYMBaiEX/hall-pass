@@ -362,6 +362,8 @@ impl Hall {
         let earned = self.p.done(m, l);
         let inline_result =
             narrow && e.kind == "answer" && self.confirm.is_empty() && self.report.is_some();
+        let results = self.on_results_tab(e);
+        let feedback_first = narrow && self.report.is_some() && !results && !inline_result;
         let mut right = col()
             .flex_none()
             .min_w_0()
@@ -380,7 +382,7 @@ impl Hall {
                         row.children(self.read_task_button(cx))
                     })
                     .when(
-                        (short || narrow) && !self.on_results_tab(e) && (!narrow || e.code()),
+                        (short || narrow) && !feedback_first && !results && (!narrow || e.code()),
                         |row| {
                             row.when_some(self.report.as_ref(), |row, (r, sent, _)| {
                                 let (symbol, message, color) = match (r.pass, sent) {
@@ -410,23 +412,22 @@ impl Hall {
             .when(narrow && !e.code() && !inline_result, |v| {
                 v.child(rich(&e.task, self.p.large))
             });
-        let results = self.on_results_tab(e);
-        if !results && !inline_result {
-            right = right.child(if e.code() {
-                self.code(e, nav::editor_height(), None, cx)
+        let workspace = |height| {
+            if e.code() {
+                self.code(e, height, None, cx)
             } else {
                 self.lab(e, cx)
-            });
+            }
+        };
+        if !results && !inline_result && !feedback_first {
+            right = right.child(workspace(nav::editor_height()));
         }
-        let controls = self.exercise_controls(e, self.p.done(m, l), cx);
+        let controls = || self.exercise_controls(e, self.p.done(m, l), cx);
         // In a short window Results brings the same comparison above the fold.
         // No second assessment is triggered, and the draft stays in its editor.
-        let (before, after) = if results || inline_result {
-            (None, Some(controls))
-        } else {
-            (Some(controls), None)
-        };
-        right = right.children(before);
+        if !results && !inline_result && !feedback_first {
+            right = right.child(controls());
+        }
         let mut solution = col().gap(px(space::SM));
         if self.show_solution {
             let answer = match e.kind.as_str() {
@@ -447,7 +448,6 @@ impl Hall {
         if let Some((r, submitted, xp)) = &self.report {
             let color = if r.pass { colors().green } else { colors().red };
             let (status, announcement) = result_status(r.pass, *submitted, *xp);
-            let compact = nav::work_width() < 520.;
             let mut info = card()
                 .when(look().modern(), |v| {
                     v.border_color(rgb(mix(colors().edge, color, 24)))
@@ -482,40 +482,34 @@ impl Hall {
                 } else {
                     self.entry.read(cx).value().to_string()
                 };
+                let mut actions = row().flex_wrap().gap(px(space::XS)).child(key_button(
+                    cx,
+                    "Edit answer",
+                    "pencil",
+                    Act::EditAnswer,
+                    true,
+                ));
+                if !e.hint.trim().is_empty() {
+                    actions = actions.child(
+                        key_button(
+                            cx,
+                            if self.show_hint {
+                                "Hide hint"
+                            } else {
+                                "Show hint"
+                            },
+                            "lightbulb",
+                            Act::Hint,
+                            false,
+                        )
+                        .aria_expanded(self.show_hint),
+                    );
+                }
                 let mut recovery = col()
                     .id("failure-recovery")
                     .gap(px(space::SM))
                     .child(txt(recovery_advice(e, &input), ty::CONTROL, colors().ink))
-                    .child(
-                        row()
-                            .flex_wrap()
-                            .gap(px(space::XS))
-                            .when(!e.hint.trim().is_empty(), |row| {
-                                row.child(
-                                    key_button(
-                                        cx,
-                                        if self.show_hint {
-                                            "Hide hint"
-                                        } else if compact {
-                                            "Hint"
-                                        } else {
-                                            "Show hint"
-                                        },
-                                        "lightbulb",
-                                        Act::Hint,
-                                        false,
-                                    )
-                                    .aria_expanded(self.show_hint),
-                                )
-                            })
-                            .child(key_button(
-                                cx,
-                                if compact { "Edit" } else { "Edit answer" },
-                                "pencil",
-                                Act::EditAnswer,
-                                false,
-                            )),
-                    );
+                    .child(actions);
                 if self.show_hint && !e.hint.trim().is_empty() {
                     recovery = recovery.child(
                         div()
@@ -579,9 +573,14 @@ impl Hall {
                 colors().soft,
             ))
         }
+        if feedback_first {
+            right = right
+                .child(controls())
+                .child(workspace(nav::editor_height()));
+        }
         right = right
             .when(inline_result, |v| v.child(self.lab(e, cx)))
-            .children(after)
+            .when(results || inline_result, |v| v.child(controls()))
             .when(inline_result, |v| v.child(rich(&e.task, self.p.large)))
             .when(self.show_solution, |v| v.child(solution));
         if narrow && e.code() {
