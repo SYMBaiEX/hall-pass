@@ -1,13 +1,15 @@
 use super::*;
 use playlist::{Action, act};
 
+pub(super) const TRANSPORT_TAB_START: isize = -3;
+
 pub(super) struct Mini {
     group: FocusHandle,
     pub toggle: FocusHandle,
     previous: FocusHandle,
     next: FocusHandle,
     hovered: bool,
-    focused: usize,
+    focused: bool,
     fade: Instant,
     from: f32,
     timer: u64,
@@ -15,28 +17,45 @@ pub(super) struct Mini {
 impl Mini {
     pub fn new(w: &mut Window, cx: &mut Cx) -> Self {
         let group = cx.focus_handle();
-        let toggle = cx.focus_handle().tab_stop(true);
-        let previous = cx.focus_handle().tab_stop(true);
-        let next = cx.focus_handle().tab_stop(true);
-        for handle in [&group, &toggle, &previous, &next] {
-            cx.on_focus_in(handle, w, |s, _, cx| {
-                s.player.mini.focused += 1;
+        let previous = cx
+            .focus_handle()
+            .tab_stop(true)
+            .tab_index(TRANSPORT_TAB_START);
+        let toggle = cx
+            .focus_handle()
+            .tab_stop(true)
+            .tab_index(TRANSPORT_TAB_START + 1);
+        let next = cx
+            .focus_handle()
+            .tab_stop(true)
+            .tab_index(TRANSPORT_TAB_START + 2);
+        cx.on_focus_in(&group, w, |s, _, cx| {
+            s.player.mini.focused = true;
+            cx.notify()
+        })
+        .detach();
+        cx.on_focus_out(&group, w, |s, _, _, cx| {
+            s.player.mini.focused = false;
+            cx.notify()
+        })
+        .detach();
+        let owner = w.window_handle();
+        cx.observe_keystrokes(move |s, event, w, cx| {
+            if event.keystroke.key != "tab" || w.window_handle() != owner || !s.player.open {
+                return;
+            }
+            if s.player.mini.sync_focus(w, cx) {
                 cx.notify()
-            })
-            .detach();
-            cx.on_focus_out(handle, w, |s, _, _, cx| {
-                s.player.mini.focused = s.player.mini.focused.saturating_sub(1);
-                cx.notify()
-            })
-            .detach();
-        }
+            }
+        })
+        .detach();
         Self {
             group,
             toggle,
             previous,
             next,
             hovered: false,
-            focused: 0,
+            focused: false,
             fade: Instant::now(),
             from: 0.,
             timer: 0,
@@ -44,11 +63,43 @@ impl Mini {
     }
     #[cfg(feature = "visual-tests")]
     pub fn revealed(&self) -> bool {
-        self.focused > 0 || self.hovered
+        self.focused || self.hovered
+    }
+    fn focus_inside(&self, w: &Window, cx: &App) -> bool {
+        w.focused(cx).is_some_and(|focus| {
+            focus == self.group
+                || focus == self.toggle
+                || focus == self.previous
+                || focus == self.next
+        })
+    }
+    pub fn first(&self) -> &FocusHandle {
+        &self.previous
+    }
+    pub fn reveal(&mut self) {
+        self.focused = true
+    }
+    pub fn sync_focus(&mut self, w: &Window, cx: &App) -> bool {
+        let focused = self.focus_inside(w, cx);
+        let changed = self.focused != focused;
+        self.focused = focused;
+        changed
+    }
+    fn hover(&mut self, hovered: bool, w: &Window, cx: &App) -> bool {
+        if hovered == self.hovered {
+            return false;
+        }
+        self.from = self.fraction();
+        self.hovered = hovered;
+        self.fade = Instant::now();
+        if !hovered && !self.focus_inside(w, cx) {
+            self.focused = false;
+        }
+        true
     }
     pub fn leave(&mut self) {
         self.hovered = false;
-        self.focused = 0;
+        self.focused = false;
         self.from = 0.
     }
     fn fraction(&self) -> f32 {
@@ -57,7 +108,7 @@ impl Mini {
         self.from + (to - self.from) * t * t * (3. - 2. * t)
     }
     fn opacity(&self, w: &Window, reduced: bool) -> f32 {
-        if self.focused > 0 && w.last_input_was_keyboard() {
+        if self.focused && w.last_input_was_keyboard() {
             return 1.;
         }
         if reduced {
@@ -286,12 +337,8 @@ impl Player {
             .rounded(px(look().corner(14.)))
             .overflow_hidden()
             .hover_listener_mode(HoverListenerMode::InputModalityIndependent)
-            .on_hover(cx.listener(|s, h: &bool, _, cx| {
-                let mini = &mut s.player.mini;
-                if *h != mini.hovered {
-                    mini.from = mini.fraction();
-                    mini.hovered = *h;
-                    mini.fade = Instant::now();
+            .on_hover(cx.listener(|s, h: &bool, w, cx| {
+                if s.player.mini.hover(*h, w, cx) {
                     cx.notify()
                 }
             }))
@@ -361,12 +408,8 @@ impl Player {
             .rounded(px(look().corner(14.)))
             .overflow_hidden()
             .hover_listener_mode(HoverListenerMode::InputModalityIndependent)
-            .on_hover(cx.listener(|s, h: &bool, _, cx| {
-                let mini = &mut s.player.mini;
-                if *h != mini.hovered {
-                    mini.from = mini.fraction();
-                    mini.hovered = *h;
-                    mini.fade = Instant::now();
+            .on_hover(cx.listener(|s, h: &bool, w, cx| {
+                if s.player.mini.hover(*h, w, cx) {
                     cx.notify()
                 }
             }))
