@@ -316,7 +316,7 @@ impl Player {
     pub fn new(w: &mut Window, cx: &mut Cx) -> Self {
         Self {
             open: false,
-            focus: cx.focus_handle(),
+            focus: cx.focus_handle().tab_index(mini::TRANSPORT_TAB_START - 1),
             previous: None,
             service: None,
             playback: Playback::default(),
@@ -812,13 +812,15 @@ impl Hall {
             .aria_label("Study music")
             .when(p.ready() && !p.browser_visible(), |v| {
                 v.capture_key_down(cx.listener(|s, e: &KeyDownEvent, w, cx| {
-                    if e.keystroke.key == "tab"
-                        && !e.keystroke.modifiers.shift
-                        && s.player.focus.is_focused(w)
-                    {
-                        w.focus(&s.player.mini.toggle, cx);
-                        w.prevent_default();
-                        cx.stop_propagation();
+                    if e.keystroke.key == "tab" {
+                        if !e.keystroke.modifiers.shift && s.player.focus.is_focused(w) {
+                            s.player.mini.reveal();
+                            w.focus(s.player.mini.first(), cx);
+                            w.prevent_default();
+                            cx.stop_propagation();
+                        } else if s.player.mini.sync_focus(w, cx) {
+                            cx.notify();
+                        }
                     }
                 }))
             })
