@@ -1,0 +1,19 @@
+body { min-height:100svh; background:linear-gradient(#080809 13%,#080809cc 65%,#08080966),url(/orbit/moon.webp) center bottom/cover fixed; background-color:#080809 }
+header,nav,#actions,header a { display:flex; align-items:center; flex-wrap:wrap; gap:12px }
+header { justify-content:space-between; max-width:1200px; margin:auto; padding:24px var(--pad) }
+header a:first-child { font-size:22px; font-weight:600; letter-spacing:-.04em }
+body>main { width:min(600px,100%); margin:auto; padding:clamp(24px,8vh,96px) 18px 40px; min-height:auto }
+section { background:linear-gradient(140deg,#1b1b1bf5,#0d0d0dfa); border:1px solid #393939; border-radius:28px; padding:clamp(22px,5vw,46px); box-shadow:0 16px 62px #0006 }
+h1,h2 { line-height:1.1; letter-spacing:-.045em; text-wrap:balance }
+h1 { font-size:clamp(32px,6vw,46px) }
+h2 { font-size:clamp(22px,4vw,28px); padding-top:26px; border-top:1px solid #363636; margin-top:26px }
+p { color:#bdbdbd; margin-top:14px; line-height:1.6; overflow-wrap:anywhere }
+#account { color:white; font-size:14px; font-weight:500 }
+#actions { margin-top:26px }
+button,.primary { font-weight:550; font-size:15px; border:1px solid #444; padding:12px 20px; border-radius:24px; color:white; background:#202020 }
+.primary { color:#080809; background:#f4f4f4; border-color:transparent }
+button:disabled { opacity:.65; cursor:wait }
+button:hover,.primary:hover { box-shadow:0 0 0 3px #ffffff26 }
+nav { justify-content:center; padding:20px 0; gap:10px 22px; font-size:14px; text-shadow:0 1px 5px black }
+a:not(.primary):hover { text-decoration:underline; text-underline-offset:5px }
+[hidden] { display:none }

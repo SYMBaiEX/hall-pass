@@ -5,6 +5,7 @@ import { assessment } from '../server/assessment.js'
 import { authenticatedKey, authRoute, session } from '../server/auth.js'
 import { InactiveSession, deleteAccountData, get, update, withSession } from '../server/db.js'
 import { observe, pauseResponse, recordBatch } from '../server/operations.js'
+import { billingRoute, hasCloud, withBillingDeletion } from '../server/billing.js'
 import { sync } from '../server/sync.js'
 
 // The static /desktop installation guide is public. Keep direct portal requests gated.
@@ -12,6 +13,9 @@ const pages = new Set([...workspace.pages, '/desktop'])
 const writePaths = new Set([
   '/api/request-access',
   '/api/me',
+  '/api/billing/status',
+  '/api/billing/checkout',
+  '/api/billing/portal',
   '/api/profile',
   '/api/auth/delete-user',
   '/api/sync',
@@ -134,8 +138,10 @@ async function deleteAccount(req, current) {
   const data = body.value
   if (data?.actor !== current.actor) return failure(409)
   if (data.confirmation !== 'DELETE') return failure(400)
-  await deleteAccountData()
-  return Response.json({ success: true })
+  return withBillingDeletion(current.actor, async () => {
+    await deleteAccountData()
+    return Response.json({ success: true })
+  })
 }
 
 async function updateProfile(req, current) {
@@ -145,7 +151,7 @@ async function updateProfile(req, current) {
   if (data?.actor !== current.actor) return failure(409)
   const name = typeof data.displayName === 'string' ? data.displayName.trim() : ''
   if (!validName(name)) return failure(400)
-  await update('profile:' + current.actor, () => ({ name }))
+  await update('profile:' + current.actor, profile => ({ ...profile, name }))
   return Response.json({ displayName: name })
 }
 
@@ -180,7 +186,8 @@ async function route(req) {
   const asset = /^\/(data\/(catalog|(?:assets|lessons)\/[a-z0-9-]+)\.json|media\/[\w-]+\.(png|ttf|mp4)|[a-z-]+\.(css|js))$/.test(
     path,
   )
-  if (!me && !profileApi && !deleteApi && !syncApi && !assessApi && !page && !asset) return failure(404)
+  const billing = path.startsWith('/api/billing/') && writePaths.has(path)
+  if (!billing && !me && !profileApi && !deleteApi && !syncApi && !assessApi && !page && !asset) return failure(404)
 
   const current = await currentSession(req)
   if (!current) {
@@ -213,6 +220,16 @@ async function authenticatedRoute(req, current, { url, path, me, profileApi, del
   }
   if (profileApi) return updateProfile(req, current)
   if (deleteApi) return deleteAccount(req, current)
+  if (path.startsWith('/api/billing/')) {
+    const body = await readJson(req, smallLimit)
+    if (body.status) return failure(body.status)
+    return billingRoute(path.split('/').pop(), current, body.value)
+  }
+  const studyPage = page && path !== '/settings' && path !== '/profile'
+  if ((studyPage || assessApi || path.startsWith('/data/')) && !await hasCloud(current.actor)) {
+    if (studyPage) return new Response(null, { status: 303, headers: { Location: '/billing' } })
+    return failure(402)
+  }
   if (syncApi) {
     const body = await readJson(req, syncLimit)
     if (body.status) return failure(body.status)
@@ -221,6 +238,7 @@ async function authenticatedRoute(req, current, { url, path, me, profileApi, del
     if (data.actor !== current.actor) return failure(409)
     if (!Number.isSafeInteger(data.cursor) || data.cursor < 0 || !Array.isArray(data.ops)) return failure(400)
     if (data.ops.length > 32) return failure(413)
+    if (!await hasCloud(current.actor)) return failure(402)
     const pause = pauseResponse(path, data.ops.length)
     if (pause) return pause
     try {

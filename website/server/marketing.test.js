@@ -17,6 +17,7 @@ test('public pages share navigation and resolve their local destinations', async
     'blog/field-notes',
   ]
   const pages = new Map()
+  pages.set('billing', await readFile('public/billing.html', 'utf8'))
   const directories = {
     Learn: ['/study-desk', '/sample-lesson', '/paths', '/study-guide', '/teachers'],
     Resources: ['/blog', '/sync', '/install', '/create-course', '/releases', '/faq'],

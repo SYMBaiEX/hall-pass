@@ -66,6 +66,13 @@ window.PublicSite.register('/delete-account.js', async (signal) => {
           actor,
           confirmation: confirm.value,
         })
+        if (result.status === 402) {
+          signIn()
+          notice.textContent = 'Cancel your Cloud subscription in Stripe before deleting this profile. Then return here.'
+          login.textContent = 'Manage Cloud plan'
+          login.href = '/billing'
+          return
+        }
         if (result.status === 400) {
           notice.textContent = 'We couldn’t process the request. Reload this page and check your confirmation.'
           return

@@ -43,7 +43,10 @@ test('guest pages have no study data and direct links require sign-in', async ()
     const page = await readFile('public/' + path + '.html', 'utf8')
     assert.doesNotMatch(page, /request access|early access/i)
     assert.match(page, /Get plan updates/)
-    if (path === 'index' || path === 'pricing') assert.match(page, /href="\/sign-in" data-study>Start studying/)
+    if (path === 'pricing' && process.env.HP_STRIPE_KEY) {
+      assert.match(page, /href="\/billing">View Cloud plan/)
+      assert.doesNotMatch(page, /Cloud is open during preview/)
+    } else if (path === 'index' || path === 'pricing') assert.match(page, /href="\/sign-in" data-study>Start studying/)
   }
   for (const path of [
     '/lab',

@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Cloud plan — Hall Pass</title>
+  <link rel="icon" href="/media/AppIcon.svg">
+  <link rel="stylesheet" href="/base.css">
+  <link rel="stylesheet" href="/billing.css">
+  <script type="module" src="/billing.js"></script>
+</head>
+<body>
+  <header><a href="/"><img src="/media/HallPass.svg" alt="" width="30" height="30">Hall Pass</a><a href="/pricing">Compare plans</a></header>
+  <main>
+    <section>
+      <h1>Hall Pass Cloud</h1>
+      <p>Work through lessons in your browser. Pick up on your Mac with your progress and compatible drafts in sync.</p>
+      <p id="account" hidden></p>
+      <div aria-live="polite">
+        <h2 id="summary">Checking your plan…</h2>
+        <p id="details"></p>
+      </div>
+      <div id="actions">
+        <a class="primary" href="/sign-in?next=%2Fbilling" id="login" hidden>Sign in or create account</a>
+        <a class="primary" href="/dashboard" id="study" hidden>Open study desk →</a>
+        <button class="primary" id="checkout" hidden>Continue to Stripe →</button>
+        <button id="portal" hidden>Manage in Stripe ↗</button>
+        <button id="refresh" hidden>Check again</button>
+      </div>
+      <noscript>Enable JavaScript to check your plan.</noscript>
+    </section>
+    <nav aria-label="Account"><a href="/settings" id="settings" hidden>Account settings</a><a href="/help">Get help</a><a href="/privacy">Privacy</a><a href="/terms">Study guidelines</a></nav>
+  </main>
+</body>
+</html>

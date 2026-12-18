@@ -17,6 +17,10 @@
       "destination": "/api/portal"
     },
     {
+      "source": "/api/billing/:path*",
+      "destination": "/api/portal"
+    },
+    {
       "source": "/api/sync",
       "destination": "/api/portal"
     },

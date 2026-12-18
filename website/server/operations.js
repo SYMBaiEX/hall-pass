@@ -3,6 +3,7 @@ import { AsyncLocalStorage } from 'node:async_hooks'
 const scope = new AsyncLocalStorage()
 const writes = new Set(['/api/run', '/api/assess/start', '/api/assess/submit'])
 const groups = new Map([
+  ['/api/billing/status', 'plan'], ['/api/billing/checkout', 'checkout'], ['/api/billing/portal', 'billing'],
   ['/api/sync', 'sync'], ['/api/me', 'session'], ['/api/auth/delete-user', 'delete'],
   ['/api/assess/status', 'assessment'], ['/workspace', 'workspace'], ['/dashboard', 'workspace'],
 ])

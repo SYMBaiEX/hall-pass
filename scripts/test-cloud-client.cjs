@@ -758,6 +758,27 @@ test('edits during and after a 401 are queued without new identity probes until 
   assert.deepEqual(await client.getOps(), [])
 })
 
+test('a billing hold keeps the outbox intact and only resumes on explicit sync', async () => {
+  let subscribed = false
+  const server = makeServer({ onSync: () => subscribed ? {} : { status: 402, body: {} } })
+  const world = makeWorld(server)
+  const window = world.window(actorA)
+  const events = watch(window)
+  seedPractice(world.group, actorA, { completed: [lesson1.id], versions: {} })
+  const client = await start(window)
+  assert.equal(await window.hpSyncNow(), false)
+  assert.deepEqual(events.status.at(-1), { state: 'billing', pending: 1 })
+  const attempts = server.calls.length
+  const batch = server.calls[0].ops
+  await client.localChange()
+  assert.equal(server.calls.length, attempts)
+  subscribed = true
+  assert.equal(await window.hpSyncNow(), true)
+  assert.deepEqual(server.calls.at(-1).ops, batch)
+  assert.deepEqual(events.status.at(-1), { state: 'synced', pending: 0 })
+  client.stop()
+})
+
 test('401 reports signin, preserves queued ops and a manual sync can recover', async () => {
   let unauthorized = true
   const server = makeServer({

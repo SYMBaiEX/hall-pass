@@ -38,6 +38,7 @@ if [ -d node_modules/pyodide ] || [ "${VERCEL:-}" = 1 ]; then
   cp ../src/typescript.js "$guest/runtime/check-ts.js"
 fi
 python3 blog.py "$guest"
+cp billing.html billing.css billing.js "$guest/"
 cp site.css device-data.js offline.js identity.js navigation.js sign-in.html sign-in.js desktop.html desktop.js desktop.css "$guest/"
 cp offline-worker.js manifest.webmanifest offline.html "$guest/"
 cp delete-account.html delete-account.js pricing.html access.js index.html landing.css landing.js activities.js sky.js base.css privacy.html records.css installer.css installer.js robots.txt "$guest/"
@@ -51,6 +52,18 @@ cp ../Vendor/Alegreya/OFL.txt "$guest/media/Alegreya-license.txt"
 for page in web-gpui guide-recommendation code market awards home guide-page certificates finder settings music-player; do
   cp "../docs/screens/$page.png" "$guest/showcase/"
 done
+if [ -n "${HP_STRIPE_KEY:-}" ]; then
+  node --input-type=module - "$guest/pricing.html" <<'NODE'
+import { readFileSync, writeFileSync } from 'node:fs'
+import { billingTarget } from './server/targets.js'
+import { verifyOffer } from './server/billing.js'
+await verifyOffer(billingTarget())
+const file = process.argv[2]
+writeFileSync(file, readFileSync(file, 'utf8')
+  .replace(/<!-- cloud-offer -->.*<!-- \/cloud-offer -->/, 'New Cloud profiles get 7 days free with a card. Then $12 USD monthly until canceled. Cancel in Cloud plan before your trial ends to avoid a charge.')
+  .replace('href="/sign-in" data-study>Start studying', 'href="/billing">View Cloud plan'))
+NODE
+fi
 python3 frame.py "$guest"
 chmod 755 "$guest"
 rm -rf ./public

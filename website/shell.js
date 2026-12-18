@@ -32,7 +32,7 @@
       if (/^[a-f0-9]{64}$/.test(actor)) el.href = '/delete-account?' + new URLSearchParams({ resume: actor, method: provider })
     }
   }
-  const cloudStates = new Set(['offline', 'syncing', 'synced', 'error', 'signin', 'reload', 'paused'])
+  const cloudStates = new Set(['offline', 'syncing', 'synced', 'error', 'signin', 'reload', 'paused', 'billing'])
   let cloudDetail = { state: hosted && actor ? 'syncing' : 'offline', pending: 0 }
   const pendingText = () => cloudDetail.pending === 1 ? '1 change pending' : cloudDetail.pending + ' changes pending'
   function cloudStateText() {
@@ -40,6 +40,7 @@
     if (cloudDetail.state === 'synced') return cloudDetail.pending ? pendingText() : 'Synced'
     if (cloudDetail.state === 'offline') return cloudDetail.pending ? 'Offline · ' + pendingText() : 'Offline'
     if (cloudDetail.state === 'signin') return 'Sign in to sync'
+    if (cloudDetail.state === 'billing') return 'Check Cloud plan'
     if (cloudDetail.state === 'paused') return 'Sync paused'
     if (cloudDetail.state === 'reload') return 'Reload to retry sync'
     if (cloudDetail.conflicts) return 'Drafts need review'
@@ -50,6 +51,7 @@
     if (cloudDetail.state === 'synced') return cloudDetail.pending ? 'Some changes are still waiting to upload.' : 'Progress, drafts and study preferences are up to date.'
     if (cloudDetail.state === 'offline') return 'Changes are saved in this browser and will upload when the connection returns.'
     if (cloudDetail.state === 'signin') return 'Sync paused. Sign in to this profile in a new tab, then return here. Local changes stay in this browser.'
+    if (cloudDetail.state === 'billing') return 'Changes stay on this device. Check your plan, then reload to resume sync.'
     if (cloudDetail.state === 'paused') return 'The server asked us to wait. Changes stay in this browser. Sync will retry automatically.'
     if (cloudDetail.state === 'reload') return 'The server could not accept this sync request. Reload this tab. Your saved changes stay in this browser. If it happens again, contact support before clearing site data.'
     if (cloudDetail.conflicts) return 'Compare the saved versions and choose what to keep.'
@@ -134,7 +136,7 @@
     <div class="hp-profile-method"><strong data-signin-method></strong> <a data-switch-account>Switch account</a></div>
     <div class="hp-cloud-line"><span class="hp-cloud-dot" data-cloud-dot aria-hidden="true"></span><strong data-cloud-state>Syncing…</strong></div>
     <p data-cloud-detail></p>
-    <div class="hp-cloud-actions"><a data-resume target="_blank" rel="noopener" hidden>Sign in again ↗</a></div>
+    <div class="hp-cloud-actions"><a href="/billing" target="_blank" rel="noopener">Cloud plan ↗</a><a data-resume target="_blank" rel="noopener" hidden>Sign in again ↗</a></div>
     <div class="hp-cloud-actions"><button type="button" data-draft-recovery hidden>Review draft conflicts</button></div>
     <p class="hp-cloud-note">Anyone using this browser profile can read saved lessons and drafts. Use a private device with sign-in and encryption.</p>
     <label class="hp-cloud-trusted"><input type="checkbox" data-cloud-trust> <span>This is a trusted private device</span></label>

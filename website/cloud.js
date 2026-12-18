@@ -309,6 +309,7 @@ class CloudClient {
       throw cloudError('offline', 'Catalog could not be loaded', error)
     }
     if (response.status === 401) throw cloudError('auth', 'Sign in required')
+    if (response.status === 402) throw cloudError('billing', 'Cloud plan required')
     if (!response.ok) throw cloudError('error', 'Catalog returned ' + response.status)
     const data = await response.json()
     if (!Array.isArray(data)) throw cloudError('error', 'Catalog was not a list')
@@ -446,6 +447,7 @@ class CloudClient {
       throw cloudError('offline', 'Sync request failed', error)
     }
     if (response.status === 401) throw cloudError('auth', 'Sign in required')
+    if (response.status === 402) throw cloudError('billing', 'Cloud plan required')
     // Replaying an unchanged rejected request cannot repair the payload.
     // Leave the local batch intact for a fresh client or explicit retry.
     if ([400, 413].includes(response.status)) throw cloudError('reload', 'Sync request rejected')
@@ -871,6 +873,11 @@ class CloudClient {
     // Snapshot local edits even if the current browser cookie has changed.
     // No queued operation leaves this partition until the actor matches.
     await this.scan()
+    if (this.billingPaused && !force) {
+      this.emit('billing', this.pendingCount)
+      return false
+    }
+    this.billingPaused = false
     if (this.authFailed) {
       if (!force) {
         this.emit('signin', this.pendingCount)
@@ -914,6 +921,12 @@ class CloudClient {
     if (this.running) return this.running
     this.running = this.withLock(() => this.runWithScan(force), force)
       .catch(error => {
+        if (error?.cloudKind === 'billing') {
+          this.billingPaused = true
+          clearTimeout(this.timer)
+          this.emit('billing', this.pendingCount)
+          return false
+        }
         if (error?.cloudKind === 'auth') this.authFailed = true
         if (error?.cloudKind === 'paused') {
           this.emit('paused', this.pendingCount)

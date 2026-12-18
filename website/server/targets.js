@@ -28,6 +28,7 @@ export function runnerTarget(env = process.env) {
 }
 
 export function verifyDeployment(env = process.env) {
+  billingTarget(env)
   if (env.VERCEL_ENV !== 'production') return
   if (env.HP_AUTH_MODE !== 'direct' || (env.HP_ORIGIN && env.HP_ORIGIN !== 'https://hallpasslabs.com'))
     throw Error('Expected direct sign-in on the canonical Hall Pass origin')
@@ -41,4 +42,18 @@ export function verifyDeployment(env = process.env) {
     if (Buffer.byteLength(env.HP_RUNNER_TOKEN || '') < 32 || env.HP_RUNNER_TOKEN === env.HP_DB_TOKEN)
       throw Error('Runner requires a dedicated token')
   }
+}
+
+// A completely unconfigured installation runs without Stripe. Never use live
+// keys on a preview or let an incomplete billing configuration grant access.
+export function billingTarget(env = process.env) {
+  const { HP_STRIPE_KEY: key, HP_STRIPE_PRICE: price, HP_STRIPE_PORTAL: portal } = env
+  if (![key, price, portal].some(v => v !== undefined)) return null
+  const live = env.VERCEL_ENV === 'production'
+  if (!(live ? /^(sk|rk)_live_[a-zA-Z0-9]+$/ : /^(sk|rk)_test_[a-zA-Z0-9]+$/).test(key) ||
+      !/^price_[a-zA-Z0-9]+$/.test(price) || !/^bpc_[a-zA-Z0-9]+$/.test(portal))
+    throw Error('Expected matching Stripe credentials, price and portal configuration')
+  const origin = serviceOrigin(env.HP_ORIGIN || 'https://hallpasslabs.com', env)
+  if (live !== (origin === 'https://hallpasslabs.com')) throw Error('Invalid billing return origin')
+  return { key, price, portal, live, origin }
 }
