@@ -140,7 +140,7 @@ impl Workspace {
     pub fn refresh(&mut self) {
         self.stats = Stats::from_progress(&self.paths, &self.progress)
     }
-    fn quest_plan(&self) -> achievements::QuestPlan {
+    pub(super) fn quest_plan(&self) -> achievements::QuestPlan {
         let facts = &self.progress["rewards"];
         let review = facts["reviewId"]
             .as_str()
@@ -164,7 +164,7 @@ impl Workspace {
             .journey
             .plan(facts["todayCounted"] == true, next, review)
     }
-    fn quest_target(&self, id: &str) -> Option<(&Lesson, Act)> {
+    pub(super) fn quest_target(&self, id: &str) -> Option<(&Lesson, Act)> {
         let pos @ (p, c, i) = self.locate(id).filter(|&pos| self.stats.available(pos))?;
         let lesson = self.paths[p].courses[c].lessons().nth(i)?;
         Some((lesson, Act::Nav(Nav::Open(pos))))

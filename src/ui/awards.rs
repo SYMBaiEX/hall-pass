@@ -4,6 +4,17 @@ const CERTIFICATE_INLINE: f32 = 720.;
 const PRACTICE_RECORD: &str = "Self-reported practice    ·    No academic credit";
 
 impl Hall {
+    pub(super) fn quest_target(&self, key: &str) -> Option<(String, Act)> {
+        let (m, _, _, lesson) = self.lib.lookup(key)?;
+        let action = if self.p.done(m, lesson) {
+            Act::QuestReview(key.to_owned())
+        } else if self.p.practice_origin.is_some() && matches!(self.page, Page::Study(_)) {
+            Act::ResumeStudy(key.to_owned())
+        } else {
+            Act::Go(Page::Study(key.to_owned()))
+        };
+        Some((lesson.title.clone(), action))
+    }
     pub(super) fn journey_panel(&self, progress: &achievements::Journey, cx: &Cx) -> Div {
         let plan = learning::quest_plan(&self.lib, &self.p, today(), progress);
         let crew = look().crew;
@@ -12,15 +23,7 @@ impl Hall {
             self.chat.name(crew.selected),
             self.guide_image(crew),
             &plan,
-            |key| {
-                let (m, _, _, lesson) = self.lib.lookup(key)?;
-                let action = if self.p.done(m, lesson) {
-                    Act::QuestReview(key.to_owned())
-                } else {
-                    Act::Go(Page::Study(key.to_owned()))
-                };
-                Some((lesson.title.clone(), action))
-            },
+            |key| self.quest_target(key),
             cx,
         )
     }

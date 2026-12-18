@@ -2,9 +2,9 @@
 
 ## Supported build
 
-Mac 0.1.22 (25), worker `2026.12.17-cloud.5`, the [session-aware gateway](CLOUD.md#production) and strict SpacetimeDB module use the same v2 study contract. Run `npm run check:release` on macOS with Chrome, the pinned database host on 3700, available test ports 17402 and 7411, and the [cutover prerequisites](../.planning/quick/20261217-p0/NATIVE.md). The script compares both rebuilt Wasm artifacts and the catalog, runs the Mac, gateway and browser suites, rolls the web client back and forward, then checks two fresh databases.
+Mac 0.1.23 (26), worker `2026.12.17-cloud.7`, the [session-aware gateway](CLOUD.md#production) and strict SpacetimeDB module use the same v2 study contract. Run `npm run check:release` on macOS with Chrome, the pinned database host on 3700, available test ports 17402 and 7411, and the [cutover prerequisites](../.planning/quick/20261217-p0/NATIVE.md). The script compares both rebuilt Wasm artifacts and the catalog, runs the Mac, gateway and browser suites, rolls the web client back and forward, then checks two fresh databases.
 
-The [source candidate](../.planning/quick/20261217-offsite/SYNC.md#candidate-follow-up) uses worker `2026.12.17-cloud.6`. The updated worker and Mac changes are pending release.
+The [release checks](../.planning/quick/20261217-ship23/SUMMARY.md) cover weekly quest actions and companion guidance. The post-lesson suggestion and worker `2026.12.17-cloud.8` are pending release.
 
 For the hosted rehearsal, use an authenticated SpacetimeDB publisher with permission to create temporary databases. Keep the same ports free and run `node scripts/check-maincloud.mjs --maincloud --cutover`. This adds Mac SQLite and Chrome replay in both orders to the hosted recovery and idle expiration checks. Only two newly created test databases are eligible. Confirm both are removed at the end. Local synthetic sign-in keeps the production gateway and user accounts outside this rehearsal. Separately check the signed app and production web client on two physical devices.
 

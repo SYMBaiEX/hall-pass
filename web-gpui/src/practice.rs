@@ -535,6 +535,17 @@ impl Workspace {
                     ("Back to overview", Act::Back)
                 };
                 work = work.child(key_button(cx, label, "", act, true));
+                if self.progress["before"]["firstToday"] == true {
+                    work = work.child(journey::guidance(
+                        self.guide.crew.selected.name(),
+                        &self.quest_plan().suggestion,
+                        |id| {
+                            self.quest_target(id)
+                                .map(|(lesson, act)| (lesson.title.clone(), act))
+                        },
+                        cx,
+                    ));
+                }
                 if !state.milestones.is_empty() {
                     let earned = col()
                         .gap(px(space::XS))

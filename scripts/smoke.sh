@@ -6,8 +6,8 @@ mkdir -p .build
 export HALL_PASS_HOME="$(mktemp -d "$PWD/.build/visual.XXXXXX")"
 export HALL_PASS_REGISTRY="" HALL_PASS_SMOKE="${1:-standard}" HALL_PASS_OFFLINE=1
 case "$HALL_PASS_SMOKE" in
-  cloud|cloud-reveal|wisp|standard|engineering|academy|appearance|ambient|music|navigation|resize|all) ;;
-  *) echo "Usage: $0 [cloud|cloud-reveal|wisp|standard|engineering|academy|appearance|ambient|music|navigation|resize|all]" >&2; exit 1 ;;
+  cloud|cloud-reveal|quests|wisp|standard|engineering|academy|appearance|ambient|music|navigation|resize|all) ;;
+  *) echo "Usage: $0 [cloud|cloud-reveal|quests|wisp|standard|engineering|academy|appearance|ambient|music|navigation|resize|all]" >&2; exit 1 ;;
 esac
 echo "$HALL_PASS_HOME"
 touch "$HALL_PASS_HOME/.test-profile"
@@ -26,7 +26,7 @@ if [ -n "${HALL_PASS_BUNDLE:-}" ]; then
   cd "$HALL_PASS_HOME"
 fi
 passes=(first restart)
-case "$HALL_PASS_SMOKE" in cloud|cloud-reveal|wisp|resize|ambient|navigation) passes=(first);; music) if [[ "$(uname -s)" != Darwin ]]; then passes=(first); fi;; esac
+case "$HALL_PASS_SMOKE" in cloud|cloud-reveal|quests|wisp|resize|ambient|navigation) passes=(first);; music) if [[ "$(uname -s)" != Darwin ]]; then passes=(first); fi;; esac
 for pass in "${passes[@]}"; do
   PATH=/usr/bin:/bin "$run"
 done

@@ -142,7 +142,7 @@ impl Profile {
             self.in_plan = origin.in_plan;
         }
     }
-    pub(crate) fn resume_position(&self) -> (&str, bool) {
+    pub fn resume_position(&self) -> (&str, bool) {
         match &self.practice_origin {
             Some(origin) => (&origin.active, origin.in_plan),
             None => (&self.active, self.in_plan),
@@ -166,6 +166,13 @@ impl Profile {
     pub fn done(&self, m: &Module, l: &Lesson) -> bool {
         self.completed.contains_key(&m.credit(l))
     }
+    pub fn passed_on(&self, id: &str, day: NaiveDate) -> bool {
+        self.history
+            .iter()
+            .rev()
+            .any(|(key, date, passed)| *passed && *date == day && key == id)
+    }
+
     /// Count different successful lessons, including reviews, once per local day.
     pub fn daily_stars(&self, day: NaiveDate) -> usize {
         let mut ids = BTreeSet::new();

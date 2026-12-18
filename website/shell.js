@@ -384,6 +384,8 @@
     const timer = setInterval(check, 30000)
     signal?.addEventListener('abort', () => clearInterval(timer), {once:true})
   }
+  window.hpPassedOn = (state, id, date, access) =>
+    window.hpDailyStars({...state, completed:[id]}, date, access) > 0
   window.hpDailyStars = (state, date = new Date(), access) => {
     const today = practiceDate(date)
     const reviews = state.reviews?.[today] || {}

@@ -2,6 +2,45 @@
 use super::*;
 use achievements::Journey;
 
+fn step_view(
+    step: &achievements::QuestStep,
+    resolve: impl Fn(&str) -> Option<(String, Act)>,
+    cx: &Cx,
+) -> Div {
+    let c = colors();
+    let detail = col()
+        .gap(px(space::XS))
+        .child(txt(step.hint, ty::CONTROL, c.soft));
+    if let Some((lesson, action)) = step.id.as_deref().and_then(resolve) {
+        detail.child(
+            row()
+                .gap(px(space::SM))
+                .when(viewport().inner() < 430., |v| v.flex_col().items_start())
+                .child(
+                    title(lesson, ty::CONTROL)
+                        .min_w_0()
+                        .when(viewport().inner() >= 430., |v| v.flex_1()),
+                )
+                .child(button(cx, step.label, "book-open", action, false)),
+        )
+    } else {
+        detail
+    }
+}
+
+pub fn guidance(
+    name: &str,
+    step: &achievements::QuestStep,
+    resolve: impl Fn(&str) -> Option<(String, Act)>,
+    cx: &Cx,
+) -> Div {
+    col()
+        .flex_none()
+        .gap(px(space::XS))
+        .child(title(format!("Next with {name}"), ty::ROW_TITLE))
+        .child(step_view(step, resolve, cx))
+}
+
 pub fn panel(
     j: &Journey,
     name: &str,
@@ -28,26 +67,6 @@ pub fn panel(
             )
         }
         None => (1, 1, format!("{lessons} lessons passed  ·  Highest rank")),
-    };
-    let step_view = |step: &achievements::QuestStep| {
-        let detail = col()
-            .gap(px(space::XS))
-            .child(txt(step.hint, ty::CONTROL, c.soft));
-        if let Some((lesson, action)) = step.id.as_deref().and_then(&resolve) {
-            detail.child(
-                row()
-                    .gap(px(space::SM))
-                    .when(viewport().inner() < 430., |v| v.flex_col().items_start())
-                    .child(
-                        title(lesson, ty::CONTROL)
-                            .min_w_0()
-                            .when(viewport().inner() >= 430., |v| v.flex_1()),
-                    )
-                    .child(button(cx, step.label, "book-open", action, false)),
-            )
-        } else {
-            detail
-        }
     };
     let guide = card()
         .p(px(space::MD))
@@ -87,8 +106,7 @@ pub fn panel(
             current: j.rank,
         })
         .child(rule())
-        .child(title(format!("Next with {name}"), ty::ROW_TITLE))
-        .child(step_view(&plan.suggestion));
+        .child(guidance(name, &plan.suggestion, &resolve, cx));
     let mut quests = card()
         .p(px(space::MD))
         .gap(px(space::SM))
@@ -134,7 +152,7 @@ pub fn panel(
                         .child(bar(q.count, q.goal, true)),
                 ),
         );
-        quests = quests.child(step_view(step));
+        quests = quests.child(step_view(step, &resolve, cx));
     }
     div()
         .flex()

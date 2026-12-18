@@ -7,6 +7,7 @@ mod engineering;
 mod flow;
 mod lighting;
 mod player;
+mod quests;
 pub(super) mod resize;
 
 type MedalProbe = (Point<Pixels>, Option<usize>);
@@ -110,6 +111,9 @@ pub(super) fn start(w: &Window, cx: &mut Cx) {
     let mode = std::env::var("HALL_PASS_SMOKE").unwrap_or_default();
     if matches!(mode.as_str(), "cloud" | "cloud-reveal") {
         return cx.spawn_in(w, cloud::check_refresh).detach();
+    }
+    if mode == "quests" {
+        return quests::start(w, cx);
     }
     if mode == "wisp" {
         return companion::start(w, cx);

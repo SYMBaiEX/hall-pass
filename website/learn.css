@@ -68,6 +68,8 @@
 #result .good{color:var(--success)}
 #result .bad{color:var(--retry)}
 #result p,#clue p{font-size:15px;margin:5px 0;color:var(--text-secondary)}
+#result .guide-next{margin-top:12px;overflow-wrap:anywhere}
+#result .guide-next a{color:var(--focus);text-decoration:underline;text-underline-offset:3px}
 #clue{margin-top:18px;border-left:3px solid var(--xp);padding-left:14px}
 .feedback-actions{margin-top:12px;flex-wrap:wrap;gap:10px}
 .lesson-step{margin:18px 5px;flex-wrap:wrap}

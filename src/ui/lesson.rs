@@ -57,6 +57,18 @@ fn recovery_advice(e: &Exercise, input: &str) -> String {
 }
 
 impl Hall {
+    pub(super) fn receipt_guidance(&self, cx: &Cx) -> Div {
+        let day = today();
+        let journey = achievements::Journey::from_profile(&self.p, day);
+        let plan = learning::quest_plan(&self.lib, &self.p, day, &journey);
+        journey::guidance(
+            self.chat.name(look().crew.selected),
+            &plan.suggestion,
+            |key| self.quest_target(key),
+            cx,
+        )
+    }
+
     pub fn study(&self, id: &str, height: f32, cx: &Cx) -> Div {
         let Some((m, c, h, l)) = self.lib.lookup(id) else {
             return div();
@@ -434,6 +446,9 @@ impl Hall {
             }
             if let Some(reward) = &self.celebration {
                 info = info.children(reward.receipt());
+            }
+            if *submitted && r.pass && self.show_next_step {
+                info = info.child(self.receipt_guidance(cx));
             }
             if let Some(diff) = &r.comparison {
                 info = info.child(comparison(diff, *submitted));

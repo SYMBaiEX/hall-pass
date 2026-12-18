@@ -128,6 +128,39 @@ async function checkSyntax(page, language) {
     await page.locator('#hp-resume').waitFor({state:'hidden'})
     await page.unroute('**/*', startup)
     console.log('Workspace startup resumed in place after catalog session expiry')
+    // Use the real first lesson for a dated review before switching to exercise fixtures.
+    const [one, two] = JSON.parse(await fs.readFile('website/.study/data/catalog.json'))[0].courses[0].chapters[0].lessons
+    await page.evaluate(({id, revision}) => {
+      const yesterday = new Date()
+      yesterday.setDate(yesterday.getDate() - 1)
+      localStorage.setItem('hallpass.workspace.crew.local', JSON.stringify({selected: 'kip'}))
+      localStorage.setItem('hallpass.practice.v1.local', JSON.stringify({
+        completed: [id], versions: {[id]: revision},
+        statuses: {[id]: {status: 'checked', at: yesterday.toISOString()}}, last: id,
+      }))
+    }, one)
+    await page.goto('https://test.local/workspace#Achievements/general/0/')
+    await page.reload()
+    await page.locator('canvas:not(#workspace-guide)').waitFor({timeout:12000})
+    await page.waitForTimeout(1700)
+    await page.mouse.click(1180, 566) // Second look
+    await page.waitForURL('**/' + one.id)
+    await page.waitForTimeout(500)
+    await page.mouse.click(754, 222)
+    await page.keyboard.type('900')
+    await page.mouse.click(700, 274)
+    await page.waitForTimeout(550)
+    await page.mouse.click(766, 465)
+    await page.waitForFunction(() => Object.keys(JSON.parse(localStorage.getItem('hallpass.practice.v1.local')).reviews || {}).length === 1)
+    await page.waitForTimeout(680)
+    await page.mouse.click(1210, 647) // Study in the companion receipt
+    await page.waitForURL('**/' + two.id, {timeout:5000})
+    const reviewed = await page.evaluate(() => JSON.parse(localStorage.getItem('hallpass.practice.v1.local')))
+    assert.deepEqual(reviewed.completed, [one.id])
+    assert.equal(Object.values(reviewed.reviews)[0][one.id], one.revision)
+    console.log('Second look recorded once and companion opened the next lesson')
+    await page.evaluate(() => localStorage.clear())
+    await page.goto('about:blank')
     await page.goto('https://test.local/workspace')
     await page.waitForTimeout(1500)
     await page.waitForTimeout(1300)
@@ -161,7 +194,7 @@ async function checkSyntax(page, language) {
         await page.mouse.wheel(0, 2500)
         await page.waitForTimeout(450)
       }
-      await page.mouse.click(800, { answer: 386, js: 504, rate: 477, portfolio: 807 }[activity])
+      await page.mouse.click(800, { answer: 386, js: 545, rate: 477, portfolio: 807 }[activity])
       await page.waitForTimeout(350)
       const state = await page.evaluate(() => JSON.parse(localStorage.getItem('hallpass.practice.v1.local')))
       assert.equal(await page.evaluate(value => window.hpDailyStars(value), state), 1)
@@ -175,6 +208,7 @@ async function checkSyntax(page, language) {
           dispatchEvent(new Event('hp-cloud-change'))
           return JSON.parse(window.hpRecord(lesson.id, lesson.revision, 'checked'))
         })
+        assert.equal(repeat.before.firstToday, false)
         assert.deepEqual(repeat.before.rewards, repeat.rewards)
         assert.equal(repeat.before.dailyStars, repeat.dailyStars)
         assert.equal(repeat.rewards.counts[0], 2)

@@ -448,6 +448,7 @@ impl Hall {
             .child(tag("circle-check", if xp > 0 { format!("Self-assessed  ·  +{xp} XP") } else { "Self-assessed  ·  XP already earned".to_owned() }, colors().green))
             .child(title("Portfolio submitted", ty::SECTION))
             .children(self.celebration.iter().flat_map(|reward| reward.receipt()))
+            .when(self.show_next_step, |body| body.child(self.receipt_guidance(cx)))
             .when(self.read_error || self.save_error, |body| {
                 body.child(txt("Saving paused. Export your work before leaving.", ty::CONTROL, colors().red))
             })

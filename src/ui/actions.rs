@@ -99,12 +99,16 @@ impl Hall {
         let Some((m, _, _, l)) = self.lib.lookup(&self.p.active) else {
             return;
         };
+        self.show_next_step = false;
         let n = if submit {
             let p = &mut self.p;
             let day = today();
             let before = r.pass.then(|| achievements::Journey::from_profile(p, day));
             let counts = (p.projects.len(), p.courses.len(), p.chests.len());
+            let first_today = r.pass && !p.passed_on(&p.active, day);
+            let attempts = p.history.len();
             let xp = p.submit(m, l, r.pass, day);
+            self.show_next_step = first_today && p.history.len() > attempts;
             if r.pass && (l.exercise.code() || l.exercise.portfolio()) {
                 p.record_portfolio(m, l, input);
             }
@@ -133,6 +137,7 @@ impl Hall {
         };
         self.report = Some((r, submit, n));
         if !self.save() {
+            self.show_next_step = false;
             self.celebration = None;
         } else if let Some(reward) = &self.celebration {
             reward.schedule(cx);
@@ -245,6 +250,19 @@ impl Hall {
                 self.answer_visible = false;
             }
             BridgeAnswer => self.answer_visible = !self.answer_visible,
+            ResumeStudy(key) => {
+                // A suggestion after review returns to the learner's path, outside the review queue.
+                let page = Page::Study(key.clone());
+                let plan = self.p.resume_position().1;
+                if self.blocked(&page, plan, cx) {
+                    return;
+                }
+                self.flush_draft();
+                self.p.end_practice();
+                self.queue = if plan { self.plan_queue() } else { Vec::new() };
+                self.p.in_plan = self.queue.contains(&key);
+                self.go(page, w, cx);
+            }
             QuestReview(key) => {
                 let page = Page::Study(key.clone());
                 if self.blocked(&page, false, cx) {

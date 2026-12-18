@@ -126,17 +126,21 @@ function statusFor(state, id, revision) {
   if (state.versions[id] && state.versions[id] !== revision) return null
   return state.statuses[id]?.status || (state.completed.includes(id) ? 'practiced' : null)
 }
-function recordProgress(id, status, revision, paths) {
+function recordProgress(id, status, revision, paths, pathSlug) {
   const state = read()
   const previous = statusFor(state, id, revision)
   const now = new Date()
-  const before = window.hpJourney(paths, state, undefined, now)
+  const access = window.hpAccess(paths, state)
+  const before = window.hpJourney(paths, state, access, now, pathSlug)
+  // Check this lesson separately so the daily cap cannot hide a same-day repeat.
+  const repeated = window.hpPassedOn(state, id, now, access)
   window.hpMarkPractice(state, id, status, revision, now)
   const saved = write(state)
   updateStorageNote()
-  const after = window.hpJourney(paths, state, undefined, now)
+  const after = window.hpJourney(paths, state, undefined, now, pathSlug)
   const events = window.hpMilestones(before, after)
-  return {saved, previous, stars: [window.hpStarSummary(after.stars, before.stars), ...events].map(escape).join('<br>')}
+  const stars = [window.hpStarSummary(after.stars, before.stars), ...events].map(escape).join('<br>')
+  return {saved, previous, stars, guide:after.guide, suggestion:repeated ? null : after.suggestion}
 }
 async function load(path) {
   const response = await (window.hpFetchStudy || fetch)('/data/' + path + '.json', {signal})
@@ -240,7 +244,7 @@ async function open() {
   signal.throwIfAborted()
   const id = new URLSearchParams(location.search).get('id')
   const list = paths.flatMap(path=>path.courses.flatMap(course=>course.chapters.flatMap(chapter=>
-    chapter.lessons.map(lesson=>({path,course,chapter,revision:lesson.revision,id:lesson.id})))))
+    chapter.lessons.map(lesson=>({path,course,chapter,revision:lesson.revision,id:lesson.id,title:lesson.title})))))
   const initialState = read()
   const current = list.find(item=>item.id===(id || initialState.last)) || (!id && list.find(item=>item.id===first))
   if (!current) throw Error('Unknown lesson link')
@@ -656,12 +660,19 @@ async function open() {
     if (actual !== expected) return ''
     return 'The number matches, but this task asks for the number only. Remove the extra unit or letters, then check again.'
   }
+  function nextStep(guide, suggestion) {
+    if (!suggestion) return ''
+    const {id, hint, label} = suggestion
+    const target = id && list.find(item=>item.id===id)
+    const link = target ? ' <a href="'+url(id)+'#task">'+escape(label)+' “'+escape(target.title)+'” →</a>' : ''
+    return '<p class="guide-next"><strong>'+escape(guide)+'</strong> · '+escape(hint)+link+'</p>'
+  }
   function markDone(kind) {
     if (window.hpAccess(paths,read()).get(l.id)?.required) {
       result.textContent='Your progress changed. Reopen the path to continue from the first unfinished lesson.'
       return
     }
-    const {saved, previous, stars}=recordProgress(l.id, kind, revision, paths)
+    const {saved, previous, stars, guide, suggestion}=recordProgress(l.id, kind, revision, paths, path.slug)
     if (!saved) {
       result.innerHTML='<strong>Could not save practice</strong><p>Browser storage is unavailable. Your response is still here. Allow storage or free some space, then try recording again.</p>'
       return
@@ -674,7 +685,7 @@ async function open() {
     find('#mark').textContent=progressLabel(kind)
     const label=kind==='checked'?'checked practice':'self-review'
     if (recording) find('#onward a').focus()
-    result.innerHTML='<strong class="good">✓ '+escape(progressLabel(kind)).slice(2)+'</strong><p>'+(previous?'Practice already recorded. ':'Recorded on this device. ')+(synced ? 'Your profile keeps this practice when synced. It carries no school credit.' : 'This '+label+' counts as local practice only.')+'</p><p><strong>'+stars+'</strong></p>'+prose(e.feedback)
+    result.innerHTML='<strong class="good">✓ '+escape(progressLabel(kind)).slice(2)+'</strong><p>'+(previous?'Practice already recorded. ':'Recorded on this device. ')+(synced ? 'Your profile keeps this practice when synced. It carries no school credit.' : 'This '+label+' counts as local practice only.')+'</p><p><strong>'+stars+'</strong></p>'+prose(e.feedback)+nextStep(guide, suggestion)
   }
   record.onclick=()=>{
     if (writing && !reviewed()) return

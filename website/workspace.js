@@ -221,7 +221,9 @@ window.hpRecord = (id, revision, status) => {
   state.missed ??= {}
   // A sync may have landed while the open lesson was deferring redraws.
   const today = new Date()
-  const before = rewardSnapshot(state, today)
+  const access = window.hpAccess(paths, state)
+  const before = rewardSnapshot(state, today, access)
+  before.firstToday = !window.hpPassedOn(state, id, today, access)
   window.hpMarkPractice(state, id, status, revision, today)
   localStorage.setItem(storage, JSON.stringify(state))
   queueCloudSync()
