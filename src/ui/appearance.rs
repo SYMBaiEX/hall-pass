@@ -20,8 +20,8 @@ impl Scheme {
         Self::Default,
         Self::Hall,
         Self::Paper,
-        Self::Grove,
         Self::Glacier,
+        Self::Grove,
         Self::Iris,
         Self::Midnight,
     ];
@@ -421,6 +421,18 @@ mod tests {
     }
     #[test]
     fn theme_order_and_existing_choices() {
+        assert_eq!(
+            Scheme::ALL,
+            [
+                Scheme::Default,
+                Scheme::Hall,
+                Scheme::Paper,
+                Scheme::Glacier,
+                Scheme::Grove,
+                Scheme::Iris,
+                Scheme::Midnight,
+            ]
+        );
         assert_eq!(Scheme::ALL[0], Appearance::default().scheme);
         assert_eq!(Scheme::ALL[0].label(), "Default");
         assert_eq!(Scheme::ALL[1].label(), "Blue");
