@@ -785,8 +785,30 @@ impl Hall {
             .lib
             .prerequisite(&self.p, &m.uid(next), false)
             .map(|(_, l)| l);
+        let compact = viewport().inner() < 720.;
+        let cramped = viewport().height < 600.;
+        let heading = if cramped {
+            col()
+                .gap(px(space::XXS))
+                .child(
+                    title(c.title.clone(), ty::SECTION)
+                        .line_height(relative(1.14))
+                        .min_w_0(),
+                )
+                .child(
+                    txt(c.description.clone(), ty::BODY, colors().soft)
+                        .line_height(relative(1.34))
+                        .max_w(px(layout::SUMMARY_WIDTH)),
+                )
+        } else {
+            intro(&c.title, &c.description)
+        };
         let mut v = col()
-            .gap(px(look().space(space::LG)))
+            .gap(px(look().space(if cramped {
+                space::SM
+            } else {
+                space::LG
+            })))
             .child(
                 row()
                     .justify_between()
@@ -801,7 +823,7 @@ impl Hall {
                         |v| v.child(link(cx, "View path", Act::Go(Page::Map(id.into())))),
                     ),
             )
-            .child(intro(&c.title, &c.description))
+            .child(heading)
             .child(
                 row()
                     .justify_between()
@@ -809,11 +831,15 @@ impl Hall {
                     .gap(px(space::SM))
                     .child(
                         txt(
-                            format!(
-                                "{} chapters    ·    {n} of {} lessons completed",
-                                c.chapters.len(),
-                                ls.len()
-                            ),
+                            if compact {
+                                format!("{} chapters · {n}/{} complete", c.chapters.len(), ls.len())
+                            } else {
+                                format!(
+                                    "{} chapters    ·    {n} of {} lessons completed",
+                                    c.chapters.len(),
+                                    ls.len()
+                                )
+                            },
                             ty::BODY,
                             colors().soft,
                         )
@@ -849,18 +875,25 @@ impl Hall {
                         )),
                 )
             });
-        let compact = viewport().inner() < 720.;
         let padding = look().space(if compact { space::MD } else { space::LG });
+        let row_y = if compact { space::XS } else { space::SM };
         for (i, h) in c.chapters.iter().enumerate() {
             let mut panel = card().overflow_hidden().child(
                 row()
                     .px(px(padding))
-                    .py(px(space::SM))
+                    .py(px(row_y))
                     .gap(px(space::SM))
                     .child(
-                        title(format!("{}.   {}", i + 1, h.title), ty::CARD_TITLE)
-                            .min_w_0()
-                            .flex_1(),
+                        title(
+                            format!("{}.   {}", i + 1, h.title),
+                            if compact {
+                                ty::ROW_TITLE
+                            } else {
+                                ty::CARD_TITLE
+                            },
+                        )
+                        .min_w_0()
+                        .flex_1(),
                     )
                     .child(
                         txt(
@@ -876,7 +909,7 @@ impl Hall {
                     panel = panel.child(rule()).child(
                         row()
                             .px(px(padding))
-                            .py(px(space::SM))
+                            .py(px(row_y))
                             .gap(px(space::SM))
                             .child(icon("lock", mark::SMALL, colors().soft))
                             .child(
@@ -892,7 +925,13 @@ impl Hall {
                     );
                     continue;
                 }
-                let kind = || txt(l.exercise.label().to_owned(), ty::CONTROL, colors().soft);
+                let kind = || {
+                    txt(
+                        l.exercise.label().to_owned(),
+                        if compact { ty::META } else { ty::CONTROL },
+                        colors().soft,
+                    )
+                };
                 let name = txt(
                     format!("{}.{}    {}", i + 1, j + 1, l.title),
                     ty::READING,
@@ -901,7 +940,7 @@ impl Hall {
                 panel = panel.child(rule()).child(
                     tap(cx, l.title.clone(), Act::Go(Page::Study(m.uid(l))))
                         .px(px(padding))
-                        .py(px(space::SM))
+                        .py(px(row_y))
                         .hover(|s| s.bg(rgb(colors().hover)))
                         .child(
                             row()
