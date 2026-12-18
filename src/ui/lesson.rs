@@ -56,6 +56,21 @@ fn recovery_advice(e: &Exercise, input: &str) -> String {
     }
 }
 
+fn exercise_prompt(e: &Exercise, large: bool) -> Div {
+    material::surface(
+        row()
+            .items_start()
+            .w_full()
+            .min_w_0()
+            .gap(px(space::SM))
+            .p(px(space::SM))
+            .child(icon("target", mark::MEDIUM, colors().accent))
+            .child(rich(&e.task, large).flex_1().min_w_0()),
+        Level::Panel,
+    )
+    .rounded(px(look().corner(radius::CONTROL)))
+}
+
 impl Hall {
     pub(super) fn receipt_guidance(&self, cx: &Cx) -> Div {
         let day = today();
@@ -319,6 +334,7 @@ impl Hall {
                         },
                     )),
             )
+            .when(!narrow, |v| v.child(exercise_prompt(e, self.p.large)))
             .when(narrow && !e.code() && !inline_result, |v| {
                 v.child(rich(&e.task, self.p.large))
             });
