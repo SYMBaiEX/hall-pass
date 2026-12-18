@@ -110,7 +110,7 @@ fn results_height(height: f32, header: f32) -> f32 {
         .min(RESULTS_MAX);
     if compact_finder(height) {
         let row = compact_row_height(height);
-        let rows = (available / row).floor();
+        let rows = (available / row).floor() - 1.;
         if rows >= 1. { row * rows } else { available }
     } else {
         available
@@ -389,11 +389,26 @@ mod tests {
     }
 
     #[test]
-    fn compact_minimum_window_keeps_five_result_rows_visible() {
+    fn compact_minimum_window_keeps_four_result_rows_visible() {
         assert_eq!(
             results_height(layout::MIN_HEIGHT, layout::SHORT_HEADER),
-            5. * compact_row_height(layout::MIN_HEIGHT)
+            4. * compact_row_height(layout::MIN_HEIGHT)
         );
+    }
+
+    #[test]
+    fn compact_windows_reserve_a_row_so_the_footer_stays_visible() {
+        for height in layout::MIN_HEIGHT as usize..520 {
+            let height = height as f32;
+            for header in [layout::SHORT_HEADER, layout::HEADER] {
+                let used = modal_chrome(height) + results_height(height, header);
+                let clearance = modal_height(height, header) - used;
+                assert!(
+                    clearance + 0.001 >= compact_row_height(height),
+                    "{height} with a {header} px header leaves {clearance} px below the footer"
+                );
+            }
+        }
     }
 
     #[test]
