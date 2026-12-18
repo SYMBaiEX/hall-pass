@@ -148,7 +148,6 @@ impl Hall {
             );
         }
         for item in items {
-            let actions = self.market_actions(&item, cx);
             let origin = if item.official() {
                 "OFFICIAL"
             } else {
@@ -160,23 +159,53 @@ impl Hall {
                 || (item.installed.is_some()
                     && width < TOOLBAR_INLINE
                     && (item.update || self.confirm == item.info.id));
+            let primary = if stacked {
+                self.market_primary_action(&item, cx)
+            } else {
+                None
+            };
+            let actions = self.market_actions(&item, cx, !stacked);
+            let has_secondary = item.installed.is_some() && (item.update || !item.official());
             let info = item.info;
             let prereqs = if info.prerequisites.is_empty() {
                 "None".to_owned()
             } else {
                 info.prerequisites.join(", ")
             };
-            let details = format!(
-                "By {}    ·    {}    ·    v{}    ·    {} min    ·    Prerequisites   {prereqs}",
-                info.author, info.license, info.version, info.minutes
-            );
+            let narrow = width < ACTIONS_INLINE;
+            let details = if narrow {
+                let requirements = if info.prerequisites.is_empty() {
+                    "No prerequisites".to_owned()
+                } else {
+                    format!("Requires {prereqs}")
+                };
+                format!(
+                    "By {} · {} · v{} · {} min · {requirements}",
+                    info.author, info.license, info.version, info.minutes
+                )
+            } else {
+                format!(
+                    "By {}    ·    {}    ·    v{}    ·    {} min    ·    Prerequisites   {prereqs}",
+                    info.author, info.license, info.version, info.minutes
+                )
+            };
+            let name = title(info.title.to_owned(), ty::CARD_TITLE);
+            let name = if stacked {
+                row()
+                    .w_full()
+                    .gap(px(space::XS))
+                    .child(name.min_w_0().truncate())
+                    .when_some(primary, |v, action| v.child(action))
+            } else {
+                name
+            };
             let heading = col()
                 .when(!stacked, |v| v.flex_1().min_w_0())
                 .child(cap(format!(
                     "{origin}    /    {}    ·    {}",
                     info.category, info.difficulty
                 )))
-                .child(title(info.title.to_owned(), ty::CARD_TITLE));
+                .child(name);
             let mut panel = card()
                 .bg(material::fill(Level::Panel))
                 .p(px(look().space(if compact {
@@ -185,7 +214,8 @@ impl Hall {
                     space::LG
                 })))
                 .gap(px(look().space(space::SM)));
-            let description = txt(info.description.to_owned(), ty::BODY, colors().soft);
+            let description = txt(info.description.to_owned(), ty::BODY, colors().soft)
+                .when(narrow, |v| v.min_w_0().truncate());
             let metadata = txt(
                 details,
                 ty::META,
@@ -194,7 +224,8 @@ impl Hall {
                 } else {
                     colors().lilac
                 },
-            );
+            )
+            .when(narrow, |v| v.min_w_0().truncate());
             let heading = if look().modern() && width > 700. {
                 row()
                     .gap(px(space::MD))
@@ -205,11 +236,12 @@ impl Hall {
                 heading
             };
             panel = if stacked {
-                panel
-                    .child(heading)
-                    .child(description)
-                    .child(metadata)
-                    .child(actions)
+                let panel = panel.child(heading).child(description).child(metadata);
+                if has_secondary {
+                    panel.child(actions)
+                } else {
+                    panel
+                }
             } else {
                 panel
                     .child(row().gap(px(space::SM)).child(heading).child(actions))
@@ -220,40 +252,67 @@ impl Hall {
         }
         v
     }
-    fn market_actions(&self, item: &marketplace::Item<'_>, cx: &Cx) -> Div {
-        let id = item.info.id;
-        let mut actions = row().flex_wrap().gap(px(space::XS));
+    fn market_install_action(&self, listing: usize, update: bool, cx: &Cx) -> Stateful<Div> {
+        button(
+            cx,
+            if self.working {
+                "Installing…"
+            } else if update {
+                "Update"
+            } else {
+                "Install"
+            },
+            "download",
+            Act::Install(listing),
+            true,
+        )
+    }
+
+    fn market_primary_action(
+        &self,
+        item: &marketplace::Item<'_>,
+        cx: &Cx,
+    ) -> Option<Stateful<Div>> {
         if let Some(i) = item.listing
             && (item.installed.is_none() || item.update)
         {
-            actions = actions.child(button(
+            return Some(self.market_install_action(i, item.update, cx));
+        }
+        item.installed.map(|_| {
+            button(
                 cx,
-                if self.working {
-                    "Installing…"
-                } else if item.update {
-                    "Update"
-                } else {
-                    "Install"
-                },
-                "download",
-                Act::Install(i),
+                "Open",
+                "book-open",
+                Act::Go(Page::Map(item.info.id.to_owned())),
                 true,
-            ))
+            )
+        })
+    }
+
+    fn market_actions(&self, item: &marketplace::Item<'_>, cx: &Cx, include_primary: bool) -> Div {
+        let id = item.info.id;
+        let mut actions = row().flex_wrap().gap(px(space::XS));
+        if include_primary
+            && let Some(i) = item.listing
+            && (item.installed.is_none() || item.update)
+        {
+            actions = actions.child(self.market_install_action(i, item.update, cx))
         }
         if let Some(m) = item.installed {
-            actions = actions
-                .child(txt(
-                    format!("Installed v{}", m.version),
-                    ty::META,
-                    colors().green,
-                ))
-                .child(button(
+            actions = actions.child(txt(
+                format!("Installed v{}", m.version),
+                ty::META,
+                colors().green,
+            ));
+            if include_primary || item.update {
+                actions = actions.child(button(
                     cx,
                     "Open",
                     "book-open",
                     Act::Go(Page::Map(id.to_owned())),
                     false,
                 ));
+            }
             if !item.official() {
                 actions = if self.confirm == id {
                     actions.child(
