@@ -44,8 +44,14 @@ fn intro(heading: &str, subtitle: &str) -> Div {
             txt(subtitle.to_owned(), ty::READING, colors().soft).max_w(px(layout::SUMMARY_WIDTH)),
         )
 }
+fn compact_catalog() -> bool {
+    viewport().inner() < 700. || viewport().height < layout::COMPACT_HEIGHT
+}
 impl Hall {
-    pub(super) fn find(&self, _cx: &Cx) -> Div {
+    pub(super) fn find(&self, cx: &Cx) -> Div {
+        self.find_height(cx, layout::SEARCH)
+    }
+    fn find_height(&self, _cx: &Cx, height: f32) -> Div {
         div().child(
             row()
                 .items_center()
@@ -58,7 +64,7 @@ impl Hall {
                 .in_focus(|v| v.border_color(rgb(colors().accent)))
                 .px(px(space::SM))
                 .rounded(px(look().corner(radius::CONTROL)))
-                .h(px(layout::SEARCH))
+                .h(px(height))
                 .child(icon("search", mark::MEDIUM, colors().soft))
                 .child(
                     Input::new(&self.search)
@@ -299,14 +305,22 @@ impl Hall {
         back(cx, text, act)
     }
     pub fn courses(&self, cx: &Cx) -> Div {
+        let compact = compact_catalog();
         col()
-            .gap(px(space::MD))
+            .gap(px(look().space(if compact {
+                space::XS
+            } else {
+                space::MD
+            })))
             .child(
                 row()
                     .justify_between()
                     .flex_wrap()
                     .gap(px(space::SM))
-                    .child(title("Courses", ty::PAGE))
+                    .child(title(
+                        "Courses",
+                        if compact { ty::SECTION } else { ty::PAGE },
+                    ))
                     .child(link(cx, "Explore paths", Act::Go(Page::Paths))),
             )
             .child(self.catalog_list(cx, false))
@@ -339,6 +353,7 @@ impl Hall {
         let results = self.results(cx);
         let selected = self.selection;
         let all = results.len();
+        let compact = compact_catalog();
         let mut controls = row().flex_wrap().gap(px(space::XS));
         if !scoped {
             let mut items = vec![(
@@ -383,31 +398,69 @@ impl Hall {
                 })
                 .collect(),
         ));
-        let kinds = row().gap(px(space::TINY)).children(
-            [
-                (Kind::All, "All"),
-                (Kind::Courses, "Courses"),
-                (Kind::Projects, "Projects"),
-            ]
-            .map(|(kind, name)| chip(cx, name, kind == selected.kind, Act::Kind(kind))),
-        );
+        let kind_label = [
+            (Kind::All, "All types"),
+            (Kind::Courses, "Courses"),
+            (Kind::Projects, "Projects"),
+        ]
+        .iter()
+        .find(|(kind, _)| *kind == selected.kind)
+        .unwrap()
+        .1;
+        let kinds = if viewport().inner() < 890. {
+            div().child(action_menu(
+                cx,
+                "course-kinds",
+                kind_label.into(),
+                [
+                    (Kind::All, "All types"),
+                    (Kind::Courses, "Courses"),
+                    (Kind::Projects, "Projects"),
+                ]
+                .into_iter()
+                .map(|(kind, name)| (name.to_owned(), kind == selected.kind, Act::Kind(kind)))
+                .collect(),
+            ))
+        } else {
+            row().gap(px(space::TINY)).children(
+                [
+                    (Kind::All, "All"),
+                    (Kind::Courses, "Courses"),
+                    (Kind::Projects, "Projects"),
+                ]
+                .map(|(kind, name)| chip(cx, name, kind == selected.kind, Act::Kind(kind))),
+            )
+        };
         let clear = selected.kind != Kind::All
             || selected.status != Status::All
             || !self.category.is_empty()
             || !self.query(cx).is_empty();
-        let mut page_view = col().gap(px(space::SM));
-        if viewport().inner() >= 890. {
+        let search = self.find_height(
+            cx,
+            if compact {
+                layout::ACTION
+            } else {
+                layout::SEARCH
+            },
+        );
+        let mut page_view = col().gap(px(look().space(if compact {
+            space::XS
+        } else {
+            space::SM
+        })));
+        let inline_controls = viewport().inner() >= (if compact { 740. } else { 890. });
+        if inline_controls {
             page_view = page_view.child(
                 row()
                     .gap(px(space::MD))
-                    .child(self.find(cx).flex_1().min_w_0())
+                    .child(search.flex_1().min_w_0())
                     .child(controls)
                     .child(kinds),
             )
         } else {
-            page_view = page_view.child(self.find(cx)).child(
+            page_view = page_view.child(search).child(
                 row()
-                    .gap(px(space::SM))
+                    .gap(px(if compact { space::XS } else { space::SM }))
                     .flex_wrap()
                     .justify_between()
                     .child(controls)
@@ -559,6 +612,7 @@ impl Hall {
         } else {
             "Start"
         };
+        let compact = compact_catalog();
         let mut details = col()
             .min_w_0()
             .flex_1()
@@ -648,18 +702,26 @@ impl Hall {
             );
         let line = if viewport().inner() < 740. {
             col()
-                .gap(px(space::SM))
+                .gap(px(if compact { space::XS } else { space::SM }))
                 .child(name.flex_none())
                 .child(progress.justify_between())
         } else {
             row().gap(px(space::XL)).child(name).child(progress)
         };
-        line.px(px(look().space(space::LG)))
-            .py(px(look().space(space::SM)))
-            .when(r.started && r.completed < r.total, |v| {
-                v.bg(material::fill(Level::Tile))
-            })
-            .hover(|h| h.bg(rgb(colors().hover)))
+        line.px(px(look().space(if compact {
+            space::MD
+        } else {
+            space::LG
+        })))
+        .py(px(look().space(if compact {
+            space::XS
+        } else {
+            space::SM
+        })))
+        .when(r.started && r.completed < r.total, |v| {
+            v.bg(material::fill(Level::Tile))
+        })
+        .hover(|h| h.bg(rgb(colors().hover)))
     }
     fn categories(&self, extra: bool) -> BTreeSet<String> {
         let mut cats = self
