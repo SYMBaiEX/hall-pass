@@ -33,6 +33,7 @@ pub struct Match<'a> {
     pub started: bool,
     pub next: &'a Lesson,
     pub hit: Option<&'a Lesson>,
+    pub lesson_hit_count: usize,
     pub rank: u8,
 }
 
@@ -136,7 +137,7 @@ impl Index {
                     .copied()
                     .find(|l| !p.done(m, l))
                     .unwrap_or(lessons[0]);
-                let mut add = |hit| {
+                let mut add = |hit, lesson_hit_count| {
                     results.push(Match {
                         path: m,
                         course,
@@ -146,24 +147,41 @@ impl Index {
                         started,
                         next,
                         hit,
+                        lesson_hit_count,
                         rank,
                     });
                 };
-                if selection.status == Status::Saved || rank == 2 {
-                    for (l, (title, body)) in lessons.iter().zip(&unit.lessons) {
-                        if selection.status == Status::Saved && !p.bookmarks.contains(&m.uid(l)) {
-                            continue;
-                        }
-                        if rank == 2 && !named(title, &terms) {
-                            continue;
-                        }
-                        if rank == 5 && !contains(body, &phrase) {
-                            continue;
-                        }
-                        add(Some(*l));
+                let expand = selection.status == Status::Saved || rank == 2;
+                let hits: Vec<_> = if expand {
+                    lessons
+                        .iter()
+                        .zip(&unit.lessons)
+                        .filter_map(|(l, (title, body))| {
+                            if selection.status == Status::Saved && !p.bookmarks.contains(&m.uid(l))
+                            {
+                                return None;
+                            }
+                            if rank == 2 && !named(title, &terms) {
+                                return None;
+                            }
+                            if rank == 5 && !contains(body, &phrase) {
+                                return None;
+                            }
+                            Some(*l)
+                        })
+                        .collect()
+                } else {
+                    lesson.map(|i| lessons[i]).into_iter().collect()
+                };
+                if hits.is_empty() {
+                    if !expand {
+                        add(None, 0);
                     }
                 } else {
-                    add(lesson.map(|i| lessons[i]));
+                    let lesson_hit_count = hits.len();
+                    for hit in hits {
+                        add(Some(hit), lesson_hit_count);
+                    }
                 }
             }
         }
