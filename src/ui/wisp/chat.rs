@@ -957,7 +957,14 @@ impl Hall {
                 },
             );
         if welcome {
-            thread = thread.child(self.welcome_chat(cx, name, id));
+            thread = thread
+                .child(
+                    self.welcome_chat(cx, name, id)
+                        .w_full()
+                        .max_w(px(560.))
+                        .self_center(),
+                )
+                .child(div().flex_grow(1.).min_h_0());
         }
         let first = chat.book.turns().len().saturating_sub(chat.visible);
         if first > 0 {
