@@ -142,3 +142,36 @@ Chrome 159 on macOS, three fresh profiles per scenario, medians from the local h
 All four animated routes dropped from 110–220 layout passes per idle sample to zero. The frame callback rate stayed near 60 Hz. The generated screenshot directory shrank from 5.88 to 3.44 MB. The whole public build, including the study runtime and launch film, went from 108.25 to 106.18 MB.
 
 Cold downloads improved in all five scenarios. Pricing and Mac readiness took about 6 and 2 ms longer locally. The live hero and companion pages used more process memory, and the reduced-motion page used more main-thread time. These results do not establish a general CPU or RAM reduction. The asset checks in `server/marketing.test.js` run with the website tests. Run the browser harness separately to measure rendering and interaction costs.
+
+### One WebGPU device for the public guide and sky
+
+We compared the assembled production renderer (`fa3bac5`, unchanged through `714d783`) with the shared-device renderer in Chrome 159 on macOS. The baseline worker, Wasm, stage, sky controller, GL renderer and shaders matched the files served at hallpasslabs.com. Both local builds use the same assets, 1440 × 900 viewport, trusted mouse input, warm-up and four-second sampling interval. Each cell shows the median of six synchronized pairs. Fresh browsers alternate launch order. CPU is percent of one logical core across Chrome processes. Memory is summed process RSS above an empty tab in MiB, which can count shared memory more than once.
+
+| Scene | Page | CPU | Memory | Planet and guide Hz | Input to pose p95 ms | Worker round trip p95 ms |
+|---|---|---:|---:|---:|---:|---:|
+| Earth | Home | 39.45 → 37.40 | 295.95 → 267.35 | 59.8 → 59.6 | 17.75 → 17.55 | 1.70 → 1.45 |
+| Earth | Companions | 43.40 → 39.45 | 250.05 → 229.30 | 59.8 → 59.7 | 18.10 → 14.70 | 2.40 → 2.15 |
+| Moon | Home | 50.20 → 44.05 | 285.20 → 268.05 | 59.8 → 59.8 | 18.00 → 17.55 | 3.45 → 2.60 |
+| Moon | Companions | 44.80 → 42.30 | 260.90 → 249.65 | 59.7 → 59.7 | 17.90 → 17.95 | 2.35 → 2.05 |
+
+The first Wisp pose arrived 43 ms earlier on Home and 73 ms earlier on Companions. Time to both live graphics and fonts rose from 201 to 236 ms and from 180 to 186 ms. The sky keeps its still visible through first submission. Hero response bodies grew by roughly 9 KB compressed. Home main-thread task time was mixed at 75.2 → 76.9 ms/s, lower in three pairs. Wisp's Wasm memory fell from 6.125 to 3.063 MiB on Home and 5.688 to 2.813 MiB on Companions.
+
+The worker reuses the static mesh and sends half as many dynamic vertex bytes. Uploading native-detail textures in 128-row strips lets the browser recycle temporary storage. A direct canvas avoids copying the guide through a bitmap every frame. The sky and guide tests compare actual pixels against the former renderer. The enhanced Wisp materials intentionally change highlights and cloth lighting. The reference mode checks the geometry and color independently.
+
+To reproduce, save the earlier assembled tree as `$baseline/before` as above. Use hardware Chrome for the shared tests. Set `WEBKIT=1` for a second engine in the two GPU pixel tests.
+
+```sh
+export PRODUCTION_GUIDE="$baseline/before/orbit/guide.wasm"
+node scripts/test-guide-packed.cjs
+node scripts/bench-guide-poses.cjs
+node --test scripts/test-frame-budget.mjs
+node scripts/test-guide-gpu.cjs
+node scripts/test-sky-gpu.cjs
+node scripts/test-shared-orbit.cjs
+for moon in 0 1; do
+  SHARED=1 MOON=$moon TOGETHER=1 POINTER=1 CHECK=1 COMPARE="$baseline/before" \
+    node scripts/benchmark-public.cjs website/public 6
+done
+```
+
+The shared check fails if a fallback draws the scene, Wisp drops enhanced shading, or the visible planet and Wisp fail to share submissions. `workerP95` times the pose message through acknowledgment. `poseP95` also includes waiting for the next frame, which varies with input timing. Neither includes screen scanout. These local measurements cannot predict throughput or battery use on every device.

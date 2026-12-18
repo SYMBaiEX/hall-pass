@@ -93,5 +93,8 @@ export async function createOrbit(adapter, onFailure, signal, target) {
     counters.submits++
     return !!wisp
   }
-  return {startGuide, prepareSky, releaseSky, render, counters, quality: budget.quality}
+  return {
+    startGuide, prepareSky, releaseSky, render, counters, quality: budget.quality,
+    get skyCanvas() { return surface },
+  }
 }

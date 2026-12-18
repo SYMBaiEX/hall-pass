@@ -339,6 +339,13 @@ async function probe(build, route, width, mode, budget, synchronize) {
     let other
     if (route === '/' && !baseline) {
       const sky = check && mode === 'live' && (await page.locator('#sunrise canvas').elementHandle())
+      // A transferred DOM canvas reports the last frame it presented, even
+      // after detachment. Inspect the real drawing buffer in its owner.
+      const transferred = sky && await sky.evaluate(el => el.hasAttribute('data-map'))
+      const owner = transferred && page.workers().find(w => w.url().endsWith('/orbit/guide-worker.js'))
+      const buffer = transferred
+        ? await owner.evaluateHandle(() => orbit.skyCanvas)
+        : sky
       await page
         .locator('#demo')
         .evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }))
@@ -352,8 +359,14 @@ async function probe(build, route, width, mode, budget, synchronize) {
       other = { fps: round(fps), ...interval(lesson, end) }
       if (check && other.layouts > 5) errors.push('Repeated layout at the lesson')
       if (sky) {
-        if (!(await sky.evaluate((el) => !el.isConnected && el.width === 1 && el.height === 1)))
+        if (await sky.evaluate(el => el.isConnected)) errors.push('Hero still mounted at lesson')
+        if (!await buffer.evaluate(canvas => canvas.width === 1 && canvas.height === 1))
           errors.push('Detached hero retained its drawing buffer')
+        if (transferred) {
+          const configured = await buffer.evaluate(canvas => !!canvas.getContext('webgpu').getConfiguration?.())
+          if (configured) errors.push('Detached hero still configured for WebGPU')
+          await buffer.dispose()
+        }
         await page.locator('#guide-pattern').click()
         await page.locator('#sunrise canvas').waitFor()
         for (const name of ['day', 'lights', 'clouds']) {
