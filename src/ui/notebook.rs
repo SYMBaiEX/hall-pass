@@ -5,6 +5,7 @@ use super::{navigation_tokens as nav, *};
 pub(super) struct Notebook {
     pub(super) editor: Entity<EditorState>,
     pub(super) output: String,
+    pub(super) output_error: bool,
 }
 
 impl Hall {
@@ -34,6 +35,7 @@ impl Hall {
                 if matches!(ev, InputEvent::Change) {
                     let Some(nb) = &mut s.notebook else { return };
                     nb.output.clear();
+                    nb.output_error = false;
                     s.p.experiments
                         .insert(key.clone(), field.read(cx).value().to_string());
                     s.save();
@@ -45,6 +47,7 @@ impl Hall {
         self.notebook = Some(Notebook {
             editor,
             output: String::new(),
+            output_error: false,
         });
         self.celebration = None;
     }
@@ -57,10 +60,12 @@ impl Hall {
         let input = nb.editor.read(cx).value().to_string();
         if input.trim().is_empty() {
             nb.output = "Write a Python expression inside print() to see its value here.".into();
+            nb.output_error = false;
             return;
         }
         self.busy = true;
         nb.output.clear();
+        nb.output_error = false;
         self.epoch += 1;
         let epoch = self.epoch;
         cx.spawn(async move |this, cx| {
@@ -74,13 +79,16 @@ impl Hall {
                 }
                 s.busy = false;
                 if let Some(nb) = &mut s.notebook {
-                    nb.output = match out {
-                        Ok(output) if output.trim().is_empty() => {
-                            "Finished without output. Use print() to inspect a value.".into()
-                        }
-                        Ok(output) => output,
-                        Err(err) => format!("{err:#}"),
+                    let (output, error) = match out {
+                        Ok(output) if output.trim().is_empty() => (
+                            "Finished without output. Use print() to inspect a value.".into(),
+                            false,
+                        ),
+                        Ok(output) => (output, false),
+                        Err(err) => (format!("{err:#}"), true),
                     };
+                    nb.output = output;
+                    nb.output_error = error;
                 }
                 cx.notify();
             })
@@ -130,7 +138,7 @@ impl Hall {
             ));
         }
         let editor_height = nav::editor_height();
-        let show_output = !nb.output.is_empty() || !short;
+        let show_output = !nb.output.is_empty() || self.busy || !short;
         col()
             .gap(px(nav::gap()))
             .p(px(nav::inset(nav::work_width())))
@@ -170,22 +178,86 @@ impl Hall {
                     )
                     .child(rule())
                     .child(surfaces::editor(&nb.editor, editor_height))
+                    .when(show_output, |v| {
+                        v.child(output_panel(
+                            &nb.output,
+                            nb.output_error,
+                            self.busy,
+                            compact,
+                            true,
+                        ))
+                    })
             } else {
                 surfaces::editor(&nb.editor, editor_height)
             })
             .when(!look().modern() || e.kind == "py", |v| v.child(controls))
-            .when(show_output, |v| {
-                v.child(rule()).child(cap("OUTPUT")).child(
-                    if nb.output.is_empty() {
-                        txt(
-                            "Run the notebook to see output here.",
-                            ty::CONTROL,
-                            colors().soft,
-                        )
-                    } else {
-                        mono(nb.output.clone())
-                    },
-                )
+            .when(show_output && !look().modern(), |v| {
+                v.child(output_panel(
+                    &nb.output,
+                    nb.output_error,
+                    self.busy,
+                    compact,
+                    false,
+                ))
             })
+    }
+}
+
+fn output_panel(output: &str, error: bool, busy: bool, compact: bool, docked: bool) -> Div {
+    let running = busy && output.is_empty();
+    let (status, status_color) = if running {
+        ("Running…", colors().soft)
+    } else if output.is_empty() {
+        ("No run yet", colors().soft)
+    } else if error {
+        ("Error", colors().red)
+    } else {
+        ("Latest run", colors().soft)
+    };
+    let body = if output.is_empty() {
+        txt(
+            if running {
+                "Python is evaluating notebook.py."
+            } else {
+                "Run the notebook to see output here."
+            },
+            ty::CONTROL,
+            colors().soft,
+        )
+    } else {
+        mono(output.to_owned()).min_w_0().w_full()
+    };
+    let edge = if error && !output.is_empty() {
+        mix(colors().edge, colors().red, 32)
+    } else {
+        colors().edge
+    };
+    let panel = col()
+        .w_full()
+        .min_w_0()
+        .gap(px(space::XS))
+        .bg(material::fill(Level::Well))
+        .border_color(rgb(edge))
+        .px(px(look().space(space::SM)))
+        .py(px(look().space(if compact {
+            space::XS
+        } else {
+            space::SM
+        })))
+        .child(
+            row()
+                .items_center()
+                .gap(px(space::XS))
+                .child(cap("OUTPUT").flex_1().min_w_0())
+                .when(error && !output.is_empty(), |v| {
+                    v.child(icon("circle-x", mark::SMALL, colors().red))
+                })
+                .child(txt(status, ty::META, status_color).font_weight(FontWeight::MEDIUM)),
+        )
+        .child(body);
+    if docked {
+        panel.border_t_1()
+    } else {
+        panel.border_1().rounded(px(look().corner(radius::CONTROL)))
     }
 }
