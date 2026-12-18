@@ -613,12 +613,21 @@ impl Hall {
             "Start"
         };
         let compact = compact_catalog();
+        let heading = row()
+            .gap(px(space::XS))
+            .min_w_0()
+            .child(title(c.title.clone(), ty::SMALL_TITLE).min_w_0().truncate())
+            .child(icon("chevron-right", mark::SMALL, colors().soft));
         let mut details = col()
             .min_w_0()
             .flex_1()
             .gap(px(space::TINY))
-            .child(title(c.title.clone(), ty::SMALL_TITLE))
-            .child(txt(info.clone(), ty::META, colors().soft));
+            .child(heading)
+            .child(
+                txt(info.clone(), ty::META, colors().soft)
+                    .min_w_0()
+                    .truncate(),
+            );
         if let Some(l) = r.hit {
             details = details.child(txt(
                 format!("Lesson  ·  {}", l.title),
@@ -633,29 +642,29 @@ impl Hall {
         )
         .flex()
         .items_center()
-        .gap(px(space::MD))
+        .gap(px(if compact { space::SM } else { space::MD }))
         .min_w_0()
         .flex_1()
-        .when(viewport().inner() > 530., |v| {
+        .when(viewport().inner() > 420., |v| {
             v.child(
                 material::surface(row(), Level::Well)
-                    .size(px(layout::CALL_TO_ACTION))
+                    .size(px(if compact {
+                        layout::ACTION
+                    } else {
+                        layout::CALL_TO_ACTION
+                    }))
                     .justify_center()
                     .flex_none()
                     .border_color(rgb(mix(colors().edge, color, 22)))
                     .rounded(px(look().corner(radius::CHIP)))
                     .child(icon(
                         if c.project { "hammer" } else { symbol },
-                        mark::LARGE,
+                        if compact { mark::MEDIUM } else { mark::LARGE },
                         color,
                     )),
             )
         })
-        .child(details)
-        .when(viewport().inner() > 900., |v| {
-            v.child(txt("Syllabus", ty::CONTROL, colors().soft))
-        })
-        .child(icon("chevron-right", mark::SMALL, colors().soft));
+        .child(details);
         let progress = row()
             .gap(px(space::MD))
             .child(
