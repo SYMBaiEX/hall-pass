@@ -979,6 +979,7 @@ impl Hall {
         )
     }
     fn practice_offer(&self, cx: &Cx, offer: &practice::Recommendation) -> Option<Stateful<Div>> {
+        let cramped = viewport().height < 600.;
         let (_, c, _, l) = self.lib.lookup(offer.key())?;
         let (heading, reason, action, symbol, color) = match offer {
             practice::Recommendation::RetryMissed { count, .. } => (
@@ -1041,20 +1042,46 @@ impl Hall {
             .border_color(rgb(mix(colors().edge, color, 26)))
             .bg(material::fill(Level::Selected))
             .hover(|v| v.bg(rgb(colors().hover)).border_color(rgb(color)))
-            .px(px(look().space(space::LG)))
-            .py(px(space::SM))
+            .px(px(look().space(if cramped {
+                space::MD
+            } else {
+                space::LG
+            })))
+            .py(px(if cramped { space::XXS } else { space::SM }))
             .child(
                 row()
-                    .gap(px(look().space(space::MD)))
+                    .gap(px(look().space(if cramped {
+                        space::SM
+                    } else {
+                        space::MD
+                    })))
                     .child(icon(symbol, mark::MEDIUM, color))
                     .child(
                         col()
                             .flex_1()
                             .min_w_0()
-                            .gap(px(space::XXS))
-                            .child(cap(heading))
-                            .child(title(l.title.clone(), ty::ROW_TITLE).w_full().min_w_0())
-                            .child(txt(meta, ty::CONTROL, colors().soft).min_w_0()),
+                            .gap(px(if cramped { space::TINY } else { space::XXS }))
+                            .when(!cramped, |v| v.child(cap(heading)))
+                            .child(
+                                title(
+                                    l.title.clone(),
+                                    if cramped {
+                                        ty::SMALL_TITLE
+                                    } else {
+                                        ty::ROW_TITLE
+                                    },
+                                )
+                                .w_full()
+                                .min_w_0(),
+                            )
+                            .child(
+                                txt(
+                                    meta,
+                                    if cramped { ty::META } else { ty::CONTROL },
+                                    colors().soft,
+                                )
+                                .min_w_0(),
+                            ),
                     )
                     .when(viewport().inner() < 600., |v| {
                         v.child(icon("arrow-right", mark::MEDIUM, color))
@@ -1072,70 +1099,144 @@ impl Hall {
             chip(cx, label, name == self.filter, Act::Filter(name.into()))
         });
         let description = "Practice completed lessons or try the next task in each path. Pass a task to unlock the following lesson.";
+        let cramped = viewport().height < 600.;
         let wide = look().modern()
             && viewport().inner() >= 840.
             && viewport().height >= layout::COMPACT_HEIGHT;
         let offer = practice::recommend_from(&self.lib, &self.p, &list)
             .and_then(|offer| self.practice_offer(cx, &offer));
+        let heading = if cramped {
+            col()
+                .gap(px(space::XXS))
+                .child(
+                    title("Practice queue", ty::SECTION)
+                        .line_height(relative(1.14))
+                        .min_w_0(),
+                )
+                .child(
+                    txt(
+                        "Practice completed lessons or unlock the next task.",
+                        ty::CONTROL,
+                        colors().soft,
+                    )
+                    .line_height(relative(1.3))
+                    .max_w(px(layout::SUMMARY_WIDTH)),
+                )
+        } else {
+            intro("Practice queue", description)
+        };
         let mut view = col()
-            .gap(px(look().space(space::MD)))
-            .child(intro("Practice queue", description));
+            .gap(px(look().space(if cramped {
+                space::SM
+            } else {
+                space::MD
+            })))
+            .child(heading);
         if let Some(offer) = offer {
             view = view.child(offer);
         }
-        let view = view
-            .child(if wide {
-                row()
-                    .gap(px(space::XS))
-                    .child(self.find(cx).flex_1().min_w_0())
-                    .child(self.subject_menu(cx, false))
-            } else {
-                self.find(cx)
-            })
-            .child(if wide {
-                row().child(
+        let search_height = if cramped {
+            layout::ACTION
+        } else {
+            layout::SEARCH
+        };
+        if wide {
+            view = view
+                .child(
                     row()
-                        .flex_wrap()
-                        .p(px(space::TINY))
-                        .gap(px(space::TINY))
-                        .rounded(px(look().corner(radius::CONTROL)))
-                        .when(pills(), |v| v.rounded_full())
-                        .bg(material::fill(Level::Frame))
-                        .children(filter_buttons),
+                        .gap(px(space::XS))
+                        .child(self.find(cx).flex_1().min_w_0())
+                        .child(self.subject_menu(cx, false)),
                 )
-            } else if viewport().inner() < 740. || viewport().height < layout::COMPACT_HEIGHT {
-                let all = "All exercises";
-                let label = if self.filter.is_empty() {
-                    all.into()
-                } else {
-                    self.filter.clone()
-                };
-                let choices = practice::FILTERS
+                .child(
+                    row().child(
+                        row()
+                            .flex_wrap()
+                            .p(px(space::TINY))
+                            .gap(px(space::TINY))
+                            .rounded(px(look().corner(radius::CONTROL)))
+                            .when(pills(), |v| v.rounded_full())
+                            .bg(material::fill(Level::Frame))
+                            .children(filter_buttons),
+                    ),
+                );
+        } else if cramped && viewport().inner() >= 430. {
+            let subject_label = if self.category.is_empty() {
+                "Subjects".to_owned()
+            } else {
+                self.category.clone()
+            };
+            let subjects = std::iter::once((
+                "All subjects".to_owned(),
+                self.category.is_empty(),
+                Act::Category(String::new()),
+            ))
+            .chain(
+                self.categories(false)
                     .into_iter()
-                    .map(|name| {
-                        (
-                            if name.is_empty() { all } else { name }.to_owned(),
-                            self.filter == name,
-                            Act::Filter(name.into()),
-                        )
-                    })
-                    .collect();
+                    .map(|c| (c.clone(), self.category == c, Act::Category(c))),
+            )
+            .collect();
+            let all = "All exercises";
+            let label = if self.filter.is_empty() {
+                "Exercises".into()
+            } else {
+                self.filter.clone()
+            };
+            let choices = practice::FILTERS
+                .into_iter()
+                .map(|name| {
+                    (
+                        if name.is_empty() { all } else { name }.to_owned(),
+                        self.filter == name,
+                        Act::Filter(name.into()),
+                    )
+                })
+                .collect();
+            view = view.child(
                 row()
                     .gap(px(space::XS))
-                    .flex_wrap()
-                    .child(self.subject_menu(cx, false))
-                    .child(action_menu(cx, "exercises", label, choices))
-            } else {
-                col()
-                    .gap(px(space::SM))
-                    .child(self.category_bar(cx, false))
-                    .child(
-                        row()
-                            .gap(px(space::XS))
-                            .flex_wrap()
-                            .children(filter_buttons),
-                    )
-            });
+                    .child(self.find_height(cx, search_height).flex_1().min_w_0())
+                    .child(action_menu(cx, "subjects", subject_label, subjects))
+                    .child(action_menu(cx, "exercises", label, choices)),
+            );
+        } else {
+            view = view.child(self.find_height(cx, search_height)).child(
+                if viewport().inner() < 740. || viewport().height < layout::COMPACT_HEIGHT {
+                    let all = "All exercises";
+                    let label = if self.filter.is_empty() {
+                        all.into()
+                    } else {
+                        self.filter.clone()
+                    };
+                    let choices = practice::FILTERS
+                        .into_iter()
+                        .map(|name| {
+                            (
+                                if name.is_empty() { all } else { name }.to_owned(),
+                                self.filter == name,
+                                Act::Filter(name.into()),
+                            )
+                        })
+                        .collect();
+                    row()
+                        .gap(px(space::XS))
+                        .flex_wrap()
+                        .child(self.subject_menu(cx, false))
+                        .child(action_menu(cx, "exercises", label, choices))
+                } else {
+                    col()
+                        .gap(px(space::SM))
+                        .child(self.category_bar(cx, false))
+                        .child(
+                            row()
+                                .gap(px(space::XS))
+                                .flex_wrap()
+                                .children(filter_buttons),
+                        )
+                },
+            );
+        }
         if list.is_empty() {
             return view.child(
                 card()
@@ -1237,15 +1338,19 @@ impl Hall {
                                 col()
                                     .flex_1()
                                     .min_w_0()
-                                    .child(title(
-                                        l.title.clone(),
-                                        if look().modern() {
-                                            ty::BODY
-                                        } else {
-                                            ty::ROW_TITLE
-                                        },
-                                    ))
-                                    .child(txt(meta, ty::META, colors().soft)),
+                                    .child(
+                                        title(
+                                            l.title.clone(),
+                                            if look().modern() {
+                                                ty::BODY
+                                            } else {
+                                                ty::ROW_TITLE
+                                            },
+                                        )
+                                        .min_w_0()
+                                        .truncate(),
+                                    )
+                                    .child(txt(meta, ty::META, colors().soft).min_w_0().truncate()),
                             )
                             .child(
                                 txt(
