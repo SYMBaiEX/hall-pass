@@ -31,20 +31,57 @@ impl Hall {
         let setup = if ext == "sql" { "Setup" } else { "Tests" };
         let files = std::iter::once(setup.to_owned())
             .chain(e.files.keys().map(|file| format!("{file}.{ext}")));
+        let outcome = self.report.as_ref().map(|(r, submitted, _)| {
+            if r.pass && *submitted {
+                (
+                    "circle-check",
+                    "Submitted",
+                    colors().green,
+                    "Practice recorded. Open Results for the receipt and output.",
+                )
+            } else if r.pass {
+                (
+                    "circle-check",
+                    "Passed",
+                    colors().green,
+                    "Practice check passed. Open Results for details.",
+                )
+            } else {
+                (
+                    "circle-x",
+                    "Try again",
+                    colors().red,
+                    "Practice check failed. Open Results to compare expected and actual output.",
+                )
+            }
+        });
+        let outcome_width = outcome.map_or(0., |(_, label, _, _)| {
+            if width >= 500. {
+                (label.len() + 3) as f32 * 7. + space::XS
+            } else {
+                14.
+            }
+        });
         let grouped = !e.files.is_empty()
             && (nav::work_width() < 760.
                 || nav::work_height() < 550.
                 || e.files.len() > 2
                 || (modern
-                    && e.files.keys().map(|f| f.len() + 14).sum::<usize>() as f32 * 8. + 370.
+                    && e.files.keys().map(|f| f.len() + 14).sum::<usize>() as f32 * 8.
+                        + 370.
+                        + outcome_width
                         > width));
-        let file_tab = |name: &str, symbol: &str, index| {
+        let file_tab = |name: &str, symbol: &str, index, essential: bool| {
             let action = Act::File(index);
             if modern {
                 let tab = surfaces::tab(
                     cx,
                     name,
-                    if width < 415. { "" } else { symbol },
+                    if width < 415. && !essential {
+                        ""
+                    } else {
+                        symbol
+                    },
                     self.tab == index,
                     action.clone(),
                     true,
@@ -57,7 +94,7 @@ impl Hall {
         let mut tabs = row()
             .gap(px(space::XS))
             .when(!modern, |v| v.flex_wrap())
-            .child(file_tab(&format!("main.{ext}"), "file-code", 0));
+            .child(file_tab(&format!("main.{ext}"), "file-code", 0, false));
         let mut caption = None;
         if grouped {
             let choices = files
@@ -86,10 +123,38 @@ impl Hall {
                 } else {
                     format!("{filename} · read only")
                 };
-                tabs = tabs.child(file_tab(&label, "lock", i + 1));
+                tabs = tabs.child(file_tab(&label, "lock", i + 1, false));
             }
         }
-        tabs = tabs.child(file_tab("Results", "list-checks", e.files.len() + 2));
+        let legacy_results = if modern {
+            None
+        } else {
+            outcome.map(|(_, label, _, _)| format!("Results · {}", label.to_lowercase()))
+        };
+        let mut results_tab = file_tab(
+            legacy_results.as_deref().unwrap_or("Results"),
+            outcome
+                .map(|(symbol, _, _, _)| symbol)
+                .unwrap_or("list-checks"),
+            e.files.len() + 2,
+            outcome.is_some(),
+        );
+        if modern && let Some((_, label, color, description)) = outcome {
+            results_tab = results_tab
+                .aria_description(description)
+                .when(width >= 500., |tab| {
+                    tab.child(
+                        txt(format!("· {label}"), ty::LABEL, color)
+                            .font_family(look().mono())
+                            .font_weight(FontWeight::MEDIUM)
+                            .whitespace_nowrap(),
+                    )
+                })
+                .when(width < 500., |tab| {
+                    tab.child(div().size(px(6.)).rounded_full().bg(rgb(color)).flex_none())
+                });
+        }
+        tabs = tabs.child(results_tab);
         let selected = if grouped {
             if results { 2 } else { self.tab.min(1) }
         } else {
