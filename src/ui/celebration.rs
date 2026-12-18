@@ -44,6 +44,94 @@ pub(super) struct Celebration {
     milestone: &'static str,
 }
 
+const RECEIPT_BADGE: f32 = 28.;
+const RECEIPT_LINE: f32 = 18.;
+const SHOWN_MEDALS: usize = 2;
+
+fn receipt_text(m: &Unlock) -> Div {
+    let c = colors();
+    let separator = "  ·  ";
+    let text = format!("{}{}{}", m.name, separator, m.reason);
+    let text_end = text.len();
+    let name_end = m.name.len();
+    let reason_start = name_end + separator.len();
+    div()
+        .min_w_0()
+        .text_size(px(ty::CONTROL as f32))
+        .text_color(rgb(c.soft))
+        .line_height(px(RECEIPT_LINE))
+        .truncate()
+        .child(StyledText::new(text).with_highlights(vec![
+            (
+                0..name_end,
+                HighlightStyle {
+                    color: Some(rgb(c.ink).into()),
+                    font_weight: Some(FontWeight::SEMIBOLD),
+                    ..Default::default()
+                },
+            ),
+            (
+                reason_start..text_end,
+                HighlightStyle {
+                    color: Some(rgb(c.soft).into()),
+                    ..Default::default()
+                },
+            ),
+        ]))
+}
+
+fn medal_row(index: usize, m: &Unlock) -> Stateful<Div> {
+    row()
+        .id(("receipt-medal", index))
+        .role(Role::Group)
+        .aria_label(format!("{}. {}", m.name, m.reason))
+        .flex_none()
+        .min_w_0()
+        .gap(px(space::XS))
+        .child(insignia::badge(
+            m.symbol,
+            m.tier,
+            Finish::Earned,
+            RECEIPT_BADGE,
+        ))
+        .child(receipt_text(m))
+}
+
+fn more_row(hidden: &[Unlock]) -> Stateful<Div> {
+    let count = hidden.len();
+    let names = hidden
+        .iter()
+        .map(|m| format!("{}. {}", m.name, m.reason))
+        .collect::<Vec<_>>()
+        .join("; ");
+    row()
+        .id(("receipt-more-medals", count))
+        .role(Role::Group)
+        .aria_label(format!(
+            "{} more {} unlocked: {}",
+            count,
+            if count == 1 { "reward" } else { "rewards" },
+            names
+        ))
+        .flex_none()
+        .min_w_0()
+        .gap(px(space::XS))
+        .child(
+            row()
+                .flex_none()
+                .w(px(RECEIPT_BADGE))
+                .h(px(RECEIPT_LINE))
+                .justify_center()
+                .child(icon("award", mark::SMALL, colors().soft)),
+        )
+        .child(
+            txt(format!("+{count} more"), ty::META, colors().soft)
+                .font_weight(FontWeight::MEDIUM)
+                .line_height(px(RECEIPT_LINE))
+                .truncate(),
+        )
+}
+
 impl Celebration {
     pub fn earned(
         xp: u16,
@@ -81,22 +169,14 @@ impl Celebration {
         })
     }
 
-    pub fn receipt(&self) -> impl Iterator<Item = Div> + use<'_> {
-        self.medals.iter().map(|m| {
-            row()
-                .flex_none()
-                .gap(px(space::SM))
-                .child(insignia::badge(m.symbol, m.tier, Finish::Earned, 42.))
-                .child(
-                    col()
-                        .min_w_0()
-                        .child(
-                            txt(m.name.clone(), ty::CONTROL, colors().ink)
-                                .font_weight(FontWeight::SEMIBOLD),
-                        )
-                        .child(txt(m.reason.clone(), ty::META, colors().soft)),
-                )
-        })
+    pub fn receipt(&self) -> impl Iterator<Item = Stateful<Div>> + use<'_> {
+        let visible = self.medals.len().min(SHOWN_MEDALS);
+        let (shown, hidden) = self.medals.split_at(visible);
+        shown
+            .iter()
+            .enumerate()
+            .map(|(i, m)| medal_row(i, m))
+            .chain((!hidden.is_empty()).then(|| more_row(hidden)).into_iter())
     }
 
     fn interval(&self) -> f32 {
@@ -359,6 +439,7 @@ mod tests {
             symbols,
             ["graduation-cap", "code-xml", "calendar-days", "book-check"]
         );
+        assert_eq!(first.receipt().count(), 3);
         assert_eq!(first.medals[1].reason, "Solved 1 coding exercise");
         let before = Journey::from_profile(&p, today());
         p.history.push(("one".into(), date, true));
