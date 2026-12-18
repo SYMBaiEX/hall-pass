@@ -15,6 +15,9 @@ use std::{collections::HashMap, path::Path};
 
 type Names = HashMap<Character, String>;
 
+const COMPOSER_ROWS: usize = 4;
+const COMPACT_COMPOSER_ROWS: usize = 2;
+
 fn nickname(text: &str) -> Result<&str, &'static str> {
     let text = text.trim();
     if text.is_empty() || text.chars().count() > 16 || text.chars().any(char::is_control) {
@@ -117,6 +120,7 @@ pub(in crate::ui) struct Chat {
     pub(in crate::ui) topic: Choice,
     message: String,
     pub(in crate::ui) composer: Entity<TextareaState>,
+    composer_rows: Rc<Cell<usize>>,
     agent: agent::Agent,
     provider: Box<dyn dialogue::Provider>,
     book: Book,
@@ -158,7 +162,7 @@ impl Chat {
         .detach();
         let composer = cx.new(|cx| {
             TextareaState::new(w, cx)
-                .auto_grow(1, 4)
+                .auto_grow(1, COMPOSER_ROWS)
                 .submit_on_enter(true)
                 .placeholder(format!(
                     "Message {}…",
@@ -205,6 +209,7 @@ impl Chat {
         .detach();
         let mut chat = Self {
             composer,
+            composer_rows: Rc::new(Cell::new(COMPOSER_ROWS)),
             agent: agent::Agent::load(),
             provider: Box::new(dialogue::Scripted),
             book: Book::default(),
