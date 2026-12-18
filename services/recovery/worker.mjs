@@ -1,0 +1,60 @@
+import assert from 'node:assert/strict'
+import {mkdirSync, renameSync, rmdirSync, writeFileSync} from 'node:fs'
+import {homedir} from 'node:os'
+import {isAbsolute, join} from 'node:path'
+import {pathToFileURL} from 'node:url'
+import {archive, privatePath, storage} from './archive.mjs'
+
+const support = join(homedir(),'Library','Application Support')
+export const root = join(support,'Hall Pass Recovery')
+const monitor = join(support,'Hall Pass Operations')
+
+export function report(dir, verified) {
+  mkdirSync(dir,{recursive:true,mode:0o700})
+  privatePath(dir,true)
+  const path = join(dir,'backup-status.json')
+  const temp = path + '.' + process.pid
+  writeFileSync(temp,JSON.stringify({verified,checkedAt:new Date().toISOString()}),
+    {mode:0o600,flag:'wx',flush:true})
+  renameSync(temp,path)
+}
+
+export async function run(mode, dest, base = root, status = monitor, connect = storage) {
+  const scheduled = mode === 'refresh' || mode === 'initialize'
+  const lock = join(base,'capture.lock')
+  let study, journal, locked = false, verified = false
+  try {
+    assert(mode === 'fetch' ? dest && isAbsolute(dest) : dest === undefined)
+    privatePath(base,true)
+    // Refuse a concurrent run or an interrupted writer until inspected.
+    mkdirSync(lock,{mode:0o700})
+    locked = true
+    const config = JSON.parse(privatePath(join(base,'config.json')))
+    assert(isAbsolute(config.receiptMirror))
+    assert(config.study.accessKeyId !== config.journal.accessKeyId)
+    study = connect(config.study)
+    journal = connect(config.journal)
+    const receipts = [join(base,'pins'),config.receiptMirror]
+    const result = await archive({source:config.source,study,journal,receipts,
+      keyFile:join(base,'data.key')},mode,dest)
+    verified = result.verified
+    return result
+  } finally {
+    study?.close()
+    journal?.close()
+    if (locked) rmdirSync(lock)
+    if (scheduled) report(status,verified)
+  }
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  process.umask(0o077)
+  try {
+    assert(process.argv.length <= 4)
+    const result = await run(process.argv[2],process.argv[3])
+    console.log(JSON.stringify(result))
+  } catch {
+    console.error('Recovery operation failed. Inspect private configuration, storage, publisher access and checkpoint consistency.')
+    process.exitCode = 1
+  }
+}

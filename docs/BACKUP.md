@@ -19,6 +19,8 @@ The module refuses oversized captures rather than truncating them. It allows up 
 
 ## Scheduled checkpoint
 
+For the [offsite writer](../services/recovery/README.md), configure separate private object stores and independently retained receipts. It performs the CLI steps below in private temporary directories, downloads fresh copies and verifies both before publishing the receipts. The following examples also work with independently managed mounted stores.
+
 Mount three separately administered private directories per source. Initialize with a full checkpoint, then run `refresh` every five minutes. Use a single writer per source. Alert on failures or missed runs. Confirm mount health and retention independently. Distinct paths alone cannot establish separate failure domains.
 
 ```sh

@@ -1,0 +1,32 @@
+# Independent study archive
+
+Run the writer on an operator Mac with a signed-in SpacetimeDB publisher CLI. The web deployment and the student app have no role in this service. The job reads a study snapshot and a later deletion and version journal. It encrypts both on the Mac. It never sends recovery keys to object storage and has no automated restore path.
+
+## Setup
+
+1. Install dependencies with `npm ci --prefix services/recovery --ignore-scripts` and run `npm test --prefix services/recovery`. The tests use synthetic records and two loopback HTTP services.
+2. Prepare two dedicated private [Railway buckets](https://docs.railway.com/storage-buckets) with separate credentials. Use different regions where available. Configure a single enabled whole-bucket expiration rule of 30 days for study and 31 days for the journal. The writer checks these proposed limits before every upload. Confirm actual deletion with the provider. A shared control plane is still a common failure domain. Lifecycle rules do not ensure immutability.
+3. Run `node services/recovery/agent.mjs prepare` once for a **new** source. This creates a private directory in `~/Library/Application Support/Hall Pass Recovery`, an empty pins directory and a random 32-byte data.key. Escrow and test the key independently before relying on the archive. Never regenerate it as a repair.
+4. In that directory install config.json as an operator-owned 0600 file using a secret manager. Set source to the exact lowercase 64-hex database identity. Set study and journal to separate objects, each with endpoint, bucket, region, accessKeyId and secretAccessKey. Use the virtual-hosted base endpoint and the actual bucket ID. Set receiptMirror to the absolute path of another private, empty 0700 directory on independently retained storage. Keep files downloaded locally. For a synchronized directory, verify replication from another device. A local write receipt cannot prove replication.
+5. From the checkout run the following commands with a single writer. Initialization requires an empty prefix in both stores and no previous pins.
+
+```sh
+node services/recovery/worker.mjs initialize
+node services/recovery/worker.mjs verify
+node services/recovery/agent.mjs install
+node services/recovery/agent.mjs status
+```
+
+Installation stages the runtime outside the checkout. It registers org.hallpass.recovery at login and every five minutes while the user session is active. Reinstall after changing code or upgrading Node or the publisher CLI. Once two scheduled round trips have succeeded, enable requireBackup in the [monitor settings](../../docs/OPERATION-CHECKS.md). The private backup-status.json in Hall Pass Operations records success only after ciphertext readback, authenticated reconciliation and local readback of both receipts. A failed writer or a lapse of ten minutes must prevent a healthy external signal. The monitor and archive share the Mac's availability. Check the independent workflow after sleep or logout.
+
+## Recover onto another Mac
+
+Stop the writer and preserve evidence. On a clean host restore the private configuration with read-only bucket access, separately escrowed key and both receipt directories. If the writer was lost, first establish the newest receipt from independent records and reconcile both bucket inventories with it. Reconstruct local pins only after that check. Do not initialize a new archive. Use a new absolute destination.
+
+```sh
+node services/recovery/worker.mjs fetch "$EMPTY_DESTINATION"
+```
+
+The new directory contains study, journal and pins. Follow [verified restore](../../docs/BACKUP.md#recover-from-the-latest-receipt) into a separate empty database. The destination publisher is supplied separately. Reconcile writes and erasures through the incident, verify account ownership and check both clients before reopening access. Study backups exclude authentication and other non-study data.
+
+If the writer fails, check the two bucket listings, replication state, CLI access, clocks, lifecycle rules and the latest independently held receipt. An interrupted writer can leave capture.lock. Confirm there is no active job and investigate partial uploads before removing an empty lock. A missing latest artifact, an unpinned upload or divergent pins blocks recovery. Never select an older journal to clear an alert. Use `node services/recovery/agent.mjs uninstall` to stop scheduling without deleting recovery material.

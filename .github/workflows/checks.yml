@@ -15,6 +15,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
+      - name: Verify offsite recovery and monitoring with synthetic data
+        run: |
+          npm ci --prefix services/recovery --ignore-scripts
+          npm test --prefix services/recovery
+          node --test scripts/test-operation-probe.mjs
       - name: Verify site and media
         run: |
           for file in website/*.js website/orbit/*.js; do node --check "$file"; done
