@@ -200,15 +200,22 @@ pub(super) fn collection(mut view: Div, hall: &Hall, cx: &Cx) -> Div {
         "Certificates of completion"
     };
     let compact = viewport().height < layout::COMPACT_HEIGHT;
+    let compact_hero = compact && empty;
     let narrow = viewport().inner() < CERTIFICATE_INLINE;
     let heading_size = if compact { ty::ROW_TITLE } else { ty::SECTION };
     let body_size = if compact { ty::CONTROL } else { ty::BODY };
     let credit_size = if compact { ty::META } else { ty::CONTROL };
     let intro = col()
         .min_w_0()
-        .gap(px(space::TINY))
+        .gap(px(if compact_hero {
+            space::TINY * 0.5
+        } else {
+            space::TINY
+        }))
         .when(narrow, |v| {
-            v.pr(px(if compact {
+            v.pr(px(if compact_hero {
+                space::TINY
+            } else if compact {
                 space::SM
             } else {
                 mark::DIPLOMA + space::XS
@@ -218,7 +225,7 @@ pub(super) fn collection(mut view: Div, hall: &Hall, cx: &Cx) -> Div {
         .when(empty, |v| {
             v.child(txt(
                 if compact {
-                    "Pass every exercise in an eligible path to earn a personalized PDF."
+                    "Complete an eligible path to earn a personalized PDF."
                 } else {
                     "Pass every exercise in an eligible path to earn a PDF with your name on it."
                 },
@@ -236,10 +243,18 @@ pub(super) fn collection(mut view: Div, hall: &Hall, cx: &Cx) -> Div {
             colors().soft,
         ));
     let heading = row()
-        .gap(px(if compact { space::SM } else { space::MD }))
+        .gap(px(if compact_hero {
+            space::XS
+        } else if compact {
+            space::SM
+        } else {
+            space::MD
+        }))
         .child(hall.item(
             3,
-            if compact {
+            if compact_hero {
+                mark::DIPLOMA * 0.54
+            } else if compact {
                 mark::DIPLOMA * 0.72
             } else {
                 mark::DIPLOMA
@@ -249,7 +264,7 @@ pub(super) fn collection(mut view: Div, hall: &Hall, cx: &Cx) -> Div {
     view = view.child(if empty {
         material::surface(heading, Level::Hero)
             .p(px(look().space(if compact {
-                space::MD
+                space::SM
             } else {
                 space::LG
             })))
@@ -273,7 +288,7 @@ pub(super) fn collection(mut view: Div, hall: &Hall, cx: &Cx) -> Div {
         });
     }
     view.when(eligible, |v| {
-        v.child(title("Eligible paths", ty::ROW_TITLE).mt(px(space::XS)))
+        v.child(title("Eligible paths", ty::ROW_TITLE))
     })
 }
 

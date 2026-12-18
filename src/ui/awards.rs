@@ -79,29 +79,35 @@ impl Hall {
         };
         let certs = self.page == Page::Certificates;
         let page_gap = look().space(if compact { space::SM } else { space::MD });
-        let mut view = col().gap(px(page_gap)).child(heading).child(
-            row()
-                .flex_wrap()
-                .gap(px(space::SM))
-                .child(chip(cx, "Medals", !certs, Act::Go(Page::Awards)))
-                .child(chip(
-                    cx,
-                    &format!("Certificates  ·  {}", p.credentials.len()),
-                    certs,
-                    Act::Go(Page::Certificates),
+        let header_gap = if compact {
+            look().space(space::TINY)
+        } else {
+            page_gap
+        };
+        let tabs = row()
+            .flex_wrap()
+            .gap(px(space::SM))
+            .child(chip(cx, "Medals", !certs, Act::Go(Page::Awards)))
+            .child(chip(
+                cx,
+                &format!("Certificates  ·  {}", p.credentials.len()),
+                certs,
+                Act::Go(Page::Certificates),
+            ))
+            .when(!certs, |v| {
+                v.child(txt(
+                    if compact {
+                        "Select a medal."
+                    } else {
+                        "Select a medal to see how to earn it."
+                    },
+                    ty::CONTROL,
+                    colors().soft,
                 ))
-                .when(!certs, |v| {
-                    v.child(txt(
-                        if compact {
-                            "Select a medal."
-                        } else {
-                            "Select a medal to see how to earn it."
-                        },
-                        ty::CONTROL,
-                        colors().soft,
-                    ))
-                }),
-        );
+            });
+        let mut view = col()
+            .gap(px(page_gap))
+            .child(col().gap(px(header_gap)).child(heading).child(tabs));
         if !certs {
             let medals = medals::grid(collection);
             let journey = self.journey_panel(&progress, cx);
@@ -112,7 +118,12 @@ impl Hall {
             };
             return view;
         }
-        view = display::collection(view, self, cx);
+        let certificate_gap = if compact && p.credentials.is_empty() {
+            look().space(space::XS)
+        } else {
+            page_gap
+        };
+        let mut certificates = display::collection(col().gap(px(certificate_gap)), self, cx);
         for m in &self.lib.modules {
             if !m.certificate || p.credentials.contains_key(&m.id) {
                 continue;
@@ -161,7 +172,7 @@ impl Hall {
             )
             .w_full()
             .child(line.gap(px(space::SM)).child(summary).child(progress));
-            view = view.child(
+            certificates = certificates.child(
                 material::surface(row, Level::Panel)
                     .p(px(look().space(space::MD)))
                     .rounded(px(look().corner(radius::CARD)))
@@ -171,7 +182,7 @@ impl Hall {
                     }),
             );
         }
-        view
+        view.child(certificates)
     }
     pub fn certificate(&mut self, id: &str, cx: &mut Cx) {
         let Some(date) = self.p.credentials.get(id) else {
