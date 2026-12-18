@@ -30,12 +30,29 @@ cp -R website/public "$baseline/before"
 # Apply changes, rebuild, and check both flyover projections.
 sh website/sync.sh
 node scripts/test-orbit.cjs
-COMPARE="$baseline/before" node scripts/benchmark-public.cjs website/public 5
+COMPARE="$baseline/before" node scripts/benchmark-public.cjs website/public 6
 ```
 
 Comparison mode visits only the two animated heroes at 1440 × 900. It allows the greeting to finish for 3.2 seconds, then samples four seconds of continuous motion. `drawHz` counts Earth draws and completed worker frames per second. A stopped renderer fails the comparison. Run the standard checks separately for reduced motion, the lesson and download budgets.
 
-### Live hero results
+### Live hero follow-up
+
+Comparison mode also reports `hero.guide` when the worker has painted and the actor is exposed, `hero.earth` when the planet canvas is mounted, and `hero.fonts` when fonts are ready. `hero.ready` takes the last of these three page timestamps. These track DOM readiness, not physical display time. The older `ready` includes the test runner's polling delay. `threadMs`, `scriptMs` and `styleMs` give the renderer main thread's CPU time, script duration and style recalculation duration in milliseconds per second. These overlap.
+
+Chrome 159 on macOS, medians of six alternating pairs per page against `8ff78ff`. Values are before → after. These are fresh local profiles with normal motion at 1440 × 900. Compare within a run because the machine's load and GPU initialization time vary.
+
+| Page | Main-thread tasks (ms/s) | CPU (% of one core) | First guide (ms) | Hero ready (ms) | Runner ready (ms) | Earth / guide (Hz after) |
+|---|---:|---:|---:|---:|---:|---:|
+| Homepage | 40.3 → 25.0 | 44.6 → 42.3 | 190 → 155 | 229 → 203 | 236 → 212 | 29.9 / 29.9 |
+| Companions | 39.0 → 23.5 | 43.9 → 40.6 | 137 → 115 | 181 → 148 | 189 → 157 | 29.9 / 30.0 |
+
+Both pages went from about 120 style recalculations per second to 60, with zero idle layouts and about 60 animation callbacks per second. The added scripts cost about 1.9 KB compressed on each page. Process CPU samples overlap. The earlier 9.1 ms/s homepage increase varied on repeat measurements. Traces showed forced style resolution in both earlier builds.
+
+The guide samples scroll position at scroll events. The hero remeasures its projection on scroll, resize and display scale changes. At rest, the browser animates the guide along a sampled loop of its spring and moves the satellites along the same ellipse. The simulation keeps its velocity for pointer tracking, grabs and scroll flights. Trail particles keep moving behind the actor but skip style writes when completely covered. The rig test checks the opaque center of all six guides. The browser test checks the moving layers, ellipse, pause and handoff to drag.
+
+The guide worker can paint its first hero pose immediately after loading Wasm. Earth map loading overlaps shader compilation, and the renderer waits to query link status until uploads finish. In a separate 12-pair Companions trace, median blocking time in the link check fell from 21.2 to 1.7 ms and first Earth draw from 170 to 148 ms. The browser test holds the shader response until all three Earth map requests start.
+
+### Previous live hero results
 
 Chrome 159 on macOS, medians of five paired runs per page against `a9bba02`. CPU is summed across Chrome processes as a percentage of one logical core. RSS is the additional resident memory above an empty tab.
 

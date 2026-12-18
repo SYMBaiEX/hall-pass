@@ -29,20 +29,33 @@
     // At 900px or wider the film projection always samples mip level zero.
     // At H/W <= .70 even full parallax stays inside the native texture window.
     const wide = innerWidth >= 800 && w >= 900 && h <= w * 0.7
-    return { top, width, height, w, h, wide }
+    return { top, width, height, w, h, wide, dpr: devicePixelRatio }
   }
 
+  // A stationary hero has fixed geometry. Reading its bounds after the guide
+  // has moved would force style resolution in the middle of the frame.
+  // The closing scene can shift with the content above it, so measure it live.
+  let projection
+  function invalidate() {
+    projection = undefined
+  }
+  const size = new ResizeObserver(invalidate)
+  window.addEventListener('scroll', invalidate, { passive: true })
+  window.addEventListener('resize', invalidate)
   function draw(now) {
     if (!previous || now - previous >= 1000 / 30 - 1) {
       elapsed += previous ? Math.min(now - previous, 66) / 1000 : 0
       previous = now
-      const { top, width, height, w, h, wide } = view(active)
       const scene = sceneFor(active)
+      if (projection && projection.dpr !== devicePixelRatio) invalidate()
+      const { top, width, height, w, h, wide } =
+        scene === earthrise ? (projection ??= view(active)) : view(active)
       if (scene === earthrise && !renderer.fitsEarth(wide)) {
         // Rotation or zoom needs more map coverage or resolution. Use the
         // existing still while expanding from the cached source files.
         canvas.remove()
-        active = undefined
+        // Force refresh even if the last scene has just left the viewport.
+        active = null
         refresh()
         return
       }
@@ -85,6 +98,9 @@
     })
     const next = available && !paused && !document.hidden && !document.querySelector('#launch-film[open]') && scene
     if (active === next) return
+    size.disconnect()
+    invalidate()
+    if (next && sceneFor(next) === earthrise) size.observe(next)
     active = next
     // Freeze the current frame when paused. Keep the stills for other sections.
     stop(!available || scene !== canvas.parentElement)

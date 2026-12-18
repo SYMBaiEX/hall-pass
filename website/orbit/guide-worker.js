@@ -7,8 +7,8 @@ self.onmessage = async ({ data }) => {
       const response = await fetch('/orbit/guide.wasm')
       const { instance } = await WebAssembly.instantiate(await response.arrayBuffer())
       rig = instance.exports
-      self.postMessage('ready')
-      return
+      if (!data.firstPose) return self.postMessage('ready')
+      data = data.firstPose
     }
     const { id, side, dt, cue, age, x, y, vx, vy, held } = data
     const ptr = rig.draw(id, side, dt, cue, age, x, y, vx, vy, held, data.tint || 0)

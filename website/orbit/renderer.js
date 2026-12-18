@@ -6,14 +6,7 @@ void main() {
   gl_Position = vec4(pos, 0., 1.);
 }`
 
-export async function createRenderer(canvas) {
-  const gl = canvas.getContext('webgl2', {
-    alpha: false,
-    depth: false,
-    antialias: false,
-    powerPreference: 'low-power',
-  })
-  if (!gl) throw new Error('WebGL 2 unavailable')
+async function compile(gl) {
   const response = await fetch('/orbit/planet.frag')
   if (!response.ok) throw new Error('Missing orbital shader')
   const program = gl.createProgram()
@@ -28,6 +21,13 @@ export async function createRenderer(canvas) {
     gl.deleteShader(shader)
   }
   gl.linkProgram(program)
+  // Send the link command to the GPU while the maps decode. Reading link
+  // status or uniform locations here would block the browser until it finishes.
+  gl.flush()
+  return program
+}
+
+function bindProgram(gl, program, textures) {
   if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
     throw new Error(
       gl
@@ -41,7 +41,19 @@ export async function createRenderer(canvas) {
   for (const key of ['resolution', 'framing', 'compact', 'scene', 'look', 'travel', 'received', 'seconds', 'earthWindow']) {
     uniforms[key] = gl.getUniformLocation(program, key)
   }
+  textures.forEach((name, unit) => gl.uniform1i(gl.getUniformLocation(program, name), unit))
+  return uniforms
+}
 
+export async function createRenderer(canvas) {
+  const gl = canvas.getContext('webgl2', {
+    alpha: false,
+    depth: false,
+    antialias: false,
+    powerPreference: 'low-power',
+  })
+  if (!gl) throw new Error('WebGL 2 unavailable')
+  let compilation, uniforms
   const textures = ['albedo', 'lights', 'clouds', 'lunar', 'elevation', 'lunarPlate', 'noiseMap']
   const target = gl.TEXTURE_2D
   const bind = (unit) => gl.activeTexture(gl.TEXTURE0 + unit)
@@ -56,10 +68,7 @@ export async function createRenderer(canvas) {
     // WebGL requires complete samplers even for the inactive scene.
     gl.texImage2D(target, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, null)
   }
-  textures.forEach((name, unit) => {
-    gl.uniform1i(gl.getUniformLocation(program, name), unit)
-    reset(unit)
-  })
+  textures.forEach((_, unit) => reset(unit))
   const noise = new Uint8Array(256 * 256 * 4)
   let seed = 9519
   for (let i = 0; i < noise.length; ++i) {
@@ -124,7 +133,8 @@ export async function createRenderer(canvas) {
       loaded.clear()
       canvas.width = canvas.height = 1
     },
-    prepare(scene, wide = false) {
+    async prepare(scene, wide = false) {
+      compilation ??= compile(gl)
       const units = scene === 4 ? [5] : scene === 1 ? [3, 4] : earthMaps
       const limit = textureLimit()
       const windowed = scene === 3 && wide && limit >= 4096
@@ -134,14 +144,14 @@ export async function createRenderer(canvas) {
         }
         earthWindow = windowed
         earthLimit = limit
-        gl.uniform1i(uniforms.earthWindow, windowed)
       }
-      return Promise.all(
-        units.map((unit) => {
-          if (!loaded.has(unit)) loaded.set(unit, load(unit, windowed, limit))
-          return loaded.get(unit)
-        }),
-      )
+      const uploads = units.map((unit) => {
+        if (!loaded.has(unit)) loaded.set(unit, load(unit, windowed, limit))
+        return loaded.get(unit)
+      })
+      const [program] = await Promise.all([compilation, ...uploads])
+      uniforms ??= bindProgram(gl, program, textures)
+      gl.uniform1i(uniforms.earthWindow, earthWindow)
     },
     draw(scene, { seconds = 0, travel = 0, x = 0, y = 0, received = 0, compact = false, framing }) {
       gl.viewport(0, 0, canvas.width, canvas.height)

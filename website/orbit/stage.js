@@ -6,12 +6,13 @@ function createGuideStage(character, fallback, highlight) {
   let featured, landing, feedback
   const moons = orbit.querySelectorAll('.satellite')
   // A short wake in local coordinates follows a thrown guide or a scroll flight.
-  const sparks = Array.from({ length: 12 }, (_, index) => {
+  // Delay 12/12 has zero strength for every possible trajectory.
+  const sparks = Array.from({ length: 11 }, (_, index) => {
     const dot = document.createElement('span')
     dot.className = 'stardust'
     dot.setAttribute('aria-hidden', 'true')
     orbit.after(dot)
-    return { dot, x: 0, y: 0, delay: (index + 1) / 12 }
+    return { dot, x: 0, y: 0, tx: 0, ty: 0, covered: false, delay: (index + 1) / 12 }
   })
   const canvas = document.createElement('canvas')
   canvas.setAttribute('aria-hidden', 'true')
@@ -23,6 +24,10 @@ function createGuideStage(character, fallback, highlight) {
   // headroom for its 1.28× greeting and keep the same high-DPI ceiling.
   const dockSize = () => Math.max(72, Math.min(192, Math.ceil(escort.offsetWidth * devicePixelRatio * 1.3)))
   let dockSide
+  // The browser dispatches scroll before animation callbacks. Avoid a
+  // synchronous style pass to read scrollY between every pair of frames.
+  let pageY = scrollY
+  window.addEventListener('scroll', () => { pageY = scrollY }, { passive: true })
   let docked = false,
     lastScroll = scrollY,
     dockY = 0,
@@ -33,6 +38,8 @@ function createGuideStage(character, fallback, highlight) {
     if (docked === value) return
     // Bridge the two render sizes only during a visible handoff.
     const before = canvas.getBoundingClientRect()
+    stopLoops()
+    settleAt = clock + 2.5
     docked = value
     escort.hidden = !value
     character.inert = value
@@ -74,6 +81,7 @@ function createGuideStage(character, fallback, highlight) {
   let panX = 0,
     panY = 0
   function measure() {
+    pageY = scrollY
     const mark = mast.getBoundingClientRect()
     mastX = mark.left + mark.width / 2
     mastY = mark.top + mark.height / 2
@@ -91,6 +99,8 @@ function createGuideStage(character, fallback, highlight) {
   }
   const resize = new ResizeObserver(measure)
   function attach() {
+    stopLoops()
+    settleAt = clock + 2.5
     resize.disconnect()
     const hero = root.closest('.hero, .auth-art')
     featured = !!hero
@@ -145,14 +155,19 @@ function createGuideStage(character, fallback, highlight) {
         clearTimeout(timeout)
         busy = false
         ready = true
-        if (data === id && enabled && !root.classList.contains('live')) {
+        if (data === id && enabled && frame && !root.classList.contains('live')) {
           root.classList.add('live')
           escort.classList.remove('portrait')
           canvas.dataset.actor = root.querySelector('[aria-pressed=true]').dataset.guide
         }
       }
       character.append(canvas)
-      worker.postMessage({ canvas: target }, [target])
+      // Draw the initial hero pose as soon as Wasm is ready, without
+      // waiting for a worker round trip and the next animation frame.
+      const firstPose = featured && !docked
+        ? poseData(side, 1 / 30, centerX, centerY - pageY, body.vx, body.vy)
+        : null
+      worker.postMessage({ canvas: target, firstPose }, [target])
     } catch {
       fail()
     }
@@ -187,23 +202,123 @@ function createGuideStage(character, fallback, highlight) {
       animation.onfinish = animation.oncancel = () => star.remove()
     }
   }
-  function trail(x, y, dt) {
+  function trail(x, y, dt, atRest) {
+    const speed = Math.min(1, dt * 27)
+    // All six idle rigs cover a central square 14% of the frame wide.
+    // Allow 3px for resampling and 21px for the dot plus its shadow.
+    const cover = atRest ? radius * 0.14 - 3 : 0
     let px = x,
       py = y
     for (const spark of sparks) {
-      const speed = Math.min(1, dt * 27)
       spark.x += (px - spark.x) * speed
       spark.y += (py - spark.y) * speed
       px = spark.x
       py = spark.y
       const strength = Math.min(1, Math.hypot(x - px, y - py) / 120) * (1 - spark.delay)
+      const scale = 1 - spark.delay * 0.72
+      // Faint particles retain their last drawn position. Keep integrating
+      // even behind the actor so the wake is correct on the first drag frame.
+      if (strength > 0.01) {
+        spark.tx = px
+        spark.ty = py
+      }
+      const offset = Math.max(Math.abs(spark.tx - x), Math.abs(spark.ty - y))
+      if (offset + 21 * scale < cover) {
+        if (!spark.covered) spark.dot.style.opacity = 0
+        spark.covered = true
+        continue
+      }
       spark.dot.style.opacity = strength
-      if (strength > 0.01)
+      if (strength > 0.01 || spark.covered)
         spark.dot.style.transform =
-          'translate3d(' + px + 'px,' + py + 'px,0) scale(' + (1 - spark.delay * 0.72) + ')'
+          'translate3d(' + spark.tx + 'px,' + spark.ty + 'px,0) scale(' + scale + ')'
+      spark.covered = false
     }
   }
+  // The simulated spring keeps running during compositor playback so a grab,
+  // scroll or pointer move always inherits the correct velocity and phase.
+  function spring(body, targetX, targetY, dt, k = 95, drag = 10) {
+    for (let left = dt; left > 0; left -= 1 / 120) {
+      const step = Math.min(left, 1 / 120)
+      body.vx += ((targetX - body.x) * k - body.vx * drag) * step
+      body.vy += ((targetY - body.y) * k - body.vy * drag) * step
+      body.x += body.vx * step
+      body.y += body.vy * step
+    }
+  }
+  const bobX = (t) => 6 * Math.sin(t * 1.35)
+  const bobY = (t) => 9 * Math.cos(t * 1.8)
+  const orbitSpeed = 0.32
+  const angle = (i) => 2.66 - clock * orbitSpeed + i * Math.PI
+  function position(x, scale, distance, flight) {
+    character.style.transform = 'translate3d(' + x + 'px,' + body.y + 'px,0) scale(' + scale + ')'
+    orbit.style.transform =
+      'translate3d(' +
+      -panX * 11 +
+      'px,' +
+      (-panY * 8 + Math.min(92, distance * 0.24)) +
+      'px,0) rotateX(' +
+      -panY * 12 +
+      'deg) rotateY(' +
+      panX * 15 +
+      'deg) rotate(' +
+      -flight * 52 +
+      'deg)'
+    moons.forEach((moon, i) => {
+      const a = angle(i) + flight * 2
+      // Each satellite layer spans 24 of the orbit's 600 drawing units.
+      // Move just that small layer along the parent ellipse without layout.
+      const x = (294 / 24) * 100 * Math.cos(a)
+      const y = (92 / 24) * 100 * Math.sin(a)
+      moon.style.transform = 'translate(' + x + '%, ' + y + '%)'
+    })
+  }
+  // 1.35 and 1.8 radians/s make three and four cycles in one loop.
+  const period = (2 * Math.PI) / 0.45
+  let drift, loops, settleAt = 2.5
+  function floatFrames() {
+    const b = { x: 0, y: 0, vx: 0, vy: 0 }
+    const frames = []
+    const dt = period / 840
+    // Warm up the same spring at 60 Hz. Between samples (every fourth
+    // frame) linear interpolation differs by less than 0.02 CSS pixels.
+    for (let i = -150; i <= 840; i++) {
+      const t = i * dt
+      spring(b, -2.1 + bobX(t), 0.14 + bobY(t), dt)
+      if (i >= 0 && i % 4 === 0) frames.push({ transform: `translate3d(${b.x}px,${b.y}px,0)` })
+    }
+    return frames
+  }
+  function startLoops(now) {
+    drift ??= floatFrames()
+    const float = character.animate(drift, { duration: period * 1000, iterations: Infinity })
+    float.startTime = now - (clock % period) * 1000
+    loops = [float]
+    // Stretch a circular orbit into the same 294 × 92 ellipse, undoing
+    // the rotation and stretch on the moon itself to preserve its lighting.
+    const at = (a) => ({
+      transform: `scaleY(${92 / 294}) rotate(${a}rad) translateX(1225%) rotate(${-a}rad) scaleY(${294 / 92})`,
+    })
+    moons.forEach((moon, i) => {
+      const a = angle(i)
+      const loop = moon.animate([at(a), at(a - 2 * Math.PI)], {
+        duration: (2000 * Math.PI) / orbitSpeed,
+        iterations: Infinity,
+      })
+      loop.startTime = now
+      loops.push(loop)
+    })
+  }
+  function stopLoops(freeze = false) {
+    if (!loops) return
+    for (const loop of loops) loop.cancel()
+    loops = null
+    // Cancelling exposes the inline transforms from the start of the loop.
+    // Keep the current angle on screen when the clock is about to stop.
+    if (freeze) position(body.x, 1, 0, 0)
+  }
   function tick(now) {
+    const scrollY = pageY
     const dt = previous ? Math.min((now - previous) / 1000, 0.05) : 1 / 60
     previous = now
     clock += dt
@@ -255,76 +370,50 @@ function createGuideStage(character, fallback, highlight) {
     const jump = cue === 3 && age < 1.7 ? Math.abs(Math.sin(age * 7.4)) * (1 - age / 1.7) : 0
     const targetX = grip
       ? grip.x
-      : (destination?.x || 0) * flight + arc * 68 + panX * 10 + 6 * Math.sin(clock * 1.35)
+      : (destination?.x || 0) * flight + arc * 68 + panX * 10 + bobX(clock)
     const targetY = grip
       ? grip.y
       : (destination?.y || 0) * flight -
         arc * 68 +
         panY * 7 +
-        9 * Math.cos(clock * 1.8) -
+        bobY(clock) -
         jump * radius * 0.29
-    // A lightly damped spring retains release velocity. Substep on slow screens.
-    for (let left = dt; left > 0; left -= 1 / 120) {
-      const step = Math.min(left, 1 / 120)
-      const k = grip ? 1300 : flight ? 420 : 95
-      const drag = grip ? 55 : flight ? 36 : 10
-      body.vx += ((targetX - body.x) * k - body.vx * drag) * step
-      body.vy += ((targetY - body.y) * k - body.vy * drag) * step
-      body.x += body.vx * step
-      body.y += body.vy * step
-    }
+    spring(body, targetX, targetY, dt, grip ? 1300 : flight ? 420 : 95, grip ? 55 : flight ? 36 : 10)
     const scale = 1 - 0.68 * flight - 0.22 * arc + (grip ? 0.05 : 0)
     const x =
       clamp(body.x + centerX - innerWidth / 2, Math.max(0, innerWidth / 2 - radius * scale)) -
       centerX +
       innerWidth / 2
-    trail(x, body.y, dt)
-    character.style.transform = 'translate3d(' + x + 'px,' + body.y + 'px,0) scale(' + scale + ')'
-    orbit.style.transform =
-      'translate3d(' +
-      -panX * 11 +
-      'px,' +
-      (-panY * 8 + Math.min(92, distance * 0.24)) +
-      'px,0) rotateX(' +
-      -panY * 12 +
-      'deg) rotateY(' +
-      panX * 15 +
-      'deg) rotate(' +
-      -flight * 52 +
-      'deg)'
-    moons.forEach((moon, i) => {
-      const a = 2.66 - clock * 0.32 + i * Math.PI + flight * 2
-      // Each satellite layer spans 24 of the orbit's 600 drawing units.
-      // Move just that small layer along the parent ellipse without layout.
-      const x = (294 / 24) * 100 * Math.cos(a)
-      const y = (92 / 24) * 100 * Math.sin(a)
-      moon.style.transform = 'translate(' + x + '%, ' + y + '%)'
-    })
+    const room = Math.min(centerX, innerWidth - centerX) > radius + 12
+    if (grip || distance || jump || dt >= 0.05) settleAt = clock + 2.5
+    const resting = clock >= settleAt && ready && cue === -1
+    trail(x, body.y, dt, resting)
+    // Looking at a pointer changes the spring target and ring tilt.
+    const settled = resting && room && !pointer
+    if (!settled || !loops) {
+      stopLoops()
+      position(x, scale, distance, flight)
+      if (settled) startLoops(now)
+    }
     pose(now, side, centerX + body.x, centerY + body.y - scrollY, body.vx, body.vy)
   }
-  function pose(now, size, x, y, vx, vy) {
+  function poseData(side, dt, x, y, vx, vy) {
     const dx = pointer ? (pointer.x - x) / radius : -0.42
     const dy = pointer ? (pointer.y - y) / radius : 0.04
+    return { id, side, dt, cue, age, x: clamp(dx, 1), y: clamp(dy, 1), vx, vy, held: !!grip }
+  }
+  function pose(now, size, x, y, vx, vy) {
     if (ready && !busy && (!lastDraw || now - lastDraw >= (docked ? 48 : 32))) {
       const seconds = lastDraw ? Math.min(0.08, (now - lastDraw) / 1000) : 1 / 30
       lastDraw = now
       busy = true
-      worker.postMessage({
-        id,
-        side: size,
-        dt: seconds,
-        cue,
-        age,
-        x: clamp(dx, 1),
-        y: clamp(dy, 1),
-        vx,
-        vy,
-        held: !!grip,
-      })
+      worker.postMessage(poseData(size, seconds, x, y, vx, vy))
     }
     frame = requestAnimationFrame(tick)
   }
   function reset() {
+    stopLoops(true)
+    settleAt = clock + 2.5
     dock(false)
     cancelAnimationFrame(frame)
     frame = previous = lastDraw = grip = null
@@ -339,6 +428,7 @@ function createGuideStage(character, fallback, highlight) {
   function refresh() {
     if (failed) return
     if (!enabled || document.hidden || document.querySelector('#launch-film[open]')) {
+      stopLoops(true)
       cancelAnimationFrame(frame)
       frame = previous = lastDraw = grip = null
     } else if (!frame) {
@@ -364,7 +454,10 @@ function createGuideStage(character, fallback, highlight) {
     grip.x = clamp(grip.originX + x, Math.min(innerWidth * 0.35, radius * 1.35))
     grip.y = clamp(grip.originY + y, radius * 0.75)
   })
-  document.documentElement.addEventListener('pointerleave', () => (pointer = null))
+  document.documentElement.addEventListener('pointerleave', () => {
+    if (pointer) settleAt = clock + 2.5
+    pointer = null
+  })
   character.onpointerdown = (e) => {
     moved = false
     if (flying || !enabled || !ready || failed || !e.isPrimary || e.button !== 0) return

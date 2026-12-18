@@ -109,6 +109,60 @@ async function checkEarthWindow(page) {
   await checkEarth(page, 'live')
   await page.setViewportSize(size)
   await waitForMap(size.width, true)
+  // The CSS viewport can stay fixed when moving between displays.
+  const cdp = await page.context().newCDPSession(page)
+  try {
+    const display = (deviceScaleFactor) => cdp.send('Emulation.setDeviceMetricsOverride', {
+      ...size, deviceScaleFactor, mobile: false,
+    })
+    await display(2)
+    await page.waitForFunction((width) => document.querySelector('#sunrise canvas')?.width > width, size.width)
+    await display(1)
+    await waitForMap(size.width, true)
+  } finally {
+    await cdp.detach()
+  }
+}
+
+async function checkIdleMotion(page) {
+  // At rest the browser moves the three layers without JS rewriting their
+  // transforms. Check the rendered positions as well as the handoff to drag.
+  await page.waitForFunction(() =>
+    [...document.querySelectorAll('.character, .satellite')].every((el) =>
+      el.getAnimations().some((a) => a.playState === 'running' && a.effect.getTiming().iterations === Infinity),
+    ),
+  )
+  const moved = await page.evaluate(async () => {
+    const actor = document.querySelector('.character')
+    const moons = [...document.querySelectorAll('.satellite')]
+    const layers = [actor, ...moons]
+    const start = layers.map((el) => getComputedStyle(el).transform)
+    const inline = layers.map((el) => el.style.transform)
+    for (let i = 0; i < 6; i++) await new Promise(requestAnimationFrame)
+    for (const moon of moons) {
+      const style = getComputedStyle(moon)
+      const m = new DOMMatrix(style.transform)
+      const unit = parseFloat(style.width) / 24
+      const radius = Math.hypot(m.e / (294 * unit), m.f / (92 * unit))
+      if (Math.abs(radius - 1) > 0.001 || Math.abs(m.a - 1) + Math.abs(m.d - 1) > 0.001) return false
+    }
+    return moons.length === 2 && layers.every((el, i) =>
+      el.style.transform === inline[i] && getComputedStyle(el).transform !== start[i],
+    )
+  })
+  assert(moved, 'idle guide and both round moons should move continuously on their own layers')
+  const jump = await page.evaluate(() => {
+    const moon = document.querySelector('.satellite')
+    const position = () => new DOMMatrix(getComputedStyle(moon).transform)
+    const before = position()
+    // A mouse move would already have handed control back to the spring.
+    const pause = document.querySelector('#motion')
+    pause.click()
+    const after = position()
+    pause.click()
+    return Math.hypot(before.e - after.e, before.f - after.f)
+  })
+  assert(jump < 4, 'pausing should retain the current satellite position')
 }
 
 async function checkMoon(page, mode) {
@@ -145,9 +199,15 @@ async function checkLanding(browser, width, mode) {
   await page.route('https://api.producthunt.com/widgets/embed-image/v1/featured.svg?*', (route) =>
     route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="250" height="54"/>' }),
   )
-  await page.route('https://test.local/**', (route) => {
+  // Hold the shader until all three Earth downloads begin. Serializing the
+  // downloads behind shader compilation would prevent the live canvas mounting.
+  const mapsStarted = mode === 'live' && Promise.all(
+    ['day', 'night', 'clouds'].map((name) => page.waitForRequest('https://test.local/orbit/' + name + '.webp')),
+  )
+  await page.route('https://test.local/**', async (route) => {
     const path = new URL(route.request().url()).pathname
     requests.add(path)
+    if (path === '/orbit/planet.frag') await mapsStarted
     if (path === '/auth/options') {
       return route.fulfill({ json: { spacetime: true, hosted: true, signedIn: false } })
     }
@@ -164,7 +224,7 @@ async function checkLanding(browser, width, mode) {
       }
     })
   }
-  await page.goto('https://test.local/')
+  await Promise.all([page.goto('https://test.local/'), mapsStarted])
   const badge = page.locator('.product-hunt img')
   assert.equal(new URL(await badge.getAttribute('src')).searchParams.get('post_id'), '1368599')
   for (const mark of ['header .mast img', 'footer .brand img', 'dialog .seal', '.product-hunt img']) {
@@ -205,6 +265,7 @@ async function checkLanding(browser, width, mode) {
   if (live) {
     await rendered('wisp')
     if (width > 1000) {
+      await checkIdleMotion(page)
       await checkEarthWindow(page)
       await checkLandings(page)
     }
@@ -218,9 +279,11 @@ async function checkLanding(browser, width, mode) {
     // 70px of travel once the entrance animation reaches full size.
     const travel = Math.min(70, start.x * 0.75)
     await page.waitForFunction(
-      (target) => document.querySelector('.character').getBoundingClientRect().left < target,
+      (target) => document.querySelector('.character').getBoundingClientRect().left < target &&
+        [...document.querySelectorAll('.stardust')].some((el) => Number(el.style.opacity) > 0.02),
       start.x - travel,
     )
+    assert(await actor.evaluate((el) => el.getAnimations().length === 0), 'drag should take over from idle')
     await page.mouse.up()
     await page.waitForFunction(
       (x) => Math.abs(document.querySelector('.character').getBoundingClientRect().left - x) < 30,
@@ -359,6 +422,8 @@ async function checkLanding(browser, width, mode) {
   await page.locator('[data-review="steps"]').click()
   assert.match(await page.locator('#alex-revision').innerText(), /900/)
   await page.locator('.install-help summary').click()
+  // Opening details can precede the first lazy-load intersection.
+  await page.waitForFunction(() => document.querySelector('.install-demo img').naturalWidth > 0)
   await page.locator('.install-demo img').evaluate((image) => image.decode())
   const play = page.locator('.install-play')
   await play.click()

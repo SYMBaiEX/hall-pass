@@ -100,6 +100,21 @@ async function probe(build, route, width, mode, budget) {
       // putImageData, and each Earth frame is one full-screen triangle.
       await page.addInitScript(() => {
         window.framesDrawn = { earth: 0, guide: 0 }
+        // Locator polling can discover the canvas tens of milliseconds late.
+        // Also record the live milestones at their source in the page clock.
+        const marks = window.heroTimes = {}
+        document.addEventListener('DOMContentLoaded', () => {
+          const roundedNow = () => Math.round(performance.now() * 10) / 10
+          document.fonts.ready.then(() => { marks.fonts = roundedNow() })
+          const observer = new MutationObserver(observe)
+          function observe() {
+            if (!marks.guide && document.querySelector('canvas[data-actor]')) marks.guide = roundedNow()
+            if (!marks.earth && document.querySelector('#sunrise canvas')) marks.earth = roundedNow()
+            if (marks.guide && marks.earth) observer.disconnect()
+          }
+          observer.observe(document, { childList: true, subtree: true, attributeFilter: ['data-actor'] })
+          observe()
+        }, { once: true })
         const gl = WebGL2RenderingContext.prototype
         const draw = gl.drawArrays
         gl.drawArrays = function (...args) {
@@ -144,6 +159,12 @@ async function probe(build, route, width, mode, budget) {
       if (route === '/' || route === '/companions') await page.locator('#sunrise canvas').waitFor()
     }
     const ready = await page.evaluate(() => performance.now())
+    let hero
+    if (baseline) {
+      hero = await page.evaluate(() => window.heroTimes)
+      hero.ready = Math.max(hero.fonts, hero.earth, hero.guide)
+      if (!Number.isFinite(hero.ready)) errors.push('Missing hero timing')
+    }
     await page.waitForTimeout(baseline ? 3200 : 1200)
     const cold = await sample()
     const bytes = () => requests.reduce((s, p) => s + p[1], 0)
@@ -178,6 +199,9 @@ async function probe(build, route, width, mode, budget) {
     const interval = (a, b) => ({
       cpu: round((100 * (b.cpu - a.cpu)) / (b.Timestamp - a.Timestamp)),
       taskMs: round((1000 * (b.TaskDuration - a.TaskDuration)) / (b.Timestamp - a.Timestamp)),
+      threadMs: round((1000 * (b.ThreadTime - a.ThreadTime)) / (b.Timestamp - a.Timestamp)),
+      scriptMs: round((1000 * (b.ScriptDuration - a.ScriptDuration)) / (b.Timestamp - a.Timestamp)),
+      styleMs: round((1000 * (b.RecalcStyleDuration - a.RecalcStyleDuration)) / (b.Timestamp - a.Timestamp)),
       rssDelta: round((b.rss - start.rss) / 1024),
       heap: round(b.JSHeapUsedSize / 1048576),
       layouts: b.LayoutCount - a.LayoutCount,
@@ -222,6 +246,7 @@ async function probe(build, route, width, mode, budget) {
     const result = {
       build: baseline ? (build === current ? 'after' : 'before') : undefined,
       drawHz,
+      hero,
       route,
       width,
       mode,
