@@ -1,8 +1,8 @@
 # Learn to code with Wisp
 
-**Hall Pass teaches you to code, one interactive lesson at a time.**
+**Hall Pass teaches you to code, one hands-on lesson at a time.**
 
-A school hall pass lets you go somewhere. Here, you decide where. The front of the pass tells you what you can learn. Turn it over and there’s a lesson you can try right now. Save **Your hall pass to knowledge** for the moment someone has seen where it can take them.
+A school hall pass lets you go somewhere. Here, you decide where. Wisp takes you from Earth through the ring on the pass, straight into a lesson. The spark that draws the first circle returns in the hands of the six companions. When the Moon comes into view, we’ve earned the line **Your hall pass to knowledge.**
 
 ## Launch film
 
@@ -14,7 +14,11 @@ Learn to code in interactive lessons for Mac and web. In this one, a Python loop
 
 [Try the free lesson](https://hallpasslabs.com/sample-lesson). No account needed.
 
-Learn to code offline on Mac or continue in your browser with Hall Pass Cloud. The local Mac app is free. See https://hallpasslabs.com/pricing for Cloud plans.
+Learn to code offline on Mac or continue in your browser with Hall Pass Cloud. The local Mac app is free. [Compare plans](https://hallpasslabs.com/pricing).
+
+**Film credits for publication**
+
+Earth imagery by NASA Earth Observatory, Reto Stöckli and Joshua Stevens. Cloud texture by [Solar System Scope](https://www.solarsystemscope.com/textures/), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), resampled and animated with custom lighting by Hall Pass Labs. Lunar maps by NASA’s Scientific Visualization Studio, Ernie Wright. Original score by Hall Pass Labs. Narration synthesized with Qwen3-TTS.
 
 ## Product Hunt draft
 

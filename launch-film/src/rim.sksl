@@ -1,0 +1,55 @@
+uniform float3 iResolution;
+uniform float iTime;
+uniform shader actor;
+uniform float side;
+uniform float3 ring;
+uniform float2 spin;
+
+// Integrate the uncovered sky around the actual animated silhouette at
+// three scales. The shortest rays resolve the glass, the longest the cloth.
+float sky(float2 p, float radius) {
+    float2 x=float2(radius,0.);
+    float2 y=float2(0.,radius);
+    float2 u=float2(.707107,.707107)*radius;
+    float2 v=float2(.707107,-.707107)*radius;
+    float cover=actor.eval(p-x).a+actor.eval(p+x).a+actor.eval(p-y).a+actor.eval(p+y).a;
+    cover+=actor.eval(p-u).a+actor.eval(p+u).a+actor.eval(p-v).a+actor.eval(p+v).a;
+    return clamp((8.-cover)*.25,0.,1.);
+}
+
+half4 main(float2 p) {
+    float2 uv=p*side/iResolution.xy;
+    half4 photo=actor.eval(uv);
+    if(photo.a<.001) return photo;
+    float unit=side/615.;
+    float crest=sky(uv,1.58*unit);
+    float bevel=sky(uv,4.2*unit);
+    float wrap=sky(uv,11.7*unit);
+    if(crest+bevel+wrap<.001) return photo;
+
+    // Recover the point in screen space so the reflections stay with the
+    // portal as Wisp banks and dives. This is portal.sksl at phase zero.
+    float2 q=p-iResolution.xy*.5;
+    float2 z=ring.xy+float2(q.x*spin.x-q.y*spin.y,q.x*spin.y+q.y*spin.x);
+    float a=atan(z.y,z.x);
+    float time=iTime*.73;
+    float ripple=undulation(a,time);
+    float3 hue=glass(dispersion(a,time));
+    float gleam=.5+.5*cos(a*4.+time*2.+ripple);
+    float close=exp(-abs(length(z)/ring.z-1.)*3.);
+    float highlights=pow(max(0.,cos(a-1.87+time*1.68)),47.)+
+                     pow(max(0.,cos(a-.97-time*1.41)),47.);
+
+    float power=.64+.36*close+.38*gleam+.37*smoothstep(3.8,4.66,iTime);
+    if(iTime>50.) power*=smoothstep(55.74,56.57,iTime)*.84;
+    float3 bounce=(.89*hue+.04)*wrap*wrap*.37;
+    float3 edge=(.14+.86*hue)*(.74*crest+.49*bevel*bevel);
+    float3 streak=(.7+.3*hue)*highlights*(.82*crest+.42*bevel+.18*wrap);
+    // The reflective edge picks up the glass tint before the bright peak.
+    // Screen in premultiplied space. Never add a halo to empty texels.
+    float fresnel=(.17*crest+.11*bevel+.07*wrap*wrap)*(.79+.21*close);
+    float3 coated=photo.rgb*(1.-(1.-hue)*fresnel);
+    float3 light=1.-exp(-(bounce+edge+streak)*power);
+    float3 lit=coated+(photo.a-coated)*light;
+    return half4(half3(lit),photo.a);
+}

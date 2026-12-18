@@ -1,6 +1,9 @@
 // Star field with three depths of parallax. Daybreak traces the arc of the circle.
 uniform shader rock;
 uniform shader terrain;
+uniform shader dayMap;
+uniform shader nightMap;
+uniform shader cloudMap;
 uniform float iTime;
 uniform float sweep;
 uniform float horizon;
@@ -27,6 +30,106 @@ float dust(float2 p,float z){
     float radius=z*(.25+v*v*v*.9);
     return (.34+.66*v)*(.64+.32*sin(1.9*iTime+v*27.))*(exp(-a/(.5+radius*radius))+.062*exp(-a/42.));
 }
+// The opening flies along the limb above the Mediterranean. Blue Marble
+// and Black Marble share the same projection. The cloud deck drifts above
+// the surface and casts a displaced shadow towards the dark hemisphere.
+float3 earth(float3 n, float3 sun) {
+    float pitch=.302+.009*iTime;
+    float2 geo=float2(
+        .523-.0031*iTime+.159155*atan(n.x,sin(pitch)*n.y+cos(pitch)*n.z),
+        .5-.31831*asin(clamp(cos(pitch)*n.y-sin(pitch)*n.z,-1.,1.)));
+    float2 uv=geo*float2(4096.,2048.);
+    float2 weather=geo*float2(3072.,1536.)+float2(.96*iTime-.8*n.x,-1.4*n.z);
+    float3 ground=dayMap.eval(uv).rgb;
+    float3 lights=nightMap.eval(uv).rgb;
+    float cloud=cloudMap.eval(weather).r;
+    float shade=cloudMap.eval(weather+float2(2.9,-1.4)).r;
+    float vapor=clamp(1.03*cloud+.54*(cloud-shade),0.,1.);
+    float facing=dot(n,sun);
+    float day=smoothstep(-.078,.136,facing);
+    // Reflect off the deep water as one surface. A narrow coastal blend
+    // keeps compression noise in dark parts of the day map out of the sea.
+    float ocean=smoothstep(.006,.048,ground.b-ground.r);
+    float3 water=float3(.009,.185,.407)+float3(.062,.30,.38)*ground.b;
+    // The ocean catches the sky even in the shadow of the terminator.
+    float reflectedSky=ocean*pow(1.-n.z,1.55)*smoothstep(-.25,.24,facing);
+    float3 albedo=mix(ground*float3(1.08,1.04,.93),water,ocean);
+    float glint=pow(max(0.,dot(n,normalize(sun+float3(0.,0.,1.)))),92.);
+    float3 surface=albedo*(1.-.64*shade)+float3(.89,.80,.66)*glint*ocean;
+    surface=mix(surface,float3(.95,.973,1.),vapor);
+    float exposure=1.29*sqrt(max(.01,facing))+.14;
+    float sunset=exp(-abs(facing)*7.5);
+    surface*=exposure*mix(float3(1.),float3(1.46,.82,.53),sunset);
+    // Low bloom from adjacent lit pixels keeps the fine city belts legible
+    // even after reducing the shot to a small thumbnail.
+    float halo=.25*(nightMap.eval(uv+float2(1.7,.7)).r+nightMap.eval(uv-float2(1.7,.7)).r+
+                    nightMap.eval(uv+float2(.7,-1.7)).r+nightMap.eval(uv-float2(.7,-1.7)).r);
+    float power=max(0.,lights.r-.72*lights.b-.024)+.82*max(0.,halo-.082);
+    float3 cities=(float3(2.38,1.33,.46)+power*float3(.44,.85,1.1))*power;
+    float3 night=float3(.008,.018,.045)+ground*float3(.08,.13,.21);
+    night+=cities*(1.-.61*cloud)+vapor*float3(.13,.19,.3);
+    float tangent=1.-n.z;
+    float3 haze=float3(.072,.35,.73)*(.092+.908*day)*pow(tangent,2.6);
+    float3 globe=mix(night,surface,day)+float3(.042,.33,.55)*reflectedSky*(1.-vapor);
+    // Hide subpixel terrain at grazing angles, where the equirectangular
+    // maps compress to a few scanlines and would otherwise shimmer in motion.
+    return haze+globe*smoothstep(.012,.16,n.z);
+}
+
+float3 earthrise(float2 p,float3 sky){
+    float radius=1470.;
+    float2 v=(p-float2(960.,horizon+radius))*float2(1.,-1.)/radius;
+    float edge=(length(v)-1.)*radius;
+    float bearing=.585-.015*iTime;
+    float2 ray=float2(sin(bearing),cos(bearing));
+    float3 sun=normalize(float3(ray.x,ray.y*.53,-.61));
+    float2 delta=(v-ray*1.003)*radius;
+    float distanceToSun=length(delta);
+    if(edge<1.) {
+        float3 n=normalize(float3(v,sqrt(max(0.,1.-dot(v,v)))));
+        sky=mix(earth(n,sun),sky,smoothstep(-.78,.78,edge));
+    }
+    // At grazing incidence the atmosphere has a broad blue skirt,
+    // a narrow luminous edge and a pale arc closest to the sunrise.
+    float proximity=exp(-distanceToSun*.0015);
+    float lit=.15+.85*smoothstep(-.67,.40,v.x);
+    float h=abs(edge);
+    float density=exp(-h*.061)+.27*exp(-h*.016);
+    sky+=float3(.105,.465,1.)*density*(.64*lit+.44*proximity);
+    sky+=float3(.70,.9,1.)*exp(-h*.28)*(.18*lit+1.11*proximity);
+    float glow=exp(-distanceToSun*.009);
+    sky+=float3(1.,.62,.32)*(.46*glow+1.05*exp(-distanceToSun*.037));
+    sky+=float3(1.,.91,.83)*3.1*exp(-distanceToSun*.118);
+    sky+=float3(.85,.58,.3)*.67*exp(-abs(dot(delta,ray))*.62-distanceToSun*.014);
+    return sky/(1.+.12*sky);
+}
+
+float3 moonrise(float2 p,float3 sky){
+    // Same LROC albedo and LOLA height maps as the website. The camera faces
+    // the limb, so the camera-plane Y axis points along the lunar equator.
+    float2 q=p-float2(960.,horizon+2080.);
+    float edge=length(q)-2080.;
+    float nearSide=sqrt(max(.0,1.-dot(q,q)/4326400.));
+    float3 n=normalize(float3(q/2080.,nearSide));
+    float2 geo=float2(.47+atan(n.x,-n.y)*.159155+iTime*.0012,.67-asin(nearSide)*.31831);
+    float rim=exp(-abs(edge)*.23)+.32*exp(-abs(edge)*.045)+.13*exp(-abs(edge)*.007);
+    float sun=exp(-abs(q.x+280.-iTime*10.)*.0032);
+    if(edge<1.) {
+        float2 texel=geo*float2(1080.,540.);
+        float h=terrain.eval(texel).r;
+        float2 grad=h-float2(terrain.eval(texel+float2(1.,0.)).r,terrain.eval(texel+float2(0.,1.)).r);
+        float3 normal=normalize(n+float3(grad.x,0.,grad.y)*2.75);
+        float diffuse=max(.0,dot(normal,normalize(float3(-.35,-.47,-.88))));
+        float2 uv=geo*float2(2048.,1024.);
+        float3 lunar=rock.eval(uv).rgb;
+        float3 soft=.5*(rock.eval(uv-float2(1.8,1.2)).rgb+rock.eval(uv+float2(1.8,1.2)).rgb);
+        lunar+=.52*(lunar-soft);
+        float3 surface=lunar*(float3(.088,.10,.145)+float3(1.27,1.22,1.18)*pow(diffuse,.74));
+        sky=mix(surface,sky,smoothstep(-.78,.78,edge));
+    }
+    return sky+rim*(float3(.29,.28,.365)+float3(1.1,.94,.80)*sun);
+}
+
 half4 main(float2 p){
     float2 uv=(p-float2(960,540))/1080.;
     float2 r=uv*2.+float2(iTime*.026,0.);
@@ -40,25 +143,11 @@ half4 main(float2 p){
     color+=dust(p,.66)*float3(.51,.45,.40)+dust(p,1.2)*.77+dust(p,2.2)*float3(.91,.92,1.);
     float d=length(p-float2(1350.,535.));
     color+=float3(.098,.05,.13)*bloom*exp(-d*d/145000.);
-    // Same LROC albedo and LOLA height maps as the website. The camera faces
-    // the limb, so the camera-plane Y axis points along the lunar equator.
-    float2 q=p-float2(960.,horizon+2080.);
-    float edge=length(q)-2080.;
-    float nearSide=sqrt(max(.0,1.-dot(q,q)/4326400.));
-    float3 n=normalize(float3(q/2080.,nearSide));
-    float2 geo=float2(.47+atan(n.x,-n.y)*.159155+iTime*.0012,.67-asin(nearSide)*.31831);
-    float rim=exp(-abs(edge)*.23)+.32*exp(-abs(edge)*.045)+.13*exp(-abs(edge)*.007);
-    float sun=exp(-abs(q.x+280.-iTime*10.)*.0032);
-    if(edge<0.) {
-        float2 texel=geo*float2(1080.,540.);
-        float h=terrain.eval(texel).r;
-        float2 grad=h-float2(terrain.eval(texel+float2(1.,0.)).r,terrain.eval(texel+float2(0.,1.)).r);
-        float3 normal=normalize(n+float3(grad.x,0.,grad.y)*2.3);
-        float diffuse=max(.0,dot(normal,normalize(float3(-.35,-.47,-.88))));
-        float3 lunar=rock.eval(geo*float2(2048.,1024.)).rgb;
-        color=lunar*(float3(.09,.10,.135)+float3(1.26,1.22,1.19)*pow(diffuse,.74));
+    if(iTime<8.) {
+        color=mix(earthrise(p,color),color,smoothstep(6.5,8.,iTime));
+    } else if(iTime>51.) {
+        color=mix(color,moonrise(p,color),smoothstep(51.,52.4,iTime));
     }
-    color+=rim*(float3(.29,.28,.365)+float3(1.1,.94,.80)*sun);
     color+=flare*float3(1.,.935,1.)*exp(-1.5*dot(uv,uv));
     color+=(rnd(p)*.017-.008);
     return half4(half3(color),1.);

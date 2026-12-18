@@ -99,7 +99,7 @@ fn paths(t: f32, ctx: &FFramesContext<'_, '_>) -> Svgr<'static> {
     // stay in their original columns, so the eye can follow either choice.
     let open = ease((t - 30.82) / 1.16);
     let select = ease((t - 33.75) / 0.53);
-    let pan = ease((t - 34.24) / 0.85);
+    let pan = ease((t - 34.05) / 0.77);
     let scale = 1.08 + 0.04 * (t - 30.);
     let x = 960. - 660. * scale;
     let y = 228. - 17. * (t - 30.) - 94. * open;
@@ -117,7 +117,7 @@ fn paths(t: f32, ctx: &FFramesContext<'_, '_>) -> Svgr<'static> {
     }).collect::<Vec<_>>();
     let arrow = ease((t - 33.27) / 0.63);
     let retreat = ease((t - 30.84) / 0.62);
-    svgr!(<g transform={pose(-92.*pan,-62.*pan,1.+0.104*pan,0.)} opacity={1.-ease((t-34.24)/0.37)}>
+    svgr!(<g transform={pose(-136.*pan,-121.*pan,1.+0.22*pan,0.)} opacity={1.-ease((t-34.17)/0.4)}>
         <g transform={pose(x,y,scale,0.)} opacity={1.-retreat}>
             {shot(ctx,"paths.png",0.,0.,1320.,890.)}
             <rect x="238" y="597" width="518" height="114" fill="#0b0b0b"/>
@@ -147,7 +147,7 @@ fn code_row(row: usize, indent: usize, spans: &[(&str, &'static str)]) -> Svgr<'
 }
 
 fn exercise(t: f32, ctx: &FFramesContext<'_, '_>) -> Svgr<'static> {
-    let slide = ease((t - 34.61) / 0.48);
+    let slide = ease((t - 34.57) / 0.49);
     let zoom = ease((t - 35.68) / 1.09);
     let leave = ease((t - 39.38) / 0.55);
     let s = 1.17 + 0.033 * (t - 35.) + 1.74 * zoom;
@@ -290,13 +290,18 @@ fn cloud(t: f32, ctx: &FFramesContext<'_, '_>) -> Svgr<'static> {
 // Carry the successful check out of the editor and onto the first complete
 // node. The endpoint is in the browser camera's coordinates at 40.93s.
 fn handoff(t: f32) -> Svgr<'static> {
+    let point = |p: f32| {
+        (
+            mix(631., 507., p) + 650. * (p * PI).sin(),
+            mix(919., 785., p) - 455. * (p * PI).sin() - 134. * (2. * p * PI).sin(),
+        )
+    };
     let trail = (0..50)
         .rev()
         .map(|i| {
             let k = i as f32 / 49.;
             let p = ease((t - 39.18 - k * 0.27) / 1.75);
-            let x = mix(631., 507., p) + 650. * (p * PI).sin();
-            let y = mix(919., 785., p) - 455. * (p * PI).sin() - 134. * (2. * p * PI).sin();
+            let (x, y) = point(p);
             let r = 1. + 10. * (1. - k).powi(2);
             let a = (1. - k) * show(t, 39.14, 41.18);
             svgr!(<g opacity={a} transform={Transform::translate(x,y)}>
@@ -306,13 +311,33 @@ fn handoff(t: f32) -> Svgr<'static> {
         </g>)
         })
         .collect::<Vec<_>>();
-    svgr!(<g>{trail}</g>)
+    let p = ease((t - 39.18) / 1.75);
+    let (x, y) = point(p);
+    svgr!(<g>
+        {trail}
+        <g opacity={show(t,39.14,41.18)}>
+          {glint(x,y,0.88+(p*PI).sin(),[0.27,1.,0.52])}
+          {nova(x,y,0.63,80.*t)}
+        </g>
+    </g>)
 }
 
+// The click becomes the light that lands inside the editor. The two screens
+// trade places behind it, using the same move as the Mac-to-browser handoff.
+fn select_path(t: f32) -> Svgr<'static> {
+    let k = ease((t - 34.01) / 1.24);
+    let x = mix(847., 1368., k);
+    let y = mix(615., 566., k) - 157. * (PI * k).sin();
+    svgr!(<g opacity={show(t,33.93,35.42)}>
+        {glint(x,y,0.8+2.7*(PI*k).sin(),[0.71,0.45,1.])}
+        {nova(x,y,0.76,150.*t)}
+    </g>)
+}
 pub(super) fn stage<'a>(t: f32, ctx: &FFramesContext<'a, '_>) -> Svgr<'a> {
-    let catalog = (t < 34.61).then(|| paths(t, ctx));
-    let mac = (34.61..39.93).contains(&t).then(|| exercise(t, ctx));
+    let catalog = (t < 34.57).then(|| paths(t, ctx));
+    let pick = (33.93..35.42).contains(&t).then(|| select_path(t));
+    let mac = (34.57..39.93).contains(&t).then(|| exercise(t, ctx));
     let web = (t >= 39.93).then(|| cloud(t, ctx));
     let transfer = (39.14..41.18).contains(&t).then(|| handoff(t));
-    svgr!(<g>{catalog}{mac}{web}{transfer}</g>)
+    svgr!(<g>{catalog}{mac}{pick}{web}{transfer}</g>)
 }

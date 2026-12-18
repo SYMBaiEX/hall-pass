@@ -1,0 +1,74 @@
+// One object in screen space. On the pass this is the optical inlay. At lift-off
+// the same radial coordinate becomes the mouth of a tunnel of diffracted light.
+uniform float iTime;
+uniform float2 hub;
+uniform float radius;
+uniform float travel;
+
+float bell(float d){return exp(-d*d);}
+float hash(float x){return fract(sin(x*41.37)*17283.41);}
+half4 main(float2 p) {
+    float2 z=p-hub;
+    float r=length(z);
+    float a=atan(z.y,z.x);
+    float d=r-radius;
+    float u=radius/227.;
+    float k=d/u;
+    float time=iTime*.73;
+    float ripple=undulation(a,time);
+    float theta=dispersion(a,time);
+    float3 hue=glass(theta);
+    float gleam=.5+.5*cos(a*4.+time*2.+ripple);
+    float wide=(.75+.4*gleam)*(1.+.48*travel);
+    // Reflections inside a bevel. Separate the two bright edges with a dark flute.
+    float band=k/wide-1.8*ripple;
+    float3 L=hue*(.68*exp(-abs(k)*.038)+.13*exp(-abs(k)*.009));
+    L+=glass(theta+.033*k)*(.48+.57*gleam)*bell((band+4.)/9.);
+    L+=float3(1.53,1.48,1.6)*bell(band/1.28)+hue*3.4*bell((band-2.)/2.7);
+    L+=(.55+gleam)*(.33+1.8*glass(theta-.8))*bell((band+9.)/.91);
+    L+=glass(theta+.68)*1.98*bell((band-7.)/1.63);
+    // Ribbons woven at different radii, with animated phase cancellation.
+    for(int i=0;i<7;i++) {
+        float j=float(i);
+        float b=a+j*.19;
+        float wave=sin(3.*b+time)+.42*cos(7.*b-1.87*time)+.24*sin(11.*b+time);
+        float f=k-((j-3.)*3.8+(7.+2.1*j+travel*29.)*wave);
+        float caustic=.5+.5*sin(4.*a-time*3.+j*.63+wave);
+        float3 tint=glass(theta+j*.263-.83+wave*.28);
+        L+=tint*(.07+caustic*caustic)*(.87*bell(f/(.9+.18*travel))+.29*bell(f/5.));
+    }
+    // A pair of counter-orbiting speculars. The lens streak stays level
+    // with the camera, even while the credential is banked.
+    for(int i=0;i<2;i++) {
+        float j=float(i);
+        float b=1.87+time*mix(-1.68,1.41,j)-j*.9;
+        float2 ray=z/u-(227.+8.*j)*float2(cos(b),sin(b));
+        float s=length(ray);
+        L+=(.59+hue)*(5.*bell(s/8.)+.82*bell(s/24.)+
+            2.*bell(ray.y/1.5)*bell(ray.x/57.)+1.6*bell(ray.x/1.)*bell(ray.y/32.));
+    }
+    // Streaks on concentric cylinders. Angular bins have an integer period
+    // to keep trails continuous across the atan seam.
+    if(travel>.001) {
+        for(int i=0;i<3;i++) {
+            float j=float(i);
+            float count=64.+43.*j;
+            float cell=(a/6.283185+.5)*count;
+            float id=floor(cell)+j*402.;
+            float speed=hash(id);
+            float h=fract((iTime*(1.1+speed)+hash(id+372.))*.92);
+            float stretch=(r-42.)/radius-h*h*1.62;
+            // Filter tangentially in screen pixels. A fixed angular width
+            // would give a dashed line as the trail nears the optical axis.
+            float w=(fract(cell)-.5)*6.283185*r/count;
+            float streak=bell(w/(.81+.49*speed))*bell(stretch/(.044+.126*speed));
+            float star=bell(w/1.68)*bell((stretch-.04)/.012);
+            float falloff=(1.-h)*smoothstep(.04,.4,h)*smoothstep(48.,167.,r);
+            L+=travel*(.3+glass(theta+j*2.))*falloff*(streak*(.35+.75*speed)+star);
+        }
+        L+=travel*(.24+.12*sin(7.*a+k*.075+time))*
+            glass(theta+.019*k)*bell((k+38.)/81.);
+    }
+    float3 finalColor=1.-exp(-L);
+    return half4(half3(finalColor),half(max(finalColor.r,max(finalColor.g,finalColor.b))));
+}

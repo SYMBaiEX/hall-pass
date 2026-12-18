@@ -77,23 +77,21 @@ fn mascot(id: usize, t: f32, x: f32, y: f32, size: f32, angle: f32) -> Svgr<'sta
       <image href={photo} x={-size/2.} y={-size/2.} width={size} height={size}/>
     </g>)
 }
-fn orbit(cx: f32, cy: f32, r: f32, turn: f32, n: usize) -> Svgr<'static> {
-    let dots=(0..n).map(|i|{
-        let u=i as f32/n as f32;
-        let a=turn-1.35*u;
-        let radius=(1.-u)*6.+1.;
-        svgr!(<circle cx={cx+r*a.cos()} cy={cy+r*a.sin()} r={radius} fill="#eeeeee" opacity={(1.-u)*0.67}/>)
-    }).collect::<Vec<_>>();
-    svgr!(<g>
-      <circle cx={cx} cy={cy} r={r} fill="none" stroke="#dddddd" stroke-width="1.5" stroke-opacity=".36"/>
-      {dots}
-      <circle cx={cx+turn.cos()*r} cy={cy+turn.sin()*r} r="9" fill="#ffffff"/>
-    </g>)
-}
 fn nova(x: f32, y: f32, size: f32, spin: f32) -> Svgr<'static> {
     svgr!(<g transform={pose(x,y,size,spin)}>
         <path fill="#ffffff" d="M0,-40 Q2,-2 30,0 Q2,2 0,40 Q-2,2 -30,0 Q-2,-2 0,-40Z"/>
         <circle r="4" fill="#ffffff"/>
+    </g>)
+}
+fn glint(x: f32, y: f32, size: f32, tint: [f32; 3]) -> Svgr<'static> {
+    static SPARK: LazyLock<Shader> = LazyLock::new(|| Shader::sksl(include_str!("spark.sksl")));
+    let [r, g, b] = tint;
+    let light = SPARK.draw(
+        &Frame::new(0, 0, 30),
+        ShaderUniforms::new().float3("tint", r, g, b),
+    );
+    svgr!(<g transform={pose(x,y,size,0.)}>
+        <image href={light.href()} x="-160" y="-160" width="320" height="320"/>
     </g>)
 }
 fn sparks(t: f32, cx: f32, cy: f32, r: f32, n: usize) -> Svgr<'static> {
@@ -117,10 +115,14 @@ fn sparks(t: f32, cx: f32, cy: f32, r: f32, n: usize) -> Svgr<'static> {
 pub struct LaunchFilmVideo {
     captions: Option<fframes_media::CaptionTrack>,
     sky: Shader,
+    day: fframes_media::ImageData<'static>,
+    night: fframes_media::ImageData<'static>,
+    clouds: fframes_media::ImageData<'static>,
     moon: fframes_media::ImageData<'static>,
     relief: fframes_media::ImageData<'static>,
     flower: Shader,
     paper: Shader,
+    portal: Shader,
 }
 impl LaunchFilmVideo {
     pub fn with_captions(mut self, enabled: bool) -> Self {
@@ -144,6 +146,21 @@ impl LaunchFilmVideo {
         Self {
             captions: None,
             sky: Shader::sksl(include_str!("sky.sksl")),
+            day: fframes_media::ImageData::new_from_bytes(
+                "day.webp",
+                include_bytes!("../../website/orbit/day.webp"),
+            )
+            .expect("Earth day map"),
+            night: fframes_media::ImageData::new_from_bytes(
+                "night.webp",
+                include_bytes!("../../website/orbit/night.webp"),
+            )
+            .expect("Earth lights"),
+            clouds: fframes_media::ImageData::new_from_bytes(
+                "clouds.webp",
+                include_bytes!("../../website/orbit/clouds.webp"),
+            )
+            .expect("Earth clouds"),
             moon: fframes_media::ImageData::new_from_bytes(
                 "moon.webp",
                 include_bytes!("../../website/orbit/moon.webp"),
@@ -155,6 +172,10 @@ impl LaunchFilmVideo {
             )
             .expect("lunar relief"),
             flower: Shader::sksl(include_str!("flower.sksl")),
+            portal: Shader::sksl(concat!(
+                include_str!("optics.sksl"),
+                include_str!("portal.sksl")
+            )),
             paper: Shader::sksl(include_str!("paper.sksl")),
         }
     }
@@ -162,6 +183,7 @@ impl LaunchFilmVideo {
 mod journey;
 mod pass;
 mod relay;
+mod rim;
 impl Video for LaunchFilmVideo {
     const FPS: usize = 30;
     const WIDTH: usize = WIDTH;
@@ -175,21 +197,22 @@ impl Video for LaunchFilmVideo {
             AudioTimestamp::{Eof, Second},
             AudioTrack,
         };
-        let read = |clip, cue| AudioTrack::new(clip, Second(cue)..Eof).voice().gain_db(2.);
+        // Match the individual takes before the score and master limiter.
+        let read = |clip, cue, db| AudioTrack::new(clip, Second(cue)..Eof).voice().gain_db(db);
         AudioMap::from([
             AudioTrack::new("Orbit.wav", Second(0.)..Eof),
-            read("vo01.wav", 0.23),
-            read("vo02.wav", 5.03),
-            read("vo03.wav", 10.26),
-            read("vo04.wav", 14.98),
-            read("vo05.wav", 19.95),
-            read("vo06.wav", 25.04),
-            read("vo07.wav", 30.32),
-            read("vo08.wav", 35.37),
-            read("vo09.wav", 40.30),
-            read("vo10.wav", 45.34),
-            read("vo11.wav", 49.34),
-            read("vo12.wav", 56.16),
+            read("vo01.wav", 0.23, 0.65),
+            read("vo02.wav", 5.03, 2.1),
+            read("vo03.wav", 10.26, 0.45),
+            read("vo04.wav", 14.98, 0.7),
+            read("vo05.wav", 19.95, 0.45),
+            read("vo06.wav", 25.04, 0.3),
+            read("vo07.wav", 30.32, 1.25),
+            read("vo08.wav", 35.37, 0.95),
+            read("vo09.wav", 40.30, -1.25),
+            read("vo10.wav", 45.34, 1.5),
+            read("vo11.wav", 49.34, -0.35),
+            read("vo12.wav", 56.16, 0.85),
         ])
     }
     fn render_frame<'a>(&'a self, frame: Frame, ctx: &FFramesContext<'a, '_>) -> Svgr<'a> {
@@ -200,6 +223,9 @@ impl Video for LaunchFilmVideo {
             ShaderUniforms::new()
                 .image("rock", &self.moon)
                 .image("terrain", &self.relief)
+                .image("dayMap", &self.day)
+                .image("nightMap", &self.night)
+                .image("cloudMap", &self.clouds)
                 .float(
                     "sweep",
                     ease((t - 3.) / 2.) * 1.55
@@ -209,17 +235,23 @@ impl Video for LaunchFilmVideo {
                 )
                 .float(
                     "horizon",
-                    1180. - 350. * rise - 329. * (1. - ease((t - 4.) / 4.)),
+                    1180.
+                        - 350. * rise
+                        - (372. + 53. * ease(t / 2.8)) * (1. - ease((t - 3.65) / 3.3)),
                 )
                 .float("bloom", show(t, 3., 29.95) + 1.45 * rise)
-                .float("flare", 0.13 * show(t, 4.50, 5.10)),
+                .float(
+                    "flare",
+                    0.086 * show(t, 4.36, 5.13) + 0.076 * show(t, 29.45, 30.26),
+                ),
         );
         let stop = if t < 30. {
             self.lesson(t, &frame)
         } else if t < 45. {
             let exit = ease((t - 44.14) / 0.84);
+            let enter = ease((t - 30.) / 0.55);
             svgr!(<g>
-               <g opacity={1.-exit} transform={pose(-53.*exit,-22.*exit,1.+0.06*exit,0.)}>{desk::stage(t,ctx)}</g>
+               <g opacity={(1.-exit)*enter} transform={pose(-53.*exit+96.*(1.-enter),-22.*exit+54.*(1.-enter),0.9+0.1*enter+0.06*exit,0.)}>{desk::stage(t,ctx)}</g>
                {relay::baton(t)}
             </g>)
         } else {

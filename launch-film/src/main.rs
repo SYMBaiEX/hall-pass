@@ -33,7 +33,7 @@ fn main() -> ExitCode {
         RenderOptions {
             media: Some(&media),
             audio_mix: fframes::AudioMixOptions {
-                master_gain_db: 2.35,
+                master_gain_db: 0.65,
                 limiter: Some(fframes::LimiterOptions {
                     ceiling_db: -1.6,
                     ..Default::default()
@@ -42,7 +42,7 @@ fn main() -> ExitCode {
             },
             video_encoder_options: EncoderOptions {
                 preferred_encoder: Some("libx264"),
-                codec_params: Some(&[("crf", "16"), ("preset", "medium"), ("tune", "animation")]),
+                codec_params: Some(&[("crf", "14"), ("preset", "medium"), ("tune", "animation")]),
                 ..Default::default()
             },
             ..Default::default()

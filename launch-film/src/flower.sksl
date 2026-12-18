@@ -25,6 +25,7 @@ half4 main(float2 p) {
     float sweep = 2.*theta + r*.011 - clock*.97;
     float3 iridescence = opal(.5 + .5*cos(sweep));
     float3 light = float3(0.);
+    float3 facets = float3(0.);
     for (int i = 0; i < 24; i++) {
         float step_i = float(i);
         float progress = circles - step_i;
@@ -58,6 +59,25 @@ half4 main(float2 p) {
                        + (.045 + burst*.114*glint)*exp(-.049*d);
             light += intensity * (tint*((2.6+burst)*core+aura)
                    + (.33+1.1*pow(glint,8.))*core*core);
+            // Each loop has its own travelling caustic. A second, displaced
+            // reflection splits off as the line catches the key at the reveal.
+            if(burst>0. && progress>0.) {
+                float3 pearl=mix(tint,float3(.55,.78,1.),.36+.34*sin(step_i*1.31+clock*2.));
+                float crest=length(path)-185.;
+                float offset=crest-4.5*sin(.012*r+clock*3.8+step_i*.4);
+                facets+=intensity*pearl*pow(glint,3.)*(.58*exp(-.89*offset*offset)+
+                    .08*exp(-.15*d));
+                float2 axis=c/185.;
+                float2 v2=v-2.*c;
+                float along=dot(v2,axis);
+                float across=dot(v2,float2(-axis.y,axis.x));
+                // Elongate the bokeh tangentially and shed the highlight
+                // away from the centre once per petal.
+                float age=fract(clock*.85+step_i*.38196);
+                float2 bead=float2(along-52.*age*age,across-17.*sin(age*3.14159));
+                float facet=exp(-dot(bead,bead)*.062)+.21*exp(-dot(bead,bead)*.006);
+                facets+=(pearl+.47)*facet*4.*age*(1.-age);
+            }
         }
         c = float2(co*c.x+si*c.y, co*c.y-si*c.x);
     }
@@ -65,7 +85,8 @@ half4 main(float2 p) {
     float onset = clock < 9.5 ? 8.14 : 28.;
     float wave = r - 370.*smoothstep(onset,onset+.81,clock);
     float tips = pow(max(0.,cos(theta*24.)),28.);
-    light += burst * (.69*iridescence + float3(5.,3.4,4.8)*tips) * exp(-.0028*wave*wave);
+    light += burst * (.69*iridescence + float3(3.,2.3,3.5)*tips) * exp(-.0041*wave*wave);
+    light += burst * facets * smoothstep(42.,295.,r);
     light += burst * (float3(5.,3.,4.)*exp(-.017*r)
                     + .245*iridescence*exp(-.0001*(r-331.)*(r-331.)));
     // The unfinished part of a turn is dashed. Mark it in the editor's rose.

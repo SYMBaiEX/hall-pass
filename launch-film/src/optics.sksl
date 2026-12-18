@@ -1,0 +1,12 @@
+// Shared phase of the prismatic caustic, sampled by both rings and by the
+// light reflected off the animated mesh. Use the absolute film clock.
+float undulation(float a,float time) {
+    return sin(3.*a-time*2.3)+.72*sin(5.*a+time*1.38);
+}
+float dispersion(float a,float time) {
+    return a*2.-time*1.91+.5*sin(a+time)+undulation(a,time)*.39;
+}
+float3 glass(float a) {
+    float3 f=.5+.5*cos(float3(0.,-2.094395,2.094395)+a);
+    return .038+.962*f*f;
+}

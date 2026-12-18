@@ -89,25 +89,25 @@ fn act(id: usize, t: f32) -> Action {
         ..Default::default()
     };
     if t < 5. && id == 0 {
-        // Follow the nib, then meet the viewer's eye before the pass turns.
+        // Follow the nib, then meet the viewer's eye before diving through the lens.
         let underline = span(t, 0.74, 1.68);
         let hello = span(t, 1.88, 3.44);
-        let flip = rise((t - 3.6) / 0.85);
+        let dive = rise((t - 3.52) / 0.71);
         a.look = V(
-            -0.73 * underline - 0.8 * flip,
-            0.53 * underline - 0.54 * flip + 0.19 * beat(t, 2.68, 0.32),
+            -0.73 * underline - 0.8 * dive,
+            0.53 * underline - 0.54 * dive + 0.19 * beat(t, 2.68, 0.32),
             0.,
         );
         a.lean = 0.2 * underline - 0.15 * hello + 0.08 * (t * 5.).sin();
         a.blink = beat(t, 1.79, 0.12) + beat(t, 3.93, 0.13);
         a.speech = V(
             0.34 * beat(t, 0.43, 0.29) + 0.59 * beat(t, 2.34, 0.41),
-            0.5 * flip,
+            0.5 * dive,
             0.,
         );
         a.joy = 0.62 + 0.37 * hello;
         a.recoil = V(
-            640. * beat(t, 1.01, 0.48) - 950. * flip,
+            640. * beat(t, 1.01, 0.48) - 950. * dive,
             560. * beat(t, 2.6, 0.5),
             0.,
         );
@@ -210,8 +210,8 @@ fn act(id: usize, t: f32) -> Action {
         if t >= 55. {
             let wave = span(t, 55., 57.96);
             a.look = V(
-                -0.63 * beat(t, 57.61, 0.95),
-                0.44 * beat(t, 57.68, 0.71),
+                a.look.0 * (1. - rise((t - 55.) / 0.35)) - 0.63 * beat(t, 57.61, 0.95),
+                a.look.1 * (1. - rise((t - 55.) / 0.35)) + 0.44 * beat(t, 57.68, 0.71),
                 0.,
             );
             a.lean = 0.19 * (t * 7.1).sin() * wave;

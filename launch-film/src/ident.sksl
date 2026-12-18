@@ -1,0 +1,150 @@
+// Time in seconds from the last catch, one beat = .625 s.
+uniform float clock;
+uniform float dock;
+uniform float2 hub;
+uniform float2 spark;
+uniform float handoff;
+
+float bell(float d) { return exp(-d*d); }
+float3 spectrum(float a) {
+    return .56 + .44*cos(float3(0.,2.0944,4.1888)+a);
+}
+
+// Fold the three *actual* 448-unit planes of Art/Brand/HallPass.svg
+// around the inside corner. Working backwards from screen pixels lets us
+// keep the counter of P and all three 16-unit seams live during the fold.
+float box(float2 p, float2 lo, float2 hi) {
+    float2 d = max(lo-p,p-hi);
+    return length(max(d,float2(0.))) + min(max(d.x,d.y),0.);
+}
+float labs(float2 p) {
+    return min(box(p,float2(0.),float2(102.,448.)),
+               box(p,float2(0.),float2(448.,102.)));
+}
+float hall(float2 p) {
+    float uprights = box(float2(min(p.x,448.-p.x),p.y),float2(0.),float2(102.,448.));
+    return min(uprights, box(p,float2(0.,173.),float2(448.,275.)));
+}
+float pass(float2 p) {
+    float body = min(box(p,float2(0.),float2(448.,275.)),
+                     box(p,float2(0.),float2(102.,448.)));
+    return max(body,-box(p,float2(102.),float2(346.,173.)));
+}
+
+// A filament runs ahead of the silk, then a white specular sweeps
+// across the alloy on the same beat the glass note lands.
+float3 plane(float2 uv, float distance, float scale, float cursor,
+             float lock, float3 alloy, float tint) {
+    float lead = .08 + (lock-.625)*.4;
+    float trace = smoothstep(lead-.17,lead+.59,clock);
+    float drop = smoothstep(lock-.705,lock+.07,clock);
+    float wire = smoothstep(-.08,.09,1.34*trace-cursor)*smoothstep(.0,.2,trace);
+    float cut = drop*1.32-cursor-.135;
+    float fill = smoothstep(-.15,.15,cut);
+    float surge = bell(cut/.105);
+    float stroke = 1.-smoothstep(-.95,.95,distance*scale);
+    float d = abs(distance)*scale;
+    float3 color = spectrum(tint+cursor*2.1+.62*clock);
+    float polish = (1.-dock)*(.48+.52*bell((clock-lock)/.28));
+    float3 metal = alloy + polish * (
+         .08*cos(.010*uv.y + .015*uv.x - clock*4.) - .078
+        +.255*bell((cursor-.70-(clock-lock)*1.56)/.106)
+        +.17*(color-.52) + .195*bell((d-1.05)/1.24) - .095*bell((d-3.4)/1.2));
+    float bright = bell((clock-lock)/.125);
+    float3 shine = mix(color,float3(1.),.42);
+    float3 rim = shine * (1.-fill + .19*polish + .36*bright);
+    float3 light = rim*(.84*bell(d/1.48)+.31*bell(d/6.)+.069*bell(d/18.));
+    light += color*(.77*surge+.084*bright)*(stroke+.43*bell(d/11.));
+    light += shine*.92*bell((1.34*trace-cursor)/.055)*bell(d/4.2);
+    return wire*light + stroke*fill*metal;
+}
+
+float2 drift() {
+    return hub + float2(-133.,-6.)*smoothstep(.02,1.95,clock);
+}
+
+float3 emblem(float2 p) {
+    float scale = mix(.55,.222,dock);
+    float2 pivot = mix(drift(),float2(301.,362.),dock);
+    float2 q = (p-pivot)/scale;
+    if (abs(q.x)>630. || abs(q.y)>682.) return float3(0.);
+    float2 uv;
+    float tilt = .33 + .67*smoothstep(-.055,.625,clock);
+    uv = -(q.y+16.)/tilt + q.x * float2(.57735027,-.57735027);
+    float3 ink = plane(uv,labs(uv),scale,(uv.x+uv.y)/550.,.625,float3(.937,.953,.973),1.23);
+    float left = smoothstep(.04,1.25,clock);
+    uv.x = -q.x*1.15470054/(.72+.28*left)-16.;
+    uv.y = q.y-8.+(.06+.44*left)*uv.x;
+    // Turn the tracer back up after crossing the H's bridge so the far
+    // upright grows out from the join in both directions.
+    float travel = uv.x+uv.y+2.*max(0.,173.-uv.y)*smoothstep(102.,346.,uv.x);
+    ink += plane(uv,hall(uv),scale,travel/896.,1.25,float3(.776,.816,.875),3.79);
+    float right = smoothstep(.28,1.875,clock);
+    uv.x = q.x*1.15470054/(.67+.33*right)-16.;
+    uv.y = q.y-8.+(.04+.46*right)*uv.x;
+    ink += plane(uv,pass(uv),scale,(uv.x+uv.y)/723.,1.875,float3(.525,.600,.706),5.61);
+    return ink;
+}
+
+// Carry the same light around the metal on each hit. Exponential drag
+// slows it to the final orbit, with no discontinuity in angular velocity.
+float3 traveller(float2 q, float r, float angle, float3 color) {
+    float free = max(0.,clock-1.875);
+    float turn = 1.57 - 3.3*clock + 2.14*(free-.32*(1.-exp(-free/.32)));
+    float head = mod(angle-turn+.05,6.2831853)-.05;
+    float tail = smoothstep(-.05,.04,head)*exp(-head*3.45);
+    float2 offset = q-r*float2(cos(turn),sin(turn));
+    float d = length(offset);
+    float3 trail = tail*color*(bell((length(q)-r)/2.)+.27*bell((length(q)-r)/14.));
+    float3 flare = color*(.68*bell(d/17.)+.22*bell(d/42.));
+    float2 rays = offset/float2(2.,29.);
+    float spikes = .89*bell(length(rays))+.78*bell(length(offset/float2(24.,1.4)));
+    return trail+flare+float3(spikes+1.47*bell(d/5.7));
+}
+
+// One expanding wavefront follows the spark out, then slips behind Wisp
+// as the composition opens into the lock-up. The two fine optical fringes
+// drift at different rates, like reflections on either side of a lens.
+float3 aura(float2 p) {
+    float open = smoothstep(-.06,.83,clock);
+    float2 origin = mix(drift(),float2(1527.,485.),dock);
+    float2 q = p-origin;
+    float r = length(q);
+    if (r>680.) return float3(0.);
+    float angle = atan(q.y,q.x+.001);
+    float radius = mix(15.,319.,open)+dock*7.+dock*4.*sin(1.84*clock);
+    float d = r-radius;
+    float s = angle-.53*clock;
+    float wobble = 3.1*sin(s*4.)+3.7*cos(angle*2.+clock*1.24);
+    float shine = pow(.5+.5*cos(s*3.),7.);
+    float a = dispersion(angle,(clock+53.75)*.73);
+    float3 color = mix(spectrum(2.*angle-.97*clock+.024*d),glass(a+.021*d),dock);
+    float3 white = mix(color,float3(1.),.52);
+    float strength = smoothstep(-.10,.52,clock)*(.74+.20*dock);
+    float3 haze = color*(.085*bell(d/123.)+.15*bell(d/39.)+.20*bell(d/13.));
+    float3 film = white*(.71*bell(d/1.33)+.19*bell((d+wobble-7.)/1.1)
+                                 + .145*bell((d-wobble+11.)/1.4));
+    float3 rim = (haze + film) * (.56+.86*shine);
+    float3 reflection=glass(a+.6)*(.47*bell((d-8.-wobble)/2.)+.14*bell(d/20.));
+    reflection+=glass(a-.35)*(.42*bell((d+10.+wobble)/1.6)+.13*bell(d/54.));
+    return strength * (rim + traveller(q,radius,angle,white)+dock*reflection);
+}
+
+float3 starlight(float2 p) {
+    float2 q = p-spark;
+    float catchlight = smoothstep(-.31,.0,clock);
+    float halo = length(q)/(41.+30.*catchlight);
+    float core = .66*exp(-halo) + .08*bell(halo*1.9);
+    float glint = bell(q.y/1.6)*bell(q.x/98.)+.67*bell(q.x/1.3)*bell(q.y/61.);
+    return float3(.81,.68,1.)*(core+.58*catchlight*glint)
+           * handoff * (1.-smoothstep(.0,.49,clock));
+}
+
+half4 main(float2 p) {
+    float3 ink = clock>-.055 ? emblem(p) : float3(0.);
+    float occlude = smoothstep(.0,.44,max(ink.r,max(ink.g,ink.b)));
+    float3 ring = clock>-.10 ? aura(p) : float3(0.);
+    float3 glow = clock<.49 ? starlight(p) : float3(0.);
+    float3 rgb = min(float3(1.),ink+(1.-occlude)*(glow+ring));
+    return half4(half3(rgb),half(max(rgb.r,max(rgb.g,rgb.b))));
+}

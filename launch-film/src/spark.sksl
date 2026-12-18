@@ -1,0 +1,13 @@
+// Linear-light core with a cross-filter and two unfocused reflections.
+// All of the glow falls to zero inside the bounds of the image.
+uniform float3 tint;
+half4 main(float2 p) {
+    float2 q=p-float2(160.);
+    float d=length(q);
+    float2 ray=q/float2(74.,2.);
+    float2 spike=q/float2(1.6,39.);
+    float lens=exp(-dot(ray,ray))+.77*exp(-dot(spike,spike));
+    float3 glow=tint*(1.7*exp(-d*.062)+.33*exp(-d*.022));
+    float3 color=(1.-exp(-glow-lens*(.25+tint)-5.*exp(-.014*d*d)))*(1.-smoothstep(125.,159.,d));
+    return half4(half3(color),half(max(color.r,max(color.g,color.b))));
+}

@@ -4,6 +4,11 @@ use std::f32::consts::PI;
 const SR: usize = 44100;
 const BEAT: f32 = 0.625;
 type Pair = [f32; 2];
+
+fn pitch(key: i32) -> f32 {
+    440. * 2f32.powf((key - 69) as f32 / 12.)
+}
+
 struct Take {
     key: i32,
     rate: f32,
@@ -112,6 +117,60 @@ impl Stage {
             p[1] += x * (0.65 + t * 0.7);
         }
     }
+
+    // The ring and logo share a glass voice. A slightly split fundamental
+    // beats as the higher modes die away, leaving a warm octave underneath.
+    fn glass(&mut self, at: f32, key: i32, gain: f32, pan: f32) {
+        let rate = 2. * PI * pitch(key);
+        let left = gain * (1. - pan).sqrt();
+        let right = gain * (1. + pan).sqrt();
+        let start = (at * SR as f32) as usize;
+        for i in 0..(SR * 3 / 2) {
+            let t = i as f32 / SR as f32;
+            let phase = rate * t;
+            let body = (0.73 * phase.sin() + 0.20 * (phase * 1.0027).sin()) * (-4.2 * t).exp();
+            let warmth = 0.29 * (phase * 0.5).sin() * (-6.3 * t).exp();
+            let strike = 0.15 * (phase * 2.69).sin() * (-11. * t).exp()
+                + 0.06 * (phase * 4.3).sin() * (-18. * t).exp();
+            let x = (body + warmth + strike) * (t * 330.).min(1.) * ((1.5 - t) * 20.).min(1.);
+            self.mix[start + i][0] += x * left;
+            self.mix[start + i][1] += x * right;
+        }
+    }
+
+    // Two overlapping bowed tones travel with the rim of the halo.
+    // The upper harmonic opens late as the camera passes through it.
+    fn halo(&mut self, at: f32, len: f32, notes: [i32; 2], gain: f32) {
+        self.air(at, len, gain * 2.8, 0.105);
+        let [low, high] = notes.map(pitch);
+        let start = (at * SR as f32) as usize;
+        for i in 0..(len * SR as f32) as usize {
+            let t = i as f32 / SR as f32;
+            let u = t / len;
+            let phase = 2. * PI * t;
+            let warm = (phase * low).sin() + 0.28 * (phase * (low + 1.5)).sin();
+            let rim = (phase * high).sin() + 0.25 * (phase * high * 2.).sin();
+            let amp = gain * (PI * u).sin().powi(2);
+            self.mix[start + i][0] += amp * (warm * 0.55 + u * rim * 1.7);
+            self.mix[start + i][1] += amp * (warm + u * rim);
+        }
+    }
+
+    // The small wooden key has a short noisy attack and two resonances.
+    fn touch(&mut self, at: f32, hz: f32, gain: f32) {
+        let start = (at * SR as f32) as usize;
+        let mut felt = 0.;
+        for i in 0..SR / 8 {
+            let t = i as f32 / SR as f32;
+            felt += 0.53 * (self.dice() - felt);
+            let phase = 2. * PI * hz * t;
+            let shell = 0.62 * phase.sin() * (-101. * t).exp()
+                + 0.35 * (phase * 2.36).sin() * (-210. * t).exp();
+            let x = gain * (t * 2100.).min(1.) * (shell + felt * (-260. * t).exp());
+            self.mix[start + i][0] += x * 1.1;
+            self.mix[start + i][1] += x * 0.9;
+        }
+    }
     fn write_master(self) {
         // Early reflections, diffusion in two coupled rooms and a slow bus compressor.
         let mut room = vec![[0.; 2]; self.mix.len()];
@@ -151,7 +210,7 @@ impl Stage {
             };
             let opening = 1. - ramp(0., 0.75);
             let bloom = ramp(27.2, 27.88) - ramp(29.14, 30.);
-            let relay = ramp(50.92, 51.85) - ramp(54.26, 55.);
+            let relay = ramp(51.24, 52.10) - 0.55 * ramp(54.26, 55.) - 0.45 * ramp(55.58, 56.08);
             let resolve = ramp(57.58, 58.39);
             let ride = 0.083 + 0.031 * opening + 0.121 * bloom + 0.118 * relay + 0.131 * resolve;
             let gain = ride / (0.49 + power).powf(0.31);
@@ -244,8 +303,8 @@ pub fn compose() {
         &[(0, 62), (3, 67), (6, 71)],
         &[(0, 69), (4, 66)],
         &[(0, 67), (3, 71), (5, 74), (6, 76)],
-        &[(0, 81), (3, 78), (4, 76), (6, 74)],
-        &[(0, 71), (3, 69), (4, 67)],
+        &[(0, 81), (3, 78), (4, 76), (6, 69)],
+        &[(0, 71), (2, 74), (4, 67)],
         &[(2, 69), (3, 71), (4, 74)],
     ];
     for (i, ch) in chart.into_iter().enumerate() {
@@ -341,14 +400,8 @@ pub fn compose() {
             s.play(&drum, t, 37, 2.06, 0.35);
         }
     }
-    // Release of the pass, selection, companion reply, then a sync ping.
-    for (t, n) in [
-        (4.99, 69),
-        (14.94, 64),
-        (15.21, 67),
-        (40.08, 66),
-        (40.34, 69),
-    ] {
+    // Companion reply, then a sync ping.
+    for (t, n) in [(14.94, 64), (15.21, 67), (40.08, 66), (40.34, 69)] {
         s.play(&pizz, t / BEAT, n, 1.24, 0.37);
     }
     // A little air into the two reveals. Keep the other cuts dry.
@@ -372,7 +425,7 @@ pub fn compose() {
         (84., 81),
         (85.54, 78),
         (86., 76),
-        (87., 74),
+        (87., 69),
     ] {
         s.play(&pizz, t, n, 1.12, 0.44);
     }
@@ -384,5 +437,37 @@ pub fn compose() {
     for (j, n) in [38, 50, 57, 62, 66, 69].into_iter().enumerate() {
         s.play(&piano, 93.94 + j as f32 * 0.033, n, 2.68, 0.38);
     }
+
+    // Picture cues use absolute seconds. Let the hammers breathe between
+    // the lesson click, the 15° keystroke and the opening of the petals.
+    s.halo(3.55, 1.93, [74, 81], 0.34);
+    s.glass(4.07, 79, 0.40, 0.33);
+    s.glass(4.375, 83, 0.54, 0.08);
+    s.glass(4.69, 86, 0.65, -0.22);
+    s.glass(5., 81, 0.65, -0.38);
+    for (at, gain) in [
+        (9.12, 0.95),
+        (10.70, 0.66),
+        (16.93, 0.63),
+        (25.20, 0.66),
+        (26.55, 0.78),
+    ] {
+        s.touch(at, 790., gain);
+        s.touch(at + 0.064, 1060., gain * 0.56);
+    }
+    s.touch(25.51, 616., 1.06);
+    s.touch(25.576, 883., 0.58);
+    s.glass(28.125, 81, 0.31, -0.38);
+    s.glass(28.445, 86, 0.32, 0.38);
+    s.glass(28.75, 90, 0.22, 0.05);
+
+    // Wisp releases the spark. Center it, then score the three planes
+    // of the monogram in the same A–B–D figure as the piano's final bar.
+    s.halo(52.50, 1.88, [76, 81], 0.23);
+    s.glass(52.50, 88, 0.34, 0.46);
+    s.glass(53.75, 76, 0.40, 0.);
+    s.glass(54.375, 81, 0.69, 0.);
+    s.glass(55., 83, 0.71, -0.38);
+    s.glass(55.625, 86, 0.83, 0.38);
     s.write_master();
 }

@@ -6,6 +6,33 @@ const LIGHT: [&str; 6] = [
 const FIRST: f32 = 46.25;
 const CLICK: f32 = 43.57;
 const STEP: f32 = 1.25;
+static IDENT: LazyLock<Shader> = LazyLock::new(|| {
+    Shader::sksl(concat!(
+        include_str!("optics.sksl"),
+        include_str!("ident.sksl")
+    ))
+});
+const DOCK: f32 = 55.625;
+const HUB: (f32, f32) = (960., 430.);
+const CAST: f32 = 52.91;
+
+fn handoff(t: f32) -> f32 {
+    ease((t - CAST) / 0.26)
+}
+
+fn lockup(t: f32) -> f32 {
+    ease((t - DOCK) / 0.86)
+}
+
+// A shared camera push. The squad drifts toward the horizon while Wisp
+// moves into the foreground, keeping the same rig live through the hold.
+fn recede(i: usize, t: f32) -> f32 {
+    if i == 5 {
+        0.
+    } else {
+        ease((t - 52.79 - 0.09 * (i as f32 - 2.).abs()) / 1.57)
+    }
+}
 fn catch(i: usize) -> f32 {
     FIRST + STEP * i as f32
 }
@@ -19,14 +46,26 @@ fn landing(i: usize, t: f32) -> (f32, f32, f32) {
     let settle = ease((age - 0.43) / 0.62);
     let z = ease((age + 1.) / 0.72) - ease((age - 0.27) / 0.65);
     let entry = ease((t - 44.95 - u * 0.112) / 0.93);
-    let go = ease((t - 53.43 - (u - 2.5).abs() * 0.114) / 1.20);
-    let x = 960. + (u - 2.5) * 288. * (1. - go * 0.41);
+    let x = 960. + (u - 2.5) * 288.;
     let y = 637. + (u - 2.5).powi(2) * 5. + bob + 43. * attack - 110. * rebound
         + 67. * settle
-        + 610. * (1. - entry)
-        + 117. * (go * PI).sin()
-        - 1200. * go;
-    (x, y, 318. + 79. * z + 8. * phase.sin() + 98. * go)
+        + 610. * (1. - entry);
+    let w = 318. + 79. * z + 8. * phase.sin();
+    if i < 5 {
+        let retreat = recede(i, t);
+        return (
+            mix(x, 960., 0.36 * retreat),
+            y + 260. * retreat,
+            w * (1. - 0.67 * retreat),
+        );
+    }
+    let follow = ease((t - 52.81) / 1.49);
+    let push = lockup(t);
+    (
+        mix(x, 1446. + 13. * (t * 1.8).cos(), follow) + 81. * push,
+        mix(y, 485. + 24. * phase.cos(), follow) - 42. * (push * PI).sin(),
+        mix(w, 492., follow) + 239. * push,
+    )
 }
 // Follow the actor through the compression, then release the light on the upswing.
 fn path(t: f32) -> (f32, f32) {
@@ -60,8 +99,9 @@ fn path(t: f32) -> (f32, f32) {
     let (a, b, r) = if k < 5 {
         landing(k + 1, catch(k + 1))
     } else {
-        (960., 467., 0.)
+        (HUB.0, HUB.1, 0.)
     };
+    let u = if k == 5 { ease(u) } else { u };
     (
         mix(x, a, u),
         mix(y - size * 0.29, b - r * 0.29, u)
@@ -69,7 +109,7 @@ fn path(t: f32) -> (f32, f32) {
     )
 }
 pub(super) fn baton(t: f32) -> Svgr<'static> {
-    if !(CLICK..55.1).contains(&t) {
+    if !(CLICK..54.24).contains(&t) {
         return svgr!(<g/>);
     }
     let trail=(0..48).map(|i|{
@@ -80,28 +120,39 @@ pub(super) fn baton(t: f32) -> Svgr<'static> {
         svgr!(<circle cx={x+jitter} cy={y-jitter} r={0.8+4.4*(1.-u)} fill={light} opacity={0.92*(1.-u)*unit((t-u*0.59-CLICK)*4.)}/>)
     }).collect::<Vec<_>>();
     let (x, y) = path(t);
-    let arrive = ease((t - 53.47) / 0.71);
+    let arrive = ease((t - 53.44) / 0.31);
+    let split = ease((t - 53.75) / 0.49);
     let light = LIGHT[(((t - FIRST) / STEP).max(0.) as usize).min(5)];
-    let glow=(1..26).map(|i|{
-        let n=i as f32;
-        svgr!(<circle cx={x} cy={y} r={(1.+arrive*2.8)*n*5.4} opacity={0.13*(-n*0.131).exp()} fill={light}/>)
-    }).collect::<Vec<_>>();
-    svgr!(<g opacity={ease((t-CLICK)/0.29)*(1.-ease((t-54.54)/0.50))}>
-        {trail}{glow}{nova(x,y,1.16+0.15*(t*12.).sin()+arrive*3.,132.*t)}
+    let glow = (1..26)
+        .take(if handoff(t) < 1. { 25 } else { 0 })
+        .map(|i| {
+            let n = i as f32;
+            svgr!(<circle cx={x} cy={y} r={n*5.4} opacity={0.13*(-n*0.131).exp()} fill={light}/>)
+        })
+        .collect::<Vec<_>>();
+    svgr!(<g opacity={ease((t-CLICK)/0.29)*(1.-split)}>
+        {trail}<g opacity={1.-handoff(t)}>{glow}</g>
+        {nova(x,y,(1.16+0.15*(t*12.).sin()+arrive*0.45)*(1.-split),132.*t)}
     </g>)
 }
 fn ensemble(t: f32) -> Svgr<'static> {
-    let crew=(0..6).map(|i|{
+    let crew=(0..6).filter(|&i|recede(i,t)<1.).map(|i|{
         let (x,y,w)=landing(i,t);
         let age=t-catch(i);
         let pulse=ease(age/0.77);
-        let salute=ease((t-53.24)/0.6);
+        let salute=ease((t-52.8)/0.57);
         let arc=if i<5 {8.}else{-8.};
-        let rot=4.*(t*2.5+i as f32).sin()+arc*(age*PI*2.).sin()*(-age.abs()*3.).exp()+salute*(i as f32-2.5)*7.;
+        let lean=if i==5 {-12.*salute+7.*ease((t-53.42)/0.88)+5.*lockup(t)}else{salute*(i as f32-2.5)*3.};
+        let rot=4.*(t*2.5+i as f32).sin()+arc*(age*PI*2.).sin()*(-age.abs()*3.).exp()+lean;
         let star=show(t,catch(i)-0.14,catch(i)+1.13);
-        svgr!(<g>
+        let actor=if i==5 && t>=55.55 {
+            rim::lit_wisp(t,x,y,w,rot,(1527.,485.,326.))
+        } else {
+            mascot((i+1)%6,t,x,y,w,rot)
+        };
+        svgr!(<g opacity={1.-recede(i,t)}>
            <circle cx={x} cy={y-89.} r={4.+159.*pulse} opacity={0.85*(1.-pulse)} fill="none" stroke={LIGHT[i]} stroke-width="3"/>
-           {mascot((i+1)%6,t,x,y,w,rot)}
+           {actor}
            <g opacity={star}>{sparks(age,x,y-88.,133.,17)}</g>
            <g opacity={show(t,45.81+i as f32*0.135,53.14)}>
               {middle(x,960.-8.*star,45.+5.*star,NAMES[i],HAZE)}
@@ -115,7 +166,7 @@ fn ensemble(t: f32) -> Svgr<'static> {
     let leave = ease((t - 48.72) / 0.36);
     let second = ease((t - 49.02) / 0.46);
     let free = ease((t - 50.47) / 0.53);
-    let last = ease((t - 52.75) / 0.70);
+    let last = ease((t - 52.68) / 0.51);
     svgr!(<g>
        <g opacity={first*(1.-leave)}>
           {middle(960.,267.+45.*(1.-first)-95.*leave,117.,"Who’s coming with you?",WHITE)}
@@ -128,23 +179,31 @@ fn ensemble(t: f32) -> Svgr<'static> {
     </g>)
 }
 impl LaunchFilmVideo {
-    pub(super) fn relay<'a>(&self, t: f32, ctx: &FFramesContext<'a, '_>) -> Svgr<'a> {
-        let stage = (t < 55.12).then(|| ensemble(t));
-        let logo = ctx.get_image("HallPass.png").expect("brand");
-        let enter = ease((t - 54.12) / 1.08);
-        let full = ease((t - 55.24) / 0.94);
-        let brand = ease((t - 55.95) / 0.61);
-        let link = ease((t - 56.86) / 0.71);
-        let coda=(t>54.).then(||{
-        let orb=ease((t-55.18)/1.58);
-        let finale=(t>55.18).then(||mascot(0,t,2237.-734.*orb+30.*(t*2.).cos(),
-                505.+36.*(t*2.25).sin()-190.*(orb*PI).sin(),742.,-21.*(1.-orb)+6.*(t*2.45).cos()));
+    pub(super) fn relay<'a>(&self, t: f32, _ctx: &FFramesContext<'a, '_>) -> Svgr<'a> {
+        let stage = ensemble(t);
+        let fold = (t >= CAST).then(|| {
+            let full = lockup(t);
+            let spark = path(t);
+            let layer = IDENT.draw(
+                &Frame::new(0, 0, 30),
+                ShaderUniforms::new()
+                    .float("clock", t - 53.75)
+                    .float("dock", full)
+                    .float("handoff", handoff(t))
+                    .float2("spark", spark.0, spark.1)
+                    .float2("hub", HUB.0, HUB.1),
+            );
+            svgr!(<image href={layer.href()} width="1920" height="1080"/>)
+        });
+        let coda=(t>56.).then(||{
+        let brand = ease((t - 56.31) / 0.32);
+        let tagline = ease((t - 56.34) / 0.42);
+        let link = ease((t - 56.42) / 0.52);
         svgr!(<g>
-           <g opacity={enter} transform={pose(960.-656.*full,469.-86.*full,0.7+0.70*enter-0.54*full,27.*(1.-enter))}>
-              <image href={logo.href()} x="-111" y="-111" width="222" height="222"/>
+           <g opacity={brand} transform={pose(28.*(1.-brand),20.*(1.-brand),1.,0.)}>
+             {word(430.,438.,162.,"Hall Pass",WHITE)}
            </g>
-           <g opacity={brand} transform={pose(0.,45.*(1.-brand),1.,0.)}>
-             {word(449.,444.,173.,"Hall Pass",WHITE)}
+           <g opacity={tagline} transform={pose(0.,32.*(1.-tagline),1.,0.)}>
              <text x="210" y="586" font-family="Geist" font-weight="500" letter-spacing="-2" font-size="66" fill="#e5e4ec">"Your hall pass to knowledge."</text>
            </g>
            <g opacity={link}>
@@ -154,10 +213,8 @@ impl LaunchFilmVideo {
                 <path d="M482 0H533 M514 -19L533 0L514 19" fill="none" stroke="#111" stroke-linecap="round" stroke-linejoin="round" stroke-width="6"/>
               </g>
            </g>
-           <g opacity={orb}>{orbit(1500.,500.,329.,(t-55.)*1.54,56)}{sparks(t,1460.,505.,392.,24)}</g>
-           {finale}
         </g>)
     });
-        svgr!(<g>{stage}{baton(t)}{coda}</g>)
+        svgr!(<g>{fold}{stage}{baton(t)}{coda}</g>)
     }
 }

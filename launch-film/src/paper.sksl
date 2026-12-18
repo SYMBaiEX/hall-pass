@@ -1,5 +1,5 @@
-// A black anodized pass. Edge bevels, a perforated spine, brushed grain and
-// fine engine-turned lines all catch the same travelling strip of light.
+// Die-cut graphite with milled titanium rails. All dimensions are in the
+// pass's own coordinates. The brushed finish stays attached as the key moves.
 uniform float clock;
 uniform float shadow;
 float hash(float2 p) {
@@ -7,45 +7,68 @@ float hash(float2 p) {
     v+=dot(v,v.yzx+33.33);
     return fract((v.x+v.y)*v.z);
 }
+float box(float2 p,float2 size,float bevel) {
+    float2 b=abs(p)-size+bevel;
+    return length(max(b,0.))+min(max(b.x,b.y),0.)-bevel;
+}
+float shine(float d){return exp(-abs(d)*.92);}
+float3 foil(float t) {
+    return .55+.45*cos(float3(0.,-2.094395,2.094395)+t);
+}
 half4 main(float2 p){
     float2 q=p-float2(800,410);
-    float2 b=abs(q)-float2(684,250);
-    float d=length(max(b,0.))+min(max(b.x,b.y),0.)-46.;
-    float x=q.x-183.;
-    d=max(d,26.-length(float2(x,abs(q.y)-296.)));
-    d=max(d,4.-length(float2(x,mod(q.y+11.,22.)-11.)));
-    float2 slot=float2(max(0.,abs(q.x+273.)-56.),q.y+263.);
-    d=max(d,10.-length(slot));
-    if(shadow>.5) return half4(0.,0.,0.,.82*exp(-max(0.,d)*.027));
+    float2 polar=q-float2(432.,0.);
+    float x=q.x-133.;
+    float r=length(polar),a=atan(polar.y,polar.x);
+    float outline=box(q,float2(733.,293.),51.);
+    float bite=32.-length(float2(x,abs(q.y)-294.));
+    float slot=-box(q+float2(284.,250.),float2(74.,11.),11.);
+    float d=max(max(outline,slot),bite);
+    if(shadow>.5) return half4(0.,0.,0.,.88*exp(-max(0.,d)*.041));
     if(d>1.)return half4(0.);
-    float grain=.023*(hash(floor(p))-.5)+.016*(hash(floor(p*float2(.038,2.)))-.5);
-    float sweep=q.x+.6*q.y-1030.*sin(clock*1.23-1.82);
-    float sheen=exp(-abs(sweep)*.003);
-    float light=.5+.5*sin(.009*q.x+.013*q.y-clock*1.1);
-    float col=.033+.033*light+grain+.08*sheen+.035*exp(-abs(sweep+110.)*.018);
-    col+=.07*exp(-length(q+float2(478.,354.))*.0036);
-    float2 uv=q-float2(452.,0.);
-    float r=length(uv), a=atan(uv.y,uv.x);
-    float guilloche=cos(.68*r+3.1*sin(a*24.+clock*.87)+2.*cos(r*.091));
-    if(x>0.) {
-        col+=.05+.058*sheen+.014*guilloche;
-        col+=.39*exp(-r*r/29300.)+.12*exp(-abs(r-204.)*.062);
-        col+=.29*exp(-abs(r-211.)*.93)+.21*exp(-abs(r-218.)*1.25);
-        col+=.14*exp(-abs(r-232.)*.6)*smoothstep(.5,.7,sin(a*120.));
-    } else {
-        col+=.023*(1.+cos(q.y*.71+sin(.01*q.x+clock*.4)*10.+q.x*.08))*smoothstep(-160.,-12.,x);
+    float grains=hash(floor(p))-.5;
+    float brush=hash(floor(p*float2(.046,1.)))-.5;
+    float key=q.x+.56*q.y-1190.*sin(clock*1.06-1.71);
+    float sheen=exp(-abs(key)*.004);
+    float strip=exp(-abs(key+125.)*.021);
+    float spec=.5+.5*cos(q.x*.011+q.y*.015-clock*1.31);
+    float3 rainbow=foil(.006*q.x+.009*q.y+clock*1.5);
+    float3 metal=.36+.52*spec+.64*sheen+.28*rainbow;
+    float3 rgb=float3(.048,.047,.056)+.044*spec+.051*sheen+.034*strip+
+        .021*grains+.022*brush;
+    // The lathe leaves an offset family of hairline orbits which compress
+    // near the bezel. In the flat part of the ticket they run into the baselines.
+    float sweep=r+17.*sin(6.*a+r*.023)+10.*cos(3.*a-r*.03);
+    float envelope=.34+.66*sin(.008*r+.0007*q.x+3.*a);
+    float engraving=smoothstep(.64,.99,cos(.76*sweep));
+    float blank=smoothstep(-296.,10.,x)+.46*smoothstep(183.,270.,abs(q.y));
+    rgb+=blank*engraving*(.035+.081*sheen+.13*envelope*envelope)*(.56+rainbow*.58);
+    rgb+=.038*rainbow*strip;
+    // Inlaid roundel. Concentric grooves, minute track and four registration
+    // marks share a light source with the face and the die-cut upper slot.
+    float3 prism=foil(2.*a-clock*1.45);
+    if(r<284.) {
+        float wheel=.5+.5*cos(2.*a+clock*1.83+sin(7.*a));
+        rgb=mix(rgb,float3(.026,.024,.039)+.02*grains+
+            prism*(.16*wheel+.13*exp(-abs(r-195.)*.048)),1.-smoothstep(236.,267.,r));
+        rgb+=metal*(.44*shine(r-262.)+.14*shine(r-267.)+.23*shine(r-254.));
+        rgb+=.49*metal*exp(-.043*(r-249.)*(r-249.))*smoothstep(.63,.92,cos(120.*a));
+        rgb+=shine(r-260.)*prism*.36;
+        rgb+=metal*smoothstep(.999,.9999,cos(a*4.))*exp(-abs(r-254.)*.11);
     }
-    float chrome=.29+.54*light+.62*sheen;
-    col+=chrome*exp(-abs(d+1.8)*.79)+.25*exp(-abs(d+5.)*1.25);
-    col+=.1*smoothstep(-12.,0.,d);
+    // Matte recessed perforations along the tear. No glowing dotted border.
+    float dash=box(float2(x,mod(q.y+10.,20.)-10.),float2(2.2,5.1),2.);
+    if(abs(q.y)<250.){
+        rgb*=.27+.73*smoothstep(-1.,.5,dash);
+        rgb+=.16*metal*shine(dash-1.)*smoothstep(-1.,1.,x);
+    }
+    float channel=max(outline,bite);
+    rgb+=metal*(.19*shine(channel+15.)+.11*shine(channel+19.));
+    // Polished edges have a dark return and a coloured grazing reflection.
+    float roll=.46+.45*cos(.015*q.x-.013*q.y+.71*clock);
+    rgb+=metal*(.94*shine(d+1.7)+.25*shine(d+6.)+.21*smoothstep(-6.,-1.,d));
+    rgb+=rainbow*(.19+.77*roll)*shine(d+3.);
+    rgb+=.14*metal*exp(-abs(slot+5.)*.3);
     float alpha=clamp(.5-d,0.,1.);
-    float3 rgb=float3(col);
-    float3 foil=.52+.46*cos(float3(0.,2.1,4.2)+a*2.+r*.023+clock*.96);
-    float lightbar=exp(-abs(sweep)*.012);
-    if(x>0.) {
-        rgb+=foil*(.38*exp(-abs(r-211.)*.13)+.09*lightbar+.065*exp(-r*r/44000.));
-        rgb+=float3(.045,.016,.065)*exp(-abs(r-152.)*.013);
-    }
-    rgb+=foil*(.22+.4*lightbar)*exp(-abs(d+3.)*.61);
-    return half4(half3(rgb*alpha),alpha);
+    return half4(half3(min(rgb,1.)*alpha),alpha);
 }

@@ -1,91 +1,91 @@
 1
-00:00:00,230 --> 00:00:02,010
+00:00:00,230 --> 00:00:01,980
 Hall Pass teaches you to code,
 
 2
-00:00:02,020 --> 00:00:04,400
-one interactive lesson at a time.
+00:00:02,000 --> 00:00:04,390
+one hands-on lesson at a time.
 
 3
-00:00:05,030 --> 00:00:06,540
+00:00:05,030 --> 00:00:06,620
 Let’s try one in Python.
 
 4
-00:00:06,570 --> 00:00:08,940
+00:00:06,700 --> 00:00:08,970
 Can you turn a circle into a flower?
 
 5
-00:00:10,260 --> 00:00:12,300
+00:00:10,260 --> 00:00:12,130
 This loop draws 24 circles,
 
 6
-00:00:12,320 --> 00:00:14,590
-turning 12 degrees after each one.
+00:00:12,150 --> 00:00:14,520
+turning 12 degrees each time.
 
 7
-00:00:14,980 --> 00:00:16,010
+00:00:14,980 --> 00:00:16,080
 See that gap?
 
 8
-00:00:16,030 --> 00:00:18,950
+00:00:16,130 --> 00:00:19,380
 Let’s ask Wisp, our study companion, for a hint.
 
 9
-00:00:19,950 --> 00:00:22,580
+00:00:19,950 --> 00:00:22,520
 A full turn is 360 degrees.
 
 10
-00:00:22,600 --> 00:00:24,590
-Divide that by 24.
+00:00:22,600 --> 00:00:24,350
+Divide by 24.
 
 11
-00:00:25,040 --> 00:00:26,280
-Try 15 degrees.
+00:00:25,040 --> 00:00:26,230
+15 degrees!
 
 12
-00:00:26,300 --> 00:00:27,530
-Run it again.
+00:00:26,270 --> 00:00:27,470
+Let’s run it again.
 
 13
-00:00:30,320 --> 00:00:31,560
-Want to go further?
+00:00:30,320 --> 00:00:31,550
+Want to learn more?
 
 14
-00:00:31,580 --> 00:00:34,590
-Choose a path, from computer science to AI.
+00:00:31,580 --> 00:00:34,280
+Pick a path, from computer science to AI.
 
 15
-00:00:35,370 --> 00:00:37,380
-Now put loops to work on your Mac,
+00:00:35,370 --> 00:00:37,090
+Put loops to work on your Mac,
 
 16
-00:00:37,400 --> 00:00:38,970
+00:00:37,110 --> 00:00:38,570
 even when you’re offline.
 
 17
-00:00:40,300 --> 00:00:41,610
+00:00:40,300 --> 00:00:41,640
 With Hall Pass Cloud,
 
 18
-00:00:41,630 --> 00:00:44,090
+00:00:41,680 --> 00:00:44,220
 pick up where you left off in your browser.
 
 19
-00:00:45,340 --> 00:00:47,700
-And Wisp is just one of six companions
+00:00:45,340 --> 00:00:47,490
+Wisp is just one of six companions
 
 20
-00:00:47,720 --> 00:00:49,090
-you can take along.
+00:00:47,510 --> 00:00:48,930
+you can choose.
 
 21
-00:00:49,340 --> 00:00:50,830
+00:00:49,340 --> 00:00:50,630
 Try a lesson for free.
 
 22
-00:00:50,850 --> 00:00:52,310
+00:00:50,680 --> 00:00:52,060
 No account needed.
 
 23
-00:00:56,160 --> 00:00:58,340
+00:00:56,160 --> 00:00:58,410
 Your hall pass to knowledge.
