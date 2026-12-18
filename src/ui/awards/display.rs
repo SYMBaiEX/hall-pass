@@ -199,32 +199,60 @@ pub(super) fn collection(mut view: Div, hall: &Hall, cx: &Cx) -> Div {
     } else {
         "Certificates of completion"
     };
+    let compact = viewport().height < layout::COMPACT_HEIGHT;
+    let narrow = viewport().inner() < CERTIFICATE_INLINE;
+    let heading_size = if compact { ty::ROW_TITLE } else { ty::SECTION };
+    let body_size = if compact { ty::CONTROL } else { ty::BODY };
+    let credit_size = if compact { ty::META } else { ty::CONTROL };
     let intro = col()
         .min_w_0()
         .gap(px(space::TINY))
-        .when(viewport().inner() < CERTIFICATE_INLINE, |v| {
-            v.pr(px(mark::DIPLOMA + space::XS))
+        .when(narrow, |v| {
+            v.pr(px(if compact {
+                space::SM
+            } else {
+                mark::DIPLOMA + space::XS
+            }))
         })
-        .child(title(heading, ty::SECTION))
+        .child(title(heading, heading_size))
         .when(empty, |v| {
             v.child(txt(
-                "Pass every exercise in an eligible path to earn a PDF with your name on it.",
-                ty::BODY,
+                if compact {
+                    "Pass every exercise in an eligible path to earn a personalized PDF."
+                } else {
+                    "Pass every exercise in an eligible path to earn a PDF with your name on it."
+                },
+                body_size,
                 colors().ink,
             ))
         })
         .child(txt(
-            "Self-reported practice earns no academic credit. Verified assessments are separate.",
-            ty::CONTROL,
+            if compact {
+                "No academic credit; verified assessments are separate."
+            } else {
+                "Self-reported practice earns no academic credit. Verified assessments are separate."
+            },
+            credit_size,
             colors().soft,
         ));
     let heading = row()
-        .gap(px(space::MD))
-        .child(hall.item(3, mark::DIPLOMA))
+        .gap(px(if compact { space::SM } else { space::MD }))
+        .child(hall.item(
+            3,
+            if compact {
+                mark::DIPLOMA * 0.72
+            } else {
+                mark::DIPLOMA
+            },
+        ))
         .child(intro.flex_1());
     view = view.child(if empty {
         material::surface(heading, Level::Hero)
-            .p(px(look().space(space::LG)))
+            .p(px(look().space(if compact {
+                space::MD
+            } else {
+                space::LG
+            })))
             .rounded(px(look().corner(radius::CARD)))
             .when(!eligible, |v| {
                 v.child(link(cx, "Browse paths", Act::Go(Page::Shop)))
