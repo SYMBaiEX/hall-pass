@@ -1,4 +1,4 @@
-const OFFLINE_VERSION = '2026.12.17-cloud.8'
+const OFFLINE_VERSION = '2026.12.18-cloud.1'
 const ACTOR_PATTERN = /^(?:local|[a-f0-9]{64})$/
 
 function actor() {
@@ -59,6 +59,8 @@ export async function enableOffline(progress) {
   if (!('serviceWorker' in navigator) || !('caches' in window))
     throw Error('This browser does not support offline study.')
   const owner = actor()
+  const paths = [...window.hpLibrary.installedIds()]
+  if (!paths.length) throw Error('Install a path before downloading lessons.')
   manifest()
   const registration = await readyRegistration()
   try {
@@ -77,7 +79,7 @@ export async function enableOffline(progress) {
   try {
     const result = await ask(
       worker,
-      { type: 'hp-offline-enable', actor: owner, version: OFFLINE_VERSION },
+      { type: 'hp-offline-enable', actor: owner, version: OFFLINE_VERSION, paths },
       15 * 60 * 1000,
     )
     return {
@@ -91,6 +93,16 @@ export async function enableOffline(progress) {
   } finally {
     navigator.serviceWorker.removeEventListener('message', forward)
   }
+}
+
+export async function removePath(id) {
+  if (!('serviceWorker' in navigator)) return
+  const registration = await navigator.serviceWorker.getRegistration('/')
+  if (!registration?.active) return
+  const owner = actor()
+  const result = await ask(registration.active,
+    { type: 'hp-offline-remove-path', actor: owner, version: OFFLINE_VERSION, id }, 20000)
+  if (result.type !== 'hp-offline-path-removed' || result.actor !== owner) throw Error('Retry removal')
 }
 
 export async function clearOffline(owner = actor()) {
@@ -123,11 +135,15 @@ export async function offlineReady() {
     const response = await caches.match(path, { cacheName: 'hallpass-offline-' + name })
     return response?.json()
   }
-  const [state, shared, personal] = await Promise.all([
-    read('meta-' + OFFLINE_VERSION, '/__hallpass-offline-state'),
+  const state = await read('meta-' + OFFLINE_VERSION, '/__hallpass-offline-state')
+  if (state?.current !== owner) return false
+  const [shared, personal] = await Promise.all([
     read('shared-' + OFFLINE_VERSION, '/__hallpass-offline-shared-meta'),
-    read('actor-' + OFFLINE_VERSION + '-' + owner, '/__hallpass-offline-actor-meta'),
+    read('actor-' + OFFLINE_VERSION + (state.alternate ? '-next-' : '-') + owner, '/__hallpass-offline-actor-meta'),
   ])
-  return state?.current === owner && shared?.complete === true &&
-    personal?.actor === owner && personal.complete === true
+  const ids = window.hpLibrary.installedIds()
+  return shared?.complete === true &&
+    personal?.actor === owner && personal.complete === true && ids.size > 0 &&
+    Array.isArray(personal.paths) && ids.size === personal.paths.length &&
+    personal.paths.every(path => ids.has(path.id))
 }

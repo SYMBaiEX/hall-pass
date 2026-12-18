@@ -32,7 +32,7 @@ ROUTES = {
 def catalog():
     """Only tasks whose response can be captured as plain text without lab files."""
     lessons, index = {}, []
-    for path in sorted((ROOT / "modules").glob("*.json"), reverse=True):
+    for path in sorted((ROOT / "marketplace/packages").glob("*.json"), reverse=True):
         module = json.loads(path.read_text(encoding="utf8"))
         for course in module["courses"]:
             for chapter in course["chapters"]:

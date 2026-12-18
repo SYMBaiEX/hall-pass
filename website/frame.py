@@ -12,7 +12,7 @@ menus = {
     'Learn': [
         ('desk', 'Study desk', '/study-desk', 'See a lesson in progress'),
         ('terminal', 'Try a free lesson', '/sample-lesson', 'Turn a circle into a flower'),
-        ('layers', 'Learning paths', '/paths', 'Find your subject across eight paths'),
+        ('layers', 'Learning paths', '/paths', 'Explore the Marketplace catalog'),
         ('book', 'Study guide', '/study-guide', 'Plan your first hour'),
         ('class', 'For teachers', '/teachers', 'Review a sample answer'),
     ],
@@ -75,6 +75,10 @@ def course_row(course):
     return f'<li><span>{title}</span><small>{label}</small></li>'
 
 
+catalog = {p['slug']: p for p in json.loads(Path('.study/data/catalog.json').read_text())}
+lesson_count = sum(len(h['lessons']) for p in catalog.values() for c in p['courses'] for h in c['chapters'])
+
+
 def path_plates():
     motifs = {
         'web': ('full-stack', 'code-xml'), 'cs': ('computing', 'cpu'),
@@ -82,7 +86,8 @@ def path_plates():
         'general': ('general', 'globe'), 'vibe-coding': ('vibe', 'wand-sparkles'),
         'chain': ('blockchain', 'blocks'), 'quantum': ('quantum', 'atom'),
     }
-    catalog = {p['slug']: p for p in json.loads(Path('../cloud/catalog.json').read_text())}
+    for slug in catalog:
+        motifs.setdefault(slug, ('market-' + slug, 'rainfall'))
     cards = []
     for slug, (anchor, motif) in motifs.items():
         path = catalog[slug]
@@ -102,7 +107,7 @@ def path_plates():
           </summary>
           <div class="course-map">
             <ol tabindex="0" aria-label="{escape(path['title'])} course order">{titles}</ol>
-            <a href="/sign-in">Open the study desk →</a>
+            <a href="/curriculum?path={slug}">View in Hall Pass →</a>
           </div>
         </details>""")
     return ''.join(cards)
@@ -258,4 +263,5 @@ for page, html in pages.items():
     assert '<!-- include:' not in html
     assert html.count('<!-- footer -->') == 1
     html = html.replace('<!-- header -->', header).replace('<!-- footer -->', footer)
+    html = html.replace('<!-- lesson-count -->', str(lesson_count)).replace('<!-- path-count -->', str(len(catalog)))
     page.write_text(mark_current(html, route, section))

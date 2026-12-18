@@ -12,18 +12,18 @@ unset HALL_PASS_COMPACT HALL_PASS_SIZES HALL_PASS_PAGES HALL_PASS_STRESS
 log=$(mktemp -d "$PWD/.build/evidence.XXXXXX")
 echo "Saving developer output in $log"
 python="$PWD/.build/python/bin/python3.15"
-"$python" -B scripts/assemble.py --check
-"$python" -B scripts/inventory.py
+"$python" -B scripts/marketplace.py verify
 cargo fmt --check
 cargo clippy --release --locked --offline --all-targets --features visual-tests -- -D warnings
 cargo test --release --locked --offline --no-fail-fast | tee "$log/tests"
 cargo run --release --locked --offline --no-default-features -- schema > "$log/module.schema.json"
-cmp "$log/module.schema.json" registry/schemas/module.schema.json
-"$python" -B registry/catalog.py check
-(cd registry && "$python" -B -m unittest -q)
+cmp "$log/module.schema.json" marketplace/schemas/module.schema.json
+"$python" -B marketplace/catalog.py check
+(cd marketplace && "$python" -B -m unittest -q)
 scripts/package.sh
 scripts/offline.sh | tee "$log/packaged"
 export HALL_PASS_BUNDLE="$PWD/dist/Hall Pass.app"
+scripts/smoke.sh marketplace | tee "$log/marketplace"
 scripts/smoke.sh navigation | tee "$log/navigation"
 scripts/smoke.sh cloud | tee "$log/cloud"
 scripts/smoke.sh wisp | tee "$log/wisp"
@@ -36,9 +36,8 @@ scripts/smoke.sh engineering | tee "$log/engineering"
 scripts/smoke.sh | tee "$log/standard"
 HALL_PASS_COMPACT=1 scripts/smoke.sh | tee "$log/compact"
 "$python" -B scripts/record_verification.py "$(head -1 "$log/all")"
-"$python" -B scripts/inventory.py
-"$python" -B scripts/inventory.py --check
-# Restore a non-instrumented binary and include the refreshed inventory in the release.
+"$python" -B marketplace/scripts/inventory.py --check
+# Restore the non-instrumented build.
 scripts/package.sh
 scripts/offline.sh
 "$python" -B scripts/source_archive.py

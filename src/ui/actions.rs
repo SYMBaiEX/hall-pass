@@ -30,12 +30,9 @@ impl Hall {
                 match r {
                     Ok(data) => {
                         s.catalog = data;
-                        if s.page == Page::Shop {
-                            s.msg =
-                                "Catalog refreshed. Your installed courses are unchanged.".into()
-                        }
+                        s.catalog_error = None;
                     }
-                    Err(e) => s.msg = format!("Using the last saved catalog • {e}"),
+                    Err(e) => s.catalog_error = Some(e.to_string()),
                 };
                 cx.notify()
             })
@@ -214,6 +211,13 @@ impl Hall {
             return;
         }
         if self.settings.open && !matches!(a, Settings(_) | Motion | Large) {
+            return;
+        }
+        if self.installing.is_some()
+            && matches!(a, Install(_) | Remove(_) | ConfirmRemove(_) | Import)
+        {
+            self.msg = "Wait for the current installation to finish, then try again.".into();
+            cx.notify();
             return;
         }
         if matches!(a, Run(_) | File(_)) {
@@ -533,7 +537,11 @@ impl Hall {
             }
             Refresh => self.sync(cx),
             OpenFolder => {
-                let _ = open::that_detached(local());
+                if let Err(e) =
+                    std::fs::create_dir_all(local()).and_then(|_| open::that_detached(local()))
+                {
+                    self.msg = format!("Couldn’t open the Modules folder · {e}");
+                }
             }
             Dismiss => {
                 let canceling_reset = self.confirm == self.p.active;
@@ -555,44 +563,59 @@ impl Hall {
                     self.msg = "Profile saved on this device.".into();
                 }
             }
+            Details(id) => {
+                self.expanded_listing = (self.expanded_listing.as_ref() != Some(&id)).then_some(id);
+            }
             Remove(id) => self.confirm = id,
             ConfirmRemove(id) => {
-                self.confirm.clear();
-                if let Some(path) = self.lib.origins.get(&id)
-                    && path.parent() == Some(&local())
-                {
-                    let dest = home().join("Removed");
-                    let result = std::fs::create_dir_all(&dest).and_then(|_| {
-                        std::fs::rename(
-                            path,
-                            dest.join(format!(
-                                "{id}-{}.json",
-                                chrono::Local::now().timestamp_millis()
-                            )),
-                        )
-                    });
-                    self.msg = result
-                        .map(|_| "Moved to Removed. Progress retained.".into())
-                        .unwrap_or_else(|e| e.to_string());
-                    self.reload()
-                }
-            }
-            Install(n) => {
-                if self.working {
+                if self.confirm != id {
                     return;
                 }
-                let Some(e) = self.catalog.entries.get(n).cloned() else {
+                self.confirm.clear();
+                self.msg = self
+                    .lib
+                    .remove(&local(), &id)
+                    .map(|_| "Removed from your library. Your progress stays here.".into())
+                    .unwrap_or_else(|e| format!("Couldn’t remove this path · {e:#}"));
+                self.reload();
+            }
+            Install(checksum) => {
+                // Bind the click to the exact package shown, even if a refresh
+                // finishes between drawing the card and receiving the event.
+                let Some(entry) = self
+                    .catalog
+                    .entries
+                    .iter()
+                    .find(|e| e.sha256 == checksum)
+                    .cloned()
+                else {
+                    self.msg =
+                        "The listing changed. Check the new version before installing.".into();
+                    cx.notify();
                     return;
                 };
-                self.working = true;
+                self.installing = Some(entry.id.clone());
+                self.confirm.clear();
                 cx.spawn(async move |this, cx| {
-                    let data = cx
+                    // Network, digest, validation and indexing all run away from GPUI.
+                    let result = cx
                         .background_executor()
-                        .spawn(async move { e.fetch(&resources().join("registry")) })
+                        .spawn(async move {
+                            let data = entry.fetch_current()?;
+                            let message =
+                                Library::scan().install_listing(&local(), &entry, &data)?;
+                            Ok::<_, anyhow::Error>((message, Library::scan()))
+                        })
                         .await;
                     this.update(cx, |v, cx| {
-                        v.working = false;
-                        v.install(data);
+                        v.installing = None;
+                        match result {
+                            Ok((message, library)) => {
+                                v.replace(library);
+                                v.msg = message;
+                            }
+                            Err(e) => v.msg = format!("Couldn’t install this path · {e:#}"),
+                        }
                         cx.notify()
                     })
                     .ok();

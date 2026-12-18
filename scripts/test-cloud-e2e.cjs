@@ -236,7 +236,7 @@ function captureLoopback() {
     page.setDefaultTimeout(8000)
     let actor
 
-    await step('browser authorization-code login through fake IDP reaches dashboard', async () => {
+    await step('browser authorization-code login opens an empty library in the Marketplace', async () => {
       await page.goto(ORIGIN + '/api/auth/login?next=/dashboard', { waitUntil: 'domcontentloaded' })
       await completeFakeIdp(page, () => {
         try {
@@ -247,7 +247,8 @@ function captureLoopback() {
         }
       })
       await page.waitForSelector('body[data-actor]', { timeout: 8000 })
-      assert.equal(new URL(page.url()).pathname, '/dashboard')
+      await page.waitForSelector('[data-install="org.hallpass.general"]')
+      assert.equal(new URL(page.url()).pathname, '/curriculum')
       actor = await page.evaluate(() => document.body.dataset.actor)
       assert.match(actor, /^[0-9a-f]{64}$/)
       const encoded = await page.evaluate(() => document.body.dataset.profile)

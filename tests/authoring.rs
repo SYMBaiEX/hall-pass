@@ -6,11 +6,11 @@ fn registry_schemas_track_the_cli_contract() -> Result<()> {
     for (catalog, snapshot) in [
         (
             false,
-            include_str!("../registry/schemas/module.schema.json"),
+            include_str!("../marketplace/schemas/module.schema.json"),
         ),
         (
             true,
-            include_str!("../registry/schemas/catalog.schema.json"),
+            include_str!("../marketplace/schemas/catalog.schema.json"),
         ),
     ] {
         assert_eq!(
@@ -29,8 +29,9 @@ fn installed_example_is_searchable_and_reviews_survive_an_update() -> Result<()>
     let cache = root.path().join("LastGood");
     std::fs::create_dir(&base)?;
     let scan = || Library::discover(&base, &installed, Some(&cache));
-    let data = include_bytes!("../registry/packages/edu.fieldnotes.json");
-    let catalog = registry::Registry::parse_manifest(include_bytes!("../registry/catalog.json"))?;
+    let data = include_bytes!("../marketplace/packages/edu.fieldnotes.json");
+    let catalog =
+        registry::Registry::parse_manifest(include_bytes!("../marketplace/catalog.json"))?;
     let listing: &Listing = catalog
         .entries
         .iter()
@@ -39,7 +40,9 @@ fn installed_example_is_searchable_and_reviews_survive_an_update() -> Result<()>
     assert_eq!(registry::digest(data), listing.sha256);
     let mut p = Profile::default();
     assert!(scan().modules.is_empty());
-    scan().install(&installed, data)?;
+    let mut fork = parse(data, false)?;
+    fork.id = "school.garden".into();
+    scan().install(&installed, &serde_json::to_vec(&fork)?)?;
     let lib = scan();
     let labs = queue(&lib, &p, "", "Data Science", "Labs");
     assert_eq!(labs.len(), 1);
@@ -52,7 +55,9 @@ fn installed_example_is_searchable_and_reviews_survive_an_update() -> Result<()>
     p.bookmarks.insert(m.uid(l));
     assert_eq!(queue(&lib, &p, "", "", "")[0], labs[0]);
     let mut edit = m.clone();
-    edit.version = "1.0.1".into();
+    let mut version = semver::Version::parse(&edit.version)?;
+    version.patch += 1;
+    edit.version = version.to_string();
     edit.title = "Garden Findings".into();
     std::fs::write(&lib.origins[&m.id], serde_json::to_vec(&edit)?)?;
     let lib = scan();

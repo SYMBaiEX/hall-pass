@@ -279,7 +279,8 @@ enum Act {
     Refresh,
     Import,
     Template,
-    Install(usize),
+    Install(String),
+    Details(String),
     OpenFolder,
     Remove(String),
     ConfirmRemove(String),
@@ -344,7 +345,9 @@ struct Hall {
     busy: bool,
     submitting: bool,
     refresh: bool,
-    working: bool,
+    installing: Option<String>,
+    expanded_listing: Option<String>,
+    catalog_error: Option<String>,
     epoch: u64,
     tab: usize,
     overview_tab: usize,
@@ -382,7 +385,14 @@ impl Hall {
             std::future::ready(())
         })
         .detach();
+        #[cfg(feature = "visual-tests")]
+        smoke::install_fixtures();
         let lib = Library::scan();
+        let page = if lib.modules.is_empty() {
+            Page::Shop
+        } else {
+            Page::Home
+        };
         let record = Profile::load(&home().join("progress.json"));
         let msg = record
             .as_ref()
@@ -429,7 +439,7 @@ impl Hall {
             index: discovery::Index::new(&lib),
             lib,
             p,
-            page: Page::Home,
+            page,
             trail: vec![],
             scroll: ScrollHandle::new(),
 
@@ -454,7 +464,9 @@ impl Hall {
             busy: false,
             submitting: false,
             refresh: false,
-            working: false,
+            installing: None,
+            expanded_listing: None,
+            catalog_error: None,
             epoch: 0,
             tab: 0,
             overview_tab: 0,
@@ -485,9 +497,28 @@ impl Hall {
             sprite: chrome::sprites(),
         };
         view.bootstrap_cloud(w, cx);
+        const REFRESH_INTERVAL: Duration = Duration::from_secs(15 * 60);
         let mut mark = stamp(&local());
+        let linked = checkout().map(|path| path.join("catalog.json"));
+        let uses_remote = linked.is_none();
+        let modified = move || linked.as_ref()?.metadata().ok()?.modified().ok();
+        let mut catalog_stamp = modified();
         let mut day = today();
-        let mut last_sync = std::time::Instant::now();
+        let mut next_sync = std::time::Instant::now();
+        if uses_remote
+            && !offline()
+            && !view.catalog.entries.is_empty()
+            && let Ok(modified) = Registry::cache().metadata().and_then(|m| m.modified())
+            && let Ok(age) = modified.elapsed()
+        {
+            next_sync += REFRESH_INTERVAL.saturating_sub(age);
+        }
+        if uses_remote && !offline() && next_sync <= std::time::Instant::now() {
+            next_sync += REFRESH_INTERVAL;
+            view.sync(cx);
+        } else if !uses_remote && view.catalog.entries.is_empty() {
+            view.sync(cx);
+        }
         cx.spawn(async move |this, cx| {
             loop {
                 cx.background_executor().timer(Duration::from_secs(2)).await;
@@ -495,32 +526,38 @@ impl Hall {
                 if this.update(cx, |_, cx| ambient::sync_motion(cx)).is_err() {
                     break;
                 }
-                if this.update(cx, |s, cx| s.cloud_tick(cx)).is_err() {
+                let updated = modified();
+                let due = uses_remote && !offline() && std::time::Instant::now() >= next_sync;
+                if this
+                    .update(cx, |s, cx| {
+                        s.cloud_tick(cx);
+                        if !s.refresh && (due || updated != catalog_stamp) {
+                            next_sync = std::time::Instant::now() + REFRESH_INTERVAL;
+                            catalog_stamp = updated;
+                            s.sync(cx);
+                            cx.notify();
+                        }
+                    })
+                    .is_err()
+                {
                     break;
-                }
-                if last_sync.elapsed() >= Duration::from_secs(900) {
-                    last_sync = std::time::Instant::now();
-                    if !offline()
-                        && remote().is_some()
-                        && this.update(cx, |s, cx| s.sync(cx)).is_err()
-                    {
-                        break;
-                    }
                 }
                 let new = cx
                     .background_executor()
                     .spawn(async { stamp(&local()) })
                     .await;
                 if new != mark {
-                    mark = new;
                     let lib = cx
                         .background_executor()
                         .spawn(async { Library::scan() })
                         .await;
                     if this
                         .update(cx, |v, cx| {
-                            v.replace(lib);
-                            cx.notify()
+                            if v.installing.is_none() {
+                                mark = new;
+                                v.replace(lib);
+                                cx.notify()
+                            }
                         })
                         .is_err()
                     {
@@ -539,9 +576,6 @@ impl Hall {
         .detach();
         #[cfg(target_os = "macos")]
         view.resume_music_remote(w, cx);
-        if !offline() && remote().is_some() {
-            view.sync(cx)
-        }
         #[cfg(feature = "visual-tests")]
         if std::env::var_os("HALL_PASS_SMOKE").is_some() {
             smoke::start(w, cx)
@@ -616,6 +650,9 @@ impl Hall {
                 self.msg = "The open module changed. Resume from the dashboard.".into()
             }
         }
+        // Installation changes the plan's visible stage numbering.
+        self.bridge = None;
+        self.answer_visible = false;
         self.index = discovery::Index::new(&new);
         self.lib = new;
     }

@@ -16,9 +16,9 @@ def require(ok, message):
 def evidence(directory):
     require((directory / '.test-profile').is_file() and (directory / 'complete').is_file(),
             'Pass a completed temporary GPUI test profile. Never use a learner profile.')
-    bundled = directory / 'QA.app/Contents/Resources/modules'
-    files = sorted((ROOT / 'modules').glob('*.json'))
-    require(files and {f.name for f in files} == {f.name for f in bundled.glob('*.json')},
+    installed = directory / 'Modules'
+    files = sorted((ROOT / 'marketplace/packages').glob('org.hallpass.*.json'))
+    require(files and {f.name for f in files} == {f.name for f in installed.glob('org.hallpass.*.json')},
             'Run the all-path test against a packaged app with the current modules.')
     p = json.loads((directory / 'progress.json').read_bytes())
     history = defaultdict(list)
@@ -28,7 +28,7 @@ def evidence(directory):
     points, drafts = {}, {}
     for f in files:
         data = f.read_bytes()
-        require(data == (bundled / f.name).read_bytes(), f'Stale module {f.name}')
+        require(data == (installed / f.name).read_bytes(), f'Stale module {f.name}')
         m = json.loads(data)
         key = m['id']
         require(key in p['credentials'], f'No certificate for {key}')
@@ -70,5 +70,5 @@ if __name__ == '__main__':
     parser.add_argument('profile', type=Path)
     args = parser.parse_args()
     result = evidence(args.profile)
-    (ROOT / 'curriculum/verified.json').write_text(json.dumps(result, indent=2) + '\n')
+    (args.profile / 'verified.json').write_text(json.dumps(result, indent=2) + '\n')
     print('Verified', len(result), 'exact module files and all saved drafts and credit.')

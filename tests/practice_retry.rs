@@ -314,7 +314,7 @@ fn recommendation_prioritizes_due_draft_incomplete_and_filters() -> Result<()> {
 fn general_education_with_no_history_offers_the_first_arithmetic_lesson() -> Result<()> {
     let mut lib = Library::default();
     lib.modules.push(parse(
-        include_bytes!("../modules/8-org.hallpass.general.json"),
+        include_bytes!("../marketplace/packages/org.hallpass.general.json"),
         true,
     )?);
     let p = Profile::default();

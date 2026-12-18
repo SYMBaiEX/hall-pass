@@ -18,6 +18,10 @@ async function fixture(t, width = 1366) {
     assert.deepEqual(failures, [])
   })
   page.setDefaultTimeout(5000)
+  await page.addInitScript(actor => {
+    if (window !== window.top || location.origin !== 'https://study.test') return
+    localStorage.setItem('hallpass.library.v1.' + actor, JSON.stringify(['org.hallpass.general']))
+  }, actor)
   page.on('pageerror', error => failures.push(error.message))
   let attempts = 0
   let signouts = 0

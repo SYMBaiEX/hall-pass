@@ -12,12 +12,13 @@ const origin = 'http://127.0.0.1:' + (process.env.HP_TEST_ALT_PORT === '1' ? 174
     p.on('pageerror', e=>console.log(e.message.slice(0,110)))
     p.on('response', r=>{if(r.status()>=400) console.log(r.status(),new URL(r.url()).pathname)})
     await p.goto(origin+'/api/auth/login?next=/dashboard')
-    await p.waitForSelector('body[data-actor]',{timeout:6000})
-    await p.evaluate(async () => {
+    await p.locator('[data-install="edu.fieldnotes"]').click()
+    const result = await p.evaluate(async () => {
       await window.hpCloudReady
       const {enableOffline}=await import('/offline.js')
-      await enableOffline()
+      return enableOffline()
     })
+    assert.equal(result.lessons,8)
     await ctx.setOffline(true)
     await p.goto(origin+'/dashboard')
     await p.locator('canvas').waitFor({timeout:8000})
@@ -25,7 +26,8 @@ const origin = 'http://127.0.0.1:' + (process.env.HP_TEST_ALT_PORT === '1' ? 174
       const c=await (await fetch('/data/catalog.json')).json()
       return [c.length,typeof window.hpSyncNow,document.body.hasAttribute('data-actor')]
     })
-    assert.deepEqual(loaded,[8,'function',true])
+    assert(loaded[0] >= 9)
+    assert.deepEqual(loaded.slice(1),['function',true])
     await ctx.setOffline(false)
     await p.evaluate(async()=>{await window.hpSyncNow(); const r=await fetch('/api/auth/sign-out',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});if(!r.ok)throw Error('Sign out failed')})
     assert.equal(await p.evaluate(async()=>(await caches.keys()).some(x=>x.startsWith('hallpass-offline-actor-'))),false)

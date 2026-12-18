@@ -18,13 +18,21 @@ The [material helpers](../src/ui/material.rs) give the same visual roles to navi
 
 The library has no GPUI imports. `--no-default-features` builds a standalone native CLI. File operations and native runtimes are still native dependencies. The interactive layer dispatches actions to the same module and grading code used by the CLI. A new edit or navigation invalidates an outstanding grade by generation number. A result from an earlier draft cannot grant XP to another lesson.
 
-## Import and refresh
+## Marketplace and client builds
 
-1. Scan bundled `modules/` and user `Modules/`, with a two-second background check for filenames, sizes and modification times. An unchanged file set needs no reparse. Reopen or re-import if an external copy preserved all three attributes.
-2. Reject symlinks, files larger than 16 MiB, malformed input, incompatible format or app version and reserved community IDs. Validate embedded media before rendering. Isolate errors with their filenames in Marketplace.
-3. Resolve module dependencies before exposing a module. Check dependents, stable IDs, project flags and exercise kinds on upgrades. A broken direct replacement can keep using the cached working version while its source filename exists. A deliberate removal unloads the module. Open work on a changed module returns to the dashboard.
-4. Run the same validation for explicit installs and atomically persist accepted bytes. The app can archive a community module without deleting the learner record.
-5. Use bundled catalog data by default. A configured GitHub source refreshes at startup, every 15 minutes and on demand. Store each source's last accepted catalog separately. A failed refresh keeps the previous listing available. Browsing never installs code. Installation checks a pinned GitHub commit, SHA-256, listing metadata and the module contract. A registry operator controls the listings and hashes. Install only from sources you trust.
+[Hall Pass Marketplace](https://github.com/SYMBaiEX/hall-pass-marketplace/blob/main/README.md) owns the source sections, package files and generated catalog. The initial nine paths include eight official subjects and Field Notes. A new Mac installation contains no course packages or bundled catalog. Its first launch opens Marketplace with an empty library.
+
+For reproducible builds, `python3 -B scripts/marketplace.py setup` checks out the revision in [marketplace.lock](../marketplace.lock) under `.build/marketplace/` and sets the `marketplace` symlink. Treat this checkout as read-only. CI and the website build verify the pinned catalog and package hashes. The [Cloud projection](../scripts/marketplace.py) retains stable IDs, versions, exercise kinds, grading revisions, credit values and award labels so sync can process activity for uninstalled paths without embedding lessons in the Mac app.
+
+To develop against a trusted editable checkout, run `python3 -B scripts/marketplace.py link ../hall-pass-marketplace`. Set `HALL_PASS_MARKETPLACE_DIR="$PWD/marketplace"` when launching a development client to select that source explicitly. The symlink alone leaves the running app on its normal feed. Learners need no checkout.
+
+## Discovery and installation
+
+1. The desktop client refreshes the [published index](https://raw.githubusercontent.com/SYMBaiEX/hall-pass-marketplace/published/catalog.github.json) at startup, every 15 minutes and on demand. A failed refresh leaves the last accepted listing for that source available. Browsing and refresh fetch metadata only.
+2. **Install** and **Update** fetch the selected package. Published URLs pin one full Git commit. A local listing resolves to `packages/<id>.json` within the trusted checkout. The installer checks the size limit of 16 MiB, SHA-256, listing metadata, format, media, app compatibility and dependencies. Updates also check SemVer, stable IDs, project flags, exercise kinds and dependents.
+3. Only the public Marketplace and an explicitly selected developer checkout can supply `org.hallpass.*` packages. Direct imports and custom remote feeds are restricted to community IDs. The client saves a receipt keyed by digest before atomically replacing the official package. Reopening requires a matching receipt even after the catalog advances. Receipts detect file drift. They are unsigned and rely on a trusted publisher and local data directory.
+4. The Mac client watches `Modules/` every two seconds for filename, size or modification changes. Invalid files appear in Marketplace. A broken direct replacement can keep its last working community snapshot while the source filename exists.
+5. **Remove** deletes a verified official file and its receipt, or archives a community package. Progress, drafts and the sync queue survive removal. Reinstalling the same IDs restores access to that work.
 
 A v1 single-file package borrows the manifest idea from the [VS Code extension format](https://code.visualstudio.com/api/references/extension-manifest) and self-contained content from [H5P](https://h5p.org/documentation/developers/h5p-specification). [Semantic Versioning](https://semver.org/) and [JSON Schema 2020-12](https://json-schema.org/draft/2020-12) keep authoring accessible. These are design references reviewed December 15, 2026. V1 has no package hooks, external media loads or arbitrary UI extensions.
 
@@ -34,17 +42,18 @@ Default storage is the platform's local data directory under `Hall Pass`. On mac
 
 | Path | Contents |
 | --- | --- |
-| `Modules/` | Live user packages. Drop JSON files here or use Import. |
-| `LastGood/` | Validated snapshots for direct replacements. |
+| `Modules/` | Installed packages. Community JSON files can also be imported or dropped here. |
+| `LastGood/` | Validated community snapshots for direct replacements. |
 | `Media/` | Local copies of recordings opened in the default player, named by content digest. |
-| `Removed/` | Timestamped packages removed through the UI. |
+| `Removed/` | Timestamped archives of removed community packages. |
 | `appearance.json` | Atomic device preferences for the [theme, ambient light, typography, layout and dashboard](DESIGN.md). Existing large-text and motion choices stay in the profile. |
-| `progress.json` | Atomically replaced learner record. Saving pauses if loading fails. Back up the original before attempting recovery. |
-| `catalog.json` | Cache of the local example catalog. |
-| `registry/<digest>/catalog.json` | Validated metadata scoped by the configured URL. |
-| `registry-url.txt` | Optional raw GitHub listing URL. `HALL_PASS_REGISTRY` takes precedence. An empty override selects bundled content. |
+| `progress.json` | Atomically replaced local learner record. Saving pauses if loading fails. Back up the original before attempting recovery. |
+| `cloud/cloud.sqlite3` | Cloud snapshots and pending changes partitioned by learner. |
+| `MarketplaceReceipts/<sha256>.json` | Listing metadata for offline verification of official package bytes. |
+| `registry/<digest>/catalog.json` | Last accepted catalog, scoped by URL or local checkout. |
+| `registry-url.txt` | Optional community feed. `HALL_PASS_REGISTRY` overrides this file. An empty override selects the public Marketplace. |
 
-`HALL_PASS_OFFLINE=1` blocks registry downloads before HTTP client creation, skips automatic refresh and makes source clicks copy the link. With no configuration, the default library and marketplace are local. Opening an external reading or acquiring a previously uninstalled remote package requires connectivity. An installed package contains its lessons, examples, fixtures and media. MP4 and WAV attachments can be saved or opened on demand in the default local player. No online model, validator, RPC service, container daemon or cloud subscription participates in grading.
+`HALL_PASS_OFFLINE=1` blocks registry HTTP requests. You can still browse cached metadata, install from an explicitly linked local catalog, import community files and study installed paths. The Mac library belongs to the device’s `HALL_PASS_HOME`. Switching Cloud profiles shares the installed files while keeping learner state and pending changes separate. Installed packages carry examples, fixtures and media. MP4 and WAV attachments can be saved or opened in the default local player. Grading runs locally.
 
 ## Desktop presentation
 
@@ -68,9 +77,9 @@ The [discovery index](../src/ui/discovery.rs) normalizes installed content at lo
 
 [The reader](../src/ui/lesson.rs) sends supported Markdown events to GPUI text runs or [the figure renderer](../src/ui/figure.rs). TeX is a string argument to a bundled MathJax function in a separate QuickJS context. The Rust Mermaid renderer handles a small subset of diagrams. Both produce SVG internally. Image resolution is disabled and rasterization uses local resources. The reader retains up to 24 figures and shows source text on failure. Figures and exercises use separate execution contexts. The lesson remains readable if the OS has no media player.
 
-The lesson’s optional `primer` is part of its offline v1 package. The study plan’s [ungraded warm-ups](../curriculum/bridges.json) and [guide](../curriculum/STUDY.md) are compiled into the desktop client. Their controls change display state only. These activities have no submission or credit keys. Tests compare the ordered study route with the [beginner audit](../curriculum/beginner-audit.tsv).
+The optional `primer` travels with each lesson. The [study plan warm-up](../src/ui/dashboard.rs) presents an installed lesson’s worked example, exercise and hint. Opening a warm-up or revealing a hint leaves submission and credit records untouched.
 
-The section assembler is a contributor tool. It emits the same v1 packages accepted by local import. Raw fragments and the curriculum inventory do not participate in learner discovery.
+The [section assembler](https://github.com/SYMBaiEX/hall-pass-marketplace/blob/main/scripts/assemble.py) builds the Computer Science and General Education packages from their source sections. The client reads the same single-file v1 format for all paths. A contributor can review the [beginner audit](https://github.com/SYMBaiEX/hall-pass-marketplace/blob/main/curriculum/beginner-audit.tsv) alongside that source.
 
 ## Grading and credit
 
@@ -87,7 +96,7 @@ Validation never runs an imported program. Running or submitting a code lesson e
 
 ## Study plans, experiments and evidence
 
-[The study plan](../src/study.rs) is an ordered view over stable sections, courses and module IDs. Its 12 stages point at the same lesson objects used by path navigation. They have no separate copy of XP or review history. Fresh learners start with quantitative reasoning. A named path or prior submission takes precedence. As long as the learner remains in the plan, resume can cross a module boundary. Choosing a lesson through the course catalog restores ordinary path navigation. [Coverage tests](../tests/study.rs) check membership, uniqueness, selected prerequisite edges and a restart at a boundary.
+[The study plan](../src/study.rs) is an ordered view over stable sections, courses and module IDs. It filters its stages to installed content and uses the same lesson objects as path navigation. They have no separate copy of XP or review history. An empty library opens Marketplace. A named path or prior submission takes precedence. As long as the learner remains in the plan, resume can cross a boundary between installed modules. Choosing a lesson through the course catalog restores ordinary path navigation. [Coverage tests](../tests/study.rs) check membership, uniqueness, selected prerequisite edges and a restart at a boundary.
 
 The [lab](../src/ui/notebook.rs) keeps one local source buffer per module and course. It copies helper file contents and learner code on request. Each run has a fresh interpreter, no assignment tests, no history event and no XP. The generation guard discards output from an earlier edit. Only the source persists. Outputs can be regenerated. These files stay separate from the assignment editor.
 
@@ -99,9 +108,9 @@ The [lab](../src/ui/notebook.rs) keeps one local source buffer per module and co
 
 The [GPUI site](https://gpui.rs/) reviewed December 15, 2026 lists native macOS, Linux and Windows, a WebAssembly demo and experimental iOS. This checkout pins [gpui_platform 0.3.0](https://docs.rs/gpui_platform/0.3.0/gpui_platform/). Hall Pass has a tested Apple Silicon macOS bundle. Linux and Windows require platform packaging, an isolated Python runner and native testing. The [browser workspace](../web-gpui/README.md) shares GPUI views and grading logic with the desktop application through WebAssembly. The iOS application has not been delivered.
 
-For a browser client, reuse the schema, stable keys, practice and scoring rules. Provide IndexedDB storage, browser fetch and asset handling, and a worker or isolated service through `grade::evaluate_with`. A hosted account system would need opt-in sync and conflict resolution for submissions, notes and drafts. Keep local progress usable independently of login.
+The [browser workspace](../website/shell.js) keeps the installed ID list in browser storage scoped to the signed-in learner. The [offline worker](../website/offline-worker.js) handles selected material. Both clients can replay progress for paths outside the current library. Signing in or receiving a submission from another device never installs a course.
 
-Follow the [registry release guide](../registry/README.md) to put the registry folder in its own repo, configure required PR reviews, validate changes, generate a commit-pinned release catalog and test live downloads. The local example and validators run today. Public hosting, reviewed release automation, identity, code signing for distribution and notarization remain separate release tasks.
+After a [Marketplace contribution](https://github.com/SYMBaiEX/hall-pass-marketplace/blob/main/CONTRIBUTING.md) lands and the public index points to the new commit, link that revision and run `python3 -B scripts/marketplace.py update` in the client. This checks the published index against the linked catalog before advancing the lock. Review the lock change in a client PR to roll hosted content and the Cloud projection forward together.
 
 ## Optional Spotify lookup
 

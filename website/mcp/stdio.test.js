@@ -7,7 +7,7 @@ import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
 import catalog from './catalog.js'
 
 test('MCP previews cover the published catalog and contain only learner-facing fields', async () => {
-  const published = JSON.parse(await readFile(new URL('../../cloud/catalog.json', import.meta.url), 'utf8'))
+  const published = JSON.parse(await readFile(new URL('../.study/data/catalog.json', import.meta.url), 'utf8'))
   const ordered = published.flatMap(path => path.courses.flatMap(course => course.chapters.flatMap(ch => ch.lessons)))
   assert.deepEqual(catalog.lessons.map(l => l.id), ordered.map(l => l.id))
   const allowed = new Set(['id', 'title', 'path', 'course', 'chapter', 'kind', 'overview', 'task', 'starter', 'options'])

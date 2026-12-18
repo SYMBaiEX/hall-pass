@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="280" height="140" viewBox="0 0 280 140" fill="none">
+  <defs>
+    <linearGradient id="rim"><stop stop-color="#666"/><stop offset=".42" stop-color="#fafafa"/><stop offset="1" stop-color="#777"/></linearGradient>
+    <linearGradient id="glass"><stop stop-color="#161616"/><stop offset=".25" stop-color="#606060"/><stop offset=".55" stop-color="#232323"/><stop offset="1" stop-color="#151515"/></linearGradient>
+    <linearGradient id="water" x2="0" y2="1"><stop stop-color="#eee"/><stop offset="1" stop-color="#444"/></linearGradient>
+  </defs>
+  <g stroke="#505050" stroke-width=".8">
+    <path d="M1 94h45l21-29 21 13 15-26 18 26h32l19-48 14 16 24-20 29 53h39"/>
+    <path stroke-dasharray="3 5" d="M23 37h234M23 61h234M23 85h234M23 109h234M46 12v114M88 12v114M190 12v114M233 12v114"/>
+  </g>
+  <g fill="#ddd"><circle cx="46" cy="94" r="3"/><circle cx="88" cy="78" r="3"/><circle cx="210" cy="26" r="3"/><circle cx="239" cy="79" r="3"/></g>
+  <g stroke="url(#rim)" stroke-linejoin="round">
+    <path fill="url(#glass)" d="M105 45v68c0 16 70 16 70 0V45"/>
+    <ellipse fill="#151515" cx="140" cy="45" rx="35" ry="10"/>
+    <path fill="url(#water)" d="M111 80v31c0 12 58 12 58 0V80"/>
+    <ellipse cx="140" cy="80" rx="29" ry="7" fill="#555"/>
+    <path stroke="#151515" stroke-width="2" d="M143 91h17m-10 6h10m-17 6h17m-10 6h10"/>
+    <path d="M115 56v18m5-15v8" stroke="#aaa"/>
+    <path fill="url(#glass)" d="M140 6c-1 9-13 17-13 27a13 13 0 0 0 26 0c0-10-11-18-13-27Z"/>
+    <path d="M132 34q0 5 5 7" stroke="#fff" stroke-width="2" stroke-linecap="round"/>
+  </g>
+</svg>

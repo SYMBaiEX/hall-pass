@@ -25,7 +25,7 @@ test('public pages share navigation and resolve their local destinations', async
   for (const path of paths) {
     pages.set(path, await readFile('public/' + path + '.html', 'utf8'))
   }
-  for (const path of ['learn', 'settings']) pages.set(path, await readFile('.study/' + path + '.html', 'utf8'))
+  for (const path of ['learn', 'settings', 'curriculum']) pages.set(path, await readFile('.study/' + path + '.html', 'utf8'))
   for (const path of paths) {
     const html = pages.get(path)
     assert.match(html, /<header class="topbar">/, path)
@@ -69,7 +69,7 @@ test('public pages share navigation and resolve their local destinations', async
 })
 
 test('home and paths publish the same illustrated catalog and course counts', async () => {
-  const catalog = JSON.parse(await readFile('../cloud/catalog.json', 'utf8'))
+  const catalog = JSON.parse(await readFile('.study/data/catalog.json', 'utf8'))
   const plates = async (page) => {
     const html = await readFile('public/' + page + '.html', 'utf8')
     return html.match(/<details class="path-plate"[\s\S]*?<\/details>/g)
@@ -86,7 +86,7 @@ test('home and paths publish the same illustrated catalog and course counts', as
     assert((await stat('public' + src)).size > 0)
     art.add(src)
   }
-  assert.equal(art.size, cards.length)
+  assert.equal(art.size, 9) // Eight core illustrations and the community path illustration.
 })
 
 test('each public companion clip has a video and a still', async () => {

@@ -3,6 +3,39 @@
   const labEnabled = hosted && document.body.hasAttribute('data-cloud-lab')
   const actor = document.body.dataset.actor
   window.hpKey = key => actor ? key + '.' + actor : key
+  // Sync needs the entire catalog to interpret changes from another device.
+  // Only the reader and workspace filter it to this profile's local installs.
+  const libraryKey = window.hpKey('hallpass.library.v1')
+  function installedIds() {
+    const ids = JSON.parse(localStorage.getItem(libraryKey) || '[]')
+    if (!Array.isArray(ids) || ids.some(id => typeof id !== 'string')) throw Error('Invalid library')
+    return new Set(ids)
+  }
+  function installed(paths) {
+    if (!hosted) return paths // The classroom pilot serves its own assigned catalog.
+    try {
+      const ids = installedIds()
+      return paths.filter(path => ids.has(path.id))
+    } catch {
+      return []
+    }
+  }
+  async function changeInstall(path, add) {
+    if (!hosted || !actor || !path?.id) throw Error('A signed-in profile is required')
+    if (!add && 'caches' in window) {
+      const { removePath } = await import('/offline.js')
+      await removePath(path.id)
+    }
+    const ids = installedIds()
+    if (add) ids.add(path.id)
+    else ids.delete(path.id)
+    localStorage.setItem(libraryKey, JSON.stringify([...ids]))
+    window.dispatchEvent(new Event('hp-library-change'))
+  }
+  window.hpLibrary = { installed, installedIds, changeInstall }
+  addEventListener('storage', event => {
+    if (event.key === libraryKey) window.dispatchEvent(new Event('hp-library-change'))
+  })
   let identity
   let provider = document.body.dataset.provider || 'unknown'
   const providerLabel = () => identity?.providerLabel(provider) || 'Original sign-in method'
@@ -61,10 +94,8 @@
   async function checkOfflineDownloads() {
     try {
       const { offlineReady } = await import('/offline.js')
-      if (await offlineReady()) {
-        downloadsReady = true
-        paintCloudUI()
-      }
+      downloadsReady = await offlineReady()
+      paintCloudUI()
     } catch {}
   }
   function paintCloudUI() {
@@ -86,12 +117,34 @@
           trust.checked = true
           trust.disabled = true
         }
+      } else if (hosted && !installedCount()) {
+        button.disabled = true
+        button.textContent = 'Install a path first'
+        if (trust) trust.disabled = true
       } else if (!button.dataset.busy) {
+        if (trust) trust.disabled = false
         button.disabled = !trust?.checked
         if (!button.dataset.failed) button.textContent = 'Enable offline downloads'
       }
     }
   }
+  function installedCount() {
+    try { return installedIds().size } catch { return 0 }
+  }
+  addEventListener('hp-library-change', () => {
+    downloadsReady = false
+    for (const box of document.querySelectorAll('[data-cloud-ui]')) {
+      const button = box.querySelector('[data-cloud-offline]')
+      if (!button || button.dataset.busy) continue
+      delete button.dataset.failed
+      const trust = box.querySelector('[data-cloud-trust]')
+      if (trust) trust.checked = false
+      const note = box.querySelector('[data-cloud-note]')
+      if (note) note.textContent = offlineNote
+    }
+    paintCloudUI()
+    if ('caches' in window && navigator.serviceWorker?.controller) checkOfflineDownloads()
+  })
   window.addEventListener('hp-cloud-status', event => {
     const detail = event.detail || {}
     if (!cloudStates.has(detail.state)) return
@@ -132,6 +185,7 @@
     }
     return response
   }
+  const offlineNote = 'Only installed paths are downloaded. Removing downloads keeps your progress and drafts.'
   const cloudControls = `
     <div class="hp-profile-method"><strong data-signin-method></strong> <a data-switch-account>Switch account</a></div>
     <div class="hp-cloud-line"><span class="hp-cloud-dot" data-cloud-dot aria-hidden="true"></span><strong data-cloud-state>Syncing…</strong></div>
@@ -144,7 +198,7 @@
       <button type="button" data-cloud-offline disabled>Enable offline downloads</button>
       ${labEnabled ? '<a href="/lab">Open cloud lab</a>' : ''}
     </div>
-    <p class="hp-cloud-note" data-cloud-note>Removing downloads keeps local drafts and queued edits. Manage these copies in Settings.</p>`
+    <p class="hp-cloud-note" data-cloud-note>${offlineNote}</p>`
   function bindCloudUI(root = document) {
     for (const ui of root.querySelectorAll('[data-cloud-ui]')) ui.hidden = false
     for (const box of root.querySelectorAll('[data-cloud-controls]')) {
@@ -173,7 +227,7 @@
         button.disabled = true
         button.textContent = 'Preparing downloads…'
         try {
-          const { enableOffline } = await import('/offline.js')
+          const { enableOffline, offlineReady } = await import('/offline.js')
           if (typeof enableOffline !== 'function') throw Error('Offline module unavailable')
           const result = await enableOffline(detail => {
             if (detail?.total) {
@@ -181,13 +235,14 @@
               button.textContent = 'Downloading ' + phase + Math.min(detail.done || 0, detail.total) + ' of ' + detail.total + '…'
             }
           })
-          downloadsReady = true
+          downloadsReady = await offlineReady()
           delete button.dataset.failed
           delete button.dataset.busy
           button.textContent = 'Offline downloads on'
           if (note) {
-            note.textContent = Number.isInteger(result?.lessons)
-              ? 'Offline downloads are ready: ' + result.lessons + ' lessons in this browser. Remove downloads in Settings.'
+            note.textContent = !downloadsReady ? 'Your library changed. Download again to include new paths.'
+              : Number.isInteger(result?.lessons)
+              ? 'Saved ' + result.lessons + ' lessons in this browser. Remove downloads in Settings.'
               : 'Offline lessons are ready in this browser. Remove downloads in Settings.'
           }
         } catch {
@@ -622,6 +677,7 @@
   const pilot = desk || document.body.hasAttribute('data-pilot')
   const mobile = matchMedia('(max-width: 900px)')
   const glyphs = {
+    market: 'M3 9 5 4h14l2 5v1a3 3 0 0 1-6 0 3 3 0 0 1-6 0 3 3 0 0 1-6 0zM5 13v7h14v-7M9 9l1-5m5 5-1-5',
     profile: 'M16 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M4 21a8 7 0 0 1 16 0',
     settings: 'M3 7h4m4 0h10M3 17h10m4 0h4M11 7a2 2 0 1 1-4 0 2 2 0 1 1 4 0m6 10a2 2 0 1 1-4 0 2 2 0 1 1 4 0',
     pricing: 'M3 3h9l10 10-9 9L3 12zM8 8h.01',
@@ -666,6 +722,7 @@
     : [
         [hosted ? '/dashboard' : '/', 'Dashboard', 'dashboard'],
         ['/curriculum', 'Curriculum', 'map'],
+        ...(hosted ? [['/curriculum?marketplace=1', 'Marketplace', 'market']] : []),
         ['/learn', 'Practice', 'book'],
       ]
   const library = [
@@ -814,7 +871,7 @@
   if (footer)
     footer.innerHTML = `<div class="wrap">© 2026 Hall Pass Labs
     <a href="${repo}/blob/main/docs/GALLERY.md">Gallery</a>
-    <a href="${repo}/blob/main/registry/CONTRIBUTING.md">Contribute</a>
+    <a href="https://github.com/SYMBaiEX/hall-pass-marketplace/blob/main/CONTRIBUTING.md">Contribute</a>
     <a href="${repo}/blob/main/LICENSE">MIT license</a><a href="/privacy">Privacy</a></div>`
   const toggle = header.querySelector('#hp-toggle')
   const nav = header.querySelector('#hp-nav')
@@ -891,21 +948,21 @@
     const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
     svg.setAttribute('viewBox', '-100 -100 200 200')
     svg.setAttribute('aria-hidden', 'true')
-    const count = miniature ? 1 : 25
+    const count = miniature === 'cover' ? 11 : miniature ? 1 : 25
     for (let i = 0; i < count; i++) {
       const path = document.createElementNS(svg.namespaceURI, 'path')
       let d = ''
-      const k = [3, 4, 5, 7, 6, 2, 8, 9][index]
+      const k = [3, 4, 5, 7, 6, 2, 8, 9, 10][index % 9]
       const turn = i * 0.024 + index * 0.2
-      for (let t = 0; t <= 360; t++) {
+      for (let t = 0; t <= 360; t += miniature ? 3 : 1) {
         const a = (t * Math.PI) / 180
         const r = 68 + 25 * Math.cos(a * k) - i * 1.5
         d +=
           (t ? 'L' : 'M') + (r * Math.cos(a + turn)).toFixed(1) + ' ' + (r * Math.sin(a + turn)).toFixed(1)
       }
       path.setAttribute('d', d + 'Z')
-      path.setAttribute('stroke-width', miniature ? 12 : 0.65)
-      path.setAttribute('opacity', miniature ? 1 : 0.97 - i * 0.03)
+      path.setAttribute('stroke-width', count === 1 ? 12 : count === 11 ? 1.8 : 0.65)
+      path.setAttribute('opacity', count === 1 ? 1 : 0.97 - i * 0.03)
       svg.append(path)
     }
     return svg
@@ -913,30 +970,30 @@
   // Keep the catalog in this signed-in document only. Catalog search adds
   // records to its own copy, so never hand it the shared objects.
   let index
-  async function catalog(signal) {
+  async function marketplace(signal) {
     if (!index) {
       const response = await window.hpFetchStudy('/data/catalog.json', { signal })
       if (!response.ok) throw Error('Catalog unavailable')
       const data = await response.json()
-      signal.throwIfAborted()
+      signal?.throwIfAborted()
       index = data
     }
     return index
   }
+  async function catalog(signal) {
+    return installed(await marketplace(signal))
+  }
+  function plateFor(path, miniature = false) {
+    return plate(Math.max(0, index?.findIndex(p => p.id === path.id) ?? 0), miniature)
+  }
   function showPaths(paths, active) {
-    if (context.querySelector('a[data-path]')) {
-      for (const link of context.querySelectorAll('a[data-path]')) {
-        if (link.dataset.path === active) link.setAttribute('aria-current', 'true')
-        else link.removeAttribute('aria-current')
-      }
-      return
-    }
-    context.innerHTML = '<div class="hp-group">Learning paths</div>'
-    paths.forEach(({ slug, title }, i) => {
+    context.innerHTML = paths.length ? '<div class="hp-group">Learning paths</div>' : ''
+    paths.forEach(path => {
+      const { slug, title } = path
       const a = document.createElement('a')
       a.dataset.path = slug
       a.href = '/curriculum?path=' + encodeURIComponent(slug)
-      a.append(plate(i, true), title)
+      a.append(plateFor(path, true), title)
       if (slug === active) a.setAttribute('aria-current', 'true')
       context.append(a)
     })
@@ -950,6 +1007,13 @@
     if (document.currentScript) mount(page.signal)
   }
   function preparePage() {
+    if (hosted && location.pathname === '/curriculum') {
+      const market = new URLSearchParams(location.search).has('marketplace')
+      for (const a of nav.querySelectorAll('a[href^="/curriculum"]')) {
+        if (new URL(a.href).searchParams.has('marketplace') === market) a.setAttribute('aria-current', 'page')
+        else a.removeAttribute('aria-current')
+      }
+    }
     const rail = document.querySelector('#rail')
     if (rail) {
       context.innerHTML = '<div class="hp-group">Learning paths</div>'
@@ -1082,7 +1146,7 @@
       return JSON.parse(localStorage.getItem(window.hpKey('hallpass.desk.v1')))?.plan || {}
     } catch { return {} }
   }
-  window.HallPass = { register, navigate, catalog, icon, plate, practice, showPaths, studyPlan, profile, paintProfile, photoKey }
+  window.HallPass = { register, navigate, catalog, marketplace, icon, plate, plateFor, practice, showPaths, studyPlan, profile, paintProfile, photoKey }
 
   // A single low-contrast tile keeps the desktop's silver grain off text and controls.
   const tile = document.createElement('canvas')

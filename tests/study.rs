@@ -2,9 +2,10 @@ use hall_pass::{Library, Profile, date, study::PLAN};
 use std::{collections::BTreeSet, path::Path};
 
 fn official() -> Library {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("modules");
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("marketplace/packages");
     let dir = tempfile::tempdir().unwrap();
-    let lib = Library::load(&root, dir.path());
+    let mut lib = Library::load(&root, dir.path());
+    lib.modules.retain(|m| m.id.starts_with("org.hallpass."));
     assert!(lib.errors.is_empty(), "{:?}", lib.errors);
     lib
 }
@@ -163,7 +164,7 @@ fn previous_release_keeps_credit_and_resumes_at_unfinished_work() -> anyhow::Res
     let dir = tempfile::tempdir()?;
     let day = date("2026-12-15")?;
     let file = dir.path().join("progress.json");
-    let previous = include_str!("../curriculum/baseline-0.1.1.tsv")
+    let previous = include_str!("../marketplace/curriculum/baseline-0.1.1.tsv")
         .lines()
         .skip(1)
         .map(|line| lib.lookup(line.split('\t').next().unwrap()).unwrap())
@@ -216,11 +217,11 @@ fn previous_release_keeps_credit_and_resumes_at_unfinished_work() -> anyhow::Res
 #[test]
 fn beginner_review_matches_real_plan_order_and_embedded_material() {
     let lib = official();
-    let mut audit = include_str!("../curriculum/beginner-audit.tsv")
+    let mut audit = include_str!("../marketplace/curriculum/beginner-audit.tsv")
         .lines()
         .skip(1);
     let bridges: Vec<serde_json::Value> =
-        serde_json::from_str(include_str!("../curriculum/bridges.json")).unwrap();
+        serde_json::from_str(include_str!("../marketplace/curriculum/bridges.json")).unwrap();
     assert_eq!(bridges.len(), PLAN.len());
     let mut count = 0;
     let mut seen = BTreeSet::new();
@@ -271,7 +272,7 @@ fn display_upgrade_preserves_credit_and_work_from_012() -> anyhow::Result<()> {
     let file = dir.path().join("progress.json");
     let mut previous = Profile::default();
     let mut lessons = Vec::new();
-    for row in include_str!("../curriculum/baseline-0.1.2.tsv")
+    for row in include_str!("../marketplace/curriculum/baseline-0.1.2.tsv")
         .lines()
         .skip(1)
     {

@@ -8,7 +8,10 @@ use hall_pass::{
 use serde_json::{Value, json};
 
 fn module() -> Module {
-    serde_json::from_str(include_str!("../modules/8-org.hallpass.general.json")).unwrap()
+    serde_json::from_str(include_str!(
+        "../marketplace/packages/org.hallpass.general.json"
+    ))
+    .unwrap()
 }
 
 #[test]
@@ -281,7 +284,7 @@ fn gateway(state: &mut Value, cursor: u64, ops: &[Value]) -> anyhow::Result<Valu
         import fs from 'node:fs'
         import {testing} from './website/server/sync.js'
         const {state, cursor, ops} = JSON.parse(fs.readFileSync(0,'utf8'))
-        const index = testing.indexCatalog(JSON.parse(fs.readFileSync('cloud/catalog.json','utf8')))
+        const index = testing.indexCatalog(JSON.parse(fs.readFileSync(process.env.HP_SYNC_KEYS,'utf8')))
         const plan = testing.applyBatch(state,ops,index,undefined,cursor)
         const {acked,rejected,draftResults} = plan
         process.stdout.write(JSON.stringify({state:plan.state,reply:{
@@ -290,6 +293,7 @@ fn gateway(state: &mut Value, cursor: u64, ops: &[Value]) -> anyhow::Result<Valu
         }}))
     "#,
         ])
+        .env("HP_SYNC_KEYS", concat!(env!("OUT_DIR"), "/sync.json"))
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .spawn()?;

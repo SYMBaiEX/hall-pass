@@ -63,7 +63,9 @@ fn offline_cutover() -> Result<()> {
     let control = Path::new(&root);
     let db = tempfile::tempdir()?;
     let dir = db.path();
-    let m: Module = serde_json::from_str(include_str!("../modules/8-org.hallpass.general.json"))?;
+    let m: Module = serde_json::from_str(include_str!(
+        "../marketplace/packages/org.hallpass.general.json"
+    ))?;
     let lesson = m.path()[0];
     let key = m.credit(lesson);
     ensure!(transport::current()?.is_none());

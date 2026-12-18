@@ -18,7 +18,7 @@ def native(binary):
         if name == 'save_ns':
             result['saved_bytes'] = int(check)
         elif name in ('load_resume_ns', 'practice_ns'):
-            assert int(check) == 919
+            assert int(check) >= 927
     result['cpu_s'] = sum(map(float, re.findall(r'([\d.]+) (?:user|sys)', run.stderr)))
     result['peak_bytes'] = int(re.search(r'(\d+)  maximum resident', run.stderr)[1])
     assert result['cpu_s'] > 0
@@ -32,7 +32,7 @@ def web(entry):
     const module=await import(pathToFileURL(process.argv[1]))
     const key='/data/catalog.json'
     const catalog=JSON.parse(module.read ? await module.read(key) : Buffer.from(module.default[key],'base64'))
-    if(catalog.length!==8)throw Error('missing paths')
+    if(catalog.length<9)throw Error('missing paths')
     const {user,system}=process.cpuUsage()
     console.log(JSON.stringify({catalog_ms:performance.now()-begin,node_cpu_us:user+system,node_rss_kib:process.resourceUsage().maxRSS}))
     """

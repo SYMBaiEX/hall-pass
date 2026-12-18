@@ -5,7 +5,7 @@ use std::{collections::HashSet, path::Path};
 fn published_paths_have_complete_lessons_and_accessible_assets() {
     let empty = tempfile::tempdir().unwrap();
     let lib = Library::load(
-        &Path::new(env!("CARGO_MANIFEST_DIR")).join("modules"),
+        &Path::new(env!("CARGO_MANIFEST_DIR")).join("marketplace/packages"),
         empty.path(),
     );
     assert!(lib.errors.is_empty(), "{:?}", lib.errors);

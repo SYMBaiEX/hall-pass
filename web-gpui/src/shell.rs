@@ -301,6 +301,7 @@ impl Workspace {
                 cx.notify();
                 return;
             }
+            Nav::To(Marketplace) => return go("/curriculum?marketplace=1"),
             Nav::To(page) => {
                 self.page = page;
                 self.resume();
@@ -923,7 +924,11 @@ impl Workspace {
         match self.page {
             Paths | Marketplace => {
                 if self.page == Marketplace {
-                    body=body.child(txt("All eight official paths are included here. Install community modules or build your own on Mac.",ty::BODY,c.soft)).child(link(cx,"Explore the Mac app",out("/desktop")))
+                    body = body.child(link(
+                        cx,
+                        "Browse and install paths",
+                        out("/curriculum?marketplace=1"),
+                    ))
                 }
                 let cols = viewport().columns(330., 2);
                 for (j, chunk) in self.paths.chunks(cols).enumerate() {

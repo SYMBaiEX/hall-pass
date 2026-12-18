@@ -121,7 +121,7 @@ mod tests {
     #[test]
     fn round_trip_choices_and_keep_newer_work() {
         let lib = Library::load(
-            &crate::resources().join("modules"),
+            &crate::resources().join("marketplace/packages"),
             &crate::resources().join("unused"),
         );
         let mut p = Profile::default();
@@ -155,11 +155,14 @@ mod tests {
     #[test]
     fn handoff_is_scoped_to_current_library_and_omits_identity() {
         let lib = Library::load(
-            &crate::resources().join("modules"),
+            &crate::resources().join("marketplace/packages"),
             &crate::resources().join("unused"),
         );
         let m = &lib.modules[0];
-        let l = m.path()[0];
+        let l = m
+            .ordered()
+            .find(|l| !matches!(l.exercise.kind.as_str(), "pick" | "order"))
+            .unwrap();
         let mut p = Profile {
             name: "UNRELATED".into(),
             active: m.uid(l),

@@ -35,6 +35,15 @@
   window.HallPass.week = week
   window.HallPass.dashboard = (paths, p, plan) => {
     const host = document.getElementById('dashboard')
+    if (!paths.length) {
+      showPaths([])
+      host.innerHTML = `<section class="empty-desk">
+        <h1>What would you like to learn?</h1>
+        <p>Install a path from the Marketplace to start your library in this browser. Already started on Mac? Install the same path to pick up your synced work.</p>
+        <a class="btn-primary" href="/curriculum?marketplace=1">Browse Marketplace ${icon('next')}</a>
+      </section>`
+      return
+    }
     const rows = paths.flatMap((path) =>
       path.courses.flatMap((course) =>
         course.chapters.flatMap((chapter) => chapter.lessons.map((l) => ({ ...l, path, course, chapter }))),

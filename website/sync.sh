@@ -66,6 +66,9 @@ writeFileSync(file, readFileSync(file, 'utf8')
   .replace('href="/sign-in" data-study>Start studying', 'href="/billing">View Cloud plan'))
 NODE
 fi
+rm -rf .study
+mkdir -p .study/media
+python3 -B generate.py
 python3 frame.py "$guest"
 # Local pilots can still assemble the original PNG/TTF site without npm.
 if [ -d node_modules/sharp ] || [ "${VERCEL:-}" = 1 ]; then
@@ -76,8 +79,6 @@ rm -rf ./public
 mv "$guest" public
 
 # Only the authenticated server may read this directory.
-rm -rf .study
-mkdir -p .study/media
 cp *.css *.js learn.html workspace.html curriculum.html profile.html settings.html lab.html .study/
 # Classic pages use the same bundled thresholds and names as Rust and Wasm.
 { printf 'window.hpRewardRules = '; cat ../src/rewards.json; printf ';\n'; cat shell.js; } > .study/shell.js
@@ -90,6 +91,5 @@ done
 cp ../docs/screens/interactions.mp4 .study/media/
 cp ../Vendor/Alegreya/Alegreya.ttf .study/media/
 cp ../Vendor/Alegreya/OFL.txt .study/media/Alegreya-license.txt
-python3 generate.py
 python3 mcp/build.py
 if [ "${VERCEL:-}" = 1 ]; then python3 server/bundle.py; fi

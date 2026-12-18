@@ -1,6 +1,6 @@
 //! Local work only. The synthetic server echoes the current cursor and no changes.
 use super::{CloudUi, SyncPoll, bridge, store};
-use hall_pass::{Library, Profile, resources, today};
+use hall_pass::{Library, Profile, today};
 use serde_json::json;
 use std::{hint::black_box, path::Path, time::Instant};
 
@@ -43,7 +43,10 @@ fn poll(dir: &Path, actor: &str, profile: &Profile, saved: &mut CloudUi, baselin
 #[ignore = "run in release mode with --ignored --nocapture"]
 fn idle_sync_cost() {
     let dir = tempfile::tempdir().unwrap();
-    let lib = Library::load(&resources().join("modules"), dir.path());
+    let lib = Library::load(
+        &Path::new(env!("CARGO_MANIFEST_DIR")).join("marketplace/packages"),
+        dir.path(),
+    );
     assert!(lib.errors.is_empty());
     let mut full = Profile::default();
     let date = today();

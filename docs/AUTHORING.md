@@ -3,28 +3,33 @@
 A v1 module is one UTF-8 JSON file containing the courses, lessons, exercises, worked solutions and optional assets for a learning path. A learner can import the file and study offline. You can work in a text editor without changing the Rust app.
 
 - [Reading Intervals](../templates/starter.json) is a working one-lesson template. Its answer is `25`.
-- [Field Notes](../registry/packages/edu.fieldnotes.json) is a complete example with eight lessons, a guided project, two assets, dated citations, a calibration lab and two code challenges.
-- The [module schema](../registry/schemas/module.schema.json) and [catalog schema](../registry/schemas/catalog.schema.json) support editor validation.
+- [Field Notes](https://github.com/SYMBaiEX/hall-pass-marketplace/blob/main/packages/edu.fieldnotes.json) is a complete example with eight lessons, a guided project, two assets, dated citations, a calibration lab and two code challenges.
+- The [module schema](https://github.com/SYMBaiEX/hall-pass-marketplace/blob/main/schemas/module.schema.json) and [catalog schema](https://github.com/SYMBaiEX/hall-pass-marketplace/blob/main/schemas/catalog.schema.json) support editor validation.
 - [The parser](../src/content.rs), [grader](../src/grade.rs) and [library](../src/store.rs) define the v1 rules.
 
 ## Try it in a fresh profile
 
-From the repository root, point `hp` at your built Hall Pass executable. These commands use a temporary library so your normal progress stays separate. Keep the environment variable set in the same shell when launching the app.
+Run these commands from the client root on a development Mac. The first setup fetches the [pinned Marketplace](../marketplace.lock). The app then uses a temporary library and the linked source with networking disabled. The first `list` should print nothing. `marketplace list` should show available paths without installing them.
 
 ```sh
+python3 -B scripts/marketplace.py setup
+cargo build --release --locked --bin hall-pass
 hp="$PWD/target/release/hall-pass"
-export HALL_PASS_HOME="$(mktemp -d)"
+export HALL_PASS_HOME="$(mktemp -d)" HALL_PASS_OFFLINE=1
+export HALL_PASS_MARKETPLACE_DIR="$PWD/marketplace"
+"$hp" list
+"$hp" marketplace list
+"$hp" marketplace install edu.fieldnotes
 cp templates/starter.json "$HALL_PASS_HOME/my-lesson.json"
 "$hp" validate "$HALL_PASS_HOME/my-lesson.json"
 "$hp" install "$HALL_PASS_HOME/my-lesson.json"
-"$hp" install registry/packages/edu.fieldnotes.json
 "$hp" list
 "$hp"
 ```
 
-In **Paths**, open Reading Intervals. Run `30`, then `25`. Submit the passing answer to earn 10 XP. Submit again to verify that the total stays the same. In Field Notes, the starter for **Keep the zero days** drops zeros. Fix it, then check that its three output lines agree with the expected values. Try **Summarize both gardens** with `COUNT(mm)`. Quit and relaunch in the same shell to verify your drafts and progress. Run `unset HALL_PASS_HOME` before launching with your usual profile.
+In **Paths**, open Reading Intervals. Run `30`, then `25`. Submit the passing answer to earn 10 XP. Submit again to verify that the total stays the same. In Field Notes, the starter for **Keep the zero days** drops zeros. Fix it, then check that its three output lines agree with the expected values. Try **Summarize both gardens** with `COUNT(mm)`. Quit and relaunch in the same shell to verify your drafts and progress. Run `unset HALL_PASS_HOME HALL_PASS_MARKETPLACE_DIR HALL_PASS_OFFLINE` before launching with your usual profile.
 
-For a new course, choose **Marketplace → New module** and save your starter in Documents. Edit your ID, attribution and lesson. To bring it into your library, choose **Marketplace → Import module** and select a JSON file. **Modules folder** opens the install directory. The default on macOS is `~/Library/Application Support/Hall Pass/Modules`. Keep working copies outside this directory. Import checks compatibility and replaces an installed copy atomically. Use a newer compatible version for any changes to an installed file. A last-known-good copy protects an existing module if a direct replacement is malformed or incompatible. The Marketplace shows the file and cause. Removing the original from the watched directory unloads it and retires its cached copy on the next scan. Progress remains keyed to stable IDs.
+For a new course, choose **Marketplace → Module tools → New module** and save your starter in Documents. Edit your ID, attribution and lesson. To bring it into your library, choose **Marketplace → Module tools → Import module** and select a JSON file. **Modules folder** opens the install directory. The default on macOS is `~/Library/Application Support/Hall Pass/Modules`. Keep working copies outside this directory. Import checks compatibility and replaces an installed copy atomically. Use a newer compatible version for any changes to an installed file. A last-known-good copy protects an existing module if a direct replacement is malformed or incompatible. The Marketplace shows the file and cause. Removing the original from the watched directory unloads it and retires its cached copy on the next scan. Progress remains keyed to stable IDs.
 
 ## Build your own path
 
@@ -34,7 +39,7 @@ Start from the template and choose a fresh module ID before distributing your wo
 
 | Fields | What to provide |
 | --- | --- |
-| `format`, `id` | Integer `1` and a reverse-domain name such as `edu.example.orchard`. Use a namespace you control. `org.hallpass.*` is reserved. |
+| `format`, `id` | Integer `1` and a reverse-domain name such as `edu.example.orchard`. Use a namespace you control. `org.hallpass.*` is reserved. Give private forks a new ID. Community IDs participating in Cloud sync are reserved for the published files. |
 | `version`, `requires` | A SemVer release such as `1.0.0` and a compatible Hall Pass version range such as `^0.1`. These describe the module and the app respectively. |
 | `title`, `description`, `author`, `license`, `category` | Nonempty strings. Name the author and the license covering redistribution of the lessons, tests and media. |
 | `difficulty`, `minutes` | One of `Beginner`, `Intermediate`, `Advanced` or `Mixed`, plus a positive integer time estimate. |
@@ -76,7 +81,7 @@ Define each asset once in the top-level array with `id`, `kind`, `caption` and `
 
 ### Figures and recordings
 
-Use `"requires": "^0.1.2"` for [written portfolio assessments](PORTFOLIO.md) such as proofs, reports and essays. Include the problem, necessary evidence, an original model, and three to five rubric criteria. Technical checks cover structure. The learner reviews subject-matter quality. See [the proof workshop](../curriculum/cs11.json) for a complete example.
+Use `"requires": "^0.1.2"` for [written portfolio assessments](PORTFOLIO.md) such as proofs, reports and essays. Include the problem, necessary evidence, an original model, and three to five rubric criteria. Technical checks cover structure. The learner reviews subject-matter quality. See [the proof workshop](https://github.com/SYMBaiEX/hall-pass-marketplace/blob/main/curriculum/cs11.json) for a complete example.
 
 Use `"requires": "^0.1.1"` when a course relies on rendered formulas, Mermaid, WAV, the two-oracle check or multiple SQL datasets. In the Markdown body, task or a text asset, delimit math with dollar signs or use a fenced `tex`, `latex` or `math` block. Escape literal dollar signs in currency ranges. The reader places math on its own row. It supports base and AMS TeX math, without document preambles, HTML, package downloads or external macros. Backslashes in a JSON string must be doubled.
 
@@ -100,7 +105,7 @@ flowchart LR
 
 For Mermaid, choose `graph`, `flowchart` or `sequenceDiagram`. Use simple labels and one edge per line. Avoid directives, clicks, URLs, HTML, semicolons, ampersands and more than 40 arrowheads. Keep each figure under 2,048 bytes and at most 32 lines. Unsupported or oversized figures can fall back to code. Explain the pattern or comparison in nearby text and include a nonvisual way to solve the exercise.
 
-Audio uses a 44-byte canonical RIFF/WAVE header, signed little-endian 16-bit PCM, one or two channels, 8,000–48,000 Hz and complete frames. Prefer short, captioned MP4 clips. Keep the whole module under 16 MiB after base64 encoding. [CS05](../curriculum/cs05.json) and [GE05](../curriculum/ge05.json) refer to assets in the respective path manifests. [make_media.py](../scripts/make_media.py) creates both recordings. Run [assemble.py](../scripts/assemble.py) to embed them. Neither tool runs on the learner’s machine.
+Audio uses a 44-byte canonical RIFF/WAVE header, signed little-endian 16-bit PCM, one or two channels, 8,000–48,000 Hz and complete frames. Prefer short, captioned MP4 clips. Keep the whole module under 16 MiB after base64 encoding. [CS05](https://github.com/SYMBaiEX/hall-pass-marketplace/blob/main/curriculum/cs05.json) and [GE05](https://github.com/SYMBaiEX/hall-pass-marketplace/blob/main/curriculum/ge05.json) refer to assets in the respective path manifests. [make_media.py](https://github.com/SYMBaiEX/hall-pass-marketplace/blob/main/scripts/make_media.py) creates both recordings. Run [assemble.py](https://github.com/SYMBaiEX/hall-pass-marketplace/blob/main/scripts/assemble.py) to embed them. Neither tool runs on the learner’s machine.
 
 To reproduce the checked-in math bundle as a contributor, use a project-local directory with its own package manifest. This is optional and needs npm access once.
 
@@ -124,7 +129,7 @@ Use lowercase ASCII letters, digits and interior hyphens. Each slug is 1–86 ch
 
 Keep IDs stable through title changes and reordering. An in-place update needs a newer version within the installed release’s caret range. For example, `1.0.0 → 1.1.0` and `0.1.0 → 0.1.1` qualify. `0.1.0 → 0.2.0` requires a new ID for a parallel installation. Build metadata alone does not advance precedence.
 
-Retain all old courses with their original project flags, all chapter IDs, and every lesson ID with its original exercise ID and kind. Keep all installed dependents compatible. Give a new task a fresh lesson and exercise to avoid attaching old progress to a different skill. For an incompatible redesign, publish under a fresh module ID and leave the earlier edition available. The installer protects built-ins.
+Retain all old courses with their original project flags, all chapter IDs, and every lesson ID with its original exercise ID and kind. Keep all installed dependents compatible. Give a new task a fresh lesson and exercise to avoid attaching old progress to a different skill. For an incompatible redesign, publish under a fresh module ID and leave the earlier edition available. The installer reserves `org.hallpass.*` for official listings.
 
 ## Exercise reference
 
@@ -235,16 +240,43 @@ Exercise the error messages on disposable copies of the template. For instance, 
 
 To test an update, install the template at `1.0.0`, complete its exercise, edit the description and change the version to `1.0.1`. Import again and check that your completion remains. On a fresh copy with version `1.0.2`, rename the existing exercise. Validation can still pass, but installation over `1.0.1` should reject that change.
 
-## Distribute an optional catalog entry
+## Contribute a lesson or path
+
+Fork [Hall Pass Marketplace](https://github.com/SYMBaiEX/hall-pass-marketplace/blob/main/README.md) and follow the [contribution guide](https://github.com/SYMBaiEX/hall-pass-marketplace/blob/main/CONTRIBUTING.md). Clone your fork beside the client as `../hall-pass-marketplace`. Keep authored material there. The pinned checkout created by `setup` is for read-only use.
+
+From the fork, copy [the template](https://github.com/SYMBaiEX/hall-pass-marketplace/blob/main/templates/module.json) to `packages/<your.id>.json`, then set the matching module ID, attribution and content. Choose unique lesson IDs and a unique final component of the module ID across the catalog. When updating a published path, preserve existing keys and increase the compatible version. Computer Science and General Education use source sections under `curriculum/`. Edit those sections and run `python3 -B scripts/assemble.py` to regenerate their packages. After editing an official subject, run `python3 -B scripts/inventory.py` and review the inventory.
+
+Build and check the catalog in the fork after every package change.
+
+```sh
+python3 -B scripts/assemble.py --check
+python3 -B scripts/inventory.py --check
+python3 -B catalog.py build
+python3 -B catalog.py check
+python3 -B -m unittest -q
+```
+
+Back in the client repository, link the editable checkout. This example tests Field Notes. Substitute your module ID to exercise its installation.
+
+```sh
+python3 -B scripts/marketplace.py link ../hall-pass-marketplace
+(
+  export HALL_PASS_HOME="$(mktemp -d)" HALL_PASS_OFFLINE=1
+  export HALL_PASS_MARKETPLACE_DIR="$PWD/marketplace"
+  hp="$PWD/target/release/hall-pass"
+  "$hp" check-registry marketplace/catalog.json
+  "$hp" marketplace install edu.fieldnotes
+  "$hp" list
+  "$hp"
+)
+```
+
+Run the lessons offline and inspect the feedback, media and saved work. Submit the changed source, package and generated `catalog.json` in a Marketplace pull request. After review and merge, publication generates the remote catalog with commit-pinned URLs. Mac learners can install or update from that feed. The website and Cloud projection advance through a reviewed [client lock update](ARCHITECTURE.md#marketplace-and-client-builds). Run `python3 -B scripts/marketplace.py setup` to restore the client’s pinned symlink.
+
+## Catalog contract
 
 Direct JSON sharing works offline without a registry. For a catalog, follow [the listing contract](../src/registry.rs). Generate its schema with `"$hp" registry-schema`. Use a format-1 object with an `entries` array of up to 2,000 unique module IDs. Each entry copies `id`, `version`, `title`, `description`, `category`, `difficulty`, `author`, `license`, `prerequisites`, `tags` and `minutes` exactly. Add `package` and the lowercase `sha256` of the raw file.
 
-Local package paths must match `packages/<id>.json` relative to the catalog. To add a package to your own catalog, place it under `registry/packages/` and run `python3 registry/catalog.py build` from the app repository root. This regenerates the local catalog using Python 3.10 or later. Review the diff before sharing. To check the example without modifying the catalog, run
+Local paths must match `packages/<id>.json` relative to the catalog. Set `HALL_PASS_MARKETPLACE_DIR` only for a trusted local checkout. This overrides remote settings and allows official IDs. A symlink on its own does not change the app’s catalog.
 
-```sh
-shasum -a 256 registry/packages/edu.fieldnotes.json
-python3 registry/catalog.py check
-"$hp" check-registry registry/catalog.json
-```
-
-For optional remote catalogs, set `HALL_PASS_REGISTRY` or use `registry-url.txt` in the app data directory, then choose **Refresh** in Marketplace. Use HTTPS on `raw.githubusercontent.com`. Each remote package URL needs the full 40-character Git commit in the revision segment. The registry checker retrieves the listed packages, so checking a remote listing needs a connection. Installed modules remain usable offline. A digest checks file integrity against the listing. Review the publisher, license, exercises and citations before distributing or running community material.
+For a community-only feed, unset `HALL_PASS_MARKETPLACE_DIR` and set `HALL_PASS_REGISTRY` or write the feed URL to `registry-url.txt` in the app data directory. Choose **Refresh** in Marketplace. Use direct HTTPS URLs on `raw.githubusercontent.com` with a full 40-character Git commit for every remote package. The registry checker retrieves each listed package, so checking remote listings requires a connection. Digests verify consistency with the publisher’s listing. Inspect the publisher, license, exercises and citations before distributing or running community material.

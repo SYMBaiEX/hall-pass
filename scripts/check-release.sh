@@ -21,7 +21,7 @@ cargo clippy --release --locked --all-targets -- -D warnings
 cargo clippy --manifest-path services/spacetime/Cargo.toml --locked --target wasm32-unknown-unknown -- -D warnings
 npm test --prefix website
 python3 -B scripts/test-security.py
-cmp website/.study/data/catalog.json cloud/catalog.json
+python3 -B scripts/test-marketplace.py
 npm run cloud:test
 node scripts/test-account.cjs
 node --test scripts/test-device-data.cjs scripts/test-reader-access.cjs

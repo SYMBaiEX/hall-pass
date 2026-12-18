@@ -1,0 +1,108 @@
+// Generated web app with an isolated signed-in browser. No live identity,
+// external requests, or pre-seeded installs.
+const { test } = require('node:test')
+const assert = require('node:assert/strict')
+const { readFile } = require('node:fs/promises')
+const { chromium } = require('playwright')
+
+const origin = 'https://marketplace.test'
+const profile = encodeURIComponent(JSON.stringify({ displayName: 'Test Learner', email: 'local@example.test' }))
+const path = 'edu.fieldnotes'
+const lesson = 'outage'
+
+test('fresh GPUI, selective website installs, deep links and separate local libraries', async t => {
+  const browser = await chromium.launch(process.env.CI ? {} : { channel: 'chrome' })
+  t.after(() => browser.close())
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } })
+  page.setDefaultTimeout(6000)
+  const errors = [], downloads = []
+  let actor = 'a'.repeat(64)
+  page.on('pageerror', error => errors.push(error.message))
+  await page.route('**/*', async route => {
+    const url = new URL(route.request().url())
+    if (url.origin !== origin) return route.abort()
+    const file = url.pathname
+    if (file.startsWith('/api/')) return route.fulfill({ status: 503, json: {} })
+    if (file.startsWith('/data/lessons/') || file.startsWith('/data/assets/') || file.startsWith('/gpui/'))
+      downloads.push(file)
+    if (['/dashboard','/curriculum','/workspace','/learn'].includes(file)) {
+      const template = file === '/dashboard' ? (url.searchParams.has('classic') ? '/index' : '/workspace') : file
+      const html = await readFile('website/.study' + template + '.html','utf8')
+      return route.fulfill({ contentType:'text/html', body:html.replace('<body>',
+        `<body data-hosted data-actor="${actor}" data-provider="email" data-profile="${profile}">`) })
+    }
+    const root = file.startsWith('/orbit/') ? 'website/public' : 'website/.study'
+    return route.fulfill({path:root + file})
+  })
+  const browse = () => page.goto(origin + '/curriculum?marketplace=1')
+  const selected = () => page.evaluate(async () => (await window.HallPass.catalog()).map(p => p.id))
+  const install = id => page.locator('[data-install="' + id + '"]').click()
+  const remove = id => page.locator('[data-remove="' + id + '"]').click()
+  const verifyWidth = async () => {
+    assert(await page.evaluate(() => document.body.scrollWidth <= innerWidth))
+    if (process.env.HP_SHOTS) await page.screenshot({path:process.env.HP_SHOTS + '/market-' + page.viewportSize().width + '.png'})
+  }
+  await page.goto(origin + '/dashboard')
+  await page.waitForURL(origin + '/curriculum?marketplace=1')
+  await page.getByRole('heading',{ name:'Field Notes' }).waitFor()
+  assert((await page.locator('[data-install]').count()) >= 9)
+  assert.deepEqual(await selected(), [])
+  await verifyWidth()
+  await page.setViewportSize({width:375,height:790})
+  await verifyWidth()
+  await page.getByRole('searchbox').fill('Field Notes')
+  assert.equal(await page.locator('[data-install]').count(), 1)
+  await install(path)
+  await page.locator('[data-open="edu.fieldnotes"]').waitFor()
+  assert.deepEqual(await selected(), [path])
+  await page.reload()
+  await page.locator('[data-open="edu.fieldnotes"]').click()
+  await page.getByRole('link',{name:'Start path →'}).click()
+  await page.locator('#task').waitFor()
+  assert.deepEqual(downloads.filter(file => file.includes('/lessons/')), ['/data/lessons/outage.json'])
+  const before = await page.evaluate(async () => {
+    const cloud = await window.hpCloudReady
+    const key = window.hpKey('hallpass.practice.v1')
+    const lesson = (await window.HallPass.catalog())[0].courses[0].chapters[0].lessons[0]
+    const {id, exerciseId, revision} = lesson
+    const state = {completed:[id],last:id,drafts:{[id]:{exerciseId,revision,text:'sample',savedAt:new Date().toISOString()}}}
+    localStorage.setItem(key, JSON.stringify(state))
+    await window.hpSyncNow()
+    return (await cloud.getOps()).map(op => op.id)
+  })
+  assert(before.length > 0)
+  await browse()
+  await remove(path)
+  await page.locator('[data-install="edu.fieldnotes"]').waitFor()
+  assert.deepEqual(await selected(), [])
+  const saved = await page.evaluate(async () => {
+    const cloud = await window.hpCloudReady
+    return {ops:(await cloud.getOps()).map(op => op.id), state:window.HallPass.practice()}
+  })
+  assert(before.every(id => saved.ops.includes(id)))
+  assert.equal(saved.state.drafts[lesson].text, 'sample')
+  assert(saved.state.completed.includes(lesson))
+  downloads.length = 0
+  await page.goto(origin + '/learn?id=' + lesson)
+  await page.locator('[data-install]').waitFor()
+  assert.deepEqual(downloads, [])
+  await install(path)
+  await page.locator('#task').waitFor()
+  await page.goto(origin + '/curriculum?path=general')
+  await install('org.hallpass.general')
+  await page.locator('.plate').waitFor()
+  assert.deepEqual(await selected(), ['org.hallpass.general', path])
+  await browse()
+  await remove('org.hallpass.general')
+  await page.locator('[data-install="org.hallpass.general"]').waitFor()
+  assert.deepEqual(await selected(), [path])
+  actor = 'b'.repeat(64)
+  await page.goto(origin + '/dashboard?classic=1')
+  await page.getByRole('link',{ name:/Browse Marketplace/ }).waitFor()
+  assert.deepEqual(await selected(), [])
+  actor = 'a'.repeat(64)
+  await page.goto(origin + '/dashboard?classic=1')
+  await page.locator('.lesson-go a').waitFor()
+  assert.deepEqual(await selected(), [path])
+  assert.deepEqual(errors, [])
+})

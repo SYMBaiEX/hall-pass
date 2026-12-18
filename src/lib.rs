@@ -18,10 +18,10 @@ pub use store::*;
 pub fn resources() -> std::path::PathBuf {
     let exe = std::env::current_exe().unwrap();
     let bundled = exe.parent().unwrap().join("../Resources");
-    if bundled.join("modules").is_dir() {
+    if bundled.join("Vendor/TypeScript").is_dir() {
         return bundled.canonicalize().unwrap();
     }
-    if exe.parent().unwrap().join("modules").is_dir() {
+    if exe.parent().unwrap().join("Vendor/TypeScript").is_dir() {
         return exe.parent().unwrap().to_owned();
     }
     std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))

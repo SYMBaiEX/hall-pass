@@ -6,27 +6,42 @@ mkdir -p .build
 session=$(mktemp -d "${TMPDIR:-/tmp}/hall-pass-offline.XXXXXX")
 echo "Checking in $session"
 ditto "${1:-dist/Hall Pass.app}" "$session/Hall Pass.app"
+market="$PWD/marketplace"
 cd "$session"
 codesign --verify --deep --strict "Hall Pass.app"
 hp="$session/Hall Pass.app/Contents/MacOS/Hall Pass"
 res="$session/Hall Pass.app/Contents/Resources"
 export HALL_PASS_HOME="$session/learner" HALL_PASS_OFFLINE=1 HALL_PASS_REGISTRY=""
 export PATH=/usr/bin:/bin
-"$hp" test-builtins
-"$hp" list > "$session/builtins"
+unset HALL_PASS_MARKETPLACE_DIR
+for content in modules marketplace registry curriculum Courses; do test ! -e "$res/$content"; done
+"$hp" list > "$session/bare"
+test ! -s "$session/bare"
+export HALL_PASS_MARKETPLACE_DIR="$market"
+"$hp" check-registry "$market/catalog.json"
+"$hp" marketplace list
+"$res/python/bin/python3.15" -ISB -c 'import json,sys;print(*[e["id"] for e in json.load(open(sys.argv[1]))["entries"]],sep="\n")' "$market/catalog.json" > "$session/listings"
+while read -r id; do
+  "$hp" marketplace install "$id"
+done < "$session/listings"
+unset HALL_PASS_MARKETPLACE_DIR
+"$hp" list | tee "$session/installed"
+cut -d' ' -f1 "$session/installed" | sort > "$session/ids"
+sort "$session/listings" | cmp - "$session/ids"
+"$hp" test-marketplace "$HALL_PASS_HOME/Modules"
 # Decode the bytes in the actual installed lessons. Ask AVFoundation to check
 # playability without launching another app or changing volume or preferences.
-"$res/python/bin/python3.15" -ISB - "$res" <<'PY'
+"$res/python/bin/python3.15" -ISB - "$HALL_PASS_HOME/Modules" "$market" <<'PY'
 import base64, json, sys
 from pathlib import Path
-res = Path(sys.argv[1])
-for mod, asset, name in [('7-org.hallpass.cs', 'cs05-halves', 'halves.mp4'),
-                         ('8-org.hallpass.general', 'ge05-intervals', 'intervals.wav'),
-                         ('8-org.hallpass.general', 'ge11-motif', 'motif.wav')]:
-    m = json.loads((res / 'modules' / (mod + '.json')).read_bytes())
+modules, market = map(Path, sys.argv[1:])
+for mod, asset, name in [('org.hallpass.cs', 'cs05-halves', 'halves.mp4'),
+                         ('org.hallpass.general', 'ge05-intervals', 'intervals.wav'),
+                         ('org.hallpass.general', 'ge11-motif', 'motif.wav')]:
+    m = json.loads((modules / (mod + '.json')).read_bytes())
     a = next(a for a in m['assets'] if a['id'] == asset)
     data = base64.b64decode(a['data'], validate=True)
-    if not a['caption'] or data != (res / 'curriculum/media' / name).read_bytes():
+    if not a['caption'] or data != (market / 'curriculum/media' / name).read_bytes():
         raise SystemExit('Missing caption or incorrect media for ' + asset)
     Path(name).write_bytes(data)
 PY
@@ -42,26 +57,11 @@ for (const [file, kind] of [['halves.mp4', 'vide'], ['intervals.wav', 'soun'], [
     console.log('Playable offline · ' + file)
 }
 JXA
-for path in vibe-coding agentic-engineering cs general; do
-  test "$(grep -Fc "org.hallpass.$path " "$session/builtins")" = 1
-  if grep -Fq "local.hallpass.$path " "$session/builtins"; then
-    echo "Unexpected standalone copy of $path in the built-in catalog" >&2
-    exit 1
-  fi
-done
-"$hp" check-registry "$res/registry/catalog.json"
-"$hp" validate "$res/templates/starter.json"
-"$hp" install "$res/templates/starter.json"
-"$hp" install "$res/registry/packages/edu.fieldnotes.json"
-"$hp" list | tee "$session/installed"
-grep -q 'example.readings' "$session/installed"
-grep -q 'edu.fieldnotes' "$session/installed"
-# Exercise the real HTTP adapter with a fixture, failing before a socket can open.
-sed 's|"packages/edu.fieldnotes.json"|"https://raw.githubusercontent.com/example/offline/0000000000000000000000000000000000000000/packages/edu.fieldnotes.json"|' \
-  "$res/registry/catalog.json" > "$session/pinned.json"
-if "$hp" check-registry "$session/pinned.json" > "$session/offline.log" 2>&1; then
-  echo "Expected offline mode to reject a remote package" >&2
-  exit 1
-fi
-grep -q 'Offline mode' "$session/offline.log"
-echo "Release package passed in offline mode."
+"$hp" marketplace remove org.hallpass.general
+"$hp" list > "$session/remaining"
+if grep -q '^org.hallpass.general ' "$session/remaining"; then exit 1; fi
+grep -q '^edu.fieldnotes ' "$session/remaining"
+# Offline mode refuses the public feed, even with completely empty caches.
+HALL_PASS_HOME="$session/disconnected" "$hp" marketplace list > "$session/offline.log"
+test ! -s "$session/offline.log"
+echo "Bare release, explicit installs, disconnected study and removal passed."

@@ -15,9 +15,9 @@ fn measure(name: &str, n: usize, mut run: impl FnMut() -> usize) {
 }
 fn main() {
     let tmp = tempfile::tempdir().unwrap();
-    let load = || Library::load(&resources().join("modules"), tmp.path());
+    let load = || Library::load(&resources().join("marketplace/packages"), tmp.path());
     let lib = load();
-    assert!(lib.errors.is_empty() && lib.modules.len() == 8);
+    assert!(lib.errors.is_empty() && lib.modules.len() >= 9);
     let p = Profile {
         in_plan: true,
         ..Default::default()

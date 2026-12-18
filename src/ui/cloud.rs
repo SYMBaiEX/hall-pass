@@ -254,6 +254,10 @@ impl CloudUi {
         if offline() {
             return "HALL_PASS_OFFLINE is a launch setting. To resume cloud sign-in and sync, relaunch without it.".into();
         }
+        self.online_status()
+    }
+
+    fn online_status(&self) -> String {
         if let Some(error) = &self.error {
             return format!("Cloud needs attention · {error}");
         }
@@ -1936,9 +1940,10 @@ pub(super) async fn check_refresh(this: WeakEntity<Hall>, cx: &mut AsyncWindowCo
                 wait_for_visibility(cx, false, manual).await;
             }
             this.update(cx, |v, cx| {
-                let m: Module =
-                    serde_json::from_str(include_str!("../../modules/8-org.hallpass.general.json"))
-                        .unwrap();
+                let m: Module = serde_json::from_str(include_str!(
+                    "../../marketplace/packages/org.hallpass.general.json"
+                ))
+                .unwrap();
                 let mut remote = v.p.clone();
                 for step in m.path().into_iter().take(10) {
                     remote.submit(&m, step, true, today());
@@ -2112,7 +2117,7 @@ mod tests {
         ui.sync_failed(transport::SyncHold::RetryAfter(60).into());
         let deadline = ui.prefs.retry_at_ms[&ui.active_actor];
         assert!(ui.paused(super::now_ms()));
-        assert!(ui.status().contains("automatically"));
+        assert!(ui.online_status().contains("automatically"));
         let encoded = serde_json::to_vec(&ui.prefs).unwrap();
         let mut reopened = CloudUi::new(&ui.saved_profile);
         reopened.prefs = serde_json::from_slice(&encoded).unwrap();
@@ -2135,7 +2140,7 @@ mod tests {
         ui.sync_failed(transport::SyncHold::SubscriptionRequired.into());
         assert!(!ui.needs_sign_in && ui.dirty);
         assert_eq!(ui.pending_ops, 3);
-        assert!(ui.status().contains("Cloud plan"));
+        assert!(ui.online_status().contains("Cloud plan"));
     }
 
     #[test]
@@ -2147,7 +2152,7 @@ mod tests {
         ui.sync_failed(transport::SyncHold::UpdateRequired.into());
         assert!(ui.sync_hold == Some(transport::SyncHold::UpdateRequired) && !ui.needs_sign_in);
         assert_eq!(ui.pending_ops, 3);
-        assert!(ui.status().contains("Update Hall Pass"));
+        assert!(ui.online_status().contains("Update Hall Pass"));
     }
 
     #[test]
@@ -2240,9 +2245,10 @@ mod tests {
 
     #[test]
     fn merge_issues_a_certificate_when_the_two_parts_complete_a_path() {
-        let module: hall_pass::Module =
-            serde_json::from_str(include_str!("../../modules/3-org.hallpass.quantum.json"))
-                .unwrap();
+        let module: hall_pass::Module = serde_json::from_str(include_str!(
+            "../../marketplace/packages/org.hallpass.quantum.json"
+        ))
+        .unwrap();
         let first = chrono::NaiveDate::from_ymd_opt(2026, 12, 2).unwrap();
         let last = chrono::NaiveDate::from_ymd_opt(2026, 12, 5).unwrap();
         let mut cloud = Profile::default();
@@ -2316,7 +2322,7 @@ mod tests {
         ui.active_actor = actor;
         ui.dirty = false;
         ui.saved_profile = merge_profiles(&cloud, &local);
-        assert!(!ui.status().starts_with("Synced"));
+        assert!(!ui.online_status().starts_with("Synced"));
     }
 
     #[test]

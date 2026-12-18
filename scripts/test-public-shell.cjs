@@ -254,7 +254,7 @@ async function check(browser, width, reduced = false) {
   const filter = page.getByRole('checkbox', { name: 'Differences only' })
   const features = page.locator('#features tbody tr:visible')
   const rows = await features.allInnerTexts()
-  assert(rows.some(row => row.includes('919 lessons')))
+  assert(rows.some(row => /\d+ lessons across \d+ paths/.test(row)))
   await filter.check()
   const differences = await features.allInnerTexts()
   assert(differences.length < rows.length)

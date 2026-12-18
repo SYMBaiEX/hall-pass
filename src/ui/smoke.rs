@@ -6,6 +6,7 @@ mod display;
 mod engineering;
 mod flow;
 mod lighting;
+mod marketplace_check;
 mod player;
 mod quests;
 pub(super) mod resize;
@@ -107,11 +108,34 @@ fn seed_before(v: &mut Hall, key: &str, plan: bool) {
     }
 }
 
+// Legacy exercise fixtures opt in to all official paths through the same
+// verified installer. A fresh Marketplace drill always starts with zero paths.
+pub(super) fn install_fixtures() {
+    let Ok(mode) = std::env::var("HALL_PASS_SMOKE") else {
+        return;
+    };
+    assert!(home().join(".test-profile").is_file() && remote().is_none() && offline());
+    if mode == "marketplace" {
+        return;
+    }
+    let catalog = Registry::sync().expect("linked Marketplace");
+    for entry in catalog.entries.iter().filter(|e| e.official()) {
+        let lib = Library::scan();
+        if !lib.origins.contains_key(&entry.id) {
+            lib.install_listing(&local(), entry, &entry.fetch_current().unwrap())
+                .unwrap();
+        }
+    }
+}
+
 pub(super) fn start(w: &Window, cx: &mut Cx) {
     assert!(home().join(".test-profile").is_file() && remote().is_none() && offline());
     let mode = std::env::var("HALL_PASS_SMOKE").unwrap_or_default();
     if matches!(mode.as_str(), "cloud" | "cloud-reveal") {
         return cx.spawn_in(w, cloud::check_refresh).detach();
+    }
+    if mode == "marketplace" {
+        return cx.spawn_in(w, marketplace_check::run).detach();
     }
     if mode == "quests" {
         return quests::start(w, cx);
@@ -249,7 +273,17 @@ pub(super) fn start(w: &Window, cx: &mut Cx) {
                         }
                         v.act(Act::Go(Page::Shop), w, cx)
                     }
-                    "install" => v.act(Act::Install(0), w, cx),
+                    "install" => {
+                        let checksum = v
+                            .catalog
+                            .entries
+                            .iter()
+                            .find(|e| e.id == "edu.fieldnotes")
+                            .unwrap()
+                            .sha256
+                            .clone();
+                        v.act(Act::Install(checksum), w, cx);
+                    }
                     "example" => {
                         let m = v
                             .lib
@@ -281,9 +315,9 @@ pub(super) fn start(w: &Window, cx: &mut Cx) {
                         assert!(v.report.as_ref().unwrap().0.pass);
                         assert_eq!(v.p.xp(), 0);
                         v.act(Act::Run(true), w, cx);
-                        std::fs::copy(
-                            resources().join("templates/starter.json"),
+                        std::fs::write(
                             local().join("drop.json"),
+                            include_bytes!("../../templates/starter.json"),
                         )
                         .unwrap();
                         std::fs::write(local().join("broken.json"), "{").unwrap();
@@ -373,7 +407,10 @@ pub(super) fn start(w: &Window, cx: &mut Cx) {
                 cx.background_executor()
                     .timer(Duration::from_millis(100))
                     .await;
-                if !this.update(cx, |s, _| s.busy || s.working).unwrap() {
+                if !this
+                    .update(cx, |s, _| s.busy || s.installing.is_some())
+                    .unwrap()
+                {
                     break;
                 }
             }

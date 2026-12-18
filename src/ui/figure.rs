@@ -23,7 +23,9 @@ thread_local! {
 fn formula(tex: &str) -> Option<String> {
     let rt = rquickjs::Runtime::new().ok()?;
     rt.set_memory_limit(64 * 1024 * 1024);
-    rt.set_max_stack_size(1024 * 1024);
+    // Unoptimized QuickJS frames need more stack for MathJax's nested calls.
+    let stack_kib = if cfg!(debug_assertions) { 1536 } else { 1024 };
+    rt.set_max_stack_size(stack_kib * 1024);
     let start = Instant::now();
     rt.set_interrupt_handler(Some(Box::new(move || {
         start.elapsed() > Duration::from_secs(2)
@@ -188,10 +190,10 @@ mod curriculum_tests {
     use super::{Kind, raster};
     use pulldown_cmark::{CodeBlockKind, Event, Options, Parser, Tag, TagEnd};
     #[test]
-    fn every_shipped_figure_renders_without_fallback() {
+    fn every_marketplace_figure_renders_without_fallback() {
         let dir = tempfile::tempdir().unwrap();
         let lib = hall_pass::Library::load(
-            &std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("modules"),
+            &std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("marketplace/packages"),
             dir.path(),
         );
         let mut formulas = 0;

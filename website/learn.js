@@ -246,7 +246,33 @@ async function open() {
   const list = paths.flatMap(path=>path.courses.flatMap(course=>course.chapters.flatMap(chapter=>
     chapter.lessons.map(lesson=>({path,course,chapter,revision:lesson.revision,id:lesson.id,title:lesson.title})))))
   const initialState = read()
-  const current = list.find(item=>item.id===(id || initialState.last)) || (!id && list.find(item=>item.id===first))
+  const current = list.find(item=>item.id===(id || initialState.last)) || (!id && list[0])
+  if (!current && document.body.hasAttribute('data-hosted')) {
+    const available = await window.HallPass.marketplace(signal)
+    const requested = available.find(p => p.courses.some(c => c.chapters.some(ch => ch.lessons.some(l => l.id === id))))
+    signal.throwIfAborted()
+    window.HallPass.showPaths(paths)
+    document.title = 'Choose a learning path · Hall Pass'
+    main.innerHTML = `<div class="load-error">
+      <h1>${requested ? escape(requested.title) : id ? 'Lesson unavailable' : 'Choose a learning path'}</h1>
+      <p>${requested ? 'Install this path in your browser to open the lesson. Your synced progress stays with your account.' : id ? 'This lesson is no longer listed. Explore the available paths in the Marketplace.' : 'Install a path from the Marketplace to start practicing.'}</p>
+      <div class="load-actions">${requested ? '<button type="button" class="btn-primary" data-install="'+escape(requested.id)+'">Install path</button>' : ''}
+      <a class="btn" href="/curriculum?marketplace=1">Browse Marketplace</a></div><p role="alert"></p>
+    </div>`
+    const install = find('[data-install]')
+    if (install) install.onclick = async () => {
+      install.disabled = true
+      try {
+        await window.hpLibrary.changeInstall(requested, true)
+        if (!signal.aborted) await open()
+      } catch {
+        if (signal.aborted) return
+        install.disabled = false
+        find('[role=alert]').textContent = 'Couldn’t open this lesson. Check browser storage and your connection, then try again.'
+      }
+    }
+    return
+  }
   if (!current) throw Error('Unknown lesson link')
   const {path,course,chapter} = current
   window.HallPass.showPaths(paths,path.slug)
