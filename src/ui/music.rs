@@ -7,7 +7,6 @@ mod cover;
 mod events;
 #[cfg(target_os = "macos")]
 mod keychain;
-mod mini;
 mod moods;
 #[cfg(target_os = "macos")]
 pub(super) mod studio;
@@ -15,6 +14,9 @@ use std::time::Instant;
 pub(super) mod playlist;
 #[cfg(target_os = "macos")]
 mod spotify;
+
+const TRANSPORT_TAB_START: isize = -3;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Service {
     Spotify,
@@ -133,6 +135,22 @@ impl Playback {
     }
 }
 
+fn popover_timing(playback: &Playback, age: Duration) -> Option<(u64, u64)> {
+    let duration = playback.duration.filter(|n| *n > 0 && *n <= 86_400_000)?;
+    let position = playback.position.filter(|n| *n <= duration)?;
+    let elapsed = match playback.state {
+        State::Playing if age <= Duration::from_secs(12) => position + age.as_millis() as u64,
+        State::Paused => position,
+        _ => return None,
+    };
+    Some((elapsed.min(duration), duration))
+}
+
+fn popover_clock(ms: u64) -> String {
+    let seconds = ms / 1000;
+    format!("{}:{:02}", seconds / 60, seconds % 60)
+}
+
 #[cfg(target_os = "macos")]
 fn send(service: Service, command: Verb) -> Playback {
     #[cfg(feature = "visual-tests")]
@@ -242,7 +260,10 @@ pub(super) struct Player {
     selected: Option<(String, String)>,
     start_notice: Option<&'static str>,
     browser: playlist::Browser,
-    mini: mini::Mini,
+    transport_timer: u64,
+    popover_previous: FocusHandle,
+    popover_toggle: FocusHandle,
+    popover_next: FocusHandle,
     sampled: Instant,
     cover: cover::Cover,
     sources: bool,
@@ -301,7 +322,7 @@ impl Player {
     }
     #[cfg(feature = "visual-tests")]
     pub fn revealed(&self) -> bool {
-        self.mini.revealed()
+        self.open
     }
     pub fn browser_visible(&self) -> bool {
         self.browser.visible() || self.sources
@@ -313,10 +334,10 @@ impl Player {
             self.sources = false
         }
     }
-    pub fn new(w: &mut Window, cx: &mut Cx) -> Self {
+    pub fn new(_w: &mut Window, cx: &mut Cx) -> Self {
         Self {
             open: false,
-            focus: cx.focus_handle().tab_index(mini::TRANSPORT_TAB_START - 1),
+            focus: cx.focus_handle().tab_index(TRANSPORT_TAB_START - 1),
             previous: None,
             service: None,
             playback: Playback::default(),
@@ -329,7 +350,19 @@ impl Player {
             selected: None,
             start_notice: None,
             browser: playlist::Browser::default(),
-            mini: mini::Mini::new(w, cx),
+            transport_timer: 0,
+            popover_previous: cx
+                .focus_handle()
+                .tab_stop(true)
+                .tab_index(TRANSPORT_TAB_START),
+            popover_toggle: cx
+                .focus_handle()
+                .tab_stop(true)
+                .tab_index(TRANSPORT_TAB_START + 1),
+            popover_next: cx
+                .focus_handle()
+                .tab_stop(true)
+                .tab_index(TRANSPORT_TAB_START + 2),
             sampled: Instant::now(),
             cover: cover::Cover::default(),
             sources: false,
@@ -379,6 +412,49 @@ impl Player {
             self.selected = None;
         }
         self.playback = Playback::default();
+    }
+
+    fn start_transport_timer(&mut self, w: &Window, cx: &mut Cx) {
+        self.transport_timer += 1;
+        let generation = self.transport_timer;
+        cx.spawn_in(w, async move |this, cx| {
+            loop {
+                cx.background_executor()
+                    .timer(Duration::from_millis(500))
+                    .await;
+                let visible = cx
+                    .update(|w, _| w.is_visible() && w.is_window_active())
+                    .unwrap_or(false);
+                if this
+                    .update(cx, |s, cx| {
+                        let p = &mut s.player;
+                        if !p.open || p.transport_timer != generation {
+                            return false;
+                        }
+                        let expired = p.browser.expire_queue();
+                        if expired
+                            || visible
+                                && p.playback.state == State::Playing
+                                && p.playback.position.is_some()
+                                && !p.browser.visible()
+                                && !p.sources
+                        {
+                            cx.notify()
+                        }
+                        true
+                    })
+                    .ok()
+                    != Some(true)
+                {
+                    break;
+                }
+            }
+        })
+        .detach();
+    }
+
+    fn stop_transport_timer(&mut self) {
+        self.transport_timer += 1;
     }
 
     fn close_button(&self, cx: &Cx) -> Stateful<Div> {
@@ -444,6 +520,245 @@ impl Player {
                 r.child(control(Verb::Next, "Next track", "skip-forward", false))
             })
     }
+
+    fn popover_transport(&self, cx: &Cx) -> Div {
+        let control = |verb, label, glyph, primary| {
+            let c = colors();
+            tap(cx, label, Act::Music(Control::Command(verb)))
+                .when(primary, |v| v.track_focus(&self.popover_toggle))
+                .when(matches!(verb, Verb::Previous), |v| {
+                    v.track_focus(&self.popover_previous)
+                })
+                .when(matches!(verb, Verb::Next), |v| {
+                    v.track_focus(&self.popover_next)
+                })
+                .flex()
+                .flex_none()
+                .items_center()
+                .justify_center()
+                .size(px(if primary { 44. } else { 36. }))
+                .rounded_full()
+                .when(primary, |v| {
+                    v.bg(rgb(c.ink))
+                        .border_1()
+                        .border_color(rgb(c.ink))
+                        .shadow(material::contact())
+                })
+                .when(!primary, |v| {
+                    v.bg(material::fill(Level::Well))
+                        .border_1()
+                        .border_color(rgb(c.edge))
+                })
+                .hover(move |v| v.bg(rgb(if primary { c.accent } else { c.hover })))
+                .child(icon(
+                    glyph,
+                    if primary { mark::MEDIUM } else { mark::SMALL },
+                    if primary { c.nav } else { c.ink },
+                ))
+        };
+        let playing = self.playback.state == State::Playing;
+        row()
+            .flex_none()
+            .w_full()
+            .justify_center()
+            .gap(px(space::XS))
+            .child(control(
+                Verb::Previous,
+                "Previous track",
+                "skip-back",
+                false,
+            ))
+            .child(control(
+                Verb::SetPlaying(!playing),
+                if playing { "Pause" } else { "Play" },
+                if playing { "pause" } else { "play" },
+                true,
+            ))
+            .child(control(Verb::Next, "Next track", "skip-forward", false))
+    }
+
+    fn transport_now_playing(&self, cx: &Cx, service: Service) -> Div {
+        let c = colors();
+        let track = &self.playback;
+        let short = viewport().height < 620.;
+        let very_short = viewport().height < 500.;
+        let queue = self.browser.has_queue();
+        let expanded = self.browser.queue_open() && queue;
+        let playing = track.state == State::Playing;
+        let title = if !track.title.trim().is_empty() {
+            track.title.clone()
+        } else if track.state == State::Idle {
+            "Choose a track".into()
+        } else {
+            "Track title unavailable".into()
+        };
+        let artist = if !track.artist.trim().is_empty() {
+            track.artist.clone()
+        } else if track.state == State::Idle {
+            format!("Start a playlist in {}", service.name())
+        } else {
+            service.name().into()
+        };
+        let header = row()
+            .flex_none()
+            .justify_between()
+            .gap(px(space::XS))
+            .child(
+                tap(cx, "Choose music player", Act::Music(Control::Sources))
+                    .flex()
+                    .min_w_0()
+                    .items_center()
+                    .gap(px(space::XS))
+                    .h(px(30.))
+                    .rounded(px(look().corner(radius::CONTROL)))
+                    .px(px(5.))
+                    .hover(|v| v.bg(rgb(c.hover)))
+                    .child(icon(
+                        if playing { "audio-lines" } else { "headphones" },
+                        mark::SMALL,
+                        c.accent,
+                    ))
+                    .child(
+                        txt(service.name(), ty::CONTROL, c.ink)
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .truncate(),
+                    )
+                    .child(icon("chevron-down", mark::SMALL, c.soft)),
+            )
+            .child(
+                row()
+                    .flex_none()
+                    .gap(px(6.))
+                    .when(track.state == State::Paused, |v| {
+                        v.child(txt("Paused", ty::META, c.soft))
+                    })
+                    .child(
+                        playlist::small(cx, "Study playlists", "disc-3", playlist::Action::Moods)
+                            .bg(material::fill(Level::Well))
+                            .border_1()
+                            .border_color(rgb(c.edge)),
+                    )
+                    .when(true, |v| {
+                        #[cfg(target_os = "macos")]
+                        let v = v.child(studio::expand(cx));
+                        v
+                    })
+                    .child(self.close_button(cx)),
+            );
+        let timing = popover_timing(track, self.sampled.elapsed());
+        let time = timing.map(|(position, duration)| {
+            let elapsed = popover_clock(position);
+            let left = format!("−{}", popover_clock(duration - position));
+            let text = |value: String| {
+                txt(value, ty::LABEL, c.soft)
+                    .font_family(look().mono())
+                    .line_height(px(14.))
+                    .flex_none()
+            };
+            row()
+                .flex_none()
+                .w_full()
+                .h(px(16.))
+                .gap(px(space::XS))
+                .child(text(elapsed))
+                .child(
+                    div()
+                        .flex_1()
+                        .h(px(4.))
+                        .rounded_full()
+                        .bg(rgb(c.edge))
+                        .child(
+                            div()
+                                .h_full()
+                                .rounded_full()
+                                .bg(rgb(c.accent))
+                                .w(relative(position as f32 / duration as f32)),
+                        ),
+                )
+                .child(text(left))
+        });
+        let mut meta = col()
+            .flex_1()
+            .min_w_0()
+            .gap(px(2.))
+            .child(
+                txt(title, ty::SMALL_TITLE, c.ink)
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .line_height(px(22.))
+                    .truncate(),
+            )
+            .child(
+                txt(artist, ty::CONTROL, c.soft)
+                    .line_height(px(18.))
+                    .truncate(),
+            );
+        if let Some(time) = time {
+            meta = meta.child(time);
+        }
+        let side = if short { 56. } else { 72. };
+        let cover = self.cover.picture.clone().unwrap_or_else(cover::record);
+        let artwork = div()
+            .flex_none()
+            .size(px(side))
+            .rounded(px(look().corner(12.)))
+            .overflow_hidden()
+            .bg(material::fill(Level::Well))
+            .child(
+                img(cover)
+                    .size_full()
+                    .object_fit(ObjectFit::Cover)
+                    .rounded(px(look().corner(12.))),
+            );
+        let now = row()
+            .flex_none()
+            .w_full()
+            .items_center()
+            .gap(px(space::SM))
+            .child(artwork)
+            .child(meta);
+        let actions = row()
+            .flex_none()
+            .gap(px(6.))
+            .child(button(
+                cx,
+                "View current playlist",
+                "list-music",
+                playlist::act(playlist::Action::Current),
+                false,
+            ))
+            .child(div().flex_1())
+            .when(queue, |v| {
+                v.child(
+                    chip(
+                        cx,
+                        "Up next",
+                        expanded,
+                        playlist::act(playlist::Action::Queue),
+                    )
+                    .aria_expanded(expanded),
+                )
+            })
+            .when(!queue && !very_short, |v| {
+                v.child(link(
+                    cx,
+                    "Flow State",
+                    playlist::act(playlist::Action::Flow),
+                ))
+            });
+        let mut panel = col()
+            .flex_none()
+            .gap(px(if short { space::XS } else { space::SM }))
+            .child(header)
+            .child(now)
+            .child(self.popover_transport(cx))
+            .child(actions);
+        if expanded {
+            panel = panel.child(self.browser.queue_rows(playlist::available_height() < 495.));
+        }
+        panel.when_some(self.browser.notice(), |v, notice| {
+            v.child(txt(notice, ty::META, c.soft))
+        })
+    }
 }
 
 impl Hall {
@@ -459,7 +774,7 @@ impl Hall {
     pub fn close_player(&mut self, w: &mut Window, cx: &mut Cx) {
         self.player.open = false;
         self.player.sources = false;
-        self.player.mini.leave();
+        self.player.stop_transport_timer();
         self.player.cover.clear(cx);
         self.player.browser.back();
         w.focus(
@@ -537,7 +852,7 @@ impl Hall {
                     p.previous = w.focused(cx);
                     w.focus(&p.focus, cx);
                     p.open = true;
-                    p.mini.start_timer(w, cx);
+                    p.start_transport_timer(w, cx);
                     #[cfg(target_os = "macos")]
                     if p.service == Some(Service::Spotify) {
                         p.browser.restore(w, cx)
@@ -549,7 +864,6 @@ impl Hall {
             Control::Sources => {
                 p.sources = !p.sources;
                 p.browser.back();
-                p.mini.leave();
                 return;
             }
             Control::Select(service) => {
@@ -580,7 +894,6 @@ impl Hall {
                 return;
             }
             Control::Browse(a) => {
-                p.mini.leave();
                 self.browse(a, w, cx);
                 return;
             }
@@ -790,9 +1103,38 @@ impl Hall {
         .detach();
     }
 
-    pub fn player_panel(&self, w: &Window, cx: &Cx) -> impl IntoElement + use<> {
+    pub fn player_panel(&self, _w: &Window, cx: &Cx) -> impl IntoElement + use<> {
         let p = &self.player;
         let c = colors();
+        let view = viewport();
+        let compact = view.height < 760.;
+        let anchor = if view.width < 740. {
+            space::SM
+        } else {
+            space::LG
+        };
+        let safe_width = (view.width - 2. * anchor).max(0.);
+        #[cfg(target_os = "macos")]
+        let studio = matches!(p.browser.view, playlist::View::Studio);
+        #[cfg(not(target_os = "macos"))]
+        let studio = false;
+        let transport_width = 312.;
+        let desired_width = if p.ready() && !p.sources && !p.browser.visible() {
+            transport_width
+        } else if studio {
+            818.
+        } else {
+            playlist::WIDTH
+        };
+        let panel_width = desired_width.min(safe_width);
+        let height_fraction = if view.height < 500. {
+            0.68
+        } else if compact {
+            0.56
+        } else {
+            0.44
+        };
+        let max_height = (view.height * height_fraction).min(playlist::available_height());
         let choose = |service: Service| {
             let selected = p.service == Some(service);
             chip(
@@ -812,30 +1154,25 @@ impl Hall {
             .aria_label("Study music")
             .when(p.ready() && !p.browser_visible(), |v| {
                 v.capture_key_down(cx.listener(|s, e: &KeyDownEvent, w, cx| {
-                    if e.keystroke.key == "tab" {
-                        if !e.keystroke.modifiers.shift && s.player.focus.is_focused(w) {
-                            s.player.mini.reveal();
-                            w.focus(s.player.mini.first(), cx);
-                            w.prevent_default();
-                            cx.stop_propagation();
-                        } else if s.player.mini.sync_focus(w, cx) {
-                            cx.notify();
-                        }
+                    if e.keystroke.key == "tab"
+                        && !e.keystroke.modifiers.shift
+                        && s.player.focus.is_focused(w)
+                    {
+                        let next = s.player.popover_previous.clone();
+                        w.focus(&next, cx);
+                        w.prevent_default();
+                        cx.stop_propagation();
                     }
                 }))
             })
             .absolute()
             .bottom(px(layout::STUDY_BAR + space::XS))
-            .left(px(space::MD))
+            .left(px(anchor))
             .rounded(px(look().corner(18.)))
-            .p(px(playlist::PAD))
-            .gap(px(space::SM))
-            .w(px(if p.ready() && !p.sources && !p.browser.visible() {
-                Player::panel_width()
-            } else {
-                playlist::WIDTH
-            }))
-            .max_h(px(playlist::available_height()))
+            .p(px(space::SM))
+            .gap(px(if compact { space::XS } else { space::SM }))
+            .w(px(panel_width))
+            .max_h(px(max_height))
             .overflow_y_scroll()
             .on_mouse_down_out(cx.listener(|s, e: &MouseDownEvent, w, cx| {
                 if e.position.y < px(viewport().height - layout::STUDY_BAR) {
@@ -844,9 +1181,7 @@ impl Hall {
             }));
         #[cfg(target_os = "macos")]
         if matches!(p.browser.view, playlist::View::Studio) {
-            return panel
-                .w(px((viewport().width - 2. * space::MD).min(818.)))
-                .child(p.studio_panel(cx));
+            return panel.child(p.studio_panel(cx));
         }
         if p.browser.visible() {
             return panel.child(p.playlist_panel(cx));
@@ -855,12 +1190,7 @@ impl Hall {
             && p.ready()
             && !p.sources
         {
-            return panel.child(p.now_playing(
-                w,
-                cx,
-                service,
-                self.p.reduce_motion || cx.reduce_motion(),
-            ));
+            return panel.child(p.transport_now_playing(cx, service));
         }
         panel = panel
             .child(
@@ -878,7 +1208,7 @@ impl Hall {
                     })
                     .child(title("Study music", ty::ROW_TITLE))
                     .child(div().flex_1())
-                    .when(true, |v| {
+                    .when(!compact, |v| {
                         #[cfg(target_os = "macos")]
                         let v = v.child(link(
                             cx,
@@ -962,7 +1292,11 @@ impl Hall {
         if let Some(notice) = p.browser.notice() {
             panel = panel.child(txt(notice, ty::META, c.soft))
         }
-        panel.child(p.recommendation(cx))
+        if compact {
+            panel
+        } else {
+            panel.child(p.recommendation(cx))
+        }
     }
 
     pub fn study_bar(&self, w: &Window, cx: &Cx) -> Div {
