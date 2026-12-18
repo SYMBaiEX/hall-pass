@@ -102,6 +102,7 @@ impl Hall {
         let short = height < 620.;
         let compact = nav::work_width() < 520.;
         let tight = compact && short;
+        let modern = look().modern();
         let run_label = if self.busy {
             "Running…"
         } else if compact {
@@ -125,7 +126,7 @@ impl Hall {
             }
         };
         let mut controls = row().flex_wrap().gap(px(space::SM));
-        if !look().modern() {
+        if !modern {
             controls = controls.child(run_button(cx));
         }
         if e.kind == "py" {
@@ -145,10 +146,13 @@ impl Hall {
         }
         let editor_height = if tight {
             (nav::editor_height() - 10.).max(72.)
+        } else if modern && short {
+            nav::editor_height().min((height - 384.).max(96.))
         } else {
             nav::editor_height()
         };
-        let show_output = tight || !nb.output.is_empty() || self.busy || !short;
+        let show_output =
+            tight || (modern && short) || !nb.output.is_empty() || self.busy || !short;
         col()
             .gap(px(nav::gap()))
             .p(px(nav::inset(nav::work_width())))
@@ -181,7 +185,7 @@ impl Hall {
                     colors().soft,
                 ))
             })
-            .child(if look().modern() {
+            .child(if modern {
                 card()
                     .overflow_hidden()
                     .child(
@@ -208,8 +212,8 @@ impl Hall {
             } else {
                 surfaces::editor(&nb.editor, editor_height)
             })
-            .when(!look().modern() || e.kind == "py", |v| v.child(controls))
-            .when(show_output && !look().modern(), |v| {
+            .when(!modern || e.kind == "py", |v| v.child(controls))
+            .when(show_output && !modern, |v| {
                 v.child(output_panel(
                     &nb.output,
                     nb.output_error,
