@@ -59,11 +59,65 @@ async function checkEarth(page, mode) {
   assert(coverage > 0.04, `${mode} Earth at ${width}px lacks ocean color (${(coverage * 100).toFixed(1)}% blue)`)
 }
 
+// Compare the actual film shader against its full-map projection. Exercise
+// both limits of the camera, the maximum supported aspect and slot reuse.
+async function checkEarthWindow(page) {
+  const result = await page.evaluate(async () => {
+    const { createRenderer } = await import('/orbit/renderer.js')
+    const canvas = document.createElement('canvas')
+    canvas.width = 900
+    canvas.height = 630
+    const renderer = await createRenderer(canvas)
+    const gl = canvas.getContext('webgl2')
+    const poses = [
+      { seconds: 0, travel: 0 },
+      { seconds: Math.PI / .15, travel: 1, x: 1, y: 1 },
+      { seconds: Math.PI / .05, travel: 1, x: -1, y: 1 },
+    ]
+    function capture(pose) {
+      renderer.draw(3, pose)
+      const data = new Uint8Array(canvas.width * canvas.height * 4)
+      gl.readPixels(0, 0, canvas.width, canvas.height, gl.RGBA, gl.UNSIGNED_BYTE, data)
+      return data
+    }
+    await renderer.prepare(3, true)
+    const cropped = poses.map(capture)
+    const windowed = renderer.fitsEarth(true) && !renderer.fitsEarth(false)
+    await renderer.prepare(3)
+    let max = 0
+    poses.forEach((pose, i) => {
+      const full = capture(pose)
+      for (let j = 0; j < full.length; j++) max = Math.max(max, Math.abs(full[j] - cropped[i][j]))
+    })
+    renderer.release()
+    return { windowed, expanded: renderer.fitsEarth(false), max, error: gl.getError() }
+  })
+  assert(result.windowed && result.expanded && !result.error, JSON.stringify(result))
+  assert(result.max <= 1, 'Earth window diverged by ' + result.max + ' channel levels')
+
+  const size = page.viewportSize()
+  const waitForMap = (width, windowed) => page.waitForFunction(({ width, windowed }) => {
+    const canvas = document.querySelector('#sunrise canvas')
+    if (!canvas || canvas.width !== width) return false
+    const gl = canvas.getContext('webgl2')
+    const program = gl.getParameter(gl.CURRENT_PROGRAM)
+    return gl.getUniform(program, gl.getUniformLocation(program, 'earthWindow')) === windowed
+  }, { width, windowed })
+  await waitForMap(size.width, true)
+  await page.setViewportSize({ width: 700, height: 1000 })
+  await waitForMap(700, false)
+  await checkEarth(page, 'live')
+  await page.setViewportSize(size)
+  await waitForMap(size.width, true)
+}
+
 async function checkMoon(page, mode) {
   const horizon = page.locator('#horizon')
   if (mode === 'live') await horizon.locator('canvas').waitFor()
   const still = horizon.locator('img')
   assert.equal(await still.getAttribute('src'), '/orbit/moonrise.webp')
+  // A jump to the footer can reach decode() before native lazy loading starts.
+  await page.waitForFunction(() => document.querySelector('#horizon img').naturalWidth > 0)
   await still.evaluate((img) => img.decode())
   const { y, width, height } = await horizon.boundingBox()
   const actions = await page.locator('.launch .actions').boundingBox()
@@ -150,7 +204,10 @@ async function checkLanding(browser, width, mode) {
   await checkEarth(page, mode)
   if (live) {
     await rendered('wisp')
-    if (width > 1000) await checkLandings(page)
+    if (width > 1000) {
+      await checkEarthWindow(page)
+      await checkLandings(page)
+    }
     const start = await actor.boundingBox()
     const x = start.x + start.width / 2,
       y = start.y + start.height / 2

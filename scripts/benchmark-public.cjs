@@ -5,7 +5,10 @@ const { gzipSync } = require('node:zlib')
 const { execFileSync } = require('node:child_process')
 const http = require('node:http')
 const { chromium } = require('playwright')
-const root = resolve(process.argv[2] || 'website/public')
+const current = resolve(process.argv[2] || 'website/public')
+const baseline = process.env.COMPARE && resolve(process.env.COMPARE)
+if (baseline === current) throw Error('COMPARE needs a different public build')
+let root = current
 const rounds = Number(process.argv[3] || 1)
 if (!Number.isInteger(rounds) || rounds < 1) throw Error('Expected positive number of rounds')
 const check = process.env.CHECK === '1'
@@ -76,7 +79,8 @@ const server = http.createServer((request, response) => {
   }
 })
 const round = (n) => Math.round(n * 10) / 10
-async function probe(route, width, mode, budget) {
+async function probe(build, route, width, mode, budget) {
+  root = build
   requests.length = 0
   const browser = await chromium.launch({
     channel: 'chrome',
@@ -91,6 +95,28 @@ async function probe(route, width, mode, budget) {
     page.setDefaultTimeout(12000)
     const errors = []
     page.on('pageerror', (e) => errors.push(e.message))
+    if (baseline) {
+      // Count real work, not just animation callbacks. A worker ACK follows
+      // putImageData, and each Earth frame is one full-screen triangle.
+      await page.addInitScript(() => {
+        window.framesDrawn = { earth: 0, guide: 0 }
+        const gl = WebGL2RenderingContext.prototype
+        const draw = gl.drawArrays
+        gl.drawArrays = function (...args) {
+          if (this.canvas.parentElement?.id === 'sunrise') window.framesDrawn.earth++
+          return draw.apply(this, args)
+        }
+        window.Worker = class extends Worker {
+          constructor(url, options) {
+            super(url, options)
+            if (String(url).endsWith('/guide-worker.js'))
+              this.addEventListener('message', ({ data }) => {
+                if (typeof data === 'number') window.framesDrawn.guide++
+              })
+          }
+        }
+      })
+    }
     const all = await browser.newBrowserCDPSession(),
       cdp = await page.context().newCDPSession(page)
     await cdp.send('Performance.enable')
@@ -115,10 +141,10 @@ async function probe(route, width, mode, budget) {
     await page.evaluate(() => document.fonts.ready)
     if (mode === 'live') {
       await page.locator('canvas[data-actor]').first().waitFor({ state: 'attached' })
-      if (route === '/') await page.locator('#sunrise canvas').waitFor()
+      if (route === '/' || route === '/companions') await page.locator('#sunrise canvas').waitFor()
     }
     const ready = await page.evaluate(() => performance.now())
-    await page.waitForTimeout(1200)
+    await page.waitForTimeout(baseline ? 3200 : 1200)
     const cold = await sample()
     const bytes = () => requests.reduce((s, p) => s + p[1], 0)
     const coldBytes = bytes()
@@ -138,8 +164,17 @@ async function probe(route, width, mode, budget) {
           }),
         duration,
       )
-    const fps = await getFPS()
+    const counts = () => page.evaluate(() => window.framesDrawn)
+    const first = baseline && await counts()
+    const fps = await getFPS(baseline ? 4000 : 1800)
+    const last = baseline && await counts()
     const idle = await sample()
+    let drawHz
+    if (baseline) {
+      const rate = (name) => round((last[name] - first[name]) / (idle.Timestamp - cold.Timestamp))
+      drawHz = { earth: rate('earth'), guide: rate('guide') }
+      if (!drawHz.earth || !drawHz.guide) errors.push('Hero animation stopped')
+    }
     const interval = (a, b) => ({
       cpu: round((100 * (b.cpu - a.cpu)) / (b.Timestamp - a.Timestamp)),
       taskMs: round((1000 * (b.TaskDuration - a.TaskDuration)) / (b.Timestamp - a.Timestamp)),
@@ -159,7 +194,7 @@ async function probe(route, width, mode, budget) {
       if (idle.LayoutCount - cold.LayoutCount > 5) errors.push('Repeated idle layout')
     }
     let other
-    if (route === '/') {
+    if (route === '/' && !baseline) {
       const sky = check && mode === 'live' && (await page.locator('#sunrise canvas').elementHandle())
       await page
         .locator('#demo')
@@ -185,6 +220,8 @@ async function probe(route, width, mode, budget) {
       }
     }
     const result = {
+      build: baseline ? (build === current ? 'after' : 'before') : undefined,
+      drawHz,
       route,
       width,
       mode,
@@ -205,10 +242,16 @@ async function probe(route, width, mode, budget) {
 }
 server.listen(0, '127.0.0.1', async () => {
   try {
-    for (let i = 0; i < rounds; i++)
+    for (let i = 0; i < rounds; i++) {
       for (const args of pages) {
-        await probe(...args)
+        if (!baseline) await probe(current, ...args)
+        else if (args[1] === 1440 && ['/', '/companions'].includes(args[0])) {
+          // Alternate order to balance warm filesystem and thermal effects.
+          const builds = i % 2 ? [current, baseline] : [baseline, current]
+          for (const build of builds) await probe(build, ...args)
+        }
       }
+    }
   } finally {
     server.close()
   }

@@ -122,6 +122,18 @@ test('the standalone guide renders all six rigs and responds to pickup', async (
   assert.equal(portraits.size, 6)
 })
 
+test('the guide worker can reuse one ImageData view across steady hero frames', async () => {
+  const { instance } = await WebAssembly.instantiate(await readFile('public/orbit/guide.wasm'))
+  const { draw, memory } = instance.exports
+  const pose = (frame) => draw(0, 445, 1 / 30, -1, frame / 30, -0.42, 0.04, 0, 0, false, 0)
+  const start = pose(0)
+  const buffer = memory.buffer
+  for (let frame = 1; frame <= 8; frame++) {
+    assert.equal(pose(frame), start, 'frame buffer moved')
+    assert.ok(memory.buffer === buffer, 'WASM memory grew')
+  }
+})
+
 test('independent learners can review sync, support and Guide disclosure before registration', async () => {
   const page = name => readFile('public/' + name + '.html', 'utf8')
   const signIn = (await page('sign-in')).split('<main')[1].split('</main>')[0]

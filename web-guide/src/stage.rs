@@ -60,6 +60,10 @@ pub extern "C" fn draw(
         stage
             .rig
             .advance(dt, V(vx, vy, 0.), V(gaze_x, gaze_y, 0.), held, fold);
+        // The worker has copied the last frame to its canvas. Release it before
+        // draw allocates the next frame so the allocator can reuse the same
+        // range and the worker can keep its ImageData view for steady poses.
+        stage.pixels = Vec::new();
         stage.pixels = stage.renderer.draw(&stage.rig, side, 0xb8cff1);
         for pixel in stage.pixels.chunks_exact_mut(4) {
             pixel.swap(0, 2);

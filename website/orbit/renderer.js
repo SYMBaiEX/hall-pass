@@ -38,7 +38,7 @@ export async function createRenderer(canvas) {
   }
   gl.useProgram(program)
   const uniforms = {}
-  for (const key of ['resolution', 'framing', 'compact', 'scene', 'look', 'travel', 'received', 'seconds']) {
+  for (const key of ['resolution', 'framing', 'compact', 'scene', 'look', 'travel', 'received', 'seconds', 'earthWindow']) {
     uniforms[key] = gl.getUniformLocation(program, key)
   }
 
@@ -72,18 +72,28 @@ export async function createRenderer(canvas) {
   const maps = ['day', 'night', 'clouds', 'moon', 'relief', 'moonrise']
   const encoded = []
   const loaded = new Map()
+  const earthMaps = [0, 1, 2]
+  const maxSize = gl.getParameter(gl.MAX_TEXTURE_SIZE)
+  const textureLimit = () => Math.min(maxSize, innerWidth < 800 ? 2048 : 4096)
+  let earthWindow = false, earthLimit = 0
   async function download(unit) {
     const response = await fetch('/orbit/' + maps[unit] + '.webp')
     if (!response.ok) throw Error('Missing orbital map')
     return response.blob()
   }
-  async function load(unit) {
+  async function load(unit, windowed, limit) {
     // The GPU retains its own mip chain. Release the CPU-side decode as
     // soon as the upload finishes, including when the context is lost.
     const slot = slots[unit]
     encoded[unit] ??= download(unit)
-    const image = await createImageBitmap(await encoded[unit])
-    const limit = Math.min(gl.getParameter(gl.MAX_TEXTURE_SIZE), innerWidth < 800 ? 2048 : 4096)
+    const source = await encoded[unit]
+    if (slots[unit] !== slot) return
+    // The wide flyover only visits the middle half of the northern hemisphere.
+    // Keep every source texel in that rectangle, including the cloud deck.
+    const quarter = unit === 2 ? 768 : 1024
+    const image = windowed
+      ? await createImageBitmap(source, quarter, 0, 2 * quarter, quarter)
+      : await createImageBitmap(source)
     let resized
     try {
       if (image.width > limit) {
@@ -96,13 +106,17 @@ export async function createRenderer(canvas) {
       bind(unit)
       const format = unit === 2 || unit === 4 ? gl.RED : gl.RGBA
       gl.texImage2D(target, 0, format === gl.RED ? gl.R8 : gl.RGBA, format, gl.UNSIGNED_BYTE, resized || image)
-      gl.generateMipmap(target)
+      if (windowed) gl.texParameteri(target, gl.TEXTURE_MIN_FILTER, gl.LINEAR)
+      else gl.generateMipmap(target)
     } finally {
       resized?.close()
       image.close()
     }
   }
   return {
+    fitsEarth(wide) {
+      return earthWindow ? wide : earthLimit >= textureLimit()
+    },
     release() {
       // Retain the small encoded maps and program for an immediate return,
       // but surrender the GPU mip chains and drawing buffer between scenes.
@@ -110,11 +124,21 @@ export async function createRenderer(canvas) {
       loaded.clear()
       canvas.width = canvas.height = 1
     },
-    prepare(scene) {
-      const units = scene === 4 ? [5] : scene === 1 ? [3, 4] : [0, 1, 2]
+    prepare(scene, wide = false) {
+      const units = scene === 4 ? [5] : scene === 1 ? [3, 4] : earthMaps
+      const limit = textureLimit()
+      const windowed = scene === 3 && wide && limit >= 4096
+      if (units === earthMaps && (earthWindow !== windowed || earthLimit !== limit)) {
+        for (const unit of units) {
+          if (loaded.delete(unit)) reset(unit)
+        }
+        earthWindow = windowed
+        earthLimit = limit
+        gl.uniform1i(uniforms.earthWindow, windowed)
+      }
       return Promise.all(
         units.map((unit) => {
-          if (!loaded.has(unit)) loaded.set(unit, load(unit))
+          if (!loaded.has(unit)) loaded.set(unit, load(unit, windowed, limit))
           return loaded.get(unit)
         }),
       )

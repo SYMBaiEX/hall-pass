@@ -9,16 +9,44 @@ sh website/sync.sh
 CHECK=1 node scripts/benchmark-public.cjs website/public 3
 ```
 
-Add `TRACE=1` for the largest local responses per scenario. Omit `CHECK=1` when measuring an earlier build that predates these budgets. To compare two builds, copy each assembled public tree into a separate directory and run the same command with each path. Keep the machine and Chrome version fixed.
+Add `TRACE=1` for the largest local responses per scenario. Omit `CHECK=1` when measuring an earlier build that predates these budgets. Keep the machine and Chrome version fixed.
 
 Each scenario starts a fresh Chrome process and profile. The harness serves gzip-compressed text and Wasm plus original encoded image bodies. It stubs signed-out account options and excludes external network resources. The home journeys also scroll to the Python example, set the turn to 15 degrees, draw and wait for the lesson to settle. With checks enabled the live home journey then returns to the hero and checks that the renderer can resume without another map download.
 
 ## Reading the JSON lines
 
-- `ready` measures milliseconds until fonts resolve and, for animated pages, the guide mounts. The live homepage also waits for the first planet canvas. This is a local interaction milestone. Network round trips, real mobile hardware and field Web Vitals require separate measurements.
+- `ready` measures milliseconds until fonts resolve and, for animated pages, the guide mounts. The live homepage and Companions also wait for the first planet canvas. This is a local interaction milestone. Network round trips, real mobile hardware and field Web Vitals require separate measurements.
 - `bytes` counts local response bodies after a 1.2 second settling period. `finalBytes` includes the subsequent interaction. Budgets in the script protect cold loads, including against eager runtime and uncompressed font downloads.
 - `idle` and `lesson` use 1.8 second samples. `taskMs` measures main-thread task milliseconds per second. `cpu` estimates Chrome process CPU as a percent of one logical core. `layouts` and `style` count browser layout and style passes. `fps` measures animation frame callbacks, which can exceed the independent shader and guide draw rates.
 - `rssDelta` estimates the change in summed Chrome process RSS in MiB from an empty tab. Shared pages can be counted multiple times and GPU allocations may be excluded. `heap` measures JavaScript heap usage in MiB. CPU and RSS are noisy and have no fixed thresholds.
+
+## Measuring live animation
+
+Save the assembled baseline before changing the source. Run the comparison on an otherwise quiet machine after rebuilding. The two builds alternate order each round.
+
+```sh
+baseline=$(mktemp -d)
+cp -R website/public "$baseline/before"
+# Apply changes, rebuild, and check both flyover projections.
+sh website/sync.sh
+node scripts/test-orbit.cjs
+COMPARE="$baseline/before" node scripts/benchmark-public.cjs website/public 5
+```
+
+Comparison mode visits only the two animated heroes at 1440 × 900. It allows the greeting to finish for 3.2 seconds, then samples four seconds of continuous motion. `drawHz` counts Earth draws and completed worker frames per second. A stopped renderer fails the comparison. Run the standard checks separately for reduced motion, the lesson and download budgets.
+
+### Live hero results
+
+Chrome 159 on macOS, medians of five paired runs per page against `a9bba02`. CPU is summed across Chrome processes as a percentage of one logical core. RSS is the additional resident memory above an empty tab.
+
+| Page | CPU % | RSS delta MiB | Main-thread ms/s | Ready ms | Earth draws/s | Guide frames/s |
+|---|---:|---:|---:|---:|---:|---:|
+| Homepage | 45.5 → 43.0 | 427.5 → 298.3 | 28.6 → 37.7 | 212 → 210 | 30.1 → 29.9 | 30.1 → 29.9 |
+| Companions | 42.8 → 41.6 | 392.1 → 239.8 | 24.9 → 24.5 | 143 → 164 | 30.1 → 29.8 | 30.1 → 30.1 |
+
+The memory reduction repeated across all pairs. CPU samples overlapped, and the homepage spent an additional 9.1 ms per second on main-thread tasks in this run. Companions took 21 ms longer to show the first canvas locally. Both routes added less than 1 KB of compressed responses. Animation callbacks stayed near 60 Hz, with zero idle layouts.
+
+All 560 sampled guide frames matched byte for byte across the six companions. At four fixed camera positions in Chrome and WebKit, the maximum Earth difference from the previous build was one level per 8-bit color channel. The browser tests also check a desktop → mobile → desktop resize, pausing, switching characters, the Moon, reduced motion and fallback video.
 
 ## Implementation
 
@@ -26,7 +54,11 @@ The website build emits full-size lossless WebP screenshots, preserves canonical
 
 The companion orbit uses separate SVG layers so the browser can transform the petals and satellites without recomputing layout. The docked character uses its displayed width with headroom for the greeting animation. The closing Moon warms within 800 pixels of the viewport. After 2.2 seconds away from a live sky, the renderer drops its GPU textures and drawing buffer while keeping the compressed maps for the return trip.
 
-## Reference run
+Chrome previously repainted the full 654 × 443 orbit as the two satellites moved. In a 3.7 second trace, isolating the small moving layers reduced the orbit from 222 paints to one. The web guide also releases its previous pixel buffer before allocating the next, so the worker can reuse its ImageData view. The rendering algorithm and simulation rate are unchanged.
+
+The wide Earth camera samples only the central half of the northern hemisphere. For a drawing buffer at least 900 pixels wide with height at most 70% of its width, even the lowest visible point has a normal with y above 0.53. Across the full flight and pointer range, the film's geographic projection and neighboring texture taps stay inside x = 0.25–0.75 and y = 0–0.5. The maximum level of detail is always mip zero at this width. Uploading this region at original resolution reduces the three maps from about 91.3 MiB with mipmaps to 17.1 MiB before driver overhead. This optimization requires a desktop viewport and support for 4096-pixel textures. Other views use the original full maps with mipmaps. Rotation and zoom can expand the view using cached compressed files. Recheck the bounds and pixel comparisons whenever the film camera changes.
+
+## Earlier reference run
 
 Chrome 159 on macOS, three fresh profiles per scenario, medians from the local harness. The baseline was the generated site at `5308120`. The middle download figure isolates the performance work on the original design. The remaining comparisons use the final combined site. Values in MB use decimal bytes.
 

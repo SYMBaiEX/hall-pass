@@ -119,6 +119,14 @@ main:has(.hero #guides) {
 .orrery .satellite:last-child {
   transform: translate(1086%, -178%);
 }
+/* Isolate the moving dots. Otherwise their transforms can repaint the entire
+   ring on every frame. Release those layers when the guide leaves the stage. */
+body:not(.following) .live .satellite {
+  will-change: transform;
+}
+body:not(.following) .live .stardust {
+  will-change: transform, opacity;
+}
 .following .live .glints use {
   animation-play-state: paused;
 }
@@ -136,13 +144,14 @@ main:has(.hero #guides) {
   box-shadow: 0 0 10px 2px #fffc;
   pointer-events: none;
 }
-.glints {
+/* Give each shimmer its own small filter region in unscaled orbit units. */
+.glints g {
   filter: drop-shadow(0 0 5px var(--starlight));
 }
 .live .glints use {
   animation: shimmer 3s ease-in-out infinite alternate;
 }
-.live .glints use:nth-child(even) {
+.live .glints g:nth-child(even) use {
   animation-delay: -2s;
 }
 @keyframes shimmer {

@@ -10,6 +10,7 @@ uniform float compact;
 uniform vec4 framing;
 uniform float received;
 uniform int scene;
+uniform bool earthWindow;
 uniform sampler2D albedo, lights, clouds, lunar, elevation, lunarPlate, noiseMap;
 
 const float PI = 3.14159265;
@@ -107,12 +108,13 @@ vec3 earth(vec3 n, vec3 sun, float lod, float spin) {
 // FFrames samples in image pixels. Use the same coordinate system here even
 // when the browser downsamples a map for smaller GPUs.
 float earthLod;
-vec4 dayAt(vec2 uv)   { return textureLod(albedo, uv / vec2(4096.,2048.), earthLod); }
-vec4 nightAt(vec2 uv) { return textureLod(lights, uv / vec2(4096.,2048.), earthLod); }
-vec4 cloudAt(vec2 uv) { return textureLod(clouds, uv / vec2(3072.,1536.), earthLod); }
+vec2 mapUV(vec2 uv) { return earthWindow ? uv * 2. - vec2(.5, 0.) : uv; }
+vec4 dayAt(vec2 uv)   { return textureLod(albedo, mapUV(uv / vec2(4096.,2048.)), earthLod); }
+vec4 nightAt(vec2 uv) { return textureLod(lights, mapUV(uv / vec2(4096.,2048.)), earthLod); }
+vec4 cloudAt(vec2 uv) { return textureLod(clouds, mapUV(uv / vec2(3072.,1536.)), earthLod); }
 vec3 earthrise(vec2 p, vec3 sky, float flight, float lineY);
 
-vec3 flyover(vec2 uv, vec3 sky) {
+vec3 flyover(vec2 uv, vec2 skyPoint) {
     // Reframe the film's opening shot above the companion picker. Anchor the
     // arc by width so the globe stays round at any viewport aspect ratio.
     vec2 anchor = mix(vec2(.55, .40), vec2(.50, .35), compact);
@@ -124,6 +126,11 @@ vec3 flyover(vec2 uv, vec3 sky) {
     // out of frame. Coast over the Mediterranean instead.
     float flight = 1.8 + 2.1 * sin(seconds * .075) + travel * 1.1;
     earthLod = max(0.,log2(float(textureSize(albedo,0).x)/(2.*PI*1470.*scale)));
+    // The shared film shader mixes in the sky only within .78 of the limb
+    // or above it. Skip the star and dust samples behind opaque ground.
+    vec2 d = p - vec2(960., 1470.);
+    vec3 sky = vec3(0.);
+    if (dot(d,d) >= 1469.*1469.) sky = space(skyPoint, seconds);
     float luma = dot(sky, vec3(.213, .715, .072));
     return earthrise(p, mix(vec3(luma), sky, .18), flight, 0.);
 }
@@ -159,7 +166,7 @@ void main() {
         return;
     }
     if (scene == 3) {
-        vec3 shot = flyover(uv, space(p,seconds));
+        vec3 shot = flyover(uv, p);
         frag = vec4(shot + (noise(gl_FragCoord.xy)-.5)*.017, 1.);
         return;
     }

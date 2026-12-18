@@ -22,23 +22,38 @@
   const moonrise = 4
   const sceneFor = (element) => (element.id === 'sunrise' ? earthrise : moonrise)
 
+  function view(element) {
+    const { top, width, height } = element.getBoundingClientRect()
+    const scale = Math.min(devicePixelRatio, 2, Math.sqrt(2100000 / (width * height)))
+    const w = Math.round(width * scale), h = Math.round(height * scale)
+    // At 900px or wider the film projection always samples mip level zero.
+    // At H/W <= .70 even full parallax stays inside the native texture window.
+    const wide = innerWidth >= 800 && w >= 900 && h <= w * 0.7
+    return { top, width, height, w, h, wide }
+  }
+
   function draw(now) {
     if (!previous || now - previous >= 1000 / 30 - 1) {
       elapsed += previous ? Math.min(now - previous, 66) / 1000 : 0
       previous = now
-      const { top, width, height } = active.getBoundingClientRect()
-      const scale = Math.min(devicePixelRatio, 2, Math.sqrt(2100000 / (width * height)))
-      const w = Math.round(width * scale),
-        h = Math.round(height * scale)
+      const { top, width, height, w, h, wide } = view(active)
+      const scene = sceneFor(active)
+      if (scene === earthrise && !renderer.fitsEarth(wide)) {
+        // Rotation or zoom needs more map coverage or resolution. Use the
+        // existing still while expanding from the cached source files.
+        canvas.remove()
+        active = undefined
+        refresh()
+        return
+      }
       if (canvas.width !== w || canvas.height !== h) {
         canvas.width = w
         canvas.height = h
       }
       x += (pointer.x - x) * 0.09
       y += (pointer.y - y) * 0.09
-      const scene = sceneFor(active)
       const progress =
-        scene === earthrise ? Math.max(0, -top / height) : (innerHeight - top) / (innerHeight + height) - 0.5
+        scene === earthrise ? Math.min(1, Math.max(0, -top / height)) : (innerHeight - top) / (innerHeight + height) - 0.5
       renderer.draw(scene, {
         seconds: elapsed,
         travel: progress,
@@ -81,7 +96,8 @@
     try {
       pending ??= import('/orbit/renderer.js').then((module) => module.createRenderer(canvas))
       renderer = await pending
-      await renderer.prepare(sceneFor(next))
+      if (active !== next) return
+      await renderer.prepare(sceneFor(next), view(next).wide)
       if (active !== next || canvas.isConnected) return
       next.append(canvas)
       draw(performance.now())
@@ -111,8 +127,9 @@
   document.addEventListener('visibilitychange', refresh)
   window.addEventListener('pointermove', (event) => {
     if (event.pointerType !== 'mouse') return
-    pointer.x = (2 * event.clientX) / innerWidth - 1
-    pointer.y = 1 - (2 * event.clientY) / innerHeight
+    // Pointer capture during a throw can report positions outside the window.
+    pointer.x = Math.max(-1, Math.min(1, (2 * event.clientX) / innerWidth - 1))
+    pointer.y = Math.max(-1, Math.min(1, 1 - (2 * event.clientY) / innerHeight))
   })
   let effects
   function setup() {
