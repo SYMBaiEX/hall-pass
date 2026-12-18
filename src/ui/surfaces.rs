@@ -1,7 +1,7 @@
 //! A single outline joins the selected control to its content. Use actual
 //! layout bounds so file names, font changes and resizing all move the joins.
 use super::*;
-use gpui_component::Sizable;
+use gpui_component::{Sizable, Size as ControlSize};
 use std::{cell::Cell, rc::Rc};
 
 pub fn tab(
@@ -152,9 +152,33 @@ fn outline(mut path: PathBuilder, frame: Bounds<Pixels>, tab: Bounds<Pixels>) ->
     path
 }
 
+const EDITOR_LINE_HEIGHT_RATIO: f32 = 1.5;
+const LINE_SNAP_EPSILON: f32 = 0.01;
+
+fn height_in_whole_lines(height: f32, line_height: f32, vertical_inset: f32) -> f32 {
+    if line_height <= 0. {
+        return height;
+    }
+    let padding = vertical_inset * 2.;
+    let lines = (height - padding) / line_height;
+    if lines < 1. {
+        return height;
+    }
+    let nearest = lines.round();
+    if (lines - nearest).abs() * line_height <= LINE_SNAP_EPSILON {
+        return height;
+    }
+    padding + lines.floor() * line_height
+}
+
 // The gutter belongs to the same surface as the file tab.
 pub fn editor(state: &Entity<EditorState>, height: f32) -> Div {
     let tight = height <= 100.;
+    let size = if tight {
+        ControlSize::Small
+    } else {
+        ControlSize::Medium
+    };
     let modern = look().modern();
     let inset = if tight { space::TINY } else { space::XS };
     let editor_height = if modern && tight {
@@ -162,6 +186,11 @@ pub fn editor(state: &Entity<EditorState>, height: f32) -> Div {
     } else {
         height
     };
+    let editor_height = height_in_whole_lines(
+        editor_height,
+        (look().editor as f32 * EDITOR_LINE_HEIGHT_RATIO).round(),
+        f32::from(size.input_py()),
+    );
     let gutter_size = (look().editor as f32 * 0.85).round().max(10.);
     col().min_w_0().when(modern, |v| v.p(px(inset))).child(
         material::surface(col(), Level::Well)
@@ -171,9 +200,7 @@ pub fn editor(state: &Entity<EditorState>, height: f32) -> Div {
                 Editor::new(state)
                     .aria_label("Code editor")
                     .bordered(false)
-                    .when(tight, |editor| {
-                        editor.with_size(gpui_component::Size::Small)
-                    })
+                    .with_size(size)
                     .gutter_style(
                         gpui_component::input::GutterStyle::default()
                             .with_gap(px(space::XS))
