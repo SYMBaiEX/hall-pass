@@ -654,6 +654,7 @@ body.info h1,
 }
 .reading pre {
   padding: 20px;
+  white-space: pre-wrap;
   overflow: auto;
   border-radius: var(--round);
   background: var(--surface);

@@ -32,7 +32,7 @@ function words(text) {
 
 const index = lessons.map(({ id, title, path, course, chapter, kind, overview, task }) => {
   const terms = new Map()
-  const fields = [overview + ' ' + task, pathById.get(path).title, course, chapter, title]
+  const fields = [kind + ' ' + overview + ' ' + task, pathById.get(path).title, course, chapter, title]
   fields.forEach((text, i) => {
     for (const token of words(text)) terms.set(token, i + 1)
   })
@@ -101,7 +101,7 @@ export function createServer() {
   }, () => result({ paths, lessonCount: lessons.length }))
   server.registerTool('search_lessons', {
     title: 'Find a Hall Pass lesson',
-    description: 'Search by topic keywords such as “Python loops” or “poetry”. All words must match. Use a lesson id with get_lesson.',
+    description: 'Search by topic or exercise type, such as “Python loops”, “poetry” or “portfolio”. All words must match. Use a lesson id with get_lesson.',
     annotations,
     inputSchema: z.strictObject({
       query: z.string().trim().min(1).max(100),

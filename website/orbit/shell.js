@@ -146,12 +146,15 @@
       document.querySelector('main').replaceWith(main)
       if (directoryTop) directory.parentElement.scrollTop = directoryTop
       main.tabIndex = -1
-      main.focus({ preventScroll: true })
+      // pushState doesn't move keyboard focus to the fragment like a native link.
+      const target = url.hash ? document.getElementById(url.hash.slice(1)) : null
+      target?.focus({ preventScroll: true })
+      if (document.activeElement !== target) main.focus({ preventScroll: true })
       scrollTo({ top: 0, behavior: 'instant' })
       for (const mount of shared) mount(page.signal)
       for (const src of scripts) mounts.get(src)(page.signal)
       if (back && scroll.has(visit)) scrollTo({ top: scroll.get(visit), behavior: 'instant' })
-      else if (url.hash) document.getElementById(url.hash.slice(1))?.scrollIntoView()
+      else target?.scrollIntoView()
       if (!document.body.classList.contains('still'))
         (main.querySelector('.document') || main).animate([{ opacity: 0.5 }, { opacity: 1 }], { duration: 200 })
     } catch (error) {

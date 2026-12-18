@@ -58,6 +58,10 @@ test('MCP stdio client can discover, preview and try a lesson without an account
   assert.notEqual((await call('search_lessons', { ...search, offset: 1 })).lessons[0].id, lesson.id)
   const poetry = await call('search_lessons', { query: 'poetry' })
   assert.equal(poetry.lessons[0].id, 'ge09-meter-voice')
+  const portfolios = await call('search_lessons', { query: 'portfolio' })
+  assert(portfolios.total >= catalog.lessons.filter(l => l.kind === 'portfolio').length)
+  const writing = await call('search_lessons', { query: 'portfolio decision memo', path: 'general' })
+  assert(writing.lessons.some(l => l.id === 'ge00-decision-memo' && l.kind === 'portfolio'))
   assert.equal((await call('search_lessons', { query: 'nomatch987' })).total, 0)
 
   assert.equal((await call('try_flower')).totalDegrees, 288)
