@@ -48,6 +48,27 @@ const RECEIPT_BADGE: f32 = 28.;
 const RECEIPT_LINE: f32 = 18.;
 const HIDDEN_LINE: f32 = 15.;
 const SHOWN_MEDALS: usize = 2;
+const REWARD_MARK: f32 = 72.;
+const REWARD_EDGE_MARGIN: f32 = 48.;
+const REWARD_COMPACT_BREAKPOINT: f32 = 740.;
+const REWARD_MEDIUM_BREAKPOINT: f32 = 1120.;
+const REWARD_COMPACT_WIDTH: f32 = 332.;
+const REWARD_MEDIUM_WIDTH: f32 = 420.;
+const REWARD_DESKTOP_WIDTH: f32 = 500.;
+const XP_COLUMN_COMPACT: f32 = 56.;
+const XP_COLUMN: f32 = 68.;
+
+fn reward_max_width(viewport_width: f32) -> f32 {
+    let preferred = if viewport_width < REWARD_COMPACT_BREAKPOINT {
+        REWARD_COMPACT_WIDTH
+    } else if viewport_width < REWARD_MEDIUM_BREAKPOINT {
+        REWARD_MEDIUM_WIDTH
+    } else {
+        REWARD_DESKTOP_WIDTH
+    };
+    let inside_window = viewport_width - REWARD_EDGE_MARGIN - space::SM;
+    preferred.min(inside_window.max(0.))
+}
 
 fn receipt_text(m: &Unlock, size: f32, line: f32) -> Div {
     let c = colors();
@@ -269,7 +290,15 @@ impl Celebration {
                 detail.clone(),
             ),
         };
-        let compact = viewport().width < 740.;
+        let viewport_width = viewport().width;
+        let compact = viewport_width < REWARD_COMPACT_BREAKPOINT;
+        let tight = viewport_width < REWARD_MEDIUM_BREAKPOINT;
+        let max_width = reward_max_width(viewport_width);
+        let xp_width = if compact {
+            XP_COLUMN_COMPACT
+        } else {
+            XP_COLUMN
+        };
         let opacity = if reduced {
             1.
         } else {
@@ -294,16 +323,23 @@ impl Celebration {
         } else {
             format!("{name}. {reason}")
         };
+        let level_label = if tight {
+            format!("Lv. {level}")
+        } else if promoted {
+            detail
+        } else {
+            format!("Level {level}")
+        };
         let mark = div()
             .relative()
-            .w(px(72.))
+            .w(px(REWARD_MARK))
             .h(px(42.))
             .flex_none()
             .when(tempo < 1.45, |v| v.child(sparks(tempo, c.medals[tier])))
             .child(
                 div()
                     .absolute()
-                    .left(px((72. - side) / 2.))
+                    .left(px((REWARD_MARK - side) / 2.))
                     .bottom(px(1. + (size - side) * 0.5))
                     .child(insignia::badge(symbol, tier, finish, side)),
             );
@@ -314,6 +350,9 @@ impl Celebration {
                 .aria_label(label)
                 .opacity(opacity)
                 .min_w_0()
+                .max_w(px(max_width))
+                .mr(px(REWARD_EDGE_MARGIN))
+                .overflow_hidden()
                 .gap(px(space::XS))
                 .child(mark)
                 .child(
@@ -335,15 +374,21 @@ impl Celebration {
                     r.child(
                         col()
                             .flex_none()
+                            .w(px(xp_width))
                             .ml(px(if compact { 0. } else { space::SM }))
                             .gap(px(3.))
                             .child(
-                                material::number(format!("+{added} XP"), ty::BODY, c.xp())
-                                    .line_height(px(20.)),
+                                material::number(
+                                    format!("+{added} XP"),
+                                    if compact { ty::CONTROL } else { ty::BODY },
+                                    c.xp(),
+                                )
+                                .line_height(px(if compact { 18. } else { 20. }))
+                                .truncate(),
                             )
                             .child(
                                 div()
-                                    .w(px(66.))
+                                    .w(px(xp_width))
                                     .h(px(3.))
                                     .rounded_full()
                                     .bg(rgb(c.strong_edge))
@@ -358,16 +403,10 @@ impl Celebration {
                     )
                     .when(!compact && !self.medals.is_empty(), |r| {
                         r.child(
-                            txt(
-                                if promoted {
-                                    detail
-                                } else {
-                                    format!("Level {level}")
-                                },
-                                ty::META,
-                                c.ink,
-                            )
-                            .flex_none(),
+                            txt(level_label, ty::META, c.ink)
+                                .flex_none()
+                                .line_height(px(17.))
+                                .truncate(),
                         )
                     })
                 }),
@@ -435,7 +474,20 @@ fn sparks(age: f32, metal: u32) -> impl IntoElement {
 }
 #[cfg(test)]
 mod tests {
-    use super::{Celebration, Journey, Profile, today};
+    use super::{
+        Celebration, Journey, Profile, REWARD_COMPACT_WIDTH, REWARD_DESKTOP_WIDTH,
+        REWARD_EDGE_MARGIN, REWARD_MEDIUM_WIDTH, reward_max_width, today,
+    };
+
+    #[test]
+    fn reward_width_tightens_by_breakpoint_and_stays_inside_the_window() {
+        assert_eq!(reward_max_width(1440.), REWARD_DESKTOP_WIDTH);
+        assert_eq!(reward_max_width(1000.), REWARD_MEDIUM_WIDTH);
+        assert_eq!(reward_max_width(700.), REWARD_COMPACT_WIDTH);
+        for width in [320., 700., 1000., 1440.] {
+            assert!(reward_max_width(width) + REWARD_EDGE_MARGIN < width);
+        }
+    }
 
     #[test]
     fn first_code_pass_yields_all_medals_then_only_new_credit() {
