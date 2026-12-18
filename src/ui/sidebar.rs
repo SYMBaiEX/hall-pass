@@ -254,12 +254,18 @@ impl Hall {
                             gpui_component::tooltip::Tooltip::new(format!("Open {name}"))
                                 .build(w, cx)
                         })
-                        .child(sidebar_art::scene())
+                        .child(
+                            div()
+                                .flex_none()
+                                .h(px(48.))
+                                .overflow_hidden()
+                                .child(div().mt(px(-12.)).child(sidebar_art::scene())),
+                        )
                         .child(
                             col()
-                                .gap(px(3.))
+                                .gap(px(space::XXS))
                                 .px(px(space::SM))
-                                .pb(px(space::SM))
+                                .py(px(space::XS))
                                 .child(
                                     row()
                                         .gap(px(space::XS))
@@ -270,10 +276,21 @@ impl Hall {
                                                 .min_w_0()
                                                 .truncate(),
                                         )
-                                        .child(icon("arrow-up-right", mark::SMALL, c.soft)),
+                                        .child(icon("arrow-up-right", mark::SMALL, c.ink)),
                                 )
-                                .child(txt(format!("{count} of {total} lessons"), ty::META, c.soft))
-                                .child(div().mt(px(4.)).child(bar(count, total, true))),
+                                .child(
+                                    row()
+                                        .items_center()
+                                        .gap(px(space::XS))
+                                        .child(
+                                            txt(format!("{count} / {total}"), ty::META, c.soft)
+                                                .flex_none()
+                                                .whitespace_nowrap(),
+                                        )
+                                        .child(
+                                            div().flex_1().min_w_0().child(bar(count, total, true)),
+                                        ),
+                                ),
                         ),
                 );
             }
