@@ -108,10 +108,10 @@ impl Companion {
             .last
             .replace(now)
             .map_or(0., |last| (now - last).as_secs_f32().min(0.067));
-        let awake = w.is_visible()
-            && (w.is_window_active() || self.grab.is_some())
-            && !hall.p.reduce_motion
-            && !cx.reduce_motion();
+        let dragging = self.grab.is_some();
+        let awake = !hall.p.reduce_motion
+            && !cx.reduce_motion()
+            && (dragging || (w.is_visible() && w.is_window_active()));
         let (side, pointer) = slot.0.get().map_or((320., V::default()), |(b, _)| {
             (
                 f32::from(b.size.width).max(1.),
@@ -133,7 +133,7 @@ impl Companion {
             self.body
                 .advance(dt, self.flight.velocity * side, gaze, grip.is_some(), false);
             let g = look().glow();
-            if !g.enabled || !g.animate {
+            if dragging || !g.enabled || !g.animate {
                 w.request_animation_frame();
             }
         } else {
@@ -224,10 +224,13 @@ impl Companion {
                     if phase == DispatchPhase::Capture {
                         let _ = moving.update(cx, |s, cx| {
                             if e.pressed_button != Some(MouseButton::Left) {
-                                s.grab = None;
+                                if s.grab.take().is_some() {
+                                    cx.notify();
+                                }
                             } else if let Some(g) = &mut s.grab {
                                 g.moved |= (pos(e.position) - g.start).len() > 4.;
                                 cx.stop_propagation();
+                                cx.notify();
                             }
                         });
                     }
