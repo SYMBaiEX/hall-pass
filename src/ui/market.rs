@@ -29,25 +29,53 @@ impl Hall {
             .child(button(cx, refresh, "refresh-cw", Act::Refresh, false))
             .child(button(cx, "Import module", "upload", Act::Import, true));
         // Keep each pair together when the toolbar moves below the title.
-        let tools = row()
-            .flex_wrap()
-            .gap(px(space::XS))
-            .child(local)
-            .child(registry);
-        let intro = if remote().is_some() {
-            "Online registry  ·  Refresh updates listings only. Installed modules work offline."
+        let crowded = width < TOOLBAR_INLINE;
+        let tools = if crowded {
+            row()
+                .flex_none()
+                .gap(px(space::XS))
+                .child(action_menu(
+                    cx,
+                    "market-actions",
+                    "Module actions".into(),
+                    vec![
+                        ("New module".into(), false, Act::Template),
+                        ("Modules folder".into(), false, Act::OpenFolder),
+                        (refresh.into(), false, Act::Refresh),
+                    ],
+                ))
+                .child(button(cx, "Import module", "upload", Act::Import, true))
         } else {
-            "Local registry  ·  Try the example or import a Hall Pass JSON file. Installed modules stay on this laptop."
+            row()
+                .flex_wrap()
+                .gap(px(space::XS))
+                .child(local)
+                .child(registry)
         };
-        let heading = if width < TOOLBAR_INLINE {
+        let intro = match (remote().is_some(), compact) {
+            (true, true) => "Online registry  ·  Installed modules work offline.",
+            (true, false) => {
+                "Online registry  ·  Refresh updates listings only. Installed modules work offline."
+            }
+            (false, true) => "Local registry  ·  Installed modules stay on this laptop.",
+            (false, false) => {
+                "Local registry  ·  Try the example or import a Hall Pass JSON file. Installed modules stay on this laptop."
+            }
+        };
+        let heading = if width >= 620. {
+            row().justify_between().items_center()
+        } else {
             col().gap(px(space::XS))
-        } else {
-            row().justify_between()
         };
-        let heading = heading.child(title("Marketplace", ty::PAGE)).child(tools);
+        let heading = heading
+            .child(title(
+                "Marketplace",
+                if compact { ty::SECTION } else { ty::PAGE },
+            ))
+            .child(tools);
         let mut v = col()
             .gap(px(look().space(if compact {
-                space::SM
+                space::XS
             } else {
                 space::MD
             })))
@@ -128,9 +156,10 @@ impl Hall {
             };
             // An in-progress removal adds Cancel. An update adds another button.
             // Give either state its own action line before it can squeeze the title.
-            let stacked = item.installed.is_some()
-                && (width < ACTIONS_INLINE
-                    || (width < TOOLBAR_INLINE && (item.update || self.confirm == item.info.id)));
+            let stacked = width < ACTIONS_INLINE
+                || (item.installed.is_some()
+                    && width < TOOLBAR_INLINE
+                    && (item.update || self.confirm == item.info.id));
             let info = item.info;
             let prereqs = if info.prerequisites.is_empty() {
                 "None".to_owned()
