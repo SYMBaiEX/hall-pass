@@ -85,4 +85,5 @@ cp ../docs/screens/interactions.mp4 .study/media/
 cp ../Vendor/Alegreya/Alegreya.ttf .study/media/
 cp ../Vendor/Alegreya/OFL.txt .study/media/Alegreya-license.txt
 python3 generate.py
+python3 mcp/build.py
 if [ "${VERCEL:-}" = 1 ]; then python3 server/bundle.py; fi

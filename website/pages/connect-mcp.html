@@ -1,0 +1,48 @@
+<article class="reading">
+  <h1>Bring Hall Pass into your chat</h1>
+  <p class="lead">
+    Ask your assistant for a poem to study or a Python loop to try. The Hall Pass MCP server
+    finds a real lesson and brings the exercise into the conversation.
+  </p>
+
+  <h2>Connect your assistant</h2>
+  <p>
+    Choose a client that supports the Model Context Protocol (MCP). The public server is free
+    and needs no Hall Pass account or API key.
+  </p>
+  <div data-switch="Set up">
+    <section id="remote" data-label="Server URL">
+      <p>
+        Add a remote MCP server named <strong>Hall Pass</strong>. Choose <strong>Streamable HTTP</strong>
+        and paste this address into the server URL field.
+      </p>
+      <pre><code>https://hallpasslabs.com/mcp</code></pre>
+    </section>
+    <section id="codex" data-label="Codex CLI">
+      <p>Run this in your terminal, then start a new Codex session.</p>
+      <pre><code>codex mcp add hall-pass --url https://hallpasslabs.com/mcp</code></pre>
+    </section>
+  </div>
+
+  <h2>What would you like to learn?</h2>
+  <p><strong>“Use Hall Pass to try 24 circles with a 14° turn. Show me the drawing and give me one hint.”</strong></p>
+  <p>
+    Follow the link in the reply to see your numbers in the
+    <a href="/sample-lesson?circles=24&amp;angle=14#demo">Python worksheet</a>.
+    Change just the angle. Can you close the gap?
+  </p>
+  <p><strong>“Find a Hall Pass lesson on poetry. Give me the exercise and wait for my first attempt.”</strong></p>
+  <p>
+    You can also ask for a tour of the <a href="/paths">eight learning paths</a> or search for a topic
+    you already have in mind.
+  </p>
+  <details>
+    <summary>What can my assistant access?</summary>
+    <p>
+      The four tools read the public curriculum and calculate turns for the flower exercise.
+      They have no access to your profile, drafts, grades or progress. Your assistant sends
+      search terms and tool inputs to Hall Pass, so keep personal information out of them.
+    </p>
+    <p><a href="https://github.com/SYMBaiEX/hall-pass/tree/main/website/mcp">View the source and run it locally</a></p>
+  </details>
+</article>

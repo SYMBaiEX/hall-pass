@@ -32,6 +32,12 @@ Hall Pass is signed with Developer ID and notarized by Apple. Open the DMG in Do
 
 [Paths](docs/screens/paths.png) · [Courses](docs/screens/courses.png) · [Practice](docs/screens/practice.png) · [Settings](docs/screens/settings.png) · [Results](docs/screens/results.png) · [Level up](docs/screens/level-up.png) · [Profile](docs/screens/profile.png) · [Achievements](docs/screens/awards.png) · [Marketplace](docs/screens/market.png)
 
+## Study in your chat
+
+[Connect Hall Pass via MCP](https://hallpasslabs.com/connect-mcp) to search the public curriculum, try an exercise or explore all eight paths. For example, ask “Use Hall Pass to try 24 circles at 14 degrees. Give me a hint and a link to my drawing.” Open [the same worksheet](https://hallpasslabs.com/sample-lesson?circles=24&angle=14#demo) to experiment.
+
+The read-only Streamable HTTP endpoint is `https://hallpasslabs.com/mcp`. No sign-in or API key is needed. The tools cannot read or change your account or progress. See the [local server instructions](website/mcp/README.md) for offline use.
+
 ## Find your next lesson
 
 Use the upper-left panel button or **⌥⌘S** (**Ctrl+Alt+S** elsewhere) to hide the entire sidebar. The [wider workspace](docs/screens/sidebar-collapsed.png) keeps the reopen button and magnifying glass together. Hall Pass remembers your choice. In a small window, the same button opens a [temporary drawer](docs/screens/sidebar-drawer.png). Press **Escape** to close it.

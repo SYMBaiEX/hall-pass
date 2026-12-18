@@ -9,6 +9,22 @@ window.PublicSite.register('/orbit/drawing.js', (signal) => {
   const next = demo.querySelector('#continue')
   const pattern = demo.querySelector('#guide-pattern')
   const home = document.body.classList.contains('home')
+  // A shared exercise must set both inputs together. Keep the HTML defaults for Reset.
+  if (location.pathname === '/sample-lesson') {
+    const params = new URLSearchParams(location.search)
+    function readNumber(name, input) {
+      const values = params.getAll(name)
+      if (values.length !== 1 || !/^\d+$/.test(values[0])) return
+      const value = Number(values[0])
+      if (value >= Number(input.min) && value <= Number(input.max)) return value
+    }
+    const circles = readNumber('circles', count)
+    const angle = readNumber('angle', turn)
+    if (circles !== undefined && angle !== undefined) {
+      count.value = circles
+      turn.value = angle
+    }
+  }
   pattern.onclick = () => {
     if (next.hidden || !home) return
     document.dispatchEvent(new CustomEvent('guide-pattern', { detail: count.valueAsNumber }))
@@ -154,7 +170,8 @@ window.PublicSite.register('/orbit/drawing.js', (signal) => {
   form.onreset = () => {
     untouched = false
     if (hint.getAttribute('aria-expanded') === 'true') hint.click()
-    queueMicrotask(() => draw())
+    // Native reset restores the inputs after this event's microtasks have run.
+    setTimeout(() => draw(), 0)
   }
   draw()
   const reveal = new IntersectionObserver(

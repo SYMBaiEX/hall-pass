@@ -168,9 +168,10 @@
     const link = e.target.closest('a[href]')
     if (!link || link.target || link.hasAttribute('download')) return
     const url = new URL(link.getAttribute('href'), location.href)
-    if (url.origin !== location.origin || !routes.has(url.pathname) || url.search || url.hash === '#account')
+    if (url.origin !== location.origin || !routes.has(url.pathname) || url.hash === '#account')
       return
-    if (url.pathname === current) {
+    if (url.search && url.pathname !== '/sample-lesson') return
+    if (url.pathname + url.search === current) {
       request?.abort()
       if (url.hash) return
       e.preventDefault()

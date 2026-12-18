@@ -29,7 +29,7 @@ groups = {
     'Product': [('Study desk', '/study-desk'), ('Mac app', '/desktop'), ('Sync and backup', '/sync'), ('Pricing', '/pricing'), ('Cloud plan', '/billing')],
     'Learn': [('Free lesson', '/sample-lesson'), ('Learning paths', '/paths'), ('Companions', '/companions'), ('Create a course', '/create-course'), ('For teachers', '/teachers')],
     'Resources': [('Field notes', '/blog'), ('Study guide', '/study-guide'), ('Install on Mac', '/install'), ('FAQ', '/faq'), ('Get help', '/help')],
-    'Open source': [('GitHub ↗', repo), ('Releases', '/releases'), ('Architecture ↗', source + '/docs/ARCHITECTURE.md')],
+    'Open source': [('GitHub ↗', repo), ('Connect via MCP', '/connect-mcp'), ('Releases', '/releases'), ('Architecture ↗', source + '/docs/ARCHITECTURE.md')],
 }
 
 

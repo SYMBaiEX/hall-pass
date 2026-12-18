@@ -3,16 +3,18 @@
   "version": "1.0.0",
   "description": "Hall Pass Labs website and hosted study desk",
   "scripts": {
-    "test": "node --test server/*.test.js",
+    "test": "node --test server/*.test.js mcp/*.test.js",
     "pretest": "sh sync.sh && python3 server/bundle.py"
   },
   "type": "module",
   "dependencies": {
+    "@modelcontextprotocol/sdk": "1.32.3",
     "@vercel/functions": "4.0.3",
     "gsap": "3.15.1",
     "jose": "^6.3.1",
     "pyodide": "^0.27.7",
-    "sql.js": "^1.13.0"
+    "sql.js": "^1.13.0",
+    "zod": "4.6.7"
   },
   "private": true
 }

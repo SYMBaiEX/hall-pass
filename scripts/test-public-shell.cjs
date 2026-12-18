@@ -115,6 +115,27 @@ async function check(browser, width, reduced = false) {
   await visit('/teachers')
   await page.locator('#compare-drafts').click()
   await page.locator('#alex-revision').waitFor()
+  const sharedLesson = '/sample-lesson?circles=24&angle=14#demo'
+  async function checkFlower(circles, angle, feedback) {
+    assert.equal(await page.locator('#count').inputValue(), String(circles))
+    assert.equal(await page.locator('#turn').inputValue(), String(angle))
+    assert.equal(await page.locator('.drawing-curves path').count(), circles)
+    assert.equal(await page.locator('.drawing-curves path').nth(1).getAttribute('transform'), `rotate(-${angle})`)
+    assert.equal(await page.locator('#feedback').textContent(), feedback)
+  }
+  await page.evaluate((href) => {
+    const link = document.createElement('a')
+    link.href = href
+    document.querySelector('main').append(link)
+    link.click()
+  }, sharedLesson)
+  await verify(sharedLesson)
+  await checkFlower(24, 14, '24 turns of 14° leave a 24° gap.')
+  await page.locator('#console [type="reset"]').click()
+  await page.waitForFunction(() => document.querySelector('#demo figcaption span').textContent === '288°')
+  await checkFlower(24, 12, '24 turns of 12° leave a 72° gap.')
+  await page.goBack()
+  await verify('/teachers')
   await visit('/sample-lesson')
   await page.locator('#turn').fill('15')
   await page.locator('#draw').click()
@@ -238,6 +259,22 @@ async function check(browser, width, reduced = false) {
   await page.locator('#launch-film[open]').waitFor()
   await page.locator('#launch-film a[href="#demo"]').click()
   await page.waitForURL(origin + '/?ref=producthunt#demo')
+  await page.goto(origin + '/sample-lesson?circles=45&angle=8#demo')
+  await checkFlower(45, 8, '45 × 8° = 360°. One complete turn!')
+  if (reduced) {
+    for (const query of [
+      'circles=45',
+      'angle=8',
+      'circles=73&angle=8',
+      'circles=45&angle=0',
+      'circles=45&angle=8.5',
+      'circles=45&angle=8&angle=9',
+      'circles=4&circles=5&angle=72',
+    ]) {
+      await page.goto(origin + '/sample-lesson?' + query + '#demo')
+      await checkFlower(24, 12, '24 turns of 12° leave a 72° gap.')
+    }
+  }
   assert.deepEqual(errors, [])
   console.log(
     'Public navigation, guide continuity, refresh and sign-in checks passed',
