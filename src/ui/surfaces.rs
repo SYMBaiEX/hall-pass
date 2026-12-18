@@ -1,6 +1,7 @@
 //! A single outline joins the selected control to its content. Use actual
 //! layout bounds so file names, font changes and resizing all move the joins.
 use super::*;
+use gpui_component::Sizable;
 use std::{cell::Cell, rc::Rc};
 
 pub fn tab(
@@ -153,18 +154,34 @@ fn outline(mut path: PathBuilder, frame: Bounds<Pixels>, tab: Bounds<Pixels>) ->
 
 // The gutter belongs to the same surface as the file tab.
 pub fn editor(state: &Entity<EditorState>, height: f32) -> Div {
-    col()
-        .min_w_0()
-        .when(look().modern(), |v| v.p(px(space::XS)))
-        .child(
-            material::surface(col(), Level::Well)
-                .rounded(px(look().corner(radius::CONTROL)))
-                .overflow_hidden()
-                .child(
-                    Editor::new(state)
-                        .aria_label("Code editor")
-                        .bordered(false)
-                        .h(px(height)),
-                ),
-        )
+    let tight = height <= 100.;
+    let modern = look().modern();
+    let inset = if tight { space::TINY } else { space::XS };
+    let editor_height = if modern && tight {
+        height + 2. * (space::XS - inset)
+    } else {
+        height
+    };
+    let gutter_size = (look().editor as f32 * 0.85).round().max(10.);
+    col().min_w_0().when(modern, |v| v.p(px(inset))).child(
+        material::surface(col(), Level::Well)
+            .rounded(px(look().corner(radius::CONTROL)))
+            .overflow_hidden()
+            .child(
+                Editor::new(state)
+                    .aria_label("Code editor")
+                    .bordered(false)
+                    .when(tight, |editor| {
+                        editor.with_size(gpui_component::Size::Small)
+                    })
+                    .gutter_style(
+                        gpui_component::input::GutterStyle::default()
+                            .with_gap(px(space::XS))
+                            .with_line_number_color(rgb(colors().soft).into())
+                            .with_active_line_number_color(rgb(colors().accent).into())
+                            .with_line_number_font_size(px(gutter_size)),
+                    )
+                    .h(px(editor_height)),
+            ),
+    )
 }
