@@ -137,7 +137,7 @@ impl Hall {
             .flex_none()
             .min_w_0()
             .p(px(nav::inset(nav::read_width())))
-            .gap(px(if tight { space::XXS } else { nav::gap() }));
+            .gap(px(if tight { space::SM } else { nav::gap() }));
         if compact {
             let mut aids = vec![
                 (
@@ -217,7 +217,8 @@ impl Hall {
                     .border_l_2()
                     .border_color(rgb(colors().lilac))
                     .bg(rgb(colors().panel))
-                    .p(px(if compact { space::XS } else { space::SM }))
+                    .px(px(space::SM))
+                    .py(px(if compact { space::XS } else { space::SM }))
                     .child(
                         toggle
                             .aria_expanded(expanded)
@@ -822,7 +823,9 @@ impl Hall {
                 })
         })
     }
-    fn task(&self, mut left: Div, e: &Exercise, cx: &Cx) -> Div {
+    fn task(&self, left: Div, e: &Exercise, cx: &Cx) -> Div {
+        let compact = nav::read_width() < 510.;
+        let tight = compact && nav::work_height() < 450.;
         let hint = key_button(
             cx,
             if self.show_hint {
@@ -834,12 +837,20 @@ impl Hall {
             Act::Hint,
             false,
         );
-        left = left
-            .child(rule())
-            .child(title("Your task", ty::CARD_TITLE).text_color(rgb(colors().accent)))
-            .child(rich(&e.task, self.p.large));
-        if nav::read_width() < 510. {
-            left = left.child(
+        let mut content = vec![
+            title(
+                "Your task",
+                if tight {
+                    ty::SMALL_TITLE
+                } else {
+                    ty::CARD_TITLE
+                },
+            )
+            .text_color(rgb(colors().accent)),
+            rich(&e.task, self.p.large),
+        ];
+        if compact {
+            content.push(
                 row()
                     .flex_wrap()
                     .gap(px(space::XS))
@@ -847,12 +858,13 @@ impl Hall {
                     .child(hint),
             );
         } else {
-            left = left
-                .children(self.read_task_button(cx))
-                .child(row().child(hint));
+            if let Some(read) = self.read_task_button(cx) {
+                content.push(read);
+            }
+            content.push(row().child(hint));
         }
         if self.show_hint {
-            left = left.child(
+            content.push(
                 div()
                     .bg(material::fill(Level::Selected))
                     .border_l_2()
@@ -862,7 +874,11 @@ impl Hall {
                     .child(rich(&e.hint, self.p.large)),
             )
         }
-        left
+        if tight {
+            left.child(col().gap(px(space::XXS)).children(content))
+        } else {
+            left.child(rule()).children(content)
+        }
     }
 
     pub fn save_asset(&mut self, id: &str, play: bool, cx: &mut Cx) {
