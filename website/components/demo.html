@@ -1,9 +1,9 @@
-<section class="band workbench" id="demo" aria-labelledby="drawing-title">
+<section class="band workbench" id="demo" tabindex="-1" aria-labelledby="drawing-title">
   <div class="drawing-task">
-    <h2 id="drawing-title">Draw a flower in Python</h2>
+    <h2 id="drawing-title">Turn a circle into a flower</h2>
     <p>
-      Each pass through the loop draws one circle and turns the pen. Change either number to make the pen turn
-      exactly 360° in total.
+      This Python loop draws 24 circles, but the petals leave a gap. Change the angle in
+      <code>left</code> and choose <strong>Draw</strong>. Can you make one full turn?
     </p>
     <form id="console" class="instrument">
       <div class="instrument-head">
@@ -54,13 +54,13 @@
         </button>
         <button type="button" aria-expanded="false" aria-controls="drawing-hint">Hint</button>
       </div>
-      <p id="drawing-hint" hidden>Keep 24 circles. Divide 360 by 24 to find the angle for each turn.</p>
+      <p id="drawing-hint" hidden>How many degrees are in a full turn? Divide 360 by the number of circles.</p>
       <div class="lesson-response">
         <strong id="lesson-guide">Wisp</strong>
         <output id="feedback" for="count turn">24 turns of 12° leave a 72° gap.</output>
       </div>
-      <a href="/sign-in" class="btn" id="continue" hidden
-        >Start learning <svg aria-hidden="true"><use href="#arrow" /></svg
+      <a href="/sign-in" class="btn" id="continue" data-study hidden
+        >Sign in to study <svg aria-hidden="true"><use href="#arrow" /></svg
       ></a>
       <button type="button" class="btn" id="guide-pattern" hidden>Put my flower in orbit ↑</button>
     </form>

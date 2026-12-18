@@ -56,7 +56,7 @@
       const box = el.getBoundingClientRect()
       return box.bottom > 0 && box.top < innerHeight
     })
-    const next = available && !paused && !document.hidden && scene
+    const next = available && !paused && !document.hidden && !document.querySelector('#launch-film[open]') && scene
     if (active === next) return
     active = next
     // Freeze the current frame when paused. Keep the stills for other sections.
@@ -292,8 +292,8 @@
       options.forEach((item, i) => item.setAttribute('aria-pressed', String(i === index)))
     document.querySelector('.picker-label strong').textContent = name
     character.setAttribute('aria-label', 'Make ' + name + ' celebrate')
-    dock.setAttribute('aria-label', 'Change guide, currently ' + name)
-    dock.title = name + ' · Change guide'
+    dock.setAttribute('aria-label', 'Change companion, currently ' + name)
+    dock.title = name + ' · Change companion'
     dock.querySelector('img').src = button.querySelector('img').src
     stopAt = null
     const path = '/films/guides/' + slug
@@ -315,6 +315,13 @@
   } catch {}
   choose(guides.find((b) => b.dataset.guide === saved) || guides[0], false)
   const menuMotion = menu.querySelector('.guide-motion')
+  document.addEventListener('film-visibility', () => {
+    refresh()
+    for (const video of visible) {
+      if (document.querySelector('#launch-film[open]')) video.pause()
+      else if (!paused && (video !== reel || !stage.active)) video.play().catch(() => {})
+    }
+  })
   menuMotion.onclick = () => motion.click()
   function update() {
     stopAt = null

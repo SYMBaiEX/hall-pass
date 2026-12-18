@@ -23,6 +23,9 @@ struct VideoArgs {
     /// Render the same English cues as the sidecar into the picture for autoplay.
     #[arg(long, global = true)]
     open_captions: bool,
+    /// Encode for streaming on the public site, keeping the original frame rate.
+    #[arg(long, global = true)]
+    web: bool,
 }
 
 fn main() -> ExitCode {
@@ -40,6 +43,26 @@ fn run<const RATE: usize>(args: cli::Cli<VideoArgs>) -> ExitCode {
     let video = LaunchFilmVideo::<RATE>::new(&media).with_captions(args.app.open_captions);
     let gpu = SkiaMetalCtx::new(WIDTH, HEIGHT).expect("GPU context");
 
+    let encoder = if args.app.web {
+        EncoderOptions {
+            // Keep the buffer cap across the full film, with a seek point every two seconds.
+            gop_size: (2 * RATE) as i32,
+            segment_frames: Some(60 * RATE),
+            codec_params: Some(&[
+                ("crf", "21"),
+                ("preset", "slow"),
+                ("tune", "animation"),
+                ("maxrate", "5M"),
+                ("bufsize", "10M"),
+            ]),
+            ..Default::default()
+        }
+    } else {
+        EncoderOptions {
+            codec_params: Some(&[("crf", "14"), ("preset", "medium"), ("tune", "animation")]),
+            ..Default::default()
+        }
+    };
     cli::new(
         &video,
         RenderOptions {
@@ -54,8 +77,7 @@ fn run<const RATE: usize>(args: cli::Cli<VideoArgs>) -> ExitCode {
             },
             video_encoder_options: EncoderOptions {
                 preferred_encoder: Some("libx264"),
-                codec_params: Some(&[("crf", "14"), ("preset", "medium"), ("tune", "animation")]),
-                ..Default::default()
+                ..encoder
             },
             ..Default::default()
         },

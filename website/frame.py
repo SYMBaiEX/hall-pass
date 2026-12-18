@@ -10,26 +10,26 @@ repo = 'https://github.com/SYMBaiEX/hall-pass'
 source = repo + '/blob/main'
 menus = {
     'Learn': [
-        ('desk', 'Study desk', '/study-desk', 'Explore the editor'),
-        ('terminal', 'Try a lesson', '/sample-lesson', 'Draw with a Python loop'),
-        ('layers', 'Learning paths', '/paths', 'Explore the eight subjects'),
+        ('desk', 'Study desk', '/study-desk', 'See a lesson in progress'),
+        ('terminal', 'Try a free lesson', '/sample-lesson', 'Turn a circle into a flower'),
+        ('layers', 'Learning paths', '/paths', 'Find your subject across eight paths'),
         ('book', 'Study guide', '/study-guide', 'Plan your first hour'),
-        ('class', 'For teachers', '/teachers', 'Preview classroom review'),
+        ('class', 'For teachers', '/teachers', 'Review a sample answer'),
     ],
     'Resources': [
-        ('book', 'Field notes', '/blog', 'Read the journal'),
-        ('sync', 'Sync and backup', '/sync', 'Move between Mac and web'),
+        ('book', 'Field notes', '/blog', 'Stories behind the lessons'),
+        ('sync', 'Sync and backup', '/sync', 'Take your progress with you'),
         ('download', 'Installation', '/install', 'Set up your Mac'),
-        ('code', 'Build a course', '/create-course', 'Share a community module'),
+        ('code', 'Create a course', '/create-course', 'Teach a subject you know'),
         ('history', 'Release notes', '/releases', 'See what changed'),
         ('help', 'Common questions', '/faq', 'Accounts, pricing and updates'),
     ],
 }
 groups = {
-    'Product': [('Workspace', '/study-desk'), ('Mac app', '/desktop'), ('Sync and backup', '/sync'), ('Pricing', '/pricing')],
-    'Study': [('Sample lesson', '/sample-lesson'), ('Learning paths', '/paths'), ('Companions', '/companions'), ('Classroom pilot', '/teachers')],
+    'Product': [('Study desk', '/study-desk'), ('Mac app', '/desktop'), ('Sync and backup', '/sync'), ('Pricing', '/pricing'), ('Cloud plan', '/billing')],
+    'Learn': [('Free lesson', '/sample-lesson'), ('Learning paths', '/paths'), ('Companions', '/companions'), ('Create a course', '/create-course'), ('For teachers', '/teachers')],
     'Resources': [('Field notes', '/blog'), ('Study guide', '/study-guide'), ('Install on Mac', '/install'), ('FAQ', '/faq'), ('Get help', '/help')],
-    'Open source': [('GitHub ↗', repo), ('Releases', '/releases'), ('Architecture ↗', source + '/docs/ARCHITECTURE.md'), ('Write a module', '/create-course')],
+    'Open source': [('GitHub ↗', repo), ('Releases', '/releases'), ('Architecture ↗', source + '/docs/ARCHITECTURE.md')],
 }
 
 
@@ -55,7 +55,26 @@ def column(title, items):
     return f'<nav aria-label="Footer {title}"><strong>{title}</strong>{links}</nav>'
 
 
-# Only public titles and aggregate counts leave the catalog. Keep old fragment IDs linkable.
+# Give learners the same topic words they see in the film. Only public titles,
+# editorial labels and aggregate counts appear in the public search index.
+topics = {
+    'ge02-physical-living-world': 'Biology',
+    'ge06-seminar': 'Physics',
+    'ge08-seminar': 'History',
+    'ge09-seminar': 'Poetry and prose',
+    'ge11-seminar': 'Music',
+}
+
+
+def course_row(course):
+    label = 'Project' if course['project'] else 'Course'
+    topic = topics.get(course['id'])
+    title = escape(course['title'])
+    if topic:
+        title = f'<b>{topic}</b> · {title}'
+    return f'<li><span>{title}</span><small>{label}</small></li>'
+
+
 def path_plates():
     motifs = {
         'web': ('full-stack', 'code-xml'), 'cs': ('computing', 'cpu'),
@@ -73,7 +92,7 @@ def path_plates():
         lessons = sum(len(ch['lessons']) for c in items for ch in c['chapters'])
         stats = ' · '.join(f'{n} {label}{"s" if n != 1 else ""}' for n, label in
                            [(courses, 'course'), (projects, 'project'), (lessons, 'lesson')])
-        titles = ''.join(f'<li><span>{escape(c["title"])}</span><small>{"Project" if c["project"] else "Course"}</small></li>' for c in items)
+        titles = ''.join(course_row(c) for c in items)
         cards.append(f"""<details class="path-plate" id="{anchor}" name="path">
           <summary>
             <img src="/orbit/paths/{motif}.svg" width="280" height="140" alt="">
@@ -89,10 +108,27 @@ def path_plates():
     return ''.join(cards)
 
 
+def film_transcript():
+    # Ship one timed script as both native closed captions and readable text.
+    srt = Path('../launch-film/Hall-Pass-Launch.en.srt').read_text().strip()
+    vtt = re.sub(r'(\d\d:\d\d:\d\d),(\d{3})', r'\1.\2', srt)
+    (public / 'films/learn-with-wisp.en.vtt').write_text('WEBVTT\n\n' + vtt + '\n')
+    # Paragraphs follow the six scenes of the film. Keep the words in the SRT.
+    paragraphs = []
+    for cue in srt.split('\n\n'):
+        number, _, *text = cue.splitlines()
+        if number in {'1', '3', '7', '12', '16', '20'}:
+            paragraphs.append([])
+        paragraphs[-1].extend(text)
+    return ''.join('<p>' + escape(' '.join(p)) + '</p>' for p in paragraphs)
+
+
 def include(match):
     fragment = Path('components', match[1] + '.html').read_text()
     if match[1] == 'subjects':
         fragment = fragment.replace('<!-- plates -->', path_plates())
+    if match[1] == 'launch-film':
+        fragment = fragment.replace('<!-- narration -->', film_transcript())
     return fragment
 
 
@@ -101,6 +137,7 @@ component_assets = {
     'films': ('landing.css', 'activities.js'),
     'guides': ('landing.css',),
     'installer': ('installer.css', 'installer.js'),
+    'launch-film': ('orbit/film.js',),
     'practice': ('landing.css', 'activities.js'),
     'questions': ('landing.css',),
     'schools': ('landing.css', 'orbit/review.css', 'orbit/review.js'),
@@ -144,6 +181,29 @@ def mark_current(markup, route, section):
     return markup
 
 
+def share_tags(html, route):
+    """Use each public page's own title and summary when its link is shared."""
+    title = re.search(r'<title>(.*?)</title>', html)[1].replace('"', '&quot;')
+    description = re.search(r'<meta\s+name="description"\s+content="([^"]*)"', html)
+    if not description:
+        return ''
+    props = {
+        'site_name': 'Hall Pass',
+        'type': 'article' if route.startswith('/blog/') else 'website',
+        'title': title,
+        'description': description[1],
+        'url': 'https://hallpasslabs.com' + route,
+    }
+    if 'property="og:image"' not in html:
+        props.update({
+            'image': 'https://hallpasslabs.com/films/learn-with-wisp.jpg',
+            'image:alt': 'Wisp on a Hall Pass above Earth. What will you learn today?',
+            'image:width': '1280',
+            'image:height': '720',
+        })
+    return '\n'.join(f'<meta property="og:{key}" content="{value}"/>' for key, value in props.items())
+
+
 template = Path('page.html').read_text()
 for path in Path('pages').glob('*.html'):
     content = path.read_text()
@@ -156,7 +216,7 @@ for path in Path('pages').glob('*.html'):
     output = public / path.name
     assert not output.exists(), output
     output.write_text(template.format(title=title, description=description, slug=path.stem,
-                                      content=content))
+                                      content=content, body_attrs=''))
 
 
 frame = Path('frame.html').read_text()
@@ -180,6 +240,7 @@ for page, html in pages.items():
     extra = '<link rel="stylesheet" href="/orbit/components.css"/>' + assets(html) + '<link rel="stylesheet" href="/orbit/chrome.css"/>'
     if route == '/':
         extra += '<link rel="stylesheet" href="/orbit/font.css"/><link rel="stylesheet" href="/orbit/home.css"/>'
+    extra += share_tags(html, route)
     html = html.replace('<script ', shell + '\n<script ', 1).replace('</head>', extra + '</head>')
     html = component_pattern.sub(include, html)
     if 'id="guides"' not in html:

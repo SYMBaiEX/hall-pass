@@ -1,6 +1,6 @@
 ;(() => {
   const $ = (selector) => document.querySelector(selector)
-  const dialog = $('dialog')
+  const dialog = $('dialog[aria-labelledby="heading"]')
   const params = new URLSearchParams(location.search)
   const destination = (value) =>
     /^\/(lab|learn|curriculum|certificates|desktop|dashboard|workspace|profile|settings|delete-account)(\.html)?(\?[^#]*)?$/.test(
@@ -122,7 +122,7 @@
     hostedButton.textContent = 'Opening secure sign-in…'
     location.assign(hostedLogin())
   }
-  $('.close').onclick = () => dialog.close()
+  dialog.querySelector('.close').onclick = () => dialog.close()
   dialog.onclick = (event) => {
     const rect = dialog.getBoundingClientRect()
     if (

@@ -1,4 +1,16 @@
-Hall Pass Labs | Orbital scenes
+Hall Pass Labs | Learn with Wisp and orbital scenes
+
+Learn with Wisp is an original Hall Pass Labs film made with FFrames.
+The character animation uses the Hall Pass companion rigs. The dialogue and
+Cloud handoff illustrate how a lesson can continue on another device.
+Narration was synthesized with Kokoro. The original score, Between Classes,
+uses CC0 samples from VS Chamber Orchestra Community Edition by Sam Gossner
+and Simon Dalzell, edited by Elan Hickler/Soundemote.
+https://github.com/sgossner/VSCO-2-CE
+
+For the film, Hall Pass Labs mapped these images onto moving globes and
+added daylight, cloud shadows, night lights and atmospheric scattering.
+Lunar surface lighting uses a tile of the 64 pixels per degree LOLA map.
 
 The Earth, lunar and sunrise views, including the stills used for reduced motion
 and journal covers, are rendered with Hall Pass shaders and the following maps.

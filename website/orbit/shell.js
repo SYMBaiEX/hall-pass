@@ -24,6 +24,7 @@
     '/sign-in.js',
     '/orbit/paths.js',
     '/orbit/drawing.js',
+    '/orbit/film.js',
     '/orbit/manual.js',
     '/orbit/review.js',
   ])

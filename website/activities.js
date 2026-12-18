@@ -1,37 +1,32 @@
 window.PublicSite.register('/activities.js', (signal) => {
   const $ = (selector) => document.querySelector(selector)
   const shots = {
-    code: ['Python editor', 'Run your solution on your Mac and compare the output with the expected result.'],
     home: [
-      'Mac dashboard',
-      'Resume a lesson, check your streak and see how close you are to your weekly goal.',
+      'Your week on Mac',
+      'Choose how many days you’d like to study. Each day you submit an attempt counts toward your goal.',
     ],
     'guide-recommendation': [
-      'Guide on Mac',
-      'Ask Wisp what to study next. Open the lesson directly from the conversation.',
+      'A suggestion from Wisp',
+      'Ask “What should I study next?” and open the suggested lesson right in the conversation.',
     ],
     market: [
       'Course marketplace',
-      'Install a community course, or create a module to share with another learner.',
+      'Turn a week of rainfall readings into a report with Field Notes, or start a course of your own.',
     ],
-    awards: ['Achievements', 'See the medals you’ve earned and what it takes to reach your next milestone.'],
+    awards: ['Achievements', 'Pick a medal to see what you’ve earned and how close you are to the next one.'],
     'web-gpui': [
-      'Web dashboard',
-      'Sign in with the same account and method you use on your Mac to pick up in your browser.',
+      'Continue in your browser',
+      'Sync with Hall Pass Cloud on Mac, then use the same account and sign-in method here.',
     ],
   }
   const films = {
-    companions: [
-      'Choose your guide',
-      'Wisp, Kip and Luma float above Byte, Puff and Sol. Each guide can fold into an orb and change colors.',
-    ],
     'guide-emotions': [
-      'Six ways to move',
-      'Watch Kip wave, Luma flap her wings and Sol spin as the guides react.',
+      'A wave from Kip',
+      'Look for Luma’s wings and Sol’s spin as each companion reacts.',
     ],
     'guide-chat': [
-      'A practice quiz with Wisp',
-      'Start at 2 and double it three times. Wisp gives a hint, then checks the answer, 16.',
+      'A quiz with Wisp',
+      'Start at 2 and double it three times. In this scripted chat, Wisp gives a hint and explains why the answer is 16.',
     ],
   }
   const preview = $('#practice .screenshot')
@@ -41,14 +36,18 @@ window.PublicSite.register('/activities.js', (signal) => {
     if (!group) return
     const buttons = [...group.querySelectorAll('button')]
     const pane = group.closest('.stage').querySelector('.pane')
+    const heading = pane.querySelector('.caption strong')
+    const caption = pane.querySelector('.caption p')
+    const first = group.querySelector('[aria-pressed=true]')
+    data[first.dataset.shot || first.dataset.film] = [heading.textContent, caption.textContent.trim()]
     for (const button of buttons) {
       button.onclick = () => {
         if (button.getAttribute('aria-pressed') === 'true') return
         const key = button.dataset.shot || button.dataset.film
         for (const other of buttons) other.setAttribute('aria-pressed', String(button === other))
         const [title, description] = data[key]
-        pane.querySelector('.caption strong').textContent = title
-        pane.querySelector('.caption p').textContent = description
+        heading.textContent = title
+        caption.textContent = description
         change(key, title)
       }
     }

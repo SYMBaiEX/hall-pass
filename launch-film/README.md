@@ -24,6 +24,7 @@ for rate in 60 120; do
     "$film" --fps "$rate" render -o "Hall-Pass-Launch-${rate}fps.mp4"
     "$film" --fps "$rate" --open-captions render -o "Hall-Pass-Launch-${rate}fps-Captioned.mp4"
 done
+"$film" --web render -o ../website/films/learn-with-wisp.mp4
 "$film" frame 1.4s,2.7s,4.3s,4.73s,8.63s,18.43s,25.65s,28.77s,31.1s,33.42s,38.9s,40.22s,42.96s,49.7s,55s,57.2s -o frames
 "$film" frame 2.7s --scale 0.66666667 -o frames/small
 ```

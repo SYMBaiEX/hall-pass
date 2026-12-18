@@ -1,8 +1,13 @@
 <article class="reading">
-  <h1>Build a course</h1>
+  <h1>Create a course</h1>
   <p class="lead">
-    Start with one lesson, check the answer offline and share your work as a Hall Pass module. A single JSON
-    file holds the lesson, exercises and resources.
+    What would you love to teach? Start with a question someone can try, give them a hint and
+    share the lesson as a Hall Pass module they can use offline.
+  </p>
+  <h2>Give the learner something to notice</h2>
+  <p>
+    A sensor takes six readings, five minutes apart. How long does it run from the first reading to
+    the last? Make a guess before you count.
   </p>
   <div class="instrument intervals" hidden>
     <div class="instrument-head">
@@ -12,35 +17,32 @@
     <div class="ruler" aria-hidden="true"></div>
     <input type="range" id="readings" min="2" max="10" value="6" />
   </div>
-  <h2>Start with one question</h2>
   <p>
     The
     <a href="https://github.com/SYMBaiEX/hall-pass/blob/main/registry/templates/module.json"
       >starter lesson</a
     >
-    asks how much time passes between six readings taken five minutes apart. A learner might multiply six by
-    five. The hint asks them to draw six marks and count the gaps. Five gaps give 25 minutes.
+    gives one hint. Draw six marks and count the gaps. There are five gaps, so the sensor runs for
+    25 minutes. A learner who guessed 30 can now see where the extra five minutes came from.
   </p>
+  <h2>Make a lesson on Mac</h2>
   <p>
-    For your lesson, choose a mistake you expect to see. Write a hint that helps the learner spot it, then
-    explain why the correct answer works.
+    Open <strong>Marketplace</strong> in the <a href="/desktop">Mac app</a>. Choose <strong>New module</strong>
+    to save <code>my-course.json</code>. Open it in a text editor. The whole course fits in this one file.
   </p>
-  <h2>Make your own module</h2>
   <ol class="module-list">
     <li>
-      In the <code>registry</code> folder of the
-      <a href="https://github.com/SYMBaiEX/hall-pass">Hall Pass source code</a>, copy
-      <code>templates/module.json</code> to <code>packages/edu.river-lab.json</code>. Replace
-      <code>edu.river-lab</code> in the filename and the module’s <code>id</code> with your own unique
-      reverse-domain ID.
+      Replace the module’s <code>id</code> with a unique reverse-domain name, such as
+      <code>edu.river-lab</code>. Name the file after it, for example <code>edu.river-lab.json</code>.
     </li>
     <li>
       Update the title, author, license, dates and time estimate. Describe what learners should be able to do
       after the lesson.
     </li>
     <li>
-      Write the explanation and a worked example with different inputs. Give the exercise a unique ID, a clear
-      task, a solution, a hint and feedback. For a numerical answer, specify units and rounding.
+      Write a worked example, then change the inputs for the exercise. Give it a unique ID, a task and a
+      solution. Write a hint for a likely mistake and feedback that explains the answer. For numbers,
+      specify units and rounding.
     </li>
     <li>
       Embed any resources learners need offline. Include captions and sources, and use material you have
@@ -51,22 +53,24 @@
       for a complete course with a guided project.
     </li>
   </ol>
-  <h2>Check the course offline</h2>
+  <h2>Try your lesson offline</h2>
   <p>
-    Run these commands from <code>registry</code> with Python 3.10 or later and the
-    <code>hall-pass</code> executable on your path. Substitute your module ID in the validation command.
+    In <strong>Marketplace</strong>, choose <strong>Import module</strong> and select your file.
+    Disconnect from the network and try the mistake you had in mind. Does the hint help you see it?
+    Submit the correct answer, then reopen the app to check that it saved your progress.
+  </p>
+  <h2>Share it with other learners</h2>
+  <p>
+    To contribute to the catalog, copy your file into <code>registry/packages/</code> in the
+    <a href="https://github.com/SYMBaiEX/hall-pass">Hall Pass source code</a>. Run these checks from
+    <code>registry</code> with Python 3.10 or later and the <code>hall-pass</code> executable on your path.
+    Substitute your filename in the validation command.
   </p>
   <pre><code>python3 catalog.py build
 python3 catalog.py check
 python3 -B -m unittest -v test_catalog
 hall-pass validate packages/edu.river-lab.json
 hall-pass check-registry catalog.json</code></pre>
-  <p>
-    In the Mac app, open <strong>Marketplace</strong> and choose <strong>Import module</strong>. Select your
-    file, disconnect from the network and try the lesson. Test the likely mistake first, then the correct
-    answer. Reopen the app to check that your progress survives.
-  </p>
-  <h2>Share it for review</h2>
   <p>
     Submit your package and the generated <code>catalog.json</code> together in a pull request. For updates,
     raise the version and preserve existing lesson and exercise IDs so learners keep their progress.

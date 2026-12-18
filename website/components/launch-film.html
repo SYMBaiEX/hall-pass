@@ -1,0 +1,23 @@
+<dialog id="launch-film" aria-labelledby="film-title">
+  <div class="film-bar">
+    <img src="/media/HallPass.svg" width="26" height="26" alt="Hall Pass" />
+    <h2 id="film-title">Learn with Wisp</h2>
+    <button type="button" aria-label="Close film" autofocus>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg>
+    </button>
+  </div>
+  <video controls playsinline preload="none" width="1920" height="1080" aria-labelledby="film-title">
+    <track kind="captions" label="English" srclang="en" src="/films/learn-with-wisp.en.vtt" />
+  </video>
+  <p class="film-error" role="status" hidden>
+    The film couldn’t load. <a href="/films/learn-with-wisp.mp4">Open the video directly</a> or read the transcript below.
+  </p>
+  <div class="film-links">
+    <button type="button" aria-controls="film-transcript" aria-expanded="false">Transcript</button>
+    <a href="/orbit/credits.txt" target="_blank" rel="noopener">Credits ↗</a>
+    <a href="#demo">Try this lesson <svg aria-hidden="true"><use href="#arrow" /></svg></a>
+  </div>
+  <div id="film-transcript" role="region" aria-label="Transcript" tabindex="0" hidden>
+    <!-- narration -->
+  </div>
+</dialog>

@@ -115,7 +115,7 @@ function mountSignIn(signal) {
 
   const screens = {
     login: [title, welcome, 'Sign in with email'],
-    signup: ['Create account', 'Use your email to start studying.', 'Create email account'],
+    signup: ['Create account', 'Enter your email and choose a password. We’ll send a code to verify your address.', 'Create email account'],
     recover: [
       'Forgot password?',
       'Enter the email you verified with Hall Pass. If you use Google or GitHub, reset your password with that provider.',

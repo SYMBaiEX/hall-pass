@@ -6,9 +6,9 @@
     <meta name="theme-color" content="#0a0a0a" />
     <meta
       name="description"
-      content="Try a two-minute coding challenge in your browser. Sign in to Hall Pass to work through lessons, test your answers and track your progress."
+      content="From Python to poetry, choose a companion and explore eight learning paths. Try a free lesson in your browser or take your studies offline on Mac."
     />
-    <title>Hall Pass — Learn to code by writing it</title>
+    <title>Hall Pass — Your hall pass to knowledge</title>
     <link rel="canonical" href="https://hallpasslabs.com/" />
     <link rel="icon" href="/media/AppIcon.svg" />
     <link rel="apple-touch-icon" href="/media/TouchIcon.png" />
@@ -20,38 +20,42 @@
     <link rel="stylesheet" href="/site.css" />
   </head>
   <body class="home">
-    <a class="hp-skip" href="#demo">Skip to demo</a>
+    <a class="hp-skip" href="#main">Skip to content</a>
     <!-- header -->
-    <main>
+    <main id="main">
       <section class="hero">
         <div class="hero-inner">
           <div class="intro">
-            <h1>Learn to code<br />with <em><span data-guide-name>Wisp</span><svg viewBox="0 0 220 24" preserveAspectRatio="none" aria-hidden="true">
+            <h1>Your hall pass<br /> to <em>knowledge<svg viewBox="0 0 220 24" preserveAspectRatio="none" aria-hidden="true">
               <path d="M2 19Q85 -3 214 7Q222 9 209 10Q120 8 3 22Z" fill="currentColor"/>
             </svg></em>.</h1>
-            <p>Write a Python loop and watch it bloom into a flower. Your first lesson runs right here in your browser.</p>
+            <p>From Python to poetry, explore eight learning paths with <strong data-guide-name>Wisp</strong> by your side. Or create a course of your own.</p>
             <div class="actions">
-              <a href="#demo" class="btn-primary">Draw with Python <svg aria-hidden="true"><use href="#arrow" /></svg></a>
-              <a class="btn" href="/sign-in" data-study>Start studying</a>
+              <a class="btn-primary" href="/sign-in" data-study>Start studying <svg aria-hidden="true"><use href="#arrow" /></svg></a>
+              <a class="btn watch-film" href="/films/learn-with-wisp.mp4" aria-haspopup="dialog" aria-controls="launch-film">
+                <span class="play-ring" aria-hidden="true"></span>
+                Watch the film <span class="run-time">1:00</span>
+              </a>
             </div>
-            <a class="lesson-link" href="/sample-lesson">Open the full sample lesson ↗</a>
+            <a class="lesson-link" href="/sample-lesson">Try a free lesson</a> <span class="lesson-note">No account needed</span>
             <p id="pattern-result" role="status"></p>
           </div>
           <div class="orbit" id="sunrise" aria-hidden="true"></div>
           <!-- include:guides -->
         </div>
       </section>
+      <!-- include:launch-film -->
       <!-- include:practice -->
       <!-- include:demo -->
 
       <section class="band syllabus" id="paths">
         <div class="atlas-heading">
           <div>
-            <h2>Where will you start?</h2>
-            <p>Explore eight paths and 919 lessons. Pick a subject to see what you’ll build.</p>
+            <h2>Where will your pass take you?</h2>
+            <p>Find the beat in a poem, trace a search or build a web app. Explore 919 lessons across eight paths.</p>
           </div>
           <a class="btn" href="/paths"
-            >Compare paths <svg aria-hidden="true"><use href="#arrow" /></svg
+            >Help me choose <svg aria-hidden="true"><use href="#arrow" /></svg
           ></a>
         </div>
         <!-- include:subjects -->
@@ -59,10 +63,10 @@
 
       <!-- include:films -->
       <section class="band" id="open-source">
-        <h2>Take your lessons offline</h2>
+        <h2>Take your lessons with you</h2>
         <p>
-          The open-source Mac app is free. Sign in with the same method on both devices to sync passed
-          exercises, compatible drafts, your weekly goal and reading size.
+          Finish a lesson offline with the free Mac app. Back online, sync your progress with
+          <a href="/pricing">Hall Pass Cloud</a> and pick up the next lesson in your browser.
         </p>
         <div class="actions">
           <a
@@ -87,15 +91,15 @@
         </details>
         <div class="gallery">
           <article>
-            <h3>Find your next lesson</h3>
-            <p>Search by topic or jump back into an unfinished exercise with the Finder.</p>
+            <h3>Find where you left off</h3>
+            <p>Open Finder to return to a draft or look up a topic that caught your eye.</p>
             <a href="/showcase/finder.png"
               ><img loading="lazy" src="/showcase/finder.png" alt="Finder open in the Mac app"
             /></a>
           </article>
           <article>
-            <h3>Put on a study mix</h3>
-            <p>Play music from the sidebar while you work through a problem.</p>
+            <h3>Set the pace</h3>
+            <p>Choose a study mix from the sidebar without leaving your lesson.</p>
             <a href="/showcase/music-player.png"
               ><img
                 loading="lazy"
@@ -104,8 +108,8 @@
             /></a>
           </article>
           <article>
-            <h3>Keep your certificates</h3>
-            <p>Review the courses you’ve finished and print a record of your work.</p>
+            <h3>Look back at what you’ve learned</h3>
+            <p>Revisit a course you finished or print a certificate for your records.</p>
             <a href="/showcase/certificates.png"
               ><img loading="lazy" src="/showcase/certificates.png" alt="Certificate preview in Hall Pass"
             /></a>
@@ -138,8 +142,8 @@
         <div>
           <h2>Study guides</h2>
           <a href="/study-guide">Plan your first hour <span>→</span></a>
-          <a href="/create-course">Publish a course <span>→</span></a>
-          <a href="/paths">Explore the paths <span>→</span></a>
+          <a href="/create-course">Create a course <span>→</span></a>
+          <a href="/paths">Choose a learning path <span>→</span></a>
         </div>
         <div>
           <h2>Open source</h2>
@@ -179,11 +183,11 @@
       </section>
       <section class="band launch">
         <div class="orbit" id="horizon" aria-hidden="true"></div>
-        <h2>Ready to write your first line?</h2>
-        <p>Draw a pattern with a few lines of Python. No account needed.</p>
+        <h2>What will you learn today?</h2>
+        <p>Try the Python lesson from the film, or choose a path of your own.</p>
         <div class="actions">
           <a href="/sample-lesson" class="btn-primary"
-            >Try a lesson <svg aria-hidden="true"><use href="#arrow" /></svg></a
+            >Try a free lesson <svg aria-hidden="true"><use href="#arrow" /></svg></a
           ><a class="btn" href="/sign-in" data-study>Start studying</a>
         </div>
       </section>
@@ -222,10 +226,8 @@
       </div>
       <p id="availability" role="status"></p>
       <div id="hosted" hidden>
-        <p class="hosted-kicker">Secure cloud sign-in</p>
-        <p>Choose a sign-in method to continue.</p>
+        <p>Use the same sign-in method on Mac and web to return to your lessons.</p>
         <button type="button" class="btn-primary" id="hosted-login">Continue to secure sign-in</button>
-        <small>One secure sign-in for web and Mac.</small>
       </div>
       <form id="signin" hidden>
         <p>Local classroom pilot. Use a fictional email or alias and a unique test password.</p>

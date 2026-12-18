@@ -1,37 +1,41 @@
 <div class="reading">
-  <h1>Your first Python exercise</h1>
+  <h1>A free Python lesson</h1>
   <p class="lead">
-    A computer can draw a whole flower from one circle. Try the loop below and watch what changes when you
-    turn the pen a few degrees further.
+    Try the loop from the Hall Pass film. You’ll set the pen’s angle and see the petals move as you
+    change it. No account needed.
   </p>
 </div>
 <!-- include:demo -->
 <article class="reading">
-  <h2>How the loop works</h2>
+  <h2>Follow the pen</h2>
   <p>
-    Python’s <code>turtle</code> library moves a pen across the screen. The first line brings in two commands,
-    <code>circle</code> and <code>left</code>. The drawing above previews those commands in your browser.
+    Python’s <code>turtle</code> library lets you draw with a pen on the screen. The first line brings in
+    two commands, <code>circle</code> and <code>left</code>. This preview shows what the loop would draw.
   </p>
   <p>
-    The line with <code>range(24)</code> tells Python to repeat both indented lines 24 times. Each time,
-    <code>circle(100)</code> draws a circle with a radius of 100 and returns the pen to the center of the
-    flower. Then <code>left(12)</code> turns the pen 12 degrees before the next circle.
+    With the starting values, <code>range(24)</code> repeats the two indented lines 24 times.
+    <code>circle(100)</code> draws a circle with a radius of 100 and brings the pen back to the center
+    of the flower. Then <code>left(12)</code> turns it 12 degrees. Each petal starts where the last one ended.
   </p>
   <details>
-    <summary>Why is there a gap at first?</summary>
+    <summary>Why was there a gap?</summary>
     <p>
-      24 turns of 12° add up to 288°. That leaves 72° before the pen faces its starting direction again. Set
-      the angle to 15° to make 24 equal turns add up to 360°.
+      The pen turned 24 × 12° = 288°. That leaves 72° to go. Split a full turn into 24 equal parts
+      and you get 360° ÷ 24 = 15° per circle. Try it in <code>left</code>.
     </p>
   </details>
-  <h2>Can you make a denser flower?</h2>
+  <h2>Make it your own</h2>
   <p>
-    Double the number of circles to 48. To keep the total turn at 360°, you’d need 7.5° per circle. This
-    exercise accepts only whole numbers. Try 45 circles instead. What angle will work now?
+    Try 45 circles. You’ll need a smaller turn to fit more petals into the same space.
+    Which whole number will close the gap this time?
   </p>
   <details>
     <summary>Check your answer</summary>
     <p>45 × 8° = 360°. Try 60 circles with 6° turns to fit even more petals into the same space.</p>
   </details>
-  <div class="actions"><a class="btn-primary" href="/paths">Choose a learning path</a></div>
+  <p>
+    Want to write your own loops? Look for <strong>Python from Scratch</strong> in
+    <a href="/paths#full-stack">Full-Stack Development</a>.
+  </p>
+  <div class="actions"><a class="btn-primary" href="/paths">Explore all eight paths</a></div>
 </article>

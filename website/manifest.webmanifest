@@ -2,7 +2,7 @@
   "id": "/",
   "name": "Hall Pass",
   "short_name": "Hall Pass",
-  "description": "Study programming, computer science and AI with offline lessons and exercises.",
+  "description": "Your hall pass to knowledge. Choose a study companion and explore eight learning paths, from Python to poetry.",
   "start_url": "/workspace",
   "scope": "/",
   "display": "standalone",
@@ -26,14 +26,14 @@
   ],
   "shortcuts": [
     {
-      "name": "Open workspace",
-      "short_name": "Workspace",
+      "name": "Open study desk",
+      "short_name": "Study desk",
       "url": "/workspace",
       "icons": [{ "src": "/media/AppIcon.svg", "sizes": "any", "type": "image/svg+xml" }]
     },
     {
-      "name": "Browse curriculum",
-      "short_name": "Curriculum",
+      "name": "Browse learning paths",
+      "short_name": "Paths",
       "url": "/curriculum",
       "icons": [{ "src": "/media/AppIcon.svg", "sizes": "any", "type": "image/svg+xml" }]
     }

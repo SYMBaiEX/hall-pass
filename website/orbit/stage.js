@@ -329,7 +329,7 @@ function createGuideStage(character, fallback, highlight) {
   }
   function refresh() {
     if (failed) return
-    if (!enabled || document.hidden) {
+    if (!enabled || document.hidden || document.querySelector('#launch-film[open]')) {
       cancelAnimationFrame(frame)
       frame = previous = lastDraw = grip = null
     } else if (!frame) {
@@ -345,6 +345,7 @@ function createGuideStage(character, fallback, highlight) {
     if (enabled && ready && !failed) react(3)
   })
   document.addEventListener('visibilitychange', refresh)
+  document.addEventListener('film-visibility', refresh)
   window.addEventListener('pointermove', (e) => {
     if (e.pointerType === 'mouse') pointer = { x: e.clientX, y: e.clientY }
     if (grip?.id !== e.pointerId) return

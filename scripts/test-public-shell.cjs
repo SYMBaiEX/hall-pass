@@ -13,6 +13,10 @@ async function check(browser, width, reduced = false) {
     workers = []
   let calls = 0, signedIn = false
   const updates = []
+  let filmRequests = 0
+  page.on('request', (request) => {
+    if (request.url() === origin + '/films/learn-with-wisp.mp4') filmRequests++
+  })
   page.setDefaultTimeout(7000)
   page.on('pageerror', (e) => errors.push(e.message))
   page.on('worker', (worker) => workers.push(worker))
@@ -162,6 +166,26 @@ async function check(browser, width, reduced = false) {
     await visit(path)
   assert.equal(await page.locator('[data-guide][aria-pressed=true]').getAttribute('data-guide'), 'luma')
   assert.equal(await page.locator('.hero [data-study]').getAttribute('href'), '/sign-in')
+  // The film must also work when the home route is restored in the persistent shell.
+  const watch = page.locator('.watch-film')
+  const player = page.locator('#launch-film video')
+  assert.equal(filmRequests, 0)
+  await watch.press('Enter')
+  await page.waitForFunction(() => document.querySelector('#launch-film video').currentTime > 0.1)
+  await player.evaluate((video) => {
+    video.pause()
+    video.textTracks[0].mode = 'showing'
+  })
+  await page.waitForFunction(() => document.querySelector('#launch-film video').textTracks[0].cues?.length > 0)
+  await page.locator('[aria-controls="film-transcript"]').click()
+  assert.match(await page.locator('#film-transcript').innerText(), /What would you love to learn/)
+  await page.keyboard.press('Escape')
+  await page.waitForFunction(() => !document.querySelector('#launch-film video').hasAttribute('src'))
+  assert(await watch.evaluate((link) => document.activeElement === link))
+  await watch.click()
+  await page.locator('#launch-film a[href="#demo"]').click()
+  await page.waitForURL(origin + '/#demo')
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'demo')
   await page.locator('footer [data-request]').click()
   const dialog = page.getByRole('dialog', { name: 'Get plan updates' })
   await dialog.waitFor()
@@ -173,7 +197,8 @@ async function check(browser, width, reduced = false) {
   assert(await page.getByRole('button', { name: 'Create email account' }).isVisible())
   await visit('/pricing')
   assert.equal(await page.locator('.hero [data-study]').getAttribute('href'), '/sign-in')
-  await page.locator('[data-request=student]').click()
+  await page.locator('footer [data-request=cloud]').click()
+  await dialog.locator('select').selectOption('student')
   const email = 'reader@example.test'
   await dialog.getByLabel('Email', { exact: true }).fill(email)
   await dialog.getByRole('button', { name: 'Get plan updates' }).click()
@@ -186,7 +211,8 @@ async function check(browser, width, reduced = false) {
   await page.locator('a[href="/"]').first().click()
   await page.waitForURL(origin + '/')
   await page.locator('.launch [data-study][href="/dashboard"]').waitFor()
-  assert.deepEqual(await page.locator('main [data-study]').allTextContents(), ['Dashboard', 'Dashboard'])
+  assert.equal(await page.locator('#continue').getAttribute('href'), '/dashboard')
+  assert.deepEqual(await page.locator('main [data-study]:visible').allTextContents(), ['Dashboard', 'Dashboard'])
   signedIn = false
   await page.reload()
   await page.locator('[data-guide=luma][aria-pressed=true]').waitFor()

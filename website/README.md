@@ -12,6 +12,8 @@ For SpacetimeAuth and cross-device sync, follow the [cloud setup guide](../docs/
 
 Run `sh website/sync.sh` from the repo root before previewing. The build inserts the shared navigation and footer from `frame.html` and `frame.py` into the marketing pages and generated journal. Edit the source pages, then rebuild. Run `node scripts/test-public-shell.cjs`, `node scripts/test-orbit.cjs` and `node scripts/test-workspace-entry.cjs` with Playwright and Chrome installed.
 
+The homepage plays [Learn with Wisp](../launch-film/README.md) on demand. Render the 60 fps web edition from `launch-film/` with `target/release/launch-film --web render -o ../website/films/learn-with-wisp.mp4`. The site build turns `launch-film/Hall-Pass-Launch.en.srt` into both English captions and the HTML transcript. Update the subtitle file and the `website/films/learn-with-wisp.jpg` poster when replacing the cut.
+
 The public shell in `orbit/shell.js` keeps the header, footer and guide running between public pages. The guide uses the same canvas and worker throughout a visit and stores the chosen character in `localStorage` under `hallpass.guide`. Full loads restore that choice. Auth callbacks, workspace routes and downloads keep normal browser navigation.
 
 Register page scripts with `PublicSite.register('/path.js', mount)` and add their paths to the shell’s controller list. Use the signal passed to `mount` to release listeners, observers and pending work on navigation. Shared scripts can use `PublicSite.onPage(mount)` to attach to each new page.
