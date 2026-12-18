@@ -56,8 +56,8 @@ if [ -n "${HP_STRIPE_KEY:-}" ]; then
   node --input-type=module - "$guest/pricing.html" <<'NODE'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { billingTarget } from './server/targets.js'
-import { verifyOffer } from './server/billing.js'
-await verifyOffer(billingTarget())
+import { prepareBilling } from './server/prepare-billing.js'
+await prepareBilling(billingTarget())
 const file = process.argv[2]
 writeFileSync(file, readFileSync(file, 'utf8')
   .replace(/<!-- cloud-offer -->.*<!-- \/cloud-offer -->/, 'New Cloud profiles get 7 days free with a card. Then $11.99 USD monthly until canceled. Cancel in Cloud plan before your trial ends to avoid a charge.')

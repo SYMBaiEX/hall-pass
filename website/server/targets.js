@@ -51,9 +51,10 @@ export function billingTarget(env = process.env) {
   if (![key, price, portal].some(v => v !== undefined)) return null
   const live = env.VERCEL_ENV === 'production'
   if (!(live ? /^(sk|rk)_live_[a-zA-Z0-9]+$/ : /^(sk|rk)_test_[a-zA-Z0-9]+$/).test(key) ||
-      !/^price_[a-zA-Z0-9]+$/.test(price) || !/^bpc_[a-zA-Z0-9]+$/.test(portal))
+      !/^price_[a-zA-Z0-9]+$/.test(price) || !/^(?:bpc_[a-zA-Z0-9]+|auto)$/.test(portal))
     throw Error('Expected matching Stripe credentials, price and portal configuration')
-  const origin = serviceOrigin(env.HP_ORIGIN || 'https://hallpasslabs.com', env)
+  const preview = env.VERCEL_ENV === 'preview' && env.VERCEL_URL ? 'https://' + env.VERCEL_URL : null
+  const origin = serviceOrigin(env.HP_ORIGIN || preview || 'https://hallpasslabs.com', env)
   if (live !== (origin === 'https://hallpasslabs.com')) throw Error('Invalid billing return origin')
   return { key, price, portal, live, origin }
 }

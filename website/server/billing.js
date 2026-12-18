@@ -1,6 +1,15 @@
 import { randomUUID } from 'node:crypto'
 import { get, update, unchanged } from './db.js'
 import { billingTarget } from './targets.js'
+import resolvedPortal from './stripe-portal.json' with { type: 'json' }
+
+function runtimeTarget() {
+  const config = billingTarget()
+  if (config?.portal !== 'auto') return config
+  if (resolvedPortal.price !== config.price || !/^bpc_[a-zA-Z0-9]+$/.test(resolvedPortal.id))
+    throw Error('Build the dedicated customer portal before starting billing')
+  return { ...config, portal: resolvedPortal.id }
+}
 
 const trialDays = 7
 const day = 86400
@@ -8,14 +17,18 @@ const now = () => Math.floor(Date.now() / 1000)
 const grants = new Map()
 const conflict = () => Response.json({ ok: false }, { status: 409 })
 
-async function stripe(config, path, body, idempotency) {
+export async function stripe(config, path, body, idempotency) {
   const headers = { authorization: 'Bearer ' + config.key, 'Stripe-Version': '2025-09-30.clover' }
   if (idempotency) headers['Idempotency-Key'] = 'hp-' + idempotency
   const response = await fetch('https://api.stripe.com/v1/' + path, {
     method: body ? 'POST' : 'GET', headers, body: body && new URLSearchParams(body),
     redirect: 'error', signal: AbortSignal.timeout(6000),
   })
-  if (!response.ok) throw Error('Billing unavailable')
+  if (!response.ok) {
+    const error = (await response.json().catch(() => null))?.error
+    const code = /^[a-z_]+$/.test(error?.code || '') ? error.code : 'unknown'
+    throw Error('Stripe ' + path.split(/[/?]/)[0] + ' HTTP ' + response.status + ' (' + code + ')')
+  }
   const value = await response.json()
   if (!value || (value.object !== 'list' && value.livemode !== config.live))
     throw Error('Invalid Stripe response')
@@ -68,7 +81,7 @@ async function plan(config, customer) {
 }
 
 export async function hasCloud(actor) {
-  const config = billingTarget()
+  const config = runtimeTarget()
   if (!config) return true
   const customer = (await get('profile:' + actor))?.value?.billing?.customer
   if (!customer) return false
@@ -132,20 +145,25 @@ async function checkout(config, current, billing, save) {
   if (state.access || state.status === 'attention' || (completed && state.status === 'new'))
     return conflict()
   if (!billing.attempt) await save({ attempt: randomUUID() })
-  const back = config.origin + '/billing'
-  const session = await stripe(config, 'checkout/sessions', {
-    customer, mode: 'subscription', payment_method_collection: 'always',
-    'line_items[0][price]': config.price, 'line_items[0][quantity]': '1',
-    ...(state.trialDays ? { 'subscription_data[trial_period_days]': String(trialDays) } : {}),
-    success_url: back + '?success=1', cancel_url: back,
-  }, billing.attempt)
-  if (session.customer !== customer || !/^cs_[a-zA-Z0-9_]+$/.test(session.id)) throw Error('Unexpected session')
+  const session = await startSubscription(config, customer, state.trialDays, billing.attempt)
   await save({ session: session.id, attempt: null })
   return session.status === 'open' ? destination(session.url, 'checkout.stripe.com') : conflict()
 }
 
+export async function startSubscription(config, customer, days, attempt) {
+  const back = config.origin + '/billing'
+  const session = await stripe(config, 'checkout/sessions', {
+    customer, mode: 'subscription', payment_method_collection: 'always',
+    'line_items[0][price]': config.price, 'line_items[0][quantity]': '1',
+    ...(days ? { 'subscription_data[trial_period_days]': String(days) } : {}),
+    success_url: back + '?success=1', cancel_url: back,
+  }, attempt)
+  if (session.customer !== customer || !/^cs_[a-zA-Z0-9_]+$/.test(session.id)) throw Error('Unexpected session')
+  return session
+}
+
 export async function billingRoute(action, current, body) {
-  const config = billingTarget()
+  const config = runtimeTarget()
   if (action !== 'status' && (!config || body?.actor !== current.actor)) return conflict()
   if (action === 'checkout') return exclusive(current.actor, (billing, save) => checkout(config, current, billing, save))
   const customer = (await get('profile:' + current.actor))?.value?.billing?.customer
@@ -165,7 +183,7 @@ export async function billingRoute(action, current, body) {
 }
 
 export async function withBillingDeletion(actor, remove) {
-  const config = billingTarget()
+  const config = runtimeTarget()
   if (!config) {
     // A rollback must never strand a paying customer without a profile.
     if ((await get('profile:' + actor))?.value?.billing?.customer)
