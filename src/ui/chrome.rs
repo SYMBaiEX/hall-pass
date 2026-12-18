@@ -2,6 +2,14 @@ use super::*;
 
 const SEARCH_TRIGGER: f32 = 190.;
 
+fn sidebar_label(expanded: bool) -> &'static str {
+    if expanded {
+        "Collapse sidebar"
+    } else {
+        "Expand sidebar"
+    }
+}
+
 // The original sheet is RGB with a navy matte. Mask only the connected
 // outer field at load time so the eyes and dark outlines stay opaque.
 pub(super) fn sprites() -> Arc<RenderImage> {
@@ -121,12 +129,9 @@ impl Hall {
         } else {
             "Ctrl K"
         };
+        let hall = cx.entity();
         let expanded = self.sidebar.expanded();
-        let label = if expanded {
-            "Collapse sidebar"
-        } else {
-            "Expand sidebar"
-        };
+        let label = sidebar_label(expanded);
         let el = row()
             .h(px(viewport().header()))
             .flex_none()
@@ -174,6 +179,7 @@ impl Hall {
                             .rounded(px(look().corner(radius::CONTROL)))
                             .hover(|v| v.bg(rgb(colors().hover)))
                             .tooltip(move |w, cx| {
+                                let label = sidebar_label(hall.read(cx).sidebar.expanded());
                                 gpui_component::tooltip::Tooltip::new(format!(
                                     "{label}   {}",
                                     if cfg!(target_os = "macos") {
