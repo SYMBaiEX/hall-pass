@@ -26,6 +26,7 @@ impl Hall {
             EditorState::new(w, cx)
                 .language("python")
                 .line_number(true)
+                .placeholder("# Try: print(sum([4, 7, 10]) / 3)")
                 .default_value(text)
         });
         self.notebook_subscription =
@@ -91,23 +92,100 @@ impl Hall {
     pub(super) fn notebook_view(&self, e: &Exercise, height: f32, cx: &Cx) -> Div {
         let nb = self.notebook.as_ref().unwrap();
         let short = height < 620.;
-        col().gap(px(nav::gap())).p(px(nav::inset(nav::work_width()))).flex_none().min_w_0()
-            .child(row().justify_between().flex_wrap()
-                .child(title("Python lab", if short { ty::ROW_TITLE } else { ty::SECTION }))
-                .child(link(cx,"Back to task",Act::Notebook)))
-            .child(txt(if short { "Course notebook · Each run starts fresh without tests or XP." } else {
-                "Test an idea or reproduce a result. This file stays with the course. Runs start fresh, use no assignment tests and earn no XP."
-            },ty::CONTROL,colors().soft))
-            .child(if look().modern(){
-                card().overflow_hidden().child(row().gap(px(space::XS)).p(px(space::SM))
-                    .child(icon("file-code",mark::SMALL,colors().soft)).child(cap("notebook.py"))).child(rule())
-                    .child(surfaces::editor(&nb.editor,nav::editor_height()))
-            }else{surfaces::editor(&nb.editor,nav::editor_height())})
-            .child(row().flex_wrap().gap(px(space::SM))
-                .child(button(cx,if self.busy {"Running…"}else{"Run experiment"},"play",Act::Run(false),true))
-                .when(e.kind=="py",|v|v.child(button(cx,if e.files.is_empty() {"Append my code"} else if nav::work_width() < 500. {"Append all files"} else {"Append code and files"},"book-open",Act::AppendDraft,false))))
-            .child(rule())
-            .child(cap("OUTPUT"))
-            .child(if nb.output.is_empty(){txt("Try print(sum([4, 7, 10]) / 3) to calculate a mean.",ty::CONTROL,colors().soft)}else{mono(nb.output.clone())})
+        let compact = nav::work_width() < 520.;
+        let run_label = if self.busy {
+            "Running…"
+        } else if compact {
+            "Run"
+        } else {
+            "Run experiment"
+        };
+        let run_key = if cfg!(target_os = "macos") {
+            "Meta+Enter"
+        } else {
+            "Control+Enter"
+        };
+        let run_button = |cx: &Cx| {
+            key_button(cx, run_label, "play", Act::Run(false), true)
+                .aria_keyshortcuts(run_key)
+                .aria_description("Run the notebook experiment without tests or XP.")
+        };
+        let mut controls = row().flex_wrap().gap(px(space::SM));
+        if !look().modern() {
+            controls = controls.child(run_button(cx));
+        }
+        if e.kind == "py" {
+            controls = controls.child(button(
+                cx,
+                if e.files.is_empty() {
+                    "Append my code"
+                } else if nav::work_width() < 500. {
+                    "Append all files"
+                } else {
+                    "Append code and files"
+                },
+                "book-open",
+                Act::AppendDraft,
+                false,
+            ));
+        }
+        let editor_height = nav::editor_height();
+        let show_output = !nb.output.is_empty() || !short;
+        col()
+            .gap(px(nav::gap()))
+            .p(px(nav::inset(nav::work_width())))
+            .flex_none()
+            .min_w_0()
+            .child(
+                row()
+                    .justify_between()
+                    .flex_wrap()
+                    .child(title(
+                        "Python lab",
+                        if short { ty::ROW_TITLE } else { ty::SECTION },
+                    ))
+                    .child(link(cx, "Back to task", Act::Notebook)),
+            )
+            .child(txt(
+                if short {
+                    "Course notebook · Each run starts fresh without tests or XP."
+                } else {
+                    "Test an idea or reproduce a result. This file stays with the course. Runs start fresh, use no assignment tests and earn no XP."
+                },
+                ty::CONTROL,
+                colors().soft,
+            ))
+            .child(if look().modern() {
+                card()
+                    .overflow_hidden()
+                    .child(
+                        row()
+                            .items_center()
+                            .gap(px(space::SM))
+                            .px(px(space::SM))
+                            .py(px(space::XXS))
+                            .child(icon("file-code", mark::SMALL, colors().soft))
+                            .child(cap("notebook.py").flex_1().min_w_0())
+                            .child(run_button(cx)),
+                    )
+                    .child(rule())
+                    .child(surfaces::editor(&nb.editor, editor_height))
+            } else {
+                surfaces::editor(&nb.editor, editor_height)
+            })
+            .when(!look().modern() || e.kind == "py", |v| v.child(controls))
+            .when(show_output, |v| {
+                v.child(rule()).child(cap("OUTPUT")).child(
+                    if nb.output.is_empty() {
+                        txt(
+                            "Run the notebook to see output here.",
+                            ty::CONTROL,
+                            colors().soft,
+                        )
+                    } else {
+                        mono(nb.output.clone())
+                    },
+                )
+            })
     }
 }
