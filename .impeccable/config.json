@@ -150,6 +150,24 @@
         ],
         "createdAt": "2026-12-18T07:54:21.941Z",
         "reason": "The inset drawing-code region is an editable Python listing with line numbers and steppers. Verified that isolating this listing alone clears the finding."
+      },
+      {
+        "rule": "overused-font",
+        "value": "geist",
+        "files": [
+          "website/public/orbit/font.css"
+        ],
+        "createdAt": "2026-12-18T08:01:11.010Z",
+        "reason": "The public build compresses the Hall Pass interface font from website/base.css to WOFF2. Geist is the interface family specified by docs/DESIGN.md."
+      },
+      {
+        "rule": "overused-font",
+        "value": "geist mono",
+        "files": [
+          "website/public/orbit/font.css"
+        ],
+        "createdAt": "2026-12-18T08:01:11.025Z",
+        "reason": "The public build compresses the Hall Pass code font from website/base.css to WOFF2. The lesson editor and technical labels use Geist Mono as specified by docs/DESIGN.md."
       }
     ]
   }
