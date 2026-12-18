@@ -10,7 +10,8 @@ const baseline = process.env.COMPARE && resolve(process.env.COMPARE)
 if (baseline === current) throw Error('COMPARE needs a different public build')
 const pointer = process.env.POINTER === '1'
 if (pointer && !baseline) throw Error('Use POINTER=1 with COMPARE for matched runs')
-let root = current
+const together = process.env.TOGETHER === '1'
+if (together && !baseline) throw Error('Use TOGETHER=1 with COMPARE for synchronized runs')
 const rounds = Number(process.argv[3] || 1)
 if (!Number.isInteger(rounds) || rounds < 1) throw Error('Expected positive number of rounds')
 const check = process.env.CHECK === '1'
@@ -39,8 +40,7 @@ const mime = {
   '.frag': 'text/plain',
 }
 const assets = new Map()
-const requests = []
-const server = http.createServer((request, response) => {
+function serve(root, requests, request, response) {
   const path = new URL(request.url, 'http://localhost').pathname
   if (path === '/auth/options') return response.end('{"hosted":true,"direct":true,"signedIn":false}')
   const file = join(root, path === '/' ? 'index.html' : extname(path) ? path : path + '.html')
@@ -79,18 +79,22 @@ const server = http.createServer((request, response) => {
     response.end(body)
     requests.push([path, body.length])
   }
-})
+}
 const round = (n) => Math.round(n * 10) / 10
-async function probe(build, route, width, mode, budget) {
-  root = build
-  requests.length = 0
-  const browser = await chromium.launch({
-    channel: 'chrome',
-    headless: true,
-    args: ['--enable-unsafe-swiftshader'],
-  })
-  let move
+async function probe(build, route, width, mode, budget, synchronize) {
+  const requests = []
+  const server = http.createServer((req, res) => serve(build, requests, req, res))
+  let browser, move
   try {
+    await new Promise((resolve, reject) => {
+      server.once('error', reject)
+      server.listen(0, '127.0.0.1', resolve)
+    })
+    browser = await chromium.launch({
+      channel: 'chrome',
+      headless: true,
+      args: ['--enable-unsafe-swiftshader'],
+    })
     const page = await browser.newPage({
       viewport: { width, height: width > 600 ? 900 : 844 },
       reducedMotion: mode === 'reduced' ? 'reduce' : 'no-preference',
@@ -98,6 +102,11 @@ async function probe(build, route, width, mode, budget) {
     page.setDefaultTimeout(12000)
     const errors = []
     page.on('pageerror', (e) => errors.push(e.message))
+    page.on('response', (response) => {
+      const url = new URL(response.url())
+      if (url.pathname.startsWith('/orbit/') && response.status() >= 400)
+        errors.push(response.status() + ' ' + url.pathname)
+    })
     if (baseline) {
       // Count real work, not just animation callbacks. A worker ACK follows
       // a canvas update, and each Earth frame is one full-screen triangle.
@@ -156,16 +165,21 @@ async function probe(build, route, width, mode, budget) {
     const sample = async () => {
       const { processInfo } = await all.send('SystemInfo.getProcessInfo')
       const { metrics } = await cdp.send('Performance.getMetrics')
-      const rss = execFileSync('ps', ['-p', processInfo.map((p) => p.id).join(','), '-o', 'rss='], {
+      const byId = new Map(processInfo.map(({ id, type }) => [id, type]))
+      const rows = execFileSync('ps', ['-p', [...byId.keys()].join(','), '-o', 'pid=,rss='], {
         encoding: 'utf8',
-      })
-        .trim()
-        .split(/\s+/)
-        .map(Number)
-        .reduce((s, n) => s + n, 0)
+      }).trim().split('\n')
+      let rss = 0, rendererRSS = 0, gpuRSS = 0
+      for (const row of rows) {
+        const [pid, kb] = row.trim().split(/\s+/).map(Number)
+        const type = byId.get(pid)
+        rss += kb
+        if (type === 'renderer') rendererRSS += kb
+        if (type === 'GPU' || type === 'gpu-process') gpuRSS += kb
+      }
       return {
         ...Object.fromEntries(metrics.map((m) => [m.name, m.value])),
-        rss,
+        rss, rendererRSS, gpuRSS,
         renderer: processInfo.filter(p => p.type === 'renderer').reduce((s, p) => s + p.cpuTime, 0),
         gpu: processInfo.filter(p => p.type === 'GPU' || p.type === 'gpu-process').reduce((s, p) => s + p.cpuTime, 0),
         cpu: processInfo.reduce((s, p) => s + p.cpuTime, 0),
@@ -186,6 +200,7 @@ async function probe(build, route, width, mode, budget) {
       if (!Number.isFinite(hero.ready)) errors.push('Missing hero timing')
     }
     await page.waitForTimeout(baseline ? 3200 : 1200)
+    if (synchronize) await synchronize()
     if (pointer) {
       // Use browser input so hit testing, coalescing and hover transitions
       // contribute to the cost. Time to the pose ACK excludes display scanout.
@@ -262,6 +277,8 @@ async function probe(build, route, width, mode, budget) {
       scriptMs: round((1000 * (b.ScriptDuration - a.ScriptDuration)) / (b.Timestamp - a.Timestamp)),
       styleMs: round((1000 * (b.RecalcStyleDuration - a.RecalcStyleDuration)) / (b.Timestamp - a.Timestamp)),
       rssDelta: round((b.rss - start.rss) / 1024),
+      rendererRSSDelta: round((b.rendererRSS - start.rendererRSS) / 1024),
+      gpuRSSDelta: round((b.gpuRSS - start.gpuRSS) / 1024),
       heap: round(b.JSHeapUsedSize / 1048576),
       layouts: b.LayoutCount - a.LayoutCount,
       style: b.RecalcStyleCount - a.RecalcStyleCount,
@@ -297,7 +314,7 @@ async function probe(build, route, width, mode, budget) {
           errors.push('Detached hero retained its drawing buffer')
         await page.locator('#guide-pattern').click()
         await page.locator('#sunrise canvas').waitFor()
-        for (const name of ['day', 'night', 'clouds']) {
+        for (const name of ['day', 'lights', 'clouds']) {
           if (requests.filter(([path]) => path === '/orbit/' + name + '-detail.webp').length !== 1)
             errors.push('Expected one download for ' + name)
         }
@@ -324,22 +341,38 @@ async function probe(build, route, width, mode, budget) {
     if (errors.length) process.exitCode = 1
   } finally {
     clearInterval(move)
-    await browser.close()
+    server.close()
+    await browser?.close()
   }
 }
-server.listen(0, '127.0.0.1', async () => {
-  try {
-    for (let i = 0; i < rounds; i++) {
-      for (const args of pages) {
-        if (!baseline) await probe(current, ...args)
-        else if (args[1] === 1440 && ['/', '/companions'].includes(args[0])) {
-          // Alternate order to balance warm filesystem and thermal effects.
-          const builds = i % 2 ? [current, baseline] : [baseline, current]
-          for (const build of builds) await probe(build, ...args)
-        }
+
+// Run two isolated Chrome instances through the same input at the same time.
+// This is a cross-check for CPU drift, separate from the single-browser run.
+async function pair(builds, args) {
+  let ready = 0, release
+  const gate = new Promise((resolve) => { release = resolve })
+  const synchronize = () => {
+    if (++ready === builds.length) release()
+    return gate
+  }
+  // An early browser failure must also release the other probe.
+  await Promise.all(builds.map((build) => probe(build, ...args, synchronize).finally(release)))
+}
+
+async function main() {
+  for (let i = 0; i < rounds; i++) {
+    for (const args of pages) {
+      if (!baseline) await probe(current, ...args)
+      else if (args[1] === 1440 && ['/', '/companions'].includes(args[0])) {
+        // Alternate order to balance warm filesystem and thermal effects.
+        const builds = i % 2 ? [current, baseline] : [baseline, current]
+        if (together) await pair(builds, args)
+        else for (const build of builds) await probe(build, ...args)
       }
     }
-  } finally {
-    server.close()
   }
+}
+main().catch((error) => {
+  console.error(error)
+  process.exitCode = 1
 })

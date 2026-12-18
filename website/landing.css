@@ -59,6 +59,11 @@ main:has(.hero #guides) {
   color: #bbb;
   font-style: normal;
 }
+/* Start the button lift from an identity transform. Crossing a corner
+   then changes only the offset, without creating a new containing block. */
+:where(.hero .actions) :is(.btn, .btn-primary) {
+  transform: translateY(0);
+}
 .intro p {
   font-size: clamp(17px, 1.45vw, 21px);
   line-height: 1.55;
@@ -132,7 +137,7 @@ body:not(.following) .live .satellite {
 body:not(.following) .live .stardust {
   will-change: transform, opacity;
 }
-.following .live .glints use {
+.following .live .glints g {
   animation-play-state: paused;
 }
 .orrery .halo {
@@ -149,14 +154,15 @@ body:not(.following) .live .stardust {
   box-shadow: 0 0 10px 2px #fffc;
   pointer-events: none;
 }
-/* Give each shimmer its own small filter region in unscaled orbit units. */
+/* Fade each star and its shadow together so the compositor can reuse the
+   filtered result throughout the shimmer. */
 .glints g {
   filter: drop-shadow(0 0 5px var(--starlight));
 }
-.live .glints use {
+.live .glints g {
   animation: shimmer 3s ease-in-out infinite alternate;
 }
-.live .glints g:nth-child(even) use {
+.live .glints g:nth-child(even) {
   animation-delay: -2s;
 }
 @keyframes shimmer {

@@ -9,6 +9,7 @@ async function prepareGPU() {
     const target = new OffscreenCanvas(1, 1)
     const gl = target.getContext('webgl2', {
       alpha: true,
+      depth: false, // Only the intermediate geometry targets need depth.
       antialias: false,
       premultipliedAlpha: false,
       powerPreference: 'low-power',
@@ -17,8 +18,12 @@ async function prepareGPU() {
     if (!gl) return
     const render = await createGuideGL(gl)
     if (gl.isContextLost()) return
-    gpu = { gl, render, target }
+    // Keep the software path available for context loss without retaining
+    // its full-size staging canvas or a view into the previous pixel buffer.
+    resize(context.canvas, 1)
+    image = undefined
     rig.set_webgl(true)
+    gpu = { gl, render, target }
   } catch {
     // WebGL, shader compilation or the optional script may be unavailable.
     gpu = null

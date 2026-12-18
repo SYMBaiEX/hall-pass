@@ -48,9 +48,10 @@
       elapsed += dt
       const scene = sceneFor(active)
       if (projection && projection.dpr !== devicePixelRatio) invalidate()
+      const measureEarth = scene === earthrise && !projection
       const { top, width, height, w, h, wide } =
         scene === earthrise ? (projection ??= view(active)) : view(active)
-      if (scene === earthrise && !renderer.fitsEarth(wide)) {
+      if (measureEarth && !renderer.fitsEarth(wide)) {
         // Rotation or zoom needs more map coverage or resolution. Use the
         // existing still while expanding from the cached source files.
         canvas.remove()

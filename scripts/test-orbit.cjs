@@ -100,8 +100,17 @@ async function checkEarthWindow(page) {
       }
       return { rms: Math.sqrt(squared / (pixels * 3)), outliers: spikes / (pixels * 3) }
     })
-    // Only lunar terrain, well below the stars and moving rim highlight.
+    // A fast trip from hero to footer and back skips the idle release timer.
+    // Neither live scene should keep the other one's textures resident.
+    function texture(unit) {
+      gl.activeTexture(gl.TEXTURE0 + unit)
+      return gl.getParameter(gl.TEXTURE_BINDING_2D)
+    }
+    const earth = [0, 1, 2].map(texture)
     await renderer.prepare(4)
+    const earthReleased = earth.every((map) => !gl.isTexture(map))
+    const moon = texture(5)
+    // Only lunar terrain, well below the stars and moving rim highlight.
     const start = capture({ seconds: 0 }, 4)
     const end = capture({ seconds: 1 }, 4)
     let moving = 0, samples = 0
@@ -112,10 +121,14 @@ async function checkEarthWindow(page) {
         samples++
       }
     }
+    await renderer.prepare(3, true)
+    const moonReleased = !gl.isTexture(moon)
+    const resumed = capture(poses[0]).every((value, i) => value === cropped[0][i])
     renderer.release()
-    return { windowed, expanded, errors, motion: moving / samples, error: gl.getError() }
+    return { windowed, expanded, errors, earthReleased, moonReleased, resumed, motion: moving / samples, error: gl.getError() }
   })
   assert(result.windowed && result.expanded && !result.error, JSON.stringify(result))
+  assert(result.earthReleased && result.moonReleased && result.resumed, JSON.stringify(result))
   for (const { rms, outliers } of result.errors)
     assert(rms < 6 && outliers < 0.002, 'Earth maps misaligned ' + JSON.stringify(result))
   assert(result.motion > 0.15, 'Lunar terrain stayed still ' + JSON.stringify(result))
@@ -189,6 +202,13 @@ async function checkIdleMotion(page) {
     )
   })
   assert(moved, 'idle guide and both round moons should move continuously on their own layers')
+  const released = await page.locator('.stardust').evaluateAll((sparks) =>
+    sparks.filter((spark) => {
+      const style = getComputedStyle(spark)
+      return style.opacity === '0' && style.willChange === 'auto' && style.transform === 'none'
+    }).length,
+  )
+  assert(released >= 9, 'the idle guide should release covered trail layers')
   await page.mouse.move(1350, 220)
   await page.waitForFunction(() => !document.querySelector('.character').getAnimations().length)
   const tilt = () => page.locator('.orrery').evaluate((el) => el.style.transform)
@@ -248,9 +268,9 @@ async function checkLanding(browser, width, mode) {
   )
   // Hold the shader until all three Earth downloads begin. Serializing the
   // downloads behind shader compilation would prevent the live canvas mounting.
-  const suffix = width > 1000 ? '-detail.webp' : '.webp'
+  const maps = width > 1000 ? ['day-detail', 'lights-detail', 'clouds-detail'] : ['day', 'night', 'clouds']
   const mapsStarted = mode === 'live' && Promise.all(
-    ['day', 'night', 'clouds'].map((name) => page.waitForRequest('https://test.local/orbit/' + name + suffix)),
+    maps.map((name) => page.waitForRequest('https://test.local/orbit/' + name + '.webp')),
   )
   await page.route('https://test.local/**', async (route) => {
     const path = new URL(route.request().url()).pathname
@@ -328,7 +348,10 @@ async function checkLanding(browser, width, mode) {
     const travel = Math.min(70, start.x * 0.75)
     await page.waitForFunction(
       (target) => document.querySelector('.character').getBoundingClientRect().left < target &&
-        [...document.querySelectorAll('.stardust')].some((el) => Number(el.style.opacity) > 0.02),
+        [...document.querySelectorAll('.stardust')].some((el) => {
+          const style = getComputedStyle(el)
+          return Number(style.opacity) > 0.02 && style.willChange.includes('transform') && style.transform !== 'none'
+        }),
       start.x - travel,
     )
     assert(await actor.evaluate((el) => el.getAnimations().length === 0), 'drag should take over from idle')

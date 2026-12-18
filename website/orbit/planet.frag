@@ -26,6 +26,7 @@ float noise(vec2 uv) { return textureLod(noiseMap, uv / 256., 0.).r; }
 float stars(vec2 p, float threshold, float t) {
     vec2 tile = floor(p);
     vec3 seed = textureLod(noiseMap, (tile + .5) / 256., 0.).rgb;
+    if (seed.r <= threshold) return 0.;
     vec2 d = fract(p) - .12 - seed.gb * .76;
     float b = smoothstep(threshold, 1., seed.r);
     return b * exp(-dot(d,d) * 320.) * (.81 + .19 * sin(50. * seed.b + t));
@@ -44,7 +45,7 @@ vec3 space(vec2 p, float t) {
     float dust = exp(-6. * band*band) * density*density;
     vec3 sky = vec3(.003, .008, .022) + dust * vec3(.063, .114, .182);
     float points = stars(p * 118., .87, t) * .50 + stars(p * 63., .94, t) * .89;
-    sky += points * mix(vec3(.8, .86, 1.), vec3(1., .91, .82), noise(p*178.)) * (.72 + dust);
+    if (points > 0.) sky += points * mix(vec3(.8, .86, 1.), vec3(1., .91, .82), noise(p*178.)) * (.72 + dust);
     return sky;
 }
 
@@ -112,7 +113,13 @@ vec2 mapUV(vec2 uv) {
     return earthWindow ? (uv - vec2(.29, .08)) / vec2(.44, .36) : uv;
 }
 vec4 dayAt(vec2 uv)   { return texture(albedo, mapUV(uv / vec2(4096.,2048.))); }
-vec4 nightAt(vec2 uv) { return texture(lights, mapUV(uv / vec2(4096.,2048.))); }
+vec4 nightAt(vec2 uv) {
+    if (!earthWindow) return texture(lights, uv / vec2(4096.,2048.));
+    // Only the red and blue channels drive the film's city lights and bloom.
+    // The RG8 tile excludes daylight where the night contribution is zero.
+    vec2 tile = (uv / vec2(4096.,2048.) - vec2(.29,.16)) / vec2(.352,.28);
+    return texture(lights, tile).rrgg;
+}
 vec4 cloudAt(vec2 uv) { return texture(clouds, mapUV(uv / vec2(3072.,1536.))); }
 vec3 earthrise(vec2 p, vec3 sky, float flight, float lineY);
 

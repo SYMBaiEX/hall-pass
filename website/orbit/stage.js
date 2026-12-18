@@ -223,9 +223,9 @@ function createGuideStage(character, fallback, highlight) {
   }
   function trail(x, y, dt, atRest) {
     const speed = Math.min(1, dt * 27)
-    // All six idle rigs cover a central square 14% of the frame wide.
-    // Allow 3px for resampling and 21px for the dot plus its shadow.
-    const cover = atRest ? radius * 0.14 - 3 : 0
+    // Across idle poses Luma covers a 14% square, the other five cover
+    // at least 16%. Allow 3px for resampling and 21px for the dot + shadow.
+    const cover = atRest ? radius * (id === 2 ? 0.14 : 0.16) - 3 : 0
     let px = x,
       py = y
     for (const spark of sparks) {
@@ -243,10 +243,17 @@ function createGuideStage(character, fallback, highlight) {
       }
       const offset = Math.max(Math.abs(spark.tx - x), Math.abs(spark.ty - y))
       if (offset + 21 * scale < cover) {
-        if (!spark.covered) spark.dot.style.opacity = 0
+        if (!spark.covered) {
+          // Zero opacity alone still leaves a separate compositor layer for
+          // every particle. Restore its transform on the first visible frame.
+          spark.dot.style.opacity = 0
+          spark.dot.style.transform = ''
+          spark.dot.style.willChange = 'auto'
+        }
         spark.covered = true
         continue
       }
+      if (spark.covered) spark.dot.style.willChange = ''
       spark.dot.style.opacity = strength
       if (strength > 0.01 || spark.covered)
         spark.dot.style.transform =

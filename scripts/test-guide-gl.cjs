@@ -11,16 +11,23 @@ async function compare() {
   const gpu = new WebAssembly.Instance(module).exports
   const gl = new OffscreenCanvas(1, 1).getContext('webgl2', {
     alpha: true,
+    depth: false,
     antialias: false,
     premultipliedAlpha: false,
   })
   if (!gl) throw Error('Parity test requires WebGL2')
   const render = await createGuideGL(gl)
   gpu.set_webgl(true)
-  let uploads = 0
+  let uploads = 0, vertexStores = 0, targetAllocations = 0, resizes = 0, previousSize
+  const allocate = gl.texImage2D.bind(gl)
+  gl.texImage2D = (...args) => {
+    targetAllocations++
+    allocate(...args)
+  }
   const upload = gl.bufferData.bind(gl)
   gl.bufferData = (target, ...args) => {
     if (target === gl.ELEMENT_ARRAY_BUFFER) uploads++
+    if (target === gl.ARRAY_BUFFER) vertexStores++
     upload(target, ...args)
   }
   const frames = []
@@ -28,6 +35,8 @@ async function compare() {
     // Simulate repeated resizing and character swaps on a single worker.
     for (const [i, cue] of [0, 1, 3, 6, 6, -1, 1, 3].entries()) {
       const side = i === 7 ? 160 : 480
+      if (side !== previousSize) resizes++
+      previousSize = side
       const args = [
         id,
         side,
@@ -75,6 +84,10 @@ async function compare() {
     }
   }
   if (uploads < 6 || uploads > frames.length / 2) throw Error('Unexpected index uploads ' + uploads)
+  // One position and one material store per layout. Repeated poses update
+  // those stores. A resize needs two color buffers and their depth buffers.
+  if (vertexStores > 2 * uploads) throw Error('Guide reallocates vertex buffers between topology changes')
+  if (targetAllocations > 4 * resizes) throw Error('Guide created extra render targets across resizes')
   return frames
 }
 

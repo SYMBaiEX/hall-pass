@@ -127,11 +127,12 @@ test('all six idle guides cover the center reserved for hidden trail particles',
   const { draw, memory } = instance.exports
   const size = 200
   for (let id = 0; id < 6; id++) {
+    const inset = id === 2 ? 86 : 84 // Luma covers 14% of the canvas, the other five cover 16%.
     for (let frame = 0; frame < 90; frame++) {
       const ptr = draw(id, size, 1 / 15, -1, 3 + frame / 15, Math.cos(frame / 8), Math.sin(frame / 8), 8, 16, false, 0)
       const pixels = new Uint8Array(memory.buffer, ptr, size * size * 4)
-      for (let y = 86; y < 114; y++) {
-        for (let x = 86; x < 114; x++) {
+      for (let y = inset; y < size - inset; y++) {
+        for (let x = inset; x < size - inset; x++) {
           assert.equal(pixels[4 * (y * size + x) + 3], 255)
         }
       }

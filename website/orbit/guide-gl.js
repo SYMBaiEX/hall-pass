@@ -251,16 +251,15 @@ vec3 pearl(vec3 n) {
   gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, indices)
   gl.bindVertexArray(null)
   gl.disable(gl.DITHER)
+  gl.clearDepth(0)
 
-  function target(depth) {
+  function target() {
     const framebuffer = gl.createFramebuffer()
     const rgba = gl.createTexture()
-    const height = depth ? gl.createTexture() : null
+    const height = gl.createTexture()
     return { framebuffer, rgba, height }
   }
-  const solid = target(true),
-    helmet = target(true),
-    light = target(false)
+  const solid = target(), helmet = target()
   function resizeTarget({ framebuffer, rgba, height }, n) {
     gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer)
     function attach(tex, format, layout, type, attachment) {
@@ -271,7 +270,7 @@ vec3 pearl(vec3 n) {
       gl.framebufferTexture2D(gl.FRAMEBUFFER, attachment, gl.TEXTURE_2D, tex, 0)
     }
     attach(rgba, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, gl.COLOR_ATTACHMENT0)
-    if (height) attach(height, gl.DEPTH_COMPONENT24, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT, gl.DEPTH_ATTACHMENT)
+    attach(height, gl.DEPTH_COMPONENT24, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT, gl.DEPTH_ATTACHMENT)
     if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE)
       throw Error('Missing character render target')
   }
@@ -280,7 +279,7 @@ vec3 pearl(vec3 n) {
     side = n
     gl.canvas.width = gl.canvas.height = n
     gl.viewport(0, 0, n, n)
-    for (const target of [solid, helmet, light]) resizeTarget(target, n)
+    for (const target of [solid, helmet]) resizeTarget(target, n)
     for (const pass of passes) {
       gl.useProgram(pass.program)
       gl.uniform1f(pass.side, n)
@@ -328,20 +327,22 @@ vec3 pearl(vec3 n) {
     const [vertices, count, index, total, material, params, revision] = new Uint32Array(buffer, ptr, 7)
     const scene = new Float32Array(buffer, params, 32)
     gl.bindFramebuffer(gl.FRAMEBUFFER, solid.framebuffer)
-    gl.clearDepth(0)
-    gl.clearColor(0, 0, 0, 0)
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT)
     gl.enable(gl.DEPTH_TEST)
     gl.depthFunc(gl.GEQUAL)
     gl.useProgram(geometry.program)
     gl.bindVertexArray(vao)
     gl.bindBuffer(gl.ARRAY_BUFFER, points)
-    gl.bufferData(gl.ARRAY_BUFFER, new Uint8Array(buffer, vertices, count * 24), gl.STREAM_DRAW)
+    const pose = new Uint8Array(buffer, vertices, count * 24)
     if (revision !== topology) {
+      gl.bufferData(gl.ARRAY_BUFFER, pose, gl.DYNAMIC_DRAW)
       gl.bindBuffer(gl.ARRAY_BUFFER, tags)
       gl.bufferData(gl.ARRAY_BUFFER, new Uint16Array(buffer, material, count * 4), gl.STATIC_DRAW)
       gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint32Array(buffer, index, total), gl.STATIC_DRAW)
       topology = revision
+    } else {
+      // Topology includes the vertex count. Reuse the pose store across frames.
+      gl.bufferSubData(gl.ARRAY_BUFFER, 0, pose)
     }
     gl.drawElements(gl.TRIANGLES, total, gl.UNSIGNED_INT, 0)
     gl.bindVertexArray(null)
@@ -353,6 +354,9 @@ vec3 pearl(vec3 n) {
       read(helmet)
     }
     gl.disable(gl.DEPTH_TEST)
+    // Sample the finished surface and reuse the other color attachment for
+    // contact lighting. The depth pass is over and no third target is needed.
+    const light = scene[3] ? solid : helmet
     quad(contact, light)
     bind(2, light.rgba)
     quad(finish)

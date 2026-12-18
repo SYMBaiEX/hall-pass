@@ -54,6 +54,7 @@ export async function createRenderer(canvas) {
   })
   if (!gl) throw new Error('WebGL 2 unavailable')
   let compilation, uniforms
+  let width, height, lastScene, lastCompact, lastTravel
   const textures = ['albedo', 'lights', 'clouds', 'lunar', 'elevation', 'lunarPlate', 'noiseMap']
   const target = gl.TEXTURE_2D
   const bind = (unit) => gl.activeTexture(gl.TEXTURE0 + unit)
@@ -82,6 +83,7 @@ export async function createRenderer(canvas) {
   const encoded = new Map()
   const loaded = new Map()
   const earthMaps = [0, 1, 2]
+  const detailMaps = ['day-detail', 'lights-detail', 'clouds-detail']
   const maxSize = gl.getParameter(gl.MAX_TEXTURE_SIZE)
   const textureLimit = () => Math.min(maxSize, innerWidth < 800 ? 2048 : 4096)
   let earthWindow = false, earthLimit = 0
@@ -96,7 +98,7 @@ export async function createRenderer(canvas) {
     const slot = slots[unit]
     // The desktop flyover has its own native-detail geographic tiles.
     // Keep only encoded data for the other aspect ratio across rotations.
-    const name = maps[unit] + (windowed ? '-detail' : '')
+    const name = windowed ? detailMaps[unit] : maps[unit]
     if (!encoded.has(name)) encoded.set(name, download(name))
     const source = await encoded.get(name)
     if (slots[unit] !== slot) return
@@ -111,8 +113,12 @@ export async function createRenderer(canvas) {
       }
       if (slots[unit] !== slot) return
       bind(unit)
-      const format = unit === 2 || unit === 4 ? gl.RED : gl.RGBA
-      gl.texImage2D(target, 0, format === gl.RED ? gl.R8 : gl.RGBA, format, gl.UNSIGNED_BYTE, resized || image)
+      const bitmap = resized || image
+      const [storage, format] = unit === 2 || unit === 4 ? [gl.R8, gl.RED]
+        : unit === 1 && windowed ? [gl.RG8, gl.RG] : [gl.RGBA8, gl.RGBA]
+      const levels = 1 + Math.floor(Math.log2(Math.max(bitmap.width, bitmap.height)))
+      gl.texStorage2D(target, levels, storage, bitmap.width, bitmap.height)
+      gl.texSubImage2D(target, 0, 0, 0, format, gl.UNSIGNED_BYTE, bitmap)
       // The new source tiles resolve individual lights. Filter the fine
       // detail at the limb, where several texels project onto one pixel.
       gl.generateMipmap(target)
@@ -126,6 +132,8 @@ export async function createRenderer(canvas) {
       return earthWindow === (wide && textureLimit() >= 4096) && earthLimit >= textureLimit()
     },
     release() {
+      width = height = 0
+      earthLimit = 0
       // Retain the small encoded maps and program for an immediate return,
       // but surrender the GPU mip chains and drawing buffer between scenes.
       for (const unit of loaded.keys()) reset(unit)
@@ -137,13 +145,17 @@ export async function createRenderer(canvas) {
       const units = scene === 4 ? [5] : scene === 1 ? [3, 4] : earthMaps
       const limit = textureLimit()
       const windowed = scene === 3 && wide && limit >= 4096
-      if (units === earthMaps && (earthWindow !== windowed || earthLimit !== limit)) {
-        for (const unit of units) {
-          if (loaded.delete(unit)) reset(unit)
+      // A jump to the footer can bypass the delayed offscreen cleanup.
+      // Invalidate pending decodes too. Only the visible family owns mipmaps.
+      const remap = units === earthMaps && (earthWindow !== windowed || earthLimit !== limit)
+      for (const unit of loaded.keys()) {
+        if (!units.includes(unit) || remap) {
+          loaded.delete(unit)
+          reset(unit)
         }
-        earthWindow = windowed
-        earthLimit = limit
       }
+      earthWindow = windowed
+      earthLimit = units === earthMaps ? limit : 0
       const uploads = units.map((unit) => {
         if (!loaded.has(unit)) loaded.set(unit, load(unit, windowed, limit))
         return loaded.get(unit)
@@ -153,16 +165,28 @@ export async function createRenderer(canvas) {
       gl.uniform1i(uniforms.earthWindow, earthWindow)
     },
     draw(scene, { seconds = 0, travel = 0, x = 0, y = 0, received = 0, compact = false, framing }) {
-      gl.viewport(0, 0, canvas.width, canvas.height)
-      gl.uniform2f(uniforms.resolution, canvas.width, canvas.height)
+      if (width !== canvas.width || height !== canvas.height) {
+        width = canvas.width
+        height = canvas.height
+        gl.viewport(0, 0, width, height)
+        gl.uniform2f(uniforms.resolution, width, height)
+      }
+      // Only the clock and camera move continuously. Avoid submitting
+      // unchanged scene state to the GPU process on every mouse event.
+      if (lastScene !== scene) gl.uniform1i(uniforms.scene, scene)
+      if (lastCompact !== compact) gl.uniform1f(uniforms.compact, compact ? 1 : 0)
+      if (lastTravel !== travel) gl.uniform1f(uniforms.travel, travel)
+      lastScene = scene
+      lastCompact = compact
+      lastTravel = travel
       gl.uniform2f(uniforms.look, x, y)
-      if (framing) gl.uniform4fv(uniforms.framing, framing)
-      else gl.uniform4f(uniforms.framing, 0, 0, 0, 0)
-      gl.uniform1i(uniforms.scene, scene)
-      gl.uniform1f(uniforms.compact, compact ? 1 : 0)
       gl.uniform1f(uniforms.seconds, seconds)
-      gl.uniform1f(uniforms.travel, travel)
-      gl.uniform1f(uniforms.received, received)
+      if (scene < 3) {
+        // Only the editorial stills use custom framing and beacon light.
+        if (framing) gl.uniform4fv(uniforms.framing, framing)
+        else gl.uniform4f(uniforms.framing, 0, 0, 0, 0)
+        gl.uniform1f(uniforms.received, received)
+      }
       gl.drawArrays(gl.TRIANGLES, 0, 3)
     },
   }
