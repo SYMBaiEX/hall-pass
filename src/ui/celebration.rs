@@ -46,9 +46,10 @@ pub(super) struct Celebration {
 
 const RECEIPT_BADGE: f32 = 28.;
 const RECEIPT_LINE: f32 = 18.;
+const HIDDEN_LINE: f32 = 15.;
 const SHOWN_MEDALS: usize = 2;
 
-fn receipt_text(m: &Unlock) -> Div {
+fn receipt_text(m: &Unlock, size: f32, line: f32) -> Div {
     let c = colors();
     let separator = "  ·  ";
     let text = format!("{}{}{}", m.name, separator, m.reason);
@@ -57,9 +58,9 @@ fn receipt_text(m: &Unlock) -> Div {
     let reason_start = name_end + separator.len();
     div()
         .min_w_0()
-        .text_size(px(ty::CONTROL as f32))
+        .text_size(px(size))
         .text_color(rgb(c.soft))
-        .line_height(px(RECEIPT_LINE))
+        .line_height(px(line))
         .truncate()
         .child(StyledText::new(text).with_highlights(vec![
             (
@@ -94,7 +95,7 @@ fn medal_row(index: usize, m: &Unlock) -> Stateful<Div> {
             Finish::Earned,
             RECEIPT_BADGE,
         ))
-        .child(receipt_text(m))
+        .child(receipt_text(m, ty::CONTROL as f32, RECEIPT_LINE))
 }
 
 fn more_row(hidden: &[Unlock]) -> Stateful<Div> {
@@ -104,6 +105,7 @@ fn more_row(hidden: &[Unlock]) -> Stateful<Div> {
         .map(|m| format!("{}. {}", m.name, m.reason))
         .collect::<Vec<_>>()
         .join("; ");
+    let detailed = viewport().width >= 740.;
     row()
         .id(("receipt-more-medals", count))
         .role(Role::Group)
@@ -125,10 +127,22 @@ fn more_row(hidden: &[Unlock]) -> Stateful<Div> {
                 .child(icon("award", mark::SMALL, colors().soft)),
         )
         .child(
-            txt(format!("+{count} more"), ty::META, colors().soft)
-                .font_weight(FontWeight::MEDIUM)
-                .line_height(px(RECEIPT_LINE))
-                .truncate(),
+            col()
+                .min_w_0()
+                .gap(px(1.))
+                .child(
+                    txt(format!("+{count} more"), ty::META, colors().soft)
+                        .font_weight(FontWeight::MEDIUM)
+                        .line_height(px(RECEIPT_LINE))
+                        .truncate(),
+                )
+                .when(detailed, |details| {
+                    details.children(
+                        hidden
+                            .iter()
+                            .map(|m| receipt_text(m, ty::META as f32, HIDDEN_LINE)),
+                    )
+                }),
         )
 }
 
