@@ -328,8 +328,18 @@ impl Hall {
                     .when(show_xp, |v| {
                         v.child(
                             col()
+                                .flex_none()
                                 .gap(px(space::TINY))
-                                .w(px(layout::NAV_PROGRESS))
+                                .w(px(layout::NAV_PROGRESS + 2. * space::SM))
+                                .min_h(px(mark::USER))
+                                .justify_center()
+                                .px(px(space::SM))
+                                .py(px(space::TINY))
+                                .rounded(px(look().corner(radius::CHIP)))
+                                .when(pills(), |v| v.rounded_full())
+                                .border_1()
+                                .border_color(rgb(colors().control_edge))
+                                .bg(material::fill(Level::Well))
                                 .child(
                                     row()
                                         .justify_between()
