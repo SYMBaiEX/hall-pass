@@ -304,7 +304,8 @@ impl Hall {
                 .rounded(px(look().corner(radius::CHIP)))
                 .focus_visible(|v| v.border_1().border_color(rgb(colors().accent)))
                 .when(!active, |v| {
-                    v.cursor_pointer()
+                    key_operable(cx, v, Act::Go(Page::Study(target.clone())))
+                        .cursor_pointer()
                         .hover(|v| v.bg(rgb(colors().hover)))
                         .on_click(cx.listener(move |s, _, w, cx| {
                             s.act(Act::Go(Page::Study(target.clone())), w, cx)
