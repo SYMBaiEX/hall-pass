@@ -10,6 +10,7 @@ import {verifiedCheckpoint} from '../../scripts/backup.mjs'
 import {objectStore,privatePath} from './archive.mjs'
 import {prepare,spec,stage} from './agent.mjs'
 import {run} from './worker.mjs'
+import {backupStatus} from '../../scripts/operation-monitor.mjs'
 import {execFileSync} from 'node:child_process'
 
 // Use the SDK's real XML parser and HTTP transfer against two local services.
@@ -78,7 +79,7 @@ test('fresh recovery from separate stores, changed writes, erasure and failed re
   const connect = ({bucket,endpoint}) => objectStore(new S3Client({endpoint,region:'auto',
     maxAttempts:1,forcePathStyle:true,credentials:{accessKeyId:'dummy',secretAccessKey:'dummy'}}),bucket)
   const check = (mode,dest) => run(mode,dest,base,status,connect)
-  const healthy = () => JSON.parse(privatePath(join(status,'backup-status.json'))).verified
+  const healthy = () => backupStatus(status).healthy
   const restore = async dir => {
     const dest = join(base,dir)
     await check('fetch',dest)
@@ -92,6 +93,10 @@ test('fresh recovery from separate stores, changed writes, erasure and failed re
   assert.equal(study.objects.size,0)
   await check('initialize')
   assert.equal(healthy(),true)
+  const timestamp = Date.parse(backupStatus(status).checkedAt)
+  assert.equal(backupStatus(status,timestamp - 1).healthy,false)
+  assert.equal(backupStatus(status,timestamp + 599999).healthy,true)
+  assert.equal(backupStatus(status,timestamp + 600000).healthy,false)
   await assert.rejects(check('initialize'))
   mkdirSync(join(base,'capture.lock'))
   await assert.rejects(check('refresh'),{code:'EEXIST'})

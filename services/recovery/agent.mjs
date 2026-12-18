@@ -4,6 +4,7 @@ import {cpSync, mkdirSync, mkdtempSync, realpathSync, renameSync, rmSync, writeF
 import {homedir} from 'node:os'
 import {dirname,join} from 'node:path'
 import {fileURLToPath,pathToFileURL} from 'node:url'
+import {backupStatus,monitorRoot} from '../../scripts/operation-monitor.mjs'
 import {privatePath} from './archive.mjs'
 import {root,run} from './worker.mjs'
 
@@ -49,7 +50,14 @@ function active() {
 
 async function main(cmd) {
   if (cmd === 'prepare') return prepare(root)
-  if (cmd === 'status') return console.log(JSON.stringify({registered:active()}))
+  if (cmd === 'status') {
+    const registered = active()
+    const status = backupStatus(monitorRoot)
+    const healthy = registered && status.healthy
+    console.log(JSON.stringify({...status,registered,healthy}))
+    if (!healthy) process.exitCode = 1
+    return
+  }
   if (cmd === 'uninstall') {
     if (active()) control('bootout',domain+'/'+label)
     rmSync(file,{force:true})

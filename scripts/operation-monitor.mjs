@@ -130,11 +130,19 @@ function fresh(timestamp, now) {
   return age >= 0 && age < staleMs
 }
 
+export function backupStatus(root, now = Date.now()) {
+  try {
+    const receipt = load(join(root,'backup-status.json'), {})
+    const time = Date.parse(receipt.checkedAt)
+    const checkedAt = Number.isFinite(time) ? new Date(time).toISOString() : null
+    const verified = receipt.verified === true
+    return {checkedAt, verified, healthy:verified && fresh(checkedAt,now)}
+  } catch { return {checkedAt:null, verified:false, healthy:false} }
+}
+
 function backupUnavailable(root, now) {
   try {
-    if (!load(join(root,'external.json'), {})?.requireBackup) return false
-    const receipt = load(join(root,'backup-status.json'), {})
-    return receipt.verified !== true || !fresh(receipt.checkedAt,now)
+    return !!load(join(root,'external.json'), {})?.requireBackup && !backupStatus(root,now).healthy
   } catch { return true }
 }
 

@@ -17,6 +17,8 @@ node services/recovery/agent.mjs install
 node services/recovery/agent.mjs status
 ```
 
+The status command exits successfully when the job is registered and its latest receipt reports verified readback in the last ten minutes. Check the current time against checkedAt and inspect the mirror separately. Kickstarting a job tests its launch context. Only an unprompted run tests the interval.
+
 Installation stages the runtime outside the checkout. It registers org.hallpass.recovery at login and every five minutes while the user session is active. Reinstall after changing code or upgrading Node or the publisher CLI. Once two scheduled round trips have succeeded, enable requireBackup in the [monitor settings](../../docs/OPERATION-CHECKS.md). The private backup-status.json in Hall Pass Operations records success only after ciphertext readback, authenticated reconciliation and local readback of both receipts. A failed writer or a lapse of ten minutes must prevent a healthy external signal. The monitor and archive share the Mac's availability. Check the independent workflow after sleep or logout.
 
 ## Test a live archive on the operator Mac
