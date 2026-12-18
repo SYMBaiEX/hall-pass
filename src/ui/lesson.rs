@@ -19,12 +19,12 @@ fn submit_label(compact: bool) -> &'static str {
 fn result_status(pass: bool, submitted: bool, xp: u16) -> (String, String) {
     match (pass, submitted, xp) {
         (true, true, 0) => (
-            "Submission complete · No new XP".into(),
-            "Submission complete. This pass was already recorded, so no new XP was awarded.".into(),
+            "Practice recorded · No new XP".into(),
+            "Self-reported practice. This pass was already recorded, so no new XP was awarded.".into(),
         ),
         (true, true, n) => (
-            format!("Submission complete   ·   +{n} XP"),
-            format!("Submission complete. {n} XP awarded."),
+            format!("Practice recorded   ·   +{n} XP"),
+            format!("Self-reported practice. {n} XP awarded."),
         ),
         (true, false, _) => (
             "Practice check passed · Not submitted".into(),
@@ -32,8 +32,8 @@ fn result_status(pass: bool, submitted: bool, xp: u16) -> (String, String) {
                 .into(),
         ),
         (false, true, _) => (
-            "Submission recorded · Needs revision".into(),
-            "Submission recorded. It needs revision. Show the hint or edit the answer.".into(),
+            "Practice attempt · Needs revision".into(),
+            "Practice attempt recorded. It needs revision. Show the hint or edit the answer.".into(),
         ),
         (false, false, _) => (
             "Practice check failed · Not submitted".into(),
@@ -466,7 +466,7 @@ impl Hall {
             let practice = practice_label(e, false);
             right = right.child(rule()).child(txt(
                 format!(
-                    "{practice} lets you try again privately. Submit saves an attempt. Your first pass earns XP."
+                    "{practice} lets you retry privately. Submit records self-reported practice. Your first pass earns XP."
                 ),
                 ty::CONTROL,
                 colors().soft,
@@ -590,7 +590,7 @@ impl Hall {
                     false,
                 )
                 .aria_keyshortcuts(submit_key)
-                .aria_description("Records this attempt. A first pass awards XP."),
+                .aria_description("Records self-reported practice. A first pass awards XP."),
             )
             .child(
                 key_button(
@@ -895,7 +895,7 @@ mod tests {
     }
 
     #[test]
-    fn recovery_status_distinguishes_practice_check_from_credit_submission() {
+    fn recovery_status_distinguishes_private_checks_from_recorded_practice() {
         let (visual, spoken) = result_status(false, false, 0);
         assert!(visual.contains("Practice check failed"));
         assert!(visual.contains("Not submitted"));
@@ -903,7 +903,7 @@ mod tests {
         assert!(spoken.contains("Show the hint or edit the answer"));
 
         let (visual, spoken) = result_status(false, true, 0);
-        assert!(visual.contains("Submission recorded"));
+        assert!(visual.contains("Practice attempt"));
         assert!(!visual.contains("Practice check"));
         assert!(spoken.contains("needs revision"));
 
@@ -913,9 +913,15 @@ mod tests {
         assert!(spoken.contains("Submit for XP"));
 
         let (visual, spoken) = result_status(true, true, 12);
-        assert!(visual.contains("Submission complete"));
+        assert!(visual.contains("Practice recorded"));
         assert!(visual.contains("+12 XP"));
         assert!(spoken.contains("12 XP awarded"));
+        assert!(spoken.contains("Self-reported practice"));
+
+        let (visual, spoken) = result_status(true, true, 0);
+        assert!(visual.contains("Practice recorded"));
+        assert!(visual.contains("No new XP"));
+        assert!(spoken.contains("Self-reported practice"));
     }
 
     #[test]

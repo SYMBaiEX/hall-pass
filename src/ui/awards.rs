@@ -1,6 +1,7 @@
 use super::*;
 use insignia::{Finish, badge};
 const CERTIFICATE_INLINE: f32 = 720.;
+const PRACTICE_RECORD: &str = "Self-reported practice    ·    No academic credit";
 
 impl Hall {
     pub(super) fn journey_panel(&self, progress: &achievements::Journey) -> Div {
@@ -89,10 +90,10 @@ impl Hall {
             .mt(px(space::SM))
             .child(self.item(3, mark::DIPLOMA))
             .child(title("Certificates", ty::SECTION));
-        let privacy = "Pass every exercise in an eligible path to earn a personal certificate of completion. Your name and certificates stay on this device.";
+        let requirements = "Pass every exercise in an eligible path to save a personal PDF on this Mac. Certificates record self-reported practice. Verified assessments are separate.";
         view = view
             .child(certificates)
-            .child(txt(privacy, ty::BODY, colors().soft));
+            .child(txt(requirements, ty::BODY, colors().soft));
         for (id, date) in &p.credentials {
             let summary = row()
                 .gap(px(space::SM))
@@ -107,7 +108,7 @@ impl Hall {
                             ty::ROW_TITLE,
                         ))
                         .child(txt(
-                            format!("Completed {date}   ·   {id}"),
+                            format!("Practice completed {date}   ·   {id}"),
                             ty::CONTROL,
                             colors().soft,
                         )),
@@ -246,15 +247,15 @@ fn make_pdf(student: &str, label: &str, id: &str, date: &str) -> anyhow::Result<
     line("Certificate of Completion", 146., 43., ink.clone());
     line("Awarded to", 119., 17., ink.clone());
     line(student, 100., 34., gold.clone());
-    line("For completing all exercises in", 79., 17., ink.clone());
+    line(
+        "For completing the practice exercises in",
+        79.,
+        17.,
+        ink.clone(),
+    );
     line(label, 64., 26., ink.clone());
     line(&format!("{id}   /   {date}"), 38., 14., ink);
-    line(
-        "Personal record of study    ·    Locally issued",
-        27.,
-        13.,
-        gold,
-    );
+    line(PRACTICE_RECORD, 27., 13., gold);
     Ok(doc.save_to_bytes()?)
 }
 #[cfg(test)]

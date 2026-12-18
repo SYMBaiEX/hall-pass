@@ -1094,7 +1094,7 @@ impl Workspace {
                     .child(line(
                         "Sign out".into(),
                         format!(
-                            "{} · Practice stays in this browser.",
+                            "{} · Sync your practice before signing out.",
                             self.progress["providerLabel"]
                                 .as_str()
                                 .unwrap_or("Hall Pass")
@@ -1184,7 +1184,18 @@ impl Workspace {
             }
             Achievements | Certificates => {
                 if self.page == Certificates {
-                    body=body.child(txt("This browser tracks local progress. Certificates are issued for paths completed on Mac.",ty::BODY,c.soft)).child(link(cx,"Preview a Mac certificate",out("/certificates")))
+                    body = body
+                        .child(txt(
+                            "Pass every exercise in an eligible path. Sync your practice to the same profile on Mac to save a PDF.",
+                            ty::BODY,
+                            c.soft,
+                        ))
+                        .child(txt(
+                            "Certificates record self-reported practice. Verified assessments are separate.",
+                            ty::BODY,
+                            c.soft,
+                        ))
+                        .child(link(cx, "Preview a Mac certificate", out("/certificates")))
                 } else {
                     let j = &self.stats.journey;
                     body = body
