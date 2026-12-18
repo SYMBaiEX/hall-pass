@@ -108,26 +108,56 @@ impl Hall {
             }
             let ls = m.path();
             let n = p.count(m, &ls);
+            let title_width = (viewport().inner() * 0.36).clamp(250., 360.);
             let summary = row()
                 .gap(px(space::SM))
-                .when(!stacked, |v| v.flex_1().min_w_0())
-                .child(icon("lock", mark::MEDIUM, colors().soft))
+                .when(!stacked, |v| v.w(px(title_width)).flex_none())
+                .child(icon("award", mark::MEDIUM, colors().accent))
                 .child(title(m.title.clone(), ty::ROW_TITLE).flex_1().min_w_0());
+            let open = row()
+                .flex_none()
+                .items_center()
+                .gap(px(space::TINY))
+                .child(
+                    txt("Open path", ty::CONTROL, colors().accent).font_weight(FontWeight::MEDIUM),
+                )
+                .child(icon("chevron-right", mark::SMALL, colors().accent));
             let progress = row()
                 .gap(px(look().space(space::MD)))
-                .child(txt(format!("{n} / {}", ls.len()), ty::CONTROL, colors().soft).flex_none())
+                .when(!stacked, |v| v.flex_1().min_w_0())
+                .when(stacked, |v| v.w_full())
                 .child(
-                    div()
-                        .when(stacked, |v| v.flex_1().min_w_0())
-                        .when(!stacked, |v| v.w(px(layout::CERT_PROGRESS)))
-                        .child(bar(n, ls.len(), true)),
+                    material::number(format!("{n} / {}", ls.len()), ty::CONTROL, colors().soft)
+                        .flex_none(),
                 )
-                .child(link(cx, "Open path", Act::Go(Page::Map(m.id.clone()))).flex_none());
+                .child(div().flex_1().min_w(px(layout::CERT_PROGRESS)).child(bar(
+                    n,
+                    ls.len(),
+                    true,
+                )))
+                .child(open);
             let line = if stacked { col() } else { row() };
+            let destination = Act::Go(Page::Map(m.id.clone()));
+            let row = tap(
+                cx,
+                format!(
+                    "Open path · {} · {} of {} exercises complete",
+                    m.title,
+                    n,
+                    ls.len()
+                ),
+                destination,
+            )
+            .w_full()
+            .child(line.gap(px(space::SM)).child(summary).child(progress));
             view = view.child(
-                card()
+                material::surface(row, Level::Panel)
                     .p(px(look().space(space::MD)))
-                    .child(line.gap(px(space::SM)).child(summary).child(progress)),
+                    .rounded(px(look().corner(radius::CARD)))
+                    .hover(|v| {
+                        v.bg(material::fill(Level::Tile))
+                            .border_color(rgb(colors().selected_edge))
+                    }),
             );
         }
         view
