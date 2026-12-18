@@ -59,12 +59,14 @@ impl Provider {
 pub enum SyncHold {
     RetryAfter(u64),
     UpdateRequired,
+    SubscriptionRequired,
 }
 
 impl std::fmt::Display for SyncHold {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::RetryAfter(seconds) => write!(f, "Sync paused for {seconds} seconds."),
+            Self::SubscriptionRequired => f.write_str("Sync paused. Check your Cloud plan, then choose Sync now. Your changes stay on this Mac."),
             Self::UpdateRequired => {
                 f.write_str("Update Hall Pass and retry sync. Your changes are saved on this Mac.")
             }
@@ -468,6 +470,7 @@ fn send_json(origin: &str, path: &str, body: &Value, bearer: Option<&str>) -> Re
     }
     if path == "/api/sync" {
         match response.status().as_u16() {
+            402 => return Err(SyncHold::SubscriptionRequired.into()),
             400 | 413 => return Err(SyncHold::UpdateRequired.into()),
             429 | 503 => {
                 // Our gateway emits Retry-After in seconds. Reject malformed or
@@ -1200,6 +1203,7 @@ mod tests {
             (429, "5", Some(SyncHold::RetryAfter(5))),
             (400, "60", Some(SyncHold::UpdateRequired)),
             (413, "60", Some(SyncHold::UpdateRequired)),
+            (402, "60", Some(SyncHold::SubscriptionRequired)),
             (503, "0", None),
             (503, "3601", None),
             (503, "later", None),

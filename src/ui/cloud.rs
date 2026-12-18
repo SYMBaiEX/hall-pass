@@ -23,6 +23,7 @@ enum CloudAct {
     SignOut,
     SyncNow,
     OpenLab,
+    Billing,
     Help,
     Export,
     Review(usize),
@@ -106,7 +107,7 @@ pub(super) struct CloudUi {
     error: Option<String>,
     local_store_error: Option<String>,
     last_attempt: Option<Instant>,
-    update_required: bool,
+    sync_hold: Option<transport::SyncHold>,
 }
 
 impl CloudUi {
@@ -136,7 +137,7 @@ impl CloudUi {
             error: None,
             local_store_error: None,
             last_attempt: None,
-            update_required: false,
+            sync_hold: None,
         }
     }
     // A newly adopted partition and a failed attempt both start dirty.
@@ -188,7 +189,7 @@ impl CloudUi {
                     now_ms().saturating_add(seconds * 1000),
                 );
             }
-            Some(transport::SyncHold::UpdateRequired) => self.update_required = true,
+            Some(hold) => self.sync_hold = Some(*hold),
             None if !self.needs_sign_in => self.error = Some(format!("Sync failed · {error:#}")),
             None => {}
         }
@@ -283,8 +284,8 @@ impl CloudUi {
         if self.paused(now_ms()) {
             return "Sync paused by the server. Changes stay on this Mac and will retry automatically.".into();
         }
-        if self.update_required {
-            return transport::SyncHold::UpdateRequired.to_string();
+        if let Some(hold) = self.sync_hold {
+            return hold.to_string();
         }
         let conflicts = self.saved_profile.draft_conflicts.len();
         if conflicts > 0 {
@@ -550,7 +551,7 @@ fn sync_roundtrip(actor: &str) -> anyhow::Result<SyncPoll> {
     Ok(poll)
 }
 
-fn lab() -> String {
+fn cloud_page(path: &str) -> String {
     let fallback = "https://hallpasslabs.com";
     let raw = std::env::var("HP_ORIGIN").unwrap_or_else(|_| fallback.into());
     let mut url = url::Url::parse(&raw)
@@ -561,7 +562,7 @@ fn lab() -> String {
                 && url.password().is_none()
         })
         .unwrap_or_else(|| url::Url::parse(fallback).unwrap());
-    url.set_path("/lab");
+    url.set_path(path);
     url.set_query(None);
     url.set_fragment(None);
     url.to_string()
@@ -666,7 +667,7 @@ impl Hall {
         self.cloud.retry = None;
         self.cloud.remove_local = false;
         self.cloud.last_attempt = None;
-        self.cloud.update_required = false;
+        self.cloud.sync_hold = None;
         self.trail.clear();
         self.queue.clear();
         self.reset_workspace();
@@ -802,7 +803,7 @@ impl Hall {
         if self.cloud.signing_out
             || self.cloud.login.is_some()
             || self.cloud.needs_sign_in
-            || self.cloud.update_required
+            || self.cloud.sync_hold.is_some()
             || self.cloud.paused(now_ms())
             || self.cloud.pending_switch.is_some()
         {
@@ -1021,10 +1022,11 @@ impl Hall {
                     !self.cloud.signing_out && self.cloud.account.is_some();
             }
             CloudAct::SyncNow => {
-                self.cloud.update_required = false;
+                self.cloud.sync_hold = None;
                 self.cloud_sync(cx);
             }
-            CloudAct::OpenLab => cx.open_url(&lab()),
+            CloudAct::OpenLab => cx.open_url(&cloud_page("/lab")),
+            CloudAct::Billing => cx.open_url(&cloud_page("/billing")),
             CloudAct::Merge => self.cloud_merge(w, cx),
             CloudAct::KeepSeparate => self.cloud_keep_separate(),
         }
@@ -1444,6 +1446,15 @@ impl Hall {
                     CloudAct::Resume(self.cloud.active_actor.clone()),
                 ));
             } else if !self.cloud.needs_sign_in {
+                if self.cloud.sync_hold == Some(transport::SyncHold::SubscriptionRequired) {
+                    controls = controls.child(cloud_button(
+                        cx,
+                        "Cloud plan",
+                        "external-link",
+                        false,
+                        CloudAct::Billing,
+                    ));
+                }
                 controls = controls.child(cloud_button(
                     cx,
                     "Sync now",
@@ -1914,13 +1925,25 @@ mod tests {
     }
 
     #[test]
+    fn unpaid_sync_keeps_the_session_and_unsent_work() {
+        let mut ui = CloudUi::new(&Profile::default());
+        ui.active_actor = "a".repeat(64);
+        ui.account = Some(identity(&ui.active_actor));
+        ui.pending_ops = 3;
+        ui.sync_failed(transport::SyncHold::SubscriptionRequired.into());
+        assert!(!ui.needs_sign_in && ui.dirty);
+        assert_eq!(ui.pending_ops, 3);
+        assert!(ui.status().contains("Cloud plan"));
+    }
+
+    #[test]
     fn rejected_request_keeps_edits_and_requires_an_explicit_retry() {
         let mut ui = CloudUi::new(&Profile::default());
         ui.active_actor = "a".repeat(64);
         ui.account = Some(identity(&ui.active_actor));
         ui.pending_ops = 3;
         ui.sync_failed(transport::SyncHold::UpdateRequired.into());
-        assert!(ui.update_required && !ui.needs_sign_in);
+        assert!(ui.sync_hold == Some(transport::SyncHold::UpdateRequired) && !ui.needs_sign_in);
         assert_eq!(ui.pending_ops, 3);
         assert!(ui.status().contains("Update Hall Pass"));
     }
