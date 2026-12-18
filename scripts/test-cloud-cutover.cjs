@@ -14,6 +14,8 @@ const lesson = '/learn?id=' + id
 const baseline = '9c3d3c6f9f402cdca1f7ddb36c7121356da580de' // first v2 release
 const env = { ...process.env, HP_TEST_ALT_PORT:'1', HP_ORIGIN:origin, HP_AUTH_MODE:'oidc' }
 
+delete env.HP_DB_TOKEN
+
 function build(tmp, revision) {
   // Build each client against the supported gateway. Keep the current
   // checkout and any live development portal's generated files untouched.
@@ -93,10 +95,15 @@ async function summary(page) {
   }, id)
 }
 
-async function drill(browser, candidate, previous, control, macFirst) {
+async function drill(browser, candidate, previous, control, macFirst, hosted) {
   fs.mkdirSync(control)
   const config = {...env, HP_LOCAL_DATABASE:'hall-pass-test-cutover-' + process.pid + '-' + Date.now()}
-  execFileSync('sh', ['scripts/spacetime-local.sh','publish'], {cwd:root,env:config,stdio:'inherit'})
+  if (hosted) {
+    const name = macFirst ? hosted.source : hosted.target
+    assert.match(name, /^hall-pass-test-(drill|restore)-[a-f0-9]{24}$/)
+    assert(hosted.token)
+    Object.assign(config,{HP_DB_NAME:name,HP_DB_URL:'https://maincloud.spacetimedb.com',HP_DB_TOKEN:hosted.token})
+  } else execFileSync('sh', ['scripts/spacetime-local.sh','publish'], {cwd:root,env:config,stdio:'inherit'})
   const context = await browser.newContext()
   let gateway, native
   const signal = name => fs.writeFileSync(path.join(control,name), '')
@@ -106,7 +113,8 @@ async function drill(browser, candidate, previous, control, macFirst) {
   }, 'Native process stalled before ' + name)
   const serve = async (cwd, paused) => {
     await stop(gateway)
-    gateway = spawn('sh',['scripts/spacetime-local.sh','dev','--test-idp'], {
+    const args = hosted ? ['scripts/cloud-dev.mjs'] : ['scripts/spacetime-local.sh','dev']
+    gateway = spawn(hosted ? process.execPath : 'sh',[...args,'--test-idp'], {
       cwd, env:{...config,HP_PAUSE_STUDY_WRITES:paused ? '1' : '0'}, stdio:['ignore','pipe','inherit'],
     })
     let started = false
@@ -243,16 +251,19 @@ async function drill(browser, candidate, previous, control, macFirst) {
   }
 }
 
-;(async () => {
+async function cutover(hosted) {
   assert.equal(process.platform, 'darwin')
   const tmp = fs.mkdtempSync(path.join(root,'.build/cutover-'))
   const browser = await chromium.launch({channel:'chrome'})
   try {
     const previous = build(tmp, baseline)
     const candidate = build(tmp)
-    for (const order of [true,false]) await drill(browser, candidate, previous, path.join(tmp,String(order)), order)
+    for (const order of [true,false]) await drill(browser, candidate, previous, path.join(tmp,String(order)), order, hosted)
   } finally {
     await browser.close()
     fs.rmSync(tmp, {recursive:true,force:true})
   }
-})().catch(e => { console.error(e); process.exitCode = 1 })
+}
+
+module.exports = cutover
+if (require.main === module) cutover().catch(e => { console.error(e); process.exitCode = 1 })

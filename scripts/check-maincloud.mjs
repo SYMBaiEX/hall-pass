@@ -14,7 +14,8 @@ import test from 'node:test'
 import { get, cas, withSession, deleteAccountData } from '../website/server/db.js'
 import { accountLifecycle, restoreStudy, rotatePortal, transientRetention } from './study-lifecycle.mjs'
 
-assert.deepEqual(process.argv.slice(2), ['--maincloud'], 'Run node scripts/check-maincloud.mjs --maincloud')
+const withClients = process.argv[3] === '--cutover'
+assert.deepEqual(process.argv.slice(2), withClients ? ['--maincloud','--cutover'] : ['--maincloud'], 'Run node scripts/check-maincloud.mjs --maincloud')
 const root = fileURLToPath(new URL('../', import.meta.url))
 const base = 'https://maincloud.spacetimedb.com'
 const nonce = randomBytes(12).toString('hex')
@@ -174,4 +175,12 @@ await test('Maincloud disposable deployment', async t => {
   await t.test('retention and challenge cleanup', transientRetention)
   await t.test('isolated restore, later deletion and offline replay', t => restoreStudy(t, absent))
   await t.test('idle sweep removes aged plan preferences without a new write', idleSweep)
+  if (withClients) {
+    await t.test('Mac and Chrome replay against disposable Maincloud databases', async () => {
+      const token = process.env.HP_DB_TOKEN
+      delete process.env.HP_DB_TOKEN
+      const {default:cutover} = await import('./test-cloud-cutover.cjs')
+      await cutover({source,target,token})
+    })
+  }
 })

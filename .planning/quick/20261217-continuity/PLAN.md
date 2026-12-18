@@ -6,11 +6,15 @@ wave: 1
 autonomous: true
 depends_on: [ship22]
 requirements: [OPS-01, OPS-02, DATA-01, SYNC-03]
-files_modified: [scripts, docs, .github/workflows, src, website, tests]
+files_modified: [scripts, services/recovery, docs, .github/workflows, src, website, tests]
 must_haves:
   artifacts:
     - path: "scripts/backup.mjs"
       contains: "verify-latest"
+    - path: "services/recovery/archive.mjs"
+      contains: "verify-latest"
+    - path: "scripts/operation-probe.mjs"
+      contains: "checkPulse"
     - path: "scripts/operation-agent.mjs"
       contains: "launchctl"
     - path: "scripts/test-cloud-cutover.cjs"

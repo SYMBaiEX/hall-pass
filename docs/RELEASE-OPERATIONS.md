@@ -2,7 +2,9 @@
 
 ## Supported build
 
-Mac 0.1.22 (25), worker `2026.12.17-cloud.4`, the [session-aware gateway](CLOUD.md#production) and strict SpacetimeDB module use the same v2 study contract. Run `npm run check:release` on macOS with Chrome, the pinned database host on 3700, available test ports 17402 and 7411, and the [cutover prerequisites](../.planning/quick/20261217-p0/NATIVE.md). The script compares both rebuilt Wasm artifacts and the catalog, runs the Mac, gateway and browser suites, rolls the web client back and forward, then checks two fresh databases.
+Mac 0.1.22 (25), worker `2026.12.17-cloud.5`, the [session-aware gateway](CLOUD.md#production) and strict SpacetimeDB module use the same v2 study contract. Run `npm run check:release` on macOS with Chrome, the pinned database host on 3700, available test ports 17402 and 7411, and the [cutover prerequisites](../.planning/quick/20261217-p0/NATIVE.md). The script compares both rebuilt Wasm artifacts and the catalog, runs the Mac, gateway and browser suites, rolls the web client back and forward, then checks two fresh databases.
+
+For the hosted rehearsal, use an authenticated SpacetimeDB publisher with permission to create temporary databases. Keep the same ports free and run `node scripts/check-maincloud.mjs --maincloud --cutover`. This adds Mac SQLite and Chrome replay in both orders to the hosted recovery and idle expiration checks. Only two newly created test databases are eligible. Confirm both are removed at the end. Local synthetic sign-in keeps the production gateway and user accounts outside this rehearsal. Separately check the signed app and production web client on two physical devices.
 
 ## Study record cutover
 
@@ -15,6 +17,8 @@ Keep the session-aware gateway in place for a client rollback. A pre-change gate
 The module grants one delegate at a time. The release check exercises replacement against an isolated database, then verifies that the old identity cannot read or update the study record. Use a fresh portal identity separate from the publisher. Prepare the replacement deployment with the new protected value, change the grant with the publisher, promote promptly and verify a profile read and queued write. If promotion fails, restore the previous grant only if that identity is still trusted. Otherwise issue another fresh delegate. Retire stale deployments and credentials after verifying the transition. Never record identity secrets in the release notes.
 
 ## Service interruption
+
+Check [monitor and watchdog status](OPERATION-CHECKS.md) and the [external availability runs](https://github.com/SYMBaiEX/hall-pass/actions/workflows/availability.yml). A green signal covers the monitored gateway window and public probes. Backup coverage requires the [offsite writer](../services/recovery/README.md) and requireBackup enabled. Confirm operator delivery independently.
 
 For a suspected loss of drafts or repeated server errors, preserve local queues and deploy the current gateway with `HP_PAUSE_STUDY_WRITES=1`. Confirm a nonempty batch and assessment writes receive 503 with a 60-second retry interval. Reads, account deletion and sign-out remain available. Other authentication writes continue. This switch does not freeze the database.
 
