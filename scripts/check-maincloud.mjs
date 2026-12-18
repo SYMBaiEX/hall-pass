@@ -1,12 +1,17 @@
 // Opt-in integration rehearsal. No database name or portal token is accepted.
-// CLI publisher authentication stays inside the CLI. Tests see only an ephemeral delegate.
+// CLI publisher authentication stays inside the CLI. Tests see only synthetic records and an ephemeral delegate.
 import assert from 'node:assert/strict'
-import { execFileSync } from 'node:child_process'
+import { execFileSync, spawn } from 'node:child_process'
+import { once } from 'node:events'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { verifiedCheckpoint } from './backup.mjs'
 import { randomBytes } from 'node:crypto'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
 import test from 'node:test'
-import { get, cas } from '../website/server/db.js'
+import { get, cas, withSession, deleteAccountData } from '../website/server/db.js'
 import { accountLifecycle, restoreStudy, rotatePortal, transientRetention } from './study-lifecycle.mjs'
 
 assert.deepEqual(process.argv.slice(2), ['--maincloud'], 'Run node scripts/check-maincloud.mjs --maincloud')
@@ -48,6 +53,66 @@ function absent(actor) {
   const where = ['sync', 'profile', 'assessment'].map(prefix => `record_key = '${prefix}:${actor}'`).join(' OR ')
   const result = cli('sql', id, 'SELECT COUNT(*) AS remaining FROM cas_record WHERE ' + where)
   assert.match(result, /^\s*0\s*$/m)
+}
+
+async function encryptedRecovery(t) {
+  const sourceId = created.get(source), targetId = created.get(target)
+  assert(sourceId && targetId && sourceId !== targetId)
+  assert.equal(process.env.HP_DB_NAME, source)
+  const dirs = []
+  t.after(() => {
+    for (const dir of dirs) rmSync(dir, {recursive:true, force:true})
+  })
+  for (const label of ['study','journal','receipt'])
+    dirs.push(mkdtempSync(join(tmpdir(), 'hp-' + label + '-')))
+  const key = randomBytes(32)
+  async function capture(command) {
+    const env = {...process.env}
+    delete env.HP_DB_TOKEN
+    const child = spawn(process.execPath, ['scripts/backup.mjs','--publisher-cli',command,sourceId,...dirs],
+      {cwd:root, env, stdio:['ignore','pipe','pipe','pipe']})
+    let out = '', err = ''
+    child.stdout.on('data', data => { out += data })
+    child.stderr.on('data', data => { err += data })
+    child.stdio[3].end(key)
+    const [code] = await once(child, 'close')
+    assert.equal(code, 0, err)
+    return JSON.parse(out)
+  }
+  const id = () => randomBytes(32).toString('hex')
+  const removed = id(), learner = id()
+  const create = async actor => {
+    const session = 'session:' + id()
+    assert(await cas(session, 0, {actor, provider:'oidc', expiresAt:Date.now()+120000}))
+    assert(await withSession(session, () => cas('profile:'+actor, 0, {name:'Synthetic'})))
+    return session
+  }
+  const erase = await create(removed)
+  const save = await create(learner)
+  const initial = await capture('checkpoint')
+  await withSession(erase, deleteAccountData)
+  const afterRemoval = await capture('refresh')
+  assert.equal(afterRemoval.snapshot, initial.checkpoint)
+  const filtered = verifiedCheckpoint(sourceId, ...dirs, key)
+  assert(!filtered.rows['profile:'+removed])
+  assert.deepEqual(filtered.rows['deleted:'+removed], [1,'{}'])
+  assert(await withSession(save, () => cas('profile:'+learner, 1, {name:'Newer'})))
+  const updated = await capture('refresh')
+  assert.equal(updated.snapshot, updated.checkpoint)
+  assert.notEqual(updated.snapshot, initial.checkpoint)
+  const start = performance.now()
+  const {rows,journal} = verifiedCheckpoint(sourceId, ...dirs, key)
+  assert.deepEqual(rows['profile:'+learner], [2,'{"name":"Newer"}'])
+  // Only this tiny, freshly-created synthetic fixture may travel through CLI
+  // arguments. Real restores use a POST body and protected descriptor 4.
+  assert(Object.keys(rows).every(k => k.startsWith('deleted:') || k === 'profile:'+learner))
+  const data = [sourceId,targetId,JSON.stringify(rows),JSON.stringify(journal.rows)]
+  cli('call', targetId, 'hp_restore_study', ...data.map(value => JSON.stringify(value)))
+  const result = JSON.parse(JSON.parse(cli('call',targetId,'hp_study_snapshot','true')))
+  assert.equal(result[0],targetId)
+  assert.deepEqual(result[2],journal.rows)
+  t.diagnostic('Encrypted checkpoint through verified import and readback took ' +
+    Math.ceil(performance.now()-start) + ' ms after capture')
 }
 
 async function idleSweep(t) {
@@ -101,6 +166,8 @@ await test('Maincloud disposable deployment', async t => {
   process.env.HP_DB_NAME = source
   process.env.HP_TEST_RESTORE_DATABASE = target
   const delegate = await rotatePortal(id => grant(source, id))
+  await t.test('encrypted checkpoint, independent deletion refresh and newer study data',
+    encryptedRecovery)
   grant(target, delegate)
   t.diagnostic('Delegated reads and writes transferred to replacement portal')
   await t.test('synthetic registration, revocation, re-registration and stale queue isolation', t => accountLifecycle(t, absent))

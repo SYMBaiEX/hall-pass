@@ -1,6 +1,6 @@
 # Recover Hall Pass study data
 
-Use [the operator CLI](../scripts/backup.mjs) with [the matching database module](../services/spacetime/src/recovery.rs). Run `node --test scripts/test-backup.mjs` with the loopback host on port 3700 to rehearse recovery without reading any production data. The release check includes this rehearsal.
+Use [the operator CLI](../scripts/backup.mjs) with [the matching database module](../services/spacetime/src/recovery.rs). Run `node --test scripts/test-backup.mjs` with the loopback host on port 3700 to rehearse recovery without reading any production data. The release check includes this rehearsal. With an authenticated SpacetimeDB publisher, `node scripts/check-maincloud.mjs --maincloud` also rehearses capture, a later deletion, a newer write, isolated import and readback on temporary Maincloud databases with synthetic records.
 
 ## Scope and limits
 
@@ -19,15 +19,22 @@ The module refuses oversized captures rather than truncating them. It allows up 
 
 ## Scheduled checkpoint
 
-Mount three separately administered private directories. Run the following command once per scheduler invocation. The proposed half-hour interval leaves one retry within the one-hour target. Alert on any failure, missed run or receipt age of one hour. Confirm mount health and retention independently. A check for distinct real paths cannot establish separate failure domains.
+Mount three separately administered private directories per source. Initialize with a full checkpoint, then run `refresh` every five minutes. Use a single writer per source. Alert on failures or missed runs. Confirm mount health and retention independently. Distinct paths alone cannot establish separate failure domains.
 
 ```sh
 node scripts/backup.mjs checkpoint "$SOURCE_ID" "$SNAPSHOT_DIR" "$JOURNAL_DIR" "$RECEIPT_DIR" 3<"$KEY_FILE" 4<"$SOURCE_PUBLISHER_FILE"
+node scripts/backup.mjs refresh "$SOURCE_ID" "$SNAPSHOT_DIR" "$JOURNAL_DIR" "$RECEIPT_DIR" 3<"$KEY_FILE" 4<"$SOURCE_PUBLISHER_FILE"
 ```
 
-Each run creates uniquely named `.study` and `.journal` files. It reads both back, checks the encryption and reconciles the records. Only then does it write the matching `.json` receipt. Accept a checkpoint only after a successful exit and a complete receipt in the independent record. Track the newest verified journal timestamp for the correct source. An incomplete run leaves its artifacts for investigation. Retry with a fresh checkpoint if a concurrent edit prevented reconciliation.
+For capture commands on a host already authenticated as the publisher, put `--publisher-cli` before the command and omit descriptor 4. This keeps publisher access inside the SpacetimeDB CLI. Restore still requires descriptor 4 for the destination.
 
-Keep a separate, current deletion journal for the interval after the checkpoint. Before recovery, account for later deletions and writes through the incident cutoff. A scheduled pair alone cannot establish what happened after its timestamp. No scheduler or storage location is provisioned by the CLI.
+```sh
+node scripts/backup.mjs --publisher-cli refresh "$SOURCE_ID" "$SNAPSHOT_DIR" "$JOURNAL_DIR" "$RECEIPT_DIR" 3<"$KEY_FILE"
+```
+
+Every successful run writes a new encrypted journal. A refresh first authenticates the previous pair, then checks the source for newer deletions and study changes. It reuses the immutable study file for deletion-only or unchanged data until its age reaches 30 minutes. Newer live records require a full capture immediately. A failed reconciliation stops publication. Investigate incomplete artifacts and concurrent edits before taking a fresh checkpoint. A delayed refresh can repair a stale but intact pair.
+
+The CLI reads back and reconciles both encrypted files before writing the independent JSON receipt. Retain `<checkpoint>.json`, `<checkpoint>.journal` and **`<snapshot>.study`** using the IDs in the receipt. Multiple receipts can reference the same study file. Preserve all three objects for the entire retention period of each receipt. Only count a job as successful after its independent copies have been read back and verified. Check the latest receipt against the incident cutoff before opening a restored database.
 
 ## Offline health check
 
@@ -37,17 +44,28 @@ Run this read-only check after each scheduled checkpoint exits and from a separa
 node scripts/backup.mjs health "$SOURCE_ID" "$SNAPSHOT_DIR" "$JOURNAL_DIR" "$RECEIPT_DIR"
 ```
 
-The newest checkpoint ID must agree across all three directories. Both encrypted files must match the independent receipt. The watchdog measures age using database timestamps in that receipt. Recopying files cannot refresh their age. Keep the watchdog clock synchronized.
+The newest journal and receipt must share a checkpoint ID. The receipt must name the newest study file. Both encrypted files must match the independent receipt. The watchdog measures age using database timestamps in that receipt. Recopying files cannot refresh their age. Keep the watchdog clock synchronized.
 
 | Result | Operator action |
 | --- | --- |
 | Exit 0, JSON status `current` | Record `snapshotAgeSeconds` and `journalAgeSeconds`. |
-| Exit 1, JSON status `stale` | The snapshot is at least one hour old. Alert the operator, check the last scheduled job and run a fresh checkpoint. |
+| Exit 1, JSON status `stale` | The snapshot is at least one hour old or the journal is at least 15 minutes old. Alert the operator, check the last scheduled job and run a fresh checkpoint. |
 | Exit 1 with a diagnostic on stderr, or no watchdog result | Alert the operator. Check the scheduler, storage mounts, receipt store and clocks. Keep suspect files for investigation. Never use an older successful pair to silence a missing receipt. |
 
 This check trusts the independently administered receipt store. It cannot detect removal of a complete run from all three stores within the age window. Monitor the scheduler separately and retain the latest receipt outside the backup system. Continue to rehearse decryption, later deletion coverage and restore.
 
-## Capture and verify
+## Recover from the latest receipt
+
+Fetch the newest trusted receipt and its two referenced files into three private directories. Verify the source and receipt against the independent record. Run the first command offline with the data key. Only after checking coverage through the incident cutoff, use the second command with a separate empty database as described under Restore and check.
+
+```sh
+node scripts/backup.mjs verify-latest "$SOURCE_ID" "$SNAPSHOT_DIR" "$JOURNAL_DIR" "$RECEIPT_DIR" 3<"$KEY_FILE"
+node scripts/backup.mjs restore-latest "$SOURCE_ID" "$SNAPSHOT_DIR" "$JOURNAL_DIR" "$RECEIPT_DIR" "$TARGET_ID" 3<"$KEY_FILE" 4<"$TARGET_PUBLISHER_FILE"
+```
+
+Both commands authenticate the artifacts and their timestamps. They reject stale, incomplete or divergent heads and never fall back to an earlier receipt. For a delayed recovery, establish final coverage independently and use the explicit file commands below. Those commands do not enforce a wall-clock age limit.
+
+## Capture and verify explicit files
 
 Run from the repository root. `SOURCE_ID`, `SNAPSHOT` and `JOURNAL` are the source identity and two fresh file paths. The commands report counts, database timestamps in microseconds and encrypted artifact receipts. A failed write may leave a partial file. Use a new filename on retry.
 

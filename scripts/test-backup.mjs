@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import { createHash, randomBytes, randomUUID } from 'node:crypto'
 import { execFileSync, spawn, spawnSync } from 'node:child_process'
 import { once } from 'node:events'
-import { chmodSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { chmodSync, copyFileSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -67,7 +67,7 @@ test('publisher recovery and an independent deletion fence on isolated databases
     p.stdout.on('data', data => { out += data })
     p.stderr.on('data', data => { err += data })
     p.stdio[3].end(secret)
-    if (args[0] !== 'verify') p.stdio[4].end(token)
+    if (!args[0].startsWith('verify')) p.stdio[4].end(token)
     const [status] = await once(p,'close')
     assert(!out.includes('sensitive') && !err.includes('sensitive'))
     if (fail) {
@@ -110,6 +110,9 @@ test('publisher recovery and an independent deletion fence on isolated databases
   await ok(source,'set_portal',[['0x'+delegate.identity]])
   await run(['capture',source,archive], {token:delegate.token,fail:/Snapshot refused/})
   const command = ['checkpoint',source,exportDir,journalDir,receipts]
+  const refresh = ['refresh', ...command.slice(1)]
+  const verifyLatest = ['verify-latest', ...command.slice(1)]
+  const restoreLatest = ['restore-latest', ...command.slice(1)]
   // No extra descriptors, environment credentials or loopback flag.
   function health(expected, database = source) {
     const result = spawnSync(process.execPath,
@@ -142,6 +145,12 @@ test('publisher recovery and an independent deletion fence on isolated databases
   const updatePin = changes => writeFileSync(receiptFile,JSON.stringify({...pin,...changes}))
   updatePin({snapshotAt:pin.snapshotAt - 3600_000_000})
   health('stale')
+  await run(verifyLatest, {fail:/Stale checkpoint/})
+  updatePin({snapshotAt:pin.snapshotAt - 1000_000_000, journalAt:pin.journalAt - 950_000_000})
+  health('stale')
+  await run([...restoreLatest,target], {fail:/Stale checkpoint/})
+  updatePin({snapshotAt:pin.snapshotAt - 1})
+  await run(verifyLatest, {fail:/timestamps differ/})
   updatePin({journalAt:pin.journalAt + 3600_000_000})
   health(/future/)
   updatePin({snapshotReceipt:nonce()})
@@ -153,6 +162,7 @@ test('publisher recovery and an independent deletion fence on isolated databases
   health()
   rmSync(join(receipts,later.checkpoint+'.json'))
   health(/missing receipt/)
+  await run(verifyLatest,{fail:/missing receipt/})
   rmSync(join(journalDir,later.checkpoint+'.journal'))
   health(/missing journal/)
   rmSync(join(exportDir,later.checkpoint+'.study'))
@@ -163,7 +173,24 @@ test('publisher recovery and an independent deletion fence on isolated databases
   assert(!readFileSync(archive).includes('sensitive'))
   await run(['capture',source,archive],{fail:/Recovery failed/})
   await remove(1)
+  const firstRemoval = await run(refresh)
+  assert.equal(firstRemoval.snapshot, checkpoint)
+  assert.equal(firstRemoval.records, 3)
+  health()
   await remove(2)
+  const current = await run(refresh)
+  assert.equal(current.snapshot, checkpoint)
+  assert(current.checkpoint > firstRemoval.checkpoint && current.journalAt > firstRemoval.journalAt)
+  assert.deepEqual(JSON.parse(readFileSync(receiptFile)),pin)
+  assert.equal((await run(verifyLatest)).journalAt,current.journalAt)
+  health()
+  await run(refresh,{secret:randomBytes(32),fail:/Recovery failed/})
+  const headFile = join(receipts,current.checkpoint + '.json')
+  const trusted = readFileSync(headFile)
+  const stale = readFileSync(join(receipts,firstRemoval.checkpoint + '.json'))
+  writeFileSync(headFile,stale)
+  await run([...restoreLatest,target],{fail:/Unexpected source or checkpoint/})
+  writeFileSync(headFile,trusted)
   const {receipt} = await run(['journal',source,journal])
   const args = ['verify',source,archive,journal,receipt]
   await run(['verify',source,archive,archive,receipt],{fail:/Independent journal/})
@@ -198,7 +225,14 @@ test('publisher recovery and an independent deletion fence on isolated databases
   assert.equal(mismatch.ok,false)
   assert.match(await mismatch.text(),/recovery journal mismatch/)
   assert.equal(await read('profile:'+learner),null)
-  assert.equal((await run([...restore,target])).records,3)
+  // Restore in clean directories using only the pinned study and latest journal.
+  const isolated = ['study','journal','receipt'].map(label => mkdtempSync(join(tmpdir(),label + '-')))
+  t.after(() => isolated.forEach(dir => rmSync(dir,{recursive:true,force:true})))
+  for (const [index,name] of [current.snapshot+'.study',current.checkpoint+'.journal',current.checkpoint+'.json'].entries())
+    copyFileSync(join(command[index+2],name),join(isolated[index],name))
+  const latestResult = await run(['restore-latest',source,...isolated,target])
+  assert.equal(latestResult.records,3)
+  assert.equal(latestResult.journalAt,current.journalAt)
   assert.deepEqual(await read('sync:'+learner),[2,state])
   assert.deepEqual(await read('profile:'+learner),[1,{name:'sensitive saved name'}])
   assert.deepEqual(await read('deleted:'+principal),[3,{}])
@@ -219,6 +253,11 @@ test('publisher recovery and an independent deletion fence on isolated databases
   await write('sync:'+learner,replay.state,2)
   const newer = await run(['journal',source,journal+'.new'])
   await run(['verify',source,archive,journal+'.new',newer.receipt],{fail:/diverged/})
+  const changed = await run(refresh)
+  assert.equal(changed.snapshot,changed.checkpoint)
+  assert(changed.snapshotAt > current.journalAt)
+  assert.equal((await run(verifyLatest)).snapshotAt,changed.snapshotAt)
+  health()
   await write('sync:'+learner,{...state, cursor:-1},3)
   await run(['capture',source,archive+'.corrupt'],{fail:/Invalid study record/})
 })

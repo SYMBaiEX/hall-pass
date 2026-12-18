@@ -1,4 +1,5 @@
 // Publisher tool. Data and credentials never travel in arguments, URLs or output.
+import { execFileSync } from 'node:child_process'
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'node:crypto'
 import { closeSync, constants, fstatSync, fsyncSync, openSync, readdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
@@ -12,6 +13,7 @@ const digest = bytes => createHash('sha256').update(bytes).digest('hex')
 const studyHash = value => createHash('sha3-256').update(value).digest('hex')
 const limit = 8 * 1024 * 1024
 class RecoveryError extends Error {}
+class ChangedStudy extends RecoveryError {}
 
 function requireCheck(condition, message) {
   if (!condition) throw new RecoveryError(message)
@@ -47,7 +49,7 @@ function load(path) {
 
 // A monitor with read-only access checks the independent pins and ciphertext.
 // It never receives a publisher credential or decryption key.
-function checkpointHealth(source, snapshotDir, journalDir, receiptDir) {
+function latestCheckpoint(source, snapshotDir, journalDir, receiptDir) {
   const files = [
     [snapshotDir, '.study', 'snapshot'],
     [journalDir, '.journal', 'journal'],
@@ -66,27 +68,35 @@ function checkpointHealth(source, snapshotDir, journalDir, receiptDir) {
     }
     return newest
   })
-  // Compare all three stores, including partial runs newer than the last pin.
-  const newest = [...latest].sort().at(-1)
-  requireCheck(newest, 'No checkpoint found')
-  for (const [i, [, , label]] of files.entries())
-    requireCheck(latest[i] === newest, 'Latest checkpoint missing ' + label)
-  const pin = JSON.parse(load(join(receiptDir, newest + '.json')))
-  requireCheck(pin.source === source && pin.checkpoint === newest, 'Unexpected source or checkpoint')
+  // A newer journal can supersede a receipt while keeping the immutable study
+  // file. Never silently skip an interrupted or newer run in any of the stores.
+  const [snapshot, journal, receipt] = latest
+  requireCheck(snapshot || journal || receipt, 'No checkpoint found')
+  requireCheck(snapshot, 'Latest checkpoint missing snapshot')
+  requireCheck(snapshot <= journal, 'Latest checkpoint missing journal')
+  requireCheck(journal === receipt, 'Latest checkpoint missing receipt or journal')
+  const pin = JSON.parse(load(join(receiptDir, receipt + '.json')))
+  requireCheck(pin.source === source && pin.checkpoint === receipt, 'Unexpected source or checkpoint')
+  requireCheck(snapshot === pin.snapshot, 'Latest checkpoint missing snapshot')
   const {snapshotAt, journalAt} = pin
   requireCheck(Number.isSafeInteger(snapshotAt) && Number.isSafeInteger(journalAt) &&
     snapshotAt > 0 && snapshotAt < journalAt, 'Invalid receipt timestamps')
-  for (const [dir, suffix, label] of files.slice(0, 2)) {
-    const bytes = load(join(dir, newest + suffix))
+  const artifacts = {}
+  for (const [i, [dir, suffix, label]] of files.slice(0, 2).entries()) {
+    const bytes = load(join(dir, latest[i] + suffix))
     requireCheck(bytes.length > 28 && digest(bytes) === pin[label + 'Receipt'],
       'Receipt mismatch for ' + label)
+    artifacts[label] = bytes
   }
+  return {pin, artifacts}
+}
+
+function checkpointHealth({pin:{snapshotAt, journalAt}}) {
   const now = Date.now()
   const snapshotAgeSeconds = Math.floor((now - Math.floor(snapshotAt / 1000)) / 1000)
   const journalAgeSeconds = Math.floor((now - Math.floor(journalAt / 1000)) / 1000)
   requireCheck(journalAgeSeconds >= 0, 'Receipt timestamp is in the future')
-  const status = snapshotAgeSeconds >= 3600 ? 'stale' : 'current'
-  if (status === 'stale') process.exitCode = 1
+  const status = snapshotAgeSeconds >= 3600 || journalAgeSeconds >= 900 ? 'stale' : 'current'
   return {kind:'health', status, snapshotAgeSeconds, journalAgeSeconds}
 }
 
@@ -131,7 +141,7 @@ function decode(raw, source, kind) {
   return {at, rows}
 }
 
-function reconcile(snapshot, journal) {
+function survivingRows(snapshot, journal, digestsOnly = false) {
   requireCheck(snapshot.at < journal.at, 'Require a later deletion journal')
   const rows = Object.create(null)
   const deleted = new Set()
@@ -148,31 +158,67 @@ function reconcile(snapshot, journal) {
   }
   for (const [name, row] of Object.entries(snapshot.rows)) {
     if (name.startsWith('deleted:')) requireCheck(rows[name], 'Deletion marker missing')
-    else if (!deleted.has(name.split(':')[1])) rows[name] = row
+    else if (!deleted.has(name.split(':')[1])) {
+      const live = journal.rows[name]
+      requireCheck(live && live[0] >= row[0] && (live[0] > row[0] || live[1] === (digestsOnly ? row[1] : studyHash(row[1]))),
+        'Record missing or regressed without deletion')
+      rows[name] = row
+    }
   }
+  return rows
+}
+
+function reconcile(snapshot, journal) {
+  const rows = survivingRows(snapshot, journal)
   const manifest = Object.fromEntries(Object.entries(rows).map(([name, [version, data]]) =>
     [name, [version, name.startsWith('deleted:') ? '{}' : studyHash(data)]]))
-  requireCheck(isDeepStrictEqual(manifest, journal.rows),
-    'Live records diverged. Recover newer acknowledged writes before restoring')
+  if (!isDeepStrictEqual(manifest, journal.rows))
+    throw new ChangedStudy('Live records diverged. Recover newer acknowledged writes before restoring')
   return rows
+}
+
+function openCheckpoint({pin, artifacts}, key, source, refresh = false) {
+  if (!refresh) requireCheck(checkpointHealth({pin}).status === 'current', 'Stale checkpoint')
+  const snapshot = unseal(artifacts.snapshot, key, 'capture', source)
+  const journal = unseal(artifacts.journal, key, 'journal', source)
+  requireCheck(pin.snapshotAt === snapshot.at && pin.journalAt === journal.at, 'Receipt timestamps differ')
+  return {snapshot, journal, rows:reconcile(snapshot, journal)}
+}
+
+// Programmatic recovery for an operator that supplies its own transport.
+export function verifiedCheckpoint(source, snapshotDir, journalDir, receiptDir, key) {
+  return openCheckpoint(latestCheckpoint(source, snapshotDir, journalDir, receiptDir), key, source)
 }
 
 async function run() {
   const args = process.argv.slice(2)
   const test = args[0] === '--loopback'
-  if (test) args.shift()
+  const publisherCLI = args[0] === '--publisher-cli'
+  if (test || publisherCLI) args.shift()
   const [kind, source, path, journalPath, head, target] = args
-  const arity = {capture:3, journal:3, checkpoint:5, health:5, verify:5, restore:6}
+  const arity = {capture:3, journal:3, checkpoint:5, refresh:5, health:5,
+    verify:5, restore:6, 'verify-latest':5, 'restore-latest':6}
   requireCheck(args.length === arity[kind] && hex.test(source), 'See docs/BACKUP.md for arguments')
-  if (kind === 'checkpoint' || kind === 'health') {
+  const scheduled = kind === 'checkpoint' || kind === 'refresh'
+  const restoring = kind === 'restore' || kind === 'restore-latest'
+  const verifying = kind === 'verify' || kind === 'verify-latest'
+  requireCheck(!publisherCLI || scheduled || kind === 'capture' || kind === 'journal',
+    'CLI publisher access is for capture only')
+  let latest
+  if (scheduled || kind === 'health' || kind.endsWith('-latest')) {
     const roots = [path, journalPath, head].map(dir => realpathSync(dir))
     requireCheck(new Set(roots).size === 3, 'Use separate snapshot, journal and receipt directories')
-    if (kind === 'health') return checkpointHealth(source, path, journalPath, head)
+    if (kind !== 'checkpoint') latest = latestCheckpoint(source, path, journalPath, head)
+    if (kind === 'health') {
+      const report = checkpointHealth(latest)
+      if (report.status === 'stale') process.exitCode = 1
+      return report
+    }
   }
   const key = readFileSync(3)
   requireCheck(key.length === 32, 'Descriptor 3 must supply a 32-byte data key')
   const host = test ? 'http://127.0.0.1:3700' : 'https://maincloud.spacetimedb.com'
-  const token = kind === 'verify' ? null : readFileSync(4, 'utf8').trim()
+  const token = verifying || publisherCLI ? null : readFileSync(4, 'utf8').trim()
   async function call(database, method, data) {
     const response = await fetch(host + '/v1/database/' + database + '/call/' + method + '?confirmed=true', {
       method:'POST', redirect:'error', signal:AbortSignal.timeout(60000),
@@ -183,7 +229,14 @@ async function run() {
     return response
   }
   async function read(database, mode) {
-    const raw = await (await call(database, 'hp_study_snapshot', [mode === 'journal'])).json()
+    // Publisher credentials stay in the authenticated CLI. Its arguments never
+    // include the private response, any study rows or a restore payload.
+    const raw = publisherCLI
+      ? JSON.parse(execFileSync('spacetime', ['call', '--server', host, '--no-config',
+          database, 'hp_study_snapshot', String(mode === 'journal')], {
+          encoding:'utf8', timeout:60000, stdio:['ignore','pipe','pipe'], maxBuffer:limit * 6 + 16,
+        }))
+      : await (await call(database, 'hp_study_snapshot', [mode === 'journal'])).json()
     requireCheck(typeof raw === 'string' && raw.startsWith('[') && Buffer.byteLength(raw) <= limit,
       'Snapshot refused. Check publisher rights, record format and size')
     return {raw, ...decode(raw, database, mode)}
@@ -196,39 +249,70 @@ async function run() {
   }
   if (kind === 'capture' || kind === 'journal') return capture(kind, path)
 
-  // In a scheduled checkpoint the three arguments are distinct storage roots.
-  // Write the receipt last. A failed or interrupted run cannot signal success.
-  const scheduled = kind === 'checkpoint'
-  let snapshotFile = path, journalFile = journalPath, expected = head
-  let checkpoint, archive
+  const opened = latest && openCheckpoint(latest, key, source, kind === 'refresh')
   if (scheduled) {
-    checkpoint = new Date().toISOString().replaceAll(':','-') + '-' + randomBytes(12).toString('hex')
-    snapshotFile = join(path, checkpoint + '.study')
-    journalFile = join(journalPath, checkpoint + '.journal')
-    archive = await capture('capture', snapshotFile)
-    expected = (await capture('journal', journalFile)).receipt
+    const checkpoint = new Date().toISOString().replaceAll(':','-') + '-' + randomBytes(12).toString('hex')
+    const journalFile = join(journalPath, checkpoint + '.journal')
+    let snapshotId = checkpoint, snapshotReceipt, next
+    if (opened) {
+      requireCheck(checkpoint > latest.pin.checkpoint, 'Clock did not advance')
+      next = await read(source, 'journal')
+      survivingRows(opened.journal, next, true)
+      // A journal proves which acknowledged versions still exist. A changed
+      // learner requires fresh data, even if the previous archive is recent.
+      try {
+        reconcile(opened.snapshot, next)
+        if (next.at - opened.snapshot.at < 1800_000_000) {
+          snapshotId = latest.pin.snapshot
+          snapshotReceipt = latest.pin.snapshotReceipt
+        }
+      } catch (error) {
+        if (!(error instanceof ChangedStudy)) throw error
+      }
+    }
+    const snapshotFile = join(path, snapshotId + '.study')
+    if (snapshotId === checkpoint) {
+      snapshotReceipt = (await capture('capture', snapshotFile)).receipt
+      const finalJournal = await read(source, 'journal')
+      // A recapture must still cover the acknowledged versions and deletions
+      // observed in the read that triggered it.
+      if (next) survivingRows(next, finalJournal, true)
+      next = finalJournal
+    }
+    const sealedJournal = seal(next.raw, key, 'journal', source)
+    save(journalFile, sealedJournal)
+    const artifacts = {snapshot:load(snapshotFile), journal:load(journalFile)}
+    const journalReceipt = digest(sealedJournal)
+    requireCheck(digest(artifacts.snapshot) === snapshotReceipt, 'Snapshot receipt mismatch')
+    requireCheck(digest(artifacts.journal) === journalReceipt, 'Journal receipt mismatch')
+    const snapshot = unseal(artifacts.snapshot, key, 'capture', source)
+    const journal = unseal(artifacts.journal, key, 'journal', source)
+    const rows = reconcile(snapshot, journal)
+    const pin = {source, checkpoint, snapshot:snapshotId,
+      snapshotAt:snapshot.at, journalAt:journal.at, snapshotReceipt, journalReceipt}
+    // Publish the append-only pin last, after both artifacts pass readback.
+    save(join(head, checkpoint + '.json'), JSON.stringify(pin) + '\n')
+    return {kind, checkpoint, snapshot:snapshotId, snapshotAt:snapshot.at,
+      journalAt:journal.at, records:Object.keys(rows).length}
   }
-  requireCheck(realpathSync(dirname(snapshotFile)) !== realpathSync(dirname(journalFile)), 'Independent journal required')
-  const bytes = load(journalFile)
-  requireCheck(hex.test(expected) && digest(bytes) === expected, 'Journal receipt mismatch')
-  const journal = unseal(bytes, key, 'journal', source)
-  const snapshotBytes = load(snapshotFile)
-  const snapshot = unseal(snapshotBytes, key, 'capture', source)
-  const rows = reconcile(snapshot, journal)
-  if (scheduled) {
-    requireCheck(digest(snapshotBytes) === archive.receipt, 'Snapshot receipt mismatch')
-    save(join(head, checkpoint + '.json'), JSON.stringify({
-      source, checkpoint, snapshotAt:snapshot.at, journalAt:journal.at,
-      snapshotReceipt:archive.receipt, journalReceipt:expected,
-    }) + '\n')
+
+  let pair = opened
+  if (!pair) {
+    requireCheck(realpathSync(dirname(path)) !== realpathSync(dirname(journalPath)), 'Independent journal required')
+    const bytes = load(journalPath)
+    requireCheck(hex.test(head) && digest(bytes) === head, 'Journal receipt mismatch')
+    const journal = unseal(bytes, key, 'journal', source)
+    const snapshot = unseal(load(path), key, 'capture', source)
+    pair = {snapshot, journal, rows:reconcile(snapshot, journal)}
   }
-  if (kind === 'restore') {
+  const {snapshot,journal,rows} = pair
+  if (restoring) {
     requireCheck(hex.test(target) && source !== target, 'Separate destination identity required')
     await call(target, 'hp_restore_study', [source, target, JSON.stringify(rows), JSON.stringify(journal.rows)])
     const actual = await read(target, 'journal')
     requireCheck(isDeepStrictEqual(actual.rows, journal.rows), 'Keep target isolated. Readback differs')
   }
-  return {kind, checkpoint, snapshotAt:snapshot.at, journalAt:journal.at, records:Object.keys(rows).length}
+  return {kind, snapshotAt:snapshot.at, journalAt:journal.at, records:Object.keys(rows).length}
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
