@@ -136,12 +136,13 @@
     <p data-cloud-detail></p>
     <div class="hp-cloud-actions"><a data-resume target="_blank" rel="noopener" hidden>Sign in again ↗</a></div>
     <div class="hp-cloud-actions"><button type="button" data-draft-recovery hidden>Review draft conflicts</button></div>
+    <p class="hp-cloud-note">Anyone using this browser profile can read saved lessons and drafts. Use a private device with sign-in and encryption.</p>
     <label class="hp-cloud-trusted"><input type="checkbox" data-cloud-trust> <span>This is a trusted private device</span></label>
     <div class="hp-cloud-actions">
       <button type="button" data-cloud-offline disabled>Enable offline downloads</button>
       ${labEnabled ? '<a href="/lab">Open cloud lab</a>' : ''}
     </div>
-    <p class="hp-cloud-note" data-cloud-note>Offline lessons are stored in this browser. Use this only on a device protected by its own sign-in and encryption.</p>`
+    <p class="hp-cloud-note" data-cloud-note>Removing downloads keeps local drafts and queued edits. Manage these copies in Settings.</p>`
   function bindCloudUI(root = document) {
     for (const ui of root.querySelectorAll('[data-cloud-ui]')) ui.hidden = false
     for (const box of root.querySelectorAll('[data-cloud-controls]')) {
@@ -184,8 +185,8 @@
           button.textContent = 'Offline downloads on'
           if (note) {
             note.textContent = Number.isInteger(result?.lessons)
-              ? 'Offline downloads are ready: ' + result.lessons + ' lessons in this browser. Signing out removes them.'
-              : 'Offline lessons are ready in this browser. Signing out removes them.'
+              ? 'Offline downloads are ready: ' + result.lessons + ' lessons in this browser. Remove downloads in Settings.'
+              : 'Offline lessons are ready in this browser. Remove downloads in Settings.'
           }
         } catch {
           delete button.dataset.busy
@@ -233,7 +234,7 @@
       trust.checked = trust.disabled = false
     }
     for (const note of document.querySelectorAll('[data-cloud-note]')) {
-      note.textContent = 'Offline lessons removed from this browser.'
+      note.textContent = 'Downloads removed. Local drafts and queued edits stay in this browser.'
     }
     paintCloudUI()
   })
@@ -549,13 +550,15 @@
       const response = await fetch('/api/auth/sign-out', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({actor})})
       if (response.status === 409) window.hpRequireSignIn()
       if (!response.ok && response.status !== 401) return false
-      await Promise.race([
-        import('/offline.js').then(module => module.clearOffline(actor)).catch(() => {}),
-        new Promise(resolve => setTimeout(resolve, 1200)),
-      ])
       window.hpStopCloud?.()
       window.hpSession?.postMessage({type:'logout', actor})
-      location.replace('/')
+      // The session has ended. Failure to confirm cache eviction must not
+      // leave a signed-in screen open or discard unsent work.
+      const cleared = await Promise.race([
+        import('/offline.js').then(module => module.clearOffline(actor)).catch(() => false),
+        new Promise(resolve => setTimeout(() => resolve(false), 1200)),
+      ])
+      location.replace(cleared ? '/' : '/sign-in?cleanup=unconfirmed')
       return true
     } catch { return false }
   }

@@ -155,6 +155,14 @@ impl CloudUi {
             .as_ref()
             .is_some_and(|account| account.actor == self.active_actor)
     }
+    fn can_remove_local(&self, profile: &Profile) -> bool {
+        self.signed_in_here()
+            && !self.syncing
+            && self.pending_ops == 0
+            && self.rejected_ops == 0
+            && profile.draft_conflicts.is_empty()
+    }
+
     fn sign_in_failed(&mut self, error: anyhow::Error, retry: CloudAct) {
         self.retry = Some(retry);
         self.error = Some(format!(
@@ -1140,6 +1148,13 @@ impl Hall {
             self.cloud.error = Some("Save your changes before signing out.".into());
             return;
         }
+        // The final save can queue a draft after the erase prompt was opened.
+        if self.cloud.remove_local && !self.cloud.can_remove_local(&self.p) {
+            self.cloud.remove_local = false;
+            self.cloud.error = Some("Local copy kept. Resolve or sync your changes first.".into());
+            cx.notify();
+            return;
+        }
         self.cloud.generation += 1;
         self.cloud.syncing = false;
         self.cloud.signing_out = true;
@@ -1271,9 +1286,14 @@ impl Hall {
                     ),
             )
             .child(txt(
-                "Sign in to sync completed exercises, drafts and study preferences across devices. Choose Stay local to keep your progress on this Mac.",
+                "Sign in to sync your progress, drafts and study preferences. Choose Stay local to keep them on this Mac only.",
                 ty::BODY,
                 colors().ink,
+            ))
+            .child(txt(
+                "Anyone using your Mac login can read saved work, even after you sign out of Hall Pass. Use a private macOS account and turn on FileVault.",
+                ty::CONTROL,
+                colors().soft,
             ))
             .child(
                 row()
@@ -1372,7 +1392,7 @@ impl Hall {
                 CloudAct::CancelSignIn,
             ));
         } else if self.cloud.confirming_sign_out && self.cloud.remove_local {
-            detail.push_str(" · Remove this account’s local copy? This erases notes, portfolios and custom work stored only on this Mac. Cloud progress, other accounts and progress.json stay intact. Export a copy first.");
+            detail.push_str(" · Remove this account’s local copy? This erases saved drafts, notes, portfolios and other work for this account on this Mac. Cloud progress, other accounts and your Stay local profile remain. Export a copy first.");
             controls = controls
                 .child(cloud_button(
                     cx,
@@ -1389,13 +1409,8 @@ impl Hall {
                     CloudAct::ConfirmRemoval,
                 ));
         } else if self.cloud.confirming_sign_out {
-            detail.push_str(&format!(" · Sign out? {} unsent, {} rejected, {} draft conflicts. Changes stay on this Mac. Resume the same account to sync them.",self.cloud.pending_ops, self.cloud.rejected_ops, self.p.draft_conflicts.len()));
-            if self.cloud.pending_ops == 0
-                && self.cloud.rejected_ops == 0
-                && self.p.draft_conflicts.is_empty()
-                && !self.cloud.syncing
-                && self.cloud.signed_in_here()
-            {
+            detail.push_str(&format!(" · Sign out? {} unsent, {} rejected, {} draft conflicts. Anyone using this Mac login can read saved work after sign-out. Return to this account to sync pending edits.",self.cloud.pending_ops, self.cloud.rejected_ops, self.p.draft_conflicts.len()));
+            if self.cloud.can_remove_local(&self.p) {
                 controls = controls.child(cloud_button(
                     cx,
                     "Remove local copy…",
@@ -1853,6 +1868,26 @@ mod tests {
             provider: transport::Provider::Google,
             expires_at: u64::MAX,
         }
+    }
+
+    #[test]
+    fn local_removal_requires_the_current_saved_profile_and_an_empty_queue() {
+        let profile = Profile::default();
+        let mut ui = CloudUi::new(&profile);
+        ui.active_actor = "a".repeat(64);
+        ui.account = Some(identity(&ui.active_actor));
+        assert!(ui.can_remove_local(&profile));
+        ui.pending_ops = 1;
+        assert!(!ui.can_remove_local(&profile));
+        ui.pending_ops = 0;
+        ui.rejected_ops = 1;
+        assert!(!ui.can_remove_local(&profile));
+        ui.rejected_ops = 0;
+        ui.syncing = true;
+        assert!(!ui.can_remove_local(&profile));
+        ui.syncing = false;
+        ui.account = Some(identity(&"b".repeat(64)));
+        assert!(!ui.can_remove_local(&profile));
     }
 
     #[test]

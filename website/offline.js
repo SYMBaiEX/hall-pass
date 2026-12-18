@@ -1,4 +1,4 @@
-const OFFLINE_VERSION = '2026.12.17-cloud.5'
+const OFFLINE_VERSION = '2026.12.17-cloud.6'
 const ACTOR_PATTERN = /^(?:local|[a-f0-9]{64})$/
 
 function actor() {
@@ -95,21 +95,22 @@ export async function enableOffline(progress) {
 
 export async function clearOffline(owner = actor()) {
   if (!ACTOR_PATTERN.test(owner)) throw Error('Invalid profile')
+  const belongsToOwner = name => name.startsWith('hallpass-offline-actor-') && name.endsWith('-' + owner)
   if ('serviceWorker' in navigator) {
     const registration = await navigator.serviceWorker.getRegistration('/')
     if (registration?.active) {
       const result = await ask(registration.active,
         { type: 'hp-offline-clear', actor: owner, version: OFFLINE_VERSION }, 8000)
-      return result.type === 'hp-offline-cleared' && result.actor === owner
+      if (result.type !== 'hp-offline-cleared' || result.actor !== owner) return false
     }
   }
-  // No worker controls this browser. Only evict this profile's documents.
-  if ('caches' in window) {
-    const names = await caches.keys()
-    await Promise.all(names.filter(name => name.startsWith('hallpass-offline-actor-') &&
-      name.endsWith('-' + owner)).map(name => caches.delete(name)))
-  }
-  return true
+  // A worker may only know its own version. Check for this account's older
+  // downloads as well, without touching other profiles or the sync queue.
+  if (!('caches' in window)) return true
+  const names = (await caches.keys()).filter(belongsToOwner)
+  if (!names.length) return true
+  await Promise.all(names.map(name => caches.delete(name)))
+  return !(await caches.keys()).some(belongsToOwner)
 }
 
 export const offlineVersion = OFFLINE_VERSION

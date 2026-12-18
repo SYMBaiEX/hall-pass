@@ -96,7 +96,11 @@ function mountSignIn(signal) {
   reveal.onclick = () => visibility(password.type === 'password')
   reveal.hidden = forgot.hidden = false
   description.textContent = welcome
-  if (params.has('error')) {
+  if (params.get('cleanup') === 'unconfirmed') {
+    const status = document.querySelector('#return-notice')
+    status.hidden = false
+    status.textContent = 'Offline downloads may still be on this device. Sign back in and use Settings to remove lesson downloads. Sync or export queued edits before clearing site data.'
+  } else if (params.has('error')) {
     const status = document.querySelector('#return-notice')
     status.hidden = false
     const error = params.get('error')

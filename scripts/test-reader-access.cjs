@@ -196,3 +196,55 @@ test('the signed-in workspace reuses a live guide and respects motion changes', 
   assert.equal(page.url(), lessonUrl)
   assert.equal((await guide.boundingBox()).width,38)
 })
+
+test('offline consent remains explicit after cleanup and failed eviction leaves queued edits recoverable', async t => {
+  const page = await fixture(t)
+  await page.route('**/api/auth/sign-out', route => route.fulfill({json:{success:true}}))
+  await page.goto(origin + '/learn?id=' + lesson)
+  await focused(page,'#retry-lesson')
+  await page.keyboard.press('Enter')
+  await focused(page,'#lesson-start')
+  await page.locator('#hp-user').click()
+  const enable = page.locator('[data-cloud-offline]')
+  const trust = page.locator('[data-cloud-trust]')
+  assert(await enable.isDisabled())
+  await trust.check()
+  assert(await enable.isEnabled())
+  await page.evaluate(() => dispatchEvent(new Event('hp-offline-cleared')))
+  assert(!await trust.isChecked())
+  assert(await enable.isDisabled())
+  await page.getByText(/Anyone using this browser profile/).waitFor()
+
+  // Keep an unsent change in the real sync queue, and simulate a browser
+  // reporting no deletion while the private cache is still present.
+  const cache = 'hallpass-offline-actor-older-' + actor
+  const queued = await page.evaluate(async name => {
+    const client = await window.hpCloudReady
+    localStorage.setItem(window.hpKey('hallpass.desk.v1'), JSON.stringify({plan:{goal:3}}))
+    await window.hpSyncNow()
+    await caches.open(name)
+    caches.delete = async () => false
+    return (await client.getOps()).map(op => op.id)
+  }, cache)
+  assert(queued.length > 0)
+  await page.locator('#signout').click()
+  await page.waitForURL(origin + '/sign-in?cleanup=unconfirmed')
+  const notice = await page.locator('#return-notice').innerText()
+  assert.match(notice, /Offline downloads may still be on this device/)
+  assert.match(notice, /export queued edits/)
+  const after = await page.evaluate(async ({actor,cache}) => {
+    const {studyCopy} = await import('/device-data.js')
+    const {clearOffline} = await import('/offline.js')
+    const before = await caches.has(cache)
+    const other = 'hallpass-offline-actor-older-' + 'f'.repeat(64)
+    await caches.open(other)
+    const cleared = await clearOffline(actor)
+    const snapshot = await studyCopy(actor)
+    return {
+      before,cleared,removed:!await caches.has(cache),other:await caches.has(other),
+      goal:JSON.parse(snapshot.practice['hallpass.desk.v1']).plan.goal,
+      queued:snapshot.queue.ops.map(op => op.id),
+    }
+  },{actor,cache})
+  assert.deepEqual(after,{before:true,cleared:true,removed:true,other:true,goal:3,queued})
+})
