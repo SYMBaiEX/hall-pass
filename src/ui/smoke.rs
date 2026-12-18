@@ -22,6 +22,7 @@ thread_local! {
     pub(super) static WISP_COST: Cell<Duration> = const { Cell::new(Duration::ZERO) };
     pub(super) static MOTION: Cell<usize> = const { Cell::new(0) };
     pub(super) static MEDAL: Cell<Option<MedalProbe>> = const { Cell::new(None) };
+    pub(super) static CERT_PREVIEW: Cell<Option<(Point<Pixels>, bool)>> = const { Cell::new(None) };
     pub(super) static TOOLTIP: Cell<Option<(&'static str, &'static str, usize)>> = const { Cell::new(None) };
 }
 
@@ -401,7 +402,39 @@ pub(super) fn start(w: &Window, cx: &mut Cx) {
                         .unwrap()
                 })
                 .unwrap();
+                // The certificate image is rasterized off the UI thread.
+                for _ in 0..30 {
+                    if CERT_PREVIEW.get().is_some() {
+                        break;
+                    }
+                    cx.background_executor()
+                        .timer(Duration::from_millis(50))
+                        .await;
+                }
                 engineering::capture(cx, "certificates").await;
+                for open in [true, false] {
+                    let (button, expanded) =
+                        CERT_PREVIEW.get().expect("certificate preview button");
+                    assert_ne!(expanded, open);
+                    let delta = cx
+                        .update(|w, _| {
+                            button
+                                - point(w.viewport_size().width / 2., w.viewport_size().height / 2.)
+                        })
+                        .unwrap();
+                    display::click(cx, delta.x.into(), delta.y.into());
+                    engineering::capture(
+                        cx,
+                        if open {
+                            "certificate-preview"
+                        } else {
+                            "certificate-closed"
+                        },
+                    )
+                    .await;
+                    assert_eq!(CERT_PREVIEW.get().unwrap().1, open);
+                }
+                println!("verified certificate preview and dismissal");
             }
             if matches!(page, "submit" | "indexed") {
                 cx.background_executor()

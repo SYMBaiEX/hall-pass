@@ -16,6 +16,11 @@ def write(file, data):
 
 
 def generate():
+    # Keep the web sample on the same engraving as the earned Mac PDF.
+    OUT.parent.mkdir(parents=True, exist_ok=True)
+    page = (ROOT / 'certificates.html').read_text(encoding='utf-8')
+    artwork = (ROOT.parent / 'Art/Brand/Certificate.svg').read_text(encoding='utf-8')
+    (OUT.parent / 'certificates.html').write_text(page.replace('<!-- certificate -->', artwork), encoding='utf-8')
     paths = {}
     lessons = set()
     for source in sorted((ROOT.parent / 'modules').glob('*.json')):

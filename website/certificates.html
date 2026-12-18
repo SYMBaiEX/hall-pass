@@ -1,31 +1,77 @@
 <!doctype html>
-<html lang="en"><head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Certificates — Hall Pass Labs</title>
-<meta name="description" content="Save a PDF of your self-reported practice after completing an eligible learning path in Hall Pass.">
-<link rel="canonical" href="https://hallpasslabs.com/certificates">
-<link rel="icon" href="/media/AppIcon.svg"><link rel="stylesheet" href="/base.css"><link rel="stylesheet" href="/records.css">
-<script defer src="/shell.js"></script><script defer src="/records.js"></script>
-</head><body><header id="site-header"></header><main class="wrap" id="main">
-
-<section class="record">
-<div><h1>A certificate<br> for your work.</h1>
-<p>Pass every exercise in an eligible path. Hall Pass for Mac creates a personal record of your practice that you can save as a PDF and share with your projects.</p>
-<a href="https://github.com/SYMBaiEX/hall-pass/releases/latest/download/Hall-Pass-macOS-arm64.dmg" class="btn btn-primary">Download for Apple silicon <span aria-hidden="true">↓</span></a></div>
-<figure><div class="paper"><div>H A L L &nbsp; P A S S</div><strong>Certificate of Completion</strong>
-<span>Awarded to</span><em>Sample Learner</em>
-<span>For completing the practice exercises in</span><b id="subject">Computer Science</b>
-<small>Self-reported practice &nbsp; · &nbsp; No academic credit</small></div>
-<figcaption><span>Sample certificate</span><select class="picker" id="path" aria-label="Preview another path"><option>Computer Science</option></select></figcaption>
-</figure></section>
-<section class="how"><div><h2>From the first lesson<br>to the final PDF.</h2>
-<a href="/media/certificates.png"><img loading="lazy" src="/media/certificates.png" alt="Hall Pass desktop Certificates screen"></a></div>
-<ol><li><h3>Choose a path</h3><p>Open Paths in the desktop app. Work through each chapter at your own pace. Sign in to sync your progress or keep it on this Mac.</p></li>
-<li><h3>Pass the exercises</h3><p>Submit your answers and use the feedback to revise them. You can retry a lesson as often as you need.</p></li>
-<li><h3>Export your record</h3><p>Check your display name in Profile. Open Certificates, select the completed path and save the PDF.</p></li></ol></section>
-<section class="distinction"><h2>What does it prove?</h2>
-<p>Your certificate shows which path you completed and when. It records self-reported practice. The PDF carries no academic credit or independent identity check.</p>
-<details><summary>Does browser practice count?</summary><p>Yes, if you sync it. Sign in to the same profile in your browser and on your Mac. Once both finish syncing, passing exercises count toward the matching path. Practice saved only in your browser stays there.</p></details>
-<details><summary>Can someone verify my certificate online?</summary><p>Hall Pass has no online certificate registry. Verified assessments are separate from practice certificates. Share your project alongside the PDF so people can see what you built.</p></details>
-<details><summary>Will I need a subscription?</summary><p>The open-source desktop curriculum and local certificates are free. No paid plan is available today.</p></details></section>
-</main><footer id="site-footer"></footer></body></html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>Certificates — Hall Pass Labs</title>
+    <meta name="description" content="Check your progress toward a Hall Pass certificate. Print or save a personal record for each completed path.">
+    <link rel="canonical" href="https://hallpasslabs.com/certificates">
+    <link rel="icon" href="/media/AppIcon.svg">
+    <link rel="stylesheet" href="/base.css">
+    <link rel="stylesheet" href="/records.css">
+    <script defer src="/shell.js"></script>
+    <script defer src="/records.js"></script>
+  </head>
+  <body>
+    <header id="site-header"></header>
+    <main class="wrap certificates" id="main">
+      <h1>Certificates</h1>
+      <p>Pass every exercise in a learning path to print or save a personal record of your work.</p>
+      <section class="record" aria-label="Certificate preview and path progress">
+        <figure>
+          <figcaption>
+            <span id="paper-label">Sample certificate</span>
+            <button id="expand-paper" type="button" aria-haspopup="dialog">
+              <svg class="hp-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5M9 20H4v-5"/></svg>
+              Enlarge
+            </button>
+          </figcaption>
+          <div class="paper-frame"><div class="paper"><!-- certificate --></div></div>
+        </figure>
+        <div class="record-controls">
+          <section>
+            <label for="path">Learning path</label>
+            <select class="picker" id="path" disabled><option>Computer Science</option></select>
+            <div id="path-progress" role="status">
+              <p id="passed">Loading your progress…</p>
+              <progress aria-labelledby="passed" hidden></progress>
+              <p id="next-lesson" hidden></p>
+            </div>
+            <div class="record-actions">
+              <button id="print-paper" type="button" class="btn-primary" hidden>Print / Save PDF</button>
+              <a id="path-action" class="btn-primary" href="/curriculum" hidden></a>
+            </div>
+          </section>
+          <section>
+            <h2>Save a PDF on Mac</h2>
+            <p>Check your name in Profile. In Achievements, open <strong>Certificates</strong> and choose <strong>Save PDF</strong> beside a completed path.</p>
+            <a href="https://github.com/SYMBaiEX/hall-pass/releases/latest/download/Hall-Pass-macOS-arm64.dmg" class="btn">
+              Download for Apple silicon <span aria-hidden="true">↓</span>
+            </a>
+          </section>
+        </div>
+      </section>
+      <section class="distinction">
+        <h2>About your certificate</h2>
+        <p>It lists your name, the path you completed and the date. It records self-reported practice and carries no academic credit. Hall Pass doesn’t verify your identity or publish a certificate registry.</p>
+        <details>
+          <summary>How do I save my certificate?</summary>
+          <p>Check your display name in <a href="/settings">Settings</a>. When your path is complete, select <strong>Print / Save PDF</strong> and choose a printer or the PDF option in your browser. To use your work on Mac, sign in to the same Hall Pass Cloud profile and let your progress sync.</p>
+        </details>
+        <details>
+          <summary>Do I need a subscription?</summary>
+          <p>You can study locally and save certificates for free on Mac. <a href="/pricing">Hall Pass Cloud</a> is a paid plan for studying in your browser and syncing progress across devices.</p>
+        </details>
+      </section>
+      <dialog id="paper-viewer" aria-labelledby="viewer-title">
+        <form method="dialog">
+          <h2 id="viewer-title">Sample certificate</h2>
+          <button type="button" id="zoom-paper">Zoom in</button>
+          <button type="submit" autofocus>Close <span aria-hidden="true">×</span></button>
+        </form>
+        <div class="paper-scroll" role="region" aria-label="Certificate detail" tabindex="0"></div>
+      </dialog>
+    </main>
+    <footer id="site-footer"></footer>
+  </body>
+</html>

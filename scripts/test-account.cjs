@@ -8,6 +8,62 @@ const actor = 'a'.repeat(64)
 const other = 'b'.repeat(64)
 const provider = 'github'
 
+async function checkCertificate(page, name) {
+  const print = page.locator('#print-paper')
+  const selector = page.locator('#path')
+  await selector.selectOption('web')
+  assert.equal(await print.isVisible(), false)
+  const previous = await page.evaluate(async () => {
+    const key = window.hpKey('hallpass.practice.v1')
+    const before = localStorage.getItem(key)
+    const path = (await window.HallPass.catalog()).find(p => p.slug === 'web')
+    const rows = path.courses.flatMap(course => course.chapters.flatMap(ch => ch.lessons))
+    const state = { completed: [], versions: {}, statuses: {} }
+    for (const { id, revision } of rows) {
+      state.completed.push(id)
+      state.versions[id] = revision
+      state.statuses[id] = { status: 'practiced', at: new Date(2026, 11, 2, 12).toISOString() }
+    }
+    // Reviewing an earlier lesson after graduation must not change the award date.
+    state.statuses[rows[0].id].firstAt = state.statuses[rows[0].id].at
+    state.statuses[rows[0].id].at = new Date(2026, 11, 10, 12).toISOString()
+    state.statuses[rows.at(-1).id].at = new Date(2026, 11, 5, 12).toISOString()
+    localStorage.setItem(key, JSON.stringify(state))
+    window.dispatchEvent(new Event('hp-cloud-change'))
+    return before
+  })
+  await print.waitFor()
+  assert.equal(await page.textContent('#recipient'), name)
+  assert.equal(await page.textContent('#completion-date'), '5 December 2026')
+  await page.click('#expand-paper')
+  await page.locator('#paper-viewer #recipient').waitFor()
+  await page.keyboard.press('Escape')
+  await page.locator('.paper-frame #recipient').waitFor()
+  await page.emulateMedia({ media: 'print' })
+  assert(await page.locator('#recipient').isVisible())
+  assert(!(await page.locator('#hp-nav').isVisible()))
+  assert(!(await selector.isVisible()))
+  if (process.env.HP_SHOTS) await page.pdf({ path: path.join(process.env.HP_SHOTS, 'certificate.pdf'), preferCSSPageSize: true })
+  await page.emulateMedia({ media: 'screen' })
+  await selector.selectOption('cs')
+  assert.equal(await page.textContent('#recipient'), 'Sample Learner')
+  assert(!(await print.isVisible()))
+  await page.evaluate(() => {
+    const key = window.hpKey('hallpass.practice.v1')
+    const state = JSON.parse(localStorage.getItem(key))
+    state.versions[state.completed[0]] = 'outdated'
+    localStorage.setItem(key, JSON.stringify(state))
+  })
+  await selector.selectOption('web')
+  assert(!(await print.isVisible()))
+  await page.evaluate(before => {
+    const key = window.hpKey('hallpass.practice.v1')
+    if (before === null) localStorage.removeItem(key)
+    else localStorage.setItem(key, before)
+    window.dispatchEvent(new Event('hp-cloud-change'))
+  }, previous)
+}
+
 ;(async () => {
   const browser = await chromium.launch(process.env.CI ? {} : { channel: 'chrome' })
   try {
@@ -182,6 +238,7 @@ const provider = 'github'
     await visit('curriculum', '#rail a:first-child')
     await visit('learn', '#focus-tools .focus-toggle')
     await visit('certificates', '#path')
+    await checkCertificate(page, profile.displayName)
     // The Mac guide is a public document. Check history with two authenticated pages.
     assert.equal(await page.locator('#hp-nav a[href="/desktop"]').count(), 1)
     await visit('dashboard', '.lesson-go a')

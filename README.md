@@ -60,6 +60,8 @@ The optional [local study desk](platform/README.md) brings a practice file into 
 
 Each row of five medals goes from Bronze to Master. Read the next goal above the medals, then point to or select any tier to see how much remains. Checks mark earned medals. You can also open **Certificates** directly from **Find**.
 
+Pass every exercise in an eligible path to earn a certificate. Check your display name before you share it. On Mac, choose **Preview** and **Save PDF**. In the browser, open [Certificates](https://hallpasslabs.com/certificates), choose your completed path and select **Print / Save PDF**. The single-page record shows your name, the path edition and completion date. It documents self-reported practice and carries no academic credit.
+
 [See all 45 designs](docs/screens/medals.png) · [Compare the old and new collection](docs/GALLERY.md#the-latest-changes)
 
 **Daily stars.** Pass three different lessons in a day to fill all three stars on your dashboard. Reviewing a lesson you passed earlier counts, even if you have already earned its XP. Running code or repeating the same lesson on the same day adds no extra stars. You can earn stars offline. When you sign in, [cloud sync](docs/CLOUD.md) carries eligible review dates to your other devices.

@@ -1,33 +1,19 @@
 @font-face{font-family:Alegreya;src:url(/media/Alegreya.ttf);font-display:swap}
-.record,.how{display:grid;grid-template-columns: .9fr 1.1fr;gap:4vw;padding:32px 0;align-items:center;border-bottom:1px solid var(--line)}
 h1,h2,h3{letter-spacing:-.035em;line-height:1.06;font-weight:600}
 h1{font-size:clamp(36px,3.6vw,56px);margin:20px 0}
 h2{font-size:clamp(26px,2.5vw,36px);margin:15px 0 30px}
 h3{font-size:24px;letter-spacing:-.03em}
 main p{font-size:16px;line-height:1.6;color:#bcbcbc;margin:12px 0 18px;max-width:70ch}
-.record figure{container-type:inline-size;padding:clamp(16px,2vw,30px);padding-bottom:18px;border:1px solid #373737;border-radius:16px;background:radial-gradient(ellipse at 70% -50%,#494846,transparent 76%),#131313}
-.paper{position:relative;aspect-ratio:297/210;background:#f8f6ef;color:#1b1d22;box-shadow:0 12px 26px #0009;display:flex;flex-direction:column;align-items:flex-start;padding:10cqw;font:3cqw/1.45 Alegreya,Georgia,serif}
-.paper:before{position:absolute;content:"";inset:3.6cqw;border:.7cqw double #977333}
-.paper strong{font-size:5.8cqw;font-weight:400;margin:3cqw 0}
-.paper div,.paper em,.paper small{color:#886228}
-.paper em{font-size:5cqw;margin-bottom:2cqw;font-style:normal}
-.paper b{font-size:4cqw;font-weight:400}
-.paper small{margin-top:auto}
-figcaption{display:flex;align-items:center;justify-content:space-between;font:12px var(--mono);color:var(--muted);gap:10px;margin-top:22px;flex-wrap:wrap}
-select{font:14px var(--sans);color:var(--ink);padding-block:9px;border-radius:10px;border:1px solid #404040;background-color:var(--panel)}
-.how img{border-radius:16px;border:1px solid #414141}
 ol{padding:0;list-style:none;counter-reset:step}
 li{counter-increment:step;padding:16px 0 4px 40px;position:relative}
 li+li,details{border-top:1px solid var(--line)}
 li:before{content:counter(step,decimal-leading-zero);font:15px var(--mono);color:var(--accent);position:absolute;left:0;top:20px}
-.distinction{max-width:760px;margin:32px auto}
 summary{cursor:pointer;padding:22px 0;font-size:19px;letter-spacing:-.02em}
 .privacy{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr));align-items:start;gap:18px;margin-bottom:28px}
 .privacy section{padding:clamp(17px,2vw,30px);background:var(--panel);border:1px solid var(--line);border-radius:16px;overflow-wrap:anywhere}
 .privacy h2:first-child{margin-top:0}
 .privacy h2{margin:26px 0 0;font-size:24px;letter-spacing:-.03em}
 .privacy a{color:var(--ink);text-decoration:underline;text-underline-offset:4px}
-@media(max-width:800px){.record,.how{grid-template-columns:1fr;gap:16px}.record figure{max-width:580px;width:100%}.how ol{margin:0}}
 
 header.wrap{padding-block:24px}
 .deletion {max-width:690px; margin:0 auto; padding-block:36px 80px}
@@ -44,3 +30,147 @@ header.wrap{padding-block:24px}
 
 .deletion #remove label{display:block;margin-block:18px}
 .deletion #remove a{margin-inline:16px;text-decoration:underline}
+
+/* Signed-in certificates. Keep the progress panel and printable sheet independent. */
+.certificates {
+  container-type: inline-size;
+  padding: 22px 0 30px;
+  overflow-wrap: anywhere;
+}
+.certificates [hidden] { display: none }
+.certificates h1 { font-size: clamp(25px, 2.4cqw, 32px); line-height: 1.16; margin: 0 }
+.certificates h2,
+.record-controls label { font-size: 18px; font-weight: 600; letter-spacing: -.025em; line-height: 1.35; margin: 0 }
+.certificates p { margin: 8px 0 0; font-size: 14px; color: #bcbcbc }
+.record {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(310px, 30%, 375px);
+  gap: clamp(16px, 2cqw, 30px);
+  margin-top: 20px;
+  align-items: start;
+}
+.certificates > :is(h1,p,.record,.distinction) { max-width: 1310px; margin-inline: auto }
+.record figure {
+  border: 1px solid #373737;
+  border-radius: 16px;
+  background: var(--grain, none), radial-gradient(ellipse at 48% -30%, #353433, transparent 84%), #151515;
+  box-shadow: inset 0 1px #ffffff0d;
+  padding: 10px clamp(14px, 2.35cqw, 34px) clamp(14px, 2.35cqw, 34px);
+}
+.record figcaption, #paper-viewer form {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  color: #dedede;
+  font-size: 14px;
+  font-weight: 500;
+}
+.record figcaption { margin-bottom: 10px }
+.record figcaption button, #paper-viewer button {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+  font-size: 13px;
+  padding: 8px 10px;
+  margin-right: -10px;
+  border-radius: 8px;
+  border: none;
+  background: transparent;
+}
+.record figcaption button:hover, #paper-viewer button:hover { background: #ffffff12; color: white }
+.record figcaption button svg { width: 15px; height: 15px }
+.paper-frame { aspect-ratio: 297 / 210 }
+.paper { background: white; box-shadow: 0 6px 18px #0008, 0 1px 3px #000 }
+.paper svg { display: block; width: 100%; height: auto }
+.record-controls { min-width: 0; padding-top: 9px }
+.record-controls section + section { margin-top: 22px; padding-top: 21px; border-top: 1px solid var(--line) }
+.record-controls select {
+  display: block;
+  width: 100%;
+  margin-top: 13px;
+  font-size: 15px;
+  color: var(--ink);
+  height: 44px;
+  border-radius: 11px;
+  border: 1px solid #404040;
+  background-color: #191919;
+  box-shadow: inset 0 1px #ffffff0d;
+}
+.record-controls select:hover { border-color: #6a6a6a }
+.record-controls strong { font-weight: 500; color: var(--ink) }
+.record-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 15px }
+.record-controls section > a { margin-top: 15px }
+#passed { margin: 15px 0 9px; font-variant-numeric: tabular-nums; color: var(--ink) }
+#path-progress progress {
+  display: block;
+  width: 100%;
+  height: 6px;
+  border: none;
+  appearance: none;
+  border-radius: 9px;
+  overflow: hidden;
+  background: #343434;
+}
+#path-progress progress::-webkit-progress-bar { background: #343434 }
+#path-progress progress::-webkit-progress-value { background: var(--accent) }
+#path-progress progress::-moz-progress-bar { background: var(--accent) }
+#next-lesson { font-size: 13px; color: var(--muted); line-height: 1.45; margin-top: 12px }
+.distinction { border-top: 1px solid var(--line); margin-top: 25px; padding-top: 23px }
+.distinction p { max-width: 85ch; margin-bottom: 19px }
+.distinction summary { cursor: pointer; padding: 15px 0; font-size: 15px; letter-spacing: -.01em; font-weight: 500 }
+.distinction details p { margin-top: 0 }
+.distinction a { text-decoration: underline; text-underline-offset: 3px }
+#paper-viewer {
+  border-radius: 15px;
+  border: 1px solid #404040;
+  width: min(1250px, 96vw, calc((100dvh - 110px) * 297 / 210));
+  min-width: min(540px, 96vw);
+  max-width: 96vw;
+  max-height: 96dvh;
+  padding: 0;
+  background: var(--panel);
+}
+#paper-viewer::backdrop { background: #000c }
+#paper-viewer form { padding: 7px 14px; gap: 6px }
+#paper-viewer h2 { margin-right: auto; font-size: 14px; font-weight: 500 }
+#zoom-paper { margin-right: 0; white-space: nowrap }
+#paper-viewer button span { font-size: 19px; line-height: 1 }
+.paper-scroll { overflow: auto; overscroll-behavior: contain; max-height: calc(96dvh - 60px) }
+.paper-scroll.zoomed .paper { width: max(990px, 175%) }
+@container (max-width: 775px) {
+  .record { grid-template-columns: minmax(0, 1fr) }
+  .record-controls { padding-top: 3px }
+  .record-controls select { font-size: 16px }
+}
+@container (min-width: 610px) and (max-width: 775px) {
+  .record-controls { display: grid; grid-template-columns: 1fr 1fr; gap: 28px }
+  .record-controls section + section { margin: 0; padding: 0; border: none }
+}
+
+/* The printable page contains the engraving alone, including its practice disclosure. */
+@page hall-pass-certificate { size: A4 landscape; margin: 0 }
+@media print {
+  body:has(.certificates) { page: hall-pass-certificate; background: none }
+  body:has(.certificates) > :not(.certificates),
+  .certificates > :not(.record), .record > :not(figure), .record figcaption { display: none !important }
+  body:has(.certificates) > main.certificates, .certificates .record, .record figure, .paper-frame, .paper {
+    display: block;
+    width: 100%;
+    max-width: none;
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+    border: none;
+    border-radius: 0;
+    box-shadow: none;
+    background: none;
+    transition: none;
+    print-color-adjust: exact;
+  }
+  .paper-frame { aspect-ratio: auto }
+  .paper svg { height: 100vh; max-height: 209.9mm }
+}
+@media screen {
+  body:has(.certificates) { background-color: var(--bg) }
+}

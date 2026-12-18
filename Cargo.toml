@@ -1,6 +1,6 @@
 [package]
 name = "hall-pass"
-version = "0.1.24"
+version = "0.1.25"
 edition = "2024"
 license = "MIT"
 description = "An offline programming and computer science academy built with GPUI"
@@ -33,7 +33,7 @@ rusqlite = { version = "0.37", features = ["bundled","hooks","limits"] }
 rquickjs = "0.11"
 open = { optional = true, version = "5" }
 png = "0.18"
-printpdf = { optional = true, version="0.7",default-features=false}
+svg2pdf = { optional = true, version = "0.13", default-features = false, features = ["text"] }
 tempfile = "3"
 [target.'cfg(target_os = "macos")'.dependencies]
 libc = "0.2"
@@ -53,7 +53,7 @@ strip = "symbols"
 
 [features]
 default = ["desktop"]
-desktop = ["dep:security-framework","dep:objc2","dep:block2","dep:objc2-foundation","dep:getrandom", "dep:objc2-app-kit", "dep:gpui", "dep:gpui_platform", "dep:gpui-component", "dep:gpui-kit-assets", "dep:pulldown-cmark", "dep:image", "dep:open", "dep:printpdf", "dep:mermaid-rs-renderer", "dep:resvg"]
+desktop = ["dep:security-framework","dep:objc2","dep:block2","dep:objc2-foundation","dep:getrandom", "dep:objc2-app-kit", "dep:gpui", "dep:gpui_platform", "dep:gpui-component", "dep:gpui-kit-assets", "dep:pulldown-cmark", "dep:image", "dep:open", "dep:svg2pdf", "dep:mermaid-rs-renderer", "dep:resvg"]
 visual-tests = ["desktop", "gpui_platform/test-support"]
 
 [build-dependencies]

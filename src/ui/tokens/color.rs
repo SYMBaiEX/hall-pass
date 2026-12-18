@@ -1,7 +1,5 @@
 //! Resolved colors for one appearance. Surfaces are solid RGB, overlays are RGBA.
 use super::super::appearance::{Appearance, Scheme};
-pub const PRINT_GOLD: [f32; 3] = [0.65, 0.41, 0.10];
-pub const PRINT_INK: [f32; 3] = [0.10, 0.13, 0.22];
 pub const ACCENTS: [u32; 8] = [
     0xf2bc52, 0xf18460, 0xef79a0, 0xb490fa, 0x679efe, 0x57c3ea, 0x40bf99, 0x9fbe52,
 ];

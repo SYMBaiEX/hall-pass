@@ -4,7 +4,7 @@ const fs = require('node:fs/promises')
 const path = require('node:path')
 const assert = require('node:assert/strict')
 ;(async()=>{
- const b=await chromium.launch({channel:'chrome',headless:true})
+ const b=await chromium.launch(process.env.CI ? {} : {channel:'chrome'})
  try {
  const p=await b.newPage({viewport:{width:375,height:780}})
  p.setDefaultTimeout(3500)
@@ -38,10 +38,72 @@ const assert = require('node:assert/strict')
     await picker.selectOption('agentic-engineering')
     await p.waitForSelector('.plate')
     assert.equal(await picker.inputValue(),'agentic-engineering')
-   }else await picker.selectOption({index:2})
+   } else {
+    const eligible = (await p.evaluate(async () => window.HallPass.catalog())).filter(row => row.certificate)
+    for (const item of eligible) {
+      await picker.selectOption(item.slug)
+      assert.equal(await p.textContent('#subject'), item.title)
+      assert.equal(await p.textContent('#path-code'), 'HP · ' + item.slug.toUpperCase() + ' · v' + item.version)
+      const fits = await p.evaluate(() => ['subject', 'path-code'].every(id => {
+        const label = document.getElementById(id)
+        return label.getComputedTextLength() <= (id === 'subject' ? 920 : 320)
+      }))
+      assert(fits, item.title + ' at ' + width)
+    }
+    await p.locator('#expand-paper').click()
+    await p.locator('#paper-viewer #subject').waitFor()
+    const isZoomed = () => p.locator('.paper-scroll').evaluate(el => el.scrollWidth > el.clientWidth)
+    assert(!await isZoomed(), 'The entire sample fits before zooming')
+    await p.locator('#zoom-paper').click()
+    assert(await isZoomed())
+    await p.keyboard.press('Escape')
+    await p.locator('.paper-frame #subject').waitFor()
+    assert.equal(await p.locator('#subject').count(), 1)
+   }
    assert(await p.evaluate(()=>document.body.scrollWidth<=innerWidth),path+' at '+width)
   }
  }
+ // Exercise a completion from a second device, including the first missing prerequisite.
+ const fixture = await p.evaluate(async () => {
+   const item = (await window.HallPass.catalog()).find(row => row.slug === 'vibe-coding')
+   const rows = item.courses.flatMap(course => course.chapters.flatMap(chapter => chapter.lessons))
+   const practice = { completed: [], versions: {}, statuses: {} }
+   for (const row of rows) {
+     practice.completed.push(row.id)
+     practice.versions[row.id] = row.revision
+     practice.statuses[row.id] = { at: '2026-12-13T12:00:00Z' }
+   }
+   return { practice, first: rows[0], second: rows[1] }
+ })
+ const { practice, first, second } = fixture
+ const displayName = 'Taylor Montgomery '.repeat(3).trim()
+ const refresh = (name = displayName) => p.evaluate(({ state, name }) => {
+   window.HallPass.profile = { displayName: name }
+   localStorage.setItem(window.hpKey('hallpass.practice.v1'), JSON.stringify(state))
+   window.dispatchEvent(new Event('hp-cloud-change'))
+ }, { state: practice, name })
+ await p.selectOption('#path', 'vibe-coding')
+ practice.versions[first.id] = 'earlier'
+ practice.versions[second.id] = 'earlier'
+ await refresh()
+ assert.equal(await p.getAttribute('#path-action','href'), '/learn?id=' + first.id)
+ assert(await p.locator('#print-paper').isHidden())
+ practice.versions[first.id] = first.revision
+ await refresh()
+ assert.equal(await p.getAttribute('#path-action','href'), '/learn?id=' + second.id)
+ practice.versions[second.id] = second.revision
+ delete practice.statuses[first.id]
+ await refresh()
+ assert.equal(await p.textContent('#recipient'), 'Sample Learner')
+ assert(await p.locator('#print-paper').isHidden())
+ practice.statuses[first.id] = {at:'2026-12-17T12:00:00Z',firstAt:'2026-12-14T12:00:00Z'}
+ await refresh('private@example.test')
+ assert.equal(await p.textContent('#recipient'), 'Sample Learner')
+ assert(await p.locator('#print-paper').isHidden())
+ await refresh()
+ assert.equal(await p.textContent('#recipient'), displayName)
+ assert(await p.locator('#recipient').evaluate(label => label.getComputedTextLength() <= 922))
+ assert(await p.locator('#print-paper').isVisible())
  console.log('Picker checks passed')
  } finally {await b.close()}
 })().catch(e=>{console.error(e);process.exitCode=1})
