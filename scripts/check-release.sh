@@ -17,6 +17,7 @@ cmp "$temp/hall_bg.wasm" website/gpui/hall_bg.wasm
 cmp "$temp/guide.wasm" website/orbit/guide.wasm
 cargo fmt --check
 cargo test --release --locked
+bash scripts/test-marketplace-upgrade.sh
 cargo clippy --release --locked --all-targets -- -D warnings
 cargo clippy --manifest-path services/spacetime/Cargo.toml --locked --target wasm32-unknown-unknown -- -D warnings
 npm test --prefix website

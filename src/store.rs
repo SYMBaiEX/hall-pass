@@ -504,7 +504,11 @@ fn imported(dir: &Path, data: &[u8]) -> Result<Module> {
     let module = parse(data, false)?;
     if let Some(expected) = synchronized_community(&module.id) {
         let hash = digest(data);
-        if hash != expected {
+        // The last bundled client installed this exact published file before
+        // Marketplace receipts existed. Keep its normal update path available.
+        let published_before_receipts = module.id == "edu.fieldnotes"
+            && hash == "815251589ca0aaf7b7da7d5ccf868e287b93750b323e637e19d5837349778247";
+        if hash != expected && !published_before_receipts {
             let receipt = receipt_path(dir, &hash)?;
             let listing: Listing = decode(&read(&receipt).context(
                 "Synced path ID. Install through Marketplace or give your fork its own ID.",
