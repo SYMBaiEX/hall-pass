@@ -20,6 +20,16 @@ struct CardState {
     medals: std::cell::Cell<[Medal; 5]>,
 }
 
+fn next_pin(pinned: Option<usize>, index: usize) -> Option<usize> {
+    (pinned != Some(index)).then_some(index)
+}
+
+impl CardState {
+    fn toggle(&mut self, index: usize) {
+        self.pinned = next_pin(self.pinned, index);
+    }
+}
+
 struct MedalTooltip(Entity<CardState>, usize);
 
 impl Medal {
@@ -86,6 +96,7 @@ impl Medal {
     }
 
     fn button(self, i: usize, selection: Entity<CardState>, open: bool) -> Stateful<Div> {
+        let key_selection = selection.clone();
         let finish = self.finish();
         let unlocked = finish == Finish::Earned;
         let next = finish == Finish::Next;
@@ -134,9 +145,23 @@ impl Medal {
             })
             .on_click(move |_, _, cx| {
                 selection.update(cx, |state, cx| {
-                    state.pinned = (state.pinned != Some(i)).then_some(i);
+                    state.toggle(i);
                     cx.notify();
                 });
+            })
+            .on_key_down(move |event: &KeyDownEvent, window, cx| {
+                let key = event.keystroke.key.as_str();
+                let modifiers = event.keystroke.modifiers;
+                if matches!(key, "enter" | "space") && modifiers == Modifiers::default() {
+                    cx.stop_propagation();
+                    window.prevent_default();
+                    if activation_press(key, modifiers, event.is_held) {
+                        key_selection.update(cx, |state, cx| {
+                            state.toggle(i);
+                            cx.notify();
+                        });
+                    }
+                }
             })
             .child(stamp)
             .child(txt(
@@ -285,4 +310,80 @@ pub fn grid(collection: &Achievements) -> Div {
         );
     }
     view
+}
+
+#[cfg(test)]
+mod tests {
+    use super::next_pin;
+
+    #[test]
+    fn pinning_toggles_open_closed_and_between_medals() {
+        assert_eq!(next_pin(None, 2), Some(2));
+        assert_eq!(next_pin(Some(2), 2), None);
+        assert_eq!(next_pin(Some(1), 2), Some(2));
+    }
+
+    #[cfg(feature = "visual-tests")]
+    mod keyboard {
+        use super::super::{CardState, Medal};
+        use gpui::{AppContext, Context, Entity, Render, TestAppContext, Window};
+        use hall_pass::achievements::Journey;
+
+        struct Harness {
+            medal: Medal,
+            selection: Entity<CardState>,
+        }
+
+        impl Render for Harness {
+            fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl gpui::IntoElement {
+                self.medal.button(
+                    2,
+                    self.selection.clone(),
+                    self.selection.read(cx).pinned == Some(2),
+                )
+            }
+        }
+
+        #[gpui::test]
+        fn enter_and_space_toggle_the_focused_medal(cx: &mut TestAppContext) {
+            let track = Journey::default().medals.tracks[0];
+            let tiers = track.tiers();
+            let medals = std::array::from_fn::<_, 5, _>(|index| Medal {
+                track,
+                tier: tiers[index],
+                index,
+                color: super::super::colors().medals[index],
+            });
+            let medal = medals[2];
+            let (view, cx) = cx.add_window_view(move |_, cx| {
+                let selection = cx.new(|_| CardState {
+                    pinned: None,
+                    medals: std::cell::Cell::new(medals),
+                });
+                Harness { medal, selection }
+            });
+            let selection = view.read_with(cx, |harness, _| harness.selection.clone());
+
+            cx.update(|window, cx| {
+                window.draw(cx).clear(cx);
+                window.focus_next(cx);
+                assert!(window.focused(cx).is_some());
+            });
+
+            for key in ["enter", "space"] {
+                cx.simulate_keystrokes(key);
+                assert_eq!(
+                    selection.read_with(cx, |state, _| state.pinned),
+                    Some(2),
+                    "{key} should open the focused medal"
+                );
+                cx.simulate_keystrokes(key);
+                assert_eq!(
+                    selection.read_with(cx, |state, _| state.pinned),
+                    None,
+                    "{key} should close the focused medal"
+                );
+            }
+        }
+    }
 }
