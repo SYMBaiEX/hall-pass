@@ -14,8 +14,9 @@ mod tokens {
 mod cast {
     mod crew;
     mod metal;
+    #[path = "rig.rs"]
+    mod physics;
     mod render;
-    mod rig;
     include!("cast.rs");
 }
 use fframes::{
@@ -117,130 +118,64 @@ fn sparks(t: f32, cx: f32, cy: f32, r: f32, n: usize) -> Svgr<'static> {
 pub struct LaunchFilmVideo {
     sky: Shader,
     flower: Shader,
+    paper: Shader,
+    board: Shader,
 }
 impl LaunchFilmVideo {
     pub fn new(_: &LaunchFilmMedia) -> Self {
         Self {
             sky: Shader::sksl(include_str!("sky.sksl")),
             flower: Shader::sksl(include_str!("flower.sksl")),
+            paper: Shader::sksl(include_str!("paper.sksl")),
+            board: Shader::sksl(include_str!("board.sksl")),
         }
     }
-    fn hook(&self, t: f32) -> Svgr<'static> {
-        let out = ease((t - 3.43) / 0.71);
-        let theta = -2.1 + t * 1.51;
-        let p = 1. - out;
-        svgr!(<g>
-        <g opacity={1.-ease((t-3.35)/0.44)} transform={pose(147.-107.*out,0.,1.,0.)}>
-          {line(t+0.45,0.,418.,118.,"Can you draw",WHITE)}
-          {line(t+0.18,0.,550.,118.,"a flower",WHITE)}
-          {line(t-0.22,0.,681.,104.,"with one circle?",SUN)}
-        </g>
-        <g opacity={p}>{orbit(1380.,505.,370.,theta,48)}{sparks(t,1380.,505.,380.,16)}</g>
-        {mascot(0,t,1370.+(34.-19.*out)*(t*2.1).sin()-665.*out,496.+(40.-19.*out)*(t*2.62).cos()+308.*out,867.-578.*out,-6.*(2.2*t).sin()+22.*out)}
-        </g>)
-    }
-    fn loop_scene(&self, t: f32, frame: &Frame) -> Svgr<'static> {
-        let expand = ease((t - 9.36) / 0.79);
-        let dive = ease((t - 11.42) / 0.66);
-        let x = mix(1360., 960., expand);
-        let y = mix(545., 422., expand);
-        let progress = 1. + 23. * ease((t - 5.15) / 3.92);
-        let layer = self.flower.draw(
-            frame,
-            ShaderUniforms::new()
-                .float("clock", t)
-                .float("circles", progress)
-                .float("burst", ease((t - 8.54) / 0.53) + 6. * dive),
-        );
-        let dial = unit((t - 3.83) * 2.0);
-        let a = show(t, 3.79, 9.78);
-        let c = (progress.round() as u32).max(1);
-        let b = 1. - ease((t - 9.07) / 0.65);
-        let actor = (t >= 4.14 && b > 0.).then(|| {
-            mascot(
-                0,
-                t,
-                705. + 15. * (t * 2.1).sin() + 52. * (1. - b),
-                804. + 21. * (t * 2.62).cos() - 140. * (1. - b),
-                289.,
-                24. * ease((4.52 - t) * 2.) + 6. * (t * 2.).cos(),
-            )
-        });
-        let entry = ease((t - 3.42) / 0.71);
-        let tick = 0.4 + 0.6 * (t * 9.).cos().abs();
-        svgr!(<g>
-          <g opacity={a} transform={pose(145.+140.*(entry-1.)-165.*expand,270.,1.,0.)}>
-              {word(0.,0.,92.,"Turn the pen.",WHITE)}
-              {line(t-4.13,0.,102.,92.,"Repeat 24 times.",SUN)}
-              <g transform={Transform::translate(0.,244.)}>
-                {mono(0.,0.,54.,"for i in range(24):",WHITE)}
-                <g opacity={ease((t-4.18)*3.)}>{mono(78.,83.,54.,"circle(100)",WHITE)}</g>
-                <g opacity={ease((t-4.44)*3.)}>{mono(78.,166.,54.,"left(15)",SUN)}
-                   <rect x="352" y="121" width="5" height="56" fill="#ffc376" opacity={tick}/>
-                </g>
-              </g>
-              <g opacity={ease(t-4.8)}>
-                {mono(0.,562.,34.,&format!("{:02} / 24",c),HAZE)}
-                <rect y="589" width="360" height="4" rx="2" fill="#34343c"/>
-                <rect y="589" width={progress*15.} height="4" rx="2" fill="#ffbe76"/>
-              </g>
-          </g>
-          <g transform={pose(x,y,0.9+0.1*dial-0.13*expand+4.3*dive,expand*15.+dive*70.)} opacity={dial}>
-            <image href={layer.href()} x="-500" y="-500" width="1000" height="1000"/>
-            <g opacity={ease((t-6.2)/1.75)}>{sparks(t,0.,0.,392.,41)}</g>
-          </g>
-          <g opacity={show(t,9.58,11.82)}>
-             {middle(960.,940.-(expand-1.)*85.,114.,"Your first Python loop.",WHITE)}
-          </g>
-          <g opacity={b}>{actor}</g>
-        </g>)
-    }
 }
+mod journey;
+mod pass;
+mod relay;
 impl Video for LaunchFilmVideo {
     const FPS: usize = 30;
     const WIDTH: usize = WIDTH;
     const HEIGHT: usize = HEIGHT;
     const BACKGROUND_COLOR: Color = Color::BLACK;
     fn duration(&self) -> Duration<'_> {
-        Duration::Seconds(38.)
+        Duration::Seconds(60.)
     }
     fn audio(&self) -> AudioMap<'_> {
         AudioMap::from([fframes::AudioTrack::new(
             "Orbit.wav",
             fframes::AudioTimestamp::Second(0.)..fframes::AudioTimestamp::Eof,
-        )
-        .gain_db(1.)])
+        )])
     }
     fn render_frame<'a>(&'a self, frame: Frame, ctx: &FFramesContext<'a, '_>) -> Svgr<'a> {
-        let t = frame.seconds() as f32;
-        let horizon = 860. + 320. * ease((t - 2.9) / 1.9) - 360. * ease((t - 32.8) / 2.2)
-            + 28. * (t * 0.83).cos();
-        let sweep = [3.5, 11.5, 17.5, 23.5, 29.5, 33.5]
-            .iter()
-            .map(|start| 1.5 * ease((t - start) / 1.))
-            .sum();
+        let t = frame.seconds();
+        let rise = ease((t - 52.4) / 4.2);
         let sky = self.sky.draw(
             &frame,
             ShaderUniforms::new()
-                .float("horizon", horizon)
-                .float("sweep", sweep)
-                .float("bloom", show(t, -1., 11.93))
+                .float(
+                    "sweep",
+                    ease((t - 3.) / 2.) * 1.55
+                        + ease((t - 26.) / 5.) * 1.35
+                        + ease((t - 44.) / 2.)
+                        + 2.7 * rise,
+                )
+                .float("horizon", 1170. - 315. * rise - 220. * show(t, 0., 6.))
+                .float("bloom", show(t, 3., 29.95))
                 .float("flare", 0.),
         );
-        let part = if t < 3.51 {
-            self.hook(t)
-        } else if t < 4.14 {
-            svgr!(<g>{self.loop_scene(t,&frame)}{self.hook(t)}</g>)
-        } else if t < 12. {
-            self.loop_scene(t, &frame)
-        } else {
+        let stop = if t < 30. {
+            self.lesson(t, &frame)
+        } else if t < 45. {
             desk::stage(t, ctx)
+        } else {
+            self.relay(t, ctx)
         };
-        let flash = 1. - ease((t - 12.).abs().min((t - 34.).abs()) / 0.43);
+        let ticket = self.ticket(t, ctx, &frame);
         svgr!(<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080">
-        <image href={sky.href()} x="0" y="0" width="1920" height="1080"/>
-        {part}
-        <rect width="1920" height="1080" fill="#fff3ce" opacity={flash}/>
+            <image href={sky.href()} width="1920" height="1080"/>
+            {stop}{ticket}
         </svg>)
     }
 }

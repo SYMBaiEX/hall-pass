@@ -1,54 +1,98 @@
 1
-00:00:00,000 --> 00:00:03,666
-[Instrumental music]
-Can you draw a flower with one circle?
+00:00:00,000 --> 00:00:02,000
+[Piano and the scratch of a pencil]
+Hall Pass. From Room 12.
 
 2
-00:00:03,966 --> 00:00:06,633
-Turn the pen. Repeat 24 times.
+00:00:02,000 --> 00:00:04,733
+[Stamped “Anywhere.” Wisp dives
+through the hole in the pass.]
 
 3
-00:00:06,666 --> 00:00:09,566
-[Each circle turns 15 degrees.
-A glowing flower takes shape.]
+00:00:04,866 --> 00:00:08,433
+[A Python loop draws 24 circles,
+turning 12 degrees each time.]
 
 4
-00:00:09,666 --> 00:00:11,866
-Your first Python loop.
+00:00:08,466 --> 00:00:10,400
+[Kip spots a gap in the pattern.]
 
 5
-00:00:12,233 --> 00:00:15,000
-Code offline on your Mac.
+00:00:10,566 --> 00:00:12,800
+[Plucked strings]
+Kip asks, “Why is there a gap?”
 
 6
-00:00:15,033 --> 00:00:17,600
-[The cursor selects Run code
-in the Python editor.]
+00:00:12,833 --> 00:00:14,800
+[A 72-degree arc lights up.]
 
 7
-00:00:18,066 --> 00:00:20,633
-Keep going in your browser.
+00:00:15,066 --> 00:00:18,166
+[A flute answers]
+Wisp asks, “How many degrees in a full turn?”
 
 8
-00:00:21,033 --> 00:00:23,733
-Hall Pass Cloud
-919 lessons across eight paths.
+00:00:18,200 --> 00:00:20,333
+[The dots trace 360 degrees.]
 
 9
-00:00:24,033 --> 00:00:26,066
-What should I study next?
+00:00:20,433 --> 00:00:23,533
+[360 divided by 24 gives
+15 degrees per turn.]
 
 10
-00:00:26,100 --> 00:00:29,666
-Ask Wisp.
-[Wisp suggests a math lesson.]
+00:00:23,566 --> 00:00:25,866
+[The code changes from left(12)
+to left(15).]
 
 11
-00:00:29,966 --> 00:00:33,566
-Choose your guide.
-Wisp, Kip, Luma, Byte, Puff or Sol.
+00:00:25,900 --> 00:00:29,566
+[Strings swell as the pattern closes
+and the two guides celebrate.]
 
 12
-00:00:34,100 --> 00:00:37,966
-Hall Pass. Draw your first flower.
+00:00:30,233 --> 00:00:32,333
+Where else can a loop take you?
+
+13
+00:00:32,366 --> 00:00:34,666
+[In the web app, a spark
+selects Computer Science.]
+
+14
+00:00:34,866 --> 00:00:36,933
+Try the school library.
+
+15
+00:00:36,966 --> 00:00:39,500
+[In the Mac editor, a Python loop
+checks the middle of a sorted list.]
+
+16
+00:00:39,733 --> 00:00:42,166
+Binary search. Find volume 10.
+
+17
+00:00:42,200 --> 00:00:44,800
+[Volumes 8, 12, then 10 glow.]
+Found in three steps.
+
+18
+00:00:45,300 --> 00:00:48,433
+[Kip passes the spark to Luma,
+then Byte, Puff, Sol and Wisp.]
+
+19
+00:00:48,466 --> 00:00:53,066
+One good question
+can take you anywhere.
+
+20
+00:00:53,100 --> 00:00:55,733
+[All six guides lift off.
+The spark becomes the Hall Pass logo.]
+
+21
+00:00:55,833 --> 00:00:59,966
+Hall Pass. Your hall pass to knowledge.
 hallpasslabs.com

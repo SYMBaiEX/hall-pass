@@ -1,139 +1,209 @@
+// Six bars at 96 BPM. The same spark leads the eye from a subject to a line of code
+// and finally to the middle book in each remaining range.
 use super::*;
 
-fn mac<'a>(t: f32, ctx: &FFramesContext<'a, '_>) -> Svgr<'a> {
-    let screen = ctx.get_image("code.png").expect("editor");
-    let zoom = ease((t - 14.27) / 1.62);
-    let enter = ease((t - 11.91) / 0.86);
-    let size = 1.03 + 0.034 * (t - 12.) + 0.79 * zoom;
-    let x = 960. - size * mix(660., 780., zoom);
-    let y = 221. + 252. * (1. - enter) - 550. * zoom - 11. * (t - 12.);
-    let tilt = -3. * (1. - enter) + 0.72 * (t - 13.) * (1. - zoom);
-    let cursor = ease((t - 15.43) / 1.26);
-    let ping = ease((t - 16.77) / 0.96);
+fn window<'a>(ctx: &FFramesContext<'a, '_>, file: &str, width: f32, height: f32) -> Svgr<'a> {
+    let screen = ctx.get_image(file).expect("Hall Pass screen");
     svgr!(<g>
-      <g opacity={1.-zoom}>
-        {middle(960.,151.+36.*(1.-enter),102.,"Code offline on your Mac.",WHITE)}
-      </g>
-      <g transform={pose(x,y,size,tilt)}>
-        <rect x="-6" y="-6" width="1332" height="902" rx="9" stroke="#938d84" stroke-width="1" fill="#242324"/>
-        <image href={screen.href()} width="1320" height="890"/>
-        <g opacity={zoom}>
-          <circle cx="861" cy="666" r={1.+84.*ping} fill="none" stroke="#ffd294" stroke-width="3" opacity={1.-ping}/>
-          <g transform={pose(1045.-184.*cursor,420.+246.*cursor,1.1-0.19*(PI*ping).sin(),-10.)}>
-            <path d="M0,0 L0,26 L7,20 L11,31 L16,28 L11,18 L21,18 Z" fill="#ffc376" stroke="#0f0e10" stroke-width="1.5"/>
+        <rect x="-8" y="-8" width={width+16.} height={height+16.} rx="15" stroke="#90877a" stroke-width="1" fill="#292827"/>
+        <image href={screen.href()} width={width} height={height}/>
+    </g>)
+}
+
+fn path_choice<'a>(t: f32, ctx: &FFramesContext<'a, '_>) -> Svgr<'a> {
+    let aim = ease((t - 32.26) / 1.12);
+    let choose = ease((t - 32.80) / 0.77);
+    let pulse = ease((t - 33.56) / 0.82);
+    let up = ease((t - 34.24) / 0.87);
+    let scale = 1.03 + (t - 30.) * 0.031 + 1.33 * aim;
+    let x = mix(960. - 720. * scale, 157., aim) + 192. * aim * (1. - aim);
+    let y = 262. - (t - 30.) * 16. - 502. * aim;
+    let point_x = 451. - 265. * choose;
+    let point_y = 374. - 38. * choose - 58. * (choose * PI).sin();
+    let heading = 1. - ease((t - 32.05) / 0.42);
+    svgr!(<g transform={Transform::translate(0.,-2160.*up)} opacity={1.-up}>
+       <g transform={pose(x,y,scale,(t-31.)*0.48*(1.-aim))}>
+          {window(ctx,"web-dashboard.png",1440.,900.)}
+          <g opacity={aim}>
+              <rect x="10" y="316" width={1.+204.*choose} height="38" rx="10" fill="#ffc571" fill-opacity=".13" stroke="#ffc571" stroke-width="1"/>
+              <circle cx="186" cy="336" r={1.+56.*pulse} opacity={1.-pulse} stroke="#ffda84" stroke-width="1.5" fill="none"/>
+              {nova(point_x,point_y,0.28+0.08*(t*7.).sin(),26.*t)}
           </g>
-        </g>
-      </g>
-    </g>)
-}
-
-fn browser<'a>(t: f32, ctx: &FFramesContext<'a, '_>) -> Svgr<'a> {
-    let screen = ctx.get_image("web-dashboard.png").expect("dashboard");
-    let pan = ease((t - 20.2) / 1.31);
-    let size = 1.04 + 0.037 * (t - 18.) + 0.56 * pan;
-    let x = mix(960. - 720. * size, 746., pan);
-    let y = 214. - 76. * pan - 19. * (t - 18.);
-    let count = (919. * ease((t - 20.73) / 1.04)).round() as u32;
-    let theta = (t - 18.) * 2.1;
-    svgr!(<g>
-      <g opacity={show(t,18.23,20.62)}>{middle(960.,139.,93.,"Keep going in your browser.",WHITE)}</g>
-      <g transform={pose(x,y,size,-0.89*(1.-pan))}>
-        <rect x="-6" y="-6" width="1452" height="912" rx="9" stroke="#938d84" stroke-width="1" fill="#242324"/>
-        <image href={screen.href()} width="1440" height="900"/>
-        <g transform={pose(901.,284.,1.,-20.)}>
-            <circle cx={125.*theta.cos()} cy={25.*theta.sin()} r="5" fill="#ffcf80"/>
-        </g>
-      </g>
-      <g opacity={show(t,20.79,23.50)} transform={pose(-89.*(1.-pan),0.,1.,0.)}>
-        {word(122.,354.,163.,&format!("{count}"),SUN)}
-        {word(126.,452.,94.,"lessons",WHITE)}
-        {line(t-21.47,126.,597.,84.,"across eight",HAZE)}
-        {line(t-21.61,126.,692.,84.,"paths.",WHITE)}
-        {mono(132.,808.,34.,"HALL PASS CLOUD",SUN)}
-      </g>
-    </g>)
-}
-
-fn guide(t: f32) -> Svgr<'static> {
-    let a = ease((t - 23.55) / 0.96);
-    let out = ease((t - 29.23) / 0.58);
-    let b = ease((t - 25.93) / 0.71);
-    let c = ease((t - 27.18) / 0.67);
-    let x = 466. + 19. * (2. * t).sin();
-    let y = 528. + 31. * (2.4 * t).cos();
-    svgr!(<g opacity={a*(1.-out)} transform={pose(160.*(1.-a)-330.*out,0.,1.,0.)}>
-       {orbit(452.,538.,337.,t*1.44,40)}
-       {sparks(t,452.,538.,340.,24)}
-       {mascot(0,t,x,y,805.,6.*(t*2.6).sin())}
-       {line(t-23.94,856.,333.,102.,"What should I",WHITE)}
-       {line(t-24.11,856.,447.,102.,"study next?",WHITE)}
-       <g opacity={b} transform={Transform::translate(0.,47.*(1.-b))}>
-         {word(856.,601.,100.,"Ask Wisp.",SUN)}
        </g>
-       <g opacity={c} transform={pose(860.,687.+42.*(1.-c),1.,0.)}>
-         <rect width="915" height="165" rx="28" fill="#17161a" stroke="#736352" stroke-width="2"/>
-         {mono(37.,59.,27.,"NEXT LESSON",SUN)}
-         {word(36.,121.,48.,"Arithmetic as a Model of Change",WHITE)}
-         <g transform={Transform::translate(850.+6.*(t*6.).cos(),84.)}>
-           <path d="M-14,0 H14 M2,-12 L14,0 L2,12" stroke="#ffc376" stroke-width="4" fill="none"/>
-         </g>
+       <g opacity={heading}>
+           {mono(770.,72.,31.,"HALL PASS ON THE WEB",SUN)}
+           {middle(960.,185.-40.*(1.-heading),100.,"Where else can a loop take you?",WHITE)}
        </g>
     </g>)
 }
-fn cast(t: f32) -> Svgr<'static> {
-    let exit = ease((t - 33.23) / 0.76);
-    let people = ["Wisp", "Kip", "Luma", "Byte", "Puff", "Sol"]
-        .into_iter()
-        .enumerate()
-        .map(|(i, name)| {
-            let q = i as f32;
-            let a = ease((t - 29.68 - q * 0.108) / 0.65);
-            let phase = t * 2.48 + q * 1.31;
-            let dx = (q - 2.5) * 293.;
-            let x = 960. + dx * (1. - exit);
-            let y = 535. + 33. * phase.cos() + 85. * (dx / 745.).powi(2);
-            let size = (364. + 21. * phase.sin()) * (1. - 0.58 * exit);
-            svgr!(<g opacity={a} transform={pose(x,mix(y,540.,exit)+160.*(1.-a),1.,0.)}>
-          {mascot(i,t,0.,0.,size,phase.sin()*6.+exit*dx*0.14)}
-          <g opacity={1.-exit}>{middle(0.,224.,41.,name,WHITE)}</g>
+
+// Complete the stub in the actual exercise. Preserve its inclusive lower and
+// exclusive upper bound, returning the indices checked in order.
+fn solution(t: f32) -> Svgr<'static> {
+    let lines = [
+        "while lo < hi:",
+        "    m = (lo + hi) // 2",
+        "    trace.append(m)",
+        "    if values[m] == target:",
+        "        break",
+        "    if values[m] < target:",
+        "        lo = m + 1",
+        "    else:",
+        "        hi = m",
+        "return trace",
+    ];
+    let row = (t - 36.89) * 5.8;
+    let text=lines.iter().enumerate().map(|(i,body)| {
+        let n=i as f32;
+        let y=323.+21.*n;
+        let letters=(unit(row-n)*body.len() as f32).round() as usize;
+        let active=row>=n && row<n+1.;
+        let cursor=active.then(||svgr!(<rect x={875.+8.4*letters as f32} y={y-13.} width="0.95" height="17" fill="#ffe2a2"/>));
+        svgr!(<g opacity={unit((row-n)*6.)}>
+            {mono(809.-if i>=6{8.4}else{0.},y,14.,&format!("{}",4+i),HAZE)}
+            {mono(875.,y,14.,&body[..letters],if i==0 || i==1 {SUN}else{WHITE})}
+            {cursor}
         </g>)
+    }).collect::<Vec<_>>();
+    svgr!(<g opacity={ease((t-36.73)/0.16)}>
+       <rect x="798" y="312" width="475" height="239" fill="#0d0d0d"/>
+       <path d="M841,312 V521 M858,312 V521 M875,330 V500 M892,330 V500" stroke="#232323" stroke-width=".8" fill="none" />
+       {text}
+    </g>)
+}
+
+fn exercise<'a>(t: f32, ctx: &FFramesContext<'a, '_>) -> Svgr<'a> {
+    let enter = ease((t - 34.24) / 0.87);
+    let zoom = ease((t - 36.80) / 0.94);
+    let rise = ease((t - 39.13) / 0.84);
+    let scale = 1.09 + (t - 35.) * 0.027 + 2.24 * zoom;
+    let x = mix(960. - 660. * scale, 960. - 1033. * scale, zoom);
+    let y = 251. - 17. * (t - 35.) - 972. * zoom;
+    let alpha = ease((t - 37.53) / 0.38);
+    let mark = ease((t - 37.83) / 0.79);
+    let heading = show(t, 34.78, 36.94);
+    svgr!(<g transform={Transform::translate(0.,1510.*(1.-enter)-64.*rise)} opacity={1.-rise}>
+      <g transform={pose(x,y,scale,0.)}>
+         {window(ctx,"code.png",1320.,890.)}
+         {solution(t)}
+         <g opacity={alpha}>
+             <rect x="871" y="331" width={1.+208.*mark} height="18" rx="2" fill="#ffbf61" opacity=".15"/>
+             {nova(873.+209.*mark,349.,0.221,53.*t)}
+         </g>
+      </g>
+      <g opacity={heading}>{mono(805.,72.,31.,"HALL PASS ON MAC",SUN)}{middle(960.,185.-39.*zoom,100.,"Try the school library.",WHITE)}</g>
+    </g>)
+}
+
+fn book(t: f32, i: i32) -> Svgr<'static> {
+    // The shelf is sorted by volume number. Probe 8, then 12, then 10.
+    let q = i as f32;
+    let x = 960. + (q - 8.) * 104.;
+    let group = if i <= 8 {
+        40.98
+    } else if i >= 12 {
+        42.22
+    } else if i != 10 {
+        43.46
+    } else {
+        99.
+    };
+    let drop = ease((t - group) / 0.52);
+    let arrival = ease((t - 39.25 - 0.025 * q) / 0.61);
+    let chosen = match i {
+        8 => 40.625,
+        12 => 41.875,
+        10 => 43.125,
+        _ => 99.,
+    };
+    let lift = ease((t - chosen + 0.21) / 0.36) * (1. - drop);
+    let won = if i == 10 {
+        ease((t - 43.21) / 0.77)
+    } else {
+        0.
+    };
+    let h = 382. + (q * 2.65).sin() * 27.;
+    let y = 827. + 302. * (1. - arrival) - 39. * lift - 22. * won;
+    let tint = ["#8d5141", "#245e60", "#86613c", "#704257", "#415e6b"][i as usize % 5];
+    let foil = if won > 0.45 { "#603713" } else { "#ffe7c1" };
+    let bands=[-h+41.,-h+51.,-56.,-46.].into_iter().map(|yy|
+       svgr!(<path transform={Transform::translate(0.,yy)} d="M-43,0 Q0,5 43,0" fill="none" stroke="#ffe4a8" stroke-width="2.7" opacity=".74"/>)
+    ).collect::<Vec<_>>();
+    svgr!(<g transform={pose(x,y,1.+0.145*won,-2.8*won)} opacity={arrival*(1.-drop*0.81)}>
+        <rect x="-48" y={-h} width="96" height={h} rx="10" fill={tint} stroke="#a79d90" stroke-width="1"/>
+        <rect x="-48" y={-h} width="96" height={h} rx="10" opacity={lift} fill="#e7a555"/>
+        <rect x="-48" y={-h} width="96" height={h} rx="10" fill="url(#cloth)"/>
+        {bands}
+        {middle(0.,-h+130.,48.,&i.to_string(),foil)}
+        <g transform={pose(0.,-122.,0.86,0.)}>
+            <path d="M-25,0 Q0,-6 0,-27 Q0,-6 25,0 Q0,6 0,27 Q0,6 -25,0Z" fill={foil} opacity=".85"/>
+            <circle r="33" fill="none" stroke={foil} stroke-width="1.5" opacity=".54"/>
+        </g>
+    </g>)
+}
+
+fn shelf(t: f32) -> Svgr<'static> {
+    let first = ease((t - 39.51) / 0.59);
+    let a = ease((t - 41.07) / 0.805);
+    let b = ease((t - 42.32) / 0.805);
+    let won = ease((t - 43.13) / 0.54);
+    let px = 960. + 416. * a - 208. * b - 19. * won;
+    let py = 386. - 64. * (PI * (a + b)).sin().abs() - 22. * won;
+    let books = (1..=15).map(|i| book(t, i)).collect::<Vec<_>>();
+    let burst = (0..18)
+        .map(|i| {
+            let f = i as f32;
+            let u = unit((t - 43.21 - 0.01 * f) / (0.69 + 0.3 * (1. + f.cos())));
+            let angle = f * 2.4;
+            let r = 24. + (140. + 94. * (0.74 * f).sin()) * (1. - (1. - u).powi(2));
+            let x = 1155. + r * angle.cos();
+            let y = 488. + r * angle.sin() * 0.72 + 118. * u * u;
+            nova(x, y, 0.37 * (PI * u).sin().max(0.), f + 130. * u)
         })
         .collect::<Vec<_>>();
     svgr!(<g>
-        <g opacity={show(t,29.72,33.59)}>{middle(960.,233.,115.,"Choose your guide.",WHITE)}</g>
-        {sparks(t,960.,548.,792.,52)}
-        {people}
-        {nova(960.,540.,(1.-exit)*exit*7.,120.*exit)}
-    </g>)
-}
-fn closing<'a>(t: f32, ctx: &FFramesContext<'a, '_>) -> Svgr<'a> {
-    let logo = ctx.get_image("HallPass.png").expect("logo");
-    let a = ease((t - 34.) / 0.74);
-    let day = ease((t - 34.67) / 0.6);
-    let link = ease((t - 35.34) / 0.52);
-    let push = 1. + (t - 35.) * 0.013;
-    svgr!(<g transform={pose(960.,470.,push,0.)}>
-        {sparks(t,0.,0.,664.,32)}
-        <g transform={pose(0.,0.,1.35-0.35*a,0.)}>
-            <image href={logo.href()} x="-111" y="-370" width="222" height="222"/>
-            {middle(0.,12.,167.,"Hall Pass",WHITE)}
+        <defs>
+           <linearGradient id="cloth" x1="0%" x2="100%" y1="0%" y2="0%">
+              <stop offset="0%" stop-color="#0d0714" stop-opacity=".61"/>
+              <stop offset="20%" stop-color="#ffdeac" stop-opacity=".08"/>
+              <stop offset="34%" stop-color="#fff1d0" stop-opacity=".21"/>
+              <stop offset="74%" stop-color="#5c3c38" stop-opacity=".1"/>
+              <stop offset="100%" stop-color="#0d0714" stop-opacity=".62"/>
+           </linearGradient>
+        </defs>
+        <g opacity={first}>
+           {mono(804.,111.,40.,"BINARY SEARCH",SUN)}
+           <g opacity={1.-ease((t-42.97)/0.29)}>{middle(960.,223.+27.*(1.-first)-32.*won,91.,"Find volume 10.",WHITE)}</g>
+           <g opacity={ease((t-43.26)/0.26)}>{middle(960.,223.+32.*(1.-won),91.,"Found in three steps.",WHITE)}</g>
+           <rect x="143" y="839" width="1634" height="5" rx="2" fill="#a78459" opacity=".72"/>
         </g>
-        <g opacity={day} transform={Transform::translate(0.,35.*(1.-day))}>{middle(0.,116.,61.,"Draw your first flower.",SUN)}</g>
-        <g opacity={link} transform={Transform::translate(0.,35.*(1.-link))}>{middle(0.,231.,52.,"hallpasslabs.com",WHITE)}</g>
+        {books}
+        {burst}
+        <g opacity={first}>
+           {nova(px,py,0.84+0.18*(t*9.).cos(),162.*t)}
+           {sparks(t,px,py,41.,6)}
+           {trace(t)}
+        </g>
     </g>)
 }
 
+fn trace(t: f32) -> Svgr<'static> {
+    let steps=[8,12,10].into_iter().enumerate().map(|(i,n)|{
+        let a=ease((t-40.46-1.25*i as f32)/0.38);
+        let arrow=(i>0).then(||svgr!(<g transform={pose(-94.,0.,a,0.)}>
+            <path d="M-27,0 H27 M11,-12 L27,0 L11,12" stroke="#85796c" fill="none" stroke-width="4.5" stroke-linecap="round"/>
+        </g>));
+        svgr!(<g transform={Transform::translate(772.+188.*i as f32,929.+14.*(1.-a))} opacity={a}>
+            {arrow}
+            {middle(0.,23.,62.,&n.to_string(),if i==2{SUN}else{WHITE})}
+        </g>)
+    }).collect::<Vec<_>>();
+    svgr!(<g>{steps}</g>)
+}
+
 pub(super) fn stage<'a>(t: f32, ctx: &FFramesContext<'a, '_>) -> Svgr<'a> {
-    let slide = ease((t - 17.48) / 1.05);
-    let retreat = ease((t - 23.36) / 0.84);
-    let code = (t < 18.54).then(|| mac(t, ctx));
-    let web = (17.48..24.2).contains(&t).then(|| browser(t, ctx));
-    let ask = (23.55..29.81).contains(&t).then(|| guide(t));
-    let crew = (29.81..34.).contains(&t).then(|| cast(t));
-    let end = (t >= 34.).then(|| closing(t, ctx));
-    svgr!(<g>
-        <g opacity={1.-slide} transform={Transform::translate(-1710.*slide,0.)}>{code}</g>
-        <g opacity={slide*(1.-retreat)} transform={Transform::translate(1650.*(1.-slide)-1510.*retreat,0.)}>{web}</g>
-        {ask}{crew}{end}
-    </g>)
+    let intro = (t < 35.11).then(|| path_choice(t, ctx));
+    let mac = (34.24..39.97).contains(&t).then(|| exercise(t, ctx));
+    let library = (t >= 39.11).then(|| shelf(t));
+    svgr!(<g>{intro}{mac}{library}</g>)
 }

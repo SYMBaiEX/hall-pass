@@ -3,6 +3,7 @@ use std::{env, path::Path, process::Command};
 
 fn main() {
     println!("cargo::rerun-if-changed=score.rs");
+    println!("cargo::rerun-if-changed=music");
     score::compose();
     let source = "../src/ui/wisp/metal.m";
     println!("cargo::rerun-if-changed={source}");

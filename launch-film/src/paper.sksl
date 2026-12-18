@@ -1,0 +1,30 @@
+// Printed stock: punched stub, tiny fibres, security rosette and a raking desk light.
+uniform float clock;
+uniform float shadow;
+float hash(float2 p) {float3 v=fract(p.xyx*float3(.1031,.103, .0973));v+=dot(v,v.yzx+33.33);return fract((v.x+v.y)*v.z);}
+half4 main(float2 p){
+    float2 q=p-float2(800,410);
+    float2 b=abs(q)-float2(642,252);
+    float d=length(max(b,0.))+min(max(b.x,b.y),0.)-28.;
+    float x=q.x-352.;
+    d=max(d,28.-length(float2(x,abs(q.y)-280.)));
+    d=max(d,39.-length(q-float2(510,0)));
+    d=max(d,3.9-length(float2(x,mod(q.y+10.,20.)-10.)));
+    if(shadow>.5) return half4(0.,0.,0.,.46*exp(-max(0.,d)*.035));
+    if(d>1.)return half4(0.);
+    float pc=hash(floor(p));
+    float grain=.075*(pc-.5)+.06*(hash(floor(p*float2(.21,2.)))-.5);
+    float3 col=x<0.?float3(1.,.945,.80):float3(.94,.43,.255);
+    float2 uv=q-float2(510.,0);
+    float r=length(uv), a=atan(uv.y,uv.x);
+    float seal=cos(.61*r+3.*sin(a*26.)+1.9*cos(r*.14));
+    if(x>0. && r<130.) col*=.88+.12*smoothstep(.12,.8,seal);
+    if(x>0. && (r<48. || abs(r-131.)<1.8)) col*=.52;
+    if(x<0. && abs(q.y)<248. && abs(q.x+159.)<477.) col-=.028*(.5+.5*cos(q.y*.69+sin(.018*q.x)*6.+q.x*.09));
+    float light=sin(clock*.9+.002*q.x+.002*q.y)*.032+.94;
+    float streak=abs(q.x+q.y*.61-740.*sin(clock*1.22-1.8));
+    col=light*col+grain+float3(1.,.845,.47)*.085*exp(-streak*.007);
+    col+=.11*smoothstep(-3.,-.5,d);
+    float alpha=clamp(.5-d,0.,1.);
+    return half4(half3(col*alpha),alpha);
+}

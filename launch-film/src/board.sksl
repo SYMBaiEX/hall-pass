@@ -1,0 +1,17 @@
+uniform float iTime;
+float rand(float2 p){float3 q=fract(float3(p.xyx)*float3(.1031,.1030,.0973));q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
+half4 main(float2 p){
+    float2 v=p-float2(960,540);
+    float2 uv=v/(1.+.024*iTime)+float2(70.-18.*iTime,48.*sin(.63*iTime));
+    float f=rand(floor(p));
+    float3 base=float3(.071,.122,.124)*(.83+.19*sin(.003*uv.x));
+    float2 g=abs(mod(uv+48.,96.)-48.);
+    float grid=(1.-smoothstep(.35,1.4,min(g.x,g.y)));
+    base+=.102*grid*(.45+.55*f);
+    float sun=uv.x*.65+.76*uv.y+210.;
+    float ray=smoothstep(0.,67.,mod(sun,265.))*smoothstep(0.,61.,265.-mod(sun,265.));
+    base+=float3(.18,.132,.078)*ray*exp(-.0018*abs(sun+300.));
+    base+=.037*(f-.5)+.024*(rand(floor(p*float2(.06,.77)))-.5);
+    base*=1.-.62*dot(v/1300.,v/1300.);
+    return half4(half3(base),1.);
+}

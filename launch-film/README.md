@@ -1,10 +1,10 @@
-# Hall Pass launch film
+# Anywhere · Hall Pass launch film
 
-A 38-second film for the public Hall Pass homepage and launch. The edit moves from a one-circle drawing problem into a Python loop, the Mac editor, the Cloud dashboard, Wisp’s next-lesson suggestion and the six guides. The final shot invites viewers to draw the flower at hallpasslabs.com. There is no scheduled date in the film.
+A one-minute film in FFrames, built for a school audience and people learning to code on their own. A pass from Room 12 gets stamped **Anywhere**. Kip asks a question, Wisp offers a clue, and a loop that drew a pattern leads to a search through a library. The closing line is **Your hall pass to knowledge.**
 
-## Build and review
+## Reproduce the master
 
-Use a Metal-capable Mac with Xcode command line tools, a current Rust toolchain and Homebrew. The renderer links the same Objective-C Metal backend the Mac app uses. Run these commands from the repository root. The first build fetches FFrames, Skia and its media dependencies.
+Use a Metal-capable Mac with Xcode command line tools, a current Rust toolchain, Homebrew and the FFrames build prerequisites. Run from the repository root. The project uses relative links to the app's artwork and font files and links its Objective-C Metal backend directly. It has a separate Cargo workspace. The film does not add dependencies to the app.
 
 ```sh
 cd launch-film
@@ -12,21 +12,29 @@ export LIBRARY_PATH="$(brew --prefix)/lib${LIBRARY_PATH:+:$LIBRARY_PATH}"
 cargo build --locked --release
 target/release/launch-film preview 0s
 target/release/launch-film strip -n 24 --width 340
-target/release/launch-film inspect --all-frames --fail-on warning
+target/release/launch-film inspect --all-frames --pops
 target/release/launch-film audio analyze
-target/release/launch-film render -o Hall-Pass-Launch.mp4
-target/release/launch-film frame 2s -o frames
-cp frames/2s.png Hall-Pass-Cover.png
+target/release/launch-film render -o Hall-Pass-Anywhere.mp4
+target/release/launch-film frame 2.6s,12.8s,27s,44s,51s,59s -o frames
 ```
 
-The master is 1920 × 1080, 30 fps, H.264 with stereo AAC. Rendered video, cover, contact sheets and generated music stay local. The Rust crate has its own lockfile and does not add dependencies to the app.
+The 1920 × 1080 H.264 master has 1,800 frames at 30 fps and stereo AAC. Use `frames/2.6s.png` as the poster. Copy `Hall-Pass-Launch.en.srt` alongside the video with the same base filename and the language suffix. The first cut is available in Git at `66be9f7`.
 
-## Editing
+## Edit points
 
-- `src/lib.rs` sets up the 1,140-frame FFrames timeline, titles and orbital animation. `src/sky.sksl` generates the starfield and sunrise. The flower in `src/flower.sksl` traces 24 circles rotated in 15-degree increments.
-- `src/desk.rs` stages the product shots, guide and closing sequence. The camera moves over real repository screenshots. The animated cursor and next-lesson card are illustrative overlays.
-- `src/cast.rs` drives the app’s Rust rigs in `../src/ui/wisp/` and renders them on transparent surfaces. Seeking backward resets the simulation. The portraits are generated for each frame.
-- `score.rs` synthesizes an original 120 BPM stereo track with bells, bass, percussion, pads and transition sounds. The build script writes `media/Orbit.wav` before FFrames embeds the assets.
-- The links in `media/` use the repository’s Hall Pass logo, Geist fonts and product screenshots. Keep the directory inside this checkout.
+| Time | Action | Source |
+| --- | --- | --- |
+| 00–05 | Handwriting, destination stamp and portal through the pass | src/pass.rs, board.sksl, paper.sksl |
+| 05–25 | Draw 24 circles, notice the missing 72 degrees, change the turn | src/journey.rs, flower.sksl |
+| 25–30 | Full turn and bloom | src/journey.rs |
+| 30–45 | Browser, Mac editor and a binary search of 15 volumes | src/desk.rs |
+| 45–55 | Six guides catch and pass the light on alternating beats | src/relay.rs |
+| 55–60 | Wisp and the brand signature | src/relay.rs |
 
-The optional English captions in `Hall-Pass-Launch.en.srt` follow the 38-second cut. Update their time codes when changing the edit.
+The screen sequences use actual product screenshots with illustrative selection, typing and highlighting. The bookshelf and conversation are dramatizations. The flower shot shows the body of an exercise with turtle commands already imported. The search demonstrates one-based book labels with zero-based list indices.
+
+The film layers gaze, speech articulation, head turns and hand movements on the shared simulation in `src/cast.rs`. The app's own Rust renderer creates the portraits for each frame. The orchestral cue in `score.rs` is original, with [instrument sources and license](music/README.md). The build script writes the local stereo mix to `media/Orbit.wav`. The 96 BPM cue is 24 bars. Keep the catches in sync at 46.25 seconds and every 1.25 seconds thereafter.
+
+## Review notes
+
+The camera intentionally crosses the edge of the lettering at 4.10–4.30 seconds as it passes through the hole. The extra motion check also flags progressive drawing strokes, the vertical camera move, individual code characters and the guides arriving from below. Inspect these passages with consecutive strips when changing the timing. The 60-second cut measured −15 LUFS integrated, −2 dBTP and zero clipped samples before encoding. Clippy and formatting passed. On the production Mac, the linker ignored the old QTKit stub and Cargo flagged future compatibility of the third-party block 0.1.6 crate. Neither prevented a successful render.
