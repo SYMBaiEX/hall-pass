@@ -258,6 +258,33 @@ impl Profile {
         }
     }
 
+    // A final missing credit may arrive days after the learner actually finished.
+    // Issue once, from first-pass dates, and keep the earned edition through updates.
+    pub(crate) fn award_certificate<S: AsRef<str>>(
+        &mut self,
+        id: &str,
+        title: &str,
+        version: &str,
+        credits: impl Iterator<Item = Option<S>>,
+    ) {
+        if self.credentials.contains_key(id) {
+            return;
+        }
+        let mut latest = None;
+        for credit in credits {
+            let Some(&day) = credit.and_then(|key| self.completed.get(key.as_ref())) else {
+                return;
+            };
+            latest = latest.max(Some(day));
+        }
+        if let Some(day) = latest {
+            self.credentials.insert(id.to_owned(), day);
+            self.certificate_titles
+                .entry(id.to_owned())
+                .or_insert_with(|| format!("{title}   ·   v{version}"));
+        }
+    }
+
     pub fn submit(&mut self, m: &Module, l: &Lesson, pass: bool, date: NaiveDate) -> u16 {
         // Never record a grade against a later step or a detached lesson.
         let Some(step) = m
@@ -306,11 +333,13 @@ impl Profile {
                         .or_insert_with(|| course.title.clone());
                 }
             }
-            if m.certificate && m.path().iter().all(|l| self.done(m, l)) {
-                self.credentials.entry(m.id.clone()).or_insert(date);
-                self.certificate_titles
-                    .entry(m.id.clone())
-                    .or_insert_with(|| format!("{}   ·   v{}", m.title, m.version));
+            if m.certificate {
+                self.award_certificate(
+                    &m.id,
+                    &m.title,
+                    &m.version,
+                    m.ordered().map(|l| Some(m.credit(l))),
+                );
             }
         } else {
             self.missed.insert(

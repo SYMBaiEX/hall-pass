@@ -102,7 +102,14 @@ const assert = require('node:assert/strict')
  assert(await p.locator('#print-paper').isHidden())
  await refresh()
  assert.equal(await p.textContent('#recipient'), displayName)
- assert(await p.locator('#recipient').evaluate(label => label.getComputedTextLength() <= 922))
+ for (const width of [1280, 375]) {
+   await p.setViewportSize({width,height:800})
+   const length = await p.locator('#recipient').evaluate(label => label.getComputedTextLength())
+   assert(length > 0 && length <= 922, 'Recipient width ' + length + ' at ' + width)
+ }
+ await refresh('Ada')
+ assert.equal(await p.getAttribute('#recipient','textLength'), null)
+ assert(await p.locator('#recipient').evaluate(label => label.getComputedTextLength() < 250))
  assert(await p.locator('#print-paper').isVisible())
  console.log('Picker checks passed')
  } finally {await b.close()}

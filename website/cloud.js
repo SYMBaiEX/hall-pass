@@ -546,24 +546,30 @@ class CloudClient {
         const remote = { exerciseId: op.value.exerciseId, revision: op.value.revision }
         const local = current.semantic.passes[op.key]
         const snapshot = nextSemantic.passes[op.key]
-        if (same(local, remote)) {
+        const matching = same(local, remote)
+        if (!matching && (conflict || (local && !same(local, snapshot)))) continue
+        // Only the same exercise revision can share pass dates. A second
+        // device may have passed it earlier than this browser did.
+        const prior = matching && practice.versions?.[op.key] === remote.revision
+          ? practice.statuses?.[op.key] : null
+        const first = Date.parse(prior?.firstAt || prior?.at)
+        if (first <= op.at) {
           nextSemantic.passes[op.key] = clone(remote)
           continue
         }
-        if (conflict || (local && !same(local, snapshot))) continue
         practice.completed = Array.isArray(practice.completed) ? practice.completed : []
         practice.versions = practice.versions && typeof practice.versions === 'object' ? practice.versions : {}
         practice.statuses = practice.statuses && typeof practice.statuses === 'object' ? practice.statuses : {}
         practice.missed = practice.missed && typeof practice.missed === 'object' ? practice.missed : {}
         if (!practice.completed.includes(op.key)) practice.completed.push(op.key)
         practice.versions[op.key] = remote.revision
-        delete practice.missed[op.key]
-        if (!practice.statuses[op.key]) {
-          practice.statuses[op.key] = { status: 'practiced', at: new Date(op.at || Date.now()).toISOString() }
-          const day = dayStamp(op.at || Date.now())
-          const days = Array.isArray(practice.practiceDays) ? practice.practiceDays : []
-          practice.practiceDays = [...new Set([...days, day])].slice(-366)
-        }
+        if (!matching) delete practice.missed[op.key]
+        const at = new Date(op.at).toISOString()
+        practice.statuses[op.key] = Number.isFinite(first)
+          ? { ...prior, firstAt: at } : { status: 'practiced', at }
+        // Like the Mac bridge, interpret pass timestamps on the local calendar.
+        const days = Array.isArray(practice.practiceDays) ? practice.practiceDays : []
+        practice.practiceDays = [...new Set([...days, dayStamp(op.at)])].sort().slice(-366)
         current.semantic.passes[op.key] = clone(remote)
         nextSemantic.passes[op.key] = clone(remote)
         practiceDirty = true

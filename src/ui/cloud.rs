@@ -331,7 +331,9 @@ fn cloud_bypass() -> bool {
 
 fn merge_profiles(cloud: &Profile, local: &Profile) -> Profile {
     if cloud == &Profile::default() {
-        return local.clone();
+        let mut merged = local.clone();
+        bridge::reconcile_certificates(&mut merged);
+        return merged;
     }
     let mut merged = cloud.clone();
     if merged.name.is_empty() {
@@ -417,6 +419,7 @@ fn merge_profiles(cloud: &Profile, local: &Profile) -> Profile {
             .entry(key.clone())
             .or_insert_with(|| value.clone());
     }
+    bridge::reconcile_certificates(&mut merged);
     merged
 }
 
@@ -2034,6 +2037,42 @@ mod tests {
             "on this device"
         );
         assert!(prompt.cloud.unwrap().drafts.is_empty());
+    }
+
+    #[test]
+    fn merge_issues_a_certificate_when_the_two_parts_complete_a_path() {
+        let module: hall_pass::Module =
+            serde_json::from_str(include_str!("../../modules/3-org.hallpass.quantum.json"))
+                .unwrap();
+        let first = chrono::NaiveDate::from_ymd_opt(2026, 12, 2).unwrap();
+        let last = chrono::NaiveDate::from_ymd_opt(2026, 12, 5).unwrap();
+        let mut cloud = Profile::default();
+        let mut local = Profile::default();
+        let mut lessons = module.ordered();
+        local
+            .completed
+            .insert(module.credit(lessons.next().unwrap()), first);
+        for lesson in lessons {
+            cloud.completed.insert(module.credit(lesson), last);
+        }
+        assert!(
+            merge_profiles(&Profile::default(), &local)
+                .credentials
+                .is_empty()
+        );
+        assert!(
+            merge_profiles(&cloud, &Profile::default())
+                .credentials
+                .is_empty()
+        );
+        let merged = merge_profiles(&cloud, &local);
+        assert_eq!(merged.credentials.len(), 1);
+        assert_eq!(merged.credentials[&module.id], last);
+        assert_eq!(
+            merged.certificate_titles[&module.id],
+            format!("{}   ·   v{}", module.title, module.version)
+        );
+        assert_eq!(merge_profiles(&merged, &local), merged);
     }
 
     #[test]

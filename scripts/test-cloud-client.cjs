@@ -1001,6 +1001,50 @@ test('acknowledged conflict stays visible until the learner explicitly resolves 
   client.stop()
 })
 
+test('a synced pass for a revised exercise replaces stale dates and retains the local calendar day', async t => {
+  const key = lesson1.id
+  const at = new Date(2026, 0, 9, 0, 15).getTime()
+  const change = { id: 'new-edition', kind: 'pass', key, value: passValue(lesson1), at }
+  const server = makeServer({ onSync: (_, n) => ({ cursor: n, changes: [{ ...change, at: at + (n - 1) * 86400000 }] }) })
+  const world = makeWorld(server)
+  const window = world.window(actorA)
+  seedPractice(world.group, actorA, {
+    completed: [key], versions: { [key]: 'old-edition' }, practiceDays: ['2026-01-01'],
+    statuses: { [key]: { status: 'checked', firstAt: '2026-01-01T12:00:00Z', at: '2026-01-02T12:00:00Z' } },
+  })
+  const client = await start(window)
+  t.after(() => client.stop())
+  await window.hpSyncNow()
+  const state = readPractice(world.group, actorA)
+  assert.equal(state.versions[key], lesson1.revision)
+  assert.deepEqual(state.statuses[key], { status: 'practiced', at: new Date(at).toISOString() })
+  assert.deepEqual(state.practiceDays, ['2026-01-01', '2026-01-09'])
+  await window.hpSyncNow()
+  assert.deepEqual(readPractice(world.group, actorA), state, 'a later pass must not move the original date')
+  assert.deepEqual(server.calls.at(-1).ops, [])
+})
+
+test('a matching earlier pass keeps the latest review and retry while updating the first date', async t => {
+  const key = lesson1.id
+  const at = new Date(2026, 0, 1, 23, 45).getTime()
+  const remote = { id: 'earlier-pass', kind: 'pass', key, value: passValue(lesson1), at }
+  const server = makeServer({ onSync: (_, n) => ({ cursor: n, changes: n === 1 ? [remote] : [] }) })
+  const world = makeWorld(server)
+  const window = world.window(actorA)
+  const status = { status: 'checked', at: '2026-01-08T12:00:00Z', firstAt: '2026-01-05T12:00:00Z' }
+  seedPractice(world.group, actorA, {
+    completed: [key], versions: { [key]: lesson1.revision }, statuses: { [key]: status },
+    missed: { [key]: lesson1.revision }, practiceDays: ['2026-01-05', '2026-01-08'],
+  })
+  const client = await start(window)
+  t.after(() => client.stop())
+  await window.hpSyncNow()
+  const state = readPractice(world.group, actorA)
+  assert.deepEqual(state.statuses[key], { ...status, firstAt: new Date(at).toISOString() })
+  assert.equal(state.missed[key], lesson1.revision)
+  assert.deepEqual(state.practiceDays, ['2026-01-01', '2026-01-05', '2026-01-08'])
+})
+
 test('offline reviews retain distinct calendar dates and never replace the original pass', async () => {
   const server = makeServer()
   const world = makeWorld(server)

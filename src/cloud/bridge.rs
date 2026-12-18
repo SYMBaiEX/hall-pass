@@ -612,7 +612,32 @@ fn completed(catalog: &Catalog, p: &Profile, lesson: &str) -> bool {
         .is_some_and(|official| p.completed.contains_key(&official.credit))
 }
 
-fn derive_awards(p: &mut Profile, catalog: &Catalog, module_id: &str, date: NaiveDate) {
+fn derive_certificate(p: &mut Profile, catalog: &Catalog, id: &str, module: &ModuleInfo) {
+    if module.certificate {
+        let credits = module
+            .courses
+            .iter()
+            .flat_map(|course| &course.chapters)
+            .flat_map(|chapter| &chapter.lessons)
+            .map(|lesson| {
+                catalog
+                    .by_lesson
+                    .get(lesson)
+                    .map(|official| &official.credit)
+            });
+        p.award_certificate(id, &module.title, &module.version, credits);
+    }
+}
+
+/// Two incomplete profiles can together contain every credit for a path.
+pub fn reconcile_certificates(p: &mut Profile) {
+    let catalog = catalog();
+    for (id, module) in &catalog.modules {
+        derive_certificate(p, catalog, id, module);
+    }
+}
+
+fn derive_awards(p: &mut Profile, catalog: &Catalog, module_id: &str) {
     let Some(module) = catalog.modules.get(module_id) else {
         return;
     };
@@ -644,19 +669,7 @@ fn derive_awards(p: &mut Profile, catalog: &Catalog, module_id: &str, date: Naiv
                 .or_insert_with(|| course.title.clone());
         }
     }
-    if module.certificate
-        && module
-            .courses
-            .iter()
-            .flat_map(|course| &course.chapters)
-            .flat_map(|chapter| &chapter.lessons)
-            .all(|lesson| completed(catalog, p, lesson))
-    {
-        p.credentials.entry(module_id.into()).or_insert(date);
-        p.certificate_titles
-            .entry(module_id.into())
-            .or_insert_with(|| format!("{}   ·   v{}", module.title, module.version));
-    }
+    derive_certificate(p, catalog, module_id, module);
 }
 
 fn record_success(p: &mut Profile, official: &OfficialLesson, day: NaiveDate) {
@@ -703,7 +716,7 @@ fn apply_pass(
     if matches!(official.kind.as_str(), "py" | "js" | "ts" | "sql") {
         p.coding.insert(official.credit.clone());
     }
-    derive_awards(p, catalog, &official.module, day);
+    derive_awards(p, catalog, &official.module);
 }
 
 pub fn apply(p: &mut Profile, changes: &[Value]) -> Result<()> {
@@ -793,6 +806,37 @@ mod tests {
             "value":{"exerciseId":official.exercise.as_str(),"revision":official.revision.as_str()},
             "at":at(),
         })
+    }
+
+    #[test]
+    fn delayed_pass_uses_latest_first_pass_and_keeps_issued_edition() -> Result<()> {
+        let pending = official();
+        let module = &catalog().modules[&pending.module];
+        let latest = day().succ_opt().unwrap();
+        let mut p = Profile::default();
+        for lesson in &catalog().lessons {
+            if lesson.module == pending.module && lesson.credit != pending.credit {
+                p.completed.insert(lesson.credit.clone(), latest);
+            }
+        }
+        reconcile_certificates(&mut p);
+        assert!(!p.credentials.contains_key(&pending.module));
+        apply(&mut p, &[pass(&pending)])?;
+        assert_eq!(p.credentials[&pending.module], latest);
+        assert_eq!(
+            p.certificate_titles[&pending.module],
+            format!("{}   ·   v{}", module.title, module.version)
+        );
+
+        p.certificate_titles
+            .insert(pending.module.clone(), "Original edition".into());
+        let mut repeat = pass(&pending);
+        repeat["at"] = json!(day_ms(latest.succ_opt().unwrap()));
+        apply(&mut p, &[repeat])?;
+        reconcile_certificates(&mut p);
+        assert_eq!(p.credentials[&pending.module], latest);
+        assert_eq!(p.certificate_titles[&pending.module], "Original edition");
+        Ok(())
     }
 
     #[test]

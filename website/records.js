@@ -42,9 +42,16 @@ window.HallPass.register('/records.js', async signal => {
 
   function fitRecipient() {
     if (signal.aborted) return
+    const available = 920
+    recipient.removeAttribute('textLength')
+    recipient.removeAttribute('lengthAdjust')
     recipient.style.fontSize = ''
     const width = recipient.getComputedTextLength()
-    if (width > 920) recipient.style.fontSize = 920 / width * Number(recipient.getAttribute('font-size')) + 'px'
+    if (width <= available) return
+    recipient.style.fontSize = available / width * Number(recipient.getAttribute('font-size')) + 'px'
+    // Keep the engraved margins exact even when a renderer rounds glyph advances.
+    recipient.setAttribute('lengthAdjust', 'spacingAndGlyphs')
+    recipient.setAttribute('textLength', available)
   }
 
   let paths
