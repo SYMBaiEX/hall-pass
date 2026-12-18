@@ -3,6 +3,16 @@ use super::*;
 const TOOLBAR_INLINE: f32 = 920.;
 const ACTIONS_INLINE: f32 = 720.;
 
+fn duration_label(minutes: u32) -> String {
+    let hours = minutes / 60;
+    let minutes = minutes % 60;
+    match (hours, minutes) {
+        (0, minutes) => format!("{minutes} min"),
+        (hours, 0) => format!("{hours} h"),
+        (hours, minutes) => format!("{hours} h {minutes} min"),
+    }
+}
+
 impl Hall {
     pub fn market(&self, cx: &Cx) -> Div {
         let refresh = if self.refresh {
@@ -11,7 +21,8 @@ impl Hall {
             "Refresh"
         };
         let width = viewport().inner();
-        let compact = width < ACTIONS_INLINE || viewport().height < layout::COMPACT_HEIGHT;
+        let short = viewport().height < layout::COMPACT_HEIGHT;
+        let compact = width < ACTIONS_INLINE || short;
         let local = row()
             .flex_none()
             .gap(px(space::XS))
@@ -62,25 +73,53 @@ impl Hall {
                 "Local registry  ·  Try the example or import a Hall Pass JSON file. Installed modules stay on this laptop."
             }
         };
-        let heading = if width >= 620. {
-            row().justify_between().items_center()
+        let inline_intro_text = if remote().is_some() {
+            "Online registry · installed modules work offline"
         } else {
-            col().gap(px(space::XS))
+            "Local registry · modules stay on this laptop"
         };
-        let heading = heading
-            .child(title(
-                "Marketplace",
-                if compact { ty::SECTION } else { ty::PAGE },
-            ))
-            .child(tools);
+        let inline_intro = short && width >= 760.;
+        let heading = if width >= 620. {
+            let heading_title =
+                title("Marketplace", if compact { ty::SECTION } else { ty::PAGE }).flex_none();
+            let lead = row()
+                .flex_1()
+                .min_w_0()
+                .gap(px(space::SM))
+                .child(heading_title);
+            let lead = if inline_intro {
+                lead.child(
+                    txt(inline_intro_text, ty::META, colors().soft)
+                        .min_w_0()
+                        .truncate(),
+                )
+            } else {
+                lead
+            };
+            row()
+                .items_center()
+                .gap(px(space::SM))
+                .child(lead)
+                .child(tools.flex_none())
+        } else {
+            col()
+                .gap(px(space::XS))
+                .child(title(
+                    "Marketplace",
+                    if compact { ty::SECTION } else { ty::PAGE },
+                ))
+                .child(tools)
+        };
         let mut v = col()
             .gap(px(look().space(if compact {
                 space::XS
             } else {
                 space::MD
             })))
-            .child(heading)
-            .child(txt(intro, ty::BODY, colors().soft));
+            .child(heading);
+        if !short {
+            v = v.child(txt(intro, ty::BODY, colors().soft));
+        }
         for e in &self.lib.errors {
             v = v.child(txt(e.clone(), ty::CONTROL, colors().red))
         }
@@ -92,8 +131,7 @@ impl Hall {
             let label = if x.is_empty() { "All modules" } else { x };
             (label.to_owned(), self.filter == x, Act::Filter(x.into()))
         });
-        v = v.child(self.find(cx));
-        if width < TOOLBAR_INLINE || look().modern() {
+        if width < TOOLBAR_INLINE || look().modern() || short {
             // Show active filters without pushing results below several rows of chips.
             let menu = |id: &'static str, choices: Vec<(String, bool, Act)>| {
                 let label = choices
@@ -104,15 +142,24 @@ impl Hall {
                     .clone();
                 action_menu(cx, id, label, choices)
             };
-            v = v.child(
-                row()
-                    .flex_wrap()
-                    .gap(px(space::XS))
-                    .child(self.subject_menu(cx, true))
-                    .child(menu("market-difficulty", levels.into()))
-                    .child(menu("market-modules", filters.into())),
-            );
+            let filters_row = row()
+                .flex_wrap()
+                .gap(px(space::XS))
+                .child(self.subject_menu(cx, true))
+                .child(menu("market-difficulty", levels.into()))
+                .child(menu("market-modules", filters.into()));
+            if short && width >= 700. {
+                v = v.child(
+                    row()
+                        .gap(px(space::XS))
+                        .child(self.find(cx).flex_1().min_w_0())
+                        .child(filters_row.flex_none()),
+                );
+            } else {
+                v = v.child(self.find(cx)).child(filters_row);
+            }
         } else {
+            v = v.child(self.find(cx));
             v = v.child(self.category_bar(cx, true));
             for choices in [levels.as_slice(), filters.as_slice()] {
                 v = v.child(row().gap(px(space::XS)).flex_wrap().children(
@@ -168,27 +215,18 @@ impl Hall {
             let has_secondary = item.installed.is_some() && (item.update || !item.official());
             let info = item.info;
             let prereqs = if info.prerequisites.is_empty() {
-                "None".to_owned()
+                "none".to_owned()
             } else {
                 info.prerequisites.join(", ")
             };
-            let narrow = width < ACTIONS_INLINE;
-            let details = if narrow {
-                let requirements = if info.prerequisites.is_empty() {
-                    "No prerequisites".to_owned()
-                } else {
-                    format!("Requires {prereqs}")
-                };
-                format!(
-                    "By {} · {} · v{} · {} min · {requirements}",
-                    info.author, info.license, info.version, info.minutes
-                )
-            } else {
-                format!(
-                    "By {}    ·    {}    ·    v{}    ·    {} min    ·    Prerequisites   {prereqs}",
-                    info.author, info.license, info.version, info.minutes
-                )
-            };
+            let condensed = width < ACTIONS_INLINE || short;
+            let details = format!(
+                "By {} · License: {} · Version: {} · Length: {} · Prerequisites: {prereqs}",
+                info.author,
+                info.license,
+                info.version,
+                duration_label(info.minutes)
+            );
             let name = title(info.title.to_owned(), ty::CARD_TITLE);
             let name = if stacked {
                 row()
@@ -202,20 +240,22 @@ impl Hall {
             let heading = col()
                 .when(!stacked, |v| v.flex_1().min_w_0())
                 .child(cap(format!(
-                    "{origin}    /    {}    ·    {}",
+                    "{origin} · {} · {}",
                     info.category, info.difficulty
                 )))
                 .child(name);
             let mut panel = card()
                 .bg(material::fill(Level::Panel))
-                .p(px(look().space(if compact {
+                .p(px(look().space(if short {
+                    space::SM
+                } else if compact {
                     space::MD
                 } else {
                     space::LG
                 })))
-                .gap(px(look().space(space::SM)));
+                .gap(px(look().space(if short { space::XS } else { space::SM })));
             let description = txt(info.description.to_owned(), ty::BODY, colors().soft)
-                .when(narrow, |v| v.min_w_0().truncate());
+                .when(condensed, |v| v.min_w_0().truncate());
             let metadata = txt(
                 details,
                 ty::META,
@@ -225,7 +265,7 @@ impl Hall {
                     colors().lilac
                 },
             )
-            .when(narrow, |v| v.min_w_0().truncate());
+            .when(condensed, |v| v.min_w_0().truncate());
             let heading = if look().modern() && width > 700. {
                 row()
                     .gap(px(space::MD))
@@ -340,5 +380,17 @@ impl Hall {
             }
         }
         actions
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::duration_label;
+
+    #[test]
+    fn humanized_durations_are_scannable() {
+        assert_eq!(duration_label(40), "40 min");
+        assert_eq!(duration_label(60), "1 h");
+        assert_eq!(duration_label(101), "1 h 41 min");
     }
 }
