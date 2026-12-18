@@ -21,6 +21,9 @@ trap 'rm -rf "$guest"' EXIT
 mkdir "$guest/media"
 cp -R gpui "$guest/gpui"
 cp -R orbit "$guest/orbit"
+# Compile the same Earth lighting into the film and the browser's single shader.
+cat orbit/earthrise.sksl >> "$guest/orbit/planet.frag"
+rm "$guest/orbit/earthrise.sksl"
 cp -R films "$guest/films"
 # Offline desktop pilots may sync without installing the hosted site's packages.
 if [ -f node_modules/gsap/dist/gsap.min.js ] || [ "${VERCEL:-}" = 1 ]; then

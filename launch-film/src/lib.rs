@@ -146,7 +146,10 @@ impl<const RATE: usize> LaunchFilmVideo<RATE> {
     pub fn new(_: &LaunchFilmMedia) -> Self {
         Self {
             captions: None,
-            sky: Shader::sksl(include_str!("sky.sksl")),
+            sky: Shader::sksl(concat!(
+                include_str!("sky.sksl"),
+                include_str!("../../website/orbit/earthrise.sksl")
+            )),
             day: fframes_media::ImageData::new_from_bytes(
                 "day.webp",
                 include_bytes!("../../website/orbit/day.webp"),

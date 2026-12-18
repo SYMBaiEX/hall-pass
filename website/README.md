@@ -14,6 +14,8 @@ Run `sh website/sync.sh` from the repo root before previewing. The build inserts
 
 The homepage plays [Learn with Wisp](../launch-film/README.md) on demand. Render the 60 fps web edition from `launch-film/` with `target/release/launch-film --web render -o ../website/films/learn-with-wisp.mp4`. The site build turns `launch-film/Hall-Pass-Launch.en.srt` into both English captions and the HTML transcript. Update the subtitle file and the `website/films/learn-with-wisp.jpg` poster when replacing the cut.
 
+The hero and film share [the Earth shader](orbit/earthrise.sksl) and the daylight, city light and cloud maps. The site build appends the shader to `orbit/planet.frag`. After changing the lighting or camera, run `sh website/sync.sh`, then `node scripts/render-orbit.cjs earthrise earthrise-mobile` to regenerate the reduced-motion and WebGL fallback frames. Run the site build again to preview both stills.
+
 The public shell in `orbit/shell.js` keeps the header, footer and guide running between public pages. The guide uses the same canvas and worker throughout a visit and stores the chosen character in `localStorage` under `hallpass.guide`. Full loads restore that choice. Auth callbacks, workspace routes and downloads keep normal browser navigation.
 
 Register page scripts with `PublicSite.register('/path.js', mount)` and add their paths to the shell’s controller list. Use the signal passed to `mount` to release listeners, observers and pending work on navigation. Shared scripts can use `PublicSite.onPage(mount)` to attach to each new page.

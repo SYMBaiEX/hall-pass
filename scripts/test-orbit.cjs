@@ -27,6 +27,35 @@ async function checkLandings(page) {
   }
 }
 
+// Sample the composited horizon so a CSS grayscale filter is caught too.
+// Hide the companions and copy so their colors can't mask a missing Earth.
+async function checkEarth(page, mode) {
+  const sunrise = page.locator('#sunrise')
+  const canvas = sunrise.locator('canvas')
+  if (mode === 'live') await canvas.waitFor()
+  else assert.equal(await canvas.count(), 0, mode + ' should use the Earth still')
+  const { x, y, width, height } = await sunrise.boundingBox()
+  const frame = await page.screenshot({
+    clip: { x, y: y + height / 2, width, height: height / 2 },
+    type: 'jpeg',
+    style: '.hero .intro, #guides { opacity: 0 !important; }',
+  })
+  const coverage = await page.evaluate(async (data) => {
+    const image = new Image()
+    image.src = 'data:image/jpeg;base64,' + data
+    await image.decode()
+    const sample = document.createElement('canvas').getContext('2d')
+    sample.drawImage(image, 0, 0, 64, 24)
+    const pixels = sample.getImageData(0, 0, 64, 24).data
+    let blue = 0
+    for (let i = 0; i < pixels.length; i += 4) {
+      if (pixels[i + 2] > pixels[i] + 24 && pixels[i + 2] > pixels[i + 1] + 6) blue++
+    }
+    return blue / (pixels.length / 4)
+  }, frame.toString('base64'))
+  assert(coverage > 0.04, `${mode} Earth at ${width}px lacks ocean color (${(coverage * 100).toFixed(1)}% blue)`)
+}
+
 async function checkLanding(browser, width, mode) {
   const page = await browser.newPage({
     viewport: { width, height: 850 },
@@ -95,9 +124,9 @@ async function checkLanding(browser, width, mode) {
       return false
     })
   assert(!requests.has('/films/companions.mp4'), 'defer videos until visible')
+  await checkEarth(page, mode)
   if (live) {
     await rendered('wisp')
-    await page.locator('#sunrise canvas').waitFor()
     if (width > 1000) await checkLandings(page)
     const start = await actor.boundingBox()
     const x = start.x + start.width / 2,
@@ -105,9 +134,12 @@ async function checkLanding(browser, width, mode) {
     await page.mouse.move(x, y)
     await page.mouse.down()
     await page.mouse.move(x - 120, y + 50, { steps: 10 })
+    // The guide stops at the viewport edge. On phones there's less than
+    // 70px of travel once the entrance animation reaches full size.
+    const travel = Math.min(70, start.x * 0.75)
     await page.waitForFunction(
-      (x) => document.querySelector('.character').getBoundingClientRect().left < x - 70,
-      start.x,
+      (target) => document.querySelector('.character').getBoundingClientRect().left < target,
+      start.x - travel,
     )
     await page.mouse.up()
     await page.waitForFunction(

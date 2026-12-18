@@ -104,12 +104,41 @@ vec3 earth(vec3 n, vec3 sun, float lod, float spin) {
     return planet;
 }
 
+// FFrames samples in image pixels. Use the same coordinate system here even
+// when the browser downsamples a map for smaller GPUs.
+float earthLod;
+vec4 dayAt(vec2 uv)   { return textureLod(albedo, uv / vec2(4096.,2048.), earthLod); }
+vec4 nightAt(vec2 uv) { return textureLod(lights, uv / vec2(4096.,2048.), earthLod); }
+vec4 cloudAt(vec2 uv) { return textureLod(clouds, uv / vec2(3072.,1536.), earthLod); }
+vec3 earthrise(vec2 p, vec3 sky, float flight, float lineY);
+
+vec3 flyover(vec2 uv, vec3 sky) {
+    // Reframe the film's opening shot above the companion picker. Anchor the
+    // arc by width so the globe stays round at any viewport aspect ratio.
+    vec2 anchor = mix(vec2(.55, .40), vec2(.50, .35), compact);
+    vec2 p = (uv - anchor) * vec2(1., -1.) * resolution;
+    float scale = resolution.x / 1920.;
+    p = p / scale + vec2(960., 0.);
+    p += look * vec2(-9., 6.) + travel * vec2(38., 140.);
+    // An unbounded film clock would eventually carry the sun and Europe
+    // out of frame. Coast over the Mediterranean instead.
+    float flight = 1.8 + 2.1 * sin(seconds * .075) + travel * 1.1;
+    earthLod = max(0.,log2(float(textureSize(albedo,0).x)/(2.*PI*1470.*scale)));
+    float luma = dot(sky, vec3(.213, .715, .072));
+    return earthrise(p, mix(vec3(luma), sky, .18), flight, 0.);
+}
+
 void main() {
     vec2 uv = gl_FragCoord.xy/resolution;
     float aspect = resolution.x/resolution.y;
     float portrait = compact;
     vec2 screen = vec2(aspect,1.);
     vec2 p = (uv-.5)*screen;
+    if (scene == 3) {
+        vec3 shot = flyover(uv, space(p,seconds));
+        frag = vec4(shot + (noise(gl_FragCoord.xy)-.5)*.017, 1.);
+        return;
+    }
     float r = max(.88,aspect*1.16);
     vec2 center = vec2(.5,mix(.33,.21,portrait)-r);
     float spin = .077 - seconds*.0017 - travel*.065;
@@ -178,3 +207,7 @@ void main() {
     color += (noise(gl_FragCoord.xy)-.5)*.019;
     frag = vec4(color,1.);
 }
+
+// sync.sh appends the film's Earth shader here.
+#define float2 vec2
+#define float3 vec3

@@ -17,6 +17,8 @@
     previous,
     elapsed = 0
   let available = true
+  const earthrise = 3
+  const sceneFor = (element) => (element.id === 'sunrise' ? earthrise : 2)
 
   function draw(now) {
     if (!previous || now - previous >= 1000 / 30 - 1) {
@@ -32,15 +34,15 @@
       }
       x += (pointer.x - x) * 0.09
       y += (pointer.y - y) * 0.09
-      const scene = active.id === 'sunrise' ? 0 : 2
+      const scene = sceneFor(active)
       const progress =
-        scene === 0 ? Math.max(0, -top / height) : (innerHeight - top) / (innerHeight + height) - 0.5
+        scene === earthrise ? Math.max(0, -top / height) : (innerHeight - top) / (innerHeight + height) - 0.5
       renderer.draw(scene, {
         seconds: elapsed,
         travel: progress,
         x,
         y,
-        compact: width <= 900,
+        compact: width <= 760,
       })
     }
     frame = requestAnimationFrame(draw)
@@ -69,7 +71,7 @@
     try {
       pending ??= import('/orbit/renderer.js').then((module) => module.createRenderer(canvas))
       renderer = await pending
-      await renderer.prepare(next.id === 'sunrise' ? 0 : 2)
+      await renderer.prepare(sceneFor(next))
       if (active !== next || canvas.isConnected) return
       next.append(canvas)
       draw(performance.now())

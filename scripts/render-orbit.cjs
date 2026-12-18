@@ -1,8 +1,11 @@
 // Rebuild the stills with the same GPU program and maps as the live page.
-// Run from the repository root with Chrome and Playwright installed.
+// Run sh website/sync.sh first to assemble the WebGL shader. Optionally
+// pass frame names, e.g. node scripts/render-orbit.cjs earthrise earthrise-mobile.
 const { chromium } = require('playwright')
 const fs = require('node:fs/promises')
 const frames = [
+  ['earthrise', 3, 1920, 1920],
+  ['earthrise-mobile', 3, 960, 2592, { compact: true }],
   ['earth', 0, 1920, 1100],
   ['tablet', 0, 1350, 1620, { compact: true }],
   ['vertical', 0, 828, 1792, { compact: true }],
@@ -21,7 +24,7 @@ const frames = [
       const path = new URL(route.request().url()).pathname
       return path === '/'
         ? route.fulfill({ contentType: 'text/html', body: '<canvas></canvas>' })
-        : route.fulfill({ path: 'website' + path })
+        : route.fulfill({ path: 'website/public' + path })
     })
     await page.goto('https://render.local/')
     const render = await page.evaluateHandle(async () => {
@@ -37,7 +40,9 @@ const frames = [
         return url.split(',')[1]
       }
     })
+    const names = process.argv.slice(2)
     for (const frame of frames) {
+      if (names.length && !names.includes(frame[0])) continue
       const data = await render.evaluate((draw, frame) => draw(frame), frame)
       await fs.writeFile('website/orbit/' + frame[0] + '.webp', Buffer.from(data, 'base64'))
     }

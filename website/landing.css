@@ -3,17 +3,17 @@
   isolation: isolate;
   position: relative;
   z-index: 1;
-  background: #060606;
 }
 main:has(.hero #guides) {
   overflow-x: clip;
 }
 #sunrise {
   opacity: 1;
-  background-image: url('/orbit/sunrise.webp');
-  background-position: 50% bottom;
-  mask-image: linear-gradient(black 72%, transparent 100%);
-  filter: grayscale(1);
+  background-image: url('/orbit/earthrise.webp');
+  background-position: 50% 60%;
+  background-size: 100% auto;
+  /* Let the same page surface show through the sky and the shadow of Earth. */
+  mask-image: linear-gradient(transparent, black 16%, black 78%, #000e 83%, #0006 91%, #0001 97%, transparent);
 }
 .hero:after {
   content: '';
@@ -22,8 +22,8 @@ main:has(.hero #guides) {
   pointer-events: none;
   z-index: -1;
   background:
-    radial-gradient(ellipse 37% 48% at 73% 33%, #ffffff1c, transparent),
-    radial-gradient(ellipse 36% 50% at 24% 43%, #070707ca, transparent);
+    radial-gradient(ellipse 34% 32% at 73% 33%, #ffffff1c, transparent),
+    radial-gradient(ellipse 35% 38% at 22% 56%, #070707ef 24%, transparent);
 }
 .hero:before {
   content: '';
@@ -33,7 +33,7 @@ main:has(.hero #guides) {
   pointer-events: none;
   opacity: 0.045;
   background: url("data:image/svg+xml,%3Csvg viewBox='0 0 160 160' width='160' height='160' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Cpath filter='url(%23g)' d='M0 0h160v160H0z'/%3E%3C/svg%3E");
-  mask-image: radial-gradient(ellipse 55% 80% at 75% 33%, black 15%, transparent);
+  mask-image: radial-gradient(ellipse 55% 36% at 75% 36%, black 15%, transparent);
 }
 .hero-inner {
   width: var(--page);
@@ -351,12 +351,33 @@ body:not(.still) .roster button:hover img {
   gap: 7%;
   align-items: center;
 }
-#practice {
-  background:
-    radial-gradient(ellipse 45% 62% at 68% 45%, #242424, transparent), linear-gradient(#060606, #101010);
-  overflow: clip;
-  border-bottom: 1px solid var(--edge);
+#practice,
+#films {
+  position: relative;
+  isolation: isolate;
   padding: clamp(54px, 6vw, 92px) 0;
+}
+/* Light each preview from behind. Fade to the page surface within the gutters
+   so the light never draws a horizontal edge or clips the moving screen. */
+:is(#practice, #films)::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: radial-gradient(ellipse 52% 50% at var(--preview-x, 66%) 50%, #ffffff26, #ffffff0d 68%, transparent);
+}
+#films {
+  --preview-x: 34%;
+}
+.home :is(#practice, #films)::before {
+  inset-block: -90px;
+}
+.home #practice {
+  padding-bottom: 0;
+}
+.home #films {
+  padding-block: 0;
 }
 .chapter p,
 .caption p {
@@ -435,10 +456,6 @@ body:not(.still) .roster button:hover img {
   display: inline;
   margin-left: 8px;
 }
-#films {
-  background: var(--surface);
-  padding: clamp(54px, 6vw, 92px) 0;
-}
 #films .chapter {
   order: 1;
 }
@@ -469,7 +486,6 @@ main > .band:has(+ .reading) {
   z-index: -2;
 
   opacity: 0.56;
-  filter: grayscale(1);
   background: center/cover no-repeat;
   pointer-events: none;
 }
@@ -655,8 +671,6 @@ details[open] summary:after {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 5%;
-  border-block: 1px solid var(--edge);
-  padding: 44px 0;
 }
 .resources h2 {
   font-size: 32px;
@@ -690,7 +704,8 @@ details[open] summary:after {
   .home .band.launch { padding-block: 140px 56px; }
 }
 #horizon {
-  background-image: url('/orbit/field.webp');
+  filter: grayscale(1);
+  background-image: url('/orbit/sunrise.webp');
   /* Let the horizon run under the footer, then fade the terrain under the links. */
   opacity: 0.64;
   bottom: -265px;
@@ -706,6 +721,9 @@ details[open] summary:after {
   content: none;
 }
 @media (max-width: 1000px) {
+  :is(#practice, #films) {
+    --preview-x: 50%;
+  }
   .hero-inner {
     min-height: 580px;
   }
@@ -737,7 +755,8 @@ details[open] summary:after {
 }
 @media (max-width: 760px) {
   #sunrise {
-    background-size: auto 77%;
+    background-image: url('/orbit/earthrise-mobile.webp');
+    background-position: 50% 65%;
   }
 
   .hero:after {
