@@ -457,7 +457,11 @@ impl Hall {
                     || e.kind != "answer"
                     || answer_format_advice(e, self.entry.read(cx).value().as_str()).is_none())
             {
-                info = info.child(mono(r.output.clone()))
+                info = info.child(if e.code() && !r.pass {
+                    diagnostic_output(&r.output)
+                } else {
+                    mono(r.output.clone())
+                })
             }
             if r.pass {
                 info = info.child(rich(&e.feedback, self.p.large))
@@ -811,6 +815,67 @@ impl Hall {
         .detach()
     }
 }
+fn split_error_output(output: &str) -> Option<(&str, &str)> {
+    output
+        .split_once("\n\nExpected\n")
+        .filter(|(error, _)| !error.trim().is_empty())
+}
+
+fn diagnostic_output(output: &str) -> Div {
+    let Some((error, expected)) = split_error_output(output) else {
+        return mono(output.to_owned());
+    };
+    let expected = if expected.is_empty() {
+        "(no expected output)".into()
+    } else {
+        expected.to_owned()
+    };
+    let tight = nav::work_width() < 520.;
+    let horizontal = if tight { space::XS } else { space::SM };
+    let section = if tight { space::XXS } else { space::XS };
+    let body = if tight { space::XS } else { space::SM };
+    col()
+        .min_w_0()
+        .overflow_hidden()
+        .rounded(px(look().corner(radius::CONTROL)))
+        .border_1()
+        .border_color(rgb(mix(colors().edge, colors().red, 28)))
+        .bg(material::fill(Level::Well))
+        .child(
+            row()
+                .gap(px(space::XS))
+                .px(px(horizontal))
+                .py(px(section))
+                .border_b_1()
+                .border_color(rgb(colors().edge))
+                .child(icon("circle-x", mark::SMALL, colors().red))
+                .child(
+                    txt("Error details", ty::META, colors().red).font_weight(FontWeight::SEMIBOLD),
+                ),
+        )
+        .child(
+            mono(error.trim_end().to_owned())
+                .min_w_0()
+                .px(px(horizontal))
+                .py(px(body)),
+        )
+        .child(
+            row()
+                .px(px(horizontal))
+                .py(px(section))
+                .border_t_1()
+                .border_color(rgb(colors().edge))
+                .child(cap("EXPECTED OUTPUT")),
+        )
+        .child(
+            mono(expected)
+                .min_w_0()
+                .px(px(horizontal))
+                .pb(px(body))
+                .pt(px(section)),
+        )
+}
+
 fn comparison(diff: &Comparison, submitted: bool) -> Div {
     let expected = diff.expected.split('\n').collect::<Vec<_>>();
     let actual = diff.actual.split('\n').collect::<Vec<_>>();
@@ -886,7 +951,7 @@ fn comparison(diff: &Comparison, submitted: bool) -> Div {
 
 #[cfg(test)]
 mod tests {
-    use super::{practice_label, recovery_advice, result_status, submit_label};
+    use super::{practice_label, recovery_advice, result_status, split_error_output, submit_label};
     use hall_pass::Exercise;
 
     fn exercise(kind: &str, solution: &str) -> Exercise {
@@ -937,6 +1002,17 @@ mod tests {
         assert!(visual.contains("Practice recorded"));
         assert!(visual.contains("No new XP"));
         assert!(spoken.contains("Self-reported practice"));
+    }
+
+    #[test]
+    fn error_output_separates_the_diagnostic_from_expected_output() {
+        let output = "Traceback\nRuntimeError: offline\n\nExpected\n[2, 4, 3]";
+        assert_eq!(
+            split_error_output(output),
+            Some(("Traceback\nRuntimeError: offline", "[2, 4, 3]"))
+        );
+        assert_eq!(split_error_output("Expected\n[2, 4, 3]"), None);
+        assert_eq!(split_error_output("\n\nExpected\n[2, 4, 3]"), None);
     }
 
     #[test]
