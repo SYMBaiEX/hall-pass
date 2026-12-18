@@ -198,14 +198,7 @@ impl CloudUi {
     fn identity(&self) -> String {
         self.account
             .as_ref()
-            .map(|account| {
-                format!(
-                    "{} · {} · account {}",
-                    account.provider.label(),
-                    account.email,
-                    account.actor.chars().take(8).collect::<String>(),
-                )
-            })
+            .map(|account| format!("{} · {}", account.provider.label(), account.email))
             .unwrap_or_else(|| "Local profile".into())
     }
 
@@ -1378,124 +1371,144 @@ impl Hall {
         let signed_in = self.cloud.account.is_some();
         let mut detail = if signed_in {
             self.cloud.identity()
+        } else if offline() {
+            "Cloud sign-in and sync are paused while offline mode is on.".into()
         } else {
-            "Sign in to resume your saved account or use a different method for a separate profile."
-                .into()
+            "Sign in to resume a saved account or use another method for a separate profile.".into()
         };
         if signed_in && !self.cloud.signed_in_here() {
             detail.push_str(" · Local profile still active");
         }
+        let mut notice: Option<(String, u32)> = None;
         let mut controls = row().flex_wrap().gap(px(space::XS));
-        if self.cloud.signing_out {
-            detail.push_str(" · Signing out…");
-        } else if self.cloud.login.is_some() {
-            controls = controls.child(cloud_button(
-                cx,
-                "Cancel sign-in",
-                "x",
-                false,
-                CloudAct::CancelSignIn,
-            ));
-        } else if self.cloud.confirming_sign_out && self.cloud.remove_local {
-            detail.push_str(" · Remove this account’s local copy? This erases saved drafts, notes, portfolios and other work for this account on this Mac. Cloud progress, other accounts and your Stay local profile remain. Export a copy first.");
-            controls = controls
-                .child(cloud_button(
+        if !self.cloud.signing_out {
+            if self.cloud.login.is_some() {
+                controls = controls.child(cloud_button(
                     cx,
-                    "Cancel",
+                    "Cancel sign-in",
                     "x",
-                    true,
-                    CloudAct::StaySignedIn,
-                ))
-                .child(cloud_button(
-                    cx,
-                    "Sign out and erase local copy",
-                    "trash-2",
                     false,
-                    CloudAct::ConfirmRemoval,
+                    CloudAct::CancelSignIn,
                 ));
-        } else if self.cloud.confirming_sign_out {
-            detail.push_str(&format!(" · Sign out? {} unsent, {} rejected, {} draft conflicts. Anyone using this Mac login can read saved work after sign-out. Return to this account to sync pending edits.",self.cloud.pending_ops, self.cloud.rejected_ops, self.p.draft_conflicts.len()));
-            if self.cloud.can_remove_local(&self.p) {
-                controls = controls.child(cloud_button(
-                    cx,
-                    "Remove local copy…",
-                    "trash-2",
-                    false,
-                    CloudAct::RemoveLocal,
+            } else if self.cloud.confirming_sign_out && self.cloud.remove_local {
+                notice = Some(("Remove this account’s local copy? This erases saved drafts, notes, portfolios and other work for this account on this Mac. Cloud progress, other accounts and your Stay local profile remain. Export a copy first.".into(), colors().red));
+                controls = controls
+                    .child(cloud_button(
+                        cx,
+                        "Cancel",
+                        "x",
+                        true,
+                        CloudAct::StaySignedIn,
+                    ))
+                    .child(cloud_button(
+                        cx,
+                        "Sign out and erase local copy",
+                        "trash-2",
+                        false,
+                        CloudAct::ConfirmRemoval,
+                    ));
+            } else if self.cloud.confirming_sign_out {
+                notice = Some((
+                    format!(
+                        "Sign out? {} unsent, {} rejected, {} draft conflicts. Anyone using this Mac login can read saved work after sign-out. Return to this account to sync pending edits.",
+                        self.cloud.pending_ops,
+                        self.cloud.rejected_ops,
+                        self.p.draft_conflicts.len()
+                    ),
+                    colors().accent,
                 ));
-            }
-            controls = controls
-                .child(cloud_button(
-                    cx,
-                    "Stay signed in",
-                    "check",
-                    true,
-                    CloudAct::StaySignedIn,
-                ))
-                .child(cloud_button(
-                    cx,
-                    "Confirm sign out",
-                    "log-out",
-                    false,
-                    CloudAct::ConfirmSignOut,
-                ));
-        } else if signed_in {
-            if self.cloud.needs_sign_in && self.cloud.retry.is_none() {
-                controls = controls.child(cloud_button(
-                    cx,
-                    "Sign in again",
-                    "log-in",
-                    true,
-                    CloudAct::Resume(self.cloud.active_actor.clone()),
-                ));
-            } else if !self.cloud.needs_sign_in {
-                if self.cloud.sync_hold == Some(transport::SyncHold::SubscriptionRequired) {
+                if self.cloud.can_remove_local(&self.p) {
                     controls = controls.child(cloud_button(
                         cx,
-                        "Cloud plan",
-                        "external-link",
+                        "Remove local copy…",
+                        "trash-2",
                         false,
-                        CloudAct::Billing,
+                        CloudAct::RemoveLocal,
                     ));
                 }
-                controls = controls.child(cloud_button(
-                    cx,
-                    "Sync now",
-                    "refresh-cw",
-                    true,
-                    CloudAct::SyncNow,
-                ));
-            }
-            controls = controls.child(cloud_button(
-                cx,
-                "Sign out",
-                "log-out",
-                false,
-                CloudAct::SignOut,
-            ));
-        } else {
-            for (actor, provider) in &self.cloud.prefs.methods {
-                let short = actor.chars().take(8).collect::<String>();
-                let mut label = format!("Resume {} · {short}", provider.label());
-                if let Some(n) = self.cloud.pending_accounts.get(actor) {
-                    label.push_str(&format!(" · {} saved here", count(*n, "edit", "edits")));
+                controls = controls
+                    .child(cloud_button(
+                        cx,
+                        "Stay signed in",
+                        "check",
+                        true,
+                        CloudAct::StaySignedIn,
+                    ))
+                    .child(cloud_button(
+                        cx,
+                        "Confirm sign out",
+                        "log-out",
+                        false,
+                        CloudAct::ConfirmSignOut,
+                    ));
+            } else if signed_in {
+                if self.cloud.needs_sign_in && self.cloud.retry.is_none() {
+                    controls = controls.child(cloud_button(
+                        cx,
+                        "Sign in again",
+                        "log-in",
+                        true,
+                        CloudAct::Resume(self.cloud.active_actor.clone()),
+                    ));
+                } else if !self.cloud.needs_sign_in {
+                    if self.cloud.sync_hold == Some(transport::SyncHold::SubscriptionRequired)
+                        && !offline()
+                    {
+                        controls = controls.child(cloud_button(
+                            cx,
+                            "Cloud plan",
+                            "external-link",
+                            false,
+                            CloudAct::Billing,
+                        ));
+                    }
+                    if !offline() {
+                        controls = controls.child(cloud_button(
+                            cx,
+                            "Sync now",
+                            "refresh-cw",
+                            true,
+                            CloudAct::SyncNow,
+                        ));
+                    }
                 }
                 controls = controls.child(cloud_button(
                     cx,
-                    &label,
-                    "log-in",
+                    "Sign out",
+                    "log-out",
                     false,
-                    CloudAct::Resume(actor.clone()),
+                    CloudAct::SignOut,
                 ));
-            }
-            let label = if self.cloud.prefs.methods.is_empty() {
-                "Sign in"
             } else {
-                "Use another account"
-            };
-            controls = controls.child(cloud_button(cx, label, "log-in", true, CloudAct::SignIn));
+                if !offline() {
+                    for (actor, provider) in &self.cloud.prefs.methods {
+                        let short = actor.chars().take(8).collect::<String>();
+                        let mut label = format!("Resume {} · {short}", provider.label());
+                        if let Some(n) = self.cloud.pending_accounts.get(actor) {
+                            label
+                                .push_str(&format!(" · {} saved here", count(*n, "edit", "edits")));
+                        }
+                        controls = controls.child(cloud_button(
+                            cx,
+                            &label,
+                            "log-in",
+                            false,
+                            CloudAct::Resume(actor.clone()),
+                        ));
+                    }
+                    let label = if self.cloud.prefs.methods.is_empty() {
+                        "Sign in"
+                    } else {
+                        "Use another account"
+                    };
+                    controls =
+                        controls.child(cloud_button(cx, label, "log-in", true, CloudAct::SignIn));
+                }
+            }
         }
-        if let Some(retry) = &self.cloud.retry {
+        if !offline()
+            && let Some(retry) = &self.cloud.retry
+        {
             controls = controls.child(cloud_button(
                 cx,
                 "Retry sign-in",
@@ -1531,21 +1544,105 @@ impl Hall {
         if let Some(error) = &self.cloud.local_store_error {
             status.push_str(&format!(" Local mirror unavailable · {error}"));
         }
+        let (state, state_symbol, state_color) = if self.cloud.local_store_error.is_some() {
+            ("Needs attention", "circle-x", colors().red)
+        } else if offline() {
+            ("Offline", "cloud", colors().soft)
+        } else if self.cloud.error.is_some() {
+            ("Needs attention", "circle-x", colors().red)
+        } else if self.cloud.signing_out {
+            ("Signing out", "log-out", colors().accent)
+        } else if self.cloud.login.is_some() {
+            ("Finish in browser", "external-link", colors().accent)
+        } else if self.cloud.needs_sign_in {
+            ("Sign-in needed", "log-in", colors().accent)
+        } else if self.cloud.syncing {
+            ("Syncing", "refresh-cw", colors().accent)
+        } else if !signed_in {
+            ("Local only", "cloud", colors().soft)
+        } else if !self.cloud.signed_in_here() {
+            ("Merge pending", "upload", colors().accent)
+        } else if self.cloud.paused(now_ms()) || self.cloud.sync_hold.is_some() {
+            ("Paused", "x", colors().accent)
+        } else if !self.p.draft_conflicts.is_empty() {
+            ("Review drafts", "copy", colors().accent)
+        } else if self.cloud.rejected_ops > 0 {
+            ("Needs attention", "circle-x", colors().red)
+        } else if self.cloud.dirty || self.cloud.pending_ops > 0 {
+            ("Waiting to sync", "refresh-cw", colors().accent)
+        } else {
+            ("Synced", "circle-check", colors().green)
+        };
+        let status_pill = row()
+            .flex_none()
+            .gap(px(space::XXS))
+            .h(px(layout::ACTION))
+            .px(px(space::SM))
+            .rounded(px(look().corner(radius::CHIP)))
+            .when(pills(), |v| v.rounded_full())
+            .border_1()
+            .border_color(rgb(colors().control_edge))
+            .bg(material::fill(Level::Well))
+            .child(icon(state_symbol, mark::SMALL, state_color))
+            .child(
+                txt(state, ty::META, state_color).font_weight(if look().modern() {
+                    FontWeight::MEDIUM
+                } else {
+                    FontWeight::BOLD
+                }),
+            );
+        let badge = row()
+            .flex_none()
+            .size(px(layout::BADGE))
+            .justify_center()
+            .rounded(px(look().corner(radius::CHIP)))
+            .when(pills(), |v| v.rounded_full())
+            .border_1()
+            .border_color(rgb(colors().selected_edge))
+            .bg(material::fill(Level::Selected))
+            .child(icon("cloud", mark::MEDIUM, colors().accent));
+        let review = self.draft_review(cx);
         card()
             .p(px(look().space(space::MD)))
             .child(
                 col()
                     .gap(px(space::SM))
-                    .child(title("Hall Pass Cloud", ty::CARD_TITLE))
-                    .child(txt(detail, ty::CONTROL, colors().soft))
+                    .child(
+                        row()
+                            .flex_wrap()
+                            .gap(px(space::MD))
+                            .justify_between()
+                            .child(
+                                row()
+                                    .flex_1()
+                                    .min_w_0()
+                                    .gap(px(space::MD))
+                                    .child(badge)
+                                    .child(
+                                        col()
+                                            .min_w_0()
+                                            .gap(px(space::TINY))
+                                            .child(title("Hall Pass Cloud", ty::CARD_TITLE))
+                                            .child(txt(detail, ty::CONTROL, colors().soft)),
+                                    ),
+                            )
+                            .child(status_pill),
+                    )
+                    .child(
+                        txt(status.clone(), ty::BODY, colors().ink)
+                            .id("welcome-sync-state")
+                            .role(Role::Status)
+                            .aria_label(status),
+                    )
+                    .children(notice.map(|(message, color)| txt(message, ty::CONTROL, color)))
+                    .child(controls)
                     .child(txt(
-                        "Sync stores cloud progress in a separate per-account partition. Notes, portfolios and custom module data remain local to this device; progress.json is preserved as the local partition’s backup.",
-                        ty::CONTROL,
+                        "Each account keeps its cloud progress separate. Notes, portfolios and custom module data stay on this Mac; progress.json remains the local backup.",
+                        ty::META,
                         colors().soft,
                     ))
-                    .child(controls)
-                    .child(txt(status.clone(), ty::META, colors().accent).id("welcome-sync-state").role(Role::Status).aria_label(status))
-                    .children(self.draft_review(cx)),
+                    .when(review.is_some(), |panel| panel.child(rule()))
+                    .children(review),
             )
     }
 
@@ -1864,6 +1961,31 @@ fn check_milestone_replay(this: WeakEntity<Hall>, cx: &mut AsyncWindowContext, s
                 .unwrap()
                 .save(home().join(file))
                 .unwrap();
+            if !repeat {
+                let previous = this
+                    .update(cx, |v, cx| {
+                        let previous = v.cloud.account.clone();
+                        v.cloud.account = Some(transport::Account {
+                            actor: actor.clone(),
+                            name: "Reader".into(),
+                            email: "reader@example.test".into(),
+                            provider: transport::Provider::Google,
+                            expires_at: u64::MAX,
+                        });
+                        v.act(Act::Go(Page::Profile), w, cx);
+                        previous
+                    })
+                    .unwrap();
+                w.draw(cx).clear(cx);
+                w.render_to_image()
+                    .unwrap()
+                    .save(home().join("cloud-profile.png"))
+                    .unwrap();
+                this.update(cx, |v, _| {
+                    v.cloud.account = previous;
+                })
+                .unwrap();
+            }
         })
         .unwrap();
     }
