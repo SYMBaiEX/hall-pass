@@ -56,14 +56,21 @@ impl Hall {
         } else {
             width
         };
+        let compact_hero = narrow && viewport().height < layout::COMPACT_HEIGHT;
         let dial = || {
+            let width = if narrow {
+                (area * 0.27).clamp(108., 150.)
+            } else {
+                (area * 0.39).max(170.)
+            };
             orbit::dial(
-                (area * 0.39).max(170.),
+                width,
                 ls.iter().map(|l| self.p.done(m, l)).collect(),
                 at,
                 self.p.reduce_motion || cx.reduce_motion(),
             )
         };
+        let visual = (!compact_hero).then(|| dial());
         let active = if look().modern() {
             let action = button(
                 cx,
@@ -123,7 +130,7 @@ impl Hall {
                     action,
                 )
             });
-            desk::active_lesson(cx, lead, Some(dial()), sidebar, narrow, at, steps)
+            desk::active_lesson(cx, lead, visual, sidebar, narrow, at, steps)
                 .when_some(stage, |v, (i, _)| {
                     v.child(self.warmup(i, &bridges()[i], cx))
                 })
@@ -285,7 +292,12 @@ impl Hall {
                 })))
                 .py(px(look().space(if narrow { space::MD } else { space::XL })))
                 .gap(px(look().space(if narrow { space::SM } else { space::MD })))
-                .child(row().gap(px(space::MD)).child(context).child(dial()))
+                .child(
+                    row()
+                        .gap(px(space::MD))
+                        .child(context)
+                        .when_some(visual, |v, visual| v.child(visual)),
+                )
                 .when(look().dots, |v| v.child(rail))
                 .when_some(stage, |v, (i, _)| {
                     v.child(self.warmup(i, &bridges()[i], cx))
