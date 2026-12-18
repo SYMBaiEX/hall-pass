@@ -4,8 +4,10 @@ use playlist::{Action, act};
 pub(super) struct Mini {
     group: FocusHandle,
     pub toggle: FocusHandle,
+    previous: FocusHandle,
+    next: FocusHandle,
     hovered: bool,
-    focused: bool,
+    focused: usize,
     fade: Instant,
     from: f32,
     timer: u64,
@@ -13,21 +15,28 @@ pub(super) struct Mini {
 impl Mini {
     pub fn new(w: &mut Window, cx: &mut Cx) -> Self {
         let group = cx.focus_handle();
-        cx.on_focus_in(&group, w, |s, _, cx| {
-            s.player.mini.focused = true;
-            cx.notify()
-        })
-        .detach();
-        cx.on_focus_out(&group, w, |s, _, _, cx| {
-            s.player.mini.focused = false;
-            cx.notify()
-        })
-        .detach();
+        let toggle = cx.focus_handle().tab_stop(true);
+        let previous = cx.focus_handle().tab_stop(true);
+        let next = cx.focus_handle().tab_stop(true);
+        for handle in [&group, &toggle, &previous, &next] {
+            cx.on_focus_in(handle, w, |s, _, cx| {
+                s.player.mini.focused += 1;
+                cx.notify()
+            })
+            .detach();
+            cx.on_focus_out(handle, w, |s, _, _, cx| {
+                s.player.mini.focused = s.player.mini.focused.saturating_sub(1);
+                cx.notify()
+            })
+            .detach();
+        }
         Self {
             group,
-            toggle: cx.focus_handle(),
+            toggle,
+            previous,
+            next,
             hovered: false,
-            focused: false,
+            focused: 0,
             fade: Instant::now(),
             from: 0.,
             timer: 0,
@@ -35,11 +44,11 @@ impl Mini {
     }
     #[cfg(feature = "visual-tests")]
     pub fn revealed(&self) -> bool {
-        self.focused || self.hovered
+        self.focused > 0 || self.hovered
     }
     pub fn leave(&mut self) {
         self.hovered = false;
-        self.focused = false;
+        self.focused = 0;
         self.from = 0.
     }
     fn fraction(&self) -> f32 {
@@ -48,7 +57,7 @@ impl Mini {
         self.from + (to - self.from) * t * t * (3. - 2. * t)
     }
     fn opacity(&self, w: &Window, reduced: bool) -> f32 {
-        if self.focused && w.last_input_was_keyboard() {
+        if self.focused > 0 && w.last_input_was_keyboard() {
             return 1.;
         }
         if reduced {
@@ -155,11 +164,50 @@ fn time_strip(position: u64, duration: u64) -> Div {
         )
         .child(text(left))
 }
+
+fn compact_time_strip(position: u64, duration: u64) -> Div {
+    let c = colors();
+    let elapsed = clock(position);
+    let left = format!("−{}", clock(duration - position));
+    let text = |t: String| {
+        txt(t, ty::LABEL, c.soft)
+            .font_family(look().mono())
+            .line_height(px(14.))
+            .flex_none()
+    };
+    row()
+        .flex_none()
+        .w_full()
+        .h(px(16.))
+        .gap(px(8.))
+        .child(text(elapsed))
+        .child(
+            div()
+                .flex_1()
+                .h(px(4.))
+                .rounded_full()
+                .bg(rgb(c.edge))
+                .child(
+                    div()
+                        .h_full()
+                        .rounded_full()
+                        .bg(rgb(c.accent))
+                        .w(relative(position as f32 / duration as f32)),
+                ),
+        )
+        .child(text(left))
+}
 impl Player {
     fn overlay(&self, cx: &Cx) -> Stateful<Div> {
         let control = |verb, label: &'static str, symbol: &'static str, primary| {
             tap(cx, label, Act::Music(Control::Command(verb)))
                 .when(primary, |v| v.track_focus(&self.mini.toggle))
+                .when(matches!(verb, Verb::Previous), |v| {
+                    v.track_focus(&self.mini.previous)
+                })
+                .when(matches!(verb, Verb::Next), |v| {
+                    v.track_focus(&self.mini.next)
+                })
                 .flex()
                 .items_center()
                 .justify_center()
@@ -237,6 +285,7 @@ impl Player {
             .bg(material::fill(Level::Well))
             .rounded(px(look().corner(14.)))
             .overflow_hidden()
+            .hover_listener_mode(HoverListenerMode::InputModalityIndependent)
             .on_hover(cx.listener(|s, h: &bool, _, cx| {
                 let mini = &mut s.player.mini;
                 if *h != mini.hovered {
@@ -280,6 +329,75 @@ impl Player {
                     .child(self.overlay(cx)),
             )
             .when_some(timing, |v, (pos, dur)| v.child(time_strip(pos, dur)))
+            .child(
+                div()
+                    .absolute()
+                    .inset_0()
+                    .rounded(px(look().corner(14.)))
+                    .border_1()
+                    .border_color(rgba(if c.ink > 0xaaaaaa {
+                        0xffffff28
+                    } else {
+                        0x00000020
+                    })),
+            )
+    }
+
+    fn compact_artwork(&self, cx: &Cx, side: f32) -> impl IntoElement + use<> {
+        let c = colors();
+        let cover = self.cover.picture.clone().unwrap_or_else(cover::record);
+        let inset = 8.;
+        let thumb = side - 2. * inset;
+        div()
+            .id("album")
+            .relative()
+            .flex()
+            .items_center()
+            .justify_center()
+            .flex_none()
+            .w_full()
+            .h(px(side))
+            .bg(material::fill(Level::Well))
+            .rounded(px(look().corner(14.)))
+            .overflow_hidden()
+            .hover_listener_mode(HoverListenerMode::InputModalityIndependent)
+            .on_hover(cx.listener(|s, h: &bool, _, cx| {
+                let mini = &mut s.player.mini;
+                if *h != mini.hovered {
+                    mini.from = mini.fraction();
+                    mini.hovered = *h;
+                    mini.fade = Instant::now();
+                    cx.notify()
+                }
+            }))
+            .child(
+                img(cover.clone())
+                    .absolute()
+                    .inset_0()
+                    .size_full()
+                    .object_fit(ObjectFit::Cover)
+                    .rounded(px(look().corner(14.)))
+                    .opacity(0.23),
+            )
+            .child(div().absolute().inset_0().bg(rgba(0x00000030)))
+            .child(
+                img(cover)
+                    .absolute()
+                    .left(px(inset))
+                    .top(px(inset))
+                    .size(px(thumb))
+                    .rounded(px(look().corner(10.)))
+                    .object_fit(ObjectFit::Cover),
+            )
+            .child(
+                div()
+                    .absolute()
+                    .inset_0()
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .child(self.overlay(cx)),
+            )
             .child(
                 div()
                     .absolute()
@@ -404,6 +522,36 @@ impl Player {
             .when(!queue, |v| {
                 v.child(link(cx, "Flow State", act(Action::Flow)))
             });
+        if room < 360. {
+            let gap = 8.;
+            let side = 80.;
+            let panel_cap = room * 0.82;
+            let scroll_cap = (panel_cap - 2. * playlist::PAD - 2. - 30. - side - 2. * gap).max(72.);
+            let timing = track.timing(self.sampled.elapsed());
+            let mut secondary = col()
+                .id("compact-player-secondary")
+                .flex_none()
+                .max_h(px(scroll_cap))
+                .overflow_y_scroll()
+                .gap(px(gap));
+            secondary = secondary
+                .when_some(timing, |v, (pos, dur)| {
+                    v.child(compact_time_strip(pos, dur))
+                })
+                .child(info)
+                .child(actions);
+            if expanded {
+                secondary = secondary.child(self.browser.queue_rows(compact_queue));
+            }
+            return col()
+                .gap(px(gap))
+                .flex_none()
+                .child(header)
+                .child(self.compact_artwork(cx, side))
+                .child(secondary.when_some(self.browser.notice(), |v, t| {
+                    v.child(txt(t, ty::META, c.soft))
+                }));
+        }
         col()
             .gap(px(gap))
             .flex_none()
