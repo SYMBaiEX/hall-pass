@@ -43,6 +43,7 @@ test('Cloud plan handles sign-in, hosted preview, Checkout return and portal on 
   await page.goto(plan)
   await visible('checkout')
   assert.match(await page.locator('#account').innerText(), /GitHub/)
+  assert.match(await page.locator('#summary').innerText(), /7 days free, then \$11\.99 USD/)
   assert.match(await page.locator('#details').innerText(), /first charge/)
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true)
   await page.click('#checkout')
@@ -51,6 +52,16 @@ test('Cloud plan handles sign-in, hosted preview, Checkout return and portal on 
   await page.goto(plan + '?success=1')
   await visible('study')
   assert.equal(page.url(), plan)
+  assert.match(await page.locator('#details').innerText(), /\$11\.99 USD monthly/)
+  state = { status: 'ended', access: false, manage: true }
+  await page.reload()
+  await visible('checkout')
+  assert.match(await page.locator('#summary').innerText(), /Restart for \$11\.99/)
+  assert.equal(await page.locator('#study').isVisible(), false)
+  state = { status: 'attention', access: false, manage: true }
+  await page.reload()
+  await visible('portal')
+  assert.equal(await page.locator('#checkout').isVisible(), false)
   await page.click('#portal')
   await page.waitForURL('https://billing.stripe.com/**')
   assert.deepEqual(redirects, ['checkout','portal'].map(action => ({
