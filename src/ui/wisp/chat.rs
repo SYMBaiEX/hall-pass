@@ -7,6 +7,7 @@ mod ink;
 mod stage;
 use super::*;
 use dialogue::Turn;
+use gpui_component::input::{InputGroup, InputGroupAddon};
 use history::{Book, Edit};
 use rig::Emotion;
 use stage::glint;
@@ -1292,10 +1293,18 @@ impl Hall {
                     row()
                         .gap(px(space::XS))
                         .child(
-                            div()
-                                .min_w_0()
-                                .flex_1()
-                                .child(Input::new(&self.chat.field).aria_label("Guide name")),
+                            div().min_w_0().flex_1().child(
+                                InputGroup::new("guide-name-field")
+                                    .input(Input::new(&self.chat.field).aria_label("Guide name"))
+                                    .addon(InputGroupAddon::new("guide-name-edit").child(icon(
+                                        "pencil",
+                                        mark::SMALL,
+                                        c.soft,
+                                    )))
+                                    .min_h(px(layout::ACTION))
+                                    .bg(material::fill(Level::Well))
+                                    .border_color(rgb(c.strong_edge)),
+                            ),
                         )
                         .when(self.chat.names.contains_key(&crew.selected), |v| {
                             v.child(key_button(cx, "Reset", "", Act::Chat(ResetName), false))
