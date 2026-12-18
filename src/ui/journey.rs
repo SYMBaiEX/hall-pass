@@ -224,6 +224,49 @@ pub fn panel(
         .child(quests)
 }
 
+fn activation_key(key: &str, modifiers: Modifiers) -> bool {
+    matches!(key, "enter" | "space") && modifiers == Modifiers::default()
+}
+
+fn next_pin(pinned: Option<usize>, index: usize) -> Option<usize> {
+    (pinned != Some(index)).then_some(index)
+}
+
+#[cfg(feature = "visual-tests")]
+fn press_enter(window: &mut Window, cx: &mut App) {
+    let keystroke = Keystroke::parse("enter").expect("valid keystroke");
+    assert!(window.dispatch_keystroke(keystroke.clone(), cx));
+    assert!(
+        !window
+            .dispatch_event(PlatformInput::KeyUp(KeyUpEvent { keystroke }), cx)
+            .propagate
+    );
+}
+
+#[cfg(feature = "visual-tests")]
+fn check_keyboard_activation(window: &mut Window, focus: FocusHandle) {
+    thread_local! {
+        static STARTED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    }
+    if std::env::var("HALL_PASS_SMOKE").as_deref() != Ok("quests") || STARTED.get() {
+        return;
+    }
+    STARTED.set(true);
+    window.on_next_frame(move |window, cx| {
+        focus.focus(window, cx);
+        press_enter(window, cx);
+        window.on_next_frame(|window, cx| {
+            window
+                .render_to_image()
+                .unwrap()
+                .save(home().join("after-journey-crests-keyboard.png"))
+                .unwrap();
+            press_enter(window, cx);
+            window.blur(cx);
+        });
+    });
+}
+
 #[derive(IntoElement)]
 struct RankStrip {
     lessons: usize,
@@ -233,6 +276,12 @@ struct RankStrip {
 impl RenderOnce for RankStrip {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let selected = window.use_keyed_state("companion-ranks", cx, |_, _| None::<usize>);
+        let focus_handles = window.use_keyed_state("companion-rank-focus", cx, |_, cx| {
+            Journey::ranks()
+                .iter()
+                .map(|_| cx.focus_handle().tab_index(0).tab_stop(true))
+                .collect::<Vec<_>>()
+        });
         let pinned = *selected.read(cx);
         let c = colors();
         let mut hint = String::from("All six guides share your rank. Select a crest for details.");
@@ -240,6 +289,8 @@ impl RenderOnce for RankStrip {
         for (i, rank) in Journey::ranks().iter().enumerate() {
             let open = pinned == Some(i);
             let selection = selected.clone();
+            let key_selection = selected.clone();
+            let focus = focus_handles.read(cx)[i].clone();
             let unlocked = self.lessons >= rank.goal;
             let detail = format!(
                 "{}  ·  {} {}  ·  {}",
@@ -262,6 +313,7 @@ impl RenderOnce for RankStrip {
                 row()
                     .id(("rank", i))
                     .role(Role::Button)
+                    .track_focus(&focus)
                     .tab_index(0)
                     .aria_label(detail)
                     .aria_expanded(open)
@@ -277,18 +329,131 @@ impl RenderOnce for RankStrip {
                     })
                     .focus_visible(|v| v.border_color(rgb(c.accent)))
                     .hover(move |v| v.bg(rgb(c.hover)))
+                    .on_key_down(move |event: &KeyDownEvent, window, cx| {
+                        let key = event.keystroke.key.as_str();
+                        let modifiers = event.keystroke.modifiers;
+                        if activation_key(key, modifiers) {
+                            cx.stop_propagation();
+                            window.prevent_default();
+                            if activation_press(key, modifiers, event.is_held) {
+                                key_selection.update(cx, |value, cx| {
+                                    *value = next_pin(*value, i);
+                                    cx.notify();
+                                });
+                            }
+                        }
+                    })
+                    .capture_key_up(move |event: &KeyUpEvent, window, cx| {
+                        if activation_key(event.keystroke.key.as_str(), event.keystroke.modifiers) {
+                            cx.stop_propagation();
+                            window.prevent_default();
+                        }
+                    })
                     .on_click(move |_, _, cx| {
                         selection.update(cx, |value, cx| {
-                            *value = (!open).then_some(i);
+                            *value = next_pin(*value, i);
                             cx.notify();
                         })
                     })
                     .child(insignia::badge(rank.symbol, rank.tier, finish, 26.)),
             );
         }
+        #[cfg(feature = "visual-tests")]
+        {
+            let handles = focus_handles.read(cx);
+            if let Some(focus) = handles
+                .get(self.current)
+                .or_else(|| handles.first())
+                .cloned()
+            {
+                check_keyboard_activation(window, focus);
+            }
+        }
         col()
             .gap(px(space::XS))
             .child(strip)
             .child(txt(hint, ty::META, c.soft))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::next_pin;
+
+    #[test]
+    fn pinning_toggles_open_closed_and_between_ranks() {
+        assert_eq!(next_pin(None, 2), Some(2));
+        assert_eq!(next_pin(Some(2), 2), None);
+        assert_eq!(next_pin(Some(1), 2), Some(2));
+    }
+
+    #[cfg(feature = "visual-tests")]
+    mod keyboard {
+        use super::super::RankStrip;
+        use gpui::{
+            Context, IntoElement, KeyUpEvent, Keystroke, Render, TestAppContext, VisualTestContext,
+            Window,
+        };
+
+        struct StripTest;
+
+        impl Render for StripTest {
+            fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+                RankStrip {
+                    lessons: 1,
+                    current: 1,
+                }
+            }
+        }
+
+        fn crest_accessibility(cx: &mut VisualTestContext) -> (usize, String) {
+            cx.update(|window, _| {
+                let json = window.debug_a11y_tree_json().expect("accessibility tree");
+                let tree: serde_json::Value = serde_json::from_str(&json).unwrap();
+                let nodes = tree["nodes"].as_object().unwrap();
+                let open = nodes
+                    .values()
+                    .filter(|node| node["aria"]["expanded"].as_bool() == Some(true))
+                    .count();
+                let focus = tree["gpui_focus"].as_str().unwrap_or_default();
+                let focus_label = nodes
+                    .get(focus)
+                    .and_then(|node| node["aria"]["label"].as_str())
+                    .unwrap_or_default()
+                    .to_owned();
+                (open, focus_label)
+            })
+        }
+
+        #[gpui::test]
+        fn rank_crests_toggle_with_unmodified_enter_and_space(cx: &mut TestAppContext) {
+            let (_, cx) = cx.add_window_view(|_, _| StripTest);
+            cx.simulate_accessibility_activation();
+            cx.update(|window, cx| {
+                window.activate_window();
+                window.focus_next(cx);
+            });
+            cx.run_until_parked();
+
+            let (open, focused) = crest_accessibility(cx);
+            assert_eq!(open, 0);
+            assert!(focused.contains("lesson"), "unexpected focus: {focused}");
+
+            cx.simulate_keystrokes("ctrl-enter");
+            let (open, _) = crest_accessibility(cx);
+            assert_eq!(open, 0);
+
+            for key in ["enter", "space"] {
+                for expected in [1, 0] {
+                    cx.simulate_keystrokes(key);
+                    cx.simulate_event(KeyUpEvent {
+                        keystroke: Keystroke::parse(key).unwrap(),
+                    });
+                    let (open, after_key) = crest_accessibility(cx);
+                    assert_eq!(open, expected, "a full {key} press should toggle once");
+                    assert_eq!(after_key, focused);
+                }
+            }
+        }
     }
 }
