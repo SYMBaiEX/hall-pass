@@ -70,7 +70,7 @@ impl Hall {
                 self.p.reduce_motion || cx.reduce_motion(),
             )
         };
-        let visual = (!compact_hero).then(|| dial());
+        let visual = (!compact_hero).then(dial);
         let active = if look().modern() {
             let action = button(
                 cx,

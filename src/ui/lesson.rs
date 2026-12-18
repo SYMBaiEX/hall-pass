@@ -364,6 +364,10 @@ impl Hall {
         let inline_result =
             narrow && e.kind == "answer" && self.confirm.is_empty() && self.report.is_some();
         let results = self.on_results_tab(e);
+        let code_status = self
+            .report
+            .as_ref()
+            .map(|(report, sent, _)| super::exercise::CodeStatus::from_check(report.pass, *sent));
         let feedback_first = narrow && self.report.is_some() && !results && !inline_result;
         let mut right = col()
             .flex_none()
@@ -415,7 +419,7 @@ impl Hall {
             });
         let workspace = |height| {
             if e.code() {
-                self.code(e, height, None, cx)
+                self.code(e, height, code_status, None, cx)
             } else {
                 self.lab(e, cx)
             }
@@ -556,6 +560,7 @@ impl Hall {
                 self.code(
                     e,
                     nav::editor_height(),
+                    code_status,
                     Some(info.when(look().modern(), |v| v.border_0().bg(rgba(0)))),
                     cx,
                 )
@@ -563,7 +568,7 @@ impl Hall {
                 info
             })
         } else if results {
-            right = right.child(self.code(e, nav::editor_height(), None, cx));
+            right = right.child(self.code(e, nav::editor_height(), code_status, None, cx));
         } else if !self.show_solution {
             let practice = practice_label(e, false);
             right = right.child(rule()).child(txt(

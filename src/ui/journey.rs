@@ -68,7 +68,7 @@ pub fn guidance(
     resolve: impl Fn(&str) -> Option<(String, Act)>,
     cx: &Cx,
 ) -> Div {
-    let resolved = step.id.as_deref().and_then(|id| resolve(id));
+    let resolved = step.id.as_deref().and_then(resolve);
     guidance_view(name, step, resolved, cx)
 }
 
@@ -99,7 +99,7 @@ pub fn panel(
         }
         None => (1, 1, format!("{lessons} lessons passed  ·  Highest rank")),
     };
-    let suggestion_resolution = plan.suggestion.id.as_deref().and_then(|id| resolve(id));
+    let suggestion_resolution = plan.suggestion.id.as_deref().and_then(&resolve);
     let suggestion_key = suggestion_resolution
         .as_ref()
         .map(|resolved| recommendation_key(&plan.suggestion, resolved));
@@ -193,7 +193,7 @@ pub fn panel(
                         .child(bar(q.count, q.goal, true)),
                 ),
         );
-        let resolved = step.id.as_deref().and_then(|id| resolve(id));
+        let resolved = step.id.as_deref().and_then(&resolve);
         let key = resolved
             .as_ref()
             .map(|resolved| recommendation_key(step, resolved));
