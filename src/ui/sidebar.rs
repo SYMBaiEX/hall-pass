@@ -22,6 +22,21 @@ pub fn width(extent: f32) -> f32 {
     (OPEN * extent).round()
 }
 
+fn navigation_focus(control: Stateful<Div>) -> Stateful<Div> {
+    let c = colors();
+    control.focus_visible(move |v| {
+        let ring = |width, color| BoxShadow {
+            color: rgb(color).into(),
+            spread_radius: px(width),
+            ..material::shade(0., 0., 0., 0)
+        };
+        v.shadow(vec![
+            ring(layout::RULE, c.deep),
+            ring(layout::INDICATOR, c.accent),
+        ])
+    })
+}
+
 struct Fade {
     start: Instant,
     from: f32,
@@ -34,6 +49,7 @@ pub struct Sidebar {
     fade: Option<Fade>,
     before: Option<FocusHandle>,
     links: [FocusHandle; SECTIONS.len()],
+    close: FocusHandle,
 }
 impl Sidebar {
     pub fn new(cx: &Cx) -> Self {
@@ -43,6 +59,7 @@ impl Sidebar {
             fade: None,
             before: None,
             links: std::array::from_fn(|_| cx.focus_handle()),
+            close: cx.focus_handle(),
         }
     }
     pub fn expanded(&self) -> bool {
@@ -130,33 +147,65 @@ impl Hall {
     }
 
     pub fn sidebar_key(&mut self, e: &KeyDownEvent, w: &mut Window, cx: &mut Cx) {
-        let links = &self.sidebar.links;
-        let index = links
+        let count = SECTIONS.len();
+        let link = self
+            .sidebar
+            .links
             .iter()
-            .position(|link| link.is_focused(w))
-            .unwrap_or(0);
+            .position(|link| link.is_focused(w));
+        let close = self.sidebar.close.is_focused(w);
         let key = e.keystroke.key.as_str();
-        let next = match key {
+        match key {
             "escape" => {
                 self.toggle_sidebar(w, cx);
                 cx.stop_propagation();
+                w.prevent_default();
                 return;
             }
             "enter" | "space" => {
-                self.act(Act::Go(SECTIONS[index].0.clone()), w, cx);
                 cx.stop_propagation();
+                w.prevent_default();
+                if !activation_press(key, e.keystroke.modifiers, e.is_held) {
+                    return;
+                }
+                if close {
+                    self.toggle_sidebar(w, cx);
+                } else if let Some(index) = link {
+                    self.act(Act::Go(SECTIONS[index].0.clone()), w, cx);
+                }
                 return;
             }
-            "up" | "tab" if key == "up" || e.keystroke.modifiers.shift => {
-                (index + links.len() - 1) % links.len()
-            }
-            "down" | "tab" => (index + 1) % links.len(),
-            "home" => 0,
-            "end" => links.len() - 1,
+            "up" | "down" | "tab" | "home" | "end" => {}
             _ => return,
+        }
+        let next = match key {
+            "up" => link.map_or(count - 1, |index| (index + count - 1) % count),
+            "down" => link.map_or(0, |index| (index + 1) % count),
+            "home" => 0,
+            "end" => count - 1,
+            "tab" => {
+                let current = if close {
+                    0
+                } else {
+                    link.map(|index| index + 1).unwrap_or(0)
+                };
+                let stops = count + 1;
+                if e.keystroke.modifiers.shift {
+                    (current + stops - 1) % stops
+                } else {
+                    (current + 1) % stops
+                }
+            }
+            _ => unreachable!(),
         };
-        w.focus(&links[next], cx);
+        if key == "tab" && next == 0 {
+            w.focus(&self.sidebar.close, cx);
+        } else {
+            let index = if key == "tab" { next - 1 } else { next };
+            w.focus(&self.sidebar.links[index], cx);
+        }
         cx.stop_propagation();
+        w.prevent_default();
     }
 
     pub fn sidebar_panel(&self, cx: &Cx) -> impl IntoElement + use<> {
@@ -174,7 +223,7 @@ impl Hall {
                 let button = tap(cx, name, Act::Go(page))
                     .when_some(stop, |b, stop| b.child(self.landmarks.mark(stop)))
                     .track_focus(&self.sidebar.links[i]);
-                (name, button)
+                (name, navigation_focus(button))
             }),
         );
         if dock && viewport().height >= 780. {
@@ -233,6 +282,28 @@ impl Hall {
     }
 
     pub fn sidebar_drawer(&self, extent: f32, cx: &Cx) -> Div {
+        let c = colors();
+        let close = navigation_focus(
+            tap(cx, "Close navigation", Act::ToggleSidebar).track_focus(&self.sidebar.close),
+        )
+        .flex()
+        .items_center()
+        .justify_center()
+        .size(px(layout::ACTION))
+        .rounded(px(look().corner(radius::CONTROL)))
+        .when(pills(), |v| v.rounded_full())
+        .border_1()
+        .border_color(rgb(c.control_edge))
+        .bg(grad(c.control_top, c.control_bottom))
+        .shadow(material::contact())
+        .hover(move |h| {
+            h.bg(grad(c.control_hover, c.control_top))
+                .border_color(rgb(c.selected_edge))
+        })
+        .tooltip(move |w, cx| {
+            gpui_component::tooltip::Tooltip::new("Close navigation").build(w, cx)
+        })
+        .child(icon("x", mark::MEDIUM, c.ink));
         div()
             .absolute()
             .inset_0()
@@ -261,6 +332,13 @@ impl Hall {
                     .occlude()
                     .shadow_lg()
                     .child(self.sidebar_panel(cx)),
+            )
+            .child(
+                div()
+                    .absolute()
+                    .left(px(OPEN + space::SM - 24. * (1. - extent)))
+                    .top(px(10.))
+                    .child(close),
             )
     }
 }
