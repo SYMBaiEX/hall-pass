@@ -27,9 +27,15 @@ impl Medal {
         format!("{} · {}", self.track.title, self.tier.name)
     }
 
+    fn next(self) -> bool {
+        !self.tier.unlocked() && self.track.earned() == self.index
+    }
+
     fn status(self) -> String {
         if self.tier.unlocked() {
             "Unlocked".into()
+        } else if self.next() {
+            format!("Next · {} to go", self.tier.remaining)
         } else {
             format!("Locked · {} to go", self.tier.remaining)
         }
@@ -38,15 +44,26 @@ impl Medal {
     fn image(self, side: f32) -> Div {
         let state = if self.tier.unlocked() {
             Finish::Earned
-        } else if self.track.earned() == self.index {
+        } else if self.next() {
             Finish::Next
         } else {
             Finish::Locked
         };
         badge(self.track.symbol, self.index, state, side)
     }
+    fn marker(self) -> (&'static str, u32) {
+        if self.tier.unlocked() {
+            ("circle-check", colors().green)
+        } else if self.next() {
+            ("target", self.color)
+        } else {
+            ("lock", colors().soft)
+        }
+    }
+
     fn details(self) -> Div {
         let earned = self.tier.unlocked();
+        let (marker, shade) = self.marker();
         col()
             .gap(px(space::XS))
             .child(
@@ -55,11 +72,7 @@ impl Medal {
                     .child(self.image(layout::TRACK))
                     .child(title(self.label(), ty::SMALL_TITLE).flex_1().min_w_0()),
             )
-            .child(tag(
-                if earned { "circle-check" } else { "lock" },
-                self.status(),
-                if earned { colors().green } else { colors().ink },
-            ))
+            .child(tag(marker, self.status(), shade))
             .child(bar(self.track.count, self.tier.goal, earned))
             .child(txt(
                 self.track.progress(self.tier),
@@ -70,7 +83,8 @@ impl Medal {
     }
 
     fn button(self, i: usize, selection: Entity<CardState>, open: bool) -> Stateful<Div> {
-        let earned = self.tier.unlocked();
+        let highlighted = self.tier.unlocked() || self.next();
+        let (marker, shade) = self.marker();
         let stamp = row()
             .relative()
             .justify_center()
@@ -83,15 +97,7 @@ impl Medal {
                     .right_0()
                     .rounded_full()
                     .bg(rgb(colors().deep))
-                    .child(icon(
-                        if earned { "circle-check" } else { "lock" },
-                        mark::SMALL,
-                        if earned {
-                            colors().green
-                        } else {
-                            colors().soft
-                        },
-                    )),
+                    .child(icon(marker, mark::SMALL, shade)),
             );
         col()
             .id(("medal", i))
@@ -135,12 +141,20 @@ impl Medal {
             .child(txt(
                 self.tier.name,
                 ty::LABEL,
-                if earned { self.color } else { colors().soft },
+                if highlighted {
+                    self.color
+                } else {
+                    colors().soft
+                },
             ))
             .child(material::number(
                 self.tier.goal.to_string(),
                 ty::LABEL,
-                colors().ink,
+                if highlighted {
+                    colors().ink
+                } else {
+                    colors().soft
+                },
             ))
     }
 }
