@@ -12,12 +12,32 @@ struct Destination {
     current: bool,
 }
 
+enum MenuEntry {
+    Separator,
+    Heading(String),
+    Target(Destination),
+}
+
+fn destination_item(hall: &WeakEntity<Hall>, dest: &Destination) -> PopupMenuItem {
+    let hall = hall.clone();
+    let uid = dest.uid.clone();
+    PopupMenuItem::new(dest.label.clone())
+        .checked(dest.current)
+        .on_click(move |_, w, app| {
+            let _ = hall.update(app, |s, cx| {
+                if s.p.active != uid && s.lib.lookup(&uid).is_some() {
+                    s.act(Act::Go(Page::Study(uid.clone())), w, cx);
+                }
+            });
+        })
+}
+
 fn selector(
     cx: &Cx,
     name: &'static str,
     label: String,
     width: f32,
-    choices: Vec<Destination>,
+    choices: Vec<MenuEntry>,
 ) -> impl IntoElement + use<> {
     let hall = cx.weak_entity();
     let available =
@@ -28,7 +48,7 @@ fn selector(
         .label(label)
         .dropdown_caret(true)
         .w(px(width))
-        .h(px(layout::ACTION))
+        .h(px(control_height()))
         .bg(rgb(colors().deep))
         .text_color(rgb(colors().ink))
         .border_color(rgb(colors().edge))
@@ -39,30 +59,41 @@ fn selector(
                 .max_w(px(nav::MENU_WIDTH))
                 .max_h(px(nav::MENU_HEIGHT.min(available)))
                 .scrollable(true);
-            for dest in &choices {
-                let uid = dest.uid.clone();
-                let hall = hall.clone();
-                menu = menu.item(
-                    PopupMenuItem::new(dest.label.clone())
-                        .checked(dest.current)
-                        .on_click(move |_, w, app| {
-                            let _ = hall.update(app, |s, cx| {
-                                if s.p.active != uid && s.lib.lookup(&uid).is_some() {
-                                    s.act(Act::Go(Page::Study(uid.clone())), w, cx);
-                                }
-                            });
-                        }),
-                );
+            for entry in &choices {
+                let item = match entry {
+                    MenuEntry::Separator => PopupMenuItem::separator(),
+                    MenuEntry::Heading(label) => PopupMenuItem::label(label.clone()),
+                    MenuEntry::Target(dest) => destination_item(&hall, dest),
+                };
+                menu = menu.item(item);
             }
             menu
         })
+}
+
+const COMPACT_OUTLINE: f32 = 620.;
+const NAV_TARGET: f32 = 44.;
+const COMPACT_PICKER_MAX: f32 = 224.;
+const COMPACT_PICKER_MIN: f32 = 176.;
+const COMPACT_TOOLBAR_CHROME: f32 = 256.;
+
+fn control_height() -> f32 {
+    if viewport().width < COMPACT_OUTLINE {
+        NAV_TARGET
+    } else {
+        layout::ACTION
+    }
+}
+
+fn compact_picker_width(width: f32) -> f32 {
+    (width - COMPACT_TOOLBAR_CHROME).clamp(COMPACT_PICKER_MIN, COMPACT_PICKER_MAX)
 }
 
 fn picker_widths(width: f32) -> (f32, f32) {
     if width >= nav::SPLIT {
         return (nav::CHAPTER, nav::LESSON);
     }
-    // Leave room for the syllabus, Back and both step buttons at 480px.
+    // Leave room for the syllabus, Back and both step buttons in narrow panes.
     let room = (width - 240.).min(nav::CHAPTER + nav::LESSON);
     let chapter = (room * 0.47).floor();
     (chapter, room - chapter)
@@ -75,7 +106,7 @@ fn nav_icon(cx: &Cx, label: &'static str, symbol: &str, act: Act) -> Stateful<Di
         .items_center()
         .justify_center()
         .rounded(px(look().corner(radius::CONTROL)))
-        .size(px(layout::ACTION))
+        .size(px(control_height()))
         .bg(rgb(colors().control_bottom))
         .hover(|v| v.bg(rgb(colors().control_hover)))
         .tooltip(move |w, cx| Tooltip::new(label).build(w, cx))
@@ -171,8 +202,11 @@ impl Hall {
         } else {
             ("Path overview", Act::Go(Page::Map(m.id.clone())))
         };
+        let width = viewport().width;
+        let compact_outline = width < COMPACT_OUTLINE;
         let mut chapters = vec![];
         let mut lessons = vec![];
+        let mut outline = vec![];
         let mut chapter_number = 1;
         let mut lesson_number = 1;
         let mut current = 0;
@@ -183,6 +217,7 @@ impl Hall {
             let mut resume = None;
             let mut done = 0;
             let mut total = 0;
+            let mut chapter_lessons = vec![];
             for (i, lesson) in chapter.lessons.iter().enumerate() {
                 let key = m.uid(lesson);
                 if !allowed.contains(key.as_str()) {
@@ -196,16 +231,23 @@ impl Hall {
                 } else {
                     resume.get_or_insert_with(|| key.clone());
                 }
+                let status = if passed { " · Complete" } else { "" };
+                let active = key == uid;
+                if compact_outline {
+                    chapter_lessons.push(Destination {
+                        uid: key.clone(),
+                        label: format!("{}. {}{status}", i + 1, lesson.title),
+                        current: active,
+                    });
+                }
                 if !selected {
                     continue;
                 }
                 chapter_number = n + 1;
-                let active = key == uid;
                 if active {
                     lesson_number = i + 1;
                     current = lessons.len();
                 }
-                let status = if passed { " · Complete" } else { "" };
                 lessons.push(Destination {
                     uid: key,
                     label: format!("{}. {}{status}", i + 1, lesson.title),
@@ -219,6 +261,17 @@ impl Hall {
                     uid: if selected { uid.clone() } else { target },
                     current: selected,
                 });
+            }
+            if compact_outline && !chapter_lessons.is_empty() {
+                if !outline.is_empty() {
+                    outline.push(MenuEntry::Separator);
+                }
+                outline.push(MenuEntry::Heading(format!(
+                    "Chapter {} · {}   ·   {done}/{total}",
+                    n + 1,
+                    chapter.title
+                )));
+                outline.extend(chapter_lessons.into_iter().map(MenuEntry::Target));
             }
         }
 
@@ -266,7 +319,6 @@ impl Hall {
                 ));
             track = track.child(dot);
         }
-        let width = viewport().width;
         let narrow = nav::stacked();
         let compact = width < nav::FULL_TOOLBAR;
         let inset = if compact {
@@ -313,13 +365,13 @@ impl Hall {
                 .gap(px(space::XS))
                 .flex_1()
                 .min_w_0()
-                .h(px(layout::ACTION))
+                .h(px(control_height()))
                 .rounded(px(look().corner(radius::CHIP)))
                 .hover(|v| v.bg(rgb(colors().hover)))
                 .child(icon("book-open", mark::MEDIUM, colors().accent))
                 .child(
                     txt(
-                        if width < 620. {
+                        if compact_outline {
                             "Syllabus".to_owned()
                         } else {
                             c.title.clone()
@@ -332,21 +384,32 @@ impl Hall {
                     .min_w_0(),
                 ),
             )
-            .when(!compact, |bar| bar.child(track))
-            .child(selector(
+            .when(!compact, |bar| bar.child(track));
+        if compact_outline {
+            bar = bar.child(selector(
                 cx,
-                "chapter",
-                format!("Ch. {chapter_number}  {}", h.title),
-                chapter_width,
-                chapters,
-            ))
-            .child(selector(
-                cx,
-                "lesson",
+                "outline",
                 format!("L{lesson_number}  {}", l.title),
-                lesson_width,
-                lessons,
+                compact_picker_width(width),
+                outline,
             ));
+        } else {
+            bar = bar
+                .child(selector(
+                    cx,
+                    "chapter",
+                    format!("Ch. {chapter_number}  {}", h.title),
+                    chapter_width,
+                    chapters.into_iter().map(MenuEntry::Target).collect(),
+                ))
+                .child(selector(
+                    cx,
+                    "lesson",
+                    format!("L{lesson_number}  {}", l.title),
+                    lesson_width,
+                    lessons.into_iter().map(MenuEntry::Target).collect(),
+                ));
+        }
         if pos > 0 {
             let previous = Act::Go(Page::Study(seq[pos - 1].clone()));
             if compact {
@@ -397,11 +460,23 @@ impl Hall {
 
 #[cfg(test)]
 mod tests {
-    use super::{dot_range, layout, nav, picker_widths};
+    use super::{
+        COMPACT_OUTLINE, COMPACT_PICKER_MIN, COMPACT_TOOLBAR_CHROME, compact_picker_width,
+        dot_range, layout, nav, picker_widths,
+    };
 
     #[test]
-    fn compact_bar_leaves_room_for_back_syllabus_and_both_arrows() {
-        for width in layout::MIN_WIDTH as usize..nav::SPLIT as usize {
+    fn compact_outline_leaves_room_for_back_syllabus_and_both_arrows() {
+        for width in layout::MIN_WIDTH as usize..COMPACT_OUTLINE as usize {
+            let picker = compact_picker_width(width as f32);
+            assert!(picker >= COMPACT_PICKER_MIN);
+            assert!(picker + COMPACT_TOOLBAR_CHROME <= width as f32);
+        }
+    }
+
+    #[test]
+    fn split_pickers_leave_room_for_back_syllabus_and_both_arrows() {
+        for width in COMPACT_OUTLINE as usize..nav::SPLIT as usize {
             let (chapter, lesson) = picker_widths(width as f32);
             assert!(chapter >= 110. && lesson >= 125.);
             assert!(chapter + lesson + 240. <= width as f32);
