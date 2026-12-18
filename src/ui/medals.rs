@@ -41,15 +41,18 @@ impl Medal {
         }
     }
 
-    fn image(self, side: f32) -> Div {
-        let state = if self.tier.unlocked() {
+    fn finish(self) -> Finish {
+        if self.tier.unlocked() {
             Finish::Earned
         } else if self.next() {
             Finish::Next
         } else {
             Finish::Locked
-        };
-        badge(self.track.symbol, self.index, state, side)
+        }
+    }
+
+    fn image(self, side: f32) -> Div {
+        badge(self.track.symbol, self.index, self.finish(), side)
     }
     fn marker(self) -> (&'static str, u32) {
         if self.tier.unlocked() {
@@ -83,22 +86,22 @@ impl Medal {
     }
 
     fn button(self, i: usize, selection: Entity<CardState>, open: bool) -> Stateful<Div> {
-        let highlighted = self.tier.unlocked() || self.next();
+        let finish = self.finish();
+        let unlocked = finish == Finish::Earned;
+        let next = finish == Finish::Next;
+        let highlighted = unlocked || next;
         let (marker, shade) = self.marker();
-        let stamp = row()
-            .relative()
-            .justify_center()
-            .size(px(layout::BADGE))
-            .child(self.image(layout::BADGE))
-            .child(
-                row()
-                    .absolute()
-                    .bottom_0()
-                    .right_0()
-                    .rounded_full()
-                    .bg(rgb(colors().deep))
-                    .child(icon(marker, mark::SMALL, shade)),
-            );
+        let edge = if open || next {
+            self.color
+        } else if unlocked {
+            mix(colors().edge, self.color, 34)
+        } else {
+            colors().edge
+        };
+        let fill = mix(colors().panel, self.color, if unlocked { 9 } else { 18 });
+        let stamp = self
+            .image(layout::BADGE)
+            .when(!highlighted, |v| v.opacity(0.72));
         col()
             .id(("medal", i))
             .tab_index(0)
@@ -113,16 +116,14 @@ impl Medal {
             ))
             .items_center()
             .flex_none()
+            .w(px(layout::BADGE + space::TINY))
             .cursor_pointer()
             .gap(px(space::TINY))
             .py(px(space::TINY))
             .rounded(px(look().corner(radius::CHIP)))
             .border_1()
-            .border_color(if open {
-                rgb(self.color).into()
-            } else {
-                transparent_black()
-            })
+            .border_color(rgb(edge))
+            .when(highlighted && !open, move |v| v.bg(rgb(fill)))
             .when(open, |v| v.bg(material::fill(Level::Selected)))
             .active(|v| v.bg(material::fill(Level::Well)).opacity(0.88))
             .focus_visible(|s| s.border_color(rgb(colors().accent)))
@@ -147,15 +148,21 @@ impl Medal {
                     colors().soft
                 },
             ))
-            .child(material::number(
-                self.tier.goal.to_string(),
-                ty::LABEL,
-                if highlighted {
-                    colors().ink
-                } else {
-                    colors().soft
-                },
-            ))
+            .child(
+                row()
+                    .items_center()
+                    .gap(px(space::TINY))
+                    .child(icon(marker, mark::SMALL, shade))
+                    .child(material::number(
+                        self.tier.goal.to_string(),
+                        ty::LABEL,
+                        if highlighted {
+                            colors().ink
+                        } else {
+                            colors().soft
+                        },
+                    )),
+            )
     }
 }
 
