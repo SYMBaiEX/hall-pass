@@ -15,6 +15,11 @@ window.PublicSite.register('/orbit/film.js', (signal) => {
   trigger.onclick = (event) => {
     if (!dialog.showModal || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
     event.preventDefault()
+    openFilm(true)
+  }
+
+  function openFilm(play) {
+    if (dialog.open) return
     error.hidden = true
     video.hidden = false
     video.poster = '/films/learn-with-wisp.jpg'
@@ -22,8 +27,8 @@ window.PublicSite.register('/orbit/film.js', (signal) => {
     dialog.showModal()
     document.dispatchEvent(new Event('film-visibility'))
     dialog.scrollTop = 0
-    // If playback is restricted, the native play button remains available.
-    video.play().catch(() => {})
+    // Shared links open on the poster. Only a deliberate play action starts sound.
+    if (play) video.play().catch(() => {})
   }
   video.onerror = () => {
     if (!dialog.open) return
@@ -51,7 +56,19 @@ window.PublicSite.register('/orbit/film.js', (signal) => {
     document.dispatchEvent(new Event('film-visibility'))
   }
   dialog.onclose = () => {
-    if (!dialog.open) release()
+    if (dialog.open || signal.aborted) return
+    if (location.hash === '#watch') {
+      history.replaceState(history.state, '', location.pathname + location.search)
+      trigger.focus({ preventScroll: true })
+    }
+    release()
+  }
+
+  function followLink() {
+    if (location.hash === '#watch' && dialog.showModal) openFilm(false)
+    else if (dialog.open) dialog.close()
   }
   signal.addEventListener('abort', release, { once: true })
+  window.addEventListener('hashchange', followLink, { signal })
+  followLink()
 })

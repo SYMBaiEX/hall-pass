@@ -1,6 +1,12 @@
 # Hall Pass
 
-An offline learning app for computer science, programming, engineering and general education. The native desktop client uses Rust and GPUI. The bundle includes the course library, grader, language runtimes, practice queue, artwork and an example marketplace. No account, API key, server or first-launch download is required.
+**Your hall pass to knowledge.** From Python to poetry, explore eight learning paths with Wisp or one of five other study companions. Create your own course around a question you want to answer.
+
+[![Watch Learn with Wisp, the one-minute Hall Pass launch film](website/films/learn-with-wisp.jpg)](https://hallpasslabs.com/#watch)
+
+[Watch the film](https://hallpasslabs.com/#watch) · [Try the lesson without an account](https://hallpasslabs.com/sample-lesson) · [Explore all eight paths](https://hallpasslabs.com/paths) · [Film credits](website/orbit/credits.txt)
+
+The free Mac app includes 919 lessons, a grader, language runtimes and a practice queue. Study offline from the first launch without an account or API key. Optional [Hall Pass Cloud](https://hallpasslabs.com/pricing) lets you sync progress and compatible drafts when you reconnect and continue in your browser.
 
 ![Default dashboard with the current lesson, weekly activity and chapter shortcuts](docs/screens/home.png)
 

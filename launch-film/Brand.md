@@ -22,21 +22,25 @@ Earth imagery by NASA Earth Observatory, Reto Stöckli and Joshua Stevens. Cloud
 
 ## Product Hunt draft
 
-**Tagline**  Learn with a study companion on Mac and web
+**Tagline**  Your hall pass to knowledge, from Python to poetry
 
 **Short description**
 
-Pick one of six companions and try a free Python lesson without signing up. Explore eight learning paths or make your own course. Study offline on your Mac, then sync with Hall Pass Cloud to pick up in your browser.
+Pick a study companion and explore 919 lessons across eight paths. Write a Python loop, find the beat in a poem, or build a course around your own question. Study offline for free on an Apple silicon Mac. With Hall Pass Cloud, sync when you reconnect and pick up in your browser. Try the lesson from the film without signing up.
+
+**Watch and try**
+
+[Meet Wisp in the one-minute film](https://hallpasslabs.com/#watch) · [Try the same lesson without signing up](https://hallpasslabs.com/sample-lesson)
 
 ## Artwork
 
 Keep the color of each companion, from Wisp’s stitched navy cape to Sol’s bright gold rays. Use the app’s dark surfaces, Geist type, and the silver Hall Pass mark around them. Reuse the same colors for a clue and its consequence. In the film, the pink turn angle matches the gap in the flower.
 
-## Website copy direction for review
+## Website voice
 
 ### Homepage
 
-**What will you learn today?**
+**Your hall pass to knowledge.**
 
 Watch a loop turn a circle into a flower. Count the beats in a line of verse. Choose a companion and follow your curiosity from one lesson to the next.
 

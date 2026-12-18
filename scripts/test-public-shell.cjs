@@ -229,6 +229,15 @@ async function check(browser, width, reduced = false) {
     })
   }
   await page.locator('[data-guide=luma][aria-pressed=true]').waitFor({ state: 'attached' })
+  await page.goto(origin + '/?ref=producthunt#watch')
+  await page.locator('#launch-film[open]').waitFor()
+  assert(await player.evaluate((v) => v.paused && !!v.poster && v.preload === 'none'))
+  await page.keyboard.press('Escape')
+  await page.waitForURL(origin + '/?ref=producthunt')
+  await page.evaluate(() => { location.hash = 'watch' })
+  await page.locator('#launch-film[open]').waitFor()
+  await page.locator('#launch-film a[href="#demo"]').click()
+  await page.waitForURL(origin + '/?ref=producthunt#demo')
   assert.deepEqual(errors, [])
   console.log(
     'Public navigation, guide continuity, refresh and sign-in checks passed',
