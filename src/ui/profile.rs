@@ -35,13 +35,86 @@ fn day_cell(day: StudyDay, end: NaiveDate, index: usize) -> Stateful<Div> {
         .tooltip(move |window, cx| Tooltip::new(label.clone()).build(window, cx))
 }
 
-fn calendar(p: &Profile, end: NaiveDate) -> Div {
+fn empty_activity(cx: &Cx) -> Div {
+    let badge = row()
+        .flex_none()
+        .size(px(44.))
+        .justify_center()
+        .rounded_full()
+        .bg(material::fill(Level::Well))
+        .border_1()
+        .border_color(rgb(colors().edge))
+        .child(icon("calendar", mark::LARGE, colors().accent));
+    let heading = title("No practice yet", ty::SMALL_TITLE);
+    let guidance = txt(
+        "Submit any exercise to start a day-by-day record of your practice.",
+        ty::CONTROL,
+        colors().soft,
+    );
+    let action = button(
+        cx,
+        "Browse courses",
+        "book-open",
+        Act::Go(Page::Courses),
+        true,
+    )
+    .flex_none();
+    if viewport().inner() < 560. {
+        col()
+            .gap(px(space::XS))
+            .child(row().gap(px(space::SM)).child(badge).child(heading))
+            .child(guidance)
+            .child(action)
+    } else {
+        row()
+            .gap(px(look().space(space::MD)))
+            .child(badge)
+            .child(
+                col()
+                    .flex_1()
+                    .min_w_0()
+                    .gap(px(space::TINY))
+                    .child(heading)
+                    .child(guidance),
+            )
+            .child(action)
+    }
+    .py(px(space::XS))
+}
+
+fn calendar(p: &Profile, end: NaiveDate, cx: &Cx) -> Div {
     let days = p.activity(end);
+    let attempts = days.iter().map(|d| d.submissions).sum();
+    let active = days.iter().filter(|d| d.submissions > 0).count();
+    let panel = card()
+        .px(px(look().space(space::LG)))
+        .py(px(look().space(space::MD)))
+        .gap(px(space::SM))
+        .child(
+            row()
+                .flex_wrap()
+                .gap(px(space::XS))
+                .justify_between()
+                .child(title("Study activity", ty::CARD_TITLE))
+                .when(attempts > 0, |v| {
+                    v.child(txt(
+                        format!(
+                            "{}   ·   {}",
+                            count(attempts, "submission", "submissions"),
+                            count(active, "active day", "active days")
+                        ),
+                        ty::CONTROL,
+                        colors().soft,
+                    ))
+                }),
+        );
+    if attempts == 0 {
+        return panel.child(empty_activity(cx));
+    }
+
     let start = days[0].date;
     let offset = start.weekday().num_days_from_monday() as usize;
     let weeks = (days.len() + offset).div_ceil(7);
-    let attempts = days.iter().map(|d| d.submissions).sum();
-    let active = days.iter().filter(|d| d.submissions > 0).count();
     let inset = look().space(space::LG);
     let available = viewport().inner() - 2. * (inset + layout::RULE) - pt::LABEL_WIDTH;
     let per_row = if available / weeks as f32 - pt::CELL_GAP < pt::MIN_CELL_WIDTH {
@@ -70,43 +143,22 @@ fn calendar(p: &Profile, end: NaiveDate) -> Div {
                 .child(txt(label, ty::LABEL, colors().soft)),
         );
     }
-    card()
-        .px(px(inset))
-        .py(px(look().space(space::MD)))
-        .gap(px(space::SM))
-        .child(
-            row()
-                .flex_wrap()
-                .gap(px(space::XS))
-                .justify_between()
-                .child(title("Study activity", ty::CARD_TITLE))
-                .child(txt(
-                    format!(
-                        "{}   ·   {}",
-                        count(attempts, "submission", "submissions"),
-                        count(active, "active day", "active days")
-                    ),
-                    ty::CONTROL,
-                    colors().soft,
-                )),
-        )
-        .children(rows)
-        .child(
-            row()
-                .flex_wrap()
-                .gap(px(space::XS))
-                .justify_between()
-                .child(txt(
-                    format!(
-                        "{} – {}",
-                        start.format("%b %-d, %Y"),
-                        end.format("%b %-d, %Y")
-                    ),
-                    ty::META,
-                    colors().soft,
-                ))
-                .child(scale),
-        )
+    panel.children(rows).child(
+        row()
+            .flex_wrap()
+            .gap(px(space::XS))
+            .justify_between()
+            .child(txt(
+                format!(
+                    "{} – {}",
+                    start.format("%b %-d, %Y"),
+                    end.format("%b %-d, %Y")
+                ),
+                ty::META,
+                colors().soft,
+            ))
+            .child(scale),
+    )
 }
 
 // Offset and IDs stay relative to the first week of the rolling
@@ -431,7 +483,7 @@ impl Hall {
                 }
                 page.child(card().p(px(look().space(space::MD))).child(review))
             })
-            .child(calendar(p, end))
+            .child(calendar(p, end, cx))
             .child(
                 div()
                     .flex()
@@ -476,12 +528,17 @@ impl Hall {
             } else {
                 "Pass every exercise in a course to add it here."
             };
+            let note = txt(note, ty::CONTROL, colors().soft);
+            let browse = link(cx, "Browse courses", Act::Go(Page::Courses));
+            if stacked {
+                return list.child(col().gap(px(space::XS)).child(note).child(browse));
+            }
             return list.child(
                 row()
                     .justify_between()
                     .gap(px(space::XS))
-                    .child(txt(note, ty::CONTROL, colors().soft).flex_1().min_w_0())
-                    .child(link(cx, "Browse courses", Act::Go(Page::Courses)).flex_none()),
+                    .child(note.flex_1().min_w_0())
+                    .child(browse.flex_none()),
             );
         }
         for key in records {
