@@ -269,6 +269,12 @@ pub fn link(cx: &Cx, t: &str, a: Act) -> Stateful<Div> {
         .child(icon("chevron-right", mark::SMALL, colors().soft))
 }
 pub fn chip(cx: &Cx, t: &str, on: bool, a: Act) -> Stateful<Div> {
+    let c = colors();
+    let light = look().scheme.light();
+    let selected = grad(
+        mix(c.panel, c.accent, if light { 20 } else { 30 }),
+        mix(c.panel, c.accent, if light { 12 } else { 18 }),
+    );
     tap(cx, t.to_owned(), a)
         .aria_selected(on)
         .flex_none()
@@ -277,25 +283,17 @@ pub fn chip(cx: &Cx, t: &str, on: bool, a: Act) -> Stateful<Div> {
         .px(px(space::SM))
         .py(px(space::XXS))
         .border_1()
-        .border_color(rgb(if on {
-            colors().selected_edge
+        .border_color(rgb(if on { c.accent } else { c.edge }))
+        .bg(if on {
+            selected
         } else {
-            colors().edge
-        }))
-        .bg(material::fill(if on {
-            Level::Selected
-        } else {
-            Level::Well
-        }))
+            material::fill(Level::Well)
+        })
         .when(on, |v| v.shadow(material::contact()))
-        .hover(|s| s.border_color(rgb(colors().accent)))
+        .hover(|s| s.border_color(rgb(c.accent)))
         .child(
-            txt(
-                t.to_owned(),
-                ty::CONTROL,
-                if on { colors().accent } else { colors().soft },
-            )
-            .font_weight(FontWeight::MEDIUM),
+            txt(t.to_owned(), ty::CONTROL, if on { c.ink } else { c.soft })
+                .font_weight(FontWeight::MEDIUM),
         )
 }
 pub fn jewel(done: bool, active: bool, s: f32) -> Div {
