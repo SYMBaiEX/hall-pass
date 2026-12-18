@@ -264,6 +264,7 @@ impl Hall {
         let s = input.as_str();
         let mut v = col().min_w_0().gap(px(space::SM));
         let kind = e.kind.as_str();
+        let compact = nav::work_width() < 640.;
         match kind {
             "pick" => {
                 for (i, o) in e.options.iter().enumerate() {
@@ -315,22 +316,101 @@ impl Hall {
                     .split('~')
                     .filter(|s| e.options.iter().any(|o| o == s))
                     .collect::<Vec<_>>();
-                for (i, o) in opts.iter().enumerate() {
-                    let mut rem = opts.clone();
-                    rem.remove(i);
-                    v = v.child(key_chip(
-                        cx,
-                        &format!("{}.   {o}", i + 1),
-                        true,
-                        Act::Input(rem.join("~")),
-                    ))
-                }
-                v = v.child(rule());
-                for o in &e.options {
-                    if !opts.contains(&o.as_str()) {
-                        opts.push(o);
-                        v = v.child(key_chip(cx, o, false, Act::Input(opts.join("~"))));
-                        opts.pop();
+                if compact {
+                    let answer_size = if self.p.large {
+                        ty::READING_LARGE
+                    } else {
+                        ty::READING
+                    };
+                    let choice_row = |key: String,
+                                      text: String,
+                                      selected: bool,
+                                      number: Option<usize>,
+                                      input: String| {
+                        key_tap(cx, key, Act::Input(input))
+                            .min_w_0()
+                            .w_full()
+                            .rounded(px(look().corner(radius::CARD)))
+                            .border_1()
+                            .border_color(rgb(if selected {
+                                colors().accent
+                            } else {
+                                colors().edge
+                            }))
+                            .bg(rgb(if selected {
+                                colors().selected
+                            } else {
+                                colors().panel
+                            }))
+                            .hover(|v| v.border_color(rgb(colors().lilac)))
+                            .px(px(look().space(space::SM)))
+                            .py(px(look().space(space::XS)))
+                            .child(
+                                row()
+                                    .min_w_0()
+                                    .gap(px(space::SM))
+                                    .items_center()
+                                    .child(if let Some(number) = number {
+                                        txt(format!("{number:02}"), ty::CONTROL, colors().accent)
+                                            .font_family(look().mono())
+                                            .font_weight(FontWeight::MEDIUM)
+                                            .w(px(20.))
+                                            .flex_none()
+                                    } else {
+                                        div().w(px(20.)).flex_none().child(
+                                            div()
+                                                .size(px(12.))
+                                                .rounded_full()
+                                                .border_1()
+                                                .border_color(rgb(colors().soft)),
+                                        )
+                                    })
+                                    .child(txt(text, answer_size, colors().ink).flex_1().min_w_0()),
+                            )
+                    };
+                    for (i, o) in opts.iter().enumerate() {
+                        let mut rem = opts.clone();
+                        rem.remove(i);
+                        v = v.child(choice_row(
+                            (*o).to_owned(),
+                            (*o).to_owned(),
+                            true,
+                            Some(i + 1),
+                            rem.join("~"),
+                        ))
+                    }
+                    v = v.child(rule());
+                    for o in &e.options {
+                        if !opts.contains(&o.as_str()) {
+                            opts.push(o);
+                            v = v.child(choice_row(
+                                o.clone(),
+                                o.clone(),
+                                false,
+                                None,
+                                opts.join("~"),
+                            ));
+                            opts.pop();
+                        }
+                    }
+                } else {
+                    for (i, o) in opts.iter().enumerate() {
+                        let mut rem = opts.clone();
+                        rem.remove(i);
+                        v = v.child(key_chip(
+                            cx,
+                            &format!("{}.   {o}", i + 1),
+                            true,
+                            Act::Input(rem.join("~")),
+                        ))
+                    }
+                    v = v.child(rule());
+                    for o in &e.options {
+                        if !opts.contains(&o.as_str()) {
+                            opts.push(o);
+                            v = v.child(key_chip(cx, o, false, Act::Input(opts.join("~"))));
+                            opts.pop();
+                        }
                     }
                 }
             }
@@ -344,11 +424,8 @@ impl Hall {
                     };
                     let mut label = col().gap(px(space::XS)).child(cap("LIVE DIGEST"));
                     let original = hash("Hall Pass");
-                    let chunk = if nav::work_width() < 450. { 16 } else { 32 };
-                    for i in (0..digest.len()).step_by(chunk) {
-                        let line = &digest[i..i + chunk];
-                        let changes = line
-                            .bytes()
+                    let highlight_ranges = |i: usize, line: &str| {
+                        line.bytes()
                             .enumerate()
                             .filter(|(j, b)| {
                                 if kind == "mine" {
@@ -366,14 +443,41 @@ impl Hall {
                                     },
                                 )
                             })
-                            .collect::<Vec<_>>();
-                        label = label.child(
-                            div()
-                                .text_color(rgb(colors().lilac))
-                                .text_size(px(ty::ANSWER as f32))
-                                .font_family(look().mono())
-                                .child(StyledText::new(line.to_owned()).with_highlights(changes)),
-                        )
+                            .collect::<Vec<_>>()
+                    };
+                    if compact {
+                        let mut groups = row().min_w_0().w_full().gap(px(space::XS)).flex_wrap();
+                        for i in (0..digest.len()).step_by(8) {
+                            let end = (i + 8).min(digest.len());
+                            let line = &digest[i..end];
+                            groups = groups.child(
+                                div()
+                                    .flex_none()
+                                    .whitespace_nowrap()
+                                    .text_color(rgb(colors().lilac))
+                                    .text_size(px(ty::BODY as f32))
+                                    .font_family(look().mono())
+                                    .child(
+                                        StyledText::new(line.to_owned())
+                                            .with_highlights(highlight_ranges(i, line)),
+                                    ),
+                            )
+                        }
+                        label = label.child(groups);
+                    } else {
+                        for i in (0..digest.len()).step_by(32) {
+                            let line = &digest[i..i + 32];
+                            label = label.child(
+                                div()
+                                    .text_color(rgb(colors().lilac))
+                                    .text_size(px(ty::ANSWER as f32))
+                                    .font_family(look().mono())
+                                    .child(
+                                        StyledText::new(line.to_owned())
+                                            .with_highlights(highlight_ranges(i, line)),
+                                    ),
+                            )
+                        }
                     }
                     v = v.child(
                         card()
@@ -601,6 +705,12 @@ impl Hall {
                         n.clamp(1, 8).to_string()
                     }
                 };
+                let report = evaluate(e, s).output;
+                let report = if compact && !rate {
+                    report.replace(" req/s", "\u{00a0}rps")
+                } else {
+                    report
+                };
                 v = v
                     .child(step(
                         cx,
@@ -614,7 +724,7 @@ impl Hall {
                         value(n.saturating_add(1)),
                     ))
                     .child(bar(n.max(0) as usize, if rate { 10 } else { 8 }, true))
-                    .child(block(&evaluate(e, s).output))
+                    .child(block(&report))
             }
             _ => {}
         }
