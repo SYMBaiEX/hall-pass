@@ -1,4 +1,5 @@
 .hero {
+  --console-inset: clamp(52px, 9svh, 96px);
   isolation: isolate;
   position: relative;
   z-index: 1;
@@ -40,7 +41,8 @@ main:has(.hero #guides) {
   display: grid;
   grid-template-columns: 47% 53%;
   align-items: center;
-  padding: 20px 0 166px;
+  /* Leave room for the 80px companion controls and the intro's entrance. */
+  padding: 20px 0 calc(var(--console-inset) + 132px);
   min-height: clamp(740px, 91svh, 950px);
 }
 .hero .intro h1 {
@@ -869,7 +871,7 @@ details[open] summary:after {
 .hero #guides .console {
   position: absolute;
   left: 50%;
-  bottom: clamp(52px, 9svh, 96px);
+  bottom: var(--console-inset);
   transform: translateX(-50%);
   width: min(884px, 94vw);
   max-width: none;

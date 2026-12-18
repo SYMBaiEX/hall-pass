@@ -36,6 +36,9 @@ async function checkLanding(browser, width, mode) {
   const errors = []
   const requests = new Set()
   page.on('pageerror', (e) => errors.push(e.message))
+  await page.route('https://api.producthunt.com/widgets/embed-image/v1/featured.svg?*', (route) =>
+    route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="250" height="54"/>' }),
+  )
   await page.route('https://test.local/**', (route) => {
     const path = new URL(route.request().url()).pathname
     requests.add(path)
@@ -56,7 +59,9 @@ async function checkLanding(browser, width, mode) {
     })
   }
   await page.goto('https://test.local/')
-  for (const mark of ['header .mast img', 'footer .brand img', 'dialog .seal']) {
+  const badge = page.locator('.product-hunt img')
+  assert.equal(new URL(await badge.getAttribute('src')).searchParams.get('post_id'), '1368599')
+  for (const mark of ['header .mast img', 'footer .brand img', 'dialog .seal', '.product-hunt img']) {
     await page.locator(mark).evaluate((image) => image.decode())
   }
   assert(await page.evaluate(() => document.body.scrollWidth <= innerWidth))

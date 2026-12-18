@@ -70,6 +70,15 @@
   }
 })()
 
+// Keep the launch link usable when an extension blocks the external image.
+window.PublicSite.onPage((signal) => {
+  const badge = document.querySelector('.product-hunt img')
+  if (!badge) return
+  const fallback = () => badge.replaceWith('Find us on Product Hunt ↗')
+  if (badge.complete && !badge.naturalWidth) fallback()
+  else badge.addEventListener('error', fallback, { once: true, signal })
+})
+
 // Reading tools are shared by long-form public pages and never run inside the lesson app.
 window.PublicSite.onPage((signal) => {
   const line = document.querySelector('.reading-line')

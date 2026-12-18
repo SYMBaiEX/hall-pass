@@ -5,6 +5,19 @@
   letter-spacing:-.035em;
   text-wrap:balance;
 }
+.home .product-hunt {
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  width:clamp(174px,14vw,204px);
+  min-height:44px;
+  margin-bottom:20px;
+  border-radius:9px;
+  font:500 13px/1.2 var(--sans);
+  text-decoration:underline;
+  text-underline-offset:4px;
+}
+.home .product-hunt img {display:block;width:100%;height:auto}
 .home .hero .intro h1 {
   font-size:clamp(42px,6.1vw,83px);
   line-height:1.02;
@@ -128,7 +141,7 @@
 }
 @keyframes trace-loop {from {stroke-dashoffset:1} to {stroke-dashoffset:0}}
 @keyframes orbit-turn {to {transform:rotate(-360deg)}}
-.home .hero-inner {padding:20px 0 166px;grid-template-columns:49% 51%}
+.home .hero-inner {grid-template-columns:49% 51%}
 .home .character {width:79%}
 .home #guide-pattern:not([hidden]) {margin-top:14px}
 .home .chapter h2 {line-height:1.04}
@@ -137,7 +150,8 @@
   .home .intro .actions a {padding-inline:13px;font-size:14px}
 }
 @media (max-width:760px) {
-  .home .hero-inner {grid-template-columns:100%;gap:18px;padding:30px 0 50px;min-height:0}
+  .home .hero-inner {grid-template-columns:100%;gap:18px;padding:12px 0 50px;min-height:0}
+  .home .product-hunt {margin:0 auto 10px}
   .home .hero .intro h1 {font-size:clamp(36px,11.9vw,67px)}
   .home .intro p {margin:20px auto 18px;font-size:17px}
   .home .intro .lesson-link,.home .lesson-note {margin-top:15px;font-size:13px}

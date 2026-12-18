@@ -120,11 +120,15 @@
         scrollTrigger: { trigger, start, end, scrub: 0.5 },
       })
     }
-    gsap.to('.intro', {
-      yPercent: 17,
+    const controls = document.querySelector('.hero .console')
+    gsap.to('.hero .intro', {
+      y: (_, intro) => {
+        const space = controls.offsetTop - intro.offsetTop - intro.offsetHeight
+        return Math.min(intro.offsetHeight * 0.17, Math.max(0, space - 20))
+      },
       opacity: 0.28,
       ease: 'none',
-      scrollTrigger: { trigger: '.hero', start: 'top top', end: '65% top', scrub: true },
+      scrollTrigger: { trigger: '.hero', start: 'top top', end: '65% top', scrub: true, invalidateOnRefresh: true },
     })
     travel('#practice .screenshot', '#practice', {
       rotationX: 27,

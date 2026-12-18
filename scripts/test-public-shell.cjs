@@ -43,6 +43,20 @@ async function check(browser, width, reduced = false) {
     return route.fulfill({ path: file })
   })
   await page.goto(origin + '/')
+  // Outside requests are blocked here, as they can be by a content blocker.
+  const launch = page.getByRole('link', { name: 'Find us on Product Hunt ↗' })
+  await launch.waitFor()
+  const destination = new URL(await launch.getAttribute('href'))
+  assert.equal(destination.origin + destination.pathname, 'https://www.producthunt.com/products/hall-pass')
+  assert.equal(await launch.getAttribute('target'), '_blank')
+  if (width === 1440) {
+    await page.setViewportSize({ width: 820, height: 1180 })
+    await page.evaluate(() => document.fonts.ready)
+    const link = await page.locator('.intro .lesson-link').boundingBox()
+    const controls = await page.locator('.hero .console').boundingBox()
+    assert(link.y + link.height < controls.y, 'The companion controls must leave the lesson link clear')
+    await page.setViewportSize({ width, height: 850 })
+  }
   const canvas = page.locator('canvas[data-actor]')
   await page.locator('[data-guide=byte]').click()
   if (!reduced) await page.locator('canvas[data-actor=byte]').waitFor()
