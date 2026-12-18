@@ -46,6 +46,34 @@ impl Entry {
         }
     }
 }
+
+const RESULTS_MAX: f32 = 425.;
+const RESULTS_MIN: f32 = 96.;
+
+fn compact_finder(height: f32) -> bool {
+    height < 520.
+}
+fn input_height(compact: bool) -> f32 {
+    layout::ACTION + 2. * if compact { space::SM } else { space::MD }
+}
+fn footer_height(compact: bool) -> f32 {
+    ty::META as f32 * ty::LEADING + 2. * if compact { space::XXS } else { space::SM }
+}
+fn compact_row_height() -> f32 {
+    (ty::BODY as f32 + ty::META as f32) * ty::LEADING + 2. * space::XS
+}
+fn results_height(height: f32) -> f32 {
+    let compact = compact_finder(height);
+    let chrome = input_height(compact) + footer_height(compact) + 4. * layout::RULE;
+    let available = (height - 2. * space::XL - chrome).clamp(RESULTS_MIN, RESULTS_MAX);
+    if compact {
+        let row = compact_row_height();
+        row * (available / row).floor().max(1.)
+    } else {
+        available
+    }
+}
+
 impl Hall {
     pub fn toggle_finder(&mut self, w: &mut Window, cx: &mut Cx) {
         let f = &mut self.finder;
@@ -174,6 +202,8 @@ impl Hall {
     pub fn finder_panel(&self, cx: &Cx) -> Div {
         let entries = self.destinations(cx);
         let selected = self.finder.selected.min(entries.len() - 1);
+        let height = viewport().height;
+        let compact = compact_finder(height);
         let modal = material::surface(col(), Level::Floating)
             .rounded(px(look().corner(radius::CARD)))
             .occlude()
@@ -185,7 +215,7 @@ impl Hall {
             .child(
                 row()
                     .flex_none()
-                    .p(px(space::MD))
+                    .p(px(if compact { space::SM } else { space::MD }))
                     .gap(px(space::SM))
                     .child(icon("search", mark::LARGE, colors().soft))
                     .child(
@@ -202,7 +232,7 @@ impl Hall {
             .child(
                 col()
                     .min_h_0()
-                    .max_h(px(425.))
+                    .max_h(px(results_height(height)))
                     .id("finder-items")
                     .overflow_y_scroll()
                     .track_scroll(&self.finder.scroll)
@@ -213,9 +243,10 @@ impl Hall {
                             .flex()
                             .items_center()
                             .flex_none()
-                            .gap(px(space::MD))
-                            .px(px(space::LG))
-                            .py(px(space::SM))
+                            .when(compact, |v| v.h(px(compact_row_height())))
+                            .gap(px(if compact { space::SM } else { space::MD }))
+                            .px(px(if compact { space::MD } else { space::LG }))
+                            .py(px(if compact { 0. } else { space::SM }))
                             .when(active, |v| v.bg(material::fill(Level::Selected)))
                             .hover(|v| v.bg(rgb(colors().hover)))
                             .child(icon(r.symbol, mark::MEDIUM, colors().soft))
@@ -225,10 +256,11 @@ impl Hall {
                                     .min_w_0()
                                     .child(
                                         txt(r.label, ty::BODY, colors().ink)
+                                            .truncate()
                                             .font_weight(FontWeight::MEDIUM),
                                     )
                                     .when(!r.detail.is_empty(), |v| {
-                                        v.child(txt(r.detail, ty::META, colors().soft))
+                                        v.child(txt(r.detail, ty::META, colors().soft).truncate())
                                     }),
                             )
                             .when(active, |v| {
@@ -245,7 +277,8 @@ impl Hall {
                     colors().soft,
                 )
                 .flex_none()
-                .p(px(space::SM)),
+                .px(px(space::SM))
+                .py(px(if compact { space::XXS } else { space::SM })),
             );
         div()
             .absolute()
@@ -264,5 +297,39 @@ impl Hall {
                     .on_click(cx.listener(|s, _, w, cx| s.act(Act::Finder, w, cx))),
             )
             .child(modal)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn results_stay_inside_modal_chrome_at_supported_heights() {
+        for height in layout::MIN_HEIGHT as usize..=1200 {
+            let height = height as f32;
+            let compact = compact_finder(height);
+            let total = input_height(compact)
+                + footer_height(compact)
+                + 4. * layout::RULE
+                + results_height(height);
+            assert!(
+                total <= height - 2. * space::XL + 0.001,
+                "{height} yields a {total} px modal"
+            );
+        }
+    }
+
+    #[test]
+    fn compact_minimum_window_keeps_five_result_rows_visible() {
+        assert_eq!(
+            results_height(layout::MIN_HEIGHT),
+            5. * compact_row_height()
+        );
+    }
+
+    #[test]
+    fn roomy_windows_keep_the_full_results_height() {
+        assert_eq!(results_height(layout::WINDOW_HEIGHT), RESULTS_MAX);
     }
 }
