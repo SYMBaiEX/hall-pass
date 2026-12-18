@@ -2,6 +2,9 @@ use super::reader::example;
 pub(super) use super::reader::{block, rich};
 use super::{navigation_tokens as nav, *};
 use base64::{Engine, engine::general_purpose::STANDARD};
+
+const STUDY_BAR_CLEARANCE: f32 = 52.0;
+
 fn practice_label(e: &Exercise, compact: bool) -> &'static str {
     if e.code() {
         if compact { "Run" } else { "Run code" }
@@ -369,6 +372,7 @@ impl Hall {
             .as_ref()
             .map(|(report, sent, _)| super::exercise::CodeStatus::from_check(report.pass, *sent));
         let feedback_first = narrow && self.report.is_some() && !results && !inline_result;
+        let dock_controls = narrow && short;
         let mut right = col()
             .flex_none()
             .min_w_0()
@@ -430,7 +434,7 @@ impl Hall {
         let controls = || self.exercise_controls(e, self.p.done(m, l), cx);
         // In a short window Results brings the same comparison above the fold.
         // No second assessment is triggered, and the draft stays in its editor.
-        if !results && !inline_result && !feedback_first {
+        if !results && !inline_result && !feedback_first && !dock_controls {
             right = right.child(controls());
         }
         let mut solution = col().gap(px(space::SM));
@@ -524,11 +528,16 @@ impl Hall {
                         .aria_expanded(self.show_hint),
                     );
                 }
+                let mismatch = r.comparison.as_ref().and_then(mismatch_focus);
                 let mut recovery = col()
                     .id("failure-recovery")
                     .gap(px(space::SM))
-                    .child(actions)
-                    .child(txt(recovery_advice(e, &input), ty::CONTROL, colors().ink));
+                    .child(actions);
+                if let Some(mismatch) = mismatch {
+                    recovery = recovery.child(mismatch);
+                }
+                recovery =
+                    recovery.child(txt(recovery_advice(e, &input), ty::CONTROL, colors().ink));
                 if self.show_hint && !e.hint.trim().is_empty() {
                     recovery = recovery.child(
                         div()
@@ -594,19 +603,25 @@ impl Hall {
             ))
         }
         if feedback_first {
-            right = right
-                .child(controls())
-                .child(workspace(nav::editor_height()));
+            if !dock_controls {
+                right = right.child(controls());
+            }
+            right = right.child(workspace(nav::editor_height()));
         }
         right = right
             .when(inline_result, |v| v.child(self.lab(e, cx)))
-            .when(results || inline_result, |v| v.child(controls()))
             .when(inline_result, |v| v.child(rich(&e.task, self.p.large)))
             .when(self.show_solution, |v| v.child(solution));
+        if (results || inline_result) && !dock_controls {
+            right = right.child(controls());
+        }
         if narrow && e.code() {
             right = self.task(right, e, cx);
         }
-        self.lesson_panes(id, nav, left, right)
+        if dock_controls {
+            right = right.pb(px(STUDY_BAR_CLEARANCE));
+        }
+        self.lesson_panes_with_dock(id, nav, left, right, dock_controls.then(|| controls()))
     }
 
     fn exercise_controls(&self, e: &Exercise, earned: bool, cx: &Cx) -> Div {
@@ -756,6 +771,17 @@ impl Hall {
     }
 
     pub(super) fn lesson_panes(&self, id: &str, nav: Div, left: Div, right: Div) -> Div {
+        self.lesson_panes_with_dock(id, nav, left, right, None)
+    }
+
+    fn lesson_panes_with_dock(
+        &self,
+        id: &str,
+        nav: Div,
+        left: Div,
+        right: Div,
+        dock: Option<Div>,
+    ) -> Div {
         let single = nav::stacked();
         let left_open = !single || !self.show_task;
         let right_open = !single || self.show_task;
@@ -779,31 +805,43 @@ impl Hall {
                     .overflow_y_scrollbar()
                     .id(SharedString::from(format!("lesson-{id}"))),
             );
+        let scroll = col()
+            .flex_1()
+            .min_h_0()
+            .items_center()
+            .child(right.w_full().max_w(px(
+                if !self.review.is_empty() && self.notebook.is_none() {
+                    nav::DRAFT_MAX
+                } else {
+                    nav::LAB_MAX
+                },
+            )))
+            .overflow_y_scrollbar()
+            .id(SharedString::from(format!(
+                "lab-{id}-{}-{}",
+                self.tab,
+                self.notebook.is_some()
+            )));
         let work = col()
             .flex_1()
             .min_w_0()
             .min_h_0()
             .bg(rgba(colors().workspace_overlay))
             .when(!right_open, |v| v.hidden())
-            .child(
-                col()
-                    .flex_1()
-                    .min_h_0()
-                    .items_center()
-                    .child(right.w_full().max_w(px(
-                        if !self.review.is_empty() && self.notebook.is_none() {
-                            nav::DRAFT_MAX
-                        } else {
-                            nav::LAB_MAX
-                        },
-                    )))
-                    .overflow_y_scrollbar()
-                    .id(SharedString::from(format!(
-                        "lab-{id}-{}-{}",
-                        self.tab,
-                        self.notebook.is_some()
-                    ))),
-            );
+            .child(scroll)
+            .when_some(dock, |v, dock| {
+                v.child(
+                    col()
+                        .w_full()
+                        .flex_none()
+                        .border_t_1()
+                        .border_color(rgb(colors().edge))
+                        .bg(material::fill(Level::Panel))
+                        .px(px(nav::inset(nav::work_width())))
+                        .py(px(space::XS))
+                        .child(dock),
+                )
+            });
         col().flex_1().min_h_0().min_w_0().child(nav).child(
             div()
                 .flex()
@@ -1007,6 +1045,110 @@ fn diagnostic_output(output: &str) -> Div {
         )
 }
 
+fn comparison_line(line: Option<&str>, mismatched: bool) -> String {
+    match line {
+        None => "—".to_owned(),
+        Some("") => "(empty)".to_owned(),
+        Some(value) if mismatched && value.trim() != value => format!("“{value}”"),
+        Some(value) => value.to_owned(),
+    }
+}
+
+fn first_mismatch<'a>(
+    expected: &[&'a str],
+    actual: &[&'a str],
+) -> Option<(usize, Option<&'a str>, Option<&'a str>)> {
+    (0..expected.len().max(actual.len())).find_map(|i| {
+        let expected = expected.get(i).copied();
+        let actual = actual.get(i).copied();
+        (expected != actual).then_some((i + 1, expected, actual))
+    })
+}
+
+fn mono_scroll(value: String, color: u32) -> Div {
+    div().min_w_0().child(
+        div()
+            .w_full()
+            .min_w_0()
+            .overflow_x_scrollbar()
+            .child(mono(value).text_color(rgb(color)).min_w_0()),
+    )
+}
+
+fn mono_pair(label: &'static str, value: String, color: u32) -> Div {
+    col()
+        .gap(px(space::XXS))
+        .min_w_0()
+        .child(cap(label))
+        .child(mono_scroll(value, color).w_full())
+}
+
+fn mono_inline_pair(label: &'static str, value: String, color: u32) -> Div {
+    row()
+        .items_center()
+        .gap(px(space::XS))
+        .min_w_0()
+        .child(cap(label))
+        .child(mono_scroll(value, color).flex_1().min_w_0())
+}
+
+fn mismatch_focus(diff: &Comparison) -> Option<Stateful<Div>> {
+    let expected = diff.expected.split('\n').collect::<Vec<_>>();
+    let actual = diff.actual.split('\n').collect::<Vec<_>>();
+    let (line, expected, actual) = first_mismatch(&expected, &actual)?;
+    let compact = nav::work_width() < 520.;
+    Some(
+        col()
+            .id("first-mismatch")
+            .role(Role::Group)
+            .aria_label(format!("First difference on line {line}"))
+            .gap(px(space::XS))
+            .overflow_hidden()
+            .rounded(px(look().corner(radius::CONTROL)))
+            .border_1()
+            .border_color(rgb(mix(colors().edge, colors().red, 32)))
+            .bg(rgb(colors().signal(false)))
+            .p(px(if compact { space::XS } else { space::SM }))
+            .child(
+                row()
+                    .gap(px(space::XS))
+                    .child(icon("circle-x", mark::SMALL, colors().red))
+                    .child(
+                        txt(
+                            format!("First difference · line {line}"),
+                            ty::CONTROL,
+                            colors().red,
+                        )
+                        .font_weight(FontWeight::SEMIBOLD),
+                    ),
+            )
+            .when(compact, |v| {
+                v.child(mono_inline_pair(
+                    "EXPECTED",
+                    comparison_line(expected, true),
+                    colors().ink,
+                ))
+                .child(mono_inline_pair(
+                    "ACTUAL",
+                    comparison_line(actual, true),
+                    colors().red,
+                ))
+            })
+            .when(!compact, |v| {
+                v.child(mono_pair(
+                    "EXPECTED",
+                    comparison_line(expected, true),
+                    colors().ink,
+                ))
+                .child(mono_pair(
+                    "ACTUAL",
+                    comparison_line(actual, true),
+                    colors().red,
+                ))
+            }),
+    )
+}
+
 fn comparison(diff: &Comparison, submitted: bool) -> Div {
     let expected = diff.expected.split('\n').collect::<Vec<_>>();
     let actual = diff.actual.split('\n').collect::<Vec<_>>();
@@ -1023,21 +1165,11 @@ fn comparison(diff: &Comparison, submitted: bool) -> Div {
         ty::META,
         colors().soft,
     );
-    let cell_space = nav::work_width()
-        - 2. * nav::inset(nav::work_width())
-        - 2. * look().space(space::MD)
-        - 2. * space::SM
-        - mark::MEDIUM as f32;
-    let cell_limit = (cell_space / (ty::CONTROL as f32 * 1.3)).min(20.) as usize;
-    if total > 50
-        || expected
-            .iter()
-            .chain(&actual)
-            .any(|s| s.chars().count() > cell_limit)
-    {
+    if total > 50 {
         return col()
             .gap(px(space::XS))
             .child(summary)
+            .child(rule())
             .child(cap("EXPECTED"))
             .child(mono(diff.expected.clone()))
             .child(cap("ACTUAL"))
@@ -1047,6 +1179,50 @@ fn comparison(diff: &Comparison, submitted: bool) -> Div {
                 diff.actual.clone()
             }));
     }
+    if nav::work_width() < 520. {
+        let mut lines = col().gap(px(space::XS)).child(summary);
+        for i in 0..total {
+            let (a, b) = (expected.get(i).copied(), actual.get(i).copied());
+            let ok = a == b;
+            let color = if ok { colors().green } else { colors().red };
+            let state = if ok {
+                "Matched"
+            } else if a.is_none() || b.is_none() {
+                "Missing"
+            } else {
+                "Different"
+            };
+            lines = lines.child(
+                col()
+                    .w_full()
+                    .gap(px(space::XS))
+                    .overflow_hidden()
+                    .rounded(px(look().corner(radius::CHIP)))
+                    .border_1()
+                    .border_color(rgb(if ok {
+                        colors().edge
+                    } else {
+                        mix(colors().edge, colors().red, 32)
+                    }))
+                    .bg(rgb(colors().signal(ok)))
+                    .p(px(space::XS))
+                    .child(
+                        row()
+                            .gap(px(space::XS))
+                            .child(icon(if ok { "check" } else { "x" }, mark::MEDIUM, color))
+                            .child(
+                                txt(format!("Line {}", i + 1), ty::META, color)
+                                    .font_weight(FontWeight::SEMIBOLD)
+                                    .flex_1(),
+                            )
+                            .child(txt(state, ty::META, color)),
+                    )
+                    .child(mono_pair("EXPECTED", comparison_line(a, !ok), colors().ink))
+                    .child(mono_pair("ACTUAL", comparison_line(b, !ok), color)),
+            );
+        }
+        return lines;
+    }
     let mut table = col().gap(px(space::XS)).child(summary).child(rule()).child(
         row()
             .gap(px(space::SM))
@@ -1055,15 +1231,9 @@ fn comparison(diff: &Comparison, submitted: bool) -> Div {
             .child(cap("ACTUAL").flex_1()),
     );
     for i in 0..total {
-        let (a, b) = (expected.get(i), actual.get(i));
+        let (a, b) = (expected.get(i).copied(), actual.get(i).copied());
         let ok = a == b;
         let color = if ok { colors().green } else { colors().red };
-        let visible = |s: Option<&&str>| match s {
-            None => "—".to_owned(),
-            Some(&"") => "(empty)".to_owned(),
-            Some(v) if !ok && v.trim() != *v => format!("“{v}”"),
-            Some(v) => (*v).to_owned(),
-        };
         table = table.child(
             row()
                 .gap(px(space::SM))
@@ -1073,8 +1243,16 @@ fn comparison(diff: &Comparison, submitted: bool) -> Div {
                         .p(px(space::XS))
                 })
                 .child(icon(if ok { "check" } else { "x" }, mark::MEDIUM, color))
-                .child(mono(visible(a)).flex_1().min_w_0())
-                .child(mono(visible(b)).text_color(rgb(color)).flex_1().min_w_0()),
+                .child(
+                    mono_scroll(comparison_line(a, !ok), colors().ink)
+                        .flex_1()
+                        .min_w_0(),
+                )
+                .child(
+                    mono_scroll(comparison_line(b, !ok), color)
+                        .flex_1()
+                        .min_w_0(),
+                ),
         )
     }
     table
@@ -1082,7 +1260,10 @@ fn comparison(diff: &Comparison, submitted: bool) -> Div {
 
 #[cfg(test)]
 mod tests {
-    use super::{practice_label, recovery_advice, result_status, split_error_output, submit_label};
+    use super::{
+        comparison_line, first_mismatch, practice_label, recovery_advice, result_status,
+        split_error_output, submit_label,
+    };
     use hall_pass::Exercise;
 
     fn exercise(kind: &str, solution: &str) -> Exercise {
@@ -1144,6 +1325,33 @@ mod tests {
         );
         assert_eq!(split_error_output("Expected\n[2, 4, 3]"), None);
         assert_eq!(split_error_output("\n\nExpected\n[2, 4, 3]"), None);
+    }
+
+    #[test]
+    fn comparison_lines_keep_long_content_and_find_the_first_mismatch() {
+        let long_expected = "expected output with much more than twenty characters";
+        let long_actual = "actual output with much more than twenty characters";
+        let expected = ["same", long_expected, "tail"];
+        let actual = ["same", long_actual];
+        assert_eq!(
+            first_mismatch(&expected, &actual),
+            Some((2, Some(long_expected), Some(long_actual)))
+        );
+        assert_eq!(comparison_line(Some(long_expected), true), long_expected);
+        assert_eq!(comparison_line(None, true), "—");
+        assert_eq!(comparison_line(Some(""), true), "(empty)");
+        assert_eq!(comparison_line(Some(" padded "), true), "“ padded ”");
+    }
+
+    #[test]
+    fn first_mismatch_reports_missing_lines() {
+        let expected = ["one", "two", "three"];
+        let actual = ["one", "two"];
+        assert_eq!(
+            first_mismatch(&expected, &actual),
+            Some((3, Some("three"), None))
+        );
+        assert_eq!(first_mismatch(&actual, &actual), None);
     }
 
     #[test]
