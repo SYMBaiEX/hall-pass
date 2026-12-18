@@ -5,7 +5,7 @@ const fs = require('node:fs/promises')
 const path = require('node:path')
 
 const origin = 'https://test.local'
-const actor = 'test-actor'
+const actor = 'a'.repeat(64)
 const profile = { displayName: 'Taylor Lee', email: 'taylor.lee@example.test', createdAt: '2026-12-01T12:30:00Z' }
 const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" fill="#191919"/><text x="16" y="21" text-anchor="middle" fill="#ffc27c" font-size="16">H</text></svg>'
 
@@ -42,7 +42,7 @@ test('cloud lab sandbox, assessment, offline, XSS safety, responsive layout and 
           body: html.replace('<body>', `<body data-hosted data-actor="${actor}" data-profile="${data}">`),
         })
       }
-      if (['/base.css', '/lab.css', '/shell.js', '/lab.js'].includes(file))
+      if (['/base.css', '/lab.css', '/shell.js', '/lab.js', '/offline.js'].includes(file))
         return route.fulfill({
           contentType: file.endsWith('.css') ? 'text/css' : 'text/javascript',
           path: path.join(__dirname, '../website', file),
@@ -112,6 +112,7 @@ test('cloud lab sandbox, assessment, offline, XSS safety, responsive layout and 
           })
         }
         if (file === '/api/auth/sign-out') {
+          assert.equal(request.postDataJSON().actor, actor)
           signedOut = true
           return route.fulfill({ json: { success: true } })
         }
@@ -206,10 +207,13 @@ test('cloud lab sandbox, assessment, offline, XSS safety, responsive layout and 
     }
 
     await page.setViewportSize({ width: 1440, height: 900 })
+    const download = 'hallpass-offline-actor-older-' + actor
+    await page.evaluate(async name => { await caches.open(name) }, download)
     await page.locator('#hp-user').click()
     await page.locator('#signout').click()
     await page.waitForURL(origin + '/')
     assert(signedOut)
+    assert.equal(await page.evaluate(name => caches.has(name), download), false)
 
     meAuth = false
     await page.goto(origin + '/lab')

@@ -63,6 +63,7 @@ const provider = 'github'
     }
     const card = page.locator('#hp-user')
     const menu = page.locator('#hp-account-links')
+    const profileLink = menu.getByRole('link', { name: 'Profile', exact: true })
     await go('/dashboard')
     await page.locator('.lesson-go a').waitFor()
     await page.locator('.hp-brand img').evaluate((image) => image.decode())
@@ -76,7 +77,7 @@ const provider = 'github'
     }
     assert.equal(await card.locator('strong').textContent(), profile.displayName)
     await card.press('ArrowDown')
-    assert(await menu.getByText('Profile').evaluate((el) => el === document.activeElement))
+    assert(await profileLink.evaluate((el) => el === document.activeElement))
     await page.keyboard.press('Escape')
     assert(!(await menu.isVisible()))
     await card.click()
@@ -89,7 +90,7 @@ const provider = 'github'
     await page.locator('h1').click()
     assert(!(await menu.isVisible()))
     await card.click()
-    await menu.getByText('Settings').click()
+    await menu.getByRole('link', { name: 'Settings', exact: true }).click()
     await page.locator('#photo').waitFor({state:'attached'})
     await sameShell()
     await page.locator('#photo').setInputFiles('Art/AppIcon.png')
@@ -214,7 +215,7 @@ const provider = 'github'
       await page.keyboard.press('Escape')
       assert(!(await menu.isVisible()) && (await card.isVisible()))
       await card.click()
-      await menu.getByText('Profile').click()
+      await profileLink.click()
       await page.locator('#recent').waitFor()
       await shot('account-profile-' + width)
     }
@@ -229,7 +230,7 @@ const provider = 'github'
     await page.bringToFront()
     await page.click('#hp-toggle')
     await card.click()
-    await menu.getByText('Sign out').click()
+    await menu.getByRole('button', { name: 'Sign out', exact: true }).click()
     await page.waitForURL('https://test.local/')
     await sibling.waitForURL('https://test.local/', {timeout:4500})
     assert.equal(separate.url(), 'https://test.local/settings')
