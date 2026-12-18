@@ -454,6 +454,16 @@ impl Hall {
         };
         let cloud = self.cloud_controls(cx);
         let (first, second) = if short { (cloud, hero) } else { (hero, cloud) };
+        let completed_work = if narrow && p.courses.is_empty() && p.projects.is_empty() {
+            Self::empty_finished(cx)
+        } else {
+            div()
+                .flex()
+                .when(narrow, |v| v.flex_col())
+                .gap(px(look().space(space::MD)))
+                .child(self.finished(false, narrow, cx))
+                .child(self.finished(true, narrow, cx))
+        };
         col()
             .gap(px(look().space(if short {
                 space::SM
@@ -537,13 +547,59 @@ impl Hall {
                 page.child(card().p(px(look().space(space::MD))).child(review))
             })
             .child(calendar(p, end, cx))
+            .child(completed_work)
+    }
+
+    fn empty_finished(cx: &Cx) -> Div {
+        let empty_row = |symbol, shade, label, detail| {
+            row()
+                .items_center()
+                .gap(px(space::SM))
+                .rounded(px(look().corner(radius::CHIP)))
+                .bg(material::fill(Level::Well))
+                .px(px(space::SM))
+                .py(px(space::XS))
+                .child(icon(symbol, mark::MEDIUM, shade))
+                .child(
+                    txt(label, ty::CONTROL, colors().ink)
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .flex_none(),
+                )
+                .child(
+                    txt(detail, ty::META, colors().soft)
+                        .flex_1()
+                        .min_w_0()
+                        .truncate(),
+                )
+                .child(txt("0", ty::CONTROL, shade).flex_none())
+        };
+        card()
+            .min_w_0()
+            .p(px(look().space(space::MD)))
+            .gap(px(space::SM))
             .child(
-                div()
-                    .flex()
-                    .when(narrow, |v| v.flex_col())
-                    .gap(px(look().space(space::MD)))
-                    .child(self.finished(false, narrow, cx))
-                    .child(self.finished(true, narrow, cx)),
+                row()
+                    .gap(px(space::SM))
+                    .child(icon("trophy", mark::LARGE, colors().accent))
+                    .child(title("Completed work", ty::CARD_TITLE).flex_1().min_w_0())
+                    .child(txt("0", ty::ANSWER, colors().accent)),
+            )
+            .child(empty_row(
+                "book-open",
+                colors().lilac,
+                "Courses",
+                "Pass every exercise in a course",
+            ))
+            .child(empty_row(
+                "hammer",
+                colors().accent,
+                "Projects",
+                "Finish a project",
+            ))
+            .child(
+                row()
+                    .justify_end()
+                    .child(link(cx, "Browse courses", Act::Go(Page::Courses))),
             )
     }
 
