@@ -26,7 +26,7 @@ export function advance(previous, current) {
   // Quiet periods and an unrelated successful request cannot clear open incidents.
   for (const prior of previous) {
     const group = prior.split(' ')[0]
-    if (prior === 'monitor unavailable' || alerts.includes(prior)) continue
+    if (prior === 'monitor unavailable' || prior === 'backup unavailable' || alerts.includes(prior)) continue
     const row = current.rows.find(r => r.group === group)
     const unhealthySync = group === 'sync' && row && (row.throttled || row.rejected || row.retries ||
       (prior !== 'sync latency' && !row.accepted))
@@ -130,12 +130,21 @@ function fresh(timestamp, now) {
   return age >= 0 && age < staleMs
 }
 
+function backupUnavailable(root, now) {
+  try {
+    if (!load(join(root,'external.json'), {})?.requireBackup) return false
+    const receipt = load(join(root,'backup-status.json'), {})
+    return receipt.verified !== true || !fresh(receipt.checkedAt,now)
+  } catch { return true }
+}
+
 export function monitorStatus(root, now = Date.now()) {
   const state = load(join(root, 'window.json'), {})
   const watchdog = load(join(root,'watchdog.json'), {})
   const recent = fresh(state.checkedAt, now)
   const watching = fresh(watchdog.checkedAt, now)
   const alerts = state.alerts ?? []
+  if (backupUnavailable(root,now) && !alerts.includes('backup unavailable')) alerts.push('backup unavailable')
   const pending = (state.outbox?.length ?? 0) + (watchdog.outbox?.length ?? 0)
   const healthy = recent && watching && !pending && !alerts.length && !watchdog.stale &&
     !state.deliveryError && !watchdog.deliveryError
@@ -159,7 +168,9 @@ export async function poll({root, watchdog = false, now = Date.now(), sample = p
       [stale ? 'Investigate missing monitor heartbeat' : 'Recovered · monitor heartbeat']
   } else {
     const receipt = load(join(root, 'acknowledged.json'), [])
-    ;({state, messages} = incidentWindow(previous, sample(), receipt, now))
+    const window = sample()
+    if (backupUnavailable(root,now)) window.alerts = [...window.alerts,'backup unavailable']
+    ;({state, messages} = incidentWindow(previous, window, receipt, now))
     if (previous.checkedAt && !fresh(previous.checkedAt, now))
       messages.unshift('Review missed gateway checks')
   }
@@ -205,11 +216,7 @@ export async function poll({root, watchdog = false, now = Date.now(), sample = p
 export function pulse(root, now = Date.now()) {
   const config = load(join(root, 'external.json'), null)
   if (!config?.enabled) return
-  let ready = monitorStatus(root, now).healthy
-  if (config.requireBackup) {
-    const receipt = load(join(root, 'backup-status.json'), {})
-    ready &&= receipt.verified === true && fresh(receipt.checkedAt, now)
-  }
+  const ready = monitorStatus(root, now).healthy
   execFileSync('gh', ['variable','set','HP_MONITOR_PULSE','--repo','SYMBaiEX/hall-pass',
     '--body', ready ? String(now) : 'incident'], {timeout:20000,stdio:'ignore'})
 }
