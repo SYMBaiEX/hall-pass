@@ -8,7 +8,6 @@ window.HallPass.register('/account.js', signal => {
       if (!signal?.aborted) bindDeviceData(device, actor, signal)
     }).catch(() => { device.hidden = true })
   }
-  const plan = studyPlan()
   const form = $('#preferences')
   if (form) {
     const fields = form.elements
@@ -64,15 +63,32 @@ window.HallPass.register('/account.js', signal => {
     const deskKey = window.hpKey('hallpass.desk.v1')
     const readingKey = window.hpKey('hallpass.reading.large')
     fields.displayName.value = profile.displayName
-    fields.goal.value = plan.goal ?? 0
-    fields.minutes.value = plan.minutes ?? 10
-    try {
-      fields.size.value = localStorage.getItem(readingKey) === '1' ? '1' : '0'
-    } catch {}
+    let baseline
+    const edited = name => fields[name].value !== baseline[name]
+    function updateSubmit() {
+      submit.disabled = fields.displayName.disabled ||
+        (fields.displayName.value.trim() === profile.displayName && !Object.keys(baseline).some(edited))
+    }
+    function refreshPreferences() {
+      const plan = studyPlan()
+      const latest = { goal: String(plan.goal ?? 0), minutes: String(plan.minutes ?? 10), size: '0' }
+      try {
+        if (localStorage.getItem(readingKey) === '1') latest.size = '1'
+      } catch {}
+      // Update untouched controls only. A local edit stays pending until
+      // saved or until the other device sends the same value.
+      for (const name of Object.keys(latest)) {
+        if (!baseline || !edited(name)) fields[name].value = latest[name]
+      }
+      baseline = latest
+      updateSubmit()
+    }
+    refreshPreferences()
+    addEventListener('hp-cloud-change', refreshPreferences, {signal})
     form.oninput = (event) => {
       if (event.target === photo) return
       status.textContent = ''
-      submit.disabled = false
+      updateSubmit()
       fields.displayName.setCustomValidity(fields.displayName.value.trim() ? '' : 'Enter a display name.')
     }
     form.onsubmit = async (event) => {
@@ -109,10 +125,16 @@ window.HallPass.register('/account.js', signal => {
         }
       }
       try {
-        const desk = JSON.parse(localStorage.getItem(deskKey)) || {}
-        desk.plan = { ...desk.plan, goal: Number(fields.goal.value), minutes: Number(fields.minutes.value) }
-        localStorage.setItem(deskKey, JSON.stringify(desk))
-        localStorage.setItem(readingKey, fields.size.value)
+        // Storage can be newer than the form while a profile save is in flight.
+        const changes = ['goal', 'minutes'].filter(edited)
+        if (changes.length) {
+          const desk = JSON.parse(localStorage.getItem(deskKey)) || {}
+          desk.plan = { ...desk.plan }
+          for (const name of changes) desk.plan[name] = Number(fields[name].value)
+          localStorage.setItem(deskKey, JSON.stringify(desk))
+        }
+        if (edited('size')) localStorage.setItem(readingKey, fields.size.value)
+        refreshPreferences()
         status.textContent = 'Changes saved'
         submit.disabled = true
       } catch {
@@ -123,7 +145,6 @@ window.HallPass.register('/account.js', signal => {
     return
   }
 
-  const p = practice()
   const joinedAt = profile.createdAt ? new Date(profile.createdAt) : null
   $('#joined').textContent =
     joinedAt && !Number.isNaN(joinedAt.valueOf())
@@ -133,12 +154,18 @@ window.HallPass.register('/account.js', signal => {
           year: 'numeric',
         })
       : 'Hall Pass Cloud account'
-  $('#profile-week').innerHTML = week(p, plan.goal)
-  $('#goal-link').textContent = plan.goal ? plan.goal + (plan.goal === 1 ? ' day' : ' days') : 'Set goal'
+  function refreshWeek() {
+    const { goal } = studyPlan()
+    $('#profile-week').innerHTML = week(practice(), goal)
+    $('#goal-link').textContent = goal ? goal + (goal === 1 ? ' day' : ' days') : 'Set goal'
+  }
+  refreshWeek()
+  addEventListener('hp-cloud-change', refreshWeek, {signal})
   window.HallPass.marketplace(signal)
     .then((paths) => {
       if (signal.aborted) return
       showPaths(window.hpLibrary.installed(paths))
+      const p = practice()
       const lessons = paths.flatMap((path) =>
         path.courses.flatMap((course) => course.chapters.flatMap((chapter) => chapter.lessons)),
       )
