@@ -223,16 +223,34 @@ fn stats(p: &Profile, end: NaiveDate, dense: bool) -> Div {
         ("ribbon", p.credentials.len(), "Certificates"),
     ];
     if dense {
+        let cramped = viewport().inner() < 560.;
         let mut strip = row()
             .flex_wrap()
-            .gap(px(look().space(space::SM)))
-            .items_center();
+            .gap(px(look().space(if cramped {
+                space::XS
+            } else {
+                space::SM
+            })))
+            .items_center()
+            .when(cramped, |v| v.justify_between());
         for (symbol, n, label) in metrics {
+            let label = if cramped {
+                match label {
+                    "Current streak" => "Streak",
+                    "Best streak" => "Best",
+                    "Exercises passed" => "Passed",
+                    "Code challenges" => "Code",
+                    "Certificates" => "Certs",
+                    other => other,
+                }
+            } else {
+                label
+            };
             strip = strip.child(
                 row()
                     .flex_none()
                     .items_center()
-                    .gap(px(space::XS))
+                    .gap(px(if cramped { space::TINY } else { space::XS }))
                     .child(insignia::badge(
                         symbol,
                         0,
@@ -315,11 +333,6 @@ impl Hall {
     pub fn profile(&self, cx: &Cx) -> Div {
         let p = &self.p;
         let awards = Achievements::from_profile(p);
-        let achievement_label = format!(
-            "All achievements  ·  {} / {}",
-            awards.earned(),
-            awards.total()
-        );
         let end = today();
         let xp = p.xp();
         let progress = xp % XP_PER_LEVEL;
@@ -332,6 +345,16 @@ impl Hall {
         let stacked = inner < pt::FULL_PROFILE;
         let narrow = viewport().columns(pt::RECORD_WIDTH, 2) == 1;
         let short = viewport().height < layout::COMPACT_HEIGHT;
+        let compact = short && narrow;
+        let achievement_label = if compact {
+            format!("Awards {} / {}", awards.earned(), awards.total())
+        } else {
+            format!(
+                "All achievements  ·  {} / {}",
+                awards.earned(),
+                awards.total()
+            )
+        };
         let guide_clearance = layout::BADGE + look().space(space::LG);
         let identity = row()
             .gap(px(look().space(if narrow { space::XS } else { space::MD })))
@@ -343,7 +366,16 @@ impl Hall {
                     .rounded_full()
                     .border_2()
                     .border_color(rgb(colors().selected_edge))
-                    .child(self.item(0, if short { mark::USER } else { mark::PROFILE })),
+                    .child(self.item(
+                        0,
+                        if compact {
+                            mark::USER * 0.8
+                        } else if short {
+                            mark::USER
+                        } else {
+                            mark::PROFILE
+                        },
+                    )),
             )
             .child(
                 col()
@@ -353,7 +385,13 @@ impl Hall {
                     .child(
                         title(
                             name.clone(),
-                            if short { ty::ROW_TITLE } else { ty::SECTION },
+                            if compact {
+                                ty::SMALL_TITLE
+                            } else if short {
+                                ty::ROW_TITLE
+                            } else {
+                                ty::SECTION
+                            },
                         )
                         .truncate()
                         .id("profile-name")
@@ -363,7 +401,11 @@ impl Hall {
                         row()
                             .gap(px(space::XS))
                             .child(insignia::league(p, mark::MEDIUM))
-                            .child(txt(p.league(), ty::CONTROL, colors().ink)),
+                            .child(txt(
+                                p.league(),
+                                if compact { ty::META } else { ty::CONTROL },
+                                colors().ink,
+                            )),
                     ),
             );
         let level = col()
@@ -387,8 +429,12 @@ impl Hall {
                         },
                     ))
                     .child(
-                        txt(format!("{xp} XP"), ty::CONTROL, colors().accent)
-                            .font_weight(FontWeight::BOLD),
+                        txt(
+                            format!("{xp} XP"),
+                            if compact { ty::META } else { ty::CONTROL },
+                            colors().accent,
+                        )
+                        .font_weight(FontWeight::BOLD),
                     ),
             )
             .child(bar(progress, XP_PER_LEVEL, true))
@@ -418,7 +464,13 @@ impl Hall {
                             .when(!stacked, |v| v.w(px(layout::NAME_INPUT)))
                             .child(Input::new(&self.name).aria_label("Display name")),
                     )
-                    .child(button(cx, "Save name", "check", Act::SaveName, false)),
+                    .child(button(
+                        cx,
+                        if compact { "Save" } else { "Save name" },
+                        "check",
+                        Act::SaveName,
+                        false,
+                    )),
             );
         let summary = row()
             .gap(px(look().space(if short || stacked {
@@ -438,9 +490,21 @@ impl Hall {
         };
         let hero = card()
             .bg(material::fill(Level::Hero))
-            .px(px(look().space(if short { space::MD } else { space::LG })))
+            .px(px(look().space(if compact {
+                space::SM
+            } else if short {
+                space::MD
+            } else {
+                space::LG
+            })))
             .py(px(look().space(if short { space::XS } else { space::MD })))
-            .gap(px(look().space(if short { space::SM } else { space::MD })))
+            .gap(px(look().space(if compact {
+                space::XS
+            } else if short {
+                space::SM
+            } else {
+                space::MD
+            })))
             .child(controls)
             .child(rule())
             .child(stats(p, end, short));
@@ -453,7 +517,6 @@ impl Hall {
             "Reduce motion"
         };
         let cloud = self.cloud_controls(cx);
-        let (first, second) = if short { (cloud, hero) } else { (hero, cloud) };
         let completed_work = if narrow && p.courses.is_empty() && p.projects.is_empty() {
             Self::empty_finished(cx)
         } else {
@@ -477,12 +540,25 @@ impl Hall {
                     .justify_between()
                     .child(title(
                         "Profile",
-                        if short { ty::SECTION } else { ty::PAGE },
+                        if compact {
+                            ty::ROW_TITLE
+                        } else if short {
+                            ty::SECTION
+                        } else {
+                            ty::PAGE
+                        },
                     ))
                     .child(
                         row()
                             .flex_wrap()
-                            .gap(px(look().space(if narrow { space::SM } else { space::LG })))
+                            .items_center()
+                            .gap(px(look().space(if compact {
+                                space::XS
+                            } else if narrow {
+                                space::SM
+                            } else {
+                                space::LG
+                            })))
                             .child(button(cx, motion, "sparkle", Act::Motion, false).tooltip(
                                 |w, cx| {
                                     Tooltip::new(
@@ -494,8 +570,8 @@ impl Hall {
                             .child(link(cx, &achievement_label, Act::Go(Page::Awards))),
                     ),
             )
-            .child(first)
-            .child(second)
+            .child(hero)
+            .child(cloud)
             .when(!p.portfolios.is_empty(), |page| {
                 let content = row()
                     .gap(px(look().space(space::SM)))
