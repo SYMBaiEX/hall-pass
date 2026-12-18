@@ -18,7 +18,7 @@ fn heading_actions(heading: Div, actions: Div, stacked: bool) -> Div {
 impl Hall {
     pub fn dashboard(&self, cx: &Cx) -> Div {
         let Some(key) = self.lib.next(&self.p) else {
-            return self.market(cx);
+            return self.empty_library("Dashboard", cx);
         };
         let (m, c, h, l) = self.lib.lookup(&key).unwrap();
         let width = viewport().inner();
@@ -30,13 +30,23 @@ impl Hall {
             .p
             .in_plan
             .then(|| {
-                study::PLAN.iter().enumerate().find(|(_, stage)| {
-                    stage
-                        .iter(&self.lib)
-                        .any(|(path, step)| path.id == m.id && step.id == l.id)
-                })
+                study::installed_stages(&self.lib)
+                    .enumerate()
+                    .find(|(_, stage)| {
+                        stage
+                            .iter(&self.lib)
+                            .any(|(path, step)| path.id == m.id && step.id == l.id)
+                    })
             })
-            .flatten();
+            .flatten()
+            .map(|(i, stage)| {
+                let title = if stage.fully_installed(&self.lib) {
+                    stage.title
+                } else {
+                    &c.title
+                };
+                (i, study::installed_stages(&self.lib).count(), title)
+            });
         let ls = c.lessons();
         let n = self.p.count(m, &ls);
         let path = m.path();
@@ -46,7 +56,7 @@ impl Hall {
         let ch = c.chapters.iter().position(|v| v.id == h.id).unwrap();
         let start_label = if completed == path.len() {
             "Review path"
-        } else if n == 0 && self.p.active.is_empty() {
+        } else if n == 0 && self.lib.lookup(&self.p.active).is_none() {
             "Start learning"
         } else {
             "Continue learning"
@@ -131,9 +141,7 @@ impl Hall {
                 )
             });
             desk::active_lesson(cx, lead, visual, sidebar, narrow, at, steps)
-                .when_some(stage, |v, (i, _)| {
-                    v.child(self.warmup(i, &bridges()[i], cx))
-                })
+                .when_some(stage, |v, (i, ..)| v.child(self.warmup(i, l, cx)))
         } else {
             let mut rail = row()
                 .relative()
@@ -299,9 +307,7 @@ impl Hall {
                         .when_some(visual, |v, visual| v.child(visual)),
                 )
                 .when(look().dots, |v| v.child(rail))
-                .when_some(stage, |v, (i, _)| {
-                    v.child(self.warmup(i, &bridges()[i], cx))
-                })
+                .when_some(stage, |v, (i, ..)| v.child(self.warmup(i, l, cx)))
         };
         let mut chapter_grid = col().gap(px(space::SM));
         for (r, group) in c.chapters.chunks(chapters).enumerate() {
@@ -549,16 +555,15 @@ impl Hall {
                     .child(bar(target, h.lessons.len(), true))
                     .child(link(cx, "View achievements", Act::Go(Page::Awards))),
             );
-        let heading = if let Some((i, stage)) = stage {
+        let heading = if let Some((i, total, stage_title)) = stage {
             col()
                 .gap(px(space::TINY))
                 .child(cap(format!(
-                    "CS & AI     /     STAGE {} OF {}",
-                    i + 1,
-                    study::PLAN.len()
+                    "STUDY PLAN     /     STAGE {} OF {total}",
+                    i + 1
                 )))
                 .child(title(
-                    stage.title,
+                    stage_title.to_owned(),
                     if look().modern() {
                         ty::SECTION
                     } else {
@@ -625,35 +630,29 @@ impl Hall {
                     .h(px(layout::ACTION - space::TINY))
                     .px(px(space::SM))
                 } else {
-                    button(
-                        cx,
-                        if stage.is_some() {
-                            "Study plan"
-                        } else {
-                            "CS & AI study plan"
-                        },
-                        "route",
-                        Act::Go(Page::Plan),
-                        false,
-                    )
+                    button(cx, "Study plan", "route", Act::Go(Page::Plan), false)
                 })
                 .child(link(cx, "Switch path", Act::Go(Page::Paths)))
         };
-        let masthead = if let Some((i, stage)) = stage.filter(|_| compact_heading) {
+        let masthead = if let Some((i, total, stage_title)) = stage.filter(|_| compact_heading) {
             col()
                 .gap(px(space::XS))
                 .child(
                     row()
                         .gap(px(space::SM))
                         .child(
-                            cap(format!("CS & AI / STAGE {} / {}", i + 1, study::PLAN.len()))
+                            cap(format!("PLAN / STAGE {} / {total}", i + 1))
                                 .flex_1()
                                 .min_w_0()
                                 .truncate(),
                         )
                         .child(actions(true).flex_none()),
                 )
-                .child(title(stage.title, ty::ROW_TITLE).min_w_0().truncate())
+                .child(
+                    title(stage_title.to_owned(), ty::ROW_TITLE)
+                        .min_w_0()
+                        .truncate(),
+                )
         } else {
             heading_actions(heading, actions(false), narrow)
         };
@@ -663,7 +662,7 @@ impl Hall {
             .child(if sidebar {
                 div()
                     .flex()
-                    .when(stage.is_some_and(|(i, _)| self.bridge == Some(i)), |v| {
+                    .when(stage.is_some_and(|(i, ..)| self.bridge == Some(i)), |v| {
                         v.items_start()
                     })
                     .gap(px(look().space(space::MD)))
@@ -965,17 +964,16 @@ impl Hall {
 
 impl Hall {
     pub(super) fn plan_queue(&self) -> Vec<String> {
-        study::PLAN
-            .iter()
-            .flat_map(|s| s.lessons(&self.lib))
-            .map(|(m, l)| m.uid(l))
-            .collect()
+        study::route(&self.lib).map(|(m, l)| m.uid(l)).collect()
     }
 
     pub(super) fn study_plan(&self, cx: &Cx) -> Div {
         let narrow = viewport().inner() < 620.;
+        if study::route(&self.lib).next().is_none() {
+            return self.empty_library("Study plan", cx);
+        }
         let heading = title(
-            "From first principles to applied AI",
+            "Your study plan",
             if narrow { ty::SECTION } else { ty::PAGE },
         );
         let portfolio = link(cx, "My portfolio", Act::Go(Page::Profile));
@@ -984,7 +982,7 @@ impl Hall {
             if self.show_guide {
                 "Close guide"
             } else {
-                "First hour & study tips"
+                "Study tips"
             },
             "book-open",
             Act::ToggleGuide,
@@ -1012,22 +1010,14 @@ impl Hall {
                     .child(tip.flex_1().min_w_0()),
             )
         };
-        let introduction = "Pass each lesson to unlock the next. Your existing credit counts here too. Review completed stages anytime, or start a separate subject in Paths.";
+        let introduction = "These stages follow your installed paths. Finish each lesson to unlock the next. You can also study a path on its own.";
         let mut page = col()
             .gap(px(look().space(if narrow { space::SM } else { space::MD })))
             .child(heading)
             .child(txt(introduction, ty::BODY, colors().ink).max_w(px(780.)))
             .child(actions);
         if self.show_guide {
-            // Keep the in-app quick start and the distributed study guide in sync.
-            for (i, part) in include_str!("../../curriculum/STUDY.md")
-                .split("\n## ")
-                .skip(1)
-                .enumerate()
-            {
-                let Some((heading, body)) = part.split_once('\n') else {
-                    continue;
-                };
+            for (i, &(heading, body)) in STUDY_TIPS.iter().enumerate() {
                 let open = self.guide_sections.contains(&i);
                 page = page.child(
                     card()
@@ -1059,7 +1049,8 @@ impl Hall {
             page = page.child(row().child(link(cx, "Back to my stages", Act::ToggleGuide)));
         }
         let mut recommended = true;
-        for (i, stage) in study::PLAN.iter().enumerate() {
+        let stages = study::installed_stages(&self.lib).collect::<Vec<_>>();
+        for (i, stage) in stages.iter().enumerate() {
             let ls = stage.lessons(&self.lib);
             let Some(&first) = ls.first() else { continue };
             let done = ls.iter().filter(|(m, l)| self.p.done(m, l)).count();
@@ -1100,8 +1091,15 @@ impl Hall {
                 Act::Go(Page::Study(m.uid(l))),
                 active,
             );
-            let name = title(stage.title, ty::SECTION);
-            let checkpoint = txt(stage.checkpoint, ty::BODY, colors().ink);
+            let (name, checkpoint) = if !stage.fully_installed(&self.lib)
+                && let Some((_, course, _, _)) = self.lib.lookup(&m.uid(l))
+            {
+                (course.title.clone(), course.description.clone())
+            } else {
+                (stage.title.to_owned(), stage.checkpoint.to_owned())
+            };
+            let name = title(name, ty::SECTION);
+            let checkpoint = txt(checkpoint, ty::BODY, colors().ink);
             let description = if narrow {
                 col()
                     .gap(px(space::XS))
@@ -1150,7 +1148,7 @@ impl Hall {
                             .min_w_0(),
                         ),
                 )
-                .child(self.warmup(i, &bridges()[i], cx));
+                .child(self.warmup(i, l, cx));
             page = page.child(if look().modern() {
                 let line = div().w(px(layout::RULE)).bg(rgb(if finished {
                     colors().green
@@ -1165,7 +1163,7 @@ impl Hall {
                             .items_center()
                             .child(div().h(px(space::LG)))
                             .child(jewel(finished, active, mark::MEDAL as f32))
-                            .when(i + 1 < study::PLAN.len(), |v| {
+                            .when(i + 1 < stages.len(), |v| {
                                 v.child(line.flex_1().mb(px(-look().space(space::MD) - space::LG)))
                             }),
                     )
@@ -1178,24 +1176,36 @@ impl Hall {
     }
 }
 
-#[derive(serde::Deserialize)]
-struct Bridge {
-    title: String,
-    explanation: String,
-    try_it: String,
-    answer: String,
-}
-static BRIDGES: std::sync::OnceLock<[Bridge; study::PLAN.len()]> = std::sync::OnceLock::new();
-fn bridges() -> &'static [Bridge] {
-    BRIDGES
-        .get_or_init(|| {
-            serde_json::from_str(include_str!("../../curriculum/bridges.json"))
-                .expect("bundled warm-ups")
-        })
-        .as_slice()
-}
+// These are client controls. All warm-up text comes from the learner’s installed lesson.
+const STUDY_TIPS: &[(&str, &str)] = &[
+    (
+        "Build a plan",
+        "Install a subject in **Marketplace**. Related courses appear together here. Removing a path keeps your work, and reinstalling brings it back.",
+    ),
+    (
+        "Start your first session",
+        "Open a **Warm-up**. Predict what the example will do, then compare it with the task. Choose **Start** to try the lesson.",
+    ),
+    (
+        "Check an attempt",
+        "Use **Run** for a draft and **Submit** to record an attempt. If the result surprises you, try one smaller input and see where your prediction changed.",
+    ),
+    (
+        "Remember your reasoning",
+        "In **My notes**, explain one choice in your own words. Save a question to revisit while the example is still fresh.",
+    ),
+    (
+        "Set a review routine",
+        "Open **Practice** to review saved work or revisit mistakes. Try answering from memory before you look at your earlier solution.",
+    ),
+    (
+        "Study one subject",
+        "Open **Learning paths** and pick a subject to study it on its own. You keep credit for finished lessons when you return to the plan.",
+    ),
+];
+
 impl Hall {
-    fn warmup(&self, i: usize, b: &Bridge, cx: &Cx) -> Div {
+    fn warmup(&self, i: usize, lesson: &Lesson, cx: &Cx) -> Div {
         let open = self.bridge == Some(i);
         col()
             .gap(px(space::SM))
@@ -1217,7 +1227,7 @@ impl Hall {
                     ))
                     .child(
                         txt(
-                            format!("Warm-up   ·   {}", b.title),
+                            "Warm-up   ·   Work through an example",
                             ty::BODY,
                             if look().modern() {
                                 colors().soft
@@ -1236,22 +1246,23 @@ impl Hall {
                     )),
             )
             .when(open, |v| {
-                v.child(lesson::rich(&b.explanation, self.p.large))
+                v.child(lesson::rich(&lesson.example, self.p.large))
                     .child(cap("TRY IT   /   UNGRADED"))
-                    .child(lesson::rich(&b.try_it, self.p.large))
+                    .child(lesson::rich(&lesson.exercise.task, self.p.large))
                     .child(row().child(chip(
                         cx,
                         if self.answer_visible {
-                            "Hide answer"
+                            "Hide hint"
                         } else {
-                            "Check your reasoning"
+                            "Show a hint"
                         },
                         self.answer_visible,
                         Act::BridgeAnswer,
                     )))
                     .when(self.answer_visible, |v| {
                         v.child(
-                            lesson::rich(&b.answer, self.p.large).text_color(rgb(colors().green)),
+                            lesson::rich(&lesson.exercise.hint, self.p.large)
+                                .text_color(rgb(colors().green)),
                         )
                     })
             })

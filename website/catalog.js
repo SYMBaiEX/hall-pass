@@ -20,7 +20,11 @@ window.HallPass.register('/catalog.js', signal => {
     a.href = href
     return a
   }
-  const {plate} = window.HallPass
+  const {plateFor} = window.HallPass
+  const hosted = document.body.hasAttribute('data-hosted')
+  const marketURL = '/curriculum?marketplace=1'
+  const library = window.hpLibrary
+  let directory
   let paths, all, active, last, access
   const done = new Set(), missed = new Set()
   const retryMode = () => new URLSearchParams(location.search).get('retry') === '1'
@@ -109,12 +113,17 @@ window.HallPass.register('/catalog.js', signal => {
     req.append(el('summary',null,'Prerequisites'),el('p',null,p.prerequisites.join(' · ') || 'No prior experience needed.'))
     actions.append(req)
     text.append(actions)
-    header.append(text,plate(paths.indexOf(p)))
+    header.append(text,plateFor(p))
     const title = el('div','section-title')
     title.append(el('h3',null,'Syllabus'),el('span',null,p.courses.length+' courses & projects · '+p.records.length+' lessons'))
     const list = el('div','courses')
     p.courses.forEach((c,i) => list.append(courseBlock(c,i,c.id===courseId)))
     syllabus.replaceChildren(header,title,list)
+    if (hosted) {
+      const manage = el('div','manage-path')
+      manage.append(link('Browse Marketplace','peek',marketURL),installButton(p, true))
+      syllabus.append(manage)
+    }
     if (courseId) list.querySelector('details[open]')?.scrollIntoView({block:'start'})
     $('announce').textContent = p.title + ' syllabus'
   }
@@ -141,10 +150,108 @@ window.HallPass.register('/catalog.js', signal => {
     if (retry && !matches.length) results.append(el('p',null,query.value ? 'Clear your search to see other missed questions.' : 'No missed checks to retry. Your earlier practice stays recorded.'))
     else if (!matches.length) results.append(el('p',null,'Try a broader term such as “probability”, “SQL” or “Python”.'))
   }
+  function installButton(path, installed) {
+    const label = installed ? 'Remove' : 'Install'
+    const button = action(label, installed ? 'peek' : 'btn-primary', async () => {
+      button.disabled = true
+      const notice = $('library-status')
+      try {
+        await library.changeInstall(path, !installed)
+      } catch {
+        button.disabled = false
+        notice.textContent = 'Couldn’t change your library. Close other downloads, check browser storage and try again.'
+        return
+      }
+      if (signal.aborted) return
+      notice.textContent = installed
+        ? path.title + ' removed from this browser. Your progress and drafts are saved.'
+        : path.title + ' installed. Use the account menu to download lessons for offline study.'
+      const target = installed ? '[data-install]' : '[data-open]'
+      const focus = [...syllabus.querySelectorAll(target)].find(el => el.dataset.open === path.id || el.dataset.install === path.id)
+      ;(focus || syllabus.querySelector('a, button') || query).focus({ preventScroll: true })
+    })
+    button.dataset[installed ? 'remove' : 'install'] = path.id
+    button.setAttribute('aria-label', label + ' ' + path.title)
+    return button
+  }
+  function listing(path) {
+    const installed = paths.some(p => p.id === path.id)
+    const card = el('article', 'listing')
+    const cover = el('div', 'cover')
+    cover.dataset.subject = path.slug
+    const type = path.id.startsWith('org.hallpass.') ? 'Official' : 'Community'
+    cover.append(el('span',null,type + ' / ' + path.difficulty), plateFor(path, 'cover'))
+    const name = el('h2',null,path.title)
+    const lessons = path.courses.reduce((n,c) => n + c.chapters.reduce((m,h) => m + h.lessons.length,0),0)
+    const info = el('details','outline')
+    const list = el('ol')
+    for (const course of path.courses) list.append(el('li',null,course.title))
+    info.append(el('summary',null,path.courses.length + (path.courses.length === 1 ? ' course' : ' courses') +
+      ' · ' + lessons + (lessons === 1 ? ' lesson' : ' lessons')),list)
+    if (path.prerequisites.length) info.append(el('p',null,'Before you start · ' + path.prerequisites.join(' · ')))
+    info.append(el('small',null,path.author + ' · ' + path.license + ' · v' + path.version))
+    const actions = el('div','listing-actions')
+    if (installed) {
+      const open = link('Open path →','btn','/curriculum?path=' + encodeURIComponent(path.slug))
+      open.dataset.open = path.id
+      open.setAttribute('aria-label','Open ' + path.title)
+      actions.append(open)
+    }
+    actions.append(installButton(path,installed))
+    card.append(cover,name,el('p',null,path.description),info,actions)
+    return card
+  }
+  function market(requested) {
+    document.title = 'Marketplace · Hall Pass'
+    $('main').querySelector('h1').textContent = 'Marketplace'
+    $('main').querySelector('aside').hidden = true
+    $('total').textContent = directory.length + ' paths · ' + paths.length + ' installed in this browser'
+    query.placeholder = 'Find a path or course'
+    query.setAttribute('aria-label',query.placeholder)
+    const words = query.value.trim().toLowerCase().split(/\s+/)
+    const matches = directory.filter(p => {
+      if (requested && !query.value) return p === requested
+      const text = [p.title,p.description,p.category,p.difficulty,p.author,...p.tags,...p.courses.map(c => c.title)].join(' ').toLowerCase()
+      return words.every(word => text.includes(word))
+    })
+    const shelf = el('div','shelf')
+    let cursor = 0
+    const more = action('Show more paths', 'btn', () => {
+      const first = cursor
+      next()
+      shelf.children[first]?.querySelector('summary')?.focus()
+    })
+    function next() {
+      for (const path of matches.slice(cursor,cursor+9)) shelf.append(listing(path))
+      cursor = shelf.childElementCount
+      more.hidden = cursor === matches.length
+    }
+    next()
+    const note = el('div','market-note')
+    if (requested || !matches.length) {
+      note.append(el('p',null,!matches.length ? 'No paths found.' : 'Install this path to open its syllabus.'),
+        link('View all paths','peek',marketURL))
+    } else {
+      note.append(el('p',null,'Choose a path to add to your library. Lessons load as you open them.'),
+        link('Contribute a course ↗','peek','https://github.com/SYMBaiEX/hall-pass-marketplace/blob/main/CONTRIBUTING.md'))
+    }
+    syllabus.replaceChildren(note,shelf,more)
+    $('announce').textContent = matches.length + ' matching paths'
+  }
   function render() {
     const params = new URLSearchParams(location.search)
-    active = paths.find(p=>p.slug===params.get('path')) || paths[0]
+    active = paths.find(p=>p.slug===params.get('path'))
     query.value = (params.get('q') || '').slice(0,100)
+    if (hosted) {
+      const requested = !active && directory.find(p => p.slug === params.get('path'))
+      if (params.has('marketplace') || requested || !paths.length) return market(requested)
+      $('main').querySelector('h1').textContent = 'Curriculum'
+      $('main').querySelector('aside').hidden = false
+      document.title = 'Curriculum · Hall Pass'
+      query.placeholder = 'Search curriculum'
+      query.setAttribute('aria-label','Search all lessons and courses')
+    }
+    active ||= paths[0]
     const retry = retryMode()
     $('retry').hidden = retry || !missed.size
     $('retry').textContent = 'Retry missed · '+missed.size
@@ -166,9 +273,14 @@ window.HallPass.register('/catalog.js', signal => {
     render()
     query.setSelectionRange(position,position)
   }
-  function init(data) {
-    paths = data
+  function refreshLibrary() {
+    paths = structuredClone(library.installed(directory))
     all = []
+    done.clear()
+    missed.clear()
+    $('rail').replaceChildren()
+    $('jump').replaceChildren()
+    $('resume').replaceChildren()
     try {
       progress = JSON.parse(localStorage.getItem(window.hpKey('hallpass.practice.v1')))
       if (Array.isArray(progress?.completed)) progress.completed.forEach(key=>done.add(key))
@@ -176,7 +288,7 @@ window.HallPass.register('/catalog.js', signal => {
     } catch { /* Private storage may be unavailable. */ }
     $('jump').add(new Option('Select a path',''))
     $('jump').options[0].disabled = true
-    paths.forEach((path,i)=>{
+    paths.forEach(path=>{
       path.records = []
       for (const course of path.courses) {
         course.records = []
@@ -192,14 +304,20 @@ window.HallPass.register('/catalog.js', signal => {
       }
       const a = link('', 'path-link','/curriculum?path='+path.slug)
       a.dataset.slug = path.slug
-      a.append(plate(i,true),el('span',null,path.title),el('small',null,path.records.length))
+      a.append(plateFor(path,true),el('span',null,path.title),el('small',null,path.records.length))
       $('rail').append(a)
       $('jump').add(new Option(path.title+' · '+path.records.length+' lessons',path.slug))
     })
     access = window.hpAccess(paths, progress)
     const recent = all.find(r=>r.lesson.id===(access.get(last)?.required?.id || last))
     if (recent) $('resume').append(el('div','index-label','Last opened'),link(recent.lesson.title+' →',null,toLesson(recent.lesson)))
-    $('total').textContent = paths.length+' paths · '+paths.reduce((n,p)=>n+p.courses.length,0)+' courses and projects · '+all.length+' lessons'
+    $('total').textContent = paths.length+(paths.length===1?' path':' paths')+' · '+paths.reduce((n,p)=>n+p.courses.length,0)+' courses and projects · '+all.length+' lessons'
+    render()
+  }
+  function init(data) {
+    directory = data
+    refreshLibrary()
+    window.addEventListener('hp-library-change',refreshLibrary,{signal})
     $('jump').onchange = e => {window.HallPass.navigate(new URL('/curriculum?path='+e.target.value, location.href))}
     $('find').onsubmit = e => e.preventDefault()
     query.oninput = updateQuery
@@ -211,9 +329,8 @@ window.HallPass.register('/catalog.js', signal => {
     }, {signal})
     if (new URLSearchParams(location.search).get('focus')==='search') query.focus()
     if (!document.body.hasAttribute('data-hosted')) window.onpopstate = render
-    render()
   }
-  window.HallPass.catalog(signal).then(paths => { if (!signal.aborted) init(structuredClone(paths)) }).catch(()=>{
+  window.HallPass.marketplace(signal).then(paths => { if (!signal.aborted) init(paths) }).catch(()=>{
     syllabus.replaceChildren(el('h2',null,'Couldn’t load the curriculum'),action('Try again','btn',()=>location.reload()))
   })
 })

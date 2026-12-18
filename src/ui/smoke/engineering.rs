@@ -51,10 +51,7 @@ fn discover(v: &Hall, academy: bool) -> Vec<String> {
         let mut matches = v.lib.modules.iter().filter(|m| m.id == id);
         let m = matches.next().expect("missing official module");
         assert!(matches.next().is_none());
-        assert_eq!(
-            v.lib.origins[id].parent().unwrap(),
-            resources().join("modules")
-        );
+        assert_eq!(v.lib.origins[id].parent().unwrap(), local());
         let path = m.path();
         assert_eq!(path.len(), count);
         assert_eq!(

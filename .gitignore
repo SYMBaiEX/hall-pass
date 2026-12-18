@@ -8,3 +8,6 @@
 /node_modules/
 .vercel
 .env*
+
+# Local checkout only. Never vendor the Marketplace in this repository.
+/marketplace

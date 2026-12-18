@@ -14,7 +14,9 @@ const origin = 'http://127.0.0.1:' + (process.env.HP_TEST_ALT_PORT === '1' ? 174
   try {
     const context = await browser.newContext()
     const page = await context.newPage()
-    await page.goto(origin + '/api/auth/login?next=/dashboard')
+    await page.goto(origin + '/api/auth/login?next=/curriculum')
+    await page.locator('[data-install="org.hallpass.general"]').click()
+    await page.goto(origin + '/dashboard')
     await page.waitForFunction(() => typeof window.hpSyncNow === 'function')
     const me = await context.request.post(origin + '/api/me', { data: {}, headers: { origin } })
     const identity = await me.json()

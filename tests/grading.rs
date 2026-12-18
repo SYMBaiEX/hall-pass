@@ -19,17 +19,11 @@ fn all_lessons_support_retry_credit_and_restart() -> Result<()> {
     let mut p = Profile::load(&file)?;
     let mut points = 0usize;
     let mut attempts = 0;
-    let bundled = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("modules");
+    let bundled = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("marketplace/packages");
     let library = Library::load(&bundled, dir.path());
     assert!(library.errors.is_empty(), "{:?}", library.errors);
     assert!(!library.modules.is_empty());
-    let examples = [
-        parse(
-            include_bytes!("../registry/packages/edu.fieldnotes.json"),
-            false,
-        )?,
-        parse(STARTER, false)?,
-    ];
+    let examples = [parse(STARTER, false)?];
     for m in library.modules.into_iter().chain(examples) {
         let lessons = m.path();
         let mut finished = 0;

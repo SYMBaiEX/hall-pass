@@ -21,7 +21,7 @@ struct Draft {
     repetitive: bool,
 }
 
-// Keep the same deterministic structure check in registry/catalog.py for author submissions.
+// Keep the same deterministic structure check in Hall Pass Marketplace’s catalog.py for author submissions.
 fn inspect_draft(input: &str) -> Draft {
     if input.len() > PORTFOLIO_MAX_BYTES {
         return Draft::default();

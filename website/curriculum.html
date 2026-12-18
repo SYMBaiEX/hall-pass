@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Curriculum · Hall Pass Labs</title>
-<meta name="description" content="Search the Hall Pass curriculum. Explore eight learning paths, preview a lesson or start practicing in your browser.">
+<meta name="description" content="Browse the Hall Pass Marketplace. Install a learning path and practice in your browser.">
 <link rel="icon" href="/media/AppIcon.svg">
 <link rel="stylesheet" href="/base.css">
 <link rel="stylesheet" href="/catalog.css">
@@ -17,7 +17,7 @@
   <div class="mast">
     <div>
       <h1>Curriculum</h1>
-      <p id="total">Explore all eight learning paths</p>
+      <p id="total">Loading your library…</p>
     </div>
     <form role="search" id="find">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M15 15L21 21"/></svg>
@@ -25,6 +25,7 @@
       <kbd aria-hidden="true">/</kbd>
     </form>
   </div>
+  <div id="library-status" role="status"></div>
   <div class="atlas-grid">
     <aside>
       <label for="jump" class="index-label">Learning paths</label>
@@ -38,7 +39,7 @@
     </section>
   </div>
   <div id="announce" role="status" aria-live="polite"></div>
-  <noscript>Enable JavaScript to explore the curriculum, or <a href="https://github.com/SYMBaiEX/hall-pass/blob/main/curriculum/README.md">open the curriculum map</a>.</noscript>
+  <noscript>Enable JavaScript to explore the curriculum, or <a href="https://github.com/SYMBaiEX/hall-pass-marketplace/blob/main/curriculum/README.md">open the curriculum map</a>.</noscript>
 </main>
 <dialog id="preview" aria-labelledby="preview-title">
   <form method="dialog"><button aria-label="Close lesson preview">×</button></form>

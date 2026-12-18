@@ -1,6 +1,40 @@
 # Hall Pass verification
 
-December 15, 2026 · Hall Pass 0.1.14 (16) · Apple Silicon macOS · Rust 1.100.1 · GPUI 0.3.0
+## Marketplace checks
+
+From the client root, prepare the [pinned checkout](../marketplace.lock) once while connected. The setup command points the local `marketplace` symlink at that revision. If you were using an editable fork, restore it afterward with `python3 -B scripts/marketplace.py link ../hall-pass-marketplace`.
+
+```sh
+python3 -B scripts/marketplace.py setup
+python3 -B scripts/marketplace.py verify
+cargo test --locked --no-default-features --test registry --test modules
+```
+
+On a development Mac, run `cargo test --locked --test registry --test modules` to include Cloud profile isolation and pending work. Run `bash scripts/smoke.sh marketplace` in a desktop session to exercise the empty library, install and removal through GPUI. For the browser check, provision Node dependencies with `npm ci --ignore-scripts` and `npm ci --prefix website --ignore-scripts`, then run `sh website/sync.sh`, `python3 -B scripts/test-marketplace.py` and `node --test scripts/test-web-marketplace.cjs` with Chrome installed. [The browser test](../scripts/test-web-marketplace.cjs) uses isolated local data and intercepts network requests.
+
+### Live public catalog and offline restart
+
+This smoke test uses the public index in a temporary home. Only the listing and install commands need connectivity. Each subsequent command starts a new process.
+
+```sh
+cargo build --locked --no-default-features --bin hall-pass
+(
+  set -eu
+  unset HALL_PASS_MARKETPLACE_DIR HALL_PASS_REGISTRY HALL_PASS_OFFLINE
+  export HALL_PASS_HOME="$(mktemp -d)"
+  hp="$PWD/target/debug/hall-pass"
+  "$hp" list
+  "$hp" marketplace list
+  "$hp" list
+  "$hp" marketplace install org.hallpass.general
+  export HALL_PASS_OFFLINE=1
+  "$hp" list
+  "$hp" marketplace remove org.hallpass.general
+  "$hp" list
+)
+```
+
+Both initial library listings should be empty, even after viewing the catalog. The offline launch should list only General Education. After removal, the library should be empty again. The [registry tests](../tests/registry.rs) cover digest verification, reserved IDs, incompatible updates and restoration of saved work.
 
 ## Academic pilot checks
 
@@ -27,26 +61,29 @@ These checks use synthetic work. Assistive technology and first-time learner stu
 | Submit and retry | Failed submissions enter history. The first pass shows XP and any unlocked medals. An immediate retry earns zero with no repeat celebration. A later review can unlock a medal without granting XP. | [Level up](screens/level-up.png), [progress tests](../tests/profile.rs) |
 | Return later | On a second process launch the profile includes saved credit, activity, course and project completions, a certificate, bookmarks, notes and drafts. | [Profile](screens/profile.png), [storage](../src/progress.rs) |
 | Inspect a tier | Hovering the Scholar gold medal at ten lessons shows a goal of 50 and 40 remaining. Clicking pins the details after the pointer leaves. | [Medal tooltip](screens/hover.png), [achievement tests](../tests/achievements.rs) |
-| Extend offline | Install Field Notes from the bundled catalog, import a starter variant, drop a file into Modules, detect a malformed neighbor and recognize removal. | [Marketplace](screens/market.png), [module tests](../tests/modules.rs) |
+| Extend offline | Install Field Notes from the linked Marketplace, import a starter variant, drop a file into Modules, detect a malformed neighbor and recognize removal. | [Marketplace](screens/market.png), [module tests](../tests/modules.rs) |
 
 ## Reproduce
 
-Run `scripts/verify.sh` for the offline release suite on a provisioned development machine. The script writes the current package hashes and regenerates the inventory after successful desktop checks. The commands below show the individual steps.
+Run `scripts/verify.sh` for the offline release suite on a provisioned development machine. [The packaged-app check](../scripts/offline.sh) launches outside the checkout, checks for a bare bundle, explicitly installs every linked listing into a temporary library, disconnects that source and runs the installed exercises. Verification records current package hashes in the test profile and checks the Marketplace inventory. The commands below show individual steps.
 
-Use an Apple Silicon Mac with a window session for the GPUI tests. Provision the build dependencies once using [the build instructions](../README.md#build-from-source). The packaged learner app includes its runtimes. Cargo and the Python command below are developer tools.
+Use an Apple Silicon Mac with a window session for the GPUI tests. Provision the build dependencies once using [the build instructions](../README.md#build-from-source). Run `python3 -B scripts/marketplace.py setup` before disconnecting. The packaged app includes its runtimes and starts with zero courses. Cargo and the Python command below are developer tools.
 
 ```sh
 export CARGO_NET_OFFLINE=true HALL_PASS_OFFLINE=1
-python3 scripts/assemble.py --check
-python3 scripts/inventory.py --check
+python3 -B scripts/marketplace.py verify
+python3 -B marketplace/scripts/assemble.py --check
+python3 -B marketplace/scripts/inventory.py --check
 cargo fmt --check
 cargo clippy --release --locked --all-targets --features visual-tests -- -D warnings
 cargo test --release --locked
-python3 -B registry/catalog.py check
-(cd registry && python3 -B -m unittest -q test_catalog)
+python3 -B marketplace/catalog.py check
+(cd marketplace && python3 -B -m unittest -q)
 ./scripts/package.sh
 ./scripts/offline.sh
+./scripts/smoke.sh marketplace
 export HALL_PASS_BUNDLE="$PWD/dist/Hall Pass.app"
+./scripts/smoke.sh cloud
 ./scripts/smoke.sh navigation
 ./scripts/smoke.sh music
 ./scripts/smoke.sh appearance
@@ -60,7 +97,11 @@ HALL_PASS_COMPACT=1 ./scripts/smoke.sh engineering
 (cd dist && shasum -a 256 -c Hall-Pass-macOS-arm64.zip.sha256)
 ```
 
-### Results
+## Historical results from Hall Pass 0.1.14
+
+December 15, 2026 · Hall Pass 0.1.14 (16) · Apple Silicon macOS · Rust 1.100.1 · GPUI 0.3.0
+
+These measurements and screenshots predate the Marketplace split. They describe the original release and its test profiles. Use the checks above for current install and removal behavior.
 
 - Formatting, Clippy, 85 Rust tests and eight catalog tests passed. The grader suite exercises a wrong answer, a correction, a repeated pass and profile restoration across all eight paths, Field Notes and the starter. The CLI-only and desktop builds export the same v1 module schema.
 - The release check ran all 919 reference solutions in a signed app copied outside the checkout. It verified official discovery, validated the catalog, installed two local modules and found them from a new process. A fixture with a pinned remote package failed with the expected offline error.
@@ -168,11 +209,11 @@ The [medal test](../src/ui/insignia.rs) checks that all 45 [earned designs](scre
 
 - The [appearance scenario](../src/ui/smoke/display.rs) ran at normal and compact window sizes. It used window-local keystrokes for Settings and Escape, pointer clicks for [Blue](screens/blue.png) and Done, and app actions for the remaining combinations. It captured all seven themes in each of the three styles, visited all five Settings panes and the three dashboard tabs, exercised invalid and valid accent and glow colors and checked the editor kept its draft, focus, prior output and full study queue. A submit shortcut in Settings did not run a submission.
 - A fresh process restored the [custom dashboard](screens/restored-theme.png), font sizes, reduced motion, reversed layout, theme-specific light settings and code. Reset defaults restored Default and preserved the draft. A compatibility test loads the original `hall` preference as Blue. Unit tests check representative contrast pairs and handling of malformed settings. The [settings guide](DESIGN.md) links the five panel previews.
-- The scenario opened all 12 warm-ups and toggled the first [extra explanation](screens/first-principles.png). Tests cross-check all 751 reviewed lessons with the actual ordered route. The [beginner audit](audit/access.md) distinguishes content review from testing with students. The [0.1.2 baseline](../curriculum/baseline-0.1.2.tsv) guards 919 stable lesson and exercise keys, types and point values.
+- The scenario opened all 12 warm-ups and toggled the first [extra explanation](screens/first-principles.png). Tests cross-check all 751 reviewed lessons with the actual ordered route. The [beginner audit](audit/access.md) distinguishes content review from testing with students. The [0.1.2 baseline](https://github.com/SYMBaiEX/hall-pass-marketplace/blob/main/curriculum/baseline-0.1.2.tsv) guards 919 stable lesson and exercise keys, types and point values.
 
-### All eight paths
+### Original eight official paths
 
-The [desktop scenario](../src/ui/smoke/engineering.rs) drove the app from a fresh test profile and relaunched it using the same directory. The [evidence file](../curriculum/verified.json) identifies the module bytes, XP and program counts. [record_verification.py](../scripts/record_verification.py) checks the bundled bytes, submission sequence, draft text, submitted program and essay snapshots, self-review criteria, points, unique credit and module certificates against the reloaded profile. To refresh after a successful `scripts/smoke.sh all`, pass the temporary directory printed on its first line to `python3 scripts/record_verification.py`, then run `python3 scripts/inventory.py`.
+The [desktop scenario](../src/ui/smoke/engineering.rs) drove the app from a fresh test profile and relaunched it using the same directory. The [original evidence file](https://github.com/SYMBaiEX/hall-pass-marketplace/blob/main/curriculum/verified.json) identifies the module bytes, XP and program counts. For a new run, pass the profile directory printed by `scripts/smoke.sh all` to `python3 -B scripts/record_verification.py` after both launches succeed. [The recorder](../scripts/record_verification.py) checks the installed official packages against the linked checkout, submission sequence, draft text, submitted program and essay snapshots, self-review criteria, points, unique credit and module certificates. It saves `verified.json` inside the temporary profile.
 
 | Evidence | Result |
 | --- | --- |

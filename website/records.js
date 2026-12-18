@@ -1,5 +1,5 @@
 window.HallPass.register('/records.js', async signal => {
-  const { catalog, showPaths, practice, studyPlan } = window.HallPass
+  const { marketplace, showPaths, practice, studyPlan } = window.HallPass
   const $ = id => document.getElementById(id)
   const select = $('path')
   const passed = $('passed')
@@ -56,12 +56,13 @@ window.HallPass.register('/records.js', async signal => {
 
   let paths
   try {
-    paths = await catalog(signal)
+    paths = await marketplace(signal)
   } catch {
     if (!signal.aborted) passed.textContent = 'Couldn’t load your progress. Reload the page to try again.'
     return
   }
   if (signal.aborted) return
+  const installed = window.hpLibrary.installed(paths)
   const eligible = paths.filter(path => path.certificate)
   if (!eligible.length) {
     passed.textContent = 'No paths currently offer certificates.'
@@ -72,7 +73,7 @@ window.HallPass.register('/records.js', async signal => {
   const last = practice().last
   const initial = eligible.find(path => path.slug === plan) ||
     eligible.find(path => lessons(path).some(lesson => lesson.id === last)) ||
-    eligible.find(path => path.slug === 'cs') || eligible[0]
+    eligible.find(path => installed.includes(path)) || eligible[0]
   select.replaceChildren(...eligible.map(path => new Option(path.title, path.slug)))
   select.value = initial.slug
   select.disabled = false
@@ -80,7 +81,7 @@ window.HallPass.register('/records.js', async signal => {
 
   function refresh() {
     const path = eligible[select.selectedIndex]
-    showPaths(paths, path.slug)
+    showPaths(installed, path.slug)
     $('subject').textContent = path.title
     const code = path.id.startsWith('org.hallpass.') ? 'HP · ' + path.slug.toUpperCase() : path.id
     $('path-code').textContent = code + ' · v' + path.version
@@ -114,6 +115,10 @@ window.HallPass.register('/records.js', async signal => {
       next.textContent = 'Up next · ' + first.title
       action.href = '/learn?id=' + encodeURIComponent(first.id)
       action.textContent = done ? 'Continue path' : 'Start path'
+      if (!installed.includes(path)) {
+        action.href = '/curriculum?path=' + encodeURIComponent(path.slug)
+        action.textContent = 'View in Marketplace'
+      }
     } else {
       if (earned) next.textContent = 'Completed on ' + date.textContent
       else if (!hasName) next.textContent = 'Set a display name in Settings to print your certificate.'

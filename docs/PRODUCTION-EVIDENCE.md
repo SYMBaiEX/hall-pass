@@ -62,9 +62,8 @@ for suite in public-shell workspace-entry dashboard account retries learn gpui-w
 do
   node "scripts/test-$suite.cjs" || exit 1
 done
-python3 -B scripts/assemble.py --check
-python3 -B scripts/inventory.py --check
-python3 -B registry/catalog.py check
+python3 -B scripts/marketplace.py setup
+(cd marketplace && python3 -B scripts/assemble.py --check && python3 -B scripts/inventory.py --check && python3 -B catalog.py check)
 python3 -B -m unittest discover -s classroom -t .
 python3 -B scripts/test_roadmap.py
 python3 -B scripts/roadmap.py --check

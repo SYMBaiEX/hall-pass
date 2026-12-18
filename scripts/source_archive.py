@@ -5,15 +5,13 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / 'dist/Hall-Pass-source.zip'
-TREES = ('Art', 'Vendor', 'src', 'tests', 'docs', 'modules', 'curriculum',
-         'registry', 'scripts', 'templates', 'music-auth', '.agents/skills/hall-pass-companion')
-FILES = ('.gitignore', 'build.rs', 'Cargo.lock', 'Cargo.toml', 'package.json', 'LICENSE', 'README.md', 'THIRD_PARTY.md')
+TREES = ('Art', 'Vendor', 'src', 'tests', 'docs', 'scripts', 'templates', 'music-auth', '.agents/skills/hall-pass-companion')
+FILES = ('marketplace.lock', '.gitignore', 'build.rs', 'Cargo.lock', 'Cargo.toml', 'package.json', 'LICENSE', 'README.md', 'THIRD_PARTY.md')
 
 
 def files():
     for name in FILES:
         yield ROOT / name
-    yield from sorted((ROOT / 'Courses').glob('*-sources.md'))
     for name in TREES:
         for f in sorted((ROOT / name).rglob('*')):
             if set(f.parts) & {'.git', '.vercel', '.DS_Store', '__pycache__', '.venv', 'node_modules'}:
@@ -34,7 +32,7 @@ if __name__ == '__main__':
     with zipfile.ZipFile(stage) as z:
         if z.testzip() is not None:
             raise SystemExit('Archive verification failed')
-        print(len(z.namelist()), 'source and content files')
+        print(len(z.namelist()), 'client source files')
     stage.replace(OUT)
     digest = hashlib.sha256(OUT.read_bytes()).hexdigest()
     OUT.with_suffix('.zip.sha256').write_text(f'{digest}  {OUT.name}\n')

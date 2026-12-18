@@ -172,7 +172,7 @@ mod tests {
 
     fn library() -> Library {
         Library::load(
-            &crate::resources().join("modules"),
+            &crate::resources().join("marketplace/packages"),
             &crate::resources().join("unused"),
         )
     }

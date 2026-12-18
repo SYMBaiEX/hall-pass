@@ -43,7 +43,8 @@ const assert = require('node:assert/strict')
     for (const item of eligible) {
       await picker.selectOption(item.slug)
       assert.equal(await p.textContent('#subject'), item.title)
-      assert.equal(await p.textContent('#path-code'), 'HP · ' + item.slug.toUpperCase() + ' · v' + item.version)
+      const code = item.id.startsWith('org.hallpass.') ? 'HP · ' + item.slug.toUpperCase() : item.id
+      assert.equal(await p.textContent('#path-code'), code + ' · v' + item.version)
       const fits = await p.evaluate(() => ['subject', 'path-code'].every(id => {
         const label = document.getElementById(id)
         return label.getComputedTextLength() <= (id === 'subject' ? 920 : 320)

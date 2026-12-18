@@ -4,7 +4,7 @@ use hall_pass::{Library, Profile, practice, today};
 fn missed_filter_is_recent_first_distinct_and_searchable() {
     let user = tempfile::tempdir().unwrap();
     let library = Library::load(
-        &std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("modules"),
+        &std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("marketplace/packages"),
         user.path(),
     );
     let module = library

@@ -93,6 +93,11 @@ async function checkSyntax(page, language) {
     })
     // The initial catalog read can be the first request to see an expired session.
     const actor = 'a'.repeat(64)
+    await page.addInitScript(actor => {
+      if (window !== window.top || location.origin !== 'https://test.local') return
+      for (const id of ['local', actor])
+        localStorage.setItem('hallpass.library.v1.' + id, JSON.stringify(['org.hallpass.general']))
+    }, actor)
     let expired = true
     const startup = async route => {
       const path = new URL(route.request().url()).pathname

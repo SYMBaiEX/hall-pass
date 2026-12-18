@@ -227,7 +227,7 @@ impl Hall {
             }),
         );
         if dock && viewport().height >= 780. {
-            let key = if self.p.active.is_empty() {
+            let key = if self.lib.lookup(&self.p.active).is_none() {
                 self.lib.next(&self.p)
             } else {
                 Some(self.p.active.clone())

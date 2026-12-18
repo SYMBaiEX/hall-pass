@@ -1,4 +1,4 @@
-const OFFLINE_VERSION = '2026.12.17-cloud.8'
+const OFFLINE_VERSION = '2026.12.18-cloud.1'
 const SHARED_CACHE = 'hallpass-offline-shared-' + OFFLINE_VERSION
 const META_CACHE = 'hallpass-offline-meta-' + OFFLINE_VERSION
 const ACTOR_PREFIX = 'hallpass-offline-actor-' + OFFLINE_VERSION + '-'
@@ -67,8 +67,13 @@ function validActor(actor) {
   return typeof actor === 'string' && ACTOR_PATTERN.test(actor)
 }
 
-function actorCache(actor) {
-  return ACTOR_PREFIX + actor
+function actorCache(actor, alternate = false) {
+  return ACTOR_PREFIX + (alternate ? 'next-' : '') + actor
+}
+
+async function deleteActor(actor) {
+  const deleted = await Promise.all([false, true].map(slot => caches.delete(actorCache(actor, slot))))
+  return deleted.some(Boolean)
 }
 
 function jsonResponse(value) {
@@ -126,6 +131,7 @@ async function readState() {
   return {
     actors: Array.isArray(state?.actors) ? state.actors.filter(validActor) : [],
     current: validActor(state?.current) ? state.current : null,
+    alternate: state?.alternate === true,
     updatedAt: typeof state?.updatedAt === 'number' ? state.updatedAt : 0,
   }
 }
@@ -135,12 +141,14 @@ async function writeState(state) {
   await writeJson(cache, STATE_PATH, { ...state, updatedAt: Date.now() })
 }
 
-async function rememberActor(actor) {
+async function rememberActor(actor, alternate) {
   if (!validActor(actor)) return
   const state = await readState()
-  for (const stale of state.actors.filter((entry) => entry !== actor)) await caches.delete(actorCache(stale))
+  if (state.current === actor && alternate === undefined) return
+  for (const stale of state.actors.filter((entry) => entry !== actor)) await deleteActor(stale)
   state.actors = [actor]
   state.current = actor
+  state.alternate = alternate === true
   await writeState(state)
 }
 
@@ -155,11 +163,14 @@ async function sharedReady() {
   return meta?.version === OFFLINE_VERSION && meta.complete === true
 }
 
-async function actorReady(actor) {
-  if (!validActor(actor) || !(await caches.has(actorCache(actor)))) return false
-  const cache = await caches.open(actorCache(actor))
+async function readyCache(actor) {
+  if (!validActor(actor)) return null
+  const state = await readState()
+  const name = actorCache(actor, state.alternate)
+  if (state.current !== actor || !(await caches.has(name))) return null
+  const cache = await caches.open(name)
   const meta = await readJson(cache, ACTOR_META_PATH)
-  return meta?.version === OFFLINE_VERSION && meta.actor === actor && meta.complete === true
+  return meta?.version === OFFLINE_VERSION && meta.actor === actor && meta.complete === true ? cache : null
 }
 
 async function fetchStored(cache, path, expectedActor) {
@@ -177,7 +188,7 @@ async function fetchStored(cache, path, expectedActor) {
     throw error
   }
   if (expectedActor && await documentActor(response) !== expectedActor) {
-    throw Error('The signed-in account changed. Reload before downloading.')
+    throw Object.assign(Error('The signed-in account changed. Reload before downloading.'), {auth: true})
   }
   await cache.put(assetKey(request.url), response.clone())
   return response
@@ -216,7 +227,7 @@ function validateCatalog(catalog) {
           )
             throw Error('Offline catalog is invalid.')
           ids.add(lesson.id)
-          lessons.push({ id: lesson.id, slug: path.slug })
+          lessons.push({ id: lesson.id, slug: path.slug, moduleId: path.id })
         }
       }
     }
@@ -232,6 +243,7 @@ async function sha256Hex(bytes) {
 }
 
 async function downloadShared(report) {
+  if (await sharedReady()) return STATIC_RESOURCES.length
   const cache = await caches.open(SHARED_CACHE)
   await writeJson(cache, SHARED_META_PATH, { version: OFFLINE_VERSION, complete: false, createdAt: Date.now() })
   let count = 0
@@ -253,8 +265,7 @@ async function downloadShared(report) {
   return count
 }
 
-async function downloadActor(actor, report, checkSession) {
-  const name = actorCache(actor)
+async function downloadActor(actor, name, ids, report, checkSession) {
   await caches.delete(name)
   const cache = await caches.open(name)
   let count = 0
@@ -270,19 +281,29 @@ async function downloadActor(actor, report, checkSession) {
   const catalogBytes = await catalogResponse.clone().arrayBuffer()
   const catalogHash = await sha256Hex(catalogBytes)
   const catalog = JSON.parse(new TextDecoder().decode(catalogBytes))
-  const lessons = validateCatalog(catalog)
+  // The full index is needed to validate progress from other devices. Fetch
+  // lesson bodies and materials only for explicitly installed path IDs.
+  const selected = catalog.filter(path => ids.has(path.id))
+  if (selected.length !== ids.size || new Set(selected.map(p => p.id)).size !== ids.size)
+    throw Error('An installed path is missing. Reload the Marketplace before downloading.')
+  const lessons = validateCatalog(selected)
+  const contents = new Map(selected.map(({id}) => [id, {id, lessons: [], materials: []}]))
   const materials = new Set()
   await mapLimit(
     lessons,
     6,
-    async ({ id, slug }) => {
+    async ({ id, slug, moduleId }) => {
       const response = await fetchStored(cache, '/data/lessons/' + encodeURIComponent(id) + '.json')
       count++
       const lesson = await response.clone().json()
       if (lesson?.id !== id) throw Error('Offline lesson data is invalid.')
+      const path = contents.get(moduleId)
+      path.lessons.push(id)
       for (const material of Array.isArray(lesson.assets) ? lesson.assets : []) {
         if (!/^[a-z0-9-]+$/.test(material)) throw Error('Offline lesson material is invalid.')
-        materials.add(slug + '-' + material)
+        const name = slug + '-' + material
+        if (!materials.has(name)) path.materials.push(name)
+        materials.add(name)
       }
       if (materials.size > MAX_MATERIALS) throw Error('Offline lesson materials are unsupported.')
     },
@@ -305,6 +326,7 @@ async function downloadActor(actor, report, checkSession) {
     complete: true,
     createdAt: Date.now(),
     catalogHash,
+    paths: [...contents.values()],
     lessons: lessons.length,
     materials: materials.size,
     resources,
@@ -312,33 +334,59 @@ async function downloadActor(actor, report, checkSession) {
   return { resources, catalogHash, lessons: lessons.length, materials: materials.size }
 }
 
-async function download(actor, report) {
+async function download(actor, paths, report) {
   if (!validActor(actor)) throw Error('This account cannot use offline study.')
+  if (!Array.isArray(paths) || !paths.length || paths.length > 2000 ||
+      paths.some(id => typeof id !== 'string' || !id)) throw Error('Select a valid learning path.')
   const epoch = sessionEpoch
   const checkSession = () => {
     if (epoch !== sessionEpoch) throw Error('Offline setup was cancelled.')
   }
+  // Keep the existing library readable while downloading the next selection.
+  // Commit by switching one metadata record only after every resource verifies.
+  const state = await readState()
+  const alternate = !!(await readyCache(actor)) && !state.alternate
+  const target = actorCache(actor, alternate)
   try {
     const shared = await downloadShared(report)
     checkSession()
-    const result = await downloadActor(actor, report, checkSession)
+    const result = await downloadActor(actor, target, new Set(paths), report, checkSession)
     checkSession()
-    await rememberActor(actor)
+    await rememberActor(actor, alternate)
     checkSession()
+    await caches.delete(actorCache(actor, !alternate)).catch(() => {})
     return { ...result, resources: result.resources + shared }
   } catch (error) {
-    await caches.delete(actorCache(actor))
+    await caches.delete(target)
+    if (error.auth) await clearOfflineCaches(actor)
     throw error
   }
+}
+
+async function removePath(actor, id) {
+  if (activeDownload) throw Error('A download is in progress.')
+  const cache = await readyCache(actor)
+  if (!cache) return
+  const meta = await readJson(cache, ACTOR_META_PATH)
+  const path = meta.paths.find(p => p.id === id)
+  if (!path) return
+  const files = [...path.lessons.map(key => '/data/lessons/' + key + '.json'),
+    ...path.materials.map(key => '/data/assets/' + key + '.json')]
+  await mapLimit(files, 8, file => cache.delete(absolute(file)))
+  meta.paths = meta.paths.filter(p => p.id !== id)
+  meta.resources -= files.length
+  meta.lessons -= path.lessons.length
+  meta.materials -= path.materials.length
+  await writeJson(cache, ACTOR_META_PATH, meta)
 }
 
 async function clearOfflineCaches(owner) {
   if (owner !== undefined && !validActor(owner)) throw Error('Missing offline profile')
   const state = await readState()
-  if (owner && state.current && owner !== state.current) return caches.delete(actorCache(owner))
+  if (owner && state.current && owner !== state.current) return deleteActor(owner)
   sessionEpoch++
   const target = owner || state.current
-  const removed = target ? await caches.delete(actorCache(target)) : false
+  const removed = target ? await deleteActor(target) : false
   const actors = state.actors.filter(entry => entry !== target)
   if (!actors.length) await caches.delete(SHARED_CACHE)
   await writeState({ actors, current: null })
@@ -358,8 +406,8 @@ async function documentActor(response) {
 }
 
 async function cachedPage(actor, key) {
-  if (!(await actorReady(actor))) return null
-  const cache = await caches.open(actorCache(actor))
+  const cache = await readyCache(actor)
+  if (!cache) return null
   const page = await cache.match(key)
   if (!page || await documentActor(page) !== actor || await currentActor() !== actor) return null
   return page
@@ -392,9 +440,9 @@ async function handlePage(event, url) {
       if (!actor || sessionEpoch !== epoch) return response
       if (before && before !== actor) sessionEpoch++
       await rememberActor(actor)
-      if (PROTECTED_PAGES.has(url.pathname) && await actorReady(actor)) {
-        const cache = await caches.open(actorCache(actor))
-        await cache.put(key, response.clone())
+      if (PROTECTED_PAGES.has(url.pathname)) {
+        const cache = await readyCache(actor)
+        if (cache) await cache.put(key, response.clone())
       }
     }
     return response
@@ -412,7 +460,7 @@ async function networkData(event, key, cache, actor) {
         await clearOfflineCaches(actor)
       } catch {}
     }
-    if (cacheableResponse(response)) await cache.put(key, response.clone())
+    if (cacheableResponse(response) && await cache.match(key)) await cache.put(key, response.clone())
     return response
   } catch {
     return (await cache.match(key)) || Response.error()
@@ -421,14 +469,14 @@ async function networkData(event, key, cache, actor) {
 
 async function handleData(event, url) {
   const actor = await currentActor(event.clientId)
-  if (!(await actorReady(actor))) {
+  const cache = await readyCache(actor)
+  if (!cache) {
     try {
       return await fetch(event.request)
     } catch {
       return Response.error()
     }
   }
-  const cache = await caches.open(actorCache(actor))
   return networkData(event, assetKey(url), cache, actor)
 }
 
@@ -519,7 +567,7 @@ self.addEventListener('message', (event) => {
             } catch {}
           }
           if (activeDownload) throw Error('An offline download is already running.')
-          operation = download(data.actor, report)
+          operation = download(data.actor, data.paths, report)
           activeDownload = operation
           const result = await operation
           reply(event, { type: 'hp-offline-ready', actor: data.actor, version: OFFLINE_VERSION, ...result })
@@ -534,6 +582,13 @@ self.addEventListener('message', (event) => {
           if (operation && activeDownload === operation) activeDownload = null
         }
       })(),
+    )
+  }
+  if (data.type === 'hp-offline-remove-path' && data.version === OFFLINE_VERSION && validActor(data.actor)) {
+    event.waitUntil(
+      removePath(data.actor, data.id)
+        .then(() => reply(event, { type: 'hp-offline-path-removed', actor: data.actor }))
+        .catch(() => reply(event, { type: 'hp-offline-error', message: 'Retry removal after downloads finish.' })),
     )
   }
   if (data.type === 'hp-offline-clear') {

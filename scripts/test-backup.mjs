@@ -83,7 +83,7 @@ test('publisher recovery and an independent deletion fence on isolated databases
   const principal = nonce()
   const learner = nonce()
   const session = 'session:'+nonce()
-  const courses = JSON.parse(readFileSync(join(root,'cloud/catalog.json')))
+  const courses = JSON.parse(readFileSync(join(root,'website/.study/data/catalog.json')))
   const catalog = sync.indexCatalog(courses)
   const [lesson] = catalog.lessons.values()
   const draft = (text, base = '') => ({

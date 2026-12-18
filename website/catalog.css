@@ -17,6 +17,7 @@
 .atlas aside label{display:block;padding:10px 14px;color:var(--muted)}
 #jump{display:none}
 #rail{display:grid;gap:3px}
+#hp-context:has(#rail:empty){display:none}
 .path-link{gap:12px;padding:13px 14px;border-radius:14px;border:1px solid transparent;font-size:15px;letter-spacing:-.015em;color:#cecece}
 .path-link small{font:12px var(--mono);margin-left:auto;color:var(--muted)}
 .path-link svg,.plate svg{fill:none;stroke:currentColor}
@@ -112,3 +113,64 @@
 #retry::after{content:"→";color:var(--accent)}
 
 .results>p{padding:18px 0;color:var(--muted)}
+
+.market-note,.listing-actions,.manage-path,.listing .cover {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  flex-wrap:wrap;
+  gap:12px;
+}
+.market-note,.manage-path {color:var(--muted);font-size:14px;padding-block:6px 20px}
+.manage-path {margin-top:16px}
+#library-status:not(:empty) {margin-bottom:18px;font-size:14px;color:var(--accent)}
+.shelf {
+  display:grid;
+  grid-template-columns:repeat(auto-fill,minmax(min(300px,100%),1fr));
+  align-items:start;
+  gap:16px;
+  margin-bottom:20px;
+}
+.listing {
+  display:flex;
+  flex-direction:column;
+  align-self:stretch;
+  padding:0 22px 20px;
+  background:linear-gradient(145deg,#1b1b1b,#101010);
+  border:1px solid #333;
+  border-radius:18px;
+  box-shadow:inset 0 1px #ffffff0a;
+  overflow-wrap:anywhere;
+}
+.listing .cover {
+  flex-wrap:nowrap;
+  margin-block:12px;
+  font:12px/1.6 var(--mono);
+  text-transform:uppercase;
+  letter-spacing:.05em;
+  color:var(--muted);
+}
+.cover svg {fill:none;stroke:var(--subject,var(--accent));width:78px;flex:none}
+.cover[data-subject=general] {--subject:#efb893}
+.cover[data-subject=cs] {--subject:#b9cafb}
+.cover[data-subject=web] {--subject:#caacef}
+.cover[data-subject=ai] {--subject:#efacbb}
+.cover[data-subject=chain] {--subject:#b1e1da}
+.cover[data-subject=quantum] {--subject:#d1d8ff}
+.cover[data-subject=agentic-engineering] {--subject:#e0cb9b}
+.cover[data-subject=vibe-coding] {--subject:#f2afce}
+.cover[data-subject=fieldnotes] {--subject:#b1d6a7}
+.listing h2 {font-size:22px;letter-spacing:-.03em;line-height:1.18;margin-bottom:10px;text-wrap:balance}
+.listing p,.listing ol {color:#c0c0c0;font-size:14px;line-height:1.55}
+.listing>p {flex:1;padding-bottom:18px}
+.listing summary {color:#eee;font-size:14px;cursor:pointer}
+.listing ol {margin:8px 0;padding-left:25px}
+.listing small {display:block;font-size:13px;color:var(--muted);padding:8px 0}
+.listing-actions {margin-top:16px;padding-top:16px;border-top:1px solid #ffffff17}
+.listing-actions .peek {background:transparent;border:none}
+.listing-actions .peek:hover {text-decoration:underline}
+.listing:has(details[open]) {align-self:start}
+@media(prefers-reduced-motion:no-preference){
+  .listing .cover svg {transition:transform .48s cubic-bezier(.2,.65,.2,1)}
+  .listing:is(:hover,:focus-within) .cover svg {transform:rotate(18deg)}
+}

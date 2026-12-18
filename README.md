@@ -1,12 +1,12 @@
 # Hall Pass
 
-**Your hall pass to knowledge.** From Python to poetry, explore eight learning paths with Wisp or one of five other study companions. Create your own course around a question you want to answer.
+**Your hall pass to knowledge.** From Python to poetry, choose a learning path with Wisp or one of five other study companions. Create your own course around a question you want to answer.
 
 [![Watch Learn with Wisp, the one-minute Hall Pass launch film](website/films/learn-with-wisp.jpg)](https://hallpasslabs.com/#watch)
 
-[Watch on YouTube](https://www.youtube.com/watch?v=E3wgwAXLH1A) · [Watch with transcript](https://hallpasslabs.com/#watch) · [Try the lesson without an account](https://hallpasslabs.com/sample-lesson) · [Explore all eight paths](https://hallpasslabs.com/paths) · [Film credits](website/orbit/credits.txt)
+[Watch on YouTube](https://www.youtube.com/watch?v=E3wgwAXLH1A) · [Watch with transcript](https://hallpasslabs.com/#watch) · [Try the lesson without an account](https://hallpasslabs.com/sample-lesson) · [Explore the paths](https://hallpasslabs.com/paths) · [Film credits](website/orbit/credits.txt)
 
-The free Mac app includes 919 lessons, a grader, language runtimes and a practice queue. Study offline from the first launch without an account or API key. Optional [Hall Pass Cloud](https://hallpasslabs.com/pricing) lets you sync progress and compatible drafts when you reconnect and continue in your browser.
+The free Mac app starts with an empty library, a grader, language runtimes and a practice queue. Choose from nine paths and 927 lessons in [Hall Pass Marketplace](https://github.com/SYMBaiEX/hall-pass-marketplace). Install just the paths you want, then study offline without an account or API key. Optional [Hall Pass Cloud](https://hallpasslabs.com/pricing) lets you sync progress and compatible drafts when you reconnect and continue in your browser.
 
 ![Default dashboard with the current lesson, weekly activity and chapter shortcuts](docs/screens/home.png)
 
@@ -18,23 +18,23 @@ The free Mac app includes 919 lessons, a grader, language runtimes and a practic
 
 [Download Hall Pass for Mac](https://github.com/SYMBaiEX/hall-pass/releases/latest/download/Hall-Pass-macOS-arm64.dmg) · Apple silicon · [Release notes and checksum](https://github.com/SYMBaiEX/hall-pass/releases/latest)
 
-Hall Pass is signed with Developer ID and notarized by Apple. Open the DMG in Downloads and drag **Hall Pass** onto **Applications**. Eject the disk in Finder, then launch Hall Pass from Applications. If you’re updating, quit Hall Pass first and choose **Replace** when prompted. Your courses, drafts and progress stay on your Mac.
+Hall Pass is signed with Developer ID and notarized by Apple. Open the DMG in Downloads and drag **Hall Pass** onto **Applications**. Eject the disk in Finder, then launch Hall Pass from Applications. If you’re updating, quit Hall Pass first and choose **Replace** when prompted. Your installed modules, drafts and progress stay on your Mac. If you used a bundled path in a previous version, install that path from Marketplace to reopen your work.
 
 ![Hall Pass installer in Finder](docs/screens/installer.png)
 
 **Updates.** If you have 0.1.16 or earlier, install the new DMG once. Starting with 0.1.17, the official build checks GitHub daily on macOS 12 or later and installs downloaded updates on quit. Use **Hall Pass → Check for Updates…** or change your preferences in **Settings → Workspace**. On macOS 11, use the DMG for future versions. Source builds and `HALL_PASS_OFFLINE=1` skip Sparkle.
 
-1. Choose **Start learning** on a new profile, or open **Dashboard → Study plan → First hour & study tips**. The [self-study guide](curriculum/STUDY.md) walks through the first hour, a five-hour week, starting points and what to put in your portfolio. The plan takes you through 751 lessons in 12 stages. **Paths** lets you study one subject at a time.
+1. Open **Marketplace**, choose a path and select **Install**. Try **Field Notes** for a short course or **Computer Science** for a longer sequence. Each install includes the courses and projects in that path. The [self-study guide](https://github.com/SYMBaiEX/hall-pass-marketplace/blob/main/curriculum/STUDY.md) suggests starting points and a five-hour week.
 2. Start a subject in **Paths** or follow the combined **Study plan**. Each passing submission unlocks the next lesson. You can browse future syllabi and revisit completed work. **Run** alone does not unlock the next lesson. Select the **gear** to adjust reading size. Save a bookmark or write a private note.
 3. Read the example, then try the assignment. **Run** checks the current draft. **Submit** checks it again and saves the attempt. The first passing submission earns XP. You can retry freely. Use **⌘ Return** and **⇧ ⌘ Return** in the workspace.
 4. Open **[Guide](docs/screens/guide-page.png)** to choose and name a companion, ask what to study next or take a quick quiz. For optional [ChatGPT replies](docs/GUIDE-INTEGRATION.md), choose **Settings → Chat → ChatGPT via Codex**. The default ChatGPT model is GPT-6 Luna. Search for **Practice** with the magnifying glass to revisit missed exercises, review work due today or filter by topic. The avatar opens **Profile**. Check the activity calendar, completed courses and projects. In **Achievements**, select a medal to [keep its requirements open](docs/screens/pinned.png). Choose [Certificates](docs/screens/certificates.png) to save a PDF or open an unfinished path.
-5. In **Marketplace**, install **Field Notes** to try a community course offline. **New module** saves a starter to edit. **Import module** checks a local JSON package. **Modules folder** opens the watched directory.
+5. Return to **Marketplace** to add, update or remove paths. Removing a path preserves your work. **New module** saves a starter to edit. **Import module** checks a local JSON package. **Modules folder** opens the watched directory.
 
 [Paths](docs/screens/paths.png) · [Courses](docs/screens/courses.png) · [Practice](docs/screens/practice.png) · [Settings](docs/screens/settings.png) · [Results](docs/screens/results.png) · [Level up](docs/screens/level-up.png) · [Profile](docs/screens/profile.png) · [Achievements](docs/screens/awards.png) · [Marketplace](docs/screens/market.png)
 
 ## Study in your chat
 
-[Connect Hall Pass via MCP](https://hallpasslabs.com/connect-mcp) to search the public curriculum, try an exercise or explore all eight paths. For example, ask “Use Hall Pass to try 24 circles at 14 degrees. Give me a hint and a link to my drawing.” Open [the same worksheet](https://hallpasslabs.com/sample-lesson?circles=24&angle=14#demo) to experiment.
+[Connect Hall Pass via MCP](https://hallpasslabs.com/connect-mcp) to search the public curriculum, try an exercise or explore the paths. For example, ask “Use Hall Pass to try 24 circles at 14 degrees. Give me a hint and a link to my drawing.” Open [the same worksheet](https://hallpasslabs.com/sample-lesson?circles=24&angle=14#demo) to experiment.
 
 The read-only Streamable HTTP endpoint is `https://hallpasslabs.com/mcp`. No sign-in or API key is needed. The tools cannot read or change your account or progress. See the [local server instructions](website/mcp/README.md) for offline use.
 
@@ -45,7 +45,7 @@ Use the upper-left panel button or **⌥⌘S** (**Ctrl+Alt+S** elsewhere) to hid
 Press **⌘K** (**Ctrl+K** elsewhere) or use the magnifying glass in the header. Type a topic such as `binary search` in [Find](docs/screens/finder.png). Use ↑ and ↓ to choose a result, **Return** to open it or **Escape** to return to your work. The finder also opens pages such as Practice and Profile.
 
 - [Paths](docs/screens/paths.png) shows each subject’s starting point or your progress. Choose a path to follow its sequence. **CS & AI study plan** combines subjects into a guided route.
-- [Courses](docs/screens/courses.png) starts with the first course from each of the eight bundled paths. Narrow the list by path, progress or project type. Choose the course title to read the syllabus, or **Start** or **Continue** to go straight to work. A [lesson match](docs/screens/course-search.png) has its own **Open lesson** button.
+- [Courses](docs/screens/courses.png) starts with the first course from each installed path. Narrow the list by path, progress or project type. Choose the course title to read the syllabus, or **Start** or **Continue** to go straight to work. A [lesson match](docs/screens/course-search.png) has its own **Open lesson** button.
 - [Practice](docs/screens/practice.png) keeps the full filtered queue available to **Next**. The page menu jumps to any group of eight. Use **⌘F** (**Ctrl+F**) to focus the current list’s search field and **⌘[** (**Alt+Left**) to go back.
 
 ## Plan your week
@@ -108,16 +108,18 @@ If you’re new to programming, open the [warm-up](docs/screens/warmup.png) unde
 
 ## Curriculum
 
+The eight official paths below are each a separate install. **Field Notes** adds one community course, one project and eight lessons. The [Marketplace guide](docs/MARKETPLACE.md) explains how the two repositories work together.
+
 | Path | Courses | Projects | Lessons |
 | --- | ---: | ---: | ---: |
-| [Blockchain Engineering](Courses/ledger-sources.md) | 7 | 3 | 117 |
-| [Artificial Intelligence](Courses/science-sources.md) | 5 | 4 | 72 |
-| [Quantum Computing](Courses/science-sources.md) | 4 | 3 | 51 |
-| [Full-Stack Development](Courses/stack-sources.md) | 13 | 4 | 151 |
-| [Vibe Coding](Courses/agentic-sources.md#vibe-coding) | 1 | 1 | 22 |
-| [Agentic Engineering](Courses/agentic-sources.md#agentic-engineering) | 2 | 1 | 40 |
-| [Computer Science](curriculum/README.md#computer-science) | 20 | 19 | 304 |
-| [General Education](curriculum/README.md#general-education) | 12 | 11 | 162 |
+| [Blockchain Engineering](https://github.com/SYMBaiEX/hall-pass-marketplace/blob/main/Courses/ledger-sources.md) | 7 | 3 | 117 |
+| [Artificial Intelligence](https://github.com/SYMBaiEX/hall-pass-marketplace/blob/main/Courses/science-sources.md) | 5 | 4 | 72 |
+| [Quantum Computing](https://github.com/SYMBaiEX/hall-pass-marketplace/blob/main/Courses/science-sources.md) | 4 | 3 | 51 |
+| [Full-Stack Development](https://github.com/SYMBaiEX/hall-pass-marketplace/blob/main/Courses/stack-sources.md) | 13 | 4 | 151 |
+| [Vibe Coding](https://github.com/SYMBaiEX/hall-pass-marketplace/blob/main/Courses/agentic-sources.md#vibe-coding) | 1 | 1 | 22 |
+| [Agentic Engineering](https://github.com/SYMBaiEX/hall-pass-marketplace/blob/main/Courses/agentic-sources.md#agentic-engineering) | 2 | 1 | 40 |
+| [Computer Science](https://github.com/SYMBaiEX/hall-pass-marketplace/blob/main/curriculum/README.md#computer-science) | 20 | 19 | 304 |
+| [General Education](https://github.com/SYMBaiEX/hall-pass-marketplace/blob/main/curriculum/README.md#general-education) | 12 | 11 | 162 |
 | **Total** | **64** | **46** | **919** |
 
 The eight paths contain 919 lessons, including 315 coding assignments, 31 written assessments and 23 interactive simulations. There are 29 guided and 17 independent projects. All examples, tasks, tests, hints and solutions work locally. Source links are optional. The dated reading notes separate proposals, experiments, client releases and protocol activations. The [roadmap used for the Python and TypeScript sequence](https://github.com/bootdotdev/curriculum/blob/main/paths/backend.md) is optional background. Hall Pass has its own lessons, projects, exercises and illustrations.
@@ -130,7 +132,7 @@ The eight paths contain 919 lessons, including 315 coding assignments, 31 writte
 
 [Study plan](docs/screens/plan.png) · [Python lab](docs/screens/notebook.png) · [Writing](docs/screens/writing.png) · [Self-review](docs/screens/rubric.png)
 
-[Curriculum map and depth gaps](curriculum/README.md) · [Lesson inventory](curriculum/inventory.tsv) · [Beginner audit](curriculum/beginner-audit.tsv) · [Depth audit](docs/audit/depth.md) · [Test evidence](docs/VERIFICATION.md)
+[Curriculum map and depth gaps](https://github.com/SYMBaiEX/hall-pass-marketplace/blob/main/curriculum/README.md) · [Lesson inventory](https://github.com/SYMBaiEX/hall-pass-marketplace/blob/main/curriculum/inventory.tsv) · [Beginner audit](https://github.com/SYMBaiEX/hall-pass-marketplace/blob/main/curriculum/beginner-audit.tsv) · [Depth audit](docs/audit/depth.md) · [Test evidence](docs/VERIFICATION.md)
 
 **Vibe Coding** starts with a planetarium booking request. Edit a prompt, check a proposed patch and build a booking preview. **Agentic Engineering** follows a field observation from a tool call through a controller to human review. It assumes familiarity with JavaScript and attention. Both paths use scripted responses and local data so learners can reproduce every step without a model or API key. They appear in **Paths** and in the **AI** filter under **Courses** and **Practice**.
 
@@ -138,32 +140,33 @@ The eight paths contain 919 lessons, including 315 coding assignments, 31 writte
 
 On macOS, quit Hall Pass and copy `~/Library/Application Support/Hall Pass` to back up or move your profile. Restore this folder before reopening the app. This preserves display preferences, community modules, portfolio submissions, lab files, drafts, notes, bookmarks, XP, review history, medals and certificate records. The folder contains plain local files. Keep private notes out of shared module packages.
 
-The default marketplace reads a bundled catalog. Connecting a remote registry is optional. `HALL_PASS_OFFLINE=1` disables catalog HTTP requests and copies citation links for later use. See [architecture and data storage](docs/ARCHITECTURE.md).
+Mac refreshes the Marketplace index over HTTPS. Installations belong to the local Hall Pass data folder. In a browser, choose paths separately for each signed-in account and download them for offline use when needed. Cloud sync keeps your progress independent of those choices. `HALL_PASS_OFFLINE=1` disables catalog HTTP requests and copies citation links for later use. See [architecture and data storage](docs/ARCHITECTURE.md).
 
 ## Build from source
 
-On ARM64 macOS, install a current stable Rust toolchain and Apple Command Line Tools. This build was tested with Rust 1.100.1. The first build needs the Cargo dependencies and the pinned Python archive. After the build cache is populated, `CARGO_NET_OFFLINE=true` can be used for rebuilds.
+On ARM64 macOS, install a current stable Rust toolchain, Python 3.10+, Git and Apple Command Line Tools. This build was tested with Rust 1.100.1. The first build needs the Cargo dependencies and the pinned Python archive. After the build cache is populated, `CARGO_NET_OFFLINE=true` can be used for rebuilds.
 
 ```sh
+python3 -B scripts/marketplace.py setup
 ./scripts/package.sh
 open "dist/Hall Pass.app"
 ```
 
-The script checks the Python archive digest, builds the desktop client, validates the bundled library, signs the app locally and runs every built-in solution. Use the [Mac release guide](docs/MAC-RELEASE.md) for Developer ID signing and notarization with `npm run mac:release`. See [verification](docs/VERIFICATION.md) for separate release and GPUI tests. [GPUI](https://gpui.rs/) supports additional targets. Only the ARM64 macOS distribution has been packaged and tested here.
+The script checks the Python archive digest, builds the desktop client, verifies the linked Marketplace, signs the app locally, checks that the library starts empty and tests the reference solutions against the external packages. Use the [Mac release guide](docs/MAC-RELEASE.md) for Developer ID signing and notarization with `npm run mac:release`. See [verification](docs/VERIFICATION.md) for separate release and GPUI tests. [GPUI](https://gpui.rs/) supports additional targets. Only the ARM64 macOS distribution has been packaged and tested here.
 
 ## Author a course
 
-Use the [authoring guide](docs/AUTHORING.md), [starter](templates/starter.json), [schema](registry/schemas/module.schema.json) and [complete example](registry/packages/edu.fieldnotes.json). Drop a valid file into the Modules folder while Hall Pass is running. The same parser and grader handle community and bundled work.
+Use the [authoring guide](docs/AUTHORING.md), [starter](templates/starter.json), [schema](https://github.com/SYMBaiEX/hall-pass-marketplace/blob/main/schemas/module.schema.json) and [complete example](https://github.com/SYMBaiEX/hall-pass-marketplace/blob/main/packages/edu.fieldnotes.json). Drop a valid file into the Modules folder while Hall Pass is running. The same parser and grader handle community and official paths.
 
 The executable doubles as a CLI. To build only the CLI with no GPUI dependency, use the commands below. That build shares the same output filename as the desktop binary. Re-run the packaging script to build the app again.
 
 ```sh
 cargo build --release --locked --no-default-features
 target/release/hall-pass validate templates/starter.json
-target/release/hall-pass check-registry registry/catalog.json
+target/release/hall-pass check-registry marketplace/catalog.json
 ```
 
-The [standalone registry scaffold](registry/README.md) includes a PR template, catalog tools, automated checks and release instructions. No public registry or hosted service is required.
+Open course and lesson pull requests in [Hall Pass Marketplace](https://github.com/SYMBaiEX/hall-pass-marketplace/blob/main/CONTRIBUTING.md). To preview local edits, run `python3 -B scripts/marketplace.py link ../hall-pass-marketplace` and launch with `HALL_PASS_MARKETPLACE_DIR="$PWD/marketplace" cargo run --release`. See [build and publication](docs/MARKETPLACE.md) for the checkout, release and verification steps.
 
 ## Contribute
 

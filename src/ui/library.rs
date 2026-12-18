@@ -18,7 +18,10 @@ fn back(cx: &Cx, label: &str, action: Act) -> Stateful<Div> {
 
 // Each tile has a real width before GPUI measures its text. In particular,
 // flex-basis:0 on a multiline description can lose its intrinsic height.
-fn tile_rows(tiles: impl IntoIterator<Item = Stateful<Div>>, columns: usize) -> Vec<Div> {
+pub(super) fn tile_rows(
+    tiles: impl IntoIterator<Item = Stateful<Div>>,
+    columns: usize,
+) -> Vec<Div> {
     let gap = look().space(space::MD);
     let width = (viewport().inner() - gap * (columns - 1) as f32) / columns as f32;
     let mut tiles = tiles.into_iter().peekable();
@@ -83,6 +86,9 @@ impl Hall {
         self.search.read(cx).value().trim().to_lowercase()
     }
     pub fn paths(&self, cx: &Cx) -> Div {
+        if self.lib.modules.is_empty() {
+            return self.empty_library("Learning paths", cx);
+        }
         let q = self.query(cx);
         let results = self.results(cx);
         let mut paths = Vec::new();
@@ -195,7 +201,7 @@ impl Hall {
                     .child(title("Learning paths", ty::PAGE))
                     .child(button(
                         cx,
-                        "CS & AI study plan",
+                        "Study plan",
                         "route",
                         Act::Go(Page::Plan),
                         false,
@@ -305,6 +311,9 @@ impl Hall {
         back(cx, text, act)
     }
     pub fn courses(&self, cx: &Cx) -> Div {
+        if self.lib.modules.is_empty() {
+            return self.empty_library("Courses", cx);
+        }
         let compact = compact_catalog();
         col()
             .gap(px(look().space(if compact {
@@ -1130,6 +1139,9 @@ impl Hall {
         )
     }
     pub fn practice(&self, cx: &Cx) -> Div {
+        if self.lib.modules.is_empty() {
+            return self.empty_library("Practice", cx);
+        }
         let list = self.filtered(cx);
         let filter_buttons = practice::FILTERS.into_iter().map(|name| {
             let label = if name.is_empty() { "All" } else { name };

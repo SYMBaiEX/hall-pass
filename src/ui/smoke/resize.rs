@@ -62,7 +62,7 @@ async fn scroll(cx: &mut AsyncWindowContext, filename: &str, in_workspace: bool)
     engineering::capture(cx, filename).await;
 }
 
-// Choose the busiest bundled example of each interaction. Wide files and
+// Choose the busiest installed example of each interaction. Wide files and
 // long option sets expose different layout problems from the opening lesson.
 fn lab_routes(v: &Hall) -> BTreeMap<String, String> {
     let mut examples = BTreeMap::new();

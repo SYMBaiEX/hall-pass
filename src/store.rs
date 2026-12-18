@@ -1,4 +1,7 @@
-use crate::*;
+use crate::{
+    registry::{Listing, Registry, digest},
+    *,
+};
 use anyhow::{Context, Result, ensure};
 
 use semver::{Version, VersionReq};
@@ -106,30 +109,33 @@ impl Library {
             .or_else(|| m.ordered().next())
             .map(|l| m.uid(l))
     }
+    /// Only learner-selected packages enter the runtime library. Loading a
+    /// marketplace checkout for author validation must never seed this scan.
     pub fn scan() -> Self {
-        Self::discover(
-            &resources().join("modules"),
-            &local(),
-            Some(&home().join("LastGood")),
-        )
+        Self::collect(None, &local(), Some(&home().join("LastGood")))
     }
-    pub fn load(bundled: &Path, installed: &Path) -> Self {
-        Self::discover(bundled, installed, None)
+    /// Load an explicit set of trusted sources for authoring, audits and tests.
+    pub fn load(packages: &Path, installed: &Path) -> Self {
+        Self::discover(packages, installed, None)
+    }
+    pub fn discover(packages: &Path, installed: &Path, cache: Option<&Path>) -> Self {
+        Self::collect(Some(packages), installed, cache)
     }
     // A cached version participates only while its original filename is present.
     // Resolve existing dependencies together before activating direct replacements.
-    pub fn discover(bundled: &Path, installed: &Path, cache: Option<&Path>) -> Self {
+    fn collect(packages: Option<&Path>, installed: &Path, cache: Option<&Path>) -> Self {
         let mut index = Self::default();
         let mut candidates = vec![];
         let mut upgrades = BTreeMap::new();
         let mut snapshots = BTreeMap::new();
         let cache = cache.filter(|dir| {
-            let safe = *dir != bundled
+            let safe = Some(*dir) != packages
                 && *dir != installed
                 && !dir.symlink_metadata().is_ok_and(|m| m.is_symlink())
                 && !dir.canonicalize().is_ok_and(|cache| {
-                    [bundled, installed]
-                        .iter()
+                    packages
+                        .into_iter()
+                        .chain([installed])
                         .any(|d| d.canonicalize().is_ok_and(|source| source == cache))
                 });
             if !safe {
@@ -140,7 +146,11 @@ impl Library {
             }
             safe
         });
-        for (dir, official) in [(bundled, true), (installed, false)] {
+        for (dir, trusted) in packages
+            .into_iter()
+            .map(|dir| (dir, true))
+            .chain([(installed, false)])
+        {
             let mut paths = vec![];
             match fs::read_dir(dir) {
                 Ok(iter) => {
@@ -152,13 +162,13 @@ impl Library {
                     }
                 }
                 Err(e) => {
-                    if official || dir.exists() {
+                    if trusted || dir.exists() {
                         index.errors.push(format!("{} • {e}", dir.display()))
                     }
                 }
             }
             paths.sort();
-            if !official
+            if !trusted
                 && let Some(cache) = cache
                 && let Ok(files) = fs::read_dir(cache)
             {
@@ -181,11 +191,28 @@ impl Library {
                 }
             }
             for path in paths {
-                let incoming = read(&path).and_then(|v| parse(&v, official));
-                if !official && let Some(cache) = cache {
+                let managed = !trusted && reserved_filename(&path);
+                let incoming = read(&path).and_then(|bytes| {
+                    if managed {
+                        verified_install(installed, &path, &bytes).map(|(module, _)| module)
+                    } else if trusted {
+                        parse(&bytes, true)
+                    } else {
+                        imported(installed, &bytes)
+                    }
+                });
+                // The editor's last-good cache is for local edits only. Official
+                // packages are installed atomically and must match their receipt.
+                if !trusted
+                    && !managed
+                    && !incoming
+                        .as_ref()
+                        .is_ok_and(|m| synchronized_community(&m.id).is_some())
+                    && let Some(cache) = cache
+                {
                     let backup = cache.join(path.file_name().unwrap());
                     snapshots.insert(path.clone(), backup.clone());
-                    if let Ok(old) = read(&backup).and_then(|v| parse(&v, false)) {
+                    if let Ok(old) = read(&backup).and_then(|v| imported(installed, &v)) {
                         match incoming {
                             Ok(m) if old.id != m.id => {
                                 index.errors.push(format!("{} • module ID changed to {}. Use another filename. Kept {} v{}",path.display(),m.id,old.id,old.version));
@@ -351,14 +378,52 @@ impl Library {
         Ok(())
     }
     pub fn install(&self, dir: &Path, data: &[u8]) -> Result<String> {
-        let m = parse(data, false)?;
+        self.write_package(dir, data, imported(dir, data)?, None)
+    }
+
+    /// A user-supplied JSON file can never claim the official publisher. Even
+    /// a valid download must still match the active catalog at commit time.
+    pub fn install_listing(&self, dir: &Path, listing: &Listing, data: &[u8]) -> Result<String> {
+        ensure!(
+            Registry::cached().entries.contains(listing),
+            "Marketplace listing changed. Refresh and try again."
+        );
+        let module = listing.verify(data, &digest(data))?;
+        if !listing.is_marketplace_source() {
+            ensure!(
+                synchronized_community(&module.id).is_none_or(|hash| hash == listing.sha256),
+                "Synced path ID. Use Marketplace or give your fork its own ID."
+            );
+        }
+        self.write_package(
+            dir,
+            data,
+            module,
+            listing.is_marketplace_source().then_some(listing),
+        )
+    }
+
+    fn write_package(
+        &self,
+        dir: &Path,
+        data: &[u8],
+        m: Module,
+        receipt: Option<&Listing>,
+    ) -> Result<String> {
         self.check_deps(&m)?;
         self.check_dependents(&m)?;
         let mut file = dir.join(format!("{}.json", m.id));
         if let Some(old) = self.modules.iter().find(|o| o.id == m.id) {
             compatible(old, &m)?;
-            file = self.origins[&m.id].clone();
-            ensure!(file.parent() == Some(dir), "built-in module is protected");
+            file = self
+                .origins
+                .get(&m.id)
+                .context("missing package path")?
+                .clone();
+            ensure!(
+                file.parent() == Some(dir),
+                "cannot replace an authoring source"
+            );
         } else {
             ensure!(
                 !file.exists(),
@@ -366,10 +431,130 @@ impl Library {
                 file.display()
             )
         }
+        if let Some(listing) = receipt {
+            // Persist the immutable digest receipt first. A failed update leaves
+            // the prior file and its own receipt valid, even without a network.
+            atomic(
+                &receipt_path(dir, &listing.sha256)?,
+                &serde_json::to_vec(listing)?,
+            )?;
+        }
         atomic(&file, data)?;
         Ok(format!("Installed {} v{}", m.title, m.version))
     }
+
+    pub fn remove(&self, dir: &Path, id: &str) -> Result<()> {
+        let path = self.origins.get(id).context("module not installed")?;
+        ensure!(
+            path.parent() == Some(dir),
+            "cannot remove an authoring source"
+        );
+        for parent in &self.modules {
+            ensure!(
+                !parent.dependencies.contains_key(id),
+                "{} requires {id}",
+                parent.title
+            );
+        }
+        // Delete only reproducible, unmodified official packages. A learner's
+        // editable imports and local projects remain recoverable in Removed/.
+        if reserved_filename(path) {
+            let (module, receipt) = verified_install(dir, path, &read(path)?)?;
+            ensure!(
+                self.modules
+                    .iter()
+                    .any(|m| m.id == id && module.details() == m.details()),
+                "package changed. Refresh before removing it"
+            );
+            fs::remove_file(path)?;
+            fs::remove_file(receipt)?;
+            return Ok(());
+        }
+        let removed = dir
+            .parent()
+            .context("missing application directory")?
+            .join("Removed");
+        fs::create_dir_all(&removed)?;
+        fs::rename(
+            path,
+            removed.join(format!(
+                "{id}-{}.json",
+                chrono::Local::now().timestamp_micros()
+            )),
+        )?;
+        Ok(())
+    }
 }
+
+// Personal imports must not reuse public Cloud credits and draft keys. A
+// published community update can be newer than the build, even offline.
+fn synchronized_community(id: &str) -> Option<&'static str> {
+    #[derive(serde::Deserialize)]
+    struct Pin {
+        community: BTreeMap<String, String>,
+    }
+    static PIN: std::sync::LazyLock<Pin> = std::sync::LazyLock::new(|| {
+        serde_json::from_str(include_str!("../marketplace.lock"))
+            .expect("verified marketplace.lock")
+    });
+    PIN.community.get(id).map(String::as_str)
+}
+
+fn imported(dir: &Path, data: &[u8]) -> Result<Module> {
+    let module = parse(data, false)?;
+    if let Some(expected) = synchronized_community(&module.id) {
+        let hash = digest(data);
+        if hash != expected {
+            let receipt = receipt_path(dir, &hash)?;
+            let listing: Listing = decode(&read(&receipt).context(
+                "Synced path ID. Install through Marketplace or give your fork its own ID.",
+            )?)?;
+            ensure!(
+                listing.is_marketplace_source()
+                    && listing.sha256 == hash
+                    && listing.details() == module.details(),
+                "Synced package does not match its Marketplace receipt"
+            );
+        }
+    }
+    Ok(module)
+}
+
+fn reserved_filename(path: &Path) -> bool {
+    path.file_stem()
+        .and_then(|name| name.to_str())
+        .is_some_and(|name| name.starts_with("org.hallpass."))
+}
+
+// Separate authenticated provenance from the watched import folder. A listing
+// refresh may change versions or delist a package without invalidating a
+// learner's earlier, explicitly installed copy.
+fn receipt_path(dir: &Path, hash: &str) -> Result<PathBuf> {
+    let root = dir
+        .parent()
+        .context("missing application directory")?
+        .join("MarketplaceReceipts");
+    ensure!(
+        !root.is_symlink(),
+        "use a regular marketplace receipt directory"
+    );
+    Ok(root.join(format!("{hash}.json")))
+}
+
+fn verified_install(dir: &Path, file: &Path, data: &[u8]) -> Result<(Module, PathBuf)> {
+    let hash = digest(data);
+    let path = receipt_path(dir, &hash)?;
+    let listing: Listing = decode(
+        &read(&path)
+            .context("official package missing its receipt. Install through Marketplace")?,
+    )?;
+    ensure!(
+        listing.official() && file.file_stem().and_then(|name| name.to_str()) == Some(&listing.id),
+        "official package filename does not match its receipt"
+    );
+    Ok((listing.verify(data, &hash)?, path))
+}
+
 fn compatible(old: &Module, m: &Module) -> Result<()> {
     let a = &old.version;
     ensure!(
@@ -385,10 +570,10 @@ fn compatible(old: &Module, m: &Module) -> Result<()> {
         .collect::<BTreeMap<_, _>>();
     for l in old.path() {
         ensure!(
-            lessons
-                .get(&l.id)
-                .is_some_and(|e| e.id == l.exercise.id && e.kind == l.exercise.kind),
-            "update breaks lesson {}. Preserve IDs and exercise kinds",
+            lessons.get(&l.id).is_some_and(|e| e.id == l.exercise.id
+                && e.kind == l.exercise.kind
+                && e.xp == l.exercise.xp),
+            "update breaks lesson {}. Preserve IDs, exercise kinds and XP",
             l.id
         )
     }

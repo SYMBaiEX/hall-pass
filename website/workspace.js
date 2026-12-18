@@ -261,7 +261,19 @@ function ready() {
 let timeout = setTimeout(fallback, 30000)
 window.addEventListener('error', fallback)
 window.addEventListener('unhandledrejection', fallback)
-try {
+async function launch() {
+  const [, slug,, lesson] = route().split('/')
+  const browse = '/curriculum?marketplace=1'
+  const selectPath = () => {
+    clearTimeout(timeout)
+    const destination = lesson ? '/learn?id=' + encodeURIComponent(lesson)
+      : slug ? '/curriculum?path=' + encodeURIComponent(slug) : browse
+    location.replace(destination)
+  }
+  // The GPUI workspace requires a selected path. First-run users can browse
+  // before downloading its Wasm module, including on browsers without WebGPU.
+  if (route().startsWith('Marketplace/')) return location.replace(browse)
+  if (!window.hpLibrary.installedIds().size) return selectPath()
   if (!navigator.gpu) {
     if (location.pathname === '/dashboard') location.replace(standard.href)
     throw Error('WebGPU unavailable')
@@ -281,11 +293,12 @@ try {
       },
     }).then((response) => {
       if (!response.ok) throw Error('Catalog unavailable')
-      return response.text()
+      return response.json()
     }),
   ])
   const current = saved(storage)
-  paths = JSON.parse(catalog)
+  paths = window.hpLibrary.installed(catalog)
+  if (!paths.length || (slug && !paths.some(p => p.slug === slug))) return selectPath()
   if (!location.hash) {
     const selected = read(key('path'))
     const slug =
@@ -299,7 +312,7 @@ try {
     document.title = 'Dashboard · Hall Pass'
     history.replaceState({ title: document.title }, '', '#Dashboard/' + slug + '/0/')
   }
-  start(catalog, summary(current))
+  start(JSON.stringify(paths), summary(current))
   if (document.querySelector('canvas')) ready()
   else {
     const observer = new MutationObserver(() => {
@@ -310,6 +323,9 @@ try {
     })
     observer.observe(document.body, { childList: true, subtree: true })
   }
+}
+try {
+  await launch()
 } catch {
   fallback()
 }

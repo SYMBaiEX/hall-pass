@@ -6,7 +6,7 @@ use std::path::Path;
 fn proof_numeric_and_inference_labs_grade_behavior() {
     let dir = tempfile::tempdir().unwrap();
     let lib = Library::load(
-        &Path::new(env!("CARGO_MANIFEST_DIR")).join("modules"),
+        &Path::new(env!("CARGO_MANIFEST_DIR")).join("marketplace/packages"),
         dir.path(),
     );
     let check = |id: &str, source: &str, expected: bool| {

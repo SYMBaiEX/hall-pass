@@ -18,7 +18,7 @@ These borders never overlap and fill the final square. Their sizes start at one 
 
 fn exercise() -> Exercise {
     let mut source: Module =
-        serde_json::from_slice(include_bytes!("../registry/templates/module.json")).unwrap();
+        serde_json::from_slice(include_bytes!("../marketplace/templates/module.json")).unwrap();
     let e = &mut source.courses[0].chapters[0].lessons[0].exercise;
     e.kind = "portfolio".into();
     e.task = "Prove that the first n positive odd integers sum to n squared.".into();
@@ -37,7 +37,7 @@ fn exercise() -> Exercise {
 
 fn accepts(e: &Exercise) -> bool {
     let mut source: Module =
-        serde_json::from_slice(include_bytes!("../registry/templates/module.json")).unwrap();
+        serde_json::from_slice(include_bytes!("../marketplace/templates/module.json")).unwrap();
     source.courses[0].chapters[0].lessons[0].exercise = e.clone();
     parse(&serde_json::to_vec(&source).unwrap(), false).is_ok()
 }

@@ -631,8 +631,7 @@ impl Hall {
             .track_focus(&self.reset_focus);
             let confirm = key_button(cx, "Reset", "rotate-ccw", Act::Reset, false)
                 .bg(material::fill(Level::Well))
-                .shadow(vec![])
-                .hover(|v| v.border_color(rgb(colors().red)));
+                .shadow(vec![]);
             return col().child(
                 row()
                     .flex_wrap()
@@ -728,8 +727,7 @@ impl Hall {
                 )
                 .aria_description("Ask for confirmation before replacing a changed draft.")
                 .bg(material::fill(Level::Well))
-                .shadow(vec![])
-                .hover(|v| v.border_color(rgb(colors().red))),
+                .shadow(vec![]),
             )
             .when(earned, |v| {
                 v.child(
@@ -752,8 +750,7 @@ impl Hall {
                         Level::Well
                     }))
                     .shadow(vec![])
-                    .aria_expanded(self.show_solution)
-                    .hover(|v| v.border_color(rgb(colors().lilac))),
+                    .aria_expanded(self.show_solution),
                 )
             })
     }

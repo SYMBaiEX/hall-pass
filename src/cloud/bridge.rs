@@ -11,7 +11,7 @@ use std::{
     time::{SystemTime, UNIX_EPOCH},
 };
 
-const CATALOG_JSON: &str = include_str!("../../cloud/catalog.json");
+const CATALOG_JSON: &str = include_str!(concat!(env!("OUT_DIR"), "/sync.json"));
 const MAX_VALUE: usize = 96 * 1024;
 const MAX_SAFE_INTEGER: i64 = 9_007_199_254_740_991;
 

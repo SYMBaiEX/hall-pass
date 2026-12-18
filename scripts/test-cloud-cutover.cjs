@@ -21,14 +21,16 @@ function build(tmp, revision) {
   // checkout and any live development portal's generated files untouched.
   const directory = path.join(tmp, revision || 'candidate')
   fs.mkdirSync(directory)
-  const sources = ['website','modules','cloud/catalog.json','src/typescript.js','src/rewards.json',
+  const sources = ['website','src/typescript.js','src/rewards.json',
     'scripts/cloud-dev.mjs','scripts/spacetime-local.sh']
   if (revision) {
+    sources.push('modules','cloud/catalog.json')
     const file = path.join(tmp,'previous.tar')
     execFileSync('git', ['archive','-o',file,revision,...sources], {cwd:root})
     execFileSync('tar', ['-xf',file,'-C',directory])
   } else {
-    sources.push('launch-film/Hall-Pass-Launch.en.srt')
+    sources.push('launch-film/Hall-Pass-Launch.en.srt','scripts/marketplace.py','marketplace.lock')
+    fs.symlinkSync(path.join(root,'marketplace'), path.join(directory,'marketplace'))
     const files = execFileSync('git',['ls-files','-co','--exclude-standard','-z','--',...sources],{cwd:root})
     const file = path.join(tmp,'candidate.tar')
     execFileSync('tar',['-cf',file,'--null','-T','-'],{cwd:root,input:files})
@@ -69,7 +71,11 @@ async function openLesson(page) {
   page.setDefaultTimeout(12000)
   await page.goto(origin + '/api/auth/login?next=' + encodeURIComponent(lesson))
   await page.waitForURL(origin + lesson)
-  await page.locator('[name=answer]').first().waitFor()
+  const install = page.locator('[data-install="org.hallpass.general"]')
+  const answer = page.locator('[name=answer]').first()
+  await answer.or(install).first().waitFor()
+  if (await install.isVisible()) await install.click()
+  await answer.waitFor()
   await page.evaluate(() => window.hpCloudReady.then(() => true))
   assert(await sync(page))
 }

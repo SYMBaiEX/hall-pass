@@ -1,4 +1,4 @@
-"""Compile public lesson previews for MCP from the published, in-repo modules."""
+"""Compile public lesson previews for MCP from the verified server index."""
 import json
 from pathlib import Path
 
@@ -27,16 +27,13 @@ def preview(slug, course, chapter, lesson):
 
 
 def build():
-    modules = {}
-    for source in sorted((ROOT / 'modules').glob('*.json')):
-        module = json.loads(source.read_text(encoding='utf-8'))
-        modules[module['id']] = module
+    data = ROOT / 'website/.study/data'
     paths, lessons = [], []
-    for path in json.loads((ROOT / 'cloud/catalog.json').read_text(encoding='utf-8')):
+    for path in json.loads((data / 'catalog.json').read_text(encoding='utf-8')):
         slug = path['slug']
         entries = [
-            preview(slug, course, chapter, lesson)
-            for course in modules[path['id']]['courses']
+            preview(slug, course, chapter, json.loads((data / 'lessons' / (lesson['id'] + '.json')).read_bytes()))
+            for course in path['courses']
             for chapter in course['chapters'] for lesson in chapter['lessons']
         ]
         expected = [lesson['id'] for course in path['courses']
@@ -46,7 +43,7 @@ def build():
         paths.append({
             'id': slug, 'title': path['title'], 'description': path['description'],
             'lessonCount': len(entries), 'firstLessonId': entries[0]['id'],
-            'url': 'https://hallpasslabs.com/paths#' + ANCHORS[slug],
+            'url': ('https://hallpasslabs.com/paths#' + ANCHORS[slug] if slug in ANCHORS else 'https://hallpasslabs.com/paths#market-' + slug),
         })
         lessons.extend(entries)
     data = json.dumps({'paths': paths, 'lessons': lessons}, ensure_ascii=False, separators=(',', ':'))

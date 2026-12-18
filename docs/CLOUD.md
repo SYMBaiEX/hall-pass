@@ -95,7 +95,7 @@ npm run cloud:dev -- --test-idp
 npm run cloud:test:live
 ```
 
-The last test deletes the synthetic account and checks revocation across sessions. Restart without the flag for actual sign-in. When changing curriculum, refresh version metadata with `python3 website/generate.py --update-desktop` and review the resulting catalog alongside the module change.
+The last test deletes the synthetic account and checks revocation across sessions. Restart without the flag for actual sign-in. After publishing curriculum, [advance the Marketplace lock](MARKETPLACE.md#promote-a-revision) and verify both the hosted study data and the Mac sync keys from that revision.
 
 ## Production
 

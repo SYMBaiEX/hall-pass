@@ -9,11 +9,12 @@ From the repository root, with Node.js 22 or later, npm and Python 3 installed, 
 ```sh
 cd website
 npm ci
-python3 mcp/build.py
+python3 -B generate.py
+python3 -B mcp/build.py
 node --test mcp/stdio.test.js
 ```
 
-The build selects public previews from `modules/` in the order published in `cloud/catalog.json`. Rebuild after updating the curriculum. The generated `catalog.js` stays local.
+The build selects public previews from the verified Marketplace build in `.study/data/`. Rebuild after updating the curriculum. The generated `catalog.js` stays local.
 
 Configure a stdio client to start Node with the absolute path to `stdio.js`. For example, from the same `website` directory, register the server in Codex.
 

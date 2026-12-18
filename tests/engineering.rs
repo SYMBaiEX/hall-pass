@@ -4,9 +4,9 @@ use hall_pass::{Library, Profile, grade::evaluate, practice::queue};
 use std::path::Path;
 
 #[test]
-fn both_paths_are_discoverable_without_install_or_network() -> Result<()> {
+fn both_installed_paths_are_discoverable_offline() -> Result<()> {
     let dir = tempfile::tempdir()?;
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("modules");
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("marketplace/packages");
     let lib = Library::load(&root, dir.path());
     assert!(lib.errors.is_empty(), "{:?}", lib.errors);
     let p = Profile::default();
@@ -36,7 +36,7 @@ fn both_paths_are_discoverable_without_install_or_network() -> Result<()> {
 fn grader_distinguishes_equivalent_programs_from_incomplete_checks() -> Result<()> {
     let dir = tempfile::tempdir()?;
     let lib = Library::load(
-        &Path::new(env!("CARGO_MANIFEST_DIR")).join("modules"),
+        &Path::new(env!("CARGO_MANIFEST_DIR")).join("marketplace/packages"),
         dir.path(),
     );
     let verify = |step: &str, source: &str, should_pass: bool| {

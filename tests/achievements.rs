@@ -72,7 +72,7 @@ fn attempts_reviews_and_breaks_preserve_distinct_credit() -> Result<()> {
 #[test]
 fn completing_the_example_counts_code_projects_courses_and_levels_separately() -> Result<()> {
     let mut module = parse(
-        include_bytes!("../registry/packages/edu.fieldnotes.json"),
+        include_bytes!("../marketplace/packages/edu.fieldnotes.json"),
         false,
     )?;
     let mut p = Profile::default();

@@ -113,7 +113,10 @@ fn league_name_and_shield_advance_together() {
 
 #[test]
 fn lessons_award_levels_leagues_and_distinct_project_credit() -> Result<()> {
-    let m = parse(include_bytes!("../modules/1-org.hallpass.chain.json"), true)?;
+    let m = parse(
+        include_bytes!("../marketplace/packages/org.hallpass.chain.json"),
+        true,
+    )?;
     let mut p = Profile::default();
     let day = date("2026-12-15")?;
     let mut points = 0;

@@ -70,6 +70,10 @@ async function checkCertificate(page, name) {
     const context = await browser.newContext({ viewport: { width: 1220, height: 780 }, reducedMotion: 'reduce' })
     context.setDefaultTimeout(4500)
     const page = await context.newPage()
+    await page.addInitScript(actor => {
+      if (window !== window.top || location.origin !== 'https://test.local') return
+      localStorage.setItem('hallpass.library.v1.' + actor, JSON.stringify(['org.hallpass.general','org.hallpass.web']))
+    }, actor)
     const errors = []
     context.on('weberror', e => errors.push(e.error().message))
     let signedOut = false

@@ -1,6 +1,9 @@
 use anyhow::{Context, Result, ensure};
 use hall_pass::{registry::*, *};
-use std::{env, path::Path};
+use std::{
+    env,
+    path::{Path, PathBuf},
+};
 #[cfg(feature = "desktop")]
 mod ui;
 fn main() -> Result<()> {
@@ -33,9 +36,15 @@ fn main() -> Result<()> {
             }
         }
         Some("install") => println!("{}", Library::scan().install(&local(), &read(path()?)?)?),
-        Some("audit" | "test-builtins") => {
+        Some("marketplace") => marketplace_command(&args[2..])?,
+        Some("audit" | "test-marketplace") => {
+            let packages = args.get(2).map(PathBuf::from).unwrap_or_else(|| {
+                checkout()
+                    .unwrap_or_else(|| PathBuf::from("marketplace"))
+                    .join("packages")
+            });
             let empty = tempfile::tempdir()?;
-            let lib = Library::load(&resources().join("modules"), empty.path());
+            let lib = Library::load(&packages, empty.path());
             ensure!(
                 lib.errors.is_empty() && !lib.modules.is_empty(),
                 "{:?}",
@@ -50,7 +59,7 @@ fn main() -> Result<()> {
                     m.courses.len(),
                     ls.len()
                 );
-                if args[1] == "test-builtins" {
+                if args[1] == "test-marketplace" {
                     for l in ls {
                         let e = &l.exercise;
                         let result = grade::evaluate(e, &e.solution);
@@ -73,7 +82,7 @@ fn main() -> Result<()> {
             }
         }
         Some("help" | "--help") => println!(
-            "hall-pass [validate FILE | install FILE | list | schema | registry-schema | check-registry FILE | audit | test-builtins]"
+            "hall-pass [validate FILE | install FILE | list | schema | registry-schema | check-registry FILE | marketplace [list | install ID | remove ID] | audit [PACKAGES] | test-marketplace [PACKAGES]]"
         ),
         Some(x) if !x.starts_with("-psn") => anyhow::bail!("Unknown command. Try --help"),
         #[cfg(feature = "desktop")]
@@ -85,4 +94,47 @@ fn main() -> Result<()> {
         _ => anyhow::bail!("CLI build. Use --help or build the desktop feature."),
     }
     Ok(())
+}
+
+fn marketplace_command(args: &[String]) -> Result<()> {
+    match args {
+        [command, id] if command == "remove" => {
+            Library::scan().remove(&local(), id)?;
+            println!("Removed {id}. Progress retained.");
+        }
+        [] | [_] if args.is_empty() || args[0] == "list" => {
+            for entry in marketplace_catalog()?.entries {
+                println!("{} v{} • {}", entry.id, entry.version, entry.title);
+            }
+        }
+        [command, id] if command == "install" => {
+            let catalog = marketplace_catalog()?;
+            let entry = catalog
+                .entries
+                .iter()
+                .find(|e| &e.id == id)
+                .with_context(|| format!("No listing for {id}"))?;
+            let package = entry.fetch_current()?;
+            println!(
+                "{}",
+                Library::scan().install_listing(&local(), entry, &package)?
+            );
+        }
+        _ => anyhow::bail!("Use marketplace [list | install ID | remove ID]"),
+    }
+    Ok(())
+}
+
+fn marketplace_catalog() -> Result<Registry> {
+    if offline() && remote().is_some() {
+        return Ok(Registry::cached());
+    }
+    Registry::sync().or_else(|error| {
+        let previous = Registry::cached();
+        if previous.entries.is_empty() {
+            return Err(error);
+        }
+        eprintln!("Using cached catalog • {error}");
+        Ok(previous)
+    })
 }

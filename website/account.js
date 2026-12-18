@@ -135,10 +135,10 @@ window.HallPass.register('/account.js', signal => {
       : 'Hall Pass Cloud account'
   $('#profile-week').innerHTML = week(p, plan.goal)
   $('#goal-link').textContent = plan.goal ? plan.goal + (plan.goal === 1 ? ' day' : ' days') : 'Set goal'
-  window.HallPass.catalog(signal)
+  window.HallPass.marketplace(signal)
     .then((paths) => {
       if (signal.aborted) return
-      showPaths(paths)
+      showPaths(window.hpLibrary.installed(paths))
       const lessons = paths.flatMap((path) =>
         path.courses.flatMap((course) => course.chapters.flatMap((chapter) => chapter.lessons)),
       )

@@ -16,14 +16,14 @@ posts = [
      <p>The original loop turned through 288 degrees, leaving 72 degrees to go. Six more turns will close the gap. What could you change if you had to keep the original 24 circles?</p>
      <h2>Bring the habit into a lesson</h2>
      <p>In the Mac app, open a programming exercise and compare Expected with Actual. Find the first place they disagree. Before changing your code, write a sentence in My notes explaining which single change you think will move the result closer.</p>
-     <p>Keep one failed attempt and its prediction. Tomorrow, cover the result and try to explain it from the code alone. The <a href="{repo}/curriculum/STUDY.md">study guide</a> has a first-hour routine you can use for this.</p>""",
+     <p>Keep one failed attempt and its prediction. Tomorrow, cover the result and try to explain it from the code alone. The <a href="https://github.com/SYMBaiEX/hall-pass-marketplace/blob/main/curriculum/STUDY.md">study guide</a> has a first-hour routine you can use for this.</p>""",
      '<a href="/sample-lesson">Try the free Python lesson</a> and see if you can close the flower in 24 turns.'),
     ('offline', 'What travels with an offline lesson?', '/showcase/code.png',
      'A Python exercise and its editor side by side in Hall Pass for Mac.',
      'The train loses Wi-Fi halfway through your lesson. Here’s how your Mac still runs your code and saves your work.',
-     f"""<p><a href="https://github.com/SYMBaiEX/hall-pass/releases/latest/download/Hall-Pass-macOS-arm64.dmg">Download Hall Pass for Apple silicon</a>, open the DMG and drag Hall Pass to Applications. Eject the disk and launch the app from Applications. Turn off Wi-Fi, open a Python lesson, change a line and run it. Then close Hall Pass and open it again. Three quite different things have to work for that short session to feel ordinary.</p>
+     f"""<p><a href="https://github.com/SYMBaiEX/hall-pass/releases/latest/download/Hall-Pass-macOS-arm64.dmg">Download Hall Pass for Apple silicon</a>, open the DMG and drag Hall Pass to Applications. Eject the disk and launch the app from Applications. Install Full-Stack Development in Marketplace. Turn off Wi-Fi, open a Python lesson, change a line and run it. Then close Hall Pass and open it again. Three quite different things have to work for that short session to feel ordinary.</p>
      <h2>The lesson has to be there</h2>
-     <p>The desktop bundle carries its library and artwork. Open the <a href="{repo}/scripts/package.sh">packaging script</a> and look for the archive digest and the built-in solution checks. A release build verifies the Python archive and runs the supplied answers against the packaged app.</p>
+     <p>Each path installs as a single package with its own lessons, exercises and artwork. Open the <a href="{repo}/scripts/package.sh">packaging script</a> and look for the archive digest and the Marketplace solution checks. A release build verifies the Python archive and runs the supplied answers against the packaged app.</p>
      <h2>The exercise needs a runtime</h2>
      <p>A Python example in a document is just text. For a learner to try a different expression and see its output, a Python interpreter has to run somewhere. The Mac edition ships one with the app. You can inspect the <a href="{repo}/src/grade/runner.rs">runner</a> to see how Hall Pass starts a local process.</p>
      <h2>Your next session needs a starting point</h2>
@@ -40,7 +40,7 @@ posts = [
      <h2>Write feedback for a plausible answer</h2>
      <p>A learner who says 25 minutes has calculated the whole observation window. Ask them to draw two intervals, one between each pair of consecutive arrivals. The gaps are ten and fifteen minutes. That hint points directly to the difference between elapsed time and the longest gap.</p>
      <h2>Try it with another person</h2>
-     <p>Share the JSON package and ask a friend to use Import module. Watch where they pause. If they need you to explain the table, fix the table before adding another exercise. The <a href="{repo}/templates/starter.json">starter file</a> and <a href="{repo}/registry/CONTRIBUTING.md">contribution guide</a> show how to prepare a module for others.</p>""",
+     <p>Share the JSON package and ask a friend to use Import module. Watch where they pause. If they need you to explain the table, fix the table before adding another exercise. The <a href="{repo}/templates/starter.json">starter file</a> and <a href="https://github.com/SYMBaiEX/hall-pass-marketplace/blob/main/CONTRIBUTING.md">contribution guide</a> show how to prepare a module for others.</p>""",
      'What have you noticed on your own route? <a href="/create-course">Build a course</a> around that question.')
 ]
 

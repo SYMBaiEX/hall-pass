@@ -31,6 +31,9 @@ class MemoryCache {
   async match(input) {
     return this.entries.get(this.key(input))?.clone()
   }
+  async delete(input) {
+    return this.entries.delete(this.key(input))
+  }
 }
 
 function memoryCaches() {
@@ -56,6 +59,7 @@ function memoryCaches() {
 function catalogFixture() {
   return [
     {
+      id: 'org.hallpass.general',
       slug: 'general',
       title: 'General',
       courses: [
@@ -194,7 +198,11 @@ function mockNetwork() {
     else if (url.pathname === '/manifest.webmanifest') body = await source('website/manifest.webmanifest')
     else if (['/workspace', '/dashboard', '/learn', '/curriculum', '/settings'].includes(url.pathname))
       body = `<!doctype html><html><head></head><body data-hosted data-actor="${network.actor}" data-profile="%7B%7D"><main id="main">${url.pathname}</main></body></html>`
-    else if (url.pathname === '/data/catalog.json') body = JSON.stringify(catalogFixture())
+    else if (url.pathname === '/data/catalog.json') body = JSON.stringify(network.catalog || catalogFixture())
+    else if (url.pathname === '/data/lessons/fieldnotes-start.json') {
+      if (network.interrupt) throw TypeError('connection lost')
+      body = JSON.stringify({ id: 'fieldnotes-start', assets: [] })
+    }
     else if (url.pathname === '/data/lessons/one-lesson.json')
       body = JSON.stringify({ id: 'one-lesson', revision: 'revision-one', assets: ['material'], exercise: { id: 'exercise-one', kind: 'answer' } })
     else if (url.pathname === '/data/assets/general-material.json')
@@ -270,14 +278,14 @@ test('worker downloads an actor-isolated offline app and serves it without a net
   const { network, fetchImpl } = mockNetwork()
   const worker = loadWorker(fetchImpl)
   await evaluate(worker)
-  const enabled = await message(worker, { type: 'hp-offline-enable', actor: ACTOR, version: '2026.12.17-cloud.8' })
+  const enabled = await message(worker, { type: 'hp-offline-enable', paths: ['org.hallpass.general'], actor: ACTOR, version: '2026.12.18-cloud.1' })
   assert.equal(enabled.message.type, 'hp-offline-ready')
   assert.equal(enabled.message.lessons, 1)
   assert.equal(enabled.message.materials, 1)
   assert(enabled.progress.some((entry) => entry.phase === 'assets'))
   assert(enabled.progress.some((entry) => entry.phase === 'lessons'))
 
-  const shared = await worker.caches.open('hallpass-offline-shared-2026.12.17-cloud.8')
+  const shared = await worker.caches.open('hallpass-offline-shared-2026.12.18-cloud.1')
   shared.entries.delete(ORIGIN + '/identity.js')
   let upgrade
   worker.listeners.install[0]({waitUntil(promise) { upgrade = promise }})
@@ -299,13 +307,13 @@ test('worker downloads an actor-isolated offline app and serves it without a net
   const denied = await fireFetch(worker, ORIGIN + '/data/catalog.json')
   assert.equal(denied.status, 401)
   assert.equal(await denied.text(), 'authentication required')
-  assert.equal(worker.caches.stores.has('hallpass-offline-actor-2026.12.17-cloud.8-' + ACTOR), false)
+  assert.equal(worker.caches.stores.has('hallpass-offline-actor-2026.12.18-cloud.1-' + ACTOR), false)
 
   network.authFailures.clear()
   const cleared = await message(worker, { type: 'hp-offline-clear', actor: ACTOR })
   assert.equal(cleared.message.type, 'hp-offline-cleared')
-  assert.equal(worker.caches.stores.has('hallpass-offline-actor-2026.12.17-cloud.8-' + ACTOR), false)
-  assert.equal(worker.caches.stores.has('hallpass-offline-shared-2026.12.17-cloud.8'), false)
+  assert.equal(worker.caches.stores.has('hallpass-offline-actor-2026.12.18-cloud.1-' + ACTOR), false)
+  assert.equal(worker.caches.stores.has('hallpass-offline-shared-2026.12.18-cloud.1'), false)
   network.online = false
   const fallback = await fireFetch(worker, ORIGIN + '/workspace')
   const fallbackText = await fallback.text()
@@ -317,9 +325,9 @@ test('a different signed-in actor cannot use another actor cache', async () => {
   const { network, fetchImpl } = mockNetwork()
   const worker = loadWorker(fetchImpl)
   await evaluate(worker)
-  const enabled = await message(worker, { type: 'hp-offline-enable', actor: ACTOR, version: '2026.12.17-cloud.8' })
+  const enabled = await message(worker, { type: 'hp-offline-enable', paths: ['org.hallpass.general'], actor: ACTOR, version: '2026.12.18-cloud.1' })
   assert.equal(enabled.message.type, 'hp-offline-ready')
-  const firstCache = 'hallpass-offline-actor-2026.12.17-cloud.8-' + ACTOR
+  const firstCache = 'hallpass-offline-actor-2026.12.18-cloud.1-' + ACTOR
   assert(worker.caches.stores.has(firstCache))
 
   network.actor = OTHER_ACTOR
@@ -337,8 +345,8 @@ test('successful sign-out response purges the offline account cache', async () =
   const { fetchImpl } = mockNetwork()
   const worker = loadWorker(fetchImpl)
   await evaluate(worker)
-  await message(worker, { type: 'hp-offline-enable', actor: ACTOR, version: '2026.12.17-cloud.8' })
-  const cache = 'hallpass-offline-actor-2026.12.17-cloud.8-' + ACTOR
+  await message(worker, { type: 'hp-offline-enable', paths: ['org.hallpass.general'], actor: ACTOR, version: '2026.12.18-cloud.1' })
+  const cache = 'hallpass-offline-actor-2026.12.18-cloud.1-' + ACTOR
   assert(worker.caches.stores.has(cache))
   const response = await fireFetch(worker, new Request(ORIGIN + '/api/auth/sign-out', { method: 'POST' }))
   assert.equal(response.status, 200)
@@ -363,12 +371,52 @@ test('offline fallback page is standalone and explains the trust boundary', asyn
   assert.doesNotMatch(page, /localStorage|indexedDB|password|token/i)
 })
 
+test('offline downloads require explicit installs, retain the full index and remove only the selected path', async () => {
+  const {network, fetchImpl} = mockNetwork()
+  const another = catalogFixture()[0]
+  another.id = 'edu.fieldnotes'
+  another.slug = 'fieldnotes'
+  another.courses[0].chapters[0].lessons[0].id = 'fieldnotes-start'
+  network.catalog = [...catalogFixture(), another]
+  const worker = loadWorker(fetchImpl)
+  await evaluate(worker)
+  const req = {type:'hp-offline-enable', actor:ACTOR, version:'2026.12.18-cloud.1'}
+  for (const paths of [undefined, [], ['missing']]) {
+    const {message: result} = await message(worker,{...req,paths})
+    assert.equal(result.type,'hp-offline-error')
+  }
+  const {message: stored} = await message(worker,{...req,paths:['org.hallpass.general']})
+  assert.equal(stored.lessons,1)
+  assert(!network.requests.some(path => path.includes('/fieldnotes-start')))
+  network.interrupt = true
+  const both = {...req, paths:['org.hallpass.general', 'edu.fieldnotes']}
+  assert.equal((await message(worker,both)).message.type, 'hp-offline-error')
+  network.online = false
+  const fetchData = path => fireFetch(worker, ORIGIN + '/data/' + path + '.json')
+  assert.equal((await (await fetchData('catalog')).json()).length,2)
+  assert.equal((await fetchData('lessons/one-lesson')).status,200)
+  assert.equal((await fetchData('lessons/fieldnotes-start')).status,0)
+  network.online = true
+  network.interrupt = false
+  assert.equal((await message(worker,both)).message.lessons,2)
+  assert.equal((await worker.caches.keys()).filter(name => name.includes('-actor-')).length,1)
+  network.online = false
+  const {message: removed} = await message(worker,{...req,type:'hp-offline-remove-path',id:'org.hallpass.general'})
+  assert.equal(removed.type,'hp-offline-path-removed')
+  assert.equal((await fetchData('lessons/one-lesson')).status,0)
+  assert.equal((await fetchData('assets/general-material')).status,0)
+  assert.equal((await fetchData('lessons/fieldnotes-start')).status,200)
+  assert.equal((await fetchData('catalog')).status,200)
+  await message(worker,{...req,type:'hp-offline-clear'})
+  assert.equal((await worker.caches.keys()).some(name => name.includes('-actor-')),false)
+})
+
 test('a stale tab cannot download pages belonging to another account', async () => {
   const { network, fetchImpl } = mockNetwork()
   network.actor = OTHER_ACTOR
   const worker = loadWorker(fetchImpl)
   await evaluate(worker)
-  const result = await message(worker, { type: 'hp-offline-enable', actor: ACTOR, version: '2026.12.17-cloud.8' })
+  const result = await message(worker, { type: 'hp-offline-enable', paths: ['org.hallpass.general'], actor: ACTOR, version: '2026.12.18-cloud.1' })
   assert.equal(result.message.type, 'hp-offline-error')
   assert.equal((await worker.caches.keys()).some(name => name.includes('-actor-')), false)
   network.online = false
@@ -389,7 +437,7 @@ test('logout during asset download prevents late private cache creation', async 
     return fetchImpl(request)
   })
   await evaluate(worker)
-  const download = message(worker, { type: 'hp-offline-enable', actor: ACTOR, version: '2026.12.17-cloud.8' })
+  const download = message(worker, { type: 'hp-offline-enable', paths: ['org.hallpass.general'], actor: ACTOR, version: '2026.12.18-cloud.1' })
   await ready
   await fireFetch(worker, new Request(ORIGIN + '/api/auth/sign-out', { method: 'POST' }))
   release()
@@ -401,7 +449,7 @@ test('switching accounts via settings also invalidates offline study', async () 
   const { network, fetchImpl } = mockNetwork()
   const worker = loadWorker(fetchImpl)
   await evaluate(worker)
-  const result = await message(worker, { type: 'hp-offline-enable', actor: ACTOR, version: '2026.12.17-cloud.8' })
+  const result = await message(worker, { type: 'hp-offline-enable', paths: ['org.hallpass.general'], actor: ACTOR, version: '2026.12.18-cloud.1' })
   assert.equal(result.message.type, 'hp-offline-ready')
   network.actor = OTHER_ACTOR
   await fireFetch(worker, ORIGIN + '/settings')
