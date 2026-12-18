@@ -112,7 +112,8 @@ impl Hall {
         let xp = self.p.xp();
         let width = viewport().width;
         let condensed = width < layout::DESKTOP;
-        let wordmark = width >= 570.;
+        let compact = width < 700.;
+        let wordmark = width >= layout::MIN_WIDTH;
         let show_xp = look().xp_bar && width >= 740.;
         let search_expanded = width >= layout::DESKTOP;
         let shortcut = if cfg!(target_os = "macos") {
@@ -262,8 +263,17 @@ impl Hall {
                     .child(artwork::brand(mark::BRAND))
                     .when(wordmark, |logo| {
                         logo.child(
-                            title("Hall Pass", if wide { ty::SECTION } else { ty::CARD_TITLE })
-                                .text_color(rgb(colors().brand)),
+                            title(
+                                "Hall Pass",
+                                if wide {
+                                    ty::SECTION
+                                } else if compact {
+                                    ty::SMALL_TITLE
+                                } else {
+                                    ty::CARD_TITLE
+                                },
+                            )
+                            .text_color(rgb(colors().brand)),
                         )
                     }),
             );
@@ -349,7 +359,7 @@ impl Hall {
                                 colors().selected_edge
                             }))
                             .rounded_full()
-                            .child(self.item(0, mark::USER)),
+                            .child(self.item(0, if compact { 34. } else { mark::USER })),
                     ),
             )
     }
