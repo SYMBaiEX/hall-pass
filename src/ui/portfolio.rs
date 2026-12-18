@@ -105,6 +105,7 @@ impl Hall {
         };
         let earned = self.p.done(m, l);
         let tight_draft = nav::work_height() < 296. && !preview && submitted.is_none();
+        let compact_structure = tight_draft && self.tab == 0;
         let mut right = col()
             .flex_1()
             .min_w_0()
@@ -162,6 +163,34 @@ impl Hall {
                         ))
                     })
                     .child(div().flex_1())
+                    .when(compact_structure, |row| {
+                        let (words, paragraphs) = portfolio_counts(&draft);
+                        let (minimum, maximum) = e.word_bounds();
+                        let high = maximum.is_some_and(|n| words > n);
+                        let met = words >= minimum && !high;
+                        let range = maximum
+                            .map_or_else(|| format!("{minimum}+"), |n| format!("{minimum}–{n}"));
+                        row.child(txt(
+                            format!("{words}/{range} words"),
+                            ty::META,
+                            if high {
+                                colors().red
+                            } else if met {
+                                colors().green
+                            } else {
+                                colors().soft
+                            },
+                        ))
+                        .child(txt(
+                            format!("{paragraphs}/{PORTFOLIO_MIN_PARAGRAPHS}+ paragraphs"),
+                            ty::META,
+                            if paragraphs >= PORTFOLIO_MIN_PARAGRAPHS {
+                                colors().green
+                            } else {
+                                colors().soft
+                            },
+                        ))
+                    })
                     .when(earned, |v| {
                         v.child(chip(
                             cx,
@@ -211,7 +240,7 @@ impl Hall {
                 format!("Draft exceeds the limit of {PORTFOLIO_MAX_BYTES} UTF-8 bytes. Shorten it before review."),
                 ty::CONTROL, colors().red,
             ));
-        } else {
+        } else if nav::work_height() >= 296. {
             let (words, paragraphs) = portfolio_counts(draft);
             let (minimum, maximum) = e.word_bounds();
             let meter = |value: usize, target: usize, limit: Option<usize>, label: &str| {
@@ -277,7 +306,9 @@ impl Hall {
             );
         } else if draft.len() <= PORTFOLIO_MAX_BYTES {
             page = page.child(txt(
-                if short {
+                if nav::work_height() < 296. {
+                    format!("Use blank lines: paragraphs need {PORTFOLIO_PARAGRAPH_WORDS}+ words and six different terms.")
+                } else if short {
                     format!("Separate paragraphs with blank lines. Each needs {PORTFOLIO_PARAGRAPH_WORDS}+ words and six different terms.")
                 } else {
                     format!("Follow the length in your assignment. The app checks structure only. Leave blank lines between paragraphs of at least {PORTFOLIO_PARAGRAPH_WORDS} words and six different terms.")
