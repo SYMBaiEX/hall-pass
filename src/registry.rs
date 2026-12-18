@@ -223,7 +223,7 @@ impl Listing {
     pub fn official(&self) -> bool {
         self.id.starts_with("org.hallpass.")
     }
-    pub(crate) fn from_marketplace(&self) -> bool {
+    pub(crate) fn is_marketplace_source(&self) -> bool {
         !self.package.starts_with("https://") || self.official_revision().is_some()
     }
     // github_path() checks the full commit ID and literal URL syntax first.

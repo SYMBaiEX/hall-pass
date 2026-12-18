@@ -389,7 +389,7 @@ impl Library {
             "Marketplace listing changed. Refresh and try again."
         );
         let module = listing.verify(data, &digest(data))?;
-        if !listing.from_marketplace() {
+        if !listing.is_marketplace_source() {
             ensure!(
                 synchronized_community(&module.id).is_none_or(|hash| hash == listing.sha256),
                 "Synced path ID. Use Marketplace or give your fork its own ID."
@@ -399,7 +399,7 @@ impl Library {
             dir,
             data,
             module,
-            listing.from_marketplace().then_some(listing),
+            listing.is_marketplace_source().then_some(listing),
         )
     }
 
@@ -510,7 +510,7 @@ fn imported(dir: &Path, data: &[u8]) -> Result<Module> {
                 "Synced path ID. Install through Marketplace or give your fork its own ID.",
             )?)?;
             ensure!(
-                listing.from_marketplace()
+                listing.is_marketplace_source()
                     && listing.sha256 == hash
                     && listing.details() == module.details(),
                 "Synced package does not match its Marketplace receipt"

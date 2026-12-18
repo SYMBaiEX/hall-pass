@@ -57,6 +57,7 @@ jobs:
         run: |
           python3 -B scripts/marketplace.py verify
           python3 -B scripts/test-marketplace.py
+          cargo test --locked --no-default-features --test registry --test modules --test authoring
       - name: Check academic graph and local Rust pilot
         run: |
           python3 -B scripts/test_roadmap.py
