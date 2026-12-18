@@ -1,5 +1,7 @@
 use super::*;
 
+const SEARCH_TRIGGER: f32 = 190.;
+
 // The original sheet is RGB with a navy matte. Mask only the connected
 // outer field at load time so the eyes and dark outlines stay opaque.
 pub(super) fn sprites() -> Arc<RenderImage> {
@@ -112,6 +114,12 @@ impl Hall {
         let condensed = width < layout::DESKTOP;
         let wordmark = width >= 570.;
         let show_xp = look().xp_bar && width >= 740.;
+        let search_expanded = width >= layout::DESKTOP;
+        let shortcut = if cfg!(target_os = "macos") {
+            "⌘K"
+        } else {
+            "Ctrl K"
+        };
         let expanded = self.sidebar.expanded();
         let label = if expanded {
             "Collapse sidebar"
@@ -181,26 +189,69 @@ impl Hall {
                         tap(cx, "Find in Hall Pass", Act::Finder)
                             .relative()
                             .child(self.landmarks.mark(wisp::Stop::Search))
+                            .aria_keyshortcuts(if cfg!(target_os = "macos") {
+                                "Meta+K"
+                            } else {
+                                "Control+K"
+                            })
                             .flex()
                             .flex_none()
                             .h(px(layout::ACTION))
-                            .min_w(px(layout::ACTION))
                             .items_center()
-                            .justify_center()
-                            .gap(px(space::SM))
+                            .gap(px(if search_expanded {
+                                space::XS
+                            } else {
+                                space::SM
+                            }))
+                            .when(search_expanded, |v| {
+                                v.w(px(SEARCH_TRIGGER))
+                                    .px(px(space::SM))
+                                    .border_1()
+                                    .border_color(rgb(colors().edge))
+                                    .bg(material::fill(Level::Well))
+                            })
+                            .when(!search_expanded, |v| {
+                                v.min_w(px(layout::ACTION)).justify_center()
+                            })
                             .rounded(px(look().corner(radius::CONTROL)))
-                            .hover(|v| v.bg(rgb(colors().hover)))
-                            .tooltip(|w, cx| {
-                                gpui_component::tooltip::Tooltip::new(
-                                    if cfg!(target_os = "macos") {
-                                        "Find in Hall Pass  ⌘K"
-                                    } else {
-                                        "Find in Hall Pass  Ctrl K"
-                                    },
-                                )
+                            .hover(|v| {
+                                v.bg(rgb(colors().hover))
+                                    .border_color(rgb(colors().selected_edge))
+                            })
+                            .tooltip(move |w, cx| {
+                                gpui_component::tooltip::Tooltip::new(format!(
+                                    "Find in Hall Pass  {shortcut}"
+                                ))
                                 .build(w, cx)
                             })
-                            .child(icon("search", mark::LARGE, colors().soft)),
+                            .child(icon(
+                                "search",
+                                if search_expanded {
+                                    mark::MEDIUM
+                                } else {
+                                    mark::LARGE
+                                },
+                                colors().soft,
+                            ))
+                            .when(search_expanded, |v| {
+                                v.child(txt("Search", ty::CONTROL, colors().soft))
+                                    .child(div().flex_1())
+                                    .child(
+                                        div()
+                                            .flex()
+                                            .flex_none()
+                                            .items_center()
+                                            .justify_center()
+                                            .h(px(20.))
+                                            .min_w(px(28.))
+                                            .px(px(space::XXS))
+                                            .rounded(px(look().corner(radius::CHIP)))
+                                            .border_1()
+                                            .border_color(rgb(colors().edge))
+                                            .bg(rgb(colors().panel))
+                                            .child(txt(shortcut, ty::LABEL, colors().soft)),
+                                    )
+                            }),
                     ),
             )
             .child(
