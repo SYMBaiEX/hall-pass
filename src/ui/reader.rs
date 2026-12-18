@@ -19,10 +19,11 @@ impl Passage {
             .with_font_family_overrides(std::mem::take(&mut self.code_fonts))
     }
 
-    fn text_block(&mut self, page: Div) -> Div {
+    fn text_block(&mut self, page: Div, blocks: &mut usize) -> Div {
         if self.text.is_empty() {
             return page;
         }
+        *blocks += 1;
         page.child(div().min_w_0().child(self.take()))
     }
 }
@@ -43,13 +44,14 @@ pub(super) fn rich(body: &str, large: bool) -> Div {
         })
         .line_height(relative(look().leading as f32 / 100.));
     let mut line = Passage::default();
+    let mut blocks = 0usize;
     let mut lists = Vec::new();
     let (mut bold, mut ital) = (0i32, 0i32);
     let mut fence = None;
     for ev in Parser::new_ext(body, Options::ENABLE_MATH) {
         match ev {
             Event::Start(Tag::CodeBlock(CodeBlockKind::Fenced(lang))) => {
-                page = line.text_block(page);
+                page = line.text_block(page, &mut blocks);
                 fence = match lang.trim() {
                     "tex" | "latex" | "math" => Some(Kind::Formula),
                     "mermaid" => Some(Kind::Diagram),
@@ -58,27 +60,30 @@ pub(super) fn rich(body: &str, large: bool) -> Div {
             }
             Event::InlineMath(s) | Event::DisplayMath(s) => {
                 page = line
-                    .text_block(page)
+                    .text_block(page, &mut blocks)
                     .child(figure(Kind::Formula, &s, large));
+                blocks += 1;
             }
             Event::Start(Tag::Heading { .. } | Tag::CodeBlock(_)) => {
-                page = line.text_block(page);
+                page = line.text_block(page, &mut blocks);
             }
             Event::End(TagEnd::Heading(level)) => {
-                let size = match level {
+                let (size, before) = match level {
                     pulldown_cmark::HeadingLevel::H1 | pulldown_cmark::HeadingLevel::H2 => {
-                        ty::SECTION
+                        (ty::SECTION, space::SM)
                     }
-                    _ => ty::CARD_TITLE,
+                    _ => (ty::CARD_TITLE, space::XS),
                 };
                 page = page.child(
                     div()
+                        .when(blocks > 0, |v| v.mt(px(look().space(before))))
                         .font_family(look().display())
                         .font_weight(FontWeight::BOLD)
                         .text_size(px(size as f32))
                         .line_height(relative(ty::DISPLAY_LEADING))
                         .child(line.take()),
                 );
+                blocks += 1;
             }
             Event::End(TagEnd::CodeBlock) => {
                 page = page.child(match fence.take() {
@@ -86,6 +91,7 @@ pub(super) fn rich(body: &str, large: bool) -> Div {
                     None if look().modern() => example(line.text.trim_end_matches('\n'), large),
                     None => block(line.text.trim_end_matches('\n')),
                 });
+                blocks += 1;
                 line = Passage::default();
             }
             Event::Start(Tag::Strong) => bold += 1,
@@ -97,7 +103,7 @@ pub(super) fn rich(body: &str, large: bool) -> Div {
                 lists.pop();
             }
             Event::Start(Tag::Item) => {
-                page = line.text_block(page);
+                page = line.text_block(page, &mut blocks);
                 line.text
                     .push_str(&"  ".repeat(lists.len().saturating_sub(1)));
                 if let Some(Some(n)) = lists.last_mut() {
@@ -107,9 +113,14 @@ pub(super) fn rich(body: &str, large: bool) -> Div {
                     line.text.push_str("•  ");
                 }
             }
-            Event::End(TagEnd::Item | TagEnd::Paragraph) => page = line.text_block(page),
+            Event::End(TagEnd::Item | TagEnd::Paragraph) => {
+                page = line.text_block(page, &mut blocks)
+            }
             Event::HardBreak | Event::SoftBreak => line.text.push('\n'),
-            Event::Rule => page = line.text_block(page).child(rule()),
+            Event::Rule => {
+                page = line.text_block(page, &mut blocks).child(rule());
+                blocks += 1;
+            }
             Event::Text(ref s)
             | Event::Code(ref s)
             | Event::InlineHtml(ref s)
@@ -144,7 +155,7 @@ pub(super) fn rich(body: &str, large: bool) -> Div {
             _ => {}
         }
     }
-    line.text_block(page)
+    line.text_block(page, &mut blocks)
 }
 
 #[cfg(not(target_family = "wasm"))]
