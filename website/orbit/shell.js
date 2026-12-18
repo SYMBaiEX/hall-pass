@@ -22,13 +22,14 @@
     '/delete-account.js',
     '/installer.js',
     '/sign-in.js',
+    '/orbit/companions.js',
     '/orbit/paths.js',
     '/orbit/drawing.js',
     '/orbit/film.js',
     '/orbit/manual.js',
     '/orbit/review.js',
   ])
-  const persistent = new Set(['/base.css', '/site.css', '/orbit/components.css', '/orbit/chrome.css'])
+  const persistent = new Set(['/base.css', '/site.css', '/orbit/font.css', '/orbit/components.css', '/orbit/chrome.css'])
   const sheets = (doc) =>
     [...doc.querySelectorAll('link[rel=stylesheet]')].filter(
       (link) => !persistent.has(link.getAttribute('href')),

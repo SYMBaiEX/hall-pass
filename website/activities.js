@@ -69,7 +69,7 @@ window.PublicSite.register('/activities.js', (signal) => {
   switcher('#tour', shots, (key, title) => {
     const image = preview.querySelector('img')
     image.alt = 'Hall Pass · ' + title
-    image.src = preview.href = '/showcase/' + key + '.png'
+    image.src = preview.href = '/showcase/' + key + '.' + image.src.split('.').pop()
     if (!document.body.classList.contains('still') && !matchMedia('(prefers-reduced-motion: reduce)').matches)
       image.animate(
         [

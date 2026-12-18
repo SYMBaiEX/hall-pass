@@ -143,3 +143,31 @@ test('the launch price agrees across signup, checkout, FAQ and billing terms', a
     assert.doesNotMatch(content, /\$12\b/)
   }
 })
+
+test('pricing gives both plans an action and discloses the trial and renewal', async () => {
+  const html = await readFile('public/pricing.html', 'utf8')
+  const plans = html.match(/<article class="pass[^"]*">[\s\S]*?<\/article>/g)
+  assert.equal(plans.length, 2)
+  assert.match(plans[0], /Free[\s\S]+Hall-Pass-macOS-arm64\.dmg/)
+  assert.match(plans[1], /\$11\.99[\s\S]+USD per month[\s\S]+7 days free with a card/)
+  assert.match(html, /Differences only[\s\S]+<table id="features"/)
+  assert.match(html, /id="first-trial"[\s\S]+Cancel before the trial ends/)
+  assert.match(html, /id="restart"[\s\S]+at confirmation and monthly until you cancel/)
+})
+
+test('public preview and font budgets guard against uncompressed downloads', async () => {
+  const dir = 'public/showcase/'
+  const files = await readdir(dir)
+  let bytes = 0
+  for (const file of files) bytes += (await stat(dir + file)).size
+  assert(bytes < 4_000_000, 'Public screenshot assets exceed 4 MB')
+  const fonts = await readFile('public/orbit/font.css', 'utf8')
+  assert.match(fonts, /Geist-Regular\.woff2/)
+  for (const [, file] of fonts.matchAll(/url\(['"]?(\/orbit\/[\w-]+\.woff2)/g))
+    assert((await stat('public' + file)).size < 60_000, file)
+  for (const page of ['index', 'desktop', 'companions', 'pricing', 'study-desk']) {
+    const html = await readFile('public/' + page + '.html', 'utf8')
+    assert.match(html, /href="\/orbit\/font\.css"/)
+    assert.doesNotMatch(html, /(?:src|href)="\/showcase\/[^"]+\.png"/)
+  }
+})

@@ -139,7 +139,7 @@ component_assets = {
     'installer': ('installer.css', 'installer.js'),
     'launch-film': ('orbit/film.js',),
     'practice': ('landing.css', 'activities.js'),
-    'questions': ('landing.css',),
+    'questions': (),
     'schools': ('landing.css', 'orbit/review.css', 'orbit/review.js'),
     'subjects': ('landing.css', 'orbit/paths.css', 'orbit/paths.js'),
 }
@@ -211,12 +211,19 @@ for path in Path('pages').glob('*.html'):
     lead = re.search(r'<p class="lead">(.*?)</p>', content, re.S)[1]
     description = ' '.join(re.sub('<[^>]+>', '', lead).split()).replace('"', '&quot;')
     if path.stem != 'companions':
-        art = 'earth' if path.stem in {'paths', 'study-guide', 'teachers', 'create-course', 'install'} else 'luna'
+        if path.stem in {'study-desk', 'study-guide', 'install', 'connect-mcp'}:
+            art = 'dawn'
+        elif path.stem in {'paths', 'teachers', 'create-course', 'help'}:
+            art = 'daybreak'
+        elif path.stem in {'sync', 'releases'}:
+            art = 'earth'
+        else:
+            art = 'luna'
         content = re.sub(r'(<h1>.*?</p>)', rf'<div class="page-intro {art}">\1</div>', content, count=1, flags=re.S)
     output = public / path.name
     assert not output.exists(), output
     output.write_text(template.format(title=title, description=description, slug=path.stem,
-                                      content=content, body_attrs=''))
+                                      content=content, body_attrs=' class="companions-page"' if path.stem == 'companions' else ''))
 
 
 frame = Path('frame.html').read_text()
@@ -237,9 +244,12 @@ for page, html in pages.items():
                                 lambda m: m[1] + reading_layout(m[2], *sections[section]) + m[3],
                                 html, count=1, flags=re.S)
         assert changed, route
-    extra = '<link rel="stylesheet" href="/orbit/components.css"/>' + assets(html) + '<link rel="stylesheet" href="/orbit/chrome.css"/>'
-    if route == '/':
-        extra += '<link rel="stylesheet" href="/orbit/font.css"/><link rel="stylesheet" href="/orbit/home.css"/>'
+    extra = '<link rel="stylesheet" href="/orbit/font.css"/><link rel="stylesheet" href="/orbit/components.css"/>' + assets(html)
+    if route in {'/', '/pricing', '/companions'}:
+        extra += f'<link rel="stylesheet" href="/orbit/{route[1:] or "home"}.css"/>'
+    if route == '/companions':
+        extra += '<script defer src="/orbit/companions.js"></script>'
+    extra += '<link rel="stylesheet" href="/orbit/chrome.css"/>'
     extra += share_tags(html, route)
     html = html.replace('<script ', shell + '\n<script ', 1).replace('</head>', extra + '</head>')
     html = component_pattern.sub(include, html)

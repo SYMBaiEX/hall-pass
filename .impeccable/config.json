@@ -141,6 +141,15 @@
         ],
         "createdAt": "2026-12-17T08:24:50.543Z",
         "reason": "Codex verified the source template omits landing.css until frame.py assembles the page. Chrome measured h1/h2/intro at 39/31/16px on 320px and 80/47.52/20.88px on 1440px. The generated homepage remains audited."
+      },
+      {
+        "rule": "nested-cards",
+        "value": "*",
+        "files": [
+          "website/public/sample-lesson.html"
+        ],
+        "createdAt": "2026-12-18T07:54:21.941Z",
+        "reason": "The inset drawing-code region is an editable Python listing with line numbers and steppers. Verified that isolating this listing alone clears the finding."
       }
     ]
   }

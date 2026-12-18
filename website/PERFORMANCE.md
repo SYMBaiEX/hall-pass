@@ -1,0 +1,44 @@
+# Public website performance
+
+Run this check at the repository root on macOS or Linux with Chrome installed. Use Node and npm compatible with the website lockfile. The last command starts an ephemeral loopback server and exits nonzero if the performance checks fail.
+
+```sh
+npm ci
+npm ci --prefix website
+sh website/sync.sh
+CHECK=1 node scripts/benchmark-public.cjs website/public 3
+```
+
+Add `TRACE=1` for the largest local responses per scenario. Omit `CHECK=1` when measuring an earlier build that predates these budgets. To compare two builds, copy each assembled public tree into a separate directory and run the same command with each path. Keep the machine and Chrome version fixed.
+
+Each scenario starts a fresh Chrome process and profile. The harness serves gzip-compressed text and Wasm plus original encoded image bodies. It stubs signed-out account options and excludes external network resources. The home journeys also scroll to the Python example, set the turn to 15 degrees, draw and wait for the lesson to settle. With checks enabled the live home journey then returns to the hero and checks that the renderer can resume without another map download.
+
+## Reading the JSON lines
+
+- `ready` measures milliseconds until fonts resolve and, for animated pages, the guide mounts. The live homepage also waits for the first planet canvas. This is a local interaction milestone. Network round trips, real mobile hardware and field Web Vitals require separate measurements.
+- `bytes` counts local response bodies after a 1.2 second settling period. `finalBytes` includes the subsequent interaction. Budgets in the script protect cold loads, including against eager runtime and uncompressed font downloads.
+- `idle` and `lesson` use 1.8 second samples. `taskMs` measures main-thread task milliseconds per second. `cpu` estimates Chrome process CPU as a percent of one logical core. `layouts` and `style` count browser layout and style passes. `fps` measures animation frame callbacks, which can exceed the independent shader and guide draw rates.
+- `rssDelta` estimates the change in summed Chrome process RSS in MiB from an empty tab. Shared pages can be counted multiple times and GPU allocations may be excluded. `heap` measures JavaScript heap usage in MiB. CPU and RSS are noisy and have no fixed thresholds.
+
+## Implementation
+
+The website build emits full-size lossless WebP screenshots, preserves canonical social preview PNGs and compresses public Geist font faces to WOFF2. Source artwork, private workspace media and the offline app cache remain unchanged. The local desktop-only build without npm still uses PNGs and TTFs.
+
+The companion orbit uses separate SVG layers so the browser can transform the petals and satellites without recomputing layout. The docked character uses its displayed width with headroom for the greeting animation. The closing Moon warms within 800 pixels of the viewport. After 2.2 seconds away from a live sky, the renderer drops its GPU textures and drawing buffer while keeping the compressed maps for the return trip.
+
+## Reference run
+
+Chrome 159 on macOS, three fresh profiles per scenario, medians from the local harness. The baseline was the generated site at `5308120`. The middle download figure isolates the performance work on the original design. The remaining comparisons use the final combined site. Values in MB use decimal bytes.
+
+| Scenario | MB before / optimized alone / integrated | Ready ms before → integrated | Main-thread ms/s before → integrated | CPU % before → integrated | RSS delta MiB before → integrated |
+|---|---:|---:|---:|---:|---:|
+| Home, 1440 px | 3.442 / 2.425 / 2.425 | 347 → 231 | 61 → 45 | 47 → 48 | 408 → 448 |
+| Pricing, 390 px | 0.894 / 0.442 / 0.481 | 65 → 71 | 28 → 19 | 23 → 18 | 143 → 118 |
+| Mac app, 1440 px | 2.959 / 1.398 / 1.140 | 71 → 73 | 32 → 24 | 22 → 19 | 160 → 165 |
+| Reduced motion home, 390 px | 1.929 / 0.912 / 0.912 | 67 → 62 | 9 → 18 | 3 → 5 | 166 → 150 |
+| Companions, 1440 px | 2.768 / 2.137 / 2.201 | 283 → 105 | 43 → 38 | 43 → 46 | 376 → 404 |
+| Completed lesson on the live homepage | — | — | 105 → 29 | 30 → 21 | 403 → 424 |
+
+All four animated routes dropped from 110–220 layout passes per idle sample to zero. The frame callback rate stayed near 60 Hz. The generated screenshot directory shrank from 5.88 to 3.44 MB. The whole public build, including the study runtime and launch film, went from 108.25 to 106.18 MB.
+
+Cold downloads improved in all five scenarios. Pricing and Mac readiness took about 6 and 2 ms longer locally. The live hero and companion pages used more process memory, and the reduced-motion page used more main-thread time. These results do not establish a general CPU or RAM reduction. The asset checks in `server/marketing.test.js` run with the website tests. Run the browser harness separately to measure rendering and interaction costs.

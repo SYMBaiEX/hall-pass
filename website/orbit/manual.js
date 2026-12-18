@@ -1,6 +1,6 @@
 // Keep the complete guide readable without scripting and when printed.
 window.PublicSite.register('/orbit/manual.js', (signal) => {
-  const article = document.querySelector('.reading')
+  const article = document.querySelector('.reading, [data-plan-guide]')
   if (!article) return
 
   for (const group of article.querySelectorAll('[data-switch]')) {

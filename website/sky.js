@@ -13,6 +13,7 @@
   let active,
     renderer,
     pending,
+    releaseTimer,
     frame,
     previous,
     elapsed = 0
@@ -51,8 +52,16 @@
 
   function stop(detach = true) {
     cancelAnimationFrame(frame)
+    clearTimeout(releaseTimer)
     previous = 0
-    if (detach) canvas.remove()
+    if (detach) {
+      canvas.remove()
+      // Ignore quick scroll reversals. Long lessons and other pages should
+      // not retain full-size Earth and Moon textures behind the guide.
+      releaseTimer = setTimeout(() => {
+        if (!active && available) renderer?.release()
+      }, 2200)
+    }
   }
   async function refresh() {
     const scene = scenes.find((el) => {
@@ -94,6 +103,11 @@
     refresh()
   })
   const observer = new IntersectionObserver(refresh)
+  // The horizon image is deliberately outside the initial loading budget.
+  // Warm the still before the animated scene enters view, even when paused.
+  const approach = new IntersectionObserver((entries) => {
+    for (const entry of entries) entry.target.classList.toggle('approaching', entry.isIntersecting)
+  }, { rootMargin: '800px 0px' })
   document.addEventListener('visibilitychange', refresh)
   window.addEventListener('pointermove', (event) => {
     if (event.pointerType !== 'mouse') return
@@ -361,6 +375,7 @@
     update()
   }
   window.PublicSite.onPage((signal) => {
+    document.querySelectorAll('#horizon, .site-end').forEach((el) => approach.observe(el))
     scenes = [...document.querySelectorAll('.orbit')]
     scenes.forEach((scene) => observer.observe(scene))
     const videos = document.querySelectorAll('#films video')
@@ -384,6 +399,7 @@
       effects?.revert()
       effects = null
       observer.disconnect()
+      approach.disconnect()
       scenes = []
       refresh()
       playback.disconnect()

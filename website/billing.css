@@ -1,14 +1,27 @@
-body { min-height:100svh; background:linear-gradient(#080809 13%,#080809cc 65%,#08080966),url(/orbit/moon.webp) center bottom/cover fixed; background-color:#080809 }
+body { min-height:100svh; background:#0a0a0a }
 header,nav,#actions,header a { display:flex; align-items:center; flex-wrap:wrap; gap:12px }
 header { justify-content:space-between; max-width:1200px; margin:auto; padding:24px var(--pad) }
 header a:first-child { font-size:22px; font-weight:600; letter-spacing:-.04em }
 body>main { width:min(600px,100%); margin:auto; padding:clamp(24px,8vh,96px) 18px 40px; min-height:auto }
-section { background:linear-gradient(140deg,#1b1b1bf5,#0d0d0dfa); border:1px solid #393939; border-radius:28px; padding:clamp(22px,5vw,46px); box-shadow:0 16px 62px #0006 }
-h1,h2 { line-height:1.1; letter-spacing:-.045em; text-wrap:balance }
-h1 { font-size:clamp(32px,6vw,46px) }
+section { position:relative; isolation:isolate; background:#131314; border:1px solid #393939; border-radius:28px; padding:clamp(22px,5vw,46px); box-shadow:0 16px 62px #0006 }
+section::before {
+  content:"";
+  position:absolute;
+  inset:0 0 auto;
+  aspect-ratio:2;
+  border-radius:inherit;
+  background:url(/orbit/cloud-pass.webp) center / cover;
+  mask-image:linear-gradient(black 15%,transparent 95%);
+  pointer-events:none;
+  z-index:-1;
+}
+h1,h2 { font-family:"Bricolage Grotesque",system-ui,sans-serif; font-weight:740; line-height:1.1; letter-spacing:-.045em; text-wrap:balance }
+h1 { font-size:clamp(32px,9vw,48px) }
+h1 span { display:block; color:#9edff9 }
+h1 + p { color:#e3e3e3; max-width:38ch; text-wrap:pretty; text-shadow:0 1px 3px #000 }
 h2 { font-size:clamp(22px,4vw,28px); padding-top:26px; border-top:1px solid #363636; margin-top:26px }
 p { color:#bdbdbd; margin-top:14px; line-height:1.6; overflow-wrap:anywhere }
-#account { color:white; font-size:14px; font-weight:500 }
+#account { color:#9edff9; font-size:14px; font-weight:500 }
 #actions { margin-top:26px }
 button,.primary { font-weight:550; font-size:15px; border:1px solid #444; padding:12px 20px; border-radius:24px; color:white; background:#202020 }
 .primary { color:#080809; background:#f4f4f4; border-color:transparent }

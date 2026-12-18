@@ -43,6 +43,10 @@ button.install-play[type='button'] {
 .install-target {
   opacity: 0;
 }
+/* Keep the moving icon's transparent canvas inside Finder during and after the drag. */
+.install-path {
+  overflow: clip;
+}
 .install-copy {
   background: url('/media/TouchIcon.png') 17.6% 53.5% / 13.235% auto no-repeat;
 }

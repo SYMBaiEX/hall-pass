@@ -167,6 +167,11 @@ async function check(browser, width, reduced = false) {
   await page.goForward()
   await verify('/sample-lesson')
   await visit('/companions')
+  assert.equal(await page.locator('main h1 span').textContent(), await page.locator('.quiz-host strong').textContent())
+  await page.locator('.quiz-hint').click()
+  await page.locator('.quiz-options').getByRole('button', { name: '16' }).click()
+  assert.equal(await page.locator('.quiz-options .correct').textContent(), '16')
+  assert(await page.locator('.quiz-next').isVisible())
   await page.goBack()
   await verify('/sample-lesson')
   await page.goForward()
@@ -205,8 +210,14 @@ async function check(browser, width, reduced = false) {
     '/blog/field-notes',
     '/companions',
     '/',
-  ])
+  ]) {
     await visit(path)
+    if (path === '/desktop') {
+      await page.locator('[data-image=code]').press('ArrowRight')
+      await page.locator('[data-image=home][aria-pressed=true]').waitFor()
+      assert.match(await page.locator('.mac-screen').getAttribute('href'), /\/home\.webp$/)
+    }
+  }
   assert.equal(await page.locator('[data-guide][aria-pressed=true]').getAttribute('data-guide'), 'luma')
   assert.equal(await page.locator('.hero [data-study]').getAttribute('href'), '/sign-in')
   // The film must also work when the home route is restored in the persistent shell.
@@ -240,6 +251,27 @@ async function check(browser, width, reduced = false) {
   assert(await page.getByRole('button', { name: 'Create email account' }).isVisible())
   await visit('/pricing')
   assert.equal(await page.locator('.hero [data-study]').getAttribute('href'), '/sign-in')
+  const filter = page.getByRole('checkbox', { name: 'Differences only' })
+  const features = page.locator('#features tbody tr:visible')
+  const rows = await features.allInnerTexts()
+  assert(rows.some(row => row.includes('919 lessons')))
+  await filter.check()
+  const differences = await features.allInnerTexts()
+  assert(differences.length < rows.length)
+  assert(differences.some(row => row.includes('$11.99 USD')))
+  for (const row of differences) {
+    const [, mac, cloud] = row.split('\t')
+    assert.notEqual(mac, cloud)
+  }
+  await filter.uncheck()
+  assert.deepEqual(await features.allInnerTexts(), rows)
+  await page.getByRole('button', { name: 'First trial' }).press('ArrowRight')
+  await page.locator('#restart').waitFor()
+  assert(await page.locator('#first-trial').isHidden())
+  assert.match(await page.locator('#restart').innerText(), /confirmation/)
+  await page.getByRole('button', { name: 'Returning' }).press('Home')
+  await page.locator('#first-trial').waitFor()
+  assert.match(await page.locator('#first-trial').innerText(), /After 7 days/)
   await page.locator('footer [data-request=cloud]').click()
   await dialog.locator('select').selectOption('student')
   const email = 'reader@example.test'

@@ -1,0 +1,355 @@
+.pricing main {
+  width: min(89%, 1000px);
+  margin: auto;
+  padding-block: clamp(44px, 5vw, 76px) clamp(72px, 10vw, 150px);
+}
+.pricing main > section + section {
+  margin-top: clamp(76px, 9vw, 128px);
+  scroll-margin-block-start: calc(var(--bar) + 40px);
+}
+.pricing main :is(h1,h2) {
+  line-height: 1.04;
+  font-size: clamp(32px, 3.8vw, 48px);
+}
+.pricing main h1 {
+  font-size: clamp(44px, 5.3vw, 76px);
+  text-align: center;
+}
+.pricing .hero > p {
+  max-width: 54ch;
+  text-align: center;
+  text-wrap: balance;
+  margin: 18px auto clamp(30px, 3vw, 46px);
+  font-size: clamp(17px, 1.5vw, 20px);
+}
+.pricing main p {
+  color: #bdbdbd;
+}
+.pricing main :is(p,td) a {
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  text-decoration-color: #747474;
+}
+.pricing main :is(p,td) a:hover {
+  text-decoration-color: currentColor;
+  color: var(--ice);
+}
+.passes {
+  display: grid;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  gap: clamp(18px, 2vw, 30px);
+}
+.pass {
+  --tint: var(--lilac);
+  --inset: clamp(24px, 2.5vw, 40px);
+  border: 1px solid #404044;
+  background: linear-gradient(155deg,#202022,#131314 85%);
+  border-radius: 26px;
+  display: flex;
+  flex-direction: column;
+  box-shadow: 0 18px 44px #0004;
+}
+.cloud-pass {
+  --tint: var(--ice);
+}
+.pass-face {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border-radius: 25px 25px 0 0;
+  padding: var(--inset);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  background: #050507;
+}
+.pass-face img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 62% 50%;
+  z-index: -1;
+}
+.pricing .pass-face h2 {
+  font-size: clamp(21px, 2vw, 27px);
+  font-weight: 600;
+  letter-spacing: -.02em;
+  color: var(--tint);
+}
+.pass-face strong {
+  font: 740 clamp(46px, 4.8vw, 68px)/1.12 "Bricolage Grotesque",system-ui,sans-serif;
+  letter-spacing: -.045em;
+  margin-block: clamp(24px, 2.5vw, 40px) 4px;
+}
+.pricing .pass-face p {
+  color: #ddd;
+  font-size: 15px;
+}
+.pass-benefits {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  background: repeating-linear-gradient(90deg,#646464 0 5px,transparent 5px 11px) left top / 100% 1px no-repeat;
+  padding: 0 var(--inset) 24px;
+}
+/* Inset cuts at the perforation between the pass and its stub. */
+.pass-benefits:before,
+.pass-benefits:after {
+  content: '';
+  position: absolute;
+  top: -10px;
+  width: 11px;
+  height: 22px;
+  background: var(--bg);
+  border-radius: 0 12px 12px 0;
+  border: 1px solid #48484b;
+  border-left: 0;
+  left: -1px;
+}
+.pass-benefits:after {
+  left: auto;
+  right: -1px;
+  transform: rotate(180deg);
+}
+.pass-benefits ul {
+  margin: 0;
+  padding: 28px 0 30px;
+  list-style: none;
+  flex: 1;
+  display: grid;
+  align-content: start;
+  gap: 14px;
+}
+.pass-benefits li {
+  display: flex;
+  align-items: flex-start;
+  line-height: 1.45;
+  gap: 12px;
+}
+.pass-benefits .hp-icon {
+  flex: none;
+  width: 20px;
+  height: 20px;
+}
+.pass-benefits li svg {
+  margin-top: 2px;
+  color: var(--tint);
+}
+.pass-benefits p {
+  margin: 14px auto 0;
+  font-size: 14px;
+  text-align: center;
+  text-wrap: balance;
+}
+.plan-links {
+  display: flex;
+  justify-content: center;
+  gap: 8px 32px;
+  flex-wrap: wrap;
+  margin-top: 24px;
+  font-weight: 500;
+}
+.plan-links a {
+  padding-block: 10px;
+}
+.plan-links span {
+  margin-left: 4px;
+  color: var(--ice);
+}
+.plan-links a:hover {
+  color: var(--ice);
+}
+.comparison-heading,
+.comparison-heading label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.comparison-heading {
+  margin-bottom: 28px;
+}
+.comparison-heading label {
+  min-height: 44px;
+  font-size: 15px;
+  cursor: pointer;
+}
+.comparison-heading input {
+  width: 19px;
+  height: 19px;
+  accent-color: var(--ice);
+  margin: 0;
+  cursor: pointer;
+}
+#compare:has(input:checked) tr.shared {
+  display: none;
+}
+#features {
+  width: 100%;
+  border-spacing: 0;
+  table-layout: fixed;
+}
+#features :is(th,td) {
+  padding: 17px clamp(8px, 2vw, 24px);
+  text-align: center;
+  font-weight: 400;
+}
+#features thead th {
+  position: sticky;
+  top: var(--bar);
+  z-index: 1;
+  background: #1d1d1f;
+  font-weight: 600;
+  font-size: 18px;
+}
+#features thead th:first-child {
+  border-radius: 14px 0 0 14px;
+}
+#features thead th:nth-child(2) {
+  color: var(--lilac);
+}
+#features thead th:last-child {
+  border-radius: 0 14px 14px 0;
+  color: var(--ice);
+}
+#features th:first-child {
+  text-align: left;
+  width: 46%;
+}
+#features tbody td {
+  color: #ccc;
+}
+#features tbody :is(th,td) {
+  border-bottom: 1px solid var(--edge);
+}
+#features tbody tr:hover {
+  background: #141414;
+}
+.self-host {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  padding: 32px clamp(8px, 2vw, 24px);
+}
+.self-host h3 {
+  font-size: 19px;
+  font-weight: 550;
+}
+.self-host p {
+  max-width: 57ch;
+  margin-top: 4px;
+}
+.self-host svg {
+  color: var(--starlight);
+  width: 36px;
+  height: 36px;
+  flex: none;
+}
+.self-host .btn {
+  margin-left: auto;
+  flex: none;
+}
+#billing {
+  display: grid;
+  grid-template-columns: 0.88fr 1.12fr;
+  gap: 6%;
+  align-items: start;
+  scroll-margin-top: calc(var(--bar) + 24px);
+}
+#billing h2 {
+  margin-block: 20px;
+}
+#billing > div:first-child p {
+  max-width: 36ch;
+  font-size: 18px;
+  text-wrap: pretty;
+}
+#billing .segments button {
+  flex: auto;
+  white-space: nowrap;
+}
+#billing [data-switch] {
+  scroll-margin-top: calc(var(--bar) + 24px);
+}
+#billing dl {
+  margin-block: 12px 20px;
+}
+#billing dl div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  border-bottom: 1px dashed #454545;
+  padding: 15px 0;
+}
+#billing dd {
+  margin: 0;
+  font-weight: 550;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+#billing dl div:first-child dd {
+  color: var(--ice);
+}
+#billing [data-label] p {
+  font-size: 15px;
+  text-wrap: pretty;
+}
+.pricing-faq {
+  max-width: 820px;
+  margin-inline: auto;
+}
+.pricing-faq h2,
+.pricing-faq > p {
+  text-align: center;
+}
+.pricing-faq .questions {
+  margin-block: 32px;
+}
+@media (prefers-reduced-motion:no-preference) and (hover:hover) {
+  .pass-face img { transition: transform .8s var(--ease-out); }
+  .pass { transition: border-color .3s; }
+  .pass:is(:hover,:focus-within) { border-color: #69696d; }
+  body:not(.still) .pass:is(:hover,:focus-within) img { transform: scale(1.05); }
+}
+@media (max-width: 860px) {
+  .passes, #billing {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 26px;
+    max-width: 540px;
+    margin-inline: auto;
+  }
+  .self-host { align-items: flex-start; flex-wrap: wrap; }
+  .self-host .btn { margin-left: 0; }
+  .self-host div { flex: 1 1 64%; }
+  #billing h2 { margin: 0 0 18px; }
+}
+@media (max-width: 600px) {
+  .pricing main { width: 91%; }
+  .pricing .hero > p { text-wrap: pretty; }
+  .pass { --inset: 20px; }
+  .pass-benefits ul { font-size: 15px; gap: 12px; padding-block: 24px; }
+  .pass-benefits li { gap: 9px; }
+  .plan-links { gap: 0 16px; font-size: 14px; }
+  .comparison-heading { margin-bottom: 12px; gap: 6px; }
+  #features :is(th,td) { padding: 14px 5px; font-size: 14px; line-height: 1.4; }
+  #features thead th { font-size: 15px; }
+  #features th:first-child { width: 41%; }
+  .self-host { display: block; padding-inline: 5px; }
+  .self-host .btn { margin-top: 16px; }
+  #billing .instrument { padding: 20px; }
+  #billing dl { font-size: 15px; }
+}
+.pricing .hero > p span { white-space: nowrap; color: var(--ice); }
+@media (min-width: 861px) and (max-height: 840px) {
+  .pricing main { padding-top: 34px; }
+  .pricing main h1 { font-size: clamp(48px, 4.4vw, 62px); }
+  .pricing .hero > p { margin-block: 14px 26px; }
+  .pass { --inset: 26px; }
+  .pass-face strong { margin-top: 20px; }
+  .pass-benefits ul { padding-block: 20px; gap: 10px; }
+}

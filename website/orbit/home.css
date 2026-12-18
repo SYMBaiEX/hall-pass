@@ -1,10 +1,4 @@
 /* The instrument sits below both columns, leaving the guide free to travel. */
-.home main :is(h1,h2) {
-  font-family:"Bricolage Grotesque",system-ui,sans-serif;
-  font-weight:740;
-  letter-spacing:-.035em;
-  text-wrap:balance;
-}
 .home .product-hunt {
   display:flex;
   align-items:center;
@@ -131,10 +125,11 @@
 .home #pattern-result:empty {display:none}
 .home .orbit-bloom {
   opacity:.26;
-  transform-origin:300px 210px;
+  transform-origin:center;
 }
 .home .orbit-bloom.earned {opacity:.88;stroke:url(#petal-ink)}
 .home:not(.still) .orbit-bloom {animation:orbit-turn 110s linear infinite}
+.home.following:not(.still) .orbit-bloom {animation-play-state:paused}
 .home:not(.still) .orbit-bloom circle {
   stroke-dasharray:1;
   animation:trace-loop .85s ease-in-out backwards;

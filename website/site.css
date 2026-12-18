@@ -38,8 +38,7 @@ body.info {
 }
 .btn svg,
 .btn-primary svg,
-dialog svg,
-.plan-list svg {
+dialog svg {
   width: 19px;
   height: 19px;
   fill: none;
@@ -50,7 +49,6 @@ dialog svg,
 }
 .btn,
 .btn-primary,
-.plan-list button,
 .nav-try {
   min-height: 48px;
   padding: 12px 21px;
@@ -73,8 +71,7 @@ dialog svg,
   border-color: #eee;
   font-weight: 500;
 }
-.btn:hover,
-.plan-list button:hover {
+.btn:hover {
   background: var(--edge);
 }
 .btn-primary:hover,
@@ -309,6 +306,16 @@ dialog svg,
     #0009 calc(100% - var(--moon-depth) * .4),
     #0001 calc(100% - var(--moon-depth) * .1), transparent);
 }
+/* Do not decode a second planet at the top of the page. Without scripting
+   both the homepage still and the shared footer work as regular images. */
+@media (scripting: enabled) {
+  .site-end:not(.approaching):before {
+    background-image: none;
+  }
+  #horizon:not(.approaching) img {
+    display: none;
+  }
+}
 .foot-deck {
   gap: 32px;
   margin-bottom: 32px;
@@ -322,6 +329,7 @@ dialog svg,
 }
 .trajectory {
   position: relative;
+  container-type: inline-size;
   flex: 1;
   height: 1px;
   background: linear-gradient(to right, transparent, #9edff950 26%, #c5aaff70, #ffa3be55 74%, transparent);
@@ -338,12 +346,13 @@ dialog svg,
   box-shadow: 0 0 5px white;
 }
 @media (prefers-reduced-motion: no-preference) {
-  body:not(.still) .trajectory:after {
+  body:not(.still) .approaching .trajectory:after {
+    left: 0;
     animation: crossing 12s infinite linear;
   }
   @keyframes crossing {
     from {
-      left: 0;
+      transform: translateX(0);
       opacity: 0;
     }
     15%,
@@ -351,7 +360,7 @@ dialog svg,
       opacity: 1;
     }
     to {
-      left: 100%;
+      transform: translateX(100cqw);
       opacity: 0;
     }
   }
@@ -617,9 +626,7 @@ dialog svg,
 .resources h2,
 .reading h2,
 body.info h1,
-.journal h1,
-.pricing h1,
-.mac-page h1 {
+.journal h1 {
   font-weight: 600;
   letter-spacing: -0.045em;
   line-height: 1.1;
@@ -650,7 +657,7 @@ body.info h1,
   margin-top: 20px;
 }
 .reading a:not(.btn, .btn-primary) {
-  color: var(--accent);
+  color: var(--ice);
   text-decoration: underline;
   text-underline-offset: 4px;
 }
@@ -878,9 +885,7 @@ dialog [role='status']:not(:empty) {
   color: var(--accent);
 }
 body.info > main.wrap,
-.journal .document,
-.pricing .plans,
-.mac-page .wrap {
+.journal .document {
   width: var(--page);
   margin: auto;
   padding-block: clamp(60px, 8vw, 132px);
@@ -890,18 +895,14 @@ body.info > main.wrap,
   max-width: 760px;
 }
 body.info h1,
-.journal h1,
-.pricing h1,
-.mac-page h1 {
+.journal h1 {
   font: 600 clamp(40px, 5vw, 66px)/1.06 var(--sans);
   letter-spacing: -0.05em;
   margin: 0 0 26px;
   text-wrap: balance;
 }
 body.info main p,
-.journal main p,
-.pricing main p,
-.mac-page main p {
+.journal main p {
   color: #b6b6b6;
   font-size: 18px;
   line-height: 1.65;
@@ -915,16 +916,14 @@ body.info .privacy section {
   border: none;
 }
 body.info .privacy h2,
-.journal h2,
-.pricing h2 {
+.journal h2 {
   font-weight: 500;
   letter-spacing: -0.035em;
   line-height: 1.15;
   margin: 46px 0 16px;
 }
-.journal h1 em,
-.pricing h1 em {
-  color: var(--muted);
+.journal h1 em {
+  color: var(--lilac);
   font-style: normal;
 }
 .journal article p {
@@ -940,6 +939,7 @@ body.info .privacy h2,
   color: var(--ink);
 }
 .journal article a {
+  color: var(--ice);
   text-decoration: underline;
   text-underline-offset: 4px;
 }
@@ -953,17 +953,13 @@ body.info .privacy h2,
   overflow-wrap: anywhere;
   font-size: 0.92em;
 }
-.journal .notes-list,
-.plan-list,
-.mac-page .tools {
+.journal .notes-list {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 20px;
   margin-top: 48px;
 }
-.journal .notes-list a,
-.plan-list article,
-.mac-page .tools article {
+.journal .notes-list a {
   display: flex;
   flex-direction: column;
   padding: 26px;
@@ -983,136 +979,37 @@ body.info .privacy h2,
 .journal .notes-list a:focus-visible img {
   filter: none;
 }
-.journal .notes-list h2,
-.plan-list h3 {
+.journal .notes-list h2 {
   font-size: 26px;
   letter-spacing: -0.035em;
   line-height: 1.15;
   margin: 26px 0 14px;
   font-weight: 500;
 }
+.journal .notes-list a:first-child { --note: var(--lilac); }
+.journal .notes-list a:nth-child(2) { --note: var(--ice); }
+.journal .notes-list a:last-child { --note: var(--starlight); }
+.journal .notes-list a:is(:hover, :focus-visible) h2,
+.journal .notes-list span { color: var(--note); }
 .journal .notes-list span {
   margin-top: auto;
   padding-top: 28px;
   font-size: 22px;
 }
-.journal .notes-list p,
-.plan-list article p,
-.mac-page .tools p {
+.journal .notes-list p {
   font-size: 16px;
   color: var(--muted);
 }
-.pricing .hero,
-.pricing .plans {
-  text-align: center;
-  text-wrap: balance;
-}
-.pricing .hero {
-  padding: clamp(80px, 10vw, 158px) 5%;
-  background: radial-gradient(ellipse at 50% 120%, #202020, transparent 65%);
-  border-bottom: 1px solid var(--edge);
-}
-.pricing .hero p,
-.pricing .plans > p {
-  max-width: 53ch;
-  margin: 20px auto 32px;
-}
-.pricing .plans h2 {
-  margin-top: 0;
-  font-size: clamp(32px, 4vw, 48px);
-}
-.plan-list {
-  text-align: left;
-  text-wrap: pretty;
-}
-.plan-list h3 {
-  margin-top: 4px;
-}
-.plan-list strong {
-  margin: auto 0 24px;
-  padding-top: 32px;
-  font-size: 25px;
-  font-weight: 500;
-}
-.plan-list small {
-  font-size: 14px;
-  color: var(--muted);
-}
-.plan-list button {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-.mac-page .mac {
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
-  gap: 5%;
-}
-.mac-page .mac h1 {
-  margin-top: 16px;
-}
-.mac-page .edition {
-  color: var(--accent);
-}
-.mac-page .mac-actions {
-  margin: 32px 0 18px;
-}
-.mac-page .mac-preview a {
-  background: #181818;
-  border-color: #303030;
-  padding: 7px;
-  overflow: hidden;
-}
-.mac-page .mac-preview img {
-  aspect-ratio: 1.48;
-  object-fit: contain;
-  background: #080808;
-}
-.mac-page .details h2 {
-  text-align: center;
-}
-.mac-page .tools .crop {
-  order: 3;
-  margin: 28px 0 0;
-}
-.mac-page .guide {
-  align-items: start;
-  gap: 8%;
-}
-.mac-page .guide h2 {
-  margin-top: 0;
-}
-.mac-page .guide p,
-.mac-page .guide li {
-  font-size: 17px;
-}
 @media (max-width: 920px) {
-  .journal .notes-list,
-  .plan-list,
-  .mac-page .tools {
+  .journal .notes-list {
     grid-template-columns: 1fr;
     max-width: 560px;
     margin-inline: auto;
   }
-  .mac-page .mac,
-  .mac-page .guide {
-    display: flex;
-    flex-direction: column;
-    align-items: stretch;
-    gap: 42px;
-  }
-  .mac-page .mac-preview {
-    width: 100%;
-  }
 }
 @media (max-width: 560px) {
-  .journal .notes-list a,
-  .plan-list article,
-  .mac-page .tools article {
+  .journal .notes-list a {
     padding: 20px;
-  }
-  .mac-actions .btn {
-    font-size: 14px;
-    padding-inline: 15px;
   }
 }
 @media (max-width: 360px) {

@@ -4,7 +4,7 @@ function createGuideStage(character, fallback, highlight) {
   const root = character.closest('#guides')
   const orbit = root.querySelector('.orrery')
   let featured, landing, feedback
-  const moons = [orbit.querySelector('#satellite-a'), orbit.querySelector('#satellite-b')]
+  const moons = orbit.querySelectorAll('.satellite')
   // A short wake in local coordinates follows a thrown guide or a scroll flight.
   const sparks = Array.from({ length: 12 }, (_, index) => {
     const dot = document.createElement('span')
@@ -19,6 +19,10 @@ function createGuideStage(character, fallback, highlight) {
   // the desk. On compact screens the guide takes the place of the mast icon.
   const mast = document.querySelector('.topbar .mast img')
   const escort = document.querySelector('.escort')
+  // A 54px mast icon never needs the full hero raster. Reserve enough
+  // headroom for its 1.28× greeting and keep the same high-DPI ceiling.
+  const dockSize = () => Math.max(72, Math.min(192, Math.ceil(escort.offsetWidth * devicePixelRatio * 1.3)))
+  let dockSide
   let docked = false,
     lastScroll = scrollY,
     dockY = 0,
@@ -35,6 +39,7 @@ function createGuideStage(character, fallback, highlight) {
     document.body.classList.toggle('following', value)
     if (value) {
       escort.append(canvas)
+      dockSide = dockSize()
       dockY = featured ? centerY + body.y - scrollY : mastY
       dockX = featured ? centerX + body.x : mastX
     } else {
@@ -77,6 +82,7 @@ function createGuideStage(character, fallback, highlight) {
     centerY = box.top + scrollY + orbit.parentElement.offsetHeight / 2
     radius = character.offsetWidth / 2 || 96
     side = Math.min(480, Math.ceil(radius * 2 * devicePixelRatio))
+    if (docked) dockSide = dockSize()
     destination = null
     if (landing && innerWidth > 1000) {
       const desk = landing.getBoundingClientRect()
@@ -231,7 +237,7 @@ function createGuideStage(character, fallback, highlight) {
       if (Math.abs(dockY - ty) < 0.5) dockY = ty
       dockY = Math.max(28, Math.min(innerHeight - 30, dockY))
       escort.style.transform = 'translate3d(' + dockX + 'px,' + dockY + 'px,0) translate(-50%,-50%)'
-      pose(now, Math.min(side, 192), dockX, dockY, 0, velocity)
+      pose(now, dockSide, dockX, dockY, 0, velocity)
       return
     }
     const dx = pointer ? (pointer.x - centerX - body.x) / radius : -0.42
@@ -288,8 +294,11 @@ function createGuideStage(character, fallback, highlight) {
       'deg)'
     moons.forEach((moon, i) => {
       const a = 2.66 - clock * 0.32 + i * Math.PI + flight * 2
-      moon.setAttribute('cx', 300 + 294 * Math.cos(a))
-      moon.setAttribute('cy', 210 + 92 * Math.sin(a))
+      // Each satellite layer spans 24 of the orbit's 600 drawing units.
+      // Move just that small layer along the parent ellipse without layout.
+      const x = (294 / 24) * 100 * Math.cos(a)
+      const y = (92 / 24) * 100 * Math.sin(a)
+      moon.style.transform = 'translate(' + x + '%, ' + y + '%)'
     })
     pose(now, side, centerX + body.x, centerY + body.y - scrollY, body.vx, body.vy)
   }
@@ -338,10 +347,10 @@ function createGuideStage(character, fallback, highlight) {
       if (!failed) frame = requestAnimationFrame(tick)
     }
   }
-  document.addEventListener('drawing-hint', () => {
+  document.addEventListener('guide-hint', () => {
     if (enabled && ready && !failed) react(1)
   })
-  document.addEventListener('drawing-complete', () => {
+  document.addEventListener('guide-complete', () => {
     if (enabled && ready && !failed) react(3)
   })
   document.addEventListener('visibilitychange', refresh)

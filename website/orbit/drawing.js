@@ -45,7 +45,7 @@ window.PublicSite.register('/orbit/drawing.js', (signal) => {
     const text = demo.querySelector('#drawing-hint')
     text.hidden = !text.hidden
     hint.setAttribute('aria-expanded', String(!text.hidden))
-    if (!text.hidden) document.dispatchEvent(new Event('drawing-hint'))
+    if (!text.hidden) document.dispatchEvent(new Event('guide-hint'))
   }
 
   const steppers = [count, turn].map((input) => {
@@ -165,7 +165,7 @@ window.PublicSite.register('/orbit/drawing.js', (signal) => {
     event.preventDefault()
     untouched = false
     draw(true)
-    if (!next.hidden) document.dispatchEvent(new Event('drawing-complete'))
+    if (!next.hidden) document.dispatchEvent(new Event('guide-complete'))
   }
   form.onreset = () => {
     untouched = false

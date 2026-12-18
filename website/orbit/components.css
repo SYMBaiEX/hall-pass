@@ -80,17 +80,22 @@
   }
 }
 
-/* A single sky window for guides, reading pages and the Mac showcase. */
+body main :is(h1, h2),
+.journal .document :is(h1, h2),
+body.info main :is(h1, h2) {
+  font-family: "Bricolage Grotesque", system-ui, sans-serif;
+  font-weight: 740;
+  letter-spacing: -0.035em;
+  text-wrap: balance;
+}
+
+/* A single sky window for guides and reading pages. */
 .page-intro,
-.pricing .hero,
-.mac-page .mac,
 .auth-art {
   isolation: isolate;
   position: relative;
 }
 .page-intro:before,
-.pricing .hero:before,
-.mac-page .mac:before,
 .auth-art:before {
   content: '';
   pointer-events: none;
@@ -100,18 +105,24 @@
   background: url('/orbit/luna.webp') right center / cover no-repeat;
 }
 .page-intro {
-  border-bottom: 1px solid var(--edge);
   margin-bottom: 32px;
-  padding: clamp(32px, 4vw, 64px) 24% clamp(32px, 4vw, 64px) 0;
+  padding: clamp(32px, 4vw, 64px) 29% clamp(32px, 4vw, 64px) 0;
 }
 .page-intro:before {
   border-radius: 24px;
-  background-size: auto 115%;
+  background-image: url('/orbit/local-pass.webp');
+  background-size: auto 116%;
   background-position: right calc(48% + var(--drift, 0px));
-  mask-image: linear-gradient(90deg, transparent 15%, #0003 63%, #0005 75%, black);
+  mask-image: linear-gradient(90deg, transparent 20%, #0003 58%, #0005 71%, black 85%);
+}
+.page-intro.dawn:before {
+  background-image: url('/orbit/dawn.webp');
+}
+.page-intro.daybreak:before {
+  background-image: url('/orbit/daybreak.webp');
 }
 .page-intro.earth:before {
-  background-image: url('/orbit/earth.webp');
+  background-image: url('/orbit/cloud-pass.webp');
 }
 .page-intro h1 {
   font-size: clamp(38px, 4.4vw, 58px);
@@ -138,14 +149,20 @@
 .reading:has(.page-intro:only-child) .lead {
   max-width: 55ch;
 }
-.reading:has(.page-intro:only-child) .page-intro:before {
-  background-size: auto 145%;
+@container document (max-width: 760px) {
+  .page-intro { padding-right: 24%; }
+  .page-intro h1 { font-size: clamp(36px, 6.8cqi, 48px); }
 }
-.manual nav [aria-current='page'],
-.mac-page .mac-preview a {
-  background: var(--housing);
+/* Match each directory symbol to its counterpart in the header menu. */
+:is(.manual nav, .drop) a:nth-of-type(3n + 1) { --mark: var(--ice); }
+:is(.manual nav, .drop) a:nth-of-type(3n + 2) { --mark: var(--starlight); }
+:is(.manual nav, .drop) a:nth-of-type(3n) { --mark: var(--lilac); }
+:is(.manual nav, .drop) a:is([aria-current], :hover, :focus-visible) .hp-icon {
+  color: var(--mark);
 }
+.directory > button .hp-icon { color: var(--ice); }
 .manual nav [aria-current='page'] {
+  background: var(--housing);
   box-shadow:
     inset 0 1px #fff2,
     0 5px 12px #0004;
@@ -158,41 +175,13 @@
   height: 2px;
   transform: scaleX(0);
   transform-origin: 0 0;
-  background: linear-gradient(90deg, #777, #eee);
+  background: linear-gradient(90deg, var(--lilac), var(--ice), var(--starlight));
   pointer-events: none;
 }
 body:not(.still) .reading-line {
   transform: scaleX(var(--read, 0));
 }
-.pricing .hero:before {
-  background-image: url('/orbit/sunrise.webp');
-  background-position: center bottom;
-  mask-image: linear-gradient(transparent, #0006 60%, black);
-}
-.mac-page .mac:before {
-  mask-image: radial-gradient(ellipse 75% 65% at 70% 50%, black, transparent);
-  background-image: url('/orbit/earth.webp');
-}
-.plan-list article {
-  box-shadow: inset 0 1px #ffffff15;
-}
-.plan-list details {
-  margin-block: 20px 12px;
-  font-size: 15px;
-}
-.plan-list summary {
-  cursor: pointer;
-  line-height: 1.5;
-}
-.pricing .plan-list details p {
-  font-size: 15px;
-  margin-top: 10px;
-}
-.plan-list article:has(details[open]) {
-  border-color: #777;
-}
-.journal main article > img,
-.mac-page .mac-preview a {
+.journal main article > img {
   border-radius: 22px;
   box-shadow: var(--lift);
 }
@@ -214,7 +203,7 @@ body:not(.still) .reading-line {
 .journal .chapter-index a,
 .chapter-index a {
   font-size: 15px;
-  color: #c5c5c5;
+  color: var(--ice);
   text-decoration: none;
 }
 .chapter-index a:hover {
@@ -230,16 +219,13 @@ main :is(h2, h3)[id] {
     padding: 22px 0 26px;
   }
   .page-intro:before {
-    opacity: 0.6;
-    mask-image: linear-gradient(215deg, #fff, transparent 47%);
+    background-size: auto max(100%, 220px);
+    background-position: right top;
+    mask-image: linear-gradient(222deg, #fff, transparent 39%);
   }
   .page-intro h1 {
     max-width: 85%;
     font-size: clamp(32px, 8vw, 42px);
-  }
-  .mac-preview .segments button {
-    font-size: 13px;
-    padding-inline: 7px;
   }
 }
 @media (prefers-reduced-motion: no-preference) {
@@ -260,26 +246,19 @@ main :is(h2, h3)[id] {
   .btn-primary,
   .nav-try,
   .invite button,
-  .plan-list button,
-  .plan-list article,
   .drop a svg,
-  .mac-preview img,
   .chapter-index a {
     transition:
       transform 0.27s var(--ease-out),
       border-color 0.22s,
       box-shadow 0.25s;
   }
-  body:not(.still) :is(.btn, .btn-primary, .nav-try, .plan-list button):hover {
+  body:not(.still) :is(.btn, .btn-primary, .nav-try):hover {
     transform: translateY(-2px);
     box-shadow: 0 6px 14px #0006;
   }
   .drop a:hover svg {
     transform: scale(1.12) rotate(-6deg);
-  }
-  .plan-list article:hover {
-    transform: translateY(-4px);
-    border-color: #626262;
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -287,5 +266,70 @@ main :is(h2, h3)[id] {
   .path-plate summary svg,
   .segments button {
     transition: none;
+  }
+}
+
+.questions summary {
+  list-style: none;
+  cursor: pointer;
+}
+.questions summary::-webkit-details-marker {
+  display: none;
+}
+.questions summary,
+.resources a {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  line-height: 1.35;
+  padding: 23px 22px;
+  font-size: clamp(17px, 1.4vw, 21px);
+  font-weight: 500;
+  letter-spacing: -0.025em;
+  border-radius: 8px;
+}
+.questions summary:hover,
+.resources a:hover {
+  background: var(--edge);
+}
+.questions details + details {
+  border-top: 1px solid var(--edge);
+}
+.questions summary:after {
+  content: '';
+  width: 9px;
+  height: 9px;
+  flex: none;
+  border: solid #aaa;
+  border-width: 0 1.6px 1.6px 0;
+  rotate: 45deg;
+  transition: rotate 0.2s;
+  margin-right: 4px;
+}
+.questions details[open] summary:after {
+  rotate: 225deg;
+}
+.questions details[open] summary:after {
+  border-color: var(--starlight);
+}
+.questions p {
+  margin: 0;
+  padding: 6px 22px 26px;
+  font-size: 17px;
+  max-width: 74ch;
+}
+.questions p a,
+.download-info a {
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+@media (max-width: 760px) {
+  .questions summary {
+    padding: 18px 6px;
+  }
+  .questions p {
+    padding-inline: 6px;
   }
 }

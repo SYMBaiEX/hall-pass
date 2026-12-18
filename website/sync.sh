@@ -63,11 +63,14 @@ import { prepareBilling } from './server/prepare-billing.js'
 await prepareBilling(billingTarget())
 const file = process.argv[2]
 writeFileSync(file, readFileSync(file, 'utf8')
-  .replace(/<!-- cloud-offer -->.*<!-- \/cloud-offer -->/, 'New Cloud profiles get 7 days free with a card. Then $11.99 USD monthly until canceled. Cancel in Cloud plan before your trial ends to avoid a charge.')
   .replace('href="/sign-in" data-study>Start studying', 'href="/billing">View Cloud plan'))
 NODE
 fi
 python3 frame.py "$guest"
+# Local pilots can still assemble the original PNG/TTF site without npm.
+if [ -d node_modules/sharp ] || [ "${VERCEL:-}" = 1 ]; then
+  node scripts/marketing-assets.mjs "$guest"
+fi
 chmod 755 "$guest"
 rm -rf ./public
 mv "$guest" public

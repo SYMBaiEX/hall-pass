@@ -10,7 +10,11 @@ For SpacetimeAuth and cross-device sync, follow the [cloud setup guide](../docs/
 
 ## Public site
 
-Run `sh website/sync.sh` from the repo root before previewing. The build inserts the shared navigation and footer from `frame.html` and `frame.py` into the marketing pages and generated journal. Edit the source pages, then rebuild. Run `node scripts/test-public-shell.cjs`, `node scripts/test-orbit.cjs` and `node scripts/test-workspace-entry.cjs` with Playwright and Chrome installed.
+Install the website dependencies with `npm ci --prefix website` and run `sh website/sync.sh` from the repo root before previewing. The build inserts the shared navigation and footer from `frame.html` and `frame.py` into the marketing pages and generated journal. Edit the source pages, then rebuild. Run `node scripts/test-public-shell.cjs`, `node scripts/test-orbit.cjs` and `node scripts/test-workspace-entry.cjs` with Playwright and Chrome installed.
+
+Run `CHECK=1 node scripts/benchmark-public.cjs website/public` for cold-load budgets, idle layout counts and GPU resource checks. See the [website benchmarks](PERFORMANCE.md) for the scenarios and before/after results. The build compresses the public preview gallery and fonts without changing the offline app assets.
+
+The pricing and guide artwork comes from the same renderer. After building the site, run `node scripts/render-orbit.cjs local-pass cloud-pass dawn daybreak` to regenerate these stills. Rebuild to preview them.
 
 The homepage plays [Learn with Wisp](../launch-film/README.md) on demand. Render the 60 fps web edition from `launch-film/` with `target/release/launch-film --web render -o ../website/films/learn-with-wisp.mp4`. The site build turns `launch-film/Hall-Pass-Launch.en.srt` into both English captions and the HTML transcript. Update the subtitle file and the `website/films/learn-with-wisp.jpg` poster when replacing the cut.
 

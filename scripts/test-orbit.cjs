@@ -272,7 +272,7 @@ async function checkLanding(browser, width, mode) {
     await tab.click()
     assert.equal(await tab.getAttribute('aria-pressed'), 'true')
     const preview = page.locator('#practice .screenshot img')
-    assert.equal(await preview.getAttribute('src'), '/showcase/' + shot + '.png')
+    assert.equal(await preview.getAttribute('src'), '/showcase/' + shot + '.webp')
     await preview.evaluate((img) => img.decode())
   }
   assert(await movie.evaluate((v) => v.paused))

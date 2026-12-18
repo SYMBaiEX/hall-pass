@@ -100,6 +100,27 @@ main:has(.hero #guides) {
   width: 100%;
   pointer-events: none;
   overflow: visible;
+  aspect-ratio: 600 / 420;
+}
+.orrery > svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  overflow: visible;
+}
+/* Keep moving layers as small as the two moons, including on narrow screens. */
+.orrery .satellite {
+  width: 4%;
+  inset: 50% auto auto 50%;
+  translate: -50% -50%;
+  rotate: -24deg;
+  transform: translate(-1086%, 178%);
+}
+.orrery .satellite:last-child {
+  transform: translate(1086%, -178%);
+}
+.following .live .glints use {
+  animation-play-state: paused;
 }
 .orrery .halo {
   filter: drop-shadow(0 0 4px #bc91ff99);
@@ -506,62 +527,6 @@ main > .band:has(+ .reading) {
   height: 100%;
   display: block;
 }
-summary {
-  list-style: none;
-  cursor: pointer;
-}
-summary::-webkit-details-marker {
-  display: none;
-}
-.questions summary,
-.resources a {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  line-height: 1.35;
-  padding: 23px 22px;
-  font-size: clamp(17px, 1.4vw, 21px);
-  font-weight: 500;
-  letter-spacing: -0.025em;
-  border-radius: 8px;
-}
-.questions summary:hover,
-.resources a:hover {
-  background: var(--edge);
-}
-.questions details + details {
-  border-top: 1px solid var(--edge);
-}
-.questions summary:after {
-  content: '';
-  width: 9px;
-  height: 9px;
-  flex: none;
-  border: solid #aaa;
-  border-width: 0 1.6px 1.6px 0;
-  rotate: 45deg;
-  transition: rotate 0.2s;
-  margin-right: 4px;
-}
-details[open] summary:after {
-  rotate: 225deg;
-}
-.questions details[open] summary:after {
-  border-color: var(--starlight);
-}
-.questions p {
-  margin: 0;
-  padding: 6px 22px 26px;
-  font-size: 17px;
-  max-width: 74ch;
-}
-.questions p a,
-.download-info a {
-  color: var(--ink);
-  text-decoration: underline;
-  text-underline-offset: 4px;
-}
 #open-source,
 .launch {
   text-align: center;
@@ -837,12 +802,6 @@ details[open] summary:after {
   .band p,
   .chapter p {
     font-size: 16px;
-  }
-  .questions summary {
-    padding: 18px 6px;
-  }
-  .questions p {
-    padding-inline: 6px;
   }
   .gallery,
   .stories {

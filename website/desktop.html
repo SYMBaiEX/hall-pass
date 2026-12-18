@@ -1,85 +1,146 @@
 <!doctype html>
 <html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#090909">
-<title>Hall Pass for Mac — Learn offline</title>
-<meta name="description" content="Take all eight learning paths offline on your Mac. Download Hall Pass free for Apple silicon and study all 919 lessons without an account.">
-<link rel="canonical" href="https://hallpasslabs.com/desktop">
-<meta property="og:image" content="https://hallpasslabs.com/showcase/code.png">
-<link rel="icon" href="/media/AppIcon.svg">
-<link rel="stylesheet" href="/base.css">
-<link rel="stylesheet" href="/desktop.css">
-<script defer src="/desktop.js"></script>
-<script defer src="/access.js"></script><link rel="stylesheet" href="/site.css"></head>
-<body class="mac-page">
-<a class="hp-skip" href="#main">Skip to content</a>
-<!-- header -->
-<main id="main">
-<section class="mac wrap">
-<div class="mac-copy">
-<span class="edition">Hall Pass for Mac · Open source</span>
-<h1>Take the lesson<br>with you.</h1>
-<p>When the train goes underground, keep reading a poem or run your Python code again. All 919 lessons work offline on your Mac, free and without an account.</p>
-<div class="mac-actions">
-<a href="https://github.com/SYMBaiEX/hall-pass/releases/latest/download/Hall-Pass-macOS-arm64.dmg" class="btn btn-primary">Download for Mac ↓</a>
-<a href="/install" class="btn">How to install</a>
-</div>
-<p class="download-info">Version 0.1.25 · Apple silicon · DMG installer · Notarized by Apple</p>
-</div>
-<figure class="mac-preview">
-<a href="/showcase/code.png" aria-label="Open the Mac preview at full size"><img src="/showcase/code.png" width="1320" height="890" alt="Python editor and binary search lesson"></a>
-<figcaption>
-<div class="segments" role="group" aria-label="Preview the Mac app">
-<button aria-pressed="true" data-image="code">Editor</button>
-<button aria-pressed="false" data-image="home">Dashboard</button>
-<button aria-pressed="false" data-image="guide-page">Guide</button>
-<button aria-pressed="false" data-image="certificates">Certificates</button>
-</div></figcaption></figure>
-</section>
-<section class="details wrap">
-<h2>Make the desk yours.</h2>
-<div class="tools">
-<article>
-<div class="crop search"><img src="/showcase/finder.png" loading="lazy" alt="Search results for binary search in Hall Pass"></div>
-<h3>Follow a question</h3>
-<p>How does binary search work? Press <kbd>⌘ K</kbd> and type “binary search”. Pick a lesson with the arrow keys and press Return.</p>
-</article>
-<article>
-<div class="crop settings"><img src="/showcase/settings.png" loading="lazy" alt="Seven theme previews and custom accent controls"></div>
-<h3>Settle in to read</h3>
-<p>Press <kbd>⌘ ,</kbd> to make the text larger, change the theme or move the editor to the left. Hall Pass Cloud can sync your reading size with your browser.</p>
-</article>
-<article>
-<div class="crop music"><img src="/showcase/music-player.png" loading="lazy" alt="The mini player showing sample album artwork and playback controls"></div>
-<h3>Choose your soundtrack</h3>
-<p>Pause or skip a song in Apple Music or Spotify from the study bar. Music may need a connection. You can remove the plugin in Workspace settings.</p>
-</article>
-</div>
-</section>
-<section id="install">
-<div class="guide wrap">
-<h2>Set up Hall Pass</h2>
-<div>
-<p>Check your Mac’s chip, drag Hall Pass into Applications and choose how you want to get updates.</p>
-<div class="mac-actions">
-<a class="btn-primary" href="/install">Installation guide</a>
-<a class="btn" href="/releases">Release notes</a>
-</div>
-</div>
-</div>
-</section>
-<section id="backup" class="guide wrap">
-<h2>Where to next?</h2>
-<div>
-<p>Back online? Choose <strong>Sync now</strong> in Hall Pass Cloud. Sign in the same way in your browser to pick up your progress and compatible drafts.</p>
-<h3>Mac profile folder</h3>
-<p>Moving to another Mac? Quit Hall Pass and copy this folder to bring your notes and imported courses along too.</p>
-<div class="snippet"><code>~/Library/Application Support/Hall Pass</code></div>
-<a class="btn-primary" href="/sync">Sync and backup guide</a>
-</div>
-</section>
-</main>
-<!-- footer -->
-</body></html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="theme-color" content="#090909" />
+    <title>Hall Pass for Mac — Learn offline</title>
+    <meta name="description" content="Take all eight learning paths offline on your Mac. Download Hall Pass free for Apple silicon and study all 919 lessons without an account." />
+    <link rel="canonical" href="https://hallpasslabs.com/desktop" />
+    <meta property="og:image" content="https://hallpasslabs.com/showcase/code.png" />
+    <link rel="icon" href="/media/AppIcon.svg" />
+    <link rel="stylesheet" href="/base.css" />
+    <link rel="stylesheet" href="/site.css" />
+    <link rel="stylesheet" href="/desktop.css" />
+    <script defer src="/desktop.js"></script>
+    <script defer src="/access.js"></script>
+  </head>
+  <body class="mac-page">
+    <a class="hp-skip" href="#main">Skip to content</a>
+    <!-- header -->
+    <main id="main">
+      <section class="mac-intro">
+        <div class="mac-inner">
+          <div class="mac-copy">
+            <h1>Learn <span>offline</span><br />on your Mac.</h1>
+            <p>Read a poem on the train. Run Python at 30,000 feet. Hall Pass puts all 919 lessons on your Mac, free and without an account.</p>
+            <div class="mac-actions">
+              <a href="https://github.com/SYMBaiEX/hall-pass/releases/latest/download/Hall-Pass-macOS-arm64.dmg" class="btn-primary">
+                <svg aria-hidden="true"><use href="#i-download" /></svg>Download for Mac
+              </a>
+              <a href="/install" class="btn">How to install</a>
+            </div>
+            <div class="mac-release">
+              <a href="https://github.com/SYMBaiEX/hall-pass">Open source</a> · Apple silicon · Notarized by Apple
+            </div>
+          </div>
+          <figure class="mac-preview">
+            <a class="mac-screen" href="/showcase/code.png" aria-label="Open the Mac preview at full size">
+              <img src="/showcase/code.png" width="1320" height="890" fetchpriority="high"
+                alt="The Python editor beside a lesson on binary search" />
+            </a>
+            <figcaption>
+              <div class="segments" role="group" aria-label="Preview the Mac app" hidden>
+                <button type="button" aria-pressed="true" data-image="code" data-alt="The Python editor beside a lesson on binary search">Editor</button>
+                <button type="button" aria-pressed="false" data-image="home" data-alt="The dashboard with today’s lesson, study streak and daily stars">Dashboard</button>
+                <button type="button" aria-pressed="false" data-image="guide-page" data-alt="Wisp offers a quiz, a hint or a suggestion for what to study">Guide</button>
+                <button type="button" aria-pressed="false" data-image="certificates" data-alt="Course completion certificates ready to save as PDFs">Certificates</button>
+              </div>
+              <p class="preview-feedback" role="status"></p>
+            </figcaption>
+          </figure>
+        </div>
+      </section>
+
+      <section class="mac-inner mac-routine">
+        <div>
+          <h2>Make the desk yours.</h2>
+          <div class="mac-tools">
+            <details name="study-tool" open>
+              <summary>
+                <svg class="hp-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 10v4m4-9v14m5-12v10m5-14v18m4-11v4" /></svg>
+                Choose a soundtrack
+              </summary>
+              <p>Pause or skip a track in Apple Music or Spotify from the study bar. Your music service may need a connection or subscription.</p>
+            </details>
+            <details name="study-tool">
+              <summary>
+                <svg class="hp-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 19 9 5l6 14M5 14h8m8 5v-5a3 3 0 0 0-5-2m5 3h-3a2 2 0 0 0 0 4h3" /></svg>
+                Settle in to read
+              </summary>
+              <p>Press <kbd>⌘ ,</kbd> to adjust the text size, choose a theme or move the editor to the left. Hall Pass Cloud can carry your reading size over to the browser.</p>
+              <div class="mac-art settings-art">
+                <div class="mac-crop"><img src="/showcase/settings.png" loading="lazy" alt="Settings with seven theme previews and custom accent controls" /></div>
+              </div>
+            </details>
+            <details name="study-tool">
+              <summary>
+                <svg class="hp-icon" aria-hidden="true" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7" /><path d="m15 15 6 6" /></svg>
+                Jump to a lesson
+              </summary>
+              <p>Press <kbd>⌘ K</kbd> and type “binary search”. Use the arrow keys to choose a result, then press <kbd>Return</kbd> to open the lesson.</p>
+              <div class="mac-art finder-art">
+                <div class="mac-crop"><img src="/showcase/finder.png" loading="lazy" alt="Find shows lessons that match binary search" /></div>
+              </div>
+            </details>
+            <div class="mac-art music-art">
+              <div class="disc" aria-hidden="true"></div>
+              <div class="mac-crop"><img src="/showcase/music-player.png" loading="lazy" alt="The mini player with album artwork and playback controls" /></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="install" class="mac-inner mac-setup">
+        <div>
+          <h2>From download<br />to first lesson.</h2>
+          <ol>
+            <li>Check <strong>About This Mac</strong> in the Apple menu. The installer needs an Apple M-series chip. On Intel, <a href="/sample-lesson">try a lesson in your browser</a>.</li>
+            <li>Open the DMG in Downloads. Drag <strong>Hall Pass</strong> into <strong>Applications</strong>, then eject the disk.</li>
+            <li>Open Hall Pass and choose <strong>Stay local</strong>. Select <strong>Start learning</strong> to begin offline.</li>
+          </ol>
+          <div class="mac-actions">
+            <a class="btn" href="/install">Installation guide <svg aria-hidden="true"><use href="#arrow" /></svg></a>
+            <a class="mac-text-link" href="/releases">Release notes</a>
+          </div>
+        </div>
+        <details class="mac-finder">
+          <summary>
+            <svg viewBox="0 0 500 310" aria-hidden="true">
+              <g transform="rotate(-24 250 155)" stroke="currentColor" fill="none">
+                <ellipse cx="250" cy="155" rx="245" ry="95" opacity=".34" />
+                <ellipse cx="250" cy="155" rx="212" ry="74" opacity=".64" stroke-dasharray="1 6" stroke-linecap="round" />
+                <circle cx="5" cy="155" r="4" fill="currentColor" />
+                <circle cx="456" cy="137.5" r="6" stroke="none" fill="var(--starlight)" />
+                <circle cx="110" cy="77" r="3.5" stroke="none" fill="var(--rose)" />
+              </g>
+            </svg>
+            <img src="/media/AppIcon.svg" width="100" height="100" alt="" />
+            <span>See the Finder walkthrough</span>
+            <span>Close walkthrough</span>
+          </summary>
+          <!-- include:installer -->
+        </details>
+      </section>
+
+      <section id="backup" class="mac-inner mac-transfer">
+        <h2>Take your work with you.</h2>
+        <div>
+          <h3><svg class="hp-icon" aria-hidden="true"><use href="#i-sync" /></svg>Continue in your browser</h3>
+          <p>With <a href="/pricing">Hall Pass Cloud</a>, choose <strong>Sync now</strong> once you’re back online. Wait for sync to finish, then sign in the same way in your browser to pick up your progress and compatible drafts.</p>
+          <a class="mac-text-link" href="/sync">Sync and backup guide <svg class="hp-icon" aria-hidden="true"><use href="#arrow" /></svg></a>
+        </div>
+        <div>
+          <h3><svg class="hp-icon" aria-hidden="true"><use href="#i-monitor" /></svg>Move to another Mac</h3>
+          <p>Quit Hall Pass and copy your entire <a href="/sync#backup">Mac profile folder</a> to a private location. This brings your notes and imported courses along too.</p>
+          <div class="snippet">
+            <code>~/Library/Application Support/Hall Pass</code>
+            <button type="button" aria-label="Copy Mac profile folder path" hidden>Copy</button>
+            <span role="status"></span>
+          </div>
+        </div>
+      </section>
+    </main>
+    <!-- footer -->
+  </body>
+</html>

@@ -1,0 +1,152 @@
+/* Follow the selected portrait's palette from the first greeting to the Mac preview. */
+.companions-page main { --companion-ink: var(--lilac) }
+.companions-page [data-companion="kip"] { --companion-ink: #ffc489 }
+.companions-page [data-companion="luma"] { --companion-ink: var(--ice) }
+.companions-page [data-companion="byte"] { --companion-ink: #89ebd6 }
+.companions-page [data-companion="puff"] { --companion-ink: var(--rose) }
+.companions-page [data-companion="sol"] { --companion-ink: #ffe36f }
+.companions-page .hero .intro h1 {
+  font: 740 clamp(45px, 5.9vw, 86px)/1.05 "Bricolage Grotesque", system-ui, sans-serif;
+  letter-spacing: -.035em;
+}
+.companions-page .intro h1 span,
+.companions-page #guides .roster [aria-pressed="true"],
+.companions-page .quiz-host,
+.companions-page .questions [open] summary {
+  color: var(--companion-ink);
+}
+.companions-page .intro .lead {
+  max-width: 33ch;
+  font: 460 clamp(19px, 1.6vw, 24px)/1.42 "Familjen Grotesk", system-ui, sans-serif;
+  color: #d5d5d5;
+  min-height: 2lh;
+  text-wrap: balance;
+}
+.companions-page .intro .crew-note {
+  max-width: 48ch;
+  font-size: 14px;
+  margin-block: 20px 0;
+}
+.companions-page .workbench {
+  width: var(--page);
+  margin: clamp(54px, 6vw, 92px) auto;
+  scroll-margin-top: 14px;
+}
+.companions-page #guide-quiz:focus-visible { outline-color: var(--companion-ink) }
+.companions-page #films { --preview-ink: var(--companion-ink) }
+.companions-page #films .tabs [aria-pressed="true"] svg { color: var(--companion-ink) }
+.companions-page .questions p { color: var(--muted) }
+.companions-page .questions [open] summary::after { border-color: currentColor }
+
+.quiz-host,
+.quiz-response,
+.quiz-diagram {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.quiz-position {
+  font-size: 14px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.quiz-diagram {
+  container-type: inline-size;
+  max-width: 408px;
+  gap: 2%;
+  color: var(--muted);
+  line-height: 1;
+}
+.quiz-diagram > span { font-size: 6cqi }
+.quiz-orb {
+  display: grid;
+  place-items: center;
+  width: 17cqi;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  color: var(--companion-ink);
+  border: 1px solid color-mix(in srgb, currentColor 40%, transparent);
+  background: color-mix(in srgb, currentColor 6%, transparent);
+}
+.quiz-orb.unknown {
+  border: 1px dashed #666;
+  color: #ddd;
+  background: transparent;
+}
+.quiz-cluster {
+  display: grid;
+  grid-template-columns: repeat(var(--cols), 1fr);
+  gap: .72cqi;
+}
+.quiz-cluster i {
+  border-radius: 50%;
+  width: 2cqi;
+  aspect-ratio: 1;
+  background: currentColor;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .companions-page:not(.still) .quiz-cluster { animation: guide-solve .28s var(--ease-out) }
+}
+@keyframes guide-solve {
+  from { opacity: 0; transform: scale(.75) }
+}
+#quiz-prompt {
+  font: 510 clamp(21px, 1.9vw, 27px)/1.25 "Familjen Grotesk", system-ui, sans-serif;
+  text-wrap: pretty;
+  margin-bottom: 24px;
+}
+.quiz-options {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+}
+.quiz-options button {
+  color: var(--ink);
+  font-size: 21px;
+  padding: 14px;
+  border: 1px solid var(--silver-line);
+  border-radius: var(--round);
+  background: var(--well);
+  transition: background .18s, color .18s, border-color .18s;
+}
+.quiz-options button:not([aria-disabled]):is(:hover, :focus-visible) {
+  border-color: var(--companion-ink);
+  color: var(--companion-ink);
+  background: #222;
+}
+#guide-quiz button[aria-disabled] {
+  color: var(--muted);
+  cursor: default;
+}
+#guide-quiz button.correct {
+  background: var(--companion-ink);
+  color: #0a0a0a;
+}
+#guide-quiz button.missed {
+  color: var(--rose);
+  text-decoration: line-through;
+}
+.quiz-response {
+  justify-content: space-between;
+  margin-top: 20px;
+  min-height: 4.5em;
+  font-size: 16px;
+  color: #d4d4d4;
+}
+.quiz-response button { flex: none }
+.quiz-response p:empty { display: none }
+@media (max-width: 1000px) {
+  .companions-page .intro .lead { min-height: 3lh }
+}
+@media (max-width: 760px) {
+  .companions-page .hero .intro h1 { font-size: clamp(40px, 11.75vw, 64px) }
+  .companions-page .intro .lead { font-size: 18px; min-height: 2lh }
+  .companions-page .intro .crew-note { font-size: 13px; margin-block: 14px 0 }
+  .companions-page .actions { gap: 8px }
+  .companions-page .actions a { font-size: 14px; padding-inline: 14px }
+  .quiz-response { align-items: start; flex-direction: column; min-height: auto }
+  .quiz-response button { width: 100% }
+}
+@media (max-width: 365px) {
+  .companions-page .intro .lead { min-height: 3lh }
+}

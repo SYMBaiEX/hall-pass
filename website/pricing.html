@@ -13,47 +13,131 @@
     <link rel="icon" href="/media/AppIcon.svg" />
     <link rel="apple-touch-icon" href="/media/TouchIcon.png" />
     <link rel="stylesheet" href="/base.css" />
-
+    <link rel="stylesheet" href="/site.css" />
     <script defer src="/access.js"></script>
-  <link rel="stylesheet" href="/site.css"></head>
+  </head>
   <body class="pricing">
     <a class="hp-skip" href="#plans">Skip to plans</a>
     <!-- header -->
 
     <main id="plans">
-      <section class="hero">
-        <div>
-          <h1>Where will you<br /><em>study next?</em></h1>
-          <p>Explore all eight learning paths for free on Mac. With Hall Pass Cloud, you can finish a lesson offline, sync when you reconnect and start the next one in your browser.</p>
-          <a class="btn-primary" href="/sign-in" data-study>Start studying</a>
+      <section class="hero" aria-labelledby="plans-title">
+        <h1 id="plans-title">Choose your hall pass</h1>
+        <p>All 919 lessons are free on Mac. Study in your browser and sync progress with Cloud for <span>$11.99 a month.</span></p>
+        <div class="passes">
+          <article class="pass">
+            <div class="pass-face">
+              <img src="/orbit/local-pass.webp" width="960" height="480" alt="" />
+              <h2>Mac app</h2>
+              <strong>Free</strong>
+              <p>For Apple silicon</p>
+            </div>
+            <div class="pass-benefits">
+              <ul>
+                <li><svg class="hp-icon" aria-hidden="true"><use href="#i-book"/></svg>All eight learning paths</li>
+                <li><svg class="hp-icon" aria-hidden="true"><use href="#i-monitor"/></svg>Offline lessons, practice and review</li>
+                <li><svg class="hp-icon" aria-hidden="true"><use href="#i-orbit"/></svg>Six study companions on your Mac</li>
+              </ul>
+              <a class="btn" href="https://github.com/SYMBaiEX/hall-pass/releases/latest/download/Hall-Pass-macOS-arm64.dmg">Download for Mac <svg class="hp-icon" aria-hidden="true"><use href="#i-download"/></svg></a>
+              <p>No account or card needed. <a href="/desktop">Explore the app</a></p>
+            </div>
+          </article>
+          <article class="pass cloud-pass">
+            <div class="pass-face">
+              <img src="/orbit/cloud-pass.webp" width="960" height="480" alt="" />
+              <h2>Hall Pass Cloud</h2>
+              <strong>$11.99</strong>
+              <p>USD per month</p>
+            </div>
+            <div class="pass-benefits">
+              <ul>
+                <li><svg class="hp-icon" aria-hidden="true"><use href="#i-desk"/></svg>Study in a browser, even without a Mac</li>
+                <li><svg class="hp-icon" aria-hidden="true"><use href="#i-sync"/></svg>Sync progress and compatible drafts</li>
+                <li><svg class="hp-icon" aria-hidden="true"><use href="#i-history"/></svg>Carry your weekly goal between devices</li>
+              </ul>
+              <a class="btn-primary" href="/sign-in" data-study>Start studying</a>
+              <p>First 7 days free with a card. <a href="#billing">See billing details</a></p>
+            </div>
+          </article>
+        </div>
+        <div class="plan-links">
+          <a href="#compare">Compare features <span aria-hidden="true">↓</span></a>
+          <a href="/sample-lesson">Try a free lesson <span aria-hidden="true">→</span></a>
         </div>
       </section>
-      <section class="band plans">
-        <h2>Plans and pricing</h2>
-        <p><!-- cloud-offer -->Try the Python lesson without an account before you choose a plan.<!-- /cloud-offer --></p>
-        <div class="plan-list">
-          <article class="instrument">
-            <h3>Mac app</h3>
-            <p>Get all 919 lessons in one download. Read a poem, draft an essay or run code offline. Your Mac saves your work without an account.</p>
-            <details><summary>Can I try a lesson first?</summary><p><a href="/sample-lesson"><u>Try the free Python lesson</u></a> in your browser. No download or sign-in needed.</p></details>
-            <strong>Free</strong>
-            <a class="btn" href="https://github.com/SYMBaiEX/hall-pass/releases/latest/download/Hall-Pass-macOS-arm64.dmg">Download for Apple silicon ↓</a>
-          </article>
-          <article class="instrument">
-            <h3>Hall Pass Cloud</h3>
-            <p>Study in your browser. Sync completed lessons, compatible drafts, your weekly goal and reading size with your Mac.</p>
-            <details><summary>What happens if I cancel?</summary><p>Cloud access and sync stop immediately. You keep the lessons and work saved on your Mac.</p></details>
-            <strong>$11.99 <small>USD / month · 7-day trial</small></strong>
-            <a class="btn-primary" href="/billing">View Cloud plan →</a>
-          </article>
-          <article class="instrument">
-            <h3>Self-hosted</h3>
-            <p>Run Hall Pass on your own server. You choose where to store your work and handle installation and updates.</p>
-            <details><summary>What do I pay for?</summary><p>You cover your own hosting costs. The open-source software has no subscription fee.</p></details>
-            <strong>Free</strong>
-            <a class="btn" href="https://github.com/SYMBaiEX/hall-pass">Explore the source ↗</a>
-          </article>
+
+      <section id="compare" aria-labelledby="compare-title">
+        <div class="comparison-heading">
+          <h2 id="compare-title">Compare features</h2>
+          <label><input type="checkbox" aria-controls="features"/>Differences only</label>
         </div>
+        <table id="features" aria-labelledby="compare-title">
+          <thead><tr><th scope="col">What’s included</th><th scope="col">Mac app</th><th scope="col">Cloud</th></tr></thead>
+          <tbody>
+            <tr class="shared"><th scope="row">919 lessons across eight paths</th><td>Included</td><td>Included</td></tr>
+            <tr class="shared"><th scope="row">Choice of six companions</th><td>Included</td><td>Included</td></tr>
+            <tr class="shared"><th scope="row">Weekly quests and achievements</th><td>Included</td><td>Included</td></tr>
+            <tr class="shared"><th scope="row">Course certificates</th><td>Included</td><td>Included</td></tr>
+            <tr class="shared"><th scope="row">Offline study</th><td>On Mac</td><td>On Mac</td></tr>
+            <tr><th scope="row">Browser access</th><td><a href="/sample-lesson">Sample lesson</a></td><td>Full library</td></tr>
+            <tr><th scope="row">Progress and compatible drafts</th><td>On this Mac</td><td>Synced</td></tr>
+            <tr><th scope="row">Weekly goal and reading size</th><td>On this Mac</td><td>Synced</td></tr>
+            <tr><th scope="row">Hall Pass account</th><td>Optional</td><td>Required</td></tr>
+            <tr><th scope="row">Monthly cost</th><td>Free</td><td>$11.99 USD</td></tr>
+          </tbody>
+        </table>
+        <aside class="self-host">
+          <svg class="hp-icon" aria-hidden="true"><use href="#i-terminal"/></svg>
+          <div><h3>Prefer to self-host?</h3><p>Run the open-source version on your own server for free. You cover hosting, updates and backups.</p></div>
+          <a class="btn" href="https://github.com/SYMBaiEX/hall-pass">View on GitHub ↗</a>
+        </aside>
+      </section>
+
+      <section id="billing" data-plan-guide aria-labelledby="billing-title">
+        <div>
+          <h2 id="billing-title">When will I pay?</h2>
+          <p>Stripe handles Cloud payments. You can check your next charge or cancel from your <a href="/billing">Cloud plan</a>.</p>
+        </div>
+        <div class="instrument" data-switch="Cloud billing">
+          <div id="first-trial" data-label="First trial">
+            <dl>
+              <div><dt>Today, with a card</dt><dd>$0</dd></div>
+              <div><dt>After 7 days</dt><dd>$11.99 USD</dd></div>
+              <div><dt>Every month after that</dt><dd>$11.99 USD</dd></div>
+            </dl>
+            <p>Cancel before the trial ends to avoid the first charge. Your subscription renews monthly until canceled.</p>
+          </div>
+          <div id="restart" data-label="Returning">
+            <dl>
+              <div><dt>When you resubscribe</dt><dd>$11.99 USD</dd></div>
+              <div><dt>Every month after that</dt><dd>$11.99 USD</dd></div>
+            </dl>
+            <p>Each Cloud profile gets one trial. When you restart, Stripe charges your card at confirmation and monthly until you cancel.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="pricing-faq" aria-labelledby="questions-title">
+        <h2 id="questions-title">Plan questions</h2>
+        <div class="questions">
+          <details>
+            <summary>Can I try Hall Pass before choosing?</summary>
+            <p><a href="/sample-lesson">Try the Python lesson</a> in a browser without an account. On an Apple silicon Mac, you can download the full library and keep studying free.</p>
+          </details>
+          <details>
+            <summary>Do I need a Mac for Cloud?</summary>
+            <p>No. Sign in from your browser to study online. If you later install <a href="/desktop">Hall Pass for Mac</a>, sign in the same way on both devices to sync your progress.</p>
+          </details>
+          <details>
+            <summary>What happens to my offline work?</summary>
+            <p>With Cloud, reconnect your Mac and choose <strong>Sync now</strong> in Profile. Passed exercises, compatible drafts, your weekly goal and reading size travel with you. Notes and Guide chats stay on your Mac. <a href="/sync">See how sync and backup work</a>.</p>
+          </details>
+          <details>
+            <summary>What happens if I cancel?</summary>
+            <p>Open your <a href="/billing">Cloud plan</a> and choose <strong>Manage in Stripe</strong>. Cancellation ends browser study and sync immediately. The lessons and work already saved on your Mac stay there.</p>
+          </details>
+        </div>
+        <p>Still deciding? <a href="/help">Get help with your plan →</a></p>
       </section>
     </main>
     <!-- footer -->

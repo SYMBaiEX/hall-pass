@@ -3,32 +3,64 @@
     <div class="intro">
       <h1>Who’s coming with you?</h1>
       <p class="lead">
-        Meet Wisp and five friends. Pick a companion to follow you around the site, then try a greeting
-        or a celebration.
+        Meet Wisp and five friends. Pick a study companion to explore Hall Pass with you and
+        try the three puzzles from Guide on Mac.
       </p>
-      <div class="actions"><a class="btn-primary" href="/sample-lesson">Try a free lesson</a></div>
+      <div class="actions">
+        <a href="#guide-quiz" class="btn-primary" hidden>
+          Quiz me
+          <svg class="hp-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 4v16m-7-7 7 7 7-7" /></svg>
+        </a>
+        <a class="btn" href="/sample-lesson">Try a free lesson</a>
+      </div>
+      <p class="crew-note">Choose a companion below to join you around the site.</p>
     </div>
     <div class="orbit" id="sunrise" aria-hidden="true"></div>
     <!-- include:guides -->
   </div>
 </section>
-<!-- include:films -->
-<article class="reading">
-  <h2>What should I study next?</h2>
-  <p>
-    Ask in <strong>Guide</strong> on Mac and open a suggested lesson right from the reply.
-    Try “How am I doing?” to see how many days you’ve studied toward your weekly goal.
-  </p>
-  <p>
-    Each companion keeps a separate chat. Your progress belongs to you, so you can start with Wisp
-    today and come back with Sol tomorrow.
-  </p>
-  <p>
-    The built-in replies follow scripts and work offline. Hall Pass Cloud doesn’t sync Guide chats.
-    If you choose ChatGPT on Mac, <a href="/privacy">check what you share</a> before sending a message.
-  </p>
-  <div class="actions">
-    <a class="btn-primary" href="/desktop">Get Hall Pass for Mac</a>
-    <a class="btn" href="/sync">See what syncs</a>
+<section id="guide-quiz" class="feature workbench" aria-labelledby="quiz-title" tabindex="-1" hidden>
+  <div class="chapter">
+    <h2 id="quiz-title">A quick study break</h2>
+    <p>Try three puzzles from Guide on Mac. Ask for a hint to reveal the next step, then pick an answer to see the full solution.</p>
+    <div class="quiz-diagram" aria-hidden="true"></div>
   </div>
-</article>
+  <div class="instrument">
+    <div class="instrument-head">
+      <span class="quiz-host"><img src="/films/guides/wisp-small.png" width="46" height="46" alt="" /><strong></strong></span>
+      <span class="quiz-position"></span>
+    </div>
+    <h3 id="quiz-prompt" tabindex="-1"></h3>
+    <div class="quiz-options" role="group" aria-labelledby="quiz-prompt"></div>
+    <div class="quiz-response">
+      <p role="status" aria-atomic="true"></p>
+      <button type="button" class="btn quiz-hint">Ask for a hint</button>
+      <button type="button" class="btn-primary quiz-next" hidden>Next puzzle</button>
+    </div>
+  </div>
+</section>
+<!-- include:films -->
+<section class="feature workbench guide-faq" aria-labelledby="guide-title">
+  <div class="chapter">
+    <h2 id="guide-title">Bring a companion to your next lesson</h2>
+    <p>Open Guide on Mac to chat with any of the six. Each keeps a separate conversation, so you can switch and come back later.</p>
+    <div class="actions">
+      <a class="btn-primary" href="/desktop">Get Hall Pass for Mac</a>
+      <a class="btn" href="/sync">See what syncs</a>
+    </div>
+  </div>
+  <div class="questions">
+    <details open>
+      <summary>What should I study next?</summary>
+      <p>Ask your companion that question in Guide. You can open the suggested lesson right from the reply.</p>
+    </details>
+    <details>
+      <summary>How am I doing?</summary>
+      <p>Guide shows how many days you’ve studied toward your weekly goal. Start with Wisp today and switch to Sol tomorrow. Your progress stays with you.</p>
+    </details>
+    <details>
+      <summary>Can we chat offline?</summary>
+      <p>Yes. The built-in replies follow scripts and work offline. Hall Pass Cloud doesn’t sync Guide chats. If you choose ChatGPT on Mac, <a href="/privacy">check what you share</a> before sending a message.</p>
+    </details>
+  </div>
+</section>
