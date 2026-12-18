@@ -38,7 +38,8 @@ impl Hall {
             smoke::VISIBLE_FRAME.get(),
         )));
         let stacked = viewport().inner() < CERTIFICATE_INLINE;
-        let heading = title("Achievements", ty::PAGE);
+        let compact = stacked && viewport().height < layout::COMPACT_HEIGHT;
+        let heading = title("Achievements", if compact { ty::SECTION } else { ty::PAGE });
         let medal_count = tag(
             "trophy",
             format!(
@@ -76,7 +77,8 @@ impl Hall {
                 .child(profile)
         };
         let certs = self.page == Page::Certificates;
-        let mut view = col().gap(px(look().space(space::MD))).child(heading).child(
+        let page_gap = look().space(if compact { space::SM } else { space::MD });
+        let mut view = col().gap(px(page_gap)).child(heading).child(
             row()
                 .flex_wrap()
                 .gap(px(space::SM))
@@ -89,16 +91,24 @@ impl Hall {
                 ))
                 .when(!certs, |v| {
                     v.child(txt(
-                        "Select a medal to see how to earn it.",
+                        if compact {
+                            "Select a medal."
+                        } else {
+                            "Select a medal to see how to earn it."
+                        },
                         ty::CONTROL,
                         colors().soft,
                     ))
                 }),
         );
         if !certs {
-            view = view
-                .child(self.journey_panel(&progress, cx))
-                .child(medals::grid(collection));
+            let medals = medals::grid(collection);
+            let journey = self.journey_panel(&progress, cx);
+            view = if compact {
+                view.child(medals).child(journey)
+            } else {
+                view.child(journey).child(medals)
+            };
             return view;
         }
         view = display::collection(view, self, cx);
