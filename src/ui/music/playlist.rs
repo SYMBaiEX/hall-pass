@@ -830,6 +830,27 @@ fn tracks(items: &[Track], offset: usize, compact: bool) -> Div {
     }
     list
 }
+
+fn paging_footer(cx: &Cx, count: String, previous: Option<Action>, next: Option<Action>) -> Div {
+    col().flex_none().gap(px(4.)).child(rule()).child(
+        row()
+            .flex_none()
+            .items_center()
+            .justify_between()
+            .child(
+                div()
+                    .w(px(30.))
+                    .flex_none()
+                    .when_some(previous, |v, action| {
+                        v.child(small(cx, "Previous tracks", "chevron-left", action))
+                    }),
+            )
+            .child(txt(count, ty::META, colors().soft))
+            .child(div().w(px(30.)).flex_none().when_some(next, |v, action| {
+                v.child(small(cx, "More tracks", "chevron-right", action))
+            })),
+    )
+}
 impl Player {
     pub fn recommendation(&self, cx: &Cx) -> Div {
         let c = colors();
@@ -905,6 +926,7 @@ impl Player {
                 .child(self.close_button(cx)),
         );
         let mut body = col().gap(px(space::SM)).flex_none();
+        let mut footer: Option<Div> = None;
         match &b.view {
             View::Moods => body = b.shelf.list(cx, b.notice),
             #[cfg(target_os = "macos")]
@@ -930,7 +952,7 @@ impl Player {
                 }
                 if page.id == FLOW {
                     controls = controls.child(
-                        tap(cx, "Add our playlist in Spotify", act(Action::Add))
+                        tap(cx, "Open playlist in Spotify", act(Action::Add))
                             .flex()
                             .items_center()
                             .gap(px(5.))
@@ -938,7 +960,7 @@ impl Player {
                             .text_size(px(ty::CONTROL as f32))
                             .text_color(rgb(c.soft))
                             .hover(|v| v.text_color(rgb(c.accent)))
-                            .child("Add our playlist in Spotify")
+                            .child("Open playlist in Spotify")
                             .child(icon("external-link", mark::SMALL, c.soft)),
                     )
                 }
@@ -1027,25 +1049,19 @@ impl Player {
                         body = body.child(label.flex_none())
                     }
                 }
-                if page.more || page.offset > 0 {
-                    body = body.child(
-                        row()
-                            .justify_between()
-                            .when(page.offset > 0, |v| {
-                                v.child(link(
-                                    cx,
-                                    "Previous",
-                                    act(Action::Fetch(page.offset.saturating_sub(20))),
-                                ))
-                            })
-                            .when(page.more, |v| {
-                                v.child(link(
-                                    cx,
-                                    "More tracks",
-                                    act(Action::Fetch(page.offset + 20)),
-                                ))
-                            }),
-                    );
+                if !page.items.is_empty() {
+                    let end = page.offset + page.items.len();
+                    let count = if page.more {
+                        format!("{}–{end} tracks", page.offset + 1)
+                    } else {
+                        format!("{}–{end} of {end} tracks", page.offset + 1)
+                    };
+                    footer = Some(paging_footer(
+                        cx,
+                        count,
+                        (page.offset > 0).then_some(Action::Fetch(page.offset.saturating_sub(20))),
+                        page.more.then_some(Action::Fetch(page.offset + 20)),
+                    ));
                 }
             }
             View::Loading => {
@@ -1053,32 +1069,12 @@ impl Player {
             }
             View::Page(page) => {
                 let end = page.offset + page.rows.len();
-                panel = panel.child(
-                    row()
-                        .flex_none()
-                        .justify_between()
-                        .when(page.offset > 0, |v| {
-                            v.child(small(
-                                cx,
-                                "Previous tracks",
-                                "chevron-left",
-                                Action::ApplePage(page.offset.saturating_sub(20)),
-                            ))
-                        })
-                        .child(txt(
-                            format!("{}–{end} of {} tracks", page.offset + 1, page.total),
-                            ty::META,
-                            c.soft,
-                        ))
-                        .when(end < page.total, |v| {
-                            v.child(small(
-                                cx,
-                                "More tracks",
-                                "chevron-right",
-                                Action::ApplePage(end),
-                            ))
-                        }),
-                );
+                footer = Some(paging_footer(
+                    cx,
+                    format!("{}–{end} of {} tracks", page.offset + 1, page.total),
+                    (page.offset > 0).then_some(Action::ApplePage(page.offset.saturating_sub(20))),
+                    (end < page.total).then_some(Action::ApplePage(end)),
+                ));
                 body = body.child(tracks(&page.rows, page.offset, false))
             }
             _ => {
@@ -1131,7 +1127,7 @@ impl Player {
                 }
             }
         }
-        panel.child(
+        panel = panel.child(
             div()
                 .id((
                     "playlist-tracks",
@@ -1146,7 +1142,11 @@ impl Player {
                 .flex_initial()
                 .min_h_0()
                 .child(body),
-        )
+        );
+        if let Some(footer) = footer {
+            panel = panel.child(footer);
+        }
+        panel
     }
 }
 
