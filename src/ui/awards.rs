@@ -38,7 +38,8 @@ impl Hall {
             smoke::VISIBLE_FRAME.get(),
         )));
         let stacked = viewport().inner() < CERTIFICATE_INLINE;
-        let compact = stacked && viewport().height < layout::COMPACT_HEIGHT;
+        let height_constrained = viewport().height < layout::COMPACT_HEIGHT;
+        let compact = stacked && height_constrained;
         let heading = title("Achievements", if compact { ty::SECTION } else { ty::PAGE });
         let medal_count = tag(
             "trophy",
@@ -104,7 +105,7 @@ impl Hall {
         if !certs {
             let medals = medals::grid(collection);
             let journey = self.journey_panel(&progress, cx);
-            view = if compact {
+            view = if height_constrained {
                 view.child(medals).child(journey)
             } else {
                 view.child(journey).child(medals)
