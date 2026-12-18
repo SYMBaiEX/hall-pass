@@ -1,36 +1,80 @@
-// Centers orbit the pen. The 25th center returns to the start at 15 degrees.
+// Every circle begins and ends at the pen. left() shifts its center around the pen.
 uniform float clock;
 uniform float circles;
+uniform float exposure;
 uniform float burst;
 uniform float angle;
 uniform float guide;
-half4 main(float2 p){
-    float2 v=p-float2(500);
-    float3 total=float3(0.);
-    float2 c=float2(0.,-185.);
-    float r=length(v);
-    float rad=angle*.01745329252;
-    float co=cos(rad), si=sin(rad);
-    for(int i=0;i<24;i++){
-        float step_i=float(i);
-        float2 path=v-c;
-        float d=abs(length(path)-185.);
-        float phase=mod(atan(c.y,c.x)-atan(path.y,path.x)+9.424778,6.283185)/6.283185;
-        float a=smoothstep(-.004,.002,circles-step_i-phase);
-        float3 ink=mix(float3(1.,.25,.052),float3(1.,.91,.66),.5+.5*sin(3.1*clock+step_i*.391));
-        float bands=.5+.5*cos(phase*6.283185*2.);
-        total+=ink*a*((2.+burst)*exp(-.40*d*d)+.29*exp(-.22*d)+(.054+burst*.11)*exp(-.044*d));
-        total+=ink*a*burst*.088*bands*exp(-.0016*d*d);
-        c=float2(co*c.x+si*c.y,co*c.y-si*c.x);
+uniform float measure;
+
+// Light is accumulated before tonemapping. The filaments retain their color
+// in the shadows, then move through rose and lilac to white as paths intersect.
+float3 opal(float shade) {
+    float3 violet = float3(.395,.19,1.);
+    float3 rose = float3(1.,.158,.349);
+    return mix(violet,rose,shade) + float3(.21,0.,.085)*4.*shade*(1.-shade);
+}
+
+half4 main(float2 p) {
+    float2 v = p - float2(500);
+    float r = length(v);
+    float rad = angle * .01745329252;
+    float co = cos(rad), si = sin(rad);
+    float2 c = float2(0., -185.);
+    float theta = mod(-atan(v.y,v.x) + 4.712389,6.283185);
+    float sweep = 2.*theta + r*.011 - clock*.97;
+    float3 iridescence = opal(.5 + .5*cos(sweep));
+    float3 light = float3(0.);
+    for (int i = 0; i < 24; i++) {
+        float step_i = float(i);
+        float progress = circles - step_i;
+        if (progress > 0.) {
+            float2 path = v - c;
+            float d = abs(length(path) - 185.);
+            float intensity = .91 + .09 * cos(clock * 2.6 - step_i * .67);
+            // Integrate the part of the stroke traversed since the last
+            // shutter. A fast pen leaves a tapered trail, not isolated flashes.
+            if (progress < 1. + exposure) {
+                float phase = mod(atan(c.y,c.x) - atan(path.y,path.x) + 9.424778,6.283185)/6.283185;
+                float age=progress-phase;
+                float k=smoothstep(.033,.24,exposure);
+                float trail=clamp(age/max(exposure,.001),0.,1.);
+                intensity*=mix(smoothstep(-.004,.002,age),smoothstep(0.,1.,trail),k);
+                light+=iridescence*k*max(0.,4.*trail*(1.-trail))*
+                    (2.3*exp(-.057*d*d)+.74*exp(-.006*d*d));
+                if (progress<1. && k<1.) {
+                    float a = step_i * rad + progress * 6.283185;
+                    float2 pt = path - 185.*float2(sin(a),cos(a));
+                    float pen = dot(pt,pt);
+                    light += (1.-k)*(float3(8.,6.,7.)*exp(-.03*pen)
+                           + iridescence*(2.8*exp(-.003*pen)+.62*exp(-.00045*pen)));
+                }
+            }
+            // Bright, narrow specular threads over a diffuse, colored halo.
+            float3 tint = opal(.5+.5*cos(sweep+step_i*.34));
+            float glint = .5+.5*cos(step_i*.65+r*.032-clock*3.4);
+            float core = exp(-.44*d*d);
+            float aura = (.31 + burst*.15)*exp(-.21*d)
+                       + (.045 + burst*.114*glint)*exp(-.049*d);
+            light += intensity * (tint*((2.6+burst)*core+aura)
+                   + (.33+1.1*pow(glint,8.))*core*core);
+        }
+        c = float2(co*c.x+si*c.y, co*c.y-si*c.x);
     }
-    float theta=mod(-atan(v.y,v.x)+4.712389,6.283185);
-    float t=min(6.283185,circles*rad);
-    float dash=smoothstep(.25,.45,cos(theta*90.));
-    float2 pt=v-404.*float2(-sin(t),-cos(t));
-    float arc=step(theta,t);
-    total+=guide*(arc*float3(1.,.77,.41)+(1.-arc)*float3(1.,.18,.08)*dash)*2.*exp(-.16*(r-404.)*(r-404.));
-    total+=guide*float3(1.,.73,.3)*(5.*exp(-.008*dot(pt,pt))+exp(-.0007*dot(pt,pt)));
-    total+=burst*float3(4.,2.1,.65)*exp(-.015*r);
-    float3 color=(1.-exp(-total))*(1.-smoothstep(422.,498.,r));
-    return half4(half3(color),half(max(max(color.r,color.g),color.b)));
+    // A final pulse of light travels from the pen to all 24 aligned tips.
+    float onset = clock < 9.5 ? 8.14 : 28.;
+    float wave = r - 370.*smoothstep(onset,onset+.81,clock);
+    float tips = pow(max(0.,cos(theta*24.)),28.);
+    light += burst * (.69*iridescence + float3(5.,3.4,4.8)*tips) * exp(-.0028*wave*wave);
+    light += burst * (float3(5.,3.,4.)*exp(-.017*r)
+                    + .245*iridescence*exp(-.0001*(r-331.)*(r-331.)));
+    // The unfinished part of a turn is dashed. Mark it in the editor's rose.
+    float turn = min(6.283185, circles * rad);
+    float dash = smoothstep(.22,.38,cos(theta*90.));
+    float2 pt = v - 404.*float2(-sin(turn),-cos(turn));
+    float arc = mix(step(theta,turn),1.,measure);
+    light += guide * (.82*arc + (1.-arc)*dash*float3(3.,1.,1.3)) * exp(-.20*(r-404.)*(r-404.));
+    light += guide * (1.-measure) * (5.*exp(-.011*dot(pt,pt)) + float3(1.6,.56,.76)*exp(-.001*dot(pt,pt)));
+    float3 ink = (1.-exp(-light)) * (1.-smoothstep(422.,498.,r));
+    return half4(half3(ink),half(max(max(ink.r,ink.g),ink.b)));
 }

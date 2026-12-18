@@ -80,14 +80,38 @@ struct Action {
 }
 
 fn act(id: usize, t: f32) -> Action {
-    let side = if id == 0 { -1. } else { 1. };
+    let in_lesson = (9.5..30.).contains(&t);
+    let side = if (id == 0) == in_lesson { 1. } else { -1. };
     let phase = id as f32 * 1.57 + t * 2.84;
     let mut a = Action {
         look: V(side * 0.74, -0.08 + 0.12 * phase.sin(), 0.),
         joy: 0.52,
         ..Default::default()
     };
-    if t < 30. {
+    if t < 5. && id == 0 {
+        // Follow the nib, then meet the viewer's eye before the pass turns.
+        let underline = span(t, 0.74, 1.68);
+        let hello = span(t, 1.88, 3.44);
+        let flip = rise((t - 3.6) / 0.85);
+        a.look = V(
+            -0.73 * underline - 0.8 * flip,
+            0.53 * underline - 0.54 * flip + 0.19 * beat(t, 2.68, 0.32),
+            0.,
+        );
+        a.lean = 0.2 * underline - 0.15 * hello + 0.08 * (t * 5.).sin();
+        a.blink = beat(t, 1.79, 0.12) + beat(t, 3.93, 0.13);
+        a.speech = V(
+            0.34 * beat(t, 0.43, 0.29) + 0.59 * beat(t, 2.34, 0.41),
+            0.5 * flip,
+            0.,
+        );
+        a.joy = 0.62 + 0.37 * hello;
+        a.recoil = V(
+            640. * beat(t, 1.01, 0.48) - 950. * flip,
+            560. * beat(t, 2.6, 0.5),
+            0.,
+        );
+    } else if t < 30. {
         let puzzle = span(t, 7.85, 10.44);
         let flower = span(t, 4.47, 8.45);
         let math = span(t, 18.03, 23.24);
@@ -96,8 +120,8 @@ fn act(id: usize, t: f32) -> Action {
         let cheer = span(t, 24.72, 29.97);
         let launch = beat(t, 29.49, 0.42);
         let yes = beat(t, 22.75, 0.23) + 0.89 * beat(t, 23.31, 0.24);
-        let ask = span(t, 10.37, 13.10);
-        let hint = span(t, 15.03, 17.95);
+        let ask = span(t, 14.55, 16.77);
+        let hint = span(t, 17.05, 19.83);
         let speak = if id == 1 {
             ask + span(t, 21.74, 24.12)
         } else {
@@ -110,8 +134,15 @@ fn act(id: usize, t: f32) -> Action {
         } else {
             ANSWER
         };
+        let dialogue_shift = if id == 0 {
+            1.91
+        } else if t < 20. {
+            4.24
+        } else {
+            0.73
+        };
         for &(center, width, jaw, round) in syllables {
-            let b = beat(t, center, width);
+            let b = beat(t, center + dialogue_shift, width);
             a.speech.0 += jaw * b;
             a.speech.1 += round * b;
         }
@@ -263,7 +294,7 @@ pub fn portrait(id: usize, frame: i32, side: usize) -> Arc<PreloadedImageData> {
         stage.perform(id, frame);
         let mut pixels = stage.renderer.draw(&stage.rig, side, 0xfac482);
         for pixel in pixels.as_chunks_mut::<4>().0 {
-            pixel.swap(0, 2)
+            pixel.swap(0, 2);
         }
         Arc::new(PreloadedImageData::new(
             format!("cast-{id}-{frame}-{side}"),

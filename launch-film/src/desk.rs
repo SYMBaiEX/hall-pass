@@ -1,209 +1,318 @@
-// Six bars at 96 BPM. The same spark leads the eye from a subject to a line of code
-// and finally to the middle book in each remaining range.
+// The lesson in the editor is cs01-loops-repeat-work, number 7 in
+// From Calculation to Programs. Its successor is the Cloud handoff.
 use super::*;
 
-fn window<'a>(ctx: &FFramesContext<'a, '_>, file: &str, width: f32, height: f32) -> Svgr<'a> {
-    let screen = ctx.get_image(file).expect("Hall Pass screen");
-    svgr!(<g>
-        <rect x="-8" y="-8" width={width+16.} height={height+16.} rx="15" stroke="#90877a" stroke-width="1" fill="#292827"/>
-        <image href={screen.href()} width={width} height={height}/>
-    </g>)
+// The editor's own semantic colors, plus the preceding scene's flower inks.
+const KEYWORD: &str = "#ff895b";
+const FUNCTION: &str = "#55dcff";
+const NUMBER: &str = "#cd9afe";
+const XP: &str = "#ffb64d";
+const PASSED: &str = "#6ee79b";
+const PETALS: [&str; 6] = [
+    "#b99aff", "#d79dff", "#f89add", "#ffa3be", "#f89add", "#d79dff",
+];
+
+// The path tiles and planet are crops of the same full-color captures.
+static CROP: LazyLock<Shader> = LazyLock::new(|| {
+    Shader::sksl(
+        r#"
+    uniform shader photo;
+    uniform float3 iResolution;
+    uniform float2 origin;
+    uniform float2 size;
+    uniform float feather;
+    half4 main(float2 p) {
+        half4 c=photo.eval(origin+p*size/iResolution.xy);
+        if (feather>0.) {
+            float2 uv = p/iResolution.xy;
+            float2 edge = min(uv,1.-uv);
+            c.a*=smoothstep(0.,.085,min(edge.x,edge.y));
+            c.rgb*=c.a;
+        }
+        return c;
+    }
+"#,
+    )
+});
+
+fn shot(ctx: &FFramesContext<'_, '_>, file: &str, x: f32, y: f32, w: f32, h: f32) -> Svgr<'static> {
+    let photo = ctx.get_image(file).expect("Hall Pass screen");
+    if x == 0. && y == 0. {
+        return svgr!(<image href={photo.href()} width={w} height={h}/>);
+    }
+    let layer = CROP.draw(
+        &Frame::new(0, 0, 30),
+        ShaderUniforms::new()
+            .image("photo", photo)
+            .float("feather", if file == "web-gpui.png" { 1. } else { 0. })
+            .float2("origin", x, y)
+            .float2("size", w, h),
+    );
+    svgr!(<image href={layer.href()} width={w} height={h}/>)
 }
 
-fn path_choice<'a>(t: f32, ctx: &FFramesContext<'a, '_>) -> Svgr<'a> {
-    let aim = ease((t - 32.26) / 1.12);
-    let choose = ease((t - 32.80) / 0.77);
-    let pulse = ease((t - 33.56) / 0.82);
-    let up = ease((t - 34.24) / 0.87);
-    let scale = 1.03 + (t - 30.) * 0.031 + 1.33 * aim;
-    let x = mix(960. - 720. * scale, 157., aim) + 192. * aim * (1. - aim);
-    let y = 262. - (t - 30.) * 16. - 502. * aim;
-    let point_x = 451. - 265. * choose;
-    let point_y = 374. - 38. * choose - 58. * (choose * PI).sin();
-    let heading = 1. - ease((t - 32.05) / 0.42);
-    svgr!(<g transform={Transform::translate(0.,-2160.*up)} opacity={1.-up}>
-       <g transform={pose(x,y,scale,(t-31.)*0.48*(1.-aim))}>
-          {window(ctx,"web-dashboard.png",1440.,900.)}
-          <g opacity={aim}>
-              <rect x="10" y="316" width={1.+204.*choose} height="38" rx="10" fill="#ffc571" fill-opacity=".13" stroke="#ffc571" stroke-width="1"/>
-              <circle cx="186" cy="336" r={1.+56.*pulse} opacity={1.-pulse} stroke="#ffda84" stroke-width="1.5" fill="none"/>
-              {nova(point_x,point_y,0.28+0.08*(t*7.).sin(),26.*t)}
-          </g>
-       </g>
-       <g opacity={heading}>
-           {mono(770.,72.,31.,"HALL PASS ON THE WEB",SUN)}
-           {middle(960.,185.-40.*(1.-heading),100.,"Where else can a loop take you?",WHITE)}
-       </g>
-    </g>)
-}
-
-// Complete the stub in the actual exercise. Preserve its inclusive lower and
-// exclusive upper bound, returning the indices checked in order.
-fn solution(t: f32) -> Svgr<'static> {
-    let lines = [
-        "while lo < hi:",
-        "    m = (lo + hi) // 2",
-        "    trace.append(m)",
-        "    if values[m] == target:",
-        "        break",
-        "    if values[m] < target:",
-        "        lo = m + 1",
-        "    else:",
-        "        hi = m",
-        "return trace",
-    ];
-    let row = (t - 36.89) * 5.8;
-    let text=lines.iter().enumerate().map(|(i,body)| {
-        let n=i as f32;
-        let y=323.+21.*n;
-        let letters=(unit(row-n)*body.len() as f32).round() as usize;
-        let active=row>=n && row<n+1.;
-        let cursor=active.then(||svgr!(<rect x={875.+8.4*letters as f32} y={y-13.} width="0.95" height="17" fill="#ffe2a2"/>));
-        svgr!(<g opacity={unit((row-n)*6.)}>
-            {mono(809.-if i>=6{8.4}else{0.},y,14.,&format!("{}",4+i),HAZE)}
-            {mono(875.,y,14.,&body[..letters],if i==0 || i==1 {SUN}else{WHITE})}
-            {cursor}
+// Exactly the 24 circles in the preceding demo. The trail leaves the pen
+// twice, once per subject, and leads into the two cards from below.
+fn branching(t: f32) -> Svgr<'static> {
+    let petals=(0..24).map(|i|{
+        let u=i as f32;
+        let turn=(u*15.+23.*(t-31.)).to_radians();
+        let draw=ease((t-31.04-0.025*u)/0.56);
+        let r=53.*draw+0.1;
+        let glow=0.75+0.25*(u*0.51+3.7*t).cos();
+        let ink=PETALS[i/4];
+        svgr!(<g transform={Transform::translate(960.+r*turn.sin(),841.-r*turn.cos())} fill="none" stroke={ink} opacity={draw*glow}>
+            <circle r={r} stroke-width="8" stroke-opacity=".08"/>
+            <circle r={r} stroke-width="1.7"/>
         </g>)
     }).collect::<Vec<_>>();
-    svgr!(<g opacity={ease((t-36.73)/0.16)}>
-       <rect x="798" y="312" width="475" height="239" fill="#0d0d0d"/>
-       <path d="M841,312 V521 M858,312 V521 M875,330 V500 M892,330 V500" stroke="#232323" stroke-width=".8" fill="none" />
-       {text}
-    </g>)
-}
-
-fn exercise<'a>(t: f32, ctx: &FFramesContext<'a, '_>) -> Svgr<'a> {
-    let enter = ease((t - 34.24) / 0.87);
-    let zoom = ease((t - 36.80) / 0.94);
-    let rise = ease((t - 39.13) / 0.84);
-    let scale = 1.09 + (t - 35.) * 0.027 + 2.24 * zoom;
-    let x = mix(960. - 660. * scale, 960. - 1033. * scale, zoom);
-    let y = 251. - 17. * (t - 35.) - 972. * zoom;
-    let alpha = ease((t - 37.53) / 0.38);
-    let mark = ease((t - 37.83) / 0.79);
-    let heading = show(t, 34.78, 36.94);
-    svgr!(<g transform={Transform::translate(0.,1510.*(1.-enter)-64.*rise)} opacity={1.-rise}>
-      <g transform={pose(x,y,scale,0.)}>
-         {window(ctx,"code.png",1320.,890.)}
-         {solution(t)}
-         <g opacity={alpha}>
-             <rect x="871" y="331" width={1.+208.*mark} height="18" rx="2" fill="#ffbf61" opacity=".15"/>
-             {nova(873.+209.*mark,349.,0.221,53.*t)}
-         </g>
-      </g>
-      <g opacity={heading}>{mono(805.,72.,31.,"HALL PASS ON MAC",SUN)}{middle(960.,185.-39.*zoom,100.,"Try the school library.",WHITE)}</g>
-    </g>)
-}
-
-fn book(t: f32, i: i32) -> Svgr<'static> {
-    // The shelf is sorted by volume number. Probe 8, then 12, then 10.
-    let q = i as f32;
-    let x = 960. + (q - 8.) * 104.;
-    let group = if i <= 8 {
-        40.98
-    } else if i >= 12 {
-        42.22
-    } else if i != 10 {
-        43.46
-    } else {
-        99.
-    };
-    let drop = ease((t - group) / 0.52);
-    let arrival = ease((t - 39.25 - 0.025 * q) / 0.61);
-    let chosen = match i {
-        8 => 40.625,
-        12 => 41.875,
-        10 => 43.125,
-        _ => 99.,
-    };
-    let lift = ease((t - chosen + 0.21) / 0.36) * (1. - drop);
-    let won = if i == 10 {
-        ease((t - 43.21) / 0.77)
-    } else {
-        0.
-    };
-    let h = 382. + (q * 2.65).sin() * 27.;
-    let y = 827. + 302. * (1. - arrival) - 39. * lift - 22. * won;
-    let tint = ["#8d5141", "#245e60", "#86613c", "#704257", "#415e6b"][i as usize % 5];
-    let foil = if won > 0.45 { "#603713" } else { "#ffe7c1" };
-    let bands=[-h+41.,-h+51.,-56.,-46.].into_iter().map(|yy|
-       svgr!(<path transform={Transform::translate(0.,yy)} d="M-43,0 Q0,5 43,0" fill="none" stroke="#ffe4a8" stroke-width="2.7" opacity=".74"/>)
-    ).collect::<Vec<_>>();
-    svgr!(<g transform={pose(x,y,1.+0.145*won,-2.8*won)} opacity={arrival*(1.-drop*0.81)}>
-        <rect x="-48" y={-h} width="96" height={h} rx="10" fill={tint} stroke="#a79d90" stroke-width="1"/>
-        <rect x="-48" y={-h} width="96" height={h} rx="10" opacity={lift} fill="#e7a555"/>
-        <rect x="-48" y={-h} width="96" height={h} rx="10" fill="url(#cloth)"/>
-        {bands}
-        {middle(0.,-h+130.,48.,&i.to_string(),foil)}
-        <g transform={pose(0.,-122.,0.86,0.)}>
-            <path d="M-25,0 Q0,-6 0,-27 Q0,-6 25,0 Q0,6 0,27 Q0,6 -25,0Z" fill={foil} opacity=".85"/>
-            <circle r="33" fill="none" stroke={foil} stroke-width="1.5" opacity=".54"/>
-        </g>
-    </g>)
-}
-
-fn shelf(t: f32) -> Svgr<'static> {
-    let first = ease((t - 39.51) / 0.59);
-    let a = ease((t - 41.07) / 0.805);
-    let b = ease((t - 42.32) / 0.805);
-    let won = ease((t - 43.13) / 0.54);
-    let px = 960. + 416. * a - 208. * b - 19. * won;
-    let py = 386. - 64. * (PI * (a + b)).sin().abs() - 22. * won;
-    let books = (1..=15).map(|i| book(t, i)).collect::<Vec<_>>();
-    let burst = (0..18)
-        .map(|i| {
-            let f = i as f32;
-            let u = unit((t - 43.21 - 0.01 * f) / (0.69 + 0.3 * (1. + f.cos())));
-            let angle = f * 2.4;
-            let r = 24. + (140. + 94. * (0.74 * f).sin()) * (1. - (1. - u).powi(2));
-            let x = 1155. + r * angle.cos();
-            let y = 488. + r * angle.sin() * 0.72 + 118. * u * u;
-            nova(x, y, 0.37 * (PI * u).sin().max(0.), f + 130. * u)
+    let trails = [-1., 1.]
+        .into_iter()
+        .enumerate()
+        .map(|(i, side)| {
+            let born = 31.52 + i as f32 * 0.98;
+            let dots=(0..56).map(|j|{
+            let u=j as f32/55.;
+            let p=ease((t-born-0.005*u*55.)/0.94);
+            // Cubic easing across x, then bend smoothly up into the tile.
+            let x=960.+side*(1.-(1.-p).powi(2))*458.;
+            let y=841.-p.powi(3)*227.;
+            let light=(1.-u).powi(2)*show(t,born,born+1.11);
+            svgr!(<circle cx={x} cy={y} r={1.+6.*light} fill={PETALS[i*3]} opacity={light}/>)
+        }).collect::<Vec<_>>();
+            svgr!(<g>{dots}</g>)
         })
         .collect::<Vec<_>>();
-    svgr!(<g>
-        <defs>
-           <linearGradient id="cloth" x1="0%" x2="100%" y1="0%" y2="0%">
-              <stop offset="0%" stop-color="#0d0714" stop-opacity=".61"/>
-              <stop offset="20%" stop-color="#ffdeac" stop-opacity=".08"/>
-              <stop offset="34%" stop-color="#fff1d0" stop-opacity=".21"/>
-              <stop offset="74%" stop-color="#5c3c38" stop-opacity=".1"/>
-              <stop offset="100%" stop-color="#0d0714" stop-opacity=".62"/>
-           </linearGradient>
-        </defs>
-        <g opacity={first}>
-           {mono(804.,111.,40.,"BINARY SEARCH",SUN)}
-           <g opacity={1.-ease((t-42.97)/0.29)}>{middle(960.,223.+27.*(1.-first)-32.*won,91.,"Find volume 10.",WHITE)}</g>
-           <g opacity={ease((t-43.26)/0.26)}>{middle(960.,223.+32.*(1.-won),91.,"Found in three steps.",WHITE)}</g>
-           <rect x="143" y="839" width="1634" height="5" rx="2" fill="#a78459" opacity=".72"/>
-        </g>
-        {books}
-        {burst}
-        <g opacity={first}>
-           {nova(px,py,0.84+0.18*(t*9.).cos(),162.*t)}
-           {sparks(t,px,py,41.,6)}
-           {trace(t)}
-        </g>
+    svgr!(<g>{petals}{trails}<circle cx="960" cy="841" r="5" fill="#ffebf2" opacity={ease((t-31.04)/0.61)}/></g>)
+}
+
+fn cursor(x: f32, y: f32, t: f32) -> Svgr<'static> {
+    let pulse = unit(t / 0.49);
+    svgr!(<g transform={pose(x,y,1.-0.17*show(t+0.17,0.,0.52),-8.)}>
+        <circle r={2.+51.*pulse} stroke="#ffa3be" fill="#f89add" fill-opacity=".2" stroke-width="4" opacity={(1.-pulse)*unit(60.*pulse)}/>
+        <path d="M0 0 L2 34 L11 26 L18 40 L25 36 L18 23 L30 22Z" fill="#ffffff" stroke="#080808" stroke-width="2.4" stroke-linejoin="round"/>
     </g>)
 }
 
-fn trace(t: f32) -> Svgr<'static> {
-    let steps=[8,12,10].into_iter().enumerate().map(|(i,n)|{
-        let a=ease((t-40.46-1.25*i as f32)/0.38);
-        let arrow=(i>0).then(||svgr!(<g transform={pose(-94.,0.,a,0.)}>
-            <path d="M-27,0 H27 M11,-12 L27,0 L11,12" stroke="#85796c" fill="none" stroke-width="4.5" stroke-linecap="round"/>
-        </g>));
-        svgr!(<g transform={Transform::translate(772.+188.*i as f32,929.+14.*(1.-a))} opacity={a}>
-            {arrow}
-            {middle(0.,23.,62.,&n.to_string(),if i==2{SUN}else{WHITE})}
+fn paths(t: f32, ctx: &FFramesContext<'_, '_>) -> Svgr<'static> {
+    // The two named paths separate from the catalog into a close-up. They
+    // stay in their original columns, so the eye can follow either choice.
+    let open = ease((t - 30.82) / 1.16);
+    let select = ease((t - 33.75) / 0.53);
+    let pan = ease((t - 34.24) / 0.85);
+    let scale = 1.08 + 0.04 * (t - 30.);
+    let x = 960. - 660. * scale;
+    let y = 228. - 17. * (t - 30.) - 94. * open;
+    let cards=[(238.,597.),(772.,210.)].into_iter().enumerate().map(|(i,(a,b))|{
+        let u=i as f32;
+        let focus=ease((t-30.82-u*0.15)/1.16);
+        let s=mix(scale,1.62+0.025*(t-32.),focus);
+        let cx=mix(x+(a+259.)*scale,502.+916.*u,focus);
+        let cy=mix(y+(b+57.)*scale,535.+(1.-2.*u)*12.*(t-32.).sin(),focus);
+        let highlight=show(t,31.55+1.15*u,32.96+1.15*u).max(select*(1.-u));
+        svgr!(<g transform={pose(cx-259.*s,cy-57.*s,s,0.)}>
+            {shot(ctx,"paths.png",a,b,518.,114.)}
+            <rect x=".8" y=".8" rx="17" width="516.4" height="112.4" stroke={PETALS[i*3]} stroke-width="1.6" opacity={highlight*0.94} fill={PETALS[i*3]} fill-opacity=".085"/>
         </g>)
     }).collect::<Vec<_>>();
-    svgr!(<g>{steps}</g>)
+    let arrow = ease((t - 33.27) / 0.63);
+    let retreat = ease((t - 30.84) / 0.62);
+    svgr!(<g transform={pose(-92.*pan,-62.*pan,1.+0.104*pan,0.)} opacity={1.-ease((t-34.24)/0.37)}>
+        <g transform={pose(x,y,scale,0.)} opacity={1.-retreat}>
+            {shot(ctx,"paths.png",0.,0.,1320.,890.)}
+            <rect x="238" y="597" width="518" height="114" fill="#0b0b0b"/>
+            <rect x="772" y="210" width="518" height="114" fill="#0b0b0b"/>
+        </g>
+        {middle(960.,149.+172.*ease((t-31.19)/0.83),96.,"Pick a learning path.",WHITE)}
+        {(t>31.).then(||branching(t))}
+        {cards}
+        <g opacity={ease((t-33.15)/0.47)}>{cursor(985.-138.*arrow,749.-134.*arrow,t-33.96)}</g>
+    </g>)
+}
+
+// The editor uses 14px Geist Mono with an advance of 8.4px. Lay out tokens
+// separately to preserve indentation and put the caret at the edit.
+fn code_row(row: usize, indent: usize, spans: &[(&str, &'static str)]) -> Svgr<'static> {
+    let y = 243. + 21. * row as f32;
+    let mut col = indent;
+    let tokens = spans
+        .iter()
+        .map(|&(snippet, color)| {
+            let x = 841. + 8.4 * (col + snippet.len() - snippet.trim_start().len()) as f32;
+            col += snippet.len();
+            mono(x, y, 14., snippet.trim(), color)
+        })
+        .collect::<Vec<_>>();
+    svgr!(<g>{mono(808.,y,14.,&row.to_string(),HAZE)}{tokens}</g>)
+}
+
+fn exercise(t: f32, ctx: &FFramesContext<'_, '_>) -> Svgr<'static> {
+    let slide = ease((t - 34.61) / 0.48);
+    let zoom = ease((t - 35.68) / 1.09);
+    let leave = ease((t - 39.38) / 0.55);
+    let s = 1.17 + 0.033 * (t - 35.) + 1.74 * zoom;
+    let x = mix(960. - 660. * s, 960. - 1032. * s, zoom);
+    let y = mix(218., 582. - 291. * s, zoom);
+    let edit = unit((t - 36.92) / 0.46);
+    let text = &" + 1"[..(4. * edit).round() as usize];
+    let step = ease((t - 37.54) / 0.44);
+    // Only one label occupies the action area, even between frame samples.
+    let action = if t < 38.32 {
+        let press = ease((t - 38.16) / 0.16);
+        svgr!(<g opacity={step*(1.-press)} transform={Transform::translate(0.,13.*(1.-step)+5.*press)}>
+            <rect x="920" y="380" width="223" height="42" rx="21" fill="#f5f5f5"/>
+            {middle(1031.,407.,19.,"Submit for XP","#101010")}
+            <g transform={pose(1090.,415.,0.54,0.)}>{cursor(0.,0.,t-38.11)}</g>
+        </g>)
+    } else {
+        let check = ease((t - 38.32) / 0.21);
+        svgr!(<g opacity={check} transform={Transform::translate(0.,7.*(1.-check))}>
+            <path d="M917 402 l6 6 l12 -14" stroke={PASSED} stroke-width="2.6" fill="none"/>
+            {word(944.,408.,20.,"5 tests passed",WHITE)}
+            {word(1093.,408.,19.,"+15 XP",XP)}
+        </g>)
+    };
+    let details = (zoom < 0.2).then(|| {
+        svgr!(<g opacity={1.-ease((zoom-0.09)/0.11)}>
+            {mono(1202.,31.,13.,"75 XP",XP)}
+            <rect x="1132" y="39" width="55" height="7" rx="3.5" fill={XP}/>
+            {word(297.,98.,15.,"From Calculation to Programs",WHITE)}
+            {word(696.,98.,14.,"Ch. 2   Mechanisms…",WHITE)}
+            {word(899.,98.,14.,"L3   Loops repeat…",WHITE)}
+            {mono(1188.,98.,13.,"7 / 304",WHITE)}
+            {word(232.,230.,36.,"Loops repeat a process",WHITE)}
+            <rect x="233" y="257" width="493" height="128" fill="#151515" rx="9"/>
+            {word(249.,288.,18.,"First principles",NUMBER)}
+            {word(249.,326.,18.,"Python stops just before the end of a range.",HAZE)}
+            {word(249.,355.,18.,"Make sure the loop includes the final turn.",HAZE)}
+            {word(233.,444.,26.,"Count every turn",WHITE)}
+            {mono(233.,488.,18.,"1 + 2 + 3 + 4 = 10",HAZE)}
+        </g>)
+    });
+    svgr!(<g opacity={slide*(1.-leave)} transform={pose(120.*(1.-slide)+130.*leave,60.*(1.-slide)+70.*leave,1.-0.125*(1.-slide)-0.135*leave,0.)}>
+        <g transform={pose(x,y,s,0.)}>
+            {shot(ctx,"code.png",0.,0.,1320.,890.)}
+            <rect x="1192" y="14" width="54" height="22" fill="#121212"/>
+            <rect x="296" y="74" width="259" height="36" fill="#121212"/>
+            <rect x="687" y="82" width="146" height="21" fill="#0c0c0c"/>
+            <rect x="893" y="82" width="158" height="21" fill="#0c0c0c"/>
+            <rect x="1184" y="76" width="64" height="32" fill="#121212"/>
+            <rect x="216" y="186" width="531" height="659" fill="#0b0b0b"/>
+            <rect x="216" y="70" width="1104" height="48" fill="#101010" opacity={ease((zoom-0.09)/0.11)}/>
+            {details}
+            <rect x="1229" y="144" width="74" height="36" fill="#101010"/>
+            {mono(1247.,167.,14.,"15 XP",XP)}
+            <rect x="789" y="244" width="492" height="362" fill="#0e0e0e"/>
+            <rect x="790" y="290" width="486" height="21" fill="#222222"/>
+            {code_row(1,0,&[("def ",KEYWORD),("total_crank_steps",FUNCTION),("(turns):",WHITE)])}
+            {code_row(2,4,&[("total = ",WHITE),("0",NUMBER)])}
+            {code_row(3,4,&[("for ",KEYWORD),("turn ",WHITE),("in ",KEYWORD),("range",FUNCTION),("(",WHITE),("1",NUMBER),(", turns",WHITE),(text,NUMBER),("):",WHITE)])}
+            {code_row(4,8,&[("total = total + turn",WHITE)])}
+            {code_row(5,4,&[("return ",KEYWORD),("total",WHITE)])}
+            <rect x={1094.+8.4*text.len() as f32} y="293" width="1" height="16" fill="#ffffff" opacity={1.-step}/>
+            <g opacity={show(t,37.16,39.41)}>
+                <rect x="1098" y="290" width="31" height="21" rx="3" fill={NUMBER} fill-opacity=".19"/>
+                <rect x="1098" y="310" width={1.+30.*ease((t-37.12)/0.37)} height="1" fill={NUMBER}/>
+            </g>
+            {action}
+        </g>
+        <rect x="-160" y="0" width="2240" height={206.+30.*zoom} fill="#090909" opacity={ease(zoom*2.)}/>
+        {middle(960.,146.,92.,"Code offline on Mac.",WHITE)}
+    </g>)
+}
+
+fn cloud(t: f32, ctx: &FFramesContext<'_, '_>) -> Svgr<'static> {
+    let travel = ease((t - 39.93) / 0.55);
+    let aim = ease((t - 41.01) / 1.17);
+    let s = 1.11 + aim * 0.84 + (t - 40.) * 0.033;
+    let x = mix(960. - 700. * s, 960. - 647. * s, aim);
+    let y = 279. - 227. * aim;
+    let hover = ease((t - 42.32) / 1.21);
+    let rail=(0..5).map(|i|{
+        let f=i as f32;
+        let completed=i<3;
+        let progress=ease((t-40.72-0.3*f)/0.5);
+        let tick=completed.then(||svgr!(<path d="M-6,0 L-2,5 L6,-5" stroke="#0b0b0b" stroke-width="2" stroke-linecap="round" fill="none" opacity={progress}/>));
+        svgr!(<g transform={Transform::translate(303.+164.*f,444.)}>
+            <circle r="16" fill="#141414" stroke="#888888"/>
+            <circle r={0.1+15.9*progress} fill={PASSED} opacity={if completed {1.}else{0.}}/>
+            {tick}
+            {(i==3).then(||svgr!(<path d="M-4,-6 L6,0 L-4,6 Z" fill="#ffffff"/>))}
+        </g>)
+    }).collect::<Vec<_>>();
+    let browser = (aim < 0.1).then(
+        || svgr!(<g opacity={1.-ease(aim/0.1)}>{middle(700.,-17.,14.,"Hall Pass Cloud",WHITE)}</g>),
+    );
+    svgr!(<g transform={pose(160.*(1.-travel),80.*(1.-travel),0.834+0.166*travel,0.)} opacity={travel}>
+        <g transform={pose(x,y,s,0.)}>
+            <rect x="-2" y="-44" width="1404" height="926" rx="18" stroke="#636363" fill="#232323"/>
+            <circle cx="22" cy="-22" r="5" fill="#ff6058"/><circle cx="40" cy="-22" r="5" fill="#ffbf2f"/><circle cx="58" cy="-22" r="5" fill="#28ca41"/>
+            <rect x="419" y="-36" width="562" height="28" rx="9" fill="#131313"/>
+            {browser}
+            {shot(ctx,"web-gpui.png",0.,0.,1400.,880.)}
+            <rect x="1279" y="12" width="53" height="23" fill="#111111"/>
+            <rect x="1218" y="38" width="66" height="7" rx="3.5" fill={XP}/>
+            {(aim<0.2).then(||svgr!(<g opacity={1.-ease(aim*5.)}>{mono(1287.,30.,13.,"90 XP",XP)}</g>))}
+            <rect x="252" y="80" width="823" height="84" fill="#090909"/>
+            {word(252.,139.,37.,"From Calculation to Programs",WHITE)}
+            <rect x="252" y="178" width="793" height="352" rx="23" stroke="#555555" fill="#181818"/>
+            <g transform={Transform::translate(713.,205.)}>{shot(ctx,"web-gpui.png",713.,205.,294.,187.)}</g>
+            {mono(282.,217.,14.,"COMPUTER SCIENCE   /   LESSON 08 OF 16",HAZE)}
+            {word(282.,265.,35.,"Accumulators and",WHITE)}
+            {word(282.,304.,35.,"doubling multiplication",WHITE)}
+            {word(282.,340.,15.,"Chapter 2  ·  Mechanisms, Tables, and Repetition",HAZE)}
+            <rect x="281" y="360" width="164" height="49" rx="24.5" fill="#f8f8f8"/>
+            {middle(363.,390.,17.,"Continue →","#0b0b0b")}
+            {mono(803.,411.,14.,"07 / 16 COMPLETE",WHITE)}
+            <path d="M314 444 H971" stroke="#656565" stroke-width="1"/>
+            <rect x="303" y="443" width={1.+491.*ease((t-40.72)/1.38)} height="2" fill={PASSED}/>
+            {rail}
+            <rect x="1050" y="177" width="316" height="676" fill="#090909"/>
+            <rect x="1061" y="178" width="295" height="352" rx="18" fill="#191919" stroke="#494949"/>
+            <g opacity={1.-ease(aim*2.)}>
+                {(aim<0.5).then(||svgr!(<g>
+                    {word(1087.,222.,23.,"This week",WHITE)}
+                    {word(1087.,313.,52.,"7",WHITE)}
+                    {word(1132.,312.,19.,"lessons passed",HAZE)}
+                    <path d="M1087 358 H1320" stroke="#333333"/>
+                    {word(1087.,416.,19.,"View achievements →",WHITE)}
+                </g>))}
+            </g>
+            <rect x="237" y="536" width="830" height="330" fill="#090909"/>
+            <g opacity={aim}>{cursor(557.-159.*hover,460.-64.*hover-39.*(hover*PI).sin(),t-43.57)}</g>
+        </g>
+        <rect x="-160" y="0" width="2240" height="204" fill="#090909" opacity={ease(aim*7.)}/>
+        {middle(960.,76.,35.,"Hall Pass Cloud",HAZE)}
+        {middle(960.,165.,92.,"Continue in your browser.",WHITE)}
+    </g>)
+}
+
+// Carry the successful check out of the editor and onto the first complete
+// node. The endpoint is in the browser camera's coordinates at 40.93s.
+fn handoff(t: f32) -> Svgr<'static> {
+    let trail = (0..50)
+        .rev()
+        .map(|i| {
+            let k = i as f32 / 49.;
+            let p = ease((t - 39.18 - k * 0.27) / 1.75);
+            let x = mix(631., 507., p) + 650. * (p * PI).sin();
+            let y = mix(919., 785., p) - 455. * (p * PI).sin() - 134. * (2. * p * PI).sin();
+            let r = 1. + 10. * (1. - k).powi(2);
+            let a = (1. - k) * show(t, 39.14, 41.18);
+            svgr!(<g opacity={a} transform={Transform::translate(x,y)}>
+            <circle r={r*2.8} fill={PASSED} opacity=".06"/>
+            <circle r={r} fill={PASSED}/>
+            <circle r={r*0.6} fill="#ffffff" opacity=".9"/>
+        </g>)
+        })
+        .collect::<Vec<_>>();
+    svgr!(<g>{trail}</g>)
 }
 
 pub(super) fn stage<'a>(t: f32, ctx: &FFramesContext<'a, '_>) -> Svgr<'a> {
-    let intro = (t < 35.11).then(|| path_choice(t, ctx));
-    let mac = (34.24..39.97).contains(&t).then(|| exercise(t, ctx));
-    let library = (t >= 39.11).then(|| shelf(t));
-    svgr!(<g>{intro}{mac}{library}</g>)
+    let catalog = (t < 34.61).then(|| paths(t, ctx));
+    let mac = (34.61..39.93).contains(&t).then(|| exercise(t, ctx));
+    let web = (t >= 39.93).then(|| cloud(t, ctx));
+    let transfer = (39.14..41.18).contains(&t).then(|| handoff(t));
+    svgr!(<g>{catalog}{mac}{web}{transfer}</g>)
 }

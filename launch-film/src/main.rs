@@ -16,18 +16,30 @@ use std::process::ExitCode;
 /// Flags of this video next to the standard ones of `fframes::cli` (render, frame, strip,
 /// inspect, audio, ...). Run `cargo run --release -- --help`.
 #[derive(Debug, clap::Args)]
-struct VideoArgs {}
+struct VideoArgs {
+    /// Render the same English cues as the sidecar into the picture for autoplay.
+    #[arg(long, global = true)]
+    open_captions: bool,
+}
 
 fn main() -> ExitCode {
     let args = cli::parse::<VideoArgs>();
     let media = LaunchFilmMedia::prepare().expect("media");
-    let video = LaunchFilmVideo::new(&media);
+    let video = LaunchFilmVideo::new(&media).with_captions(args.app.open_captions);
     let gpu = SkiaMetalCtx::new(WIDTH, HEIGHT).expect("GPU context");
 
     cli::new(
         &video,
         RenderOptions {
             media: Some(&media),
+            audio_mix: fframes::AudioMixOptions {
+                master_gain_db: 2.35,
+                limiter: Some(fframes::LimiterOptions {
+                    ceiling_db: -1.6,
+                    ..Default::default()
+                }),
+                ..Default::default()
+            },
             video_encoder_options: EncoderOptions {
                 preferred_encoder: Some("libx264"),
                 codec_params: Some(&[("crf", "16"), ("preset", "medium"), ("tune", "animation")]),

@@ -1,148 +1,201 @@
 use super::*;
-fn phrase(
-    age: f32,
-    anchor: f32,
-    width: f32,
-    first: &str,
-    second: &str,
-    right: bool,
-) -> Svgr<'static> {
-    let side = if right { 1. } else { -1. };
-    let a = ease(age / 0.47);
-    let b = ease((age - 0.28) / 0.45);
-    let exit = ease((age - 3.81) / 0.48);
-    let h = side * (width * 0.30);
-    let tail = format!(
-        "M{} 200 q{} 66 {} 88 q{} -6 {} -88",
-        h - 58. * side,
-        24. * side,
-        89. * side,
-        -28. * side,
-        -24. * side
-    );
-    svgr!(<g opacity={a*(1.-exit)} transform={pose(anchor+side*43.*(a-1.),125.+75.*(1.-a)-83.*exit,0.89+0.11*a,side*(2.8*(1.-a)+0.7*(age*2.).cos()))}>
-      <path d={tail} fill="#fff2d5"/>
-      <rect x={-width*0.5} width={width} height="224" rx="74" fill="#fff2d5"/>
-      {middle(0.,94.,79.,first,"#1c2020")}
-      <g opacity={b}>{middle(0.,179.-16.*(b-1.),79.,second,"#1c2020")}</g>
+
+const LILAC: &str = "#c5aaff";
+const ROSE: &str = "#ffa3be";
+const ORCHID: &str = "#f89add";
+
+fn pointer(t: f32, x: f32, y: f32, click: f32, opacity: f32) -> Svgr<'static> {
+    let age = t - click;
+    let press = show(t, click - 0.26, click + 0.26);
+    let ring = unit(age / 0.46);
+    svgr!(<g opacity={opacity} transform={pose(x,y,1.-0.19*press,0.)}>
+      <circle r={1.+65.*ring} stroke="#fff" fill="none" stroke-width="3" opacity={1.-ring}/>
+      <path d="M0 0 L6 53 L19 40 L31 62 L43 56 L31 34 L50 33 Z" fill="#fff" stroke="#080808" stroke-width="4" stroke-linejoin="round"/>
     </g>)
 }
-fn characters(t: f32) -> Svgr<'static> {
-    let arrive = ease((t - 4.32) / 1.13);
-    let two = ease((t - 9.3) / 1.34);
-    let focus = ease((t - 19.22) / 1.02);
-    let cheer = ease((t - 24.3) / 1.4);
-    let fly = ease((t - 28.66) / 1.21);
-    let kip_x = 430. - 765. * (1. - arrive) - 69. * two + 53. * focus - 102. * cheer + 83. * fly;
-    let kip_y = 762. - 85. * two + 55. * focus - 139. * cheer
-        + 23. * (t * 2.52).sin()
-        + 110. * (fly * PI).sin()
-        - 1020. * fly;
-    let start = ease((t - 9.72) / 1.31);
-    let wisp = (t > 9.7).then(|| {
-        mascot(
-            0,
-            t,
-            1540. + 737. * (1. - start) - 70. * focus + 153. * cheer - 80. * fly,
-            703. - 19. * (t * 2.49).cos() + 62. * focus
-                - 133. * cheer
-                - 95. * (start * PI).sin()
-                - 1150. * fly,
-            777. - 123. * focus + 66. * cheer,
-            -25. * (1. - start) + 5. * (2.72 * t).sin() - 14. * fly,
+
+fn learner(t: f32) -> Svgr<'static> {
+    let (from, until, click, x, y) = if t < 14. {
+        (9.89, 11.35, 10.7, 728., 115.)
+    } else if t < 23. {
+        (16.12, 17.58, 16.93, 545., 117.)
+    } else {
+        let run = ease((t - 25.66) / 0.78);
+        let click = if t < 25.82 { 25.2 } else { 26.55 };
+        (
+            24.39,
+            27.2,
+            click,
+            371. + 357. * run,
+            424. - 309. * run + 58. * (run * PI).sin(),
         )
-    });
+    };
+    let enter = 1. - ease((t - from) / 0.69);
+    let leave = ease((t - until + 0.65) / 0.7);
+    pointer(
+        t,
+        x + 151. * enter + 78. * leave,
+        y + 86. * enter + 66. * leave,
+        click,
+        show(t, from, until),
+    )
+}
+
+fn editor(t: f32) -> Svgr<'static> {
+    let (correction, ink) = if t < 25.51 {
+        ("12", ROSE)
+    } else {
+        ("15", ORCHID)
+    };
+    let play = show(t, 10.27, 11.02) + show(t, 26.10, 26.85);
+    let hint = show(t, 16.48, 17.25);
+    let edit = show(t, 24.66, 26.52);
     svgr!(<g>
-      {mascot(1,t,kip_x,kip_y,484.+201.*two-175.*focus+67.*cheer,-6.*(t*2.1).cos()+29.*(1.-arrive)+18.*fly)}
-      {wisp}
+        {line(t-9.54,0.,0.,70.,"Draw a flower in Python",WHITE)}
+        <rect y="52" width="812" height="438" rx="36" fill="#101010" stroke="#494949" stroke-width="2"/>
+        <path d="M1 151 H811" stroke="#393939" stroke-width="2"/>
+        <path d="M42 79 H67 L80 92 V123 H42 Z M65 79 V94 H80 M51 105 H70 M51 114 H65" fill="none" stroke="#bbb" stroke-width="3" stroke-linejoin="round"/>
+        {mono(100.,115.,39.,"flower.py",WHITE)}
+        <g transform={pose(524.,101.,1.-0.08*hint,0.)}>
+          <rect x="-71" y="-33" width="142" height="66" rx="33" fill="#222" stroke="#555" stroke-width="2"/>
+          {middle(0.,13.,36.,"Hint",WHITE)}
+        </g>
+        <g transform={pose(697.,101.,1.-0.08*play,0.)}>
+          <rect x="-89" y="-33" width="178" height="66" rx="33" fill="#f5f5f5"/>
+          <path d="M-59 -12 L-40 0 L-59 12 Z" fill="#080808"/>
+          {middle(14.,13.,36.,"Draw","#080808")}
+        </g>
+        {mono(41.,246.,36.,"1","#777")}
+        {mono(41.,336.,36.,"2","#777")}
+        {mono(41.,426.,36.,"3","#777")}
+        <rect x="89" y="189" width="634" height="78" rx="14" fill="#333" opacity={show(t,9.96,11.05)}/>
+        <rect x="154" y="279" width="385" height="78" rx="14" fill="#333" opacity={show(t,10.77,12.01)}/>
+        <rect x="154" y="369" width="286" height="78" rx="14" fill="#333" opacity={show(t,11.82,13.44)}/>
+        <rect x="570" y="194" width="74" height="66" rx="8" fill={LILAC} opacity={0.27*show(t,22.,24.13)}/>
+        {mono(108.,246.,52.,"for",ORCHID)}
+        {mono(233.,246.,52.,"i",WHITE)}
+        {mono(295.,246.,52.,"in",ORCHID)}
+        {mono(389.,246.,52.,"range(",WHITE)}
+        {mono(576.,246.,52.,"24",LILAC)}
+        {mono(638.,246.,52.,"):",WHITE)}
+        {mono(173.,336.,52.,"circle(",WHITE)}
+        {mono(391.,336.,52.,"100",LILAC)}
+        {mono(485.,336.,52.,")",WHITE)}
+        {mono(173.,426.,52.,"left(",WHITE)}
+        <rect x="327" y="375" width="69" height="66" rx="8" fill={ink} opacity={0.24*edit}/>
+        {mono(329.,426.,52.,correction,ink)}
+        <rect x="391" y="379" width="3" height="58" fill="#fff" opacity={show(t,25.19,26.46)}/>
+        {mono(391.,426.,52.,")",WHITE)}
+        <rect x="326" y="444" width="70" height="3" rx="1" fill={ink}/>
+        {learner(t)}
     </g>)
 }
+
+fn tutoring(t: f32) -> Svgr<'static> {
+    let arrive = ease((t - 14.59) / 0.77);
+    let hint = ease((t - 16.99) / 0.41);
+    let lift = ease((t - 19.8) / 0.62);
+    let answer = ease((t - 24.02) / 0.48);
+    svgr!(<g>
+      <g opacity={arrive*(1.-hint)} transform={pose(0.,14.*(1.-arrive)-15.*hint,1.,0.)}>
+        <path d="M121 -11 Q163 19 208 19 Q186 7 184 -22 Z" fill="#242424"/>
+        <rect x="-208" y="-89" width="416" height="91" rx="44" fill="#242424"/>
+        {middle(0.,-27.,47.,"Why the gap?",WHITE)}
+      </g>
+      <g opacity={hint} transform={pose(0.,35.*(1.-hint)-39.*lift,1.,0.)}>
+        <path d="M-151 -19 Q-184 11 -229 17 Q-213 4 -212 -33 Z" fill="#f3f3f3"/>
+        <rect x="-234" y="-120" width="468" height="118" rx="38" fill="#f3f3f3"/>
+        {middle(0.,-69.,39.,"How many degrees","#080808")}
+        {middle(0.,-26.,39.,"in a full turn?","#080808")}
+      </g>
+      <g opacity={lift} transform={pose(-196.,55.+21.*(1.-lift),1.13,0.)}>
+        {word(-28.,0.,61.,"360°",WHITE)}
+        <g opacity={ease((t-22.08)/0.46)}>{word(113.,0.,61.,"÷ 24",LILAC)}</g>
+        <g opacity={answer}>{word(251.,0.,61.,"= 15°",ORCHID)}</g>
+      </g>
+    </g>)
+}
+
+fn measure(t: f32) -> Svgr<'static> {
+    let gap = show(t, 14.63, 19.97);
+    let points = show(t, 20., 26.62);
+    let ticks = (0..24)
+        .map(|i| {
+            let a = i as f32 * PI / 12.;
+            let tick = ease((t - 20.08 - i as f32 * 0.073) / 0.24);
+            svgr!(<circle cx={-404.*a.sin()} cy={-404.*a.cos()} r={1.+tick*8.} opacity={tick} fill={LILAC}/>)
+        })
+        .collect::<Vec<_>>();
+    svgr!(<g>
+      <g opacity={gap}>
+        <path d="M0 -424 A424 424 0 0 1 403.25 -131.026" stroke={ROSE} stroke-width="6" fill="none" stroke-linecap="round"/>
+        {middle(284.,-366.,48.,"72°",ROSE)}
+      </g>
+      <g opacity={points}>{ticks}</g>
+    </g>)
+}
+
 impl LaunchFilmVideo {
     pub(super) fn lesson(&self, t: f32, frame: &Frame) -> Svgr<'static> {
-        if t < 4.01 {
+        if !(9.5..30.).contains(&t) {
             return svgr!(<g/>);
         }
-        let start = ease((t - 4.) / 1.1);
-        let two = ease((t - 9.42) / 1.26);
-        let equation = ease((t - 19.19) / 1.02);
-        let answer = ease((t - 22.08) / 0.77);
-        let close = ease((t - 23.68) / 1.52);
-        let bloom = ease((t - 24.88) / 1.63);
-        let sweep = ease((t - 28.7) / 1.44);
-        let circles = 1. + 23. * ease((t - 5.48) / 3.28);
+        let start = ease((t - 9.5) / 0.8);
+        let cheer = ease((t - 26.64) / 1.43);
+        let exit = ease((t - 26.6) / 0.6);
+        let redraw = t >= 26.55;
+        let ink = if redraw { 1. } else { ease((26.55 - t) / 0.27) };
+        let strokes = |at| {
+            if redraw {
+                24. * ease((at - 26.55) / 1.74)
+            } else {
+                ease(at - 10.7) + 23. * ease((at - 12.24) / 2.41)
+            }
+        };
+        let circles = strokes(t);
+        let burst = ease((t - 28.) / 0.54);
+        let sweep = ease((t - 29.25) / 0.75);
         let layer = self.flower.draw(
             frame,
             ShaderUniforms::new()
                 .float("clock", t)
                 .float("circles", circles)
-                .float("angle", 12. + 3. * close)
-                .float("guide", show(t, 7.65, 25.66))
-                .float("burst", bloom + 1.6 * sweep),
+                .float("exposure", circles - strokes(t - 1. / 30.))
+                .float("angle", if redraw { 15. } else { 12. })
+                .float("guide", show(t, 11.56, 26.55) + show(t, 26.55, 28.59))
+                .float("measure", show(t, 19.9, 26.55))
+                .float("burst", burst * (1. + 0.7 * show(t, 28., 29.05))),
         );
-        let x = 1330. - 370. * two;
-        let y = 536. + 64. * two - 3. * equation - 76. * bloom;
-        let size = 0.97 - 0.39 * two + 0.023 * (t * 1.91).sin() + 0.46 * bloom + 1.4 * sweep;
-        let code = svgr!(<g opacity={start*(1.-two)} transform={pose(143.-120.*two,168.+48.*(1.-start),1.,0.)}>
-       {line(t-4.52,0.,64.,94.,"A Python loop",WHITE)}
-       <g opacity={show(t,4.99,9.72)}>{mono(6.,176.,55.,"for i in range(24):",WHITE)}</g>
-       <g opacity={show(t,5.35,9.72)}>{mono(73.,249.,55.,"circle(100)",WHITE)}</g>
-       <g opacity={show(t,5.73,9.72)}>{mono(73.,322.,55.,"left(12)",SUN)}</g>
-    </g>);
-        let question = (10.35..14.84)
-            .contains(&t)
-            .then(|| phrase(t - 10.35, 515., 650., "Why is there", "a gap?", false));
-        let hint = (14.91..19.39).contains(&t).then(|| {
-            phrase(
-                t - 14.91,
-                1375.,
-                850.,
-                "How many degrees",
-                "in a full turn?",
-                true,
-            )
-        });
-        let gap = show(t, 11.78, 14.76);
-        let point = show(t, 16.41, 19.55);
-        let arc=(0..25).map(|i|{
-        let th=-(i as f32)*PI/12.;
-        let strength=ease((t-16.5-i as f32*0.07)/0.19);
-        svgr!(<circle cx={-271.*th.sin()} cy={-271.*th.cos()} r={4.+5.*strength} opacity={point*strength} fill="#ffd980"/>)
-    }).collect::<Vec<_>>();
-        let edit = show(t, 22.67, 25.86);
-        let fix = ease((t - 23.56) / 0.33);
-        let correction = svgr!(<g opacity={edit} transform={pose(960.,940.+27.*(1.-edit),1.,0.)}>
-        {mono(-165.,0.,66.,"left(",WHITE)}
-        <g opacity={1.-fix} transform={Transform::translate(0.,-40.*fix)}>{mono(33.,0.,66.,"12","#ff9576")}</g>
-        <g opacity={fix} transform={Transform::translate(0.,40.*(1.-fix))}>{mono(33.,0.,66.,"15",SUN)}</g>
-        {mono(113.,0.,66.,")",WHITE)}
-        <rect x="32" y="12" width="80" height="4" fill="#ffcc89"/>
-    </g>);
-        let answer_group = svgr!(<g opacity={equation*(1.-bloom)} transform={pose(960.,225.+92.*(1.-equation)-48.*bloom,1.,0.)}>
-        {middle(-337.,0.,135.,"360°",WHITE)}
-        <g opacity={ease((t-20.42)/0.57)}>{middle(26.,0.,135.,"÷ 24 =",WHITE)}</g>
-        <g opacity={answer} transform={pose(354.,0.,1.+0.27*(1.-answer),-7.*(1.-answer))}>{middle(0.,0.,150.,"15°",SUN)}</g>
-        <g opacity={ease((t-22.9)/0.44)*(1.-close)}>
-          <path d="M228,28 Q331,10 488,17 Q356,20 271,38" fill="#ffbc76"/>
-        </g>
-    </g>);
-        svgr!(<g>
-       {code}
-       <g opacity={start} transform={pose(x,y,size,0.)}>
-         <image href={layer.href()} x="-500" y="-500" width="1000" height="1000"/>
-       </g>
-       <g transform={pose(x,y,1.,0.)}>
-          <g opacity={gap}>
-           <path d="M0,-255 A255,255 0 0,1 243,-79" fill="none" stroke="#ff9d62" stroke-width="9" stroke-linecap="round"/>
-           {middle(201.,-244.,65.,"72°","#ffbc76")}
+        // Trade the editor's room for a close-up of the two study partners.
+        let focus = ease((t - 14.12) / 1.08) * ease((25.17 - t) / 1.05);
+        let x = 1368. + 63. * focus - 408. * cheer;
+        let y = 502. + 25. * cheer;
+        let size = 0.95 - 0.036 * focus + 0.26 * cheer + 0.09 * burst + 0.88 * sweep;
+        let approach = ease((t - 14.14) / 0.89);
+        let assist = ease((t - 16.67) / 0.84);
+        let flight = ease((t - 29.05) / 0.91);
+        let wisp_x = 155. + 139. * cheer + 22. * (assist * PI).sin();
+        let kip_x = 880. + 23. * focus + 742. * cheer - 37. * (approach * PI).sin();
+        let base = 861. - 66. * focus - 242. * cheer - 133. * (cheer * PI).sin() - 1050. * flight;
+        svgr!(<g opacity={start*(1.-sweep)} transform={pose(205.*(1.-start),0.,1.,0.)}>
+          <g opacity={1.-exit} transform={pose(95.+60.*focus-72.*exit,167.-37.*focus+33.*exit,1.-0.14*focus-0.13*exit,0.)}>
+             {editor(t)}
           </g>
-          {arc}
-          <g opacity={show(t,17.7,19.43)}>{middle(0.,367.,70.,"360°",SUN)}</g>
-       </g>
-       {characters(t)}{question}{hint}{answer_group}{correction}
-       <g opacity={bloom}>{sparks(t,960.,508.,720.,80)}</g>
-       <g opacity={show(t,25.88,29.04)}>
-         {middle(960.,975.,64.,"24 × 15° = 360°",WHITE)}
-       </g>
-    </g>)
+          <g opacity={ink} transform={pose(x,y,size,burst*12.+sweep*27.)}>
+            <image href={layer.href()} x="-500" y="-500" width="1000" height="1000"/>
+            {measure(t)}
+          </g>
+          <g opacity={show(t,10.73,20.17)}>
+            <g transform={pose(x-122.*ease((t-14.17)/0.63),973.,1.,0.)}>
+              {middle(-86.,0.,48.,"24 circles",LILAC)}
+              <g opacity={ease((t-11.93)/0.49)}>{middle(112.,0.,48.,"× 12°",ROSE)}</g>
+              <g opacity={ease((t-14.37)/0.53)}>{middle(292.,0.,48.,"= 288°",WHITE)}</g>
+            </g>
+          </g>
+          <g opacity={1.-exit} transform={pose(515.,882.-59.*focus+60.*exit,1.,0.)}>{tutoring(t)}</g>
+          {mascot(0,t,wisp_x,base-21.*(t*2.9).cos()-36.*(assist*PI).sin(),271.+111.*focus+226.*cheer,5.*(t*2.6).sin()+19.*(assist*PI).sin()-22.*flight)}
+          {mascot(1,t,kip_x,base+19.*(t*2.8).sin()-44.*(approach*PI).sin(),267.+103.*focus+188.*cheer,-6.*(t*2.6).cos()-18.*(approach*PI).sin()+19.*flight)}
+          <g opacity={burst}>{sparks(t,960.,524.,784.,38)}</g>
+        </g>)
     }
 }

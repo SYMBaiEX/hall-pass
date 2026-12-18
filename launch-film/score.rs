@@ -1,4 +1,4 @@
-// The Missing Petal • G major • 24 bars, 96 bpm. Each beat lasts 625 ms.
+// Between Classes • D major • 24 bars at 96 bpm, two bars per scene.
 // All WAVs are individual dry notes. See music/README.md for provenance.
 use std::f32::consts::PI;
 const SR: usize = 44100;
@@ -82,19 +82,31 @@ impl Stage {
             }
         }
     }
-    // A soft grain over the paper and a rush of air as the petal opens.
+    // Soft felt kick and a short brushed backbeat. The high end rolls away
+    // quickly so the piano hammers and spoken consonants stay intelligible.
+    fn pulse(&mut self, beat: f32, velocity: f32, brush: bool) {
+        let start = (beat * BEAT * SR as f32) as usize;
+        let mut noise = 0.;
+        for i in 0..SR / 2 {
+            let t = i as f32 / SR as f32;
+            noise += 0.22 * (self.dice() - noise);
+            let tone = if brush {
+                (0.28 * (2. * PI * 187. * t).sin() + noise) * (-26. * t).exp()
+            } else {
+                let phase = 58. * t + 1.35 * (1. - (-66. * t).exp());
+                ((2. * PI * phase).sin() + 0.19 * (4. * PI * phase).sin()) * (-13. * t).exp()
+            };
+            for x in &mut self.mix[start + i] {
+                *x += tone * velocity * (t * 480.).min(1.);
+            }
+        }
+    }
     fn air(&mut self, at: f32, len: f32, gain: f32, cut: f32) {
         let mut lp = 0.;
-        let mut last = 0.;
         for i in 0..(len * SR as f32) as usize {
             let t = i as f32 / SR as f32 / len;
             lp += cut * (self.dice() - lp);
-            let mut sample = lp;
-            if cut > 0.5 {
-                sample -= last;
-                last = lp;
-            }
-            let x = sample * (PI * t).sin().powi(2) * gain * (1. + 0.11 * (t * 61.).sin());
+            let x = lp * (PI * t).sin().powi(2) * gain;
             let p = &mut self.mix[(at * SR as f32) as usize + i];
             p[0] += x * (1.35 - t * 0.7);
             p[1] += x * (0.65 + t * 0.7);
@@ -130,7 +142,19 @@ impl Stage {
             }
             let level = 0.5 * (pair[0].powi(2) + pair[1].powi(2));
             power += (level - power) * if level > power { 0.00052 } else { 0.000083 };
-            let gain = 0.233 / (0.49 + power).powf(0.31);
+            let t = i as f32 / SR as f32;
+            // Ride the room return along with the dry notes. Ramps straddle
+            // the three gaps in the read, avoiding word-by-word pumping.
+            let ramp = |a: f32, b: f32| {
+                let u = ((t - a) / (b - a)).clamp(0., 1.);
+                u * u * (3. - 2. * u)
+            };
+            let opening = 1. - ramp(0., 0.75);
+            let bloom = ramp(27.2, 27.88) - ramp(29.14, 30.);
+            let relay = ramp(50.92, 51.85) - ramp(54.26, 55.);
+            let resolve = ramp(57.58, 58.39);
+            let ride = 0.083 + 0.031 * opening + 0.121 * bloom + 0.118 * relay + 0.131 * resolve;
+            let gain = ride / (0.49 + power).powf(0.31);
             for x in pair {
                 let y = x * gain;
                 let knee = if y.abs() < 0.55 {
@@ -138,7 +162,7 @@ impl Stage {
                 } else {
                     y.signum() * (0.55 + 0.252 * ((y.abs() - 0.55) / 0.252).tanh())
                 };
-                let end = ((self.mix.len() - i) as f32 / (SR as f32 * 1.47)).min(1.);
+                let end = 1. - ramp(58.89, 60.);
                 wav.write_sample((32767. * knee * end) as i16).unwrap();
             }
         }
@@ -176,177 +200,189 @@ pub fn compose() {
     });
     let drum = Section(vec![load(36, "BDrumNewhit_v3_rr2_Sum".into())], 0.);
     let tap = Section(vec![load(60, "Conga-Tap1_v1_rr1_Sum".into())], 0.3);
-    let stick = Section(vec![load(60, "Claves1_Hit_v1_rr1_Sum".into())], -0.35);
-    let log = Section(vec![load(45, "LogDrumLo_MedM_v2_rr2_Sum".into())], 0.1);
+    let wood = Section(vec![load(45, "LogDrumLo_MedM_v2_rr2_Sum".into())], 0.14);
     let mut s = Stage {
         mix: vec![[0.; 2]; 60 * SR],
         seed: 463,
     };
-    // Voicings from the bottom up. Hold the ninth over the last tonic.
-    let g = [43, 50, 59, 62, 67];
-    let c = [36, 48, 55, 64, 71];
-    let em = [40, 47, 55, 64, 67];
-    let d = [38, 50, 57, 62, 66];
-    let am = [45, 52, 60, 64, 67];
-    let gb = [47, 50, 59, 62, 67];
-    let df = [42, 50, 57, 62, 66];
-    let ds = [38, 50, 57, 62, 67];
+    // Bass, two left-hand notes, right-hand shell. Keep the high A in
+    // each change of the opening phrase.
+    let d9 = [38, 50, 57, 64, 66, 69];
+    let df = [42, 50, 57, 62, 66, 69];
+    let g9 = [43, 50, 55, 59, 62, 69];
+    let bm = [35, 47, 54, 62, 66, 69];
+    let a = [45, 52, 57, 61, 64, 69];
+    let as4 = [45, 52, 57, 62, 64, 69];
+    let em = [40, 47, 55, 59, 62, 66];
+    let da = [45, 50, 57, 62, 66, 69];
     let chart = [
-        g, c, em, ds, am, gb, c, d, em, df, c, g, gb, am, c, d, em, gb, c, d, em, d, g, g,
+        d9, g9, df, a, bm, g9, em, as4, df, g9, a, d9, g9, df, em, a, bm, da, g9, df, em, as4, g9,
+        d9,
     ];
-    // Performed melodic phrases. Eighth-note positions within a measure.
-    let phrases: [&[(i32, i32)]; 24] = [
-        &[(0, 71), (2, 74), (3, 76), (6, 74)],
-        &[(0, 67), (3, 69), (4, 71), (7, 67)],
-        &[(0, 71), (2, 74), (3, 76), (5, 79), (6, 78)],
-        &[(0, 74), (3, 69)],
-        &[(2, 69), (3, 71), (5, 72)],
-        &[(0, 71), (4, 67), (5, 69), (7, 71)],
-        &[(0, 76), (3, 74), (4, 72), (6, 71)],
-        &[(0, 69), (5, 66), (6, 67), (7, 69)],
-        &[(0, 71), (3, 74), (4, 76), (7, 74)],
-        &[(0, 69), (2, 74), (4, 78), (6, 81)],
-        &[(0, 83), (2, 81), (3, 79), (6, 76)],
-        &[(0, 74), (3, 71), (6, 67)],
-        &[(0, 71), (2, 74), (3, 76), (6, 74)],
-        &[(0, 72), (3, 71), (4, 69), (7, 67)],
-        &[(0, 64), (2, 67), (3, 71), (5, 72), (6, 76)],
-        &[(0, 74), (3, 69), (4, 71), (6, 69)],
+
+    // Piano sings the A–B–F♯ figure. Leave a question over the suspended
+    // dominant for the crew to answer at the very end.
+    let tune: [&[(u8, i32)]; 24] = [
+        &[(0, 69), (3, 71), (4, 66), (7, 64)],
+        &[(0, 62), (5, 67), (6, 71)],
+        &[(0, 69), (3, 66), (6, 62)],
+        &[(1, 64), (4, 61)],
+        &[(0, 62), (2, 66), (3, 69)],
+        &[(3, 71), (5, 69)],
+        &[(0, 67), (3, 66), (6, 64)],
+        &[(1, 62), (4, 61)],
+        &[(0, 66), (3, 69), (4, 74)],
+        &[(0, 71), (3, 69), (6, 67)],
+        &[(0, 64), (4, 69)],
+        &[(1, 76), (3, 78), (4, 74), (6, 69)],
+        &[(0, 71), (5, 69)],
+        &[(0, 66), (3, 64), (4, 62)],
+        &[(0, 59), (3, 62), (6, 66)],
+        &[(0, 64), (3, 61), (6, 64)],
+        &[(0, 66), (3, 69), (4, 71), (6, 69)],
+        &[(3, 66), (4, 64)],
+        &[(0, 62), (3, 67), (6, 71)],
+        &[(0, 69), (4, 66)],
         &[(0, 67), (3, 71), (5, 74), (6, 76)],
-        &[(0, 74), (4, 71), (5, 69), (6, 67)],
-        &[(0, 76), (2, 79), (3, 83), (6, 81)],
-        &[(0, 78), (3, 76), (4, 74), (6, 69)],
-        &[(0, 71), (2, 74), (3, 76), (5, 79), (6, 83)],
-        &[(0, 81), (3, 79), (4, 78), (6, 74)],
-        &[(0, 79), (3, 74), (4, 71)],
-        &[(0, 67)],
+        &[(0, 81), (3, 78), (4, 76), (6, 74)],
+        &[(0, 71), (3, 69), (4, 67)],
+        &[(2, 69), (3, 71), (4, 74)],
     ];
     for (i, ch) in chart.into_iter().enumerate() {
-        let t = i as f32 * 4.;
-        let vol = [
-            0.76, 0.72, 0.74, 0.56, 0.60, 0.62, 0.71, 0.73, 0.81, 0.91, 1.03, 0.89, 0.83, 0.79,
-            0.84, 0.9, 0.82, 0.77, 0.86, 0.95, 1., 0.97, 0.88, 0.46,
-        ][i];
-        for (index, &(e, n)) in phrases[i].iter().enumerate() {
-            let at = t + e as f32 * 0.5 + if e % 2 == 1 { 0.035 } else { 0. };
-            let voice = match i {
-                4 | 5 => &pizz,
-                6 | 7 => &flute,
+        let t = 4. * i as f32;
+        let played = |e: u8| t + e as f32 * 0.5 + if e % 2 == 1 { 0.036 } else { 0. };
+        let pocket = matches!(i, 2..=5 | 8..=9 | 12..=20);
+        let full = matches!(i, 11 | 20 | 21 | 23);
+        for (j, &(e, n)) in tune[i].iter().enumerate() {
+            let at = played(e);
+            let interval = tune[i].get(j + 1).map_or(2., |p| played(p.0) - at);
+            let vel = match i {
+                4 | 18 => 0.50,
+                5 | 19 => 0.39,
+                _ if full || i == 0 => 0.79,
+                _ => 0.60,
+            };
+            let accent = if j == 0 || e == 3 { 1. } else { 0.82 };
+            let inst = match i {
+                4 | 18 => &pizz,
+                5 | 19 => &flute,
                 _ => &piano,
             };
-            let strength = if e == 0 {
-                1.0
-            } else if e == 3 {
-                0.97
-            } else {
-                0.78
-            };
-            // Lift the damper before neighboring notes become a cluster.
-            let next = phrases[i].get(index + 1).map_or(8, |p| p.0);
-            let step = (next - e) as f32 * 0.5;
-            let length = match i {
-                6 | 7 => (step + 0.19).min(2.35),
-                23 => 3.98,
-                _ => (step + 0.59).min(2.84),
-            };
-            s.play(voice, at, n, length, strength * vol);
-            if [10, 11, 18, 19, 20, 21, 22].contains(&i) && e == 0 {
-                s.play(&vln, at - 0.41, n, 4.75, 0.42 * vol);
-            }
-            if (12..18).contains(&i) && e % 2 == 0 {
-                s.play(&pizz, at, n - 12, 1.25, 0.29 * vol);
+            let tail = if i == 5 || i == 19 { 0.18 } else { 0.77 };
+            s.play(inst, at, n, interval + tail, vel * accent);
+            if full && j == 0 {
+                s.play(&vln, at - 0.28, n - 12, 3.85, 0.29);
             }
         }
-        if i == 23 {
-            break;
-        }
-        if i == 0 {
-            s.play(&piano, t, ch[0], 4.46, 0.51 * vol);
-        }
-        s.play(&piano, t + 0.025, ch[1], 3.75, 0.57 * vol);
-        s.play(&piano, t + 0.065, ch[2], 3.15, 0.39 * vol);
-        if ![3, 4, 5, 9, 21].contains(&i) {
-            for (beat, k) in [(0.55, 3), (1.51, 2), (2.05, 1), (2.56, 3), (3.53, 2)] {
-                s.play(
-                    &piano,
-                    t + beat,
-                    ch[k],
-                    1.93,
-                    if beat < 2. { 0.34 * vol } else { 0.28 * vol },
-                );
+        // Broken, slightly rolled chords on the offbeats. Hold the low note,
+        // moving each new treble attack away from the downbeat of the tune.
+        s.play(&piano, t + 0.015, ch[1], 3.84, 0.46);
+        s.play(&piano, t + 0.038, ch[2], 2.75, 0.32);
+        s.play(&piano, t + 0.069, ch[3], 2.38, 0.33);
+        if pocket {
+            for (e, k, vel) in [
+                (1, 4, 0.24),
+                (3, 2, 0.34),
+                (5, 3, 0.28),
+                (6, 4, 0.26),
+                (7, 2, 0.18),
+            ] {
+                s.play(&piano, played(e), ch[k], 1.31, vel);
             }
-        }
-        if i >= 1 && i != 4 {
-            s.play(&cello, t - 0.28, ch[0], 4.96, 0.53 * vol);
-            if i != 3 {
-                s.play(&vln, t - 0.71, ch[3], 5.27, 0.35 * vol);
-            }
-        }
-        if (2..22).contains(&i) && i != 3 {
-            s.play(&bass, t, ch[0], 1.72, 0.71 * vol);
-            s.play(&bass, t + 2.02, ch[1], 1.43, 0.43 * vol);
-            if i >= 8 && i != 21 {
-                for (e, k) in [(1, 2), (3, 3), (4, 2), (7, 4)] {
-                    s.play(&pizz, t + e as f32 * 0.5 + 0.035, ch[k], 1., 0.31 * vol);
-                }
-            }
-        }
-        if (8..22).contains(&i) {
-            s.play(&drum, t, 36, 1.7, 0.46 * vol);
-            if i != 10 && i != 21 {
-                for beat in [1.03, 3.02] {
-                    s.play(&tap, t + beat, 60, 0.45, 0.105 * vol);
-                    s.play(&log, t + beat + 0.013, 51, 0.66, 0.17 * vol);
-                }
-                for j in 0..8 {
-                    s.air(
-                        (t + j as f32 * 0.5) * BEAT,
-                        0.107,
-                        if j % 2 == 1 { 0.062 } else { 0.031 },
-                        0.72,
+            // Off-beat strings open out into a wider answering figure for
+            // the walkthrough. Lift the upper part before the next bar.
+            for (e, k) in [(1, 3), (3, 4), (5, 3), (7, 5)] {
+                if i >= 12 || e == 3 || e == 5 {
+                    s.play(
+                        &pizz,
+                        played(e) + 0.015,
+                        ch[k],
+                        0.83,
+                        if e == 3 { 0.32 } else { 0.22 },
                     );
                 }
-                if i % 2 == 1 {
-                    s.play(&stick, t + 3.57, 57, 0.43, 0.082);
-                }
             }
         }
+        if i == 0 || i == 23 {
+            s.play(&piano, t, ch[0], 4.5, 0.58);
+        }
+        if !matches!(i, 0 | 4 | 5 | 6 | 10) {
+            s.play(&cello, t - 0.21, ch[0], 4.84, 0.42);
+            s.play(&vln, t - 0.4, ch[4], 4.97, if full { 0.32 } else { 0.21 });
+        }
+        if i > 0 {
+            s.play(&bass, t, ch[0], 2.05, 0.74);
+        }
+        if pocket || i == 1 || i == 7 {
+            s.play(&bass, played(3), ch[1], 0.89, 0.34);
+            s.play(&bass, played(4), ch[0], 1.47, 0.48);
+            if i % 2 == 1 {
+                s.play(&bass, played(7), ch[2], 0.74, 0.31);
+            }
+        }
+
+        if pocket {
+            s.pulse(t, 1.16, false);
+            s.pulse(played(if i % 2 == 0 { 5 } else { 4 }), 0.88, false);
+            if matches!(i, 8 | 13 | 15 | 17 | 20) {
+                s.pulse(played(3), 0.57, false);
+            }
+            for at in [t + 1.025, t + 3.018] {
+                s.pulse(at, 0.79, true);
+                s.play(&tap, at + 0.01, 57, 0.45, 0.11);
+                s.play(&wood, at, 49, 0.55, 0.14);
+            }
+            if i >= 12 {
+                for e in [1, 3, 5, 7] {
+                    s.play(&tap, played(e), 63, 0.22, if e == 5 { 0.09 } else { 0.06 });
+                }
+            }
+        } else if matches!(i, 1 | 7 | 10 | 11 | 21 | 22 | 23) {
+            s.play(&drum, t, 37, 2.06, 0.35);
+        }
     }
-    // Sweeps of graphite, then a cascade of harmonic overtones at the reveal.
-    for at in [0.11, 0.63, 1.22, 1.72, 2.44, 2.91, 3.62, 4.33] {
-        s.air(at, 0.46, 0.036, 0.74);
-    }
-    for at in [4.97, 9.81, 14.92, 19.96, 24.96, 30., 45., 54.96] {
-        s.air(
-            at - 0.68,
-            1.34,
-            if at == 24.96 { 0.55 } else { 0.24 },
-            0.047,
-        );
-    }
-    for (i, n) in [50, 57, 62, 66, 69, 74, 78, 81].into_iter().enumerate() {
-        s.play(&piano, 38.41 + i as f32 * 0.19, n, 1.8, 0.32);
-    }
-    for (t, n, len) in [
-        (41., 79, 1.5),
-        (42.5, 76, 1.6),
-        (44., 74, 3.1),
-        (67., 71, 1.25),
-        (68., 74, 1.78),
-        (70., 69, 1.5),
-        (72., 67, 2.1),
-        (74., 71, 2.),
-        (76., 74, 3.1),
-        (80., 76, 2.1),
-        (82., 79, 2.),
-        (84., 81, 1.7),
-        (86., 78, 1.8),
-        (88., 79, 3.2),
+    // Release of the pass, selection, companion reply, then a sync ping.
+    for (t, n) in [
+        (4.99, 69),
+        (14.94, 64),
+        (15.21, 67),
+        (40.08, 66),
+        (40.34, 69),
     ] {
-        s.play(&flute, t, n, len, 0.25);
+        s.play(&pizz, t / BEAT, n, 1.24, 0.37);
     }
-    s.play(&drum, 88., 35, 2.4, 0.32);
-    s.play(&piano, 88.15, 69, 3.6, 0.26);
-    s.play(&piano, 92.08, 55, 3.83, 0.19);
+    // A little air into the two reveals. Keep the other cuts dry.
+    s.air(26.54, 1.88, 0.38, 0.063);
+    s.air(50.86, 1.65, 0.30, 0.057);
+    for (j, n) in [52, 57, 61, 64, 69, 73].into_iter().enumerate() {
+        s.play(&piano, 42.40 + j as f32 * 0.25, n, 1.31, 0.32);
+    }
+    for (j, n) in [50, 57, 62, 66, 69, 74].into_iter().enumerate() {
+        s.play(&piano, 44. + j as f32 * 0.068, n, 3.5, 0.46);
+    }
+    s.play(&flute, 44.17, 74, 2.81, 0.39);
+    s.play(&pizz, 46.52, 78, 1.15, 0.33);
+    s.play(&pizz, 47.03, 76, 0.94, 0.29);
+
+    // The spark moves across the players, then the opening signature
+    // returns over D as the wordmark settles.
+    for (t, n) in [
+        (82.51, 74),
+        (83., 76),
+        (84., 81),
+        (85.54, 78),
+        (86., 76),
+        (87., 74),
+    ] {
+        s.play(&pizz, t, n, 1.12, 0.44);
+    }
+    s.play(&flute, 83.74, 76, 2.12, 0.31);
+    s.play(&flute, 86.06, 69, 1.75, 0.28);
+    s.play(&piano, 86.1, 62, 1.86, 0.41);
+    s.play(&pizz, 93.04, 69, 1.2, 0.32);
+    s.play(&pizz, 93.54, 71, 1.2, 0.32);
+    for (j, n) in [38, 50, 57, 62, 66, 69].into_iter().enumerate() {
+        s.play(&piano, 93.94 + j as f32 * 0.033, n, 2.68, 0.38);
+    }
     s.write_master();
 }
