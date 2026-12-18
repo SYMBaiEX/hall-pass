@@ -209,8 +209,8 @@ impl Stage {
                 u * u * (3. - 2. * u)
             };
             let opening = 1. - ramp(0., 0.75);
-            let bloom = ramp(27.2, 27.88) - ramp(29.14, 30.);
-            let relay = ramp(51.24, 52.10) - 0.55 * ramp(54.26, 55.) - 0.45 * ramp(55.58, 56.08);
+            let bloom = ramp(27.22, 27.78) - ramp(28.12, 28.78);
+            let relay = ramp(52.05, 52.69) - 0.55 * ramp(54.26, 55.) - 0.45 * ramp(55.58, 56.08);
             let resolve = ramp(57.58, 58.39);
             let ride = 0.083 + 0.031 * opening + 0.121 * bloom + 0.118 * relay + 0.131 * resolve;
             let gain = ride / (0.49 + power).powf(0.31);
@@ -443,7 +443,7 @@ pub fn compose() {
     s.glass(0.31, 81, 0.23, 0.40);
     s.glass(0.625, 86, 0.24, 0.34);
     s.glass(1.25, 90, 0.28, 0.26);
-    s.touch(2.34, 915., 0.52);
+    s.touch(1.78, 915., 0.52);
     s.halo(3.55, 1.93, [74, 81], 0.34);
     s.glass(4.07, 79, 0.40, 0.33);
     s.glass(4.375, 83, 0.54, 0.08);
@@ -455,6 +455,10 @@ pub fn compose() {
         (16.93, 0.63),
         (25.20, 0.66),
         (26.55, 0.78),
+        (34.54, 0.55),
+        (38.11, 0.54),
+        (40.36, 0.68),
+        (43.57, 0.54),
     ] {
         s.touch(at, 790., gain);
         s.touch(at + 0.064, 1060., gain * 0.56);
@@ -464,6 +468,8 @@ pub fn compose() {
     s.glass(28.125, 81, 0.31, -0.38);
     s.glass(28.445, 86, 0.32, 0.38);
     s.glass(28.75, 90, 0.22, 0.05);
+    s.glass(40.65, 81, 0.18, 0.32);
+    s.glass(42.0, 86, 0.23, -0.14);
 
     // Wisp releases the spark. Center it, then score the three planes
     // of the monogram in the same A–B–D figure as the piano's final bar.

@@ -112,12 +112,16 @@ pub(super) fn baton(t: f32) -> Svgr<'static> {
     if !(CLICK..54.24).contains(&t) {
         return svgr!(<g/>);
     }
+    // Tuck the trail in on the first catch so it clears the title before
+    // stretching out again on Kip's toss.
+    let length = 0.59 - 0.30 * show(t, FIRST - 0.72, FIRST + 0.45);
     let trail=(0..48).map(|i|{
         let u=i as f32/48.;
-        let (x,y)=path(t-u*0.59);
+        let then = t-u*length;
+        let (x,y)=path(then);
         let jitter=12.*u*(i as f32*31.7+t*4.).sin();
-        let light = LIGHT[(((t-u*0.59-FIRST)/STEP).max(0.) as usize).min(5)];
-        svgr!(<circle cx={x+jitter} cy={y-jitter} r={0.8+4.4*(1.-u)} fill={light} opacity={0.92*(1.-u)*unit((t-u*0.59-CLICK)*4.)}/>)
+        let light = LIGHT[(((then-FIRST)/STEP).max(0.) as usize).min(5)];
+        svgr!(<circle cx={x+jitter} cy={y-jitter} r={0.8+4.4*(1.-u)} fill={light} opacity={0.92*(1.-u)*unit((then-CLICK)*4.)}/>)
     }).collect::<Vec<_>>();
     let (x, y) = path(t);
     let arrive = ease((t - 53.44) / 0.31);
@@ -146,35 +150,44 @@ fn ensemble(frame: &Frame) -> Svgr<'static> {
         let lean=if i==5 {-12.*salute+7.*ease((t-53.42)/0.88)+5.*lockup(t)}else{salute*(i as f32-2.5)*3.};
         let rot=4.*(t*2.5+i as f32).sin()+arc*(age*PI*2.).sin()*(-age.abs()*3.).exp()+lean;
         let star=show(t,catch(i)-0.14,catch(i)+1.13);
-        let actor=if i==5 && t>=55.55 {
-            rim::lit_wisp(frame,x,y,w,rot,(1527.,485.,326.))
+        let actor=if i==5 && t>=55. {
+            // Pull focus onto the high-resolution portrait over the last
+            // beat of the fold. Keep one layer opaque throughout so the
+            // background never leaks through Wisp's face or cape.
+            let matte=(t<DOCK).then(||mascot(0,t,x,y,w,rot));
+            let coat=rim::lit_wisp(frame,x,y,w,rot,(1527.,485.,326.));
+            svgr!(<g>
+              <g opacity={ease((t-55.)/0.18)}>{coat}</g>
+              <g opacity={ease((DOCK-t)/(DOCK-55.18))}>{matte}</g>
+            </g>)
         } else {
             mascot((i+1)%6,t,x,y,w,rot)
         };
         svgr!(<g opacity={1.-recede(i,t)}>
-           <circle cx={x} cy={y-89.} r={4.+159.*pulse} opacity={0.85*(1.-pulse)} fill="none" stroke={LIGHT[i]} stroke-width="3"/>
+           <circle cx={x} cy={y-89.} r={4.+159.*pulse} opacity={0.85*ease(age/0.08)*(1.-pulse)} fill="none" stroke={LIGHT[i]} stroke-width="3"/>
            {actor}
            <g opacity={star}>{sparks(age,x,y-88.,133.,17)}</g>
-           <g opacity={show(t,45.81+i as f32*0.135,53.14)}>
-              {middle(x,960.-8.*star,45.+5.*star,NAMES[i],HAZE)}
+           <g opacity={show(t,45.81+i as f32*0.135,53.14)} transform={pose(x,960.-8.*star,1.+star/9.,0.)}>
+              {middle(0.,0.,45.,NAMES[i],HAZE)}
               <g opacity={star}>
-                 {middle(x,960.-8.*star,45.+5.*star,NAMES[i],LIGHT[i])}
+                 {middle(0.,0.,45.,NAMES[i],LIGHT[i])}
               </g>
            </g>
         </g>)
     }).collect::<Vec<_>>();
-    let first = ease((t - 45.85) / 0.61);
+    let first = ease((t - 46.10) / 0.36);
     let leave = ease((t - 48.72) / 0.36);
     let second = ease((t - 49.02) / 0.46);
-    let free = ease((t - 50.47) / 0.53);
+    let lift = ease((t - 50.16) / 0.53);
+    let free = ease((t - 50.55) / 0.45);
     let last = ease((t - 52.68) / 0.51);
     svgr!(<g>
        <g opacity={first*(1.-leave)}>
           {middle(960.,267.+45.*(1.-first)-95.*leave,117.,"Who’s coming with you?",WHITE)}
        </g>
        <g opacity={second*(1.-last)}>
-          {middle(960.,260.+109.*(1.-second)-37.*free-44.*last,127.,"Try a lesson for free.",WHITE)}
-          <g opacity={free}>{middle(960.,333.+50.*(1.-free)-44.*last,65.,"No account needed.",HAZE)}</g>
+          {middle(960.,260.+109.*(1.-second)-64.*lift-44.*last,127.,"Try a lesson for free.",WHITE)}
+          <g opacity={free}>{middle(960.,298.+10.*(1.-free)-44.*last,65.,"No account needed.",HAZE)}</g>
        </g>
        {crew}
     </g>)

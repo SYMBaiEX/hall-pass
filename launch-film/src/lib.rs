@@ -202,16 +202,16 @@ impl<const RATE: usize> Video for LaunchFilmVideo<RATE> {
         let read = |clip, cue, db| AudioTrack::new(clip, Second(cue)..Eof).voice().gain_db(db);
         AudioMap::from([
             AudioTrack::new("Orbit.wav", Second(0.)..Eof),
-            read("vo01.wav", 0.23, 2.35),
-            read("vo02.wav", 5.03, 2.35),
-            read("vo03.wav", 10.26, 2.35),
-            read("vo04.wav", 14.98, 2.35),
-            read("vo05.wav", 19.95, 2.35),
-            read("vo06.wav", 25.04, 2.35),
-            read("vo07.wav", 30.32, 2.35),
-            read("vo08.wav", 35.37, 2.35),
-            read("vo09.wav", 40.30, 2.35),
-            read("vo10.wav", 45.34, 2.35),
+            read("vo01.wav", 0.20, 2.35),
+            read("vo02.wav", 4.84, 2.35),
+            read("vo03.wav", 9.98, 2.35),
+            read("vo04.wav", 15.20, 2.35),
+            read("vo05.wav", 20.12, 2.35),
+            read("vo06.wav", 24.99, 2.35),
+            read("vo07.wav", 28.62, 2.35),
+            read("vo08.wav", 35.34, 2.35),
+            read("vo09.wav", 39.77, 2.35),
+            read("vo10.wav", 45.04, 2.35),
             read("vo11.wav", 49.34, 2.35),
             read("vo12.wav", 56.16, 2.35),
         ])
@@ -261,17 +261,13 @@ impl<const RATE: usize> Video for LaunchFilmVideo<RATE> {
         let ticket = self.ticket(t, &frame);
         let (camera, caption) = if let Some(track) = &self.captions {
             // Clear the bottom of the editor, companion labels and browser rail.
-            // Keep the sky full bleed. Ease out of the inset for the two blooms.
-            let inset = show(t, 9.36, 27.58) + show(t, 29.46, 54.2);
+            // The narrator now carries the viewer directly from bloom to paths.
+            let inset = show(t, 9.36, 54.2);
             let scale = 1. - 0.082 * inset;
             let phrase=frame.get_subtitle_phrase(track).map(|spoken| svgr!(
                 <text x="960" y="1023" text-anchor="middle" font-family="Geist" font-weight="500" font-size="53" letter-spacing="-0.6" fill="#fff">{spoken.to_owned()}</text>
             ));
-            let opacity = show(t, -0.2, 4.74)
-                + show(t, 4.76, 9.27)
-                + show(t, 9.88, 27.9)
-                + show(t, 29.99, 52.7)
-                + show(t, 55.81, 58.72);
+            let opacity = show(t, -0.2, 27.83) + show(t, 28.20, 52.89) + show(t, 55.81, 58.72);
             let band = svgr!(<g>
                 <rect y="944" width="1920" height="136" fill="#060606" opacity={0.92*opacity}/>
                 {phrase}

@@ -1,20 +1,20 @@
-# Learn to code with Wisp
+# Learn with Wisp
 
-**Hall Pass teaches you to code, one hands-on lesson at a time.**
+**What would you love to learn?**
 
-A school hall pass lets you go somewhere. Here, you decide where. Wisp invites you through the ring to try a Python lesson. The loop that draws a flower can also add a list of numbers. Where will you use it next?
+A school hall pass lets you go somewhere. Here, you decide where. Learn how a loop draws a flower, find the rhythm in a poem or build a course around a question of your own. Pick a companion to come with you.
 
 ## Launch film
 
-**Title**  Can you make it bloom? Learn to code with Hall Pass
+**Title**  Learn with Wisp | Hall Pass
 
 **Description**
 
-Can you make a flower bloom by changing one number? In this Python lesson, a loop draws 24 circles and leaves a gap. Wisp has a hint. See if you can find the answer before the flower opens.
+Meet Wisp, your study companion in Hall Pass. In this sample Python lesson, a loop draws 24 circles, but the petals leave a gap. Wisp has a hint. Can you work out how far to turn the pen before the flower opens?
 
 [Try the free lesson](https://hallpasslabs.com/sample-lesson). No account needed.
 
-Hall Pass brings coding lessons to Mac and web. Study offline on your Mac or continue in your browser with Hall Pass Cloud. [Compare plans](https://hallpasslabs.com/pricing).
+From Python to poetry, explore eight learning paths or create your own course. Take your lessons offline on Mac. When you’re back online, sync your progress with Hall Pass Cloud and continue in your browser. [Compare plans](https://hallpasslabs.com/pricing).
 
 **Film credits for publication**
 
@@ -22,11 +22,11 @@ Earth imagery by NASA Earth Observatory, Reto Stöckli and Joshua Stevens. Cloud
 
 ## Product Hunt draft
 
-**Tagline**  Learn to code with a study companion on Mac and web
+**Tagline**  Learn with a study companion on Mac and web
 
 **Short description**
 
-Choose a path, write code, and see what it does. When you get stuck, ask for a hint and try another approach. Study offline on your Mac or keep your progress across Mac and web with Hall Pass Cloud. Try a free Python lesson without signing up.
+Pick one of six companions and try a free Python lesson without signing up. Explore eight learning paths or make your own course. Study offline on your Mac, then sync with Hall Pass Cloud to pick up in your browser.
 
 ## Artwork
 
@@ -36,9 +36,9 @@ Keep the color of each companion, from Wisp’s stitched navy cape to Sol’s br
 
 ### Homepage
 
-**Learn to code, one lesson at a time.**
+**What will you learn today?**
 
-Write a few lines of code and see what changes. Start with your first Python loop or pick up the algorithm you’ve been meaning to learn.
+Watch a loop turn a circle into a flower. Count the beats in a line of verse. Choose a companion and follow your curiosity from one lesson to the next.
 
 **Try a free lesson**  ·  **Explore learning paths**
 
@@ -54,7 +54,7 @@ The pattern almost closes. Wisp asks how many degrees are in a full turn. Now yo
 
 **Where are you headed?**
 
-Start with a question you want to answer. How does a search work? What happens when you open a web page? See which lessons will take you there.
+How does a search work? What gives a poem its rhythm? Explore the library or build a course around a question of your own.
 
 **Browse all eight paths**
 
@@ -62,7 +62,7 @@ Start with a question you want to answer. How does a search work? What happens w
 
 **Take the lesson with you.**
 
-Download the lessons while you’re connected. When the train goes underground, you can still write code, run it and see what worked.
+When the train goes underground, keep working through your lesson. You can even write and run Python offline on your Mac.
 
 **Download for Mac**
 
@@ -70,7 +70,7 @@ Download the lessons while you’re connected. When the train goes underground, 
 
 **Pick up where you left off.**
 
-Keep your work on one Mac for free. With Hall Pass Cloud, you can start in a browser and return to the same work on your Mac.
+Study locally on Mac for free. With Hall Pass Cloud, sign in on both devices and choose **Sync now** on your Mac when you reconnect. Your progress carries over to your browser.
 
 **$11.99 a month** after a seven-day trial for first-time subscribers. A payment method is required. Cancel before the trial ends to avoid the first charge.
 

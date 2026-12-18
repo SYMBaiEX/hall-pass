@@ -12,42 +12,36 @@ pub(super) fn mark(x: f32, y: f32, side: f32) -> Svgr<'static> {
 }
 
 fn cover(t: f32) -> Svgr<'static> {
-    // A comet signs the pass. Its tip runs along the quadratic, below the p.
-    let u = ease((t - 0.58) / 1.06);
-    let x = -404. + 325. * u + 15. * u * u;
-    let y = 149. - 38. * u + 23. * u * u;
-    // The same editable argument will reappear in the lesson. A point of
-    // light travels back from the drawing to the number that controls it.
-    let signal = ease((t - 1.31) / 1.03);
-    let p = 1. - signal;
-    let focus = show(t, 2.12, 3.68);
-    let wire_x = -213. + 555. * p;
-    let wire_y = 205. - 176. * p * p;
+    // The shooting star underlines the question, then signs Wisp in.
+    let u = ease((t - 0.27) / 1.03);
+    let x = -347. + 310. * u + 16. * u * u;
+    let y = 145. - 32. * u + 23. * u * u;
+    let sign = ease((t - 1.23) / 0.56);
+    let focus = show(t, 1.18, 2.47);
+    let pin_x = mix(-21., -619., sign);
+    let pin_y = mix(136., 209., sign) - 29. * (PI * sign).sin();
     svgr!(<g>
         {mark(-612.,-171.,87.)}
         {word(-548.,-149.,65.,"Hall Pass",WHITE)}
-        {word(-649.,-8.,113.,"Learn to code",WHITE)}
-        {word(-649.,104.,113.,"with Wisp.",WHITE)}
+        {word(-649.,-9.,108.,"What will you",WHITE)}
+        {word(-649.,100.,108.,"learn today?",WHITE)}
         <g opacity={unit(u*10.)}>
-          <path d="M-404 149 Q-241.5 130 -64 134" stroke="#ffdb98" stroke-width="5" stroke-linecap="round" stroke-dasharray={format!("{} 500",u*344.)} fill="none"/>
+          <path d="M-347 145 Q-192 129 -21 136" stroke="#ffdb98" stroke-width="5" stroke-linecap="round" stroke-dasharray={format!("{} 500",u*330.)} fill="none"/>
           {nova(x,y,(u*PI).sin().max(0.)*0.95,170.*u)}
         </g>
-        <g opacity={show(t,1.13,2.64)}>
-          <path d="M-213 205 Q64.5 205 342 29" fill="none" stroke="#f29acb" stroke-width="2" opacity="0.65" stroke-dasharray="5 9"/>
-          {glint(wire_x,wire_y,0.85,[1.,0.34,0.77])}
-          {nova(wire_x,wire_y,0.48,110.*p)}
+        <g opacity={focus}>
+          {glint(pin_x,pin_y,0.82,[1.,0.62,0.24])}
+          {nova(pin_x,pin_y,0.52,150.*sign)}
         </g>
-        <g transform="translate(-645 205)">
-          <path d="M0 -16 L-15 0 0 16 M29 -16 L44 0 29 16 M21 -21 L8 21" stroke="#ffd497" stroke-linecap="round" stroke-linejoin="round" stroke-width="4" fill="none"/>
-          {mono(63.,11.,34.,"PYTHON","#efeff3")}
-          <path d="M212 -21 V21" stroke="#7d7785" stroke-width="2"/>
-          {mono(244.,15.,48.,"left(","#fff")}
-          <g transform={pose(426.,0.,1.+0.14*focus,0.)}>
-            <rect x="-35" y="-30" width="70" height="60" rx="10" fill="#fa8dbb" fill-opacity={0.16+0.18*focus} stroke="#ff9fcc" stroke-opacity={0.48+0.52*focus} stroke-width="2"/>
-            {mono(-28.,16.,48.,"12","#ffbbd7")}
-          </g>
-          {mono(469.,15.,48.,")","#fff")}
-          <path d="M468 -30 V29" stroke="#fff" stroke-width="3" opacity={focus*(0.5+0.5*(t*13.).cos())}/>
+        <g transform={pose(-619.,209.,1.+0.14*focus,12.-15.*focus)}>
+          <path d="M0 -26 L8 -9 27 -7 13 6 16 25 0 16 -16 25 -13 6 -27 -7 -8 -9Z" fill="#ffd38b" stroke="#ffe7b3" stroke-width="3" stroke-linejoin="round"/>
+          <path d="M0 -26 V1 L-27 -7 -8 -9Z M0 1 L13 6 16 25Z M0 1 L-16 25 0 16Z" fill="#fff1cb"/>
+          <path d="M0 1 L27 -7 13 6Z M0 1 L-13 6 -16 25Z" fill="#cf8342"/>
+        </g>
+        <g transform="translate(-566 224)">
+          {word(0.,0.,49.,"Wisp",WHITE)}
+          <path d="M137 -35 V3" stroke="#817a83" stroke-width="2"/>
+          {word(167.,0.,43.,"Study companion","#d1cdd7")}
         </g>
     </g>)
 }
@@ -197,9 +191,9 @@ impl<const RATE: usize> LaunchFilmVideo<RATE> {
         svgr!(<g>
            <g transform={pose(-108.*exit+85.*(1.-arrival),0.,1.,0.)} opacity={arrival*(1.-exit)}>
             {mark(175.,260.,68.)}
-            {mono(235.,272.,34.,"PYTHON   /   SAMPLE LESSON","#e4deef")}
-            {line(t-5.13,142.,452.,115.,"Draw a flower",WHITE)}
-            {line(t-5.29,142.,569.,115.,"with a loop.",WHITE)}
+            {mono(235.,272.,38.,"SAMPLE LESSON   /   PYTHON","#e4deef")}
+            {line(t-5.13,142.,449.,107.,"Turn one circle",WHITE)}
+            {line(t-5.29,142.,558.,107.,"into a flower.",WHITE)}
             <g transform={pose(358.,715.,1.-0.067*press,0.)} opacity={ease((t-5.62)/0.57)}>
              <rect x="-218" y="-52" width="436" height="104" rx="52" fill="#fff"/>
              {word(-168.,16.,46.,"Start lesson","#0a0a0a")}

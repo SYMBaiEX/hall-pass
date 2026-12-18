@@ -1,91 +1,95 @@
 1
-00:00:00,230 --> 00:00:01,940
-Can you make this flower bloom
+00:00:00,200 --> 00:00:01,520
+What would you love to learn?
 
 2
-00:00:01,980 --> 00:00:04,090
-by changing just one number?
+00:00:01,560 --> 00:00:04,620
+Meet Wisp, your study companion in Hall Pass.
 
 3
-00:00:05,030 --> 00:00:06,760
-Let’s find out in Hall Pass,
+00:00:04,840 --> 00:00:06,900
+Let’s start with a Python lesson,
 
 4
-00:00:06,800 --> 00:00:08,860
-with a hands-on Python lesson.
+00:00:06,940 --> 00:00:09,730
+where you’ll use a loop to turn one circle into a flower.
 
 5
-00:00:10,260 --> 00:00:12,130
-This loop draws 24 circles,
+00:00:09,980 --> 00:00:12,120
+Our loop draws 24 circles.
 
 6
-00:00:12,150 --> 00:00:14,520
-turning 12 degrees each time.
+00:00:12,160 --> 00:00:14,930
+After each one, the pen turns 12 degrees.
 
 7
-00:00:14,980 --> 00:00:15,910
-See the gap?
+00:00:15,200 --> 00:00:17,310
+See the gap? Wisp has a hint for you.
 
 8
-00:00:15,950 --> 00:00:18,990
-Let’s ask Wisp, your study companion, for a hint.
+00:00:17,350 --> 00:00:19,720
+How many degrees are in a full turn?
 
 9
-00:00:19,950 --> 00:00:22,520
-A full turn is 360 degrees.
+00:00:20,120 --> 00:00:21,670
+360.
 
 10
-00:00:22,600 --> 00:00:24,460
-Divide that by 24.
+00:00:21,710 --> 00:00:24,860
+And if we split that into 24 equal turns…
 
 11
-00:00:25,040 --> 00:00:26,120
-15 degrees.
+00:00:24,990 --> 00:00:27,470
+That’s 15 degrees each! Let’s try it.
 
 12
-00:00:26,150 --> 00:00:27,470
-Run it again!
+00:00:28,620 --> 00:00:29,990
+That’s just one lesson.
 
 13
-00:00:30,320 --> 00:00:31,540
-You just used a loop.
+00:00:30,030 --> 00:00:31,570
+From Python to poetry,
 
 14
-00:00:31,580 --> 00:00:33,920
-Let’s see where else it can take you.
+00:00:31,610 --> 00:00:33,220
+explore eight learning paths,
 
 15
-00:00:35,370 --> 00:00:37,960
-On your Mac, try adding up numbers with a loop,
+00:00:33,260 --> 00:00:35,160
+or create a course of your own.
 
 16
-00:00:38,000 --> 00:00:39,350
-even offline.
+00:00:35,340 --> 00:00:37,130
+On a train, or between classes,
 
 17
-00:00:40,300 --> 00:00:41,640
-With Hall Pass Cloud,
+00:00:37,170 --> 00:00:39,630
+you can keep learning offline on your Mac.
 
 18
-00:00:41,680 --> 00:00:44,220
-pick up where you left off in your browser.
+00:00:39,770 --> 00:00:42,920
+Back online, sync your progress with Hall Pass Cloud
 
 19
-00:00:45,340 --> 00:00:47,290
-Wisp is one of six companions.
+00:00:42,960 --> 00:00:44,870
+and continue in your browser.
 
 20
-00:00:47,330 --> 00:00:48,930
-Who’s coming with you?
+00:00:45,040 --> 00:00:47,590
+And wherever you study, you can choose your companion.
 
 21
-00:00:49,340 --> 00:00:50,630
-Try a lesson for free.
+00:00:47,630 --> 00:00:49,010
+Who’s coming with you?
 
 22
-00:00:50,680 --> 00:00:52,060
-No account needed.
+00:00:49,340 --> 00:00:50,640
+Try a lesson for free.
 
 23
+00:00:50,680 --> 00:00:52,430
+You don’t even need an account.
+
+24
 00:00:56,160 --> 00:00:58,610
 Your hall pass to knowledge.

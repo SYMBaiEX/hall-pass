@@ -26,8 +26,9 @@ fn learner(t: f32) -> Svgr<'static> {
             24.39,
             27.2,
             click,
-            371. + 357. * run,
-            424. - 309. * run + 58. * (run * PI).sin(),
+            // Leave the changed digit visible while the cursor heads for Draw.
+            mix(385., 728., run),
+            mix(433., 115., run) + 58. * (run * PI).sin(),
         )
     };
     let enter = 1. - ease((t - from) / 0.69);
@@ -93,16 +94,19 @@ fn editor(t: f32) -> Svgr<'static> {
 
 fn tutoring(t: f32) -> Svgr<'static> {
     let arrive = ease((t - 14.59) / 0.77);
-    let hint = ease((t - 16.99) / 0.41);
+    // Hand the conversation across the desk on the Hint click. Each
+    // balloon moves toward its speaker's side, with only one line in view.
+    let reply = ease((t - 16.87) / 0.22);
+    let hint = ease((t - 17.09) / 0.31);
     let lift = ease((t - 19.8) / 0.62);
     let answer = ease((t - 24.76) / 0.38);
     svgr!(<g>
-      <g opacity={arrive*(1.-hint)} transform={pose(0.,14.*(1.-arrive)-15.*hint,1.,0.)}>
+      <g opacity={arrive*(1.-reply)} transform={pose(28.*reply,14.*(1.-arrive)-9.*reply,1.-0.13*reply,0.)}>
         <path d="M121 -11 Q163 19 208 19 Q186 7 184 -22 Z" fill="#242424"/>
         <rect x="-208" y="-89" width="416" height="91" rx="44" fill="#242424"/>
         {middle(0.,-27.,47.,"Why the gap?",WHITE)}
       </g>
-      <g opacity={hint} transform={pose(0.,35.*(1.-hint)-39.*lift,1.,0.)}>
+      <g opacity={hint} transform={pose(-35.*(1.-hint),21.*(1.-hint)-39.*lift,0.85+0.15*hint,0.)}>
         <path d="M-151 -19 Q-184 11 -229 17 Q-213 4 -212 -33 Z" fill="#f3f3f3"/>
         <rect x="-234" y="-120" width="468" height="118" rx="38" fill="#f3f3f3"/>
         {middle(0.,-69.,39.,"How many degrees","#080808")}
@@ -160,7 +164,10 @@ impl<const RATE: usize> LaunchFilmVideo<RATE> {
         let cheer = ease((t - 26.64) / 1.43);
         let exit = ease((t - 26.6) / 0.6);
         let redraw = t >= 26.55;
-        let ink = if redraw { 1. } else { ease((26.55 - t) / 0.27) };
+        // Keep the tip lit as the old ink clears. A separate flare bridges
+        // the last frame of the failed attempt and the first new stroke.
+        let ink = if redraw { 1. } else { ease((26.55 - t) / 0.21) };
+        let reset = show(t, 26.26, 26.72);
         let strokes = |at| {
             if redraw {
                 24. * ease((at - 26.55) / 1.74)
@@ -176,7 +183,10 @@ impl<const RATE: usize> LaunchFilmVideo<RATE> {
             ShaderUniforms::new()
                 .float("clock", t)
                 .float("circles", circles)
-                .float("nib", show(t, 10.44, 14.98) + show(t, 26.29, 28.66))
+                .float(
+                    "nib",
+                    show(t, 10.44, 14.98) + ease((t - 26.55) / 0.13) * ease((28.66 - t) / 0.33),
+                )
                 .float("exposure", circles - strokes(t - 1. / frame.fps as f32))
                 .float("angle", if redraw { 15. } else { 12. })
                 .float("guide", show(t, 11.56, 26.55) + show(t, 26.55, 28.59))
@@ -202,6 +212,7 @@ impl<const RATE: usize> LaunchFilmVideo<RATE> {
             <image href={layer.href()} x="-500" y="-500" width="1000" height="1000"/>
             {measure(t)}
           </g>
+          {(reset > 0.).then(|| svgr!(<g opacity={reset}>{glint(x,y,0.91,[1.,0.32,0.78])}</g>))}
           <g opacity={show(t,10.73,20.17)}>
             <g transform={pose(x-122.*ease((t-14.17)/0.63),973.,1.,0.)}>
               {middle(-86.,0.,48.,"24 circles",LILAC)}
