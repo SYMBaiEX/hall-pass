@@ -106,8 +106,23 @@ impl Shelf {
         let c = colors();
         let (_, name, caption) = self.item(i).unwrap();
         let pinned = i >= PICKS.len();
-        let level = if i == 0 { Level::Selected } else { Level::Tile };
+        let featured = i == 0;
+        let level = if featured {
+            Level::Selected
+        } else {
+            Level::Tile
+        };
         let full = name.to_string();
+        let details = if pinned {
+            row()
+                .w_full()
+                .items_center()
+                .gap(px(space::XXS))
+                .child(icon("pin", mark::SMALL, c.accent))
+                .child(txt(caption, ty::META, c.soft).min_w_0().truncate())
+        } else {
+            txt(caption, ty::META, c.soft).truncate()
+        };
         let pick = tap(cx, format!("Browse {name}"), act(Action::Pick(i)))
             .flex()
             .items_center()
@@ -128,15 +143,27 @@ impl Shelf {
                             .font_weight(FontWeight::SEMIBOLD)
                             .truncate(),
                     )
-                    .child(txt(caption, ty::META, c.soft).truncate()),
+                    .child(details),
             )
+            .when(featured, |v| {
+                v.child(
+                    txt("Featured", ty::LABEL, c.accent)
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .flex_none(),
+                )
+            })
             .child(icon("chevron-right", mark::SMALL, c.soft));
         material::surface(row(), level)
             .flex_none()
             .rounded(px(look().corner(12.)))
             .child(pick)
             .when(pinned, |v| {
-                v.child(small(cx, "Unpin from Hall Pass", "x", Action::Unpin(i)))
+                v.child(small(
+                    cx,
+                    "Unpin from Hall Pass",
+                    "pin-off",
+                    Action::Unpin(i),
+                ))
             })
     }
 
@@ -146,15 +173,29 @@ impl Shelf {
             .gap(px(7.))
             .flex_none()
             .child(
-                row()
-                    .justify_between()
-                    .child(txt("Spotify", ty::CONTROL, c.soft))
-                    .when(!self.loading, |v| {
-                        v.child(link(cx, "Pin from clipboard", act(Action::Pin)))
-                    })
-                    .when(self.loading, |v| {
-                        v.child(txt("Reading playlist…", ty::META, c.soft))
-                    }),
+                col()
+                    .gap(px(space::TINY))
+                    .child(
+                        row()
+                            .items_center()
+                            .justify_between()
+                            .gap(px(space::SM))
+                            .child(
+                                txt("Spotify", ty::CONTROL, c.ink)
+                                    .font_weight(FontWeight::SEMIBOLD),
+                            )
+                            .when(!self.loading, |v| {
+                                v.child(button(cx, "Pin playlist", "pin", act(Action::Pin), false))
+                            })
+                            .when(self.loading, |v| {
+                                v.child(txt("Reading playlist…", ty::META, c.soft))
+                            }),
+                    )
+                    .child(txt(
+                        "In Spotify, copy a public playlist link, then pin it here.",
+                        ty::META,
+                        c.soft,
+                    )),
             )
             .when_some(notice, |v, t| {
                 v.child(txt(t, ty::META, c.soft).id("pin-notice").role(Role::Status))
@@ -173,11 +214,7 @@ impl Shelf {
                 );
             }
         }
-        list.child(txt(
-            "Copy a public Spotify playlist link to pin it here.",
-            ty::META,
-            c.soft,
-        ))
+        list
     }
 }
 
