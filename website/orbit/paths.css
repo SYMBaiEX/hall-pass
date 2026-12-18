@@ -48,7 +48,6 @@
   align-items: start;
 }
 .path-plate {
-  --accent: hsl(var(--tone) 95% 78%);
   --x: 82%;
   --y: 35%;
   background:
@@ -63,18 +62,24 @@
   scroll-margin-top: calc(var(--bar) + 24px);
   transition: border-color 0.25s;
 }
-#full-stack { --tone: 161; }
-#computing { --tone: 40; }
-#ai { --tone: 291; }
-#agents { --tone: 18; }
-#general { --tone: 191; }
-#vibe { --tone: 334; }
-#blockchain { --tone: 76; }
-#quantum { --tone: 256; }
+/* Subject inks from the path picker in launch-film/src/desk.rs. */
+#full-stack { --accent: #9fc4ff; }
+#computing { --accent: #b99aff; }
+#ai { --accent: #ffa6ca; }
+#agents { --accent: #b7e5dc; }
+#general { --accent: #ffcb89; }
+#vibe { --accent: #fc9ddd; }
+#blockchain { --accent: #afdebf; }
+#quantum { --accent: #80def7; }
 .path-plate:is(:hover, :focus-within, [open]) {
-  border-color: color-mix(in srgb, var(--accent) 48%, #242424);
+  border-color: color-mix(in srgb, var(--accent) 30%, #393939);
 }
-.path-plate:is(:hover, :focus-within, [open]) summary :is(strong, svg) {
+@media (prefers-reduced-motion: no-preference) {
+  body:not(.still) .path-plate:is(:hover, :focus-within, [open]) {
+    --glyph-transform: perspective(450px) rotateY(var(--tilt, 0deg)) scale(1.13);
+  }
+}
+.path-plate:is(:hover, :focus-within, [open]) summary svg {
   color: var(--accent);
 }
 .path-plate summary {
@@ -93,21 +98,38 @@
   letter-spacing: -0.035em;
   line-height: 1.15;
 }
-.path-plate img {
+.path-plate img,
+.path-plate summary::before {
   grid-row: 1/3;
   grid-column: 2;
-  width: 115%;
+  width: 100%;
+  aspect-ratio: 2;
   height: auto;
   justify-self: center;
-  filter: sepia(0) saturate(1) hue-rotate(calc((var(--tone) - 42) * 1deg)) drop-shadow(0 3px 7px #ffffff23);
+  transform: var(--glyph-transform, none);
   transition:
     transform 0.45s var(--ease-out),
     filter 0.35s;
 }
+.path-plate img {
+  filter: brightness(1.25) contrast(1.15) drop-shadow(0 0 3px color-mix(in srgb, var(--accent) 32%, transparent));
+}
+/* Two passes keep the subpixel wires bright without filling the graphite faces. */
+@supports (mask-mode: luminance) {
+  .path-plate summary::before {
+    content: '';
+    pointer-events: none;
+    z-index: 1;
+    background: var(--accent);
+    mask-image: var(--glyph), var(--glyph);
+    mask-size: contain;
+    mask-repeat: no-repeat;
+    mask-position: center;
+    mask-mode: luminance;
+  }
+}
 .path-plate:is(:hover, :focus-within, [open]) img {
-  filter: sepia(1) saturate(3.5) hue-rotate(calc((var(--tone) - 42) * 1deg))
-    drop-shadow(0 3px 12px hsl(var(--tone) 94% 68% / 45%));
-  transform: perspective(450px) rotateY(var(--tilt, 0deg)) scale(1.13);
+  filter: brightness(1.4) contrast(1.15) drop-shadow(0 1px 8px color-mix(in srgb, var(--accent) 58%, transparent));
 }
 .path-plate summary span {
   color: #bcbcbc;
@@ -176,7 +198,8 @@
   }
 }
 @media (max-width: 850px) {
-  .path-grid {
+  .path-grid,
+  .manual .subjects .path-grid {
     grid-template-columns: 100%;
   }
   .atlas-heading {
@@ -185,7 +208,8 @@
     gap: 0;
     margin-bottom: 24px;
   }
-  .path-plate img {
+  .path-plate img,
+  .path-plate summary::before {
     max-width: 176px;
   }
 }
@@ -204,7 +228,8 @@
     grid-row: 2;
     grid-column: 1/-1;
   }
-  .path-plate img {
+  .path-plate img,
+  .path-plate summary::before {
     grid-row: 1;
   }
   .course-map {

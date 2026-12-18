@@ -9,15 +9,22 @@
           <stop offset="1" stop-color="#555" />
         </radialGradient>
         <linearGradient id="silver" x1="0" x2=".75" y1=".12" y2="1">
-          <stop stop-color="#fff" stop-opacity=".7" />
-          <stop offset=".44" stop-color="#eee" stop-opacity=".1" />
-          <stop offset="1" stop-color="#fff" stop-opacity=".55" />
+          <stop stop-color="var(--ice)" stop-opacity=".8" />
+          <stop offset=".44" stop-color="var(--lilac)" stop-opacity=".22" />
+          <stop offset="1" stop-color="var(--rose)" stop-opacity=".72" />
+        </linearGradient>
+        <linearGradient id="halo" x1="0" y1=".9" x2="1" y2=".1">
+          <stop stop-color="#8dfff1" />
+          <stop offset=".26" stop-color="#739bff" />
+          <stop offset=".5" stop-color="#b48cff" />
+          <stop offset=".78" stop-color="#ff87b4" />
+          <stop offset="1" stop-color="#ffe598" />
         </linearGradient>
         <path id="spark" d="M0-12Q1-1 9 0Q1 1 0 12Q-1 1-9 0Q-1-1 0-12" />
       </defs>
       <g class="orbit-bloom" fill="none" stroke="currentColor" />
       <g fill="none" stroke="url(#silver)">
-        <circle cx="300" cy="210" r="184" />
+        <circle class="halo" cx="300" cy="210" r="184" stroke="url(#halo)" stroke-width="1.6" />
         <circle cx="300" cy="210" r="197" stroke-width="6" stroke-dasharray="1 7.25" />
         <circle cx="300" cy="210" r="199" stroke-width="12" stroke-dasharray="1 40.68" />
         <g transform="rotate(-24 300 210)">
@@ -27,7 +34,7 @@
           <circle id="satellite-b" fill="url(#satellite)" cx="562" cy="168" r="6" />
         </g>
       </g>
-      <g fill="#eee" class="glints">
+      <g fill="var(--starlight)" class="glints">
         <use href="#spark" transform="translate(102 93)" />
         <use href="#spark" transform="translate(498 287) scale(.86)" />
         <use href="#spark" transform="translate(63 221) scale(.46)" />

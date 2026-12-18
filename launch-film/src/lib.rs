@@ -115,6 +115,7 @@ fn sparks(t: f32, cx: f32, cy: f32, r: f32, n: usize) -> Svgr<'static> {
 #[derive(Debug)]
 pub struct LaunchFilmVideo<const RATE: usize = DEFAULT_FPS> {
     captions: Option<fframes_media::CaptionTrack>,
+    sky_only: bool,
     sky: Shader,
     day: fframes_media::ImageData<'static>,
     night: fframes_media::ImageData<'static>,
@@ -126,6 +127,11 @@ pub struct LaunchFilmVideo<const RATE: usize = DEFAULT_FPS> {
     portal: Shader,
 }
 impl<const RATE: usize> LaunchFilmVideo<RATE> {
+    pub fn with_sky_only(mut self, enabled: bool) -> Self {
+        self.sky_only = enabled;
+        self
+    }
+
     pub fn with_captions(mut self, enabled: bool) -> Self {
         // Keep the external SRT and the social cut on a single time base.
         self.captions = enabled.then(|| {
@@ -146,6 +152,7 @@ impl<const RATE: usize> LaunchFilmVideo<RATE> {
     pub fn new(_: &LaunchFilmMedia) -> Self {
         Self {
             captions: None,
+            sky_only: false,
             sky: Shader::sksl(concat!(
                 include_str!("sky.sksl"),
                 include_str!("../../website/orbit/earthrise.sksl")
@@ -249,6 +256,11 @@ impl<const RATE: usize> Video for LaunchFilmVideo<RATE> {
                     0.086 * show(t, 4.36, 5.13) + 0.076 * show(t, 29.45, 30.26),
                 ),
         );
+        if self.sky_only {
+            return svgr!(<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080">
+                <image href={sky.href()} width="1920" height="1080"/>
+            </svg>);
+        }
         let stop = if t < 30. {
             self.lesson(t, &frame)
         } else if t < 45. {

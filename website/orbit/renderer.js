@@ -42,7 +42,7 @@ export async function createRenderer(canvas) {
     uniforms[key] = gl.getUniformLocation(program, key)
   }
 
-  const textures = ['albedo', 'lights', 'clouds', 'lunar', 'elevation', 'noiseMap']
+  const textures = ['albedo', 'lights', 'clouds', 'lunar', 'elevation', 'lunarPlate', 'noiseMap']
   const target = gl.TEXTURE_2D
   const bind = (unit) => gl.activeTexture(gl.TEXTURE0 + unit)
   textures.forEach((name, unit) => {
@@ -63,7 +63,7 @@ export async function createRenderer(canvas) {
   gl.texImage2D(target, 0, gl.RGBA, 256, 256, 0, gl.RGBA, gl.UNSIGNED_BYTE, noise)
   gl.texParameteri(target, gl.TEXTURE_MIN_FILTER, gl.LINEAR)
 
-  const maps = ['day', 'night', 'clouds', 'moon', 'relief']
+  const maps = ['day', 'night', 'clouds', 'moon', 'relief', 'moonrise']
   const loaded = new Map()
   async function load(unit) {
     const image = new Image()
@@ -72,7 +72,10 @@ export async function createRenderer(canvas) {
     const limit = Math.min(gl.getParameter(gl.MAX_TEXTURE_SIZE), innerWidth < 800 ? 2048 : 4096)
     const resized =
       image.width > limit
-        ? await createImageBitmap(image, { resizeWidth: limit, resizeHeight: limit / 2 })
+        ? await createImageBitmap(image, {
+            resizeWidth: limit,
+            resizeHeight: Math.round(limit * image.height / image.width),
+          })
         : null
     bind(unit)
     const format = unit === 2 || unit === 4 ? gl.RED : gl.RGBA
@@ -82,8 +85,9 @@ export async function createRenderer(canvas) {
   }
   return {
     prepare(scene) {
+      const units = scene === 4 ? [5] : scene === 1 ? [3, 4] : [0, 1, 2]
       return Promise.all(
-        (scene === 1 ? [3, 4] : [0, 1, 2]).map((unit) => {
+        units.map((unit) => {
           if (!loaded.has(unit)) loaded.set(unit, load(unit))
           return loaded.get(unit)
         }),

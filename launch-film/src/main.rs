@@ -26,6 +26,9 @@ struct VideoArgs {
     /// Encode for streaming on the public site, keeping the original frame rate.
     #[arg(long, global = true)]
     web: bool,
+    /// Render only the orbital background, for example the website's closing Moon.
+    #[arg(long, global = true, conflicts_with = "open_captions")]
+    sky_only: bool,
 }
 
 fn main() -> ExitCode {
@@ -40,7 +43,9 @@ fn main() -> ExitCode {
 
 fn run<const RATE: usize>(args: cli::Cli<VideoArgs>) -> ExitCode {
     let media = LaunchFilmMedia::prepare().expect("media");
-    let video = LaunchFilmVideo::<RATE>::new(&media).with_captions(args.app.open_captions);
+    let video = LaunchFilmVideo::<RATE>::new(&media)
+        .with_captions(args.app.open_captions)
+        .with_sky_only(args.app.sky_only);
     let gpu = SkiaMetalCtx::new(WIDTH, HEIGHT).expect("GPU context");
 
     let encoder = if args.app.web {

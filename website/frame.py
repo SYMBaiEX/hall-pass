@@ -94,7 +94,7 @@ def path_plates():
                            [(courses, 'course'), (projects, 'project'), (lessons, 'lesson')])
         titles = ''.join(course_row(c) for c in items)
         cards.append(f"""<details class="path-plate" id="{anchor}" name="path">
-          <summary>
+          <summary style="--glyph: url('/orbit/paths/{motif}.svg')">
             <img src="/orbit/paths/{motif}.svg" width="280" height="140" alt="">
             <strong>{escape(path['title'])}</strong><span>{stats}</span>
             <span class="path-start">Start with {escape(items[0]['title'])}</span>

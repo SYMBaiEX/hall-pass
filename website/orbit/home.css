@@ -34,7 +34,7 @@
   left:2%;
   width:96%;
   height:.16em;
-  color:#ffda98;
+  color:var(--starlight);
 }
 .home .intro p {
   font:460 clamp(18px,1.55vw,23px)/1.42 "Familjen Grotesk",system-ui,sans-serif;
@@ -133,7 +133,7 @@
   opacity:.26;
   transform-origin:300px 210px;
 }
-.home .orbit-bloom.earned {opacity:.78}
+.home .orbit-bloom.earned {opacity:.88;stroke:url(#petal-ink)}
 .home:not(.still) .orbit-bloom {animation:orbit-turn 110s linear infinite}
 .home:not(.still) .orbit-bloom circle {
   stroke-dasharray:1;

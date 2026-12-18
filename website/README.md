@@ -16,6 +16,8 @@ The homepage plays [Learn with Wisp](../launch-film/README.md) on demand. Render
 
 The hero and film share [the Earth shader](orbit/earthrise.sksl) and the daylight, city light and cloud maps. The site build appends the shader to `orbit/planet.frag`. After changing the lighting or camera, run `sh website/sync.sh`, then `node scripts/render-orbit.cjs earthrise earthrise-mobile` to regenerate the reduced-motion and WebGL fallback frames. Run the site build again to preview both stills.
 
+The closing Moon uses the [film's sky-only export](../launch-film/README.md#play-and-render). The homepage animates the camera and starlight over this image. Reduced motion, browsers without WebGL and the other public pages use the same still. Keep the lower edge anchored when changing the crop so the horizon stays below the lesson buttons.
+
 The public shell in `orbit/shell.js` keeps the header, footer and guide running between public pages. The guide uses the same canvas and worker throughout a visit and stores the chosen character in `localStorage` under `hallpass.guide`. Full loads restore that choice. Auth callbacks, workspace routes and downloads keep normal browser navigation.
 
 Register page scripts with `PublicSite.register('/path.js', mount)` and add their paths to the shell’s controller list. Use the signal passed to `mount` to release listeners, observers and pending work on navigation. Shared scripts can use `PublicSite.onPage(mount)` to attach to each new page.

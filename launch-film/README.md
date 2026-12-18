@@ -31,6 +31,15 @@ done
 
 The cover comes from 2.7 seconds, frame 162 at 60 fps or frame 324 at 120 fps. Use the [launch copy and credits](Brand.md) with the poster.
 
+The website footer uses the closing shot at 57 seconds. Export just the sky and lunar surface with the film's lighting, then encode the still for the browser. Run these commands from `launch-film` after the build above.
+
+```sh
+target/release/launch-film --sky-only frame 57s --scale 1.5 -o frames/sky
+cd ..
+node scripts/render-orbit.cjs moonrise
+sh website/sync.sh
+```
+
 ## Edit map
 
 | Seconds | Story | Source |

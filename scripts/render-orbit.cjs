@@ -1,6 +1,7 @@
 // Rebuild the stills with the same GPU program and maps as the live page.
 // Run sh website/sync.sh first to assemble the WebGL shader. Optionally
 // pass frame names, e.g. node scripts/render-orbit.cjs earthrise earthrise-mobile.
+// "moonrise" encodes the FFrames background after the render in launch-film/README.md.
 const { chromium } = require('playwright')
 const fs = require('node:fs/promises')
 const frames = [
@@ -20,13 +21,29 @@ const frames = [
   const browser = await chromium.launch({ channel: 'chrome', args: ['--enable-unsafe-swiftshader'] })
   try {
     const page = await browser.newPage({ viewport: { width: 1920, height: 1100 } })
+    const names = process.argv.slice(2)
     await page.route('https://render.local/**', (route) => {
       const path = new URL(route.request().url()).pathname
+      if (path === '/moon.png') return route.fulfill({ path: 'launch-film/frames/sky/57s.png' })
       return path === '/'
         ? route.fulfill({ contentType: 'text/html', body: '<canvas></canvas>' })
         : route.fulfill({ path: 'website/public' + path })
     })
     await page.goto('https://render.local/')
+    if (names.includes('moonrise')) {
+      const data = await page.evaluate(async () => {
+        const image = new Image()
+        image.src = '/moon.png'
+        await image.decode()
+        const canvas = document.createElement('canvas')
+        canvas.width = image.naturalWidth
+        canvas.height = image.naturalHeight
+        canvas.getContext('2d').drawImage(image, 0, 0)
+        return canvas.toDataURL('image/webp', 0.88).split(',')[1]
+      })
+      await fs.writeFile('website/orbit/moonrise.webp', Buffer.from(data, 'base64'))
+      if (names.length === 1) return
+    }
     const render = await page.evaluateHandle(async () => {
       const canvas = document.querySelector('canvas')
       const renderer = await (await import('/orbit/renderer.js')).createRenderer(canvas)
@@ -40,7 +57,6 @@ const frames = [
         return url.split(',')[1]
       }
     })
-    const names = process.argv.slice(2)
     for (const frame of frames) {
       if (names.length && !names.includes(frame[0])) continue
       const data = await render.evaluate((draw, frame) => draw(frame), frame)

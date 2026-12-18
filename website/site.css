@@ -12,6 +12,15 @@
   --muted: #ababab;
   --bar: 82px;
   --round: 14px;
+  /* Inks from Learn with Wisp. Keep the controls and reading surfaces neutral. */
+  --starlight: #ffda9f;
+  --lilac: #c5aaff;
+  --rose: #ffa3be;
+  --orchid: #f89add;
+  --ice: #9edff9;
+  /* The last 250 of the film's 1920 design pixels show the lunar surface. */
+  --moon-width: max(100vw, 900px);
+  --moon-depth: calc(var(--moon-width) * 250 / 1920);
 }
 body,
 body.info {
@@ -281,8 +290,7 @@ dialog svg,
   isolation: isolate;
   overflow: hidden;
   background: #0a0a0a;
-  border-top: 1px solid #ffffff1f;
-  padding: 54px 0 32px;
+  padding: calc(var(--moon-depth) + 92px) 0 32px;
   color: var(--muted);
   font-size: 14px;
 }
@@ -291,14 +299,19 @@ dialog svg,
   position: absolute;
   inset: 0;
   z-index: -1;
-  background:
-    linear-gradient(0deg, #090909c9, #090909c9 20%, #0a0a0a 94%),
-    url('/orbit/sunrise.webp') center 61% / cover;
-  filter: grayscale(1);
+  height: calc(var(--moon-depth) + 82px);
+  background: url('/orbit/moonrise.webp') center bottom / var(--moon-width) auto no-repeat;
+}
+.site-end:before,
+#horizon {
+  mask-image: linear-gradient(transparent, black var(--sky-fade, 64px),
+    black calc(100% - var(--moon-depth) * .7),
+    #0009 calc(100% - var(--moon-depth) * .4),
+    #0001 calc(100% - var(--moon-depth) * .1), transparent);
 }
 .foot-deck {
   gap: 32px;
-  margin-bottom: 46px;
+  margin-bottom: 32px;
 }
 .site-end .brand {
   color: var(--ink);
@@ -311,7 +324,7 @@ dialog svg,
   position: relative;
   flex: 1;
   height: 1px;
-  background: linear-gradient(to right, transparent, #ffffff35 22%, #ffffff35 78%, transparent);
+  background: linear-gradient(to right, transparent, #9edff950 26%, #c5aaff70, #ffa3be55 74%, transparent);
 }
 .trajectory:after {
   content: '';
@@ -324,7 +337,8 @@ dialog svg,
   background: white;
   box-shadow:
     0 0 5px white,
-    0 0 18px 3px #fff6;
+    0 0 14px 1px var(--lilac),
+    0 0 28px 4px #f89add50;
 }
 @media (prefers-reduced-motion: no-preference) {
   body:not(.still) .trajectory:after {
@@ -375,7 +389,7 @@ dialog svg,
   display: grid;
   align-content: start;
   justify-items: start;
-  gap: 12px;
+  gap: 10px;
 }
 .foot-grid strong {
   color: var(--ink);
@@ -399,7 +413,7 @@ dialog svg,
   max-width: 26ch;
 }
 .foot-line {
-  margin-top: 54px;
+  margin-top: 36px;
   padding-top: 24px;
   border-top: 1px solid #ffffff23;
   gap: 12px 24px;
@@ -965,7 +979,7 @@ body.info .privacy h2,
   aspect-ratio: 1.55;
   object-fit: cover;
 
-  filter: grayscale(1);
+  filter: saturate(.88);
   transition: filter 0.3s;
 }
 .journal .notes-list a:hover img,

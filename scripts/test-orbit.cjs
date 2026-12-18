@@ -27,33 +27,56 @@ async function checkLandings(page) {
   }
 }
 
-// Sample the composited horizon so a CSS grayscale filter is caught too.
-// Hide the companions and copy so their colors can't mask a missing Earth.
-async function checkEarth(page, mode) {
-  const sunrise = page.locator('#sunrise')
-  const canvas = sunrise.locator('canvas')
-  if (mode === 'live') await canvas.waitFor()
-  else assert.equal(await canvas.count(), 0, mode + ' should use the Earth still')
-  const { x, y, width, height } = await sunrise.boundingBox()
+// Sample what visitors see, including the CSS crops, masks and filters.
+async function sampleSky(page, clip) {
   const frame = await page.screenshot({
-    clip: { x, y: y + height / 2, width, height: height / 2 },
-    type: 'jpeg',
-    style: '.hero .intro, #guides { opacity: 0 !important; }',
+    clip, type: 'jpeg',
+    style: '.hero .intro, #guides, .escort { opacity: 0 !important; }',
   })
-  const coverage = await page.evaluate(async (data) => {
+  return page.evaluate(async (data) => {
     const image = new Image()
     image.src = 'data:image/jpeg;base64,' + data
     await image.decode()
     const sample = document.createElement('canvas').getContext('2d')
     sample.drawImage(image, 0, 0, 64, 24)
     const pixels = sample.getImageData(0, 0, 64, 24).data
-    let blue = 0
+    let blue = 0, silver = 0
     for (let i = 0; i < pixels.length; i += 4) {
       if (pixels[i + 2] > pixels[i] + 24 && pixels[i + 2] > pixels[i + 1] + 6) blue++
+      if (pixels[i] > 85 && Math.abs(pixels[i + 2] - pixels[i]) < 24) silver++
     }
-    return blue / (pixels.length / 4)
+    return { blue: blue / (pixels.length / 4), silver: silver / (pixels.length / 4) }
   }, frame.toString('base64'))
+}
+
+async function checkEarth(page, mode) {
+  const sunrise = page.locator('#sunrise')
+  const canvas = sunrise.locator('canvas')
+  if (mode === 'live') await canvas.waitFor()
+  else assert.equal(await canvas.count(), 0, mode + ' should use the Earth still')
+  const { x, y, width, height } = await sunrise.boundingBox()
+  const { blue: coverage } = await sampleSky(page, { x, y: y + height / 2, width, height: height / 2 })
   assert(coverage > 0.04, `${mode} Earth at ${width}px lacks ocean color (${(coverage * 100).toFixed(1)}% blue)`)
+}
+
+async function checkMoon(page, mode) {
+  const horizon = page.locator('#horizon')
+  if (mode === 'live') await horizon.locator('canvas').waitFor()
+  const still = horizon.locator('img')
+  assert.equal(await still.getAttribute('src'), '/orbit/moonrise.webp')
+  await still.evaluate((img) => img.decode())
+  const { y, width, height } = await horizon.boundingBox()
+  const actions = await page.locator('.launch .actions').boundingBox()
+  const footer = page.locator('.site-end')
+  assert(y + height > (await footer.boundingBox()).y, 'the same horizon should extend into the footer')
+  assert.equal(await footer.evaluate((el) => getComputedStyle(el, '::before').content), 'none')
+  // In the 1920 × 1080 shot the highest point of the Moon is 250px above the bottom.
+  const depth = 250 * Math.max(width / 1920, height / 1080)
+  assert(actions.y + actions.height < y + height - depth, 'lesson buttons should stay above the Moon')
+  const { silver } = await sampleSky(page, {
+    x: width * 0.36, y: y + height - depth * 0.9, width: width * 0.28, height: depth * 0.22,
+  })
+  assert(silver > 0.35, `${mode} Moon at ${width}px is missing its sunlit surface`)
 }
 
 async function checkLanding(browser, width, mode) {
@@ -291,14 +314,10 @@ async function checkLanding(browser, width, mode) {
   }
   assert(await page.evaluate(() => document.body.scrollWidth <= innerWidth))
   await page.locator('.install-help summary').click()
-  await page.locator('.launch').evaluate((el) => el.scrollIntoView())
-  assert(await page.evaluate(() => {
-    const footer = document.querySelector('.site-end')
-    return document.querySelector('#horizon').getBoundingClientRect().bottom > footer.getBoundingClientRect().top &&
-      getComputedStyle(footer, '::before').content === 'none'
-  }))
+  await page.locator('.launch').evaluate((el) => el.scrollIntoView({ behavior: 'instant' }))
+  await checkMoon(page, mode)
+  assert(!requests.has('/orbit/relief.webp') && !requests.has('/orbit/moon.webp'))
   if (live) {
-    await page.locator('#horizon canvas').waitFor()
     const guide = page.locator('.escort canvas[data-actor="sol"]')
     await guide.waitFor()
     await page.waitForFunction(() => {

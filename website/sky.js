@@ -18,7 +18,8 @@
     elapsed = 0
   let available = true
   const earthrise = 3
-  const sceneFor = (element) => (element.id === 'sunrise' ? earthrise : 2)
+  const moonrise = 4
+  const sceneFor = (element) => (element.id === 'sunrise' ? earthrise : moonrise)
 
   function draw(now) {
     if (!previous || now - previous >= 1000 / 30 - 1) {

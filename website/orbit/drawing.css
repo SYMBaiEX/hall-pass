@@ -66,7 +66,7 @@
 }
 .drawing-code b {
   font-weight: 400;
-  color: #aaa;
+  color: var(--orchid);
 }
 .drawing-code div:nth-child(n + 3) {
   padding-left: 4ch;
@@ -114,6 +114,8 @@
   appearance: none;
   margin: 0;
 }
+.drawing-stepper #count { color: var(--lilac); }
+.drawing-stepper #turn { color: var(--rose); }
 @container (max-width: 320px) {
   .drawing-code { padding: 10px; }
   .drawing-code > div::before { display: none; }
@@ -135,7 +137,10 @@
   display: grid;
   align-content: center;
 }
-#lesson-guide { font-size: 15px; }
+#lesson-guide {
+  font-size: 15px;
+  color: var(--starlight);
+}
 #feedback {
   margin: 2px 0 0;
   display: block;
@@ -151,7 +156,7 @@
   position: relative;
   display: grid;
   justify-items: center;
-  background: radial-gradient(closest-side, #252525, transparent);
+  background: radial-gradient(closest-side at 50% 45%, #452044, #29183799 48%, transparent);
 }
 .drawing-board > svg {
   touch-action: pan-y pinch-zoom;
@@ -164,7 +169,7 @@
 }
 .drawing-pen,
 .turn-needle {
-  filter: drop-shadow(0 0 6px #fff);
+  filter: drop-shadow(0 0 3px var(--rose)) drop-shadow(0 0 8px #ff5695);
 }
 .drawing-board figcaption {
   text-align: center;
@@ -180,7 +185,7 @@
   gap: 9px;
 }
 .drawing-board figcaption span {
-  color: white;
+  color: var(--rose);
   font-size: 19px;
   letter-spacing: 0;
 }

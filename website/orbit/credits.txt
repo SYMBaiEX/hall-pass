@@ -11,6 +11,7 @@ https://github.com/sgossner/VSCO-2-CE
 For the film, Hall Pass Labs mapped these images onto moving globes and
 added daylight, cloud shadows, night lights and atmospheric scattering.
 Lunar surface lighting uses a tile of the 64 pixels per degree LOLA map.
+The website footer uses the same Moon rendered at 57 seconds in the film.
 
 The Earth, lunar and sunrise views, including the stills used for reduced motion
 and journal covers, are rendered with Hall Pass shaders and the following maps.

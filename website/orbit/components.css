@@ -97,7 +97,6 @@
   position: absolute;
   inset: 0;
   z-index: -1;
-  filter: grayscale(1);
   background: url('/orbit/luna.webp') right center / cover no-repeat;
 }
 .page-intro {

@@ -101,6 +101,10 @@ main:has(.hero #guides) {
   pointer-events: none;
   overflow: visible;
 }
+.orrery .halo {
+  filter: drop-shadow(0 0 4px #bc91ff99);
+  opacity: .78;
+}
 .stardust {
   position: absolute;
   width: 6px;
@@ -112,7 +116,7 @@ main:has(.hero #guides) {
   pointer-events: none;
 }
 .glints {
-  filter: drop-shadow(0 0 5px #fffa);
+  filter: drop-shadow(0 0 5px var(--starlight));
 }
 .live .glints use {
   animation: shimmer 3s ease-in-out infinite alternate;
@@ -353,6 +357,7 @@ body:not(.still) .roster button:hover img {
 }
 #practice,
 #films {
+  --preview-ink: var(--ice);
   position: relative;
   isolation: isolate;
   padding: clamp(54px, 6vw, 92px) 0;
@@ -365,10 +370,13 @@ body:not(.still) .roster button:hover img {
   inset: 0;
   z-index: -1;
   pointer-events: none;
-  background: radial-gradient(ellipse 52% 50% at var(--preview-x, 66%) 50%, #ffffff26, #ffffff0d 68%, transparent);
+  background: radial-gradient(ellipse 52% 50% at var(--preview-x, 66%) 50%,
+    color-mix(in srgb, var(--preview-ink) 16%, transparent),
+    color-mix(in srgb, var(--preview-ink) 5%, transparent) 68%, transparent);
 }
 #films {
   --preview-x: 34%;
+  --preview-ink: var(--lilac);
 }
 .home :is(#practice, #films)::before {
   inset-block: -90px;
@@ -411,6 +419,10 @@ body:not(.still) .roster button:hover img {
   box-shadow:
     inset 0 1px #ffffff10,
     0 3px 5px #0004;
+}
+.tabs button:is([aria-pressed='true'], :hover, :focus-visible) .hp-icon,
+.tabs button[aria-pressed='true']:after {
+  color: var(--preview-ink);
 }
 .tabs button[aria-pressed='true']:after {
   content: '→';
@@ -535,6 +547,9 @@ summary::-webkit-details-marker {
 details[open] summary:after {
   rotate: 225deg;
 }
+.questions details[open] summary:after {
+  border-color: var(--starlight);
+}
 .questions p {
   margin: 0;
   padding: 6px 22px 26px;
@@ -646,7 +661,6 @@ details[open] summary:after {
   gap: 12px;
 }
 .stories img {
-  filter: grayscale(1);
   width: 100%;
   aspect-ratio: 1.7;
   object-fit: cover;
@@ -698,22 +712,26 @@ details[open] summary:after {
   display: grid;
   align-content: center;
   justify-items: center;
-  padding: 72px 5%;
-}
-@media (min-width: 1001px) {
-  .home .band.launch { padding-block: 140px 56px; }
+  padding: clamp(70px, 7vw, 120px) 5% var(--moon-depth);
 }
 #horizon {
-  filter: grayscale(1);
-  background-image: url('/orbit/sunrise.webp');
-  /* Let the horizon run under the footer, then fade the terrain under the links. */
-  opacity: 0.64;
-  bottom: -265px;
-  mask-image: linear-gradient(transparent 8%, black 56%, #0006 74%, transparent);
+  --sky-fade: 38%;
+  opacity: 1;
+  top: auto;
+  bottom: -56px;
+  height: clamp(506px, 40vw, 920px);
+}
+#horizon :is(img, canvas) {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center bottom;
 }
 .home .site-end {
   background: transparent;
-  border-top: none;
+  padding-top: 54px;
   color: #c3c3c3;
   text-shadow: 0 1px 5px #000;
 }

@@ -10,7 +10,7 @@ uniform float compact;
 uniform vec4 framing;
 uniform float received;
 uniform int scene;
-uniform sampler2D albedo, lights, clouds, lunar, elevation, noiseMap;
+uniform sampler2D albedo, lights, clouds, lunar, elevation, lunarPlate, noiseMap;
 
 const float PI = 3.14159265;
 const vec3 ice = vec3(.28, .58, 1.);
@@ -128,12 +128,36 @@ vec3 flyover(vec2 uv, vec3 sky) {
     return earthrise(p, mix(vec3(luma), sky, .18), flight, 0.);
 }
 
+// FFrames precomputes the crater shadows with the full LOLA height field.
+// Match the still's bottom-aligned cover crop, leaving room for camera travel.
+vec3 descent(vec2 uv, vec2 screen) {
+    float zoom = 1.036 + .048 * travel + .006 * sin(seconds * .14);
+    vec2 crop = min(vec2(1.), vec2(screen.x * 9./16., 16./(9.*screen.x)));
+    vec2 st = (uv - vec2(.5,0.)) * crop / zoom;
+    st.x += .5 + .003 * look.x + .002 * sin(seconds * .11);
+    st.y += .003 * (1. + look.y);
+    vec3 shot = texture(lunarPlate, vec2(st.x, 1.-st.y)).rgb;
+
+    // Only the sky moves independently. Keep points of light off the ground.
+    vec2 film = vec2(st.x * 1920., (1.-st.y) * 1080.);
+    float edge = length(film - vec2(960., 830.+2390.)) - 2390.;
+    vec2 sky = (uv - .5) * screen + .014 * look + vec2(.002 * seconds, .14 * travel);
+    float dust = stars(sky * 63., .94, seconds);
+    shot += vec3(.85,.88,1.) * dust * .68 * smoothstep(4.,32.,edge);
+    float glint = exp(-abs(edge)*.32 - abs(film.x-1020.-230.*sin(seconds*.18))*.012);
+    return shot + vec3(.46,.35,.31) * glint;
+}
+
 void main() {
     vec2 uv = gl_FragCoord.xy/resolution;
     float aspect = resolution.x/resolution.y;
     float portrait = compact;
     vec2 screen = vec2(aspect,1.);
     vec2 p = (uv-.5)*screen;
+    if (scene == 4) {
+        frag = vec4(descent(uv,screen),1.);
+        return;
+    }
     if (scene == 3) {
         vec3 shot = flyover(uv, space(p,seconds));
         frag = vec4(shot + (noise(gl_FragCoord.xy)-.5)*.017, 1.);
