@@ -218,7 +218,7 @@ impl Settings {
             ),
         };
         tokens::install(a, cx);
-        Self {
+        let settings = Self {
             a,
             open: false,
             tab: 0,
@@ -226,8 +226,20 @@ impl Settings {
             error,
             focus: cx.focus_handle(),
             before: None,
-            glow_hex: cx.new(|cx| InputState::new(w, cx).placeholder("#DCDCDC")),
-            hex: cx.new(|cx| InputState::new(w, cx).placeholder("#8EC5FC")),
+            glow_hex: cx.new(|cx| InputState::new(w, cx).placeholder("#RRGGBB")),
+            hex: cx.new(|cx| InputState::new(w, cx).placeholder("#RRGGBB")),
+        };
+        settings.sync_color_inputs(true, true, w, cx);
+        settings
+    }
+    fn sync_color_inputs(&self, glow: bool, accent: bool, w: &mut Window, cx: &mut Cx) {
+        if glow {
+            let value = hex_text(self.a.glow().tint(self.a.scheme));
+            self.glow_hex.update(cx, |s, cx| s.set_value(value, w, cx));
+        }
+        if accent {
+            let value = hex_text(accent_source(self.a));
+            self.hex.update(cx, |s, cx| s.set_value(value, w, cx));
         }
     }
 }
@@ -259,6 +271,14 @@ fn parse_hex(text: &str) -> Option<u32> {
         .flatten()
 }
 #[cfg(not(target_family = "wasm"))]
+fn hex_text(color: u32) -> String {
+    format!("#{:06X}", color)
+}
+#[cfg(not(target_family = "wasm"))]
+fn accent_source(a: Appearance) -> u32 {
+    a.accent.unwrap_or_else(|| a.scheme.seed())
+}
+#[cfg(not(target_family = "wasm"))]
 impl Hall {
     pub(super) fn customize(&mut self, change: Change, w: &mut Window, cx: &mut Cx) {
         let settings = &mut self.settings;
@@ -278,6 +298,7 @@ impl Hall {
             Change::Toggle => {
                 settings.open = !settings.open;
                 if settings.open {
+                    settings.sync_color_inputs(true, true, w, cx);
                     settings.before = w.focused(cx);
                     w.focus(&settings.focus, cx);
                 } else if let Some(handle) = settings.before.take() {
@@ -298,8 +319,9 @@ impl Hall {
                     settings.error = "Enter a six-digit glow color, such as #DCDCDC.".into();
                     return;
                 };
+                let theme = ambient::Glow::recommended(settings.a.scheme).tint(settings.a.scheme);
                 settings.a.with_glow(ambient::Glow {
-                    color: Some(color),
+                    color: (color != theme).then_some(color),
                     ..settings.a.glow()
                 })
             }
@@ -309,7 +331,7 @@ impl Hall {
                     return;
                 };
                 Appearance {
-                    accent: Some(accent),
+                    accent: (accent != settings.a.scheme.seed()).then_some(accent),
                     ..settings.a
                 }
             }
@@ -330,15 +352,11 @@ impl Hall {
             Ok(()) => String::new(),
             Err(e) => format!("Preview only. Could not save appearance ({e})."),
         };
-        if self.settings.a.scheme != next.scheme
-            || self.settings.a.glow() != next.glow()
-            || matches!(change, Change::Reset | Change::GlowHex)
-        {
-            self.settings
-                .glow_hex
-                .update(cx, |s, cx| s.set_value("", w, cx));
-        }
         let old = self.settings.a;
+        let sync_glow = old.glow().tint(old.scheme) != next.glow().tint(next.scheme)
+            || matches!(change, Change::GlowHex | Change::Reset);
+        let sync_accent = accent_source(old) != accent_source(next)
+            || matches!(change, Change::Hex | Change::Reset);
         self.settings.portraits.get_mut().retain(|(id, img)| {
             if old.crew.pick(*id).color() != next.crew.pick(*id).color()
                 || old.accent != next.accent
@@ -353,7 +371,8 @@ impl Hall {
             self.chat.switch(next.crew.selected, w, cx);
         }
         self.settings.a = next;
-        self.settings.hex.update(cx, |s, cx| s.set_value("", w, cx));
+        self.settings
+            .sync_color_inputs(sync_glow, sync_accent, w, cx);
         tokens::install(next, cx);
         ambient::release_stale(&colors(), w);
         figure::invalidate();
@@ -365,7 +384,7 @@ mod panel;
 
 #[cfg(test)]
 mod tests {
-    use super::{Appearance, Scheme, parse_hex};
+    use super::{Appearance, Scheme, accent_source, hex_text, parse_hex};
     #[test]
     fn settings_do_not_depend_on_progress() {
         let dir = tempfile::tempdir().unwrap();
@@ -437,6 +456,20 @@ mod tests {
                 .crew
                 .dyed(Some(super::tokens::color::RGB_MAX + 1))
                 .valid()
+        );
+    }
+
+    #[test]
+    fn hex_fields_format_the_current_color() {
+        assert_eq!(hex_text(0xd55d), "#00D55D");
+        assert_eq!(hex_text(0), "#000000");
+        assert_eq!(accent_source(Appearance::default()), 0xe5e5e5);
+        assert_eq!(
+            accent_source(Appearance {
+                accent: Some(0xabcdef),
+                ..Appearance::default()
+            }),
+            0xabcdef
         );
     }
 
