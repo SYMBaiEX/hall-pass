@@ -132,6 +132,15 @@
         ],
         "createdAt": "2026-12-17T08:18:26.953Z",
         "reason": "Verified the only match is the Steps / Units segmented button group inside the math review tool. Removing the segments styling alone clears the finding."
+      },
+      {
+        "rule": "flat-type-hierarchy",
+        "value": "*",
+        "files": [
+          "website/index.html"
+        ],
+        "createdAt": "2026-12-17T08:24:50.543Z",
+        "reason": "Codex verified the source template omits landing.css until frame.py assembles the page. Chrome measured h1/h2/intro at 39/31/16px on 320px and 80/47.52/20.88px on 1440px. The generated homepage remains audited."
       }
     ]
   }
