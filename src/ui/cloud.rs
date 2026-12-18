@@ -252,7 +252,7 @@ impl CloudUi {
 
     fn status(&self) -> String {
         if offline() {
-            return "Offline mode · cloud sync paused.".into();
+            return "HALL_PASS_OFFLINE is a launch setting. To resume cloud sign-in and sync, relaunch without it.".into();
         }
         if let Some(error) = &self.error {
             return format!("Cloud needs attention · {error}");
@@ -565,16 +565,9 @@ fn cloud_page(path: &str) -> String {
     url.to_string()
 }
 
-fn cloud_button(
-    cx: &Cx,
-    label: &str,
-    symbol: &'static str,
-    gold: bool,
-    action: CloudAct,
-) -> Stateful<Div> {
-    let control = interactive(("cloud-action", next_id()), label.to_owned());
+fn cloud_action_events(cx: &Cx, control: Stateful<Div>, action: CloudAct) -> Stateful<Div> {
     let click = action.clone();
-    styled_button(control, label, symbol, gold)
+    control
         .on_click(cx.listener(move |s, _, w, cx| s.cloud_action(click.clone(), w, cx)))
         .on_key_down(cx.listener(move |s, e: &KeyDownEvent, w, cx| {
             if matches!(e.keystroke.key.as_str(), "enter" | "space")
@@ -587,6 +580,48 @@ fn cloud_button(
                 }
             }
         }))
+}
+
+fn cloud_button(
+    cx: &Cx,
+    label: &str,
+    symbol: &'static str,
+    gold: bool,
+    action: CloudAct,
+) -> Stateful<Div> {
+    let control = interactive(("cloud-action", next_id()), label.to_owned());
+    cloud_action_events(cx, styled_button(control, label, symbol, gold), action)
+}
+
+fn cloud_link(cx: &Cx, label: &str, symbol: &'static str, action: CloudAct) -> Stateful<Div> {
+    let control = interactive(("cloud-action", next_id()), label.to_owned());
+    let link = control
+        .flex()
+        .flex_none()
+        .items_center()
+        .justify_center()
+        .gap(px(space::XXS))
+        .h(px(layout::ACTION - 8.))
+        .px(px(space::SM))
+        .rounded(px(look().corner(radius::CHIP)))
+        .when(pills(), |v| v.rounded_full())
+        .border_1()
+        .border_color(rgb(colors().control_edge))
+        .cursor_pointer()
+        .hover(|v| {
+            v.bg(material::fill(Level::Well))
+                .border_color(rgb(colors().selected_edge))
+        })
+        .focus_visible(|v| v.border_color(rgb(colors().accent)))
+        .child(icon(symbol, mark::SMALL, colors().soft))
+        .child(
+            txt(label, ty::META, colors().soft).font_weight(if look().modern() {
+                FontWeight::MEDIUM
+            } else {
+                FontWeight::BOLD
+            }),
+        );
+    cloud_action_events(cx, link, action)
 }
 
 impl Hall {
@@ -1373,7 +1408,7 @@ impl Hall {
         let mut detail = if signed_in {
             self.cloud.identity()
         } else if offline() {
-            "Cloud sign-in and sync are paused while offline mode is on.".into()
+            "Local study and progress continue.".into()
         } else {
             "Sign in to resume a saved account or use another method for a separate profile.".into()
         };
@@ -1381,7 +1416,7 @@ impl Hall {
             detail.push_str(" · Local profile still active");
         }
         let mut notice: Option<(String, u32)> = None;
-        let mut controls = row().flex_wrap().gap(px(space::XS));
+        let mut controls = row().flex_wrap().items_center().gap(px(space::XS));
         if !self.cloud.signing_out {
             if self.cloud.login.is_some() {
                 controls = controls.child(cloud_button(
@@ -1527,20 +1562,37 @@ impl Hall {
                 CloudAct::Export,
             ));
         }
-        controls = controls.child(cloud_button(
-            cx,
-            "Help",
-            "external-link",
-            false,
-            CloudAct::Help,
-        ));
-        controls = controls.child(cloud_button(
-            cx,
-            "Open lab",
-            "external-link",
-            false,
-            CloudAct::OpenLab,
-        ));
+        if offline() {
+            controls = controls.child(
+                row()
+                    .flex_none()
+                    .items_center()
+                    .gap(px(space::XS))
+                    .child(txt("External links", ty::META, colors().soft))
+                    .child(cloud_link(cx, "Help", "external-link", CloudAct::Help))
+                    .child(cloud_link(
+                        cx,
+                        "Open lab",
+                        "external-link",
+                        CloudAct::OpenLab,
+                    )),
+            );
+        } else {
+            controls = controls.child(cloud_button(
+                cx,
+                "Help",
+                "external-link",
+                false,
+                CloudAct::Help,
+            ));
+            controls = controls.child(cloud_button(
+                cx,
+                "Open lab",
+                "external-link",
+                false,
+                CloudAct::OpenLab,
+            ));
+        }
         let mut status = self.cloud.status();
         if let Some(error) = &self.cloud.local_store_error {
             status.push_str(&format!(" Local mirror unavailable · {error}"));
@@ -1658,7 +1710,11 @@ impl Hall {
                     )
                     .child(status_controls)
                     .child(txt(
-                        "Cloud progress is separate for each account. Notes, portfolios and custom module data stay on this Mac; progress.json is the local backup.",
+                        if offline() {
+                            "Drafts, notes, portfolios and custom module data stay local; progress.json is the backup."
+                        } else {
+                            "Cloud progress is separate for each account. Notes, portfolios and custom module data stay on this Mac; progress.json is the local backup."
+                        },
                         ty::META,
                         colors().soft,
                     ))
