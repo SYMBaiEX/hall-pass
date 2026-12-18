@@ -79,6 +79,17 @@ async function checkCertificate(page, name) {
     let signedOut = false
     let current = actor
     let catalogLoads = 0
+    const remotePrefs = []
+    const fromMac = async (goal, large) => {
+      const at = Date.now()
+      for (const [key, value] of Object.entries({ goal, large })) {
+        remotePrefs.push({ id: 'mac-' + key + '-' + at, kind: 'pref', key, value, at })
+      }
+      assert.equal(await page.evaluate(() => window.hpSyncNow()), true)
+      assert.deepEqual(await page.evaluate(() => [
+        window.HallPass.studyPlan().goal, localStorage.getItem(window.hpKey('hallpass.reading.large')),
+      ]), [goal, large ? '1' : '0'])
+    }
     await context.route('**/*', async (route) => {
       const req = route.request()
       const url = new URL(req.url())
@@ -98,7 +109,8 @@ async function checkCertificate(page, name) {
       }
       if (file === '/api/sync') {
         const { cursor, ops } = req.postDataJSON()
-        return route.fulfill({ json: { cursor, provider, acked: ops.map(op => op.id), rejected: [], changes: [], draftResults: [], resolvedConflictIds: [], more: false } })
+        const changes = remotePrefs.splice(0)
+        return route.fulfill({ json: { cursor: cursor + changes.length, provider, acked: ops.map(op => op.id), rejected: [], changes, draftResults: [], resolvedConflictIds: [], more: false } })
       }
       if (file === '/api/profile') {
         profile.displayName = req.postDataJSON().displayName
@@ -232,12 +244,44 @@ async function checkCertificate(page, name) {
     await page.getByText('Changes saved').waitFor()
     assert.equal(await card.locator('strong').textContent(), 'Taylor Rose')
     await shot('account-settings')
+    assert.equal(await page.evaluate(() => window.hpSyncNow()), true)
+    const values = () => page.locator('#preferences select').evaluateAll(fields => fields.map(f => f.value))
+    await page.selectOption('#focus-length', '30')
+    await fromMac(3, false)
+    assert.deepEqual(await values(), ['3', '30', '0'])
+    await page.selectOption('#weekly-goal', '5')
+    await fromMac(4, true)
+    assert.deepEqual(await values(), ['5', '30', '1'])
+    // Revert the goal edit, then simulate another tab writing ahead of its
+    // change notification. Saving just the timer must not republish old values.
+    await page.selectOption('#weekly-goal', '4')
+    await page.evaluate(() => {
+      const key = window.hpKey('hallpass.desk.v1')
+      const desk = JSON.parse(localStorage.getItem(key))
+      desk.plan.goal = 3
+      localStorage.setItem(key, JSON.stringify(desk))
+      localStorage.setItem(window.hpKey('hallpass.reading.large'), '0')
+    })
+    await page.getByText('Save changes').click()
+    await page.getByText('Changes saved').waitFor()
+    assert.deepEqual(await values(), ['3', '30', '0'])
+    await page.selectOption('#focus-length', '20')
+    await page.getByText('Save changes').click()
+    await page.getByText('Changes saved').waitFor()
+    assert.equal(await page.evaluate(() => window.hpSyncNow()), true)
+    await fromMac(4, true)
+    assert.deepEqual(await values(), ['4', '20', '1'])
+    assert(await page.getByText('Save changes').isDisabled())
     sidebar = await page.locator('#hp-nav').elementHandle()
     await page.getByText('View profile').click()
     await page.getByText('4 days', { exact: true }).waitFor()
     await page.getByText('Choose a lesson to start practicing.').waitFor()
     await sameShell()
     await shot('account-profile')
+    await fromMac(3, false)
+    assert.equal(await page.textContent('#goal-link'), '3 days')
+    assert.match(await page.textContent('#profile-week'), /of 3 study days/)
+    await fromMac(4, true)
     const previousLoads = catalogLoads
     await visit('curriculum', '#rail a:first-child')
     await visit('learn', '#focus-tools .focus-toggle')
