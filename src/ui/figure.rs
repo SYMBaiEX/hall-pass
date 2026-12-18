@@ -10,11 +10,19 @@ pub(super) enum Kind {
     Diagram,
 }
 #[derive(Clone)]
-struct Raster {
+pub(super) struct Raster {
     image: Arc<RenderImage>,
     width: f32,
     height: f32,
+    depth_ratio: f32,
 }
+
+impl Raster {
+    pub(super) fn aspect_ratio(&self) -> f32 {
+        self.width / self.height
+    }
+}
+
 type Cache = VecDeque<(Kind, String, Option<Raster>)>;
 thread_local! {
     static FIGURES: RefCell<Cache> = const {RefCell::new(VecDeque::new())};
@@ -38,6 +46,32 @@ fn formula(tex: &str) -> Option<String> {
         let s: String = typeset.call((tex,)).ok()?;
         (!s.contains("data-mjx-error") && !s.contains("merror")).then_some(s)
     })
+}
+
+fn ex_attribute(svg: &str, name: &str) -> Option<f32> {
+    let key = format!("{name}=\"");
+    let start = svg.find(&key)? + key.len();
+    let rest = &svg[start..];
+    let end = rest.find('"')?;
+    rest[..end].strip_suffix("ex")?.parse().ok()
+}
+
+fn vertical_align_ex(svg: &str) -> Option<f32> {
+    let key = "vertical-align:";
+    let start = svg.find(key)? + key.len();
+    let rest = svg[start..].trim_start();
+    let end = rest.find("ex")?;
+    rest[..end].parse().ok()
+}
+
+fn math_depth_ratio(svg: &str) -> f32 {
+    let Some(height) = ex_attribute(svg, "height") else {
+        return 0.;
+    };
+    let Some(align) = vertical_align_ex(svg) else {
+        return 0.;
+    };
+    (-align / height).clamp(-1., 1.)
 }
 
 fn raster(kind: Kind, source: &str) -> Option<Raster> {
@@ -88,6 +122,11 @@ fn raster(kind: Kind, source: &str) -> Option<Raster> {
             include_bytes!("../../Vendor/Alegreya/Alegreya.ttf").to_vec()
         });
     }
+    let depth_ratio = if kind == Kind::Formula {
+        math_depth_ratio(&svg)
+    } else {
+        0.
+    };
     let tree = usvg::Tree::from_str(&svg, &options).ok()?;
     let size = tree.size();
     let factor = (1400.0 / size.width()).min(750.0 / size.height()).min(2.);
@@ -114,15 +153,12 @@ fn raster(kind: Kind, source: &str) -> Option<Raster> {
         image: Arc::new(RenderImage::new(vec![frame])),
         width: width as f32 / 2.,
         height: height as f32 / 2.,
+        depth_ratio,
     })
 }
 
-pub(super) fn figure(kind: Kind, source: &str, large: bool) -> Div {
-    let source = source.trim();
-    if source.len() > 2048 {
-        return lesson::block(source);
-    }
-    let result = FIGURES.with_borrow_mut(|cache| {
+fn cached(kind: Kind, source: &str) -> Option<Raster> {
+    FIGURES.with_borrow_mut(|cache| {
         if let Some((_, _, r)) = cache.iter().find(|(k, s, _)| *k == kind && s == source) {
             return r.clone();
         }
@@ -130,11 +166,40 @@ pub(super) fn figure(kind: Kind, source: &str, large: bool) -> Div {
         cache.push_front((kind, source.to_owned(), r.clone()));
         cache.truncate(24);
         r
-    });
-    let Some(r) = result else {
+    })
+}
+
+pub(super) fn math_run(source: &str, em: f32, leading: f32) -> Option<AnyElement> {
+    let source = format!("{{\\textstyle {}}}", source.trim());
+    let r = cached(Kind::Formula, &source)?;
+    let scale = (em / layout::MATH_EM as f32).clamp(0.6, 1.1);
+    let width = (r.width * scale).min(em * 24.);
+    let aspect = r.aspect_ratio();
+    let height = width / aspect;
+    let text_depth = (em * leading * 0.5 - em * 0.35).max(0.);
+    let lift = text_depth - r.depth_ratio * height;
+    Some(
+        div()
+            .flex_none()
+            .min_h(px(em * leading))
+            .flex()
+            .items_end()
+            .child(img(r.image).w(px(width)).aspect_ratio(aspect).mb(px(lift)))
+            .into_any_element(),
+    )
+}
+
+pub(super) fn figure(kind: Kind, source: &str, large: bool) -> Div {
+    let source = source.trim();
+    if source.len() > 2048 {
+        return lesson::block(source);
+    }
+    let Some(r) = cached(kind, source) else {
         return lesson::block(source);
     };
     let scale = if large { 1.2 } else { 1.0 };
+    let aspect = r.aspect_ratio();
+    let width = (r.width * scale).min(layout::FIGURE_MAX * aspect);
     col()
         .w_full()
         .min_w_0()
@@ -149,17 +214,18 @@ pub(super) fn figure(kind: Kind, source: &str, large: bool) -> Div {
             colors().figure_paper
         }))
         .child(
-            img(r.image)
-                .w_full()
-                .max_w(px(r.width * scale))
-                .h(px((r.height * scale).min(layout::FIGURE_MAX)))
-                .object_fit(ObjectFit::Contain),
+            div().w_full().max_w(px(width)).child(
+                div()
+                    .w_full()
+                    .aspect_ratio(aspect)
+                    .child(img(r.image).size_full().object_fit(ObjectFit::Contain)),
+            ),
         )
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{Kind, raster};
+    use super::{Kind, formula, math_depth_ratio, raster};
     #[test]
     fn offline_math_and_charts() {
         let f = raster(Kind::Formula, r"\sum_{i=1}^{n} i = \frac{n(n+1)}{2}").expect("math");
@@ -183,6 +249,28 @@ mod tests {
         assert!(raster(Kind::Diagram, "sequenceDiagram\n  Ada->>Bea: Ready").is_some());
         assert!(raster(Kind::Formula, r"\frac{1}").is_none());
         assert!(raster(Kind::Diagram, "flowchart TB\nclick a href").is_none());
+    }
+
+    #[test]
+    fn mathjax_baseline_depth_is_exposed() {
+        let svg = formula(r"m=\left\lfloor\frac{lo+hi}{2}\right\rfloor").expect("math svg");
+        let depth = math_depth_ratio(&svg);
+        assert!(depth > 0.3 && depth < 0.5, "depth {depth}");
+        assert_eq!(
+            math_depth_ratio("<svg width=\"2ex\" height=\"2ex\"></svg>"),
+            0.
+        );
+    }
+
+    #[test]
+    fn natural_aspect_ratio_is_exposed() {
+        let wide = raster(
+            Kind::Formula,
+            r"lo + hi + lo + hi + lo + hi + lo + hi + lo + hi",
+        )
+        .expect("wide math");
+        assert!(wide.aspect_ratio() > 4.);
+        assert!((wide.aspect_ratio() - wide.width / wide.height).abs() < f32::EPSILON);
     }
 }
 #[cfg(test)]
