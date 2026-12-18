@@ -1,6 +1,7 @@
 // Logical recovery is separate from the portal. Only the module publisher can
 // capture one consistent view or populate a fresh, ungranted database.
 use super::*;
+use serde_json::Value;
 use std::collections::BTreeMap;
 
 type Rows = BTreeMap<String, (u64, String)>;
@@ -27,6 +28,63 @@ fn journal_value(kind: &str, value: &str) -> String {
     } else {
         format!("{:x}", Sha3_256::digest(value.as_bytes()))
     }
+}
+
+fn valid_uuid(value: &Value) -> bool {
+    value.as_str().is_some_and(|id| {
+        id.len() == 36
+            && id.bytes().enumerate().all(|(i, byte)| match i {
+                8 | 13 | 18 | 23 => byte == b'-',
+                _ => byte.is_ascii_hexdigit() && !byte.is_ascii_uppercase(),
+            })
+    })
+}
+
+fn valid_billing(value: &Value) -> bool {
+    const MAX_SAFE_INTEGER: u64 = 9_007_199_254_740_991;
+    let Some(fields) = value.as_object() else {
+        return false;
+    };
+    !fields.is_empty()
+        && fields.iter().all(|(key, field)| match key.as_str() {
+            "customer" => field
+                .as_str()
+                .and_then(|s| s.strip_prefix("cus_"))
+                .is_some_and(|id| !id.is_empty() && id.bytes().all(|b| b.is_ascii_alphanumeric())),
+            "session" => field
+                .as_str()
+                .and_then(|s| s.strip_prefix("cs_"))
+                .is_some_and(|id| {
+                    !id.is_empty() && id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_')
+                }),
+            "binding" => valid_uuid(field),
+            "attempt" => field.is_null() || valid_uuid(field),
+            "lock" => {
+                field.is_null()
+                    || field.as_object().is_some_and(|lock| {
+                        lock.len() == 2
+                            && lock.get("token").is_some_and(valid_uuid)
+                            && lock
+                                .get("until")
+                                .and_then(Value::as_u64)
+                                .is_some_and(|until| (1..=MAX_SAFE_INTEGER).contains(&until))
+                    })
+            }
+            _ => false,
+        })
+}
+
+// Billing can create the profile before a learner has chosen a display name.
+fn valid_profile(value: &Value) -> bool {
+    let Some(fields) = value.as_object() else {
+        return false;
+    };
+    !fields.is_empty()
+        && fields.iter().all(|(key, field)| match key.as_str() {
+            "name" => field.is_string(),
+            "billing" => valid_billing(field),
+            _ => false,
+        })
 }
 
 #[spacetimedb::procedure]
@@ -105,10 +163,10 @@ pub fn hp_restore_study(
     }
     for (record_key, (version, value)) in rows {
         let kind = checked_key(&record_key)?;
-        let json: serde_json::Value = serde_json::from_str(&value).map_err(|_| "invalid value")?;
+        let json: Value = serde_json::from_str(&value).map_err(|_| "invalid value")?;
         let valid = match kind {
             "deleted" => value == "{}",
-            "profile" => json["name"].is_string(),
+            "profile" => valid_profile(&json),
             "sync" => {
                 json["v"] == 2
                     && json["resolved"].is_array()

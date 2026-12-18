@@ -120,6 +120,36 @@ function unseal(bytes, key, kind, source) {
   return decode(text, source, kind)
 }
 
+// Checkout can run before the learner sets a display name. Preserve the
+// original billing state, including partial writes and released leases, so
+// retries after recovery still use the same Stripe idempotency keys.
+const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
+const matches = (value, pattern) => typeof value === 'string' && pattern.test(value)
+const object = value => value !== null && typeof value === 'object' && !Array.isArray(value)
+
+function validBilling(billing) {
+  if (!object(billing) || !Object.keys(billing).length) return false
+  return Object.entries(billing).every(([key, value]) => {
+    switch (key) {
+      case 'customer': return matches(value, /^cus_[a-zA-Z0-9]+$/)
+      case 'session': return matches(value, /^cs_[a-zA-Z0-9_]+$/)
+      case 'binding': return matches(value, uuid)
+      case 'attempt': return value === null || matches(value, uuid)
+      case 'lock': return value === null || (object(value) && Object.keys(value).length === 2 &&
+        matches(value.token, uuid) && Number.isSafeInteger(value.until) && value.until > 0)
+      default: return false
+    }
+  })
+}
+
+// Keep in sync with the restore reducer in services/spacetime/src/recovery.rs.
+function validProfile(profile) {
+  return object(profile) && Object.keys(profile).length > 0 &&
+    Object.keys(profile).every(key => key === 'name' || key === 'billing') &&
+    (!Object.hasOwn(profile, 'name') || typeof profile.name === 'string') &&
+    (!Object.hasOwn(profile, 'billing') || validBilling(profile.billing))
+}
+
 function decode(raw, source, kind) {
   const [id, at, rows] = JSON.parse(raw)
   requireCheck(id === source && Number.isSafeInteger(at) && at > 0 && rows && typeof rows === 'object'
@@ -134,8 +164,11 @@ function decode(raw, source, kind) {
         const data = JSON.parse(row[1])
         if (!data) throw new Error()
         if (name.startsWith('sync:')) normalizeState(data)
-        else if (typeof data.name !== 'string') throw new Error()
-      } catch { throw new RecoveryError('Invalid study record') }
+        else if (!validProfile(data)) throw new Error()
+      } catch {
+        throw new RecoveryError(name.startsWith('profile:') ?
+          'Invalid study record (profile)' : 'Invalid study record (sync)')
+      }
     }
   }
   return {at, rows}

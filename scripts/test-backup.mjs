@@ -49,7 +49,7 @@ test('publisher recovery and an independent deletion fence on isolated databases
     return result.text()
   }
   const write = (key, value, version = 0) => ok(source,'hp_cas',[key,version,JSON.stringify(value),false])
-  const read = async key => JSON.parse(JSON.parse(await ok(target, 'hp_get', [key])))
+  const read = async (key, database = target) => JSON.parse(JSON.parse(await ok(database, 'hp_get', [key])))
   const exportDir = mkdtempSync(join(tmpdir(), 'study-'))
   const journalDir = mkdtempSync(join(tmpdir(), 'fence-'))
   const receipts = mkdtempSync(join(tmpdir(), 'receipts-'))
@@ -258,6 +258,51 @@ test('publisher recovery and an independent deletion fence on isolated databases
   assert(changed.snapshotAt > current.journalAt)
   assert.equal((await run(verifyLatest)).snapshotAt,changed.snapshotAt)
   health()
+
+  // Checkout can create a profile before a learner supplies a display name.
+  // Preserve the released lease and idempotency state exactly as billing.js saves them.
+  const billingTarget = await create()
+  const checkout = {lock:null, binding:randomUUID(), customer:'cus_A', attempt:null, session:'cs_test_A'}
+  const lock = {token:randomUUID(), until:Math.floor(Date.now()/1000)+90}
+  const profiles = [
+    {billing:checkout},
+    {name:'sensitive learner', billing:{lock, binding:randomUUID(), customer:'cus_B', attempt:randomUUID()}},
+    {billing:{lock:null}},
+  ]
+  const keys = profiles.map(() => 'profile:'+nonce())
+  for (const [i,profile] of profiles.entries()) await write(keys[i],profile)
+  const withBilling = await run(refresh)
+  assert.equal(withBilling.snapshot,withBilling.checkpoint)
+  assert.equal(withBilling.records,changed.records+profiles.length)
+  assert.equal((await run(verifyLatest)).records,withBilling.records)
+
+  // Send each malformed profile directly to the empty Rust destination with
+  // a matching manifest, so the JS validator cannot mask a restore defect.
+  const invalid = [
+    {}, {name:null, billing:checkout}, {name:'ok', unexpected:true},
+    {billing:{}}, {billing:[]}, {name:'ok', billing:null}, {billing:{...checkout, access:true}},
+    {billing:{...checkout, customer:'not-a-customer'}}, {billing:{...checkout, session:'not-a-session'}},
+    {billing:{...checkout, binding:'not-a-uuid'}}, {billing:{...checkout, attempt:'not-a-uuid'}},
+    {billing:{lock:{...lock, token:'not-a-uuid'}}}, {billing:{lock:{...lock, until:1.5}}},
+    {billing:{lock:{...lock, until:0}}}, {billing:{lock:{...lock, extra:true}}},
+  ]
+  const invalidRow = 'profile:'+nonce()
+  for (const [i,profile] of invalid.entries()) {
+    await write(invalidRow,profile,i)
+    await run(['capture',source,archive+'.invalid-profile'],{fail:/Invalid study record \(profile\)/})
+    const encoded = JSON.stringify(profile)
+    const payload = JSON.stringify({[invalidRow]:[i+1,encoded]})
+    const manifest = JSON.stringify({[invalidRow]:[i+1,digest(encoded)]})
+    const rejected = await call(billingTarget,'hp_restore_study',[source,billingTarget,payload,manifest])
+    assert.equal(rejected.ok,false,`accepted invalid profile ${i}`)
+    assert.match(await rejected.text(),/invalid recovery record/)
+    assert.equal(await read(invalidRow,billingTarget),null)
+  }
+  await ok(source,'hp_cas',[invalidRow,invalid.length,'{}',true])
+  assert.equal((await run([...restoreLatest,billingTarget])).records,withBilling.records)
+  for (const [i,profile] of profiles.entries())
+    assert.deepEqual(await read(keys[i],billingTarget),[1,profile])
+
   await write('sync:'+learner,{...state, cursor:-1},3)
   await run(['capture',source,archive+'.corrupt'],{fail:/Invalid study record/})
 })

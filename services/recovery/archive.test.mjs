@@ -9,9 +9,25 @@ import {S3Client} from '@aws-sdk/client-s3'
 import {verifiedCheckpoint} from '../../scripts/backup.mjs'
 import {objectStore,privatePath} from './archive.mjs'
 import {prepare,spec,stage} from './agent.mjs'
-import {run} from './worker.mjs'
+import {report,run} from './worker.mjs'
 import {backupStatus} from '../../scripts/operation-monitor.mjs'
 import {execFileSync} from 'node:child_process'
+
+test('a failed backup reports only recognized schema labels and clears them on success', t => {
+  const dir = mkdtempSync(join(tmpdir(),'hp-status-'))
+  t.after(()=>rmSync(dir,{force:true,recursive:true}))
+  for (const kind of ['profile','sync']) {
+    report(dir,false,{stderr:'Invalid study record ('+kind+')\n'})
+    assert.equal(backupStatus(dir).failedCheck,kind+'-schema')
+    assert.equal(backupStatus(dir).healthy,false)
+  }
+  report(dir,false,{stderr:'Invalid study record (profile)\nsensitive data'})
+  assert.equal(backupStatus(dir).failedCheck,undefined)
+  assert(!privatePath(join(dir,'backup-status.json')).includes('sensitive'))
+  report(dir,true)
+  assert.equal(backupStatus(dir).failedCheck,undefined)
+  assert.equal(backupStatus(dir).healthy,true)
+})
 
 // Use the SDK's real XML parser and HTTP transfer against two local services.
 async function local(t,bucket,days) {
@@ -54,7 +70,8 @@ const {createHash} = require('node:crypto')
 const [db,method,summary] = process.argv.slice(-3)
 if(db !== '${source}' || method !== 'hp_study_snapshot') process.exit(1)
 const v = Number(require('node:fs').readFileSync(__dirname+'/version'))
-const value = JSON.stringify({name:'Synthetic-private-'+v})
+const value = JSON.stringify(v===2 ? {billing:{customer:'cus_Synthetic2',lock:null}} :
+  v===3 ? {billing:{}} : {name:'Synthetic-private-'+v})
 const data = summary==='true'?createHash('sha3-256').update(value).digest('hex'):value
 const rows = v ? {'profile:${actor}':[v,data]} : {'deleted:${actor}':[1,'{}']}
 console.log(JSON.stringify(JSON.stringify([db,Date.now()*1000,rows])))`
@@ -102,16 +119,23 @@ test('fresh recovery from separate stores, changed writes, erasure and failed re
   await assert.rejects(check('refresh'),{code:'EEXIST'})
   rmSync(join(base,'capture.lock'),{recursive:true})
   assert.equal((await check('refresh')).reused,true)
+  version(3)
+  await assert.rejects(check('refresh'))
+  assert.equal(backupStatus(status).failedCheck,'profile-schema')
+  assert.equal(healthy(),false)
   version(2)
   assert.equal((await check('refresh')).reused,false)
-  assert.equal((await restore('before'))['profile:'+actor][0],2)
+  assert.equal(backupStatus(status).failedCheck,undefined)
+  assert.equal(healthy(),true)
+  assert.deepEqual((await restore('before'))['profile:'+actor],
+    [2,JSON.stringify({billing:{customer:'cus_Synthetic2',lock:null}})])
   version(0)
   const latest = await check('refresh')
   assert.equal(latest.reused,true)
   assert.equal(study.objects.size,2)
   assert.equal(journal.objects.size,4)
   for (const bytes of [...study.objects.values(),...journal.objects.values()]) {
-    assert(!bytes.includes('Synthetic-private') && !bytes.includes(actor))
+    assert(!bytes.includes('Synthetic-private') && !bytes.includes('cus_Synthetic2') && !bytes.includes(actor))
   }
   assert.deepEqual(Object.keys(await restore('after')),['deleted:'+actor])
   const journalKey = [...journal.objects.keys()].at(-1)

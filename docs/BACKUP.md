@@ -15,9 +15,11 @@ Both share the same Railway workspace. The operator Mac keeps a separate copy of
 
 ## Scope and limits
 
-A capture reads one consistent transaction. It includes v2 study rows with cursors, draft history and receipts, saved profile names, and deletion generations. A later journal records cumulative deletion generations plus the version and SHA3-256 digest of every live study and profile row. The journal contains no draft text. Both artifacts contain private identifiers.
+A capture reads one consistent transaction. It includes v2 study rows with cursors, draft history and receipts, profiles, and deletion generations. A later journal records cumulative deletion generations plus the version and SHA3-256 digest of every live study and profile row. The journal contains no draft text. Both artifacts contain private identifiers.
 
-Passwords, access tokens, sessions, provider state, reset challenges, assessment attempts and marketing preferences are excluded. A recovered service needs a separate identity recovery and verification plan. Preserve existing verified account ownership before allowing new signups against restored data. Never restore old access grants.
+Checkout can create a profile before the learner chooses a display name. Profiles can contain a name, billing state, or both. Billing state includes Stripe customer and checkout references, retry identifiers and temporary locks. Use a matching restore module that accepts these profiles. The archive does not contain card details or Stripe's subscription ledger.
+
+Passwords, access tokens, sign-in sessions, identity provider state, reset challenges, assessment attempts and marketing preferences are excluded. A recovered service needs a separate identity recovery and verification plan. Preserve existing verified account ownership before allowing new signups against restored data. Never restore old access grants.
 
 The module refuses oversized captures rather than truncating them. It allows up to 16,384 rows and 8 MiB of serialized data per capture, subject to transport and host limits. Test representative volumes before setting recovery objectives. Use provider recovery when a full snapshot cannot fit or a current journal indicates that acknowledged updates are missing.
 
