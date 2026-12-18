@@ -2,17 +2,26 @@
 use super::*;
 use achievements::Journey;
 
+fn recommendation_key(
+    step: &achievements::QuestStep,
+    resolved: &(String, Act),
+) -> (String, std::mem::Discriminant<Act>) {
+    let lesson = step.id.clone().unwrap_or_else(|| resolved.0.clone());
+    (lesson, std::mem::discriminant(&resolved.1))
+}
+
 fn step_view(
     step: &achievements::QuestStep,
-    resolve: impl Fn(&str) -> Option<(String, Act)>,
+    resolved: Option<(String, Act)>,
+    duplicate_note: Option<String>,
     cx: &Cx,
 ) -> Div {
     let c = colors();
     let detail = col()
         .gap(px(space::XS))
         .child(txt(step.hint, ty::CONTROL, c.soft));
-    if let Some((lesson, action)) = step.id.as_deref().and_then(resolve) {
-        detail.child(
+    match (resolved, duplicate_note) {
+        (Some((lesson, action)), None) => detail.child(
             row()
                 .gap(px(space::SM))
                 .when(viewport().inner() < 430., |v| v.flex_col().items_start())
@@ -22,10 +31,35 @@ fn step_view(
                         .when(viewport().inner() >= 430., |v| v.flex_1()),
                 )
                 .child(button(cx, step.label, "book-open", action, false)),
-        )
-    } else {
-        detail
+        ),
+        (Some((lesson, _)), Some(note)) => detail.child(
+            row()
+                .gap(px(space::SM))
+                .child(icon("sparkles", 15, c.soft))
+                .child(
+                    col()
+                        .flex_1()
+                        .min_w_0()
+                        .gap(px(2.))
+                        .child(title(lesson, ty::CONTROL))
+                        .child(txt(note, ty::META, c.soft)),
+                ),
+        ),
+        _ => detail,
     }
+}
+
+fn guidance_view(
+    name: &str,
+    step: &achievements::QuestStep,
+    resolved: Option<(String, Act)>,
+    cx: &Cx,
+) -> Div {
+    col()
+        .flex_none()
+        .gap(px(space::XS))
+        .child(title(format!("Next with {name}"), ty::ROW_TITLE))
+        .child(step_view(step, resolved, None, cx))
 }
 
 pub fn guidance(
@@ -34,11 +68,8 @@ pub fn guidance(
     resolve: impl Fn(&str) -> Option<(String, Act)>,
     cx: &Cx,
 ) -> Div {
-    col()
-        .flex_none()
-        .gap(px(space::XS))
-        .child(title(format!("Next with {name}"), ty::ROW_TITLE))
-        .child(step_view(step, resolve, cx))
+    let resolved = step.id.as_deref().and_then(|id| resolve(id));
+    guidance_view(name, step, resolved, cx)
 }
 
 pub fn panel(
@@ -68,6 +99,10 @@ pub fn panel(
         }
         None => (1, 1, format!("{lessons} lessons passed  ·  Highest rank")),
     };
+    let suggestion_resolution = plan.suggestion.id.as_deref().and_then(|id| resolve(id));
+    let suggestion_key = suggestion_resolution
+        .as_ref()
+        .map(|resolved| recommendation_key(&plan.suggestion, resolved));
     let guide = card()
         .p(px(space::MD))
         .gap(px(space::SM))
@@ -106,7 +141,13 @@ pub fn panel(
             current: j.rank,
         })
         .child(rule())
-        .child(guidance(name, &plan.suggestion, &resolve, cx));
+        .child(guidance_view(
+            name,
+            &plan.suggestion,
+            suggestion_resolution,
+            cx,
+        ));
+    let mut recommendations = std::collections::HashSet::new();
     let mut quests = card()
         .p(px(space::MD))
         .gap(px(space::SM))
@@ -152,7 +193,27 @@ pub fn panel(
                         .child(bar(q.count, q.goal, true)),
                 ),
         );
-        quests = quests.child(step_view(step, &resolve, cx));
+        let resolved = step.id.as_deref().and_then(|id| resolve(id));
+        let key = resolved
+            .as_ref()
+            .map(|resolved| recommendation_key(step, resolved));
+        let duplicate_note = key.as_ref().and_then(|key| {
+            if suggestion_key.as_ref() == Some(key) {
+                Some(format!(
+                    "Same lesson as Next with {name} — progress counts here."
+                ))
+            } else if recommendations.contains(key) {
+                Some(String::from(
+                    "Already recommended above — progress counts here.",
+                ))
+            } else {
+                None
+            }
+        });
+        if let Some(key) = key {
+            recommendations.insert(key);
+        }
+        quests = quests.child(step_view(step, resolved, duplicate_note, cx));
     }
     div()
         .flex()
