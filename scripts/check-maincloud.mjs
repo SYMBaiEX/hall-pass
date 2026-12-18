@@ -11,6 +11,7 @@ import { randomBytes } from 'node:crypto'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
 import test from 'node:test'
+import { authRoute, authenticatedKey, session } from '../website/server/auth.js'
 import { get, cas, withSession, deleteAccountData } from '../website/server/db.js'
 import { accountLifecycle, restoreStudy, rotatePortal, transientRetention } from './study-lifecycle.mjs'
 
@@ -56,7 +57,7 @@ function absent(actor) {
   assert.match(result, /^\s*0\s*$/m)
 }
 
-async function encryptedRecovery(t) {
+async function encryptedRecovery(t, delegate) {
   const sourceId = created.get(source), targetId = created.get(target)
   assert(sourceId && targetId && sourceId !== targetId)
   assert.equal(process.env.HP_DB_NAME, source)
@@ -81,15 +82,35 @@ async function encryptedRecovery(t) {
     return JSON.parse(out)
   }
   const id = () => randomBytes(32).toString('hex')
-  const removed = id(), learner = id()
-  const create = async actor => {
-    const session = 'session:' + id()
-    assert(await cas(session, 0, {actor, provider:'oidc', expiresAt:Date.now()+120000}))
-    assert(await withSession(session, () => cas('profile:'+actor, 0, {name:'Synthetic'})))
-    return session
+  const removed = id(), erase = 'session:' + id()
+  assert(await cas(erase, 0, {actor:removed, provider:'oidc', expiresAt:Date.now()+120000}))
+  assert(await withSession(erase, () => cas('profile:'+removed, 0, {name:'Synthetic'})))
+
+  const env = process.env, origin = 'http://127.0.0.1:7402'
+  t.after(() => { process.env = env })
+  process.env = {...env, HP_AUTH_MODE:'direct', HP_ORIGIN:origin}
+  const email = nonce + '@example.invalid', password = id()
+  const mail = {key:id(), async send(message) { this.code = message.code }}
+  const auth = data => authRoute(new Request(origin + '/api/auth/login?provider=email', {
+    method:'POST', headers:{origin, 'content-type':'application/json', 'x-vercel-forwarded-for':nonce},
+    body:JSON.stringify({email, ...data}),
+  }), {mail})
+  const browser = response => {
+    assert.equal(response.status, 200)
+    return new Request(origin, {headers:{cookie:response.headers.get('set-cookie').split(';')[0]}})
   }
-  const erase = await create(removed)
-  const save = await create(learner)
+  assert.equal((await auth({action:'create', password})).status, 202)
+  const original = browser(await auth({action:'register', code:mail.code, password}))
+  const {actor:learner} = await session(original)
+  const save = authenticatedKey(original)
+  const billing = {customer:'cus_' + nonce}
+  assert(await withSession(save, () => cas('profile:'+learner, 0, {name:'Synthetic', billing})))
+  const passwordKey = 'password:' + learner
+  const {verifiedAt} = (await get(passwordKey)).value
+  mail.code = undefined
+  assert.equal((await auth({action:'recover'})).status, 202)
+  const pending = mail.code
+  assert(pending && (await get(passwordKey)).value.challenge?.purpose === 'reset')
   const initial = await capture('checkpoint')
   await withSession(erase, deleteAccountData)
   const afterRemoval = await capture('refresh')
@@ -97,23 +118,43 @@ async function encryptedRecovery(t) {
   const filtered = verifiedCheckpoint(sourceId, ...dirs, key)
   assert(!filtered.rows['profile:'+removed])
   assert.deepEqual(filtered.rows['deleted:'+removed], [1,'{}'])
-  assert(await withSession(save, () => cas('profile:'+learner, 1, {name:'Newer'})))
+  const profile = {name:'Newer', billing}
+  assert(await withSession(save, () => cas('profile:'+learner, 1, profile)))
   const updated = await capture('refresh')
   assert.equal(updated.snapshot, updated.checkpoint)
   assert.notEqual(updated.snapshot, initial.checkpoint)
   const start = performance.now()
   const {rows,journal} = verifiedCheckpoint(sourceId, ...dirs, key)
-  assert.deepEqual(rows['profile:'+learner], [2,'{"name":"Newer"}'])
+  assert.deepEqual(rows['profile:'+learner], [2,JSON.stringify(profile)])
+  const marker = {recoveryRequired:true, verifiedAt}
+  assert(rows[passwordKey]?.[1] === JSON.stringify(marker), 'Expected only a verified mailbox reservation')
   // Only this tiny, freshly-created synthetic fixture may travel through CLI
   // arguments. Real restores use a POST body and protected descriptor 4.
-  assert(Object.keys(rows).every(k => k.startsWith('deleted:') || k === 'profile:'+learner))
+  assert(Object.keys(rows).every(k => k.startsWith('deleted:') || k === 'profile:'+learner || k === passwordKey))
   const data = [sourceId,targetId,JSON.stringify(rows),JSON.stringify(journal.rows)]
   cli('call', targetId, 'hp_restore_study', ...data.map(value => JSON.stringify(value)))
   const result = JSON.parse(JSON.parse(cli('call',targetId,'hp_study_snapshot','true')))
   assert.equal(result[0],targetId)
+  assert.equal(result[3],2)
   assert.deepEqual(result[2],journal.rows)
   t.diagnostic('Encrypted checkpoint through verified import and readback took ' +
     Math.ceil(performance.now()-start) + ' ms after capture')
+
+  grant(target, delegate)
+  process.env.HP_DB_NAME = target
+  assert(await session(original) === null)
+  assert.equal((await auth({action:'login', password})).status, 401)
+  const replacement = id()
+  assert.equal((await auth({action:'reset', code:pending, password:replacement})).status, 401)
+  mail.code = undefined
+  assert.equal((await auth({action:'recover'})).status, 202)
+  assert.equal((await auth({action:'reset', code:mail.code, password:replacement})).status, 200)
+  const fresh = browser(await auth({action:'login', password:replacement}))
+  assert.equal((await session(fresh)).actor, learner)
+  assert(await session(original) === null)
+  const restored = await withSession(authenticatedKey(fresh), () => get('profile:'+learner))
+  assert.deepEqual(restored, {version:2, value:profile})
+  t.diagnostic('Fresh email proof restored the original profile and synthetic Stripe binding')
 }
 
 async function idleSweep(t) {
@@ -167,9 +208,8 @@ await test('Maincloud disposable deployment', async t => {
   process.env.HP_DB_NAME = source
   process.env.HP_TEST_RESTORE_DATABASE = target
   const delegate = await rotatePortal(id => grant(source, id))
-  await t.test('encrypted checkpoint, independent deletion refresh and newer study data',
-    encryptedRecovery)
-  grant(target, delegate)
+  await t.test('encrypted recovery, deletion refresh, mailbox reset and billing continuity',
+    t => encryptedRecovery(t, delegate))
   t.diagnostic('Delegated reads and writes transferred to replacement portal')
   await t.test('synthetic registration, revocation, re-registration and stale queue isolation', t => accountLifecycle(t, absent))
   await t.test('retention and challenge cleanup', transientRetention)

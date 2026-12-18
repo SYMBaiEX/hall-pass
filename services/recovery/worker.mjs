@@ -14,6 +14,9 @@ function failedCheck(error) {
   switch (String(error?.stderr ?? '').trim()) {
     case 'Invalid study record (profile)': return 'profile-schema'
     case 'Invalid study record (sync)': return 'sync-schema'
+    case 'Invalid study record (assessment)': return 'assessment-schema'
+    case 'Invalid study record (password)': return 'password-schema'
+    case 'Require an account-aware recovery module and checkpoint': return 'coverage'
   }
 }
 
@@ -27,12 +30,12 @@ export function report(dir, verified, error) {
   renameSync(temp,path)
 }
 
-export async function run(mode, dest, base = root, status = monitor, connect = storage) {
+export async function run(mode, dest, base = root, status = monitor, connect = storage, expectedCheckpoint) {
   const scheduled = mode === 'refresh' || mode === 'initialize'
   const lock = join(base,'capture.lock')
   let study, journal, failure, locked = false, verified = false
   try {
-    assert(mode === 'fetch' ? dest && isAbsolute(dest) : dest === undefined)
+    assert(mode === 'fetch' || mode === 'salvage' ? dest && isAbsolute(dest) : dest === undefined)
     privatePath(base,true)
     // Refuse a concurrent run or an interrupted writer until inspected.
     mkdirSync(lock,{mode:0o700})
@@ -43,7 +46,7 @@ export async function run(mode, dest, base = root, status = monitor, connect = s
     study = connect(config.study)
     journal = connect(config.journal)
     const receipts = [join(base,'pins'),config.receiptMirror]
-    const result = await archive({source:config.source,study,journal,receipts,
+    const result = await archive({source:config.source,study,journal,receipts,expectedCheckpoint,
       keyFile:join(base,'data.key')},mode,dest)
     verified = result.verified
     return result
@@ -61,8 +64,10 @@ export async function run(mode, dest, base = root, status = monitor, connect = s
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   process.umask(0o077)
   try {
-    assert(process.argv.length <= 4)
-    const result = await run(process.argv[2],process.argv[3])
+    const [mode,dest,expectedCheckpoint] = process.argv.slice(2)
+    assert(mode === 'salvage' ? process.argv.length === 5 : process.argv.length <= 4)
+    const result = await run(mode,dest,root,monitor,storage,expectedCheckpoint)
+    if (mode === 'salvage') console.error('Coverage unconfirmed. Keep the copy isolated until later writes and deletions are reconciled through the incident cutoff.')
     console.log(JSON.stringify(result))
   } catch {
     console.error('Recovery operation failed. Inspect private configuration, storage, publisher access and checkpoint consistency.')

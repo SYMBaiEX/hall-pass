@@ -137,7 +137,7 @@ export function backupStatus(root, now = Date.now()) {
     const checkedAt = Number.isFinite(time) ? new Date(time).toISOString() : null
     const verified = receipt.verified === true
     const result = {checkedAt, verified, healthy:verified && fresh(checkedAt,now)}
-    if (!verified && ['profile-schema','sync-schema'].includes(receipt.failedCheck))
+    if (!verified && ['profile-schema','sync-schema','assessment-schema','password-schema','coverage'].includes(receipt.failedCheck))
       result.failedCheck = receipt.failedCheck
     return result
   } catch { return {checkedAt:null, verified:false, healthy:false} }

@@ -8,7 +8,8 @@ import { isDeepStrictEqual } from 'node:util'
 import { normalizeState } from '../website/server/sync.js'
 
 const hex = /^[a-f0-9]{64}$/
-const record = /^(deleted|profile|sync):[a-f0-9]{64}$/
+const record = /^(deleted|profile|sync|assessment|password):[a-f0-9]{64}$/
+const recoverySchema = 2
 const digest = bytes => createHash('sha256').update(bytes).digest('hex')
 const studyHash = value => createHash('sha3-256').update(value).digest('hex')
 const limit = 8 * 1024 * 1024
@@ -111,13 +112,13 @@ function seal(value, key, kind, source) {
   return Buffer.concat([nonce, cipher.update(value), cipher.final(), cipher.getAuthTag()])
 }
 
-function unseal(bytes, key, kind, source) {
+function unseal(bytes, key, kind, source, upgrading = false) {
   requireCheck(bytes.length > 28, 'Truncated envelope')
   const decipher = createDecipheriv('aes-256-gcm', key, bytes.subarray(0, 12))
   decipher.setAAD(context(kind, source))
   decipher.setAuthTag(bytes.subarray(-16))
   const text = Buffer.concat([decipher.update(bytes.subarray(12, -16)), decipher.final()])
-  return decode(text, source, kind)
+  return decode(text, source, kind, upgrading)
 }
 
 // Checkout can run before the learner sets a display name. Preserve the
@@ -150,28 +151,50 @@ function validProfile(profile) {
     (!Object.hasOwn(profile, 'billing') || validBilling(profile.billing))
 }
 
-function decode(raw, source, kind) {
-  const [id, at, rows] = JSON.parse(raw)
+// Match the module's projections exactly. No credential, challenge, running
+// assessment or limiter state may cross the backup boundary.
+function validProjection(type, value, raw) {
+  const timestamp = n => Number.isSafeInteger(n) && n > 0
+  if (type === 'password') {
+    const verifiedAt = value.verifiedAt
+    return timestamp(verifiedAt) && raw === JSON.stringify({recoveryRequired:true, verifiedAt})
+  }
+  const {at, challengeId} = value.verified ?? {}
+  return timestamp(at) && matches(challengeId, /^[a-f0-9]{32}$/) && raw === JSON.stringify({
+    current:null, rates:{run:[], start:[], submit:[]},
+    verified:{assessment:'python-core', at, challengeId, key:'assessment:python-core'}, version:1,
+  })
+}
+
+function decode(raw, source, kind, upgrading = false) {
+  const envelope = JSON.parse(raw)
+  const [id, at, rows, schema] = envelope
+  // Only refresh can open the prior study-only pair, to reconcile it against
+  // a new full capture. A downgraded source cannot claim account coverage.
+  requireCheck(Array.isArray(envelope) && ((envelope.length === 4 && schema === recoverySchema) ||
+    (upgrading && envelope.length === 3)), 'Require an account-aware recovery module and checkpoint')
   requireCheck(id === source && Number.isSafeInteger(at) && at > 0 && rows && typeof rows === 'object'
     && !Array.isArray(rows), 'Invalid source or capture time')
   for (const [name, row] of Object.entries(rows)) {
     requireCheck(record.test(name) && Array.isArray(row) && row.length === 2 && Number.isSafeInteger(row[0])
       && row[0] > 0 && typeof row[1] === 'string', 'Unsupported recovery row')
+    const type = name.split(':',1)[0]
+    if (type === 'password' || type === 'assessment')
+      requireCheck(schema === recoverySchema, 'Unsupported recovery row')
     if (name.startsWith('deleted:')) requireCheck(row[1] === '{}', 'Invalid generation')
     else if (kind === 'journal') requireCheck(hex.test(row[1]), 'Invalid journal entry')
     else {
       try {
         const data = JSON.parse(row[1])
         if (!data) throw new Error()
-        if (name.startsWith('sync:')) normalizeState(data)
-        else if (!validProfile(data)) throw new Error()
+        if (type === 'sync') normalizeState(data)
+        else if (type === 'profile' ? !validProfile(data) : !validProjection(type, data, row[1])) throw new Error()
       } catch {
-        throw new RecoveryError(name.startsWith('profile:') ?
-          'Invalid study record (profile)' : 'Invalid study record (sync)')
+        throw new RecoveryError('Invalid study record (' + type + ')')
       }
     }
   }
-  return {at, rows}
+  return {at, rows, schema}
 }
 
 function survivingRows(snapshot, journal, digestsOnly = false) {
@@ -202,6 +225,7 @@ function survivingRows(snapshot, journal, digestsOnly = false) {
 }
 
 function reconcile(snapshot, journal) {
+  requireCheck(snapshot.schema === journal.schema, 'Mismatched archive coverage')
   const rows = survivingRows(snapshot, journal)
   const manifest = Object.fromEntries(Object.entries(rows).map(([name, [version, data]]) =>
     [name, [version, name.startsWith('deleted:') ? '{}' : studyHash(data)]]))
@@ -210,10 +234,12 @@ function reconcile(snapshot, journal) {
   return rows
 }
 
-function openCheckpoint({pin, artifacts}, key, source, refresh = false) {
-  if (!refresh) requireCheck(checkpointHealth({pin}).status === 'current', 'Stale checkpoint')
-  const snapshot = unseal(artifacts.snapshot, key, 'capture', source)
-  const journal = unseal(artifacts.journal, key, 'journal', source)
+function openCheckpoint({pin, artifacts}, key, source, mode = 'verify') {
+  const refresh = mode === 'refresh'
+  if (!refresh) requireCheck(checkpointHealth({pin}).status === 'current' || mode === 'salvage', 'Stale checkpoint')
+  const snapshot = unseal(artifacts.snapshot, key, 'capture', source, refresh)
+  const journal = unseal(artifacts.journal, key, 'journal', source, refresh)
+  requireCheck(pin.schema === snapshot.schema, 'Receipt coverage differs')
   requireCheck(pin.snapshotAt === snapshot.at && pin.journalAt === journal.at, 'Receipt timestamps differ')
   return {snapshot, journal, rows:reconcile(snapshot, journal)}
 }
@@ -221,6 +247,14 @@ function openCheckpoint({pin, artifacts}, key, source, refresh = false) {
 // Programmatic recovery for an operator that supplies its own transport.
 export function verifiedCheckpoint(source, snapshotDir, journalDir, receiptDir, key) {
   return openCheckpoint(latestCheckpoint(source, snapshotDir, journalDir, receiptDir), key, source)
+}
+
+// For isolated incident drills only. Matching an external pin proves integrity,
+// never that later registrations, writes or deletions have been accounted for.
+export function incidentCheckpoint(source, snapshotDir, journalDir, receiptDir, key, expectedCheckpoint) {
+  const pair = latestCheckpoint(source, snapshotDir, journalDir, receiptDir)
+  requireCheck(pair.pin.checkpoint === expectedCheckpoint, 'Independent checkpoint does not match')
+  return {...openCheckpoint(pair, key, source, 'salvage'), coverage:'unconfirmed'}
 }
 
 async function run() {
@@ -243,6 +277,7 @@ async function run() {
     requireCheck(new Set(roots).size === 3, 'Use separate snapshot, journal and receipt directories')
     if (kind !== 'checkpoint') latest = latestCheckpoint(source, path, journalPath, head)
     if (kind === 'health') {
+      requireCheck(latest.pin.schema === recoverySchema, 'Missing account coverage')
       const report = checkpointHealth(latest)
       if (report.status === 'stale') process.exitCode = 1
       return report
@@ -282,7 +317,7 @@ async function run() {
   }
   if (kind === 'capture' || kind === 'journal') return capture(kind, path)
 
-  const opened = latest && openCheckpoint(latest, key, source, kind === 'refresh')
+  const opened = latest && openCheckpoint(latest, key, source, kind)
   if (scheduled) {
     const checkpoint = new Date().toISOString().replaceAll(':','-') + '-' + randomBytes(12).toString('hex')
     const journalFile = join(journalPath, checkpoint + '.journal')
@@ -294,6 +329,7 @@ async function run() {
       // A journal proves which acknowledged versions still exist. A changed
       // learner requires fresh data, even if the previous archive is recent.
       try {
+        if (opened.snapshot.schema !== recoverySchema) throw new ChangedStudy('Upgrading archive coverage')
         reconcile(opened.snapshot, next)
         if (next.at - opened.snapshot.at < 1800_000_000) {
           snapshotId = latest.pin.snapshot
@@ -321,7 +357,7 @@ async function run() {
     const snapshot = unseal(artifacts.snapshot, key, 'capture', source)
     const journal = unseal(artifacts.journal, key, 'journal', source)
     const rows = reconcile(snapshot, journal)
-    const pin = {source, checkpoint, snapshot:snapshotId,
+    const pin = {source, checkpoint, snapshot:snapshotId, schema:recoverySchema,
       snapshotAt:snapshot.at, journalAt:journal.at, snapshotReceipt, journalReceipt}
     // Publish the append-only pin last, after both artifacts pass readback.
     save(join(head, checkpoint + '.json'), JSON.stringify(pin) + '\n')
@@ -343,7 +379,9 @@ async function run() {
     requireCheck(hex.test(target) && source !== target, 'Separate destination identity required')
     await call(target, 'hp_restore_study', [source, target, JSON.stringify(rows), JSON.stringify(journal.rows)])
     const actual = await read(target, 'journal')
-    requireCheck(isDeepStrictEqual(actual.rows, journal.rows), 'Keep target isolated. Readback differs')
+    const restored = await read(target, 'capture')
+    requireCheck(isDeepStrictEqual(actual.rows, journal.rows) && isDeepStrictEqual(restored.rows, {...rows}),
+      'Keep target isolated. Readback differs')
   }
   return {kind, snapshotAt:snapshot.at, journalAt:journal.at, records:Object.keys(rows).length}
 }

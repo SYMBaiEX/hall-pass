@@ -116,6 +116,108 @@ test('unverified password records cannot sign in, register over existing data or
   assert.equal(db.get(key).version, 1)
 })
 
+test('restored email accounts require a new mailbox proof before web or Mac can resume', async () => {
+  const f = fixture()
+  const {call, db, mail} = f
+  const previous = await verified(f)
+  const original = db.get(key)
+  const {verifiedAt, credentialId} = original.value
+  const marker = {recoveryRequired:true, verifiedAt}
+  // Leave the old session in the fixture to prove the marker cannot authorize it.
+  assert(db.cas(key, original.version, marker))
+  assert.equal(await session(previous, {db}), null)
+  assert.equal((await call(emailPath, login)).status, 401)
+  assert.equal((await call(emailPath, register)).status, 202)
+  assert.equal(mail.length, 1)
+  assert.deepEqual(db.get(key).value, marker)
+
+  const verifier = 'v'.repeat(48)
+  const params = {method:'email', resume:actor, port:'4444', state:'recovery-state-1234',
+    challenge:createHash('sha256').update(verifier).digest('base64url')}
+  const path = emailPath + '&' + new URLSearchParams(params)
+  const issued = await call(path, recover)
+  assert.equal(issued.status, 202)
+  assert.deepEqual(await issued.json(), {step:'reset'})
+  assert.equal(mail.at(-1).purpose, 'reset')
+  const request = {email, action:'reset', password:'fresh recovery phrase', code:mail.at(-1).code}
+  assert.equal((await call(emailPath, {...request, action:'register'})).status, 401)
+  const reset = await call(path, request)
+  assert.equal(reset.status, 200)
+  assert.equal(reset.headers.get('set-cookie'), null)
+  assert.equal((await call(path, request)).status, 401)
+  const fresh = db.get(key).value
+  assert.equal(fresh.recoveryRequired, undefined)
+  assert.equal(fresh.challenge, undefined)
+  assert.equal(fresh.verifiedAt, verifiedAt)
+  assert.notEqual(fresh.credentialId, credentialId)
+  assert.equal(await session(previous, {db}), null)
+  assert.equal((await call(emailPath, login)).status, 401)
+  const signIn = {...login, password:request.password}
+  const browser = browserRequest(await call(emailPath, signIn))
+  assert.equal((await session(browser, {db})).actor, actor)
+  const callback = new URL((await (await call(path, signIn)).json()).location)
+  assert.equal(callback.searchParams.get('state'), params.state)
+  const exchange = await call('exchange', {code:callback.searchParams.get('code'), verifier})
+  assert.equal((await exchange.json()).actor, actor)
+})
+
+test('delivery failure, expiry and exhausted attempts retain the recovery marker', async t => {
+  const {call, db, mail, sender} = fixture()
+  const marker = {recoveryRequired:true, verifiedAt:Date.now()}
+  db.cas(key, 0, marker)
+  t.mock.method(console, 'error', () => {})
+  const send = sender.send
+  sender.send = async () => { throw Error('delivery failed') }
+  assert.equal((await call(emailPath, recover)).status, 202)
+  assert.deepEqual(db.get(key).value, marker)
+  sender.send = send
+  for (const change of [{expiresAt:Date.now()-1}, {attempts:5}]) {
+    assert.equal((await call(emailPath, recover)).status, 202)
+    Object.assign(db.get(key).value.challenge, change)
+    const reset = {email, action:'reset', code:mail.at(-1).code, password}
+    assert.equal((await call(emailPath, reset)).status, 401)
+    assert.deepEqual(db.get(key).value, marker)
+  }
+})
+
+test('hosted recovery accepts the same request for a restored or unknown address and rejects malformed markers', async () => {
+  const tasks = []
+  const {call, db, mail} = fixture(task => tasks.push(task))
+  const marker = {recoveryRequired:true, verifiedAt:Date.now()}
+  const unknown = await call(emailPath, recover)
+  await tasks.pop()
+  assert.equal(mail.length, 0)
+  db.cas(key, 0, marker)
+  const restored = await call(emailPath, recover)
+  assert.equal(restored.status, unknown.status)
+  assert.deepEqual(await restored.json(), await unknown.json())
+  assert.equal(tasks.length, 1)
+  await tasks.pop()
+  assert.equal(mail.length, 1)
+  for (const change of [{verifiedAt:0}, {recoveryRequired:'yes'}, {credentialId:'unexpected'}]) {
+    const f = fixture()
+    f.db.cas(key, 0, {...marker, ...change})
+    assert.equal((await f.call(emailPath, recover)).status, 202)
+    assert.equal((await f.call(emailPath, register)).status, 202)
+    assert.equal(f.mail.length, 0)
+    assert.equal(f.db.get(key).version, 1)
+  }
+})
+
+test('only the current generation can reset a recovered account after re-registration', async () => {
+  const {call, db, mail} = fixture()
+  db.cas('deleted:' + actor, 0, {})
+  const current = createHash('sha3-256').update('hall-pass/account:' + actor + ':1').digest('hex')
+  db.cas('password:' + current, 0, {recoveryRequired:true, verifiedAt:Date.now()})
+  assert.equal((await call(emailPath + '&resume=' + actor, recover)).status, 409)
+  assert.equal(mail.length, 0)
+  assert.equal((await call(emailPath, recover)).status, 202)
+  assert.equal((await call(emailPath, {email, action:'reset', code:mail[0].code, password})).status, 200)
+  const browser = browserRequest(await call(emailPath, login))
+  assert.equal((await session(browser, {db})).actor, current)
+  assert.equal(db.get(key), undefined)
+})
+
 test('codes expire, retries and sends are bounded', async () => {
   const {call, db, mail} = fixture()
   await call(emailPath, register)

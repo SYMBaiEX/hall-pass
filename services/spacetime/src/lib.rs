@@ -248,8 +248,8 @@ fn cleanup(ctx: &ReducerContext) {
             let Ok(mut data) = serde_json::from_str::<serde_json::Value>(&row.value) else {
                 continue;
             };
-            // An expired reset must never remove the learner's credential.
-            if data["hash"].is_string() {
+            // Expiry removes the reset proof, never the verified account.
+            if data["hash"].is_string() || data["recoveryRequired"] == true {
                 if let Some(fields) = data.as_object_mut() {
                     fields.remove("challenge");
                     row.value = data.to_string();
@@ -433,7 +433,8 @@ fn active_actor(ctx: &ReducerContext, session_key: String) -> Result<ActiveAccou
         let password: serde_json::Value =
             serde_json::from_str(&row.value).map_err(|_| invalid())?;
         let credential = password["credentialId"].as_str().ok_or_else(invalid)?;
-        if credential.is_empty()
+        if password.get("recoveryRequired").is_some()
+            || credential.is_empty()
             || password["verifiedAt"].as_u64().unwrap_or(0) == 0
             || value["credentialId"].as_str() != Some(credential)
         {

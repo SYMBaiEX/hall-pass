@@ -40,20 +40,38 @@ function destination(url, host) {
   return Response.json({ url })
 }
 
+export function verifyCloudPrice(config, price) {
+  const recurring = price.recurring
+  if (!price.active || price.id !== config.price || price.unit_amount !== 1199 || price.currency !== 'usd' ||
+      recurring?.interval !== 'month' || recurring.interval_count !== 1 || recurring.usage_type !== 'licensed' ||
+      recurring.trial_period_days || price.transform_quantity)
+    throw Error('Stripe offer does not match Hall Pass Cloud')
+}
+
 export async function verifyOffer(config) {
   const [price, portal] = await Promise.all([
     stripe(config, 'prices/' + config.price),
     stripe(config, 'billing_portal/configurations/' + config.portal),
   ])
-  const recurring = price.recurring
+  verifyCloudPrice(config, price)
   const features = portal.features
-  if (!price.active || price.id !== config.price || price.unit_amount !== 1199 || price.currency !== 'usd' ||
-      recurring?.interval !== 'month' || recurring.interval_count !== 1 || recurring.usage_type !== 'licensed' ||
-      recurring.trial_period_days || price.transform_quantity || !portal.active || portal.id !== config.portal ||
+  if (!portal.active || portal.id !== config.portal ||
       !features?.subscription_cancel?.enabled || features.subscription_cancel.mode !== 'immediately' ||
       !features.payment_method_update?.enabled || !features.invoice_history?.enabled ||
       features.subscription_update?.enabled)
     throw Error('Stripe offer does not match Hall Pass Cloud')
+}
+
+// Both live sign-in and disaster recovery classify the current Stripe record.
+export function subscriptionState(config, customer, sub) {
+  const item = sub.items.data.find(line => line.price.id === config.price)
+  if (!item || sub.customer !== customer || sub.livemode !== config.live) throw Error('Unexpected subscription')
+  if (['canceled', 'incomplete_expired'].includes(sub.status)) return null
+  const until = Math.min(item.current_period_end, sub.cancel_at ?? Infinity,
+    sub.status === 'trialing' ? sub.trial_end : Infinity)
+  const access = ['trialing', 'active'].includes(sub.status) && !sub.pause_collection &&
+    Number.isSafeInteger(until) && until > now()
+  return { status: access ? sub.status : 'attention', access, until, trialDays: 0 }
 }
 
 // The authenticated profile stores only the binding. Stripe is authoritative,
@@ -67,15 +85,10 @@ async function plan(config, customer) {
   if (list.has_more || !Array.isArray(list.data)) throw Error('Incomplete subscription list')
   let result = { status: list.data.length ? 'ended' : 'new', access: false, trialDays: list.data.length ? 0 : trialDays }
   for (const sub of list.data) {
-    const item = sub.items.data.find(line => line.price.id === config.price)
-    if (!item || sub.customer !== customer || sub.livemode !== config.live) throw Error('Unexpected subscription')
-    if (['canceled', 'incomplete_expired'].includes(sub.status)) continue
-    const until = Math.min(item.current_period_end, sub.cancel_at ?? Infinity,
-      sub.status === 'trialing' ? sub.trial_end : Infinity)
-    const access = ['trialing', 'active'].includes(sub.status) && !sub.pause_collection &&
-      Number.isSafeInteger(until) && until > now()
-    result = { status: access ? sub.status : 'attention', access, until, trialDays: 0 }
-    if (access) break
+    const state = subscriptionState(config, customer, sub)
+    if (!state) continue
+    result = state
+    if (state.access) break
   }
   return result
 }

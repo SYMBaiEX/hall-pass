@@ -8,9 +8,7 @@ import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {setTimeout as sleep} from 'node:timers/promises'
 import {fileURLToPath} from 'node:url'
-import {verifiedCheckpoint} from '../../scripts/backup.mjs'
-import {privatePath} from './archive.mjs'
-import {root,run} from './worker.mjs'
+import {drillCopy} from './drill.mjs'
 
 process.umask(0o077)
 const repo = fileURLToPath(new URL('../../',import.meta.url))
@@ -30,12 +28,7 @@ for (const signal of ['SIGINT','SIGHUP','SIGTERM']) {
   })
 }
 try {
-  assert.equal(process.argv.length,2)
-  const dir = join(temp,'copy')
-  await run('fetch',dir)
-  const {source} = JSON.parse(privatePath(join(root,'config.json')))
-  const key = privatePath(join(root,'data.key'))
-  const {rows,snapshot,journal} = verifiedCheckpoint(source,...['study','journal','pins'].map(n=>join(dir,n)),key)
+  const {source,rows,snapshot,journal,confirm} = await drillCopy(join(temp,'copy'))
   stage = 'start isolated database'
   const {privateKey,publicKey} = generateKeyPairSync('ec',{namedCurve:'prime256v1'})
   const priv = join(temp,'priv.pem'), pub = join(temp,'pub.pem')
@@ -75,11 +68,13 @@ try {
   stage = 'verify readback'
   for (const summary of [true,false]) {
     const result = await call('hp_study_snapshot',[summary])
-    const [database,,actual] = JSON.parse(await result.json())
+    const [database,,actual,schema] = JSON.parse(await result.json())
     assert.equal(database,id)
+    assert.equal(schema,2)
     assert.deepEqual(actual,summary?journal.rows:{...rows})
   }
-  console.log(JSON.stringify({verified:true,rows:Object.keys(rows).length,
+  stage = 'confirm receipt'
+  console.log(JSON.stringify({verified:true,...await confirm(),schema:snapshot.schema,rows:Object.keys(rows).length,
     snapshotAt:new Date(snapshot.at/1000).toISOString(),journalAt:new Date(journal.at/1000).toISOString(),
     elapsedMs:Math.round(performance.now()-start)}))
 } catch {

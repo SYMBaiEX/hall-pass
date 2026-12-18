@@ -1,8 +1,8 @@
-# Recover Hall Pass study data
+# Recover Hall Pass accounts, subscriptions and study data
 
 Use [the operator CLI](../scripts/backup.mjs) with [the matching database module](../services/spacetime/src/recovery.rs). Run `node --test scripts/test-backup.mjs` with the loopback host on port 3700 to rehearse recovery without reading any production data. The release check includes this rehearsal. With an authenticated SpacetimeDB publisher, `node scripts/check-maincloud.mjs --maincloud` also rehearses capture, a later deletion, a newer write, isolated import and readback on temporary Maincloud databases with synthetic records.
 
-## Active study backup
+## Active backup
 
 The December 17 rollout uses the private [Hall Pass recovery project](https://railway.com/project/a6782be1-cbef-4ea2-b42b-b7b533cc566b). The production environment has two dedicated stores with independent credentials.
 
@@ -15,11 +15,28 @@ Both share the same Railway workspace. The operator Mac keeps a separate copy of
 
 ## Scope and limits
 
-A capture reads one consistent transaction. It includes v2 study rows with cursors, draft history and receipts, profiles, and deletion generations. A later journal records cumulative deletion generations plus the version and SHA3-256 digest of every live study and profile row. The journal contains no draft text. Both artifacts contain private identifiers.
+Recovery format 2 captures durable learner records in one transaction. A later journal records deletion generations plus the version and SHA3-256 digest of each surviving record. Both artifacts contain private identifiers. The journal contains no draft text. A study-only archive can seed a fresh capture during upgrade. It cannot pass verification as a complete account backup.
+
+| Recovered state | How access returns |
+| --- | --- |
+| Verified email ownership | The actor and original verification timestamp reserve the account. Use **Forgot password?** on Mac or web. A new proof to that same inbox creates a new password and credential ID. Registration cannot claim an existing reservation. |
+| Google, GitHub or OIDC | Sign in again with the same provider and stable subject. Keep the provider configuration and issuer unchanged. Provider names and emails refresh at sign-in. Never join accounts by matching email. |
+| Profiles and subscriptions | Preserve each actor's Stripe customer and checkout references. Reconcile with Stripe before reopening. The gateway checks current access again at sign-in. |
+| Learning history | Restore v2 sync records, cursors, progress, achievements, drafts, conflict history, replay receipts and verified Python assessment credit. Reconnect the original profile to replay queued edits. |
+| Deletions | Apply the latest deletion generations before import. A new signup after deletion gets a different actor. |
 
 Checkout can create a profile before the learner chooses a display name. Profiles can contain a name, billing state, or both. Billing state includes Stripe customer and checkout references, retry identifiers and temporary locks. Use a matching restore module that accepts these profiles. The archive does not contain card details or Stripe's subscription ledger.
 
-Passwords, access tokens, sign-in sessions, identity provider state, reset challenges, assessment attempts and marketing preferences are excluded. A recovered service needs a separate identity recovery and verification plan. Preserve existing verified account ownership before allowing new signups against restored data. Never restore old access grants.
+The module excludes password verifiers, one-time proofs, incomplete registrations, sessions, OAuth grants, in-progress assessment attempts, rate counters and plan-update requests. Device-only notes, Guide conversations and unsynced edits require the original device or its backup. Keep provider application credentials, email delivery configuration, Stripe access and the archive key in separately recoverable operator storage. Losing those dependencies requires separate recovery.
+
+## If production SpacetimeDB is lost
+
+1. Take the gateway offline for all account, billing and study mutations. A study-only pause still permits deletions. Stop the writer, preserve the receipts and record the last possible write time. Keep local queues intact.
+2. Fetch the latest pinned pair using the [offsite runbook](../services/recovery/README.md#recover-onto-another-mac). Compare the newest independent receipt, both store inventories and the last verified monitor time. If stale, use the explicit salvage procedure. Do not select an earlier journal.
+3. Reconcile the interval between the journal and loss using independent records of accepted writes, registrations, resets and deletions. Check payment changes with Stripe. A five-minute schedule does not guarantee that the last five minutes survived. If coverage is uncertain, keep the recovered target isolated.
+4. Publish the tested module to a **new empty Maincloud database** without a portal grant. Follow [restore and check](#restore-and-check). Run the read-only [billing check](../services/recovery/README.md#reconcile-subscriptions) against that same checkpoint. Investigate any missing customer before enabling checkout. Do not create customers or subscriptions as a repair.
+5. Verify the destination identity and name. The production gateway pins `hall-pass-labs-prod`. Only after isolating the old source and confirming the name is free, use [SpacetimeDB rename](https://spacetimedb.com/docs/reference/cli-reference/) to assign that name to the verified destination. Confirm the name resolves to its exact identity. Issue a fresh portal grant and redeploy the isolated gateway with the new delegate, keeping the existing OAuth configuration, Cloudflare delivery and Stripe account. Follow [gateway rotation](RELEASE-OPERATIONS.md#gateway-identity-rotation).
+6. Check fresh sign-in on both clients, subscription status, assessment credit, a queued edit replay and a deleted account. Preserve the old recovery directory, keys and receipt mirror. Configure a **new** backup source for the new database identity with separate empty receipt directories. Initialize and verify its first backup, then enable scheduling and check the independent monitor before reopening. Never initialize over an existing archive.
 
 The module refuses oversized captures rather than truncating them. It allows up to 16,384 rows and 8 MiB of serialized data per capture, subject to transport and host limits. Test representative volumes before setting recovery objectives. Use provider recovery when a full snapshot cannot fit or a current journal indicates that acknowledged updates are missing.
 
@@ -105,6 +122,6 @@ Provision a separate empty database with the current module and no portal grant.
 node scripts/backup.mjs restore "$SOURCE_ID" "$SNAPSHOT" "$JOURNAL" "$HEAD_RECEIPT" "$TARGET_ID" 3<"$KEY_FILE" 4<"$TARGET_PUBLISHER_FILE"
 ```
 
-The database checks publisher, target identity, emptiness, row types, versions and journal hashes in one transaction. The CLI then reads back the target manifest. A transport or readback error can occur after commit. Isolate and inspect that target before retrying. The reducer refuses to overwrite existing records.
+The database checks publisher, target identity, emptiness, row types, versions and journal hashes in one transaction. The CLI then compares the target manifest and full projected records. A transport or readback error can occur after commit. Isolate and inspect that target before retrying. The reducer refuses to overwrite existing records.
 
 Before granting access, independently confirm the latest deletion receipt, restored account ownership, active cursors, draft counts, queued-edit replay and removed-account isolation. Rehearse on both clients. Record aggregate timings and outcomes. Follow [release operations](RELEASE-OPERATIONS.md) to switch the gateway. This tooling does not configure continuous replication, key custody, remote retention, automatic scheduling or provider backups.
