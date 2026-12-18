@@ -19,6 +19,20 @@ node services/recovery/agent.mjs status
 
 Installation stages the runtime outside the checkout. It registers org.hallpass.recovery at login and every five minutes while the user session is active. Reinstall after changing code or upgrading Node or the publisher CLI. Once two scheduled round trips have succeeded, enable requireBackup in the [monitor settings](../../docs/OPERATION-CHECKS.md). The private backup-status.json in Hall Pass Operations records success only after ciphertext readback, authenticated reconciliation and local readback of both receipts. A failed writer or a lapse of ten minutes must prevent a healthy external signal. The monitor and archive share the Mac's availability. Check the independent workflow after sleep or logout.
 
+## Test a live archive on the operator Mac
+
+Run the following from the checkout with the pinned standalone host installed and no concurrent capture. The receipt command applies to an iCloud Drive mirror. It requires the newest file to be uploaded, conflict-free and identical to the local copy. A local write alone cannot establish this.
+
+```sh
+cargo build --manifest-path services/spacetime/Cargo.toml --release --locked --target wasm32-unknown-unknown
+swift services/recovery/check-receipts.swift
+node services/recovery/rehearse.mjs
+```
+
+The rehearsal downloads and authenticates the latest pair into new private directories. It starts an in-memory SpacetimeDB host on a random loopback port with ephemeral keys. It checks the port owner before each request and imports into a newly created database without a portal. Both the full export and the version and deletion journal must match. Only the aggregate count and elapsed time are reported. The host terminates and the temporary files are removed. A rehearsal has no destination argument and cannot promote its result.
+
+For a first launch with an iCloud mirror, check that the background job can open the selected folder. If macOS asks for permission, verify the requester before allowing access. If it stalls, inspect `launchctl print gui/$(id -u)/org.hallpass.recovery` and the last verification time. A lock left by an interrupted job must be inspected as described below.
+
 ## Recover onto another Mac
 
 Stop the writer and preserve evidence. On a clean host restore the private configuration with read-only bucket access, separately escrowed key and both receipt directories. If the writer was lost, first establish the newest receipt from independent records and reconcile both bucket inventories with it. Reconstruct local pins only after that check. Do not initialize a new archive. Use a new absolute destination.

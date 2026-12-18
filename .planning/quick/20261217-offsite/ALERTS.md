@@ -13,4 +13,6 @@ Times below use UTC on December 18. The drill changed only the runner's input. N
 | 00:42:41 | The operator’s GitHub notifications contained an unread CI failure alert naming this drill on main. |
 | 00:42:56 | The [normal manual run](https://github.com/SYMBaiEX/hall-pass/actions/runs/50194808947) passed the same public probes and reported “Monitor signal current” with the live signal. |
 
+After two successful launchd invocations, the operator enabled requireBackup and the Mac published a fresh healthy signal. The [backup-aware probe](https://github.com/SYMBaiEX/hall-pass/actions/runs/50195431259) passed. A missing, unreadable or failed status, or a receipt at least ten minutes old, now raises the same incident as a missed gateway check.
+
 The signed-in operator’s two services received the alert. No separate message was sent. The normal run proves the live signal still worked. Both runs were manually dispatched. Human acknowledgement, delivery to a physical phone and scheduled trigger timing remain unverified. Check the [run history](https://github.com/SYMBaiEX/hall-pass/actions/workflows/availability.yml?query=event%3Aschedule) for an automatic run. Repeat the [drill](../../../docs/OPERATION-CHECKS.md#test-independent-alert-delivery) if the workflow owner or notification channel changes.
