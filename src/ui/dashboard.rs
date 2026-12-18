@@ -635,7 +635,7 @@ impl Hall {
                     })
                     .gap(px(look().space(space::MD)))
                     .child(active)
-                    .child(self.streak(cx).w(px(layout::SIDEBAR)).flex_none())
+                    .child(self.streak(cx, false).w(px(layout::SIDEBAR)).flex_none())
             } else {
                 active
             });
@@ -694,7 +694,7 @@ impl Hall {
             );
             page = page.child(panel);
             if !sidebar && look().rewards {
-                page = page.child(self.streak(cx));
+                page = page.child(self.streak(cx, width >= 700.));
             }
             return page;
         }
@@ -715,12 +715,12 @@ impl Hall {
                     div()
                         .flex()
                         .gap(px(space::MD))
-                        .child(self.streak(cx).flex_1().min_w_0())
+                        .child(self.streak(cx, false).flex_1().min_w_0())
                         .child(small.flex_1().min_w_0())
                 } else {
                     col()
                         .gap(px(space::MD))
-                        .child(self.streak(cx))
+                        .child(self.streak(cx, width >= 700.))
                         .when(look().overview, |v| v.child(small))
                 };
                 page = page.child(rewards);
@@ -731,7 +731,7 @@ impl Hall {
         }
         page
     }
-    fn streak(&self, cx: &Cx) -> Div {
+    fn streak(&self, cx: &Cx, two_column: bool) -> Div {
         let d = today();
         let streak = self.p.streak(d);
         let goal = learning::week(&self.p, d, self.p.goal());
@@ -788,72 +788,74 @@ impl Hall {
                     ),
             )
         }
-        card()
-            .px(px(look().space(space::LG)))
-            .py(px(look().space(space::MD)))
-            .justify_between()
+        let header = row()
             .gap(px(space::SM))
-            .bg(finish(Level::Panel))
             .child(
                 row()
-                    .gap(px(space::SM))
+                    .size(px(layout::STREAK))
+                    .shadow(material::contact())
+                    .bg(grad(colors().ember_top, colors().ember_bottom))
+                    .rounded_full()
+                    .border_1()
+                    .border_color(rgb(colors().ember_edge))
+                    .justify_center()
+                    .child(insignia::badge(
+                        "flame",
+                        0,
+                        insignia::Finish::Emblem,
+                        mark::FLAME as f32,
+                    )),
+            )
+            .child(
+                col()
+                    .flex_1()
+                    .min_w_0()
                     .child(
                         row()
-                            .size(px(layout::STREAK))
-                            .shadow(material::contact())
-                            .bg(grad(colors().ember_top, colors().ember_bottom))
-                            .rounded_full()
-                            .border_1()
-                            .border_color(rgb(colors().ember_edge))
-                            .justify_center()
-                            .child(insignia::badge(
-                                "flame",
-                                0,
-                                insignia::Finish::Emblem,
-                                mark::FLAME as f32,
-                            )),
+                            .gap(px(space::XS))
+                            .flex_wrap()
+                            .child(number(streak.to_string(), ty::COUNTER, colors().ink))
+                            .child(title("day streak", ty::SMALL_TITLE)),
                     )
-                    .child(
-                        col()
-                            .flex_1()
-                            .min_w_0()
-                            .child(
-                                row()
-                                    .gap(px(space::XS))
-                                    .flex_wrap()
-                                    .child(number(streak.to_string(), ty::COUNTER, colors().ink))
-                                    .child(title("day streak", ty::SMALL_TITLE)),
-                            )
-                            .child(txt(
-                                if self.p.days.contains(&d) {
-                                    "Today’s practice is complete"
-                                } else if streak > 0 {
-                                    "Keep your streak alive"
-                                } else {
-                                    "Finish a lesson to start"
-                                },
-                                ty::META,
-                                colors().soft,
-                            )),
-                    ),
-            )
-            .child(rule())
-            .child(
-                row()
-                    .justify_between()
                     .child(txt(
-                        format!("{} of {} study days", goal.days, goal.target),
+                        if self.p.days.contains(&d) {
+                            "Today’s practice is complete"
+                        } else if streak > 0 {
+                            "Keep your streak alive"
+                        } else {
+                            "Finish a lesson to start"
+                        },
                         ty::META,
-                        colors().ink,
-                    ))
-                    .child(link(cx, "Set goal", Act::Go(Page::Profile))),
-            )
-            .child(
-                surface(week, Level::Well)
-                    .p(px(space::XS))
-                    .rounded(px(look().corner(radius::CONTROL))),
-            )
-            .child(rule())
+                        colors().soft,
+                    )),
+            );
+        let weekly = surface(
+            col()
+                .gap(px(space::SM))
+                .child(
+                    row()
+                        .justify_between()
+                        .gap(px(space::SM))
+                        .child(
+                            txt(
+                                format!("{} of {} study days", goal.days, goal.target),
+                                ty::CONTROL,
+                                colors().ink,
+                            )
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .flex_1()
+                            .min_w_0(),
+                        )
+                        .child(link(cx, "Set goal", Act::Go(Page::Profile)).flex_none()),
+                )
+                .child(bar(goal.days, goal.target, true))
+                .child(week),
+            Level::Well,
+        )
+        .p(px(look().space(space::SM)))
+        .rounded(px(look().corner(radius::CONTROL)));
+        let activity = col()
+            .gap(px(space::SM))
             .child(daily_stars(self.p.daily_stars(d)))
             .when(look().modern(), |v| {
                 v.child(
@@ -865,21 +867,66 @@ impl Hall {
                                 .font_family(look().mono()),
                         ),
                 )
-            })
-            .child(rule())
+            });
+        let footer = row()
+            .justify_between()
             .child(
                 row()
-                    .justify_between()
-                    .child(
-                        row()
-                            .flex_1()
-                            .min_w_0()
-                            .gap(px(space::XS))
-                            .child(insignia::league(&self.p, mark::LARGE))
-                            .child(title(self.p.league(), ty::SMALL_TITLE).flex_1().min_w_0()),
-                    )
-                    .child(link(cx, "Medals", Act::Go(Page::Awards)).flex_none()),
+                    .flex_1()
+                    .min_w_0()
+                    .gap(px(space::XS))
+                    .child(insignia::league(&self.p, mark::LARGE))
+                    .child(title(self.p.league(), ty::SMALL_TITLE).flex_1().min_w_0()),
             )
+            .child(link(cx, "Medals", Act::Go(Page::Awards)).flex_none());
+        let compact = viewport().inner() < 620.;
+        if two_column {
+            card()
+                .px(px(look().space(space::LG)))
+                .py(px(look().space(space::MD)))
+                .bg(finish(Level::Panel))
+                .child(
+                    row()
+                        .items_start()
+                        .gap(px(look().space(space::XL)))
+                        .child(
+                            col()
+                                .flex_1()
+                                .min_w_0()
+                                .gap(px(space::MD))
+                                .child(header)
+                                .child(weekly),
+                        )
+                        .child(
+                            col()
+                                .flex_1()
+                                .min_w_0()
+                                .gap(px(space::MD))
+                                .child(activity)
+                                .child(rule())
+                                .child(footer),
+                        ),
+                )
+        } else {
+            card()
+                .px(px(look().space(if compact {
+                    space::MD
+                } else {
+                    space::LG
+                })))
+                .py(px(look().space(if compact {
+                    space::SM
+                } else {
+                    space::MD
+                })))
+                .gap(px(if compact { space::SM } else { space::MD }))
+                .bg(finish(Level::Panel))
+                .child(header)
+                .child(weekly)
+                .child(activity)
+                .child(rule())
+                .child(footer)
+        }
     }
 }
 
