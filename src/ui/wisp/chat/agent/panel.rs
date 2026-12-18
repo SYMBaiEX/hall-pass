@@ -1,4 +1,6 @@
 use super::*;
+use gpui_component::Sizable;
+
 fn act(control: Control) -> Act {
     Act::Settings(appearance::Change::Agent(control))
 }
@@ -132,6 +134,21 @@ impl Chat {
         name: &str,
         compact: bool,
     ) -> Div {
+        let rows = if compact {
+            COMPACT_COMPOSER_ROWS
+        } else {
+            COMPOSER_ROWS
+        };
+        if self.composer_rows.get() != rows {
+            self.composer_rows.set(rows);
+            let composer = self.composer.clone();
+            let mode = self.composer_rows.clone();
+            cx.spawn(async move |_, cx| {
+                let rows = mode.get();
+                composer.update(cx, |s, cx| s.set_auto_grow(1, rows, cx));
+            })
+            .detach();
+        }
         let a = &self.agent;
         let c = colors();
         let label = if a.remote() {
@@ -163,7 +180,7 @@ impl Chat {
         .hover(|v| v.bg(rgb(c.hover)))
         .child(icon("sparkles", mark::SMALL, c.accent))
         .child(txt(label, ty::META, c.ink).min_w_0().truncate())
-        .child(icon("chevron-down", mark::SMALL, c.soft));
+        .child(icon("settings", mark::SMALL, c.soft));
         #[cfg(feature = "visual-tests")]
         let button = smoke::companion::probe(button, "Chat settings");
         let (label, symbol, action) = if a.busy() {
@@ -204,6 +221,7 @@ impl Chat {
                 Textarea::new(&self.composer)
                     .appearance(false)
                     .bordered(false)
+                    .when(compact, |v| v.small())
                     .aria_label(format!(
                         "Message {name}. Enter to send, Shift Enter for a new line."
                     )),
