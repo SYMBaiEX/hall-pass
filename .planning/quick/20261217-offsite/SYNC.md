@@ -14,3 +14,9 @@ The same run checked encrypted recovery against synthetic study rows. Import and
 
 - The developer-signed Hall Pass 0.1.22 (25) bundle passed strict signature verification. The UI check used an instrumented private copy and isolated profile. After two deliveries of a simulated remote batch, GPUI showed Scholar 10 with one refresh. The first correct submission showed +10 XP, Scholar Bronze, Field journal Bronze and Wisp Scout. After switching away, reopening SQLite and repeating the same answer, the receipt showed “No new XP” without repeated awards. Both screenshots were inspected. The standard release build was restored.
 - The web client, offline and recovery suites passed 56 checks, including interrupted commits, offline cache isolation, draft recovery, multiple tabs and restart. Five Mac portability tests and the additional gateway compaction and reconnect test passed.
+
+## Candidate follow-up
+
+After the hosted exercise, the Mac and web clients gained trusted-device guidance. The Mac rechecks the queue after saving and before removing the local profile. The browser reports incomplete download removal and retains queued work and other profiles. The practice record changes distinguish self-reported work from verified assessments on Mac, web and PDF. These changes are pending release. Repeat the sign-out and record checks on the shipped clients.
+
+The release Rust suite passed 216 tests with 14 ignored. Formatting, strict Clippy and byte comparison of both rebuilt GPUI assets passed. The website server suite passed 76 with nine skipped. All 18 offline, reader and device-data checks passed, including failed download removal with pending edits.

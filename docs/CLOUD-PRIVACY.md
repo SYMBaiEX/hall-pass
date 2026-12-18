@@ -126,7 +126,8 @@ Use the [release runbook](RELEASE-OPERATIONS.md) and [current evidence](../.plan
 - [ ] Practice passes are labelled unverified wherever completion or certificates are displayed.
 - [x] Assessment grading appends verified credit only after a passing server result.
 - [ ] Runner service isolation, authentication, timeouts, output limits and resource limits are tested with hostile and oversized source.
-- [ ] Offline consent explains trusted-device risk. Removal distinguishes Cache Storage downloads, IndexedDB sync state and localStorage working copies.
+- [x] [Source candidate](../.planning/quick/20261217-offsite/SYNC.md#candidate-follow-up) explains trusted-device risk and distinguishes download removal from queued edits.
+- [ ] Check the released clients for clear removal choices covering Cache Storage downloads, IndexedDB sync state and localStorage working copies.
 - [x] Account deletion test proves cloud state removal and documents remaining local, provider, backup and log copies.
 - [x] Incident rollback disables sync and assessment writes without deleting local learner data.
 - [ ] A restore rehearsal covers portal database backup and verifies no silent resurrection of deleted accounts.

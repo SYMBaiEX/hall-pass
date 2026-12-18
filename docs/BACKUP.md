@@ -2,6 +2,17 @@
 
 Use [the operator CLI](../scripts/backup.mjs) with [the matching database module](../services/spacetime/src/recovery.rs). Run `node --test scripts/test-backup.mjs` with the loopback host on port 3700 to rehearse recovery without reading any production data. The release check includes this rehearsal. With an authenticated SpacetimeDB publisher, `node scripts/check-maincloud.mjs --maincloud` also rehearses capture, a later deletion, a newer write, isolated import and readback on temporary Maincloud databases with synthetic records.
 
+## Active study backup
+
+The December 17 rollout uses the private [Hall Pass recovery project](https://railway.com/project/a6782be1-cbef-4ea2-b42b-b7b533cc566b). The production environment has two dedicated stores with independent credentials.
+
+| Store | Region | Verified expiration rule |
+| --- | --- | --- |
+| hall-pass-study | San Jose | 30 days |
+| hall-pass-deletions | Virginia | 31 days |
+
+Both share the same Railway workspace. The operator Mac keeps a separate copy of each receipt in iCloud Drive. The background job uses the signed-in publisher and checks the latest pinned pair before refreshing. A sleeping or logged-out Mac interrupts the schedule. The external monitor requires a recent report. Check the [runbook](../services/recovery/README.md) for live recovery tests and the [evidence](../.planning/quick/20261217-offsite/RECOVERY.md) for limits.
+
 ## Scope and limits
 
 A capture reads one consistent transaction. It includes v2 study rows with cursors, draft history and receipts, saved profile names, and deletion generations. A later journal records cumulative deletion generations plus the version and SHA3-256 digest of every live study and profile row. The journal contains no draft text. Both artifacts contain private identifiers.

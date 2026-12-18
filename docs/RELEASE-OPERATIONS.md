@@ -4,6 +4,8 @@
 
 Mac 0.1.22 (25), worker `2026.12.17-cloud.5`, the [session-aware gateway](CLOUD.md#production) and strict SpacetimeDB module use the same v2 study contract. Run `npm run check:release` on macOS with Chrome, the pinned database host on 3700, available test ports 17402 and 7411, and the [cutover prerequisites](../.planning/quick/20261217-p0/NATIVE.md). The script compares both rebuilt Wasm artifacts and the catalog, runs the Mac, gateway and browser suites, rolls the web client back and forward, then checks two fresh databases.
 
+The [source candidate](../.planning/quick/20261217-offsite/SYNC.md#candidate-follow-up) uses worker `2026.12.17-cloud.6`. The updated worker and Mac changes are pending release.
+
 For the hosted rehearsal, use an authenticated SpacetimeDB publisher with permission to create temporary databases. Keep the same ports free and run `node scripts/check-maincloud.mjs --maincloud --cutover`. This adds Mac SQLite and Chrome replay in both orders to the hosted recovery and idle expiration checks. Only two newly created test databases are eligible. Confirm both are removed at the end. Local synthetic sign-in keeps the production gateway and user accounts outside this rehearsal. Separately check the signed app and production web client on two physical devices.
 
 ## Study record cutover
@@ -18,7 +20,7 @@ The module grants one delegate at a time. The release check exercises replacemen
 
 ## Service interruption
 
-Check [monitor and watchdog status](OPERATION-CHECKS.md) and the [external availability runs](https://github.com/SYMBaiEX/hall-pass/actions/workflows/availability.yml). A green signal covers the monitored gateway window and public probes. Backup coverage requires the [offsite writer](../services/recovery/README.md) and requireBackup enabled. Confirm operator delivery independently.
+Check [monitor and watchdog status](OPERATION-CHECKS.md) and the [external availability runs](https://github.com/SYMBaiEX/hall-pass/actions/workflows/availability.yml). A green signal covers the monitored gateway window and public probes. The [offsite writer](../services/recovery/README.md) is installed and requireBackup is enabled on the release Mac. The [drill](../.planning/quick/20261217-offsite/ALERTS.md) reached GitHub and the operator inbox. Verify a scheduled run and human acknowledgement separately.
 
 For a suspected loss of drafts or repeated server errors, preserve local queues and deploy the current gateway with `HP_PAUSE_STUDY_WRITES=1`. Confirm a nonempty batch and assessment writes receive 503 with a 60-second retry interval. Reads, account deletion and sign-out remain available. Other authentication writes continue. This switch does not freeze the database.
 

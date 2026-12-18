@@ -2,6 +2,8 @@
 
 ## Next work
 
+[Live study restore](quick/20261217-offsite/RECOVERY.md) · [Off-device alert drill](quick/20261217-offsite/ALERTS.md) · [Mac and Chrome replay](quick/20261217-offsite/SYNC.md) · [Plan](quick/20261217-offsite/PLAN.md)
+
 [Recovery, monitoring and cross-device evidence](quick/20261217-continuity/SUMMARY.md) · [Plan](quick/20261217-continuity/PLAN.md) · [Device matrix](quick/20261217-continuity/SYNC.md)
 
 [Production readiness backlog](../docs/PRODUCTION-READINESS.md) · [Local optimization and audit evidence](../docs/PRODUCTION-EVIDENCE.md)
