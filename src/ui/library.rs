@@ -351,8 +351,13 @@ impl Hall {
     fn catalog_list(&self, cx: &Cx, scoped: bool) -> Div {
         use discovery::{Kind, Status};
         let results = self.results(cx);
+        let mut seen = BTreeSet::new();
+        let rows = results
+            .iter()
+            .filter(|r| seen.insert((r.path.id.as_str(), r.course.id.as_str())))
+            .collect::<Vec<_>>();
         let selected = self.selection;
-        let all = results.len();
+        let all = rows.len();
         let compact = compact_catalog();
         let mut controls = row().flex_wrap().gap(px(space::XS));
         if !scoped {
@@ -472,7 +477,7 @@ impl Hall {
         }
         self.page_of(cx, all, clear, page_view, |slice| {
             let mut list = card().overflow_hidden();
-            for (i, r) in results[slice].iter().enumerate() {
+            for (i, r) in rows[slice].iter().copied().enumerate() {
                 if i > 0 {
                     list = list.child(rule())
                 }
@@ -629,15 +634,38 @@ impl Hall {
                     .truncate(),
             );
         if let Some(l) = r.hit {
-            details = details.child(txt(
-                format!("Lesson  ·  {}", l.title),
-                ty::CONTROL,
-                colors().accent,
-            ))
+            let mut lesson = row().items_center().gap(px(space::XS)).min_w_0().child(
+                txt(
+                    format!("Lesson  ·  {}", l.title),
+                    ty::CONTROL,
+                    colors().accent,
+                )
+                .min_w_0()
+                .truncate(),
+            );
+            if r.lesson_hit_count > 1 {
+                lesson = lesson.child(
+                    txt(
+                        format!("+{} more", r.lesson_hit_count - 1),
+                        ty::META,
+                        colors().soft,
+                    )
+                    .flex_none(),
+                );
+            }
+            details = details.child(lesson)
         }
+        let match_summary = if r.lesson_hit_count > 1 {
+            format!(
+                " · {}",
+                count(r.lesson_hit_count, "lesson match", "lesson matches")
+            )
+        } else {
+            String::new()
+        };
         let name = tap(
             cx,
-            format!("View syllabus · {} · {info}", c.title),
+            format!("View syllabus · {} · {info}{match_summary}", c.title),
             syllabus,
         )
         .flex()
