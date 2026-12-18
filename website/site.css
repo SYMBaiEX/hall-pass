@@ -335,10 +335,7 @@ dialog svg,
   height: 5px;
   border-radius: 50%;
   background: white;
-  box-shadow:
-    0 0 5px white,
-    0 0 14px 1px var(--lilac),
-    0 0 28px 4px #f89add50;
+  box-shadow: 0 0 5px white;
 }
 @media (prefers-reduced-motion: no-preference) {
   body:not(.still) .trajectory:after {

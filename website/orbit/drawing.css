@@ -156,7 +156,6 @@
   position: relative;
   display: grid;
   justify-items: center;
-  background: radial-gradient(closest-side at 50% 45%, #452044, #29183799 48%, transparent);
 }
 .drawing-board > svg {
   touch-action: pan-y pinch-zoom;
