@@ -299,7 +299,25 @@ dialog svg {
   height: calc(var(--moon-depth) + 82px);
   background: url('/orbit/moonrise.webp') center bottom / var(--moon-width) auto no-repeat;
 }
+.lunar-strip {
+  position: absolute;
+  pointer-events: none;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: var(--moon-width);
+  height: calc(var(--moon-depth) + 82px);
+  z-index: -1;
+}
+.lunar-strip canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.home .lunar-strip { display: none }
+.site-end:has(.lunar-strip canvas):before { content: none }
 .site-end:before,
+.lunar-strip,
 #horizon {
   mask-image: linear-gradient(transparent, black var(--sky-fade, 64px),
     black calc(100% - var(--moon-depth) * .7),

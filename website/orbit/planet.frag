@@ -105,13 +105,15 @@ vec3 earth(vec3 n, vec3 sun, float lod, float spin) {
     return planet;
 }
 
-// FFrames samples in image pixels. Use the same coordinate system here even
-// when the browser downsamples a map for smaller GPUs.
-float earthLod;
-vec2 mapUV(vec2 uv) { return earthWindow ? uv * 2. - vec2(.5, 0.) : uv; }
-vec4 dayAt(vec2 uv)   { return textureLod(albedo, mapUV(uv / vec2(4096.,2048.)), earthLod); }
-vec4 nightAt(vec2 uv) { return textureLod(lights, mapUV(uv / vec2(4096.,2048.)), earthLod); }
-vec4 cloudAt(vec2 uv) { return textureLod(clouds, mapUV(uv / vec2(3072.,1536.)), earthLod); }
+// Keep the film's pixel offsets in geographic coordinates. The wide
+// camera gets a denser crop of those same sources (scripts/earth-textures.cjs).
+// Implicit derivatives select the mip for the curved, moving surface.
+vec2 mapUV(vec2 uv) {
+    return earthWindow ? (uv - vec2(.29, .08)) / vec2(.44, .36) : uv;
+}
+vec4 dayAt(vec2 uv)   { return texture(albedo, mapUV(uv / vec2(4096.,2048.))); }
+vec4 nightAt(vec2 uv) { return texture(lights, mapUV(uv / vec2(4096.,2048.))); }
+vec4 cloudAt(vec2 uv) { return texture(clouds, mapUV(uv / vec2(3072.,1536.))); }
 vec3 earthrise(vec2 p, vec3 sky, float flight, float lineY);
 
 vec3 flyover(vec2 uv, vec2 skyPoint) {
@@ -125,7 +127,6 @@ vec3 flyover(vec2 uv, vec2 skyPoint) {
     // An unbounded film clock would eventually carry the sun and Europe
     // out of frame. Coast over the Mediterranean instead.
     float flight = 1.8 + 2.1 * sin(seconds * .075) + travel * 1.1;
-    earthLod = max(0.,log2(float(textureSize(albedo,0).x)/(2.*PI*1470.*scale)));
     // The shared film shader mixes in the sky only within .78 of the limb
     // or above it. Skip the star and dust samples behind opaque ground.
     vec2 d = p - vec2(960., 1470.);
@@ -135,23 +136,40 @@ vec3 flyover(vec2 uv, vec2 skyPoint) {
     return earthrise(p, mix(vec3(luma), sky, .18), flight, 0.);
 }
 
-// FFrames precomputes the crater shadows with the full LOLA height field.
-// Match the still's bottom-aligned cover crop, leaving room for camera travel.
+// Reproject the film's LROC surface and ray-cast LOLA shadows onto the
+// original lunar sphere. All camera offsets below use 1920 x 1080 film pixels.
 vec3 descent(vec2 uv, vec2 screen) {
-    float zoom = 1.036 + .048 * travel + .006 * sin(seconds * .14);
+    const float radius = 2390.;
     vec2 crop = min(vec2(1.), vec2(screen.x * 9./16., 16./(9.*screen.x)));
-    vec2 st = (uv - vec2(.5,0.)) * crop / zoom;
-    st.x += .5 + .003 * look.x + .002 * sin(seconds * .11);
-    st.y += .003 * (1. + look.y);
-    vec3 shot = texture(lunarPlate, vec2(st.x, 1.-st.y)).rgb;
-
-    // Only the sky moves independently. Keep points of light off the ground.
-    vec2 film = vec2(st.x * 1920., (1.-st.y) * 1080.);
-    float edge = length(film - vec2(960., 830.+2390.)) - 2390.;
-    vec2 sky = (uv - .5) * screen + .014 * look + vec2(.002 * seconds, .14 * travel);
-    float dust = stars(sky * 63., .94, seconds);
-    shot += vec3(.85,.88,1.) * dust * .68 * smoothstep(4.,32.,edge);
-    float glint = exp(-abs(edge)*.32 - abs(film.x-1020.-230.*sin(seconds*.18))*.012);
+    vec2 film = (uv - vec2(.5,0.)) * crop * vec2(1920.,1080.);
+    // Anchor the summit 250px above the bottom as in the still. Overscan
+    // keeps even the outermost crater samples inside the source texture.
+    float scroll = clamp(travel, -.5, .5);
+    float zoom = 1.15 + .026 * scroll + .007 * sin(seconds * .17);
+    float rise = 13. * scroll + 4. * look.y + 4. * sin(seconds * .27);
+    vec2 q = vec2(film.x, film.y - 250. - rise) / zoom;
+    q.y += radius;
+    float edge = length(q) - radius;
+    vec2 source = q;
+    if (edge < 118.) {
+        // Roll carries the ridgeline along its arc. Yaw advances nearby
+        // craters faster, tapering to zero at the far silhouette.
+        float roll = .008 * sin(seconds * .34) + .0035 * look.x + .006 * scroll;
+        float yaw = .098 * sin(seconds * .154) + .015 * look.x + .034 * scroll;
+        float z = sqrt(max(0., radius * radius - dot(q,q)));
+        source = turn(-roll * (1. - smoothstep(4.,118.,edge))) * q;
+        source.x = (turn(-yaw * z / 1080.) * vec2(source.x,z)).x;
+    }
+    vec2 st = (vec2(960., 830.+radius) + source * vec2(1., -1.)) / vec2(1920.,1080.);
+    vec3 shot = texture(lunarPlate, st).rgb;
+    if (edge > 4.) {
+        vec2 sky = (uv - .5) * screen + .014 * look + vec2(.002 * seconds, .14 * scroll);
+        float dust = stars(sky * 63., .94, seconds);
+        shot += vec3(.85,.88,1.) * dust * .68 * smoothstep(4.,32.,edge);
+    }
+    float beam = abs(q.x - 65. - 365. * sin(seconds * .18) - 80. * scroll);
+    float glint = exp(-abs(edge)*.32 - beam*.012);
+    shot *= 1. + vec3(.16,.12,.095) * exp(-beam*.005) * smoothstep(0.,18.,-edge);
     return shot + vec3(.46,.35,.31) * glint;
 }
 
@@ -167,7 +185,16 @@ void main() {
     }
     if (scene == 3) {
         vec3 shot = flyover(uv, p);
-        frag = vec4(shot + (noise(gl_FragCoord.xy)-.5)*.017, 1.);
+        // Same linear fade as #sunrise over the site's #0a0a0a background.
+        // Blend in this pass instead of compositing a second full-screen mask.
+        float y = uv.y;
+        float fade = min(1., (1.-y)/.16)
+            - clamp((.22-y)/.05, 0., 1.) / 15.
+            - clamp((.17-y)/.08, 0., 1.) * 8./15.
+            - clamp((.09-y)/.06, 0., 1.) * 5./15.
+            - clamp((.03-y)/.03, 0., 1.) / 15.;
+        shot = clamp(shot + (noise(gl_FragCoord.xy)-.5)*.017,0.,1.);
+        frag = vec4(mix(vec3(10./255.), shot, fade),1.);
         return;
     }
     float r = max(.88,aspect*1.16);

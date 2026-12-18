@@ -15,8 +15,8 @@
     pending,
     releaseTimer,
     frame,
-    previous,
     elapsed = 0
+  const presentation = createPresentationClock()
   let available = true
   const earthrise = 3
   const moonrise = 4
@@ -24,9 +24,9 @@
 
   function view(element) {
     const { top, width, height } = element.getBoundingClientRect()
-    const scale = Math.min(devicePixelRatio, 2, Math.sqrt(2100000 / (width * height)))
+    const pixels = sceneFor(element) === earthrise ? 3686400 : 2100000
+    const scale = Math.min(devicePixelRatio, 2, Math.sqrt(pixels / (width * height)))
     const w = Math.round(width * scale), h = Math.round(height * scale)
-    // At 900px or wider the film projection always samples mip level zero.
     // At H/W <= .70 even full parallax stays inside the native texture window.
     const wide = innerWidth >= 800 && w >= 900 && h <= w * 0.7
     return { top, width, height, w, h, wide, dpr: devicePixelRatio }
@@ -43,9 +43,9 @@
   window.addEventListener('scroll', invalidate, { passive: true })
   window.addEventListener('resize', invalidate)
   function draw(now) {
-    if (!previous || now - previous >= 1000 / 30 - 1) {
-      elapsed += previous ? Math.min(now - previous, 66) / 1000 : 0
-      previous = now
+    const dt = presentation.advance(now)
+    if (dt) {
+      elapsed += dt
       const scene = sceneFor(active)
       if (projection && projection.dpr !== devicePixelRatio) invalidate()
       const { top, width, height, w, h, wide } =
@@ -63,8 +63,10 @@
         canvas.width = w
         canvas.height = h
       }
-      x += (pointer.x - x) * 0.09
-      y += (pointer.y - y) * 0.09
+      // Keep the same camera response in seconds across refresh rates.
+      const follow = 1 - Math.pow(0.91, 30 * dt)
+      x += (pointer.x - x) * follow
+      y += (pointer.y - y) * follow
       const progress =
         scene === earthrise ? Math.min(1, Math.max(0, -top / height)) : (innerHeight - top) / (innerHeight + height) - 0.5
       renderer.draw(scene, {
@@ -81,7 +83,7 @@
   function stop(detach = true) {
     cancelAnimationFrame(frame)
     clearTimeout(releaseTimer)
-    previous = 0
+    presentation.reset()
     if (detach) {
       canvas.remove()
       // Ignore quick scroll reversals. Long lessons and other pages should
@@ -397,7 +399,7 @@
     document.body.classList.toggle('still', paused)
     refresh()
     effects?.revert()
-    if (scenes.length && !paused && window.gsap && window.ScrollTrigger) effects = gsap.context(setup)
+    if (document.querySelector('.hero #guides') && !paused && window.gsap && window.ScrollTrigger) effects = gsap.context(setup)
   }
   motion.onclick = () => {
     paused = !paused
@@ -410,6 +412,9 @@
   window.PublicSite.onPage((signal) => {
     document.querySelectorAll('#horizon, .site-end').forEach((el) => approach.observe(el))
     scenes = [...document.querySelectorAll('.orbit')]
+    // The homepage already extends the launch horizon into its footer.
+    const strip = document.querySelector('.lunar-strip')
+    if (strip && !document.querySelector('#horizon')) scenes.push(strip)
     scenes.forEach((scene) => observer.observe(scene))
     const videos = document.querySelectorAll('#films video')
     for (const video of videos) playback.observe(video)

@@ -30,12 +30,31 @@ cp -R website/public "$baseline/before"
 # Apply changes, rebuild, and check both flyover projections.
 sh website/sync.sh
 node scripts/test-orbit.cjs
+node scripts/test-guide-gl.cjs
+POINTER=1 CHECK=1 COMPARE="$baseline/before" node scripts/benchmark-public.cjs website/public 6
 COMPARE="$baseline/before" node scripts/benchmark-public.cjs website/public 6
 ```
 
 Comparison mode visits only the two animated heroes at 1440 × 900. It allows the greeting to finish for 3.2 seconds, then samples four seconds of continuous motion. `drawHz` counts Earth draws and completed worker frames per second. A stopped renderer fails the comparison. Run the standard checks separately for reduced motion, the lesson and download budgets.
 
-### Live hero follow-up
+### Continuous pointer movement at 60 FPS
+
+`POINTER=1` adds trusted mouse input along an ellipse across the guide, ring and surrounding content. Expect about 60 events per second. The `moving` sample replaces `idle` and includes hit testing, hover transitions, simulation and animation. `input.poseP95` measures milliseconds from the latest mouse event consumed by a pose to the worker's canvas update. This excludes presentation and screen scanout. `responses` counts updated poses, since a slower renderer can consume several events per pose. With `CHECK=1`, the new build must draw at least 90% of the available animation callbacks up to 60 Hz.
+
+These are medians from six alternating pairs of fresh Chrome 159 processes on macOS. The previous site at `658f636` capped the live guide and Earth at 30 Hz. Both tests received about 60 mouse events per second.
+
+| Page | Earth Hz | Guide Hz | Pose p95 ms | Renderer CPU | GPU process CPU | All Chrome CPU | RSS delta MiB |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Home | 30.1 → 59.8 | 29.9 → 59.9 | 24.0 → 18.0 | 29.3 → 17.6% | 13.8 → 23.1% | 45.7 → 42.9% | 300 → 341 |
+| Companions | 30.1 → 60.0 | 29.9 → 59.7 | 25.3 → 18.2 | 27.5 → 18.2% | 13.7 → 25.2% | 43.2 → 46.0% | 254 → 289 |
+
+CPU is a percentage of one logical core. The GPU column measures host CPU time in Chrome's GPU process. Renderer CPU includes the guide worker. Main-thread task time increased from 57 to 79 ms/s on Home and 49 to 76 ms/s on Companions. Cold downloads fell by about 106 KB on both routes. The detailed maps and second GPU context use more memory. Hero readiness moved from 215 to 213 ms on Home and 150 to 154 ms on Companions.
+
+Total CPU varied substantially. The new build ranged from 27 to 59% on Home and 38 to 65% on Companions. Both ranges overlap the previous results. The first four pairs alone showed higher total CPU on both pages. Treat the per-frame efficiency and faster response as the more repeatable findings.
+
+Two separate pairs used a control built from the same previous site with only the Earth and pose caps raised to 60 Hz. Median all-process CPU fell from 61.9 to 43.0% on Home and 58.1 to 29.2% on Companions. One Companions control recorded six layout passes, exceeding the five-pass guard. All candidate runs passed. The control sample is small and does not predict battery life.
+
+### Earlier 30 Hz hero follow-up
 
 Comparison mode also reports `hero.guide` when the worker has painted and the actor is exposed, `hero.earth` when the planet canvas is mounted, and `hero.fonts` when fonts are ready. `hero.ready` takes the last of these three page timestamps. These track DOM readiness, not physical display time. The older `ready` includes the test runner's polling delay. `threadMs`, `scriptMs` and `styleMs` give the renderer main thread's CPU time, script duration and style recalculation duration in milliseconds per second. These overlap.
 
@@ -71,9 +90,15 @@ The website build emits full-size lossless WebP screenshots, preserves canonical
 
 The companion orbit uses separate SVG layers so the browser can transform the petals and satellites without recomputing layout. The docked character uses its displayed width with headroom for the greeting animation. The closing Moon warms within 800 pixels of the viewport. After 2.2 seconds away from a live sky, the renderer drops its GPU textures and drawing buffer while keeping the compressed maps for the return trip.
 
-Chrome previously repainted the full 654 × 443 orbit as the two satellites moved. In a 3.7 second trace, isolating the small moving layers reduced the orbit from 222 paints to one. The web guide also releases its previous pixel buffer before allocating the next, so the worker can reuse its ImageData view. The rendering algorithm and simulation rate are unchanged.
+The shared presentation clock carries fractional deadlines on high-refresh displays. It skips missed frames when busy, so the worker never queues stale input. Tilting the ring leaves both satellites on their own compositor timelines. Grabbing or throwing a guide hands the orbit back to the spring. Pausing, hiding the page, opening the film or requesting reduced motion stops the live loops. Each public page uses a single visible sky. The homepage horizon extends through the call to action, and other footers use the same moving lunar projection.
 
-The wide Earth camera samples only the central half of the northern hemisphere. For a drawing buffer at least 900 pixels wide with height at most 70% of its width, even the lowest visible point has a normal with y above 0.53. Across the full flight and pointer range, the film's geographic projection and neighboring texture taps stay inside x = 0.25–0.75 and y = 0–0.5. The maximum level of detail is always mip zero at this width. Uploading this region at original resolution reduces the three maps from about 91.3 MiB with mipmaps to 17.1 MiB before driver overhead. This optimization requires a desktop viewport and support for 4096-pixel textures. Other views use the original full maps with mipmaps. Rotation and zoom can expand the view using cached compressed files. Recheck the bounds and pixel comparisons whenever the film camera changes.
+The public guide paints the first frame with Rust and loads the optional WebGL 2 passes in the worker. It keeps drawing while the driver compiles when parallel compilation is available. Rust still advances the same rig and deforms and lights every mesh. Only changes to the ordered mesh layout require new index and material uploads. For Wisp the steady vertex upload is 265,752 bytes per pose. The worker drops back to software on the same simulation if WebGL fails. The signed-in workspace uses the software path. After changing geometry, run `sh scripts/build-web-guide.sh`, rebuild the website and run the guide parity test. It compares 48 poses to the software renderer and forces context loss between two frames.
+
+The live wide camera samples x = 0.29–0.73 and y = 0.08–0.44 of the source images. Recreate those files with `node scripts/earth-textures.cjs /path/to/maps` using the original JPEGs listed in `orbit/credits.txt`. Their effective full-map widths are 5400 for daylight, 8000 for lights and 6400 for clouds. Together the crops need about 41.7 MiB with mipmaps, up from 17.1 MiB for the old wide crop. The live shader selects the mip based on surface projection and blends the edge into the page's background in the same pass. Keep the fade stops in sync with the still in `landing.css`.
+
+Wide views require a CSS viewport at least 800 pixels wide, a drawing buffer at least 900 pixels wide with height at most 70% of its width, and support for 4096-pixel textures. Other views retain the full geographic maps. Rotation can fetch a second set of maps. The renderer caches encoded bytes across return trips and frees decoded bitmaps after uploading them. The maximum Earth buffer is 3,686,400 pixels. Recheck the map bounds at both camera extremes when changing the film projection.
+
+All ten MP4s in `website/films` are 60 FPS. The nine short videos total 21.43 MiB, up from 17.85 MiB. They load on demand. To regenerate the six fallback reels, run `cargo test --release --locked export_guide_reels -- --ignored` on a Mac with FFmpeg. Each three-second cue begins on a keyframe. The ensemble clips come from the original 60 FPS masters via `sh scripts/build-guide-films.sh`. For the quiz preview, use `HALL_PASS_GUIDE_FPS=60 HALL_PASS_RECORD=guide-chat bash scripts/motion.sh` with an active test window. Encode the resulting 1,200 original frames at 60 FPS, 1320 × 890, Lanczos scaling and H.264 CRF 18 for the website.
 
 ## Earlier reference run
 

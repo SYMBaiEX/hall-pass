@@ -1,3 +1,22 @@
+// Advance on presentation frames. Carry the fractional deadline on 90/144 Hz
+// displays, tolerate timestamp rounding at 60 Hz and never queue catch-up work.
+function createPresentationClock() {
+  const step = 1000 / 60
+  let previous, next
+  return {
+    reset() {
+      previous = undefined
+    },
+    advance(now) {
+      if (previous !== undefined && now < next - 0.75) return 0
+      const dt = previous === undefined ? step : now - previous
+      next = (previous === undefined || now >= next + step ? now : next) + step
+      previous = now
+      return Math.min(dt, 80) / 1000
+    },
+  }
+}
+
 // One rig for the public site. Keep the rig's 120 Hz simulation
 // independent of display refresh, the GPU scene and the worker's draw rate.
 function createGuideStage(character, fallback, highlight) {
@@ -74,9 +93,9 @@ function createGuideStage(character, fallback, highlight) {
     age = 0,
     clock = 0,
     previous,
-    lastDraw,
     frame,
     timeout
+  const presentation = createPresentationClock()
   let centerX, centerY, radius, destination, side
   let panX = 0,
     panY = 0
@@ -165,9 +184,9 @@ function createGuideStage(character, fallback, highlight) {
       // Draw the initial hero pose as soon as Wasm is ready, without
       // waiting for a worker round trip and the next animation frame.
       const firstPose = featured && !docked
-        ? poseData(side, 1 / 30, centerX, centerY - pageY, body.vx, body.vy)
+        ? poseData(side, 1 / 60, centerX, centerY - pageY, body.vx, body.vy)
         : null
-      worker.postMessage({ canvas: target, firstPose }, [target])
+      worker.postMessage({ canvas: target, firstPose, accelerate: true }, [target])
     } catch {
       fail()
     }
@@ -264,6 +283,8 @@ function createGuideStage(character, fallback, highlight) {
       'deg) rotate(' +
       -flight * 52 +
       'deg)'
+    // Tilting the parent toward the pointer doesn't change the local ellipse.
+    if (loops) return
     moons.forEach((moon, i) => {
       const a = angle(i) + flight * 2
       // Each satellite layer spans 24 of the orbit's 600 drawing units.
@@ -275,7 +296,7 @@ function createGuideStage(character, fallback, highlight) {
   }
   // 1.35 and 1.8 radians/s make three and four cycles in one loop.
   const period = (2 * Math.PI) / 0.45
-  let drift, loops, settleAt = 2.5
+  let drift, float, loops, settleAt = 2.5
   function floatFrames() {
     const b = { x: 0, y: 0, vx: 0, vy: 0 }
     const frames = []
@@ -289,11 +310,13 @@ function createGuideStage(character, fallback, highlight) {
     }
     return frames
   }
-  function startLoops(now) {
+  function startFloat(now) {
     drift ??= floatFrames()
-    const float = character.animate(drift, { duration: period * 1000, iterations: Infinity })
+    float = character.animate(drift, { duration: period * 1000, iterations: Infinity })
     float.startTime = now - (clock % period) * 1000
-    loops = [float]
+  }
+  function startOrbits(now) {
+    loops = []
     // Stretch a circular orbit into the same 294 × 92 ellipse, undoing
     // the rotation and stretch on the moon itself to preserve its lighting.
     const at = (a) => ({
@@ -309,7 +332,12 @@ function createGuideStage(character, fallback, highlight) {
       loops.push(loop)
     })
   }
+  function stopFloat() {
+    float?.cancel()
+    float = null
+  }
   function stopLoops(freeze = false) {
+    stopFloat()
     if (!loops) return
     for (const loop of loops) loop.cancel()
     loops = null
@@ -388,12 +416,12 @@ function createGuideStage(character, fallback, highlight) {
     if (grip || distance || jump || dt >= 0.05) settleAt = clock + 2.5
     const resting = clock >= settleAt && ready && cue === -1
     trail(x, body.y, dt, resting)
-    // Looking at a pointer changes the spring target and ring tilt.
-    const settled = resting && room && !pointer
-    if (!settled || !loops) {
-      stopLoops()
-      position(x, scale, distance, flight)
-      if (settled) startLoops(now)
+    if (!resting || !room) stopLoops()
+    else if (pointer) stopFloat()
+    if (!float) position(x, scale, distance, flight)
+    if (resting && room) {
+      if (!loops) startOrbits(now)
+      if (!pointer && !float) startFloat(now)
     }
     pose(now, side, centerX + body.x, centerY + body.y - scrollY, body.vx, body.vy)
   }
@@ -403,9 +431,8 @@ function createGuideStage(character, fallback, highlight) {
     return { id, side, dt, cue, age, x: clamp(dx, 1), y: clamp(dy, 1), vx, vy, held: !!grip }
   }
   function pose(now, size, x, y, vx, vy) {
-    if (ready && !busy && (!lastDraw || now - lastDraw >= (docked ? 48 : 32))) {
-      const seconds = lastDraw ? Math.min(0.08, (now - lastDraw) / 1000) : 1 / 30
-      lastDraw = now
+    const seconds = ready && !busy && presentation.advance(now)
+    if (seconds) {
       busy = true
       worker.postMessage(poseData(size, seconds, x, y, vx, vy))
     }
@@ -416,7 +443,8 @@ function createGuideStage(character, fallback, highlight) {
     settleAt = clock + 2.5
     dock(false)
     cancelAnimationFrame(frame)
-    frame = previous = lastDraw = grip = null
+    presentation.reset()
+    frame = previous = grip = null
     character.style.transform = orbit.style.transform = ''
     character.querySelectorAll('i').forEach((star) => star.remove())
     for (const spark of sparks) {
@@ -430,7 +458,8 @@ function createGuideStage(character, fallback, highlight) {
     if (!enabled || document.hidden || document.querySelector('#launch-film[open]')) {
       stopLoops(true)
       cancelAnimationFrame(frame)
-      frame = previous = lastDraw = grip = null
+      presentation.reset()
+      frame = previous = grip = null
     } else if (!frame) {
       measure()
       if (!worker) start()

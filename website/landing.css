@@ -15,6 +15,11 @@ main:has(.hero #guides) {
   /* Let the same page surface show through the sky and the shadow of Earth. */
   mask-image: linear-gradient(transparent, black 16%, black 78%, #000e 83%, #0006 91%, #0001 97%, transparent);
 }
+/* Live Earth bakes this fade into the last shader pass over --bg. */
+#sunrise:has(canvas) {
+  background-image: none;
+  mask-image: none;
+}
 .hero:after {
   content: '';
   position: absolute;

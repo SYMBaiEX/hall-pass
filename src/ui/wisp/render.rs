@@ -18,6 +18,8 @@ pub(super) struct Vertex {
 #[derive(Default)]
 pub(super) struct Renderer {
     mesh_buffer: Vec<Vertex>,
+    #[cfg(target_family = "wasm")]
+    pub(super) web: WebMesh,
     #[cfg(target_os = "macos")]
     metal: Option<super::metal::Metal>,
     attempted: bool,
@@ -39,6 +41,15 @@ pub(super) struct Renderer {
     origin: V,
     accent: V,
 }
+#[cfg(target_family = "wasm")]
+#[derive(Default)]
+pub(super) struct WebMesh {
+    pub(super) enabled: bool,
+    // Grid dimensions, material code, backface culling flag.
+    pub(super) layout: Vec<[u16; 4]>,
+    pub(super) scene: [[f32; 4]; 8],
+}
+
 #[derive(Clone, Copy)]
 #[repr(u8)]
 enum Mat {
@@ -70,6 +81,10 @@ enum Mat {
     Iris,
     Orbit,
 }
+// These three material tags drive the weave and glow passes in guide-gl.js.
+#[cfg(target_family = "wasm")]
+const _: () = assert!(Mat::Velvet as u8 == 2 && Mat::Mint as u8 == 7 && Mat::Lamp as u8 == 16);
+
 fn light(n: V, m: Mat, primary: V, v: f32) -> V {
     let key = n.dot(V(-0.56, -0.71, 0.43)).max(0.);
     let warm = n.dot(V(0.91, -0.32, -0.23)).max(0.);
@@ -254,12 +269,20 @@ impl Renderer {
             ..Self::default()
         }
     }
+    #[cfg(target_family = "wasm")]
+    pub(super) fn vertices(&self) -> &[Vertex] {
+        &self.vertices
+    }
     pub fn accelerated(&self) -> bool {
+        #[cfg(target_family = "wasm")]
+        {
+            self.web.enabled
+        }
         #[cfg(target_os = "macos")]
         {
             self.metal.is_some()
         }
-        #[cfg(not(target_os = "macos"))]
+        #[cfg(not(any(target_os = "macos", target_family = "wasm")))]
         {
             false
         }
@@ -373,9 +396,14 @@ impl Renderer {
     }
     fn tri(&mut self, a: Vertex, b: Vertex, c: Vertex, material: Mat, closed: bool) {
         if self.accelerated() {
-            let i = self.vertices.len() as u32;
+            #[cfg(target_family = "wasm")]
+            self.web.layout.push([3, 1, 0, 0]);
+            #[cfg(not(target_family = "wasm"))]
+            {
+                let i = self.vertices.len() as u32;
+                self.indices.extend([i, i + 1, i + 2]);
+            }
             self.vertices.extend([a, b, c]);
-            self.indices.extend([i, i + 1, i + 2]);
             return;
         }
         let p = a.p;
@@ -430,7 +458,7 @@ impl Renderer {
         debug_assert!((2..1024).contains(&cols) && (2..1024).contains(&rows));
         let cloth = matches!(m, Mat::Velvet);
         let gpu = self.accelerated();
-        if gpu {
+        if gpu && !cfg!(target_family = "wasm") {
             // Negative red tags a grid vertex. Pack its coordinates and extents in
             // exact integers so the vertex shader can take adjacent differences.
             let base = self.vertices.len() as u32;
@@ -489,11 +517,18 @@ impl Renderer {
                     }
                 }
                 data[i].c = ink * occlusion;
-                if x > 0 && y > 0 {
+                if !gpu && x > 0 && y > 0 {
                     self.tri(data[i - cols - 1], data[i - cols], data[i - 1], m, closed);
                     self.tri(data[i], data[i - 1], data[i - cols], m, closed);
                 }
             }
+        }
+        #[cfg(target_family = "wasm")]
+        if gpu {
+            self.web
+                .layout
+                .push([cols as u16, rows as u16, m as u16, closed as u16]);
+            self.vertices.extend_from_slice(&data);
         }
         self.mesh_buffer = data;
     }
@@ -806,7 +841,11 @@ impl Renderer {
         f.vertices.clear();
         f.visor = [0.; 4];
         f.head = [0.; 4];
-        f.pixels = vec![0; side * side * 4];
+        #[cfg(target_family = "wasm")]
+        f.web.layout.clear();
+        if !cfg!(target_family = "wasm") || !f.accelerated() {
+            f.pixels = vec![0; side * side * 4];
+        }
         f.right = right;
         f.down = down;
         f.forward = forward;
@@ -967,6 +1006,20 @@ impl Renderer {
                 f.scale = scale;
                 f.glass(V::default(), 0.46 * o, o);
             }
+        }
+        #[cfg(target_family = "wasm")]
+        if f.web.enabled {
+            let pack = |v: V, w| [v.0, v.1, v.2, w];
+            f.web.scene = [
+                f.visor,
+                f.head,
+                pack(right, side as f32),
+                pack(down, rig.blink),
+                pack(forward, rig.held),
+                pack(accent, o),
+                pack(rig.focus, rig.delight),
+                pack(rig.speech, 0.),
+            ];
         }
         #[cfg(target_os = "macos")]
         if let Some(metal) = &mut f.metal {

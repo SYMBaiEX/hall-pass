@@ -79,14 +79,14 @@ export async function createRenderer(canvas) {
   gl.texParameteri(target, gl.TEXTURE_MIN_FILTER, gl.LINEAR)
 
   const maps = ['day', 'night', 'clouds', 'moon', 'relief', 'moonrise']
-  const encoded = []
+  const encoded = new Map()
   const loaded = new Map()
   const earthMaps = [0, 1, 2]
   const maxSize = gl.getParameter(gl.MAX_TEXTURE_SIZE)
   const textureLimit = () => Math.min(maxSize, innerWidth < 800 ? 2048 : 4096)
   let earthWindow = false, earthLimit = 0
-  async function download(unit) {
-    const response = await fetch('/orbit/' + maps[unit] + '.webp')
+  async function download(name) {
+    const response = await fetch('/orbit/' + name + '.webp')
     if (!response.ok) throw Error('Missing orbital map')
     return response.blob()
   }
@@ -94,15 +94,13 @@ export async function createRenderer(canvas) {
     // The GPU retains its own mip chain. Release the CPU-side decode as
     // soon as the upload finishes, including when the context is lost.
     const slot = slots[unit]
-    encoded[unit] ??= download(unit)
-    const source = await encoded[unit]
+    // The desktop flyover has its own native-detail geographic tiles.
+    // Keep only encoded data for the other aspect ratio across rotations.
+    const name = maps[unit] + (windowed ? '-detail' : '')
+    if (!encoded.has(name)) encoded.set(name, download(name))
+    const source = await encoded.get(name)
     if (slots[unit] !== slot) return
-    // The wide flyover only visits the middle half of the northern hemisphere.
-    // Keep every source texel in that rectangle, including the cloud deck.
-    const quarter = unit === 2 ? 768 : 1024
-    const image = windowed
-      ? await createImageBitmap(source, quarter, 0, 2 * quarter, quarter)
-      : await createImageBitmap(source)
+    const image = await createImageBitmap(source)
     let resized
     try {
       if (image.width > limit) {
@@ -115,8 +113,9 @@ export async function createRenderer(canvas) {
       bind(unit)
       const format = unit === 2 || unit === 4 ? gl.RED : gl.RGBA
       gl.texImage2D(target, 0, format === gl.RED ? gl.R8 : gl.RGBA, format, gl.UNSIGNED_BYTE, resized || image)
-      if (windowed) gl.texParameteri(target, gl.TEXTURE_MIN_FILTER, gl.LINEAR)
-      else gl.generateMipmap(target)
+      // The new source tiles resolve individual lights. Filter the fine
+      // detail at the limb, where several texels project onto one pixel.
+      gl.generateMipmap(target)
     } finally {
       resized?.close()
       image.close()
@@ -124,7 +123,7 @@ export async function createRenderer(canvas) {
   }
   return {
     fitsEarth(wide) {
-      return earthWindow ? wide : earthLimit >= textureLimit()
+      return earthWindow === (wide && textureLimit() >= 4096) && earthLimit >= textureLimit()
     },
     release() {
       // Retain the small encoded maps and program for an immediate return,

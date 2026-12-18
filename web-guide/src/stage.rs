@@ -11,6 +11,7 @@ mod render;
 #[allow(dead_code)]
 #[path = "../../src/ui/wisp/rig.rs"]
 mod rig;
+mod topology;
 use crew::{Character, Crew};
 use rig::{Emotion, Rig, V};
 
@@ -19,12 +20,20 @@ struct Stage {
     rig: Rig,
     renderer: render::Renderer,
     pixels: Vec<u8>,
+    topology: topology::Topology,
+    buffers: [usize; 7],
 }
 thread_local! {
     static STAGE: RefCell<Stage> = RefCell::default();
 }
 
-// The returned straight RGBA buffer belongs to the worker's instance until the next draw.
+#[unsafe(no_mangle)]
+pub extern "C" fn set_webgl(enabled: bool) {
+    STAGE.with_borrow_mut(|stage| stage.renderer.web.enabled = enabled);
+}
+
+// Return straight RGBA pixels, or the seven-word mesh descriptor when WebGL
+// is enabled. Both and their backing buffers are valid until the next draw.
 #[unsafe(no_mangle)]
 pub extern "C" fn draw(
     id: usize,
@@ -65,7 +74,15 @@ pub extern "C" fn draw(
         // range and the worker can keep its ImageData view for steady poses.
         stage.pixels = Vec::new();
         stage.pixels = stage.renderer.draw(&stage.rig, side, 0xb8cff1);
-        for pixel in stage.pixels.chunks_exact_mut(4) {
+        if stage.renderer.web.enabled {
+            stage.buffers = stage.topology.buffers(
+                stage.renderer.vertices(),
+                &stage.renderer.web.layout,
+                &stage.renderer.web.scene,
+            );
+            return stage.buffers.as_ptr().cast();
+        }
+        for pixel in stage.pixels.as_chunks_mut::<4>().0 {
             pixel.swap(0, 2);
         }
         stage.pixels.as_ptr()

@@ -8,6 +8,8 @@ const { chromium } = require('playwright')
 const current = resolve(process.argv[2] || 'website/public')
 const baseline = process.env.COMPARE && resolve(process.env.COMPARE)
 if (baseline === current) throw Error('COMPARE needs a different public build')
+const pointer = process.env.POINTER === '1'
+if (pointer && !baseline) throw Error('Use POINTER=1 with COMPARE for matched runs')
 let root = current
 const rounds = Number(process.argv[3] || 1)
 if (!Number.isInteger(rounds) || rounds < 1) throw Error('Expected positive number of rounds')
@@ -87,6 +89,7 @@ async function probe(build, route, width, mode, budget) {
     headless: true,
     args: ['--enable-unsafe-swiftshader'],
   })
+  let move
   try {
     const page = await browser.newPage({
       viewport: { width, height: width > 600 ? 900 : 844 },
@@ -97,7 +100,7 @@ async function probe(build, route, width, mode, budget) {
     page.on('pageerror', (e) => errors.push(e.message))
     if (baseline) {
       // Count real work, not just animation callbacks. A worker ACK follows
-      // putImageData, and each Earth frame is one full-screen triangle.
+      // a canvas update, and each Earth frame is one full-screen triangle.
       await page.addInitScript(() => {
         window.framesDrawn = { earth: 0, guide: 0 }
         // Locator polling can discover the canvas tens of milliseconds late.
@@ -122,12 +125,27 @@ async function probe(build, route, width, mode, budget) {
           return draw.apply(this, args)
         }
         window.Worker = class extends Worker {
+          postMessage(data, ...rest) {
+            // The stage allows only one outstanding pose. Associate the
+            // latest real motion with the first pose that consumes it.
+            if (this.guide && window.pendingInput !== undefined && typeof data?.id === 'number') {
+              this.input = window.pendingInput
+              window.pendingInput = undefined
+            }
+            super.postMessage(data, ...rest)
+          }
           constructor(url, options) {
             super(url, options)
-            if (String(url).endsWith('/guide-worker.js'))
-              this.addEventListener('message', ({ data }) => {
-                if (typeof data === 'number') window.framesDrawn.guide++
-              })
+            this.guide = String(url).endsWith('/guide-worker.js')
+            if (!this.guide) return
+            this.addEventListener('message', ({ data }) => {
+              if (typeof data !== 'number') return
+              window.framesDrawn.guide++
+              if (this.input !== undefined) {
+                window.poseSamples.push(performance.now() - this.input)
+                this.input = undefined
+              }
+            })
           }
         }
       })
@@ -148,6 +166,8 @@ async function probe(build, route, width, mode, budget) {
       return {
         ...Object.fromEntries(metrics.map((m) => [m.name, m.value])),
         rss,
+        renderer: processInfo.filter(p => p.type === 'renderer').reduce((s, p) => s + p.cpuTime, 0),
+        gpu: processInfo.filter(p => p.type === 'GPU' || p.type === 'gpu-process').reduce((s, p) => s + p.cpuTime, 0),
         cpu: processInfo.reduce((s, p) => s + p.cpuTime, 0),
       }
     }
@@ -166,6 +186,29 @@ async function probe(build, route, width, mode, budget) {
       if (!Number.isFinite(hero.ready)) errors.push('Missing hero timing')
     }
     await page.waitForTimeout(baseline ? 3200 : 1200)
+    if (pointer) {
+      // Use browser input so hit testing, coalescing and hover transitions
+      // contribute to the cost. Time to the pose ACK excludes display scanout.
+      await page.evaluate(() => {
+        window.poseSamples = []
+        window.inputCount = 0
+        addEventListener('pointermove', (event) => {
+          if (!event.isTrusted) return
+          window.inputCount++
+          window.pendingInput = event.timeStamp
+        })
+      })
+      const start = performance.now()
+      move = setInterval(() => {
+        const phase = (performance.now() - start) * .003
+        cdp.send('Input.dispatchMouseEvent', {
+          type: 'mouseMoved', pointerType: 'mouse',
+          x: 865 + 460 * Math.cos(phase), y: 405 + 230 * Math.sin(phase),
+        }).catch((e) => errors.push(e.message))
+      }, 16)
+      await page.waitForTimeout(180)
+      await page.evaluate(() => { window.poseSamples.length = window.inputCount = 0 })
+    }
     const cold = await sample()
     const bytes = () => requests.reduce((s, p) => s + p[1], 0)
     const coldBytes = bytes()
@@ -190,13 +233,29 @@ async function probe(build, route, width, mode, budget) {
     const fps = await getFPS(baseline ? 4000 : 1800)
     const last = baseline && await counts()
     const idle = await sample()
+    clearInterval(move)
+    let input
+    if (pointer) {
+      const [count, samples] = await page.evaluate(() => [window.inputCount, window.poseSamples])
+      samples.sort((a, b) => a - b)
+      const hz = round(count / (idle.Timestamp - cold.Timestamp))
+      input = {
+        hz, responses: samples.length, poseP95: round(samples[Math.floor(.95 * samples.length)]),
+      }
+      if (!samples.length) errors.push('Missing pointer to worker timings')
+      if (hz < 0.8 * Math.min(fps, 60)) errors.push('Insufficient continuous input')
+    }
     let drawHz
     if (baseline) {
       const rate = (name) => round((last[name] - first[name]) / (idle.Timestamp - cold.Timestamp))
       drawHz = { earth: rate('earth'), guide: rate('guide') }
       if (!drawHz.earth || !drawHz.guide) errors.push('Hero animation stopped')
+      if (check && build === current && Math.min(drawHz.earth, drawHz.guide) < .9 * Math.min(fps, 60))
+        errors.push('Hero falling behind the presentation clock')
     }
     const interval = (a, b) => ({
+      rendererCPU: round((100 * (b.renderer - a.renderer)) / (b.Timestamp - a.Timestamp)),
+      gpuProcessCPU: round((100 * (b.gpu - a.gpu)) / (b.Timestamp - a.Timestamp)),
       cpu: round((100 * (b.cpu - a.cpu)) / (b.Timestamp - a.Timestamp)),
       taskMs: round((1000 * (b.TaskDuration - a.TaskDuration)) / (b.Timestamp - a.Timestamp)),
       threadMs: round((1000 * (b.ThreadTime - a.ThreadTime)) / (b.Timestamp - a.Timestamp)),
@@ -215,7 +274,8 @@ async function probe(build, route, width, mode, budget) {
         if (mode === 'reduced' && /\.mp4$|\.wasm$|\.frag$/.test(path))
           errors.push('Reduced motion download ' + path)
       }
-      if (idle.LayoutCount - cold.LayoutCount > 5) errors.push('Repeated idle layout')
+      if (idle.LayoutCount - cold.LayoutCount > 5)
+        errors.push(pointer ? 'Repeated layout during pointer movement' : 'Repeated idle layout')
     }
     let other
     if (route === '/' && !baseline) {
@@ -238,7 +298,7 @@ async function probe(build, route, width, mode, budget) {
         await page.locator('#guide-pattern').click()
         await page.locator('#sunrise canvas').waitFor()
         for (const name of ['day', 'night', 'clouds']) {
-          if (requests.filter(([path]) => path === '/orbit/' + name + '.webp').length !== 1)
+          if (requests.filter(([path]) => path === '/orbit/' + name + '-detail.webp').length !== 1)
             errors.push('Expected one download for ' + name)
         }
       }
@@ -253,7 +313,8 @@ async function probe(build, route, width, mode, budget) {
       ready: round(ready),
       bytes: coldBytes,
       fps: round(fps),
-      idle: interval(cold, idle),
+      input,
+      [pointer ? 'moving' : 'idle']: interval(cold, idle),
       lesson: other,
       finalBytes: bytes(),
       errors,
@@ -262,6 +323,7 @@ async function probe(build, route, width, mode, budget) {
     if (process.env.TRACE) console.error(requests.sort((a, b) => b[1] - a[1]).slice(0, 28))
     if (errors.length) process.exitCode = 1
   } finally {
+    clearInterval(move)
     await browser.close()
   }
 }

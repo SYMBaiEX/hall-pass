@@ -24,18 +24,22 @@ fn export_guide_reels() {
                 "-s",
                 "640x640",
                 "-r",
-                "30",
+                "60",
                 "-i",
                 "-",
                 "-an",
                 "-c:v",
                 "libx264",
+                "-preset",
+                "slow",
+                "-threads",
+                "5",
                 "-pix_fmt",
                 "yuv420p",
                 "-crf",
                 "18",
                 "-g",
-                "90",
+                "180",
                 "-sc_threshold",
                 "0",
                 "-movflags",
@@ -48,13 +52,13 @@ fn export_guide_reels() {
         let mut pipe = encoder.stdin.take().unwrap();
         renderer.crew = Crew::default().pick(id);
         let mut body = Rig::default();
-        for frame in -15..270 {
-            let t = frame as f32 / 30.;
+        for frame in -30..540 {
+            let t = frame as f32 / 60.;
             let local = t.rem_euclid(3.);
             let emotion = match frame {
-                0..=49 => Emotion::Greeting,
-                50..=74 => Emotion::Curious,
-                90..=157 => Emotion::Celebrating,
+                0..=99 => Emotion::Greeting,
+                100..=149 => Emotion::Curious,
+                180..=315 => Emotion::Celebrating,
                 _ => Emotion::Idle,
             };
             body.cue = (emotion, local);
@@ -64,12 +68,12 @@ fn export_guide_reels() {
             } else {
                 V::default()
             };
-            body.advance(1. / 30., velocity, look, false, (192..226).contains(&frame));
+            body.advance(1. / 60., velocity, look, false, (384..452).contains(&frame));
             if frame < 0 {
                 continue;
             }
             // Transparent portraits sit on both the glass dock and its moving selection.
-            if frame == 11 {
+            if frame == 22 {
                 let mut portrait = renderer.draw(&body, 144, 0xb8cff1);
                 for pixel in portrait.as_chunks_mut::<4>().0 {
                     pixel.swap(0, 2);

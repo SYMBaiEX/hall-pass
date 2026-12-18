@@ -74,26 +74,51 @@ async function checkEarthWindow(page) {
       { seconds: Math.PI / .15, travel: 1, x: 1, y: 1 },
       { seconds: Math.PI / .05, travel: 1, x: -1, y: 1 },
     ]
-    function capture(pose) {
-      renderer.draw(3, pose)
+    function capture(pose, scene = 3) {
+      renderer.draw(scene, pose)
       const data = new Uint8Array(canvas.width * canvas.height * 4)
       gl.readPixels(0, 0, canvas.width, canvas.height, gl.RGBA, gl.UNSIGNED_BYTE, data)
       return data
     }
     await renderer.prepare(3, true)
-    const cropped = poses.map(capture)
+    const cropped = poses.map((pose) => capture(pose))
     const windowed = renderer.fitsEarth(true) && !renderer.fitsEarth(false)
     await renderer.prepare(3)
-    let max = 0
-    poses.forEach((pose, i) => {
+    const expanded = renderer.fitsEarth(false)
+    // Detail tiles use the original high-resolution imagery, so individual
+    // lights differ. Compare the visible Earth band rather than empty sky.
+    const errors = poses.map((pose, i) => {
       const full = capture(pose)
-      for (let j = 0; j < full.length; j++) max = Math.max(max, Math.abs(full[j] - cropped[i][j]))
+      let squared = 0, spikes = 0
+      const pixels = canvas.width * Math.floor(canvas.height * 0.34)
+      for (let j = 0; j < pixels * 4; j += 4) {
+        for (let c = j; c < j + 3; c++) {
+          const diff = full[c] - cropped[i][c]
+          squared += diff * diff
+          if (Math.abs(diff) > 60) spikes++
+        }
+      }
+      return { rms: Math.sqrt(squared / (pixels * 3)), outliers: spikes / (pixels * 3) }
     })
+    // Only lunar terrain, well below the stars and moving rim highlight.
+    await renderer.prepare(4)
+    const start = capture({ seconds: 0 }, 4)
+    const end = capture({ seconds: 1 }, 4)
+    let moving = 0, samples = 0
+    for (let y = 16; y < 96; y++) {
+      for (let x = 250; x < 650; x++) {
+        const i = (y * canvas.width + x) * 4
+        if (Math.abs(start[i] - end[i]) > 10) moving++
+        samples++
+      }
+    }
     renderer.release()
-    return { windowed, expanded: renderer.fitsEarth(false), max, error: gl.getError() }
+    return { windowed, expanded, errors, motion: moving / samples, error: gl.getError() }
   })
   assert(result.windowed && result.expanded && !result.error, JSON.stringify(result))
-  assert(result.max <= 1, 'Earth window diverged by ' + result.max + ' channel levels')
+  for (const { rms, outliers } of result.errors)
+    assert(rms < 6 && outliers < 0.002, 'Earth maps misaligned ' + JSON.stringify(result))
+  assert(result.motion > 0.15, 'Lunar terrain stayed still ' + JSON.stringify(result))
 
   const size = page.viewportSize()
   const waitForMap = (width, windowed) => page.waitForFunction(({ width, windowed }) => {
@@ -125,6 +150,19 @@ async function checkEarthWindow(page) {
 }
 
 async function checkIdleMotion(page) {
+  const rates = await page.evaluate(() => [60, 90, 120, 144].map((hz) => {
+    const clock = createPresentationClock()
+    let frames = 0
+    for (let i = 0; i < hz * 5; i++) {
+      if (clock.advance(Math.round(i * 1000 / hz))) frames++
+    }
+    clock.reset()
+    return [frames, clock.advance(10000), clock.advance(10001)]
+  }))
+  for (const [frames, resumed, duplicate] of rates) {
+    assert.equal(frames, 300)
+    assert(Math.abs(resumed - 1 / 60) < 1e-6 && !duplicate)
+  }
   // At rest the browser moves the three layers without JS rewriting their
   // transforms. Check the rendered positions as well as the handoff to drag.
   await page.waitForFunction(() =>
@@ -151,6 +189,15 @@ async function checkIdleMotion(page) {
     )
   })
   assert(moved, 'idle guide and both round moons should move continuously on their own layers')
+  await page.mouse.move(1350, 220)
+  await page.waitForFunction(() => !document.querySelector('.character').getAnimations().length)
+  const tilt = () => page.locator('.orrery').evaluate((el) => el.style.transform)
+  const before = await tilt()
+  await page.mouse.move(580, 610, { steps: 12 })
+  assert.notEqual(await tilt(), before, 'orbit should follow the pointer')
+  assert(await page.locator('.satellite').evaluateAll((moons) =>
+    moons.every((moon) => moon.getAnimations().some((a) => a.playState === 'running')),
+  ), 'satellites should keep orbiting during pointer movement')
   const jump = await page.evaluate(() => {
     const moon = document.querySelector('.satellite')
     const position = () => new DOMMatrix(getComputedStyle(moon).transform)
@@ -201,8 +248,9 @@ async function checkLanding(browser, width, mode) {
   )
   // Hold the shader until all three Earth downloads begin. Serializing the
   // downloads behind shader compilation would prevent the live canvas mounting.
+  const suffix = width > 1000 ? '-detail.webp' : '.webp'
   const mapsStarted = mode === 'live' && Promise.all(
-    ['day', 'night', 'clouds'].map((name) => page.waitForRequest('https://test.local/orbit/' + name + '.webp')),
+    ['day', 'night', 'clouds'].map((name) => page.waitForRequest('https://test.local/orbit/' + name + suffix)),
   )
   await page.route('https://test.local/**', async (route) => {
     const path = new URL(route.request().url()).pathname
@@ -472,6 +520,15 @@ async function checkLanding(browser, width, mode) {
   } else {
     assert(await playing(hero))
     assert.equal(await hero.getAttribute('src'), '/films/guides/luma.mp4')
+  }
+  await page.locator('.site-end').evaluate((el) => el.scrollIntoView({ behavior: 'instant' }))
+  if (live) {
+    await page.locator('.lunar-strip canvas').waitFor()
+    assert.equal(await page.locator('#sunrise canvas, #horizon canvas').count(), 0)
+    const footer = page.locator('.site-end')
+    assert.equal(await footer.evaluate((el) => getComputedStyle(el, '::before').content), 'none')
+  } else {
+    assert.equal(await page.locator('.lunar-strip canvas').count(), 0)
   }
   if (mode === 'live') {
     for (const route of ['study-guide', 'releases', 'sync', 'install']) {
