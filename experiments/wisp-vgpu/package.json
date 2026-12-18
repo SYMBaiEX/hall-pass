@@ -1,0 +1,16 @@
+{
+  "name": "hall-pass-wisp-vgpu",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "preview": "python3 preview.py",
+    "test": "node --test budget.test.mjs && node packed/test-packed.cjs && node parity.cjs && node parity.cjs --studio && node parity.cjs --gl && node smoke.cjs",
+    "benchmark": "sh benchmark.sh",
+    "pose": "node packed/bench.cjs"
+  },
+  "dependencies": {
+    "esbuild": "0.28.2",
+    "vgpu": "0.6.0"
+  }
+}

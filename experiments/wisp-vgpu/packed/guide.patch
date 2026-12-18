@@ -1,0 +1,172 @@
+--- a/web-guide/src/stage.rs
++++ b/web-guide/src/stage.rs
+@@ -11,12 +11,15 @@
+ #[allow(dead_code)]
+ #[path = "../../src/ui/wisp/rig.rs"]
+ mod rig;
++mod packed;
+ mod topology;
+ use crew::{Character, Crew};
+ use rig::{Emotion, Rig, V};
+
+ #[derive(Default)]
+ struct Stage {
++    packed: bool,
++    webgl: bool,
+     rig: Rig,
+     renderer: render::Renderer,
+     pixels: Vec<u8>,
+@@ -29,9 +32,14 @@
+
+ #[unsafe(no_mangle)]
+ pub extern "C" fn set_webgl(enabled: bool) {
+-    STAGE.with_borrow_mut(|stage| stage.renderer.web.enabled = enabled);
++    STAGE.with_borrow_mut(|stage| stage.webgl = enabled);
+ }
+
++#[unsafe(no_mangle)]
++pub extern "C" fn set_packed(enabled: bool) {
++    STAGE.with_borrow_mut(|stage| stage.packed = enabled);
++}
++
+ // Return straight RGBA pixels, or the seven-word mesh descriptor when WebGL
+ // is enabled. Both and their backing buffers are valid until the next draw.
+ #[unsafe(no_mangle)]
+@@ -50,6 +58,9 @@
+ ) -> *const u8 {
+     STAGE.with_borrow_mut(|stage| {
+         let actor = Character::ALL[id];
++        let packed = stage.packed && actor == Character::Wisp;
++        stage.renderer.web.packed.active = packed;
++        stage.renderer.web.enabled = packed || stage.webgl;
+         if stage.renderer.crew.selected != actor {
+             stage.renderer.crew = Crew::default().pick(actor);
+             stage.rig = Rig::default();
+@@ -74,6 +85,11 @@
+         // range and the worker can keep its ImageData view for steady poses.
+         stage.pixels = Vec::new();
+         stage.pixels = stage.renderer.draw(&stage.rig, side, 0xb8cff1);
++        if packed {
++            let web = &mut stage.renderer.web;
++            stage.buffers = web.packed.buffers(&web.layout, &web.scene);
++            return stage.buffers.as_ptr().cast();
++        }
+         if stage.renderer.web.enabled {
+             stage.buffers = stage.topology.buffers(
+                 stage.renderer.vertices(),
+--- a/src/ui/wisp/render.rs
++++ b/src/ui/wisp/render.rs
+@@ -44,6 +44,7 @@
+ #[cfg(target_family = "wasm")]
+ #[derive(Default)]
+ pub(super) struct WebMesh {
++    pub(super) packed: super::packed::Packed,
+     pub(super) enabled: bool,
+     // Grid dimensions, material code, backface culling flag.
+     pub(super) layout: Vec<[u16; 4]>,
+@@ -320,11 +321,9 @@
+                 1. / h,
+             )
+         });
+-        self.lighting.resize(n * n, [0.; 3]);
+-        for (i, p) in self.pixels.as_chunks::<4>().0.iter().enumerate() {
+-            self.lighting[i] = [0.; 3];
+-            if p[3] == 0 {
+-                continue;
++        let sample = |i: usize, alpha: u8| {
++            if alpha == 0 {
++                return [0.; 3];
+             }
+             let x = (i % n) as isize;
+             let y = (i / n) as isize;
+@@ -352,22 +351,36 @@
+                         * (1.42 - delta * 4. / n as f32).clamp(0., 1.);
+                 }
+             }
+-            self.lighting[i] = [
++            [
+                 shade.min(8.),
+-                (p[3] == 254) as u8 as f32,
+-                (p[3] == 253) as u8 as f32,
+-            ];
+-        }
+-        // A compact tent filter keeps small textural details sharp on CPU.
++                (alpha == 254) as u8 as f32,
++                (alpha == 253) as u8 as f32,
++            ]
++        };
++        // Software startup would otherwise grow Wasm linear memory by a full
++        // RGB float texture before the GPU is ready. A tent filter only needs
++        // the previous, current and next r rows. Cache before changing alpha.
+         let r = (n as f32 * 0.006).round().max(1.) as usize;
+-        for (i, p) in self.pixels.as_chunks_mut::<4>().0.iter_mut().enumerate() {
++        let ring = (2 * r + 1) * n;
++        self.lighting.resize(ring, [0.; 3]);
++        let pixels = self.pixels.as_chunks_mut::<4>().0;
++        let mut next = 0;
++        for i in 0..pixels.len() {
++            if i % n == 0 {
++                while next < (i + (r + 1) * n).min(pixels.len()) {
++                    self.lighting[next % ring] = sample(next, pixels[next][3]);
++                    next += 1;
++                }
++            }
++            let p = &mut pixels[i];
+             if p[3] == 0 {
+                 continue;
+             }
+             let mut field = [0.; 3];
+             if i % n >= r && i % n + r < n && i >= r * n && i + r * n < n * n {
+                 for (j, w) in [(i - n * r, 0.0625), (i, 0.125), (i + n * r, 0.0625)] {
+-                    let [a, b, c] = [j - r, j, j + r].map(|idx| self.lighting[idx]);
++                    let row = j % ring;
++                    let [a, b, c] = [row - r, row, row + r].map(|idx| self.lighting[idx]);
+                     for k in 0..3 {
+                         field[k] += (a[k] + 2. * b[k] + c[k]) * w;
+                     }
+@@ -398,6 +411,12 @@
+         if self.accelerated() {
+             #[cfg(target_family = "wasm")]
+             self.web.layout.push([3, 1, 0, 0]);
++            if self.web.packed.active {
++                for v in [a, b, c] {
++                    self.web.packed.triangle_vertex(v.p, v.c);
++                }
++                return;
++            }
+             #[cfg(not(target_family = "wasm"))]
+             {
+                 let i = self.vertices.len() as u32;
+@@ -458,6 +477,16 @@
+         debug_assert!((2..1024).contains(&cols) && (2..1024).contains(&rows));
+         let cloth = matches!(m, Mat::Velvet);
+         let gpu = self.accelerated();
++        if self.web.packed.active {
++            self.web.layout.push([cols as u16, rows as u16, m as u16, closed as u16]);
++            for y in 0..rows {
++                for x in 0..cols {
++                    let p = self.world(f(x, y));
++                    self.web.packed.positions.push(p);
++                }
++            }
++            return;
++        }
+         if gpu && !cfg!(target_family = "wasm") {
+             // Negative red tags a grid vertex. Pack its coordinates and extents in
+             // exact integers so the vertex shader can take adjacent differences.
+@@ -843,6 +872,15 @@
+         f.head = [0.; 4];
+         #[cfg(target_family = "wasm")]
+         f.web.layout.clear();
++        if f.web.packed.active {
++            // Reuse software startup allocations for GPU mesh storage.
++            if !f.depth.is_empty() {
++                f.depth = Vec::new();
++                f.lighting = Vec::new();
++                f.mesh_buffer = Vec::new();
++            }
++            f.web.packed.begin(f.primary, f.accent);
++        }
+         if !cfg!(target_family = "wasm") || !f.accelerated() {
+             f.pixels = vec![0; side * side * 4];
+         }
