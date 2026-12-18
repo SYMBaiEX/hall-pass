@@ -1,13 +1,16 @@
 use super::*;
+
+fn activation_key(key: &str, modifiers: &Modifiers) -> bool {
+    matches!(key, "enter" | "space") && *modifiers == Modifiers::default()
+}
+
 pub(super) fn activation_press(key: &str, modifiers: Modifiers, held: bool) -> bool {
-    matches!(key, "enter" | "space") && modifiers == Modifiers::default() && !held
+    activation_key(key, &modifiers) && !held
 }
 
 pub(super) fn key_operable(cx: &Cx, control: Stateful<Div>, act: Act) -> Stateful<Div> {
     control.on_key_down(cx.listener(move |s, e: &KeyDownEvent, w, cx| {
-        let activation = matches!(e.keystroke.key.as_str(), "enter" | "space")
-            && e.keystroke.modifiers == Modifiers::default();
-        if activation {
+        if activation_key(e.keystroke.key.as_str(), &e.keystroke.modifiers) {
             cx.stop_propagation();
             w.prevent_default();
             if activation_press(e.keystroke.key.as_str(), e.keystroke.modifiers, e.is_held) {
@@ -24,16 +27,13 @@ pub(super) fn key_button(
     act: Act,
     primary: bool,
 ) -> Stateful<Div> {
-    let control = button(cx, label, symbol, act.clone(), primary);
-    key_operable(cx, control, act)
+    button(cx, label, symbol, act, primary)
 }
 
 pub(super) fn key_chip(cx: &Cx, label: &str, selected: bool, act: Act) -> Stateful<Div> {
-    let control = chip(cx, label, selected, act.clone());
-    key_operable(cx, control, act)
+    chip(cx, label, selected, act)
 }
 
 pub(super) fn key_tap(cx: &Cx, label: impl Into<SharedString>, act: Act) -> Stateful<Div> {
-    let control = tap(cx, label, act.clone());
-    key_operable(cx, control, act)
+    tap(cx, label, act)
 }
