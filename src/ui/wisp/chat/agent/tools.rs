@@ -101,10 +101,12 @@ impl Hall {
                     Some("week") => Ok(
                         json!({"week":learning::week(&self.p,today(),self.p.goal()),"completed":self.p.completed.len()}),
                     ),
-                    Some("next") => Ok(self
-                        .lib
-                        .next(&self.p)
-                        .and_then(|key| lookup(&key))
+                    Some("next") => Ok(learning::recommended_lesson(&self.lib, &self.p, today())
+                        .and_then(|(key, hint)| {
+                            let mut item = lookup(&key)?;
+                            item["reason"] = json!(hint);
+                            Some(item)
+                        })
                         .unwrap_or(Value::Null)),
                     Some("search") if !q.is_empty() => {
                         let q = q.to_lowercase();

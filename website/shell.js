@@ -414,8 +414,7 @@
     }
     return best
   }
-  // Send only aggregates to the Wasm UI. The account ledger remains the source
-  // of truth. Calendar arithmetic uses date labels, independent of DST.
+  // The Wasm UI gets totals and one eligible review ID. Dates stay in the ledger.
   window.hpRewardFacts = (paths, state, now = new Date(), access = window.hpAccess(paths, state)) => {
     const today = practiceDate(now)
     const monday = new Date(now)
@@ -424,6 +423,7 @@
     const days = new Set()
     const week = new Map()
     const first = new Map()
+    const latest = new Map()
     const reviewed = new Set()
     let lessons = 0, xp = 0, coding = 0, chapters = 0, courses = 0, projects = 0, returning = 0
     const mark = (day, id) => {
@@ -432,6 +432,7 @@
       if (other && other !== day) reviewed.add(id)
       if (!other || day < other) first.set(id, day)
       if (day > today) return
+      if (!latest.has(id) || latest.get(id) < day) latest.set(id, day)
       days.add(day)
       if (day >= start) {
         if (!week.has(day)) week.set(day, new Set())
@@ -478,17 +479,55 @@
     for (const [day, ids] of week) {
       for (const id of ids) if (first.get(id) < day) returning = 1
     }
+    let reviewId = null
+    for (const [id, day] of latest) {
+      if (day >= today || access.get(id).required) continue
+      const oldest = latest.get(reviewId)
+      if (!oldest || day < oldest || (day === oldest && id < reviewId)) reviewId = id
+    }
     const best = bestStreak(state, [...days].sort())
     const stars = [...week.values()].reduce((n, set) => n + Math.min(3, set.size), 0)
     return {
+      reviewId, todayCounted: days.has(today),
       counts: [lessons, best, coding, chapters, courses, projects, Math.floor(xp / 150) + 1, days.size, reviewed.size],
       week: [[...days].filter(day => day >= start).length, stars, returning],
     }
   }
 
-  window.hpJourney = (paths, state, access = window.hpAccess(paths, state), now = new Date()) => {
+  // Same eligibility and priority as Journey::plan in the desktop and Wasm views.
+  function questPlan(paths, access, preferredSlug, quests, stars, counted, review) {
+    const tips = window.hpRewardRules.guidance
+    function frontier(path) {
+      for (const course of path.courses) for (const chapter of course.chapters) {
+        for (const l of chapter.lessons) {
+          const status = access.get(l.id)
+          if (!status.done && !status.required) return l.id
+        }
+      }
+      return null
+    }
+    const preferred = paths.find(path => path.slug === preferredSlug) || paths[0]
+    const lesson = (preferred && frontier(preferred)) || review || paths.map(frontier).find(Boolean) || null
+    const action = (id, hint) => ({ id, hint, label: id && id === review ? 'Review' : 'Study' })
+    const steps = quests.map((q, i) => {
+      if (q.count === q.goal) return action(null, q.finished)
+      if ((i === 0 && counted) || (i === 1 && stars >= 3)) return action(null, q.paused)
+      const id = i === 2 ? review : lesson
+      if (id) return action(id, q.hint)
+      return action(null, i !== 2 ? tips.empty : counted ? tips.tomorrow : q.paused)
+    })
+    const [day, star, again] = steps.map(step => step.id)
+    let suggestion
+    if (again) suggestion = action(review, day && star ? tips.combine : tips.review)
+    else if (day || star) suggestion = action(lesson, day && star ? tips.both : star ? tips.star : tips.day)
+    else if (quests.every(q => q.count === q.goal)) suggestion = action(null, tips.complete)
+    else suggestion = action(null, stars >= 3 ? tips.limit : tips.rest)
+    return { steps, suggestion }
+  }
+
+  window.hpJourney = (paths, state, access = window.hpAccess(paths, state), now = new Date(), preferredSlug = null) => {
     const rules = window.hpRewardRules
-    const {counts, week} = window.hpRewardFacts(paths, state, now, access)
+    const {counts, week, reviewId, todayCounted} = window.hpRewardFacts(paths, state, now, access)
     const rank = rules.ranks.findLastIndex(item => counts[0] >= item.goal)
     const quests = rules.quests.map((q, i) => ({ ...q, count: Math.min(week[i], q.goal) }))
     const medals = rules.tracks.map((t, i) => ({
@@ -499,7 +538,9 @@
       const chosen = JSON.parse(localStorage.getItem(window.hpKey('hallpass.workspace.crew')))?.selected
       if (['wisp','kip','luma','byte','puff','sol'].includes(chosen)) guide = chosen
     } catch {}
-    return { guide: guide[0].toUpperCase() + guide.slice(1), rank, lessons: counts[0], stars: window.hpDailyStars(state, now, access), quests, medals }
+    const stars = window.hpDailyStars(state, now, access)
+    return { guide: guide[0].toUpperCase() + guide.slice(1), rank, lessons: counts[0], stars, quests, medals,
+      ...questPlan(paths, access, preferredSlug, quests, stars, todayCounted, reviewId) }
   }
 
   window.hpMilestones = (before, after) => {

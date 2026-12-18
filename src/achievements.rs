@@ -115,14 +115,31 @@ pub struct Rank {
 pub struct Quest {
     pub title: &'static str,
     pub hint: &'static str,
+    pub finished: &'static str,
+    pub paused: &'static str,
     pub goal: usize,
     #[serde(skip)]
     pub count: usize,
 }
 
 #[derive(Deserialize)]
+struct Guidance {
+    tomorrow: &'static str,
+    empty: &'static str,
+    complete: &'static str,
+    combine: &'static str,
+    review: &'static str,
+    both: &'static str,
+    star: &'static str,
+    day: &'static str,
+    limit: &'static str,
+    rest: &'static str,
+}
+
+#[derive(Deserialize)]
 #[serde(bound(deserialize = "'de: 'static"))]
 struct Rules {
+    guidance: Guidance,
     tiers: [&'static str; TIER_COUNT],
     tracks: [Track; 9],
     ranks: [Rank; 8],
@@ -140,6 +157,65 @@ pub struct Journey {
     pub quests: [Quest; 3],
     pub rank: usize,
     pub stars: usize,
+}
+
+/// An action is a navigation target, never another source of credit.
+#[derive(Clone, Debug)]
+pub struct QuestStep {
+    pub id: Option<String>,
+    pub hint: &'static str,
+    pub label: &'static str,
+}
+
+pub struct QuestPlan {
+    pub steps: [QuestStep; 3],
+    pub suggestion: QuestStep,
+}
+
+impl Journey {
+    pub fn plan(&self, counted: bool, next: Option<String>, review: Option<String>) -> QuestPlan {
+        let tips = &RULES.guidance;
+        let lesson = next.as_ref().or(review.as_ref());
+        let action = |id: Option<&String>, hint| QuestStep {
+            id: id.cloned(),
+            hint,
+            label: if id.is_some() && id == review.as_ref() {
+                "Review"
+            } else {
+                "Study"
+            },
+        };
+        let steps = std::array::from_fn(|i| {
+            let q = self.quests[i];
+            let target = if i == 2 { review.as_ref() } else { lesson };
+            if q.count == q.goal {
+                action(None, q.finished)
+            } else if (i == 0 && counted) || (i == 1 && self.stars >= 3) {
+                action(None, q.paused)
+            } else if target.is_some() {
+                action(target, q.hint)
+            } else if i != 2 {
+                action(None, tips.empty)
+            } else {
+                action(None, if counted { tips.tomorrow } else { q.paused })
+            }
+        });
+        let [day, star, again] = steps.each_ref().map(|s| s.id.is_some());
+        let (id, hint) = match (day, star, again) {
+            (true, true, true) => (review.as_ref(), tips.combine),
+            (_, _, true) => (review.as_ref(), tips.review),
+            (true, true, _) => (lesson, tips.both),
+            (_, true, _) => (lesson, tips.star),
+            (true, _, _) => (lesson, tips.day),
+            _ if self.completed() == 3 => (None, tips.complete),
+            _ if self.stars >= 3 => (None, tips.limit),
+            _ => (None, tips.rest),
+        };
+        QuestPlan {
+            steps,
+            suggestion: action(id, hint),
+        }
+    }
 }
 
 impl Default for Journey {

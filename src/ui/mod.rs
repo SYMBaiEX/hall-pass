@@ -240,6 +240,7 @@ enum Act {
     Bridge(usize),
     BridgeAnswer,
     Go(Page),
+    QuestReview(String),
     Back,
     Finder,
     Pick(Page),

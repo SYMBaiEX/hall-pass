@@ -56,20 +56,38 @@
       "tier": 4
     }
   ],
+  "guidance": {
+    "tomorrow": "Come back tomorrow to review today’s lesson.",
+    "empty": "No more eligible lessons today. Try again tomorrow.",
+    "complete": "You finished all three quests! New ones arrive Monday.",
+    "combine": "Let’s revisit this lesson. One pass counts toward all three quests.",
+    "review": "Try this one from memory. Pass it again to finish Second look.",
+    "both": "Pass this lesson to count today and earn a star.",
+    "star": "Let’s earn another star with a different lesson.",
+    "day": "Let’s add a study day with this lesson.",
+    "limit": "You’ve earned today’s three stars. Let’s pick up tomorrow.",
+    "rest": "You’re caught up for today. Come back tomorrow for the next quest step."
+  },
   "quests": [
     {
       "title": "Show up",
       "hint": "Pass a lesson on 3 different days.",
+      "finished": "You studied on three different days this week.",
+      "paused": "Today already counts. Come back tomorrow for another study day.",
       "goal": 3
     },
     {
       "title": "Star collector",
       "hint": "Earn 6 daily stars. Up to 3 count each day.",
+      "finished": "You earned all six stars for this week.",
+      "paused": "You earned all three stars today. More are available tomorrow.",
       "goal": 6
     },
     {
       "title": "Second look",
       "hint": "Pass a lesson again on a later day.",
+      "finished": "You passed a lesson again on a later day.",
+      "paused": "Pass a lesson today to unlock a review tomorrow.",
       "goal": 1
     }
   ],

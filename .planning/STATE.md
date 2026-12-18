@@ -30,6 +30,8 @@
 
 ## Completed locally
 
+[Actionable weekly quests and companion guidance](quick/20261217-quest-guide/SUMMARY.md) · [Plan and scenarios](quick/20261217-quest-guide/PLAN.md)
+
 [AUTH-02 · Account identity and offline reauthentication](quick/261217-ing-auth-02-provider-continuity-and-offline-reauth/SUMMARY.md) · [Story and review](quick/261217-ing-auth-02-provider-continuity-and-offline-reauth/PLAN.md) · Provider switching verified in the follow-up
 
 [AUTH-01 · Email verification and recovery](quick/261217-i5f-auth-01-email-verification-and-recovery/SUMMARY.md) · [Story and review](quick/261217-i5f-auth-01-email-verification-and-recovery/PLAN.md) · Hosted reset passed for a verified account. Pre-verification upgrades retired by owner decision.

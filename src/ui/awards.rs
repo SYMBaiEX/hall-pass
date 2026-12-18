@@ -4,12 +4,24 @@ const CERTIFICATE_INLINE: f32 = 720.;
 const PRACTICE_RECORD: &str = "Self-reported practice    ·    No academic credit";
 
 impl Hall {
-    pub(super) fn journey_panel(&self, progress: &achievements::Journey) -> Div {
+    pub(super) fn journey_panel(&self, progress: &achievements::Journey, cx: &Cx) -> Div {
+        let plan = learning::quest_plan(&self.lib, &self.p, today(), progress);
         let crew = look().crew;
         journey::panel(
             progress,
             self.chat.name(crew.selected),
             self.guide_image(crew),
+            &plan,
+            |key| {
+                let (m, _, _, lesson) = self.lib.lookup(key)?;
+                let action = if self.p.done(m, lesson) {
+                    Act::QuestReview(key.to_owned())
+                } else {
+                    Act::Go(Page::Study(key.to_owned()))
+                };
+                Some((lesson.title.clone(), action))
+            },
+            cx,
         )
     }
     pub fn awards(&self, cx: &Cx) -> Div {
@@ -81,7 +93,7 @@ impl Hall {
         );
         if !certs {
             view = view
-                .child(self.journey_panel(&progress))
+                .child(self.journey_panel(&progress, cx))
                 .child(medals::grid(collection));
             return view;
         }

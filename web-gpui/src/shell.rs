@@ -140,6 +140,35 @@ impl Workspace {
     pub fn refresh(&mut self) {
         self.stats = Stats::from_progress(&self.paths, &self.progress)
     }
+    fn quest_plan(&self) -> achievements::QuestPlan {
+        let facts = &self.progress["rewards"];
+        let review = facts["reviewId"]
+            .as_str()
+            .and_then(|id| self.quest_target(id))
+            .filter(|(l, _)| self.stats.done(l))
+            .map(|(l, _)| l.id.clone());
+        let first = |p: usize| {
+            let (c, i) = self.stats.front[p]?;
+            self.paths[p].courses[c]
+                .lessons()
+                .nth(i)
+                .map(|l| l.id.clone())
+        };
+        let next = first(self.path).or_else(|| {
+            if review.is_some() {
+                return None;
+            }
+            (0..self.paths.len()).find_map(first)
+        });
+        self.stats
+            .journey
+            .plan(facts["todayCounted"] == true, next, review)
+    }
+    fn quest_target(&self, id: &str) -> Option<(&Lesson, Act)> {
+        let pos @ (p, c, i) = self.locate(id).filter(|&pos| self.stats.available(pos))?;
+        let lesson = self.paths[p].courses[c].lessons().nth(i)?;
+        Some((lesson, Act::Nav(Nav::Open(pos))))
+    }
     fn locate(&self, id: &str) -> Option<Position> {
         self.paths.iter().enumerate().find_map(|(p, path)| {
             path.courses.iter().enumerate().find_map(|(c, course)| {
@@ -1158,14 +1187,57 @@ impl Workspace {
                 }
             }
             Guide => {
-                let l = course.lessons().nth(self.lesson).unwrap();
                 let mut answer = col().gap(px(14.));
-                match self.guide.topic{
-                    0=>{answer=answer.child(title("What should I study next?",ty::SECTION)).child(txt(if self.stats.done(l){"You’ve finished this path. Review the first lesson or start a new subject."}else{"This is the next unlocked lesson in your path. Try the problem first, then check your answer."},ty::BODY,c.soft)).child(line(l.title.clone(),format!("{}   ·   {}",path.title,course.title),Some(Act::Nav(Nav::Open((p,self.course,self.lesson)))),"play")).child(link(cx,"View all paths",to(Paths)))}
-                    1=>{answer=answer.child(title(format!("{} lessons passed",self.stats.done.len()),ty::SECTION)).child(self.week(cx));}
-                    _=>{answer=answer.child(title("Try something different",ty::SECTION))
-                    .child(line("Find a topic".into(),"Search all eight paths and revisit earlier lessons.".into(),Some(to(Search)),"search"))
-                    .child(line("Plan my studies".into(),"Follow the twelve stages of the CS & AI plan.".into(),Some(to(Plan)),"route"))}
+                match self.guide.topic {
+                    0 => {
+                        let step = self.quest_plan().suggestion;
+                        answer = answer
+                            .child(title("What should I study next?", ty::SECTION))
+                            .child(txt(step.hint, ty::BODY, c.soft));
+                        if let Some((l, action)) =
+                            step.id.as_deref().and_then(|id| self.quest_target(id))
+                        {
+                            answer = answer.child(line(
+                                l.title.clone(),
+                                step.label.into(),
+                                Some(action),
+                                "play",
+                            ));
+                        } else if let Some((c, i)) = self.stats.front[p] {
+                            let l = path.courses[c].lessons().nth(i).unwrap();
+                            answer = answer.child(line(
+                                l.title.clone(),
+                                "Continue your path".into(),
+                                Some(Act::Nav(Nav::Open((p, c, i)))),
+                                "play",
+                            ));
+                        }
+                        answer = answer.child(link(cx, "View all paths", to(Paths)));
+                    }
+                    1 => {
+                        answer = answer
+                            .child(title(
+                                format!("{} lessons passed", self.stats.done.len()),
+                                ty::SECTION,
+                            ))
+                            .child(self.week(cx));
+                    }
+                    _ => {
+                        answer = answer
+                            .child(title("Try something different", ty::SECTION))
+                            .child(line(
+                                "Find a topic".into(),
+                                "Search all eight paths and revisit earlier lessons.".into(),
+                                Some(to(Search)),
+                                "search",
+                            ))
+                            .child(line(
+                                "Plan my studies".into(),
+                                "Follow the twelve stages of the CS & AI plan.".into(),
+                                Some(to(Plan)),
+                                "route",
+                            ))
+                    }
                 }
                 answer = answer.child(link(
                     cx,
@@ -1198,11 +1270,15 @@ impl Workspace {
                         .child(link(cx, "Preview a Mac certificate", out("/certificates")))
                 } else {
                     let j = &self.stats.journey;
+                    let plan = self.quest_plan();
                     body = body
                         .child(journey::panel(
                             j,
                             self.guide.crew.selected.name(),
                             self.guide.portrait(),
+                            &plan,
+                            |id| self.quest_target(id).map(|(l, act)| (l.title.clone(), act)),
+                            cx,
                         ))
                         .child(
                             row()

@@ -22,6 +22,67 @@ pub struct Topic {
     pub due: usize,
 }
 
+/// Pick the least recently passed lesson still reachable in the current catalog.
+/// The quest uses successful history, including later reviews, rather than XP.
+pub fn second_look<'a>(
+    lib: &'a Library,
+    profile: &Profile,
+    day: NaiveDate,
+) -> Option<(String, &'a Lesson)> {
+    let mut latest = std::collections::HashMap::new();
+    for (key, date, passed) in &profile.history {
+        if *passed && *date <= day {
+            let last = latest.entry(key.as_str()).or_insert(*date);
+            *last = (*last).max(*date);
+        }
+    }
+    lib.modules
+        .iter()
+        .flat_map(|m| {
+            m.ordered()
+                .take_while(|l| profile.done(m, l))
+                .map(move |l| (m.uid(l), l))
+        })
+        .filter_map(|(key, lesson)| {
+            let last = *latest.get(key.as_str())?;
+            (last < day).then_some((last, key, lesson))
+        })
+        .min_by(|a, b| (&a.0, &a.1).cmp(&(&b.0, &b.1)))
+        .map(|(_, key, lesson)| (key, lesson))
+}
+
+pub fn quest_plan(
+    lib: &Library,
+    p: &Profile,
+    day: NaiveDate,
+    journey: &crate::achievements::Journey,
+) -> crate::achievements::QuestPlan {
+    let review = second_look(lib, p, day).map(|(key, _)| key);
+    let next = lib
+        .next(p)
+        .filter(|key| lib.lookup(key).is_some_and(|(m, _, _, l)| !p.done(m, l)))
+        .or_else(|| {
+            if review.is_some() {
+                return None;
+            }
+            lib.modules
+                .iter()
+                .find_map(|m| m.ordered().find(|l| !p.done(m, l)).map(|l| m.uid(l)))
+        });
+    journey.plan(journey.stars > 0 || p.days.contains(&day), next, review)
+}
+
+/// Guide requests can still continue the learner's path after quests are done.
+pub fn recommended_lesson(
+    lib: &Library,
+    p: &Profile,
+    day: NaiveDate,
+) -> Option<(String, &'static str)> {
+    let journey = crate::achievements::Journey::from_profile(p, day);
+    let step = quest_plan(lib, p, day, &journey).suggestion;
+    Some((step.id.or_else(|| lib.next(p))?, step.hint))
+}
+
 pub fn week(profile: &Profile, day: chrono::NaiveDate, target: u8) -> Week {
     let start = day - Duration::days(i64::from(day.weekday().num_days_from_monday()));
     let current = |date: &NaiveDate| *date >= start && *date <= day;
@@ -117,6 +178,54 @@ mod tests {
     }
 
     #[test]
+    fn guide_and_quests_follow_passes_and_reset_on_monday() {
+        use crate::achievements::Journey;
+        let lib = library();
+        let m = &lib.modules[0];
+        let lessons = m.ordered().take(6).collect::<Vec<_>>();
+        let mut p = Profile::default();
+        let ids = lessons.iter().map(|l| m.uid(l)).collect::<Vec<_>>();
+        let plan = |p: &Profile, day| quest_plan(&lib, p, day, &Journey::from_profile(p, day));
+        let mon = date(2026, 12, 14);
+        let tue = mon + Duration::days(1);
+        let wed = mon + Duration::days(2);
+        let fresh = plan(&p, mon);
+        assert_eq!(
+            fresh.steps.map(|s| s.id),
+            [Some(ids[0].clone()), Some(ids[0].clone()), None]
+        );
+        p.submit(m, lessons[0], false, mon);
+        assert_eq!(plan(&p, mon).suggestion.id.as_ref(), Some(&ids[0]));
+        p.submit(m, lessons[0], true, mon);
+        p.submit(m, lessons[0], true, mon);
+        let after = plan(&p, mon);
+        assert!(after.steps[0].id.is_none());
+        assert_eq!(after.steps[1].id.as_ref(), Some(&ids[1]));
+        assert!(after.steps[2].id.is_none());
+        let next_day = plan(&p, tue);
+        assert_eq!(next_day.suggestion.id.as_ref(), Some(&ids[0]));
+        assert!(next_day.suggestion.hint.contains("all three"));
+        assert_eq!(recommended_lesson(&lib, &p, tue).unwrap().0, ids[0]);
+        for l in &lessons[1..4] {
+            p.submit(m, l, true, tue);
+        }
+        let capped = plan(&p, tue);
+        assert!(capped.steps[1].id.is_none());
+        assert_eq!(capped.suggestion.id.as_ref(), Some(&ids[0]));
+        p.submit(m, lessons[0], true, tue);
+        assert!(plan(&p, tue).suggestion.id.is_none());
+        for l in &lessons[4..] {
+            p.submit(m, l, true, wed);
+        }
+        let done = plan(&p, wed);
+        assert!(done.steps.iter().all(|s| s.id.is_none()));
+        assert!(done.suggestion.id.is_none());
+        assert_eq!(Journey::from_profile(&p, wed).completed(), 3);
+        let again = plan(&p, mon + Duration::days(7));
+        assert!(again.steps.iter().all(|s| s.id.is_some()));
+    }
+
+    #[test]
     fn week_counts_monday_through_sunday_without_future_data() {
         let mut profile = Profile::default();
         let day = date(2025, 1, 8);
@@ -144,6 +253,28 @@ mod tests {
         );
         assert_eq!((stats.days, stats.target, stats.attempts), (3, 7, 3));
         assert_eq!(week(&profile, day, 0).target, 1);
+    }
+
+    #[test]
+    fn second_look_uses_latest_pass_and_excludes_today_and_locked_lessons() {
+        let lib = library();
+        let m = &lib.modules[0];
+        let lessons = m.courses[0].lessons();
+        let mut p = Profile::default();
+        let monday = date(2026, 12, 21);
+        let pick = |p: &Profile| second_look(&lib, p, monday).map(|(key, _)| key);
+        p.submit(m, lessons[0], true, monday - Duration::days(8));
+        p.submit(m, lessons[1], true, monday - Duration::days(6));
+        p.submit(m, lessons[0], true, monday - Duration::days(2));
+        p.submit(m, lessons[1], false, monday);
+        p.history.reverse();
+        assert_eq!(pick(&p), Some(m.uid(lessons[1])));
+        p.completed.remove(&m.credit(lessons[0]));
+        assert!(pick(&p).is_none());
+        p.submit(m, lessons[0], true, monday);
+        assert_eq!(pick(&p), Some(m.uid(lessons[1])));
+        p.submit(m, lessons[1], true, monday);
+        assert!(pick(&p).is_none());
     }
 
     #[test]

@@ -656,16 +656,18 @@ impl Hall {
                         )
                     }),
                 );
-            let inner = match index {
-                1 => bottom,
-                2 => col()
-                    .gap(px(space::MD))
-                    .child(
-                        self.journey_panel(&achievements::Journey::from_profile(&self.p, today())),
-                    )
-                    .child(small),
-                _ => chapters_view,
-            };
+            let inner =
+                match index {
+                    1 => bottom,
+                    2 => col()
+                        .gap(px(space::MD))
+                        .child(self.journey_panel(
+                            &achievements::Journey::from_profile(&self.p, today()),
+                            cx,
+                        ))
+                        .child(small),
+                    _ => chapters_view,
+                };
             let panel = surfaces::panel(
                 "overview",
                 tabs,

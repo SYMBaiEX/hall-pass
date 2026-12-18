@@ -138,7 +138,15 @@
     function browse(index) {
       tabs.forEach((b, i) => b.setAttribute('aria-pressed', i === index))
       if (index === 3) {
-        const { guide, rank, lessons, quests, medals } = window.hpJourney(paths, p, access)
+        const { guide, rank, lessons, quests, medals, steps: questSteps, suggestion } =
+          window.hpJourney(paths, p, access, new Date(), path.slug)
+        function questAction({ id, hint, label }, style) {
+          const target = id && rows.find(l => l.id === id)
+          const message = `<p>${esc(hint)}</p>`
+          if (!target || !unlocked(target)) return message
+          return message + `<a class="btn quest-action ${style}" href="${lesson(target)}#task">
+            <span>${esc(target.title)}</span><b>${esc(label)} ${icon('next')}</b></a>`
+        }
         const { ranks, tiers } = window.hpRewardRules
         const next = ranks[rank + 1]
         const earned = medals.reduce((n, m) => n + m.earned, 0)
@@ -151,9 +159,17 @@
             <details><summary>All companion ranks</summary>
               ${ranks.map((r, i) => '<p>' + r.name + ' · ' + r.goal + (r.goal === 1 ? ' lesson' : ' lessons') + (i <= rank ? ' ✓' : '') + '</p>').join('')}
             </details>
+            <div data-guide-next>
+              <h3>${icon('target')} Next with ${esc(guide)}</h3>
+              ${questAction(suggestion, 'btn-primary')}
+            </div>
           </section>
           <section><h2>Weekly quests</h2><p>Resets Monday</p>
-          ${quests.map(q => '<p><b>' + q.title + ' · ' + q.count + '/' + q.goal + '</b><br>' + q.hint + '</p>').join('')}</section></div>
+            ${quests.map((q, i) => `<div data-quest="${i}">
+              <h3>${esc(q.title)} · ${q.count}/${q.goal}${q.count === q.goal ? icon('check') : ''}</h3>
+              ${questAction(questSteps[i], i === 2 ? 'quest-review' : '')}
+            </div>`).join('')}
+          </section></div>
           <h2>${earned} / ${medals.length * tiers.length} medals earned</h2>
           <div class="quest-board medal-board">${medals.map(m => `<details>
             <summary>${m.title} · ${m.earned}/${tiers.length}</summary>

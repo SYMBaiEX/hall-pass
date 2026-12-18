@@ -302,9 +302,9 @@ impl Provider for Scripted {
                 (question,reply)
             }
             Next => {
-                let reply = if let Some((key, course, title))=next {
+                let reply = if let Some((key, title, hint))=next {
                         lesson = Some(key);
-                        format!("Let’s pick up with “{}” in {}. Want to try it together?", title, course)
+                        format!("{hint} My pick is “{title}”.")
                     } else {
                         "Let’s find a module in the marketplace.".into()
                     };

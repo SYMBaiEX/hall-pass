@@ -161,7 +161,13 @@ impl Hall {
         } else if planned {
             ("Study plan", Act::Go(Page::Plan))
         } else if practicing {
-            ("Practice queue", Act::Back)
+            let label = match self.trail.last().map(|v| &v.page) {
+                Some(Page::Home | Page::Awards) => "Back to quests",
+                Some(Page::Guide) => "Back to guide",
+                Some(Page::Practice) => "Practice queue",
+                _ => "Back",
+            };
+            (label, Act::Back)
         } else {
             ("Path overview", Act::Go(Page::Map(m.id.clone())))
         };

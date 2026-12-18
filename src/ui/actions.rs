@@ -245,12 +245,22 @@ impl Hall {
                 self.answer_visible = false;
             }
             BridgeAnswer => self.answer_visible = !self.answer_visible,
+            QuestReview(key) => {
+                let page = Page::Study(key.clone());
+                if self.blocked(&page, false, cx) {
+                    return;
+                }
+                self.p.begin_practice();
+                self.queue = vec![key];
+                self.go(page, w, cx);
+            }
             Go(page) => {
                 if let Page::Study(key) = &page
                     && !matches!(self.page, Page::Study(_))
                 {
                     let plan = self.page == Page::Plan
-                        || (matches!(self.page, Page::Home | Page::Guide) && self.p.in_plan);
+                        || (matches!(self.page, Page::Home | Page::Guide | Page::Awards)
+                            && self.p.in_plan);
                     if self.blocked(&page, plan, cx) {
                         return;
                     }

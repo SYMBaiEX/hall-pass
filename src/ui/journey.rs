@@ -2,7 +2,14 @@
 use super::*;
 use achievements::Journey;
 
-pub fn panel(j: &Journey, name: &str, portrait: Arc<RenderImage>) -> Div {
+pub fn panel(
+    j: &Journey,
+    name: &str,
+    portrait: Arc<RenderImage>,
+    plan: &achievements::QuestPlan,
+    resolve: impl Fn(&str) -> Option<(String, Act)>,
+    cx: &Cx,
+) -> Div {
     let c = colors();
     let stacked = viewport().inner() < 810.;
     let rank = j.current();
@@ -21,6 +28,26 @@ pub fn panel(j: &Journey, name: &str, portrait: Arc<RenderImage>) -> Div {
             )
         }
         None => (1, 1, format!("{lessons} lessons passed  ·  Highest rank")),
+    };
+    let step_view = |step: &achievements::QuestStep| {
+        let detail = col()
+            .gap(px(space::XS))
+            .child(txt(step.hint, ty::CONTROL, c.soft));
+        if let Some((lesson, action)) = step.id.as_deref().and_then(&resolve) {
+            detail.child(
+                row()
+                    .gap(px(space::SM))
+                    .when(viewport().inner() < 430., |v| v.flex_col().items_start())
+                    .child(
+                        title(lesson, ty::CONTROL)
+                            .min_w_0()
+                            .when(viewport().inner() >= 430., |v| v.flex_1()),
+                    )
+                    .child(button(cx, step.label, "book-open", action, false)),
+            )
+        } else {
+            detail
+        }
     };
     let guide = card()
         .p(px(space::MD))
@@ -58,7 +85,10 @@ pub fn panel(j: &Journey, name: &str, portrait: Arc<RenderImage>) -> Div {
         .child(RankStrip {
             lessons,
             current: j.rank,
-        });
+        })
+        .child(rule())
+        .child(title(format!("Next with {name}"), ty::ROW_TITLE))
+        .child(step_view(&plan.suggestion));
     let mut quests = card()
         .p(px(space::MD))
         .gap(px(space::SM))
@@ -75,7 +105,12 @@ pub fn panel(j: &Journey, name: &str, portrait: Arc<RenderImage>) -> Div {
                     c.soft,
                 )),
         );
-    for (q, symbol) in j.quests.iter().zip(["flame", "sparkles", "book-open"]) {
+    for ((q, step), symbol) in
+        j.quests
+            .iter()
+            .zip(&plan.steps)
+            .zip(["flame", "sparkles", "book-open"])
+    {
         let done = q.count == q.goal;
         quests = quests.child(rule()).child(
             row()
@@ -85,13 +120,7 @@ pub fn panel(j: &Journey, name: &str, portrait: Arc<RenderImage>) -> Div {
                     19,
                     if done { c.green } else { c.soft },
                 ))
-                .child(
-                    col()
-                        .flex_1()
-                        .min_w_0()
-                        .child(title(q.title, ty::CONTROL))
-                        .child(txt(q.hint, ty::META, c.soft)),
-                )
+                .child(col().flex_1().min_w_0().child(title(q.title, ty::CONTROL)))
                 .child(
                     col()
                         .flex_none()
@@ -105,6 +134,7 @@ pub fn panel(j: &Journey, name: &str, portrait: Arc<RenderImage>) -> Div {
                         .child(bar(q.count, q.goal, true)),
                 ),
         );
+        quests = quests.child(step_view(step));
     }
     div()
         .flex()

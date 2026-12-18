@@ -613,9 +613,9 @@ impl Hall {
             history: &recent[offset..],
             lesson: self.chat_context(),
             next: if topic == Next {
-                self.lib.next(&self.p).and_then(|key| {
-                    let (_, course, _, item) = self.lib.lookup(&key)?;
-                    Some((key, &*course.title, &*item.title))
+                learning::recommended_lesson(&self.lib, &self.p, today()).and_then(|(key, hint)| {
+                    let (_, _, _, item) = self.lib.lookup(&key)?;
+                    Some((key, &*item.title, hint))
                 })
             } else {
                 None
@@ -678,9 +678,14 @@ impl Hall {
                     .turns()
                     .last()
                     .and_then(|t| t.lesson.as_ref())
-                    && self.lib.lookup(key).is_some()
+                    && let Some((m, _, _, l)) = self.lib.lookup(key)
                 {
-                    option("Open lesson", Act::Go(Page::Study(key.clone())));
+                    let action = if self.p.done(m, l) {
+                        Act::QuestReview(key.clone())
+                    } else {
+                        Act::Go(Page::Study(key.clone()))
+                    };
+                    option("Open lesson", action);
                 } else {
                     option("Browse modules", Act::Go(Page::Shop));
                 }
@@ -742,10 +747,8 @@ impl Hall {
 
     fn welcome_chat(&self, cx: &Cx, name: &str, id: Character) -> Div {
         let c = colors();
-        let next = self
-            .lib
-            .next(&self.p)
-            .and_then(|key| self.lib.lookup(&key))
+        let next = learning::recommended_lesson(&self.lib, &self.p, today())
+            .and_then(|(key, _)| self.lib.lookup(&key))
             .map_or("Find your starting point", |(_, _, _, lesson)| {
                 &lesson.title
             });
