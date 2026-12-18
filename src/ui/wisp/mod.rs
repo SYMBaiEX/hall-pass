@@ -104,6 +104,7 @@ const MINI_SIDE: f32 = 72.;
 const MINI_EDGE: f32 = 3.;
 const STUDY_CLEARANCE: f32 = layout::STUDY_BAR + 2.;
 const NARROW_WIDTH: f32 = 700.;
+const MEDIUM_WIDTH: f32 = 960.;
 const SHORT_HOME_HEIGHT: f32 = 540.;
 
 fn clamp(p: V, size: V, r: f32) -> V {
@@ -125,12 +126,22 @@ fn mini_reach(orb: f32) -> f32 {
 fn reach(mini: bool, orb: f32) -> f32 {
     if mini { mini_reach(orb) } else { 58. }
 }
-fn mini_home(screen: V) -> V {
+fn mini_home(screen: V, page: &Page) -> V {
     let r = mini_reach(1.);
-    V(screen.0 - r, screen.1 - STUDY_CLEARANCE - r, 0.)
+    let x = screen.0 - r;
+    let narrow = screen.0 < NARROW_WIDTH;
+    if narrow && matches!(page, Page::Practice) {
+        return V(screen.0 * 0.42, screen.1 * 0.62, 0.);
+    }
+    let home = matches!(page, Page::Home) && compact_home(screen);
+    let lower_actions = narrow && matches!(page, Page::Certificates | Page::Study(_));
+    if home || lower_actions {
+        return V(x, screen.1 * 0.52, 0.);
+    }
+    V(x, screen.1 - STUDY_CLEARANCE - r, 0.)
 }
 fn compact_home(screen: V) -> bool {
-    screen.0 < NARROW_WIDTH || screen.1 < SHORT_HOME_HEIGHT
+    screen.0 < MEDIUM_WIDTH || screen.1 <= SHORT_HOME_HEIGHT
 }
 pub(super) struct Companion {
     hall: Entity<Hall>,
@@ -422,7 +433,7 @@ impl Render for Companion {
             && !self.grab.as_ref().is_some_and(|g| g.moved);
         let mouse = pos(w.mouse_position());
         let home = self.home.unwrap_or(if mini {
-            mini_home(screen)
+            mini_home(screen, &self.page)
         } else {
             V(screen.0 - 73., screen.1 - 119., 0.)
         });
