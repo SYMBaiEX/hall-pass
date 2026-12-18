@@ -22,6 +22,45 @@ pub(super) struct Thread {
     pub turns: Vec<Turn>,
 }
 
+const TITLE_TARGET: usize = 36;
+const TITLE_LIMIT: usize = 48;
+const TITLE_PHRASE_MIN: usize = 18;
+
+fn finish_title(chars: &[char]) -> String {
+    chars
+        .iter()
+        .collect::<String>()
+        .trim_end_matches(|c: char| {
+            c.is_whitespace() || matches!(c, ',' | ';' | ':' | '—' | '–' | '.')
+        })
+        .into()
+}
+
+fn concise_title(text: &str) -> String {
+    let normalized = text.split_whitespace().collect::<Vec<_>>().join(" ");
+    if normalized.chars().count() <= TITLE_LIMIT {
+        return normalized;
+    }
+    let chars: Vec<char> = normalized.chars().collect();
+    for (i, c) in chars.iter().copied().enumerate().take(TITLE_LIMIT) {
+        let sentence_end = chars.get(i + 1).is_none_or(|next| next.is_whitespace());
+        let end = match c {
+            ',' | ';' | ':' | '—' | '–' => Some(i),
+            '.' if sentence_end => Some(i),
+            '?' | '!' if sentence_end => Some(i + 1),
+            _ => None,
+        };
+        if let Some(end) = end.filter(|end| *end >= TITLE_PHRASE_MIN) {
+            return finish_title(&chars[..end]);
+        }
+    }
+    let end = (TITLE_PHRASE_MIN..=TITLE_LIMIT)
+        .filter(|i| chars[*i] == ' ')
+        .min_by_key(|i| i.abs_diff(TITLE_TARGET))
+        .unwrap_or(TITLE_TARGET);
+    finish_title(&chars[..end])
+}
+
 fn title_for(first: &Turn) -> String {
     let text = match first.topic {
         LessonHint | LessonTask => first
@@ -29,14 +68,14 @@ fn title_for(first: &Turn) -> String {
             .split_once(" — ")
             .map_or(&*first.question, |(title, _)| title),
         Quiz(_) => &first.reply,
+        Next => first
+            .reply
+            .split_once('“')
+            .and_then(|(_, rest)| rest.split_once('”'))
+            .map_or(&*first.question, |(title, _)| title),
         _ => &first.question,
     };
-    text.split_whitespace()
-        .collect::<Vec<_>>()
-        .join(" ")
-        .chars()
-        .take(80)
-        .collect()
+    concise_title(text)
 }
 impl Thread {
     pub fn heading<'a>(&'a self, lesson: Option<&'a str>) -> &'a str {
@@ -577,7 +616,7 @@ impl Chat {
 
 #[cfg(test)]
 mod tests {
-    use super::{Book, Choice::*, Edit, Turn, atomic};
+    use super::{Book, Choice::*, Edit, Turn, atomic, title_for};
     fn exchange(i: usize) -> Turn {
         Turn {
             offers: vec![],
@@ -589,6 +628,48 @@ mod tests {
         }
     }
 
+    #[test]
+    fn generated_titles_use_concise_meaningful_phrases() {
+        let mut quiz = exchange(0);
+        quiz.question = "Quiz me".into();
+        quiz.reply = "A number doubles three times, starting at 2. What do you get?".into();
+        assert_eq!(title_for(&quiz), "A number doubles three times");
+        quiz.reply = "A long branching sequence of algebraic steps carefully guides the learner through factoring quadratic equations".into();
+        assert_eq!(title_for(&quiz), "A long branching sequence of algebraic");
+        let mut lesson = exchange(0);
+        lesson.topic = LessonHint;
+        lesson.reply = "Variables — Use a name to store a value and use it again later.".into();
+        assert_eq!(title_for(&lesson), "Variables");
+        let mut next = exchange(0);
+        next.topic = Next;
+        next.question = "What should I study next?".into();
+        next.reply =
+            "You are ready for a new shape. My pick is “Arithmetic as a Model of Change”.".into();
+        assert_eq!(title_for(&next), "Arithmetic as a Model of Change");
+    }
+    #[test]
+    fn renaming_keeps_automatic_titles_fixed() {
+        let temp = tempfile::tempdir().unwrap();
+        let path = temp.path().join("guide-chat.json");
+        let mut book = Book::default();
+        let mut hello = exchange(0);
+        hello.topic = Hello;
+        hello.question = "Hi Wisp!".into();
+        book.commit(&path, Edit::Send(hello)).unwrap();
+        let mut quiz = exchange(1);
+        quiz.question = "Quiz me".into();
+        quiz.reply = "A number doubles three times, starting at 2. What do you get?".into();
+        book.commit(&path, Edit::Send(quiz)).unwrap();
+        let id = book.active.unwrap();
+        assert_eq!(
+            book.current().unwrap().title,
+            "A number doubles three times"
+        );
+        book.commit(&path, Edit::Rename(id, "Night shift".into()))
+            .unwrap();
+        book.commit(&path, Edit::Send(exchange(2))).unwrap();
+        assert_eq!(book.current().unwrap().title, "Night shift");
+    }
     #[test]
     fn suggestions_and_times_stay_with_their_reply() {
         let temp = tempfile::tempdir().unwrap();
