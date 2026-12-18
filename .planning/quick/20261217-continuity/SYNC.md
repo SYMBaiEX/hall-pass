@@ -13,3 +13,9 @@ On December 17, 2026, the Chrome lesson reader announced the full daily star set
 | `HALL_PASS_BUNDLE="/path/to/Hall Pass.app" scripts/smoke.sh cloud` twice | In a private copy of 0.1.22 with an instrumented binary, GPUI rendered Scholar 10 after a synthetic remote refresh with one sync event. A separate profile earned 10 XP, Scholar Bronze, Field journal Bronze and Wisp Scout. Switching profiles cleared the celebration. Reopening its SQLite profile and submitting again yielded zero additional XP and no new receipt. Inspect `first-receipt.png` and `repeat-receipt.png` in the printed test directory. |
 
 The Chrome and native transport drill and the GPUI rendering check are separate. No production accounts were used. Physical acceptance still requires two devices, the signed release app and the hosted gateway. Disconnect both, edit the same draft and complete a lesson, then reconnect in each order on fresh profiles. Verify a single local celebration, no replay after restarts, both draft choices before resolution, matching progress and empty queues.
+
+## Hosted database replay
+
+The optional `node scripts/check-maincloud.mjs --maincloud --cutover` run exercises the same reconnect matrix against two temporary hosted databases after the isolated restore checks. The synthetic user signs in through a loopback identity provider and local gateway. The native transport and Chrome run in separate processes. The gateway alone receives the short-lived delegate for its test database.
+
+Mac first and browser first both converged on the values above. Fresh clients recovered the chosen draft and repeat practice showed no duplicate receipt. Both test databases were removed and their absence confirmed. The hosted database adds real network latency. The signed production client and two separate devices remain a distinct acceptance check.

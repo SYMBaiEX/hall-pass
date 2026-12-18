@@ -2,6 +2,8 @@
 
 ## Next work
 
+[Recovery, monitoring and cross-device evidence](quick/20261217-continuity/SUMMARY.md) · [Plan](quick/20261217-continuity/PLAN.md) · [Device matrix](quick/20261217-continuity/SYNC.md)
+
 [Production readiness backlog](../docs/PRODUCTION-READINESS.md) · [Local optimization and audit evidence](../docs/PRODUCTION-EVIDENCE.md)
 
 [Hall Pass 0.1.22 release and live checks](quick/20261217-ship22/SUMMARY.md) · [Plan](quick/20261217-ship22/PLAN.md) · [Incident checks](../docs/OPERATION-CHECKS.md)
