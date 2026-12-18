@@ -259,6 +259,8 @@ impl Chat {
             }
             DeleteChat(_) => {
                 mode = Some(choice);
+                let focus = self.search.read(cx).focus_handle(cx);
+                w.focus(&focus, cx);
             }
             SaveTitle => {
                 let Some(RenameChat(key)) = self.library else {
@@ -334,6 +336,7 @@ impl Chat {
         choice: Choice,
     ) -> Stateful<Div> {
         let c = colors();
+        let destructive = matches!(choice, DeleteChat(_));
         let button = key_tap(cx, label, Act::Chat(choice))
             .flex()
             .items_center()
@@ -341,12 +344,20 @@ impl Chat {
             .size(px(32.))
             .rounded_full()
             .flex_none()
-            .hover(|v| v.bg(rgb(c.hover)))
+            .hover(|v| {
+                v.bg(rgb(if destructive {
+                    mix(c.panel, c.red, 14)
+                } else {
+                    c.hover
+                }))
+            })
             .tooltip(move |w, cx| gpui_component::tooltip::Tooltip::new(label).build(w, cx))
             .child(icon(
                 symbol,
                 mark::LARGE,
-                if matches!(choice, PinChat(_)) && label == "Unpin" {
+                if destructive {
+                    c.red
+                } else if matches!(choice, PinChat(_)) && label == "Unpin" {
                     c.accent
                 } else {
                     c.soft
@@ -361,6 +372,45 @@ impl Chat {
         let c = colors();
         let button = |label: &'static str, symbol: &str, choice, primary| {
             let b = key_button(cx, label, symbol, Act::Chat(choice), primary);
+            #[cfg(feature = "visual-tests")]
+            let b = smoke::companion::probe(b, label);
+            b
+        };
+        let destructive_button = |label: &'static str, symbol: &str, choice| {
+            let c = colors();
+            let round =
+                pills() || (!look().flat() && look().corners != appearance::Corners::Square);
+            let b = key_tap(cx, label, Act::Chat(choice))
+                .flex()
+                .flex_none()
+                .items_center()
+                .justify_center()
+                .gap(px(space::XS))
+                .h(px(layout::CALL_TO_ACTION))
+                .px(px(layout::PRIMARY_INSET))
+                .when(round, |v| v.rounded_full())
+                .when(!round, |v| v.rounded(px(look().corner(radius::CONTROL))))
+                .border_1()
+                .border_color(rgb(mix(c.panel, c.red, 58)))
+                .bg(grad(mix(c.panel, c.red, 12), mix(c.panel, c.red, 18)))
+                .shadow(material::contact())
+                .hover(move |h| {
+                    h.bg(grad(mix(c.panel, c.red, 18), mix(c.panel, c.red, 24)))
+                        .border_color(rgb(c.red))
+                })
+                .active(move |h| {
+                    h.bg(grad(mix(c.panel, c.red, 24), mix(c.panel, c.red, 18)))
+                        .opacity(1.)
+                        .shadow(vec![])
+                })
+                .child(icon(symbol, mark::SMALL, c.red))
+                .child(
+                    txt(label, ty::CONTROL, c.red).font_weight(if look().modern() {
+                        FontWeight::MEDIUM
+                    } else {
+                        FontWeight::BOLD
+                    }),
+                );
             #[cfg(feature = "visual-tests")]
             let b = smoke::companion::probe(b, label);
             b
@@ -394,11 +444,16 @@ impl Chat {
                 .child(
                     row()
                         .gap(px(space::XS))
-                        .child(button("Cancel", "", History, false))
+                        .child(if rename {
+                            button("Cancel", "", History, false)
+                        } else {
+                            button("Cancel", "", History, true)
+                                .track_focus(&self.search.read(cx).focus_handle(cx))
+                        })
                         .child(if rename {
                             button("Save", "check", SaveTitle, true)
                         } else {
-                            button("Delete", "trash", ConfirmDelete, true)
+                            destructive_button("Delete", "trash", ConfirmDelete)
                         }),
                 );
         }
