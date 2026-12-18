@@ -1781,8 +1781,64 @@ pub(super) async fn check_refresh(this: WeakEntity<Hall>, cx: &mut AsyncWindowCo
     }
     println!("Scholar 10 rendered, one sync event");
     assert_eq!(smoke::SYNC_REFRESH.get(), 1);
+    if !reveal {
+        check_milestone_replay(this, cx, actor);
+    }
     std::fs::write(home().join("complete"), "cloud").unwrap();
     cx.update(|_, cx| cx.quit()).unwrap();
+}
+
+#[cfg(feature = "visual-tests")]
+fn check_milestone_replay(this: WeakEntity<Hall>, cx: &mut AsyncWindowContext, synced: String) {
+    let actor = "b".repeat(64);
+    let lesson = "org.hallpass.general/ge01-arithmetic-with-meaning";
+    for repeat in [false, true] {
+        cx.update(|w, cx| {
+            this.update(cx, |v, cx| {
+                let profile = if repeat {
+                    // Switch away with a visible award, then reopen the SQLite partition.
+                    let other = store::load(&cloud_dir(), &synced).unwrap().unwrap();
+                    v.adopt_cloud(synced.clone(), other, w, cx);
+                    assert!(v.celebration.is_none());
+                    store::load(&cloud_dir(), &actor).unwrap().unwrap()
+                } else {
+                    Profile::default()
+                };
+                v.adopt_cloud(actor.clone(), profile, w, cx);
+                assert!(v.celebration.is_none());
+                assert_eq!(v.p.xp(), if repeat { 10 } else { 0 });
+                v.p.reduce_motion = true;
+                v.act(Act::Go(Page::Paths), w, cx);
+                v.act(Act::Go(Page::Study(lesson.into())), w, cx);
+                v.show_task = true;
+                v.act(Act::Input("900".into()), w, cx);
+                let report = evaluate(&v.lib.lookup(lesson).unwrap().3.exercise, "900");
+                v.finish_check(report, true, "900", cx);
+                let (report, submitted, xp) = v.report.as_ref().unwrap();
+                assert!(report.pass && *submitted && !v.save_error);
+                assert_eq!(*xp, if repeat { 0 } else { 10 });
+                assert_eq!(v.p.xp(), 10);
+                if repeat {
+                    assert!(v.celebration.is_none());
+                } else {
+                    assert_eq!(v.celebration.as_ref().unwrap().receipt().count(), 3);
+                }
+            })
+            .unwrap();
+            w.draw(cx).clear(cx);
+            let file = if repeat {
+                "repeat-receipt.png"
+            } else {
+                "first-receipt.png"
+            };
+            w.render_to_image()
+                .unwrap()
+                .save(home().join(file))
+                .unwrap();
+        })
+        .unwrap();
+    }
+    println!("Three unlocks on first completion, none after switching and replay");
 }
 
 #[cfg(test)]

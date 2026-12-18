@@ -187,6 +187,23 @@ const catalog = require('../website/.study/data/catalog.json')
     })
     await page.getByText('Recall · 0/5').waitFor()
     assert.equal(await page.locator('.daily-stars .lit').count(), 0)
+    // A third distinct lesson earns the full set once, even after a reload.
+    await page.evaluate(lessons => {
+      const state = {completed:[], statuses:{}, versions:{}, missed:{}}
+      for (const lesson of lessons) window.hpMarkPractice(state, lesson.id, 'checked', lesson.revision)
+      localStorage.setItem('hallpass.practice.v1', JSON.stringify(state))
+    }, catalog.slice(1, 3).map(path => path.courses[0].chapters[0].lessons[0]))
+    for (const repeat of [false, true]) {
+      await go('learn?id=' + one.id)
+      await page.locator('[name=answer]').fill('900')
+      await page.locator('[name=answer]').press('Enter')
+      await page.locator('#record').click()
+      const receipt = await feedback.innerText()
+      if (repeat) {
+        assert.match(receipt, /Daily stars · 3 of 3/)
+        assert.doesNotMatch(receipt, /stars earned today|medal|Quest complete|rank/)
+      } else assert.match(receipt, /All 3 stars earned today!/)
+    }
     assert.deepEqual(errors, [])
     console.log('Dashboard, resume, review, navigation and responsive checks passed')
   } finally {

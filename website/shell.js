@@ -396,8 +396,8 @@
     }
     return lessons.size
   }
-  window.hpStarSummary = count => {
-    return count === 3 ? 'All 3 stars earned today!' : 'Daily stars · ' + count + ' of 3'
+  window.hpStarSummary = (count, previous = 0) => {
+    return count === 3 && previous < 3 ? 'All 3 stars earned today!' : 'Daily stars · ' + count + ' of 3'
   }
   const validDay = day => typeof day === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(day) &&
       Number.isFinite(Date.parse(day)) && new Date(day).toISOString().slice(0,10) === day
@@ -485,9 +485,9 @@
     }
   }
 
-  window.hpJourney = (paths, state, access) => {
+  window.hpJourney = (paths, state, access = window.hpAccess(paths, state), now = new Date()) => {
     const rules = window.hpRewardRules
-    const {counts, week} = window.hpRewardFacts(paths, state, new Date(), access)
+    const {counts, week} = window.hpRewardFacts(paths, state, now, access)
     const rank = rules.ranks.findLastIndex(item => counts[0] >= item.goal)
     const quests = rules.quests.map((q, i) => ({ ...q, count: Math.min(week[i], q.goal) }))
     const medals = rules.tracks.map((t, i) => ({
@@ -498,7 +498,7 @@
       const chosen = JSON.parse(localStorage.getItem(window.hpKey('hallpass.workspace.crew')))?.selected
       if (['wisp','kip','luma','byte','puff','sol'].includes(chosen)) guide = chosen
     } catch {}
-    return { guide: guide[0].toUpperCase() + guide.slice(1), rank, lessons: counts[0], quests, medals }
+    return { guide: guide[0].toUpperCase() + guide.slice(1), rank, lessons: counts[0], stars: window.hpDailyStars(state, now, access), quests, medals }
   }
 
   window.hpMilestones = (before, after) => {

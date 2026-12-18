@@ -1,4 +1,4 @@
-const OFFLINE_VERSION = '2026.12.17-cloud.4'
+const OFFLINE_VERSION = '2026.12.17-cloud.5'
 const SHARED_CACHE = 'hallpass-offline-shared-' + OFFLINE_VERSION
 const META_CACHE = 'hallpass-offline-meta-' + OFFLINE_VERSION
 const ACTOR_PREFIX = 'hallpass-offline-actor-' + OFFLINE_VERSION + '-'

@@ -129,13 +129,14 @@ function statusFor(state, id, revision) {
 function recordProgress(id, status, revision, paths) {
   const state = read()
   const previous = statusFor(state, id, revision)
-  const before = window.hpJourney(paths, state)
-  window.hpMarkPractice(state, id, status, revision)
+  const now = new Date()
+  const before = window.hpJourney(paths, state, undefined, now)
+  window.hpMarkPractice(state, id, status, revision, now)
   const saved = write(state)
   updateStorageNote()
-  const count = window.hpDailyStars(state, new Date(), window.hpAccess(paths, state))
-  const events = window.hpMilestones(before, window.hpJourney(paths, state))
-  return {saved, previous, stars: [window.hpStarSummary(count), ...events].map(escape).join('<br>')}
+  const after = window.hpJourney(paths, state, undefined, now)
+  const events = window.hpMilestones(before, after)
+  return {saved, previous, stars: [window.hpStarSummary(after.stars, before.stars), ...events].map(escape).join('<br>')}
 }
 async function load(path) {
   const response = await (window.hpFetchStudy || fetch)('/data/' + path + '.json', {signal})
