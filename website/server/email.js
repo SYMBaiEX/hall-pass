@@ -72,8 +72,12 @@ export async function credentialCurrent(db, identity) {
   return verified(password) && identity.credentialId === password.credentialId
 }
 
+function verifiedMailbox(password) {
+  return Number.isSafeInteger(password?.verifiedAt) && password.verifiedAt > 0
+}
+
 function verified(password) {
-  return !!password?.hash && Number.isSafeInteger(password.verifiedAt) && password.verifiedAt > 0 &&
+  return verifiedMailbox(password) && !Object.hasOwn(password, 'recoveryRequired') && !!password.hash &&
     typeof password.credentialId === 'string' && password.credentialId.length > 0
 }
 
@@ -121,7 +125,8 @@ export async function emailLogin(db, req, identity, data, mail = delivery(), wai
   if (challenge.expiresAt <= Date.now() || challenge.attempts >= 5) {
     const credential = { ...prior }
     delete credential.challenge
-    await db.cas(key, record.version, prior.hash ? credential : null)
+    // A reset retains the existing credential or restored mailbox reservation.
+    await db.cas(key, record.version, action === 'reset' ? credential : null)
     return invalid
   }
   const expected = proof(mail.key, actor, action, challenge.nonce, code, password)
@@ -147,7 +152,12 @@ export async function emailLogin(db, req, identity, data, mail = delivery(), wai
 }
 
 function eligible(purpose, prior) {
-  return purpose === 'reset' ? verified(prior) : !prior?.hash
+  // Only a pending registration may be replaced by another signup request.
+  // Restored accounts have a verified mailbox but no usable password or grant.
+  if (purpose === 'register')
+    return !prior || (prior.challenge?.purpose === 'register' && Object.keys(prior).length === 1)
+  return verified(prior) || (verifiedMailbox(prior) && prior.recoveryRequired === true &&
+    Object.keys(prior).every(key => ['verifiedAt', 'recoveryRequired', 'challenge'].includes(key)))
 }
 
 async function issueCode(db, key, record, mail, { actor, email, password, purpose }) {

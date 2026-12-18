@@ -1,6 +1,7 @@
 // Only freshly provisioned loopback databases. No environment tokens or production state.
 import test from 'node:test'
 import { testing as sync } from '../website/server/sync.js'
+import { verifiedCheckpoint } from './backup.mjs'
 import assert from 'node:assert/strict'
 import { createHash, randomBytes, randomUUID } from 'node:crypto'
 import { execFileSync, spawn, spawnSync } from 'node:child_process'
@@ -302,6 +303,80 @@ test('publisher recovery and an independent deletion fence on isolated databases
   assert.equal((await run([...restoreLatest,billingTarget])).records,withBilling.records)
   for (const [i,profile] of profiles.entries())
     assert.deepEqual(await read(keys[i],billingTarget),[1,profile])
+
+  // One consistent capture must cover verified ownership, the customer link,
+  // earned credit and progress. No temporary grant or reusable verifier travels.
+  const accountTarget = await create()
+  const user = nonce(), pendingUser = nonce(), verifiedAt = Date.now()
+  const credential = {
+    verifiedAt, credentialId:nonce().slice(0,48), salt:nonce().slice(0,48), hash:nonce()+nonce(),
+    challenge:{purpose:'reset',proof:nonce(),expiresAt:Date.now()+600000},
+  }
+  const marker = {recoveryRequired:true,verifiedAt}
+  const verified = {assessment:'python-core',key:'assessment:python-core',challengeId:nonce().slice(0,32),at:verifiedAt}
+  const assessment = {version:1,verified,current:{private:'sensitive test attempt'},rates:{start:[verifiedAt]}}
+  const credit = {version:1,verified,current:null,rates:{start:[],submit:[],run:[]}}
+  const grant = 'session:'+nonce()
+  const identity = {actor:user,provider:'email',credentialId:credential.credentialId,expiresAt:Date.now()+600000}
+  await write('password:'+pendingUser,{challenge:{purpose:'register',proof:nonce(),expiresAt:identity.expiresAt}})
+  await write('password:'+user,credential)
+  await write('sync:'+user,state)
+  await write('profile:'+user,{billing:{customer:'cus_Recovered'}})
+  await write('assessment:'+user,assessment)
+  await write(grant,identity)
+  const all = await run(refresh)
+  assert.equal(all.records,withBilling.records+4)
+  const opened = verifiedCheckpoint(source,exportDir,journalDir,receipts,key)
+  assert.equal(opened.snapshot.schema,2)
+  assert.equal(opened.journal.schema,2)
+  assert.deepEqual(JSON.parse(opened.rows['password:'+user][1]),marker)
+  assert.deepEqual(JSON.parse(opened.rows['assessment:'+user][1]),credit)
+  for (const absent of [grant,'password:'+pendingUser]) {
+    assert(!Object.hasOwn(opened.snapshot.rows,absent))
+    assert(!Object.hasOwn(opened.journal.rows,absent))
+  }
+  for (const secret of [credential.salt, credential.hash, credential.credentialId, credential.challenge.proof])
+    assert(!JSON.stringify(opened).includes(secret))
+
+  // A second line of defense at import must reject even correctly hashed
+  // credentials or attempts and leave the destination empty.
+  for (const [type,record] of [['password',credential], ['password',{...marker,challenge:credential.challenge}],
+    ['password',{...marker,verifiedAt:0}], ['assessment',assessment], ['assessment',{...credit,verified:null}]]) {
+    const name = type+':'+user, encoded = JSON.stringify(record)
+    const invalid = await call(accountTarget,'hp_restore_study',[source,accountTarget,
+      JSON.stringify({[name]:[1,encoded]}),JSON.stringify({[name]:[1,digest(encoded)]})])
+    assert(!invalid.ok)
+    assert.equal(await read(name,accountTarget),null)
+  }
+  await run([...restoreLatest,accountTarget])
+  assert.deepEqual(await read('password:'+user,accountTarget),[1,marker])
+  assert.deepEqual(await read('assessment:'+user,accountTarget),[1,credit])
+  assert.deepEqual(await read('profile:'+user,accountTarget),[1,{billing:{customer:'cus_Recovered'}}])
+  assert.deepEqual(await read('sync:'+user,accountTarget),[1,state])
+  assert.equal(await read(grant,accountTarget),null)
+  const update = (key,version,value) => ok(accountTarget,'hp_cas',[key,version,JSON.stringify(value),false])
+  await update('password:'+user,1,{...marker,challenge:{purpose:'reset',expiresAt:1}})
+  await ok(accountTarget,'hp_cleanup',[])
+  assert.deepEqual(await read('password:'+user,accountTarget),[3,marker])
+  const recaptured = JSON.parse(JSON.parse(await ok(accountTarget,'hp_study_snapshot',[false])))
+  assert.deepEqual(JSON.parse(recaptured[2]['password:'+user][1]),marker)
+
+  // A subsequent deletion fences off every row even if the study artifact
+  // predates it. Registering again gets a separate generation.
+  await ok(source,'hp_delete_account',[grant])
+  const erased = await run(refresh)
+  assert.equal(erased.snapshot,all.snapshot)
+  const postDeletion = await create()
+  await run([...restoreLatest,postDeletion])
+  assert.deepEqual(await read('deleted:'+user,postDeletion),[1,{}])
+  for (const type of ['password','assessment','profile','sync'])
+    assert.equal(await read(type+':'+user,postDeletion),null)
+  const replacement = digest('hall-pass/account:'+user+':1')
+  await write('password:'+replacement,{...credential,credentialId:nonce().slice(0,48)})
+  await run(refresh)
+  const after = verifiedCheckpoint(source,exportDir,journalDir,receipts,key)
+  assert.deepEqual(JSON.parse(after.rows['password:'+replacement][1]),marker)
+  assert(!after.rows['password:'+user] && !after.rows['profile:'+replacement])
 
   await write('sync:'+learner,{...state, cursor:-1},3)
   await run(['capture',source,archive+'.corrupt'],{fail:/Invalid study record/})

@@ -1,10 +1,12 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {createServer} from 'node:http'
+import {createCipheriv, createHash, randomBytes} from 'node:crypto'
 import {once} from 'node:events'
 import {join} from 'node:path'
 import {tmpdir} from 'node:os'
-import {mkdirSync,mkdtempSync,readdirSync,rmSync,writeFileSync} from 'node:fs'
+import {fileURLToPath} from 'node:url'
+import {closeSync,mkdirSync,mkdtempSync,openSync,readdirSync,rmSync,writeFileSync} from 'node:fs'
 import {S3Client} from '@aws-sdk/client-s3'
 import {verifiedCheckpoint} from '../../scripts/backup.mjs'
 import {objectStore,privatePath} from './archive.mjs'
@@ -16,7 +18,7 @@ import {execFileSync} from 'node:child_process'
 test('a failed backup reports only recognized schema labels and clears them on success', t => {
   const dir = mkdtempSync(join(tmpdir(),'hp-status-'))
   t.after(()=>rmSync(dir,{force:true,recursive:true}))
-  for (const kind of ['profile','sync']) {
+  for (const kind of ['profile','sync','password','assessment']) {
     report(dir,false,{stderr:'Invalid study record ('+kind+')\n'})
     assert.equal(backupStatus(dir).failedCheck,kind+'-schema')
     assert.equal(backupStatus(dir).healthy,false)
@@ -74,7 +76,10 @@ const value = JSON.stringify(v===2 ? {billing:{customer:'cus_Synthetic2',lock:nu
   v===3 ? {billing:{}} : {name:'Synthetic-private-'+v})
 const data = summary==='true'?createHash('sha3-256').update(value).digest('hex'):value
 const rows = v ? {'profile:${actor}':[v,data]} : {'deleted:${actor}':[1,'{}']}
-console.log(JSON.stringify(JSON.stringify([db,Date.now()*1000,rows])))`
+if(v === 5) rows['password:${actor}'] = [1,summary==='true'?'c'.repeat(64):'{"hash":"sensitive"}']
+const envelope = [db,Date.now()*1000,rows]
+if(v !== 4) envelope.push(2)
+console.log(JSON.stringify(JSON.stringify(envelope)))`
 
 test('fresh recovery from separate stores, changed writes, erasure and failed reads',async t=>{
   const base = mkdtempSync(join(tmpdir(),'hp-synthetic-'))
@@ -119,6 +124,13 @@ test('fresh recovery from separate stores, changed writes, erasure and failed re
   await assert.rejects(check('refresh'),{code:'EEXIST'})
   rmSync(join(base,'capture.lock'),{recursive:true})
   assert.equal((await check('refresh')).reused,true)
+  // A rolled-back source or a leaked verifier must not produce a new pin.
+  version(4)
+  await assert.rejects(check('refresh'))
+  assert.equal(backupStatus(status).failedCheck,'coverage')
+  version(5)
+  await assert.rejects(check('refresh'))
+  assert.equal(backupStatus(status).failedCheck,'password-schema')
   version(3)
   await assert.rejects(check('refresh'))
   assert.equal(backupStatus(status).failedCheck,'profile-schema')
@@ -165,4 +177,47 @@ test('standalone launch package loads outside the repository with no secrets in 
   assert.equal(job.ProgramArguments.at(-1),'refresh')
   assert.deepEqual(Object.keys(job.EnvironmentVariables),['PATH'])
   execFileSync(process.execPath,['--input-type=module','-e',"import './services/recovery/worker.mjs'; import './scripts/backup.mjs'"],{cwd:runtime})
+})
+
+test('a study-only receipt must be upgraded by fresh capture even if no accounts exist', t => {
+  const dir = mkdtempSync(join(tmpdir(),'hp-upgrade-'))
+  t.after(()=>rmSync(dir,{recursive:true,force:true}))
+  const [study,journal,pins] = ['study','journal','pins'].map(name=>{
+    const path = join(dir,name)
+    mkdirSync(path,{mode:0o700})
+    return path
+  })
+  const checkpoint = new Date(Date.now()-10000).toISOString().replaceAll(':','-')+'-'+'0'.repeat(24)
+  const key = randomBytes(32)
+  const save = (path,data) => writeFileSync(path,data,{mode:0o600})
+  const at = (Date.now()-9000)*1000
+  const raw = JSON.stringify({name:'Synthetic-private-1'})
+  function legacy(kind,path,value,time) {
+    const nonce = randomBytes(12)
+    const cipher = createCipheriv('aes-256-gcm',key,nonce)
+    cipher.setAAD(Buffer.from('hall-pass/study/v1/'+kind+'/'+source))
+    const text = JSON.stringify([source,time,{['profile:'+actor]:[1,value]}])
+    const bytes = Buffer.concat([nonce,cipher.update(text),cipher.final(),cipher.getAuthTag()])
+    save(path,bytes)
+    return createHash('sha256').update(bytes).digest('hex')
+  }
+  const pin = {source,checkpoint,snapshot:checkpoint,snapshotAt:at,journalAt:at+100,
+    snapshotReceipt:legacy('capture',join(study,checkpoint+'.study'),raw,at),
+    journalReceipt:legacy('journal',join(journal,checkpoint+'.journal'),createHash('sha3-256').update(raw).digest('hex'),at+100)}
+  save(join(pins,checkpoint+'.json'),JSON.stringify(pin))
+  const open = () => verifiedCheckpoint(source,study,journal,pins,key)
+  assert.throws(open,/account-aware/)
+  save(join(dir,'data.key'),key)
+  save(join(dir,'version'),'1')
+  writeFileSync(join(dir,'spacetime'),publisher,{mode:0o700})
+  const fd = openSync(join(dir,'data.key'),'r')
+  try {
+    const output = execFileSync(process.execPath,[fileURLToPath(new URL('../../scripts/backup.mjs',import.meta.url)),
+      '--publisher-cli','refresh',source,study,journal,pins],
+      {env:{PATH:dir+':'+process.env.PATH},stdio:['ignore','pipe','pipe',fd]})
+    assert.notEqual(JSON.parse(output).snapshot,checkpoint)
+    assert.equal(open().snapshot.schema,2)
+    assert.equal(open().journal.schema,2)
+    assert.deepEqual(open().rows['profile:'+actor],[1,raw])
+  } finally { closeSync(fd) }
 })

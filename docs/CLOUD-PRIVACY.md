@@ -130,7 +130,7 @@ Use the [release runbook](RELEASE-OPERATIONS.md) and [current evidence](../.plan
 - [ ] Check the released clients for clear removal choices covering Cache Storage downloads, IndexedDB sync state and localStorage working copies.
 - [x] Account deletion test proves cloud state removal and documents remaining local, provider, backup and log copies.
 - [x] Incident rollback disables sync and assessment writes without deleting local learner data.
-- [ ] A restore rehearsal covers portal database backup and verifies no silent resurrection of deleted accounts.
+- [x] The [recovery drills](BACKUP.md) check verified email ownership, billing references, assessment credit, queued writes and exclusion of deleted accounts. The encrypted archive excludes passwords, verifiers, challenges and sessions. A restored email account requires fresh mailbox verification.
 
 ## Before public deployment
 

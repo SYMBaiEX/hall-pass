@@ -5,7 +5,7 @@ import {createHash} from 'node:crypto'
 import {execFileSync} from 'node:child_process'
 import {closeSync, constants, fstatSync, mkdirSync, mkdtempSync, openSync,
   readFileSync, readdirSync, realpathSync, rmSync, writeFileSync} from 'node:fs'
-import {join} from 'node:path'
+import {isAbsolute, join} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {tmpdir} from 'node:os'
 import assert from 'node:assert/strict'
@@ -106,18 +106,34 @@ function save(file, bytes) {
 function invoke(mode, source, directories, keyFile) {
   const fd = openSync(keyFile, constants.O_RDONLY | constants.O_NOFOLLOW)
   try {
-    const flags = mode === 'verify-latest' ? [] : ['--publisher-cli']
+    const flags = mode === 'verify-latest' || mode === 'verify' ? [] : ['--publisher-cli']
     return JSON.parse(execFileSync(process.execPath, [tool,...flags,mode,source,...directories],
-      {stdio:['ignore','pipe','pipe',fd],encoding:'utf8',timeout:145000}))
+      {stdio:['ignore','pipe','pipe',fd],encoding:'utf8',timeout:145000,env:flags.length ? process.env : {}}))
   } finally { closeSync(fd) }
+}
+
+// Only explicit salvage may waive the age check. Verify the complete pair
+// offline and bind its authenticated timestamps to both independent receipts.
+function verifyDelayed(pin, paths, keyFile) {
+  assert(pin.schema === 2,'Expected account coverage')
+  const verified = invoke('verify',pin.source,[
+    join(paths[0],pin.snapshot+'.study'),
+    join(paths[1],pin.checkpoint+'.journal'),
+    pin.journalReceipt,
+  ],keyFile)
+  assert(verified.snapshotAt === pin.snapshotAt && verified.journalAt === pin.journalAt,
+    'Receipt timestamps differ')
+  assert(verified.journalAt <= Date.now()*1000,'Future checkpoint')
 }
 
 // An incomplete upload blocks restore. A new, verified write may supersede it
 // using the current publisher's deletion generations and the last trusted pin.
-export async function archive({source,study,journal,receipts,keyFile}, mode, destination,
+export async function archive({source,study,journal,receipts,keyFile,expectedCheckpoint}, mode, destination,
   capture = invoke) {
   assert(/^[a-f0-9]{64}$/.test(source))
-  assert(['initialize','refresh','verify','fetch'].includes(mode))
+  assert(['initialize','refresh','verify','fetch','salvage'].includes(mode))
+  const salvage = mode === 'salvage'
+  assert(salvage ? isAbsolute(destination) && id.test(expectedCheckpoint) : expectedCheckpoint === undefined)
   assert(study.bucket !== journal.bucket && receipts.length === 2)
   assert(new Set(receipts.map(p => privatePath(p,true))).size === 2)
   assert(privatePath(keyFile).length === 32)
@@ -128,12 +144,14 @@ export async function archive({source,study,journal,receipts,keyFile}, mode, des
   const prefix = 'hall-pass/' + source + '/'
   const [a,b] = receipts.map(receipt)
   assert(a?.file === b?.file && (!a || a.bytes.equals(b.bytes)), 'Independent receipts disagree')
-  const [lastStudy,lastJournal] = await Promise.all([
+  const newest = () => Promise.all([
     study.newest(prefix,'.study'),journal.newest(prefix,'.journal'),
   ])
+  const [lastStudy,lastJournal] = await newest()
   if (mode === 'initialize') assert(!a && !lastStudy && !lastJournal,'Store is not empty')
   else assert(a,'Missing prior receipt')
   const old = a && parsePin(a.bytes, source, a.file)
+  if (salvage) assert(old.checkpoint === expectedCheckpoint,'Independent checkpoint does not match')
   const temp = mkdtempSync(join(tmpdir(),'hp-recovery-'))
   const dirs = root => ['study','journal','pins'].map(name => {
     const path = join(root,name)
@@ -154,10 +172,19 @@ export async function archive({source,study,journal,receipts,keyFile}, mode, des
   try {
     const draft = dirs(temp)
     if (old) await download(old, a.bytes, draft)
-    if (mode === 'fetch' || mode === 'verify') {
+    if (mode === 'fetch' || mode === 'verify' || salvage) {
       assert(lastStudy === old.snapshot && lastJournal === old.checkpoint,'Newer unpinned upload')
-      invoke('verify-latest',source,draft,keyFile)
-      if (mode === 'fetch') {
+      if (salvage) {
+        verifyDelayed(old,draft,keyFile)
+        // A surviving writer on another host could still be running.
+        const [snapshot,checkpoint] = await newest()
+        assert(snapshot === old.snapshot && checkpoint === old.checkpoint,'Offsite inventory changed')
+        for (const dir of receipts) {
+          const current = receipt(dir)
+          assert(current?.file === a.file && current.bytes.equals(a.bytes),'Independent receipt changed')
+        }
+      } else invoke('verify-latest',source,draft,keyFile)
+      if (mode === 'fetch' || salvage) {
         mkdirSync(destination,{mode:0o700})
         const out = dirs(destination)
         for (const [i,path] of draft.entries()) {
@@ -165,6 +192,8 @@ export async function archive({source,study,journal,receipts,keyFile}, mode, des
           save(join(out[i],name),readFileSync(join(path,name)))
         }
       }
+      if (salvage) return {integrityVerified:true,coverage:'unconfirmed',
+        snapshotAt:old.snapshotAt,journalAt:old.journalAt}
       return {verified:true, checkpoint:old.checkpoint}
     }
     const result = capture(old ? 'refresh' : 'checkpoint', source,draft,keyFile)

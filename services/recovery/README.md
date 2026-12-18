@@ -1,6 +1,6 @@
-# Independent study archive
+# Independent account and study archive
 
-Run the writer on an operator Mac with a signed-in SpacetimeDB publisher CLI. The web deployment and the student app have no role in this service. The job reads a study snapshot and a later deletion and version journal. It encrypts both on the Mac. It never sends recovery keys to object storage and has no automated restore path.
+Run the writer on an operator Mac with a signed-in SpacetimeDB publisher CLI. The job encrypts a consistent [account and study snapshot](../../docs/BACKUP.md#scope-and-limits) and a later deletion and version journal before upload. Recovery keys stay outside object storage. The writer cannot automatically promote a restore.
 
 ## Setup
 
@@ -37,7 +37,7 @@ For a first launch with an iCloud mirror, check that the background job can open
 
 ## Investigate a failed verification
 
-Run `node services/recovery/agent.mjs status`. A `failedCheck` of `profile-schema` or `sync-schema` identifies a rejected record type. Compare the product writer, backup validator and restore reducer using synthetic records. Keep raw records and child process errors out of logs. Never drop a rejected row or reinitialize the archive to clear an alert.
+Run `node services/recovery/agent.mjs status`. A `failedCheck` ending in `-schema` identifies a rejected record type. A `coverage` failure means the recovery format does not cover accounts. Compare the product writer, backup validator and restore reducer using synthetic records. Keep raw records and child process errors out of logs. Never drop a rejected row or reinitialize the archive to clear an alert.
 
 After repairing validation, run `node services/recovery/worker.mjs refresh` between scheduled runs with the existing keys and receipts. Once verified, run `node services/recovery/agent.mjs install` to replace the staged code. Confirm a later unattended refresh, check the mirrored receipt and rehearse the latest restore as above. Check `node scripts/operation-agent.mjs status` and the Hall Pass availability workflow for recovery.
 
@@ -49,6 +49,24 @@ Stop the writer and preserve evidence. On a clean host restore the private confi
 node services/recovery/worker.mjs fetch "$EMPTY_DESTINATION"
 ```
 
-The new directory contains study, journal and pins. Follow [verified restore](../../docs/BACKUP.md#recover-from-the-latest-receipt) into a separate empty database. The destination publisher is supplied separately. Reconcile writes and erasures through the incident, verify account ownership and check both clients before reopening access. Study backups exclude authentication and other non-study data.
+The new directory contains study, journal and pins. Follow [verified restore](../../docs/BACKUP.md#recover-from-the-latest-receipt) into a separate empty database. The destination publisher is supplied separately. Reconcile writes and erasures through the incident, verify account ownership and check both clients before reopening access.
 
 If the writer fails, check the two bucket listings, replication state, CLI access, clocks, lifecycle rules and the latest independently held receipt. An interrupted writer can leave capture.lock. Confirm there is no active job and investigate partial uploads before removing an empty lock. A missing latest artifact, an unpinned upload or divergent pins blocks recovery. Never select an older journal to clear an alert. Use `node services/recovery/agent.mjs uninstall` to stop scheduling without deleting recovery material.
+
+## Prolonged outages
+
+Ordinary verification stops when the journal is 15 minutes old or the snapshot is one hour old. If production cannot create another checkpoint, set `INDEPENDENT_CHECKPOINT` to the exact checkpoint field from the latest independently retained receipt. Both stores and both receipts must agree with it. Use a new absolute path for the copy.
+
+```sh
+node services/recovery/worker.mjs salvage "$EMPTY_DESTINATION" "$INDEPENDENT_CHECKPOINT"
+node services/recovery/rehearse.mjs --salvage "$INDEPENDENT_CHECKPOINT"
+node services/recovery/billing.mjs --salvage "$INDEPENDENT_CHECKPOINT"
+```
+
+Salvage checks integrity and leaves monitoring unchanged. Even a successful drill reports unconfirmed coverage. Use the receipt's snapshot field for the .study filename, checkpoint field for the .journal filename and journalReceipt field for the expected digest. Follow [explicit verification](../../docs/BACKUP.md#capture-and-verify-explicit-files) and [incident reconciliation](../../docs/BACKUP.md#if-production-spacetimedb-is-lost) before restoring service.
+
+## Reconcile subscriptions
+
+Run `node services/recovery/billing.mjs` from the checkout against the same independently pinned checkpoint. Supply `VERCEL_ENV=production`, the production `HP_STRIPE_PRICE` and `HP_STRIPE_PORTAL`, and a restricted live `HP_STRIPE_KEY` via a private operator environment. Use read access to prices, subscriptions, customers and Checkout Sessions only. Keep Stripe credentials out of the backup job.
+
+The check reads all subscription pages for the configured Hall Pass price, checks customer and checkout ownership, and uses the gateway's current access rules. A missing or shared customer, inconsistent checkout, overlapping subscriptions or incomplete response blocks a clean result. A canceled subscription is historical. An account needing payment attention does not regain paid access through the restore. Compare the reported journal time with the database rehearsal. Never reassign a customer by email or replay a checkout request to repair a gap.
