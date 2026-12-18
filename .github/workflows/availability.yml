@@ -1,12 +1,19 @@
 name: Hall Pass availability
+run-name: ${{ inputs.stale_drill && 'Hall Pass alert drill (expected stale signal failure)' || 'Hall Pass availability' }}
 on:
   schedule:
     - cron: '7,22,37,52 * * * *'
   workflow_dispatch:
+    inputs:
+      stale_drill:
+        description: 'Alert delivery drill. Expect a failed check and GitHub notification.'
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
   production:
+    name: ${{ inputs.stale_drill && 'Stale monitor drill (expected failure)' || 'Production' }}
     if: github.repository == 'SYMBaiEX/hall-pass'
     runs-on: ubuntu-latest
     timeout-minutes: 4
@@ -19,5 +26,6 @@ jobs:
           sparse-checkout-cone-mode: false
       - name: Check production and the independent monitor signal
         env:
-          HP_MONITOR_PULSE: ${{ vars.HP_MONITOR_PULSE }}
+          # Dispatch-only fixture from 2001. Never write to the live monitor variable.
+          HP_MONITOR_PULSE: ${{ inputs.stale_drill && '1000000000000' || vars.HP_MONITOR_PULSE }}
         run: node scripts/operation-probe.mjs
