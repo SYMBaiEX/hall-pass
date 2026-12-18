@@ -19,7 +19,7 @@ function createPresentationClock() {
 
 // One rig for the public site. Keep the rig's 120 Hz simulation
 // independent of display refresh, the GPU scene and the worker's draw rate.
-function createGuideStage(character, fallback, highlight) {
+function createGuideStage(character, fallback, highlight, sky) {
   const root = character.closest('#guides')
   const orbit = root.querySelector('.orrery')
   let featured, landing, feedback
@@ -33,7 +33,8 @@ function createGuideStage(character, fallback, highlight) {
     orbit.after(dot)
     return { dot, x: 0, y: 0, tx: 0, ty: 0, covered: false, delay: (index + 1) / 12 }
   })
-  const canvas = document.createElement('canvas')
+  const bitmap = document.createElement('canvas')
+  let canvas = bitmap
   canvas.setAttribute('aria-hidden', 'true')
   // Move the same worker canvas into a small control as the guide leaves
   // the desk. On compact screens the guide takes the place of the mast icon.
@@ -156,6 +157,7 @@ function createGuideStage(character, fallback, highlight) {
     clearTimeout(timeout)
     failed = true
     worker?.terminate()
+    if (sky.enabled) sky.message({sky:'fallback'})
     dock(false)
     canvas.remove()
     root.classList.remove('live')
@@ -166,10 +168,21 @@ function createGuideStage(character, fallback, highlight) {
   function start() {
     try {
       worker = new Worker('/orbit/guide-worker.js')
-      const target = canvas.transferControlToOffscreen()
+      const target = bitmap.transferControlToOffscreen()
+      const direct = sky.enabled ? bitmap.cloneNode() : null
+      const sharedTarget = direct?.transferControlToOffscreen()
       timeout = setTimeout(fail, 8000)
       worker.onerror = fail
       worker.onmessage = ({ data }) => {
+        if (data?.sky) return sky.message(data)
+        if (data?.direct !== undefined) {
+          const next = data.direct ? direct : bitmap
+          if (canvas.dataset.actor) next.dataset.actor = canvas.dataset.actor
+          for (const animation of canvas.getAnimations()) animation.effect.target = next
+          canvas.replaceWith(next)
+          canvas = next
+          return
+        }
         if (data === 'fallback') return fail()
         clearTimeout(timeout)
         busy = false
@@ -186,7 +199,8 @@ function createGuideStage(character, fallback, highlight) {
       const firstPose = featured && !docked
         ? poseData(side, 1 / 60, centerX, centerY - pageY, body.vx, body.vy)
         : null
-      worker.postMessage({ canvas: target, firstPose, accelerate: true }, [target])
+      worker.postMessage({ canvas: target, firstPose, accelerate: true, sharedTarget },
+        sharedTarget ? [target, sharedTarget] : [target])
     } catch {
       fail()
     }
@@ -441,7 +455,9 @@ function createGuideStage(character, fallback, highlight) {
     const seconds = ready && !busy && presentation.advance(now)
     if (seconds) {
       busy = true
-      worker.postMessage(poseData(size, seconds, x, y, vx, vy))
+      const pose = poseData(size, seconds, x, y, vx, vy)
+      if (sky.enabled) pose.camera = sky.frame(seconds)
+      worker.postMessage(pose)
     }
     frame = requestAnimationFrame(tick)
   }
@@ -511,6 +527,9 @@ function createGuideStage(character, fallback, highlight) {
   character.onlostpointercapture = () => (grip = null)
   return {
     attach,
+    sendSky(message) {
+      worker.postMessage(message, message.surface ? [message.surface] : [])
+    },
     get active() {
       return enabled && !failed
     },

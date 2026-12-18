@@ -134,13 +134,43 @@ async function checkEarthWindow(page) {
   assert(result.motion > 0.15, 'Lunar terrain stayed still ' + JSON.stringify(result))
 
   const size = page.viewportSize()
-  const waitForMap = (width, windowed) => page.waitForFunction(({ width, windowed }) => {
-    const canvas = document.querySelector('#sunrise canvas')
-    if (!canvas || canvas.width !== width) return false
-    const gl = canvas.getContext('webgl2')
-    const program = gl.getParameter(gl.CURRENT_PROGRAM)
-    return gl.getUniform(program, gl.getUniformLocation(program, 'earthWindow')) === windowed
-  }, { width, windowed })
+  const shared = await page.locator('#sunrise canvas').getAttribute('data-map') !== null
+  const worker = shared && page.workers().find((w) => w.url().endsWith('/orbit/guide-worker.js'))
+  if (shared) assert(worker, 'transferred sky has no guide worker')
+  async function waitForMap(width, windowed, enlarged = false) {
+    const expected = { width, windowed, enlarged }
+    if (!shared) {
+      return page.waitForFunction(({ width, windowed, enlarged }) => {
+        const canvas = document.querySelector('#sunrise canvas')
+        if (!canvas || (enlarged ? canvas.width <= width : canvas.width !== width)) return false
+        const gl = canvas.getContext('webgl2')
+        const program = gl.getParameter(gl.CURRENT_PROGRAM)
+        return gl.getUniform(program, gl.getUniformLocation(program, 'earthWindow')) === windowed
+      }, expected)
+    }
+    // The DOM canvas is a placeholder after transfer. Verify the mounted map
+    // and observe the actual sky camera uniform on the worker's GPU queue.
+    const map = windowed ? 'detail' : 'full'
+    await page.locator('#sunrise canvas[data-map="' + map + '"]').waitFor()
+    await worker.evaluate(({ width, windowed, enlarged }) => new Promise((resolve, reject) => {
+      const write = GPUQueue.prototype.writeBuffer
+      const timeout = setTimeout(() => {
+        GPUQueue.prototype.writeBuffer = write
+        reject(Error('No matching sky camera for width ' + width + ', windowed=' + windowed))
+      }, 8000)
+      GPUQueue.prototype.writeBuffer = function (...args) {
+        const result = write.apply(this, args)
+        const [buffer, , camera] = args
+        if ((buffer.usage & GPUBufferUsage.UNIFORM) && camera instanceof Float32Array && camera.length === 8 &&
+            (enlarged ? camera[0] > width : camera[0] === width) && camera[7] === +windowed) {
+          GPUQueue.prototype.writeBuffer = write
+          clearTimeout(timeout)
+          resolve()
+        }
+        return result
+      }
+    }), expected)
+  }
   await waitForMap(size.width, true)
   await page.setViewportSize({ width: 700, height: 1000 })
   await waitForMap(700, false)
@@ -154,7 +184,7 @@ async function checkEarthWindow(page) {
       ...size, deviceScaleFactor, mobile: false,
     })
     await display(2)
-    await page.waitForFunction((width) => document.querySelector('#sunrise canvas')?.width > width, size.width)
+    await waitForMap(size.width, true, true)
     await display(1)
     await waitForMap(size.width, true)
   } finally {
@@ -275,7 +305,7 @@ async function checkLanding(browser, width, mode) {
   await page.route('https://test.local/**', async (route) => {
     const path = new URL(route.request().url()).pathname
     requests.add(path)
-    if (path === '/orbit/planet.frag') await mapsStarted
+    if (path === '/orbit/planet.frag' || path === '/orbit/sky.wgsl') await mapsStarted
     if (path === '/auth/options') {
       return route.fulfill({ json: { spacetime: true, hosted: true, signedIn: false } })
     }
@@ -307,7 +337,9 @@ async function checkLanding(browser, width, mode) {
     await canvas.waitFor()
     // Read actual worker pixels, independent of CSS transforms.
     await page.waitForFunction((name) => {
-      const source = document.querySelector('canvas[data-actor="' + name + '"]')
+      // The direct WebGPU and bitmap presentation paths can swap canvases.
+      const source = document.querySelector('.character canvas[data-actor="' + name + '"]')
+      if (!source?.width || !source.height) return false
       const sample = document.createElement('canvas').getContext('2d')
       sample.drawImage(source, 0, 0, 48, 48)
       const pixels = sample.getImageData(0, 0, 48, 48).data

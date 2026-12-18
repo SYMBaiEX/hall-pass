@@ -12,6 +12,9 @@ const pointer = process.env.POINTER === '1'
 if (pointer && !baseline) throw Error('Use POINTER=1 with COMPARE for matched runs')
 const together = process.env.TOGETHER === '1'
 if (together && !baseline) throw Error('Use TOGETHER=1 with COMPARE for synchronized runs')
+const verifyShared = process.env.SHARED === '1'
+const moon = process.env.MOON === '1'
+if ((verifyShared || moon) && !baseline) throw Error('Use SHARED or MOON with COMPARE')
 const rounds = Number(process.argv[3] || 1)
 if (!Number.isInteger(rounds) || rounds < 1) throw Error('Expected positive number of rounds')
 const check = process.env.CHECK === '1'
@@ -38,6 +41,7 @@ const mime = {
   '.woff2': 'font/woff2',
   '.ttf': 'font/ttf',
   '.frag': 'text/plain',
+  '.wgsl': 'text/plain',
 }
 const assets = new Map()
 function serve(root, requests, request, response) {
@@ -49,7 +53,7 @@ function serve(root, requests, request, response) {
     return
   }
   const ext = extname(file)
-  const compressed = /html|css|js|svg|wasm|frag/.test(ext)
+  const compressed = /html|css|js|svg|wasm|frag|wgsl/.test(ext)
   if (!assets.has(file)) {
     const body = fs.readFileSync(file)
     assets.set(file, compressed ? gzipSync(body) : body)
@@ -111,7 +115,7 @@ async function probe(build, route, width, mode, budget, synchronize) {
       // Count real work, not just animation callbacks. A worker ACK follows
       // a canvas update, and each Earth frame is one full-screen triangle.
       await page.addInitScript(() => {
-        window.framesDrawn = { earth: 0, guide: 0 }
+        window.framesDrawn = { earth: 0, moon: 0, guide: 0 }
         // Locator polling can discover the canvas tens of milliseconds late.
         // Also record the live milestones at their source in the page clock.
         const marks = window.heroTimes = {}
@@ -131,14 +135,17 @@ async function probe(build, route, width, mode, budget, synchronize) {
         const draw = gl.drawArrays
         gl.drawArrays = function (...args) {
           if (this.canvas.parentElement?.id === 'sunrise') window.framesDrawn.earth++
+          if (this.canvas.parentElement?.matches('#horizon, .lunar-strip')) window.framesDrawn.moon++
           return draw.apply(this, args)
         }
         window.Worker = class extends Worker {
           postMessage(data, ...rest) {
             // The stage allows only one outstanding pose. Associate the
             // latest real motion with the first pose that consumes it.
+            if (this.guide && data?.camera) this.scene = data.camera.scene
             if (this.guide && window.pendingInput !== undefined && typeof data?.id === 'number') {
               this.input = window.pendingInput
+              this.sent = performance.now()
               window.pendingInput = undefined
             }
             super.postMessage(data, ...rest)
@@ -150,8 +157,12 @@ async function probe(build, route, width, mode, budget, synchronize) {
             this.addEventListener('message', ({ data }) => {
               if (typeof data !== 'number') return
               window.framesDrawn.guide++
+              if (this.scene) window.framesDrawn[this.scene === 3 ? 'earth' : 'moon']++
+              this.scene = 0
               if (this.input !== undefined) {
-                window.poseSamples.push(performance.now() - this.input)
+                const now = performance.now()
+                window.poseSamples.push(now - this.input)
+                window.workerSamples.push(now - this.sent)
                 this.input = undefined
               }
             })
@@ -199,13 +210,31 @@ async function probe(build, route, width, mode, budget, synchronize) {
       hero.ready = Math.max(hero.fonts, hero.earth, hero.guide)
       if (!Number.isFinite(hero.ready)) errors.push('Missing hero timing')
     }
+    if (moon) {
+      await page.evaluate(() => scrollTo({top: document.body.scrollHeight, behavior: 'instant'}))
+      await page.locator('#horizon canvas, .lunar-strip canvas').first().waitFor()
+    }
     await page.waitForTimeout(baseline ? 3200 : 1200)
+    // A software/WebGL fallback still sends a valid frame ACK. Inspect the
+    // worker outside the timed interval so it cannot silently win the test.
+    const worker = verifyShared && page.workers().find(w => w.url().endsWith('/orbit/guide-worker.js'))
+    if (verifyShared && !worker) throw Error('Missing Wisp worker')
+    const backend = () => worker.evaluate(() => {
+      const shared = typeof orbit !== 'undefined' && orbit
+      return {
+        name: shared ? 'shared' : gpu?.gl && !gpu.gl.isContextLost() ? 'webgl' : 'software',
+        quality: shared ? orbit.quality() : undefined,
+        counters: shared ? orbit.counters : undefined,
+        wasmBytes: rig.memory.buffer.byteLength,
+      }
+    })
     if (synchronize) await synchronize()
     if (pointer) {
       // Use browser input so hit testing, coalescing and hover transitions
       // contribute to the cost. Time to the pose ACK excludes display scanout.
       await page.evaluate(() => {
         window.poseSamples = []
+        window.workerSamples = []
         window.inputCount = 0
         addEventListener('pointermove', (event) => {
           if (!event.isTrusted) return
@@ -222,7 +251,7 @@ async function probe(build, route, width, mode, budget, synchronize) {
         }).catch((e) => errors.push(e.message))
       }, 16)
       await page.waitForTimeout(180)
-      await page.evaluate(() => { window.poseSamples.length = window.inputCount = 0 })
+      await page.evaluate(() => { window.poseSamples.length = window.workerSamples.length = window.inputCount = 0 })
     }
     const cold = await sample()
     const bytes = () => requests.reduce((s, p) => s + p[1], 0)
@@ -244,18 +273,31 @@ async function probe(build, route, width, mode, budget, synchronize) {
         duration,
       )
     const counts = () => page.evaluate(() => window.framesDrawn)
+    const initial = verifyShared && await backend()
     const first = baseline && await counts()
     const fps = await getFPS(baseline ? 4000 : 1800)
     const last = baseline && await counts()
     const idle = await sample()
     clearInterval(move)
+    const renderer = verifyShared ? await backend() : undefined
+    if (verifyShared) {
+      const expected = build === current ? 'shared' : 'webgl'
+      if (initial.name !== expected || renderer.name !== expected) errors.push('Expected ' + expected)
+      else if (expected === 'shared') {
+        if (initial.quality !== 1 || renderer.quality !== 1) errors.push('Studio shading was reduced')
+        const draws = key => renderer.counters[key] - initial.counters[key]
+        if (draws('joint') < last.guide - first.guide - 2 || draws('joint') !== draws('submits') ||
+            draws(moon ? 'moon' : 'earth') !== draws('joint')) errors.push('Missing joint submissions')
+      }
+    }
     let input
     if (pointer) {
-      const [count, samples] = await page.evaluate(() => [window.inputCount, window.poseSamples])
-      samples.sort((a, b) => a - b)
+      const [count, samples, submits] = await page.evaluate(() =>
+        [window.inputCount, window.poseSamples, window.workerSamples])
+      const p95 = values => round(values.sort((a, b) => a - b)[Math.floor(.95 * values.length)])
       const hz = round(count / (idle.Timestamp - cold.Timestamp))
       input = {
-        hz, responses: samples.length, poseP95: round(samples[Math.floor(.95 * samples.length)]),
+        hz, responses: samples.length, poseP95: p95(samples), workerP95: p95(submits),
       }
       if (!samples.length) errors.push('Missing pointer to worker timings')
       if (hz < 0.8 * Math.min(fps, 60)) errors.push('Insufficient continuous input')
@@ -263,9 +305,9 @@ async function probe(build, route, width, mode, budget, synchronize) {
     let drawHz
     if (baseline) {
       const rate = (name) => round((last[name] - first[name]) / (idle.Timestamp - cold.Timestamp))
-      drawHz = { earth: rate('earth'), guide: rate('guide') }
-      if (!drawHz.earth || !drawHz.guide) errors.push('Hero animation stopped')
-      if (check && build === current && Math.min(drawHz.earth, drawHz.guide) < .9 * Math.min(fps, 60))
+      drawHz = moon ? {moon: rate('moon'), guide: rate('guide')} : {earth: rate('earth'), guide: rate('guide')}
+      if (!(drawHz.earth || drawHz.moon) || !drawHz.guide) errors.push('Hero animation stopped')
+      if (check && build === current && Math.min(drawHz.earth ?? drawHz.moon, drawHz.guide) < .9 * Math.min(fps, 60))
         errors.push('Hero falling behind the presentation clock')
     }
     const interval = (a, b) => ({
@@ -284,19 +326,26 @@ async function probe(build, route, width, mode, budget, synchronize) {
       style: b.RecalcStyleCount - a.RecalcStyleCount,
     })
     if (check) {
-      if (coldBytes > budget) errors.push('Exceeded ' + budget + ' byte cold budget')
+      if (!moon && coldBytes > budget) errors.push('Exceeded ' + budget + ' byte cold budget')
       for (const [path] of requests) {
         if (/\.ttf$|^\/showcase\/.*\.png$|^\/runtime\//.test(path))
           errors.push('Unexpected public download ' + path)
-        if (mode === 'reduced' && /\.mp4$|\.wasm$|\.frag$/.test(path))
+        if (mode === 'reduced' && /\.mp4$|\.wasm$|\.frag$|\.wgsl$/.test(path))
           errors.push('Reduced motion download ' + path)
       }
-      if (idle.LayoutCount - cold.LayoutCount > 5)
+      if (!moon && idle.LayoutCount - cold.LayoutCount > 5)
         errors.push(pointer ? 'Repeated layout during pointer movement' : 'Repeated idle layout')
     }
     let other
     if (route === '/' && !baseline) {
       const sky = check && mode === 'live' && (await page.locator('#sunrise canvas').elementHandle())
+      // A transferred DOM canvas reports the last frame it presented, even
+      // after detachment. Inspect the real drawing buffer in its owner.
+      const transferred = sky && await sky.evaluate(el => el.hasAttribute('data-map'))
+      const owner = transferred && page.workers().find(w => w.url().endsWith('/orbit/guide-worker.js'))
+      const buffer = transferred
+        ? await owner.evaluateHandle(() => orbit.skyCanvas)
+        : sky
       await page
         .locator('#demo')
         .evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }))
@@ -310,8 +359,14 @@ async function probe(build, route, width, mode, budget, synchronize) {
       other = { fps: round(fps), ...interval(lesson, end) }
       if (check && other.layouts > 5) errors.push('Repeated layout at the lesson')
       if (sky) {
-        if (!(await sky.evaluate((el) => !el.isConnected && el.width === 1 && el.height === 1)))
+        if (await sky.evaluate(el => el.isConnected)) errors.push('Hero still mounted at lesson')
+        if (!await buffer.evaluate(canvas => canvas.width === 1 && canvas.height === 1))
           errors.push('Detached hero retained its drawing buffer')
+        if (transferred) {
+          const configured = await buffer.evaluate(canvas => !!canvas.getContext('webgpu').getConfiguration?.())
+          if (configured) errors.push('Detached hero still configured for WebGPU')
+          await buffer.dispose()
+        }
         await page.locator('#guide-pattern').click()
         await page.locator('#sunrise canvas').waitFor()
         for (const name of ['day', 'lights', 'clouds']) {
@@ -323,6 +378,7 @@ async function probe(build, route, width, mode, budget, synchronize) {
     const result = {
       build: baseline ? (build === current ? 'after' : 'before') : undefined,
       drawHz,
+      renderer,
       hero,
       route,
       width,

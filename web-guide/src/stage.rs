@@ -8,6 +8,7 @@ mod crew;
 #[allow(dead_code)]
 #[path = "../../src/ui/wisp/render.rs"]
 mod render;
+mod packed;
 #[allow(dead_code)]
 #[path = "../../src/ui/wisp/rig.rs"]
 mod rig;
@@ -17,6 +18,9 @@ use rig::{Emotion, Rig, V};
 
 #[derive(Default)]
 struct Stage {
+    packed: bool,
+    packed_topology: packed::PackedTopology,
+    webgl: bool,
     rig: Rig,
     renderer: render::Renderer,
     pixels: Vec<u8>,
@@ -29,11 +33,17 @@ thread_local! {
 
 #[unsafe(no_mangle)]
 pub extern "C" fn set_webgl(enabled: bool) {
-    STAGE.with_borrow_mut(|stage| stage.renderer.web.enabled = enabled);
+    STAGE.with_borrow_mut(|stage| stage.webgl = enabled);
 }
 
-// Return straight RGBA pixels, or the seven-word mesh descriptor when WebGL
-// is enabled. Both and their backing buffers are valid until the next draw.
+#[unsafe(no_mangle)]
+pub extern "C" fn set_packed(enabled: bool) {
+    STAGE.with_borrow_mut(|stage| stage.packed = enabled);
+}
+
+// Both accelerators return a seven-word descriptor valid until the next draw.
+// Packed is Wisp-only. For the rest of the crew, set_webgl selects the original
+// WebGL descriptor or straight RGBA software pixels.
 #[unsafe(no_mangle)]
 pub extern "C" fn draw(
     id: usize,
@@ -50,6 +60,9 @@ pub extern "C" fn draw(
 ) -> *const u8 {
     STAGE.with_borrow_mut(|stage| {
         let actor = Character::ALL[id];
+        let packed = stage.packed && actor == Character::Wisp;
+        stage.renderer.web.packed = packed;
+        stage.renderer.web.enabled = packed || stage.webgl;
         if stage.renderer.crew.selected != actor {
             stage.renderer.crew = Crew::default().pick(actor);
             stage.rig = Rig::default();
@@ -74,6 +87,10 @@ pub extern "C" fn draw(
         // range and the worker can keep its ImageData view for steady poses.
         stage.pixels = Vec::new();
         stage.pixels = stage.renderer.draw(&stage.rig, side, 0xb8cff1);
+        if packed {
+            stage.buffers = stage.packed_topology.buffers(&mut stage.renderer.web);
+            return stage.buffers.as_ptr().cast();
+        }
         if stage.renderer.web.enabled {
             stage.buffers = stage.topology.buffers(
                 stage.renderer.vertices(),

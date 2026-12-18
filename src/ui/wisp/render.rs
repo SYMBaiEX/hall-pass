@@ -44,6 +44,10 @@ pub(super) struct Renderer {
 #[cfg(target_family = "wasm")]
 #[derive(Default)]
 pub(super) struct WebMesh {
+    // WebGPU Wisp positions are unlit. Grid neighbors supply the normals.
+    pub(super) packed: bool,
+    pub(super) positions: Vec<V>,
+    pub(super) params: Vec<f32>,
     pub(super) enabled: bool,
     // Grid dimensions, material code, backface culling flag.
     pub(super) layout: Vec<[u16; 4]>,
@@ -320,11 +324,9 @@ impl Renderer {
                 1. / h,
             )
         });
-        self.lighting.resize(n * n, [0.; 3]);
-        for (i, p) in self.pixels.as_chunks::<4>().0.iter().enumerate() {
-            self.lighting[i] = [0.; 3];
-            if p[3] == 0 {
-                continue;
+        let sample = |i: usize, alpha: u8| {
+            if alpha == 0 {
+                return [0.; 3];
             }
             let x = (i % n) as isize;
             let y = (i / n) as isize;
@@ -352,22 +354,42 @@ impl Renderer {
                         * (1.42 - delta * 4. / n as f32).clamp(0., 1.);
                 }
             }
-            self.lighting[i] = [
+            [
                 shade.min(8.),
-                (p[3] == 254) as u8 as f32,
-                (p[3] == 253) as u8 as f32,
-            ];
-        }
-        // A compact tent filter keeps small textural details sharp on CPU.
+                (alpha == 254) as u8 as f32,
+                (alpha == 253) as u8 as f32,
+            ]
+        };
+        // Software startup would otherwise grow Wasm linear memory by a full
+        // RGB float texture before the GPU is ready. A tent filter only needs
+        // the previous, current and next r rows. Cache before changing alpha.
         let r = (n as f32 * 0.006).round().max(1.) as usize;
-        for (i, p) in self.pixels.as_chunks_mut::<4>().0.iter_mut().enumerate() {
+        let rolling = cfg!(target_family = "wasm");
+        let ring = if rolling { (2 * r + 1) * n } else { n * n };
+        self.lighting.resize(ring, [0.; 3]);
+        let pixels = self.pixels.as_chunks_mut::<4>().0;
+        if !rolling {
+            for (i, p) in pixels.iter().enumerate() {
+                self.lighting[i] = sample(i, p[3]);
+            }
+        }
+        let mut next = 0;
+        for i in 0..pixels.len() {
+            if rolling && i % n == 0 {
+                while next < (i + (r + 1) * n).min(pixels.len()) {
+                    self.lighting[next % ring] = sample(next, pixels[next][3]);
+                    next += 1;
+                }
+            }
+            let p = &mut pixels[i];
             if p[3] == 0 {
                 continue;
             }
             let mut field = [0.; 3];
             if i % n >= r && i % n + r < n && i >= r * n && i + r * n < n * n {
                 for (j, w) in [(i - n * r, 0.0625), (i, 0.125), (i + n * r, 0.0625)] {
-                    let [a, b, c] = [j - r, j, j + r].map(|idx| self.lighting[idx]);
+                    let row = if rolling { j % ring } else { j };
+                    let [a, b, c] = [row - r, row, row + r].map(|idx| self.lighting[idx]);
                     for k in 0..3 {
                         field[k] += (a[k] + 2. * b[k] + c[k]) * w;
                     }
@@ -397,7 +419,16 @@ impl Renderer {
     fn tri(&mut self, a: Vertex, b: Vertex, c: Vertex, material: Mat, closed: bool) {
         if self.accelerated() {
             #[cfg(target_family = "wasm")]
-            self.web.layout.push([3, 1, 0, 0]);
+            {
+                self.web.layout.push([3, 1, 0, 0]);
+                if self.web.packed {
+                    for v in [a, b, c] {
+                        self.web.positions.push(v.p);
+                        self.web.params.extend([v.c.0, v.c.1, v.c.2]);
+                    }
+                    return;
+                }
+            }
             #[cfg(not(target_family = "wasm"))]
             {
                 let i = self.vertices.len() as u32;
@@ -458,6 +489,19 @@ impl Renderer {
         debug_assert!((2..1024).contains(&cols) && (2..1024).contains(&rows));
         let cloth = matches!(m, Mat::Velvet);
         let gpu = self.accelerated();
+        #[cfg(target_family = "wasm")]
+        if self.web.packed {
+            self.web
+                .layout
+                .push([cols as u16, rows as u16, m as u16, closed as u16]);
+            for y in 0..rows {
+                for x in 0..cols {
+                    let p = self.world(f(x, y));
+                    self.web.positions.push(p);
+                }
+            }
+            return;
+        }
         if gpu && !cfg!(target_family = "wasm") {
             // Negative red tags a grid vertex. Pack its coordinates and extents in
             // exact integers so the vertex shader can take adjacent differences.
@@ -843,6 +887,25 @@ impl Renderer {
         f.head = [0.; 4];
         #[cfg(target_family = "wasm")]
         f.web.layout.clear();
+        #[cfg(target_family = "wasm")]
+        if f.web.packed {
+            // Reuse software startup allocations for GPU mesh storage.
+            if !f.depth.is_empty() {
+                f.depth = Vec::new();
+                f.lighting = Vec::new();
+                f.mesh_buffer = Vec::new();
+            }
+            // Reserve the unfolded mesh up front, avoiding growth and copies
+            // as each part is appended. The palette follows eight scene vectors.
+            f.web.positions.clear();
+            f.web.positions.reserve_exact(11_073);
+            f.web.params.clear();
+            f.web.params.reserve_exact(40 + 108 * 3);
+            f.web.params.resize(32, 0.);
+            for v in [f.primary, f.accent] {
+                f.web.params.extend([v.0, v.1, v.2, 0.]);
+            }
+        }
         if !cfg!(target_family = "wasm") || !f.accelerated() {
             f.pixels = vec![0; side * side * 4];
         }

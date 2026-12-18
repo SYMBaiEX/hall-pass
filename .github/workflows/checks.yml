@@ -23,6 +23,8 @@ jobs:
       - name: Verify site and media
         run: |
           for file in website/*.js website/orbit/*.js; do node --check "$file"; done
+          node --test scripts/test-frame-budget.mjs
+          node scripts/test-guide-packed.cjs
           node --check music-auth/return.js
           node scripts/check-callback.mjs
           npm ci --prefix website --ignore-scripts
