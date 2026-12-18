@@ -31,9 +31,15 @@ swift services/recovery/check-receipts.swift
 node services/recovery/rehearse.mjs
 ```
 
-The rehearsal downloads and authenticates the latest pair into new private directories. It starts an in-memory SpacetimeDB host on a random loopback port with ephemeral keys. It checks the port owner before each request and imports into a newly created database without a portal. Both the full export and the version and deletion journal must match. Only the aggregate count and elapsed time are reported. The host terminates and the temporary files are removed. A rehearsal has no destination argument and cannot promote its result.
+The rehearsal downloads and authenticates the latest pair into new private directories. It starts an in-memory SpacetimeDB host on a random loopback port with ephemeral keys. It checks the port owner before each request and imports into a newly created database without a portal. Both the full export and the version and deletion journal must match. The report includes the row count, UTC snapshot and journal times, and elapsed time. The host terminates and the temporary files are removed. A rehearsal has no destination argument and cannot promote its result.
 
 For a first launch with an iCloud mirror, check that the background job can open the selected folder. If macOS asks for permission, verify the requester before allowing access. If it stalls, inspect `launchctl print gui/$(id -u)/org.hallpass.recovery` and the last verification time. A lock left by an interrupted job must be inspected as described below.
+
+## Investigate a failed verification
+
+Run `node services/recovery/agent.mjs status`. A `failedCheck` of `profile-schema` or `sync-schema` identifies a rejected record type. Compare the product writer, backup validator and restore reducer using synthetic records. Keep raw records and child process errors out of logs. Never drop a rejected row or reinitialize the archive to clear an alert.
+
+After repairing validation, run `node services/recovery/worker.mjs refresh` between scheduled runs with the existing keys and receipts. Once verified, run `node services/recovery/agent.mjs install` to replace the staged code. Confirm a later unattended refresh, check the mirrored receipt and rehearse the latest restore as above. Check `node scripts/operation-agent.mjs status` and the Hall Pass availability workflow for recovery.
 
 ## Recover onto another Mac
 

@@ -9,12 +9,20 @@ const support = join(homedir(),'Library','Application Support')
 export const root = join(support,'Hall Pass Recovery')
 const monitor = join(support,'Hall Pass Operations')
 
-export function report(dir, verified) {
+// Only persist fixed labels. Child errors can contain paths and private rows.
+function failedCheck(error) {
+  switch (String(error?.stderr ?? '').trim()) {
+    case 'Invalid study record (profile)': return 'profile-schema'
+    case 'Invalid study record (sync)': return 'sync-schema'
+  }
+}
+
+export function report(dir, verified, error) {
   mkdirSync(dir,{recursive:true,mode:0o700})
   privatePath(dir,true)
   const path = join(dir,'backup-status.json')
   const temp = path + '.' + process.pid
-  writeFileSync(temp,JSON.stringify({verified,checkedAt:new Date().toISOString()}),
+  writeFileSync(temp,JSON.stringify({verified,checkedAt:new Date().toISOString(), failedCheck:failedCheck(error)}),
     {mode:0o600,flag:'wx',flush:true})
   renameSync(temp,path)
 }
@@ -22,7 +30,7 @@ export function report(dir, verified) {
 export async function run(mode, dest, base = root, status = monitor, connect = storage) {
   const scheduled = mode === 'refresh' || mode === 'initialize'
   const lock = join(base,'capture.lock')
-  let study, journal, locked = false, verified = false
+  let study, journal, failure, locked = false, verified = false
   try {
     assert(mode === 'fetch' ? dest && isAbsolute(dest) : dest === undefined)
     privatePath(base,true)
@@ -39,11 +47,14 @@ export async function run(mode, dest, base = root, status = monitor, connect = s
       keyFile:join(base,'data.key')},mode,dest)
     verified = result.verified
     return result
+  } catch (error) {
+    failure = error
+    throw error
   } finally {
     study?.close()
     journal?.close()
     if (locked) rmdirSync(lock)
-    if (scheduled) report(status,verified)
+    if (scheduled) report(status,verified,failure)
   }
 }
 

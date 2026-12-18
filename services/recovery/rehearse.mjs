@@ -35,7 +35,7 @@ try {
   await run('fetch',dir)
   const {source} = JSON.parse(privatePath(join(root,'config.json')))
   const key = privatePath(join(root,'data.key'))
-  const {rows,journal} = verifiedCheckpoint(source,...['study','journal','pins'].map(n=>join(dir,n)),key)
+  const {rows,snapshot,journal} = verifiedCheckpoint(source,...['study','journal','pins'].map(n=>join(dir,n)),key)
   stage = 'start isolated database'
   const {privateKey,publicKey} = generateKeyPairSync('ec',{namedCurve:'prime256v1'})
   const priv = join(temp,'priv.pem'), pub = join(temp,'pub.pem')
@@ -79,7 +79,9 @@ try {
     assert.equal(database,id)
     assert.deepEqual(actual,summary?journal.rows:{...rows})
   }
-  console.log(JSON.stringify({verified:true,rows:Object.keys(rows).length,elapsedMs:Math.round(performance.now()-start)}))
+  console.log(JSON.stringify({verified:true,rows:Object.keys(rows).length,
+    snapshotAt:new Date(snapshot.at/1000).toISOString(),journalAt:new Date(journal.at/1000).toISOString(),
+    elapsedMs:Math.round(performance.now()-start)}))
 } catch {
   console.error('Rehearsal stopped at '+stage+'. No live writes were attempted.')
   process.exitCode = 1
