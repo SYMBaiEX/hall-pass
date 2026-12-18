@@ -130,17 +130,19 @@ fn sample(cx: &Cx, scheme: Scheme) -> Stateful<Div> {
         )
         .child(
             row()
-                .bg(rgb(colors().panel))
+                .bg(rgb(c.panel))
+                .border_t_1()
+                .border_color(rgb(c.edge))
                 .rounded_b(px((look().corner(radius::CARD) - 2.).max(0.)))
                 .px(px(space::SM))
                 .py(px(space::XXS))
                 .child(
-                    txt(scheme.label(), ty::CONTROL, colors().ink)
+                    txt(scheme.label(), ty::CONTROL, c.ink)
                         .font_weight(FontWeight::SEMIBOLD)
                         .flex_1(),
                 )
                 .when(selected, |v| {
-                    v.child(icon("circle-check", mark::SMALL, colors().accent))
+                    v.child(icon("circle-check", mark::SMALL, c.accent))
                 }),
         )
 }
