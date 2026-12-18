@@ -59,8 +59,8 @@ cat > "$app/Contents/Info.plist" <<'PLIST'
 <key>CFBundleDisplayName</key><string>Hall Pass</string>
 <key>CFBundleIdentifier</key><string>org.hallpass.desktop</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleShortVersionString</key><string>0.1.22</string>
-<key>CFBundleVersion</key><string>25</string>
+<key>CFBundleShortVersionString</key><string>0.1.23</string>
+<key>CFBundleVersion</key><string>26</string>
 <key>NSAppleEventsUsageDescription</key><string>Show the current song, cover and playlist, and control playback in the music app you choose.</string>
 <key>LSApplicationCategoryType</key><string>public.app-category.education</string>
 <key>NSHighResolutionCapable</key><true/>
