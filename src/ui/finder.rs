@@ -48,27 +48,70 @@ impl Entry {
 }
 
 const RESULTS_MAX: f32 = 425.;
-const RESULTS_MIN: f32 = 96.;
 
 fn compact_finder(height: f32) -> bool {
     height < 520.
 }
-fn input_height(compact: bool) -> f32 {
-    layout::ACTION + 2. * if compact { space::SM } else { space::MD }
+fn dense_finder(height: f32) -> bool {
+    height < 480.
 }
-fn footer_height(compact: bool) -> f32 {
-    ty::META as f32 * ty::LEADING + 2. * if compact { space::XXS } else { space::SM }
+fn input_padding(height: f32) -> f32 {
+    if dense_finder(height) {
+        space::XS
+    } else if compact_finder(height) {
+        space::SM
+    } else {
+        space::MD
+    }
 }
-fn compact_row_height() -> f32 {
-    (ty::BODY as f32 + ty::META as f32) * ty::LEADING + 2. * space::XS
+fn footer_padding(height: f32) -> f32 {
+    if compact_finder(height) {
+        space::XXS
+    } else {
+        space::SM
+    }
 }
-fn results_height(height: f32) -> f32 {
-    let compact = compact_finder(height);
-    let chrome = input_height(compact) + footer_height(compact) + 4. * layout::RULE;
-    let available = (height - 2. * space::XL - chrome).clamp(RESULTS_MIN, RESULTS_MAX);
-    if compact {
-        let row = compact_row_height();
-        row * (available / row).floor().max(1.)
+fn row_padding(height: f32) -> f32 {
+    if dense_finder(height) {
+        space::TINY
+    } else {
+        space::XS
+    }
+}
+fn input_height(height: f32) -> f32 {
+    layout::ACTION + 2. * input_padding(height)
+}
+fn footer_height(height: f32) -> f32 {
+    ty::META as f32 * ty::LEADING + 2. * footer_padding(height)
+}
+fn compact_row_height(height: f32) -> f32 {
+    (ty::BODY as f32 + ty::META as f32) * ty::LEADING + 2. * row_padding(height)
+}
+fn modal_chrome(height: f32) -> f32 {
+    input_height(height) + footer_height(height) + 4. * layout::RULE
+}
+fn modal_bounds(height: f32, header: f32) -> (f32, f32) {
+    let inset = if compact_finder(height) {
+        space::XS
+    } else {
+        space::XL
+    };
+    let top = header + inset;
+    let bottom = (height - layout::STUDY_BAR - inset).max(top);
+    (top, bottom)
+}
+fn modal_height(height: f32, header: f32) -> f32 {
+    let (top, bottom) = modal_bounds(height, header);
+    bottom - top
+}
+fn results_height(height: f32, header: f32) -> f32 {
+    let available = (modal_height(height, header) - modal_chrome(height))
+        .max(0.)
+        .min(RESULTS_MAX);
+    if compact_finder(height) {
+        let row = compact_row_height(height);
+        let rows = (available / row).floor();
+        if rows >= 1. { row * rows } else { available }
     } else {
         available
     }
@@ -202,20 +245,23 @@ impl Hall {
     pub fn finder_panel(&self, cx: &Cx) -> Div {
         let entries = self.destinations(cx);
         let selected = self.finder.selected.min(entries.len() - 1);
-        let height = viewport().height;
+        let view = viewport();
+        let height = view.height;
+        let header = view.header();
         let compact = compact_finder(height);
+        let (modal_top, modal_bottom) = modal_bounds(height, header);
         let modal = material::surface(col(), Level::Floating)
             .rounded(px(look().corner(radius::CARD)))
             .occlude()
             .tab_group()
-            .w(px(610_f32.min(viewport().width - 2. * space::MD)))
-            .max_h(px(viewport().height - 2. * space::XL))
+            .w(px(610_f32.min(view.width - 2. * space::MD)))
+            .max_h(px(modal_height(height, header)))
             .overflow_hidden()
             .border_color(rgb(colors().strong_edge))
             .child(
                 row()
                     .flex_none()
-                    .p(px(if compact { space::SM } else { space::MD }))
+                    .p(px(input_padding(height)))
                     .gap(px(space::SM))
                     .child(icon("search", mark::LARGE, colors().soft))
                     .child(
@@ -232,7 +278,7 @@ impl Hall {
             .child(
                 col()
                     .min_h_0()
-                    .max_h(px(results_height(height)))
+                    .max_h(px(results_height(height, header)))
                     .id("finder-items")
                     .overflow_y_scroll()
                     .track_scroll(&self.finder.scroll)
@@ -243,7 +289,7 @@ impl Hall {
                             .flex()
                             .items_center()
                             .flex_none()
-                            .when(compact, |v| v.h(px(compact_row_height())))
+                            .when(compact, |v| v.h(px(compact_row_height(height))))
                             .gap(px(if compact { space::SM } else { space::MD }))
                             .px(px(if compact { space::MD } else { space::LG }))
                             .py(px(if compact { 0. } else { space::SM }))
@@ -278,14 +324,11 @@ impl Hall {
                 )
                 .flex_none()
                 .px(px(space::SM))
-                .py(px(if compact { space::XXS } else { space::SM })),
+                .py(px(footer_padding(height))),
             );
         div()
             .absolute()
             .inset_0()
-            .flex()
-            .items_center()
-            .justify_center()
             .occlude()
             .capture_key_down(cx.listener(Self::find_key))
             .child(
@@ -296,7 +339,18 @@ impl Hall {
                     .id("dismiss-finder")
                     .on_click(cx.listener(|s, _, w, cx| s.act(Act::Finder, w, cx))),
             )
-            .child(modal)
+            .child(
+                div()
+                    .absolute()
+                    .left_0()
+                    .top(px(modal_top))
+                    .w_full()
+                    .h(px(modal_bottom - modal_top))
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .child(modal),
+            )
     }
 }
 
@@ -305,31 +359,48 @@ mod tests {
     use super::*;
 
     #[test]
-    fn results_stay_inside_modal_chrome_at_supported_heights() {
+    fn modal_bounds_clear_the_window_chrome_at_supported_heights() {
         for height in layout::MIN_HEIGHT as usize..=1200 {
             let height = height as f32;
-            let compact = compact_finder(height);
-            let total = input_height(compact)
-                + footer_height(compact)
-                + 4. * layout::RULE
-                + results_height(height);
-            assert!(
-                total <= height - 2. * space::XL + 0.001,
-                "{height} yields a {total} px modal"
-            );
+            for header in [layout::SHORT_HEADER, layout::HEADER] {
+                let (top, bottom) = modal_bounds(height, header);
+                assert!(top > header, "{height} starts at {top} under {header}");
+                assert!(
+                    bottom <= height - layout::STUDY_BAR,
+                    "{height} ends at {bottom}"
+                );
+                assert!(bottom >= top);
+            }
+        }
+    }
+
+    #[test]
+    fn results_stay_inside_the_safe_modal_height() {
+        for height in layout::MIN_HEIGHT as usize..=1200 {
+            let height = height as f32;
+            for header in [layout::SHORT_HEADER, layout::HEADER] {
+                let total = modal_chrome(height) + results_height(height, header);
+                assert!(
+                    total <= modal_height(height, header) + 0.001,
+                    "{height} with a {header} px header yields a {total} px modal"
+                );
+            }
         }
     }
 
     #[test]
     fn compact_minimum_window_keeps_five_result_rows_visible() {
         assert_eq!(
-            results_height(layout::MIN_HEIGHT),
-            5. * compact_row_height()
+            results_height(layout::MIN_HEIGHT, layout::SHORT_HEADER),
+            5. * compact_row_height(layout::MIN_HEIGHT)
         );
     }
 
     #[test]
     fn roomy_windows_keep_the_full_results_height() {
-        assert_eq!(results_height(layout::WINDOW_HEIGHT), RESULTS_MAX);
+        assert_eq!(
+            results_height(layout::WINDOW_HEIGHT, layout::HEADER),
+            RESULTS_MAX
+        );
     }
 }
