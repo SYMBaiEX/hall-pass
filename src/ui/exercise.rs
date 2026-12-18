@@ -16,6 +16,14 @@ fn pair(s: &str) -> (i32, i32) {
         .unwrap_or_default()
 }
 
+fn editor_height(height: f32, available: f32, has_report: bool, side_by_side: bool) -> f32 {
+    if has_report && side_by_side {
+        height.min((available / 3.).max(layout::EDITOR_MIN))
+    } else {
+        height
+    }
+}
+
 impl Hall {
     // Main and Tests occupy the first two slots. Keep every named file's
     // index stable when a learner resizes the window after running tests.
@@ -200,7 +208,15 @@ impl Hall {
             ));
         }
         shell(if self.tab == 0 {
-            v.child(surfaces::editor(&self.editor, height))
+            v.child(surfaces::editor(
+                &self.editor,
+                editor_height(
+                    height,
+                    nav::work_height(),
+                    self.report.is_some(),
+                    !nav::stacked(),
+                ),
+            ))
         } else if self.tab == 1 {
             v.child(block(&format!(
                 "{}\n\nExpected output\n{}",
