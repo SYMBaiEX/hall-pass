@@ -72,6 +72,32 @@ fn exercise_prompt(e: &Exercise, large: bool) -> Div {
 }
 
 impl Hall {
+    fn flip_primer(&mut self, default_open: bool, w: &mut Window, cx: &mut Cx) {
+        if self.primer_open.is_none() && default_open != look().primers {
+            self.primer_open = Some(default_open);
+        }
+        self.act(Act::Primer, w, cx);
+    }
+
+    fn primer_toggle(&self, default_open: bool, cx: &Cx) -> Stateful<Div> {
+        interactive(("action", next_id()), "First principles")
+            .on_click(cx.listener(move |s, _, w, cx| {
+                s.flip_primer(default_open, w, cx);
+            }))
+            .on_key_down(cx.listener(move |s, e: &KeyDownEvent, w, cx| {
+                let activation = matches!(e.keystroke.key.as_str(), "enter" | "space")
+                    && e.keystroke.modifiers == Modifiers::default();
+                if activation {
+                    cx.stop_propagation();
+                    w.prevent_default();
+                    if activation_press(e.keystroke.key.as_str(), e.keystroke.modifiers, e.is_held)
+                    {
+                        s.flip_primer(default_open, w, cx);
+                    }
+                }
+            }))
+    }
+
     pub(super) fn receipt_guidance(&self, cx: &Cx) -> Div {
         let day = today();
         let journey = achievements::Journey::from_profile(&self.p, day);
@@ -93,32 +119,65 @@ impl Hall {
         let narrow = nav::stacked();
         let short = nav::work_height() < 450.;
         let compact = nav::read_width() < 510.;
+        let tight = compact && short;
         let reading = if self.p.large {
             ty::READING_LARGE
         } else {
             ty::READING
         };
+        let title_size = if tight {
+            ty::ROW_TITLE
+        } else if compact {
+            ty::CARD_TITLE
+        } else {
+            nav::heading_size()
+        };
+        let bookmarked = self.p.bookmarks.contains(id);
         let mut left = col()
             .flex_none()
             .min_w_0()
             .p(px(nav::inset(nav::read_width())))
-            .gap(px(nav::gap()))
-            .child(
+            .gap(px(if tight { space::XXS } else { nav::gap() }));
+        if compact {
+            let mut aids = vec![
+                (
+                    if bookmarked { "Bookmarked" } else { "Bookmark" }.to_owned(),
+                    bookmarked,
+                    Act::Bookmark,
+                ),
+                ("My notes".to_owned(), self.show_notes, Act::Notes),
+            ];
+            if cfg!(target_os = "macos") {
+                aids.push((
+                    "Python lab".to_owned(),
+                    self.notebook.is_some(),
+                    Act::Notebook,
+                ));
+            }
+            left = left.child(
+                row()
+                    .gap(px(space::XS))
+                    .child(
+                        title(l.title.clone(), title_size)
+                            .flex_1()
+                            .min_w_0()
+                            .truncate(),
+                    )
+                    .child(action_menu(cx, "lesson-aids", "Lesson tools".into(), aids)),
+            );
+        } else {
+            left = left.child(
                 row()
                     .gap(px(space::XS))
                     .flex_wrap()
-                    .when(!compact && c.project, |row| {
+                    .when(c.project, |row| {
                         row.child(txt(course_label(m, c), ty::META, colors().accent))
                             .child(div().flex_1())
                     })
                     .child(key_chip(
                         cx,
-                        if self.p.bookmarks.contains(id) {
-                            "Bookmarked"
-                        } else {
-                            "Bookmark"
-                        },
-                        self.p.bookmarks.contains(id),
+                        if bookmarked { "Bookmarked" } else { "Bookmark" },
+                        bookmarked,
                         Act::Bookmark,
                     ))
                     .child(key_chip(cx, "My notes", self.show_notes, Act::Notes))
@@ -131,6 +190,7 @@ impl Hall {
                         ))
                     }),
             );
+        }
         if self.show_notes {
             left = left
                 .child(Textarea::new(&self.notes).h(px(layout::NOTES)))
@@ -140,18 +200,27 @@ impl Hall {
                     colors().soft,
                 ))
         }
-        left = left.child(title(l.title.clone(), nav::heading_size()).min_w_0());
+        if !compact {
+            left = left.child(title(l.title.clone(), title_size).min_w_0());
+        }
         if !l.primer.is_empty() {
-            let expanded = self.primer_open.unwrap_or(look().primers);
+            let default_open = look().primers && !(short && narrow);
+            let expanded = self.primer_open.unwrap_or(default_open);
+            let toggle = if short && narrow {
+                self.primer_toggle(default_open, cx)
+            } else {
+                key_tap(cx, "First principles", Act::Primer)
+            };
             left = left.child(
                 col()
-                    .gap(px(space::SM))
+                    .gap(px(if compact { space::XS } else { space::SM }))
                     .border_l_2()
                     .border_color(rgb(colors().lilac))
                     .bg(rgb(colors().panel))
-                    .p(px(space::SM))
+                    .p(px(if compact { space::XS } else { space::SM }))
                     .child(
-                        key_tap(cx, "First principles", Act::Primer)
+                        toggle
+                            .aria_expanded(expanded)
                             .flex()
                             .items_center()
                             .gap(px(space::XS))
@@ -174,8 +243,11 @@ impl Hall {
                     .when(expanded, |v| v.child(rich(&l.primer, self.p.large))),
             );
         }
+        let task_first = short && narrow && !e.portfolio();
         if e.portfolio() {
             left = self.task(left, e, cx).child(rule());
+        } else if task_first {
+            left = self.task(left, e, cx);
         }
         left = left.child(rich(&l.body, self.p.large));
         let has_media = l.assets.iter().any(|id| {
@@ -245,7 +317,7 @@ impl Hall {
         if has_media && !l.example.is_empty() {
             left = left.child(example(&l.example, self.p.large));
         }
-        if !e.portfolio() {
+        if !e.portfolio() && !task_first {
             left = self.task(left, e, cx);
         }
         if narrow && self.notebook.is_none() {
@@ -752,22 +824,34 @@ impl Hall {
         })
     }
     fn task(&self, mut left: Div, e: &Exercise, cx: &Cx) -> Div {
+        let hint = key_button(
+            cx,
+            if self.show_hint {
+                "Hide hint"
+            } else {
+                "Get a hint"
+            },
+            "lightbulb",
+            Act::Hint,
+            false,
+        );
         left = left
             .child(rule())
             .child(title("Your task", ty::CARD_TITLE).text_color(rgb(colors().accent)))
-            .child(rich(&e.task, self.p.large))
-            .children(self.read_task_button(cx))
-            .child(row().child(key_button(
-                cx,
-                if self.show_hint {
-                    "Hide hint"
-                } else {
-                    "Get a hint"
-                },
-                "lightbulb",
-                Act::Hint,
-                false,
-            )));
+            .child(rich(&e.task, self.p.large));
+        if nav::read_width() < 510. {
+            left = left.child(
+                row()
+                    .flex_wrap()
+                    .gap(px(space::XS))
+                    .children(self.read_task_button(cx))
+                    .child(hint),
+            );
+        } else {
+            left = left
+                .children(self.read_task_button(cx))
+                .child(row().child(hint));
+        }
         if self.show_hint {
             left = left.child(
                 div()
