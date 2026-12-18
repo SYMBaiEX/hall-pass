@@ -21,7 +21,16 @@ fn locate(label: &str) -> Point<Pixels> {
             .unwrap_or_else(|| panic!("Missing {label}. Visible: {m:?}"))
     })
 }
+fn redraw(cx: &mut AsyncWindowContext) {
+    cx.update(|w, cx| {
+        PROBE.with_borrow_mut(|m| m.clear());
+        w.refresh();
+        w.draw(cx).clear(cx);
+    })
+    .unwrap()
+}
 fn click(cx: &mut AsyncWindowContext, label: &str) {
+    redraw(cx);
     let dest = locate(label);
     let delta = cx
         .update(|w, _| dest - point(w.viewport_size().width / 2., w.viewport_size().height / 2.))
@@ -32,20 +41,17 @@ async fn wait(cx: &mut AsyncWindowContext, ms: u64) {
     cx.background_executor()
         .timer(Duration::from_millis(ms))
         .await;
-    cx.update(|w, cx| {
-        PROBE.with_borrow_mut(|m| m.clear());
-        w.refresh();
-        w.draw(cx).clear(cx);
-    })
-    .unwrap()
+    redraw(cx)
 }
 async fn drag(
     cx: &mut AsyncWindowContext,
-    start: Point<Pixels>,
+    label: &str,
     steps: usize,
     dx: f32,
     dy: f32,
 ) -> Point<Pixels> {
+    redraw(cx);
+    let start = locate(label);
     cx.update(|w, cx| {
         w.simulate_mouse_move(start, cx);
         w.dispatch_event(
@@ -75,6 +81,7 @@ async fn drag(
         .unwrap();
         wait(cx, 16).await;
     }
+    redraw(cx);
     if PROBE.with_borrow(|m| m.contains_key("Live portrait")) {
         // Measure while the pointer is held, before spring-back or a pause
         // caused by handing focus back to another application.
@@ -260,7 +267,7 @@ pub(super) fn start(w: &Window, cx: &mut Cx) {
         } else {
             4.
         };
-        drag(cx, start, 18, dx, -3.).await;
+        drag(cx, "Live portrait", 18, dx, -3.).await;
         wait(cx, 50).await;
         this.update(cx, |h, _| assert_eq!(h.chat.topic, wisp::Choice::Start))
             .unwrap();
@@ -518,8 +525,7 @@ pub(super) fn start(w: &Window, cx: &mut Cx) {
         }
         wait(cx, 900).await;
         assert!((locate("Wisp").x - start.x).abs() < px(5.));
-        let start = locate("Wisp");
-        let position = drag(cx, start, 32, 12., 6.).await;
+        let position = drag(cx, "Wisp", 32, 12., 6.).await;
         wait(cx, 700).await;
         assert!((locate("Wisp").x - position.x).abs() < px(6.));
         assert!(!PROBE.with_borrow(|m| m.contains_key("Take a tour")));
