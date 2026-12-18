@@ -219,7 +219,7 @@ impl Hall {
             } else {
                 info.prerequisites.join(", ")
             };
-            let condensed = width < ACTIONS_INLINE || short;
+            let compact_copy = width < ACTIONS_INLINE;
             let details = format!(
                 "By {} · License: {} · Version: {} · Length: {} · Prerequisites: {prereqs}",
                 info.author,
@@ -255,7 +255,10 @@ impl Hall {
                 })))
                 .gap(px(look().space(if short { space::XS } else { space::SM })));
             let description = txt(info.description.to_owned(), ty::BODY, colors().soft)
-                .when(condensed, |v| v.min_w_0().truncate());
+                .w_full()
+                .min_w_0()
+                .when(compact_copy, |v| v.truncate())
+                .when(!compact_copy, |v| v.line_clamp(2));
             let metadata = txt(
                 details,
                 ty::META,
@@ -265,7 +268,10 @@ impl Hall {
                     colors().lilac
                 },
             )
-            .when(condensed, |v| v.min_w_0().truncate());
+            .w_full()
+            .min_w_0()
+            .when(compact_copy, |v| v.truncate())
+            .when(!compact_copy, |v| v.line_clamp(2));
             let heading = if look().modern() && width > 700. {
                 row()
                     .gap(px(space::MD))
