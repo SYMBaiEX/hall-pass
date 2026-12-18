@@ -177,6 +177,13 @@ impl Player {
                         rgba(0xffffff30)
                     })
                 })
+                .when(!primary, |v| {
+                    v.focus_visible(|f| {
+                        f.bg(rgba(0xffffff18))
+                            .border_2()
+                            .border_color(rgba(0xffffffe6))
+                    })
+                })
                 .child(icon(
                     symbol,
                     if primary { mark::LARGE } else { mark::MEDIUM },
