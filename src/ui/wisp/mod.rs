@@ -100,12 +100,32 @@ type Wcx<'a> = Context<'a, Companion>;
 fn pos(p: Point<Pixels>) -> V {
     V(p.x.into(), p.y.into(), 0.)
 }
+const MINI_SIDE: f32 = 72.;
+const MINI_EDGE: f32 = 3.;
+const STUDY_CLEARANCE: f32 = layout::STUDY_BAR + 2.;
+
 fn clamp(p: V, size: V, r: f32) -> V {
     V(
         p.0.clamp(r, (size.0 - r).max(r)),
-        p.1.clamp(66. + r, (size.1 - 46. - r).max(66. + r)),
+        p.1.clamp(66. + r, (size.1 - STUDY_CLEARANCE - r).max(66. + r)),
         0.,
     )
+}
+fn hit_width(side: f32, orb: f32) -> f32 {
+    (0.62 - 0.31 * orb) * side
+}
+fn hit_height(side: f32, orb: f32) -> f32 {
+    hit_width(side, orb) * (1.13 - 0.13 * orb)
+}
+fn mini_reach(orb: f32) -> f32 {
+    hit_height(MINI_SIDE, orb) * 0.5 + MINI_EDGE
+}
+fn reach(mini: bool, orb: f32) -> f32 {
+    if mini { mini_reach(orb) } else { 58. }
+}
+fn mini_home(screen: V) -> V {
+    let r = mini_reach(1.);
+    V(screen.0 - r, screen.1 - STUDY_CLEARANCE - r, 0.)
 }
 pub(super) struct Companion {
     hall: Entity<Hall>,
@@ -277,7 +297,7 @@ impl Companion {
                 self.center = self.center + self.velocity * (dt / steps)
             }
         }
-        self.center = clamp(self.center, screen, if mini { 27. } else { 58. });
+        self.center = clamp(self.center, screen, reach(mini, self.body.pose().orb));
         // Small adjustments to make room for the guide should keep Wisp unfolded.
         let distance = (dest - self.center).len();
         let flying = self.grab.is_none()
@@ -392,7 +412,11 @@ impl Render for Companion {
             && (self.small || self.page != Page::Home)
             && !self.grab.as_ref().is_some_and(|g| g.moved);
         let mouse = pos(w.mouse_position());
-        let home = self.home.unwrap_or(V(screen.0 - 73., screen.1 - 119., 0.));
+        let home = self.home.unwrap_or(if mini {
+            mini_home(screen)
+        } else {
+            V(screen.0 - 73., screen.1 - 119., 0.)
+        });
         let mut dest = if let Some(b) = target {
             let mut v = pos(b.center());
             if v.1 < 66. {
@@ -434,9 +458,15 @@ impl Render for Companion {
                 }
             }
         }
-        dest = clamp(dest, screen, if mini { 27. } else { 58. });
+        dest = clamp(dest, screen, reach(mini, self.body.pose().orb));
+        if mini && self.home.is_none() && self.grab.is_none() {
+            self.center = dest;
+            self.velocity = V::default();
+        }
         let (center, flying) = self.update_pose(dest, screen, target, mini, w, cx);
-        let side = if screen.0 < 700. {
+        let side = if mini {
+            MINI_SIDE
+        } else if screen.0 < 700. {
             124.
         } else if self.panel != Panel::Hidden {
             174.
@@ -452,7 +482,8 @@ impl Render for Companion {
         let texture = self.image(w, resolution, look().crew);
         let name = self.hall.read(cx).chat.name(look().crew.selected);
         let pose = self.body.pose();
-        let hit = (0.62 - 0.31 * pose.orb) * side;
+        let hit = hit_width(side, pose.orb);
+        let hit_h = hit_height(side, pose.orb);
         #[cfg(feature = "visual-tests")]
         smoke::companion::remember(
             look().crew.selected.name(),
@@ -571,7 +602,7 @@ impl Render for Companion {
                 .left(px(center.0 - hit / 2.))
                 .top(px(center.1 - hit / 2. - side * 0.049 * (1. - pose.orb)))
                 .w(px(hit))
-                .h(px(hit * 1.13))
+                .h(px(hit_h))
                 .occlude()
                 .tab_index(0)
                 .role(Role::Button)
