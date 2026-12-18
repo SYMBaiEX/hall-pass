@@ -103,6 +103,8 @@ fn pos(p: Point<Pixels>) -> V {
 const MINI_SIDE: f32 = 72.;
 const MINI_EDGE: f32 = 3.;
 const STUDY_CLEARANCE: f32 = layout::STUDY_BAR + 2.;
+const NARROW_WIDTH: f32 = 700.;
+const SHORT_HOME_HEIGHT: f32 = 540.;
 
 fn clamp(p: V, size: V, r: f32) -> V {
     V(
@@ -126,6 +128,9 @@ fn reach(mini: bool, orb: f32) -> f32 {
 fn mini_home(screen: V) -> V {
     let r = mini_reach(1.);
     V(screen.0 - r, screen.1 - STUDY_CLEARANCE - r, 0.)
+}
+fn compact_home(screen: V) -> bool {
+    screen.0 < NARROW_WIDTH || screen.1 < SHORT_HOME_HEIGHT
 }
 pub(super) struct Companion {
     hall: Entity<Hall>,
@@ -408,8 +413,12 @@ impl Render for Companion {
         if matches!(self.panel, Panel::Tour(_)) && target.is_none() {
             self.panel = Panel::Hello
         }
+        let rests_by_default = match &self.page {
+            Page::Home => self.small || compact_home(screen),
+            _ => true,
+        };
         let mini = self.panel == Panel::Hidden
-            && (self.small || self.page != Page::Home)
+            && rests_by_default
             && !self.grab.as_ref().is_some_and(|g| g.moved);
         let mouse = pos(w.mouse_position());
         let home = self.home.unwrap_or(if mini {
@@ -466,7 +475,7 @@ impl Render for Companion {
         let (center, flying) = self.update_pose(dest, screen, target, mini, w, cx);
         let side = if mini {
             MINI_SIDE
-        } else if screen.0 < 700. {
+        } else if screen.0 < NARROW_WIDTH {
             124.
         } else if self.panel != Panel::Hidden {
             174.
