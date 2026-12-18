@@ -151,29 +151,8 @@ pub(super) fn interactive(
         })
 }
 pub fn tap(cx: &Cx, label: impl Into<SharedString>, act: Act) -> Stateful<Div> {
-    let control = interactive(("action", next_id()), label);
-    #[cfg(not(target_family = "wasm"))]
-    let control = control.when_some(
-        if let Act::Music(control) = &act {
-            Some(*control)
-        } else {
-            None
-        },
-        |button, control| {
-            button.on_key_down(cx.listener(move |s, e: &KeyDownEvent, w, cx| {
-                if matches!(e.keystroke.key.as_str(), "enter" | "space")
-                    && e.keystroke.modifiers == Modifiers::default()
-                {
-                    cx.stop_propagation();
-                    w.prevent_default();
-                    if !e.is_held {
-                        s.act(Act::Music(control), w, cx)
-                    }
-                }
-            }))
-        },
-    );
-    control.on_click(cx.listener(move |s, _, w, cx| s.act(act.clone(), w, cx)))
+    key_operable(cx, interactive(("action", next_id()), label), act.clone())
+        .on_click(cx.listener(move |s, _, w, cx| s.act(act.clone(), w, cx)))
 }
 pub fn pills() -> bool {
     look().modern()
