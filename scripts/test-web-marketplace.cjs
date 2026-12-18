@@ -92,6 +92,20 @@ test('fresh GPUI, selective website installs, deep links and separate local libr
   await install('org.hallpass.general')
   await page.locator('.plate').waitFor()
   assert.deepEqual(await selected(), ['org.hallpass.general', path])
+  // The older review and today's credit are in a path about to be removed.
+  // A stale revision must not contribute toward the account total.
+  await page.evaluate(async () => {
+    const [general, notes] = await window.HallPass.catalog()
+    const [one, two, stale] = general.courses[0].chapters[0].lessons
+    const local = notes.courses[0].chapters[0].lessons[0]
+    const state = window.HallPass.practice()
+    for (const [lesson, ago] of [[one, 3], [local, 1], [two, 0], [stale, 0]]) {
+      const date = new Date()
+      date.setDate(date.getDate() - ago)
+      window.hpMarkPractice(state, lesson.id, 'checked', lesson === stale ? 'old' : lesson.revision, date)
+    }
+    localStorage.setItem(window.hpKey('hallpass.practice.v1'), JSON.stringify(state))
+  })
   await browse()
   await remove('org.hallpass.general')
   await page.locator('[data-install="org.hallpass.general"]').waitFor()
@@ -104,5 +118,10 @@ test('fresh GPUI, selective website installs, deep links and separate local libr
   await page.goto(origin + '/dashboard?classic=1')
   await page.locator('.lesson-go a').waitFor()
   assert.deepEqual(await selected(), [path])
+  assert.equal(await page.locator('.activity div.metric b').innerText(), '3')
+  assert.equal(await page.locator('.daily-stars .lit').count(), 1)
+  await page.getByRole('button', { name: 'Rewards' }).click()
+  assert.match(await page.locator('#outline').innerText(), /3 lessons passed/)
+  assert.match(await page.locator('.quest-review').getAttribute('href'), /id=outage#task/)
   assert.deepEqual(errors, [])
 })

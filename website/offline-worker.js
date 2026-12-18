@@ -532,9 +532,16 @@ self.addEventListener('install', (event) => {
       const cache = await caches.open(SHARED_CACHE)
       const response = await fetch(new Request(absolute('/offline.html'), { cache: 'no-store' }))
       if (cacheableResponse(response)) await cache.put(absolute('/offline.html'), response)
-      // Existing downloads use stale-while-revalidate for workspace.js.
-      // Seed its dependency before this worker can take over that cache.
-      if (await sharedReady()) await fetchStored(cache, '/identity.js')
+      // Upgrade the reward snapshot producer and all of its consumers together.
+      // Cache.addAll is atomic, so an interrupted upgrade keeps the previous
+      // bundle usable without clearing anyone's downloaded paths.
+      if (await sharedReady()) {
+        const bundle = ['/identity.js', '/shell.js', '/home.js', '/dashboard.js', '/learn.js',
+          '/workspace.js', '/gpui/hall.js', '/gpui/hall_bg.wasm']
+        await cache.addAll(bundle.map(path => new Request(absolute(path), {
+          credentials: 'same-origin', cache: 'no-store', redirect: 'error',
+        })))
+      }
       await self.skipWaiting()
     })(),
   )

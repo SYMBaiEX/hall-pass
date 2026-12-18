@@ -474,7 +474,9 @@
     return best
   }
   // The Wasm UI gets totals and one eligible review ID. Dates stay in the ledger.
-  window.hpRewardFacts = (paths, state, now = new Date(), access = window.hpAccess(paths, state)) => {
+  // Validate credit against every Marketplace revision, even when only one
+  // path is installed here. Recommendations must still be openable locally.
+  window.hpRewardFacts = (paths, state, now = new Date(), access = window.hpAccess(paths, state), available = access) => {
     const today = practiceDate(now)
     const monday = new Date(now)
     monday.setDate(now.getDate() - (now.getDay() + 6) % 7)
@@ -540,14 +542,14 @@
     }
     let reviewId = null
     for (const [id, day] of latest) {
-      if (day >= today || access.get(id).required) continue
+      if (day >= today || !available.has(id) || available.get(id).required) continue
       const oldest = latest.get(reviewId)
       if (!oldest || day < oldest || (day === oldest && id < reviewId)) reviewId = id
     }
     const best = bestStreak(state, [...days].sort())
     const stars = [...week.values()].reduce((n, set) => n + Math.min(3, set.size), 0)
     return {
-      reviewId, todayCounted: days.has(today),
+      xp, reviewId, todayCounted: days.has(today),
       counts: [lessons, best, coding, chapters, courses, projects, Math.floor(xp / 150) + 1, days.size, reviewed.size],
       week: [[...days].filter(day => day >= start).length, stars, returning],
     }
@@ -584,9 +586,18 @@
     return { steps, suggestion }
   }
 
-  window.hpJourney = (paths, state, access = window.hpAccess(paths, state), now = new Date(), preferredSlug = null) => {
+  window.hpRewardSnapshot = (catalog, state, now, available) => {
+    const access = window.hpAccess(catalog, state)
+    return {
+      dailyStars: window.hpDailyStars(state, now, access),
+      rewards: window.hpRewardFacts(catalog, state, now, access, available),
+    }
+  }
+
+  window.hpJourney = (paths, state, access = window.hpAccess(paths, state), now = new Date(), preferredSlug = null, catalog = paths) => {
     const rules = window.hpRewardRules
-    const {counts, week, reviewId, todayCounted} = window.hpRewardFacts(paths, state, now, access)
+    const {dailyStars: stars, rewards} = window.hpRewardSnapshot(catalog, state, now, access)
+    const {counts, week, reviewId, todayCounted} = rewards
     const rank = rules.ranks.findLastIndex(item => counts[0] >= item.goal)
     const quests = rules.quests.map((q, i) => ({ ...q, count: Math.min(week[i], q.goal) }))
     const medals = rules.tracks.map((t, i) => ({
@@ -597,7 +608,6 @@
       const chosen = JSON.parse(localStorage.getItem(window.hpKey('hallpass.workspace.crew')))?.selected
       if (['wisp','kip','luma','byte','puff','sol'].includes(chosen)) guide = chosen
     } catch {}
-    const stars = window.hpDailyStars(state, now, access)
     return { guide: guide[0].toUpperCase() + guide.slice(1), rank, lessons: counts[0], stars, quests, medals,
       ...questPlan(paths, access, preferredSlug, quests, stars, todayCounted, reviewId) }
   }

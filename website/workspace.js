@@ -30,7 +30,7 @@ window.hpSaveDraft = (id, exerciseId, revision, text) => {
   localStorage.setItem(storage, JSON.stringify(state))
   queueCloudSync()
 }
-let paths
+let paths, marketplace
 function requireAccess(id, state, revision) {
   const entry = window.hpAccess(paths, state).get(id)
   if (!entry || (revision && entry.revision !== revision)) throw Error('Reopen this lesson from the path.')
@@ -156,12 +156,6 @@ function route() {
     return ''
   }
 }
-function rewardSnapshot(state, today, access = window.hpAccess(paths, state)) {
-  return {
-    dailyStars: window.hpDailyStars(state, today, access),
-    rewards: window.hpRewardFacts(paths, state, today, access),
-  }
-}
 function summary(state, today = new Date(), before) {
   const date = (offset) => {
     const d = new Date(today.getFullYear(), today.getMonth(), today.getDate() + offset)
@@ -199,7 +193,7 @@ function summary(state, today = new Date(), before) {
     large: read(window.hpKey('hallpass.reading.large')) === '1',
     goal: plan?.goal,
     week,
-    ...rewardSnapshot(state, today, access),
+    ...window.hpRewardSnapshot(marketplace, state, today, access),
     before,
     reduceMotion: matchMedia('(prefers-reduced-motion: reduce)').matches,
     streak,
@@ -222,7 +216,7 @@ window.hpRecord = (id, revision, status) => {
   // A sync may have landed while the open lesson was deferring redraws.
   const today = new Date()
   const access = window.hpAccess(paths, state)
-  const before = rewardSnapshot(state, today, access)
+  const before = window.hpRewardSnapshot(marketplace, state, today, access)
   before.firstToday = !window.hpPassedOn(state, id, today, access)
   window.hpMarkPractice(state, id, status, revision, today)
   localStorage.setItem(storage, JSON.stringify(state))
@@ -297,6 +291,7 @@ async function launch() {
     }),
   ])
   const current = saved(storage)
+  marketplace = catalog
   paths = window.hpLibrary.installed(catalog)
   if (!paths.length || (slug && !paths.some(p => p.slug === slug))) return selectPath()
   if (!location.hash) {

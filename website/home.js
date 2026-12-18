@@ -33,11 +33,11 @@ window.HallPass.register('/home.js', signal => {
   dialog.onclick = event => {if (event.target === dialog) dialog.close()}
 
   const dashboard = document.getElementById('dashboard')
-  window.HallPass.catalog(signal).then(paths=>{
+  window.HallPass.marketplace(signal).then(catalog=>{
     if (signal.aborted) return
     const refresh = () => {
       const tab = dashboard.querySelector('.dashboard-tabs [aria-pressed=true]')?.textContent
-      window.HallPass.dashboard(paths,window.HallPass.practice())
+      window.HallPass.dashboard(catalog,window.HallPass.practice())
       if (tab) [...dashboard.querySelectorAll('.dashboard-tabs button')].find(b => b.textContent === tab)?.click()
     }
     refresh()

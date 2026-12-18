@@ -33,7 +33,8 @@
   }
 
   window.HallPass.week = week
-  window.HallPass.dashboard = (paths, p, plan) => {
+  window.HallPass.dashboard = (catalog, p, plan) => {
+    const paths = window.hpLibrary.installed(catalog)
     const host = document.getElementById('dashboard')
     if (!paths.length) {
       showPaths([])
@@ -50,7 +51,6 @@
       ),
     )
     const access = window.hpAccess(paths,p)
-    const stars = window.hpDailyStars(p, new Date(), access)
     const done = l => access.get(l.id).done
     const unlocked = l => !access.get(l.id).required
     const draft = (l) =>
@@ -59,6 +59,8 @@
     const recent = rows.find((l) => l.id === p.last)
     const selection = plan?.path || new URLSearchParams(location.search).get('path')
     const path = paths.find((v) => v.slug === selection) || recent?.path || paths[0]
+    const journey = window.hpJourney(paths, p, access, new Date(), path.slug, catalog)
+    const { stars, lessons } = journey
     const all = rows.filter((l) => l.path === path)
     const last = recent?.path === path && unlocked(recent) && recent
     const next =
@@ -124,7 +126,7 @@
           <div><strong>${window.hpStarSummary(stars)}</strong><span aria-hidden="true">${[0,1,2].map(i => '<i class="' + (i < stars ? 'lit' : '') + '">✦</i>').join('')}</span></div>
           <small>${['Pass or review 3 different lessons.', '2 more lessons to go.', 'One more lesson to go.', 'Come back tomorrow for another 3.'][stars]}</small>
         </div>
-        <div class="metric">Lessons practiced <b>${rows.filter(done).length}</b></div>
+        <div class="metric">Lessons practiced <b>${lessons}</b></div>
         <a class="metric" href="/curriculum?retry=1">Retry missed <b>${retry.length} ${icon('next')}</b></a>
       </div>
     </div>
@@ -147,8 +149,7 @@
     function browse(index) {
       tabs.forEach((b, i) => b.setAttribute('aria-pressed', i === index))
       if (index === 3) {
-        const { guide, rank, lessons, quests, medals, steps: questSteps, suggestion } =
-          window.hpJourney(paths, p, access, new Date(), path.slug)
+        const { guide, rank, quests, medals, steps: questSteps, suggestion } = journey
         function questAction({ id, hint, label }, style) {
           const target = id && rows.find(l => l.id === id)
           const message = `<p>${esc(hint)}</p>`
