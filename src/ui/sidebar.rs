@@ -239,59 +239,59 @@ impl Hall {
                 let name = module.title.clone();
                 let label = format!("Open {name} path · {count} of {total} lessons complete");
                 panel = panel.child(div().flex_1()).child(
-                    tap(cx, label, Act::Go(Page::Map(module.id.clone())))
-                        .flex_none()
-                        .flex()
-                        .flex_col()
-                        .w(px(OPEN - 21.))
-                        .rounded(px(look().corner(radius::CONTROL)))
-                        .overflow_hidden()
-                        .border_1()
-                        .border_color(rgb(c.edge))
-                        .bg(material::fill(Level::Well))
-                        .hover(|h| h.border_color(rgb(c.selected_edge)))
-                        .tooltip(move |w, cx| {
-                            gpui_component::tooltip::Tooltip::new(format!("Open {name}"))
-                                .build(w, cx)
-                        })
-                        .child(
-                            div()
-                                .flex_none()
-                                .h(px(48.))
-                                .overflow_hidden()
-                                .child(div().mt(px(-12.)).child(sidebar_art::scene())),
-                        )
-                        .child(
-                            col()
-                                .gap(px(space::XXS))
-                                .px(px(space::SM))
-                                .py(px(space::XS))
-                                .child(
-                                    row()
-                                        .gap(px(space::XS))
-                                        .child(
-                                            txt(module.title.clone(), ty::CONTROL, c.ink)
-                                                .font_weight(FontWeight::SEMIBOLD)
-                                                .flex_1()
-                                                .min_w_0()
-                                                .truncate(),
-                                        )
-                                        .child(icon("arrow-up-right", mark::SMALL, c.ink)),
-                                )
-                                .child(
-                                    row()
-                                        .items_center()
-                                        .gap(px(space::XS))
-                                        .child(
-                                            txt(format!("{count} / {total}"), ty::META, c.soft)
-                                                .flex_none()
-                                                .whitespace_nowrap(),
-                                        )
-                                        .child(
-                                            div().flex_1().min_w_0().child(bar(count, total, true)),
-                                        ),
-                                ),
-                        ),
+                    material::surface(
+                        tap(cx, label, Act::Go(Page::Map(module.id.clone()))),
+                        Level::Tile,
+                    )
+                    .flex_none()
+                    .flex()
+                    .flex_col()
+                    .w(px(OPEN - 21.))
+                    .rounded(px(look().corner(radius::CONTROL)))
+                    .overflow_hidden()
+                    .hover(|h| h.border_color(rgb(c.selected_edge)))
+                    .tooltip(move |w, cx| {
+                        gpui_component::tooltip::Tooltip::new(format!("Open {name}")).build(w, cx)
+                    })
+                    .child(
+                        div()
+                            .flex_none()
+                            .h(px(48.))
+                            .overflow_hidden()
+                            .border_b_1()
+                            .border_color(rgb(c.edge))
+                            .child(div().mt(px(-12.)).child(sidebar_art::scene())),
+                    )
+                    .child(
+                        col()
+                            .gap(px(space::XXS))
+                            .px(px(space::SM))
+                            .py(px(space::XS))
+                            .child(
+                                row()
+                                    .items_center()
+                                    .gap(px(space::XS))
+                                    .child(
+                                        txt(module.title.clone(), ty::CONTROL, c.ink)
+                                            .font_weight(FontWeight::SEMIBOLD)
+                                            .flex_1()
+                                            .min_w_0()
+                                            .truncate(),
+                                    )
+                                    .child(icon("chevron-right", mark::SMALL, c.soft)),
+                            )
+                            .child(
+                                row()
+                                    .items_center()
+                                    .gap(px(space::XS))
+                                    .child(
+                                        txt(format!("{count} / {total}"), ty::META, c.soft)
+                                            .flex_none()
+                                            .whitespace_nowrap(),
+                                    )
+                                    .child(div().flex_1().min_w_0().child(bar(count, total, true))),
+                            ),
+                    ),
                 );
             }
         }
