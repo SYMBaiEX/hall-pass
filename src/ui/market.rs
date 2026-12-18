@@ -49,6 +49,7 @@ impl Hall {
     pub fn market(&self, cx: &Cx) -> Div {
         let width = viewport().inner();
         let short = viewport().height < layout::COMPACT_HEIGHT;
+        let compact = width < 560. || short;
         let refresh = if self.refresh {
             "Refreshing…"
         } else {
@@ -60,7 +61,7 @@ impl Hall {
             .child(action_menu(
                 cx,
                 "market-actions",
-                "Module tools".into(),
+                if compact { "Tools" } else { "Module tools" }.into(),
                 vec![
                     ("Import module".into(), false, Act::Import),
                     ("New module".into(), false, Act::Template),
@@ -69,7 +70,13 @@ impl Hall {
             ))
             .child(button(cx, refresh, "refresh-cw", Act::Refresh, false));
         let mut page = col()
-            .gap(px(look().space(if short { space::XS } else { space::MD })))
+            .gap(px(look().space(if compact {
+                space::TINY
+            } else if short {
+                space::XS
+            } else {
+                space::MD
+            })))
             .child(
                 row()
                     .flex_wrap()
@@ -86,7 +93,27 @@ impl Hall {
         let disconnected = !local_source && offline();
         let no_catalog = self.catalog.entries.is_empty();
         let no_library = self.lib.modules.is_empty();
-        let caption = if self.refresh && no_catalog {
+        let caption = if compact {
+            if self.refresh && no_catalog {
+                "Loading paths…"
+            } else if disconnected {
+                "Offline · downloads paused"
+            } else if self.catalog_error.is_some() {
+                if no_catalog {
+                    "Marketplace unavailable"
+                } else {
+                    "Saved listings · refresh for updates"
+                }
+            } else if local_source {
+                "Linked marketplace · choose what to install"
+            } else if no_library && (!self.p.history.is_empty() || !self.p.active.is_empty()) {
+                "Reinstall a path to resume progress"
+            } else if no_library {
+                "Choose a path to study offline"
+            } else {
+                "Remove paths anytime · progress is kept"
+            }
+        } else if self.refresh && no_catalog {
             "Loading available paths…"
         } else if disconnected {
             "Offline mode is on. Downloads are paused."
@@ -105,7 +132,11 @@ impl Hall {
         } else {
             "Choose what to keep on this Mac. Removing a path preserves your progress."
         };
-        let status = txt(caption, ty::BODY, colors().soft);
+        let status = txt(
+            caption,
+            if compact { ty::CONTROL } else { ty::BODY },
+            colors().soft,
+        );
         page = page.child(status);
         if let Some(error) = &self.catalog_error {
             page = page.child(txt(error.clone(), ty::CONTROL, colors().red));
@@ -142,11 +173,19 @@ impl Hall {
             action_menu(cx, id, label, choices)
         };
         let levels = marketplace::LEVELS.map(|x| {
-            let label = if x.is_empty() { "Any difficulty" } else { x };
+            let label = if x.is_empty() {
+                if compact { "Level" } else { "Any difficulty" }
+            } else {
+                x
+            };
             (label.to_owned(), self.difficulty == x, Act::Level(x.into()))
         });
         let filters = marketplace::FILTERS.map(|x| {
-            let label = if x.is_empty() { "All paths" } else { x };
+            let label = if x.is_empty() {
+                if compact { "Paths" } else { "All paths" }
+            } else {
+                x
+            };
             (label.to_owned(), self.filter == x, Act::Filter(x.into()))
         });
         let filters_row = row()
@@ -192,12 +231,12 @@ impl Hall {
         }
         let columns = viewport().columns(layout::PATH_TILE_MIN, 2);
         page.children(library::tile_rows(
-            items.iter().map(|item| self.listing(item, cx)),
+            items.iter().map(|item| self.listing(item, cx, compact)),
             columns,
         ))
     }
 
-    fn listing(&self, item: &marketplace::Item<'_>, cx: &Cx) -> Stateful<Div> {
+    fn listing(&self, item: &marketplace::Item<'_>, cx: &Cx, compact: bool) -> Stateful<Div> {
         let info = &item.info;
         let origin = if item.official() {
             "OFFICIAL"
@@ -207,35 +246,63 @@ impl Hall {
         let c = colors();
         let (symbol, tint) = emblem(info.id);
         let expanded = self.expanded_listing.as_deref() == Some(info.id);
-        let heading = col()
-            .min_w_0()
-            .flex_1()
-            .gap(px(space::TINY))
-            .child(cap(format!("{origin}   /   {}", info.difficulty)))
-            .child(title(info.title.to_owned(), ty::CARD_TITLE))
-            .child(txt(
-                format!("{}   ·   {}", info.category, duration_label(info.minutes)),
-                ty::META,
-                c.soft,
-            ));
+        let heading = if compact {
+            col()
+                .min_w_0()
+                .flex_1()
+                .gap(px(space::TINY))
+                .child(title(info.title.to_owned(), ty::ROW_TITLE))
+                .child(txt(
+                    format!(
+                        "{origin} · {} · {} · {}",
+                        info.difficulty,
+                        info.category,
+                        duration_label(info.minutes)
+                    ),
+                    ty::META,
+                    c.soft,
+                ))
+        } else {
+            col()
+                .min_w_0()
+                .flex_1()
+                .gap(px(space::TINY))
+                .child(cap(format!("{origin}   /   {}", info.difficulty)))
+                .child(title(info.title.to_owned(), ty::CARD_TITLE))
+                .child(txt(
+                    format!("{}   ·   {}", info.category, duration_label(info.minutes)),
+                    ty::META,
+                    c.soft,
+                ))
+        };
+        let description = txt(info.description.to_owned(), ty::BODY, c.soft);
+        let description = if compact && !expanded {
+            description.line_clamp(2).text_ellipsis()
+        } else {
+            description
+        };
         let mut panel = card()
             .id(SharedString::from(format!("path-{}", info.id)))
             .min_w_0()
-            .p(px(look().space(space::LG)))
-            .gap(px(space::SM))
+            .p(px(look().space(if compact {
+                space::SM
+            } else {
+                space::LG
+            })))
+            .gap(px(if compact { space::XS } else { space::SM }))
             .hover(move |s| s.border_color(rgb(c.strong_edge)))
             .child(
                 row()
                     .gap(px(space::XS))
                     .child(heading)
-                    .when(look().modern(), |v| {
+                    .when(look().modern() && !compact, |v| {
                         v.child(artwork::subject(info.id, 110.))
                     })
-                    .when(!look().modern(), |v| {
+                    .when(!look().modern() && !compact, |v| {
                         v.child(icon(symbol, mark::PATH, tint))
                     }),
             )
-            .child(txt(info.description.to_owned(), ty::BODY, c.soft));
+            .child(description);
         if expanded {
             let prereqs = if info.prerequisites.is_empty() {
                 "No prerequisites".to_string()
@@ -281,7 +348,12 @@ impl Hall {
             c.soft,
         ))
         .hover(move |s| s.bg(rgb(c.hover)));
-        panel.child(div().flex_1()).child(
+        let panel = if compact {
+            panel
+        } else {
+            panel.child(div().flex_1())
+        };
+        panel.child(
             row()
                 .justify_between()
                 .flex_wrap()
