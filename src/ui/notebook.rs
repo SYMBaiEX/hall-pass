@@ -101,6 +101,7 @@ impl Hall {
         let nb = self.notebook.as_ref().unwrap();
         let short = height < 620.;
         let compact = nav::work_width() < 520.;
+        let tight = compact && short;
         let run_label = if self.busy {
             "Running…"
         } else if compact {
@@ -114,9 +115,14 @@ impl Hall {
             "Control+Enter"
         };
         let run_button = |cx: &Cx| {
-            key_button(cx, run_label, "play", Act::Run(false), true)
+            let control = key_button(cx, run_label, "play", Act::Run(false), true)
                 .aria_keyshortcuts(run_key)
-                .aria_description("Run the notebook experiment without tests or XP.")
+                .aria_description("Run the notebook experiment without tests or XP.");
+            if tight {
+                control.h(px(31.)).px(px(space::SM))
+            } else {
+                control
+            }
         };
         let mut controls = row().flex_wrap().gap(px(space::SM));
         if !look().modern() {
@@ -137,8 +143,12 @@ impl Hall {
                 false,
             ));
         }
-        let editor_height = nav::editor_height();
-        let show_output = !nb.output.is_empty() || self.busy || !short;
+        let editor_height = if tight {
+            (nav::editor_height() - 10.).max(72.)
+        } else {
+            nav::editor_height()
+        };
+        let show_output = tight || !nb.output.is_empty() || self.busy || !short;
         col()
             .gap(px(nav::gap()))
             .p(px(nav::inset(nav::work_width())))
@@ -150,19 +160,27 @@ impl Hall {
                     .flex_wrap()
                     .child(title(
                         "Python lab",
-                        if short { ty::ROW_TITLE } else { ty::SECTION },
+                        if tight {
+                            ty::SMALL_TITLE
+                        } else if short {
+                            ty::ROW_TITLE
+                        } else {
+                            ty::SECTION
+                        },
                     ))
                     .child(link(cx, "Back to task", Act::Notebook)),
             )
-            .child(txt(
-                if short {
-                    "Course notebook · Each run starts fresh without tests or XP."
-                } else {
-                    "Test an idea or reproduce a result. This file stays with the course. Runs start fresh, use no assignment tests and earn no XP."
-                },
-                ty::CONTROL,
-                colors().soft,
-            ))
+            .when(!tight, |v| {
+                v.child(txt(
+                    if short {
+                        "Course notebook · Each run starts fresh without tests or XP."
+                    } else {
+                        "Test an idea or reproduce a result. This file stays with the course. Runs start fresh, use no assignment tests and earn no XP."
+                    },
+                    ty::CONTROL,
+                    colors().soft,
+                ))
+            })
             .child(if look().modern() {
                 card()
                     .overflow_hidden()
@@ -171,7 +189,7 @@ impl Hall {
                             .items_center()
                             .gap(px(space::SM))
                             .px(px(space::SM))
-                            .py(px(space::XXS))
+                            .py(px(if tight { space::TINY } else { space::XXS }))
                             .child(icon("file-code", mark::SMALL, colors().soft))
                             .child(cap("notebook.py").flex_1().min_w_0())
                             .child(run_button(cx)),
@@ -218,6 +236,8 @@ fn output_panel(output: &str, error: bool, busy: bool, compact: bool, docked: bo
         txt(
             if running {
                 "Python is evaluating notebook.py."
+            } else if compact {
+                "Runs start fresh — no tests or XP."
             } else {
                 "Run the notebook to see output here."
             },
@@ -247,8 +267,8 @@ fn output_panel(output: &str, error: bool, busy: bool, compact: bool, docked: bo
         .child(
             row()
                 .items_center()
-                .gap(px(space::XS))
-                .child(cap("OUTPUT").flex_1().min_w_0())
+                .gap(px(if compact { space::SM } else { space::XS }))
+                .child(cap("OUTPUT").when(!compact, |v| v.flex_1().min_w_0()))
                 .when(error && !output.is_empty(), |v| {
                     v.child(icon("circle-x", mark::SMALL, colors().red))
                 })
