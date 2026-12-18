@@ -487,23 +487,37 @@ impl Hall {
                 } else {
                     self.entry.read(cx).value().to_string()
                 };
-                let mut actions = row().flex_wrap().gap(px(space::XS)).child(key_button(
-                    cx,
-                    "Edit answer",
-                    "pencil",
-                    Act::EditAnswer,
-                    true,
-                ));
+                let recovery_compact = nav::work_width() < 520.;
+                let mut actions = row()
+                    .when(recovery_compact, |row| row.flex_wrap())
+                    .gap(px(space::XS))
+                    .child(key_button(
+                        cx,
+                        if recovery_compact {
+                            "Edit"
+                        } else {
+                            "Edit answer"
+                        },
+                        if recovery_compact { "" } else { "pencil" },
+                        Act::EditAnswer,
+                        true,
+                    ));
                 if !e.hint.trim().is_empty() {
                     actions = actions.child(
                         key_button(
                             cx,
                             if self.show_hint {
-                                "Hide hint"
+                                if recovery_compact {
+                                    "Hide"
+                                } else {
+                                    "Hide hint"
+                                }
+                            } else if recovery_compact {
+                                "Hint"
                             } else {
                                 "Show hint"
                             },
-                            "lightbulb",
+                            if recovery_compact { "" } else { "lightbulb" },
                             Act::Hint,
                             false,
                         )
@@ -513,8 +527,8 @@ impl Hall {
                 let mut recovery = col()
                     .id("failure-recovery")
                     .gap(px(space::SM))
-                    .child(txt(recovery_advice(e, &input), ty::CONTROL, colors().ink))
-                    .child(actions);
+                    .child(actions)
+                    .child(txt(recovery_advice(e, &input), ty::CONTROL, colors().ink));
                 if self.show_hint && !e.hint.trim().is_empty() {
                     recovery = recovery.child(
                         div()
