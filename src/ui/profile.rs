@@ -214,7 +214,7 @@ fn calendar_row(
     grid
 }
 
-fn stats(p: &Profile, end: NaiveDate) -> Div {
+fn stats(p: &Profile, end: NaiveDate, dense: bool) -> Div {
     let metrics = [
         ("flame", p.streak(end), "Current streak"),
         ("trophy", p.record, "Best streak"),
@@ -222,6 +222,33 @@ fn stats(p: &Profile, end: NaiveDate) -> Div {
         ("code-xml", p.coding.len(), "Code challenges"),
         ("ribbon", p.credentials.len(), "Certificates"),
     ];
+    if dense {
+        let mut strip = row()
+            .flex_wrap()
+            .gap(px(look().space(space::SM)))
+            .items_center();
+        for (symbol, n, label) in metrics {
+            strip = strip.child(
+                row()
+                    .flex_none()
+                    .items_center()
+                    .gap(px(space::XS))
+                    .child(insignia::badge(
+                        symbol,
+                        0,
+                        insignia::Finish::Emblem,
+                        f32::from(mark::MEDIUM),
+                    ))
+                    .child(material::number(
+                        n.to_string(),
+                        ty::SMALL_TITLE,
+                        colors().ink,
+                    ))
+                    .child(txt(label, ty::LABEL, colors().soft)),
+            );
+        }
+        return strip;
+    }
     let compact = viewport().inner() < pt::FULL_PROFILE;
     let group =
         |indices: std::ops::Range<usize>| {
@@ -304,6 +331,8 @@ impl Hall {
         let inner = viewport().inner();
         let stacked = inner < pt::FULL_PROFILE;
         let narrow = viewport().columns(pt::RECORD_WIDTH, 2) == 1;
+        let short = viewport().height < layout::COMPACT_HEIGHT;
+        let guide_clearance = layout::BADGE + look().space(space::LG);
         let identity = row()
             .gap(px(look().space(if narrow { space::XS } else { space::MD })))
             .flex_1()
@@ -314,7 +343,7 @@ impl Hall {
                     .rounded_full()
                     .border_2()
                     .border_color(rgb(colors().selected_edge))
-                    .child(self.item(0, mark::PROFILE)),
+                    .child(self.item(0, if short { mark::USER } else { mark::PROFILE })),
             )
             .child(
                 col()
@@ -322,10 +351,13 @@ impl Hall {
                     .min_w_0()
                     .gap(px(space::TINY))
                     .child(
-                        title(name.clone(), ty::SECTION)
-                            .truncate()
-                            .id("profile-name")
-                            .tooltip(move |w, cx| Tooltip::new(name.clone()).build(w, cx)),
+                        title(
+                            name.clone(),
+                            if short { ty::ROW_TITLE } else { ty::SECTION },
+                        )
+                        .truncate()
+                        .id("profile-name")
+                        .tooltip(move |w, cx| Tooltip::new(name.clone()).build(w, cx)),
                     )
                     .child(
                         row()
@@ -346,28 +378,40 @@ impl Hall {
                 row()
                     .flex_wrap()
                     .justify_between()
-                    .child(title(format!("Level {}", p.level()), ty::ROW_TITLE))
+                    .child(title(
+                        format!("Level {}", p.level()),
+                        if short {
+                            ty::SMALL_TITLE
+                        } else {
+                            ty::ROW_TITLE
+                        },
+                    ))
                     .child(
                         txt(format!("{xp} XP"), ty::CONTROL, colors().accent)
                             .font_weight(FontWeight::BOLD),
                     ),
             )
             .child(bar(progress, XP_PER_LEVEL, true))
-            .child(txt(
-                format!("{} XP to level {}", XP_PER_LEVEL - progress, p.level() + 1),
-                ty::META,
-                colors().soft,
-            ));
+            .when(!short, |v| {
+                v.child(txt(
+                    format!("{} XP to level {}", XP_PER_LEVEL - progress, p.level() + 1),
+                    ty::META,
+                    colors().soft,
+                ))
+            });
         let edit = col()
             .gap(px(space::TINY))
-            .child(txt(
-                "Display name on profile and certificates",
-                ty::META,
-                colors().soft,
-            ))
+            .when(!short, |v| {
+                v.child(txt(
+                    "Display name on profile and certificates",
+                    ty::META,
+                    colors().soft,
+                ))
+            })
             .child(
                 row()
                     .gap(px(space::XS))
+                    .when(short, |v| v.pr(px(guide_clearance)))
                     .child(
                         div()
                             .when(stacked, |v| v.flex_1().min_w_0())
@@ -377,7 +421,7 @@ impl Hall {
                     .child(button(cx, "Save name", "check", Act::SaveName, false)),
             );
         let summary = row()
-            .gap(px(look().space(if stacked {
+            .gap(px(look().space(if short || stacked {
                 space::SM
             } else {
                 space::XXL
@@ -386,7 +430,7 @@ impl Hall {
             .child(level);
         let controls = if stacked {
             col()
-                .gap(px(look().space(space::SM)))
+                .gap(px(look().space(if short { space::XS } else { space::SM })))
                 .child(summary)
                 .child(edit)
         } else {
@@ -394,12 +438,12 @@ impl Hall {
         };
         let hero = card()
             .bg(material::fill(Level::Hero))
-            .px(px(look().space(space::LG)))
-            .py(px(look().space(space::MD)))
-            .gap(px(look().space(space::MD)))
+            .px(px(look().space(if short { space::MD } else { space::LG })))
+            .py(px(look().space(if short { space::XS } else { space::MD })))
+            .gap(px(look().space(if short { space::SM } else { space::MD })))
             .child(controls)
             .child(rule())
-            .child(stats(p, end));
+            .child(stats(p, end, short));
         let mut topics = learning::mastery(&self.lib, p);
         topics.retain(|t| t.retries + t.due > 0);
         topics.sort_by_key(|t| std::cmp::Reverse((t.retries, t.due)));
@@ -408,14 +452,23 @@ impl Hall {
         } else {
             "Reduce motion"
         };
+        let cloud = self.cloud_controls(cx);
+        let (first, second) = if short { (cloud, hero) } else { (hero, cloud) };
         col()
-            .gap(px(look().space(space::MD)))
+            .gap(px(look().space(if short {
+                space::SM
+            } else {
+                space::MD
+            })))
             .child(
                 row()
                     .flex_wrap()
                     .gap(px(space::XS))
                     .justify_between()
-                    .child(title("Profile", ty::PAGE))
+                    .child(title(
+                        "Profile",
+                        if short { ty::SECTION } else { ty::PAGE },
+                    ))
                     .child(
                         row()
                             .flex_wrap()
@@ -431,8 +484,8 @@ impl Hall {
                             .child(link(cx, &achievement_label, Act::Go(Page::Awards))),
                     ),
             )
-            .child(hero)
-            .child(self.cloud_controls(cx))
+            .child(first)
+            .child(second)
             .when(!p.portfolios.is_empty(), |page| {
                 let content = row()
                     .gap(px(look().space(space::SM)))
