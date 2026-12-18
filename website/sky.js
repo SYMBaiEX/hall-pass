@@ -4,7 +4,7 @@
   const motion = document.querySelector('#motion')
   const reduced = matchMedia('(prefers-reduced-motion: reduce)')
   let scenes = []
-  const canvas = document.createElement('canvas')
+  let canvas = document.createElement('canvas')
   const pointer = { x: 0, y: 0 }
   let x = 0,
     y = 0
@@ -42,47 +42,90 @@
   const size = new ResizeObserver(invalidate)
   window.addEventListener('scroll', invalidate, { passive: true })
   window.addEventListener('resize', invalidate)
+  // Both surfaces move independently in the DOM. On WebGPU the stage sends
+  // one camera and pose per frame, so neither queue can outrun the other.
+  const shared = {
+    enabled: !!navigator.gpu && typeof HTMLCanvasElement.prototype.transferControlToOffscreen === 'function',
+    frame(dt) {
+      if (active && readyScene === serial) return camera(dt)
+    },
+    message(data) {
+      if (data.sky === 'fallback') return useWebGL()
+      if (data.serial !== serial || !active || !shared.enabled) return
+      // Keep the poster visible through compilation and the first submit.
+      if (data.sky === 'ready') {
+        readyScene = serial
+        return
+      }
+      clearTimeout(loading)
+      active.append(canvas)
+    },
+  }
+  let serial = 0, readyScene, transferred = false, loading, mapWindow, mapLimit
+  const textureLimit = () => innerWidth < 800 ? 2048 : 4096
+  function useWebGL() {
+    if (!shared.enabled) return
+    clearTimeout(loading)
+    shared.enabled = false
+    canvas.remove()
+    if (transferred) canvas = document.createElement('canvas')
+    active = null
+    refresh()
+  }
+  function prepareShared(next) {
+    const {wide} = view(next)
+    mapLimit = textureLimit()
+    mapWindow = wide
+    const surface = transferred ? undefined : canvas.transferControlToOffscreen()
+    transferred = true
+    canvas.dataset.map = wide ? 'detail' : 'full'
+    stage.sendSky({sky: 'prepare', serial: ++serial, scene: sceneFor(next), wide, limit: mapLimit, surface})
+    loading = setTimeout(() => {
+      stage.sendSky({sky: 'cancel'})
+      useWebGL()
+    }, 8000)
+  }
+  function camera(dt) {
+    elapsed += dt
+    const scene = sceneFor(active)
+    if (projection && projection.dpr !== devicePixelRatio) invalidate()
+    const measureEarth = scene === earthrise && !projection
+    const {top, width, height, w, h, wide} =
+      scene === earthrise ? (projection ??= view(active)) : view(active)
+    if (measureEarth && !(shared.enabled
+      ? mapWindow === wide && mapLimit >= textureLimit()
+      : renderer.fitsEarth(wide))) {
+      canvas.remove()
+      active = null
+      refresh()
+      return
+    }
+    const follow = 1 - Math.pow(0.91, 30 * dt)
+    x += (pointer.x - x) * follow
+    y += (pointer.y - y) * follow
+    const travel = scene === earthrise
+      ? Math.min(1, Math.max(0, -top / height))
+      : (innerHeight - top) / (innerHeight + height) - 0.5
+    return {scene, serial, w, h, seconds: elapsed, travel, x, y, compact: width <= 760}
+  }
+
   function draw(now) {
     const dt = presentation.advance(now)
     if (dt) {
-      elapsed += dt
-      const scene = sceneFor(active)
-      if (projection && projection.dpr !== devicePixelRatio) invalidate()
-      const measureEarth = scene === earthrise && !projection
-      const { top, width, height, w, h, wide } =
-        scene === earthrise ? (projection ??= view(active)) : view(active)
-      if (measureEarth && !renderer.fitsEarth(wide)) {
-        // Rotation or zoom needs more map coverage or resolution. Use the
-        // existing still while expanding from the cached source files.
-        canvas.remove()
-        // Force refresh even if the last scene has just left the viewport.
-        active = null
-        refresh()
-        return
+      const state = camera(dt)
+      if (!state) return
+      if (canvas.width !== state.w || canvas.height !== state.h) {
+        canvas.width = state.w
+        canvas.height = state.h
       }
-      if (canvas.width !== w || canvas.height !== h) {
-        canvas.width = w
-        canvas.height = h
-      }
-      // Keep the same camera response in seconds across refresh rates.
-      const follow = 1 - Math.pow(0.91, 30 * dt)
-      x += (pointer.x - x) * follow
-      y += (pointer.y - y) * follow
-      const progress =
-        scene === earthrise ? Math.min(1, Math.max(0, -top / height)) : (innerHeight - top) / (innerHeight + height) - 0.5
-      renderer.draw(scene, {
-        seconds: elapsed,
-        travel: progress,
-        x,
-        y,
-        compact: width <= 760,
-      })
+      renderer.draw(state.scene, state)
     }
     frame = requestAnimationFrame(draw)
   }
 
   function stop(detach = true) {
     cancelAnimationFrame(frame)
+    clearTimeout(loading)
     clearTimeout(releaseTimer)
     presentation.reset()
     if (detach) {
@@ -90,7 +133,9 @@
       // Ignore quick scroll reversals. Long lessons and other pages should
       // not retain full-size Earth and Moon textures behind the guide.
       releaseTimer = setTimeout(() => {
-        if (!active && available) renderer?.release()
+        if (active || !available) return
+        if (shared.enabled && transferred) stage.sendSky({sky: 'release'})
+        else renderer?.release()
       }, 2200)
     }
   }
@@ -100,7 +145,12 @@
       return box.bottom > 0 && box.top < innerHeight
     })
     const next = available && !paused && !document.hidden && !document.querySelector('#launch-film[open]') && scene
-    if (active === next) return
+    if (active === next) {
+      // A paused frame belongs to its visible section. A scroll or route
+      // change must still detach it and retire the previous map textures.
+      if (!next && canvas.parentElement && canvas.parentElement !== scene) stop()
+      return
+    }
     size.disconnect()
     invalidate()
     if (next && sceneFor(next) === earthrise) size.observe(next)
@@ -109,11 +159,15 @@
     stop(!available || scene !== canvas.parentElement)
     if (!next) return
     if (canvas.isConnected) {
-      draw(performance.now())
+      if (!shared.enabled) draw(performance.now())
       return
     }
     try {
-      pending ??= import('/orbit/renderer.js').then((module) => module.createRenderer(canvas))
+      if (shared.enabled) return prepareShared(next)
+      if (!pending) {
+        observeLoss(canvas)
+        pending = import('/orbit/renderer.js').then((module) => module.createRenderer(canvas))
+      }
       renderer = await pending
       if (active !== next) return
       await renderer.prepare(sceneFor(next), view(next).wide)
@@ -121,29 +175,31 @@
       next.append(canvas)
       draw(performance.now())
     } catch (error) {
+      if (shared.enabled) return useWebGL()
       available = false
       stop()
       console.warn('Using still orbital scenes', error)
     }
   }
-  canvas.addEventListener('webglcontextlost', (event) => {
-    event.preventDefault()
-    available = false
-    stop()
-    refresh()
-  })
-  canvas.addEventListener('webglcontextrestored', () => {
-    available = true
-    pending = undefined
-    refresh()
-  })
+  function observeLoss(canvas) {
+    canvas.addEventListener('webglcontextlost', (event) => {
+      event.preventDefault()
+      available = false
+      stop()
+      refresh()
+    })
+    canvas.addEventListener('webglcontextrestored', () => {
+      available = true
+      pending = undefined
+      refresh()
+    })
+  }
   const observer = new IntersectionObserver(refresh)
   // The horizon image is deliberately outside the initial loading budget.
   // Warm the still before the animated scene enters view, even when paused.
   const approach = new IntersectionObserver((entries) => {
     for (const entry of entries) entry.target.classList.toggle('approaching', entry.isIntersecting)
   }, { rootMargin: '800px 0px' })
-  document.addEventListener('visibilitychange', refresh)
   window.addEventListener('pointermove', (event) => {
     if (event.pointerType !== 'mouse') return
     // Pointer capture during a throw can report positions outside the window.
@@ -230,7 +286,10 @@
   function fallback() {
     if (!paused && visible.has(reel)) react(0)
   }
-  const stage = createGuideStage(character, fallback, highlight)
+  const stage = createGuideStage(character, fallback, highlight, shared)
+  // A background tab has no worker yet. Let the stage start it on the
+  // first visibility change before asking it to prepare a scene.
+  document.addEventListener('visibilitychange', refresh)
   const reelObserver = new IntersectionObserver(([entry]) => {
     if (entry.isIntersecting) {
       visible.add(reel)
