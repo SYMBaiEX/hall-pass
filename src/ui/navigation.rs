@@ -73,9 +73,10 @@ fn selector(
 
 const COMPACT_OUTLINE: f32 = 620.;
 const NAV_TARGET: f32 = 44.;
-const COMPACT_PICKER_MAX: f32 = 224.;
+const COMPACT_PICKER_MAX: f32 = 320.;
 const COMPACT_PICKER_MIN: f32 = 176.;
-const COMPACT_TOOLBAR_CHROME: f32 = 256.;
+const COMPACT_SYLLABUS_LABEL_MIN: f32 = 560.;
+const COMPACT_SYLLABUS_WIDTH: f32 = 104.;
 const MEDIUM_PICKER_MAX: f32 = 420.;
 const MEDIUM_PICKER_MIN: f32 = 240.;
 const MEDIUM_TOOLBAR_CHROME: f32 = 340.;
@@ -88,8 +89,20 @@ fn control_height() -> f32 {
     }
 }
 
-fn compact_picker_width(width: f32) -> f32 {
-    (width - COMPACT_TOOLBAR_CHROME).clamp(COMPACT_PICKER_MIN, COMPACT_PICKER_MAX)
+fn compact_chrome(has_previous: bool, syllabus_label: bool) -> f32 {
+    let navigation_actions = if has_previous { 3. } else { 2. } * NAV_TARGET;
+    let syllabus = if syllabus_label {
+        COMPACT_SYLLABUS_WIDTH
+    } else {
+        NAV_TARGET
+    };
+    let children = if has_previous { 6. } else { 5. };
+    space::XS * 2. + space::XXS * (children - 1.) + navigation_actions + syllabus
+}
+
+fn compact_picker_width(width: f32, has_previous: bool, syllabus_label: bool) -> f32 {
+    (width - compact_chrome(has_previous, syllabus_label))
+        .clamp(COMPACT_PICKER_MIN, COMPACT_PICKER_MAX)
 }
 
 fn medium_picker_width(width: f32) -> f32 {
@@ -341,6 +354,41 @@ impl Hall {
         )
         .whitespace_nowrap()
         .flex_none();
+        let compact_syllabus_label = compact_outline && width >= COMPACT_SYLLABUS_LABEL_MIN;
+        let mut syllabus_control = tap(
+            cx,
+            course.clone(),
+            Act::Go(Page::Syllabus(m.id.clone(), c.id.clone())),
+        )
+        .tooltip(move |w, cx| Tooltip::new(course.clone()).build(w, cx))
+        .flex()
+        .items_center()
+        .gap(px(space::XS))
+        .h(px(control_height()))
+        .rounded(px(look().corner(radius::CHIP)))
+        .hover(|v| v.bg(rgb(colors().hover)))
+        .child(icon("book-open", mark::MEDIUM, colors().accent));
+        if compact_outline {
+            syllabus_control = syllabus_control
+                .flex_none()
+                .w(px(if compact_syllabus_label {
+                    COMPACT_SYLLABUS_WIDTH
+                } else {
+                    control_height()
+                }))
+                .justify_center();
+            if compact_syllabus_label {
+                syllabus_control =
+                    syllabus_control.child(txt("Syllabus", ty::CONTROL, colors().ink));
+            }
+        } else {
+            syllabus_control = syllabus_control.flex_1().min_w_0().child(
+                txt(c.title.clone(), ty::CONTROL, colors().ink)
+                    .truncate()
+                    .flex_1()
+                    .min_w_0(),
+            );
+        }
         let mut bar = row()
             .flex_none()
             .min_w_0()
@@ -351,44 +399,14 @@ impl Hall {
             .border_color(rgb(colors().edge))
             .bg(rgb(colors().panel))
             .child(nav_icon(cx, "Back", "arrow-left", Act::Back))
-            .child(
-                tap(
-                    cx,
-                    course.clone(),
-                    Act::Go(Page::Syllabus(m.id.clone(), c.id.clone())),
-                )
-                .tooltip(move |w, cx| Tooltip::new(course.clone()).build(w, cx))
-                .flex()
-                .items_center()
-                .gap(px(space::XS))
-                .flex_1()
-                .min_w_0()
-                .h(px(control_height()))
-                .rounded(px(look().corner(radius::CHIP)))
-                .hover(|v| v.bg(rgb(colors().hover)))
-                .child(icon("book-open", mark::MEDIUM, colors().accent))
-                .child(
-                    txt(
-                        if compact_outline {
-                            "Syllabus".to_owned()
-                        } else {
-                            c.title.clone()
-                        },
-                        ty::CONTROL,
-                        colors().ink,
-                    )
-                    .truncate()
-                    .flex_1()
-                    .min_w_0(),
-                ),
-            )
+            .child(syllabus_control)
             .when(!compact, |bar| bar.child(track));
         if compact_outline {
             bar = bar.child(selector(
                 cx,
                 "outline",
                 format!("L{lesson_number}  {}", l.title),
-                compact_picker_width(width),
+                compact_picker_width(width, pos > 0, compact_syllabus_label),
                 outline,
             ));
         } else if combined_outline {
@@ -415,6 +433,9 @@ impl Hall {
                     nav::LESSON,
                     lessons.into_iter().map(MenuEntry::Target).collect(),
                 ));
+        }
+        if compact_outline {
+            bar = bar.child(div().flex_1().min_w_0());
         }
         if pos > 0 {
             let previous = Act::Go(Page::Study(seq[pos - 1].clone()));
@@ -467,16 +488,20 @@ impl Hall {
 #[cfg(test)]
 mod tests {
     use super::{
-        COMPACT_OUTLINE, COMPACT_PICKER_MIN, COMPACT_TOOLBAR_CHROME, MEDIUM_PICKER_MIN,
-        MEDIUM_TOOLBAR_CHROME, compact_picker_width, dot_range, layout, medium_picker_width, nav,
+        COMPACT_OUTLINE, COMPACT_PICKER_MIN, MEDIUM_PICKER_MIN, MEDIUM_TOOLBAR_CHROME,
+        compact_chrome, compact_picker_width, dot_range, layout, medium_picker_width, nav,
     };
 
     #[test]
     fn compact_outline_leaves_room_for_back_syllabus_and_both_arrows() {
         for width in layout::MIN_WIDTH as usize..COMPACT_OUTLINE as usize {
-            let picker = compact_picker_width(width as f32);
-            assert!(picker >= COMPACT_PICKER_MIN);
-            assert!(picker + COMPACT_TOOLBAR_CHROME <= width as f32);
+            for has_previous in [false, true] {
+                for syllabus_label in [false, true] {
+                    let picker = compact_picker_width(width as f32, has_previous, syllabus_label);
+                    assert!(picker >= COMPACT_PICKER_MIN);
+                    assert!(picker + compact_chrome(has_previous, syllabus_label) <= width as f32);
+                }
+            }
         }
     }
 
