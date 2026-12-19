@@ -1,6 +1,6 @@
 import XCTest
 
-// Run scripts/ios-ui-test.sh to provide a disposable phone and the bundled Marketplace.
+// Run scripts/ios-ui-test.sh to provide a disposable simulator and the bundled Marketplace.
 @MainActor
 final class HallPassUITests: XCTestCase {
     private let app = XCUIApplication()
@@ -121,6 +121,16 @@ final class HallPassUITests: XCTestCase {
         return previous
     }
 
+    // GPUI publishes the changed accessibility value on its next rendered frame.
+    private func waitForDraft(_ text: String, in composer: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
+        let value = NSPredicate(format: "value == %@", text)
+        if !value.evaluate(with: composer) {
+            let update = XCTNSPredicateExpectation(predicate: value, object: composer)
+            wait(for: [update], timeout: 3)
+        }
+        XCTAssertEqual(composer.value as? String, text, file: file, line: line)
+    }
+
     private func exerciseRotation(fullGuide: Bool) {
         let device = XCUIDevice.shared
         XCTAssertLessThan(app.frame.width, app.frame.height)
@@ -132,7 +142,7 @@ final class HallPassUITests: XCTestCase {
         let keyboard = app.keyboards.firstMatch
         XCTAssertTrue(keyboard.waitForExistence(timeout: 5))
         keyboard.keys["h"].tap()
-        XCTAssertEqual(composer.value as? String, "h")
+        waitForDraft("h", in: composer)
         device.orientation = .landscapeLeft
         let keyboardFrame = settledLandscapeKeyboard()
         XCTAssertEqual(visible("Message Wisp.*").value as? String, "h")
@@ -141,7 +151,7 @@ final class HallPassUITests: XCTestCase {
         }
         capture(fullGuide ? "Landscape Guide" : "Landscape popover")
         keyboard.keys["i"].tap()
-        XCTAssertEqual(composer.value as? String, "hi")
+        waitForDraft("hi", in: composer)
         visible("Hide keyboard").tap()
         XCTAssertTrue(keyboard.waitForNonExistence(timeout: 5))
         XCTAssertEqual(visible("Message Wisp.*").value as? String, "hi")
@@ -153,6 +163,147 @@ final class HallPassUITests: XCTestCase {
             visible("Close guide").tap()
             XCTAssertTrue(find("Close guide").waitForNonExistence(timeout: 3))
         }
+    }
+
+    // On a phone the settings card only exposes the visible rows to accessibility.
+    private func setting(_ label: String, below: Bool = true) -> XCUIElement {
+        let control = find(label)
+        if !control.exists || control.frame.height < 15 {
+            let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.55, dy: below ? 0.66 : 0.36))
+            let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.55, dy: below ? 0.36 : 0.66))
+            start.press(forDuration: 0.1, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.4)
+        }
+        return visible(label)
+    }
+
+    // scripts/ios-ui-test.sh --themes or --themes-ipad
+    func testThemeAndProgress() {
+        visible("Try Math")
+        capture("Default")
+        visible("Settings").tap()
+        XCTAssertTrue(visible("Default").isSelected)
+        XCTAssertTrue(setting("Theme accent").isSelected)
+        visible("Display +#E5E5E5")
+        visible("Done").tap()
+        visible("3 litres").tap()
+        if app.frame.width < 600 {
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.76))
+                .press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.52)),
+                       withVelocity: .slow, thenHoldForDuration: 0.4)
+        }
+        visible("Install path · General Education").tap()
+        visible("Open lesson · General Education").tap()
+        visible("Arithmetic as a Model of Change")
+        capture("Default reading")
+        visible("Exercise").tap()
+        visible("Answer").tap()
+        let keyboard = app.keyboards.firstMatch
+        XCTAssertTrue(keyboard.waitForExistence(timeout: 5))
+        if !keyboard.keys["9"].exists { keyboard.keys.matching(identifier: "more").firstMatch.tap() }
+        for key in ["9", "0", "0"] { keyboard.keys[key].tap() }
+        visible("Hide keyboard").tap()
+        XCTAssertTrue(keyboard.waitForNonExistence(timeout: 5))
+        visible("Submit( practice)?").tap()
+        visible("Lesson complete.*10 XP.*")
+        visible("Next").tap()
+        let lesson = "Units Are Part of the Number"
+        visible(lesson)
+        capture("Standard text")
+
+        visible("Wisp, your Hall Pass guide").tap()
+        assertStableGuide()
+        visible("Close guide").tap()
+        for theme in ["Parchment", "High contrast", "Evergreen"] {
+            visible("Settings").tap()
+            visible("Colors")
+            setting(theme, below: false).tap()
+            XCTAssertTrue(visible(theme).isSelected)
+            if theme == "Evergreen" {
+                _ = setting("Display +#7FE1B9")
+                visible("Type & layout").tap()
+                setting("Large lesson text · Off").tap()
+                XCTAssertTrue(visible("Large lesson text · On").isSelected)
+            }
+            visible("Done").tap()
+            visible(lesson)
+            capture(theme)
+        }
+        XCUIDevice.shared.press(.home)
+        XCTAssertTrue(app.wait(for: .runningBackground, timeout: 5))
+        app.terminate()
+        app.launch()
+        visible("Continue learning").tap()
+        visible(lesson)
+        capture("Evergreen restored")
+        visible("Settings").tap()
+        XCTAssertTrue(visible("Evergreen").isSelected)
+        visible("Type & layout").tap()
+        XCTAssertTrue(setting("Large lesson text · On").isSelected)
+        visible("Colors").tap()
+        setting("Accent #40BF99").tap()
+        setting("Default", below: false).tap()
+        XCTAssertTrue(visible("Default").isSelected)
+        XCTAssertTrue(setting("Accent #40BF99").isSelected)
+        visible("Done").tap()
+        visible(lesson)
+        capture("Default custom accent")
+        visible("Wisp, your Hall Pass guide").tap()
+        assertStableGuide()
+        capture("Wisp after switch")
+        visible("Close guide").tap()
+        visible("Settings").tap()
+        setting("Theme accent").tap()
+        visible("Display +#E5E5E5")
+        visible("Done").tap()
+        visible(lesson)
+        capture("Default large text")
+        visible("View your profile").tap()
+        visible("10 XP")
+        capture("Saved progress")
+    }
+
+    func testCompareAndResume() {
+        XCTAssertTrue(visible("Try Math").isSelected)
+        visible("Pump for 1 minute").tap()
+        let level = "8 − 2 × 1 = 6 litres"
+        visible(level)
+        visible("2 litres").tap()
+        let hint = "After all 3 minutes, 2 litres remain.*"
+        visible(hint)
+        visible("Compare paths").tap()
+        visible("Back to example")
+        visible("Resume Math")
+        capture("Compare after Math retry")
+
+        visible("Try AI").tap()
+        visible("One adjusts its predictions").tap()
+        visible("Yes.*missed storm.*")
+        visible("Install AI path · Artificial Intelligence")
+        capture("AI sample solved")
+        visible("Compare paths").tap()
+        visible("Back to example")
+        visible("Review AI")
+        visible("Resume Math").tap()
+        visible(level)
+        XCTAssertTrue(visible("2 litres").isSelected)
+        visible(hint)
+        capture("Math trial restored")
+
+        visible("3 litres").tap()
+        visible("Exactly.*tank to 3 litres.*")
+        visible("0 of 3 daily stars · Open study plan")
+        capture("Math sample solved")
+        visible("Install path · General Education").tap()
+        visible("Open lesson · General Education").tap()
+        visible("Arithmetic as a Model of Change")
+        visible("Exercise")
+        capture("First Math lesson")
+
+        // Read the XP total from the profile before attempting a real exercise.
+        visible("View your profile").tap()
+        visible("Level 1")
+        visible("0 XP")
+        capture("No XP from examples")
     }
 
     func testPythonRetryAndResume() {
@@ -193,7 +344,7 @@ final class HallPassUITests: XCTestCase {
         visible("Run").tap()
         visible("Correct.*")
         visible("Submit").tap()
-        visible("Lesson complete.*")
+        visible("Lesson complete.*You practiced Hello, night shift.*Up next, Let Python calculate.*")
         capture("Submitted result")
         visible("Next").tap()
         visible("Let Python calculate")

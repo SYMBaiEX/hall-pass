@@ -1,6 +1,6 @@
-# iPhone UI regression tests
+# iOS UI regression tests
 
-Follow [the iOS build setup](../README.md#prepare-a-clean-checkout). Install an iOS simulator runtime that supports iPhone 17 Pro. Run both tests from the repository root.
+Follow [the iOS build setup](../README.md#prepare-a-clean-checkout). Install an iOS simulator runtime that supports iPhone 17 Pro. Run both portrait phone tests from the repository root.
 
 ```sh
 scripts/ios-ui-test.sh
@@ -30,4 +30,16 @@ scripts/ios-ui-test.sh --rotation
 
 One test taps the covered Coding tab and verifies that the conversation closes while Math stays selected. It also opens the full Guide for the first time, enters customization and cancels. Two tests type in the floating chat and full Guide, rotate into landscape with the keyboard visible, continue typing, dismiss the keyboard and check that the draft survives the return to portrait. The floating chat must expose its own Done action when the keyboard leaves no space for the header.
 
-Results and screenshots are in `.build/ios-ui-tests-rotation/Logs/Test`. The default portrait run uses a separate build directory and skips these three tests.
+Results and screenshots are in `.build/ios-ui-tests-rotation/Logs/Test`. The default portrait run skips both optional suites.
+
+## iPad path comparison
+
+Run the Marketplace journey on a fresh 11-inch iPad Pro (M4) simulator.
+
+```sh
+scripts/ios-ui-test.sh --compare
+```
+
+The test pumps for one minute, gives a wrong Math answer, opens Compare paths and solves the AI example. It returns through Resume Math and checks that the water level, selected answer and hint survived. It then solves Math, installs General Education and opens “Arithmetic as a Model of Change.” It checks the daily stars before installation and the profile’s zero XP total before attempting any real exercises.
+
+The test uses accessibility labels and selection state throughout. Screenshots in `.build/ios-ui-tests-compare/Logs/Test` show the comparison, both solved examples, restored Math trial, first lesson and profile.

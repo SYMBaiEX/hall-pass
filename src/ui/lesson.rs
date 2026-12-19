@@ -156,13 +156,16 @@ impl Hall {
         )
     }
 
-    pub(super) fn receipt_guidance(&self, cx: &Cx) -> Div {
+    pub(super) fn receipt_step(&self) -> achievements::QuestStep {
         let day = today();
         let journey = achievements::Journey::from_profile(&self.p, day);
-        let plan = learning::quest_plan(&self.lib, &self.p, day, &journey);
+        learning::quest_plan(&self.lib, &self.p, day, &journey).suggestion
+    }
+
+    pub(super) fn receipt_guidance(&self, step: &achievements::QuestStep, cx: &Cx) -> Div {
         journey::guidance(
             self.chat.name(look().crew.selected),
-            &plan.suggestion,
+            step,
             |key| self.quest_target(key),
             cx,
         )
@@ -466,9 +469,24 @@ impl Hall {
                 self.entry.read(cx).value().to_string()
             };
             let recorded = r.pass && *submitted && !save_failed;
+            // Follow the toolbar's actual route, including a custom practice queue.
+            // A final step that returns to a plan or path has no next lesson.
+            let suggestion = (recorded && self.show_next_step).then(|| self.receipt_step());
+            let onward = match &next.1 {
+                Act::Go(Page::Study(id)) if recorded => self
+                    .lib
+                    .lookup(id)
+                    .map(|(_, _, _, step)| (id.as_str(), step.title.as_str())),
+                _ => None,
+            };
             let feedback = Feedback {
                 report: r,
                 exercise: e,
+                completed: recorded.then_some(feedback::Completion {
+                    title: &l.title,
+                    next: onward,
+                    suggestion: suggestion.as_ref().and_then(|step| step.id.as_deref()),
+                }),
                 input: &input,
                 receipt: if !submitted {
                     Receipt::Check
@@ -499,8 +517,8 @@ impl Hall {
             if let Some(reward) = &self.celebration {
                 info = info.children(reward.receipt());
             }
-            if recorded && self.show_next_step {
-                info = info.child(self.receipt_guidance(cx));
+            if let Some(step) = &suggestion {
+                info = info.child(self.receipt_guidance(step, cx));
             }
             info = feedback.details(info);
             if recorded && self.p.credentials.contains_key(&m.id) {

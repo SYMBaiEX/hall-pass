@@ -284,7 +284,7 @@ impl Companion {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{V, docked_chat, layout, space};
 
     #[test]
     fn chat_stays_inside_visible_workspace_during_keyboard_transitions() {

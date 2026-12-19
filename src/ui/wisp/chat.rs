@@ -1210,6 +1210,12 @@ impl Hall {
         let editing = self.chat.editing();
         let width = viewport().inner();
         let stack = width < 780.;
+        // The compact conversation's portrait lives in its header. When the
+        // keyboard hides that header, discard the previous frame's paint slot.
+        #[cfg(target_os = "ios")]
+        if stack && !editing && self.chat.library.is_none() && viewport().editing_landscape() {
+            self.chat.slot.0.set(None);
+        }
         let compact_edit = stack && editing;
         let pad = look().space(if stack { space::MD } else { space::XL });
         let inner = width;

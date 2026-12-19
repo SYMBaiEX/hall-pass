@@ -89,10 +89,9 @@ xcodebuild -project ios/HallPass.xcodeproj -scheme HallPass \
   -archivePath "$archive" archive
 app="$archive/Products/Applications/HallPass.app"
 codesign --verify --strict --verbose=2 "$app"
-plutil -p "$app/Info.plist"
-xcrun dwarfdump --uuid "$app/HallPass"
-xcrun dwarfdump --uuid "$archive/dSYMs/HallPass.app.dSYM"
-ls "$app"/{marketplace/catalog.json,marketplace/packages,Python,Notices,PrivacyInfo.xcprivacy,Cargo-notices.txt}
+python3 -B scripts/verify-ios-archive.py "$archive"
 ```
 
-Verify the identifier, versions and device families in the plist. The arm64 UUIDs must match. Check the catalog packages, five Python runtime files and notices. Open the archive in Xcode Organizer and use **Validate App** to check the distribution signing and packaging. Keep the archive and matching symbols for crash reports. Upload and TestFlight group assignment are separate operations.
+Run the read-only check from the checkout used to build the archive, with the same npm dependencies installed. It checks device targets, versions, matching symbols, simulator test markers, privacy metadata, locked Marketplace packages, fonts, runtimes and notices. If you overrode settings in HallPass.xcconfig, pass the expected values with `--version`, `--build` or `--bundle-id`.
+
+Open the archive in Xcode Organizer and use **Validate App** to check the distribution signing and packaging. Keep the archive and matching symbols for crash reports. Upload and TestFlight group assignment are separate operations.

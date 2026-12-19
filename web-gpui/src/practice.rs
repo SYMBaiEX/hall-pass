@@ -763,7 +763,8 @@ impl Workspace {
                 .gap(px(space::MD))
                 .child(cap(e.label()))
                 .child(reader::rich(&e.task, self.large));
-            let next = if self.next_lesson().is_some() {
+            let onward = self.next_lesson();
+            let next = if onward.is_some() {
                 ("Next lesson", Act::Next)
             } else {
                 ("Back to overview", Act::Back)
@@ -784,9 +785,22 @@ impl Workspace {
                 } else {
                     Receipt::Check
                 };
+                let recorded = state.saved && report.pass;
+                let suggestion = (recorded && self.progress["before"]["firstToday"] == true)
+                    .then(|| self.quest_plan().suggestion);
                 let feedback = Feedback {
                     report,
                     exercise: e,
+                    completed: recorded.then(|| feedback::Completion {
+                        title: data["title"].as_str().unwrap_or_default(),
+                        next: onward.and_then(|(p, c, i)| {
+                            self.paths[p].courses[c]
+                                .lessons()
+                                .nth(i)
+                                .map(|step| (step.id.as_str(), step.title.as_str()))
+                        }),
+                        suggestion: suggestion.as_ref().and_then(|step| step.id.as_deref()),
+                    }),
                     input: &input,
                     receipt,
                     hint: state.hint,
@@ -804,10 +818,10 @@ impl Workspace {
                     Act::Hint,
                 );
                 info = info.children(self.earned_receipt(state));
-                if state.saved && self.progress["before"]["firstToday"] == true {
+                if let Some(step) = &suggestion {
                     info = info.child(journey::guidance(
                         self.guide.crew.selected.name(),
-                        &self.quest_plan().suggestion,
+                        step,
                         |id| {
                             self.quest_target(id)
                                 .map(|(lesson, act)| (lesson.title.clone(), act))

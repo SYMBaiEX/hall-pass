@@ -29,7 +29,7 @@ This note defines the privacy boundary for the Hall Pass local-to-cloud migratio
 
 ### Sign-in and sessions
 
-Production uses [direct sign-in](CLOUD.md#production). The development OIDC flow uses PKCE. Browser sign-in establishes a portal session cookie. Desktop sign-in opens the portal with a loopback port, random state and S256 challenge, then exchanges the returned code for a bearer session. Loopback redirects are restricted to `http://127.0.0.1:PORT/callback` with matching state.
+Production uses [direct sign-in](CLOUD.md#production). The development OIDC flow uses PKCE. Browser sign-in establishes a portal session cookie. On Mac, iPhone and iPad, the app opens the portal with a loopback port, random state and S256 challenge, then exchanges the returned code for a bearer session. Loopback redirects are restricted to `http://127.0.0.1:PORT/callback` with matching state.
 
 The portal derives `actor` as a stable SHA-256 hex value within each sign-in method. It stores or returns the actor, sign-in method, name, email and expiry needed by the client. The database token remains only in the server environment. No client, browser page, desktop binary or offline bundle may contain a direct SpacetimeDB credential.
 
@@ -78,7 +78,7 @@ Treat all submitted source and output as learner-controlled content. Do not inde
 
 ### Required controls
 
-- TLS for hosted portal traffic; loopback only for the desktop sign-in redirect.
+- Hosted portal traffic uses TLS. Only the sign-in redirect on Mac, iPhone and iPad uses loopback.
 - State and S256 PKCE validation for OIDC and the Mac handoff. Keep direct provider and password identities separate.
 - Browser writes are same-origin JSON POSTs with `no-store`; desktop bearer requests do not rely on an Origin header.
 - Server-only database token, publisher or delegated portal private SpacetimeDB gateway, strict key format and no client database credentials.
@@ -115,7 +115,7 @@ Deletion has these limits:
 Use the [release runbook](RELEASE-OPERATIONS.md) and [current evidence](../.planning/quick/20261217-p0/SUMMARY.md). Checked controls have automated candidate evidence. Hosted observations and remaining independent checks are listed separately in the evidence.
 
 - [x] Contract conformance tests pass for auth, session, exchange, revoke, profile and delete-user routes.
-- [x] Desktop login uses random state, S256 PKCE and loopback redirect validation; bad state or redirect fails closed.
+- [x] The shared Mac and iOS sign-in code uses random state and S256 PKCE. It rejects invalid loopback redirects and mismatched state.
 - [x] `/auth/options` accurately reports hosted and Spacetime support; signed-out users are not offered cloud sync as active.
 - [x] Browser write requests enforce JSON POST, same origin and no-store; desktop bearer requests remain narrowly scoped.
 - [ ] Database token appears only in server configuration; no token is present in client bundles, pages, source maps or desktop artifacts.

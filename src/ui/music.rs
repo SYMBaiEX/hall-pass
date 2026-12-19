@@ -1417,7 +1417,15 @@ impl Hall {
         let bar = desk::study_bar_frame(reserve);
         let bar = if touch {
             let leading = row().flex_1().min_w_0();
-            let leading = if keyboard {
+            // In short landscape the floating conversation provides its own
+            // accessible Done button. Keep the footer slot clear underneath.
+            let leading = if keyboard
+                && viewport().editing_landscape()
+                && self.page != Page::Guide
+                && self.chat.composer.read(cx).focus_handle(cx).is_focused(w)
+            {
+                leading
+            } else if keyboard {
                 leading.child(
                     interactive("hide-keyboard", "Hide keyboard")
                         .flex()

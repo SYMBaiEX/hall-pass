@@ -82,9 +82,24 @@ pub(super) fn recovery_advice(e: &Exercise, input: &str) -> String {
     }
 }
 
+pub(super) struct Completion<'a> {
+    pub title: &'a str,
+    pub next: Option<(&'a str, &'a str)>,
+    pub suggestion: Option<&'a str>,
+}
+
+impl Completion<'_> {
+    // Wisp sometimes suggests a review instead of the toolbar's next lesson.
+    fn separate_title(&self) -> Option<&str> {
+        let (id, title) = self.next?;
+        (Some(id) != self.suggestion).then_some(title)
+    }
+}
+
 pub(super) struct Feedback<'a> {
     pub report: &'a Report,
     pub exercise: &'a Exercise,
+    pub completed: Option<Completion<'a>>,
     pub input: &'a str,
     pub receipt: Receipt,
     pub hint: bool,
@@ -109,7 +124,13 @@ impl Feedback<'_> {
         } else {
             colors().accent
         };
-        let (status, announcement) = result_status(r.pass, self.receipt);
+        let (status, mut announcement) = result_status(r.pass, self.receipt);
+        if let Some(done) = &self.completed {
+            announcement.push_str(&format!(" You practiced {}.", done.title));
+            if let Some((_, next_title)) = done.next {
+                announcement.push_str(&format!(" Up next, {next_title}."));
+            }
+        }
         let mut info = card()
             .when(look().modern(), |v| {
                 v.border_color(rgb(mix(colors().edge, color, 24)))
@@ -134,6 +155,17 @@ impl Feedback<'_> {
                     .children(next),
             )
             .when(r.pass, |v| v.child(rich(&e.feedback, self.large)))
+            .when_some(
+                self.completed.as_ref().and_then(Completion::separate_title),
+                |v, title| {
+                    let size = if self.large {
+                        ty::READING_LARGE
+                    } else {
+                        ty::BODY
+                    };
+                    v.child(txt(format!("Up next · {title}"), size, colors().ink))
+                },
+            )
             .children(stars.map(daily_stars));
         if !r.pass {
             let compact = nav::work_width() < 520.;
@@ -534,6 +566,22 @@ fn comparison(diff: &Comparison, submitted: bool) -> Div {
 #[cfg(test)]
 mod tests {
     use super::{difference_title, first_mismatch, focus_value, output_lines, spacing_only};
+
+    #[test]
+    fn next_lesson_is_named_once_even_when_wisp_recommends_review() {
+        let mut done = super::Completion {
+            title: "Counting",
+            next: Some(("units", "Using units")),
+            suggestion: None,
+        };
+        assert_eq!(done.separate_title(), Some("Using units"));
+        done.suggestion = Some("review");
+        assert_eq!(done.separate_title(), Some("Using units"));
+        done.suggestion = Some("units");
+        assert_eq!(done.separate_title(), None);
+        done.next = None;
+        assert_eq!(done.separate_title(), None);
+    }
 
     fn guidance(expected: &str, actual: &str) -> String {
         let (line, a, b) = first_mismatch(&output_lines(expected), &output_lines(actual)).unwrap();
