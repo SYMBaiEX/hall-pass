@@ -1321,6 +1321,74 @@ async function gatewayServer() {
   return { ...server, state: () => state }
 }
 
+for (const typing of [false, true]) {
+  test('lost draft receipt followed by a second device edit, typing during retry: ' + typing, async t => {
+    const server = await gatewayServer()
+    const write = (world, text) => seedPractice(world.group, actorA, {
+      drafts: { [lesson1.id]: { ...passValue(lesson1), text } },
+    })
+    let lost = false
+    let edited = false
+    const first = makeWorld({ fetch: async (url, init) => {
+      const response = await server.fetch(url, init)
+      if (url === '/api/sync') {
+        if (!lost) {
+          lost = true
+          throw Error('connection lost after commit')
+        }
+        if (typing && !edited) {
+          edited = true
+          write(first, 'typing during retry')
+        }
+      }
+      return response
+    } })
+    write(first, 'original')
+    const initial = first.window(actorA)
+    const client = await start(initial)
+    t.after(() => client.stop())
+    assert.equal(await initial.hpSyncNow(), false)
+    client.stop()
+    const original = server.calls[0].ops[0]
+
+    const second = makeWorld(server)
+    const other = second.window(actorA)
+    const peer = await start(other)
+    t.after(() => peer.stop())
+    assert.equal(await other.hpSyncNow(), true)
+    assert.equal(readPractice(second.group, actorA).drafts[lesson1.id].text, 'original')
+    write(second, 'second device')
+    assert.equal(await other.hpSyncNow(), true)
+    const remote = server.calls.at(-1).ops[0]
+    assert.equal(remote.value.base, original.id)
+
+    const retryIndex = server.calls.length
+    const reopened = first.window(actorA)
+    const events = watch(reopened)
+    const resumed = await start(reopened)
+    t.after(() => resumed.stop())
+    assert.equal(await reopened.hpSyncNow(), true)
+    assert.deepEqual(server.calls[retryIndex].ops, [original])
+    const local = readPractice(first.group, actorA).drafts[lesson1.id].text
+    if (typing) {
+      assert.equal(local, 'typing during retry')
+      assert.equal(server.calls.at(-1).ops[0].value.base, original.id)
+      const [entry] = await reopened.hpDraftRecovery.list()
+      assert.equal(entry.cloud, 'second device')
+      assert.equal(entry.alternate, local)
+      assert.equal(server.state().events.find(op => op.kind === 'draft').id, remote.id)
+      assert.equal(events.status.at(-1).state, 'error')
+    } else {
+      assert.equal(local, 'second device')
+      assert.equal(events.status.at(-1).state, 'synced')
+      assert.deepEqual(await reopened.hpDraftRecovery.list(), [])
+      write(first, 'revised after reading')
+      assert.equal(await reopened.hpSyncNow(), true)
+      assert.equal(server.calls.at(-1).ops[0].value.base, remote.id)
+    }
+  })
+}
+
 for (const first of [0, 1]) {
   test('gateway conflict round trip with device ' + first + ' reconnecting first', async t => {
     const server = await gatewayServer()

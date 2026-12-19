@@ -508,19 +508,27 @@ class CloudClient {
     let largeDirty = false
     const appliedKeys = []
     const ownIds = new Set(context.pendingBefore.map(op => op.id))
-    const settledKeys = new Set(context.batch.map(opKey))
-    for (const entry of Object.values(context.conflicts)) settledKeys.add('draft:' + entry.key)
+    const protectedKeys = new Set()
+    // A retry after a lost reply can return a newer edit from another device.
+    // Start from the last version this learner wrote until we apply that edit.
+    for (const op of context.batch) {
+      const result = context.results.get(op.id)
+      if (op.kind === 'draft' && result && !result.conflictId) nextBases[op.key] = op.id
+      else protectedKeys.add(opKey(op))
+    }
+    for (const entry of Object.values(context.conflicts)) protectedKeys.add('draft:' + entry.key)
     const pendingKeys = new Set(context.pendingBefore.filter(op => !context.batchIds.has(op.id)).map(opKey))
 
     for (const op of changes) {
       if (!this.validRemote(op)) continue
+      const previousBase = nextBases[op.key]
       if (op.kind === 'draft') {
         nextBases[op.key] = op.id
         heads[op.key] = op
       }
       // The server echoes accepted drafts. Their ids become the next edit bases.
       if (ownIds.has(op.id)) continue
-      const conflict = pendingKeys.has(opKey(op)) || settledKeys.has(opKey(op))
+      const conflict = pendingKeys.has(opKey(op)) || protectedKeys.has(opKey(op))
       if (op.kind === 'recall') {
         if (!practice || !same(current.semantic.passes[op.key], op.value)) continue
         practice.recalled = { ...practice.recalled, [op.key]: op.value.revision }
@@ -595,7 +603,7 @@ class CloudClient {
         if (!same(local, snapshot)) {
           // The learner typed during an incremental read. This new text
           // descends from the draft they saw, not the just-arrived head.
-          nextBases[op.key] = bases[op.key] || ''
+          nextBases[op.key] = previousBase || ''
           continue
         }
         if (conflict) continue
@@ -675,10 +683,10 @@ class CloudClient {
     const batchIds = new Set(ids)
     const batch = pendingBefore.filter(op => batchIds.has(op.id))
     for (const id of reply.resolvedConflictIds) delete conflicts[id]
-    const { semantic, bases, keys } = this.applyChanges(reply.changes, { ...context, batchIds, batch })
     const failures = new Set(unresolved)
     const rejected = new Map(reply.rejected.map(entry => [entry.id, entry.reason]))
     const results = new Map(reply.draftResults.map(entry => [entry.id, entry]))
+    const { semantic, bases, keys } = this.applyChanges(reply.changes, { ...context, batchIds, batch, results })
     for (const op of batch) {
       tx.ops.delete(op.id)
       if (rejected.has(op.id)) failures.add(opKey(op))
@@ -689,9 +697,9 @@ class CloudClient {
         conflicts[op.id] = { id: op.id, key: op.key, reason: rejected.get(op.id), rejected: true, alternate: op.value }
       } else {
         if (op.resolutionId && !result.conflictId) delete conflicts[op.resolutionId]
-        bases[op.key] = result.headId
         if (result.headId === op.id) heads[op.key] = op
         if (result.conflictId) {
+          bases[op.key] = result.headId
           conflicts[result.conflictId] = {
             id: result.conflictId, key: op.key, reason: 'Drafts changed on two devices', alternate: op.value,
           }
