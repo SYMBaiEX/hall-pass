@@ -25,6 +25,8 @@ jobs:
           npm test --prefix services/recovery
           node --test scripts/test-operation-probe.mjs
           cargo test --lib --locked --manifest-path services/spacetime/Cargo.toml
+      - name: Verify desktop release and failed publication handling offline
+        run: python3 -ISB scripts/test-publish-desktop.py
       - name: Verify site and media
         run: |
           for file in website/*.js website/orbit/*.js; do node --check "$file"; done
