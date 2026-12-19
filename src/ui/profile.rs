@@ -445,33 +445,52 @@ impl Hall {
                     colors().soft,
                 ))
             });
-        let edit = col()
+        let certificate_copy = col()
+            .min_w_0()
             .gap(px(space::TINY))
+            .child(
+                txt("Certificate name", ty::CONTROL, colors().ink)
+                    .font_weight(FontWeight::SEMIBOLD),
+            )
             .when(!short, |v| {
                 v.child(txt(
-                    "Display name on profile and certificates",
+                    "Shown on your profile and certificates.",
                     ty::META,
                     colors().soft,
                 ))
-            })
+            });
+        let certificate_controls = row()
+            .flex_wrap()
+            .items_center()
+            .gap(px(space::XS))
+            .when(narrow, |v| v.w_full())
+            .when(short, |v| v.pr(px(guide_clearance)))
             .child(
-                row()
-                    .gap(px(space::XS))
-                    .when(short, |v| v.pr(px(guide_clearance)))
-                    .child(
-                        div()
-                            .when(stacked, |v| v.flex_1().min_w_0())
-                            .when(!stacked, |v| v.w(px(layout::NAME_INPUT)))
-                            .child(Input::new(&self.name).aria_label("Display name")),
-                    )
-                    .child(button(
-                        cx,
-                        if compact { "Save" } else { "Save name" },
-                        "check",
-                        Act::SaveName,
-                        false,
-                    )),
-            );
+                div()
+                    .when(narrow, |v| v.flex_1().min_w(px(220.)))
+                    .when(!narrow, |v| v.flex_none().w(px(layout::NAME_INPUT)))
+                    .child(Input::new(&self.name).aria_label("Certificate name")),
+            )
+            .child(button(
+                cx,
+                if compact { "Save" } else { "Save name" },
+                "check",
+                Act::SaveName,
+                false,
+            ));
+        let edit = if narrow {
+            col()
+                .gap(px(look().space(space::SM)))
+                .child(certificate_copy)
+                .child(certificate_controls)
+        } else {
+            row()
+                .items_center()
+                .justify_between()
+                .gap(px(look().space(space::LG)))
+                .child(certificate_copy.flex_1())
+                .child(certificate_controls.flex_none())
+        };
         let summary = row()
             .gap(px(look().space(if short || stacked {
                 space::SM
@@ -480,14 +499,6 @@ impl Hall {
             })))
             .child(identity)
             .child(level);
-        let controls = if stacked {
-            col()
-                .gap(px(look().space(if short { space::XS } else { space::SM })))
-                .child(summary)
-                .child(edit)
-        } else {
-            summary.child(edit)
-        };
         let hero = card()
             .bg(material::fill(Level::Hero))
             .px(px(look().space(if compact {
@@ -505,9 +516,10 @@ impl Hall {
             } else {
                 space::MD
             })))
-            .child(controls)
+            .child(summary)
             .child(rule())
-            .child(stats(p, end, short));
+            .child(stats(p, end, short))
+            .child(edit);
         let mut topics = learning::mastery(&self.lib, p);
         topics.retain(|t| t.retries + t.due > 0);
         topics.sort_by_key(|t| std::cmp::Reverse((t.retries, t.due)));
