@@ -106,6 +106,10 @@ const STUDY_CLEARANCE: f32 = layout::STUDY_BAR + 2.;
 const NARROW_WIDTH: f32 = 700.;
 const MEDIUM_WIDTH: f32 = 960.;
 const SHORT_HOME_HEIGHT: f32 = 540.;
+const STUDY_BAR_MUSIC_RESERVE: f32 = 188.;
+const STUDY_BAR_METRIC_START_RATIO: f32 = 0.52;
+const STUDY_BAR_FOCUS_MARGIN: f32 = 6.;
+const STUDY_BAR_FALLBACK_X_RATIO: f32 = 0.36;
 
 fn clamp(p: V, size: V, r: f32) -> V {
     V(
@@ -113,6 +117,38 @@ fn clamp(p: V, size: V, r: f32) -> V {
         p.1.clamp(66. + r, (size.1 - STUDY_CLEARANCE - r).max(66. + r)),
         0.,
     )
+}
+fn compact_study(screen: V) -> bool {
+    screen.0 < NARROW_WIDTH || screen.1 <= SHORT_HOME_HEIGHT
+}
+fn study_lane(screen: V, r: f32) -> (f32, f32) {
+    let left = STUDY_BAR_MUSIC_RESERVE + r + STUDY_BAR_FOCUS_MARGIN;
+    let right = screen.0 * STUDY_BAR_METRIC_START_RATIO - r - STUDY_BAR_FOCUS_MARGIN;
+    if right >= left {
+        (left, right)
+    } else {
+        let x = (screen.0 * STUDY_BAR_FALLBACK_X_RATIO).clamp(r, (screen.0 - r).max(r));
+        (x, x)
+    }
+}
+fn study_park(screen: V, r: f32) -> V {
+    let (left, right) = study_lane(screen, r);
+    V((left + right) * 0.5, screen.1 - layout::STUDY_BAR * 0.5, 0.)
+}
+fn clamp_study(p: V, screen: V, r: f32) -> V {
+    let (left, right) = study_lane(screen, r);
+    V(
+        p.0.clamp(left, right),
+        screen.1 - layout::STUDY_BAR * 0.5,
+        0.,
+    )
+}
+fn clamp_companion(p: V, screen: V, r: f32, parked: bool) -> V {
+    if parked {
+        clamp_study(p, screen, r)
+    } else {
+        clamp(p, screen, r)
+    }
 }
 fn hit_width(side: f32, orb: f32) -> f32 {
     (0.62 - 0.31 * orb) * side
@@ -128,14 +164,11 @@ fn reach(mini: bool, orb: f32) -> f32 {
 }
 fn mini_home(screen: V, page: &Page) -> V {
     let r = mini_reach(1.);
-    let x = screen.0 - r;
-    let narrow = screen.0 < NARROW_WIDTH;
-    if narrow && matches!(page, Page::Practice) {
-        return V(screen.0 * 0.42, screen.1 * 0.62, 0.);
+    if compact_study(screen) {
+        return study_park(screen, r);
     }
-    let home = matches!(page, Page::Home) && compact_home(screen);
-    let lower_actions = narrow && matches!(page, Page::Certificates | Page::Study(_));
-    if home || lower_actions {
+    let x = screen.0 - r;
+    if matches!(page, Page::Home) && compact_home(screen) {
         return V(x, screen.1 * 0.52, 0.);
     }
     V(x, screen.1 - STUDY_CLEARANCE - r, 0.)
@@ -236,7 +269,13 @@ impl Companion {
     fn release(&mut self, p: V, w: &mut Window, cx: &mut Wcx) {
         if let Some(g) = self.grab.take() {
             if g.moved || (p - g.start).len() > 4. {
-                self.home = Some(p + g.offset);
+                let mut home = p + g.offset;
+                let size = w.viewport_size();
+                let screen = V(size.width.into(), size.height.into(), 0.);
+                if compact_study(screen) {
+                    home = clamp_study(home, screen, mini_reach(1.));
+                }
+                self.home = Some(home);
                 self.velocity = self.velocity.cap(460.);
                 cx.notify()
             } else {
@@ -313,7 +352,13 @@ impl Companion {
                 self.center = self.center + self.velocity * (dt / steps)
             }
         }
-        self.center = clamp(self.center, screen, reach(mini, self.body.pose().orb));
+        let parked = mini && compact_study(screen);
+        let clearance = if parked {
+            mini_reach(1.)
+        } else {
+            reach(mini, self.body.pose().orb)
+        };
+        self.center = clamp_companion(self.center, screen, clearance, parked);
         // Small adjustments to make room for the guide should keep Wisp unfolded.
         let distance = (dest - self.center).len();
         let flying = self.grab.is_none()
@@ -428,9 +473,10 @@ impl Render for Companion {
             Page::Home => self.small || compact_home(screen),
             _ => true,
         };
+        let compact = compact_study(screen);
         let mini = self.panel == Panel::Hidden
             && rests_by_default
-            && !self.grab.as_ref().is_some_and(|g| g.moved);
+            && (!self.grab.as_ref().is_some_and(|g| g.moved) || compact);
         let mouse = pos(w.mouse_position());
         let home = self.home.unwrap_or(if mini {
             mini_home(screen, &self.page)
@@ -478,7 +524,13 @@ impl Render for Companion {
                 }
             }
         }
-        dest = clamp(dest, screen, reach(mini, self.body.pose().orb));
+        let parked = mini && compact;
+        let clearance = if parked {
+            mini_reach(1.)
+        } else {
+            reach(mini, self.body.pose().orb)
+        };
+        dest = clamp_companion(dest, screen, clearance, parked);
         if mini && self.home.is_none() && self.grab.is_none() {
             self.center = dest;
             self.velocity = V::default();
