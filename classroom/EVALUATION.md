@@ -39,3 +39,7 @@ At 1240 × 800 the bottom of Create assignment moved from y=1229 to y=736. At 37
 |---|---|---|
 | Teacher chooses a lesson | [Before](../docs/experience/evidence/before-class-select.png) | [After](../docs/experience/evidence/after-class-select.png) |
 | Learner drafts an answer | [Before](../docs/experience/evidence/before-class-learner.png) | [After](../docs/experience/evidence/after-class-learner.png) |
+
+Open the [learner brief](../docs/experience/evidence/classroom-reading.png) and compare the original practice task with the teacher’s instructions. The water tank activity asks for an explanation in class. The instruction to enter a number belongs to the independent exercise. The stored lesson stays intact.
+
+The [code example](../docs/experience/evidence/classroom-code.png) checks whether a narrow reader can follow indentation. In a browser, use Tab to reach an overflowing example and arrow keys to read across. At twice the text size, check that the question and submission controls still fit the page. The local Chrome rehearsal exercises these paths with fictional people. It does not establish usability with a class or an assistive device.
