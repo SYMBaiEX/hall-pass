@@ -107,7 +107,6 @@ impl Hall {
         };
         let earned = self.p.done(m, l);
         let tight_draft = nav::work_height() < 296. && !preview && submitted.is_none();
-        let compact_structure = tight_draft && self.tab == 0;
         let mut right = col()
             .flex_1()
             .min_w_0()
@@ -165,35 +164,6 @@ impl Hall {
                         ))
                     })
                     .child(div().flex_1())
-                    .when(compact_structure, |row| {
-                        let (words, paragraphs) = portfolio_counts(&draft);
-                        let (minimum, maximum) = e.word_bounds();
-                        let high = maximum.is_some_and(|n| words > n);
-                        let met = words >= minimum && !high;
-                        let range = maximum
-                            .map_or_else(|| format!("{minimum}+"), |n| format!("{minimum}–{n}"));
-                        row.pr(px(OVERLAY_SAFE_RIGHT))
-                            .child(txt(
-                                format!("{words}/{range} words"),
-                                ty::META,
-                                if high {
-                                    colors().red
-                                } else if met {
-                                    colors().green
-                                } else {
-                                    colors().soft
-                                },
-                            ))
-                            .child(txt(
-                                format!("{paragraphs}/{PORTFOLIO_MIN_PARAGRAPHS}+ paragraphs"),
-                                ty::META,
-                                if paragraphs >= PORTFOLIO_MIN_PARAGRAPHS {
-                                    colors().green
-                                } else {
-                                    colors().soft
-                                },
-                            ))
-                    })
                     .when(earned, |v| {
                         v.child(chip(
                             cx,
@@ -243,43 +213,90 @@ impl Hall {
                 format!("Draft exceeds the limit of {PORTFOLIO_MAX_BYTES} UTF-8 bytes. Shorten it before review."),
                 ty::CONTROL, colors().red,
             ));
-        } else if nav::work_height() >= 296. {
+        } else {
             let (words, paragraphs) = portfolio_counts(draft);
             let (minimum, maximum) = e.word_bounds();
-            let meter = |value: usize, target: usize, limit: Option<usize>, label: &str| {
-                let high = limit.is_some_and(|n| value > n);
-                let met = value >= target && !high;
-                let range = limit.map_or_else(|| format!("{target}+"), |n| format!("{target}–{n}"));
-                col()
-                    .flex_1()
-                    .gap(px(space::TINY))
-                    .child(
-                        row()
-                            .flex_wrap()
-                            .justify_between()
-                            .child(txt(label.to_owned(), ty::CONTROL, colors().soft))
-                            .child(
-                                txt(
-                                    format!("{value} / {range}"),
-                                    ty::CONTROL,
-                                    if high {
-                                        colors().red
-                                    } else if met {
-                                        colors().green
-                                    } else {
-                                        colors().ink
-                                    },
-                                )
-                                .font_weight(FontWeight::BOLD),
-                            ),
-                    )
-                    .when(nav::work_height() >= 320., |v| {
-                        v.child(bar(value, target, met))
-                    })
-            };
-            page = page
-                .when(!short, |v| v.child(cap("STRUCTURE CHECK").flex_none()))
-                .child(
+            if short {
+                let high = maximum.is_some_and(|n| words > n);
+                let met = words >= minimum && !high;
+                let range =
+                    maximum.map_or_else(|| format!("{minimum}+"), |n| format!("{minimum}–{n}"));
+                page = page.child(
+                    row()
+                        .flex_none()
+                        .items_center()
+                        .gap(px(space::XS))
+                        .child(
+                            txt(
+                                format!("{words}/{range} words"),
+                                ty::META,
+                                if high {
+                                    colors().red
+                                } else if met {
+                                    colors().green
+                                } else {
+                                    colors().ink
+                                },
+                            )
+                            .whitespace_nowrap()
+                            .font_weight(FontWeight::BOLD),
+                        )
+                        .child(
+                            txt(
+                                format!("{paragraphs}/{PORTFOLIO_MIN_PARAGRAPHS}+ paragraphs"),
+                                ty::META,
+                                if paragraphs >= PORTFOLIO_MIN_PARAGRAPHS {
+                                    colors().green
+                                } else {
+                                    colors().ink
+                                },
+                            )
+                            .whitespace_nowrap()
+                            .font_weight(FontWeight::BOLD),
+                        )
+                        .child(
+                            txt(
+                                format!("Blank lines · {PORTFOLIO_PARAGRAPH_WORDS}+ words · 6 different terms"),
+                                ty::META,
+                                colors().soft,
+                            )
+                            .flex_1()
+                            .min_w_0()
+                            .truncate(),
+                        ),
+                );
+            } else {
+                let meter = |value: usize, target: usize, limit: Option<usize>, label: &str| {
+                    let high = limit.is_some_and(|n| value > n);
+                    let met = value >= target && !high;
+                    let range =
+                        limit.map_or_else(|| format!("{target}+"), |n| format!("{target}–{n}"));
+                    col()
+                        .flex_1()
+                        .gap(px(space::TINY))
+                        .child(
+                            row()
+                                .flex_wrap()
+                                .justify_between()
+                                .child(txt(label.to_owned(), ty::CONTROL, colors().soft))
+                                .child(
+                                    txt(
+                                        format!("{value} / {range}"),
+                                        ty::CONTROL,
+                                        if high {
+                                            colors().red
+                                        } else if met {
+                                            colors().green
+                                        } else {
+                                            colors().ink
+                                        },
+                                    )
+                                    .font_weight(FontWeight::BOLD),
+                                ),
+                        )
+                        .child(bar(value, target, met))
+                };
+                page = page.child(cap("STRUCTURE CHECK").flex_none()).child(
                     row()
                         .flex_none()
                         .gap(px(look().space(space::LG)))
@@ -291,6 +308,7 @@ impl Hall {
                             "Paragraphs",
                         )),
                 );
+            }
         }
         if let Some((r, _, _)) = &self.report
             && draft.len() <= PORTFOLIO_MAX_BYTES
@@ -307,15 +325,9 @@ impl Hall {
                     .flex_none()
                     .child(txt(r.output.clone(), ty::CONTROL, colors().accent).flex_none()),
             );
-        } else if draft.len() <= PORTFOLIO_MAX_BYTES {
+        } else if draft.len() <= PORTFOLIO_MAX_BYTES && !short {
             page = page.child(txt(
-                if nav::work_height() < 296. {
-                    format!("Use blank lines: paragraphs need {PORTFOLIO_PARAGRAPH_WORDS}+ words and six different terms.")
-                } else if short {
-                    format!("Separate paragraphs with blank lines. Each needs {PORTFOLIO_PARAGRAPH_WORDS}+ words and six different terms.")
-                } else {
-                    format!("Follow the length in your assignment. The app checks structure only. Leave blank lines between paragraphs of at least {PORTFOLIO_PARAGRAPH_WORDS} words and six different terms.")
-                },
+                format!("Follow the length in your assignment. The app checks structure only. Leave blank lines between paragraphs of at least {PORTFOLIO_PARAGRAPH_WORDS} words and six different terms."),
                 ty::CONTROL, colors().soft,
             ).flex_none());
         }
@@ -379,17 +391,21 @@ impl Hall {
                 row()
                     .flex_none()
                     .flex_wrap()
-                    .gap(px(space::XS))
+                    .gap(px(space::LG))
                     .pr(px(OVERLAY_SAFE_RIGHT))
-                    .child(button(
-                        cx,
-                        "Check draft",
-                        "text-search",
-                        Act::Run(false),
-                        true,
-                    ))
-                    .child(button(cx, "Rubric", "clipboard-list", Act::File(1), false))
-                    .child(div().flex_1())
+                    .child(
+                        row()
+                            .flex_none()
+                            .gap(px(space::XS))
+                            .child(button(
+                                cx,
+                                "Check draft",
+                                "text-search",
+                                Act::Run(false),
+                                true,
+                            ))
+                            .child(button(cx, "Rubric", "clipboard-list", Act::File(1), false)),
+                    )
                     .child(button(cx, "Reset", "rotate-ccw", Act::Reset, false)),
             )
         }
@@ -400,6 +416,7 @@ impl Hall {
         let total = e.options.len();
         let revise = self.review.contains(&Some(false));
         let list = rubric_items(e, &self.review, self.p.large, cx);
+        let compact = nav::work_height() < 490.;
         let guidance = match &self.report {
             Some((r, _, _)) if !r.pass => r.output.as_str(),
             Some((r, _, _)) if r.pass => {
@@ -415,66 +432,97 @@ impl Hall {
                 "You assess the content. Mark every criterion Met before submitting. Editing resets all marks."
             }
         };
-        col()
-            .min_h_0()
-            .flex_1()
-            .gap(px(if nav::work_height() < 490. {
-                space::XXS
-            } else {
-                space::SM
-            }))
-            .child(
+        let compact_guidance = match &self.report {
+            Some((r, _, _)) if !r.pass => r.output.as_str(),
+            Some((r, _, _)) if r.pass => "Structure checked. Verify length and content yourself.",
+            _ if revise => "Address Revise marks. Editing resets all marks.",
+            _ if met == total => "All criteria Met. Check length before submitting.",
+            _ => "Mark each criterion Met to submit. Editing resets marks.",
+        };
+        let guidance_color = if revise || self.report.as_ref().is_some_and(|r| !r.0.pass) {
+            colors().accent
+        } else {
+            colors().soft
+        };
+        let mut panel =
+            col()
+                .min_h_0()
+                .flex_1()
+                .gap(px(if compact { space::XXS } else { space::SM }));
+        if compact {
+            panel = panel.child(
                 row()
-                    .justify_between()
                     .flex_none()
-                    .child(title("Self-review", ty::CARD_TITLE))
-                    .child(txt(
-                        format!("{met} of {total} met"),
-                        ty::CONTROL,
-                        if met == total {
-                            colors().green
-                        } else {
-                            colors().soft
-                        },
-                    )),
-            )
-            .child(
-                col()
-                    .id("rubric-guidance")
-                    .overflow_y_scroll()
-                    .max_h(px(if nav::work_height() < 490. {
-                        64.
-                    } else {
-                        layout::NOTES
-                    }))
-                    .flex_none()
+                    .gap(px(space::XS))
                     .child(
                         txt(
-                            guidance,
+                            format!("{met} of {total} met"),
                             ty::CONTROL,
-                            if revise || self.report.as_ref().is_some_and(|r| !r.0.pass) {
-                                colors().accent
+                            if met == total {
+                                colors().green
                             } else {
                                 colors().soft
                             },
                         )
+                        .font_weight(FontWeight::BOLD)
                         .flex_none(),
+                    )
+                    .child(
+                        col()
+                            .id("rubric-guidance")
+                            .flex_1()
+                            .min_w_0()
+                            .max_h(px(layout::ACTION))
+                            .overflow_y_scroll()
+                            .child(txt(compact_guidance, ty::CONTROL, guidance_color).flex_none()),
                     ),
-            )
+            );
+        } else {
+            panel = panel
+                .child(
+                    row()
+                        .justify_between()
+                        .flex_none()
+                        .child(title("Self-review", ty::CARD_TITLE))
+                        .child(txt(
+                            format!("{met} of {total} met"),
+                            ty::CONTROL,
+                            if met == total {
+                                colors().green
+                            } else {
+                                colors().soft
+                            },
+                        )),
+                )
+                .child(
+                    col()
+                        .id("rubric-guidance")
+                        .overflow_y_scroll()
+                        .max_h(px(layout::NOTES))
+                        .flex_none()
+                        .child(txt(guidance, ty::CONTROL, guidance_color).flex_none()),
+                );
+        }
+        panel
             .child(
                 col()
                     .id(SharedString::from(format!("rubric-{}", self.p.active)))
                     .min_h_0()
                     .flex_1()
                     .overflow_y_scroll()
+                    .when(compact, |v| {
+                        v.max_h(px((nav::work_height() - 129.).max(72.)))
+                    })
                     .child(list),
             )
+            .when(compact, |v| v.child(rule()))
             .child(
                 row()
                     .gap(px(space::XS))
                     .flex_none()
+                    .flex_wrap()
+                    .pr(px(OVERLAY_SAFE_RIGHT))
                     .child(button(cx, "Edit draft", "pencil", Act::File(0), false))
-                    .child(div().flex_1())
                     .child(button(cx, "Submit", "check", Act::Run(true), met == total)),
             )
     }
