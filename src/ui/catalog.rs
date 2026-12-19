@@ -25,6 +25,7 @@ pub enum Change {
     Results(usize),
     Clear,
     PracticeFilter(String),
+    ShowPrerequisite(Option<String>),
 }
 pub(super) enum Destination<'a> {
     Plan,
@@ -45,6 +46,7 @@ pub(super) trait Host {
 #[derive(Default)]
 pub(super) struct Filters {
     pub selection: Selection,
+    pub explained_lock: Option<String>,
     pub category: String,
     pub exercise: String,
     pub queue_order: Vec<(usize, usize, usize)>,
@@ -1105,7 +1107,7 @@ impl<P: Progress> View<'_, P> {
         })
         .hover(|h| h.bg(rgb(colors().hover)))
     }
-    pub fn syllabus(&self, id: &str, course: &str, cx: &Cx) -> Div {
+    pub fn syllabus(&self, id: &str, course: &str, explained_lock: Option<&str>, cx: &Cx) -> Div {
         let Some(m) = self.modules.iter().find(|m| m.id == id) else {
             return self.courses(cx);
         };
@@ -1254,24 +1256,67 @@ impl<P: Progress> View<'_, P> {
                     ),
             );
             for (j, l) in h.lessons.iter().enumerate() {
-                if self.progress.prerequisite(m, l).is_some() {
+                if let Some(prerequisite) = self.progress.prerequisite(m, l) {
+                    let expanded = explained_lock == Some(l.id.as_str());
+                    let toggle = Change::ShowPrerequisite((!expanded).then(|| l.id.clone()));
+                    let label = format!(
+                        "{} is locked. Complete “{}” first.",
+                        l.title, prerequisite.title
+                    );
                     panel = panel.child(rule()).child(
-                        row()
+                        tap(cx, label, toggle.into())
+                            .aria_expanded(expanded)
                             .px(px(padding))
                             .py(px(row_y))
-                            .gap(px(space::SM))
-                            .child(icon("lock", mark::SMALL, colors().soft))
+                            .hover(|s| s.bg(rgb(colors().hover)))
                             .child(
-                                txt(
-                                    format!("{}.{}    {}", i + 1, j + 1, l.title),
-                                    ty::READING,
-                                    colors().soft,
-                                )
-                                .flex_1()
-                                .min_w_0(),
-                            )
-                            .child(txt("Locked", ty::CONTROL, colors().soft)),
+                                row()
+                                    .gap(px(space::SM))
+                                    .child(icon("lock", mark::SMALL, colors().soft))
+                                    .child(
+                                        txt(
+                                            format!("{}.{}    {}", i + 1, j + 1, l.title),
+                                            ty::READING,
+                                            colors().soft,
+                                        )
+                                        .flex_1()
+                                        .min_w_0(),
+                                    )
+                                    .child(txt("Locked", ty::CONTROL, colors().soft))
+                                    .child(icon(
+                                        if expanded {
+                                            "chevron-up"
+                                        } else {
+                                            "chevron-down"
+                                        },
+                                        mark::SMALL,
+                                        colors().soft,
+                                    )),
+                            ),
                     );
+                    if expanded {
+                        // Only this second action may fetch a lesson. Resolve it from
+                        // current progress so a sync cannot leave stale guidance.
+                        let action = format!("Open “{}” first", prerequisite.title);
+                        panel = panel.child(
+                            tap(
+                                cx,
+                                action.clone(),
+                                self.host.destination(Destination::Study(m, prerequisite)),
+                            )
+                            .bg(material::fill(Level::Selected))
+                            .px(px(padding))
+                            .py(px(space::SM))
+                            .hover(|s| s.bg(rgb(colors().hover)))
+                            .child(
+                                row()
+                                    .gap(px(space::SM))
+                                    .child(icon("book-open", mark::SMALL, colors().accent))
+                                    .child(txt(action, ty::BODY, colors().ink).flex_1().min_w_0())
+                                    .child(icon("arrow-right", mark::SMALL, colors().accent)),
+                            ),
+                        );
+                    }
                     continue;
                 }
                 let kind = || {

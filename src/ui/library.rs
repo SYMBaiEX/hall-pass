@@ -9,6 +9,7 @@ impl From<catalog::Change> for Act {
         use catalog::Change::*;
         match change {
             Category(id) => Self::Category(id),
+            ShowPrerequisite(id) => Self::ShowPrerequisite(id),
             Kind(k) => Self::Kind(k),
             Status(s) => Self::Status(s),
             Results(n) => Self::Results(n),
@@ -95,7 +96,8 @@ impl Hall {
         self.library_view().map(id, cx)
     }
     pub fn syllabus(&self, id: &str, course: &str, cx: &Cx) -> Div {
-        self.library_view().syllabus(id, course, cx)
+        self.library_view()
+            .syllabus(id, course, self.explained_lock.as_deref(), cx)
     }
     fn back_to(&self, cx: &Cx, label: &str, page: Page) -> Stateful<Div> {
         let (text, act) = match self.trail.last().map(|v| &v.page) {

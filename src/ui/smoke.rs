@@ -428,6 +428,49 @@ pub(super) fn start(w: &Window, cx: &mut Cx) {
                     .unwrap();
             })
             .unwrap();
+            if std::env::var_os("HALL_PASS_COMPACT").is_some() {
+                if page == "home" {
+                    let center = companion::locate("Wisp");
+                    cx.update(|w, _| {
+                        let size = w.viewport_size();
+                        assert!(center.x > size.width - px(viewport().gutter()));
+                        assert!(center.y < size.height - px(layout::STUDY_BAR));
+                    })
+                    .unwrap();
+                }
+                if page == "failed-submission" {
+                    let draft = cx
+                        .update(|w, cx| {
+                            for action in ["Retry edit", "Retry hint"] {
+                                let center = companion::locate(action);
+                                assert!(
+                                    center.y + px(layout::ACTION / 2.)
+                                        <= w.viewport_size().height - px(layout::STUDY_BAR),
+                                    "{action} below fold"
+                                );
+                            }
+                            this.update(cx, |h, cx| {
+                                let e = &h.lib.lookup(&h.p.active).unwrap().3.exercise;
+                                assert!(h.on_results_tab(e));
+                                h.editor.read(cx).value().to_string()
+                            })
+                            .unwrap()
+                        })
+                        .unwrap();
+                    companion::click(cx, "Retry edit");
+                    engineering::capture(cx, "retry-editor").await;
+                    cx.update(|w, cx| {
+                        this.update(cx, |h, cx| {
+                            assert_eq!(h.tab, 0);
+                            assert!(h.editor.read(cx).focus_handle(cx).is_focused(w));
+                            assert_eq!(h.editor.read(cx).value().as_str(), draft);
+                            assert_eq!(h.p.history.len(), 1);
+                        })
+                        .unwrap()
+                    })
+                    .unwrap();
+                }
+            }
             if page == "music" {
                 display::key(cx, "escape");
             }

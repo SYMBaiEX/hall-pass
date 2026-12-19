@@ -203,6 +203,41 @@ test('the GPUI library opens a path, course and syllabus before fetching the fir
   assert.equal(loads, 1)
 })
 
+// GPUI draws the syllabus on one canvas. The second coordinate is below
+// lesson 1.2, where the disclosure inserts the named prerequisite action.
+// Without the disclosure the same coordinates hit another locked lesson.
+for (const [width, x, rowY, actionY] of [[1366,420,465,511], [390,145,457,518]]) {
+  test(`GPUI locked row reveals the prerequisite before fetching it at ${width}px`, {
+    skip: process.platform !== 'darwin' && 'Requires the Mac Chrome WebGPU release environment',
+  }, async t => {
+    const page = await fixture(t, width)
+    const syllabus = origin + '/dashboard#Lessons/general/0/'
+    const expected = '/data/lessons/' + lesson + '.json'
+    const opened = []
+    page.on('request', request => {
+      const {pathname} = new URL(request.url())
+      if (pathname.startsWith('/data/lessons/')) opened.push(pathname)
+    })
+    await page.route(url => url.pathname === expected,
+      route => route.fulfill({path:'website/.study' + expected}))
+    await page.goto(syllabus)
+    await page.locator('canvas:not(#workspace-guide)').waitFor({timeout:20000})
+    await page.waitForTimeout(1050)
+    await page.mouse.click(x, rowY)
+    await page.waitForTimeout(300)
+    assert.equal(page.url(), syllabus)
+    assert.deepEqual(opened, [], 'expanding a lock uses installed metadata only')
+
+    // Open “Arithmetic as a Model of Change” first.
+    await Promise.all([
+      page.waitForResponse(origin + expected),
+      page.waitForURL(syllabus + lesson),
+      page.mouse.click(x, actionY),
+    ])
+    assert.deepEqual(opened, [expected], 'only the first unmet prerequisite may open')
+  })
+}
+
 test('the GPUI phone course filter retains lock and prerequisite routes', {
   skip: process.platform !== 'darwin' && 'Requires the Mac Chrome WebGPU release environment',
 }, async t => {

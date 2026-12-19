@@ -190,7 +190,9 @@ fn mini_home(screen: V, page: &Page) -> V {
     V(x, screen.1 - STUDY_CLEARANCE - r, 0.)
 }
 fn compact_home(screen: V) -> bool {
-    screen.0 < MEDIUM_WIDTH || screen.1 <= SHORT_HOME_HEIGHT
+    // In short desktop windows the full portrait covers the Medals link.
+    // Use the side gutter to leave both the card and footer controls clear.
+    screen.0 < MEDIUM_WIDTH || screen.1 < layout::COMPACT_HEIGHT
 }
 pub(super) struct Companion {
     hall: Entity<Hall>,

@@ -164,6 +164,13 @@ impl Feedback<'_> {
                     .aria_expanded(self.hint),
                 );
             }
+            #[cfg(all(feature = "visual-tests", not(target_family = "wasm")))]
+            let actions = actions.on_children_prepainted(|bounds, _, _| {
+                smoke::companion::remember("Retry edit", bounds[0].center());
+                if let Some(hint) = bounds.get(1) {
+                    smoke::companion::remember("Retry hint", hint.center());
+                }
+            });
             let size = if self.large {
                 ty::READING_LARGE
             } else {

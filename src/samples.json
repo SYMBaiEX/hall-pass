@@ -5,7 +5,7 @@
     "title":"How much water is left?",
     "prompt":"A tank holds 8 litres. A pump drains 2 litres a minute for 3 minutes. You pour 1 litre back in.",
     "choices":["2 litres","3 litres","5 litres"], "correct":1,
-    "replies":["That’s what’s left after pumping. Add the litre you poured back in.","Exactly. The pump took 6 litres, leaving 2. Adding 1 brings the tank to 3 litres.","The pump runs for all 3 minutes. Take out 2 litres three times, then add 1."],
+    "replies":["After all 3 minutes, 2 litres remain. What happens when you pour 1 litre back in?","Exactly. The pump took 6 litres, leaving 2. Adding 1 brings the tank to 3 litres.","The pump runs for all 3 minutes. Take out 2 litres three times, then add 1."],
     "next":"Try the same idea with a bigger tank. You’ll use arithmetic to check measurements in science and engineering."
   },
   {

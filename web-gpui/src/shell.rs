@@ -506,6 +506,7 @@ impl Workspace {
                 self.resume();
             }
             Nav::Syllabus(p, c) => {
+                self.catalog_filters.explained_lock = None;
                 self.path = p;
                 self.course = c;
                 self.page = Lessons;

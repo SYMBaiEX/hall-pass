@@ -15,7 +15,7 @@ pub(in crate::ui) fn probe(control: Stateful<Div>, label: &'static str) -> State
             .inset_0(),
     )
 }
-fn locate(label: &str) -> Point<Pixels> {
+pub(super) fn locate(label: &str) -> Point<Pixels> {
     PROBE.with_borrow(|m| {
         *m.get(label)
             .unwrap_or_else(|| panic!("Missing {label}. Visible: {m:?}"))
@@ -29,7 +29,7 @@ fn redraw(cx: &mut AsyncWindowContext) {
     })
     .unwrap()
 }
-fn click(cx: &mut AsyncWindowContext, label: &str) {
+pub(super) fn click(cx: &mut AsyncWindowContext, label: &str) {
     redraw(cx);
     let dest = locate(label);
     let delta = cx
