@@ -1,6 +1,6 @@
 //! Window-local companion. This entity is a sibling of the cached workspace:
 //! a physics tick never needs to rebuild the editor, sidebar or lesson.
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "ios"))]
 mod audio;
 mod chat;
 pub(super) use chat::{AgentControl, Chat, Choice};
@@ -46,7 +46,9 @@ impl Landmarks {
     pub fn mark(&self, id: Stop) -> impl IntoElement + use<> {
         let slots = self.0.clone();
         canvas(
-            move |b, _, _| slots[id as usize].set(Some(b)),
+            move |b, w, _| {
+                slots[id as usize].set(Some(Bounds::new(b.origin - workspace_origin(w), b.size)))
+            },
             |_, _, _, _| (),
         )
         .absolute()
@@ -103,6 +105,18 @@ struct Grab {
 type Wcx<'a> = Context<'a, Companion>;
 fn pos(p: Point<Pixels>) -> V {
     V(p.x.into(), p.y.into(), 0.)
+}
+// GPUI reports input and prepaint bounds in window coordinates. The companion
+// and its spotlight are positioned relative to the unobscured workspace.
+fn workspace_origin(w: &Window) -> Point<Pixels> {
+    if cfg!(target_os = "ios") {
+        w.fully_visible_bounds().origin
+    } else {
+        Point::default()
+    }
+}
+fn local_pos(p: Point<Pixels>, w: &Window) -> V {
+    pos(p - workspace_origin(w))
 }
 const MINI_SIDE: f32 = 72.;
 const MINI_EDGE: f32 = 3.;
@@ -205,6 +219,8 @@ pub(super) struct Companion {
     velocity: V,
     home: Option<V>,
     grab: Option<Grab>,
+    #[cfg(target_os = "ios")]
+    touch_position: Option<V>,
     last: Option<Instant>,
     panel: Panel,
     small: bool,
@@ -241,6 +257,8 @@ impl Companion {
             velocity: V::default(),
             home: None,
             grab: None,
+            #[cfg(target_os = "ios")]
+            touch_position: None,
             last: None,
             panel: Panel::Hidden,
             small: false,
@@ -267,9 +285,11 @@ impl Companion {
             Command::Toggle if self.panel == Panel::Hidden => {
                 self.small = false;
                 self.hall.read(cx).chat.show_latest();
-                let chat = &self.hall.read(cx).chat;
-                let focus = chat.input_focus(cx);
-                w.focus(&focus, cx);
+                // On touch devices the user may just want a suggestion. Focusing
+                // a field before its first paint also starts a UIKit resize.
+                if !cfg!(target_os = "ios") {
+                    w.focus(&self.hall.read(cx).chat.input_focus(cx), cx);
+                }
                 Panel::Hello
             }
             Command::Visit(stop) => {
@@ -300,7 +320,7 @@ impl Companion {
         if let Some(g) = self.grab.take() {
             if g.moved || (p - g.start).len() > 4. {
                 let mut home = p + g.offset;
-                let size = w.viewport_size();
+                let size = workspace_size(w);
                 let screen = V(size.width.into(), size.height.into(), 0.);
                 if compact_study(screen) {
                     home = clamp_study(home, screen, mini_reach(1.));
@@ -312,6 +332,64 @@ impl Companion {
                 self.command(Command::Toggle, w, cx)
             }
         }
+    }
+    // GPUI synthesizes mouse clicks for taps, but a finger drag must be
+    // claimed before it becomes a scroll. Only claim the companion itself.
+    #[cfg(target_os = "ios")]
+    fn touch_handle(cx: &Wcx) -> impl IntoElement + use<> {
+        let entity = cx.weak_entity();
+        canvas(
+            |bounds, w, _| w.insert_hitbox(bounds, HitboxBehavior::Normal),
+            move |_, hitbox, w, _| {
+                w.on_mouse_event(move |e: &TouchDragEvent, phase, w, cx| {
+                    if !phase.bubble() {
+                        return;
+                    }
+                    if e.phase == TouchPhase::Started {
+                        if w.default_prevented() || !hitbox.is_hovered(w) {
+                            return;
+                        }
+                        w.prevent_default();
+                    }
+                    let _ = entity.update(cx, |s, cx| {
+                        let p = local_pos(e.position, w);
+                        if e.phase == TouchPhase::Started {
+                            s.grab = Some(Grab {
+                                start: p,
+                                offset: s.center - p,
+                                moved: false,
+                            });
+                            s.touch_position = Some(p);
+                        }
+                        let Some(grab) = &mut s.grab else { return };
+                        if s.touch_position.is_none() {
+                            return;
+                        }
+                        match e.phase {
+                            TouchPhase::Started | TouchPhase::Moved => {
+                                if (p - grab.start).len() > 8. {
+                                    grab.moved = true;
+                                    s.panel = Panel::Hidden;
+                                }
+                                s.touch_position = Some(p);
+                            }
+                            TouchPhase::Ended => {
+                                let end = if grab.moved { p } else { grab.start };
+                                s.touch_position = None;
+                                s.release(end, w, cx);
+                            }
+                            TouchPhase::Cancelled => {
+                                s.grab = None;
+                                s.touch_position = None;
+                            }
+                        }
+                        cx.stop_propagation();
+                        cx.notify();
+                    });
+                });
+            },
+        )
+        .size_full()
     }
     fn image(&mut self, w: &mut Window, side: usize, crew: Crew) -> Arc<RenderImage> {
         let key = FrameKey {
@@ -394,14 +472,19 @@ impl Companion {
         let flying = self.grab.is_none()
             && distance > 22.
             && (target.is_some() || distance > 115. || self.body.pose().orb > 0.35);
-        let gaze = target.map_or_else(|| pos(w.mouse_position()), |b| pos(b.center()));
+        let gaze = target.map_or_else(|| local_pos(w.mouse_position(), w), |b| pos(b.center()));
         let resting = mini
             && self.body.pose().orb > 0.997
             && !flying
             && self.velocity.len() < 4.
             && self.grab.is_none();
         if reduced || resting || !awake {
-            self.hall.read(cx).chat.silence();
+            let chat = &self.hall.read(cx).chat;
+            if awake && resting && self.panel == Panel::Hello {
+                chat.articulation(false);
+            } else {
+                chat.silence();
+            }
             if reduced && self.body.pose().phase != 0. {
                 self.body = Rig::default();
             }
@@ -507,7 +590,7 @@ impl Render for Companion {
             let ink = hall.chat.ink_layer(reduced, Some(self.flight.offset));
             return root.child(self.stage_portrait(w, cx)).child(ink);
         }
-        let size = w.viewport_size();
+        let size = workspace_size(w);
         let screen = V(size.width.into(), size.height.into(), 0.);
         let stops = hall.landmarks.stops(screen);
         let target = if let Panel::Tour(stop) = self.panel {
@@ -524,10 +607,19 @@ impl Render for Companion {
             _ => true,
         };
         let compact = compact_study(screen);
-        let mini = self.panel == Panel::Hidden
-            && rests_by_default
-            && (!self.grab.as_ref().is_some_and(|g| g.moved) || compact);
-        let mouse = pos(w.mouse_position());
+        #[cfg(target_os = "ios")]
+        if (compact || self.grab.is_none()) && self.touch_position.take().is_some() {
+            self.grab = None;
+        }
+        let touch_chat = cfg!(target_os = "ios") && self.panel == Panel::Hello;
+        let docked = touch_chat && compact;
+        let mini = docked
+            || (self.panel == Panel::Hidden
+                && rests_by_default
+                && (!self.grab.as_ref().is_some_and(|g| g.moved) || compact));
+        let mouse = local_pos(w.mouse_position(), w);
+        #[cfg(target_os = "ios")]
+        let mouse = self.touch_position.unwrap_or(mouse);
         let home = self.home.unwrap_or(if mini {
             mini_home(screen, &self.page)
         } else {
@@ -548,6 +640,8 @@ impl Render for Companion {
         };
         if let Some(ref g) = self.grab {
             dest = mouse + g.offset;
+        } else if docked {
+            dest = study_park(screen, mini_reach(1.));
         } else if self.panel != Panel::Hidden {
             if self.panel == Panel::Hello {
                 dest.1 = dest
@@ -581,7 +675,7 @@ impl Render for Companion {
             reach(mini, self.body.pose().orb)
         };
         dest = clamp_companion(dest, screen, clearance, parked);
-        if mini && self.home.is_none() && self.grab.is_none() {
+        if mini && (docked || self.home.is_none()) && self.grab.is_none() {
             self.center = dest;
             self.velocity = V::default();
         }
@@ -606,12 +700,34 @@ impl Render for Companion {
         let pose = self.body.pose();
         let hit = hit_width(side, pose.orb);
         let hit_h = hit_height(side, pose.orb);
+        #[cfg(target_os = "ios")]
+        let (hit, hit_h) = (hit.max(44.), hit_h.max(44.));
         #[cfg(feature = "visual-tests")]
         smoke::companion::remember(
             look().crew.selected.name(),
             point(px(center.0), px(center.1)),
         );
-        let mut layer = root;
+        let mut layer = root.when(
+            cfg!(target_os = "ios") && self.panel != Panel::Hidden,
+            |v| {
+                v.on_back_gesture(cx.listener(|s, e: &BackGestureEvent, w, cx| {
+                    if e.phase == BackGesturePhase::Committed {
+                        s.command(Command::Close, w, cx);
+                    }
+                }))
+            },
+        );
+        if touch_chat {
+            layer = layer.child(
+                div()
+                    .absolute()
+                    .inset_0()
+                    .bottom(px(layout::STUDY_BAR))
+                    .bg(rgba(colors().workspace_overlay))
+                    .opacity(0.62)
+                    .occlude(),
+            );
+        }
         if let Some(b) = target {
             // Keep the active control at full contrast and soften everything
             // around it with the current theme's workspace overlay.
@@ -687,7 +803,7 @@ impl Render for Companion {
                     if phase == DispatchPhase::Capture && e.button == MouseButton::Left {
                         let _ = handle.update(cx, |s, cx| {
                             if s.grab.is_some() {
-                                s.release(pos(e.position), w, cx);
+                                s.release(local_pos(e.position, w), w, cx);
                                 cx.stop_propagation();
                             }
                         });
@@ -698,9 +814,9 @@ impl Render for Companion {
                         if phase == DispatchPhase::Capture {
                             let _ = entity.update(cx, |s, cx| {
                                 if e.pressed_button != Some(MouseButton::Left) {
-                                    s.release(pos(e.position), w, cx)
+                                    s.release(local_pos(e.position, w), w, cx)
                                 } else if let Some(g) = &mut s.grab {
-                                    if (pos(e.position) - g.start).len() > 4. {
+                                    if (local_pos(e.position, w) - g.start).len() > 4. {
                                         g.moved = true;
                                         s.panel = Panel::Hidden;
                                     }
@@ -717,9 +833,11 @@ impl Render for Companion {
         .left(px(center.0 - side / 2.))
         .top(px(center.1 - side / 2.))
         .size(px(side));
+        let control = div().id("wisp");
+        #[cfg(target_os = "ios")]
+        let control = control.when(!compact, |v| v.child(Self::touch_handle(cx)));
         layer = layer.child(canvas).child(
-            div()
-                .id("wisp")
+            control
                 .absolute()
                 .left(px(center.0 - hit / 2.))
                 .top(px(center.1 - hit / 2. - side * 0.049 * (1. - pose.orb)))
@@ -737,7 +855,11 @@ impl Render for Companion {
                 .on_mouse_down(
                     MouseButton::Left,
                     cx.listener(|s, e: &MouseDownEvent, w, cx| {
-                        let start = pos(e.position);
+                        let start = local_pos(e.position, w);
+                        #[cfg(target_os = "ios")]
+                        {
+                            s.touch_position = None;
+                        }
                         s.grab = Some(Grab {
                             start,
                             offset: s.center - start,
@@ -758,7 +880,11 @@ impl Render for Companion {
                     }
                 })),
         );
-        if self.panel != Panel::Hidden && !flying {
+        // UIKit derives its keyboard state from the text handler painted in
+        // this frame. Removing that handler during a flight dismisses the
+        // keyboard, moves the target again and starts another flight.
+        let show_card = !flying || (cfg!(target_os = "ios") && self.panel == Panel::Hello);
+        if self.panel != Panel::Hidden && show_card {
             layer = layer.child(
                 self.card(&stops, screen, dest, cx)
                     .id("wisp-popover")
@@ -770,17 +896,21 @@ impl Render for Companion {
                             cx.stop_propagation();
                         }
                     }))
-                    .role(Role::Group)
+                    .role(if touch_chat {
+                        Role::Dialog
+                    } else {
+                        Role::Group
+                    })
                     .aria_label(format!("{name} workspace guide"))
                     .on_mouse_down_out(cx.listener(move |s, e: &MouseDownEvent, w, cx| {
-                        let d = pos(e.position) - center;
+                        let d = local_pos(e.position, w) - center;
                         if d.0.abs() > hit * 0.5 || d.1.abs() > hit * 0.64 {
                             s.command(Command::Close, w, cx);
                         }
                     })),
             )
         }
-        if self.panel == Panel::Hello && !flying {
+        if self.panel == Panel::Hello && show_card {
             let hall = self.hall.read(cx);
             layer = layer.child(
                 hall.chat

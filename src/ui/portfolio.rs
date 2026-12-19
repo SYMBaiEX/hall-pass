@@ -509,11 +509,11 @@ impl Hall {
                     .id(SharedString::from(format!("rubric-{}", self.p.active)))
                     .min_h_0()
                     .flex_1()
-                    .overflow_y_scroll()
                     .when(compact, |v| {
                         v.max_h(px((nav::work_height() - 129.).max(72.)))
                     })
-                    .child(list),
+                    .child(list)
+                    .map(scroll_region),
             )
             .when(compact, |v| v.child(rule()))
             .child(
@@ -551,8 +551,8 @@ impl Hall {
                     .id("writing-receipt")
                     .flex_1()
                     .min_h_0()
-                    .overflow_y_scroll()
-                    .child(body),
+                    .child(body)
+                    .map(scroll_region),
             )
             .child(
                 row()

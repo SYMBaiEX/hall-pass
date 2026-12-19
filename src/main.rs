@@ -1,11 +1,31 @@
-use anyhow::{Context, Result, ensure};
-use hall_pass::{registry::*, *};
+use anyhow::Result;
+#[cfg(not(all(target_os = "ios", feature = "desktop")))]
+use anyhow::{Context, ensure};
+#[cfg(not(all(target_os = "ios", feature = "desktop")))]
+use hall_pass::registry::*;
+use hall_pass::*;
+#[cfg(not(all(target_os = "ios", feature = "desktop")))]
 use std::{
     env,
     path::{Path, PathBuf},
 };
 #[cfg(feature = "desktop")]
 mod ui;
+
+// UIKit supplies scene restoration flags. Only the desktop executable accepts
+// commands, so an iOS launch always opens the study workspace.
+#[cfg(all(target_os = "ios", feature = "desktop"))]
+fn main() -> Result<()> {
+    std::fs::create_dir_all(local())?;
+    #[cfg(all(target_abi = "sim", debug_assertions))]
+    if std::env::var("HALL_PASS_ENGINE_SMOKE").as_deref() == Ok("1") {
+        hall_pass::ios_engine_smoke::start();
+    }
+    ui::run();
+    Ok(())
+}
+
+#[cfg(not(all(target_os = "ios", feature = "desktop")))]
 fn main() -> Result<()> {
     let args = env::args().collect::<Vec<_>>();
     let path = || {
@@ -96,6 +116,7 @@ fn main() -> Result<()> {
     Ok(())
 }
 
+#[cfg(not(all(target_os = "ios", feature = "desktop")))]
 fn marketplace_command(args: &[String]) -> Result<()> {
     match args {
         [command, id] if command == "remove" => {
@@ -125,6 +146,7 @@ fn marketplace_command(args: &[String]) -> Result<()> {
     Ok(())
 }
 
+#[cfg(not(all(target_os = "ios", feature = "desktop")))]
 fn marketplace_catalog() -> Result<Registry> {
     if offline() && remote().is_some() {
         return Ok(Registry::cached());

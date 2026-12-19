@@ -16,7 +16,7 @@ pub(super) struct Spoken {
     current: Option<Phrase>,
     stream: Option<Stream>,
     queued: Option<Score>,
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", target_os = "ios"))]
     output: super::super::audio::Output,
 }
 
@@ -61,7 +61,7 @@ impl Spoken {
     }
 
     fn silence(&mut self) {
-        #[cfg(target_os = "macos")]
+        #[cfg(any(target_os = "macos", target_os = "ios"))]
         self.output.stop();
     }
 
@@ -142,7 +142,7 @@ impl Spoken {
             phrase.started = false;
         } else if !phrase.started {
             phrase.started = true;
-            #[cfg(target_os = "macos")]
+            #[cfg(any(target_os = "macos", target_os = "ios"))]
             if !cfg!(any(test, feature = "visual-tests")) {
                 let pcm = phrase.score.audio(character as u8);
                 let offset = (ms * super::super::voice::RATE / 1000) as usize;

@@ -343,7 +343,16 @@ impl Hall {
         ext: &'static str,
         cx: &mut Cx,
     ) {
+        #[cfg(target_os = "ios")]
+        {
+            debug_assert!(name.ends_with(ext));
+            ios_files::export(cx, ios_files::Action::Share, name.into(), move || {
+                Ok(document.into_bytes())
+            });
+        }
+        #[cfg(not(target_os = "ios"))]
         let rx = cx.prompt_for_new_path(&dirs::download_dir().unwrap_or_else(home), Some(name));
+        #[cfg(not(target_os = "ios"))]
         cx.spawn(async move |this, cx| {
             if let Ok(Ok(Some(path))) = rx.await {
                 let result = if path.extension().is_some_and(|v| v == ext) {

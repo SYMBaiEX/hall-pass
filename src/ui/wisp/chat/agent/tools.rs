@@ -16,6 +16,7 @@ const PAGES: &[(&str, Page)] = &[
     ("marketplace", Page::Shop),
 ];
 
+#[cfg(any(not(target_os = "ios"), test))]
 pub(super) fn specs() -> Value {
     let names = PAGES.iter().map(|(s, _)| *s).collect::<Vec<_>>().join(", ");
     json!([

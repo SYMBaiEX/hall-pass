@@ -173,7 +173,7 @@ impl Appearance {
             Style::Classic if self.modern() => ty::SANS,
             Style::Classic => ty::DISPLAY_FONT,
             Style::Studio => {
-                if cfg!(target_family = "wasm") {
+                if cfg!(any(target_family = "wasm", target_os = "ios")) {
                     ty::SANS
                 } else if cfg!(target_os = "macos") {
                     ".SystemUIFont"

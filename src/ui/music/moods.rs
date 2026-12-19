@@ -64,7 +64,7 @@ impl Shelf {
         }
         self.pins
             .get(i - PICKS.len())
-            .map(|p| (p.id.as_str(), p.name.as_str(), "Pinned on this Mac"))
+            .map(|p| (p.id.as_str(), p.name.as_str(), "Pinned on this device"))
     }
 
     pub fn save(&mut self, id: String, name: String) -> &'static str {
@@ -76,7 +76,7 @@ impl Shelf {
         }
         let mut pins = self.pins.clone();
         pins.insert(0, Pin { id, name });
-        self.commit(pins, "Pinned on this Mac.")
+        self.commit(pins, "Pinned on this device.")
     }
 
     pub fn remove(&mut self, i: usize) -> &'static str {
@@ -96,7 +96,7 @@ impl Shelf {
                 .and_then(|data| atomic(&path(), &data).ok())
                 .is_none()
         {
-            return "Couldn’t save playlists on this Mac.";
+            return "Couldn’t save playlists on this device.";
         }
         self.pins = pins;
         message
@@ -249,12 +249,40 @@ pub(super) fn sleeve(i: usize) -> Div {
     }))
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "ios"))]
+pub(super) fn valid(s: &str) -> bool {
+    s.len() == 22 && s.bytes().all(|b| b.is_ascii_alphanumeric())
+}
+
+#[cfg(any(target_os = "macos", target_os = "ios"))]
+pub(super) fn playlist_id(value: &str) -> Option<String> {
+    let s = value.trim();
+    if let Some(id) = s.strip_prefix("spotify:playlist:") {
+        return valid(id).then(|| id.to_owned());
+    }
+    let url = url::Url::parse(s).ok()?;
+    if url.scheme() != "https"
+        || url.host_str() != Some("open.spotify.com")
+        || url.port().is_some()
+        || !url.username().is_empty()
+        || url.password().is_some()
+    {
+        return None;
+    }
+    let parts: Vec<_> = url.path().trim_matches('/').split('/').collect();
+    let id = match parts.as_slice() {
+        ["playlist", id] => id,
+        [prefix, "playlist", id] if prefix.starts_with("intl-") || *prefix == "embed" => id,
+        _ => return None,
+    };
+    valid(id).then(|| id.to_string())
+}
+#[cfg(any(target_os = "macos", target_os = "ios"))]
 pub fn metadata(id: &str) -> Option<(String, String)> {
     if offline() {
         return None;
     }
-    let cfg = ureq::Agent::config_builder()
+    let cfg = hall_pass::http_config()
         .max_redirects(0)
         .timeout_global(Some(Duration::from_secs(6)))
         .build();
@@ -301,7 +329,7 @@ mod tests {
         for (i, (id, _, _)) in PICKS.iter().enumerate() {
             assert_eq!(shelf.index(id), Some(i));
             assert_eq!(
-                super::spotify::playlist_id(&format!("spotify:playlist:{id}")).as_deref(),
+                super::playlist_id(&format!("spotify:playlist:{id}")).as_deref(),
                 Some(*id)
             );
             assert_eq!(shelf.remove(i), "Playlist unavailable.");

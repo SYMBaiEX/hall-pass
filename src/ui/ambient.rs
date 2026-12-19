@@ -123,7 +123,7 @@ impl Clock {
 struct SettingsLayer(Entity<Hall>);
 impl Render for SettingsLayer {
     fn render(&mut self, w: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        Viewport::update(w.viewport_size());
+        Viewport::update(workspace_size(w));
         reset_ids();
         self.0.update(cx, |hall, cx| hall.settings_panel(0., cx))
     }
@@ -135,6 +135,8 @@ pub struct Stage {
     hall: Entity<Hall>,
     clock: Clock,
     refresh_on_show: bool,
+    #[cfg(target_os = "ios")]
+    status_style: Option<gpui_platform_ios::StatusBarContentStyle>,
 }
 impl Stage {
     pub fn new(hall: Entity<Hall>, w: &mut Window, cx: &mut Context<Self>) -> Self {
@@ -170,7 +172,64 @@ impl Stage {
             hall,
             clock: Clock::default(),
             refresh_on_show: false,
+            #[cfg(target_os = "ios")]
+            status_style: None,
         }
+    }
+
+    #[cfg(target_os = "ios")]
+    fn ios_frame(&mut self, content: Div, w: &Window, cx: &Context<Self>) -> Div {
+        use gpui_platform_ios::{StatusBarContentStyle, ios::set_status_bar_style};
+
+        let style = if look().scheme.light() {
+            StatusBarContentStyle::Dark
+        } else {
+            StatusBarContentStyle::Light
+        };
+        if self.status_style.replace(style) != Some(style) {
+            set_status_bar_style(style);
+        }
+
+        let visible = w.fully_visible_bounds();
+        let hall = self.hall.read(cx);
+        let back = if hall.settings.open {
+            Some(Act::Settings(appearance::Change::Toggle))
+        } else if hall.finder.open {
+            Some(Act::Finder)
+        } else if hall.player.open {
+            Some(Act::Music(music::Control::Panel))
+        } else if hall.sidebar.drawer {
+            Some(Act::ToggleSidebar)
+        } else if !hall.cloud_needs_overlay() && !hall.trail.is_empty() {
+            Some(Act::Back)
+        } else {
+            None
+        };
+        // The edge gesture starts outside the safe area on landscape phones.
+        div()
+            .relative()
+            .size_full()
+            .bg(rgb(colors().bg))
+            .when_some(back, |v, action| {
+                v.on_back_gesture(cx.listener(move |stage, event: &BackGestureEvent, w, cx| {
+                    if event.phase == BackGesturePhase::Committed {
+                        stage
+                            .hall
+                            .update(cx, |hall, cx| hall.act(action.clone(), w, cx));
+                    }
+                }))
+            })
+            .child(
+                content
+                    .absolute()
+                    .left(visible.left())
+                    .top(visible.top())
+                    .w(visible.size.width)
+                    .h(visible.size.height)
+                    .overflow_hidden()
+                    .id("ios-workspace")
+                    .role(Role::Main),
+            )
     }
 }
 impl Render for Stage {
@@ -191,25 +250,35 @@ impl Render for Stage {
             // stays cached unless the workspace itself has been invalidated.
             w.request_animation_frame();
         }
-        div()
+        // Cached display lists omit AccessKit nodes on reused frames in GPUI 0.3.
+        let accessible = cfg!(target_os = "ios") && w.is_a11y_active();
+        let content = div()
             .relative()
             .size_full()
             .bg(rgb(colors().bg))
             .when(g.enabled, |v| v.child(surface(phase)))
-            .child(
-                self.hall
-                    .clone()
-                    .cached(StyleRefinement::default().size_full()),
+            .when_else(
+                accessible,
+                |v| v.child(self.hall.clone()),
+                |v| {
+                    v.child(
+                        self.hall
+                            .clone()
+                            .cached(StyleRefinement::default().size_full()),
+                    )
+                },
             )
             .child(self.companion.clone())
             // The preview shares the window clock without invalidating the lesson.
             .when(self.hall.read(cx).settings.open, |v| {
                 let panel = if self.hall.read(cx).settings.tab == appearance::AMBIENT_TAB {
-                    Viewport::update(w.viewport_size());
+                    Viewport::update(workspace_size(w));
                     reset_ids();
                     self.hall
                         .update(cx, |hall, cx| hall.settings_panel(phase, cx))
                         .into_any_element()
+                } else if accessible {
+                    self.settings.clone().into_any_element()
                 } else {
                     self.settings
                         .clone()
@@ -221,9 +290,13 @@ impl Render for Stage {
                         .absolute()
                         .inset_0()
                         .id("appearance-layer")
+                        .when(accessible, |v| v.role(Role::Dialog))
                         .child(panel),
                 )
-            })
+            });
+        #[cfg(target_os = "ios")]
+        let content = self.ios_frame(content, w, cx);
+        content
     }
 }
 

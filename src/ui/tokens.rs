@@ -23,8 +23,8 @@ pub mod ty {
     pub const SANS: &str = "Geist";
     pub const TECH: &str = "Geist Mono";
     pub const DISPLAY_FONT: &str = "Alegreya";
-    // The browser text system can only resolve bundled families.
-    pub const MONO_FONT: &str = if cfg!(target_family = "wasm") {
+    // Use bundled families in the browser and on iOS.
+    pub const MONO_FONT: &str = if cfg!(any(target_family = "wasm", target_os = "ios")) {
         TECH
     } else if cfg!(target_os = "macos") {
         "Menlo"
@@ -162,7 +162,7 @@ pub fn install(a: Appearance, cx: &mut App) {
         theme.radius = px(look().corner(radius::CONTROL));
         theme.radius_lg = px(look().corner(radius::CARD));
         theme.mono_font_size = px(a.editor as f32);
-        if cfg!(target_family = "wasm") || a.modern() {
+        if cfg!(any(target_family = "wasm", target_os = "ios")) || a.modern() {
             theme.font_family = ty::SANS.into();
             theme.mono_font_family = ty::TECH.into();
         } else {

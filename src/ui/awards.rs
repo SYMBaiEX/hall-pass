@@ -74,10 +74,19 @@ impl Hall {
             return;
         };
         let record = display::Record::new(&self.p, id, *date);
+        #[cfg(target_os = "ios")]
+        ios_files::export(
+            cx,
+            ios_files::Action::Share,
+            format!("{id}-certificate.pdf"),
+            move || record.pdf(),
+        );
+        #[cfg(not(target_os = "ios"))]
         let rx = cx.prompt_for_new_path(
             &dirs::download_dir().unwrap_or_else(home),
             Some(&format!("{id}-certificate.pdf")),
         );
+        #[cfg(not(target_os = "ios"))]
         cx.spawn(async move |this, cx| {
             if let Ok(Ok(Some(path))) = rx.await {
                 let destination = path.clone();

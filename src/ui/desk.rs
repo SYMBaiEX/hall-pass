@@ -79,7 +79,7 @@ pub fn drawer_navigation(
             navigation_list(current, items, short, row_height, true)
                 .flex_1()
                 .min_h_0()
-                .overflow_y_scrollbar(),
+                .map(|v| shared::scroll_pane(v, "drawer-navigation")),
         )
         .child(
             div()

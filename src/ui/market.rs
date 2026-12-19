@@ -10,12 +10,12 @@ impl Hall {
         } else if !self.p.history.is_empty() || !self.p.active.is_empty() {
             (
                 "Bring your paths back",
-                "Reinstall a path on this Mac to pick up your saved progress and drafts.",
+                "Reinstall a path on this device to pick up your saved progress and drafts.",
             )
         } else {
             (
                 "What would you like to learn?",
-                "Choose a path in the Marketplace. Install it once and study offline on this Mac.",
+                "Choose a path in the Marketplace. Install it once and study offline on this device.",
             )
         };
         col().gap(px(space::LG)).child(title(page, ty::PAGE)).child(
@@ -84,6 +84,7 @@ impl Hall {
                 vec![
                     ("Import module".into(), false, Act::Import),
                     ("New module".into(), false, Act::Template),
+                    #[cfg(not(target_os = "ios"))]
                     ("Modules folder".into(), false, Act::OpenFolder),
                 ],
             ))
@@ -116,6 +117,8 @@ impl Hall {
                 } else {
                     "Saved listings · refresh for updates"
                 }
+            } else if cfg!(target_os = "ios") && local_source {
+                "Available offline · choose a path to study"
             } else if local_source {
                 "Linked marketplace · choose what to install"
             } else if no_library && (!self.p.history.is_empty() || !self.p.active.is_empty()) {
@@ -135,14 +138,16 @@ impl Hall {
             } else {
                 "Showing saved listings. Refresh to check for updates."
             }
+        } else if cfg!(target_os = "ios") && local_source {
+            "All paths are included in the app. Add a path to your library to study offline."
         } else if local_source {
             "Linked marketplace · Refresh updates the listings. You choose what to install."
         } else if no_library && (!self.p.history.is_empty() || !self.p.active.is_empty()) {
-            "Reinstall a path to resume your saved progress on this Mac."
+            "Reinstall a path to resume your saved progress on this device."
         } else if no_library {
             "Pick a path to start your library. Once installed, you can study it offline."
         } else {
-            "Choose what to keep on this Mac. Removing a path preserves your progress."
+            "Choose what to keep on this device. Removing a path preserves your progress."
         };
         let status = txt(
             caption,
@@ -161,9 +166,9 @@ impl Hall {
                 return page;
             }
             let help = if disconnected {
-                "Turn off offline mode to refresh the catalog, or import a module from this Mac."
+                "Turn off offline mode to refresh the catalog, or import a module from this device."
             } else {
-                "Refresh the catalog to try again, or import a module from this Mac."
+                "Refresh the catalog to try again, or import a module from this device."
             };
             return page.child(
                 card()

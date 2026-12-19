@@ -150,9 +150,11 @@ impl Chat {
                     .appearance(false)
                     .bordered(false)
                     .when(compact, |v| v.small())
-                    .aria_label(format!(
-                        "Message {name}. Enter to send, Shift Enter for a new line."
-                    )),
+                    .aria_label(if cfg!(target_os = "ios") {
+                        format!("Message {name}. Tap Send to send your message.")
+                    } else {
+                        format!("Message {name}. Enter to send, Shift Enter for a new line.")
+                    }),
             )
             .child(
                 row()
@@ -204,7 +206,8 @@ impl Chat {
         let answered = dense && !self.book.turns().is_empty();
         let mut options = Vec::new();
         let mut option = |label: &'static str, act: Act| {
-            let tile = key_chip(cx, label, false, act);
+            let tile = key_chip(cx, label, false, act)
+                .when(cfg!(target_os = "ios"), |v| v.min_w(px(44.)).min_h(px(44.)));
             #[cfg(feature = "visual-tests")]
             let tile = smoke::companion::probe(tile, label);
             options.push(tile);

@@ -11,7 +11,7 @@ An installed module is a document. The app owns the controls, persistence, allow
 | [registry](../src/registry.rs) and [marketplace](../src/marketplace.rs) | Fetch and validate catalogs, check package hashes and metadata, join listings with local content, and filter available updates. |
 | [grade](../src/grade.rs) and [runner](../src/grade/runner.rs) | Normalize results, simulate circuits and other labs, compare output and provide a replaceable code execution boundary. |
 | [progress](../src/progress.rs), [practice](../src/practice.rs) and [achievements](../src/achievements.rs) | Store history, schedule reviews, award credit and derive levels, milestones, activity and medals. |
-| [main](../src/main.rs) | Author CLI, resource audits and feature-gated desktop entry point. |
+| [main](../src/main.rs) | Author CLI, resource audits and native Mac and iOS entry points. |
 | [ui](../src/ui/mod.rs) | GPUI windows, actions, input state, navigation and the screens. [Tokens](DESIGN.md) own visual decisions. |
 
 The [material helpers](../src/ui/material.rs) give the same visual roles to navigation, the current lesson, controls, recessed fields and floating panels in every palette. The [lesson dial](../src/ui/orbit.rs) caches its globe and paints a segment for each lesson from the current profile. [Medal artwork](../src/ui/insignia.rs) is cached by motif, tier and finish. The [collection and certificates](../src/ui/awards.rs) use the existing achievement and credential records. Opening or pinning a badge only changes the view.
@@ -87,7 +87,8 @@ The editor offers one writable main file and read-only helper and test tabs. Hel
 
 Only submissions enter history. Failed submissions return to the review queue. Passing submissions earn XP once per namespaced exercise ID. Reviews advance through 1, 2, 4, 8, 16 and 30 days. Levels advance every 150 XP. The profile calendar counts submissions, while streaks use days with a pass. Course and project credit requires every lesson. Eligible modules grant a personal PDF certificate on completion. Results, solutions and certificates are available locally and are unsuitable for proctored assessment.
 
-- **Python** uses bundled CPython in a separate macOS process under a deny-by-default profile via `sandbox-exec`. The process receives a cleared environment, restricted runtime reads, no network, CPU and wall-time budgets and bounded output. There is no hard Python memory quota. If isolation is unavailable, the runner fails closed.
+- **Python on iOS** runs in a disposable WebKit worker with bundled Pyodide. The [Rust bridge](../src/grade/ios_python.rs) passes source, tests and helper files to the shared web executor as data.
+- **Python on Mac** uses bundled CPython in a separate macOS process under a deny-by-default profile via `sandbox-exec`. The process receives a cleared environment, restricted runtime reads, no network, CPU and wall-time budgets and bounded output. There is no hard Python memory quota. If isolation is unavailable, the runner fails closed.
 - **JavaScript and TypeScript** run in a fresh QuickJS runtime with time and memory budgets and no Node, browser or file bindings. TypeScript uses the pinned compiler and ES5 declarations. No npm downloads occur.
 - **SQLite** uses a fresh in-memory database with query limits, an authorizer and a time budget. Schema and learner query run locally.
 - **Labs** model small systems with fixed rules and data. Their simplifications are part of each assignment. They never submit live transactions or connect to a cluster.
@@ -106,7 +107,9 @@ The [lab](../src/ui/notebook.rs) keeps one local source buffer per module and co
 
 ## Portability and remaining publication work
 
-The [GPUI site](https://gpui.rs/) reviewed December 15, 2026 lists native macOS, Linux and Windows, a WebAssembly demo and experimental iOS. This checkout pins [gpui_platform 0.3.0](https://docs.rs/gpui_platform/0.3.0/gpui_platform/). Hall Pass has a tested Apple Silicon macOS bundle. Linux and Windows require platform packaging, an isolated Python runner and native testing. The [browser workspace](../web-gpui/README.md) shares GPUI views and grading logic with the desktop application through WebAssembly. The iOS application has not been delivered.
+The [GPUI site](https://gpui.rs/) reviewed December 15, 2026 lists native macOS, Linux and Windows, a WebAssembly demo and experimental iOS. This checkout pins [gpui_platform 0.3.0](https://docs.rs/gpui_platform/0.3.0/gpui_platform/). Hall Pass has a tested Apple Silicon macOS bundle. Linux and Windows require platform packaging, an isolated Python runner and native testing. The [browser workspace](../web-gpui/README.md) shares GPUI views and grading logic with the desktop application through WebAssembly.
+
+The [iPhone and iPad target](../ios/README.md) starts the shared Rust workspace in a UIKit scene. A [local GPUI patch](../Vendor/gpui_platform_ios/README.md) connects AccessKit updates to the UIKit accessibility adapter. The [build phase](../ios/build.sh) packages the locked Marketplace alongside the executable. The iOS registry reads this catalog directly and installs selected paths in the app container.
 
 The [browser workspace](../website/shell.js) keeps the installed ID list in browser storage scoped to the signed-in learner. The [offline worker](../website/offline-worker.js) handles selected material. Both clients can replay progress for paths outside the current library. Signing in or receiving a submission from another device never installs a course.
 

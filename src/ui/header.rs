@@ -60,6 +60,9 @@ pub(super) struct Header {
 }
 impl Header {
     pub(super) fn render(self, cx: &Cx) -> Div {
+        if viewport().editing_landscape() {
+            return div().hidden();
+        }
         let xp = self.xp;
         let wide = viewport().width > layout::WIDE;
         let width = viewport().width;

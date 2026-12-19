@@ -1,6 +1,11 @@
 //! The Guide owns conversation state and presentation. A harness gets a
 //! bounded request and can only ask the UI for the capabilities in tools.rs.
+#[cfg(not(target_os = "ios"))]
 mod codex;
+#[cfg_attr(
+    target_os = "ios",
+    allow(dead_code, reason = "No remote Guide adapter on iOS")
+)]
 mod engine;
 #[cfg(feature = "visual-tests")]
 mod fixture;
@@ -28,6 +33,7 @@ struct Backend {
     create: fn() -> Box<dyn Harness>,
 }
 const BACKENDS: &[Backend] = &[
+    #[cfg(not(target_os = "ios"))]
     Backend {
         id: "codex",
         label: "ChatGPT via Codex",

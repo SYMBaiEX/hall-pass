@@ -179,7 +179,13 @@ impl CloudUi {
     }
 
     fn setup_visible(&self) -> bool {
-        self.bootstrapped && !self.prefs.seen_setup && self.account.is_none() && !cloud_bypass()
+        // On a phone or tablet, start in local study and offer sign-in
+        // from Profile. A possible merge always needs an explicit choice.
+        !cfg!(target_os = "ios")
+            && self.bootstrapped
+            && !self.prefs.seen_setup
+            && self.account.is_none()
+            && !cloud_bypass()
     }
     pub(super) fn using_cloud(&self) -> bool {
         self.active_actor != "local"
@@ -314,11 +320,11 @@ impl CloudUi {
         }
         if self.error.is_some() {
             let guidance = if self.signed_in_here() {
-                "Your latest changes are saved on this Mac. Choose Sync now to try again."
+                "Your latest changes are saved on this device. Choose Sync now to try again."
             } else if self.account.is_none() {
-                "Your latest changes are saved on this Mac. Sign in when you’re ready to try again."
+                "Your latest changes are saved on this device. Sign in when you’re ready to try again."
             } else {
-                "Your latest changes are saved on this Mac. Choose Help if this keeps happening."
+                "Your latest changes are saved on this device. Choose Help if this keeps happening."
             };
             return StatusCopy::new("Cloud sync needs attention", guidance);
         }
@@ -334,7 +340,7 @@ impl CloudUi {
         if self.needs_sign_in {
             return StatusCopy::new(
                 "Sign in again to sync",
-                "Your changes are saved on this Mac and will be sent after you sign in.",
+                "Your changes are saved on this device and will be sent after you sign in.",
             );
         }
         if self.syncing {
@@ -345,7 +351,7 @@ impl CloudUi {
         }
         let Some(account) = &self.account else {
             return StatusCopy::new(
-                "Your progress stays on this Mac",
+                "Your progress stays on this device",
                 "Sign in when you want cloud backup or access on another device.",
             );
         };
@@ -358,25 +364,29 @@ impl CloudUi {
         if self.paused(now_ms()) {
             return StatusCopy::new(
                 "Sync is paused",
-                "Changes stay on this Mac and will retry automatically.",
+                "Changes stay on this device and will retry automatically.",
             );
         }
         if self.sync_hold == Some(transport::SyncHold::SubscriptionRequired) {
             return StatusCopy::new(
                 "Cloud sync needs a plan",
-                "Choose Cloud plan to review options. Your changes stay on this Mac.",
+                if cfg!(target_os = "ios") {
+                    "Your account doesn’t include sync. You can keep studying on this device."
+                } else {
+                    "Choose Cloud plan to review options. Your changes stay on this device."
+                },
             );
         }
         if self.sync_hold == Some(transport::SyncHold::UpdateRequired) {
             return StatusCopy::new(
                 "Update Hall Pass to sync",
-                "Install the latest version. Your changes stay on this Mac until then.",
+                "Install the latest version. Your changes stay on this device until then.",
             );
         }
         if self.sync_hold.is_some() {
             return StatusCopy::new(
                 "Sync is paused",
-                "Your changes stay on this Mac. Follow the action below to continue.",
+                "Your changes stay on this device. Follow the action below to continue.",
             );
         }
         let conflicts = self.saved_profile.draft_conflicts.len();
@@ -414,7 +424,7 @@ impl CloudUi {
         let mut details = Vec::new();
         if offline() {
             details.push(
-                "Offline mode was enabled at launch with HALL_PASS_OFFLINE. Relaunch without that setting to resume cloud sign-in and sync. Drafts, notes, portfolios and custom module data stay on this Mac; progress.json is the local backup."
+                "Offline mode was enabled at launch with HALL_PASS_OFFLINE. Relaunch without that setting to resume cloud sign-in and sync. Drafts, notes, portfolios and custom module data stay on this device; progress.json is the local backup."
                     .to_owned(),
             );
         }
@@ -423,7 +433,7 @@ impl CloudUi {
         }
         if self.needs_sign_in {
             details.push(
-                "The saved cloud session expired or was rejected. Unsent edits remain queued on this Mac."
+                "The saved cloud session expired or was rejected. Unsent edits remain queued on this device."
                     .to_owned(),
             );
         }
@@ -462,6 +472,7 @@ fn now_ms() -> u64 {
 
 fn cloud_bypass() -> bool {
     offline()
+        || std::env::var_os("HALL_PASS_ENGINE_SMOKE").is_some()
         || home().join(".test-profile").is_file()
         || std::env::var_os("HALL_PASS_SMOKE").is_some()
 }
@@ -1174,7 +1185,7 @@ impl Hall {
                 {
                     self.cloud.login = None;
                     self.cloud.error = None;
-                    self.msg = "Sign-in cancelled. Your saved work remains on this Mac.".into();
+                    self.msg = "Sign-in cancelled. Your saved work remains on this device.".into();
                 }
             }
             CloudAct::ConfirmSignOut => self.cloud_sign_out(w, cx),
@@ -1253,7 +1264,7 @@ impl Hall {
                 self.cloud.pending_ops += queued;
                 self.cloud.dirty = true;
                 self.cloud.error = None;
-                self.msg = "Draft choice saved on this Mac.".into();
+                self.msg = "Draft choice saved on this device.".into();
                 self.cloud_sync(cx);
             }
             Err(e) => self.cloud.error = Some(format!("Both versions kept · {e:#}")),
@@ -1490,7 +1501,7 @@ impl Hall {
                     ),
             )
             .child(txt(
-                "Sign in to sync your progress, drafts and study preferences. Choose Stay local to keep them on this Mac only.",
+                "Sign in to sync your progress, drafts and study preferences. Choose Stay local to keep them on this device only.",
                 ty::BODY,
                 colors().ink,
             ))
@@ -1535,7 +1546,7 @@ impl Hall {
             .child(txt(self.cloud.identity(), ty::CONTROL, colors().accent))
             .child(txt(
                 format!(
-                    "This device has {} and {}. Merge adds missing cloud-syncable work to the signed-in account. If drafts differ, keep the cloud draft and review the device copy in Profile. Your original progress.json stays on this Mac.",
+                    "This device has {} and {}. Merge adds missing cloud-syncable work to the signed-in account. If drafts differ, keep the cloud draft and review the device copy in Profile. Your original progress.json stays on this device.",
                     count(prompt.local.completed.len(), "passed exercise", "passed exercises"),
                     count(prompt.local.drafts.len(), "saved draft", "saved drafts"),
                 ),
@@ -1570,7 +1581,25 @@ impl Hall {
             } else {
                 SCRIM
             })))
-            .child(panel.relative().occlude().tab_group())
+            .child(
+                panel
+                    .relative()
+                    .occlude()
+                    .tab_group()
+                    .id("cloud-decision")
+                    .role(Role::Dialog)
+                    .map(|panel| {
+                        if cfg!(target_os = "ios") {
+                            ScrollRegion {
+                                element: panel.max_h_full(),
+                                role: Role::Dialog,
+                            }
+                            .into_any_element()
+                        } else {
+                            panel.into_any_element()
+                        }
+                    }),
+            )
     }
 
     pub(super) fn cloud_controls(&self, cx: &Cx) -> Div {
@@ -1579,6 +1608,8 @@ impl Hall {
             self.cloud.identity()
         } else if offline() {
             "Backup and sync across devices".into()
+        } else if cfg!(target_os = "ios") {
+            "Signing in can sync your progress, preferences and draft text, including code. Each sign-in method has a separate profile.".into()
         } else {
             "Sign in to resume a saved account or use another method for a separate profile.".into()
         };
@@ -1607,7 +1638,7 @@ impl Hall {
                     CloudAct::CancelSignIn,
                 ));
             } else if self.cloud.confirming_sign_out && self.cloud.remove_local {
-                notice = Some(("Remove this account’s local copy? This erases saved drafts, notes, portfolios and other work for this account on this Mac. Cloud progress, other accounts and your Stay local profile remain. Export a copy first.".into(), colors().red));
+                notice = Some(("Remove this account’s local copy? This erases saved drafts, notes, portfolios and other work for this account on this device. Cloud progress, other accounts and your Stay local profile remain. Export a copy first.".into(), colors().red));
                 controls = controls
                     .child(cloud_button(
                         cx,
@@ -1626,7 +1657,7 @@ impl Hall {
             } else if self.cloud.confirming_sign_out {
                 notice = Some((
                     format!(
-                        "Sign out? {} unsent, {} rejected, {} draft conflicts. Anyone using this Mac login can read saved work after sign-out. Return to this account to sync pending edits.",
+                        "Sign out? {} unsent, {} rejected, {} draft conflicts. Anyone with access to this device can read saved work after sign-out. Return to this account to sync pending edits.",
                         self.cloud.pending_ops,
                         self.cloud.rejected_ops,
                         self.p.draft_conflicts.len()
@@ -1675,7 +1706,8 @@ impl Hall {
                         CloudAct::Resume(self.cloud.active_actor.clone()),
                     ));
                 } else {
-                    if self.cloud.sync_hold == Some(transport::SyncHold::SubscriptionRequired)
+                    if !cfg!(target_os = "ios")
+                        && self.cloud.sync_hold == Some(transport::SyncHold::SubscriptionRequired)
                         && !offline()
                     {
                         controls = controls.child(cloud_button(
@@ -1907,26 +1939,49 @@ impl Hall {
             None
         };
         let notice_text = notice.map(|(message, color)| txt(message, ty::CONTROL, color));
+        // Give the title and account description the full card width on phones.
+        let header = if viewport().inner() < 480. {
+            col()
+                .gap(px(space::XS))
+                .child(row().justify_between().child(badge).child(status_pill))
+                .child(title("Hall Pass Cloud", ty::CARD_TITLE))
+                .when(!compact_offline, |header| {
+                    header.child(txt(detail, ty::CONTROL, colors().soft))
+                })
+        } else {
+            let gap = if compact_offline {
+                space::SM
+            } else {
+                space::MD
+            };
+            let heading = if compact_offline {
+                title("Hall Pass Cloud", ty::CARD_TITLE)
+            } else {
+                col()
+                    .min_w_0()
+                    .gap(px(space::TINY))
+                    .child(title("Hall Pass Cloud", ty::CARD_TITLE))
+                    .child(txt(detail, ty::CONTROL, colors().soft))
+            };
+            row()
+                .flex_wrap()
+                .gap(px(gap))
+                .justify_between()
+                .child(
+                    row()
+                        .flex_1()
+                        .min_w_0()
+                        .gap(px(gap))
+                        .child(badge)
+                        .child(heading),
+                )
+                .child(status_pill)
+        };
         if compact_offline {
             return card().p(px(look().space(space::MD))).child(
                 col()
                     .gap(px(space::XS))
-                    .child(
-                        row()
-                            .items_center()
-                            .justify_between()
-                            .gap(px(space::SM))
-                            .child(
-                                row()
-                                    .flex_1()
-                                    .min_w_0()
-                                    .items_center()
-                                    .gap(px(space::SM))
-                                    .child(badge)
-                                    .child(title("Hall Pass Cloud", ty::CARD_TITLE)),
-                            )
-                            .child(status_pill),
-                    )
+                    .child(header)
                     .child(status_headline)
                     .children(technical_panel)
                     .child(
@@ -1974,32 +2029,12 @@ impl Hall {
             .child(
                 col()
                     .gap(px(space::SM))
-                    .child(
-                        row()
-                            .flex_wrap()
-                            .gap(px(space::MD))
-                            .justify_between()
-                            .child(
-                                row()
-                                    .flex_1()
-                                    .min_w_0()
-                                    .gap(px(space::MD))
-                                    .child(badge)
-                                    .child(
-                                        col()
-                                            .min_w_0()
-                                            .gap(px(space::TINY))
-                                            .child(title("Hall Pass Cloud", ty::CARD_TITLE))
-                                            .child(txt(detail, ty::CONTROL, colors().soft)),
-                                    ),
-                            )
-                            .child(status_pill),
-                    )
+                    .child(header)
                     .child(status_controls)
                     .children(technical_panel)
                     .when(!offline(), |panel| {
                         panel.child(txt(
-                            "Cloud progress is separate for each account. Notes, portfolios and custom module data stay on this Mac; progress.json is the local backup.",
+                            "Each account has separate progress. Notes, portfolios and custom module data stay on this device. To back up a signed-in profile, choose Export progress. The local progress.json file only covers the Stay local profile.",
                             ty::META,
                             colors().soft,
                         ))
