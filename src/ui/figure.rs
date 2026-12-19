@@ -200,12 +200,17 @@ pub(super) fn figure(kind: Kind, source: &str, large: bool) -> Div {
     let scale = if large { 1.2 } else { 1.0 };
     let aspect = r.aspect_ratio();
     let width = (r.width * scale).min(layout::FIGURE_MAX * aspect);
+    let padding = look().space(space::SM);
+    let card_width = width + 2. * (padding + 1.);
     col()
         .w_full()
+        .max_w(px(card_width))
         .min_w_0()
+        .self_center()
         .items_center()
+        .gap(px(look().space(space::XS)))
         .rounded(px(look().corner(radius::CONTROL)))
-        .p(px(look().space(space::MD)))
+        .p(px(padding))
         .border_1()
         .border_color(rgb(colors().edge))
         .bg(rgb(if kind == Kind::Formula {
@@ -213,13 +218,19 @@ pub(super) fn figure(kind: Kind, source: &str, large: bool) -> Div {
         } else {
             colors().figure_paper
         }))
+        .text_color(rgb(colors().soft))
         .child(
-            div().w_full().max_w(px(width)).child(
-                div()
-                    .w_full()
-                    .aspect_ratio(aspect)
-                    .child(img(r.image).size_full().object_fit(ObjectFit::Contain)),
-            ),
+            div()
+                .w_full()
+                .max_w(px(width))
+                .min_w_0()
+                .aspect_ratio(aspect)
+                .child(
+                    img(r.image)
+                        .size_full()
+                        .min_w_0()
+                        .object_fit(ObjectFit::Contain),
+                ),
         )
 }
 
