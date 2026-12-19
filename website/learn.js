@@ -104,6 +104,7 @@ function clearPracticeStore() {
     localStorage.removeItem(window.hpKey('hallpass.desk.v1'))
     localStorage.removeItem(storage)
     localStorage.removeItem(backupStorage)
+    localStorage.removeItem(window.hpKey('hallpass.workspace.open-drafts'))
     storageAvailable = true
     return true
   } catch {
@@ -676,13 +677,14 @@ async function open() {
   clearPractice.onclick=()=>{
     if (!clearArmed) {
       clearArmed=true
-      clearPractice.textContent='Confirm clear all browser practice'
+      clearPractice.textContent='Confirm clear for this profile'
       restoreArmed=deleteArmed=false
-      updateDraftUI('This removes the working copies of practice marks, drafts, study settings and the local notebook for this profile. It cannot be undone.' + (synced ? ' Queued changes and cloud copies can return on sync.' : ''))
+      updateDraftUI('This permanently clears this profile’s browser practice, saved drafts, private draft copies, study settings and local notebook. The answer in this form stays visible.' + (synced ? ' Queued changes and cloud copies remain and may return on sync.' : ''))
       return
     }
     resetDraftArms()
     if (clearPracticeStore()) {
+      window.hpDraftRecovery?.refresh?.()
       savedDraft=null
       recordedText=null
       hideFeedback()
@@ -691,7 +693,7 @@ async function open() {
       else onwardStep.innerHTML='<a href="'+courseUrl+'">Course overview →</a>'
       find('#mark').after(onwardStep)
       find('#mark').textContent=''
-      updateDraftUI('Local practice and draft working copies were cleared.')
+      updateDraftUI('Browser practice and private draft copies cleared for this profile. The answer in this form stays visible.')
       updateStorageNote()
     } else {
       updateDraftUI('Practice data could not be cleared because browser storage is unavailable.')

@@ -1061,6 +1061,10 @@ class CloudClient {
     const watched = new Set([this.practiceKey, this.openDraftKey, this.deskKey, this.largeKey])
     this.onStorage = event => {
       if (!event.key || !watched.has(event.key)) return
+      if (event.key === this.openDraftKey && event.newValue === null) {
+        this.dialog?.close()
+        this.win.hpDraftRecovery?.refresh()
+      }
       this.localChange()
     }
     this.onRecovery = event => {
