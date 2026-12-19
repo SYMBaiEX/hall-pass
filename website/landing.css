@@ -881,7 +881,7 @@ main > .band:has(+ .reading) {
 .still #motion .pause-mark,
 .auth-art #motion span { display: none; }
 .still #motion .play-mark { display: block; }
-.auth-art #motion .hp-icon { display: block; }
+.auth-art #guides #motion .hp-icon { display: block; width: 18px; height: 18px; }
 .auth-art .console { display: flex; flex-direction: column; }
 .auth-art .reactions { order: -1; }
 .hero #guides .console {
@@ -977,4 +977,42 @@ main > .band:has(+ .reading) {
   .hero .reactions { grid-area: 3 / 1; }
   .hero #guides .reactions button { grid-template-rows: 22px 16px; min-height: 50px; }
   .hero #guides .reactions .hp-icon { width: 18px; height: 18px; }
+}
+
+.home .subject {
+  display: block;
+  margin-bottom: 16px;
+  font-weight: 600;
+  color: var(--accent);
+  font-size: clamp(14px, 1.2vw, 17px);
+}
+.home .hero .intro p {
+  font-family: var(--sans);
+  font-size: clamp(16px, 1.37vw, 21px);
+  color: var(--muted);
+  max-width: 44ch;
+}
+.home .study-options {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  margin-top: 12px;
+}
+.home .study-options a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  font-size: 14px;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.home .study-options a:hover { color: var(--accent); }
+.home #open-source .product-hunt { margin: 24px auto; }
+@media (min-width: 761px) and (max-width: 900px) {
+  .home .intro .run-time { display: none; }
+}
+@media (max-width: 760px) {
+  .home .study-options { justify-content: center; gap: 0 14px; }
+  .home .study-options a { font-size: 13px; }
 }
