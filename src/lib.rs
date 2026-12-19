@@ -31,3 +31,6 @@ pub fn resources() -> std::path::PathBuf {
 pub mod achievements;
 pub mod schema;
 pub mod study;
+
+#[cfg(feature = "desktop")]
+pub mod diagram;

@@ -252,6 +252,33 @@ pub fn start(catalog: &str, state: &str, listings: &str) -> Result<(), String> {
         });
     Ok(())
 }
+impl Workspace {
+    fn status_bar(&self, cx: &Cx) -> Div {
+        let width = viewport().width;
+        // workspace.html reserves 160px for the sync pill plus its right inset.
+        let reserve = 178.;
+        let show_download = width >= 380.;
+        let number = |key: &str| self.progress[key].as_u64().unwrap_or_default() as usize;
+        let metrics = desk::StudyMetrics {
+            stars: number("dailyStars"),
+            streak: number("streak"),
+            xp: self.progress["rewards"]["xp"].as_u64().unwrap_or_default() as usize,
+            lessons_today: number("lessonsToday"),
+            xp_today: number("xpToday"),
+        };
+        desk::study_bar_frame(reserve)
+            .when(show_download, |bar| {
+                bar.child(link(cx, "Mac app", Act::Nav(Nav::External("/desktop"))))
+            })
+            .child(div().flex_1())
+            .child(desk::study_metrics(
+                cx,
+                metrics,
+                width - reserve - if show_download { 96. } else { 24. },
+            ))
+    }
+}
+
 impl Render for Workspace {
     fn render(&mut self, w: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         Viewport::update(w.viewport_size());

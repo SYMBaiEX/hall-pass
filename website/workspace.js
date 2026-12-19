@@ -191,6 +191,12 @@ window.hpOpenRecording = async (id, revision, assetId) => {
     if (recording === current) status.textContent = 'Recording unavailable. Close this player and reopen the lesson to retry.'
   }
 }
+// The browser only rasterizes the active lesson's native Mermaid outlines.
+window.hpLessonDiagram = (source, modern) => {
+  const svg = activeLesson?.diagrams.get(source)?.[modern ? 1 : 0]
+  if (!svg) throw Error('Use the text diagram')
+  return svg
+}
 window.hpOpenLesson = async (id, slug) => {
   window.hpStopTask()
   closeRecording()
@@ -231,7 +237,9 @@ window.hpOpenLesson = async (id, slug) => {
       lesson.materials = [{ caption: 'Lesson materials unavailable', data: 'Reopen this lesson to retry.' }]
     }
   }
-  if (request === lessonRequest) activeLesson = { id, slug, revision: lesson.revision, recordings }
+  const diagrams = new Map(Object.entries(lesson.diagrams || {}))
+  delete lesson.diagrams
+  if (request === lessonRequest) activeLesson = { id, slug, revision: lesson.revision, recordings, diagrams }
   try {
     const draft = JSON.parse(localStorage.getItem(storage))?.drafts?.[id]
     if (draft?.revision === lesson.revision && draft.exerciseId === lesson.exercise.id)

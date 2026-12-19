@@ -6,6 +6,45 @@ use material::Level;
 
 const SEARCH_TRIGGER: f32 = 190.;
 
+pub(super) fn avatar_side() -> f32 {
+    if viewport().width < 700. {
+        34.
+    } else {
+        mark::USER
+    }
+}
+
+#[cfg(target_arch = "wasm32")]
+pub(super) fn initials_avatar(name: &str, side: f32) -> Div {
+    let initials: String = name
+        .split_whitespace()
+        .take(2)
+        .filter_map(|word| word.chars().next())
+        .flat_map(char::to_uppercase)
+        .take(2)
+        .collect();
+    div()
+        .flex_none()
+        .flex()
+        .items_center()
+        .justify_center()
+        .size(px(side))
+        .rounded_full()
+        .bg(rgb(colors().control_top))
+        .child(
+            txt(
+                if initials.is_empty() {
+                    "H".into()
+                } else {
+                    initials
+                },
+                (side * 0.42) as u16,
+                colors().ink,
+            )
+            .font_weight(FontWeight::SEMIBOLD),
+        )
+}
+
 pub(super) struct Header {
     pub toggle: Stateful<Div>,
     pub search: Stateful<Div>,

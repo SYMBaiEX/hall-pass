@@ -58,6 +58,8 @@ fn formula(tex: &str) -> Option<String> {
 extern "C" {
     #[wasm_bindgen(catch, js_name = hpTypesetFormula)]
     fn browser_formula(tex: &str) -> Result<String, JsValue>;
+    #[wasm_bindgen(catch, js_name = hpLessonDiagram)]
+    fn browser_diagram(source: &str, modern: bool) -> Result<String, JsValue>;
 }
 
 #[cfg(target_family = "wasm")]
@@ -101,33 +103,9 @@ fn raster(kind: Kind, source: &str) -> Option<Raster> {
             formula(source)?.replace("currentColor", &format!("#{:06x}", colors().math_ink))
         }
         #[cfg(not(target_family = "wasm"))]
-        Kind::Diagram => {
-            if !matches!(
-                source.split_whitespace().next()?,
-                "graph" | "flowchart" | "sequenceDiagram"
-            ) || ["%%", "click ", "href", "<img", ";", "&"]
-                .iter()
-                .any(|s| source.contains(s))
-                || source.matches('>').count() > 40
-            {
-                return None;
-            }
-            let mut options = mermaid_rs_renderer::RenderOptions::modern();
-            options.theme.font_size = layout::DIAGRAM_LABEL;
-            options.theme.font_family = if look().modern() {
-                ty::SANS
-            } else {
-                ty::DISPLAY_FONT
-            }
-            .into();
-            std::panic::catch_unwind(|| mermaid_rs_renderer::render_with_options(source, options))
-                .ok()?
-                .ok()?
-        }
-        // The pinned Mermaid renderer uses a native monotonic clock in its
-        // layout pipeline, which is unavailable in wasm32-unknown-unknown.
+        Kind::Diagram => hall_pass::diagram::render(source, look().modern())?,
         #[cfg(target_family = "wasm")]
-        Kind::Diagram => return None,
+        Kind::Diagram => browser_diagram(source, look().modern()).ok()?,
     };
     let options = usvg::Options {
         font_size: layout::MATH_EM,

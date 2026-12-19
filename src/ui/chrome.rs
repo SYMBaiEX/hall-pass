@@ -115,7 +115,6 @@ impl Hall {
             )
     }
     pub fn header(&self, cx: &Cx) -> Div {
-        let compact = viewport().width < 700.;
         let shortcut = if cfg!(target_os = "macos") {
             "⌘K"
         } else {
@@ -194,9 +193,7 @@ impl Hall {
                 .child(self.landmarks.mark(wisp::Stop::Settings)),
             profile: Act::Go(Page::Profile),
             profile_active: self.page == Page::Profile,
-            avatar: self
-                .item(0, if compact { 34. } else { mark::USER })
-                .into_any_element(),
+            avatar: self.item(0, header::avatar_side()).into_any_element(),
             xp: self.p.xp(),
             reduced_motion: self.p.reduce_motion || cx.reduce_motion(),
         }

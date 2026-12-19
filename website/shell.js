@@ -545,6 +545,7 @@
     const first = new Map()
     const latest = new Map()
     const reviewed = new Set()
+    let lessonsToday = 0, xpToday = 0
     let lessons = 0, xp = 0, coding = 0, chapters = 0, courses = 0, projects = 0, returning = 0
     const mark = (day, id) => {
       if (!validDay(day)) return
@@ -579,6 +580,7 @@
           const entry = state.statuses?.[id]
           if (!entry?.at) continue
           const original = practiceDate(new Date(entry.firstAt || entry.at))
+          if (original === today) { lessonsToday++; xpToday += lesson.xp }
           mark(original, id)
           if (entry.firstAt) mark(practiceDate(new Date(entry.at)), id)
         }
@@ -608,7 +610,7 @@
     const best = bestStreak(state, [...days].sort())
     const stars = [...week.values()].reduce((n, set) => n + Math.min(3, set.size), 0)
     return {
-      xp, reviewId, todayCounted: days.has(today),
+      xp, lessonsToday, xpToday, reviewId, todayCounted: days.has(today),
       counts: [lessons, best, coding, chapters, courses, projects, Math.floor(xp / 150) + 1, days.size, reviewed.size],
       week: [[...days].filter(day => day >= start).length, stars, returning],
     }
@@ -647,9 +649,10 @@
 
   window.hpRewardSnapshot = (catalog, state, now, available) => {
     const access = window.hpAccess(catalog, state)
+    const rewards = window.hpRewardFacts(catalog, state, now, access, available)
     return {
       dailyStars: window.hpDailyStars(state, now, access),
-      rewards: window.hpRewardFacts(catalog, state, now, access, available),
+      lessonsToday: rewards.lessonsToday, xpToday: rewards.xpToday, rewards,
     }
   }
 

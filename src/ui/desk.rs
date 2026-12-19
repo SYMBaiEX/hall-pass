@@ -353,3 +353,133 @@ pub(super) fn current_path(
                 ),
         )
 }
+
+/// Shared study footer, with room for host-specific controls and status overlays.
+pub fn study_bar_frame(cloud_reserve: f32) -> Div {
+    let width = viewport().width;
+    row()
+        .flex_none()
+        .w_full()
+        .h(px(layout::STUDY_BAR))
+        .pl(px(if width < 740. { space::SM } else { space::LG }))
+        .pr(px(if cloud_reserve > 0. {
+            cloud_reserve
+        } else if width < 740. {
+            space::SM
+        } else {
+            space::LG
+        }))
+        .gap(px(space::SM))
+        .border_t_1()
+        .border_color(rgb(colors().strong_edge))
+        .bg(material::fill(Level::Frame))
+}
+
+pub struct StudyMetrics {
+    pub stars: usize,
+    pub streak: usize,
+    pub xp: usize,
+    pub lessons_today: usize,
+    pub xp_today: usize,
+}
+
+pub fn study_metrics(cx: &Cx, metrics: StudyMetrics, width: f32) -> Div {
+    let StudyMetrics {
+        stars,
+        streak,
+        xp,
+        lessons_today,
+        xp_today,
+    } = metrics;
+    #[cfg(target_family = "wasm")]
+    let (plan, profile, awards, practice) = (
+        Act::Nav(Nav::To(Page::Plan)),
+        Act::Nav(Nav::To(Page::Profile)),
+        Act::Nav(Nav::To(Page::Achievements)),
+        Act::Nav(Nav::To(Page::Practice)),
+    );
+    #[cfg(not(target_family = "wasm"))]
+    let (plan, profile, awards, practice) = (
+        Act::Go(Page::Plan),
+        Act::Go(Page::Profile),
+        Act::Go(Page::Awards),
+        Act::Go(Page::Practice),
+    );
+    let c = colors();
+    let stat = |symbol: &str, text: String, label: String, color, action| {
+        tap(cx, label, action)
+            .flex()
+            .items_center()
+            .flex_none()
+            .gap(px(space::XXS))
+            .h(px(32.))
+            .px(px(space::XS))
+            .rounded(px(look().corner(radius::CONTROL)))
+            .hover(|v| v.bg(rgb(c.hover)))
+            .child(icon(symbol, mark::SMALL, color))
+            .child(txt(text, ty::META, c.ink).whitespace_nowrap())
+    };
+    let remaining = achievements::XP_PER_LEVEL - xp % achievements::XP_PER_LEVEL;
+    let level = achievements::level_for_xp(xp) + 1;
+    row()
+        .flex_none()
+        .gap(px(if width < 500. { space::XXS } else { space::SM }))
+        .child(stat(
+            "star",
+            if width < 360. {
+                format!("{stars}/3")
+            } else {
+                format!("{stars}/3 stars today")
+            },
+            format!("{stars} of 3 daily stars · Open study plan"),
+            c.xp(),
+            plan,
+        ))
+        .when(width >= 205., |r| {
+            r.child(stat(
+                "flame",
+                if width < 360. {
+                    format!("{streak}d")
+                } else {
+                    format!("{streak}-day streak")
+                },
+                format!("{streak}-day streak · Open profile"),
+                c.flame,
+                profile,
+            ))
+        })
+        .when(width >= 490., |r| {
+            r.child(stat(
+                "zap",
+                format!("{remaining} XP to level {level}"),
+                format!("{remaining} XP to level {level} · Open achievements"),
+                c.xp(),
+                awards.clone(),
+            ))
+        })
+        .when(width >= 650., |r| {
+            r.child(stat(
+                "zap",
+                format!("{xp_today} XP today"),
+                format!("{xp_today} XP today · Open achievements"),
+                c.xp(),
+                awards,
+            ))
+        })
+        .when(width >= 840., |r| {
+            r.child(stat(
+                "book-check",
+                format!(
+                    "{lessons_today} {} today",
+                    if lessons_today == 1 {
+                        "lesson"
+                    } else {
+                        "lessons"
+                    }
+                ),
+                format!("{lessons_today} lessons completed today · Open practice"),
+                c.soft,
+                practice,
+            ))
+        })
+}
