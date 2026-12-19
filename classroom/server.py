@@ -18,10 +18,12 @@ ASSETS = {
     "/AppIcon.svg": ("image/svg+xml", ROOT / "Art" / "AppIcon.svg"),
     "/app.js": ("text/javascript; charset=utf-8", HERE / "app.js"),
     "/app.css": ("text/css; charset=utf-8", HERE / "app.css"),
+    "/Alegreya.ttf": ("font/ttf", ROOT / "Vendor" / "Alegreya" / "Alegreya.ttf"),
     **{f"/Geist-{weight}.ttf": ("font/ttf", ROOT / "Vendor" / "Geist" / f"Geist-{weight}.ttf")
        for weight in ("Regular", "SemiBold")},
 }
 ROUTES = {
+    "/api/preview": {"lessonId"},
     "/api/deadlines": {"assignmentId", "student", "due"},
     "/api/assignments": {"lessonId", "criterion", "due"},
     "/api/attempts": {"assignmentId", "attemptId", "work", "previous"},
@@ -116,11 +118,16 @@ class Handler(BaseHTTPRequestHandler):
                         return self.send(400, {"error": "Check the fields and try again."})
                     for value in data.values():
                         value.encode("utf-8")
-                    if self.path == "/api/assignments":
+                    if self.path in ("/api/preview", "/api/assignments"):
+                        if actor != "teacher":
+                            return self.send(403, {"error": "Only the teacher can choose a lesson."})
                         lesson = server.lessons.get(data["lessonId"])
                         if not lesson:
                             return self.send(400, {"error": "Choose a task from the catalog."})
-                        result = store.create(actor, lesson, data["criterion"], data["due"])
+                        if self.path == "/api/preview":
+                            result = lesson
+                        else:
+                            result = store.create(actor, lesson, data["criterion"], data["due"])
                     elif self.path == "/api/deadlines":
                         result = store.set_deadline(actor, data["assignmentId"], data["student"], data["due"])
                     elif self.path == "/api/attempts":
