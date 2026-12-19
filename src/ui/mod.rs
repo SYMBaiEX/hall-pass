@@ -26,12 +26,15 @@ mod shared;
 mod surfaces;
 use components::*;
 mod chrome;
+mod header;
 use chrome::stone;
 mod actions;
 mod awards;
 mod celebration;
 mod cloud;
 mod dashboard;
+mod dashboard_native;
+mod dashboard_week;
 mod discovery;
 mod exercise;
 mod figure;
@@ -886,7 +889,7 @@ impl Render for Hall {
             .extent(w, self.p.reduce_motion || cx.reduce_motion(), cx);
         let docked = sidebar::docked();
         let width = if docked { sidebar::width(extent) } else { 0. };
-        let header = self.header(cx, viewport().width > layout::WIDE);
+        let header = self.header(cx);
         let content = Viewport::with_sidebar(width, || self.frame(cx));
         let body = div()
             .flex()

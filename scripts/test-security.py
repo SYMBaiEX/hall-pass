@@ -31,7 +31,7 @@ class Delivery(unittest.TestCase):
         put(self.public / 'index.html', b'home')
         put(self.public / 'desktop.html', b'guide')
         put(self.study / 'desktop.html', b'guide')
-        for name in [*POLICY['assets'], 'index.html', 'data/catalog.json', 'data/lessons/practice.json']:
+        for name in [*POLICY['assets'], 'data/catalog.json', 'data/lessons/practice.json']:
             put(self.study / name, name.encode())
         for route in POLICY['pages']:
             if route != '/dashboard':
@@ -41,7 +41,9 @@ class Delivery(unittest.TestCase):
         put(self.public / 'showcase/home.png', b'media/home.png')
         members = check_site(self.root)
         self.assertIn('media/home.png', members)
-        self.assertIn('index.html', members)
+        self.assertIn('workspace.html', members)
+        self.assertNotIn('index.html', members)
+        self.assertNotIn('dashboard.html', members)
         self.assertNotIn('desktop.html', members)
         self.assertEqual(check_mac(self.app), 1)
 
@@ -108,7 +110,7 @@ class Delivery(unittest.TestCase):
         (self.app / 'escape').symlink_to('../public/index.html')
         with self.assertRaisesRegex(DeliveryError, 'link'):
             check_mac(self.app)
-        (self.public / 'alias').symlink_to('../.study/index.html')
+        (self.public / 'alias').symlink_to('../.study/workspace.html')
         with self.assertRaisesRegex(DeliveryError, 'link'):
             check_site(self.root)
 

@@ -4,7 +4,7 @@ use wasm_bindgen::JsValue;
 #[wasm_bindgen]
 extern "C" {
     #[wasm_bindgen(catch, js_name = hpOpenLesson)]
-    async fn open_lesson(id: &str, slug: &str) -> Result<JsValue, JsValue>;
+    pub(super) async fn open_lesson(id: &str, slug: &str) -> Result<JsValue, JsValue>;
     #[wasm_bindgen(catch, js_name = hpExecute)]
     async fn execute(exercise: &str, source: &str) -> Result<JsValue, JsValue>;
     #[wasm_bindgen(js_name = hpCancel)]

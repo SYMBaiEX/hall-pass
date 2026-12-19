@@ -258,8 +258,7 @@ async function authenticatedRoute(req, current, { url, path, me, profileApi, del
     return response || failure(404)
   }
 
-  const dashboard = url.searchParams.get('classic') === '1' ? '/index' : '/workspace'
-  const file = page ? (path === '/dashboard' ? dashboard : path) + '.html' : path
+  const file = page ? (path === '/dashboard' ? '/workspace' : path) + '.html' : path
   const { read } = await import('../server/read.js')
   const bytes = await read(file)
   if (!bytes) return failure(404)

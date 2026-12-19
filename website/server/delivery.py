@@ -78,16 +78,15 @@ def check_site(root):
         if targets != ['/api/portal']:
             raise DeliveryError(f'Expected one portal rewrite for {route}')
     pages = {p[1:] + '.html' for p in POLICY['pages'] if p != '/dashboard'}
-    private = pages | set(POLICY['assets']) | {'index.html', 'data/catalog.json'}
+    private = pages | set(POLICY['assets']) | {'data/catalog.json'}
     public = {}
     for name, data in _files(root / 'public'):
         path = name.lower()
         route = '/' + path.split('/')[0].removesuffix('.html')
-        if (route in POLICY['pages'] or path in private - {'index.html'} or
+        if (route in POLICY['pages'] or path in private or
                 route in {'/api', '/server', '/.study', '/data', '/auth', '/.git', '/.vercel'}):
             raise DeliveryError(f'Protected route in public output: {name}')
         public[name] = hashlib.sha256(data).digest()
-    # The homepage and classic dashboard both use index.html with different bytes.
     # Shared assets copied to .study are excluded from the client archive.
     # Public marketing screenshots may duplicate private media under /showcase.
     published = {}

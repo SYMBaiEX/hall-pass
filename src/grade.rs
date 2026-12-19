@@ -3,6 +3,7 @@ mod check_answer;
 use crate::Exercise;
 use check_answer::matches_answer;
 #[cfg(not(target_arch = "wasm32"))]
+#[path = "grade/runner.rs"]
 mod runner;
 use ed25519_dalek::{Signer, SigningKey, Verifier};
 use sha2::{Digest, Sha256};

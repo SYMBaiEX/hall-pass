@@ -19,7 +19,6 @@ test('Mac download links point directly to the Apple silicon release', async () 
     'public/pricing.html',
     'public/blog/offline.html',
     '.study/desktop.html',
-    '.study/index.html',
     '.study/certificates.html',
   ]) {
     const page = await readFile(path, 'utf8')
@@ -94,7 +93,8 @@ test('private archive returns exact generated files and rejects other keys', asy
   const { default: index } = await import('./content.js')
   assert.equal(await read('/../server/accounts.js'), null)
   assert.equal(await read('constructor'), null)
-  assert.ok(index['/data/catalog.json'] && index['/index.html'])
+  assert.ok(index['/data/catalog.json'] && index['/workspace.html'])
+  assert.deepEqual(Object.keys(index).filter(key => /^\/(?:index|dashboard|home)\.(?:css|js|html)$/.test(key)), [])
   for (const key of Object.keys(index)) {
     assert.deepEqual(await read(key), await readFile('.study' + key), key)
   }
@@ -165,6 +165,19 @@ test('concurrent account writes and deletion bind to the authenticated session',
   assert.equal(calls.pop()[0], 'hp_actor_cas')
   const page = await portal.fetch(new Request(origin + '/profile', {headers:{authorization:'Bearer ' + actors[0]}}))
   assert.match(await page.text(), /data-provider="github"/)
+  for (const path of ['/dashboard', '/dashboard?path=general', '/workspace']) {
+    const response = await portal.fetch(new Request(origin + path, {headers:{authorization:'Bearer ' + actors[0]}}))
+    assert.equal(response.status, 200, path)
+    const html = await response.text()
+    assert.match(html, /id="workspace-loading"/)
+    const revision = html.match(/src="\/workspace\.js(\?gpui=[a-f0-9]{16})"/)?.[1]
+    assert(revision)
+    assert(html.includes('src="/shell.js' + revision + '"'))
+    const loader = await readFile('.study/workspace.js', 'utf8')
+    for (const file of ['hall.js', 'hall_bg.wasm']) assert(loader.includes('/gpui/' + file + revision))
+    assert.match(html, /href="\/curriculum"/)
+    assert(html.includes('data-actor="' + actors[0] + '"'))
+  }
   assert.equal((await send(actors[0], '/api/auth/delete-user', {actor:actors[0], confirmation:''})).status, 400)
   assert.equal((await send(actors[0], '/api/auth/delete-user', {actor:actors[1], confirmation:'DELETE'})).status, 409)
   assert.equal((await send(actors[0], '/api/profile', { actor: actors[1], displayName: 'Other' })).status, 409)

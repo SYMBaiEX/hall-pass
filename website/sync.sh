@@ -80,10 +80,9 @@ mv "$guest" public
 
 # Only the authenticated server may read this directory.
 cp *.css *.js learn.html workspace.html curriculum.html profile.html settings.html lab.html .study/
-# Classic pages use the same bundled thresholds and names as Rust and Wasm.
+# The accessible lesson reader uses the same bundled thresholds and names as Rust and Wasm.
 { printf 'window.hpRewardRules = '; cat ../src/rewards.json; printf ';\n'; cat shell.js; } > .study/shell.js
 cp public/desktop.html .study/desktop.html
-cp dashboard.html .study/index.html
 cp -R public/media/. .study/media/
 for page in home code paths practice awards market finder course-search certificates settings sidebar-collapsed ambient music-player; do
   cp "../docs/screens/$page.png" .study/media/
@@ -91,5 +90,7 @@ done
 cp ../docs/screens/interactions.mp4 .study/media/
 cp ../Vendor/Alegreya/Alegreya.ttf .study/media/
 cp ../Vendor/Alegreya/OFL.txt .study/media/Alegreya-license.txt
+node scripts/revision-dashboard.mjs
+cp public/offline-worker.js .study/offline-worker.js
 python3 mcp/build.py
 if [ "${VERCEL:-}" = 1 ]; then python3 server/bundle.py; fi

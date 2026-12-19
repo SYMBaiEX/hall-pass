@@ -8,7 +8,7 @@ const ACTOR_META_PATH = '/__hallpass-offline-actor-meta'
 const ACTOR_PATTERN = /^(?:local|[a-f0-9]{64})$/
 const PROTECTED_PAGES = new Set(['/workspace', '/dashboard', '/learn', '/curriculum'])
 const ACCOUNT_PAGES = new Set([...PROTECTED_PAGES, '/settings', '/profile', '/certificates', '/desktop', '/lab'])
-const PAGE_RESOURCES = ['/workspace', '/dashboard', '/dashboard?classic=1', '/learn', '/curriculum']
+const PAGE_RESOURCES = ['/dashboard', '/learn', '/curriculum']
 const STATIC_RESOURCES = [
   '/manifest.webmanifest',
   '/offline.html',
@@ -16,8 +16,6 @@ const STATIC_RESOURCES = [
   '/catalog.css',
   '/learn.css',
   '/focus.css',
-  '/dashboard.css',
-  '/home.css',
   '/shell.js',
   '/cloud.js',
   '/identity.js',
@@ -31,8 +29,6 @@ const STATIC_RESOURCES = [
   '/catalog.js',
   '/learn.js',
   '/focus.js',
-  '/dashboard.js',
-  '/home.js',
   '/gpui/hall.js',
   '/gpui/hall_bg.wasm',
   '/runtime/pyodide.js',
@@ -55,6 +51,12 @@ const STATIC_RESOURCES = [
   '/media/GeistMono-Regular.ttf',
 ]
 const STATIC_SET = new Set(STATIC_RESOURCES)
+const GPUI_QUERY = '' // Stamped by scripts/revision-dashboard.mjs on every site build.
+const GPUI_FILES = new Set(['/shell.js', '/workspace.js', '/learn.js', '/gpui/hall.js', '/gpui/hall_bg.wasm'])
+
+function bundled(path) {
+  return GPUI_FILES.has(path) ? path + GPUI_QUERY : path
+}
 const MAX_LESSONS = 2000
 const MAX_MATERIALS = 4000
 let activeDownload = null
@@ -102,8 +104,8 @@ function cacheableResponse(response) {
 
 function pageKey(input) {
   const url = new URL(input, self.location.origin)
-  const classic = url.pathname === '/dashboard' && url.searchParams.get('classic') === '1'
-  return absolute(url.pathname + (classic ? '?classic=1' : ''))
+  // Both routes serve the same GPUI document. Never duplicate an actor's cached shell.
+  return absolute(url.pathname === '/workspace' ? '/dashboard' : url.pathname)
 }
 
 function assetKey(input) {
@@ -252,7 +254,7 @@ async function downloadShared(report) {
     STATIC_RESOURCES,
     4,
     async (path) => {
-      await fetchStored(cache, path)
+      await fetchStored(cache, bundled(path))
       count++
     },
     (done, total) => report('assets', done, total),
@@ -490,6 +492,30 @@ async function handleStatic(event, url) {
     }
   }
   const cache = await caches.open(SHARED_CACHE)
+  // A new HTML document can arrive before its worker activates. Request the
+  // exact revision immediately. Never revalidate a pinned pair file by file.
+  if (GPUI_QUERY && GPUI_FILES.has(url.pathname)) {
+    const current = absolute(bundled(url.pathname))
+    const key = /^\?gpui=[a-f0-9]{16}$/.test(url.search) ? url.href : current
+    const cached = await cache.match(key)
+    if (cached) return cached
+    try {
+      const options = { cache: 'no-store', redirect: 'error' }
+      if (url.pathname === '/gpui/hall.js') {
+        const wasm = absolute('/gpui/hall_bg.wasm' + new URL(key).search)
+        await cache.addAll([new Request(key, options), new Request(wasm, options)])
+        return (await cache.match(key)) || Response.error()
+      }
+      const response = await fetch(new Request(key, options))
+      if (cacheableResponse(response)) await cache.put(key, response.clone()).catch(() => {})
+      return response
+    } catch {
+      // Only entry scripts can fall back to a different revision. The entry
+      // itself then requests that revision's matching JS and Wasm together.
+      if (url.pathname.startsWith('/gpui/')) return Response.error()
+      return (await cache.match(current)) || Response.error()
+    }
+  }
   const key = assetKey(url)
   const cached = await cache.match(key)
   if (cached) {
@@ -537,8 +563,11 @@ self.addEventListener('install', (event) => {
       // Cache.addAll is atomic, so an interrupted upgrade keeps the previous
       // bundle usable without clearing anyone's downloaded paths.
       if (await sharedReady()) {
-        const bundle = ['/identity.js', '/shell.js', '/home.js', '/dashboard.js', '/learn.js',
-          '/workspace.js', '/gpui/hall.js', '/gpui/hall_bg.wasm']
+        const bundle = ['/identity.js']
+        for (const path of GPUI_FILES) {
+          const key = bundled(path)
+          if (!GPUI_QUERY || !(await cache.match(absolute(key)))) bundle.push(key)
+        }
         await cache.addAll(bundle.map(path => new Request(absolute(path), {
           credentials: 'same-origin', cache: 'no-store', redirect: 'error',
         })))
@@ -555,6 +584,15 @@ self.addEventListener('activate', (event) => {
       for (const key of await caches.keys()) {
         if (!key.startsWith('hallpass-offline-')) continue
         if (!keep.has(key) && !key.startsWith(ACTOR_PREFIX)) await caches.delete(key)
+      }
+      // Keep the actor caches intact. Only retire old GPUI entries once all
+      // files in this worker's revision have been installed successfully.
+      if (GPUI_QUERY && await sharedReady()) {
+        const cache = await caches.open(SHARED_CACHE)
+        for (const request of await cache.keys()) {
+          const url = new URL(request.url)
+          if (GPUI_FILES.has(url.pathname) && url.search !== GPUI_QUERY) await cache.delete(request)
+        }
       }
       await self.clients.claim()
     })(),

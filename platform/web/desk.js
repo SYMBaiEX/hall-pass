@@ -58,7 +58,7 @@ function auth() {
     $('#out').onclick = () =>
       action(async () => {
         await api('logout')
-        window.hpSession?.postMessage('logout')
+        window.hpSession?.postMessage({ type: 'logout', actor: me.name })
         location.replace('/')
       })
     $('#clear').onclick = () => {
@@ -91,8 +91,16 @@ function today() {
     goal: 3,
   }
   const path = paths.find((m) => m.slug === plan.path) || paths[0]
-  panel.innerHTML = `<div id="dashboard"></div>
-    <article class="plan-panel"><h2>Study plan</h2>
+  const access = window.hpAccess([path], p)
+  const next = [...access].find(([, entry]) => !entry.done && !entry.required)
+  const lesson = lessons.get(next?.[0] || (access.has(p.last) ? p.last : access.keys().next().value))
+  panel.innerHTML = `<h1>Today</h1>
+    <p><a href="/curriculum?path=${encodeURIComponent(path.slug)}">${esc(path.title)}</a> · ${Number(plan.minutes)} min</p>
+    <div class="row">
+      ${lesson ? `<a class="btn-primary" href="${lessonLink(lesson.id)}">${next ? 'Study' : 'Review'} ${esc(lesson.title)}</a>` : ''}
+      <button class="btn" id="edit-plan">Edit study plan</button>
+    </div>
+    <article><h2>Study plan</h2>
     <form id="plan">
     ${field(
       'Learning path',
@@ -124,7 +132,6 @@ function today() {
     <button class="btn">Save plan</button></form>
     ${d.medals !== undefined ? `<small>${Number(d.medals)} medals in your desktop snapshot</small>` : ''}
     </article>`
-  window.HallPass.dashboard(paths, p, plan)
   $('#edit-plan').onclick = () => {
     $('#plan').scrollIntoView({ block: 'center' })
     $('#plan select').focus({ preventScroll: true })

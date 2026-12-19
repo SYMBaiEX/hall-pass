@@ -1,7 +1,5 @@
 use super::*;
 
-const SEARCH_TRIGGER: f32 = 190.;
-
 fn sidebar_label(expanded: bool) -> &'static str {
     if expanded {
         "Collapse sidebar"
@@ -116,14 +114,8 @@ impl Hall {
                     .top(px(-side * (n / 2) as f32 - 0.09 * s)),
             )
     }
-    pub fn header(&self, cx: &Cx, wide: bool) -> Div {
-        let xp = self.p.xp();
-        let width = viewport().width;
-        let condensed = width < layout::DESKTOP;
-        let compact = width < 700.;
-        let wordmark = width >= layout::MIN_WIDTH;
-        let show_xp = look().xp_bar && width >= 740.;
-        let search_expanded = width >= layout::DESKTOP;
+    pub fn header(&self, cx: &Cx) -> Div {
+        let compact = viewport().width < 700.;
         let shortcut = if cfg!(target_os = "macos") {
             "⌘K"
         } else {
@@ -132,251 +124,83 @@ impl Hall {
         let hall = cx.entity();
         let expanded = self.sidebar.expanded();
         let label = sidebar_label(expanded);
-        let el = row()
-            .h(px(viewport().header()))
-            .flex_none()
-            .pl(px(if cfg!(target_os = "macos") {
-                layout::NAV_MAC_INSET
+        let toggle = tap(cx, label, Act::ToggleSidebar)
+            .relative()
+            .child(self.landmarks.mark(wisp::Stop::Sidebar))
+            .track_focus(&self.sidebar.toggle)
+            .aria_expanded(expanded)
+            .aria_keyshortcuts(if cfg!(target_os = "macos") {
+                "Meta+Alt+S"
             } else {
-                look().space(space::XL)
-            }))
-            .pr(px(if condensed {
-                space::MD
+                "Control+Alt+S"
+            })
+            .tooltip(move |w, cx| {
+                let label = sidebar_label(hall.read(cx).sidebar.expanded());
+                gpui_component::tooltip::Tooltip::new(format!(
+                    "{label}   {}",
+                    if cfg!(target_os = "macos") {
+                        "⌥⌘S"
+                    } else {
+                        "Ctrl Alt S"
+                    }
+                ))
+                .build(w, cx)
+            });
+        let search = tap(cx, "Find in Hall Pass", Act::Finder)
+            .relative()
+            .child(self.landmarks.mark(wisp::Stop::Search))
+            .aria_keyshortcuts(if cfg!(target_os = "macos") {
+                "Meta+K"
             } else {
-                look().space(space::XL)
-            }))
-            .gap(px(if condensed {
-                space::SM
-            } else if wide {
-                layout::NAV_GAP
-            } else {
-                layout::NAV_COMPACT_GAP
-            }))
-            .bg(material::fill(Level::Frame))
-            .border_b_1()
-            .border_color(rgb(colors().edge))
-            .window_control_area(WindowControlArea::Drag)
-            .child(
-                row()
-                    .gap(px(space::TINY))
-                    .flex_none()
-                    .child(
-                        tap(cx, label, Act::ToggleSidebar)
-                            .relative()
-                            .child(self.landmarks.mark(wisp::Stop::Sidebar))
-                            .track_focus(&self.sidebar.toggle)
-                            .aria_expanded(expanded)
-                            .aria_keyshortcuts(if cfg!(target_os = "macos") {
-                                "Meta+Alt+S"
-                            } else {
-                                "Control+Alt+S"
-                            })
-                            .flex_none()
-                            .flex()
-                            .items_center()
-                            .justify_center()
-                            .size(px(layout::ACTION))
-                            .rounded(px(look().corner(radius::CONTROL)))
-                            .hover(|v| v.bg(rgb(colors().hover)))
-                            .tooltip(move |w, cx| {
-                                let label = sidebar_label(hall.read(cx).sidebar.expanded());
-                                gpui_component::tooltip::Tooltip::new(format!(
-                                    "{label}   {}",
-                                    if cfg!(target_os = "macos") {
-                                        "⌥⌘S"
-                                    } else {
-                                        "Ctrl Alt S"
-                                    }
-                                ))
-                                .build(w, cx)
-                            })
-                            .child(icon("panel-left", mark::LARGE, colors().soft)),
-                    )
-                    .child(
-                        tap(cx, "Find in Hall Pass", Act::Finder)
-                            .relative()
-                            .child(self.landmarks.mark(wisp::Stop::Search))
-                            .aria_keyshortcuts(if cfg!(target_os = "macos") {
-                                "Meta+K"
-                            } else {
-                                "Control+K"
-                            })
-                            .flex()
-                            .flex_none()
-                            .h(px(layout::ACTION))
-                            .items_center()
-                            .gap(px(if search_expanded {
-                                space::XS
-                            } else {
-                                space::SM
-                            }))
-                            .when(search_expanded, |v| {
-                                v.w(px(SEARCH_TRIGGER))
-                                    .px(px(space::SM))
-                                    .border_1()
-                                    .border_color(rgb(colors().edge))
-                                    .bg(material::fill(Level::Well))
-                            })
-                            .when(!search_expanded, |v| {
-                                v.min_w(px(layout::ACTION)).justify_center()
-                            })
-                            .rounded(px(look().corner(radius::CONTROL)))
-                            .hover(|v| {
-                                v.bg(rgb(colors().hover))
-                                    .border_color(rgb(colors().selected_edge))
-                            })
-                            .tooltip(move |w, cx| {
-                                gpui_component::tooltip::Tooltip::new(format!(
-                                    "Find in Hall Pass  {shortcut}"
-                                ))
-                                .build(w, cx)
-                            })
-                            .child(icon(
-                                "search",
-                                if search_expanded {
-                                    mark::MEDIUM
-                                } else {
-                                    mark::LARGE
-                                },
-                                colors().soft,
-                            ))
-                            .when(search_expanded, |v| {
-                                v.child(txt("Search", ty::CONTROL, colors().soft))
-                                    .child(div().flex_1())
-                                    .child(
-                                        div()
-                                            .flex()
-                                            .flex_none()
-                                            .items_center()
-                                            .justify_center()
-                                            .h(px(20.))
-                                            .min_w(px(28.))
-                                            .px(px(space::XXS))
-                                            .rounded(px(look().corner(radius::CHIP)))
-                                            .border_1()
-                                            .border_color(rgb(colors().edge))
-                                            .bg(rgb(colors().panel))
-                                            .child(txt(shortcut, ty::LABEL, colors().soft)),
-                                    )
-                            }),
-                    ),
-            )
-            .child(
-                tap(cx, "Hall Pass home", Act::Go(Page::Home))
-                    .flex()
-                    .items_center()
-                    .gap(px(space::XS))
-                    .child(artwork::brand(mark::BRAND))
-                    .when(wordmark, |logo| {
-                        logo.child(
-                            title(
-                                "Hall Pass",
-                                if wide {
-                                    ty::SECTION
-                                } else if compact {
-                                    ty::SMALL_TITLE
-                                } else {
-                                    ty::CARD_TITLE
-                                },
-                            )
-                            .text_color(rgb(colors().brand)),
-                        )
-                    }),
-            );
-        el.child(div().flex_1())
-            .when(
-                !self.trail.is_empty()
-                    && !matches!(
-                        self.page,
-                        Page::Map(_) | Page::Syllabus(..) | Page::Study(_)
-                    ),
-                |v| {
-                    v.child(
-                        tap(cx, "Go back", Act::Back)
-                            .size(px(layout::ACTION))
-                            .flex_none()
-                            .flex()
-                            .items_center()
-                            .justify_center()
-                            .rounded(px(look().corner(radius::CONTROL)))
-                            .hover(|v| v.bg(rgb(colors().hover)))
-                            .tooltip(|w, cx| {
-                                gpui_component::tooltip::Tooltip::new(
-                                    if cfg!(target_os = "macos") {
-                                        "Back  ⌘["
-                                    } else {
-                                        "Back  Alt ←"
-                                    },
-                                )
-                                .build(w, cx)
-                            })
-                            .child(icon("arrow-left", mark::LARGE, colors().soft)),
-                    )
-                },
-            )
-            .child(
-                tap(cx, "Settings", Act::Settings(appearance::Change::Toggle))
-                    .relative()
-                    .child(self.landmarks.mark(wisp::Stop::Settings))
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .size(px(layout::ACTION))
-                    .rounded(px(look().corner(radius::CONTROL)))
-                    .hover(|s| s.bg(rgb(colors().hover)))
-                    .child(icon("settings", mark::LARGE, colors().soft)),
-            )
-            .child(
-                tap(cx, "View your profile", Act::Go(Page::Profile))
-                    .flex()
-                    .items_center()
-                    .gap(px(space::SM))
-                    .when(show_xp, |v| {
-                        v.child(
-                            col()
-                                .flex_none()
-                                .gap(px(space::TINY))
-                                .w(px(layout::NAV_PROGRESS + 2. * space::SM))
-                                .min_h(px(mark::USER))
-                                .justify_center()
-                                .px(px(space::SM))
-                                .py(px(space::TINY))
-                                .rounded(px(look().corner(radius::CHIP)))
-                                .when(pills(), |v| v.rounded_full())
-                                .border_1()
-                                .border_color(rgb(colors().control_edge))
-                                .bg(material::fill(Level::Well))
-                                .child(
-                                    row()
-                                        .justify_between()
-                                        .child(
-                                            txt(
-                                                format!("Lv. {}", self.p.level()),
-                                                ty::META,
-                                                colors().ink,
-                                            )
-                                            .font_weight(FontWeight::BOLD),
-                                        )
-                                        .child(txt(format!("{xp} XP"), ty::META, colors().xp())),
-                                )
-                                .child(level_bar(
-                                    xp % XP_PER_LEVEL,
-                                    XP_PER_LEVEL,
-                                    self.p.reduce_motion || cx.reduce_motion(),
-                                )),
-                        )
+                "Control+K"
+            })
+            .tooltip(move |w, cx| {
+                gpui_component::tooltip::Tooltip::new(format!("Find in Hall Pass  {shortcut}"))
+                    .build(w, cx)
+            });
+        let accessory = (!self.trail.is_empty()
+            && !matches!(
+                self.page,
+                Page::Map(_) | Page::Syllabus(..) | Page::Study(_)
+            ))
+        .then(|| {
+            tap(cx, "Go back", Act::Back)
+                .size(px(layout::ACTION))
+                .flex_none()
+                .flex()
+                .items_center()
+                .justify_center()
+                .rounded(px(look().corner(radius::CONTROL)))
+                .hover(|v| v.bg(rgb(colors().hover)))
+                .tooltip(|w, cx| {
+                    gpui_component::tooltip::Tooltip::new(if cfg!(target_os = "macos") {
+                        "Back  ⌘["
+                    } else {
+                        "Back  Alt ←"
                     })
-                    .child(
-                        div()
-                            .border_1()
-                            .border_color(rgb(if self.page == Page::Profile {
-                                colors().accent
-                            } else {
-                                colors().selected_edge
-                            }))
-                            .rounded_full()
-                            .child(self.item(0, if compact { 34. } else { mark::USER })),
-                    ),
-            )
+                    .build(w, cx)
+                })
+                .child(icon("arrow-left", mark::LARGE, colors().soft))
+                .into_any_element()
+        });
+        header::Header {
+            toggle,
+            search,
+            shortcut: Some(shortcut),
+            home: Act::Go(Page::Home),
+            accessory,
+            settings: tap(cx, "Settings", Act::Settings(appearance::Change::Toggle))
+                .relative()
+                .child(self.landmarks.mark(wisp::Stop::Settings)),
+            profile: Act::Go(Page::Profile),
+            profile_active: self.page == Page::Profile,
+            avatar: self
+                .item(0, if compact { 34. } else { mark::USER })
+                .into_any_element(),
+            xp: self.p.xp(),
+            reduced_motion: self.p.reduce_motion || cx.reduce_motion(),
+        }
+        .render(cx)
+        .window_control_area(WindowControlArea::Drag)
     }
 }

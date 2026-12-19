@@ -29,6 +29,9 @@ class MemoryCache {
   async put(input, response) {
     this.entries.set(this.key(input), response.clone())
   }
+  async keys() {
+    return [...this.entries.keys()].map(key => new Request(key))
+  }
   async addAll(requests) {
     const responses = await Promise.all(requests.map(this.fetch))
     if (responses.some(response => !response.ok)) throw TypeError('cache addAll failed')
@@ -222,7 +225,8 @@ test('PWA manifest is valid and install-oriented', async () => {
   const manifest = JSON.parse(await source('website/manifest.webmanifest'))
   assert.equal(manifest.name, 'Hall Pass')
   assert.equal(manifest.short_name, 'Hall Pass')
-  assert.equal(manifest.start_url, '/workspace')
+  assert.equal(manifest.start_url, '/dashboard')
+  assert.equal(manifest.shortcuts[0].url, manifest.start_url)
   assert.equal(manifest.scope, '/')
   assert.equal(manifest.display, 'standalone')
   assert.match(manifest.theme_color, /^#[0-9a-f]{6}$/i)
@@ -280,6 +284,57 @@ test('download manifest covers GPUI, protected data and runtime without auth end
   assert(worker.includes("request.headers.has('authorization')"))
 })
 
+test('first visit after a GPUI deploy uses both new files and preserves offline study across an interrupted install', async () => {
+  const { network, fetchImpl } = mockNetwork()
+  const old = loadWorker(fetchImpl)
+  await evaluate(old)
+  const enabled = await message(old, { type: 'hp-offline-enable', paths: ['org.hallpass.general'], actor: ACTOR, version: '2026.12.18-cloud.1' })
+  assert.equal(enabled.message.type, 'hp-offline-ready')
+  const cache = await old.caches.open('hallpass-offline-shared-2026.12.18-cloud.1')
+  const files = ['/shell.js', '/workspace.js', '/learn.js', '/gpui/hall.js', '/gpui/hall_bg.wasm']
+  for (const file of files) await cache.put(ORIGIN + file, new Response('previous'))
+
+  // The online HTML references new URLs while the old worker is still active.
+  const revision = '?gpui=1234567890abcdef'
+  for (const file of files.filter(file => file !== '/learn.js')) {
+    const response = await fireFetch(old, ORIGIN + file + revision)
+    assert.equal(await response.text(), 'asset:' + file)
+  }
+
+  const next = loadWorker(fetchImpl)
+  next.context.caches = old.caches
+  const code = await source('website/offline-worker.js')
+  vm.runInContext(code.replace("const GPUI_QUERY = ''", "const GPUI_QUERY = '" + revision + "'"), next.context)
+  const lifecycle = type => {
+    let operation
+    next.listeners[type][0]({ waitUntil(promise) { operation = promise } })
+    return operation
+  }
+  network.requests.length = 0
+  network.authFailures.add('/learn.js')
+  await assert.rejects(lifecycle('install'))
+  for (const file of files) assert.equal(await (await cache.match(ORIGIN + file)).text(), 'previous')
+  network.authFailures.clear()
+  await lifecycle('install')
+  await lifecycle('activate')
+  assert(!network.requests.some(path => path.includes('hall_bg.wasm')), 'already cached Wasm was downloaded twice')
+  const future = '?gpui=abcdef9876543210'
+  network.authFailures.add('/gpui/hall_bg.wasm')
+  assert.equal((await fireFetch(next, ORIGIN + '/gpui/hall.js' + future)).type, 'error')
+  assert.equal(await cache.match(ORIGIN + '/gpui/hall.js' + future), undefined)
+  network.authFailures.clear()
+  network.online = false
+  assert.equal(await (await fireFetch(next, ORIGIN + '/learn.js' + future)).text(), 'asset:/learn.js')
+  for (const file of files) {
+    assert.equal(await cache.match(ORIGIN + file), undefined)
+    assert.equal(await (await fireFetch(next, ORIGIN + file + revision)).text(), 'asset:' + file)
+    assert.equal(await (await fireFetch(next, ORIGIN + file)).text(), 'asset:' + file)
+  }
+  assert.equal((await fireFetch(next, ORIGIN + '/learn?lesson=one-lesson')).status, 200)
+  const lesson = await fireFetch(next, ORIGIN + '/data/lessons/one-lesson.json')
+  assert.equal((await lesson.json()).id, 'one-lesson')
+})
+
 test('worker downloads an actor-isolated offline app and serves it without a network', async () => {
   const { network, fetchImpl } = mockNetwork()
   const worker = loadWorker(fetchImpl)
@@ -292,7 +347,7 @@ test('worker downloads an actor-isolated offline app and serves it without a net
   assert(enabled.progress.some((entry) => entry.phase === 'lessons'))
 
   const shared = await worker.caches.open('hallpass-offline-shared-2026.12.18-cloud.1')
-  const bundle = ['/identity.js', '/shell.js', '/home.js', '/dashboard.js', '/learn.js',
+  const bundle = ['/identity.js', '/shell.js', '/learn.js',
     '/workspace.js', '/gpui/hall.js', '/gpui/hall_bg.wasm']
   for (const file of bundle) await shared.put(ORIGIN + file, new Response('previous'))
   const install = () => {
@@ -309,7 +364,12 @@ test('worker downloads an actor-isolated offline app and serves it without a net
   for (const file of bundle) assert.equal(await (await fireFetch(worker, ORIGIN + file)).text(), 'asset:' + file)
   const page = await fireFetch(worker, ORIGIN + '/workspace')
   assert.equal(page.status, 200)
-  assert.match(await page.text(), new RegExp('data-actor="' + ACTOR + '"'))
+  const html = await page.text()
+  assert.match(html, new RegExp('data-actor="' + ACTOR + '"'))
+  const dashboard = await fireFetch(worker, ORIGIN + '/dashboard?path=general')
+  assert.equal(dashboard.status, 200)
+  assert.equal(await dashboard.text(), html)
+  assert.equal(network.requests.filter(file => file === '/dashboard').length, 1)
   const catalog = await fireFetch(worker, ORIGIN + '/data/catalog.json')
   assert.equal(catalog.status, 200)
   assert.equal((await catalog.json())[0].slug, 'general')

@@ -1251,7 +1251,7 @@ test('recent account hints retain only actor and original method, and keep resum
   assert.deepEqual(recentAccounts(), expected)
   assert.deepEqual(JSON.parse(world.group.data.get('hallpass.signin.profiles.v1')), expected)
   assert.equal(providerLabel('constructor'), providerLabel('unknown'))
-  const next = '/dashboard?classic=1#Lessons/general/0/unit'
+  const next = '/dashboard?path=general#Lessons/general/0/unit'
   const url = new URL(resumeURL(actorA, 'github', next), 'https://test.local')
   assert.equal(url.pathname, '/api/auth/login')
   assert.deepEqual(Object.fromEntries(url.searchParams), {resume:actorA, method:'github', next})

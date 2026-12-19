@@ -173,7 +173,7 @@ async function checkSyntax(page, language) {
     await page.waitForTimeout(1700)
     // GPUI draws one Review action under Next with Kip when Second look
     // recommends the same lesson. Its quest row only explains the shared credit.
-    await page.mouse.click(668, 520)
+    await page.mouse.click(668, 480)
     await page.waitForURL('**/' + one.id)
     await page.waitForTimeout(500)
     await page.mouse.click(754, 222)
@@ -195,7 +195,7 @@ async function checkSyntax(page, language) {
     await page.waitForTimeout(1500)
     await page.waitForTimeout(1300)
     for (activity of ['answer', 'js', 'rate', 'portfolio']) {
-      await page.mouse.click(343, 380)
+      await page.mouse.click(343, 356)
       await page.waitForTimeout(400)
       if (activity === 'answer' || activity === 'js') {
         if (activity === 'answer') {
@@ -212,7 +212,7 @@ async function checkSyntax(page, language) {
       if (activity === 'js') await checkSyntax(page, activity)
       if (activity === 'rate') {
         for (let i = 0; i < 5; i++) {
-          await page.mouse.click(1242, 169)
+          await page.mouse.click(919, 173)
           await page.waitForTimeout(75)
         }
       }
@@ -257,12 +257,12 @@ async function checkSyntax(page, language) {
     const controls = {
       pair: [670, 168],
       circuit: [670, 168],
-      utxo: [720, 187],
-      locks: [740, 187],
+      utxo: [683, 191],
+      locks: [690, 191],
       tlv: [1030, 192],
-      line: [1242, 168],
-      votes: [1242, 168],
-      pods: [1242, 168],
+      line: [828, 173],
+      votes: [852, 173],
+      pods: [890, 173],
       pick: [700, 180],
       order: [700, 212],
       mine: [666, 355],
@@ -274,7 +274,7 @@ async function checkSyntax(page, language) {
     }
     const missing = []
     for (activity of Object.keys(controls)) {
-      await page.mouse.click(343, 380)
+      await page.mouse.click(343, 356)
       await page.waitForTimeout(450)
       await page.mouse.click(...controls[activity])
       if (['hash', 'sig', 'sql', 'py', 'ts'].includes(activity)) {
@@ -296,7 +296,7 @@ async function checkSyntax(page, language) {
       await page.evaluate(() => localStorage.clear())
     }
     activity = 'js'
-    await page.mouse.click(343, 380)
+    await page.mouse.click(343, 356)
     await page.waitForTimeout(500)
     await page.setViewportSize({ width: 390, height: 844 })
     await page.waitForTimeout(500)

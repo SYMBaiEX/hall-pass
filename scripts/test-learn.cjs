@@ -42,7 +42,7 @@ const types = {
 }
 function resolveFile(requestUrl) {
   const pathname = decodeURIComponent(new URL(requestUrl, 'http://127.0.0.1').pathname)
-  if (pathname === '/') return path.join(root, 'index.html')
+  if (pathname === '/') return path.join(root, 'curriculum.html')
   const parts = pathname.split('/').filter(Boolean)
   if (parts.some(part => part === '..')) return null
   if (['runtime','gpui'].includes(parts[0])) return path.join(root,'../public',...parts)

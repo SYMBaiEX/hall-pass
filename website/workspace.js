@@ -1,6 +1,3 @@
-try {
-  sessionStorage.removeItem(window.hpKey('hallpass.classic'))
-} catch {}
 const storage = window.hpKey('hallpass.practice.v1')
 function queueCloudSync() {
   try {
@@ -88,7 +85,7 @@ window.hpPreference = (name, value) => {
     if (name === 'goal') {
       const deskKey = window.hpKey('hallpass.desk.v1')
       const desk = saved(deskKey)
-      desk.plan = { ...desk.plan, goal: Number(value) }
+      desk.plan = { ...desk.plan, goal: window.hpStudyGoal(value) }
       localStorage.setItem(deskKey, JSON.stringify(desk))
     } else if (name === 'large') {
       localStorage.setItem(window.hpKey('hallpass.reading.large'), value)
@@ -120,12 +117,18 @@ function currentCrew() {
 
 let listenCallback
 let cloudRefreshWaiting = false
-function lessonOpen(value = route()) {
-  return Boolean(value.split('/')[3])
+// A lesson keeps the page it opened from in the first route segment.
+function readerTarget(value = route()) {
+  const [page, slug, course, id, extra] = value.split('/')
+  const valid = /^[a-z0-9-]+$/
+  if (!slug || !valid.test(slug)) return {}
+  const lesson = page && /^\d+$/.test(course) && Number.isSafeInteger(Number(course)) &&
+    id && valid.test(id) && extra === undefined ? id : null
+  return { slug, lesson }
 }
 function refreshWorkspace() {
   const current = route()
-  if (!listenCallback || lessonOpen(current)) {
+  if (!listenCallback || readerTarget(current).lesson) {
     cloudRefreshWaiting = true
     return
   }
@@ -157,30 +160,7 @@ function route() {
   }
 }
 function summary(state, today = new Date(), before) {
-  const date = (offset) => {
-    const d = new Date(today.getFullYear(), today.getMonth(), today.getDate() + offset)
-    return [
-      d.getFullYear(),
-      String(d.getMonth() + 1).padStart(2, '0'),
-      String(d.getDate()).padStart(2, '0'),
-    ].join('-')
-  }
-  const days = new Set(Array.isArray(state.practiceDays) ? state.practiceDays : [])
-  for (const entry of Object.values(state.statuses || {})) {
-    if (!entry?.at) continue
-    const d = new Date(entry.at)
-    days.add(
-      [d.getFullYear(), String(d.getMonth() + 1).padStart(2, '0'), String(d.getDate()).padStart(2, '0')].join(
-        '-',
-      ),
-    )
-  }
   const access = window.hpAccess(paths, state)
-  const monday = -((today.getDay() + 6) % 7)
-  const week = Array.from({ length: 7 }, (_, i) => days.has(date(monday + i)))
-  let streak = 0
-  const start = days.has(date(0)) ? 0 : -1
-  while (days.has(date(start - streak))) streak++
   const plan = saved(window.hpKey('hallpass.desk.v1')).plan
   let name
   try {
@@ -191,15 +171,15 @@ function summary(state, today = new Date(), before) {
     completed: state.completed,
     versions: state.versions,
     large: read(window.hpKey('hallpass.reading.large')) === '1',
-    goal: plan?.goal,
-    week,
+    goal: window.hpStudyGoal(plan?.goal),
+    ...window.hpStudyWeek(state, today),
     ...window.hpRewardSnapshot(marketplace, state, today, access),
     before,
     reduceMotion: matchMedia('(prefers-reduced-motion: reduce)').matches,
-    streak,
     name,
     providerLabel: window.hpIdentityLabel?.() || 'Original sign-in method',
     route: route(),
+    inPlan: read(key('inPlan')) === '1',
     collapsed: read(key('collapsed')) === '1',
     crew: currentCrew(),
     scheme: read(key('scheme')),
@@ -228,17 +208,18 @@ const standard = loading.querySelector('a')
 const status = loading.querySelector('[role="status"]')
 const retry = loading.querySelector('button')
 function standardRoute() {
-  const match = /^Lessons\/[a-z0-9-]+\/\d+\/([a-z0-9-]+)$/.exec(route())
+  const { slug, lesson } = readerTarget()
   // The reader independently checks the catalog, prerequisites and draft revision.
-  standard.href = match ? '/learn?id=' + encodeURIComponent(match[1]) : '/dashboard?classic=1'
-  standard.textContent = match ? 'Continue this lesson in the standard reader' : 'Use the standard dashboard'
+  standard.href = lesson ? '/learn?id=' + encodeURIComponent(lesson)
+    : slug ? '/curriculum?path=' + encodeURIComponent(slug) : '/curriculum'
+  standard.textContent = lesson ? 'Continue this lesson in the standard reader' : 'Browse lessons in the standard reader'
 }
 standardRoute()
 retry.onclick = () => location.reload()
 function fallback() {
   clearTimeout(timeout)
   standardRoute()
-  status.textContent = 'The graphics workspace couldn’t start. Retry or use the standard view with your saved work.'
+  status.textContent = 'The graphics workspace couldn’t start. Your saved work is available in the standard reader.'
   retry.hidden = false
 }
 function ready() {
@@ -256,7 +237,7 @@ let timeout = setTimeout(fallback, 30000)
 window.addEventListener('error', fallback)
 window.addEventListener('unhandledrejection', fallback)
 async function launch() {
-  const [, slug,, lesson] = route().split('/')
+  const { slug, lesson } = readerTarget()
   const browse = '/curriculum?marketplace=1'
   const selectPath = () => {
     clearTimeout(timeout)
@@ -266,12 +247,9 @@ async function launch() {
   }
   // The GPUI workspace requires a selected path. First-run users can browse
   // before downloading its Wasm module, including on browsers without WebGPU.
-  if (route().startsWith('Marketplace/')) return location.replace(browse)
+  if (!lesson && route().startsWith('Marketplace/')) return location.replace(browse)
   if (!window.hpLibrary.installedIds().size) return selectPath()
-  if (!navigator.gpu) {
-    if (location.pathname === '/dashboard') location.replace(standard.href)
-    throw Error('WebGPU unavailable')
-  }
+  if (!navigator.gpu) return location.replace(standard.href)
   const [start, catalog] = await Promise.all([
     import('/gpui/hall.js').then(async ({ default: init, start }) => {
       await init()
@@ -308,10 +286,10 @@ async function launch() {
     history.replaceState({ title: document.title }, '', '#Dashboard/' + slug + '/0/')
   }
   start(JSON.stringify(paths), summary(current))
-  if (document.querySelector('canvas')) ready()
+  if (document.querySelector('canvas:not(#workspace-guide)')) ready()
   else {
     const observer = new MutationObserver(() => {
-      if (document.querySelector('canvas')) {
+      if (document.querySelector('canvas:not(#workspace-guide)')) {
         observer.disconnect()
         ready()
       }

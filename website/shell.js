@@ -428,6 +428,26 @@
     const pad = n => String(n).padStart(2, '0')
     return [date.getFullYear(), pad(date.getMonth()+1), pad(date.getDate())].join('-')
   }
+  // Match Profile::goal on Mac. Zero means the default until a learner chooses a goal.
+  window.hpStudyGoal = value => {
+    const days = Number(value)
+    return Number.isInteger(days) && days > 0 ? Math.min(days, 7) : 3
+  }
+  // Use local calendar days on both the profile and the GPUI dashboard.
+  window.hpStudyWeek = (state, today = new Date()) => {
+    const days = new Set(Array.isArray(state.practiceDays) ? state.practiceDays : [])
+    for (const entry of Object.values(state.statuses || {})) {
+      if (entry?.at) days.add(practiceDate(new Date(entry.at)))
+    }
+    const date = offset => new Date(today.getFullYear(), today.getMonth(), today.getDate() + offset)
+    const practiced = offset => offset <= 0 && days.has(practiceDate(date(offset)))
+    const todayIndex = (today.getDay() + 6) % 7
+    const week = Array.from({ length: 7 }, (_, i) => practiced(i - todayIndex))
+    const start = week[todayIndex] ? 0 : -1
+    let streak = 0
+    while (practiced(start - streak)) streak++
+    return { week, todayIndex, streak }
+  }
   window.hpWatchStudyDay = (refresh, signal) => {
     let day = practiceDate(new Date())
     const check = () => {
@@ -673,12 +693,6 @@
     } catch { return false }
   }
   if (document.getElementById('workspace-loading')) return
-  let classic = hosted && location.pathname === '/dashboard'
-  try {
-    const classicKey = window.hpKey('hallpass.classic')
-    if (classic) sessionStorage.setItem(classicKey, '1')
-    else classic = sessionStorage.getItem(classicKey) === '1'
-  } catch {}
   const repo = 'https://github.com/SYMBaiEX/hall-pass'
   const path = location.pathname.replace(/\.html$/, '').replace(/\/(index)?$/, '') || '/'
   const header = document.querySelector('#site-header')
@@ -706,13 +720,9 @@
     class: 'm2 9 10-5 10 5-10 5zM6 11v6q6 4 12 0v-6m4-2v8',
     sharing:
       'M8 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0m13-7a3 3 0 1 1-6 0 3 3 0 0 1 6 0m0 14a3 3 0 1 1-6 0 3 3 0 0 1 6 0M8 11l7-5M8 13l7 5',
-    arrow: 'M4 12h16m-7-7 7 7-7 7',
-    chapters: 'm2 7 10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5',
     check: 'm4 12 5 5L20 6',
     play: 'M6 4v16l13-8z',
     week: 'M3 5h18v16H3zM7 3v4m10-4v4M3 10h18m-13 5 3 3 5-5',
-    target: 'M21 12a9 9 0 1 1-9-9m5 9a5 5 0 1 1-5-5m0 5 9-9m-4 0v4h4',
-    next: 'm9 5 7 7-7 7',
   }
   const icon = (name) =>
     `<svg class="hp-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="${glyphs[name]}"/></svg>`
@@ -812,7 +822,7 @@
       ${brand}
       <div class="hp-actions">${github}
         ${
-          hosted ? '<a class="btn" href="/workspace">Open app</a>' : desk
+          hosted ? '<a class="btn" href="/dashboard">Open app</a>' : desk
             ? '<button id="account" class="btn" disabled>Sign in</button>'
             : pilot
               ? '<a class="btn" href="/#account">Account</a>'
@@ -1038,14 +1048,11 @@
   }
   preparePage()
 
-  const routes = new Set(['/dashboard', '/curriculum', '/learn', '/certificates', '/profile', '/settings'])
+  // The GPUI dashboard has its own document and must never enter the reader's partial navigation.
+  const routes = new Set(['/curriculum', '/learn', '/certificates', '/profile', '/settings'])
   let pending
   let current = location.href
   async function navigate(url, back = false) {
-    if (hosted && url.pathname === '/dashboard' && !url.searchParams.has('classic')) {
-      if (classic) url.searchParams.set('classic','1')
-      else return location.assign(url)
-    }
     if (!hosted || !actor || !routes.has(url.pathname)) return location.assign(url)
     pending?.abort()
     const request = pending = new AbortController()
@@ -1071,11 +1078,18 @@
         return
       }
       if (!main || next.body.dataset.actor !== actor) throw Error('Session changed')
-      const scripts = Array.from(next.querySelectorAll('script[src]'), s => s.getAttribute('src'))
-        .filter(src => src !== '/shell.js')
-      const ready = scripts.map(src => {
-        if (!/^\/[a-z]+\.js$/.test(src)) throw Error('Unexpected script')
-        if (!controllers.has(src)) return import(src)
+      // Controllers register once by path. The query pins the code for this
+      // document, so cross a release boundary with a full navigation.
+      const shell = document.querySelector('script[src^="/shell.js"]')?.getAttribute('src')
+      const scripts = Array.from(next.querySelectorAll('script[src]'), node => {
+        const src = node.getAttribute('src')
+        const match = /^(\/[a-z]+\.js)(?:\?gpui=[a-f0-9]{16})?$/.exec(src)
+        if (!match) throw Error('Unexpected script')
+        return { src, path: match[1] }
+      })
+      if (scripts.find(script => script.path === '/shell.js')?.src !== shell) throw Error('Study update')
+      const ready = scripts.map(({src, path}) => {
+        if (path !== '/shell.js' && !controllers.has(path)) return import(src)
       })
       for (const link of next.querySelectorAll('link[rel="stylesheet"]')) {
         if (link.getAttribute('href') === '/base.css') continue
@@ -1121,7 +1135,7 @@
       preparePage()
       main.tabIndex = -1
       main.focus({ preventScroll: true })
-      for (const src of scripts) controllers.get(src)?.(page.signal)
+      for (const {path} of scripts) controllers.get(path)?.(page.signal)
       const target = document.getElementById(url.hash.slice(1))
       if (target) target.scrollIntoView()
       else scrollTo(0, 0)

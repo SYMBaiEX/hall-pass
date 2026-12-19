@@ -2,6 +2,7 @@
 const { chromium } = require('playwright')
 const path = require('node:path')
 const { existsSync } = require('node:fs')
+const { readFile } = require('node:fs/promises')
 const assert = require('node:assert/strict')
 const catalog = require('../website/.study/data/catalog.json')
 
@@ -12,15 +13,30 @@ const catalog = require('../website/.study/data/catalog.json')
     page.setDefaultTimeout(4000)
     const errors = []
     page.on('pageerror', (e) => errors.push(e.message))
-    await page.route('**/*', (route) => {
+    // Exercise the actual no-WebGPU handoff. The native browser reader and the
+    // shared workspace must consume the same actor-scoped practice history.
+    await page.addInitScript(ids => {
+      Object.defineProperty(navigator, 'gpu', {value: undefined})
+      localStorage.setItem('hallpass.library.v1.local', JSON.stringify(ids))
+    }, catalog.map(p => p.id))
+    const profile = encodeURIComponent(JSON.stringify({displayName:'Taylor Lee', email:'local@example.test'}))
+    await page.route('**/*', async route => {
       const url = new URL(route.request().url())
       if (url.host !== 'test.local') return route.abort()
-      const file = url.pathname === '/' ? '/index.html' : url.pathname
+      const file = url.pathname
+      if (file.startsWith('/api/')) return route.fulfill({status:503, json:{}})
       if (file === '/auth/options') return route.fulfill({ json: {} })
-      if (path.extname(file) && !existsSync('website/.study' + file) && existsSync('website/public' + file)) {
-        return route.fulfill({ path: 'website/public' + file })
+      if (['/dashboard','/curriculum','/learn','/profile','/certificates'].includes(file)) {
+        const template = file === '/dashboard' ? '/workspace' : file
+        const html = await readFile('website/.study' + template + '.html', 'utf8')
+        return route.fulfill({contentType:'text/html', body:html.replace('<body>',
+          `<body data-hosted data-actor="local" data-provider="email" data-profile="${profile}">`)})
       }
-      return route.fulfill({ path: 'website/.study' + file + (path.extname(file) ? '' : '.html') })
+      const asset = file + (path.extname(file) ? '' : '.html')
+      for (const root of ['website/.study','website/public']) {
+        if (existsSync(root + asset)) return route.fulfill({path:root + asset})
+      }
+      return route.fulfill({ status:404, body:'Missing fixture' })
     })
     const go = (route) => page.goto('https://test.local/' + route)
     const width = (w) => page.setViewportSize({ width: w, height: 900 })
@@ -30,10 +46,35 @@ const catalog = require('../website/.study/data/catalog.json')
     }
     const nav = page.locator('#hp-nav')
     const toggle = page.locator('#hp-toggle')
-    const start = page.locator('.lesson-go a')
+    const start = page.locator('.plate .btn-primary')
     const [one, two] = catalog[0].courses[0].chapters[0].lessons
-    await go('')
+    const journey = () => page.evaluate(async () => {
+      const { catalog, practice } = window.HallPass
+      return window.hpJourney(await catalog(), practice())
+    })
+    for (const [hash, expected] of [
+      ['Guide/general/0/' + one.id, 'learn?id=' + one.id],
+      ['Study%20plan/general/0/' + one.id, 'learn?id=' + one.id],
+      ['Guide/general/bad/' + one.id, 'curriculum?path=general'],
+      ['Dashboard/general/0/bad%20id', 'curriculum?path=general'],
+      ['Dashboard/bad%20path/0/' + one.id, 'curriculum'],
+    ]) {
+      await go('dashboard#' + hash)
+      await page.waitForURL('https://test.local/' + expected)
+    }
+    await go('dashboard')
+    await page.waitForURL('**/curriculum')
     await start.waitFor()
+    const week = await page.evaluate(() => {
+      const state = {practiceDays:['2026-12-13','2026-12-14','2026-12-15','2026-12-17'],
+        statuses: {a:{at:'2026-12-16T12:00:00'}, b:{at:'2026-12-19T12:00:00'}}}
+      return [14,16,20].map(d => window.hpStudyWeek(state, new Date(2026,11,d)))
+    })
+    assert.deepEqual(week, [
+      {todayIndex:0, week:[true,false,false,false,false,false,false], streak:2},
+      {todayIndex:2, week:[true,true,true,false,false,false,false], streak:4},
+      {todayIndex:6, week:[true,true,true,true,false,true,false], streak:1},
+    ])
     const scenarios = require('../tests/fixtures/weekly-rewards.json')
     const actual = await page.evaluate(({passes, checkpoints}) => {
       const lessons = [...new Set(passes.map(([, id]) => id))].map(id => ({ id, revision: 'v1', xp: 10, kind: 'answer' }))
@@ -109,13 +150,8 @@ const catalog = require('../website/.study/data/catalog.json')
     })
     assert.deepEqual(review, [{a:'v1', b:'v1', c:'v1', d:'v1'}, 3, 4, [2, 1, 1], 3, 1])
     assert.equal(await start.getAttribute('href'), '/learn?id=' + one.id)
-    assert(
-      await page
-        .locator('.outline-grid a')
-        .last()
-        .evaluate((el) => el.getBoundingClientRect().bottom <= innerHeight),
-    )
-    const left = () => page.locator('.lesson-panel').evaluate((el) => el.getBoundingClientRect().left)
+    assert(await start.evaluate(el => el.getBoundingClientRect().bottom <= innerHeight))
+    const left = () => page.locator('main').evaluate(el => el.getBoundingClientRect().left)
     const before = await left()
     await toggle.click()
     assert((await left()) < before - 180)
@@ -127,13 +163,13 @@ const catalog = require('../website/.study/data/catalog.json')
     await page.locator('.lesson-row').first().waitFor()
     await toggle.click()
     await nav.getByText('Dashboard').click()
-    const rewards = page.getByRole('button', { name: 'Rewards', exact: true })
-    const quest = i => page.locator('[data-quest="' + i + '"]')
-    const guide = page.locator('[data-guide-next]')
-    await rewards.click()
-    assert.equal(await guide.locator('a').getAttribute('href'), '/learn?id=' + one.id + '#task')
-    await quest(0).locator('a').click()
-    await page.waitForURL('**/learn?id=' + one.id + '#task')
+    await page.waitForURL('https://test.local/curriculum')
+    await start.waitFor()
+    const first = await journey()
+    assert.equal(first.suggestion.id, one.id)
+    assert.equal(first.steps[0].id, one.id)
+    await start.click()
+    await page.waitForURL('**/learn?id=' + one.id)
     const suggestion = page.locator('#result .guide-next')
     await page.locator('[name=answer]').fill('901')
     await page.locator('[name=answer]').press('Enter')
@@ -158,26 +194,28 @@ const catalog = require('../website/.study/data/catalog.json')
     await nav.getByText('Dashboard').click()
     await start.waitFor()
     assert.equal(await start.getAttribute('href'), '/learn?id=' + two.id)
+    const earned = await journey()
+    assert.equal(earned.stars, 1)
+    assert.equal(earned.guide, 'Wisp')
+    assert.equal(earned.rank, 1)
+    assert.equal(earned.steps[0].id, null)
+    assert.match(earned.steps[0].hint, /Today already counts/)
+    assert.equal(earned.steps[1].id, two.id)
+    assert.equal(earned.suggestion.id, two.id)
+    assert.equal(earned.medals.length, 9)
+    assert.equal(earned.medals[0].earned, 1)
+    await start.click()
+    await page.waitForURL('**/learn?id=' + two.id)
+    await go('profile')
+    await page.locator('.days .studied').waitFor()
     assert.equal(await page.locator('.days .studied').count(), 1)
-    assert.equal(await page.locator('.daily-stars .lit').count(), 1)
-    await page.getByRole('button', { name: 'Rewards', exact: true }).click()
-    await page.getByText('Wisp · Scout').waitFor()
-    assert.equal(await quest(0).locator('a').count(), 0)
-    assert.match(await quest(0).innerText(), /Today already counts/)
-    assert.equal(await guide.locator('a').getAttribute('href'), '/learn?id=' + two.id + '#task')
-    await quest(1).locator('a').click()
-    await page.waitForURL('**/learn?id=' + two.id + '#task')
-    await nav.getByText('Dashboard').click()
-    await rewards.click()
-    assert.equal(await page.locator('.medal-board details').count(), 9)
-    await page.locator('.medal-board summary').first().click()
-    await page.getByText('Bronze · 1 ✓ Earned').first().waitFor()
     await width(320)
-    await fit('weekly quests at 320')
+    await fit('weekly activity at 320')
     await width(1440)
-    await page.getByRole('button', { name: 'Chapters', exact: true }).click()
+    await go('curriculum')
+    await start.waitFor()
     const stars = await page.evaluate(([a,b]) => {
-      const state = JSON.parse(localStorage.getItem('hallpass.practice.v1'))
+      const state = JSON.parse(localStorage.getItem(window.hpKey('hallpass.practice.v1')))
       window.hpMarkPractice(state, a.id, 'checked', a.revision)
       const repeat = window.hpDailyStars(state)
       window.hpMarkPractice(state, b.id, 'checked', b.revision)
@@ -187,10 +225,10 @@ const catalog = require('../website/.study/data/catalog.json')
       return [repeat, second, window.hpDailyStars(state, tomorrow)]
     }, [one, two])
     assert.deepEqual(stars, [1, 2, 0])
-    assert.equal(await page.locator('.lesson-steps .finished').count(), 1)
+    assert.equal(await page.locator('.lesson-link .checked').count(), 1)
     await page.evaluate(
       ([a, b]) => {
-        const key = 'hallpass.practice.v1'
+        const key = window.hpKey('hallpass.practice.v1')
         const p = JSON.parse(localStorage.getItem(key))
         p.versions[a.id] = 'old'
         p.missed = { [a.id]: 'old', [b.id]: b.revision }
@@ -200,17 +238,18 @@ const catalog = require('../website/.study/data/catalog.json')
     )
     await page.reload()
     await start.waitFor()
-    assert.equal(await page.locator('.lesson-steps .finished').count(), 0)
-    assert.equal(await page.locator('.daily-stars .lit').count(), 0)
+    assert.equal(await page.locator('.lesson-link .checked').count(), 0)
+    assert.equal((await journey()).stars, 0)
     assert.equal(await start.getAttribute('href'), '/learn?id=' + one.id)
-    assert.equal(await page.locator('.lesson-steps a[aria-disabled=true][href]').count(),0)
-    await page.getByRole('button', { name: 'Review', exact: true }).click()
-    assert.equal(await page.locator('.review-row').count(), 1)
-    assert.equal(await page.locator('.review-row').getAttribute('href'), '/learn?id=' + one.id)
-    await page.locator('#switch-path').selectOption('cs')
-    await page.waitForURL('**/?path=cs')
-    await page.getByRole('button', { name: 'Courses', exact: true }).click()
-    await page.locator('.outline-grid a').first().click()
+    assert.equal(await page.locator('a.lesson-link[href="/learn?id=' + two.id + '"]').count(),0)
+    assert.equal(await page.locator('.lesson-row .peek[aria-label^="Locked."]').first().getAttribute('href'), '/learn?id=' + one.id)
+    await page.locator('#retry').click()
+    await page.locator('.results .lesson-row').waitFor()
+    assert.equal(await page.locator('.results .lesson-row').count(), 1)
+    assert.equal(await page.locator('.results .lesson-row a').getAttribute('href'), '/learn?id=' + one.id)
+    await page.locator('#rail a[data-slug=cs]').click()
+    await page.waitForURL('**/curriculum?path=cs')
+    await page.locator('details.course summary').first().click()
     await page.locator('details.course[open]').waitFor()
     await width(375)
     await toggle.click()
@@ -218,62 +257,61 @@ const catalog = require('../website/.study/data/catalog.json')
     await page.keyboard.press('Escape')
     assert(await toggle.evaluate((el) => el === document.activeElement))
     assert(!(await page.locator('main').evaluate((el) => el.inert)))
-    for (const route of ['', 'curriculum', 'learn', 'desktop', 'certificates']) {
+    for (const route of ['dashboard', 'curriculum', 'learn', 'desktop', 'certificates']) {
       await go(route)
-      await page.locator(route === 'desktop' ? '.mac-preview' : '#hp-context a').first().waitFor()
+      if (route === 'dashboard') await page.waitForURL('**/curriculum')
+      await page.locator(route === 'desktop' ? '.mac-preview' : '#hp-context a').first().waitFor({state:'attached'})
       for (const w of [320, 375, 768, 900, 901, 1024, 1280, 1440, 1920]) {
         await width(w)
         await fit(route + ' at ' + w)
       }
     }
     await page.evaluate(l => {
-      localStorage.setItem('hallpass.practice.v1', JSON.stringify({
+      localStorage.setItem(window.hpKey('hallpass.practice.v1'), JSON.stringify({
         completed: [l.id], versions: {[l.id]:l.revision}, recalled: {[l.id]:l.revision},
         statuses: {[l.id]:{ at:'2020-01-01T12:00:00', status:'checked' }},
       }))
     }, one)
     await go('learn?id=' + one.id)
     await page.locator('[name=answer]').waitFor()
-    await go('')
+    await go('dashboard')
+    await start.waitFor()
     await page.reload()
-    await page.getByRole('button', { name: 'Rewards', exact: true }).click()
-    await page.getByText('Recall · 1/5').waitFor()
-    await page.getByText('Second look · 0/1').waitFor()
-    const shortcut = page.locator('.quest-review')
-    assert.equal(await shortcut.getAttribute('href'), '/learn?id=' + one.id + '#task')
-    assert((await shortcut.innerText()).includes(one.title))
-    await width(320)
-    await fit('Second look review shortcut')
-    await width(1440)
-    await page.getByText('Show up · 0/3').waitFor()
+    await start.waitFor()
+    const prior = await journey()
+    assert.equal(prior.medals[8].count, 1)
+    assert.equal(prior.quests[2].count, 0)
+    assert.equal(prior.steps[2].id, one.id)
+    assert.equal(prior.quests[0].count, 0)
     await page.evaluate(() => {
-      const p = JSON.parse(localStorage.getItem('hallpass.practice.v1'))
+      const p = JSON.parse(localStorage.getItem(window.hpKey('hallpass.practice.v1')))
       localStorage.setItem(window.hpKey('hallpass.workspace.crew'), JSON.stringify({selected:'luma'}))
       delete p.recalled
-      localStorage.setItem('hallpass.practice.v1', JSON.stringify(p))
+      localStorage.setItem(window.hpKey('hallpass.practice.v1'), JSON.stringify(p))
       dispatchEvent(new Event('hp-cloud-change'))
     })
-    await page.getByText('Recall · 0/5').waitFor()
-    assert.match(await guide.innerText(), /Next with Luma/)
-    assert.match(await guide.innerText(), /all three quests/)
-    assert.equal(await guide.locator('a').getAttribute('href'), await shortcut.getAttribute('href'))
-    assert.equal(await page.locator('.daily-stars .lit').count(), 0)
-    await shortcut.click()
+    const synced = await journey()
+    assert.equal(synced.medals[8].count, 0)
+    assert.equal(synced.guide, 'Luma')
+    assert.match(synced.suggestion.hint, /all three quests/)
+    assert.equal(synced.suggestion.id, prior.steps[2].id)
+    assert.equal(synced.stars, 0)
+    await page.locator('details.course summary').first().click()
+    await page.locator('a.lesson-link[href="/learn?id=' + synced.suggestion.id + '"]').click()
     await page.locator('[name=answer]').fill('900')
     await page.locator('[name=answer]').press('Enter')
     await page.locator('#record').click()
     assert.match(await feedback.innerText(), /Quest complete · Second look/)
     assert.match(await suggestion.innerText(), /Luma · Let’s earn another star/)
     assert.equal(await suggestion.locator('a').getAttribute('href'), '/learn?id=' + two.id + '#task')
-    await go('')
-    await page.getByRole('button', { name: 'Rewards', exact: true }).click()
-    await page.getByText('Second look · 1/1').waitFor()
-    assert.equal(await shortcut.count(), 0)
+    const reviewed = await journey()
+    assert.equal(reviewed.quests[2].count, 1)
+    assert.equal(reviewed.steps[2].id, null)
     // A third distinct lesson earns the full set once, even after a reload.
     await page.evaluate(lessons => {
       const state = {completed:[], statuses:{}, versions:{}, missed:{}}
       for (const lesson of lessons) window.hpMarkPractice(state, lesson.id, 'checked', lesson.revision)
-      localStorage.setItem('hallpass.practice.v1', JSON.stringify(state))
+      localStorage.setItem(window.hpKey('hallpass.practice.v1'), JSON.stringify(state))
     }, catalog.slice(1, 3).map(path => path.courses[0].chapters[0].lessons[0]))
     for (const repeat of [false, true]) {
       await go('learn?id=' + one.id)
@@ -292,7 +330,7 @@ const catalog = require('../website/.study/data/catalog.json')
       }
     }
     assert.deepEqual(errors, [])
-    console.log('Dashboard, resume, review, navigation and responsive checks passed')
+    console.log('GPUI fallback, shared progress, quests, review, navigation and responsive checks passed')
   } finally {
     await browser.close()
   }

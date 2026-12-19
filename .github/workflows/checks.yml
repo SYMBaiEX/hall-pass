@@ -46,6 +46,7 @@ jobs:
           npm run test:email
           node --test scripts/test-cloud-client.cjs scripts/test-cloud-recovery.cjs scripts/test-cloud-offline.cjs scripts/test-cloud-lab.cjs
           node scripts/test-account.cjs
+          node scripts/test-dashboard.cjs
           node scripts/test-pickers.cjs
           node --test scripts/test-device-data.cjs scripts/test-reader-access.cjs
           node --test scripts/test-web-marketplace.cjs
@@ -66,4 +67,6 @@ jobs:
           cargo fmt --manifest-path platform/Cargo.toml --check
           cargo test --manifest-path platform/Cargo.toml --locked
       - name: Check Rust formatting
-        run: cargo fmt --check
+        run: |
+          cargo fmt --check
+          cargo fmt --manifest-path web-gpui/Cargo.toml --check

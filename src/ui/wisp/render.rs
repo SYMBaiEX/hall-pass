@@ -1422,4 +1422,5 @@ mod gallery {
 }
 
 #[cfg(all(test, not(target_family = "wasm")))]
+#[path = "render/web.rs"]
 mod web;

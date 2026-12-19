@@ -75,7 +75,7 @@ The gateway validates the matching pass and current revision, then uses the same
 
 ### Companion ranks, weekly quests and medals
 
-The shared [reward rules](../src/rewards.json) define the eight ranks, three weekly goals and 45 medals. The Rust and Wasm views use the same journey and medal components. The classic browser receives the same definitions during `website/sync.sh`. Each client calculates the current week from local Monday through Sunday. A promotion or medal appears only when a successful local save crosses its threshold. Refreshing an account updates progress silently.
+The shared [reward rules](../src/rewards.json) define the eight ranks, three weekly goals and 45 medals. The Rust and Wasm views use the same journey and medal components. The standard lesson reader receives the same definitions during `website/sync.sh`. Each client calculates the current week from local Monday through Sunday. A promotion or medal appears only when a successful local save crosses its threshold. Refreshing an account updates progress silently.
 
 For a current revision with a pass and a review on different dates, the gateway retains one undated `recall` marker per lesson, including reviews beyond the three daily slots. The marker has `at = 0` and the exercise ID and revision. It survives expiration of the dated evidence. A client applies it only to a matching completion. It contributes to the Recall medal alone. Clients cannot write markers, ranks, quests or medals. Practice remains self-reported and separate from verified assessments.
 

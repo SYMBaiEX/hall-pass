@@ -1,0 +1,94 @@
+name: Sync GPUI dashboard
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Every push checks freshness, including pushes that land during a rebuild.
+concurrency:
+  group: web-dashboard-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    outputs:
+      rebuild: ${{ steps.assets.outputs.rebuild }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - id: assets
+        name: Check the browser bundle against Cargo's inputs
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]] || ! sh scripts/build-web-gpui.sh --check; then
+            echo "rebuild=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: steps.assets.outputs.rebuild == 'true'
+        with:
+          path: |
+            ~/.cargo/registry
+            web-gpui/target
+          key: gpui-linux-1.100.1-${{ hashFiles('web-gpui/Cargo.lock', 'scripts/build-web-gpui.sh') }}
+      - name: Compile the shared desktop and browser UI
+        if: steps.assets.outputs.rebuild == 'true'
+        env:
+          HP_RELEASE_WASM: '1'
+          RUSTUP_TOOLCHAIN: 1.100.1
+        run: |
+          rustup toolchain install "$RUSTUP_TOOLCHAIN" --target wasm32-unknown-unknown --profile minimal --no-self-update
+          name=wasm-bindgen-0.2.130-x86_64-unknown-linux-musl
+          archive="$RUNNER_TEMP/bindgen.tgz"
+          curl -fsSL --retry 3 -o "$archive" "https://github.com/wasm-bindgen/wasm-bindgen/releases/download/0.2.130/$name.tar.gz"
+          echo "9687f3bb551b9f66f37ed32a40d7913a00f7962db653054e56857bc306c3227f  $archive" | sha256sum -c -
+          tar -xzf "$archive" -C "$RUNNER_TEMP" --strip-components=1 "$name/wasm-bindgen"
+          WASM_BINDGEN="$RUNNER_TEMP/wasm-bindgen" sh scripts/build-web-gpui.sh
+      - name: Verify the tracked inputs and exercise the generated bindings
+        run: |
+          sh scripts/build-web-gpui.sh --check
+          node scripts/test-web-bindings.mjs
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: steps.assets.outputs.rebuild == 'true' && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && github.repository == 'SYMBaiEX/hall-pass'
+        with:
+          name: dashboard
+          path: |
+            website/gpui/hall.js
+            website/gpui/hall_bg.wasm
+            web-gpui/assets.sha256
+          if-no-files-found: error
+          retention-days: 1
+
+  publish:
+    needs: build
+    if: needs.build.outputs.rebuild == 'true' && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && github.repository == 'SYMBaiEX/hall-pass'
+    permissions:
+      contents: write
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dashboard
+      - name: Publish only this revision's generated assets
+        run: |
+          git add -- website/gpui/hall.js website/gpui/hall_bg.wasm web-gpui/assets.sha256
+          if git diff --cached --quiet; then exit 0; fi
+          if [[ "$(git ls-remote origin refs/heads/main | cut -f1)" != "$GITHUB_SHA" ]]; then
+            echo "Another push superseded this build."
+            exit 0
+          fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m "Refresh browser dashboard for $GITHUB_SHA"
+          git push origin HEAD:refs/heads/main

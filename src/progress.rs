@@ -99,7 +99,7 @@ impl Profile {
 pub fn today() -> NaiveDate {
     Local::now().date_naive()
 }
-pub const XP_PER_LEVEL: usize = 150;
+pub use crate::achievements::XP_PER_LEVEL;
 pub const ACTIVITY_DAYS: usize = 365;
 
 /// A local calendar day, including retries and failed submissions.
@@ -191,7 +191,7 @@ impl Profile {
         self.points.values().map(|&x| x as usize).sum()
     }
     pub fn level(&self) -> usize {
-        1 + self.xp() / XP_PER_LEVEL
+        crate::achievements::level_for_xp(self.xp())
     }
     /// Return the last 365 local dates in order, including the supplied date.
     /// Empty days are explicit so offline gaps and leap days align with weekdays.
@@ -355,20 +355,10 @@ impl Profile {
         earned
     }
     pub fn league_index(&self) -> usize {
-        match self.level() {
-            1..=3 => 0,
-            4..=8 => 1,
-            9..=16 => 2,
-            _ => 3,
-        }
+        crate::achievements::league_for_xp(self.xp()).0
     }
 
     pub fn league(&self) -> &'static str {
-        [
-            "Bronze League",
-            "Silver League",
-            "Gold League",
-            "Sapphire League",
-        ][self.league_index()]
+        crate::achievements::league_for_xp(self.xp()).1
     }
 }

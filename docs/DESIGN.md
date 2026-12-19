@@ -48,11 +48,11 @@ The [signed-out homepage](screens/web-home.png), [phone view](screens/web-home-m
 
 [Sign in](screens/web-home-signin.png) to reach the study desk. Opening a protected lesson link while signed out opens sign-in and returns you to that lesson afterward.
 
-The [browser dashboard](screens/web-gpui.png) uses the desktop GPUI layout and shows the next unlocked lesson. Desktop XP and certificates stay separate.
+The [browser dashboard](screens/web-gpui.png) uses the desktop GPUI layout and shows the next unlocked lesson. Mac works locally by default. Signing in to Cloud syncs study progress with the browser.
 
 ![Browser dashboard with next lesson, weekly practice and chapter locks](screens/web-gpui.png)
 
-On [a phone](screens/web-gpui-mobile.png), the sidebar becomes a drawer. Use [Guide](screens/web-guide.png) for a recommendation or [Settings](screens/web-settings.png) to personalize your guide and reading experience. The [HTML dashboard](screens/web-dashboard.png) remains available for browsers without WebGPU and the [local classroom server](../platform/README.md).
+On [a phone](screens/web-gpui-mobile.png), the sidebar becomes a drawer. Use [Guide](screens/web-guide.png) for a recommendation or [Settings](screens/web-settings.png) to personalize your guide and reading experience. Browsers without WebGPU open the curriculum or the current lesson in the standard reader. The [local classroom server](../platform/README.md) has a separate study plan for its fictional accounts.
 
 ## Follow a submission
 
