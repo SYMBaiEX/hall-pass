@@ -2,7 +2,9 @@
 use super::*;
 use material::{Level, fill as finish, number, surface};
 
+#[cfg_attr(test, derive(Default))]
 struct WeeklyProgress {
+    has_history: bool,
     studied: [bool; 7],
     today_index: usize,
     passed_today: bool,
@@ -20,6 +22,7 @@ impl Hall {
         let day = today();
         let week = learning::week(&self.p, day, self.p.goal());
         WeeklyProgress {
+            has_history: !self.p.history.is_empty() || !self.p.days.is_empty(),
             studied: week.studied,
             today_index: day.weekday().num_days_from_monday() as usize,
             passed_today: self.p.days.contains(&day),
@@ -44,6 +47,13 @@ impl Workspace {
         let progress = &self.progress;
         let today_index = progress["todayIndex"].as_u64().unwrap_or(0).min(6) as usize;
         WeeklyProgress {
+            has_history: progress["rewards"]["counts"][7]
+                .as_u64()
+                .unwrap_or_default()
+                > 0
+                || progress["queue"]
+                    .as_object()
+                    .is_some_and(|queue| queue.values().any(|record| record["missed"] == true)),
             studied: std::array::from_fn(|i| i <= today_index && progress["week"][i] == true),
             today_index,
             passed_today: progress["rewards"]["todayCounted"] == true,
@@ -63,6 +73,40 @@ impl Workspace {
 }
 
 impl WeeklyProgress {
+    fn has_credit(&self) -> bool {
+        self.lessons > 0 || self.xp > 0 || self.stars > 0 || self.passed_today || self.streak > 0
+    }
+
+    fn heading(&self) -> &'static str {
+        if self.has_history || self.has_credit() || self.studied.contains(&true) {
+            "This week"
+        } else {
+            "Your first study day"
+        }
+    }
+
+    fn goal_label(&self, days: usize) -> String {
+        match (days, self.target) {
+            (0, 0) => "Study days".into(),
+            (0, 1) => "1 day a week".into(),
+            (0, target) => format!("{target} days a week"),
+            (1, 0) => "1 day this week".into(),
+            (_, 0) => format!("{days} days this week"),
+            (_, 1) => format!("{days} of 1 study day"),
+            (_, target) => format!("{days} of {target} study days"),
+        }
+    }
+
+    fn guidance(&self) -> &'static str {
+        if self.has_credit() {
+            "Pass a new lesson or review one you’ve finished to earn a star."
+        } else if cfg!(target_family = "wasm") {
+            "Pass a lesson to mark a study day and earn a star. Retry at your own pace."
+        } else {
+            "Submit an answer to mark a study day. Pass the lesson to earn a star. Retry at your own pace."
+        }
+    }
+
     fn render(self, cx: &Cx, two_column: bool, set_goal: Act, medals: Act) -> Div {
         let days = self.studied.iter().filter(|&&done| done).count();
         let (tier, league) = achievements::league_for_xp(self.xp);
@@ -125,47 +169,52 @@ impl WeeklyProgress {
                     ),
             )
         }
-        let header = row()
-            .gap(px(space::SM))
-            .child(
-                row()
-                    .size(px(layout::STREAK))
-                    .shadow(material::contact())
-                    .bg(grad(colors().ember_top, colors().ember_bottom))
-                    .rounded_full()
-                    .border_1()
-                    .border_color(rgb(colors().ember_edge))
-                    .justify_center()
-                    .child(insignia::badge(
-                        "flame",
-                        0,
-                        insignia::Finish::Emblem,
-                        mark::FLAME as f32,
-                    )),
-            )
-            .child(
-                col()
-                    .flex_1()
-                    .min_w_0()
-                    .child(
-                        row()
-                            .gap(px(space::XS))
-                            .flex_wrap()
-                            .child(number(self.streak.to_string(), ty::COUNTER, colors().ink))
-                            .child(title("day streak", ty::SMALL_TITLE)),
-                    )
-                    .child(txt(
-                        if self.passed_today {
-                            "Today’s practice is complete"
-                        } else if self.streak > 0 {
-                            "Keep your streak alive"
-                        } else {
-                            "Finish a lesson to start"
-                        },
-                        ty::META,
-                        colors().soft,
-                    )),
-            );
+        let header = if self.streak == 0 {
+            row()
+                .gap(px(space::XS))
+                .child(icon("calendar", mark::LARGE, colors().accent))
+                .child(title(self.heading(), ty::SMALL_TITLE).flex_1().min_w_0())
+        } else {
+            row()
+                .gap(px(space::SM))
+                .child(
+                    row()
+                        .size(px(layout::STREAK))
+                        .shadow(material::contact())
+                        .bg(grad(colors().ember_top, colors().ember_bottom))
+                        .rounded_full()
+                        .border_1()
+                        .border_color(rgb(colors().ember_edge))
+                        .justify_center()
+                        .child(insignia::badge(
+                            "flame",
+                            0,
+                            insignia::Finish::Emblem,
+                            mark::FLAME as f32,
+                        )),
+                )
+                .child(
+                    col()
+                        .flex_1()
+                        .min_w_0()
+                        .child(
+                            row()
+                                .gap(px(space::XS))
+                                .flex_wrap()
+                                .child(number(self.streak.to_string(), ty::COUNTER, colors().ink))
+                                .child(title("day streak", ty::SMALL_TITLE)),
+                        )
+                        .child(txt(
+                            if self.passed_today {
+                                "Today’s practice is complete"
+                            } else {
+                                "A review counts too"
+                            },
+                            ty::META,
+                            colors().soft,
+                        )),
+                )
+        };
         let weekly = surface(
             col()
                 .gap(px(space::SM))
@@ -174,22 +223,16 @@ impl WeeklyProgress {
                         .justify_between()
                         .gap(px(space::SM))
                         .child(
-                            txt(
-                                if self.target > 0 {
-                                    format!("{days} of {} study days", self.target)
-                                } else {
-                                    format!("{days} days this week")
-                                },
-                                ty::CONTROL,
-                                colors().ink,
-                            )
-                            .font_weight(FontWeight::SEMIBOLD)
-                            .flex_1()
-                            .min_w_0(),
+                            txt(self.goal_label(days), ty::CONTROL, colors().ink)
+                                .font_weight(FontWeight::SEMIBOLD)
+                                .flex_1()
+                                .min_w_0(),
                         )
                         .child(link(cx, "Set goal", set_goal).flex_none()),
                 )
-                .when(self.target > 0, |v| v.child(bar(days, self.target, true)))
+                .when(days > 0 && self.target > 0, |v| {
+                    v.child(bar(days, self.target, true))
+                })
                 .child(week),
             Level::Well,
         )
@@ -197,8 +240,17 @@ impl WeeklyProgress {
         .rounded(px(look().corner(radius::CONTROL)));
         let activity = col()
             .gap(px(space::SM))
-            .child(daily_stars(self.stars))
-            .when(look().modern(), |v| {
+            .child(if self.stars > 0 {
+                daily_stars(self.stars)
+            } else {
+                col()
+                    .gap(px(space::XS))
+                    .when(!self.has_credit(), |v| {
+                        v.child(title("What counts", ty::CONTROL))
+                    })
+                    .child(txt(self.guidance(), ty::CONTROL, colors().soft))
+            })
+            .when(self.lessons > 0 && look().modern(), |v| {
                 v.child(
                     row()
                         .justify_between()
@@ -211,19 +263,21 @@ impl WeeklyProgress {
             });
         let footer = row()
             .justify_between()
-            .child(
-                row()
-                    .flex_1()
-                    .min_w_0()
-                    .gap(px(space::XS))
-                    .child(insignia::badge(
-                        "shield",
-                        tier,
-                        insignia::Finish::Emblem,
-                        f32::from(mark::LARGE),
-                    ))
-                    .child(title(league, ty::SMALL_TITLE).flex_1().min_w_0()),
-            )
+            .when(self.has_credit(), |v| {
+                v.child(
+                    row()
+                        .flex_1()
+                        .min_w_0()
+                        .gap(px(space::XS))
+                        .child(insignia::badge(
+                            "shield",
+                            tier,
+                            insignia::Finish::Emblem,
+                            f32::from(mark::LARGE),
+                        ))
+                        .child(title(league, ty::SMALL_TITLE).flex_1().min_w_0()),
+                )
+            })
             .child(link(cx, "Medals", medals).flex_none());
         if two_column {
             card()
@@ -283,5 +337,55 @@ impl WeeklyProgress {
                 .child(rule())
                 .child(footer)
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::WeeklyProgress;
+
+    #[test]
+    fn first_visit_explains_study_without_a_zero_score() {
+        let fresh = WeeklyProgress {
+            target: 3,
+            ..Default::default()
+        };
+        assert!(!fresh.has_credit());
+        assert_eq!(fresh.heading(), "Your first study day");
+        assert_eq!(fresh.goal_label(0), "3 days a week");
+        assert!(fresh.guidance().contains("Retry at your own pace"));
+        assert_eq!(
+            fresh.guidance().contains("Submit an answer"),
+            !cfg!(target_family = "wasm")
+        );
+    }
+
+    #[test]
+    fn an_attempt_counts_on_the_calendar_without_awarding_a_star() {
+        let mut week = WeeklyProgress {
+            target: 1,
+            has_history: true,
+            ..Default::default()
+        };
+        assert_eq!(week.heading(), "This week");
+        assert_eq!(week.goal_label(0), "1 day a week");
+        week.studied[0] = true;
+        assert_eq!(week.goal_label(1), "1 of 1 study day");
+        assert!(!week.has_credit());
+        assert!(week.guidance().contains("Retry"));
+    }
+
+    #[test]
+    fn a_break_preserves_previous_lessons_and_invites_review() {
+        let returning = WeeklyProgress {
+            lessons: 2,
+            target: 5,
+            ..Default::default()
+        };
+        assert!(returning.has_credit());
+        assert_eq!(returning.heading(), "This week");
+        assert_eq!(returning.goal_label(0), "5 days a week");
+        assert_eq!(returning.goal_label(1), "1 of 5 study days");
+        assert!(returning.guidance().contains("review"));
     }
 }

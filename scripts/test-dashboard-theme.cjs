@@ -6,9 +6,9 @@ const assert = require('node:assert/strict')
 const { existsSync, readFileSync } = require('node:fs')
 const { chromium } = require('playwright')
 
-async function dashboard(browser) {
+async function dashboard(browser, viewport = { width: 1400, height: 880 }) {
   const page = await browser.newPage({
-    viewport: { width: 1400, height: 880 }, reducedMotion: 'reduce', serviceWorkers: 'block',
+    viewport, reducedMotion: 'reduce', serviceWorkers: 'block',
   })
   const origin = 'https://study.test'
   const actor = 'e'.repeat(64)
@@ -26,18 +26,33 @@ async function dashboard(browser) {
     return route.fulfill({ status: 404 })
   })
   await page.addInitScript(actor => {
+    // Seed once so a reload cannot silently reinstall a lost library.
+    if (sessionStorage.getItem('seeded')) return
     localStorage.setItem('hallpass.library.v1.' + actor, JSON.stringify(['org.hallpass.general']))
+    sessionStorage.setItem('seeded', 'yes')
   }, actor)
+  page.setDefaultTimeout(12000)
   await page.goto(origin + '/dashboard')
   return page
+}
+
+// GPUI publishes a route before the corresponding canvas targets are painted.
+async function painted(page) {
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
+}
+
+async function home(page) {
+  await page.waitForURL(/#Dashboard\/general\/0\/$/)
+  await page.locator('canvas:not(#workspace-guide)').waitFor()
+  await page.locator('#workspace-loading').waitFor({ state: 'detached' })
+  await painted(page)
+  assert.deepEqual(await page.evaluate(() => [...window.hpLibrary.installedIds()]), ['org.hallpass.general'])
 }
 
 // Keep accents, illustrations and text in the frame. Score each panel separately
 // so an unchanged backdrop cannot hide a lesson or progress card in the wrong theme.
 async function checkPanels(page, name, scheme) {
-  await page.waitForURL(/#Dashboard\//)
-  await page.locator('canvas:not(#workspace-guide)').waitFor()
-  await page.locator('#workspace-loading').waitFor({ state: 'detached' })
+  await home(page)
   const frame = await page.screenshot({ path: process.env.HP_SHOTS && process.env.HP_SHOTS + '/' + name + '.png' })
   const scores = await page.evaluate(async ({ data, scheme }) => {
     const image = new Image()
@@ -77,8 +92,7 @@ test('changing themes repaints dashboard panels immediately and after reload', a
   for (const [scheme, x, y] of [['grove', 398, 568], ['default', 343, 455]]) {
     await page.mouse.click(1152, 32) // Settings
     await page.waitForURL(/#Settings\//)
-    // GPUI publishes the route before the Settings hit targets are painted.
-    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
+    await painted(page)
     await page.mouse.click(x, y)
     await page.waitForFunction(expected => {
       const key = window.hpKey('hallpass.workspace.appearance')
@@ -89,4 +103,175 @@ test('changing themes repaints dashboard panels immediately and after reload', a
     await page.reload()
     await checkPanels(page, 'reloaded-' + scheme, scheme)
   }
+})
+
+for (const { width, height, start, shortcuts } of [
+  { width: 390, height: 844, start: [110, 392], shortcuts: [[173, 'Study plan']] },
+  { width: 1400, height: 880, start: [350, 363], shortcuts: [
+    [843, 'Study plan'], [943, 'Profile'], [1058, 'Achievements'], [1176, 'Practice'],
+  ] },
+]) {
+  test(`new learner can use the study bar and open the first lesson at ${width}px`, async t => {
+    const browser = await chromium.launch({ channel: 'chrome', args: ['--enable-unsafe-swiftshader'] })
+    t.after(() => browser.close())
+    const page = await dashboard(browser, { width, height })
+    await home(page)
+    const shot = async name => {
+      if (process.env.HP_SHOTS) await page.screenshot({ path: process.env.HP_SHOTS + '/' + width + '-' + name + '.png' })
+    }
+    await shot('home')
+    // The study bar is painted on one canvas, 44px high at both sizes.
+    for (const [x, label] of shortcuts) {
+      await page.mouse.click(x, height - 22)
+      await page.waitForURL(url => url.hash.startsWith('#' + encodeURIComponent(label) + '/'))
+      await painted(page)
+      await page.goBack()
+      await home(page)
+    }
+    if (width === 1400) {
+      await page.mouse.click(1275, 235) // Set goal
+      await page.waitForURL(/#Settings\//)
+      await painted(page)
+      await shot('set-goal')
+      await page.goBack()
+      await home(page)
+    }
+    const lesson = 'ge01-arithmetic-with-meaning'
+    const [response] = await Promise.all([
+      page.waitForResponse(r => new URL(r.url()).pathname === '/data/lessons/' + lesson + '.json'),
+      page.mouse.click(...start),
+    ])
+    assert.equal((await response.json()).id, lesson)
+    await page.waitForURL('**/dashboard#Dashboard/general/0/' + lesson)
+    await painted(page)
+    await shot('lesson')
+  })
+}
+
+test('only a correct submission counts toward a persistent weekly goal, including with rewards hidden', async t => {
+  const browser = await chromium.launch({ channel: 'chrome', args: ['--enable-unsafe-swiftshader'] })
+  t.after(() => browser.close())
+  const page = await dashboard(browser)
+  const lesson = 'ge01-arithmetic-with-meaning'
+  const shot = async name => {
+    if (process.env.HP_SHOTS) await page.screenshot({ path: process.env.HP_SHOTS + '/study-goal-' + name + '.png' })
+  }
+  const progress = () => page.evaluate(id => {
+    const stored = key => JSON.parse(localStorage.getItem(window.hpKey(key))) || {}
+    const state = stored('hallpass.practice.v1')
+    const week = window.hpStudyWeek(state)
+    return {
+      goal: stored('hallpass.desk.v1').plan?.goal,
+      rewards: stored('hallpass.workspace.appearance').rewards,
+      completed: state.completed?.includes(id) || false,
+      missed: Boolean(state.missed?.[id]),
+      streak: week.streak,
+      days: week.week.filter(Boolean).length,
+      stars: window.hpDailyStars(state),
+    }
+  }, lesson)
+
+  await home(page)
+  await page.mouse.click(1275, 235) // Set goal
+  await page.waitForURL(/#Settings\//)
+  await painted(page)
+  await page.mouse.click(729, 256) // 5 days
+  await page.waitForFunction(() =>
+    JSON.parse(localStorage.getItem(window.hpKey('hallpass.desk.v1')))?.plan?.goal === 5)
+  await page.goBack()
+  await home(page)
+  await page.reload()
+  await home(page)
+  assert.equal((await progress()).goal, 5)
+  await shot('five-days-reloaded')
+
+  // Check an incorrect answer and choose Retry later. The wrong answer is
+  // retained for practice, but it cannot be submitted for completion credit.
+  await Promise.all([
+    page.waitForResponse(r => new URL(r.url()).pathname === '/data/lessons/' + lesson + '.json'),
+    page.mouse.click(350, 363),
+  ])
+  await page.waitForURL('**/dashboard#Dashboard/general/0/' + lesson)
+  await painted(page)
+  await page.mouse.click(791, 202)
+  await page.keyboard.type('901')
+  await page.waitForFunction(id =>
+    JSON.parse(localStorage.getItem(window.hpKey('hallpass.practice.v1')))?.drafts?.[id]?.text === '901', lesson)
+  await page.mouse.click(774, 261) // Check answer
+  await painted(page)
+  await shot('wrong-answer')
+  await page.mouse.click(850, 501) // Retry later
+  await page.waitForFunction(id => Boolean(
+    JSON.parse(localStorage.getItem(window.hpKey('hallpass.practice.v1')))?.missed?.[id]), lesson)
+  await page.goto('https://study.test/dashboard')
+  await home(page)
+  await page.reload()
+  await home(page)
+  const wrong = await progress()
+  assert.equal(wrong.goal, 5)
+  assert.equal(wrong.missed, true)
+  assert.equal(wrong.completed, false)
+  assert.equal(wrong.days, 0)
+  assert.equal(wrong.streak, 0)
+  assert.equal(wrong.stars, 0)
+  await shot('wrong-reloaded')
+
+  // Reopen the saved exercise, correct it, and Submit.
+  await Promise.all([
+    page.waitForResponse(r => new URL(r.url()).pathname === '/data/lessons/' + lesson + '.json'),
+    page.mouse.click(350, 363),
+  ])
+  await page.waitForURL('**/dashboard#Dashboard/general/0/' + lesson)
+  await painted(page)
+  await page.mouse.click(791, 202) // Focus the saved answer 901.
+  await painted(page)
+  // Both browser keyboard conventions must replace the entire saved answer.
+  await page.keyboard.press('Control+a')
+  await page.keyboard.type('902')
+  await page.waitForFunction(id =>
+    JSON.parse(localStorage.getItem(window.hpKey('hallpass.practice.v1')))?.drafts?.[id]?.text === '902', lesson)
+  await page.keyboard.press('Meta+a')
+  await page.keyboard.type('900')
+  await shot('selection')
+  await page.waitForFunction(id =>
+    JSON.parse(localStorage.getItem(window.hpKey('hallpass.practice.v1')))?.drafts?.[id]?.text === '900', lesson)
+  await page.mouse.click(774, 261) // Check answer
+  await painted(page)
+  await shot('correct-answer')
+  await page.mouse.click(914, 259) // Submit
+  await page.waitForFunction(id =>
+    JSON.parse(localStorage.getItem(window.hpKey('hallpass.practice.v1')))?.completed?.includes(id), lesson)
+  await page.goto('https://study.test/dashboard')
+  await home(page)
+  await page.reload()
+  await home(page)
+  const correct = await progress()
+  assert.equal(correct.goal, 5)
+  assert.equal(correct.completed, true)
+  assert.equal(correct.missed, false)
+  assert.equal(correct.days, 1)
+  assert.equal(correct.streak, 1)
+  assert.equal(correct.stars, 1)
+  await shot('correct-reloaded')
+
+  // Hide the dashboard's streak and rewards. This preference must survive a
+  // reload without resetting practice, and Profile must remain reachable.
+  await page.mouse.click(1152, 32) // Settings
+  await page.waitForURL(/#Settings\//)
+  await painted(page)
+  await page.mouse.click(605, 334) // Dashboard
+  await painted(page)
+  await page.mouse.click(1333, 647) // Streak and rewards
+  await page.waitForFunction(() =>
+    JSON.parse(localStorage.getItem(window.hpKey('hallpass.workspace.appearance')))?.rewards === false)
+  await page.mouse.click(85, 134) // Home
+  await home(page)
+  await page.reload()
+  await home(page)
+  assert.deepEqual(await progress(), { ...correct, rewards: false })
+  await shot('rewards-hidden-reloaded')
+  await page.mouse.click(1355, 32) // Profile avatar
+  await page.waitForURL(/#Profile\//)
+  await painted(page)
+  await shot('profile')
 })

@@ -176,6 +176,37 @@ final class HallPassUITests: XCTestCase {
         return visible(label)
     }
 
+    // GPUI exposes only the visible portion of a scrolling page to XCTest.
+    private func scrollToControl(_ label: String) -> XCUIElement {
+        let target = find(label)
+        let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.76))
+        let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.36))
+        for _ in 0..<7 {
+            if target.exists && target.isHittable && target.frame.height >= 15 { break }
+            start.press(forDuration: 0.1, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.3)
+        }
+        return visible(label)
+    }
+
+    private func startFromHome() {
+        visible("Hall Pass home").tap()
+        visible("Start learning")
+        if app.frame.width >= 600 { visible("0-day streak · Open profile") }
+        capture("First Home")
+        visible("0 of 3 daily stars · Open study plan").tap()
+        visible("Your study plan")
+        visible("Hall Pass home").tap()
+        visible("Start learning")
+        let goal = scrollToControl("Set goal")
+        visible("Your first study day")
+        capture("First study day")
+        goal.tap()
+        visible("0 XP")
+        scrollToControl("5 days").tap()
+        visible("Hall Pass home").tap()
+        visible("Start learning").tap()
+    }
+
     // scripts/ios-ui-test.sh --themes or --themes-ipad
     func testThemeAndProgress() {
         visible("Try Math")
@@ -192,7 +223,8 @@ final class HallPassUITests: XCTestCase {
                        withVelocity: .slow, thenHoldForDuration: 0.4)
         }
         visible("Install path · General Education").tap()
-        visible("Open lesson · General Education").tap()
+        visible("Open lesson · General Education")
+        startFromHome()
         visible("Arithmetic as a Model of Change")
         capture("Default reading")
         visible("Exercise").tap()
@@ -232,6 +264,13 @@ final class HallPassUITests: XCTestCase {
         XCTAssertTrue(app.wait(for: .runningBackground, timeout: 5))
         app.terminate()
         app.launch()
+        visible("1 of 3 daily stars · Open study plan")
+        capture("Returning Home")
+        if app.frame.width >= 600 {
+            visible("1-day streak · Open profile").tap()
+            visible("10 XP")
+            visible("Hall Pass home").tap()
+        }
         visible("Continue learning").tap()
         visible(lesson)
         capture("Evergreen restored")
@@ -306,6 +345,21 @@ final class HallPassUITests: XCTestCase {
         capture("No XP from examples")
     }
 
+    private func captureCodeEntry(_ name: String) -> CGRect {
+        let keyboard = app.keyboards.firstMatch
+        XCTAssertTrue(keyboard.waitForExistence(timeout: 5))
+        let notice = visible("Run code gives feedback[.] Submit records your attempt as self-reported practice[.]").frame
+        let editor = visible("Code editor").frame
+        capture(name)
+        XCTAssertLessThanOrEqual(editor.maxY, notice.minY)
+        for action in ["Run", "Submit"] {
+            let button = visible(action).frame
+            XCTAssertLessThanOrEqual(notice.maxY, button.minY)
+            XCTAssertLessThanOrEqual(button.maxY, keyboard.frame.minY)
+        }
+        return notice
+    }
+
     func testPythonRetryAndResume() {
         visible("Try Coding").tap()
         visible("15 degrees").tap()
@@ -316,11 +370,15 @@ final class HallPassUITests: XCTestCase {
         visible("Install path · .*").tap()
         visible("Open lesson · .*").tap()
         visible("Exercise").tap()
-        visible("Code editor")
+        visible("Code editor").tap()
+        let initial = captureCodeEntry("Editor before Run")
         visible("Run").tap()
         visible("Edit").tap()
-        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5))
-        capture("Editor after retry")
+        let retry = captureCodeEntry("Editor after retry")
+        // The two lines of 14-point text need their full line height on the phone.
+        for frame in [initial, retry] {
+            XCTAssertGreaterThanOrEqual(frame.height, 39)
+        }
         let editor = visible("Code editor")
         // The editor is a GPUI accessibility element, not a UIKit text field.
         // Select Offline and tap the actual software keys to exercise UIKit input.

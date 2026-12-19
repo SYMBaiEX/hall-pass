@@ -467,6 +467,7 @@ impl Hall {
                 .child(answer)
                 .child(rich(&e.feedback, self.p.large))
         }
+        let mut dock_notice = None;
         if let Some((r, submitted, xp)) = report {
             let input = if e.code() {
                 self.editor.read(cx).value().to_string()
@@ -544,13 +545,19 @@ impl Hall {
             right = right.child(self.code(e, nav::editor_height(), code_status, None, cx));
         } else if !self.show_solution {
             let practice = practice_label(e, false);
-            right = right.child(rule()).child(txt(
+            let notice = txt(
                 format!(
                     "{practice} gives feedback. Submit records your attempt as self-reported practice."
                 ),
                 ty::CONTROL,
                 colors().soft,
-            ))
+            );
+            // Keep both lines above the buttons when the keyboard shortens the editor.
+            if stacked_ios && dock_controls && e.code() {
+                dock_notice = Some(notice);
+            } else {
+                right = right.child(rule()).child(notice);
+            }
         }
         if feedback_first {
             if !dock_controls {
@@ -576,7 +583,11 @@ impl Hall {
         if dock_controls {
             right = right.pb(px(STUDY_BAR_CLEARANCE));
         }
-        self.lesson_panes_with_dock(id, nav, left, right, dock_controls.then(controls))
+        let dock = dock_controls.then(|| match dock_notice {
+            Some(notice) => col().gap(px(space::XXS)).child(notice).child(controls()),
+            None => controls(),
+        });
+        self.lesson_panes_with_dock(id, nav, left, right, dock)
     }
 
     fn exercise_controls(&self, e: &Exercise, earned: bool, cx: &Cx) -> Div {
