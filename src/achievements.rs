@@ -1,10 +1,24 @@
 //! Derive medals from persistent learner records. Viewing the collection never grants credit.
 #[cfg(not(target_family = "wasm"))]
-use crate::{Profile, XP_PER_LEVEL};
+use crate::Profile;
 use serde::Deserialize;
 use std::sync::LazyLock;
-#[cfg(target_family = "wasm")]
-const XP_PER_LEVEL: usize = 150;
+
+pub const XP_PER_LEVEL: usize = 150;
+
+pub fn level_for_xp(xp: usize) -> usize {
+    1 + xp / XP_PER_LEVEL
+}
+
+/// Keep the dashboard shield and league name on the same progression curve.
+pub fn league_for_xp(xp: usize) -> (usize, &'static str) {
+    match level_for_xp(xp) {
+        1..=3 => (0, "Bronze League"),
+        4..=8 => (1, "Silver League"),
+        9..=16 => (2, "Gold League"),
+        _ => (3, "Sapphire League"),
+    }
+}
 
 const TIER_COUNT: usize = 5;
 

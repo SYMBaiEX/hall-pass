@@ -10,10 +10,13 @@ if [[ -z ${WASM_BINDGEN:-} ]]; then
   pinned="$PWD/.build/wasm-bindgen-0.2.130-aarch64-apple-darwin/wasm-bindgen"
   if [[ -x $pinned ]]; then export WASM_BINDGEN="$pinned"; fi
 fi
-HP_GPUI_OUT="$temp" sh scripts/build-web-gpui.sh
+# The tracked Wasm may come from Linux CI. Verify source and asset hashes,
+# then exercise both JS/Wasm pairs without assuming identical host toolchains.
+sh scripts/build-web-gpui.sh --check
+node scripts/test-web-bindings.mjs
+HP_RELEASE_WASM=1 HP_GPUI_OUT="$temp" sh scripts/build-web-gpui.sh
+node scripts/test-web-bindings.mjs "$temp"
 HP_GUIDE_OUT="$temp/guide.wasm" sh scripts/build-web-guide.sh
-cmp "$temp/hall.js" website/gpui/hall.js
-cmp "$temp/hall_bg.wasm" website/gpui/hall_bg.wasm
 cmp "$temp/guide.wasm" website/orbit/guide.wasm
 cargo fmt --check
 cargo test --release --locked

@@ -41,8 +41,9 @@ async function fixture(t, width = 1366) {
     if (path === '/api/sync') return route.fulfill({status:503,json:{}})
     if (path === '/data/lessons/' + lesson + '.json' && !attempts++)
       return route.fulfill({status:503, body:'Service unavailable'})
-    if (path === '/workspace' || path === '/learn') {
-      const html = await readFile('website/.study'+path+'.html', 'utf8')
+    if (['/workspace', '/dashboard', '/learn', '/curriculum'].includes(path)) {
+      const template = path === '/dashboard' ? '/workspace' : path
+      const html = await readFile('website/.study'+template+'.html', 'utf8')
       return route.fulfill({contentType:'text/html',body:html.replace('<body>',
         `<body data-hosted data-actor="${actor}" data-provider="email" data-profile="${profile}">`)})
     }
@@ -145,11 +146,32 @@ test('support categories expose the correct private routes without submitting a 
   }
 })
 
+test('failed graphics initialization keeps a keyboard route into the selected path', async t => {
+  const page = await fixture(t,390)
+  await page.addInitScript(() => Object.defineProperty(navigator, 'gpu', {value:{}}))
+  await page.route(url => url.pathname === '/gpui/hall.js', route => route.abort())
+  await page.goto(origin + '/dashboard#Dashboard/general/0/')
+  await page.getByRole('button',{name:'Retry workspace'}).waitFor()
+  const browse = page.getByRole('link',{name:'Browse lessons in the standard reader'})
+  assert.equal(await browse.getAttribute('href'), '/curriculum?path=general')
+  await reach(page, '#workspace-loading a')
+  await page.keyboard.press('Enter')
+  await page.waitForURL(origin + '/curriculum?path=general')
+  await page.getByRole('heading',{name:'General Education'}).waitFor()
+})
+
+test('a dashboard lesson survives handoff without WebGPU', async t => {
+  const page = await fixture(t)
+  await page.addInitScript(() => Object.defineProperty(navigator, 'gpu', {value:undefined}))
+  await page.goto(origin + '/dashboard#Dashboard/general/0/' + lesson, {waitUntil:'commit'})
+  await page.waitForURL(origin + '/learn?id=' + lesson)
+})
+
 test('keyboard route survives graphics startup and opens the same lesson', {
   skip: process.platform !== 'darwin' && 'Requires the Mac Chrome WebGPU release environment',
 }, async t => {
   const page = await fixture(t)
-  await page.goto(origin + '/workspace#Lessons/general/0/' + lesson)
+  await page.goto(origin + '/dashboard#Lessons/general/0/' + lesson)
   await page.locator('canvas:not(#workspace-guide)').waitFor({timeout:20000})
   const skip = page.getByRole('link',{name:'Continue this lesson in the standard reader'})
   await skip.waitFor()
@@ -251,4 +273,47 @@ test('offline consent remains explicit after cleanup and failed eviction leaves 
     }
   },{actor,cache})
   assert.deepEqual(after,{before:true,cleared:true,removed:true,other:true,goal:3,queued})
+})
+
+test('the shared dashboard changes views without reloading and only fetches an unlocked warm-up on request', {
+  skip: process.platform !== 'darwin' && 'Requires the Mac Chrome WebGPU release environment',
+}, async t => {
+  const page = await fixture(t, 1400)
+  const modules = []
+  const opened = []
+  page.on('request', request => {
+    const {pathname} = new URL(request.url())
+    if (pathname === '/gpui/hall_bg.wasm') modules.push(request.url())
+    if (pathname.startsWith('/data/lessons/')) opened.push(pathname)
+  })
+  await page.route(url => url.pathname === '/data/lessons/' + lesson + '.json',
+    route => route.fulfill({path:'website/.study/data/lessons/' + lesson + '.json'}))
+  await page.goto(origin + '/dashboard')
+  await page.locator('canvas:not(#workspace-guide)').waitFor({timeout:20000})
+  await page.waitForTimeout(1050)
+  // GPUI renders these controls on a single canvas at this fixed viewport.
+  const panel = () => page.screenshot({clip:{x:280,y:645,width:650,height:120}})
+  const click = async (x,y) => {
+    await page.mouse.click(x,y)
+    await page.waitForTimeout(360)
+  }
+  const chapters = await panel()
+  await click(464,596)
+  const courses = await panel()
+  await click(600,596)
+  const rewards = await panel()
+  assert(!chapters.equals(courses) && !courses.equals(rewards) && !rewards.equals(chapters))
+  await click(1263,275)
+  await page.waitForURL(/#Settings\//)
+  await click(578,309)
+  await page.waitForFunction(() => JSON.parse(localStorage.getItem(window.hpKey('hallpass.desk.v1')))?.plan.goal === 5)
+  await click(96,133)
+  await page.waitForURL(/#Dashboard\//)
+  await click(96,178)
+  await page.waitForURL(/#Study%20plan\//)
+  assert.deepEqual(opened, [])
+  await click(455,389)
+  assert.deepEqual(opened, ['/data/lessons/' + lesson + '.json'])
+  assert.equal(modules.length, 1)
+  assert.match(modules[0], /\?gpui=[a-f0-9]{16}$/)
 })

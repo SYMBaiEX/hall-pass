@@ -2,21 +2,10 @@
 use super::*;
 use std::time::Instant;
 
-use desk::OPEN;
+use desk::{OPEN, SECTIONS};
 const FADE: f32 = 0.235;
-const SECTIONS: [(Page, &str); 8] = [
-    (Page::Home, "Dashboard"),
-    (Page::Plan, "Study plan"),
-    (Page::Paths, "Paths"),
-    (Page::Courses, "Courses"),
-    (Page::Guide, "Guide"),
-    (Page::Shop, "Marketplace"),
-    (Page::Awards, "Achievements"),
-    (Page::Certificates, "Certificates"),
-];
-
 pub fn docked() -> bool {
-    viewport().width >= OPEN + navigation_tokens::SPLIT
+    desk::docked()
 }
 pub fn width(extent: f32) -> f32 {
     (OPEN * extent).round()
@@ -227,7 +216,6 @@ impl Hall {
     }
 
     pub fn sidebar_panel(&self, cx: &Cx) -> impl IntoElement + use<> {
-        let c = colors();
         let dock = docked();
         let current = self.current_section();
         let mut panel = desk::navigation(current, self.sidebar_items(cx));
@@ -241,63 +229,14 @@ impl Hall {
                 let path = module.path();
                 let total = path.len();
                 let count = self.p.count(module, &path);
-                let name = module.title.clone();
-                let label = format!("Open {name} path · {count} of {total} lessons complete");
-                panel = panel.child(div().flex_1()).child(
-                    material::surface(
-                        tap(cx, label, Act::Go(Page::Map(module.id.clone()))),
-                        Level::Tile,
-                    )
-                    .flex_none()
-                    .flex()
-                    .flex_col()
-                    .w(px(OPEN - 21.))
-                    .rounded(px(look().corner(radius::CONTROL)))
-                    .overflow_hidden()
-                    .hover(|h| h.border_color(rgb(c.selected_edge)))
-                    .tooltip(move |w, cx| {
-                        gpui_component::tooltip::Tooltip::new(format!("Open {name}")).build(w, cx)
-                    })
-                    .child(
-                        div()
-                            .flex_none()
-                            .h(px(48.))
-                            .overflow_hidden()
-                            .border_b_1()
-                            .border_color(rgb(c.edge))
-                            .child(div().mt(px(-12.)).child(sidebar_art::scene())),
-                    )
-                    .child(
-                        col()
-                            .gap(px(space::XXS))
-                            .px(px(space::SM))
-                            .py(px(space::XS))
-                            .child(
-                                row()
-                                    .items_center()
-                                    .gap(px(space::XS))
-                                    .child(
-                                        txt(module.title.clone(), ty::CONTROL, c.ink)
-                                            .font_weight(FontWeight::SEMIBOLD)
-                                            .flex_1()
-                                            .min_w_0()
-                                            .truncate(),
-                                    )
-                                    .child(icon("chevron-right", mark::SMALL, c.soft)),
-                            )
-                            .child(
-                                row()
-                                    .items_center()
-                                    .gap(px(space::XS))
-                                    .child(
-                                        txt(format!("{count} / {total}"), ty::META, c.soft)
-                                            .flex_none()
-                                            .whitespace_nowrap(),
-                                    )
-                                    .child(div().flex_1().min_w_0().child(bar(count, total, true))),
-                            ),
-                    ),
-                );
+
+                panel = panel.child(div().flex_1()).child(desk::current_path(
+                    cx,
+                    &module.title,
+                    count,
+                    total,
+                    Act::Go(Page::Map(module.id.clone())),
+                ));
             }
         }
         panel

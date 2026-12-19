@@ -5,7 +5,7 @@ const writes = new Set(['/api/run', '/api/assess/start', '/api/assess/submit'])
 const groups = new Map([
   ['/api/billing/status', 'plan'], ['/api/billing/checkout', 'checkout'], ['/api/billing/portal', 'billing'],
   ['/api/sync', 'sync'], ['/api/me', 'session'], ['/api/auth/delete-user', 'delete'],
-  ['/api/assess/status', 'assessment'], ['/workspace', 'workspace'], ['/dashboard', 'workspace'],
+  ['/api/assess/status', 'assessment'], ['/workspace', 'workspace'], ['/dashboard', 'workspace'], ['/learn', 'workspace'],
 ])
 
 export function pauseResponse(path, count = 0) {
@@ -40,7 +40,7 @@ export async function observe(request, handle) {
     url.pathname.startsWith('/api/auth/') ? 'auth' : null)
   if (!group) return handle(request)
   const sample = {event:'hp.operation', group, retries:0}
-  if (group === 'workspace') sample.reader = url.searchParams.get('classic') === '1'
+  if (group === 'workspace') sample.reader = url.pathname === '/learn'
   const start = performance.now()
   return scope.run(sample, async () => {
     const response = await handle(request)

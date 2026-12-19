@@ -8,6 +8,14 @@ The [release checks](../.planning/quick/20261217-ship23/SUMMARY.md) cover weekly
 
 For the hosted rehearsal, use an authenticated SpacetimeDB publisher with permission to create temporary databases. Keep the same ports free and run `node scripts/check-maincloud.mjs --maincloud --cutover`. This adds Mac SQLite and Chrome replay in both orders to the hosted recovery and idle expiration checks. Only two newly created test databases are eligible. Confirm both are removed at the end. Local synthetic sign-in keeps the production gateway and user accounts outside this rehearsal. Separately check the signed app and production web client on two physical devices.
 
+## Browser dashboard
+
+[Sync GPUI dashboard](../.github/workflows/web-dashboard.yml) checks the files Cargo actually compiled into the browser client. A change to a shared Rust component, embedded asset, build script or dependency triggers a rebuild with Rust 1.100.1 and wasm-bindgen 0.2.130. Mac-only changes skip compilation. Pull requests test the bundle with read-only permissions.
+
+On main a separate job commits only the generated JS, Wasm and `web-gpui/assets.sha256` using the built-in Actions token. A newer push supersedes an older build. Vercel copies the tracked bundle during `website/sync.sh`. Wait for the generated commit to deploy before checking the live dashboard.
+
+Run `sh scripts/build-web-gpui.sh --check` and `node scripts/test-web-bindings.mjs` locally to verify freshness and run the shared grader without a browser. For a forced rebuild, dispatch the workflow on main. If branch rules block the bot's push, use the [manual rebuild](../web-gpui/README.md#rebuild-from-the-repository-root) and include all three generated files in the release PR.
+
 ## Study record cutover
 
 The one-time v1 conversion is complete. All writers including the publisher must supply v2 records. Publish with `--delete-data=never`. When adding a database operation, expose it first, promote its callers, verify authenticated requests and then remove the old access path. The production schema must include `hp_actor_get` and `hp_actor_cas` and exclude the retired migration.

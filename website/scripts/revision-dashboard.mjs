@@ -1,0 +1,43 @@
+// Give the online document, loader and Wasm the same cache identity, even when
+// the previous service worker still controls the first navigation after deploy.
+import { createHash } from 'node:crypto'
+import { readFile, readdir, writeFile } from 'node:fs/promises'
+
+const hash = createHash('sha256')
+for (const file of ['.study/shell.js', '.study/workspace.js', '.study/learn.js', 'public/gpui/hall.js', 'public/gpui/hall_bg.wasm']) {
+  hash.update(await readFile(file))
+}
+const revision = '?gpui=' + hash.digest('hex').slice(0, 16)
+
+async function stamp(file, edits) {
+  let text = await readFile(file, 'utf8')
+  for (const [from, to] of edits) {
+    if (text.split(from).length !== 2) throw Error('Check GPUI revision marker in ' + file + ' for ' + from)
+    text = text.replace(from, to)
+  }
+  await writeFile(file, text)
+}
+
+// The shared shell provides progress and goal data to every authenticated
+// page. A new entry script must never read an older snapshot format.
+for (const file of await readdir('.study')) {
+  if (!file.endsWith('.html')) continue
+  const path = '.study/' + file
+  const source = await readFile(path, 'utf8')
+  if (source.includes('src="/shell.js"')) {
+    await writeFile(path, source.replace('src="/shell.js"', 'src="/shell.js' + revision + '"'))
+  }
+}
+
+for (const page of ['workspace', 'learn']) {
+  await stamp('.study/' + page + '.html', [
+    ['src="/' + page + '.js"', 'src="/' + page + '.js' + revision + '"'],
+  ])
+  await stamp('.study/' + page + '.js', [
+    ["import('/gpui/hall.js')", "import('/gpui/hall.js" + revision + "')"],
+    ['await init()', "await init({module_or_path: '/gpui/hall_bg.wasm" + revision + "'})"],
+  ])
+}
+await stamp('public/offline-worker.js', [
+  ["const GPUI_QUERY = ''", "const GPUI_QUERY = '" + revision + "'"],
+])

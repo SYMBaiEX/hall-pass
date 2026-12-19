@@ -13,6 +13,12 @@ impl AssetSource for Icons {
             }
         }
         Ok(icons!(
+            "lightbulb",
+            "chevron-up",
+            "award",
+            "hammer",
+            "package-open",
+            "shield",
             "check",
             "circle-check",
             "chevron-down",

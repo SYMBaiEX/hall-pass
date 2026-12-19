@@ -26,7 +26,7 @@ test('fresh GPUI, selective website installs, deep links and separate local libr
     if (file.startsWith('/data/lessons/') || file.startsWith('/data/assets/') || file.startsWith('/gpui/'))
       downloads.push(file)
     if (['/dashboard','/curriculum','/workspace','/learn'].includes(file)) {
-      const template = file === '/dashboard' ? (url.searchParams.has('classic') ? '/index' : '/workspace') : file
+      const template = file === '/dashboard' ? '/workspace' : file
       const html = await readFile('website/.study' + template + '.html','utf8')
       return route.fulfill({ contentType:'text/html', body:html.replace('<body>',
         `<body data-hosted data-actor="${actor}" data-provider="email" data-profile="${profile}">`) })
@@ -42,6 +42,7 @@ test('fresh GPUI, selective website installs, deep links and separate local libr
     assert(await page.evaluate(() => document.body.scrollWidth <= innerWidth))
     if (process.env.HP_SHOTS) await page.screenshot({path:process.env.HP_SHOTS + '/market-' + page.viewportSize().width + '.png'})
   }
+  await page.addInitScript(() => Object.defineProperty(navigator, 'gpu', {value:undefined}))
   await page.goto(origin + '/dashboard')
   await page.waitForURL(origin + '/curriculum?marketplace=1')
   await page.getByRole('heading',{ name:'Field Notes' }).waitFor()
@@ -111,17 +112,22 @@ test('fresh GPUI, selective website installs, deep links and separate local libr
   await page.locator('[data-install="org.hallpass.general"]').waitFor()
   assert.deepEqual(await selected(), [path])
   actor = 'b'.repeat(64)
-  await page.goto(origin + '/dashboard?classic=1')
-  await page.getByRole('link',{ name:/Browse Marketplace/ }).waitFor()
+  await page.goto(origin + '/dashboard')
+  await page.waitForURL(origin + '/curriculum?marketplace=1')
+  await page.locator('[data-install="edu.fieldnotes"]').waitFor()
   assert.deepEqual(await selected(), [])
   actor = 'a'.repeat(64)
-  await page.goto(origin + '/dashboard?classic=1')
-  await page.locator('.lesson-go a').waitFor()
+  await page.goto(origin + '/dashboard')
+  await page.waitForURL(origin + '/curriculum')
+  await page.locator('.plate').waitFor()
   assert.deepEqual(await selected(), [path])
-  assert.equal(await page.locator('.activity div.metric b').innerText(), '3')
-  assert.equal(await page.locator('.daily-stars .lit').count(), 1)
-  await page.getByRole('button', { name: 'Rewards' }).click()
-  assert.match(await page.locator('#outline').innerText(), /3 lessons passed/)
-  assert.match(await page.locator('.quest-review').getAttribute('href'), /id=outage#task/)
+  const journey = await page.evaluate(async () => {
+    const { catalog, practice, marketplace } = window.HallPass
+    return window.hpJourney(await catalog(), practice(), undefined, new Date(), null, await marketplace())
+  })
+  assert.equal(journey.lessons, 3)
+  assert.equal(journey.stars, 1)
+  assert.equal(journey.steps[2].id, lesson)
+  assert(!downloads.some(file => file.startsWith('/gpui/')))
   assert.deepEqual(errors, [])
 })

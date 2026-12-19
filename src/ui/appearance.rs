@@ -384,6 +384,7 @@ impl Hall {
     }
 }
 #[cfg(not(target_family = "wasm"))]
+#[path = "appearance/panel.rs"]
 mod panel;
 
 #[cfg(test)]

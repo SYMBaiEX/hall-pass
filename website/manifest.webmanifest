@@ -2,8 +2,8 @@
   "id": "/",
   "name": "Hall Pass",
   "short_name": "Hall Pass",
-  "description": "Your hall pass to knowledge. Choose a study companion and explore eight learning paths, from Python to poetry.",
-  "start_url": "/workspace",
+  "description": "Your hall pass to knowledge. Choose a study companion and explore learning paths, from Python to poetry.",
+  "start_url": "/dashboard",
   "scope": "/",
   "display": "standalone",
   "display_override": ["window-controls-overlay", "standalone", "browser"],
@@ -28,7 +28,7 @@
     {
       "name": "Open study desk",
       "short_name": "Study desk",
-      "url": "/workspace",
+      "url": "/dashboard",
       "icons": [{ "src": "/media/AppIcon.svg", "sizes": "any", "type": "image/svg+xml" }]
     },
     {

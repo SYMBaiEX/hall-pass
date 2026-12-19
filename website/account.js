@@ -1,5 +1,5 @@
 window.HallPass.register('/account.js', signal => {
-  const { profile, paintProfile, practice, studyPlan, showPaths, week } = window.HallPass
+  const { profile, paintProfile, practice, studyPlan, showPaths, icon } = window.HallPass
   const $ = (selector) => document.querySelector(selector)
   const actor = document.body.dataset.actor
   const device = $('[data-device-data]')
@@ -71,7 +71,7 @@ window.HallPass.register('/account.js', signal => {
     }
     function refreshPreferences() {
       const plan = studyPlan()
-      const latest = { goal: String(plan.goal ?? 0), minutes: String(plan.minutes ?? 10), size: '0' }
+      const latest = { goal: String(window.hpStudyGoal(plan.goal)), minutes: String(plan.minutes ?? 10), size: '0' }
       try {
         if (localStorage.getItem(readingKey) === '1') latest.size = '1'
       } catch {}
@@ -154,13 +154,29 @@ window.HallPass.register('/account.js', signal => {
           year: 'numeric',
         })
       : 'Hall Pass Cloud account'
+  function renderWeek(state, goal) {
+    const today = new Date()
+    const { week, todayIndex } = window.hpStudyWeek(state, today)
+    const count = week.filter(Boolean).length
+    const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((name, i) => {
+      const date = new Date(today)
+      date.setDate(date.getDate() + i - todayIndex)
+      const active = week[i]
+      const current = i === todayIndex
+      return `<div ${current ? 'aria-current="date"' : ''} class="${active ? 'studied' : ''}" aria-label="${name}${current ? ', today' : ''}${active ? ', practiced' : ''}">${name}<span>${active ? icon('check') : date.getDate()}</span></div>`
+    })
+    return `<div class="week-title">${icon('week')}This week</div>
+      <div class="day-total"><b>${count}</b> of ${goal} ${goal === 1 ? 'study day' : 'study days'}</div>
+      <div class="days">${days.join('')}</div>`
+  }
   function refreshWeek() {
-    const { goal } = studyPlan()
-    $('#profile-week').innerHTML = week(practice(), goal)
-    $('#goal-link').textContent = goal ? goal + (goal === 1 ? ' day' : ' days') : 'Set goal'
+    const goal = window.hpStudyGoal(studyPlan().goal)
+    $('#profile-week').innerHTML = renderWeek(practice(), goal)
+    $('#goal-link').textContent = goal + (goal === 1 ? ' day' : ' days')
   }
   refreshWeek()
   addEventListener('hp-cloud-change', refreshWeek, {signal})
+  window.hpWatchStudyDay(refreshWeek, signal)
   window.HallPass.marketplace(signal)
     .then((paths) => {
       if (signal.aborted) return

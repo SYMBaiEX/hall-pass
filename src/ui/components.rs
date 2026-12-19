@@ -40,13 +40,16 @@ pub(super) fn action_menu(
 
 #[cfg(not(target_family = "wasm"))]
 pub(super) fn course_label(m: &Module, c: &Course) -> &'static str {
-    if !c.project {
+    course_kind(&m.id, &c.id, c.project)
+}
+pub(super) fn course_kind(path: &str, id: &str, project: bool) -> &'static str {
+    if !project {
         return "Course";
     }
     // Format 1 encodes project status as a boolean. The independent studios
     // have stable unit IDs in these two official syllabi.
-    let unit = c.id.split('-').next().unwrap_or_default();
-    let independent = match m.id.as_str() {
+    let unit = id.split('-').next().unwrap_or_default();
+    let independent = match path {
         "org.hallpass.cs" => unit
             .strip_prefix("cs")
             .and_then(|n| n.parse::<u8>().ok())

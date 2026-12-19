@@ -35,16 +35,16 @@ const assert = require('node:assert/strict')
     await expectPage('Paths')
     await click(100, 315)
     await expectPage('Guide')
-    await click(1192, 32)
+    await click(1152, 32)
     await expectPage('Settings')
     const pref = (name) => page.evaluate((name) => localStorage.getItem(window.hpKey(name)), name)
-    await click(565, 293)
+    await click(578, 307)
     assert(JSON.parse(await pref('hallpass.desk.v1')).plan.goal > 0)
     for (const [name, x] of Object.entries({
       kip: 500,
-      byte: 621,
-      puff: 687,
-      sol: 744,
+      byte: 630,
+      puff: 695,
+      sol: 750,
       wisp: 445,
       luma: 561,
     })) {
@@ -67,7 +67,7 @@ const assert = require('node:assert/strict')
     assert.deepEqual(lessons, [], 'locked lessons stay closed')
     await click(100, 133)
     await expectPage('Dashboard')
-    await click(352, 383)
+    await click(352, 362)
     await page.waitForURL(/ge01-arithmetic-with-meaning/)
     await page.waitForTimeout(300)
     assert.deepEqual(lessons, ['/data/lessons/ge01-arithmetic-with-meaning.json'])
@@ -83,8 +83,8 @@ const assert = require('node:assert/strict')
     await page.goto(origin + '/dashboard').catch((e) => {
       if (!e.message.includes('interrupted')) throw e
     })
-    await page.waitForURL('**/dashboard?classic=1')
-    await page.locator('.lesson-go a').waitFor()
+    await page.waitForURL('**/curriculum')
+    await page.locator('.plate a.btn-primary').waitFor()
     assert.equal(loads, 1)
     const id = 'ge01-arithmetic-with-meaning'
     await page.evaluate(async id => {

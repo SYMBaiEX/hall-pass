@@ -588,7 +588,7 @@ function fatal(title, message, signin = false) {
       <p id="lab-error-message"></p>
       <div class="load-actions">
         ${signin ? '<a class="btn btn-primary" href="/?signin=1&amp;next=%2Flab">Sign in</a>' : '<button class="btn" id="lab-retry" type="button">Retry</button>'}
-        <a class="btn" href="/workspace">Return to workspace</a>
+        <a class="btn" href="/dashboard">Return to workspace</a>
       </div>
     </section>`
   document.getElementById('lab-error-title').textContent = title

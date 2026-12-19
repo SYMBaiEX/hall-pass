@@ -2,6 +2,26 @@
 use super::*;
 use material::{Level, fill as finish, surface};
 pub const OPEN: f32 = 208.;
+
+// A new sidebar destination must resolve to an action on both hosts. Its
+// position also selects the icon and the keyboard traversal order.
+pub(super) const SECTIONS: [(Page, &str); 8] = {
+    #[cfg(target_family = "wasm")]
+    use Page::{Achievements, Dashboard, Marketplace};
+    #[cfg(not(target_family = "wasm"))]
+    use Page::{Awards as Achievements, Home as Dashboard, Shop as Marketplace};
+    use Page::{Certificates, Courses, Guide, Paths, Plan};
+    [
+        (Dashboard, "Dashboard"),
+        (Plan, "Study plan"),
+        (Paths, "Paths"),
+        (Courses, "Courses"),
+        (Guide, "Guide"),
+        (Marketplace, "Marketplace"),
+        (Achievements, "Achievements"),
+        (Certificates, "Certificates"),
+    ]
+};
 pub fn navigation(
     current: Option<usize>,
     items: impl IntoIterator<Item = (&'static str, Stateful<Div>)>,
@@ -253,4 +273,70 @@ pub fn active_lesson<'a>(
                 .when_some(dial, |r, d| r.child(d)),
         )
         .when(look().dots, |v| v.child(rail))
+}
+
+pub(super) fn docked() -> bool {
+    viewport().width >= OPEN + navigation_tokens::SPLIT
+}
+
+pub(super) fn current_path(
+    cx: &Cx,
+    title: &str,
+    count: usize,
+    total: usize,
+    open: Act,
+) -> Stateful<Div> {
+    let c = colors();
+    let name = title.to_owned();
+    let label = format!("Open {name} path · {count} of {total} lessons complete");
+    material::surface(tap(cx, label, open), Level::Tile)
+        .flex_none()
+        .flex()
+        .flex_col()
+        .w(px(OPEN - 21.))
+        .rounded(px(look().corner(radius::CONTROL)))
+        .overflow_hidden()
+        .hover(|h| h.border_color(rgb(c.selected_edge)))
+        .tooltip(move |w, cx| {
+            gpui_component::tooltip::Tooltip::new(format!("Open {name}")).build(w, cx)
+        })
+        .child(
+            div()
+                .flex_none()
+                .h(px(48.))
+                .overflow_hidden()
+                .border_b_1()
+                .border_color(rgb(c.edge))
+                .child(div().mt(px(-12.)).child(sidebar_art::scene())),
+        )
+        .child(
+            col()
+                .gap(px(space::XXS))
+                .px(px(space::SM))
+                .py(px(space::XS))
+                .child(
+                    row()
+                        .items_center()
+                        .gap(px(space::XS))
+                        .child(
+                            txt(title.to_owned(), ty::CONTROL, c.ink)
+                                .font_weight(FontWeight::SEMIBOLD)
+                                .flex_1()
+                                .min_w_0()
+                                .truncate(),
+                        )
+                        .child(icon("chevron-right", mark::SMALL, c.soft)),
+                )
+                .child(
+                    row()
+                        .items_center()
+                        .gap(px(space::XS))
+                        .child(
+                            txt(format!("{count} / {total}"), ty::META, c.soft)
+                                .flex_none()
+                                .whitespace_nowrap(),
+                        )
+                        .child(div().flex_1().min_w_0().child(bar(count, total, true))),
+                ),
+        )
 }

@@ -31,23 +31,17 @@ pub enum Page {
     Lessons,
 }
 use Page::*;
-const PAGES: [(Page, &str); 12] = [
-    (Dashboard, "Dashboard"),
-    (Plan, "Study plan"),
-    (Paths, "Paths"),
-    (Courses, "Courses"),
-    (Guide, "Guide"),
-    (Marketplace, "Marketplace"),
-    (Achievements, "Achievements"),
-    (Certificates, "Certificates"),
-    (Search, "Search"),
-    (Settings, "Settings"),
-    (Profile, "Profile"),
-    (Lessons, "Lessons"),
-];
+fn pages() -> impl Iterator<Item = (Page, &'static str)> {
+    desk::SECTIONS.into_iter().chain([
+        (Search, "Search"),
+        (Settings, "Settings"),
+        (Profile, "Profile"),
+        (Lessons, "Lessons"),
+    ])
+}
 impl Page {
     fn name(self) -> &'static str {
-        PAGES[self as usize].1
+        pages().find(|(p, _)| *p == self).expect("routable page").1
     }
 }
 pub type Position = (usize, usize, usize);
@@ -58,6 +52,9 @@ pub enum Nav {
     Path(usize),
     Course(usize),
     Open(Position),
+    Overview(usize),
+    Warmup(Position),
+    PlanHint,
     Theme(appearance::Scheme),
     Topic(usize),
     ToggleVoice,
@@ -71,7 +68,7 @@ fn to(p: Page) -> Act {
     Act::Nav(Nav::To(p))
 }
 impl Course {
-    fn lessons(&self) -> impl Iterator<Item = &Lesson> {
+    pub(super) fn lessons(&self) -> impl Iterator<Item = &Lesson> {
         self.chapters.iter().flat_map(|h| &h.lessons)
     }
 }
@@ -82,6 +79,7 @@ impl Path {
 }
 #[derive(Default)]
 pub struct Stats {
+    pub(super) plan: plan_home::Route,
     pub(super) journey: achievements::Journey,
     done: HashSet<String>,
     front: Vec<Option<(usize, usize)>>,
@@ -122,6 +120,7 @@ impl Stats {
         // also include valid credits earned on other devices.
         stats.xp = progress["rewards"]["xp"].as_u64().unwrap_or_default() as usize;
         stats.journey = Self::journey_for(progress);
+        stats.plan = plan_home::Route::new(paths, &stats);
         stats
     }
     pub(super) fn journey_for(progress: &serde_json::Value) -> achievements::Journey {
@@ -132,13 +131,13 @@ impl Stats {
             progress["dailyStars"].as_u64().unwrap_or_default() as usize,
         )
     }
-    fn available(&self, (p, c, i): Position) -> bool {
+    pub(super) fn available(&self, (p, c, i): Position) -> bool {
         self.front[p].is_none_or(|f| (c, i) <= f)
     }
-    fn lessons_passed(&self) -> usize {
+    pub(super) fn lessons_passed(&self) -> usize {
         self.journey.medals.tracks[0].count
     }
-    fn done(&self, l: &Lesson) -> bool {
+    pub(super) fn done(&self, l: &Lesson) -> bool {
         self.done.contains(&l.id)
     }
 }
@@ -184,6 +183,7 @@ impl Workspace {
     }
     pub fn restore_path(&mut self) {
         self.guide.restore(&self.progress);
+        self.study.active = self.progress["inPlan"] == true && self.stats.plan.current().is_some();
         self.collapsed = self.progress["collapsed"] == true;
         self.path = self.progress["path"]
             .as_str()
@@ -192,8 +192,38 @@ impl Workspace {
             .unwrap_or(0);
         self.resume();
     }
+    fn set_plan(&mut self, active: bool) {
+        if self.study.active != active {
+            self.study.active = active;
+            preference("inPlan", if active { "1" } else { "0" });
+        }
+    }
+    fn in_plan(&self) -> bool {
+        self.page == Plan || (self.page == Dashboard && self.study.active)
+    }
+    fn can_open(&self, pos: Position) -> bool {
+        self.stats.available(pos) && (!self.in_plan() || self.stats.plan.available(pos))
+    }
     fn resume(&mut self) {
-        (self.course, self.lesson) = self.stats.front[self.path].unwrap_or((0, 0))
+        if self.study.active
+            && self.page == Dashboard
+            && let Some(pos) = self
+                .stats
+                .plan
+                .current()
+                .filter(|&p| self.stats.available(p))
+        {
+            (self.path, self.course, self.lesson) = pos;
+            return;
+        }
+        // A completed path opens the last lesson the learner was reviewing,
+        // just like Library::next on Mac. A different path starts at its first lesson.
+        (self.course, self.lesson) = self.stats.front[self.path]
+            .or_else(|| {
+                let (p, c, i) = self.locate(self.progress["last"].as_str()?)?;
+                (p == self.path).then_some((c, i))
+            })
+            .unwrap_or((0, 0))
     }
     fn route(&mut self, s: &str, cx: &mut Cx) {
         guide::stop_speech();
@@ -205,8 +235,7 @@ impl Workspace {
             .and_then(|s| s.parse::<usize>().ok())
             .unwrap_or(0);
         let id = parts.next().unwrap_or_default();
-        self.page = PAGES
-            .iter()
+        self.page = pages()
             .find(|(_, t)| *t == name)
             .map(|t| t.0)
             .unwrap_or(Dashboard);
@@ -223,8 +252,9 @@ impl Workspace {
             self.generation += 1
         }
         if !id.is_empty()
-            && let Some(pos) = self.locate(id).filter(|p| self.stats.available(*p))
+            && let Some(pos) = self.locate(id).filter(|p| self.can_open(*p))
         {
+            self.set_plan(self.in_plan());
             (self.path, self.course, self.lesson) = pos;
             self.open(id.to_string(), cx)
         }
@@ -270,6 +300,13 @@ impl Workspace {
         cx.notify()
     }
     pub fn next_lesson(&self) -> Option<Position> {
+        if self.in_plan() {
+            return self
+                .stats
+                .plan
+                .next((self.path, self.course, self.lesson))
+                .filter(|&p| self.stats.available(p));
+        }
         let p = self.path;
         let c = self.course;
         let pos = if self.paths[p].courses[c]
@@ -308,8 +345,23 @@ impl Workspace {
         let mut id = String::new();
         self.drawer = false;
         match nav {
+            Nav::Warmup(pos) => {
+                self.toggle_preview(pos, cx);
+                cx.notify();
+                return;
+            }
+            Nav::PlanHint => {
+                self.toggle_plan_hint();
+                cx.notify();
+                return;
+            }
+            Nav::Overview(index) => {
+                self.overview_tab = index;
+                cx.notify();
+                return;
+            }
             Nav::Toggle => {
-                if viewport().width >= 950. {
+                if desk::docked() {
                     self.collapsed = !self.collapsed;
                     preference("collapsed", if self.collapsed { "1" } else { "0" });
                 } else {
@@ -333,6 +385,7 @@ impl Workspace {
                 }
             }
             Nav::Path(p) => {
+                self.set_plan(false);
                 self.path = p;
                 self.resume();
                 self.page = Dashboard
@@ -342,9 +395,10 @@ impl Workspace {
                 self.page = Lessons
             }
             Nav::Open(pos) => {
-                if !self.stats.available(pos) {
+                if !self.can_open(pos) {
                     return;
                 }
+                self.set_plan(self.in_plan());
                 (self.path, self.course, self.lesson) = pos;
                 id = self.paths[self.path].courses[self.course]
                     .lessons()
@@ -427,105 +481,66 @@ impl Workspace {
         };
         let (n, all) = self.stats.counts[self.path];
         desk::navigation(
-            Some(current as usize),
-            PAGES[..8]
+            desk::SECTIONS.iter().position(|(p, _)| *p == current),
+            desk::SECTIONS
                 .iter()
                 .map(|&(p, label)| (label, tap(cx, label, to(p)))),
         )
-        .when(viewport().height >= 765., |panel| {
-            panel.child(div().flex_1()).child(
-                surface(tap(cx, "Change path", to(Paths)), Level::Well)
-                    .flex()
-                    .flex_col()
-                    .rounded(px(radius::CARD))
-                    .overflow_hidden()
-                    .hover(|h| h.bg(rgb(colors().hover)))
-                    .child(sidebar_art::scene())
-                    .child(
-                        col()
-                            .p(px(12.))
-                            .gap(px(6.))
-                            .child(title(self.paths[self.path].title.clone(), ty::CONTROL))
-                            .child(txt(
-                                format!("{n} of {all} lessons"),
-                                ty::META,
-                                colors().soft,
-                            ))
-                            .child(bar(n, all, true)),
-                    ),
-            )
+        .when(desk::docked() && viewport().height >= 780., |panel| {
+            panel.child(div().flex_1()).child(desk::current_path(
+                cx,
+                &self.paths[self.path].title,
+                n,
+                all,
+                to(Courses),
+            ))
         })
     }
     pub fn shell(&self, cx: &Cx) -> Div {
         let c = colors();
-        let wide = viewport().width >= 950.;
+        let wide = desk::docked();
         guide::begin_frame(self.drawer && !wide);
         let dock = wide && !self.collapsed;
         let small = viewport().width < 550.;
         let xp = self.stats.xp;
-        let tool = |label: &'static str, symbol: &str, act: Act| {
-            tap(cx, label, act)
+        let expanded = dock || !wide && self.drawer;
+        let accessory =
+            (!matches!(self.page, Guide | Settings) && !self.drawer && viewport().width >= 380.)
+                .then(|| {
+                    tap(cx, "Visit guide", to(Guide))
+                        .flex_none()
+                        .child(self.guide.actor(if small { 38. } else { 50. }, 0))
+                        .into_any_element()
+                });
+        let header = header::Header {
+            toggle: tap(
+                cx,
+                if expanded {
+                    "Collapse sidebar"
+                } else {
+                    "Expand sidebar"
+                },
+                Act::Nav(Nav::Toggle),
+            )
+            .aria_expanded(expanded),
+            search: tap(cx, "Find in Hall Pass", to(Search)),
+            shortcut: None,
+            home: to(Dashboard),
+            accessory,
+            settings: tap(cx, "Settings", to(Settings)),
+            profile: to(Profile),
+            profile_active: self.page == Profile,
+            avatar: div()
                 .flex()
                 .items_center()
                 .justify_center()
-                .size(px(38.))
-                .rounded_full()
-                .hover(|h| h.bg(rgb(c.hover)))
-                .child(icon(symbol, 20, c.soft))
-        };
-        let header = row()
-            .flex_none()
-            .h(px(if small { 54. } else { 64. }))
-            .gap(px(6.))
-            .px(px(if small { 8. } else { 22. }))
-            .bg(material::fill(Level::Frame))
-            .border_b_1()
-            .border_color(rgb(c.edge))
-            .child(tool(
-                "Toggle navigation",
-                "panel-left",
-                Act::Nav(Nav::Toggle),
-            ))
-            .child(tool("Search", "search", to(Search)))
-            .child(
-                tap(cx, "Dashboard", to(Dashboard))
-                    .flex()
-                    .items_center()
-                    .gap(px(9.))
-                    .ml(px(6.))
-                    .child(artwork::brand(if small { 26. } else { 34. }))
-                    .when(!small, |a| a.child(title("Hall Pass", ty::PAGE))),
-            )
-            .child(div().flex_1())
-            .when(
-                !matches!(self.page, Guide | Settings) && !self.drawer && viewport().width >= 380.,
-                |bar| {
-                    bar.child(
-                        tap(cx, "Visit guide", to(Guide))
-                            .flex_none()
-                            .child(self.guide.actor(if small { 38. } else { 50. }, 0)),
-                    )
-                },
-            )
-            .child(tool("Settings", "settings", to(Settings)))
-            .child(
-                col()
-                    .w(px(if small { 78. } else { 116. }))
-                    .gap(px(4.))
-                    .child(
-                        row()
-                            .justify_between()
-                            .child(title(format!("Lv. {}", xp / 150 + 1), ty::META))
-                            .child(txt(format!("{xp} XP"), ty::META, c.xp())),
-                    )
-                    .child(bar(xp % 150, 150, true)),
-            )
-            .child(
-                tool("Profile", "user", to(Profile))
-                    .bg(rgb(c.panel))
-                    .border_1()
-                    .border_color(rgb(c.edge)),
-            );
+                .size(px(if small { 34. } else { mark::USER }))
+                .child(icon("user", mark::LARGE, c.soft))
+                .into_any_element(),
+            xp,
+            reduced_motion: self.progress["reduceMotion"] == true,
+        }
+        .render(cx);
         let body = Viewport::with_sidebar(if dock { desk::OPEN } else { 0. }, || {
             let content = if self.page == Dashboard {
                 self.dashboard(cx)
@@ -582,7 +597,11 @@ impl Workspace {
                     })
                     .child(tag(
                         "zap",
-                        format!("{} XP to level {}", 150 - xp % 150, xp / 150 + 2),
+                        format!(
+                            "{} XP to level {}",
+                            achievements::XP_PER_LEVEL - xp % achievements::XP_PER_LEVEL,
+                            achievements::level_for_xp(xp) + 1
+                        ),
                         c.xp(),
                     )),
             )
@@ -611,291 +630,76 @@ impl Workspace {
             })
     }
     fn dashboard(&self, cx: &Cx) -> Div {
-        let (p, c, i) = (self.path, self.course, self.lesson);
+        let (p, c) = (self.path, self.course);
         let path = &self.paths[p];
         let course = &path.courses[c];
-        let list = course.lessons().collect::<Vec<_>>();
-        let lesson = list[i];
-        let chapter = course
-            .chapters
-            .iter()
-            .position(|h| h.lessons.iter().any(|l| l.id == lesson.id))
-            .unwrap();
-        let width = viewport().inner();
-        let side = width >= 900.;
-        let narrow = width < 620.;
-        let area = if side {
-            width - layout::SIDEBAR - space::MD
-        } else {
-            width
-        };
-        let done = self.stats.done(lesson);
-        let (n, total) = self.stats.counts[p];
-        let stage = plan::PLAN
-            .iter()
-            .enumerate()
-            .find(|(_, stage)| matches_stage(stage, path, course));
-        let label = if done {
-            "Review lesson"
-        } else if n == 0 {
-            "Start learning"
-        } else {
-            "Continue learning"
-        };
-        let lead = LessonHeading {
-            path: &path.title,
-            lesson: &lesson.title,
-            chapter_number: chapter + 1,
-            chapter: &course.chapters[chapter].title,
-            at: i,
-            total: list.len(),
-            area,
-        }
-        .render(
-            Some(icon("book-open", mark::SMALL, colors().soft).into_any_element()),
-            button(
-                cx,
-                label,
-                "arrow-right",
-                Act::Nav(Nav::Open((p, c, i))),
-                true,
-            )
-            .h(px(layout::ACTIVE_NODE))
-            .px(px(space::XL)),
-            tag(
-                if done { "circle-check" } else { "sparkles" },
-                if done {
-                    "Completed".into()
-                } else {
-                    format!("+{} XP", lesson.xp)
-                },
-                if done { colors().green } else { colors().xp() },
+        let stage = self.active_stage();
+        let pos = (p, c, self.lesson);
+        dashboard::Dashboard {
+            path_title: &path.title,
+            path_id: &path.id,
+            course: c,
+            at: self.lesson,
+            lessons: course
+                .lessons()
+                .map(|step| dashboard::Step {
+                    title: &step.title,
+                    done: self.stats.done(step),
+                    xp: step.xp,
+                })
+                .collect(),
+            chapters: dashboard::chapters(
+                course
+                    .chapters
+                    .iter()
+                    .map(|v| (v.title.as_str(), v.lessons.len())),
             ),
-        );
-        let dial = (area >= 580.).then(|| {
-            orbit::dial(
-                (area * 0.39).max(170.),
-                list.iter().map(|l| self.stats.done(l)).collect(),
-                i,
-                true,
-            )
-        });
-        let first = i.saturating_sub(2).min(list.len().saturating_sub(5));
-        let steps = list.iter().enumerate().skip(first).take(5).map(|(j, l)| {
-            (
-                j,
-                l.title.as_str(),
-                self.stats.done(l),
-                j > 0 && self.stats.done(list[j - 1]),
-                self.stats
-                    .available((p, c, j))
-                    .then_some(Act::Nav(Nav::Open((p, c, j)))),
-            )
-        });
-        let hero = desk::active_lesson(cx, lead, dial, side, narrow, i, steps).child(
-            row()
-                .pt(px(12.))
-                .border_t_1()
-                .border_color(rgb(colors().edge))
-                .child(
-                    txt(
-                        format!("{n} of {total} lessons passed"),
-                        ty::CONTROL,
-                        colors().soft,
-                    )
-                    .flex_1(),
-                )
-                .child(link(cx, "Switch path", to(Paths))),
-        );
-        let intro = col()
-            .min_w_0()
-            .flex_1()
-            .gap(px(6.))
-            .child(cap(stage.map_or_else(
-                || path.title.to_uppercase(),
-                |(j, _)| format!("CS & AI     /     STAGE {} OF {}", j + 1, plan::PLAN.len()),
-            )))
-            .child(title(
-                stage.map_or(&path.title[..], |(_, s)| s.title).to_string(),
-                if narrow { ty::SECTION } else { ty::PAGE },
-            ));
-        let top = row().gap(px(space::MD)).child(intro).when(!narrow, |r| {
-            r.child(button(cx, "Study plan", "route", to(Plan), false))
-        });
-        let mut grid = col().gap(px(10.));
-        let mut start = 0;
-        for group in course.chapters.chunks(viewport().columns(260., 3)) {
-            let mut line = div().flex().gap(px(10.));
-            for h in group {
-                let count = h.lessons.iter().filter(|l| self.stats.done(l)).count();
-                let at = if std::ptr::eq(h, &course.chapters[chapter]) {
-                    i
-                } else {
-                    start
-                };
-                let locked = !self.stats.available((p, c, at));
-                let tile = if locked {
-                    div().id(("locked", start))
-                } else {
-                    tap(cx, h.title.clone(), Act::Nav(Nav::Open((p, c, at))))
-                };
-                line = line.child(
-                    surface(
-                        tile,
-                        if at == i {
-                            Level::Selected
-                        } else {
-                            Level::Panel
-                        },
-                    )
-                    .flex()
-                    .flex_col()
-                    .flex_1()
-                    .min_w_0()
-                    .rounded(px(radius::CONTROL))
-                    .p(px(16.))
-                    .gap(px(10.))
-                    .when(!locked, |t| t.hover(|s| s.bg(rgb(colors().hover))))
-                    .child(
-                        row()
-                            .gap(px(6.))
-                            .child(icon(
-                                if locked {
-                                    "lock"
-                                } else if at == i {
-                                    "play"
-                                } else {
-                                    "book-open"
-                                },
-                                14,
-                                colors().soft,
-                            ))
-                            .child(cap(if locked {
-                                "LOCKED"
-                            } else if at == i {
-                                "CURRENT"
-                            } else {
-                                "REVIEW"
-                            }))
-                            .child(div().flex_1())
-                            .child(cap(format!("{count} / {}", h.lessons.len()))),
-                    )
-                    .child(title(h.title.clone(), ty::BODY).flex_1())
-                    .child(bar(count, h.lessons.len(), true)),
-                );
-                start += h.lessons.len();
-            }
-            grid = grid.child(line)
+            courses: path
+                .courses
+                .iter()
+                .enumerate()
+                .map(|(index, v)| dashboard::CourseRow {
+                    id: &v.id,
+                    title: &v.title,
+                    section: &v.section,
+                    project: v.project,
+                    done: v.lessons().filter(|l| self.stats.done(l)).count(),
+                    total: v.lessons().count(),
+                    syllabus: Act::Nav(Nav::Course(index)),
+                })
+                .collect(),
+            started: self.progress["last"]
+                .as_str()
+                .and_then(|s| self.locate(s))
+                .is_some(),
+            stage,
+            warmup: stage.map(|(index, ..)| self.plan_warmup(index, pos, cx)),
+            bridge_open: stage.is_some() && self.preview_open(pos),
+            landmark: None,
+            reduce_motion: self.progress["reduceMotion"] == true,
+            overview_tab: self.overview_tab,
+            overview: |index| Act::Nav(Nav::Overview(index)),
+            plan: to(Plan),
+            paths: to(Paths),
+            map: to(Courses),
+            awards: to(Achievements),
+            open: &|i| Act::Nav(Nav::Open((p, c, i))),
+            available: &|i, _| self.can_open((p, c, i)),
+            week: &|two| self.dashboard_week(cx, two),
+            journey: &|| self.rewards(cx),
         }
-        col()
-            .gap(px(space::LG))
-            .child(top)
-            .child(
-                div()
-                    .flex()
-                    .gap(px(space::MD))
-                    .child(hero)
-                    .when(side, |a| a.child(self.week(cx).w(px(layout::SIDEBAR)))),
-            )
-            .child(
-                row()
-                    .gap(px(space::MD))
-                    .child(tag("layers", "Chapters", colors().ink))
-                    .child(link(cx, "Path overview", to(Courses)))
-                    .when(width > 390., |r| {
-                        r.child(link(cx, "Rewards", to(Achievements)))
-                    }),
-            )
-            .child(
-                surface(col(), Level::Tile)
-                    .p(px(16.))
-                    .rounded(px(radius::CARD))
-                    .gap(px(space::MD))
-                    .child(
-                        row()
-                            .gap(px(8.))
-                            .child(
-                                title(course.title.clone(), ty::CARD_TITLE)
-                                    .min_w_0()
-                                    .flex_1(),
-                            )
-                            .child(link(cx, "Syllabus", Act::Nav(Nav::Course(c)))),
-                    )
-                    .child(grid),
-            )
-            .when(!side, |a| a.child(self.week(cx)))
+        .render(cx)
     }
-    fn week(&self, cx: &Cx) -> Div {
-        let days = self.progress["week"]
-            .as_array()
-            .map(Vec::as_slice)
-            .unwrap_or_default();
-        let n = days.iter().filter(|d| **d == true).count();
-        let goal = self.progress["goal"].as_u64().unwrap_or(0);
-        let c = colors();
-        surface(col(), Level::Panel)
-            .rounded(px(radius::CARD))
-            .p(px(18.))
-            .gap(px(14.))
-            .justify_between()
-            .child(
-                row()
-                    .gap(px(8.))
-                    .child(icon("flame", 24, c.xp()))
-                    .child(title(
-                        format!(
-                            "{} day streak",
-                            self.progress["streak"].as_u64().unwrap_or(0)
-                        ),
-                        ty::CARD_TITLE,
-                    )),
-            )
-            .child(
-                row()
-                    .justify_between()
-                    .child(txt(
-                        if goal > 0 {
-                            format!("{n} of {goal} study days")
-                        } else {
-                            format!("{n} days this week")
-                        },
-                        ty::CONTROL,
-                        c.soft,
-                    ))
-                    .child(link(cx, "Set goal", to(Settings))),
-            )
-            .child(
-                row().justify_between().children(
-                    ["M", "T", "W", "T", "F", "S", "S"]
-                        .iter()
-                        .enumerate()
-                        .map(|(i, t)| {
-                            col().gap(px(7.)).items_center().child(cap(*t)).child(icon(
-                                if days.get(i).is_some_and(|d| *d == true) {
-                                    "circle-check"
-                                } else {
-                                    "circle"
-                                },
-                                18,
-                                if days.get(i).is_some_and(|d| *d == true) {
-                                    c.green
-                                } else {
-                                    c.strong_edge
-                                },
-                            ))
-                        }),
-                ),
-            )
-            .child(
-                row()
-                    .justify_between()
-                    .child(txt("Lessons passed", ty::BODY, c.soft))
-                    .child(title(self.stats.lessons_passed().to_string(), ty::BODY)),
-            )
-            .child(daily_stars(
-                self.progress["dailyStars"].as_u64().unwrap_or(0) as usize,
-            ))
-            .child(link(cx, "View achievements", to(Achievements)))
+
+    fn rewards(&self, cx: &Cx) -> Div {
+        journey::panel(
+            &self.stats.journey,
+            self.guide.crew.selected.name(),
+            self.guide.portrait(),
+            &self.quest_plan(),
+            |id| self.quest_target(id).map(|(l, act)| (l.title.clone(), act)),
+            cx,
+        )
     }
     fn library(&self, cx: &Cx) -> Div {
         let c = colors();
@@ -1103,15 +907,14 @@ impl Workspace {
                         }),
                     ))
                     .child(title("Weekly study goal", ty::CARD_TITLE).mt(px(14.)))
-                    .child(row().flex_wrap().gap(px(8.)).children((0..=7).map(|n| {
+                    .child(row().flex_wrap().gap(px(8.)).children((1..=7).map(|n| {
                         chip(
                             cx,
                             &match n {
-                                0 => "None".to_owned(),
                                 1 => "1 day".to_owned(),
                                 _ => format!("{n} days"),
                             },
-                            self.progress["goal"].as_u64().unwrap_or(0) == n as u64,
+                            self.progress["goal"].as_u64().unwrap_or(3) == n as u64,
                             Act::Nav(Nav::Goal(n)),
                         )
                     })))
@@ -1140,17 +943,11 @@ impl Workspace {
                         "Display name, profile photo and focus timer".into(),
                         Some(out("/settings")),
                         "settings",
-                    ))
-                    .child(line(
-                        "Standard dashboard".into(),
-                        "Use HTML controls and the standard reader.".into(),
-                        Some(out("/dashboard?classic=1")),
-                        "panel-left",
                     ));
             }
             Profile => {
                 body = body
-                    .child(self.week(cx))
+                    .child(self.dashboard_week(cx, false))
                     .child(line(
                         "Sign out".into(),
                         format!(
@@ -1175,48 +972,7 @@ impl Workspace {
                         "settings",
                     ));
             }
-            Plan => {
-                body=body.child(txt("A guided route through computer science and AI. Each stage builds on the last.",ty::BODY,c.soft));
-                let mut blocked = false;
-                for (j, stage) in plan::PLAN.iter().enumerate() {
-                    let mut next = None;
-                    let mut n = 0;
-                    let mut total = 0;
-                    for key in stage.sections.split_whitespace() {
-                        for (a, m) in self.paths.iter().enumerate() {
-                            for (b, unit) in m.courses.iter().enumerate() {
-                                if !matches_unit(key, m, unit) {
-                                    continue;
-                                }
-                                for (i, l) in unit.lessons().enumerate() {
-                                    total += 1;
-                                    if self.stats.done(l) {
-                                        n += 1
-                                    } else if next.is_none() {
-                                        next = Some((a, b, i))
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    let action = next
-                        .filter(|&pos| !blocked && self.stats.available(pos))
-                        .map(|pos| Act::Nav(Nav::Open(pos)));
-                    body = body.child(line(
-                        format!("{:02}    {}", j + 1, stage.title),
-                        format!("{n} of {total} lessons   ·   {}", stage.checkpoint),
-                        action,
-                        if n == total {
-                            "circle-check"
-                        } else if blocked {
-                            "lock"
-                        } else {
-                            "play"
-                        },
-                    ));
-                    blocked |= n != total;
-                }
-            }
+            Plan => body = body.child(self.study_plan(cx)),
             Guide => {
                 let mut answer = col().gap(px(14.));
                 match self.guide.topic {
@@ -1251,7 +1007,7 @@ impl Workspace {
                                 format!("{} lessons passed", self.stats.lessons_passed()),
                                 ty::SECTION,
                             ))
-                            .child(self.week(cx));
+                            .child(self.dashboard_week(cx, false));
                     }
                     _ => {
                         answer = answer
@@ -1264,7 +1020,7 @@ impl Workspace {
                             ))
                             .child(line(
                                 "Plan my studies".into(),
-                                "Follow the twelve stages of the CS & AI plan.".into(),
+                                "Follow the stages for your installed paths.".into(),
                                 Some(to(Plan)),
                                 "route",
                             ))
@@ -1301,16 +1057,8 @@ impl Workspace {
                         .child(link(cx, "Preview a Mac certificate", out("/certificates")))
                 } else {
                     let j = &self.stats.journey;
-                    let plan = self.quest_plan();
                     body = body
-                        .child(journey::panel(
-                            j,
-                            self.guide.crew.selected.name(),
-                            self.guide.portrait(),
-                            &plan,
-                            |id| self.quest_target(id).map(|(l, act)| (l.title.clone(), act)),
-                            cx,
-                        ))
+                        .child(self.rewards(cx))
                         .child(
                             row()
                                 .flex_wrap()
@@ -1331,7 +1079,7 @@ impl Workspace {
                                 .child(link(cx, "Visit guide", to(Guide))),
                         )
                         .child(medals::grid(&j.medals))
-                        .child(self.week(cx))
+                        .child(self.dashboard_week(cx, false))
                         .child(title("Path progress", ty::SECTION));
                 }
                 for (i, m) in self.paths.iter().enumerate() {
@@ -1353,14 +1101,4 @@ impl Workspace {
         }
         body
     }
-}
-fn matches_stage(stage: &plan::Stage, path: &Path, course: &Course) -> bool {
-    stage
-        .sections
-        .split_whitespace()
-        .any(|key| matches_unit(key, path, course))
-}
-fn matches_unit(key: &str, path: &Path, course: &Course) -> bool {
-    let (slug, unit) = plan::selector(key);
-    slug == path.slug && plan::covers(unit, &course.id)
 }

@@ -26,12 +26,18 @@ use gpui_component::{
 };
 use grade::{hash, quantum};
 use practice::{Act, Fields as Hall};
-use shared::LessonHeading;
+#[path = "../../src/ui/dashboard.rs"]
+mod dashboard;
+#[path = "../../src/ui/dashboard_week.rs"]
+mod dashboard_week;
 #[path = "../../src/ui/desk.rs"]
 mod desk;
 mod guide;
+#[path = "../../src/ui/header.rs"]
+mod header;
 #[path = "../../src/study/plan.rs"]
 mod plan;
+mod plan_home;
 mod shell;
 #[path = "../../src/ui/sidebar_art.rs"]
 mod sidebar_art;
@@ -85,6 +91,12 @@ struct Path {
 }
 #[derive(Deserialize)]
 struct Course {
+    #[serde(default)]
+    description: String,
+    #[serde(default)]
+    section: String,
+    #[serde(default)]
+    project: bool,
     id: String,
     title: String,
     chapters: Vec<Chapter>,
@@ -102,6 +114,8 @@ struct Lesson {
     revision: String,
 }
 struct Workspace {
+    study: plan_home::Study,
+    overview_tab: usize,
     page: Page,
     drawer: bool,
     collapsed: bool,
@@ -129,6 +143,8 @@ pub fn start(catalog: &str, state: &str) -> Result<(), String> {
     let paths: Vec<Path> = serde_json::from_str(catalog).map_err(|e| e.to_string())?;
     let progress: serde_json::Value = serde_json::from_str(state).map_err(|e| e.to_string())?;
     let mut view = Workspace {
+        study: Default::default(),
+        overview_tab: 0,
         practice: None,
         page: Page::Dashboard,
         drawer: false,

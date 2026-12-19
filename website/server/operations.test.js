@@ -26,7 +26,8 @@ test('concurrent operations emit counts without learner or error data', async t 
     }),
     submit('/api/auth/private', () => Response.json({}, {status:401})),
     submit('/api/assess/submit', () => pauseResponse('/api/assess/submit')),
-    submit('/dashboard?classic=1', () => Response.json({})),
+    submit('/dashboard', () => Response.json({})),
+    submit('/learn?id=private', () => Response.json({})),
   ])
   assert(!JSON.stringify(samples).includes('private'))
   const {rows, alerts} = report(samples)
