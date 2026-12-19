@@ -178,7 +178,7 @@ test('pricing gives both plans an action and discloses the trial and renewal', a
   const html = await readFile('public/pricing.html', 'utf8')
   const plans = html.match(/<article class="pass[^"]*">[\s\S]*?<\/article>/g)
   assert.equal(plans.length, 2)
-  assert.match(plans[0], /Free[\s\S]+Hall-Pass-macOS-arm64\.dmg/)
+  assert.match(plans[0], /Free[\s\S]+href="\/install">Choose your desktop download/)
   assert.match(plans[1], /\$11\.99[\s\S]+USD per month[\s\S]+7 days free with a card/)
   assert.match(html, /Differences only[\s\S]+<table id="features"/)
   assert.match(html, /id="first-trial"[\s\S]+Cancel before the trial ends/)

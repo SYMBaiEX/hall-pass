@@ -305,6 +305,39 @@ async function check(browser, width, reduced = false) {
     '/',
   ]) {
     await visit(path)
+    if (path === '/install') {
+      const chooser = page.getByRole('group', { name: 'Operating system' })
+      const browserStudy = page.locator('main').getByRole('link', { name: 'Use Hall Pass in your browser' })
+      const sample = page.locator('main').getByRole('link', { name: 'try a free lesson', exact: true })
+      const release = 'https://github.com/SYMBaiEX/hall-pass/releases/'
+      const platforms = [
+        ['Mac', 'silicon', release + 'latest/download/Hall-Pass-macOS-arm64.dmg'],
+        ['Windows', 'windows', release + 'download/v0.1.31/Hall-Pass-0.1.31-windows-x86_64.zip'],
+        ['Linux', 'linux', release + 'download/v0.1.31/Hall-Pass-0.1.31-linux-x86_64.tar.gz'],
+        ['Intel Mac', 'intel', null],
+      ]
+      const first = chooser.getByRole('button', {name:'Mac', exact:true})
+      await first.waitFor()
+      await first.focus()
+      for (const [index, [label, id, download]] of platforms.entries()) {
+        if (index) await page.keyboard.press('ArrowRight')
+        const choice = chooser.getByRole('button', {name:label, exact:true})
+        const panel = page.locator('#' + id)
+        await panel.waitFor()
+        assert.equal(await choice.getAttribute('aria-pressed'), 'true')
+        assert(await choice.evaluate(el => el === document.activeElement))
+        assert(await browserStudy.isVisible())
+        assert(await sample.isVisible())
+        assert.equal(await browserStudy.getAttribute('href'), '/learn')
+        assert.equal(await sample.getAttribute('href'), '/sample-lesson')
+        if (download) assert.equal(await panel.locator('.actions .btn-primary').first().getAttribute('href'), download)
+        if (id === 'windows' || id === 'linux') {
+          assert.equal(await panel.getByRole('link', {name:'SHA-256 checksum'}).getAttribute('href'), download + '.sha256')
+          assert.equal(await panel.getByRole('link', {name:'Release notes'}).getAttribute('href'), release + 'tag/v0.1.31')
+        }
+        assert(await page.evaluate(() => document.body.scrollWidth <= innerWidth), label)
+      }
+    }
     if (path === '/desktop') {
       await page.locator('[data-image=code]').press('ArrowRight')
       await page.locator('[data-image=home][aria-pressed=true]').waitFor()
