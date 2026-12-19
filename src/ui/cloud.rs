@@ -10,6 +10,8 @@ use std::{
 
 const SYNC_SECONDS: u64 = 15;
 const STATUS_ACTIONS_INLINE: f32 = 900.;
+const COMPACT_CLOUD_WIDTH: f32 = 720.;
+const COMPACT_CLOUD_HEIGHT: f32 = 560.;
 
 pub(super) struct ProfileSynced;
 impl EventEmitter<ProfileSynced> for Hall {}
@@ -1420,6 +1422,11 @@ impl Hall {
             detail.push_str(" · Local profile still active");
         }
         let mut notice: Option<(String, u32)> = None;
+        let compact_offline = offline()
+            && !signed_in
+            && self.cloud.local_store_error.is_none()
+            && (viewport().inner() < COMPACT_CLOUD_WIDTH
+                || viewport().height < COMPACT_CLOUD_HEIGHT);
         let mut controls = row().flex_wrap().items_center().gap(px(space::XS));
         if !self.cloud.signing_out {
             if self.cloud.login.is_some() {
@@ -1567,20 +1574,31 @@ impl Hall {
             ));
         }
         if offline() {
-            controls = controls.child(
-                row()
-                    .flex_none()
-                    .items_center()
-                    .gap(px(space::XS))
-                    .child(txt("External links", ty::META, colors().soft))
+            if compact_offline {
+                controls = controls
                     .child(cloud_link(cx, "Help", "external-link", CloudAct::Help))
                     .child(cloud_link(
                         cx,
                         "Open lab",
                         "external-link",
                         CloudAct::OpenLab,
-                    )),
-            );
+                    ));
+            } else {
+                controls = controls.child(
+                    row()
+                        .flex_none()
+                        .items_center()
+                        .gap(px(space::XS))
+                        .child(txt("External links", ty::META, colors().soft))
+                        .child(cloud_link(cx, "Help", "external-link", CloudAct::Help))
+                        .child(cloud_link(
+                            cx,
+                            "Open lab",
+                            "external-link",
+                            CloudAct::OpenLab,
+                        )),
+                );
+            }
         } else {
             controls = controls.child(cloud_button(
                 cx,
@@ -1633,8 +1651,16 @@ impl Hall {
         let status_pill = row()
             .flex_none()
             .gap(px(space::XXS))
-            .h(px(layout::ACTION))
-            .px(px(space::SM))
+            .h(px(if compact_offline {
+                layout::ACTION - 8.
+            } else {
+                layout::ACTION
+            }))
+            .px(px(if compact_offline {
+                space::XS
+            } else {
+                space::SM
+            }))
             .rounded(px(look().corner(radius::CHIP)))
             .when(pills(), |v| v.rounded_full())
             .border_1()
@@ -1650,19 +1676,76 @@ impl Hall {
             );
         let badge = row()
             .flex_none()
-            .size(px(layout::BADGE))
+            .size(px(if compact_offline { 34. } else { layout::BADGE }))
             .justify_center()
             .rounded(px(look().corner(radius::CHIP)))
             .when(pills(), |v| v.rounded_full())
             .border_1()
             .border_color(rgb(colors().selected_edge))
             .bg(material::fill(Level::Selected))
-            .child(icon("cloud", mark::MEDIUM, colors().accent));
-        let status_text = txt(status.clone(), ty::BODY, colors().ink)
-            .id("welcome-sync-state")
-            .role(Role::Status)
-            .aria_label(status);
+            .child(icon(
+                "cloud",
+                if compact_offline {
+                    mark::SMALL
+                } else {
+                    mark::MEDIUM
+                },
+                colors().accent,
+            ));
+        let visible_status = if compact_offline {
+            "Offline launch mode pauses cloud sync. Relaunch normally.".into()
+        } else {
+            status.clone()
+        };
+        let status_text = txt(
+            visible_status.clone(),
+            if compact_offline {
+                ty::CONTROL
+            } else {
+                ty::BODY
+            },
+            colors().ink,
+        )
+        .id("welcome-sync-state")
+        .role(Role::Status)
+        .aria_label(visible_status);
         let notice_text = notice.map(|(message, color)| txt(message, ty::CONTROL, color));
+        if compact_offline {
+            return card().p(px(look().space(space::MD))).child(
+                col()
+                    .gap(px(space::XS))
+                    .child(
+                        row()
+                            .items_center()
+                            .justify_between()
+                            .gap(px(space::SM))
+                            .child(
+                                row()
+                                    .flex_1()
+                                    .min_w_0()
+                                    .items_center()
+                                    .gap(px(space::SM))
+                                    .child(badge)
+                                    .child(title("Hall Pass Cloud", ty::CARD_TITLE)),
+                            )
+                            .child(status_pill),
+                    )
+                    .child(status_text)
+                    .child(
+                        row()
+                            .flex_wrap()
+                            .items_center()
+                            .justify_between()
+                            .gap(px(space::XS))
+                            .child(txt(
+                                "Backup: progress.json on this Mac.",
+                                ty::META,
+                                colors().soft,
+                            ))
+                            .child(controls.flex_none()),
+                    ),
+            );
+        }
         let status_controls =
             if viewport().inner() >= STATUS_ACTIONS_INLINE && notice_text.is_none() {
                 row()
