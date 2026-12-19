@@ -236,28 +236,109 @@ async function exercise(teacher, open) {
   await editor.focus()
   await checkFocus(editor)
   await capture(alex, 'learner-focus')
+  await alex.context().setOffline(true)
+  await alex.getByText('Browser offline', {exact:true}).waitFor()
+  // Simulate a quota failure after a previous save and check the recovery.
+  await editor.fill('9')
+  await failDraftWrites(alex)
+  await editor.fill('90')
+  assert.equal(await alex.locator('#workState').textContent(), 'Unsaved')
+  assert.match(await alex.locator('#draftStatus').textContent(), /not saved/)
+  await restoreWrites(alex)
   await editor.fill(work)
+  assert.equal(await alex.locator('#workState').textContent(), 'Saved here')
   await alex.locator('#discardDraftButton').click()
   await alex.locator('#cancelDiscardButton').click()
+  await alex.context().setOffline(false)
   await alex.reload()
   await alex.waitForFunction(value => document.querySelector('#answerInput').value === value, work)
-  await alex.locator('#previewButton').click()
+  await alex.locator('#previewButton').press('Enter')
   assert.equal(await alex.locator('#previewWork').textContent(), work)
   await fits(alex)
   await capture(alex, 'preview')
-  let first
+
+  // Drop the connection, then let the server commit but truncate its reply.
+  // A success status alone must never erase the local copy.
+  const attempts = []
+  alex.on('request', request => {
+    if (request.url().endsWith('/api/attempts')) attempts.push(request.postDataJSON())
+  })
+  const pending = alex.locator('#outboxPanel')
+  const retry = alex.locator('#retryOutboxButton')
+  const restore = alex.locator('#restoreOutboxButton')
+  const send = alex.locator('#sendButton')
+  await alex.context().setOffline(true)
+  await alex.keyboard.press('Tab')
+  await alex.keyboard.press('Tab')
+  await checkFocus(send)
+  await alex.keyboard.press('Enter')
+  await pending.getByText(/automatically/).waitFor()
+  await checkFocus(pending)
+  await fits(alex)
+  await capture(alex, 'waiting')
+  const first = attempts[0]
+  assert.equal(first.work, work)
+  let receipt
   await alex.route('**/api/attempts', async route => {
-    first = route.request().postDataJSON()
     const response = await route.fetch()
     assert.equal(response.status(), 200)
-    await route.abort('failed')
+    receipt = await response.json()
+    await route.fulfill({status:200,contentType:'application/json',body:'{"id":'})
   }, {times:1})
-  await alex.locator('#sendButton').click()
-  await alex.locator('#retryOutboxButton').waitFor()
-  const resent = alex.waitForRequest('**/api/attempts')
-  await alex.locator('#retryOutboxButton').click()
-  assert.deepEqual((await resent).postDataJSON(), first)
-  await alex.locator('#historyList').getByText(/900/).first().waitFor({state:'attached'})
+  const reconnected = alex.waitForResponse('**/api/attempts')
+  await alex.context().setOffline(false)
+  await reconnected
+  await pending.getByText(/automatically/).waitFor()
+  assert.equal(receipt.id, first.attemptId)
+  assert.equal(await alex.locator('#historyList .history-item').count(), 0)
+  assert.equal(await alex.locator('#outboxWork').textContent(), work)
+  await alex.keyboard.press('Tab')
+  await checkFocus(pending.locator('summary'))
+  await alex.keyboard.press('Enter')
+  await alex.keyboard.press('Tab')
+  await checkFocus(retry)
+  await fits(alex)
+  await capture(alex, 'retry')
+  const other = await open('sam', 320)
+  await other.locator('#answerInput').waitFor()
+  assert.ok(await other.locator('#outboxPanel').isHidden())
+  assert.equal(await other.locator('#answerInput').inputValue(), '')
+  assert.doesNotMatch(await other.locator('#workspaceContent').textContent(), /900 <sample>/)
+  await other.close()
+
+  // Neither a missing response nor another actor's receipt confirms Alex's work.
+  await alex.setViewportSize({width:1240,height:800})
+  for (const fail of [
+    route => route.abort('failed'),
+    route => route.fulfill({json:{...receipt, student:'sam'}})
+  ]) {
+    await alex.route('**/api/attempts', async route => {
+      assert.ok(await restore.isDisabled())
+      await fail(route)
+    }, {times:1})
+    await retry.press('Enter')
+    await pending.getByText(/automatically/).waitFor()
+    await checkFocus(pending)
+    assert.equal(await alex.locator('#outboxWork').textContent(), work)
+    await fits(alex)
+  }
+  await capture(alex, 'retry-desktop')
+  // The valid retry stands even if the follow-up state request fails.
+  await alex.route('**/api/state', route => route.abort(), {times:1})
+  await retry.press('Enter')
+  await alex.getByText('Refresh failed', {exact:true}).waitFor()
+  const confirmed = alex.locator('#historyList .receipt-line')
+  await confirmed.waitFor()
+  await checkFocus(confirmed)
+  assert.ok((await confirmed.textContent()).includes(first.attemptId.slice(0, 10)))
+  assert.deepEqual(attempts, Array(5).fill(first))
+  assert.equal(await alex.locator('#historyList .work-sample').textContent(), work)
+  assert.ok(await pending.isHidden())
+  await alex.locator('#refreshButton').press('Enter')
+  await alex.getByText('Connected locally', {exact:true}).waitFor()
+  assert.equal(await alex.locator('#historyList .history-item').count(), 1)
+  await capture(alex, 'confirmed')
+  await alex.setViewportSize({width:375,height:800})
   await teacher.reload()
   const draft = teacher.locator('#teacherAssignments textarea').first()
   await teacher.locator('#nextReview').press('Enter')
@@ -271,12 +352,22 @@ async function exercise(teacher, open) {
   await capture(alex, 'feedback')
   await editor.fill('1280 - 45 × 12 + 160 = 900')
   await alex.locator('#previewButton').click()
+  // A reload can confirm a lost reply from the class history without another POST.
   const revision = alex.waitForRequest('**/api/attempts')
+  await alex.route('**/api/attempts', async route => {
+    assert.equal((await route.fetch()).status(), 200)
+    await route.abort('failed')
+  }, {times:1})
   await alex.locator('#sendButton').click()
   const second = (await revision).postDataJSON()
   assert.equal(second.previous, first.attemptId)
   assert.notEqual(second.attemptId, first.attemptId)
+  await pending.getByText(/automatically/).waitFor()
+  await alex.reload()
   await alex.locator('#historyList').getByText(/1280/).first().waitFor({state:'attached'})
+  assert.equal(await alex.locator('#historyList .history-item').count(), 2)
+  assert.ok(await pending.isHidden())
+  assert.equal(attempts.length, 6)
   await fits(alex)
   await alex.getByText('Compare with previous version').click()
   await capture(alex, 'revised')
@@ -336,4 +427,112 @@ async function exercise(teacher, open) {
   await sam.getByText('Read the lesson brief', {exact:true}).press('Enter')
   await checkScrollableBlock(sam, sam.getByRole('group', {name:'Lesson example, scroll horizontally'}))
   await capture(sam, 'learner-code')
+  await exerciseConcurrentEdits(sam, open)
+}
+
+async function failDraftWrites(page) {
+  await page.evaluate(() => {
+    window.originalSetItem = Storage.prototype.setItem
+    Storage.prototype.setItem = function(key, value) {
+      if (key.includes('.draft.')) throw new DOMException('Full', 'QuotaExceededError')
+      window.originalSetItem.call(this, key, value)
+    }
+  })
+}
+
+async function restoreWrites(page) {
+  await page.evaluate(() => { Storage.prototype.setItem = window.originalSetItem })
+}
+
+async function exerciseConcurrentEdits(page, open) {
+  await page.clock.install()
+  const editor = page.locator('#answerInput')
+  const refresh = page.locator('#refreshButton')
+  const first = page.getByRole('button', {name:/Show the equation/})
+  const second = page.getByRole('button', {name:/Explain the units/})
+  const posts = []
+  let reads = 0
+  page.on('request', request => {
+    if (request.url().endsWith('/api/attempts')) posts.push(request.postDataJSON())
+    if (request.url().endsWith('/api/state')) reads++
+  })
+
+  // A queued response retries while the next assignment has unsaved edits.
+  await first.press('Enter')
+  await page.getByText('Read the lesson brief', {exact:true}).press('Enter')
+  await page.route('**/api/attempts', route => route.abort(), {times:1})
+  await page.locator('#previewButton').press('Enter')
+  await page.locator('#sendButton').press('Enter')
+  await page.locator('#outboxPanel').getByText(/automatically/).waitFor()
+  await second.press('Enter')
+  await editor.fill('Old draft')
+  await failDraftWrites(page)
+  await editor.fill('Newer unsaved draft')
+  let release
+  const hold = new Promise(resolve => { release = resolve })
+  await page.route('**/api/attempts', async route => {
+    await hold
+    await route.fulfill({status:403, json:{error:'Reopen your role link'}})
+  }, {times:1})
+  const sending = page.waitForRequest('**/api/attempts')
+  await page.clock.fastForward(16000)
+  await sending
+  const focusedStatus = await page.locator('#workState').textContent()
+  const disabled = await refresh.isDisabled()
+  await refresh.evaluate(button => button.click())
+  await page.locator('#workspaceHeading').focus()
+  release()
+  await page.locator('#errorBanner').waitFor()
+  await page.clock.fastForward(31000)
+  await page.evaluate(() => dispatchEvent(new Event('online')))
+  await page.clock.fastForward(100)
+  assert.deepEqual({
+    focusedStatus, disabled, reads, posts: posts.length,
+    blurredStatus: await page.locator('#workState').textContent(),
+    value: await editor.inputValue()
+  }, {
+    focusedStatus:'Unsaved', disabled:true, reads:0, posts:2,
+    blurredStatus:'Unsaved', value:'Newer unsaved draft'
+  })
+  assert.match(await second.textContent(), /Unsaved/)
+  await capture(page, 'unsaved')
+  await first.press('Enter')
+  assert.ok(await page.locator('#retryOutboxButton').isDisabled())
+  assert.match(await page.locator('#outboxMessage').textContent(), /role link/)
+  await capture(page, 'paused')
+  await second.press('Enter')
+  assert.equal(await editor.inputValue(), 'Newer unsaved draft')
+  await restoreWrites(page)
+  await editor.fill('Final saved work')
+  assert.equal(await page.locator('#workState').textContent(), 'Saved here')
+
+  // A new tab with the current role link resumes the same copy.
+  await page.close()
+  const reopened = await open('sam', 1240)
+  await reopened.getByRole('button', {name:/Show the equation.*Received by teacher/}).press('Enter')
+  assert.equal(await reopened.locator('#historyList .work-sample').textContent(), posts[0].work)
+  assert.ok((await reopened.locator('.receipt-line').textContent()).includes(posts[0].attemptId.slice(0, 10)))
+  await reopened.getByRole('button', {name:/Explain the units/}).press('Enter')
+  assert.equal(await reopened.locator('#answerInput').inputValue(), 'Final saved work')
+
+  // A rejected revision must wait for explicit action. A rejected role link
+  // must also stop retrying, even if the browser signals a reconnect.
+  await reopened.clock.install()
+  let requests = 0
+  await reopened.route('**/api/attempts', route => {
+    requests++
+    return route.fulfill({status:requests === 1 ? 409 : 401, json:{error:'Recheck this response'}})
+  })
+  await reopened.locator('#previewButton').press('Enter')
+  await reopened.locator('#sendButton').press('Enter')
+  await reopened.getByRole('heading', {name:'Hand-in needs attention'}).waitFor()
+  await reopened.clock.fastForward(31000)
+  await reopened.evaluate(() => dispatchEvent(new Event('online')))
+  assert.equal(requests, 1)
+  await reopened.locator('#retryOutboxButton').press('Enter')
+  await reopened.getByRole('heading', {name:'Role link expired'}).waitFor()
+  await reopened.clock.fastForward(31000)
+  await reopened.evaluate(() => dispatchEvent(new Event('online')))
+  assert.ok(await reopened.locator('#retryOutboxButton').isDisabled())
+  assert.equal(requests, 2)
 }

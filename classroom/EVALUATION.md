@@ -43,3 +43,9 @@ At 1240 × 800 the bottom of Create assignment moved from y=1229 to y=736. At 37
 Open the [learner brief](../docs/experience/evidence/classroom-reading.png) and compare the original practice task with the teacher’s instructions. The water tank activity asks for an explanation in class. The instruction to enter a number belongs to the independent exercise. The stored lesson stays intact.
 
 The [code example](../docs/experience/evidence/classroom-code.png) checks whether a narrow reader can follow indentation. In a browser, use Tab to reach an overflowing example and arrow keys to read across. At twice the text size, check that the question and submission controls still fit the page. The local Chrome rehearsal exercises these paths with fictional people. It does not establish usability with a class or an assistive device.
+
+### A connection drops during a hand-in
+
+In a local Chrome rehearsal with fictional work, the classroom accepted Alex’s response but the reply ended early. [Before the fix](evidence/receipt-before.png), Alex saw “Received by teacher” and `undefined`. [Waiting for a receipt](evidence/receipt-waiting.png) now keeps the response in the browser until a matching receipt arrives. In a separate retry check, five requests with the same submission ID produced one version.
+
+When browser storage filled up, a retry on one assignment used to overwrite newer edits on another. [Sam’s unsaved draft](evidence/unsaved-draft.png) now survives switching assignments in that tab. Copy unsaved work before closing or reloading. These checks used a temporary database and simulated failures.

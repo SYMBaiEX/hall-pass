@@ -32,7 +32,9 @@ For another lesson, narrow by course or search by title. Open the preview and ch
 
 ## If the rehearsal stops responding
 
-Keep the tab open. Check that the local server is running and choose **Refresh**. A waiting response retries with the same ID. Confirm a receipt before sending anything new. If the server restarted, use the new links in the same browser profile at the same port with the same database. Check existing assignments before creating another copy.
+Keep the tab open. Check that the local server is running and choose **Refresh**. **Saved here** means this browser has a draft. If you see **Unsaved**, copy your changes before refreshing or leaving. **Waiting for a receipt** means the teacher may already have the response. Keep the tab open for automatic retries or choose **Retry now**. Both resend the same copy with the same ID. **Restore to draft** stops retries here and cannot recall work that already arrived. Check for a receipt before sending anything new.
+
+If the role link expires, this tab pauses retries. Copy unsaved edits before leaving the tab. Open the current link for the same role in the same browser profile at the same port with the same database. The classroom checks existing receipts before retrying a waiting response. Check existing assignments before creating another copy.
 
 ## What persists
 
