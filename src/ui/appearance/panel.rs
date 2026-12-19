@@ -207,9 +207,11 @@ impl Hall {
                 let crew = a.crew.pick(id);
                 let selected = id == current;
                 let image = self.guide_image(crew);
+                let card = key_tap(cx, id.name(), change(Appearance { crew, ..a }));
+                #[cfg(feature = "visual-tests")]
+                let card = smoke::companion::probe(card, id.name());
                 cards = cards.child(
-                    key_tap(cx, id.name(), change(Appearance { crew, ..a }))
-                        .aria_selected(selected)
+                    card.aria_selected(selected)
                         .flex()
                         .when(compact, |v| {
                             v.flex_row().justify_center().gap(px(space::XS))
@@ -261,12 +263,10 @@ impl Hall {
                 ..a
             })
         };
-        let mut palette = row().flex_wrap().gap(px(space::XS)).child(key_chip(
-            cx,
-            "Original",
-            crew.dye().is_none(),
-            dye(None),
-        ));
+        let original = key_chip(cx, "Original", crew.dye().is_none(), dye(None));
+        #[cfg(feature = "visual-tests")]
+        let original = smoke::companion::probe(original, "Original");
+        let mut palette = row().flex_wrap().gap(px(space::XS)).child(original);
         for (name, color) in ui::GUIDE_DYES {
             let swatch = swatch(
                 cx,

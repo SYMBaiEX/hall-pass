@@ -43,6 +43,17 @@ async fn wait(cx: &mut AsyncWindowContext, ms: u64) {
         .await;
     redraw(cx)
 }
+// Suggestions appear only after the voice and typewriter have settled.
+// Wait for the actual control so changing speech cadence cannot race a click.
+async fn wait_for_choice(cx: &mut AsyncWindowContext, label: &str) {
+    for _ in 0..100 {
+        wait(cx, 80).await;
+        if PROBE.with_borrow(|map| map.contains_key(label)) {
+            return;
+        }
+    }
+    panic!("Guide did not offer {label} after the reply");
+}
 async fn drag(
     cx: &mut AsyncWindowContext,
     label: &str,
@@ -387,10 +398,10 @@ pub(super) fn start(w: &Window, cx: &mut Cx) {
         }
         compose(cx, "Hi Wisp!");
         click(cx, "Send");
-        wait(cx, 3400).await;
+        wait_for_choice(cx, "Quiz me").await;
         engineering::capture(cx, "guide-greet").await;
         click(cx, "Quiz me");
-        wait(cx, 2100).await;
+        wait_for_choice(cx, "16").await;
         engineering::capture(cx, "guide-quiz").await;
         click(cx, "16");
         wait(cx, 1850).await;
@@ -403,7 +414,7 @@ pub(super) fn start(w: &Window, cx: &mut Cx) {
         act(cx, Act::Chat(wisp::Choice::Start));
         engineering::capture(cx, "guide-ready").await;
         click(cx, "What should I study next?");
-        wait(cx, 3400).await;
+        wait_for_choice(cx, "Open lesson").await;
         engineering::capture(cx, "guide-next").await;
         click(cx, "Open lesson");
         wait(cx, 100).await;
@@ -474,30 +485,26 @@ pub(super) fn start(w: &Window, cx: &mut Cx) {
         settings(cx, Change::Toggle);
         settings(cx, Change::Tab(5));
         wait(cx, 150).await;
-        for (i, &id) in wisp::Character::ALL.iter().enumerate() {
-            display::click(
-                cx,
-                -116. + (i % 3) as f32 * 210.,
-                -137. + (i / 3) as f32 * 142.,
-            );
+        for &id in wisp::Character::ALL {
+            click(cx, id.name());
             wait(cx, 80).await;
             assert_eq!(look().crew.selected, id);
             assert_eq!(look().crew.dye(), None);
-            display::click(cx, -116., 146.);
+            click(cx, "Coral");
             wait(cx, 80).await;
             assert_eq!(look().crew.dye(), Some(0xef5768));
             if id == wisp::Character::Luma {
                 engineering::capture(cx, "guide-colors").await;
             }
         }
-        display::click(cx, -116., -137.);
+        click(cx, "Wisp");
         wait(cx, 80).await;
         assert_eq!(look().crew.selected, wisp::Character::Wisp);
         assert_eq!(look().crew.dye(), Some(0xef5768));
-        display::click(cx, -173., 146.);
+        click(cx, "Original");
         wait(cx, 80).await;
         assert_eq!(look().crew.dye(), None);
-        display::click(cx, -116., 5.);
+        click(cx, "Byte");
         settings(cx, Change::Toggle);
         wait(cx, 300).await;
         click(cx, "Byte");
