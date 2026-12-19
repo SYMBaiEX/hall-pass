@@ -205,12 +205,17 @@ class CloudClient {
   }
 
   async start() {
+    this.win.hpStopCloud = () => this.stop()
     this.win.hpSyncNow = async () => this.synchronize(true)
     try {
       if (!this.win.indexedDB) throw Error('IndexedDB unavailable')
-      this.db = await this.open()
-      this.db.onversionchange = () => this.stop()
-      this.win.hpStopCloud = () => this.stop()
+      const db = await this.open()
+      if (this.stopped) {
+        db.close()
+        return this
+      }
+      this.db = db
+      db.onversionchange = () => this.stop()
       // A second tab can open a conflict as soon as updateRecovery reveals it.
       this.onRecovery = event => {
         if (!event.target.closest?.('[data-draft-recovery]')) return
@@ -230,6 +235,8 @@ class CloudClient {
       this.emit('error', 0)
       return this
     }
+    // Closing IndexedDB still lets the current read complete.
+    if (this.stopped) return this
     this.listen()
     this.emit('syncing', this.pendingCount)
     this.synchronize(true)
@@ -779,6 +786,7 @@ class CloudClient {
   async updateRecovery() {
     const count = Object.keys(await this.meta('conflicts', {})).length +
       Object.keys(this.openCopies()).length
+    if (this.stopped) return 0
     for (const button of this.win.document.querySelectorAll?.('[data-draft-recovery]') || []) {
       button.hidden = !count
       button.textContent = 'Review draft conflicts (' + count + ')'
@@ -1055,7 +1063,7 @@ class CloudClient {
   }
 
   emit(state, pending, conflicts = 0) {
-    if (!this.stopped) this.dispatch('hp-cloud-status', conflicts ? { state, pending, conflicts } : { state, pending })
+    this.dispatch('hp-cloud-status', conflicts ? { state, pending, conflicts } : { state, pending })
   }
 
   event(name, detail) {
@@ -1064,10 +1072,12 @@ class CloudClient {
   }
 
   dispatch(name, detail) {
+    if (this.stopped) return
     if (typeof this.win.dispatchEvent === 'function') this.win.dispatchEvent(this.event(name, detail))
   }
 
   postMessage(message) {
+    if (this.stopped) return
     try {
       this.channel?.postMessage({ ...message, actor: this.actor, source: this.tabId })
     } catch {}
@@ -1110,9 +1120,11 @@ class CloudClient {
   }
 
   stop() {
+    if (this.stopped) return
     this.stopped = true
     this.requestController?.abort()
     this.win.document?.removeEventListener?.('click', this.onRecovery)
+    for (const button of this.win.document.querySelectorAll?.('[data-draft-recovery]') || []) button.hidden = true
     this.dialog?.remove()
     delete this.win.hpDraftRecovery
     clearTimeout(this.timer)
@@ -1222,6 +1234,8 @@ export async function startCloud() {
   const win = globalThis.window
   const actor = win?.document?.body?.dataset?.actor || ''
   if (!win) throw Error('Cloud sync requires a browser window')
+  // Only one client can own the recovery controls and sync hooks in a window.
+  win.hpStopCloud?.()
   if (!actor) {
     win.hpSyncNow = async () => false
     const EventType = win.CustomEvent || globalThis.CustomEvent
