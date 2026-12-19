@@ -8,6 +8,8 @@
 
 The Mac app in this source tree starts with four examples you can try before installing a course. Pump water out of a tank, compare weather forecasts, draw a flower or work out a search strategy. Choose from nine paths and 927 lessons in [Hall Pass Marketplace](https://github.com/SYMBaiEX/hall-pass-marketplace). Install just the paths you want, then study offline without an account or API key. Optional [Hall Pass Cloud](https://hallpasslabs.com/pricing) lets you sync progress and compatible drafts when you reconnect and continue in your browser.
 
+**iPhone and iPad.** [Build the native app from source](ios/README.md) for iOS or iPadOS 17 or later. It shares the Mac app’s GPUI workspace and includes the Marketplace so you can choose a path and study offline from the first launch. [Compare Mac, mobile and browser features](docs/APP-PARITY.md).
+
 ![The current lesson and chapter list on Mac](docs/experience/evidence/after-home.png)
 
 [Explore the redesign and test evidence](docs/experience/README.md) · [Rehearse an assignment with fictional learners](classroom/README.md)
@@ -64,7 +66,7 @@ The optional [local study desk](platform/README.md) brings a practice file into 
 
 Each row of five medals goes from Bronze to Master. Read the next goal above the medals, then point to or select any tier to see how much remains. Checks mark earned medals. You can also open **Certificates** directly from **Find**.
 
-Pass every exercise in an eligible path to earn a certificate. Check your display name before you share it. On Mac, choose **Preview** and **Save PDF**. In the browser, open [Certificates](https://hallpasslabs.com/certificates), choose your completed path and select **Print / Save PDF**. The single-page record shows your name, the path edition and completion date. It documents self-reported practice and carries no academic credit.
+Pass every exercise in an eligible path to earn a certificate. Check your display name before you share it. On Mac, choose **Preview** and **Save PDF**. On iPhone and iPad, use the share sheet to save or send the PDF. In the browser, open [Certificates](https://hallpasslabs.com/certificates), choose your completed path and select **Print / Save PDF**. The single-page record shows your name, the path edition and completion date. It documents self-reported practice and carries no academic credit.
 
 [See all 45 designs](docs/screens/medals.png) · [Compare the old and new collection](docs/GALLERY.md#the-latest-changes)
 
@@ -94,7 +96,7 @@ Choose **Spotify library** or expand the mini player to open the [music library]
 
 To remove or restore the built-in music plugin, open [Settings → Workspace → Interface plugins](docs/screens/workspace-settings.png). Removing it disconnects the player and keeps your pinned links and study stats.
 
-Hall Pass stores only the Spotify refresh token in the local macOS Keychain. **Disconnect player** stops the remote and keeps your sign-in. Choose **Spotify library → Sign out** or remove the plugin to delete the saved sign-in. If Keychain access is denied, the app can only keep a new sign-in until you quit. Hall Pass never writes music credentials or listening history into your profile. On other platforms the choices open the web players. Music services may need a subscription or internet access. Lessons still work offline.
+Hall Pass stores only the Spotify refresh token in the local macOS Keychain. **Disconnect player** stops the remote and keeps your sign-in. Choose **Spotify library → Sign out** or remove the plugin to delete the saved sign-in. If Keychain access is denied, the app can only keep a new sign-in until you quit. Hall Pass never writes music credentials or listening history into your profile. On iPhone and iPad, music links open the service’s app or web player. Music services may need a subscription or internet access. Lessons still work offline.
 
 ## Set up your workspace
 
