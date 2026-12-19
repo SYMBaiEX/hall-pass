@@ -311,6 +311,51 @@ fn gateway(state: &mut Value, cursor: u64, ops: &[Value]) -> anyhow::Result<Valu
 
 #[test]
 #[ignore = "requires Node.js for the actual gateway reducer"]
+fn edit_before_next_page_builds_on_the_accepted_draft() -> anyhow::Result<()> {
+    let home = tempfile::tempdir()?;
+    let dir = home.path();
+    let actor = &"c".repeat(64);
+    let m = module();
+    let mut state = Value::Null;
+    let mut profile = Profile::default();
+    // Three edits fit a 256 KiB request but only two fit a 192 KiB page.
+    for lesson in &m.path()[..3] {
+        profile
+            .drafts
+            .insert(m.credit(lesson), "a".repeat(68 * 1024));
+    }
+    let edits = bridge::diff(&Profile::default(), &profile);
+    store::save(dir, actor, &profile, &edits)?;
+    let (_, batch) = store::pending(dir, actor)?;
+    assert_eq!(batch.len(), 3);
+    let page = gateway(&mut state, 0, &batch)?;
+    assert_eq!(page["changes"].as_array().unwrap().len(), 2);
+    assert_eq!(page["more"], true);
+    let applied = store::replay_profile(dir, actor, &profile, &page)?;
+    store::commit(dir, actor, &applied, &page)?;
+
+    let saved = store::load(dir, actor)?.unwrap();
+    let mut next = saved.clone();
+    let lesson = m
+        .path()
+        .into_iter()
+        .find(|l| l.id == batch[2]["key"])
+        .unwrap();
+    next.drafts.insert(m.credit(lesson), "finished".into());
+    store::save(dir, actor, &next, &bridge::diff(&saved, &next))?;
+    let (cursor, edits) = store::pending(dir, actor)?;
+    assert_eq!(edits[0]["value"]["base"], batch[2]["id"]);
+    let page = gateway(&mut state, cursor, &edits)?;
+    assert_eq!(page["draftResults"][0]["conflictId"], "");
+    assert_eq!(page["more"], false);
+    let applied = store::replay_profile(dir, actor, &next, &page)?;
+    store::commit(dir, actor, &applied, &page)?;
+    assert_eq!(store::load(dir, actor)?.unwrap(), next);
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires Node.js for the actual gateway reducer"]
 fn gateway_compaction_reconnect_resolution_and_restart() -> anyhow::Result<()> {
     let actor = &"a".repeat(64);
     let m = module();

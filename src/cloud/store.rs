@@ -357,6 +357,7 @@ fn replay_plan(
 pub fn commit(dir: &Path, actor: &str, profile: &Profile, reply: &Value) -> Result<()> {
     validate_actor(actor)?;
     let changes = reply["changes"].as_array();
+    let draft_results = reply["draftResults"].as_array();
     let reply = CommitReply::parse(reply)?;
     let snapshot = serde_json::to_string(profile)?;
     let now = now_ms();
@@ -370,14 +371,13 @@ pub fn commit(dir: &Path, actor: &str, profile: &Profile, reply: &Value) -> Resu
         reply.cursor
     );
     for change in changes.into_iter().flatten() {
-        let head = match change["kind"].as_str() {
-            Some("draft") => change["id"].as_str(),
-            Some("conflict") => change["value"]["conflictWith"].as_str(),
-            _ => continue,
-        };
+        // A conflict names a historical parent, not necessarily the current draft.
+        if change["kind"] != "draft" {
+            continue;
+        }
         if let (Some(key), Some(id)) = (
             change["key"].as_str().filter(|key| valid_key(key)),
-            head.filter(|id| valid_op_id(id)),
+            change["id"].as_str().filter(|id| valid_op_id(id)),
         ) {
             tx.execute(
                 "INSERT INTO draft_heads(actor, lesson, revision) VALUES(?,?,?)
@@ -389,6 +389,22 @@ pub fn commit(dir: &Path, actor: &str, profile: &Profile, reply: &Value) -> Resu
     for id in &reply.acked {
         match operation_status(&tx, actor, id)? {
             Some(OperationStatus::Pending) => {
+                // The acknowledgement can precede the draft's page. Remember
+                // our own accepted head before discarding its payload. Never
+                // adopt unseen text from a competing writer as our parent.
+                if draft_results.is_some_and(|rows| {
+                    rows.iter().any(|row| {
+                        row["id"] == *id && row["headId"] == *id && row["conflictId"] == ""
+                    })
+                }) {
+                    tx.execute(
+                        "INSERT INTO draft_heads(actor, lesson, revision)
+                         SELECT actor, json_extract(op,'$.key'), id FROM operations
+                         WHERE actor=? AND id=? AND json_extract(op,'$.kind')='draft'
+                         ON CONFLICT(actor, lesson) DO UPDATE SET revision=excluded.revision",
+                        params![actor, id],
+                    )?;
+                }
                 tx.execute(
                     "UPDATE operations
                      SET status = 'acked', op = NULL, reason = NULL, resolved_at = ?
@@ -1063,6 +1079,26 @@ mod tests {
         save(dir.path(), &actor, &profile, &[explicit]).unwrap();
         let (_, ops) = pending(dir.path(), &actor).unwrap();
         assert_eq!(ops[1]["value"]["base"], ID_A);
+    }
+
+    #[test]
+    fn acknowledged_draft_is_the_next_parent_before_its_echo_arrives() {
+        let dir = tempfile::tempdir().unwrap();
+        let actor = actor();
+        let profile = Profile::default();
+        save(dir.path(), &actor, &profile, &[draft(ID_A, "one")]).unwrap();
+        // A large backlog can push the accepted draft onto a later page.
+        let page = json!({
+            "cursor": 1, "changes": [op(ID_B)], "more": true,
+            "acked": [ID_A], "rejected": [],
+            "draftResults": [{"id": ID_A, "headId": ID_A, "conflictId": ""}]
+        });
+        commit(dir.path(), &actor, &profile, &page).unwrap();
+        let reopened = load(dir.path(), &actor).unwrap().unwrap();
+        save(dir.path(), &actor, &reopened, &[draft(ID_C, "two")]).unwrap();
+        let (cursor, queue) = pending(dir.path(), &actor).unwrap();
+        assert_eq!(cursor, 1);
+        assert_eq!(queue[0]["value"]["base"], ID_A);
     }
 
     #[test]
