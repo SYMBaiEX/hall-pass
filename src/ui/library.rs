@@ -2,6 +2,9 @@ use super::*;
 use std::collections::BTreeSet;
 
 const PER_PAGE: usize = 8;
+const COMPACT_CONTROL: f32 = 30.;
+const COMPACT_ROW_ICON: f32 = 28.;
+
 fn back(cx: &Cx, label: &str, action: Act) -> Stateful<Div> {
     tap(cx, label.to_owned(), action)
         .flex()
@@ -49,6 +52,9 @@ fn intro(heading: &str, subtitle: &str) -> Div {
 }
 fn compact_catalog() -> bool {
     viewport().inner() < 700. || viewport().height < layout::COMPACT_HEIGHT
+}
+fn compact_practice_queue() -> bool {
+    viewport().height < 600. && viewport().inner() >= 430.
 }
 impl Hall {
     pub(super) fn find(&self, cx: &Cx) -> Div {
@@ -317,7 +323,7 @@ impl Hall {
         let compact = compact_catalog();
         col()
             .gap(px(look().space(if compact {
-                space::XS
+                space::TINY
             } else {
                 space::MD
             })))
@@ -325,7 +331,7 @@ impl Hall {
                 row()
                     .justify_between()
                     .flex_wrap()
-                    .gap(px(space::SM))
+                    .gap(px(if compact { space::XS } else { space::SM }))
                     .child(title(
                         "Courses",
                         if compact { ty::SECTION } else { ty::PAGE },
@@ -368,7 +374,9 @@ impl Hall {
         let selected = self.selection;
         let all = rows.len();
         let compact = compact_catalog();
-        let mut controls = row().flex_wrap().gap(px(space::XS));
+        let mut controls = row()
+            .flex_wrap()
+            .gap(px(if compact { space::TINY } else { space::XS }));
         if !scoped {
             let mut items = vec![(
                 "All paths".into(),
@@ -452,13 +460,13 @@ impl Hall {
         let search = self.find_height(
             cx,
             if compact {
-                layout::ACTION
+                COMPACT_CONTROL
             } else {
                 layout::SEARCH
             },
         );
         let mut page_view = col().gap(px(look().space(if compact {
-            space::XS
+            space::TINY
         } else {
             space::SM
         })));
@@ -466,7 +474,7 @@ impl Hall {
         if inline_controls {
             page_view = page_view.child(
                 row()
-                    .gap(px(space::MD))
+                    .gap(px(if compact { space::XS } else { space::MD }))
                     .child(search.flex_1().min_w_0())
                     .child(controls)
                     .child(kinds),
@@ -508,25 +516,34 @@ impl Hall {
         let page = selected.page.min(pages.saturating_sub(1));
         let start = page * PER_PAGE;
         let end = (start + PER_PAGE).min(all);
+        let compact = compact_catalog();
         let pager = || {
             row()
-                .gap(px(space::XS))
+                .items_center()
+                .gap(px(if compact { space::TINY } else { space::XS }))
                 .when(page > 0, |v| {
-                    v.child(
-                        button(
-                            cx,
-                            "",
-                            "chevron-left",
-                            Act::Results(page.saturating_sub(1)),
-                            false,
-                        )
-                        .aria_label("Previous page"),
+                    let previous = button(
+                        cx,
+                        "",
+                        "chevron-left",
+                        Act::Results(page.saturating_sub(1)),
+                        false,
                     )
+                    .aria_label("Previous page");
+                    v.child(if compact {
+                        previous.w(px(COMPACT_CONTROL)).h(px(COMPACT_CONTROL))
+                    } else {
+                        previous
+                    })
                 })
                 .child(action_menu(
                     cx,
                     "course-pages",
-                    format!("Page {} of {pages}", page + 1),
+                    if compact {
+                        format!("{}/{}", page + 1, pages)
+                    } else {
+                        format!("Page {} of {pages}", page + 1)
+                    },
                     (0..pages)
                         .map(|n| {
                             (
@@ -543,69 +560,107 @@ impl Hall {
                         .collect(),
                 ))
                 .when(page + 1 < pages, |v| {
-                    v.child(
-                        button(cx, "", "chevron-right", Act::Results(page + 1), false)
-                            .aria_label("Next page"),
-                    )
+                    let next = button(cx, "", "chevron-right", Act::Results(page + 1), false)
+                        .aria_label("Next page");
+                    v.child(if compact {
+                        next.w(px(COMPACT_CONTROL)).h(px(COMPACT_CONTROL))
+                    } else {
+                        next
+                    })
                 })
         };
-        page_view = page_view.child(
+        let result_count = row()
+            .items_center()
+            .gap(px(if compact { space::XS } else { space::SM }))
+            .child(txt(
+                if compact {
+                    format!("{}–{end} of {all}", start + 1)
+                } else {
+                    format!(
+                        "{}–{end} of {all} {}",
+                        start + 1,
+                        if self.page == Page::Practice {
+                            "exercises"
+                        } else {
+                            "results"
+                        }
+                    )
+                },
+                if compact { ty::META } else { ty::CONTROL },
+                colors().soft,
+            ))
+            .when(clear, |v| {
+                let clear_button = button(
+                    cx,
+                    if compact { "" } else { "Clear" },
+                    "x",
+                    Act::ClearFilters,
+                    false,
+                )
+                .aria_label("Clear filters");
+                v.child(if compact {
+                    clear_button.w(px(COMPACT_CONTROL)).h(px(COMPACT_CONTROL))
+                } else {
+                    clear_button
+                })
+            });
+        let compact_practice = self.page == Page::Practice && compact_practice_queue();
+        let summary = if compact_practice {
             row()
-                .gap(px(space::SM))
+                .pt(px(2.))
+                .items_center()
+                .gap(px(space::XS))
                 .justify_between()
                 .flex_wrap()
+                .child(self.compact_practice_filters(cx))
                 .child(
                     row()
-                        .gap(px(space::SM))
-                        .child(txt(
-                            format!(
-                                "{}–{end} of {all} {}",
-                                start + 1,
-                                if self.page == Page::Practice {
-                                    "exercises"
-                                } else {
-                                    "results"
-                                }
-                            ),
-                            ty::CONTROL,
-                            colors().soft,
-                        ))
-                        .when(clear, |v| {
-                            v.child(
-                                button(cx, "Clear", "x", Act::ClearFilters, false)
-                                    .aria_label("Clear filters"),
-                            )
+                        .items_center()
+                        .gap(px(space::XS))
+                        .child(result_count)
+                        .when(pages > 1, |v| v.child(pager())),
+                )
+        } else {
+            row()
+                .items_center()
+                .gap(px(if compact { space::XS } else { space::SM }))
+                .justify_between()
+                .flex_wrap()
+                .child(result_count)
+                .when(pages > 1, |v| v.child(pager()))
+        };
+        page_view = page_view.child(summary);
+        page_view
+            .child(render(start..end))
+            .when(pages > 1 && !compact, |v| {
+                v.child(
+                    row()
+                        .justify_end()
+                        .when(page > 0, |v| {
+                            v.child(link(cx, "Previous page", Act::Results(page - 1)))
+                        })
+                        .gap(px(space::MD))
+                        .when(page + 1 < pages, |v| {
+                            v.child(button(
+                                cx,
+                                "Next page",
+                                "arrow-right",
+                                Act::Results(page + 1),
+                                false,
+                            ))
                         }),
                 )
-                .when(pages > 1, |v| v.child(pager())),
-        );
-        page_view.child(render(start..end)).when(pages > 1, |v| {
-            v.child(
-                row()
-                    .justify_end()
-                    .when(page > 0, |v| {
-                        v.child(link(cx, "Previous page", Act::Results(page - 1)))
-                    })
-                    .gap(px(space::MD))
-                    .when(page + 1 < pages, |v| {
-                        v.child(button(
-                            cx,
-                            "Next page",
-                            "arrow-right",
-                            Act::Results(page + 1),
-                            false,
-                        ))
-                    }),
-            )
-        })
+            })
     }
     fn course_row(&self, cx: &Cx, r: &discovery::Match<'_>, scoped: bool) -> Div {
         let (m, c) = (r.path, r.course);
         let (symbol, color) = emblem(&m.id);
+        let compact = compact_catalog();
+        let dense_progress = compact && viewport().inner() < 740.;
         let context = if scoped { &c.section } else { &m.title };
+        let separator = if compact { " · " } else { "  ·  " };
         let info = format!(
-            "{}  ·  {}  ·  {}",
-            context,
+            "{context}{separator}{}{separator}{}",
             course_label(m, c),
             count(r.total, "lesson", "lessons")
         );
@@ -626,22 +681,33 @@ impl Hall {
         } else {
             "Start"
         };
-        let compact = compact_catalog();
         let heading = row()
             .gap(px(space::XS))
             .min_w_0()
-            .child(title(c.title.clone(), ty::SMALL_TITLE).min_w_0().truncate())
+            .child({
+                let heading = title(c.title.clone(), ty::SMALL_TITLE).min_w_0().truncate();
+                if compact {
+                    heading.line_height(relative(1.12))
+                } else {
+                    heading
+                }
+            })
             .child(icon("chevron-right", mark::SMALL, colors().soft));
         let mut details = col()
             .min_w_0()
             .flex_1()
-            .gap(px(space::TINY))
+            .gap(px(if compact { space::XXS } else { space::TINY }))
             .child(heading)
-            .child(
-                txt(info.clone(), ty::META, colors().soft)
+            .child({
+                let info_line = txt(info.clone(), ty::META, colors().soft)
                     .min_w_0()
-                    .truncate(),
-            );
+                    .truncate();
+                if compact {
+                    info_line.line_height(relative(1.15))
+                } else {
+                    info_line
+                }
+            });
         if let Some(l) = r.hit {
             let mut lesson = row().items_center().gap(px(space::XS)).min_w_0().child(
                 txt(
@@ -686,7 +752,7 @@ impl Hall {
             v.child(
                 material::surface(row(), Level::Well)
                     .size(px(if compact {
-                        layout::ACTION
+                        COMPACT_ROW_ICON
                     } else {
                         layout::CALL_TO_ACTION
                     }))
@@ -702,65 +768,93 @@ impl Hall {
             )
         })
         .child(details);
-        let progress = row()
-            .gap(px(space::MD))
-            .child(
-                col()
-                    .gap(px(space::XXS))
-                    .w(px(layout::COURSE_PROGRESS))
-                    .child(material::number(
-                        format!("{} / {} done", r.completed, r.total),
+        let action_button = button(
+            cx,
+            action,
+            if locked {
+                "lock"
+            } else if r.hit.is_some() {
+                "arrow-right"
+            } else if r.completed == r.total {
+                "rotate-ccw"
+            } else {
+                "play"
+            },
+            if locked {
+                Act::Go(Page::Syllabus(m.id.clone(), c.id.clone()))
+            } else {
+                Act::Go(Page::Study(m.uid(next)))
+            },
+            false,
+        )
+        .when(r.started && r.completed < r.total, |v| {
+            v.border_color(rgb(colors().selected_edge))
+        })
+        .aria_label(format!("{action} · {}", next.title));
+        let action_button = if compact {
+            action_button.h(px(COMPACT_CONTROL))
+        } else {
+            action_button
+        };
+        let progress = if dense_progress {
+            row()
+                .w_full()
+                .items_center()
+                .gap(px(space::XS))
+                .child(
+                    material::number(
+                        format!("{}/{}", r.completed, r.total),
                         ty::META,
                         if r.completed == r.total {
                             colors().green
                         } else {
                             colors().soft
                         },
-                    ))
-                    .child(bar(r.completed, r.total, true)),
-            )
-            .child(
-                row().justify_end().w(px(135.)).child(
-                    button(
-                        cx,
-                        action,
-                        if locked {
-                            "lock"
-                        } else if r.hit.is_some() {
-                            "arrow-right"
-                        } else if r.completed == r.total {
-                            "rotate-ccw"
-                        } else {
-                            "play"
-                        },
-                        if locked {
-                            Act::Go(Page::Syllabus(m.id.clone(), c.id.clone()))
-                        } else {
-                            Act::Go(Page::Study(m.uid(next)))
-                        },
-                        false,
                     )
-                    .when(r.started && r.completed < r.total, |v| {
-                        v.border_color(rgb(colors().selected_edge))
-                    })
-                    .aria_label(format!("{action} · {}", next.title)),
-                ),
-            );
+                    .flex_none(),
+                )
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .child(bar(r.completed, r.total, true)),
+                )
+                .child(action_button.flex_none())
+        } else {
+            row()
+                .gap(px(space::MD))
+                .child(
+                    col()
+                        .gap(px(space::XXS))
+                        .w(px(layout::COURSE_PROGRESS))
+                        .child(material::number(
+                            format!("{} / {} done", r.completed, r.total),
+                            ty::META,
+                            if r.completed == r.total {
+                                colors().green
+                            } else {
+                                colors().soft
+                            },
+                        ))
+                        .child(bar(r.completed, r.total, true)),
+                )
+                .child(row().justify_end().w(px(135.)).child(action_button))
+        };
         let line = if viewport().inner() < 740. {
             col()
-                .gap(px(if compact { space::XS } else { space::SM }))
+                .gap(px(if compact { space::TINY } else { space::SM }))
                 .child(name.flex_none())
                 .child(progress.justify_between())
         } else {
             row().gap(px(space::XL)).child(name).child(progress)
         };
         line.px(px(look().space(if compact {
-            space::MD
+            space::SM
         } else {
             space::LG
         })))
         .py(px(look().space(if compact {
-            space::XS
+            space::TINY
         } else {
             space::SM
         })))
@@ -781,15 +875,9 @@ impl Hall {
         }
         cats
     }
-    pub(super) fn subject_menu(&self, cx: &Cx, extra: bool) -> impl IntoElement + use<> {
-        let all = "All subjects";
-        let label = if self.category.is_empty() {
-            all.to_owned()
-        } else {
-            self.category.clone()
-        };
-        let items = std::iter::once((
-            all.into(),
+    fn subject_menu_items(&self, extra: bool) -> Vec<(String, bool, Act)> {
+        std::iter::once((
+            "All subjects".into(),
             self.category.is_empty(),
             Act::Category(String::new()),
         ))
@@ -798,8 +886,15 @@ impl Hall {
                 .into_iter()
                 .map(|c| (c.clone(), self.category == c, Act::Category(c))),
         )
-        .collect();
-        action_menu(cx, "subjects", label, items)
+        .collect()
+    }
+    pub(super) fn subject_menu(&self, cx: &Cx, extra: bool) -> impl IntoElement + use<> {
+        let label = if self.category.is_empty() {
+            "All subjects".to_owned()
+        } else {
+            self.category.clone()
+        };
+        action_menu(cx, "subjects", label, self.subject_menu_items(extra))
     }
     pub(super) fn category_bar(&self, cx: &Cx, extra: bool) -> Div {
         let cats = self.categories(extra);
@@ -1024,6 +1119,58 @@ impl Hall {
             &self.filter,
         )
     }
+    fn exercise_menu_items(&self) -> Vec<(String, bool, Act)> {
+        practice::FILTERS
+            .into_iter()
+            .map(|name| {
+                (
+                    if name.is_empty() {
+                        "All exercises"
+                    } else {
+                        name
+                    }
+                    .to_owned(),
+                    self.filter == name,
+                    Act::Filter(name.into()),
+                )
+            })
+            .collect()
+    }
+    fn exercise_menu(&self, cx: &Cx) -> impl IntoElement + use<> {
+        let label = if self.filter.is_empty() {
+            "All exercises".into()
+        } else {
+            self.filter.clone()
+        };
+        action_menu(cx, "exercises", label, self.exercise_menu_items())
+    }
+    fn compact_practice_filters(&self, cx: &Cx) -> Div {
+        let subject_label = if self.category.is_empty() {
+            "Subjects".to_owned()
+        } else {
+            self.category.clone()
+        };
+        let exercise_label = if self.filter.is_empty() {
+            "Exercises".into()
+        } else {
+            self.filter.clone()
+        };
+        row()
+            .items_center()
+            .gap(px(space::TINY))
+            .child(action_menu(
+                cx,
+                "subjects",
+                subject_label,
+                self.subject_menu_items(false),
+            ))
+            .child(action_menu(
+                cx,
+                "exercises",
+                exercise_label,
+                self.exercise_menu_items(),
+            ))
+    }
     fn practice_offer(&self, cx: &Cx, offer: &practice::Recommendation) -> Option<Stateful<Div>> {
         let cramped = viewport().height < 600.;
         let (_, c, _, l) = self.lib.lookup(offer.key())?;
@@ -1176,7 +1323,7 @@ impl Hall {
         };
         let mut view = col()
             .gap(px(look().space(if cramped {
-                space::SM
+                space::TINY
             } else {
                 space::MD
             })))
@@ -1185,7 +1332,7 @@ impl Hall {
             view = view.child(offer);
         }
         let search_height = if cramped {
-            layout::ACTION
+            COMPACT_CONTROL
         } else {
             layout::SEARCH
         };
@@ -1209,70 +1356,16 @@ impl Hall {
                             .children(filter_buttons),
                     ),
                 );
-        } else if cramped && viewport().inner() >= 430. {
-            let subject_label = if self.category.is_empty() {
-                "Subjects".to_owned()
-            } else {
-                self.category.clone()
-            };
-            let subjects = std::iter::once((
-                "All subjects".to_owned(),
-                self.category.is_empty(),
-                Act::Category(String::new()),
-            ))
-            .chain(
-                self.categories(false)
-                    .into_iter()
-                    .map(|c| (c.clone(), self.category == c, Act::Category(c))),
-            )
-            .collect();
-            let all = "All exercises";
-            let label = if self.filter.is_empty() {
-                "Exercises".into()
-            } else {
-                self.filter.clone()
-            };
-            let choices = practice::FILTERS
-                .into_iter()
-                .map(|name| {
-                    (
-                        if name.is_empty() { all } else { name }.to_owned(),
-                        self.filter == name,
-                        Act::Filter(name.into()),
-                    )
-                })
-                .collect();
-            view = view.child(
-                row()
-                    .gap(px(space::XS))
-                    .child(self.find_height(cx, search_height).flex_1().min_w_0())
-                    .child(action_menu(cx, "subjects", subject_label, subjects))
-                    .child(action_menu(cx, "exercises", label, choices)),
-            );
+        } else if compact_practice_queue() {
+            view = view.child(self.find_height(cx, search_height));
         } else {
             view = view.child(self.find_height(cx, search_height)).child(
                 if viewport().inner() < 740. || viewport().height < layout::COMPACT_HEIGHT {
-                    let all = "All exercises";
-                    let label = if self.filter.is_empty() {
-                        all.into()
-                    } else {
-                        self.filter.clone()
-                    };
-                    let choices = practice::FILTERS
-                        .into_iter()
-                        .map(|name| {
-                            (
-                                if name.is_empty() { all } else { name }.to_owned(),
-                                self.filter == name,
-                                Act::Filter(name.into()),
-                            )
-                        })
-                        .collect();
                     row()
                         .gap(px(space::XS))
                         .flex_wrap()
                         .child(self.subject_menu(cx, false))
-                        .child(action_menu(cx, "exercises", label, choices))
+                        .child(self.exercise_menu(cx))
                 } else {
                     col()
                         .gap(px(space::SM))
@@ -1287,6 +1380,9 @@ impl Hall {
             );
         }
         if list.is_empty() {
+            if compact_practice_queue() {
+                view = view.child(self.compact_practice_filters(cx));
+            }
             return view.child(
                 card()
                     .p(px(space::LG))
@@ -1337,7 +1433,8 @@ impl Hall {
                 } else {
                     "Start"
                 };
-                let mut meta = format!("{}   ·   {}", c.title, l.exercise.label());
+                let separator = if cramped { " · " } else { "   ·   " };
+                let mut meta = format!("{}{separator}{}", c.title, l.exercise.label());
                 if self.filter == "History"
                     && let Some((_, d, ok)) =
                         self.p.history.iter().rev().find(|(k, _, _)| k == &key)
@@ -1349,7 +1446,7 @@ impl Hall {
                         (false, _, true) => "Retry",
                         (false, _, false) => "Past miss",
                     };
-                    meta += &format!("   ·   {d}   ·   {result}")
+                    meta += &format!("{separator}{d}{separator}{result}")
                 }
                 queue = queue.child(
                     tap(
@@ -1370,14 +1467,23 @@ impl Hall {
                             .hover(|v| v.bg(rgb(colors().hover)))
                     })
                     .py(px(if look().modern() {
-                        space::XS
+                        if cramped { space::TINY } else { space::XS }
                     } else {
                         space::SM
                     }))
-                    .px(px(look().space(space::LG)))
+                    .px(px(look().space(if cramped {
+                        space::MD
+                    } else {
+                        space::LG
+                    })))
                     .child(
                         row()
-                            .gap(px(look().space(space::MD)))
+                            .when(cramped, |v| v.items_center())
+                            .gap(px(look().space(if cramped {
+                                space::SM
+                            } else {
+                                space::MD
+                            })))
                             .child(jewel(
                                 self.p.done(m, l),
                                 self.p.due(m, l),
@@ -1397,14 +1503,28 @@ impl Hall {
                                             },
                                         )
                                         .min_w_0()
-                                        .truncate(),
+                                        .truncate()
+                                        .when(cramped, |v| v.line_height(relative(1.12))),
                                     )
-                                    .child(txt(meta, ty::META, colors().soft).min_w_0().truncate()),
+                                    .child(
+                                        txt(meta, ty::META, colors().soft)
+                                            .min_w_0()
+                                            .truncate()
+                                            .when(cramped, |v| v.line_height(relative(1.15))),
+                                    ),
                             )
                             .child(
                                 txt(
-                                    status,
-                                    ty::CONTROL,
+                                    if cramped && viewport().inner() < 520. {
+                                        match status {
+                                            "Review due" => "Due",
+                                            "Completed" => "Done",
+                                            _ => status,
+                                        }
+                                    } else {
+                                        status
+                                    },
+                                    if cramped { ty::META } else { ty::CONTROL },
                                     match status {
                                         "Completed" => colors().green,
                                         "Review due" => colors().flame,
@@ -1414,7 +1534,11 @@ impl Hall {
                                 )
                                 .flex_none(),
                             )
-                            .child(icon("chevron-right", mark::MEDIUM, colors().soft)),
+                            .child(icon(
+                                "chevron-right",
+                                if cramped { mark::SMALL } else { mark::MEDIUM },
+                                colors().soft,
+                            )),
                     ),
                 )
             }
