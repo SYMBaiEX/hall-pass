@@ -695,7 +695,8 @@ impl Hall {
         }
     }
 
-    fn suggestions(&self, cx: &Cx, compact: bool) -> Div {
+    fn suggestions(&self, cx: &Cx, dense: bool) -> Div {
+        let answered = dense && !self.chat.book.turns().is_empty();
         let mut options = Vec::new();
         let mut option = |label: &'static str, act: Act| {
             let tile = key_chip(cx, label, false, act);
@@ -742,7 +743,10 @@ impl Hall {
                     option(label, Act::Chat(Answer(i, n)));
                 }
                 if matches!(self.chat.topic, Quiz(_)) {
-                    option("Give me a hint", Act::Chat(Hint(i)));
+                    option(
+                        if answered { "Hint" } else { "Give me a hint" },
+                        Act::Chat(Hint(i)),
+                    );
                 }
             }
             Answer(i, _) => {
@@ -754,7 +758,7 @@ impl Hall {
                 }
                 option("Quiz me", Act::Chat(Quiz(0)));
             }
-            _ if compact && !studying => {
+            _ if dense && !studying => {
                 option("Next lesson", Act::Chat(Next));
                 option("Quiz me", Act::Chat(Quiz(0)));
                 option("Progress", Act::Chat(Progress));
@@ -772,7 +776,8 @@ impl Hall {
                 }
             }
         }
-        if (!studying || matches!(self.chat.topic, Quiz(_) | Hint(_)))
+        if !answered
+            && (!studying || matches!(self.chat.topic, Quiz(_) | Hint(_)))
             && matches!(
                 self.chat.topic,
                 Next | Progress | Explore | Quiz(_) | Hint(_) | Answer(..) | Unknown
@@ -915,7 +920,13 @@ impl Hall {
         let chat = &self.chat;
         let id = look().crew.selected;
         let name = chat.name(id);
-        let frame = col().size_full().min_h_0().min_w_0().gap(px(space::XS));
+        let dense = compact || viewport().height < 620.;
+        let cramped = viewport().height < 520.;
+        let frame = col().size_full().min_h_0().min_w_0().gap(px(if cramped {
+            space::TINY
+        } else {
+            space::XS
+        }));
         if let Some(mode) = chat.library {
             return frame
                 .child(chat.library_view(mode, cx))
@@ -933,15 +944,17 @@ impl Hall {
             let light = look().scheme.light();
             div()
                 .flex_none()
-                .max_w(relative(if compact {
+                .max_w(relative(if cramped {
+                    0.94
+                } else if dense {
                     0.88
                 } else if user {
                     0.76
                 } else {
                     0.84
                 }))
-                .px(px(space::SM))
-                .py(px(space::XS))
+                .px(px(if cramped { space::XS } else { space::SM }))
+                .py(px(if cramped { space::TINY } else { space::XS }))
                 .rounded(px(look().corner(radius::CARD)))
                 .border_1()
                 .when(user, |v| {
@@ -978,8 +991,14 @@ impl Hall {
             .overflow_y_scroll()
             .track_scroll(&chat.scroll)
             .when(!welcome, |v| v.pr(px(space::SM)))
-            .py(px(space::XS))
-            .gap(px(if compact { space::SM } else { space::LG }))
+            .py(px(if cramped { 0. } else { space::XS }))
+            .gap(px(if cramped {
+                space::XS
+            } else if dense {
+                space::SM
+            } else {
+                space::LG
+            }))
             // This spacer collapses to zero for overflowing conversations.
             // End justification would make the first messages unreachable.
             .child(div().flex_grow(1.).min_h_0())
@@ -1025,7 +1044,7 @@ impl Hall {
             let exchange = col()
                 .flex_none()
                 .min_w_0()
-                .gap(px(space::XS))
+                .gap(px(if cramped { space::TINY } else { space::XS }))
                 .child(bubble(true).child(txt(turn.question.clone(), type_size, c.on_primary)));
             let reply = if text.is_empty() {
                 bubble(false).child(chat.ink.thinking())
@@ -1053,7 +1072,7 @@ impl Hall {
             let mut exchange = col()
                 .flex_none()
                 .min_w_0()
-                .gap(px(space::XS))
+                .gap(px(if cramped { space::TINY } else { space::XS }))
                 .child(bubble(true).child(txt(t.question.clone(), type_size, c.on_primary)));
             let animate = streaming && !self.p.reduce_motion && !cx.reduce_motion();
             if animate && t.reply.is_empty() {
@@ -1084,37 +1103,57 @@ impl Hall {
             let button = smoke::companion::probe(button, label);
             button
         };
+        let tool = |label: &'static str, symbol: &str, choice: Choice| {
+            chat.tool(cx, label, symbol, choice)
+                .when(cramped, |v| v.size(px(24.)))
+        };
         let lesson = self.chat_context();
-        let heading = if compact {
+        let collapse_suggestions =
+            dense && !chat.book.turns().is_empty() && !matches!(chat.topic, Quiz(_) | Hint(_));
+        let heading = if dense {
+            let status = SharedString::from(if streaming {
+                format!("{name} · {}", chat.provider_status())
+            } else if typing {
+                format!("{name} is typing…")
+            } else if let Some(item) = lesson.as_ref() {
+                format!("{name} · {}", item.title)
+            } else {
+                format!("{name} · {}", chat.provider_status())
+            });
             row()
                 .gap(px(space::XS))
-                .child(icon(
-                    if lesson.is_some() {
-                        "book-open"
-                    } else {
-                        "sparkles"
-                    },
-                    mark::SMALL,
-                    c.accent,
-                ))
-                .child(
-                    txt(
-                        lesson
-                            .map_or(chat.provider_status(), |item| item.title)
-                            .to_owned(),
-                        ty::META,
-                        c.soft,
+                .when(self.page == Page::Guide, |v| {
+                    v.child(
+                        self.guide_stage(if cramped { 24. } else { 28. }, cx)
+                            .flex_none(),
                     )
-                    .flex_1()
-                    .min_w_0()
-                    .truncate(),
+                })
+                .when(self.page != Page::Guide, |v| {
+                    v.child(icon(
+                        if lesson.is_some() {
+                            "book-open"
+                        } else {
+                            "sparkles"
+                        },
+                        mark::SMALL,
+                        c.accent,
+                    ))
+                })
+                .child(
+                    txt(status.clone(), ty::META, c.soft)
+                        .flex_1()
+                        .min_w_0()
+                        .truncate()
+                        .id("guide-chat-title")
+                        .tooltip(move |w, cx| {
+                            gpui_component::tooltip::Tooltip::new(status.clone()).build(w, cx)
+                        }),
                 )
-                .when(typing, |v| v.child(txt("Typing…", ty::META, c.soft)))
         } else {
             let heading = chat
                 .book
                 .current()
-                .map_or(name, |t| t.heading(lesson.map(|item| item.title)));
+                .map_or(name, |t| t.heading(lesson.as_ref().map(|item| item.title)));
             let heading_size = if heading.chars().count() > 27 {
                 ty::READING
             } else {
@@ -1176,25 +1215,29 @@ impl Hall {
                 chat.tool(cx, "Mute guide replies", "volume-2", ToggleVoice)
             })
             .when(!compact, |v| {
-                v.child(chat.tool(cx, "Customize guide", "settings", EditGuide))
+                v.child(tool("Customize guide", "settings", EditGuide))
             })
-            .when(compact || viewport().inner() < 1240., |v| {
-                v.child(chat.tool(cx, "Chat history", "clock-arrow-left", History))
+            .when(collapse_suggestions && lesson.is_some(), |v| {
+                v.child(tool("Lesson hint", "lightbulb", LessonHint))
+                    .child(tool("Assignment", "clipboard-list", LessonTask))
             })
-            .when(!compact && viewport().inner() >= 1240., |v| {
+            .when(dense || viewport().inner() < 1240., |v| {
+                v.child(tool("Chat history", "clock-arrow-left", History))
+            })
+            .when(!dense && viewport().inner() >= 1240., |v| {
                 v.child(control("Chat history", "clock-arrow-left", History, false))
             })
-            .when(compact || viewport().inner() < 975., |v| {
-                v.child(chat.tool(cx, "New chat", "plus", NewChat))
+            .when(dense || viewport().inner() < 975., |v| {
+                v.child(tool("New chat", "plus", NewChat))
             })
-            .when(!compact && viewport().inner() >= 975., |v| {
+            .when(!dense && viewport().inner() >= 975., |v| {
                 v.child(control("New chat", "plus", NewChat, false))
             });
         frame
             .child(
                 heading
                     .flex_none()
-                    .pb(px(if compact { 0. } else { space::XS })),
+                    .pb(px(if dense { 0. } else { space::XS })),
             )
             .child(rule())
             .child(thread.when(chat.scroll.max_offset().y > px(1.), |v| {
@@ -1211,11 +1254,14 @@ impl Hall {
                 !welcome
                     && !typing
                     && chat.agent.pending.is_none()
+                    && !collapse_suggestions
                     && (!chat.agent.remote() || chat.book.turns().is_empty()),
-                |v| v.child(self.suggestions(cx, compact).flex_none()),
+                |v| v.child(self.suggestions(cx, dense).flex_none()),
             )
             .when(chat.agent.failed(), |v| v.child(chat.agent.footer(cx)))
-            .child(chat.compose_panel(cx, name, compact || viewport().height < 620.))
+            .child(chat.compose_panel(cx, name, dense).when(cramped, |v| {
+                v.gap(px(space::TINY)).px(px(space::XS)).py(px(space::TINY))
+            }))
     }
 }
 
