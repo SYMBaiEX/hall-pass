@@ -182,6 +182,7 @@ class CloudClient {
       return typeof scoped === 'string' && scoped.endsWith('.' + actor) ? scoped : name + '.' + actor
     }
     this.practiceKey = this.key('hallpass.practice.v1')
+    this.openDraftKey = this.key('hallpass.workspace.open-drafts')
     this.deskKey = this.key('hallpass.desk.v1')
     this.largeKey = this.key('hallpass.reading.large')
     this.leaseKey = this.key('hallpass.cloud.leader')
@@ -211,6 +212,9 @@ class CloudClient {
       this.win.hpStopCloud = () => this.stop()
       this.win.hpDraftRecovery = {
         list: () => this.recoveryList(),
+        refresh: () => this.updateRecovery().then(count => {
+          if (count) this.emit('error', this.pendingCount + count, count)
+        }).catch(() => this.emit('error', this.pendingCount)),
         resolve: (entry, choice) => this.resolveDraft(entry, choice),
       }
       await this.updateRecovery()
@@ -356,10 +360,21 @@ class CloudClient {
     const revision = await this.recover()
     const current = this.readAll()
     if (!current.practiceOk || !current.deskOk) throw Error('Local study data could not be read')
-    const [before, bases, imported, pending] = await Promise.all([
+    const [before, bases, imported, pending, conflicts] = await Promise.all([
       this.snapshotPart('semantic', blank()), this.snapshotPart('draftBases', {}),
-      this.meta('imported', false), this.getOps(),
+      this.meta('imported', false), this.getOps(), this.meta('conflicts', {}),
     ])
+    // An unresolved alternate does not authorize overwriting the cloud head.
+    // Only an explicit resolution can use that unseen parent.
+    if (Object.keys(conflicts).length) {
+      const heads = await this.snapshotPart('draftHeads', {})
+      for (const { key, rejected } of Object.values(conflicts)) {
+        const head = heads[key]
+        const { text, exerciseId, revision } = head?.value || {}
+        const visible = head?.id === bases[key] && same(before.drafts[key], { text, exerciseId, revision })
+        if (!rejected && !visible) bases[key] = ''
+      }
+    }
     // Preserve edit order across reloads. A retry can already be committed
     // on the server, so never mutate or discard earlier queued operations.
     const latest = new Map()
@@ -508,19 +523,27 @@ class CloudClient {
     let largeDirty = false
     const appliedKeys = []
     const ownIds = new Set(context.pendingBefore.map(op => op.id))
-    const settledKeys = new Set(context.batch.map(opKey))
-    for (const entry of Object.values(context.conflicts)) settledKeys.add('draft:' + entry.key)
+    const protectedKeys = new Set()
+    // A retry after a lost reply can return a newer edit from another device.
+    // Start from the last version this learner wrote until we apply that edit.
+    for (const op of context.batch) {
+      const result = context.results.get(op.id)
+      if (op.kind === 'draft' && result && !result.conflictId) nextBases[op.key] = op.id
+      else protectedKeys.add(opKey(op))
+    }
+    for (const entry of Object.values(context.conflicts)) protectedKeys.add('draft:' + entry.key)
     const pendingKeys = new Set(context.pendingBefore.filter(op => !context.batchIds.has(op.id)).map(opKey))
 
     for (const op of changes) {
       if (!this.validRemote(op)) continue
+      const previousBase = nextBases[op.key]
       if (op.kind === 'draft') {
         nextBases[op.key] = op.id
         heads[op.key] = op
       }
       // The server echoes accepted drafts. Their ids become the next edit bases.
       if (ownIds.has(op.id)) continue
-      const conflict = pendingKeys.has(opKey(op)) || settledKeys.has(opKey(op))
+      const conflict = pendingKeys.has(opKey(op)) || protectedKeys.has(opKey(op))
       if (op.kind === 'recall') {
         if (!practice || !same(current.semantic.passes[op.key], op.value)) continue
         practice.recalled = { ...practice.recalled, [op.key]: op.value.revision }
@@ -595,7 +618,8 @@ class CloudClient {
         if (!same(local, snapshot)) {
           // The learner typed during an incremental read. This new text
           // descends from the draft they saw, not the just-arrived head.
-          nextBases[op.key] = bases[op.key] || ''
+          // The gateway can reuse a different id for identical text.
+          if (!same(remote, snapshot)) nextBases[op.key] = previousBase || ''
           continue
         }
         if (conflict) continue
@@ -675,10 +699,14 @@ class CloudClient {
     const batchIds = new Set(ids)
     const batch = pendingBefore.filter(op => batchIds.has(op.id))
     for (const id of reply.resolvedConflictIds) delete conflicts[id]
-    const { semantic, bases, keys } = this.applyChanges(reply.changes, { ...context, batchIds, batch })
     const failures = new Set(unresolved)
     const rejected = new Map(reply.rejected.map(entry => [entry.id, entry.reason]))
-    const results = new Map(reply.draftResults.map(entry => [entry.id, entry]))
+    // A receipt describes the original submission. Its conflict may already
+    // have been resolved by another device before the retry reached us.
+    const results = new Map(reply.draftResults.map(entry => [
+      entry.id, reply.resolvedConflictIds.includes(entry.conflictId) ? { ...entry, conflictId: '' } : entry,
+    ]))
+    const { semantic, bases, keys } = this.applyChanges(reply.changes, { ...context, batchIds, batch, results })
     for (const op of batch) {
       tx.ops.delete(op.id)
       if (rejected.has(op.id)) failures.add(opKey(op))
@@ -689,9 +717,9 @@ class CloudClient {
         conflicts[op.id] = { id: op.id, key: op.key, reason: rejected.get(op.id), rejected: true, alternate: op.value }
       } else {
         if (op.resolutionId && !result.conflictId) delete conflicts[op.resolutionId]
-        bases[op.key] = result.headId
         if (result.headId === op.id) heads[op.key] = op
         if (result.conflictId) {
+          bases[op.key] = result.headId
           conflicts[result.conflictId] = {
             id: result.conflictId, key: op.key, reason: 'Drafts changed on two devices', alternate: op.value,
           }
@@ -714,13 +742,23 @@ class CloudClient {
     return keys
   }
 
+  openCopies() {
+    const copies = parseObject(this.storage.getItem(this.openDraftKey))
+    if (!copies.ok) throw Error('Could not read private draft copies')
+    return copies.value
+  }
+
   async recoveryList() {
     const [conflicts, heads, bases, pending, more] = await Promise.all([
       this.meta('conflicts', {}), this.snapshotPart('draftHeads', {}), this.snapshotPart('draftBases', {}),
       this.getOps(), this.meta('more', false),
     ])
     const local = this.readAll().practice.drafts || {}
-    return Object.values(conflicts).map(({ id, key, reason, alternate }) => {
+    const openDraftCopies = this.openCopies()
+    const copies = Object.entries(openDraftCopies).map(([id, { key, alternate }]) => ({
+      id, key, alternate, reason: 'This lesson changed while it was open. Your separate edit is the competing draft.',
+    }))
+    return [...Object.values(conflicts), ...copies].map(({ id, key, reason, alternate }) => {
       const head = heads[key]
       return {
         id, key, reason, lesson: this.lessons?.get(key)?.title || key,
@@ -732,7 +770,8 @@ class CloudClient {
   }
 
   async updateRecovery() {
-    const count = Object.keys(await this.meta('conflicts', {})).length
+    const count = Object.keys(await this.meta('conflicts', {})).length +
+      Object.keys(this.openCopies()).length
     for (const button of this.win.document.querySelectorAll?.('[data-draft-recovery]') || []) {
       button.hidden = !count
       button.textContent = 'Review draft conflicts (' + count + ')'
@@ -757,6 +796,29 @@ class CloudClient {
       throw Error('That version is unavailable.')
     }
     const { key, id, base, local } = current
+    // A retained editor's private copy never went to the gateway. Persist the
+    // choice before removing the copy so an interruption can only retain both.
+    if (id.startsWith('open-')) {
+      const { practice, practiceOk } = this.readAll()
+      const copies = this.openCopies()
+      const copy = copies[id]
+      const lesson = this.lessons.get(key)
+      if (!practiceOk || copy?.key !== key || copy.alternate.text !== current.alternate ||
+          practice.drafts?.[key]?.text !== local) throw Error('Draft changed. Reopen the list to review it.')
+      if (!lesson || lesson.revision !== copy.alternate.revision || lesson.exerciseId !== copy.alternate.exerciseId) {
+        throw Error('Lesson changed. Export the drafts before continuing.')
+      }
+      practice.drafts ||= {}
+      if (choice !== 'local') practice.drafts[key] = {
+        text: current[choice], exerciseId: lesson.exerciseId, revision: lesson.revision, savedAt: new Date().toISOString(),
+      }
+      this.storage.setItem(this.practiceKey, JSON.stringify(practice))
+      delete copies[id]
+      this.storage.setItem(this.openDraftKey, JSON.stringify(copies))
+      this.notifyChanges([key])
+      await this.updateRecovery()
+      return true
+    }
     const conflict = (await this.meta('conflicts', {}))[id]
     const lesson = this.lessons.get(key)
     const value = { text: current[choice], base, exerciseId: lesson?.exerciseId, revision: lesson?.revision }
@@ -996,9 +1058,13 @@ class CloudClient {
   }
 
   listen() {
-    const watched = new Set([this.practiceKey, this.deskKey, this.largeKey])
+    const watched = new Set([this.practiceKey, this.openDraftKey, this.deskKey, this.largeKey])
     this.onStorage = event => {
       if (!event.key || !watched.has(event.key)) return
+      if (event.key === this.openDraftKey && event.newValue === null) {
+        this.dialog?.close()
+        this.win.hpDraftRecovery?.refresh()
+      }
       this.localChange()
     }
     this.onRecovery = event => {

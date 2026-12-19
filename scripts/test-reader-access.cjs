@@ -883,3 +883,53 @@ test('Curriculum finds a GPUI draft without last and respects the reader during 
   await search.fill('')
   assert.equal(await action.getAttribute('href'), '/learn?id=' + ai[0].id)
 })
+
+test('confirmed reader cleanup removes only this profile’s private editor copies and refreshes recovery', async t => {
+  const page = await fixture(t)
+  const copies = 'hallpass.workspace.open-drafts.'
+  const mine = copies + actor
+  const other = copies + 'f'.repeat(64)
+  const backup = 'hallpass.practice.v1.' + actor + '.corrupt-backup'
+  await page.goto(origin + '/learn?id=' + lesson)
+  await page.locator('#retry-lesson').click()
+  await page.locator('#lesson-start').waitFor()
+  await page.evaluate(async ({ mine, other, backup, lesson }) => {
+    await window.hpCloudReady
+    localStorage.setItem(mine, JSON.stringify({ 'open-test': { key: lesson, alternate: { text: 'private edit' } } }))
+    localStorage.setItem(other, 'another profile')
+    localStorage.setItem(backup, 'old practice')
+    await window.hpDraftRecovery.refresh()
+  }, { mine, other, backup, lesson })
+  const button = page.locator('[data-draft-recovery]').first()
+  assert.match(await button.textContent(), /\(1\)/)
+  // A second document can still have the old copy open in its review dialog.
+  await page.evaluate(() => {
+    const frame = document.createElement('iframe')
+    frame.name = 'review'
+    frame.src = location.href
+    document.body.append(frame)
+  })
+  await page.waitForFunction(() => window.frames.review?.hpDraftRecovery)
+  const review = page.frame({name:'review'})
+  await review.evaluate(() => document.querySelector('[data-draft-recovery]').click())
+  await review.locator('#hp-draft-recovery').waitFor()
+  await page.locator('.draft-box summary').click()
+  const clear = page.locator('#clear-practice')
+  await clear.click()
+  assert.match(await page.locator('#draft-status').innerText(), /private draft copies/)
+  assert.match(await page.locator('#draft-status').innerText(), /Queued changes/)
+  assert.equal(await page.evaluate(async () => (await hpDraftRecovery.list()).length), 1)
+  await clear.click()
+  await page.waitForFunction(() => document.querySelector('[data-draft-recovery]').hidden)
+  await review.locator('#hp-draft-recovery').waitFor({state:'detached'})
+  await review.waitForFunction(() => document.querySelector('[data-draft-recovery]').hidden)
+  assert.deepEqual(await page.evaluate(async ({mine, other, backup}) => ({
+    mine: localStorage.getItem(mine), other: localStorage.getItem(other),
+    backup: localStorage.getItem(backup), entries: await hpDraftRecovery.list(),
+  }), {mine, other, backup}), {mine:null, other:'another profile', backup:null, entries:[]})
+  await page.reload()
+  assert.deepEqual(await page.evaluate(async () => {
+    await window.hpCloudReady
+    return hpDraftRecovery.list()
+  }), [])
+})

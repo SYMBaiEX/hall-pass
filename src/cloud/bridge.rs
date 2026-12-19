@@ -351,6 +351,46 @@ pub fn diff(before: &Profile, after: &Profile) -> Vec<Value> {
     ops
 }
 
+/// An open field keeps its own buffer when a sync replaces the profile.
+/// Route subsequent keystrokes to one private copy until the lesson reopens.
+#[derive(Clone, Debug, Default)]
+pub struct OpenDraft {
+    alternate: Option<String>,
+}
+
+impl OpenDraft {
+    pub fn observe(&mut self, credit: &str, before: &Profile, after: &Profile) -> bool {
+        if before.drafts.get(credit) == after.drafts.get(credit) {
+            return false;
+        }
+        self.alternate.get_or_insert_with(op_id);
+        true
+    }
+
+    pub fn edit(
+        &self,
+        profile: &mut Profile,
+        module: &crate::Module,
+        lesson: &crate::Lesson,
+        text: String,
+    ) -> bool {
+        let Some(id) = &self.alternate else {
+            profile.set_draft(module, lesson, text);
+            return false;
+        };
+        profile.draft_conflicts.insert(
+            id.clone(),
+            DraftConflict {
+                credit: module.credit(lesson),
+                lesson: lesson.id.clone(),
+                text,
+                from_device: true,
+            },
+        );
+        true
+    }
+}
+
 /// Device imports are private until a learner explicitly chooses the imported text.
 pub fn preserve_device_draft(profile: &mut Profile, credit: &str, text: &str) {
     if profile
