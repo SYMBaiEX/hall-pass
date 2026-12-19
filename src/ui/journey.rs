@@ -1,13 +1,38 @@
 //! The same companion and quest panel on Mac and in the Wasm workspace.
 use super::*;
 use achievements::Journey;
+use std::collections::HashMap;
 
-fn recommendation_key(
-    step: &achievements::QuestStep,
-    resolved: &(String, Act),
-) -> (String, std::mem::Discriminant<Act>) {
-    let lesson = step.id.clone().unwrap_or_else(|| resolved.0.clone());
-    (lesson, std::mem::discriminant(&resolved.1))
+fn action_target(action: &Act) -> Option<&str> {
+    match action {
+        Act::QuestReview(key) | Act::ResumeStudy(key) => Some(key.as_str()),
+        Act::Go(Page::Study(key)) => Some(key.as_str()),
+        _ => None,
+    }
+}
+
+fn recommendation_key(step: &achievements::QuestStep, resolved: &(String, Act)) -> String {
+    action_target(&resolved.1)
+        .map(str::to_owned)
+        .or_else(|| step.id.clone())
+        .unwrap_or_else(|| resolved.0.clone())
+}
+
+fn duplicate_recommendation_note(
+    key: &str,
+    suggestion_key: Option<&str>,
+    recommendations: &HashMap<String, String>,
+    name: &str,
+) -> Option<String> {
+    if suggestion_key == Some(key) {
+        Some(format!(
+            "Same lesson as Next with {name} — one pass counts across quests."
+        ))
+    } else {
+        recommendations
+            .get(key)
+            .map(|quest| format!("Same lesson as {quest} — one pass counts across quests."))
+    }
 }
 
 fn step_view(
@@ -32,18 +57,12 @@ fn step_view(
                 )
                 .child(button(cx, step.label, "book-open", action, false)),
         ),
-        (Some((lesson, _)), Some(note)) => detail.child(
+        (Some(_), Some(note)) => detail.child(
             row()
-                .gap(px(space::SM))
-                .child(icon("sparkles", 15, c.soft))
-                .child(
-                    col()
-                        .flex_1()
-                        .min_w_0()
-                        .gap(px(2.))
-                        .child(title(lesson, ty::CONTROL))
-                        .child(txt(note, ty::META, c.soft)),
-                ),
+                .gap(px(space::XS))
+                .items_center()
+                .child(icon("corner-down-right", 13, c.soft))
+                .child(txt(note, ty::META, c.soft).flex_1().min_w_0()),
         ),
         _ => detail,
     }
@@ -147,7 +166,7 @@ pub fn panel(
             suggestion_resolution,
             cx,
         ));
-    let mut recommendations = std::collections::HashSet::new();
+    let mut recommendations = HashMap::new();
     let mut quests = card()
         .p(px(space::MD))
         .gap(px(space::SM))
@@ -197,21 +216,13 @@ pub fn panel(
         let key = resolved
             .as_ref()
             .map(|resolved| recommendation_key(step, resolved));
-        let duplicate_note = key.as_ref().and_then(|key| {
-            if suggestion_key.as_ref() == Some(key) {
-                Some(format!(
-                    "Same lesson as Next with {name} — progress counts here."
-                ))
-            } else if recommendations.contains(key) {
-                Some(String::from(
-                    "Already recommended above — progress counts here.",
-                ))
-            } else {
-                None
-            }
+        let duplicate_note = key.as_deref().and_then(|key| {
+            duplicate_recommendation_note(key, suggestion_key.as_deref(), &recommendations, name)
         });
-        if let Some(key) = key {
-            recommendations.insert(key);
+        if duplicate_note.is_none() {
+            if let Some(key) = key {
+                recommendations.insert(key, q.title.to_owned());
+            }
         }
         quests = quests.child(step_view(step, resolved, duplicate_note, cx));
     }
@@ -378,7 +389,74 @@ impl RenderOnce for RankStrip {
 
 #[cfg(test)]
 mod tests {
-    use super::next_pin;
+    use super::{Act, Page, duplicate_recommendation_note, next_pin, recommendation_key};
+    use std::collections::HashMap;
+
+    fn step(id: Option<&str>) -> crate::achievements::QuestStep {
+        crate::achievements::QuestStep {
+            id: id.map(str::to_owned),
+            hint: "hint",
+            label: "Study",
+        }
+    }
+
+    #[test]
+    fn recommendation_keys_follow_the_resolved_lesson_target() {
+        let step = step(Some("lesson-a"));
+        let study = (
+            String::from("Shared title"),
+            Act::Go(Page::Study(String::from("lesson-a"))),
+        );
+        let review = (
+            String::from("Shared title"),
+            Act::QuestReview(String::from("lesson-a")),
+        );
+        let resume = (
+            String::from("Shared title"),
+            Act::ResumeStudy(String::from("lesson-a")),
+        );
+        let other = (
+            String::from("Shared title"),
+            Act::Go(Page::Study(String::from("lesson-b"))),
+        );
+
+        assert_eq!(recommendation_key(&step, &study), "lesson-a");
+        assert_eq!(
+            recommendation_key(&step, &study),
+            recommendation_key(&step, &review)
+        );
+        assert_eq!(
+            recommendation_key(&step, &review),
+            recommendation_key(&step, &resume)
+        );
+        assert_ne!(
+            recommendation_key(&step, &study),
+            recommendation_key(&step, &other)
+        );
+    }
+
+    #[test]
+    fn duplicate_notes_point_to_the_primary_then_first_recommendation() {
+        let mut recommendations = HashMap::new();
+        recommendations.insert(String::from("lesson-a"), String::from("Show up"));
+
+        assert_eq!(
+            duplicate_recommendation_note("lesson-a", Some("lesson-a"), &recommendations, "Wisp"),
+            Some(String::from(
+                "Same lesson as Next with Wisp — one pass counts across quests."
+            ))
+        );
+        assert_eq!(
+            duplicate_recommendation_note("lesson-a", None, &recommendations, "Wisp"),
+            Some(String::from(
+                "Same lesson as Show up — one pass counts across quests."
+            ))
+        );
+        assert_eq!(
+            duplicate_recommendation_note("lesson-b", None, &recommendations, "Wisp"),
+            None
+        );
+    }
 
     #[test]
     fn pinning_toggles_open_closed_and_between_ranks() {
