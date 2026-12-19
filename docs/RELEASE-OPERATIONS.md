@@ -1,10 +1,12 @@
 # Hall Pass release operations
 
-## Supported build
+## Release checks
 
-Mac 0.1.23 (26), worker `2026.12.17-cloud.7`, the [session-aware gateway](CLOUD.md#production) and strict SpacetimeDB module use the same v2 study contract. Run `npm run check:release` on macOS with Chrome, the pinned database host on 3700, available test ports 17402 and 7411, and the [cutover prerequisites](../.planning/quick/20261217-p0/NATIVE.md). The script compares both rebuilt Wasm artifacts and the catalog, runs the Mac, gateway and browser suites, rolls the web client back and forward, then checks two fresh databases.
+Use the [desktop release procedure](MAC-RELEASE.md) for a coordinated Mac, Windows and Linux release. The [session-aware gateway](CLOUD.md#production) and the strict SpacetimeDB module share the v2 study contract with Mac and the browser. The Windows and Linux previews store progress locally.
 
-The [release checks](../.planning/quick/20261217-ship23/SUMMARY.md) cover weekly quest actions and companion guidance. The post-lesson suggestion and worker `2026.12.17-cloud.8` are pending release.
+Run `npm run check:release` on macOS with Chrome, the pinned database host on 3700, available test ports 17402 and 7411, and the [cutover prerequisites](../.planning/quick/20261217-p0/NATIVE.md). The script compares both rebuilt Wasm artifacts and the catalog, runs the Mac, gateway and browser suites, rolls the web client back and forward, then checks two fresh databases.
+
+The [0.1.23 verification record](../.planning/quick/20261217-ship23/SUMMARY.md) covers weekly quest actions and companion guidance. For a new candidate, read the worker version from [offline-worker.js](../website/offline-worker.js) and run the checks against the new code.
 
 For the hosted rehearsal, use an authenticated SpacetimeDB publisher with permission to create temporary databases. Keep the same ports free and run `node scripts/check-maincloud.mjs --maincloud --cutover`. This adds Mac SQLite and Chrome replay in both orders to the hosted recovery and idle expiration checks. Only two newly created test databases are eligible. Confirm both are removed at the end. Local synthetic sign-in keeps the production gateway and user accounts outside this rehearsal. Separately check the signed app and production web client on two physical devices.
 
