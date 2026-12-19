@@ -208,3 +208,131 @@ test('a private open-editor copy survives reload until chosen in the recovery di
   assert.deepEqual(await next.evaluate(() => hpDraftRecovery.list()), [])
   assert.equal(await next.evaluate(() => states.at(-1)), 'synced')
 })
+
+for (const [store, method] of [['meta', 'get'], ['ops', 'getAll']]) {
+  test('stopping during the initial ' + store + ' read leaves no stale recovery control or updates', async t => {
+    const { open, calls } = await setup(t, () => ({}))
+    const page = await open()
+    const copies = 'hallpass.workspace.open-drafts.' + actor
+    const result = await page.evaluate(async ({ store, method, copies, alternate }) => {
+      const key = 'lesson'
+      localStorage.setItem(copies, JSON.stringify({ 'open-test': { key, alternate } }))
+      const button = document.querySelector('[data-draft-recovery]')
+      let changes = 0
+      addEventListener('hp-cloud-change', () => changes++)
+      const original = IDBObjectStore.prototype[method]
+      IDBObjectStore.prototype[method] = function (...args) {
+        const request = original.apply(this, args)
+        if (this.name === store) {
+          IDBObjectStore.prototype[method] = original
+          // Closing IndexedDB allows transactions already in flight to finish.
+          window.hpStopCloud()
+        }
+        return request
+      }
+      const client = await (await import('/cloud.js')).startCloud()
+      // A second receiver lets us await delivery on the same event loop.
+      const actor = document.body.dataset.actor
+      const sender = new BroadcastChannel('hallpass.cloud.' + actor)
+      const witness = new BroadcastChannel(sender.name)
+      const delivered = new Promise(resolve => { witness.onmessage = resolve })
+      sender.postMessage({ actor, type: 'applied', keys: [key] })
+      await delivered
+      sender.close()
+      witness.close()
+      return { stopped: client.stopped, visible: !button.hidden, changes }
+    }, { store, method, copies, alternate: draft('keep me').drafts.lesson })
+    assert.deepEqual(result, { stopped: true, visible: false, changes: 0 })
+    assert.equal(calls.length, 0)
+    await start(page)
+    await page.locator('[data-draft-recovery]').click()
+    await page.locator('dialog').waitFor({ timeout: 3000 })
+    assert.equal(await page.locator('dialog pre').textContent(), 'keep me')
+  })
+}
+
+test('a stop while opening IndexedDB prevents a late first sync', async t => {
+  const { open, calls } = await setup(t, () => ({}))
+  const page = await open()
+  const result = await page.evaluate(async () => {
+    const { startCloud } = await import('/cloud.js')
+    const pending = startCloud()
+    window.hpStopCloud?.()
+    const client = await pending
+    return { sync: await hpSyncNow(), stopped: client.stopped, recovery: !!window.hpDraftRecovery }
+  })
+  assert.deepEqual(result, { sync: false, stopped: true, recovery: false })
+  assert.equal(calls.length, 0)
+})
+
+for (const stopFirst of [true, false]) {
+  test('a stale stop preserves the new client’s recovery controls, prior stop: ' + stopFirst, async t => {
+    const { open } = await setup(t, () => ({}))
+    const page = await open()
+    const result = await page.evaluate(async ({ stopFirst, alternate }) => {
+      const { startCloud } = await import('/cloud.js')
+      const previous = await startCloud()
+      await hpSyncNow()
+      if (stopFirst) previous.stop()
+      localStorage.setItem('hallpass.workspace.open-drafts.' + document.body.dataset.actor,
+        JSON.stringify({ 'open-test': { key: 'lesson', alternate } }))
+      const current = await startCloud()
+      await hpSyncNow()
+      const recovery = window.hpDraftRecovery
+      previous.stop()
+      return {
+        visible: !document.querySelector('[data-draft-recovery]').hidden,
+        retained: window.hpDraftRecovery === recovery,
+        active: !current.stopped,
+      }
+    }, { stopFirst, alternate: draft('retained').drafts.lesson })
+    assert.deepEqual(result, { visible: true, retained: true, active: true })
+    await page.locator('[data-draft-recovery]').click()
+    await page.locator('dialog').waitFor({ timeout: 3000 })
+    assert.equal(await page.locator('dialog pre').textContent(), 'retained')
+  })
+}
+
+test('a final commit after stop keeps the pass without refreshing the old page', async t => {
+  const { open } = await setup(t, () => ({
+    cursor: 1, changes: [{ id: 'credit', kind: 'pass', key: 'lesson', value: identity, at: 1000 }],
+  }))
+  const page = await open()
+  const result = await page.evaluate(async key => {
+    const put = IDBObjectStore.prototype.put
+    IDBObjectStore.prototype.put = function (row, ...args) {
+      const request = put.call(this, row, ...args)
+      if (row.key === 'cursor') {
+        IDBObjectStore.prototype.put = put
+        request.addEventListener('success', window.hpStopCloud)
+      }
+      return request
+    }
+    let changes = 0
+    addEventListener('hp-cloud-change', () => changes++)
+    const client = await (await import('/cloud.js')).startCloud()
+    await hpSyncNow()
+    return { stopped: client.stopped, changes, completed: JSON.parse(localStorage.getItem(key)).completed }
+  }, practiceKey)
+  assert.deepEqual(result, { stopped: true, changes: 0, completed: ['lesson'] })
+})
+
+test('a replacement account owns the controls even while the first database opens', async t => {
+  const { open, calls } = await setup(t, () => ({}))
+  const page = await open()
+  const nextActor = 'b'.repeat(64)
+  const result = await page.evaluate(async actor => {
+    const { startCloud } = await import('/cloud.js')
+    const previous = startCloud()
+    document.body.dataset.actor = actor
+    const current = startCloud()
+    const stopCurrent = window.hpStopCloud
+    const [oldClient, newClient] = await Promise.all([previous, current])
+    await hpSyncNow()
+    const retained = window.hpStopCloud === stopCurrent
+    stopCurrent?.()
+    return { retained, oldStopped: oldClient.stopped, newStopped: newClient.stopped }
+  }, nextActor)
+  assert.deepEqual(result, { retained: true, oldStopped: true, newStopped: true })
+  assert.deepEqual(calls.map(body => body.actor), [nextActor])
+})
