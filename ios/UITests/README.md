@@ -30,7 +30,7 @@ scripts/ios-ui-test.sh --rotation
 
 One test taps the covered Coding tab and verifies that the conversation closes while Math stays selected. It also opens the full Guide for the first time, enters customization and cancels. Two tests type in the floating chat and full Guide, rotate into landscape with the keyboard visible, continue typing, dismiss the keyboard and check that the draft survives the return to portrait. The floating chat must expose its own Done action when the keyboard leaves no space for the header.
 
-Results and screenshots are in `.build/ios-ui-tests-rotation/Logs/Test`. The default portrait run skips both optional suites.
+Results and screenshots are in `.build/ios-ui-tests-rotation/Logs/Test`. The default portrait run skips rotation, comparison and theme tests.
 
 ## iPad path comparison
 
@@ -43,3 +43,16 @@ scripts/ios-ui-test.sh --compare
 The test pumps for one minute, gives a wrong Math answer, opens Compare paths and solves the AI example. It returns through Resume Math and checks that the water level, selected answer and hint survived. It then solves Math, installs General Education and opens “Arithmetic as a Model of Change.” It checks the daily stars before installation and the profile’s zero XP total before attempting any real exercises.
 
 The test uses accessibility labels and selection state throughout. Screenshots in `.build/ios-ui-tests-compare/Logs/Test` show the comparison, both solved examples, restored Math trial, first lesson and profile.
+
+## Themes, text size and saved progress
+
+Run `testThemeAndProgress` alone on an iPhone 17 Pro or an 11-inch iPad Pro (M4), respectively.
+
+```sh
+scripts/ios-ui-test.sh --themes
+scripts/ios-ui-test.sh --themes-ipad
+```
+
+The test earns 10 XP on the first Math lesson, advances, opens Wisp and switches through Parchment, High contrast and Evergreen. It enables Large lesson text, relaunches and verifies the setting and lesson. It then applies a green accent, returns to Default, reopens Wisp, restores the theme accent and checks the saved XP.
+
+Compare “Evergreen restored” with “Default custom accent” to check that Default keeps its graphite background. Compare “Standard text” with “Default large text” to check the reader. The test checks accessibility values and selection state. Inspect the colors and type visually in the attachments under `.build/ios-ui-tests/Logs/Test` for iPhone or `.build/ios-ui-tests-compare/Logs/Test` for iPad.

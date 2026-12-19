@@ -36,6 +36,8 @@ xcrun simctl launch "$device" "$bundle"
 
 Run `scripts/ios-ui-test.sh` for the Wisp quiz and Python editing journey. Run `scripts/ios-ui-test.sh --rotation` for small-screen keyboard dismissal, rotation and Guide navigation. The [UI test guide](UITests/README.md) describes the temporary simulators and screenshots. No personal profiles are needed.
 
+Compare the [original Guide flicker and corrected layouts](../docs/experience/evidence/ios/evidence.md) on phone and tablet. Use `--compare` to check switching subjects without losing a trial, then `--themes` and `--themes-ipad` to check appearance and saved progress after relaunch.
+
 ### Check offline study
 
 The [engine smoke check](tests/engine.rs) runs only in Debug simulator builds. It uses a temporary library and profile. Clear any previous report before relaunching.
