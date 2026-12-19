@@ -1,24 +1,35 @@
 window.PublicSite.register('/orbit/paths.js', (signal) => {
-  const search = document.querySelector('.path-search')
-  const field = search.querySelector('input')
-  const status = search.querySelector('[role=status]')
+  const form = document.querySelector('.path-search')
+  const field = form.querySelector('input')
+  const status = form.querySelector('[role=status]')
   const paths = [...document.querySelectorAll('.path-plate')]
   const empty = document.querySelector('.empty-paths')
   function filter() {
-    const query = field.value.toLowerCase().trim()
+    const search = hpPathQuery(field.value)
+    const exact = paths.find(path => search.exact(path.dataset.slug, path.querySelector('strong').textContent))
     let count = 0
     for (const path of paths) {
-      const whole = path.querySelector('strong').textContent.toLowerCase().includes(query)
-      let matches = 0
-      for (const item of path.querySelectorAll('li')) {
-        item.hidden = !whole && !item.textContent.toLowerCase().includes(query)
-        if (!item.hidden) matches++
+      const subject = path.dataset.slug + ' ' + path.querySelector('strong').textContent
+      const courses = [...path.querySelectorAll('li')]
+      const title = item => item.querySelector('span').textContent + ' ' + item.querySelector('small').textContent
+      // Prefer a specific course even when the description also mentions it.
+      const direct = path === exact || search.matches(subject)
+      let matches = direct ? courses : courses.filter(item => search.matches(subject + ' ' + title(item)))
+      if (!matches.length) {
+        const directory = subject + ' ' + path.dataset.search
+        matches = courses.filter(item => search.matches(directory + ' ' + title(item)))
       }
-      path.hidden = !matches
-      if (matches) count++
+      for (const item of courses) item.hidden = !matches.includes(item)
+      path.hidden = !matches.length
+      if (matches.length) count++
       path.open = false
     }
-    if (count === 1 && query) paths.find((p) => !p.hidden).open = true
+    // Keep visual order and keyboard navigation together. Clearing restores catalog order.
+    const ordered = exact ? [exact, ...paths.filter(path => path !== exact)] : paths
+    const grid = paths[0]?.parentElement
+    if (grid && grid.firstElementChild !== ordered[0]) grid.append(...ordered)
+    if (exact) exact.open = true
+    else if (count === 1 && search.query) paths.find((p) => !p.hidden).open = true
     status.textContent = count + (count === 1 ? ' path' : ' paths')
     empty.hidden = count !== 0
   }
@@ -61,7 +72,7 @@ window.PublicSite.register('/orbit/paths.js', (signal) => {
       }
     }
   }
-  search.hidden = false
+  form.hidden = false
   field.oninput = filter
   window.addEventListener('hashchange', reveal, { signal })
   reveal()
