@@ -1380,15 +1380,7 @@ impl Hall {
                     c.soft,
                 )),
             );
-        let bar = row()
-            .flex_none()
-            .w_full()
-            .h(px(layout::STUDY_BAR))
-            .px(px(if width < 740. { space::SM } else { space::LG }))
-            .gap(px(space::SM))
-            .border_t_1()
-            .border_color(rgb(c.strong_edge))
-            .bg(material::fill(Level::Frame))
+        let bar = desk::study_bar_frame(0.)
             .when(self.plugins.music, |v| v.child(player))
             .when(!self.plugins.music && reward.is_none(), |v| {
                 v.child(div().flex_1())
@@ -1397,54 +1389,30 @@ impl Hall {
             return bar.child(reward);
         }
         let date = today();
-        let mut lessons = 0;
-        let mut xp = 0usize;
+        let metrics_width = if self.plugins.music {
+            (width - if p.ready() { 310. } else { 160. }).max(180.)
+        } else {
+            width
+        };
+        let mut lessons_today = 0;
+        let mut xp_today = 0;
         for (id, day) in &self.p.completed {
             if *day == date {
-                lessons += 1;
-                xp += self.p.points.get(id).copied().unwrap_or(0) as usize;
+                lessons_today += 1;
+                xp_today += self.p.points.get(id).copied().unwrap_or(0) as usize;
             }
         }
-        let stat = |symbol: &str, text: String, color| {
-            row()
-                .flex_none()
-                .gap(px(space::XXS))
-                .child(icon(symbol, mark::SMALL, color))
-                .child(txt(text, ty::META, c.ink))
-        };
-        bar.child(
-            row()
-                .flex_none()
-                .gap(px(if width < 740. { space::SM } else { space::LG }))
-                .when(width >= 740., |r| {
-                    r.child(stat(
-                        "book-check",
-                        format!(
-                            "{lessons} {} today",
-                            if lessons == 1 { "lesson" } else { "lessons" }
-                        ),
-                        c.soft,
-                    ))
-                })
-                .child(stat("zap", format!("{xp} XP today"), c.xp()))
-                .child(stat(
-                    "flame",
-                    format!("{}-day streak", self.p.streak(date)),
-                    c.flame,
-                ))
-                .when(width >= 960., |r| {
-                    r.child(div().h(px(16.)).w(px(1.)).bg(rgb(c.strong_edge)))
-                        .child(material::number(
-                            format!(
-                                "{} XP to level {}",
-                                XP_PER_LEVEL - self.p.xp() % XP_PER_LEVEL,
-                                self.p.level() + 1
-                            ),
-                            ty::META,
-                            c.soft,
-                        ))
-                }),
-        )
+        bar.child(desk::study_metrics(
+            cx,
+            desk::StudyMetrics {
+                stars: self.p.daily_stars(date),
+                streak: self.p.streak(date),
+                xp: self.p.xp(),
+                lessons_today,
+                xp_today,
+            },
+            metrics_width,
+        ))
     }
 }
 #[cfg(all(test, target_os = "macos"))]

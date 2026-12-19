@@ -1098,6 +1098,13 @@ function __wbg_get_imports() {
         __wbg_hpHistory_2bf60a6fe0e975d1: function(arg0, arg1, arg2, arg3, arg4, arg5, arg6) {
             hpHistory(getStringFromWasm0(arg0, arg1), getStringFromWasm0(arg2, arg3), arg4 >>> 0, getStringFromWasm0(arg5, arg6));
         },
+        __wbg_hpLessonDiagram_e02521bd89556228: function() { return handleError(function (arg0, arg1, arg2, arg3) {
+            const ret = hpLessonDiagram(getStringFromWasm0(arg1, arg2), arg3 !== 0);
+            const ptr1 = passStringToWasm0(ret, wasm.__wbindgen_malloc_command_export, wasm.__wbindgen_realloc_command_export);
+            const len1 = WASM_VECTOR_LEN;
+            getDataViewMemory0().setInt32((arg0 >>> 0) + 4 * 1, len1, true);
+            getDataViewMemory0().setInt32((arg0 >>> 0) + 4 * 0, ptr1, true);
+        }, arguments); },
         __wbg_hpListen_fb2eb50b1726ab11: function(arg0, arg1, arg2) {
             hpListen(arg0, arg1, arg2);
         },

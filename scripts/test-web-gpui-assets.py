@@ -1,5 +1,6 @@
 """Exercise the source-to-bundle guard on disposable copies of actual release inputs."""
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
@@ -24,6 +25,14 @@ def verify(root, stale=False):
 with tempfile.TemporaryDirectory() as directory:
     root = Path(directory)
     inputs = {Path(line.split('  ', 1)[1]) for line in (ROOT / INDEX).read_text().splitlines()}
+    # GPUI silently leaves blank space if a shared view requests a missing icon.
+    literals = re.compile(r'\b(?:icon|tag|stat)\(\s*"([a-z0-9-]+)"')
+    requested = {icon for path in inputs if path.suffix == '.rs'
+                 for icon in literals.findall((ROOT / path).read_text())}
+    missing = sorted(icon for icon in requested
+                     if Path(f'web-gpui/assets/icons/{icon}.svg') not in inputs)
+    if missing:
+        raise AssertionError(f'Bundle shared icons in web-gpui/src/icons.rs: {missing}')
     for name in inputs | {INDEX, MODULES}:
         (root / name).parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(ROOT / name, root / name)

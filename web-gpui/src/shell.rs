@@ -633,43 +633,6 @@ impl Workspace {
             },
         )
     }
-    // Keep the right side free for the accessible Cloud menu in workspace.html.
-    pub fn status_bar(&self, cx: &Cx) -> Div {
-        let c = colors();
-        let xp = self.stats.xp;
-        row()
-            .flex_none()
-            .h(px(42.))
-            .pl(px(18.))
-            .pr(px(178.))
-            .gap(px(12.))
-            .border_t_1()
-            .border_color(rgb(c.edge))
-            .bg(material::fill(Level::Frame))
-            .child(link(cx, "Mac app", Act::Nav(Nav::External("/desktop"))))
-            .child(div().flex_1())
-            .when(viewport().width >= 630., |r| {
-                r.child(tag(
-                    "circle-check",
-                    match self.stats.lessons_passed() {
-                        1 => "1 lesson passed".to_owned(),
-                        count => format!("{count} lessons passed"),
-                    },
-                    c.soft,
-                ))
-            })
-            .when(viewport().width >= 464., |r| {
-                r.child(tag(
-                    "zap",
-                    format!(
-                        "{} XP to level {}",
-                        achievements::XP_PER_LEVEL - xp % achievements::XP_PER_LEVEL,
-                        achievements::level_for_xp(xp) + 1
-                    ),
-                    c.xp(),
-                ))
-            })
-    }
     pub fn shell(&self, cx: &Cx) -> Div {
         let c = colors();
         let wide = desk::docked();
@@ -705,13 +668,11 @@ impl Workspace {
             settings: tap(cx, "Settings", to(Settings)),
             profile: to(Profile),
             profile_active: self.page == Profile,
-            avatar: div()
-                .flex()
-                .items_center()
-                .justify_center()
-                .size(px(if small { 34. } else { mark::USER }))
-                .child(icon("user", mark::LARGE, c.soft))
-                .into_any_element(),
+            avatar: header::initials_avatar(
+                self.progress["name"].as_str().unwrap_or_default(),
+                header::avatar_side(),
+            )
+            .into_any_element(),
             xp,
             reduced_motion: self.progress["reduceMotion"] == true,
         }

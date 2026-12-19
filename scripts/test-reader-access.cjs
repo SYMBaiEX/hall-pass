@@ -681,3 +681,34 @@ test('GPUI Listen uses only a local voice and cancels on reader exit', {
   await page.waitForFunction(() => window.speechCalls.length === 2)
   assert.deepEqual(await page.evaluate(() => window.speechCalls), [[data.exercise.task, true], 'stop'])
 })
+
+test('GPUI resolves native diagram outlines only for the active lesson', {
+  skip: process.platform !== 'darwin' && 'Requires the Mac Chrome WebGPU release environment',
+}, async t => {
+  const page = await fixture(t, 1400)
+  const load = async id => JSON.parse(await readFile('website/.study/data/lessons/' + id + '.json', 'utf8'))
+  const {diagrams} = await load('cs14-byte-addressed-machine')
+  const [source] = Object.keys(diagrams)
+  const data = await load(lesson)
+  data.body = '```mermaid\n' + source + '\n```'
+  data.diagrams = diagrams
+  await page.route(url => url.pathname === '/data/lessons/' + lesson + '.json', route => route.fulfill({json:data}))
+  await page.addInitScript(() => {
+    Object.defineProperty(window, 'hpLessonDiagram', {
+      set(render) {
+        this.renderDiagram = (...args) => {
+          const svg = render(...args)
+          this.diagramPaint = [args[0], svg.includes('<path'), !svg.includes('<text')]
+          return svg
+        }
+      },
+      get() { return this.renderDiagram },
+    })
+  })
+  await page.goto(origin + '/dashboard#Lessons/general/0/' + lesson)
+  await page.waitForFunction(() => !!window.diagramPaint)
+  assert.deepEqual(await page.evaluate(() => window.diagramPaint), [source, true, true])
+  assert.ok(await page.evaluate(() => {
+    try { window.hpLessonDiagram('unrelated', false); return false } catch { return true }
+  }))
+})

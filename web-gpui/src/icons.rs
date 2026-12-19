@@ -13,6 +13,10 @@ impl AssetSource for Icons {
             }
         }
         Ok(icons!(
+            "audio-lines",
+            "book-check",
+            "circle-x",
+            "star",
             "palette",
             "lightbulb",
             "chevron-up",

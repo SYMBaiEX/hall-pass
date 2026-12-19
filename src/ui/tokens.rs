@@ -109,7 +109,6 @@ pub mod layout {
     pub const NOTES: f32 = 112.;
     pub const FIGURE_MAX: f32 = 300.;
     pub const MATH_EM: f32 = 24.;
-    pub const DIAGRAM_LABEL: f32 = 19.;
     pub const STEP_VALUE: f32 = 53.;
     pub const PERCENT: f32 = 60.;
     pub const BADGE: f32 = 46.;
