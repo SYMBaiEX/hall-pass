@@ -210,6 +210,12 @@ class CloudClient {
       this.db = await this.open()
       this.db.onversionchange = () => this.stop()
       this.win.hpStopCloud = () => this.stop()
+      // A second tab can open a conflict as soon as updateRecovery reveals it.
+      this.onRecovery = event => {
+        if (!event.target.closest?.('[data-draft-recovery]')) return
+        showRecovery(this).catch(() => this.emit('error', this.pendingCount))
+      }
+      this.win.document?.addEventListener?.('click', this.onRecovery)
       this.win.hpDraftRecovery = {
         list: () => this.recoveryList(),
         refresh: () => this.updateRecovery().then(count => {
@@ -1067,11 +1073,6 @@ class CloudClient {
       }
       this.localChange()
     }
-    this.onRecovery = event => {
-      if (!event.target.closest?.('[data-draft-recovery]')) return
-      showRecovery(this).catch(() => this.emit('error', this.pendingCount))
-    }
-    this.win.document?.addEventListener?.('click', this.onRecovery)
     this.onOnline = () => this.synchronize(true)
     this.onAuthRequired = () => { this.authFailed = true }
     this.onVisible = () => {
