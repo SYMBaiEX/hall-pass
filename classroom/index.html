@@ -149,13 +149,13 @@
             <p class="help">Follow your teacher’s instructions if the original answer format differs.</p>
           </section>
 
-          <section id="outboxPanel" class="outbox-panel" aria-labelledby="outboxHeading" hidden>
+          <section id="outboxPanel" class="outbox-panel" aria-labelledby="outboxHeading" aria-describedby="outboxMessage" tabindex="-1" hidden>
             <div>
-              <h3 id="outboxHeading">Waiting to send</h3>
+              <h3 id="outboxHeading">Waiting for a receipt</h3>
               <p id="outboxMessage"></p>
             </div>
             <details class="outbox-details">
-              <summary>Preview the waiting hand-in</summary>
+              <summary>Review saved response</summary>
               <pre id="outboxWork"></pre>
             </details>
             <div class="form-actions compact-actions">
@@ -164,7 +164,7 @@
             </div>
           </section>
 
-          <section class="writer" aria-labelledby="writeHeading">
+          <section id="writer" class="writer" aria-labelledby="writeHeading">
             <div class="writer-heading">
               <div>
                 <h3 id="writeHeading">Your work</h3>
