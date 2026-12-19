@@ -25,7 +25,14 @@ pub(super) fn tile_rows(
     tiles: impl IntoIterator<Item = Stateful<Div>>,
     columns: usize,
 ) -> Vec<Div> {
-    let gap = look().space(space::MD);
+    tile_rows_with_gap(tiles, columns, space::MD)
+}
+fn tile_rows_with_gap(
+    tiles: impl IntoIterator<Item = Stateful<Div>>,
+    columns: usize,
+    base_gap: f32,
+) -> Vec<Div> {
+    let gap = look().space(base_gap);
     let width = (viewport().inner() - gap * (columns - 1) as f32) / columns as f32;
     let mut tiles = tiles.into_iter().peekable();
     let mut rows = Vec::new();
@@ -97,6 +104,7 @@ impl Hall {
         }
         let q = self.query(cx);
         let results = self.results(cx);
+        let compact = compact_catalog();
         let mut paths = Vec::new();
         for m in &self.lib.modules {
             let hits = results
@@ -106,6 +114,7 @@ impl Hall {
             let Some(first) = hits.first() else { continue };
             let path = m.path();
             let n = self.p.count(m, &path);
+            let complete = n == path.len();
             let count_projects = m.courses.iter().filter(|c| c.project).count();
             let details = if q.is_empty() {
                 format!(
@@ -121,7 +130,7 @@ impl Hall {
                     first.hit.map_or(&first.course.title, |l| &l.title)
                 )
             };
-            let label = if n == path.len() {
+            let label = if complete {
                 "Review"
             } else if n > 0 {
                 "Continue"
@@ -129,6 +138,7 @@ impl Hall {
                 "Explore"
             };
             let (symbol, color) = emblem(&m.id);
+            let art_width = if compact { 88. } else { 104. };
             let tile = tap(
                 cx,
                 format!("{label} {} · {details}", m.title),
@@ -138,8 +148,12 @@ impl Hall {
             .flex_col()
             .min_w_0()
             .justify_between()
-            .gap(px(space::SM))
-            .bg(material::fill(if n > 0 && n < path.len() {
+            .gap(px(look().space(if compact {
+                space::XS
+            } else {
+                space::SM
+            })))
+            .bg(material::fill(if n > 0 && !complete {
                 Level::Selected
             } else {
                 Level::Panel
@@ -148,63 +162,122 @@ impl Hall {
             .shadow(material::contact())
             .border_color(rgb(mix(colors().edge, color, 12)))
             .rounded(px(look().corner(radius::CARD)))
-            .hover(move |h| h.border_color(rgb(color)).bg(rgb(colors().hover)))
-            .px(px(look().space(space::LG)))
-            .py(px(look().space(space::SM)))
+            .hover(move |h| {
+                h.border_color(rgb(color))
+                    .bg(rgb(mix(colors().hover, color, 8)))
+            })
+            .px(px(look().space(if compact {
+                space::SM
+            } else {
+                space::MD
+            })))
+            .py(px(look().space(if compact {
+                space::XS
+            } else {
+                space::SM
+            })))
             .child(
                 row()
-                    .gap(px(space::SM))
+                    .gap(px(if compact { space::XS } else { space::SM }))
                     .child(
                         col()
                             .flex_1()
                             .min_w_0()
                             .gap(px(space::TINY))
-                            .child(title(m.title.clone(), ty::ROW_TITLE))
-                            .child(txt(details, ty::CONTROL, colors().soft)),
+                            .child({
+                                let heading = title(
+                                    m.title.clone(),
+                                    if compact {
+                                        ty::SMALL_TITLE
+                                    } else {
+                                        ty::ROW_TITLE
+                                    },
+                                )
+                                .min_w_0()
+                                .truncate();
+                                if compact {
+                                    heading.line_height(relative(1.12))
+                                } else {
+                                    heading
+                                }
+                            })
+                            .child({
+                                let meta =
+                                    txt(details, ty::META, colors().soft).min_w_0().truncate();
+                                if compact {
+                                    meta.line_height(relative(1.15))
+                                } else {
+                                    meta
+                                }
+                            }),
                     )
-                    .when(look().modern(), |v| v.child(artwork::subject(&m.id, 110.)))
+                    .when(look().modern(), |v| {
+                        v.child(artwork::subject(&m.id, art_width))
+                    })
                     .when(!look().modern(), |v| {
                         v.child(icon(symbol, mark::PATH, color))
                     }),
             )
             .child(
                 row()
-                    .gap(px(space::MD))
-                    .when(n > 0, |v| {
-                        v.child(txt(
-                            format!("{}% complete", n * 100 / path.len()),
-                            ty::META,
-                            colors().soft,
-                        ))
-                        .child(div().flex_1().min_w_0().child(bar(n, path.len(), true)))
-                    })
-                    .when(n == 0, |v| {
-                        v.child(
-                            txt(
-                                if q.is_empty() {
-                                    format!("Start with {}", m.courses[0].title)
-                                } else {
-                                    m.difficulty.clone()
-                                },
-                                ty::META,
-                                colors().soft,
-                            )
+                    .justify_between()
+                    .gap(px(if compact { space::SM } else { space::MD }))
+                    .child(
+                        row()
+                            .flex_1()
                             .min_w_0()
-                            .flex_1(),
-                        )
-                    })
-                    .child(tag("arrow-right", label, colors().ink)),
+                            .gap(px(space::XS))
+                            .when(n > 0, |v| {
+                                v.child(
+                                    txt(
+                                        format!("{}% complete", n * 100 / path.len()),
+                                        ty::META,
+                                        if complete {
+                                            colors().green
+                                        } else {
+                                            colors().soft
+                                        },
+                                    )
+                                    .flex_none(),
+                                )
+                                .child(div().flex_1().min_w_0().child(bar(n, path.len(), true)))
+                            })
+                            .when(n == 0, |v| {
+                                v.child(
+                                    txt(
+                                        if q.is_empty() {
+                                            format!("Start with {}", m.courses[0].title)
+                                        } else {
+                                            m.difficulty.clone()
+                                        },
+                                        ty::META,
+                                        colors().soft,
+                                    )
+                                    .min_w_0()
+                                    .flex_1()
+                                    .truncate(),
+                                )
+                            }),
+                    )
+                    .child(tag("arrow-right", label, colors().accent).flex_none()),
             );
             paths.push(tile)
         }
         let mut page = col()
-            .gap(px(look().space(space::MD)))
+            .gap(px(look().space(if compact {
+                space::SM
+            } else {
+                space::MD
+            })))
             .child(
                 row()
                     .justify_between()
                     .flex_wrap()
-                    .gap(px(space::SM))
-                    .child(title("Learning paths", ty::PAGE))
+                    .gap(px(if compact { space::XS } else { space::SM }))
+                    .child(title(
+                        "Learning paths",
+                        if compact { ty::SECTION } else { ty::PAGE },
+                    ))
                     .child(button(
                         cx,
                         "Study plan",
@@ -215,8 +288,19 @@ impl Hall {
             )
             .child(
                 row()
-                    .gap(px(space::MD))
-                    .child(self.find(cx).min_w_0().flex_1())
+                    .gap(px(if compact { space::SM } else { space::MD }))
+                    .child(
+                        self.find_height(
+                            cx,
+                            if compact {
+                                layout::ACTION
+                            } else {
+                                layout::SEARCH
+                            },
+                        )
+                        .min_w_0()
+                        .flex_1(),
+                    )
                     .child(
                         link(
                             cx,
@@ -233,9 +317,10 @@ impl Hall {
         if paths.is_empty() {
             page = page.child(self.no_matches(cx));
         }
-        page.children(tile_rows(
+        page.children(tile_rows_with_gap(
             paths,
             viewport().columns(layout::PATH_TILE_MIN, 2),
+            if compact { space::SM } else { space::MD },
         ))
     }
 
