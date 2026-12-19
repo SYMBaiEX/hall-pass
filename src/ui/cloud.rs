@@ -8,6 +8,7 @@ use std::{
     time::{Instant, SystemTime, UNIX_EPOCH},
 };
 
+const NATIVE_SYNC: bool = cfg!(any(target_os = "macos", target_os = "ios"));
 const SYNC_SECONDS: u64 = 15;
 const STATUS_ACTIONS_INLINE: f32 = 900.;
 const COMPACT_CLOUD_WIDTH: f32 = 720.;
@@ -366,7 +367,7 @@ impl CloudUi {
     }
 
     fn status(&self, unsaved: bool) -> String {
-        if unsaved || offline() {
+        if unsaved || !NATIVE_SYNC || offline() {
             self.status_copy(unsaved).spoken()
         } else {
             self.online_status()
@@ -378,6 +379,11 @@ impl CloudUi {
             StatusCopy::new(
                 "Changes not saved",
                 "Keep Hall Pass open until you save or export your work.",
+            )
+        } else if !NATIVE_SYNC {
+            StatusCopy::new(
+                "Your progress stays on this device",
+                "Cloud sync is available in the Mac, iPhone and iPad apps and the web workspace.",
             )
         } else if offline() {
             StatusCopy::new(
@@ -506,7 +512,7 @@ impl CloudUi {
 
     fn technical_detail(&self) -> Option<String> {
         let mut details = Vec::new();
-        if offline() {
+        if NATIVE_SYNC && offline() {
             details.push(
                 "Offline mode was enabled at launch with HALL_PASS_OFFLINE. Relaunch without that setting to resume cloud sign-in and sync. Drafts, notes, portfolios and custom module data stay on this device; progress.json is the local backup."
                     .to_owned(),
@@ -555,7 +561,8 @@ fn now_ms() -> u64 {
 }
 
 fn cloud_bypass() -> bool {
-    offline()
+    !NATIVE_SYNC
+        || offline()
         || std::env::var_os("HALL_PASS_ENGINE_SMOKE").is_some()
         || home().join(".test-profile").is_file()
         || std::env::var_os("HALL_PASS_SMOKE").is_some()
@@ -1721,6 +1728,8 @@ impl Hall {
         let signed_in = self.cloud.account.is_some();
         let mut detail = if signed_in {
             self.cloud.identity()
+        } else if !NATIVE_SYNC {
+            "Use a practice file to share drafts, bookmarks and notes.".into()
         } else if offline() {
             "Backup and sync across devices".into()
         } else if cfg!(target_os = "ios") {
@@ -1853,7 +1862,7 @@ impl Hall {
                     CloudAct::SignOut,
                 ));
             } else {
-                if !offline() {
+                if NATIVE_SYNC && !offline() {
                     if let Some(retry) = &self.cloud.retry {
                         controls = controls.child(cloud_button(
                             cx,
@@ -2150,7 +2159,7 @@ impl Hall {
                     .child(header)
                     .child(status_controls)
                     .children(technical_panel)
-                    .when(!offline(), |panel| {
+                    .when(NATIVE_SYNC && !offline(), |panel| {
                         panel.child(txt(
                             "Each account has separate progress. Notes, portfolios and custom module data stay on this device. To back up a signed-in profile, choose Export progress. The local progress.json file only covers the Stay local profile.",
                             ty::META,
@@ -2567,6 +2576,16 @@ mod tests {
             provider: transport::Provider::Google,
             expires_at: u64::MAX,
         }
+    }
+
+    #[cfg(any(windows, target_os = "linux"))]
+    #[test]
+    fn local_only_startup_preserves_save_warnings() {
+        let mut ui = CloudUi::new(&Profile::default());
+        ui.bootstrapped = true;
+        assert!(!ui.setup_visible());
+        assert!(ui.status(false).contains("stays on this device"));
+        assert_eq!(ui.status_copy(true).headline, "Changes not saved");
     }
 
     #[test]

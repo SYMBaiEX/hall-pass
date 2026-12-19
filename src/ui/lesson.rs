@@ -209,7 +209,12 @@ impl Hall {
             show_notes: self.show_notes,
             lab: self.notebook.is_some(),
             listen: None,
-            lab_available: cfg!(any(target_os = "macos", target_os = "ios")),
+            lab_available: cfg!(any(
+                target_os = "macos",
+                target_os = "ios",
+                windows,
+                target_os = "linux"
+            )),
             error: None,
         }
         .render(left, cx);
