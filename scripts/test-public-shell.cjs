@@ -42,7 +42,35 @@ async function check(browser, width, reduced = false) {
     }
     return route.fulfill({ path: file })
   })
+  // The public header survives route changes. A page stylesheet must not
+  // replace the neutral chrome or the type used for the Hall Pass wordmark.
+  async function verifyHeader(path) {
+    const styles = await page.locator('.topbar').evaluate(header => {
+      const style = selector => getComputedStyle(header.querySelector(selector))
+      const bar = style('.nav-inner')
+      const mast = style('.mast')
+      const button = style('.nav-try')
+      return {
+        type: mast.fontFamily.split(',')[0],
+        weight: mast.fontWeight,
+        height: bar.height,
+        radius: bar.borderRadius,
+        surface: bar.backgroundImage,
+        action: button.backgroundImage,
+        ink: button.color,
+      }
+    })
+    assert.equal(styles.type, 'Geist', path)
+    assert.equal(styles.weight, '600', path)
+    const small = page.viewportSize().width <= 920
+    assert.equal(styles.height, small ? '56px' : '62px', path)
+    assert.equal(styles.radius, small ? '19px' : '22px', path)
+    assert.match(styles.surface, /linear-gradient.*38, 38, 38.*16, 16, 16/, path)
+    assert.match(styles.action, /linear-gradient.*255, 255, 255.*221, 221, 221/, path)
+    assert.equal(styles.ink, 'rgb(16, 16, 16)', path)
+  }
   await page.goto(origin + '/')
+  await verifyHeader('/')
   // Outside requests are blocked here, as they can be by a content blocker.
   const launch = page.getByRole('link', { name: 'Find us on Product Hunt ↗' })
   await launch.waitFor()
@@ -52,6 +80,7 @@ async function check(browser, width, reduced = false) {
   if (width === 1440) {
     await page.setViewportSize({ width: 820, height: 1180 })
     await page.evaluate(() => document.fonts.ready)
+    await verifyHeader('tablet')
     const link = await page.locator('.intro .study-options').boundingBox()
     const controls = await page.locator('.hero .console').boundingBox()
     assert(link.y + link.height < controls.y, 'The companion controls must leave the study links clear')
@@ -81,6 +110,7 @@ async function check(browser, width, reduced = false) {
     )
     assert.equal(workers.length, reduced ? 0 : 1, path)
     assert.equal(await page.locator('main').count(), 1)
+    await verifyHeader(path)
     const url = new URL(path, origin)
     const current = url.pathname.startsWith('/blog/') ? '/blog' : url.pathname
     const headerLink = page.locator('.nav-set .drop a[href="' + current + '"]')

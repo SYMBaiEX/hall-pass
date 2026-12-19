@@ -14,62 +14,33 @@
   font-display: swap;
 }
 
-@font-face {
-  font-family: Alegreya;
-  src: url("/Alegreya.ttf") format("truetype");
-  font-weight: 400 900;
-  font-display: swap;
-}
-
 :root {
-  color-scheme: light;
-  --canvas: #faf8f0;
-  --panel: #fffef9;
-  --raised: #eef4ed;
-  --recessed: #ffffff;
-  --hover: #e3eee7;
-  --divider: #ccd7cd;
-  --border: #778c83;
-  --text: #213f3a;
-  --text-strong: #103b34;
-  --muted: #465f59;
-  --quiet: #556963;
-  --action: #076556;
-  --action-text: #fffef9;
-  --success: #086047;
-  --danger: #ae352f;
-  --danger-text: #8c2520;
-  --warning: #844311;
-  --focus: #00609a;
-  --special: #634494;
-  --radius-large: 14px;
-  --radius-medium: 9px;
-  --radius-small: 6px;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    color-scheme: dark;
-    --canvas: #142621;
-    --panel: #1d332e;
-    --raised: #29433b;
-    --recessed: #11211e;
-    --hover: #324f45;
-    --divider: #47675d;
-    --border: #8ca79c;
-    --text: #f1eee3;
-    --text-strong: #fffdf6;
-    --muted: #c2d3cc;
-    --quiet: #b6c7c1;
-    --action: #99e1c7;
-    --action-text: #112e27;
-    --success: #95e8b3;
-    --danger: #ff8d94;
-    --danger-text: #ffb6b9;
-    --warning: #ffc588;
-    --focus: #79d4ff;
-    --special: #ddc3ff;
-  }
+  color-scheme: dark;
+  --canvas: #080808;
+  --navigation: #101010;
+  --panel: #121212;
+  --raised: #191919;
+  --recessed: #0b0b0b;
+  --hover: #262626;
+  --divider: #292929;
+  --border: #464646;
+  --text: #f5f1e8;
+  --text-strong: #fffdf8;
+  --muted: #b6b6b6;
+  --quiet: #909090;
+  --action: #e5e5e5;
+  --action-text: #111111;
+  --success: #65ee83;
+  --danger: #ff7381;
+  --danger-text: #ff9daa;
+  --warning: #ffad52;
+  --focus: #63d7ff;
+  --special: #c09bff;
+  --shadow: 0 20px 54px rgba(0, 0, 0, 0.38);
+  --inset-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.065);
+  --radius-large: 24px;
+  --radius-medium: 16px;
+  --radius-small: 10px;
 }
 
 * {
@@ -87,9 +58,23 @@ body {
   margin: 0;
   color: var(--text);
   font: 400 1rem/1.55 Geist, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  background:
+    radial-gradient(680px 360px at 12% -10%, rgba(220, 220, 220, 0.07), transparent 68%),
+    radial-gradient(760px 420px at 96% 8%, rgba(220, 220, 220, 0.045), transparent 70%),
+    linear-gradient(180deg, #090909 0%, var(--canvas) 42%);
   overflow-wrap: anywhere;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
+}
+
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  background-image: radial-gradient(rgba(255, 255, 255, 0.045) 0.7px, transparent 0.7px);
+  background-size: 13px 13px;
+  opacity: 0.15;
 }
 
 h1,
@@ -114,15 +99,17 @@ th {
 h1 {
   max-width: 760px;
   color: var(--text-strong);
-  font: 700 2.25rem/1.12 Alegreya, Georgia, serif;
-  letter-spacing: -0.018em;
+  font-size: 2.125rem;
+  line-height: 1.12;
+  letter-spacing: -0.045em;
   text-wrap: balance;
 }
 
 h2 {
   color: var(--text-strong);
-  font: 650 1.75rem/1.2 Alegreya, Georgia, serif;
-  letter-spacing: -0.015em;
+  font-size: 1.5rem;
+  line-height: 1.2;
+  letter-spacing: -0.034em;
   text-wrap: balance;
 }
 
@@ -162,7 +149,7 @@ code {
   border: 1px solid var(--divider);
   border-radius: 6px;
   background: var(--recessed);
-  color: var(--warning);
+  color: #ffd49e;
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 0.9em;
 }
@@ -215,10 +202,11 @@ textarea {
   transform: translateY(-180%);
   padding: 10px 16px;
   border: 1px solid var(--border);
-  border-radius: var(--radius-small);
+  border-radius: 999px;
   background: var(--raised);
   color: var(--text-strong);
   text-decoration: none;
+  box-shadow: var(--shadow);
   transition: transform 160ms ease-out;
 }
 
@@ -236,8 +224,9 @@ textarea {
   gap: 24px;
   min-height: 72px;
   padding: 12px clamp(18px, 4vw, 52px);
-  border-bottom: 1px solid var(--divider);
-  background: var(--panel);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.075);
+  background: rgba(13, 13, 13, 0.93);
+  backdrop-filter: blur(18px);
 }
 
 .brand {
@@ -254,24 +243,20 @@ textarea {
   height: auto;
 }
 
-@media (prefers-color-scheme: light) {
-  .brand-mark { filter: brightness(.47) sepia(.45) hue-rotate(110deg); }
-}
-
 .brand-text {
   display: grid;
   line-height: 1.1;
 }
 
 .brand-text strong {
-  font: 700 1.375rem/1 Alegreya, Georgia, serif;
-  letter-spacing: -0.018em;
+  font-size: 1.1875rem;
+  letter-spacing: -0.045em;
 }
 
 .brand-text span {
   margin-top: 4px;
   color: var(--muted);
-  font-size: .8125rem;
+  font-size: .75rem;
   letter-spacing: 0.01em;
 }
 
@@ -303,28 +288,36 @@ textarea {
   min-height: 42px;
   padding: 9px 17px;
   border: 1px solid var(--border);
-  border-radius: var(--radius-small);
-  background: var(--panel);
-  color: var(--action);
+  border-radius: 999px;
+  background: linear-gradient(180deg, #282828, #1b1b1b);
+  color: var(--text);
+  box-shadow: var(--inset-highlight), 0 4px 12px rgba(0, 0, 0, 0.26);
   font-weight: 600;
   font-size: .875rem;
   letter-spacing: -0.012em;
   text-decoration: none;
-  transition: background 150ms ease-out;
+  transition: transform 150ms ease-out, border-color 150ms ease-out, background 150ms ease-out, filter 150ms ease-out;
 }
 
 .button:hover:not(:disabled) {
-  background: var(--hover);
+  border-color: #606060;
+  filter: brightness(1.1);
+  transform: translateY(-1px);
+}
+
+.button:active:not(:disabled) {
+  transform: translateY(0) scale(0.985);
 }
 
 .button.primary {
-  border-color: var(--action);
-  background: var(--action);
+  border-color: #eeeeee;
+  background: linear-gradient(180deg, #ffffff, #d9d9d4);
   color: var(--action-text);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 5px 16px rgba(0, 0, 0, 0.42);
 }
 
-.button.primary:hover:not(:disabled) {
-  background: var(--text-strong);
+.button.secondary {
+  background: linear-gradient(180deg, #252525, #191919);
 }
 
 .button.quiet {
@@ -357,9 +350,10 @@ textarea {
 }
 
 .material {
-  border: 1px solid var(--divider);
+  border: 1px solid #303030;
   border-radius: var(--radius-large);
-  background: var(--panel);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.035), transparent 32%), linear-gradient(145deg, #191919, var(--panel) 58%);
+  box-shadow: var(--inset-highlight), var(--shadow);
 }
 
 .loading-panel,
@@ -395,6 +389,10 @@ textarea {
   flex: 0 1 auto;
   gap: 9px;
   min-height: 36px;
+  padding: 7px 12px;
+  border: 1px solid var(--divider);
+  border-radius: 999px;
+  background: rgba(18, 18, 18, 0.76);
   color: var(--muted);
   font-size: .8125rem;
 }
@@ -491,12 +489,13 @@ form { gap: 12px; }
 }
 
 #reviewColumn #taskPreview {
-  border-left: 4px solid var(--action);
   padding: 22px;
+  box-shadow: var(--inset-highlight), var(--shadow);
 }
 
 #taskPreview {
-  background: var(--raised);
+  border: 1px solid rgba(99, 215, 255, 0.28);
+  background: linear-gradient(145deg, #191919, var(--panel) 58%);
   padding: 14px;
   border-radius: var(--radius-medium);
 }
@@ -528,6 +527,7 @@ textarea {
   border: 1px solid var(--border);
   border-radius: var(--radius-small);
   background: var(--recessed);
+  box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.54);
   color: var(--text);
   transition: border-color 150ms ease-out, box-shadow 150ms ease-out, background 150ms ease-out;
 }
@@ -535,7 +535,7 @@ textarea {
 input:hover:not(:disabled),
 select:hover:not(:disabled),
 textarea:hover:not(:disabled) {
-  border-color: var(--text-strong);
+  border-color: #606060;
 }
 
 input:focus,
@@ -608,7 +608,7 @@ textarea {
 }
 
 .confirm-strip p {
-  color: var(--warning);
+  color: #ffd0a0;
   font-size: .875rem;
 }
 
@@ -632,7 +632,7 @@ textarea {
   place-items: center;
   min-height: 300px;
   padding: 32px;
-  border: 1px dashed var(--divider);
+  border: 1px dashed #3d3d3d;
   border-radius: var(--radius-medium);
   color: var(--muted);
   text-align: center;
@@ -653,23 +653,24 @@ textarea {
   width: 100%;
   gap: 8px;
   padding: 14px;
-  border: 1px solid var(--border);
+  border: 1px solid #343434;
   border-radius: var(--radius-medium);
-  background: var(--panel);
+  background: linear-gradient(180deg, #181818, #121212);
   color: var(--text);
   text-align: left;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.045);
   transition: border-color 150ms ease-out, background 150ms ease-out, transform 150ms ease-out;
 }
 
 .assignment-choice:hover {
-  border-color: var(--text-strong);
-  background: var(--hover);
+  border-color: #545454;
+  background: #1d1d1d;
   transform: translateY(-1px);
 }
 
 .assignment-choice[aria-current="true"] {
-  border-color: var(--action);
-  background: var(--raised);
+  border-color: rgba(229, 229, 229, 0.85);
+  background: linear-gradient(180deg, #232323, #181818);
 }
 
 .assignment-choice-title {
@@ -694,7 +695,7 @@ textarea {
   min-height: 26px;
   padding: 3px 9px;
   border: 1px solid var(--divider);
-  border-radius: var(--radius-small);
+  border-radius: 999px;
   background: rgba(255, 255, 255, 0.035);
   color: var(--muted);
   font-size: .8125rem;
@@ -732,14 +733,12 @@ textarea {
 
 .criterion-box,
 .outbox-panel,
-.writer,
 .preview-panel,
-.history,
+.history-item,
 .assignment-card,
 .attempt-card {
-  border: 1px solid var(--divider);
+  border: 1px solid #333333;
   border-radius: var(--radius-medium);
-  background: var(--panel);
 }
 
 .criterion-box {
@@ -747,17 +746,17 @@ textarea {
   gap: 5px;
   margin-top: 14px;
   padding: 12px 14px;
-  border: 0;
-  border-left: 4px solid var(--action);
-  background: var(--raised);
+  border-color: rgba(99, 215, 255, 0.28);
+  background: rgba(99, 215, 255, 0.055);
 }
 
 .question { margin-top: 14px; }
 
 .lesson-details {
   margin-top: 10px;
-  border: 1px solid var(--divider);
+  border: 1px solid #333333;
   border-radius: var(--radius-medium);
+  background: rgba(0, 0, 0, 0.12);
 }
 
 summary {
@@ -803,7 +802,7 @@ summary:hover {
 }
 
 .outbox-panel p {
-  color: var(--warning);
+  color: #ffd0a0;
   font-size: .875rem;
 }
 
@@ -897,10 +896,11 @@ summary:hover {
 .work-sample {
   max-height: 340px;
   padding: 14px;
-  border: 1px solid var(--divider);
+  border: 1px solid #3a3a3a;
   border-radius: var(--radius-small);
   background: var(--recessed);
   color: var(--text);
+  box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.5);
   font: .875rem/1.6 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 
@@ -908,7 +908,7 @@ summary:hover {
   content: "No work has been received yet. Nothing here is missing or wrong.";
   display: block;
   padding: 18px;
-  border: 1px dashed var(--divider);
+  border: 1px dashed #3d3d3d;
   border-radius: var(--radius-medium);
   color: var(--muted);
   text-align: center;
@@ -919,6 +919,7 @@ summary:hover {
   display: grid;
   gap: 12px;
   padding: 15px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.025), rgba(255, 255, 255, 0.01));
 }
 
 .history-item-header,
@@ -981,6 +982,7 @@ summary:hover {
   display: grid;
   gap: 16px;
   padding: clamp(16px, 2vw, 22px);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.024), rgba(255, 255, 255, 0.008));
 }
 
 .assignment-card h3 {
@@ -1009,9 +1011,9 @@ summary:hover {
 .detail-grid div {
   min-width: 0;
   padding: 10px;
-  border: 1px solid var(--divider);
+  border: 1px solid #303030;
   border-radius: var(--radius-small);
-  background: var(--raised);
+  background: rgba(0, 0, 0, 0.12);
 }
 
 .detail-grid dt {
@@ -1090,7 +1092,7 @@ summary:hover {
     margin-bottom: 10px;
   }
 
-  .sync-panel { min-height: 22px; }
+  .sync-panel { min-height: 22px; padding-block: 4px; }
 
   h1 {
     font-size: 1.8125rem;
@@ -1105,6 +1107,7 @@ summary:hover {
   .assignment-nav,
   .workspace {
     padding: 14px;
+    border-radius: 20px;
   }
 
   .preview-meta div,
@@ -1131,7 +1134,7 @@ summary:hover {
 }
 
 @media (max-width: 430px) {
-  .brand-text strong { font-size: 1.125rem; }
+  .brand-text strong { font-size: 1.0625rem; }
   .filters { grid-template-columns: minmax(0, 1fr); }
   .writer-heading, .editor-meta { gap: 6px; }
   .session-tools { flex-wrap: wrap; }
@@ -1155,6 +1158,12 @@ summary:hover {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .button:hover:not(:disabled),
+  .button:active:not(:disabled),
+  .assignment-choice:hover {
+    transform: none;
+  }
+
   *,
   *::before,
   *::after {

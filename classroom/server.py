@@ -18,7 +18,6 @@ ASSETS = {
     "/AppIcon.svg": ("image/svg+xml", ROOT / "Art" / "AppIcon.svg"),
     "/app.js": ("text/javascript; charset=utf-8", HERE / "app.js"),
     "/app.css": ("text/css; charset=utf-8", HERE / "app.css"),
-    "/Alegreya.ttf": ("font/ttf", ROOT / "Vendor" / "Alegreya" / "Alegreya.ttf"),
     **{f"/Geist-{weight}.ttf": ("font/ttf", ROOT / "Vendor" / "Geist" / f"Geist-{weight}.ttf")
        for weight in ("Regular", "SemiBold")},
 }

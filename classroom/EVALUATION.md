@@ -33,7 +33,7 @@ These references guide design and procurement questions. They do not validate Ha
 
 ### Rehearsal evidence
 
-At 1240 × 800 the bottom of Create assignment moved from y=1229 to y=744. At 375 × 800 the response field started at y=728 instead of y=1200. Longer material still needs scrolling. Reproduce with `HALL_PASS_CLASSROOM_CAPTURES=/tmp/classroom-check node scripts/test-classroom.cjs` after assembling the site.
+At 1240 × 800 the bottom of Create assignment moved from y=1229 to y=736. At 375 × 800 the response field started at y=738 instead of y=1200. Longer material still needs scrolling. Reproduce with `HALL_PASS_CLASSROOM_CAPTURES=/tmp/classroom-check node scripts/test-classroom.cjs` after assembling the site.
 
 | Task | Baseline | With preview and revised layout |
 |---|---|---|
