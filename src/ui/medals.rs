@@ -28,6 +28,10 @@ fn next_pin(pinned: Option<usize>, index: usize) -> Option<usize> {
     (pinned != Some(index)).then_some(index)
 }
 
+fn quiet_text() -> u32 {
+    mix(colors().soft, colors().ink, 62)
+}
+
 impl CardState {
     fn toggle(&mut self, index: usize) {
         self.pinned = next_pin(self.pinned, index);
@@ -74,7 +78,7 @@ impl Medal {
         } else if self.next() {
             ("target", self.color)
         } else {
-            ("lock", colors().soft)
+            ("lock", quiet_text())
         }
     }
 
@@ -82,21 +86,26 @@ impl Medal {
         let earned = self.tier.unlocked();
         let (marker, shade) = self.marker();
         col()
-            .gap(px(space::XS))
+            .gap(px(space::SM))
             .child(
                 row()
+                    .items_center()
                     .gap(px(space::SM))
                     .child(self.image(layout::TRACK))
                     .child(title(self.label(), ty::SMALL_TITLE).flex_1().min_w_0()),
             )
             .child(tag(marker, self.status(), shade))
             .child(bar(self.track.count, self.tier.goal, earned))
-            .child(txt(
-                self.track.progress(self.tier),
-                ty::CONTROL,
-                colors().ink,
-            ))
-            .child(txt(self.track.instruction, ty::CONTROL, colors().soft))
+            .child(
+                col()
+                    .gap(px(space::TINY))
+                    .child(txt(
+                        self.track.progress(self.tier),
+                        ty::CONTROL,
+                        colors().ink,
+                    ))
+                    .child(txt(self.track.instruction, ty::CONTROL, quiet_text())),
+            )
     }
 
     fn button(self, i: usize, selection: Entity<CardState>, open: bool) -> Stateful<Div> {
@@ -106,17 +115,17 @@ impl Medal {
         let next = finish == Finish::Next;
         let highlighted = unlocked || next;
         let (marker, shade) = self.marker();
-        let edge = if open || next {
+        let edge = if open || unlocked {
             self.color
-        } else if unlocked {
-            mix(colors().edge, self.color, 34)
+        } else if next {
+            mix(colors().edge, self.color, 76)
         } else {
             colors().edge
         };
-        let fill = mix(colors().panel, self.color, if unlocked { 9 } else { 18 });
+        let fill = mix(colors().panel, self.color, if unlocked { 14 } else { 10 });
         let stamp = self
             .image(layout::BADGE)
-            .when(!highlighted, |v| v.opacity(0.72));
+            .when(!highlighted, |v| v.opacity(0.68));
         col()
             .id(("medal", i))
             .tab_index(0)
@@ -131,10 +140,10 @@ impl Medal {
             ))
             .items_center()
             .flex_none()
-            .w(px(layout::BADGE + space::TINY))
+            .w(px(layout::BADGE + space::SM))
             .cursor_pointer()
-            .gap(px(space::TINY))
-            .py(px(space::TINY))
+            .gap(px(space::XS))
+            .py(px(space::XS))
             .rounded(px(look().corner(radius::CHIP)))
             .border_1()
             .border_color(rgb(edge))
@@ -180,7 +189,7 @@ impl Medal {
                 if highlighted {
                     self.color
                 } else {
-                    colors().soft
+                    quiet_text()
                 },
             ))
             .child(
@@ -194,7 +203,7 @@ impl Medal {
                         if highlighted {
                             colors().ink
                         } else {
-                            colors().soft
+                            quiet_text()
                         },
                     )),
             )
@@ -252,12 +261,16 @@ impl RenderOnce for MedalCard {
         let state = selection.read(cx);
         state.medals.set(medals);
         let selected = state.pinned;
-        let buttons = row().justify_between().flex_wrap().children(
-            medals
-                .iter()
-                .enumerate()
-                .map(|(i, m)| m.button(i, selection.clone(), selected == Some(i))),
-        );
+        let buttons = row()
+            .justify_between()
+            .flex_wrap()
+            .gap(px(space::XS))
+            .children(
+                medals
+                    .iter()
+                    .enumerate()
+                    .map(|(i, m)| m.button(i, selection.clone(), selected == Some(i))),
+            );
         #[cfg(feature = "visual-tests")]
         let buttons = buttons.when(track.title == "Scholar", |row| {
             row.on_children_prepainted(move |bounds, _, _| {
@@ -301,6 +314,7 @@ impl RenderOnce for MedalCard {
                 material::surface(col(), Level::Well)
                     .rounded(px(look().corner(radius::CONTROL)))
                     .px(px(space::XS))
+                    .py(px(space::TINY))
                     .child(buttons),
             )
             .when_some(selected, |v, i| v.child(rule()).child(medals[i].details()))
