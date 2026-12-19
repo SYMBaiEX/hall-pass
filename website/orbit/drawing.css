@@ -52,7 +52,7 @@
 .drawing-code > div {
   position: relative;
   line-height: 44px;
-  white-space: nowrap;
+  white-space: normal;
   counter-increment: line;
 }
 .drawing-code > div::before {
@@ -69,7 +69,7 @@
   color: var(--orchid);
 }
 .drawing-code div:nth-child(n + 3) {
-  padding-left: 4ch;
+  padding-left: min(4ch, 13%);
 }
 .drawing-stepper {
   display: inline-flex;
@@ -106,7 +106,8 @@
   padding: 0;
   color: white;
   height: 34px;
-  width: 38px;
+  width: max(38px, 2.4ch);
+  min-height: 1.2em;
   text-align: center;
 }
 .drawing-stepper input::-webkit-inner-spin-button,
@@ -121,6 +122,7 @@
   .drawing-code > div::before { display: none; }
 }
 .drawing-controls {
+  flex-wrap: wrap;
   margin-top: 18px;
 }
 #demo #drawing-hint,

@@ -334,6 +334,9 @@ dialog svg {
     display: none;
   }
 }
+.site-end :is(a, button) {
+  scroll-margin-block: 8px;
+}
 .foot-deck {
   gap: 32px;
   margin-bottom: 32px;
@@ -462,14 +465,23 @@ dialog svg {
     --bar: 70px;
     --page: 90%;
   }
+  .topbar {
+    height: auto;
+    min-height: var(--bar);
+  }
   .nav-inner {
-    height: 56px;
+    min-height: 56px;
+    height: auto;
     padding-inline: 16px 9px;
     gap: 12px;
     border-radius: 19px;
   }
   .nav-inner .mast {
     margin-right: auto;
+    white-space: normal;
+  }
+  .nav-inner .mast img {
+    flex-shrink: 0;
   }
   .nav-toggle {
     display: grid;
@@ -535,10 +547,12 @@ dialog svg {
     display: none;
   }
   .foot-deck {
+    flex-wrap: wrap;
     gap: 12px;
     margin-bottom: 28px;
   }
   .site-end .brand {
+    flex-shrink: 0;
     font-size: 21px;
   }
   .site-end .brand img {
@@ -550,8 +564,15 @@ dialog svg {
     gap: 6px;
   }
   .foot-grid {
-    grid-template-columns: 1fr 1fr;
+    display: flex;
+    flex-wrap: wrap;
     gap: 28px 12px;
+  }
+  .foot-intro {
+    flex-basis: 100%;
+  }
+  .foot-grid nav {
+    flex: 1 1 calc(50% - 6px);
   }
   .foot-line span {
     width: 100%;

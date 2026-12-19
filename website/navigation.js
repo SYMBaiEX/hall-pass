@@ -2,6 +2,10 @@
   const header = document.querySelector('.topbar')
   const toggle = header.querySelector('.nav-toggle')
   const mobile = matchMedia('(max-width: 920px)')
+  // Enlarged text can wrap the wordmark onto two lines above the sticky directory.
+  new ResizeObserver(() => {
+    document.documentElement.style.setProperty('--public-header-height', header.offsetHeight + 'px')
+  }).observe(header)
   let current, timer, hoverOnly
   function expand(button, hovering = false) {
     clearTimeout(timer)

@@ -56,6 +56,10 @@ window.PublicSite.register('/orbit/drawing.js', (signal) => {
     function step(direction) {
       if (!input.validity.valid) input.value = input.defaultValue
       input.stepUp(direction)
+      // Move focus before the button at this limit becomes disabled.
+      const button = direction < 0 ? down : up
+      const limit = direction < 0 ? input.min : input.max
+      if (input.value === limit && button.matches(':focus-visible')) input.focus()
       input.dispatchEvent(new Event('input', { bubbles: true }))
     }
     down.onclick = () => step(-1)
