@@ -113,10 +113,17 @@ impl State {
         target: impl Fn(&str) -> Destination,
     ) -> Div {
         let compact = viewport().inner() < 660.;
+        let short = !compact && viewport().height < 760.;
+        let spacing = if short { space::XS } else { space::SM };
+        let art_width = if short { 64. } else { 88. };
         let c = colors();
         material::surface(col(), Level::Hero)
-            .p(px(if compact { space::MD } else { space::XL }))
-            .gap(px(space::SM))
+            .p(px(if compact || short {
+                space::MD
+            } else {
+                space::XL
+            }))
+            .gap(px(spacing))
             .rounded(px(look().corner(radius::CARD)))
             .child(
                 row()
@@ -142,23 +149,30 @@ impl State {
             .child(txt("Try any example in this session.", ty::CONTROL, c.soft))
             .children(SAMPLES.iter().enumerate().map(|(index, item)| {
                 let trial = self.select(index);
+                let (detail, actions) = target(&item.path).comparison_actions(cx, trial, change);
+                let goal = title(item.goal.clone(), ty::ROW_TITLE);
+                let path = txt(detail, ty::CONTROL, c.soft);
+                let description = txt(item.work.clone(), ty::BODY, c.ink);
                 let task = col()
                     .min_w_0()
                     .gap(px(space::TINY))
-                    .when(!compact, |v| v.flex_1())
-                    .child(title(item.goal.clone(), ty::ROW_TITLE))
-                    .child(txt(item.work.clone(), ty::BODY, c.ink));
-                let (detail, actions) = target(&item.path).comparison_actions(cx, trial, change);
-                col().gap(px(space::SM)).child(rule()).child(
+                    .when(!compact, |v| v.flex_1());
+                let task = if short {
+                    task.child(row().flex_wrap().gap(px(space::SM)).child(goal).child(path))
+                        .child(description)
+                } else {
+                    task.child(goal).child(description).child(path)
+                };
+                col().gap(px(spacing)).child(rule()).child(
                     div()
                         .flex()
                         .gap(px(space::SM))
                         .when(compact, |v| v.flex_col())
                         .when(!compact, |v| {
                             v.items_center()
-                                .child(illustration(item, trial.litres(), 88.))
+                                .child(illustration(item, trial.litres(), art_width))
                         })
-                        .child(task.child(txt(detail, ty::CONTROL, c.soft)))
+                        .child(task)
                         .child(actions),
                 )
             }))
