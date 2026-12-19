@@ -78,7 +78,9 @@ impl Search<'_> {
             && (text.is_empty()
                 || d.exact(text)
                 || text.split_whitespace().all(|term| {
-                    let short = term.chars().count() <= 2;
+                    // Match AI as a word, but keep symbols in names like C#.
+                    let short =
+                        term.chars().count() <= 2 && term.chars().all(char::is_alphanumeric);
                     [
                         d.id,
                         d.title,

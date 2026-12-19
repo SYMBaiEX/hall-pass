@@ -570,3 +570,22 @@ fn marketplace_prioritizes_subject_shortcuts_without_changing_listing_identity()
     );
     Ok(())
 }
+
+#[test]
+fn marketplace_preserves_punctuation_in_short_language_names() -> Result<()> {
+    use hall_pass::{
+        Library,
+        marketplace::{Search, browse},
+    };
+    let mut catalog = pinned()?;
+    catalog.entries[0].title = "C# basics".into();
+    let library = Library::default();
+    for (text, count) in [("C#", 1), ("c# basics", 1), ("F#", 0), ("AI", 0)] {
+        let query = Search {
+            text,
+            ..Default::default()
+        };
+        assert_eq!(browse(&catalog, &library, query).len(), count, "{text}");
+    }
+    Ok(())
+}
