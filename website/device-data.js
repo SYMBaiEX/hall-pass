@@ -1,6 +1,6 @@
 // Browser data belongs to one actor. Only export study records, never session
 // hints, identity details, photos, or caches containing authenticated HTML.
-const studyKeys = ['hallpass.practice.v1', 'hallpass.desk.v1', 'hallpass.reading.large']
+const studyKeys = ['hallpass.practice.v1', 'hallpass.workspace.open-drafts', 'hallpass.desk.v1', 'hallpass.reading.large']
 const stores = ['ops', 'snapshots', 'meta']
 
 function databaseName(actor) {
@@ -80,7 +80,8 @@ export function bindDeviceData(root, actor, signal) {
       if (signal?.aborted) return
       const meta = Object.fromEntries(copy.queue.meta.map(row => [row.key, row.value]))
       const pending = copy.queue.ops.length
-      const conflicts = Object.keys(meta.conflicts || {}).length
+      const privateCopies = JSON.parse(copy.practice['hallpass.workspace.open-drafts'] || '{}')
+      const conflicts = Object.keys(meta.conflicts || {}).length + Object.keys(privateCopies).length
       const summary = [pending + ' queued', conflicts + ' draft conflicts']
       if (meta.unresolved?.length) summary.push(meta.unresolved.length + ' unresolved')
       if (meta.journal) summary.push('recovery in progress')

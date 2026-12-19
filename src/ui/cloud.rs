@@ -87,6 +87,7 @@ pub(super) enum PendingSwitch {
 
 #[derive(Clone, Debug)]
 pub(super) struct CloudUi {
+    pub(super) open_draft: bridge::OpenDraft,
     bootstrapped: bool,
     booting: bool,
     pub(super) account: Option<transport::Account>,
@@ -143,6 +144,7 @@ impl StatusCopy {
 impl CloudUi {
     pub(super) fn new(profile: &Profile) -> Self {
         Self {
+            open_draft: Default::default(),
             bootstrapped: false,
             booting: false,
             account: None,
@@ -1111,6 +1113,15 @@ impl Hall {
                 }
                 // Compare only populated batches. Acknowledging our own writes
                 // or receiving an empty poll should not invalidate the full window.
+                if let Page::Study(id) = &self.page
+                    && let Some((module, _, _, lesson)) = self.lib.lookup(id)
+                    && self
+                        .cloud
+                        .open_draft
+                        .observe(&module.credit(lesson), &self.p, &profile)
+                {
+                    self.msg = "Cloud draft changed. Reopen the lesson to see it, or keep editing a separate copy.".into();
+                }
                 let changed = self.p != profile;
                 self.p = profile;
                 if changed {
@@ -2011,7 +2022,7 @@ impl Hall {
         let (id, copy) = conflicts.iter().nth(index)?;
         let current = self.p.drafts.get(&copy.credit).map_or("", String::as_str);
         let reason = if copy.from_device {
-            "Device import differed from your account draft."
+            "This device has a different copy of your account draft."
         } else {
             "Two devices edited the same lesson."
         };

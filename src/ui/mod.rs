@@ -656,6 +656,7 @@ impl Hall {
         self.replace(Library::scan())
     }
     fn reset_workspace(&mut self) {
+        self.cloud.open_draft = Default::default();
         self.reading = None;
         self.narration.stop();
         self.speech_error = false;
@@ -855,7 +856,9 @@ impl Hall {
             self.tab = 0;
         }
         if let Some((m, _, _, l)) = self.lib.lookup(&self.p.active) {
-            self.p.set_draft(m, l, value);
+            if self.cloud.open_draft.edit(&mut self.p, m, l, value) {
+                self.msg = "Editing a separate copy. Choose which draft to keep in Profile.".into();
+            }
             self.schedule_draft(cx);
         }
         self.epoch += 1;

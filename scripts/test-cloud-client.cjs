@@ -1027,7 +1027,7 @@ test('acknowledged conflict stays visible until the learner explicitly resolves 
   assert.equal(events.status.at(-1).state, 'error')
   save('revised')
   await window.hpSyncNow()
-  assert.equal(server.calls.at(-1).ops[0].value.base, 'server-head')
+  assert.equal(server.calls.at(-1).ops[0].value.base, '', 'typing is not an explicit resolution')
   assert.equal(events.status.at(-1).state, 'error')
   const [entry] = await window.hpDraftRecovery.list()
   assert.equal(entry.alternate, 'mine')
@@ -1535,3 +1535,134 @@ test('a delayed tab cannot commit an old page after losing its lease', async t =
   assert.equal(readPractice(world.group, actorA).drafts[lesson1.id].text, 'page 2')
   assert.equal((await first.snapshotPart('draftBases', {}))[lesson1.id], 'head2')
 })
+
+test('a GPUI lesson left open across a lost receipt must not overwrite a newer draft', async t => {
+  const server = await gatewayServer()
+  let lost = false
+  const first = makeWorld({ fetch: async (url, init) => {
+    const response = await server.fetch(url, init)
+    if (url === '/api/sync' && !lost) {
+      lost = true
+      throw Error('lost receipt')
+    }
+    return response
+  } })
+  const a = first.window(actorA)
+  a.hpAccess = () => new Map([[lesson1.id, lesson1]])
+  a.hpFetchStudy = async () => jsonResponse({ ...lesson1, exercise: { id: lesson1.exerciseId } })
+  a.hpWatchStudyDay = () => {}
+  // Exercise the real host callbacks without launching the WebGPU renderer.
+  const source = require('node:fs').readFileSync(require.resolve('../website/workspace.js'), 'utf8')
+    .split('const loading = document.getElementById')[0]
+  require('node:vm').runInNewContext(source + '\npaths = catalog;', {
+    window: a, localStorage: a.localStorage, addEventListener: a.addEventListener.bind(a), catalog,
+    location: { hash: '#Practice/path/0/lesson-1' }, queueMicrotask
+  })
+  seedPractice(first.group, actorA, { completed: [lesson1.id], versions: { [lesson1.id]: lesson1.revision } })
+  a.hpSaveDraft(lesson1.id, lesson1.exerciseId, lesson1.revision, 'original', true)
+  const visible = JSON.parse(await a.hpOpenLesson(lesson1.id, 'path')).draft
+  a.hpListen(() => assert.fail('Unexpected lesson redraw'), () => {}, () => {})
+  const client = await start(a)
+  t.after(() => client.stop())
+  assert.equal(await a.hpSyncNow(), false)
+  const second = makeWorld(server)
+  const b = second.window(actorA)
+  const peer = await start(b)
+  t.after(() => peer.stop())
+  assert.equal(await b.hpSyncNow(), true)
+  seedPractice(second.group, actorA, { drafts: { [lesson1.id]: { ...passValue(lesson1), text: 'second device' } } })
+  assert.equal(await b.hpSyncNow(), true)
+  assert.equal(await a.hpSyncNow(), true)
+  assert.equal(readPractice(first.group, actorA).drafts[lesson1.id].text, 'second device')
+  const edit = text => a.hpSaveDraft(lesson1.id, lesson1.exerciseId, lesson1.revision, text, true)
+  edit(visible + ' plus')
+  await a.hpSyncNow()
+  const [stale] = await a.hpDraftRecovery.list()
+  edit(visible + ' plus edits')
+  await a.hpSyncNow()
+  await assert.rejects(a.hpDraftRecovery.resolve(stale, 'cloud'), /Draft changed/)
+  assert.deepEqual(readPractice(first.group, actorA).completed, [lesson1.id])
+  assert.equal(server.state().events.filter(op => op.kind === 'pass').length, 1)
+  assert.equal(server.state().events.find(op => op.kind === 'draft').value.text, 'second device')
+  client.stop()
+  const reopened = first.window(actorA)
+  const resumed = await start(reopened)
+  t.after(() => resumed.stop())
+  await reopened.hpSyncNow()
+  const entries = await reopened.hpDraftRecovery.list()
+  assert.equal(entries.length, 1)
+  assert.equal(entries[0].cloud, 'second device')
+  assert.equal(entries[0].alternate, 'original plus edits')
+  await reopened.hpDraftRecovery.resolve(entries[0], 'alternate')
+  assert.deepEqual(await reopened.hpDraftRecovery.list(), [])
+  assert.equal(server.state().events.find(op => op.kind === 'draft').value.text, 'original plus edits')
+  assert.equal(server.state().events.filter(op => op.kind === 'pass').length, 1)
+})
+
+test('a lost conflict receipt does not hide a resolution from another device', async t => {
+  const server = await gatewayServer()
+  const owner = makeWorld(server)
+  const draft = text => ({ drafts: { [lesson1.id]: { ...passValue(lesson1), text } } })
+  seedPractice(owner.group, actorA, draft('winning text'))
+  const peer = await start(owner.window(actorA))
+  t.after(() => peer.stop())
+  await peer.win.hpSyncNow()
+  let lost = false
+  const second = makeWorld({ fetch: async (url, init) => {
+    const response = await server.fetch(url, init)
+    if (url === '/api/sync' && !lost) {
+      lost = true
+      throw Error('lost conflict receipt')
+    }
+    return response
+  } })
+  seedPractice(second.group, actorA, draft('competing text'))
+  const client = await start(second.window(actorA))
+  t.after(() => client.stop())
+  assert.equal(await client.win.hpSyncNow(), false)
+  await peer.win.hpSyncNow()
+  const [entry] = await peer.win.hpDraftRecovery.list()
+  await peer.win.hpDraftRecovery.resolve(entry, 'cloud')
+  assert.equal(await client.win.hpSyncNow(), true)
+  assert.deepEqual(await client.win.hpDraftRecovery.list(), [])
+  assert.equal(readPractice(second.group, actorA).drafts[lesson1.id].text, 'winning text')
+})
+
+for (const identical of [true, false]) {
+  test('typing while another draft is acknowledged, identical content: ' + identical, async t => {
+    const server = await gatewayServer()
+    const owner = makeWorld(server)
+    const draft = text => ({ drafts: { [lesson1.id]: { ...passValue(lesson1), text } } })
+    seedPractice(owner.group, actorA, draft('cloud original'))
+    const peer = await start(owner.window(actorA))
+    t.after(() => peer.stop())
+    await peer.win.hpSyncNow()
+    let typed = false
+    const second = makeWorld({ fetch: async (url, init) => {
+      const response = await server.fetch(url, init)
+      if (url === '/api/sync' && !typed) {
+        typed = true
+        seedPractice(second.group, actorA, draft('new local text'))
+      }
+      return response
+    } })
+    seedPractice(second.group, actorA, draft(identical ? 'cloud original' : 'unrelated old text'))
+    const client = await start(second.window(actorA))
+    t.after(() => client.stop())
+    assert.equal(await client.win.hpSyncNow(), true)
+    assert.equal(readPractice(second.group, actorA).drafts[lesson1.id].text, 'new local text')
+    const conflicts = await client.win.hpDraftRecovery.list()
+    const head = server.state().events.find(op => op.kind === 'draft')
+    assert.equal(head.value.text, identical ? 'new local text' : 'cloud original')
+    if (identical) assert.deepEqual(conflicts, [])
+    else {
+      assert(conflicts.some(entry => entry.cloud === 'cloud original' && entry.local === 'new local text'))
+      // The other editor saw the actual winning text, so can still build on it.
+      await peer.win.hpSyncNow()
+      seedPractice(owner.group, actorA, draft('edited visible winner'))
+      await peer.win.hpSyncNow()
+      assert.equal(server.calls.at(-1).ops[0].value.base, head.id)
+      assert.equal(server.state().events.find(op => op.kind === 'draft').value.text, 'edited visible winner')
+    }
+  })
+}
