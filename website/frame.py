@@ -98,7 +98,7 @@ def path_plates():
         stats = ' · '.join(f'{n} {label}{"s" if n != 1 else ""}' for n, label in
                            [(courses, 'course'), (projects, 'project'), (lessons, 'lesson')])
         titles = ''.join(course_row(c) for c in items)
-        cards.append(f"""<details class="path-plate" id="{anchor}" name="path">
+        cards.append(f"""<details class="path-plate" id="{anchor}" name="path" data-slug="{escape(slug)}">
           <summary style="--glyph: url('/orbit/paths/{motif}.svg')">
             <img src="/orbit/paths/{motif}.svg" width="280" height="140" alt="">
             <strong>{escape(path['title'])}</strong><span>{stats}</span>
