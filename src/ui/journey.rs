@@ -1,7 +1,7 @@
 //! The same companion and quest panel on Mac and in the Wasm workspace.
 use super::*;
 use achievements::Journey;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 fn action_target(action: &Act) -> Option<&str> {
     match action {
@@ -18,52 +18,96 @@ fn recommendation_key(step: &achievements::QuestStep, resolved: &(String, Act)) 
         .unwrap_or_else(|| resolved.0.clone())
 }
 
-fn duplicate_recommendation_note(
-    key: &str,
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum RecommendationRole {
+    Standalone,
+    Primary(usize),
+    Duplicate,
+    Unresolved,
+}
+
+fn recommendation_roles(
     suggestion_key: Option<&str>,
-    recommendations: &HashMap<String, String>,
-    name: &str,
-) -> Option<String> {
-    if suggestion_key == Some(key) {
-        Some(format!(
-            "Same lesson as Next with {name} — one pass counts across quests."
-        ))
-    } else {
-        recommendations
-            .get(key)
-            .map(|quest| format!("Same lesson as {quest} — one pass counts across quests."))
+    quest_keys: &[Option<String>],
+) -> (usize, Vec<RecommendationRole>) {
+    let mut counts = HashMap::new();
+    for key in quest_keys.iter().flatten() {
+        *counts.entry(key.clone()).or_insert(0) += 1;
     }
+    let guide_count = suggestion_key
+        .and_then(|key| counts.get(key))
+        .copied()
+        .unwrap_or_default();
+    let mut claimed = HashSet::new();
+    let roles = quest_keys
+        .iter()
+        .map(|key| {
+            let Some(key) = key.as_deref() else {
+                return RecommendationRole::Unresolved;
+            };
+            if suggestion_key == Some(key) {
+                return RecommendationRole::Duplicate;
+            }
+            if !claimed.insert(key.to_owned()) {
+                return RecommendationRole::Duplicate;
+            }
+            match counts.get(key).copied().unwrap_or_default() {
+                count if count > 1 => RecommendationRole::Primary(count),
+                _ => RecommendationRole::Standalone,
+            }
+        })
+        .collect();
+    (guide_count, roles)
+}
+
+fn quest_count_note(count: usize) -> String {
+    format!(
+        "Counts toward {count} weekly quest{}",
+        if count == 1 { "" } else { "s" }
+    )
+}
+
+fn action_row(
+    lesson: String,
+    label: &str,
+    action: Act,
+    quest_count: Option<usize>,
+    cx: &Cx,
+) -> Div {
+    let compact = viewport().inner() < 430.;
+    let mut copy = col()
+        .gap(px(space::XS))
+        .min_w_0()
+        .when(!compact, |v| v.flex_1())
+        .child(title(lesson, ty::CONTROL));
+    if let Some(count) = quest_count {
+        copy = copy.child(txt(quest_count_note(count), ty::META, colors().soft));
+    }
+    row()
+        .gap(px(space::SM))
+        .items_center()
+        .when(compact, |v| v.flex_col().items_start())
+        .child(copy)
+        .child(button(cx, label, "book-open", action, false))
 }
 
 fn step_view(
     step: &achievements::QuestStep,
     resolved: Option<(String, Act)>,
-    duplicate_note: Option<String>,
+    role: RecommendationRole,
     cx: &Cx,
 ) -> Div {
     let c = colors();
     let detail = col()
         .gap(px(space::XS))
         .child(txt(step.hint, ty::CONTROL, c.soft));
-    match (resolved, duplicate_note) {
-        (Some((lesson, action)), None) => detail.child(
-            row()
-                .gap(px(space::SM))
-                .when(viewport().inner() < 430., |v| v.flex_col().items_start())
-                .child(
-                    title(lesson, ty::CONTROL)
-                        .min_w_0()
-                        .when(viewport().inner() >= 430., |v| v.flex_1()),
-                )
-                .child(button(cx, step.label, "book-open", action, false)),
-        ),
-        (Some(_), Some(note)) => detail.child(
-            row()
-                .gap(px(space::XS))
-                .items_center()
-                .child(icon("corner-down-right", 13, c.soft))
-                .child(txt(note, ty::META, c.soft).flex_1().min_w_0()),
-        ),
+    match (resolved, role) {
+        (Some((lesson, action)), RecommendationRole::Standalone) => {
+            detail.child(action_row(lesson, step.label, action, None, cx))
+        }
+        (Some((lesson, action)), RecommendationRole::Primary(count)) => {
+            detail.child(action_row(lesson, step.label, action, Some(count), cx))
+        }
         _ => detail,
     }
 }
@@ -72,13 +116,19 @@ fn guidance_view(
     name: &str,
     step: &achievements::QuestStep,
     resolved: Option<(String, Act)>,
+    quest_count: usize,
     cx: &Cx,
 ) -> Div {
+    let role = if quest_count > 0 {
+        RecommendationRole::Primary(quest_count)
+    } else {
+        RecommendationRole::Standalone
+    };
     col()
         .flex_none()
         .gap(px(space::XS))
         .child(title(format!("Next with {name}"), ty::ROW_TITLE))
-        .child(step_view(step, resolved, None, cx))
+        .child(step_view(step, resolved, role, cx))
 }
 
 pub fn guidance(
@@ -88,7 +138,7 @@ pub fn guidance(
     cx: &Cx,
 ) -> Div {
     let resolved = step.id.as_deref().and_then(resolve);
-    guidance_view(name, step, resolved, cx)
+    guidance_view(name, step, resolved, 0, cx)
 }
 
 pub fn panel(
@@ -122,6 +172,17 @@ pub fn panel(
     let suggestion_key = suggestion_resolution
         .as_ref()
         .map(|resolved| recommendation_key(&plan.suggestion, resolved));
+    let mut quest_keys = Vec::with_capacity(plan.steps.len());
+    let mut quest_resolutions = Vec::with_capacity(plan.steps.len());
+    for step in &plan.steps {
+        let resolved = step.id.as_deref().and_then(&resolve);
+        let key = resolved
+            .as_ref()
+            .map(|resolved| recommendation_key(step, resolved));
+        quest_keys.push(key);
+        quest_resolutions.push(resolved);
+    }
+    let (guide_quest_count, roles) = recommendation_roles(suggestion_key.as_deref(), &quest_keys);
     let guide = card()
         .p(px(space::MD))
         .gap(px(space::SM))
@@ -164,9 +225,9 @@ pub fn panel(
             name,
             &plan.suggestion,
             suggestion_resolution,
+            guide_quest_count,
             cx,
         ));
-    let mut recommendations = HashMap::new();
     let mut quests = card()
         .p(px(space::MD))
         .gap(px(space::SM))
@@ -183,11 +244,13 @@ pub fn panel(
                     c.soft,
                 )),
         );
-    for ((q, step), symbol) in
-        j.quests
-            .iter()
-            .zip(&plan.steps)
-            .zip(["flame", "sparkles", "book-open"])
+    for ((((q, step), resolved), role), symbol) in j
+        .quests
+        .iter()
+        .zip(&plan.steps)
+        .zip(quest_resolutions)
+        .zip(roles)
+        .zip(["flame", "sparkles", "book-open"])
     {
         let done = q.count == q.goal;
         quests = quests.child(rule()).child(
@@ -212,19 +275,7 @@ pub fn panel(
                         .child(bar(q.count, q.goal, true)),
                 ),
         );
-        let resolved = step.id.as_deref().and_then(&resolve);
-        let key = resolved
-            .as_ref()
-            .map(|resolved| recommendation_key(step, resolved));
-        let duplicate_note = key.as_deref().and_then(|key| {
-            duplicate_recommendation_note(key, suggestion_key.as_deref(), &recommendations, name)
-        });
-        if duplicate_note.is_none() {
-            if let Some(key) = key {
-                recommendations.insert(key, q.title.to_owned());
-            }
-        }
-        quests = quests.child(step_view(step, resolved, duplicate_note, cx));
+        quests = quests.child(step_view(step, resolved, role, cx));
     }
     div()
         .flex()
@@ -389,8 +440,10 @@ impl RenderOnce for RankStrip {
 
 #[cfg(test)]
 mod tests {
-    use super::{Act, Page, duplicate_recommendation_note, next_pin, recommendation_key};
-    use std::collections::HashMap;
+    use super::{
+        Act, Page, RecommendationRole, next_pin, quest_count_note, recommendation_key,
+        recommendation_roles,
+    };
 
     fn step(id: Option<&str>) -> crate::achievements::QuestStep {
         crate::achievements::QuestStep {
@@ -436,26 +489,53 @@ mod tests {
     }
 
     #[test]
-    fn duplicate_notes_point_to_the_primary_then_first_recommendation() {
-        let mut recommendations = HashMap::new();
-        recommendations.insert(String::from("lesson-a"), String::from("Show up"));
+    fn guide_matches_collapse_every_duplicate_quest() {
+        let keys = vec![
+            Some(String::from("lesson-a")),
+            Some(String::from("lesson-a")),
+            Some(String::from("lesson-b")),
+            None,
+        ];
 
+        let (guide_count, roles) = recommendation_roles(Some("lesson-a"), &keys);
+
+        assert_eq!(guide_count, 2);
         assert_eq!(
-            duplicate_recommendation_note("lesson-a", Some("lesson-a"), &recommendations, "Wisp"),
-            Some(String::from(
-                "Same lesson as Next with Wisp — one pass counts across quests."
-            ))
+            roles,
+            vec![
+                RecommendationRole::Duplicate,
+                RecommendationRole::Duplicate,
+                RecommendationRole::Standalone,
+                RecommendationRole::Unresolved,
+            ]
         );
+    }
+
+    #[test]
+    fn repeated_quests_without_a_guide_match_keep_one_primary_row() {
+        let keys = vec![
+            Some(String::from("lesson-a")),
+            Some(String::from("lesson-a")),
+            Some(String::from("lesson-b")),
+        ];
+
+        let (guide_count, roles) = recommendation_roles(None, &keys);
+
+        assert_eq!(guide_count, 0);
         assert_eq!(
-            duplicate_recommendation_note("lesson-a", None, &recommendations, "Wisp"),
-            Some(String::from(
-                "Same lesson as Show up — one pass counts across quests."
-            ))
+            roles,
+            vec![
+                RecommendationRole::Primary(2),
+                RecommendationRole::Duplicate,
+                RecommendationRole::Standalone,
+            ]
         );
-        assert_eq!(
-            duplicate_recommendation_note("lesson-b", None, &recommendations, "Wisp"),
-            None
-        );
+    }
+
+    #[test]
+    fn quest_count_notes_pluralize_weekly_quests() {
+        assert_eq!(quest_count_note(1), "Counts toward 1 weekly quest");
+        assert_eq!(quest_count_note(2), "Counts toward 2 weekly quests");
     }
 
     #[test]
