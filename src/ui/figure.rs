@@ -2,7 +2,11 @@
 //! typesetter. A module supplies TeX as an argument, never as program text.
 use super::*;
 use resvg::{tiny_skia, usvg};
-use std::{cell::RefCell, collections::VecDeque, time::Instant};
+#[cfg(not(target_family = "wasm"))]
+use std::time::Instant;
+use std::{cell::RefCell, collections::VecDeque};
+#[cfg(target_family = "wasm")]
+use wasm_bindgen::prelude::*;
 
 #[derive(Clone, Copy, PartialEq)]
 pub(super) enum Kind {
@@ -23,11 +27,12 @@ impl Raster {
     }
 }
 
-type Cache = VecDeque<(Kind, String, Option<Raster>)>;
+type Cache = VecDeque<(Kind, String, u32, bool, Option<Raster>)>;
 thread_local! {
     static FIGURES: RefCell<Cache> = const {RefCell::new(VecDeque::new())};
 }
 
+#[cfg(not(target_family = "wasm"))]
 fn formula(tex: &str) -> Option<String> {
     let rt = rquickjs::Runtime::new().ok()?;
     rt.set_memory_limit(64 * 1024 * 1024);
@@ -46,6 +51,19 @@ fn formula(tex: &str) -> Option<String> {
         let s: String = typeset.call((tex,)).ok()?;
         (!s.contains("data-mjx-error") && !s.contains("merror")).then_some(s)
     })
+}
+
+#[cfg(target_family = "wasm")]
+#[wasm_bindgen]
+extern "C" {
+    #[wasm_bindgen(catch, js_name = hpTypesetFormula)]
+    fn browser_formula(tex: &str) -> Result<String, JsValue>;
+}
+
+#[cfg(target_family = "wasm")]
+fn formula(tex: &str) -> Option<String> {
+    let svg = browser_formula(tex).ok()?;
+    (!svg.contains("data-mjx-error") && !svg.contains("merror")).then_some(svg)
 }
 
 fn ex_attribute(svg: &str, name: &str) -> Option<f32> {
@@ -82,6 +100,7 @@ fn raster(kind: Kind, source: &str) -> Option<Raster> {
         Kind::Formula => {
             formula(source)?.replace("currentColor", &format!("#{:06x}", colors().math_ink))
         }
+        #[cfg(not(target_family = "wasm"))]
         Kind::Diagram => {
             if !matches!(
                 source.split_whitespace().next()?,
@@ -105,8 +124,12 @@ fn raster(kind: Kind, source: &str) -> Option<Raster> {
                 .ok()?
                 .ok()?
         }
+        // The pinned Mermaid renderer uses a native monotonic clock in its
+        // layout pipeline, which is unavailable in wasm32-unknown-unknown.
+        #[cfg(target_family = "wasm")]
+        Kind::Diagram => return None,
     };
-    let mut options = usvg::Options {
+    let options = usvg::Options {
         font_size: layout::MATH_EM,
         font_family: look().display().into(),
         image_href_resolver: usvg::ImageHrefResolver {
@@ -115,6 +138,9 @@ fn raster(kind: Kind, source: &str) -> Option<Raster> {
         },
         ..Default::default()
     };
+    #[cfg(not(target_family = "wasm"))]
+    let mut options = options;
+    #[cfg(not(target_family = "wasm"))]
     if kind == Kind::Diagram {
         options.fontdb_mut().load_font_data(if look().modern() {
             include_bytes!("../../Vendor/Geist/Geist-Regular.ttf").to_vec()
@@ -159,11 +185,20 @@ fn raster(kind: Kind, source: &str) -> Option<Raster> {
 
 fn cached(kind: Kind, source: &str) -> Option<Raster> {
     FIGURES.with_borrow_mut(|cache| {
-        if let Some((_, _, r)) = cache.iter().find(|(k, s, _)| *k == kind && s == source) {
+        let ink = colors().math_ink;
+        let modern = look().modern();
+        if let Some((_, _, _, _, r)) = cache
+            .iter()
+            .find(|(k, s, i, m, _)| *k == kind && s == source && *i == ink && *m == modern)
+        {
             return r.clone();
         }
         let r = raster(kind, source);
-        cache.push_front((kind, source.to_owned(), r.clone()));
+        // A failed browser typesetting request can be retried when the bundle
+        // becomes available (for example after an offline lesson is reopened).
+        if !cfg!(target_family = "wasm") || r.is_some() {
+            cache.push_front((kind, source.to_owned(), ink, modern, r.clone()));
+        }
         cache.truncate(24);
         r
     })

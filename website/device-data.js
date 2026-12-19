@@ -37,6 +37,12 @@ export async function studyCopy(actor) {
     const raw = localStorage.getItem(key + '.' + actor)
     if (raw !== null) practice[key] = raw
   }
+  // An export includes private lesson tools for this learner only.
+  const suffix = '.' + actor
+  for (const key of Object.keys(localStorage)) {
+    if (!key.endsWith(suffix) || !/^hallpass\.workspace\.(notes|bookmark|lab)\./.test(key)) continue
+    practice[key.slice(0, -suffix.length)] = localStorage.getItem(key)
+  }
   return { format:'hall-pass-study-1', exportedAt:new Date().toISOString(), practice, queue }
 }
 

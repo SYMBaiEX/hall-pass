@@ -250,11 +250,10 @@ impl Profile {
             .is_some_and(|(_, date, pass)| !*pass && self.miss_matches(m, l, *date))
     }
     pub(crate) fn schedule_review(&mut self, credit: &str, date: NaiveDate) {
-        let (due, gap) = self.reviews.get(credit).copied().unwrap_or((date, 0));
-        if due <= date {
-            let gap = gap.saturating_mul(2).clamp(1, 30);
-            self.reviews
-                .insert(credit.to_owned(), (date + Days::new(gap), gap));
+        let previous = self.reviews.get(credit).copied();
+        let interval = crate::review_schedule::advance(previous, date);
+        if previous != Some(interval) {
+            self.reviews.insert(credit.to_owned(), interval);
         }
     }
 

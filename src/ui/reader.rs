@@ -1,4 +1,3 @@
-#[cfg(not(target_family = "wasm"))]
 use super::figure::{Kind, figure, math_run};
 use super::*;
 #[cfg(not(target_family = "wasm"))]
@@ -162,12 +161,9 @@ enum InlineMath {
 }
 
 fn inline_math_presentation(source: &str, em: f32, leading: f32) -> InlineMath {
-    #[cfg(not(target_family = "wasm"))]
     if let Some(run) = math_run(source, em, leading) {
         return InlineMath::Raster(run);
     }
-    #[cfg(target_family = "wasm")]
-    let _ = (em, leading);
     InlineMath::Fallback(math_fallback(source))
 }
 
@@ -425,15 +421,6 @@ pub(super) fn block(body: &str) -> Div {
         .child(mono(body.to_owned()).min_w_0())
 }
 
-#[cfg(target_family = "wasm")]
-enum Kind {
-    Formula,
-    Diagram,
-}
-#[cfg(target_family = "wasm")]
-fn figure(_: Kind, text: &str, _: bool) -> Div {
-    block(text)
-}
 #[cfg(target_family = "wasm")]
 pub(super) fn example(text: &str, _: bool) -> Div {
     block(text)

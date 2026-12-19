@@ -49,4 +49,12 @@ impl Workspace {
         let goal = self.progress["goal"].as_u64().unwrap_or(3) as u8;
         profile_view::weekly_goal(cx, goal, |n| Act::Nav(Nav::Goal(usize::from(n))))
     }
+
+    pub(super) fn profile_activity(&self, cx: &Cx) -> Div {
+        let days = serde_json::from_value::<Vec<profile_view::CalendarDay>>(
+            self.progress["activity"].clone(),
+        )
+        .unwrap_or_default();
+        profile_view::calendar(&days, cx, Act::Nav(Nav::To(Page::Courses)), true)
+    }
 }

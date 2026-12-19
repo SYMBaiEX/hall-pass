@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto'
 import { readFile, readdir, writeFile } from 'node:fs/promises'
 
 const hash = createHash('sha256')
-for (const file of ['.study/shell.js', '.study/workspace.js', '.study/learn.js', 'public/gpui/hall.js', 'public/gpui/hall_bg.wasm',
+for (const file of ['.study/shell.js', '.study/workspace.js', '.study/learn.js', 'public/gpui/hall.js', 'public/gpui/hall_bg.wasm', 'public/gpui/math.js',
   'public/orbit/guide-speech.js', 'public/orbit/workspace-guide.js', 'public/orbit/guide-worker.js', 'public/orbit/guide.wasm']) {
   hash.update(await readFile(file))
 }
@@ -39,6 +39,9 @@ for (const page of ['workspace', 'learn']) {
     ['await init()', "await init({module_or_path: '/gpui/hall_bg.wasm" + revision + "'})"],
   ])
 }
+await stamp('.study/workspace.js', [
+  ["import('/gpui/math.js')", "import('/gpui/math.js" + revision + "')"],
+])
 await stamp('public/offline-worker.js', [
   ["const GPUI_QUERY = ''", "const GPUI_QUERY = '" + revision + "'"],
 ])

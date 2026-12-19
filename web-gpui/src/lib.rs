@@ -36,6 +36,8 @@ mod dashboard;
 mod dashboard_week;
 #[path = "../../src/ui/desk.rs"]
 mod desk;
+#[path = "../../src/ui/figure.rs"]
+mod figure;
 #[path = "../../src/ui/finder.rs"]
 mod finder;
 #[path = "../../src/ui/fonts.rs"]
@@ -45,11 +47,15 @@ mod guide;
 mod header;
 #[path = "../../src/ui/lesson_panes.rs"]
 mod lesson_panes;
+#[path = "../../src/ui/lesson_tools.rs"]
+mod lesson_tools;
 mod market_host;
 #[path = "../../src/market_query.rs"]
 mod market_query;
 #[path = "../../src/ui/market_view.rs"]
 mod market_view;
+#[path = "../../src/ui/notebook.rs"]
+mod notebook;
 #[path = "../../src/study/plan.rs"]
 mod plan;
 mod plan_home;
@@ -101,6 +107,8 @@ mod medals;
 mod practice;
 #[path = "../../src/ui/reader.rs"]
 mod reader;
+#[path = "../../src/review_schedule.rs"]
+mod review_schedule;
 use material::{Level, surface};
 
 #[derive(Deserialize)]
@@ -251,6 +259,21 @@ impl Render for Workspace {
         if let Some(state) = &mut self.practice {
             state.prepare(self.large, w, cx);
             return col()
+                .capture_key_down(cx.listener(|s, e: &KeyDownEvent, w, cx| {
+                    let mods = e.keystroke.modifiers;
+                    if e.keystroke.key == "enter"
+                        && (mods.control || mods.platform)
+                        && !mods.alt
+                        && !mods.shift
+                        && s.practice.as_ref().is_some_and(|p| p.lab_open())
+                    {
+                        cx.stop_propagation();
+                        w.prevent_default();
+                        if !e.is_held {
+                            s.act(Act::Run, w, cx);
+                        }
+                    }
+                }))
                 .size_full()
                 .font_family(ty::SANS)
                 .child(

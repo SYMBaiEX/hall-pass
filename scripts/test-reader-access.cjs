@@ -573,3 +573,111 @@ test('shared appearance panels persist per learner and the Guide switches all si
   await click(1197,114)
   await page.waitForURL(/#Achievements\//)
 })
+
+test('GPUI keeps Python experiments separate from a bookmarked retry and its private notes', {
+  skip: process.platform !== 'darwin' && 'Requires the Mac Chrome WebGPU release environment',
+}, async t => {
+  const page = await fixture(t, 1400)
+  await page.route(url => url.pathname === '/data/lessons/' + lesson + '.json',
+    route => route.fulfill({path:'website/.study/data/lessons/' + lesson + '.json'}))
+  await page.goto(origin + '/dashboard#Lessons/general/0/' + lesson)
+  await page.waitForFunction(() => typeof window.hpExecute === 'function')
+  await page.evaluate(() => {
+    const run = window.hpExecute
+    window.hpExecute = async (exercise, source) => {
+      const output = await run(exercise, source)
+      window.labRun = { exercise: JSON.parse(exercise), output }
+      return output
+    }
+  })
+  const click = async (x, y) => {
+    await page.mouse.click(x, y)
+    await page.waitForTimeout(230)
+  }
+  await page.waitForTimeout(1850)
+  await click(880, 198)
+  await page.keyboard.type('89')
+  await click(775, 262) // Check
+  await click(758, 501) // Retry later
+  await click(85, 125)
+  await click(185, 125)
+  await click(141, 190)
+  await page.keyboard.type('Remember the rates')
+  await click(290, 125)
+  await click(900, 273)
+  await page.keyboard.type('print(6 * 7)')
+  await click(1250, 217)
+  await page.waitForFunction(() => !!window.labRun, null, {timeout: 15000})
+  const { exercise, output, bookmark, notes, lab, state } = await page.evaluate(id => {
+    const read = key => localStorage.getItem(window.hpKey('hallpass.workspace.' + key))
+    return {
+      ...window.labRun, bookmark: read('bookmark.' + id), notes: read('notes.' + id),
+      lab: read('lab.org.hallpass.general/ge01-quantitative-evidence'),
+      state: JSON.parse(localStorage.getItem(window.hpKey('hallpass.practice.v1'))),
+    }
+  }, lesson)
+  assert.equal(exercise.kind, 'py')
+  assert.ok(!exercise.tests?.length)
+  assert.match(String(output), /42/)
+  assert.equal(bookmark, '1')
+  assert.equal(notes, 'Remember the rates')
+  assert.equal(lab, 'print(6 * 7)')
+  assert.equal(state.drafts[lesson].text, '89')
+  assert.equal(state.missed[lesson], state.drafts[lesson].revision)
+  assert.ok(!state.completed?.[lesson])
+})
+
+test('GPUI requests recording bytes only for the current lesson revision and releases playback on navigation', {
+  skip: process.platform !== 'darwin' && 'Requires the Mac Chrome WebGPU release environment',
+}, async t => {
+  const page = await fixture(t, 1400)
+  const read = async path => JSON.parse(await readFile('website/.study/data/' + path + '.json', 'utf8'))
+  const data = await read('lessons/' + lesson)
+  const {id, kind, caption} = await read('assets/general-ge05-intervals')
+  let loads = 0
+  await page.route('**/data/assets/general-ge05-intervals.json', route => {
+    loads++
+    return route.fallback()
+  })
+  await page.route(url => url.pathname === '/data/lessons/' + lesson + '.json',
+    route => route.fulfill({json:{...data, assets:[id], recordings:[{id, kind, caption}]}}))
+  await page.goto(origin + '/dashboard#Lessons/general/0/' + lesson)
+  await page.waitForFunction(() => typeof window.hpOpenLesson === 'function')
+  await page.waitForTimeout(1800)
+  await page.evaluate(({id, revision, asset}) => window.hpOpenRecording(id, revision + '-old', asset),
+    {id:lesson, revision:data.revision, asset:id})
+  assert.equal(loads, 0)
+  await page.evaluate(({id, revision, asset}) => window.hpOpenRecording(id, revision, asset),
+    {id:lesson, revision:data.revision, asset:id})
+  await page.waitForFunction(() => document.querySelector('dialog audio')?.readyState >= 1)
+  assert.equal(loads, 1)
+  assert.ok(await page.locator('dialog audio').evaluate(el => el.paused && el.controls))
+  await page.goto(origin + '/dashboard#Practice/general/0/')
+  await page.waitForSelector('dialog audio', {state:'detached'})
+})
+
+test('GPUI Listen uses only a local voice and cancels on reader exit', {
+  skip: process.platform !== 'darwin' && 'Requires the Mac Chrome WebGPU release environment',
+}, async t => {
+  const page = await fixture(t, 1400)
+  await page.addInitScript(() => {
+    window.speechCalls = []
+    window.SpeechSynthesisUtterance = class { constructor(text) { this.text = text } }
+    Object.defineProperty(window, 'speechSynthesis', {value: {
+      getVoices: () => [{lang:'en-US',localService:false}, {lang:'en-GB',localService:true}],
+      speak: utterance => window.speechCalls.push([utterance.text, utterance.voice.localService]),
+      cancel: () => window.speechCalls.push('stop'),
+    }})
+  })
+  const path = 'website/.study/data/lessons/' + lesson + '.json'
+  const data = JSON.parse(await readFile(path, 'utf8'))
+  await page.route(url => url.pathname === '/data/lessons/' + lesson + '.json', route => route.fulfill({json:data}))
+  await page.goto(origin + '/dashboard#Lessons/general/0/' + lesson)
+  await page.waitForFunction(() => !!window.hpCanRead?.())
+  await page.waitForTimeout(1800)
+  await page.mouse.click(405, 125)
+  await page.waitForFunction(() => window.speechCalls.length === 1)
+  await page.goto(origin + '/dashboard#Practice/general/0/')
+  await page.waitForFunction(() => window.speechCalls.length === 2)
+  assert.deepEqual(await page.evaluate(() => window.speechCalls), [[data.exercise.task, true], 'stop'])
+})

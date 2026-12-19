@@ -430,29 +430,11 @@ impl Hall {
             AppendDraft => {
                 if let Some(nb) = &self.notebook
                     && !self.busy
-                    && self
-                        .lib
-                        .lookup(&self.p.active)
-                        .is_some_and(|(_, _, _, l)| l.exercise.kind == "py")
+                    && let Some((_, _, _, lesson)) = self.lib.lookup(&self.p.active)
+                    && lesson.exercise.kind == "py"
                 {
-                    let prior = nb.editor.read(cx).value();
                     let draft = self.editor.read(cx).value();
-                    let (_, _, _, lesson) = self.lib.lookup(&self.p.active).unwrap();
-                    let own = lesson
-                        .exercise
-                        .files
-                        .values()
-                        .map(String::as_str)
-                        .chain(std::iter::once(draft.as_str()))
-                        .collect::<Vec<_>>()
-                        .join("\n");
-                    let next = if prior.is_empty() {
-                        own
-                    } else {
-                        format!("{prior}\n\n{own}")
-                    };
-                    nb.editor
-                        .update(cx, |editor, cx| editor.replace_all(next, w, cx));
+                    nb.append(&lesson.exercise, draft.as_str(), w, cx);
                 }
             }
             Run(submit) if self.notebook.is_some() => {

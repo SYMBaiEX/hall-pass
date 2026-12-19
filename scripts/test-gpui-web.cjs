@@ -180,7 +180,7 @@ async function checkSyntax(page, language) {
     await page.keyboard.type('900')
     await page.mouse.click(700, 274)
     await page.waitForTimeout(550)
-    await page.mouse.click(766, 465)
+    await page.mouse.click(766, 540)
     await page.waitForFunction(() => Object.keys(JSON.parse(localStorage.getItem('hallpass.practice.v1.local')).reviews || {}).length === 1)
     await page.waitForTimeout(680)
     await page.mouse.click(1210, 647) // Study in the companion receipt
@@ -227,7 +227,7 @@ async function checkSyntax(page, language) {
         await page.mouse.wheel(0, 2500)
         await page.waitForTimeout(450)
       }
-      await page.mouse.click(800, { answer: 386, js: 545, rate: 477, portfolio: 765 }[activity])
+      await page.mouse.click(800, { answer: 461, js: 522, rate: 552, portfolio: 765 }[activity])
       await page.waitForTimeout(350)
       const state = await page.evaluate(() => JSON.parse(localStorage.getItem('hallpass.practice.v1.local')))
       assert.equal(await page.evaluate(value => window.hpDailyStars(value), state), 1)

@@ -492,6 +492,34 @@
   }
   const validDay = day => typeof day === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(day) &&
       Number.isFinite(Date.parse(day)) && new Date(day).toISOString().slice(0,10) === day
+  // A first pass and a review may appear in several ledger fields. Count each
+  // dated lesson once, retaining days whose individual submissions are unknown.
+  window.hpStudyActivity = (state, now = new Date()) => {
+    const recorded = new Map()
+    const remember = (day, id) => {
+      if (!validDay(day)) return
+      if (!recorded.has(day)) recorded.set(day, new Set())
+      if (id) recorded.get(day).add(id)
+    }
+    for (const day of Array.isArray(state.practiceDays) ? state.practiceDays : []) remember(day)
+    for (const [id, entry] of Object.entries(state.statuses || {})) {
+      for (const stamp of [entry?.firstAt, entry?.at]) {
+        if (typeof stamp === 'string' && Number.isFinite(Date.parse(stamp))) {
+          remember(practiceDate(new Date(stamp)), id)
+        }
+      }
+    }
+    for (const [day, entries] of Object.entries(state.reviews || {})) {
+      for (const [id, revision] of Object.entries(entries || {})) {
+        if (typeof revision === 'string' && revision) remember(day, id)
+      }
+    }
+    return Array.from({length:365}, (_, i) => {
+      const date = practiceDate(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 364 + i))
+      const passed = recorded.get(date)?.size || 0
+      return {date, submissions:Math.max(passed, Number(recorded.has(date))), passed}
+    })
+  }
   function bestStreak(state, sortedDays) {
     let best = Number.isSafeInteger(state.bestStreak) ? state.bestStreak : 0
     let streak = 0, previous = -Infinity

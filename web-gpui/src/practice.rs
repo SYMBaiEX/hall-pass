@@ -1,8 +1,29 @@
 use super::*;
 use wasm_bindgen::JsValue;
+#[path = "../../src/ui/lesson_feedback.rs"]
+mod feedback;
+use feedback::Feedback;
+#[path = "../../src/ui/lesson_recording.rs"]
+mod recording;
+#[path = "../../src/ui/reward_receipt.rs"]
+mod reward_receipt;
 
 #[wasm_bindgen]
 extern "C" {
+    #[wasm_bindgen(js_name=hpReadPreference)]
+    fn read_pref(name: &str) -> String;
+    #[wasm_bindgen(js_name=hpPreference)]
+    fn write_pref(name: &str, value: &str) -> bool;
+    #[wasm_bindgen(catch,js_name=hpRetryLater)]
+    fn retry_later(id: &str, revision: &str) -> Result<(), JsValue>;
+    #[wasm_bindgen(js_name = hpCanRead)]
+    fn can_read() -> bool;
+    #[wasm_bindgen(catch, js_name = hpReadTask)]
+    async fn read_task(task: &str) -> Result<JsValue, JsValue>;
+    #[wasm_bindgen(js_name = hpStopTask)]
+    fn stop_task();
+    #[wasm_bindgen(js_name = hpOpenRecording)]
+    fn open_recording(id: &str, revision: &str, asset_id: &str);
     #[wasm_bindgen(catch, js_name = hpOpenLesson)]
     pub(super) async fn open_lesson(id: &str, slug: &str) -> Result<JsValue, JsValue>;
     #[wasm_bindgen(catch, js_name = hpExecute)]
@@ -19,10 +40,18 @@ extern "C" {
 pub enum Act {
     Settings(appearance::Change),
     Large,
+    Narrate,
+    Bookmark,
+    Notes,
+    Notebook,
+    AppendDraft,
+    RetryLater,
+    Recording(String),
     Chat(guide::Choice),
     Nav(Nav),
     Input(String),
     File(usize),
+    EditAnswer,
     Run,
     Hint,
     Reset,
@@ -42,6 +71,7 @@ pub struct Fields {
     pub entry: Entity<InputState>,
     pub editor: Entity<EditorState>,
     writing: Entity<TextareaState>,
+    notes: Entity<TextareaState>,
     pub tab: usize,
     pub p: Preferences,
     exercise: Exercise,
@@ -51,10 +81,10 @@ pub struct Fields {
 pub struct Practice {
     data: serde_json::Value,
     fields: Option<Fields>,
-    feedback: String,
-    correct: bool,
+    report: Option<grade::Report>,
     saved: bool,
-    milestones: Vec<String>,
+    awarded_xp: u16,
+    milestones: Vec<reward_receipt::Unlock>,
     failed: bool,
     running: bool,
     hint: bool,
@@ -64,8 +94,17 @@ pub struct Practice {
     reviewed: Vec<Option<bool>>,
     draft_status: &'static str,
     epoch: usize,
+    show_notes: bool,
+    reading: bool,
+    speech_error: bool,
+    tools_error: Option<&'static str>,
+    notebook: Option<notebook::Notebook>,
+    notebook_subscription: Option<Subscription>,
 }
 impl Practice {
+    pub(super) fn lab_open(&self) -> bool {
+        self.notebook.is_some()
+    }
     pub fn prepare(&mut self, large: bool, w: &mut Window, cx: &mut Cx) {
         if self.fields.is_some() || self.data.is_null() || self.failed {
             return;
@@ -103,7 +142,22 @@ impl Practice {
                 .placeholder("Begin your draft…")
                 .default_value(if e.portfolio() { value } else { String::new() })
         });
+        let notes = cx.new(|cx| {
+            TextareaState::new(w, cx)
+                .placeholder("My notes…")
+                .default_value(self.data["notes"].as_str().unwrap_or_default().to_owned())
+        });
+        let key = format!("notes.{}", self.data["id"].as_str().unwrap_or_default());
         let subscriptions = vec![
+            cx.subscribe(&notes, move |v, field, event: &InputEvent, cx| {
+                if matches!(event, InputEvent::Change)
+                    && let Some(s) = &mut v.practice
+                {
+                    s.tools_error = (!write_pref(&key, field.read(cx).value().as_str()))
+                        .then_some("Notes could not be saved. Copy them before leaving.");
+                    cx.notify();
+                }
+            }),
             cx.subscribe(&entry, |v, _, event: &InputEvent, cx| v.edited(event, cx)),
             cx.subscribe(&editor, |v, _, event: &InputEvent, cx| v.edited(event, cx)),
             cx.subscribe(&writing, |v, _, event: &InputEvent, cx| v.edited(event, cx)),
@@ -112,6 +166,7 @@ impl Practice {
             entry,
             editor,
             writing,
+            notes,
             tab: 0,
             exercise: e,
             _subscriptions: subscriptions,
@@ -121,16 +176,22 @@ impl Practice {
             },
         });
     }
+    fn correct(&self) -> bool {
+        self.report.as_ref().is_some_and(|report| report.pass)
+    }
     fn can_record(&self) -> bool {
-        self.correct
+        self.correct()
             && !self.saved
             && (!self.fields.as_ref().unwrap().exercise.portfolio()
                 || (!self.reviewed.is_empty() && self.reviewed.iter().all(|x| *x == Some(true))))
     }
     fn feedback_summary(&self) -> &str {
+        let Some(report) = &self.report else {
+            return "";
+        };
         if !self.fields.as_ref().unwrap().exercise.code() {
-            &self.feedback
-        } else if self.correct {
+            &report.output
+        } else if report.pass {
             "Check passed."
         } else {
             "Check did not pass."
@@ -138,13 +199,13 @@ impl Practice {
     }
     fn finish(&mut self, report: grade::Report) {
         self.running = false;
-        self.correct = report.pass;
-        self.feedback = report.output;
+        self.report = Some(report);
         // Echo the learner-facing summary, never code execution output.
-        if !self.feedback.is_empty() {
+        if !self.feedback_summary().is_empty() {
             guide::speak(self.feedback_summary());
         }
         let fields = self.fields.as_mut().unwrap();
+        self.show_task = true;
         if fields.exercise.code() {
             fields.tab = fields.exercise.files.len() + 2
         }
@@ -173,24 +234,31 @@ impl Workspace {
         }
         s.epoch += 1;
         s.running = false;
-        s.correct = false;
+        s.report = None;
         s.saved = false;
+        s.awarded_xp = 0;
+        s.milestones.clear();
         s.reset = false;
         s.sample = false;
-        s.feedback.clear();
         s.reviewed.fill(None);
-        s.draft_status = if save_draft(
+        let draft = f.value(cx);
+        let id = s.data["id"].as_str().unwrap().to_owned();
+        let started = !draft.trim().is_empty() && draft != f.exercise.initial();
+        let stored = save_draft(
             s.data["id"].as_str().unwrap(),
             &f.exercise.id,
             s.data["revision"].as_str().unwrap(),
-            &f.value(cx),
+            &draft,
         )
-        .is_ok()
-        {
+        .is_ok();
+        s.draft_status = if stored {
             "Draft saved on this device"
         } else {
             "Storage unavailable. Copy your work before leaving."
         };
+        if stored {
+            self.mark_queue_started(&id, started);
+        }
         cx.notify();
     }
     pub fn act(&mut self, a: Act, w: &mut Window, cx: &mut Cx) {
@@ -230,7 +298,162 @@ impl Workspace {
         let Some(f) = &mut s.fields else { return };
         let e = &f.exercise;
         match a {
+            Act::Bookmark => {
+                let id = s.data["id"].as_str().unwrap().to_owned();
+                let on = s.data["bookmarked"] != true;
+                if write_pref(&format!("bookmark.{id}"), if on { "1" } else { "0" }) {
+                    s.data["bookmarked"] = on.into();
+                    self.mark_queue_saved(&id, on);
+                } else {
+                    s.tools_error = Some("Could not save bookmark.");
+                }
+            }
+            Act::RetryLater => {
+                let id = s.data["id"].as_str().unwrap().to_owned();
+                let revision = s.data["revision"].as_str().unwrap().to_owned();
+                if retry_later(&id, &revision).is_ok() {
+                    s.data["retryLater"] = true.into();
+                    self.mark_queue_missed(&id, &revision);
+                } else {
+                    s.draft_status = "Could not save for retry. Reopen this lesson.";
+                }
+            }
+            Act::Narrate => {
+                if s.reading {
+                    stop_task();
+                } else {
+                    s.reading = true;
+                    s.speech_error = false;
+                    let task = e.task.clone();
+                    let generation = self.generation;
+                    cx.spawn(async move |this, cx| {
+                        let failed = read_task(&task).await.is_err();
+                        this.update(cx, |view, cx| {
+                            if view.generation == generation
+                                && let Some(state) = &mut view.practice
+                            {
+                                state.reading = false;
+                                state.speech_error = failed;
+                                cx.notify();
+                            }
+                        })
+                        .ok();
+                    })
+                    .detach();
+                }
+            }
+            Act::Notes => s.show_notes = !s.show_notes,
+            Act::Notebook => {
+                if s.running {
+                    return;
+                }
+                s.show_task = true;
+                s.notebook_subscription = None;
+                if s.notebook.take().is_none() {
+                    let path = &self.paths[self.path];
+                    let key = format!("lab.{}/{}", path.id, path.courses[self.course].id);
+                    let editor = cx.new(|cx| {
+                        EditorState::new(w, cx)
+                            .language("python")
+                            .line_number(true)
+                            .placeholder("# Try print(2 + 2)")
+                            .default_value(read_pref(&key))
+                    });
+                    s.notebook_subscription = Some(cx.subscribe(
+                        &editor,
+                        move |v, field, event: &InputEvent, cx| {
+                            if matches!(event, InputEvent::Change)
+                                && let Some(s) = &mut v.practice
+                                && let Some(nb) = &mut s.notebook
+                            {
+                                if s.running {
+                                    cancel();
+                                }
+                                s.running = false;
+                                s.epoch += 1;
+                                nb.output.clear();
+                                nb.output_error = false;
+                                s.tools_error =
+                                    (!write_pref(&key, field.read(cx).value().as_str())).then_some(
+                                        "Lab could not be saved. Copy your code before leaving.",
+                                    );
+                                cx.notify();
+                            }
+                        },
+                    ));
+                    s.notebook = Some(notebook::Notebook {
+                        editor,
+                        output: String::new(),
+                        output_error: false,
+                    });
+                }
+            }
+            Act::AppendDraft => {
+                if !s.running
+                    && e.kind == "py"
+                    && let Some(nb) = &s.notebook
+                {
+                    nb.append(e, &f.value(cx), w, cx);
+                }
+            }
+            Act::Run if s.notebook.is_some() => {
+                if s.running {
+                    return;
+                }
+                let nb = s.notebook.as_mut().unwrap();
+                let input = nb.editor.read(cx).value().to_string();
+                let epoch = s.epoch;
+                let generation = self.generation;
+                s.running = true;
+                nb.output.clear();
+                nb.output_error = false;
+                cx.spawn(async move |this, cx| {
+                    let result = execute(r#"{"kind":"py"}"#, &input).await;
+                    this.update(cx, |view, cx| {
+                        if view.generation != generation {
+                            return;
+                        }
+                        let Some(s) = &mut view.practice else { return };
+                        if s.epoch != epoch {
+                            return;
+                        }
+                        let Some(nb) = &mut s.notebook else { return };
+                        s.running = false;
+                        nb.output_error = result.is_err();
+                        nb.output = result
+                            .unwrap_or_else(|err| err)
+                            .as_string()
+                            .unwrap_or_default();
+                        if nb.output.trim().is_empty() {
+                            nb.output =
+                                "Finished without output. Use print() to inspect a value.".into();
+                        }
+                        cx.notify();
+                    })
+                    .ok();
+                })
+                .detach();
+            }
+            Act::Recording(asset_id) => {
+                guide::stop_speech();
+                if let (Some(id), Some(revision)) =
+                    (s.data["id"].as_str(), s.data["revision"].as_str())
+                {
+                    open_recording(id, revision, &asset_id);
+                }
+            }
             Act::File(n) => f.tab = n,
+            Act::EditAnswer => {
+                s.show_task = true;
+                f.tab = 0;
+                if e.code() {
+                    f.editor.update(cx, |field, cx| field.focus(w, cx));
+                } else if e.portfolio() {
+                    f.writing.update(cx, |field, cx| field.focus(w, cx));
+                } else if matches!(e.kind.as_str(), "answer" | "hash" | "sig" | "mine") {
+                    f.entry.update(cx, |field, cx| field.focus(w, cx));
+                }
+            }
             Act::Input(value) => {
                 f.entry
                     .update(cx, |field, cx| field.set_value(value, w, cx));
@@ -275,28 +498,20 @@ impl Workspace {
                 .ok()
                 .and_then(|s| serde_json::from_str(&s).ok());
                 if let Some(progress) = progress {
-                    let previous = &shell::Stats::journey_for(&progress["before"]);
+                    let previous = shell::Stats::journey_for(&progress["before"]);
                     let stats = shell::Stats::from_progress(&self.paths, &progress);
-                    s.milestones = stats
-                        .journey
-                        .milestones(previous, self.guide.crew.selected.name());
-                    for (old, track) in previous
-                        .medals
-                        .tracks
-                        .iter()
-                        .zip(stats.journey.medals.tracks)
-                    {
-                        for i in old.earned()..track.earned() {
-                            s.milestones.push(format!(
-                                "{}  ·  {} medal",
-                                track.title,
-                                track.tiers()[i].name
-                            ));
-                        }
-                    }
+                    s.milestones = reward_receipt::unlocks(
+                        &previous,
+                        &stats.journey,
+                        self.guide.crew.selected.name(),
+                    );
+                    let before_xp = progress["before"]["rewards"]["xp"].as_u64().unwrap_or(0);
+                    let after_xp = progress["rewards"]["xp"].as_u64().unwrap_or(0);
+                    s.awarded_xp = after_xp.saturating_sub(before_xp).min(u16::MAX as u64) as u16;
                     self.stats = stats;
                     self.progress = progress;
                     s.saved = true;
+                    s.data["retryLater"] = false.into();
                     s.draft_status = "Practice recorded on this device.";
                     if self.progress["before"]["firstToday"] == true {
                         guide::speak(self.quest_plan().suggestion.hint);
@@ -323,12 +538,15 @@ impl Workspace {
                 }
                 s.reset = false;
                 let input = f.value(cx);
+                s.report = None;
+                s.saved = false;
+                s.awarded_xp = 0;
+                s.milestones.clear();
+                s.reviewed.fill(None);
                 if e.code() {
                     guide::stop_speech();
                     guide::prime();
                     s.running = true;
-                    s.feedback.clear();
-                    s.correct = false;
                     let epoch = s.epoch;
                     let generation = self.generation;
                     let json = s.data["exercise"].to_string();
@@ -397,6 +615,27 @@ impl Workspace {
         })
         .detach();
     }
+    fn earned_receipt(&self, state: &Practice) -> Option<AnyElement> {
+        if state.milestones.is_empty() {
+            return None;
+        }
+        let earned = col()
+            .gap(px(space::XS))
+            .children(reward_receipt::receipt(&state.milestones));
+        let reduced = state.fields.as_ref().is_some_and(|f| f.p.reduce_motion)
+            || self.progress["reduceMotion"] == true;
+        Some(if reduced {
+            earned.into_any_element()
+        } else {
+            earned
+                .with_animation(
+                    ("earned", self.generation as usize),
+                    Animation::new(Duration::from_millis(520)).with_easing(ease_in_out),
+                    |v, t| v.opacity(t).relative().top(px(12. * (1. - t))),
+                )
+                .into_any_element()
+        })
+    }
     pub fn reader(&self, state: &Practice, cx: &Context<Self>) -> Div {
         let c = colors();
         let data = &state.data;
@@ -407,9 +646,9 @@ impl Workspace {
             .justify_between()
             .child(key_chip(cx, "Back", false, Act::Back))
             .when(viewport().width >= 370., |h| {
-                let cue = if state.correct {
+                let cue = if state.correct() {
                     3
-                } else if state.hint || !state.feedback.is_empty() {
+                } else if state.hint || state.report.is_some() {
                     1
                 } else {
                     0
@@ -439,28 +678,59 @@ impl Workspace {
             let e = &fields.exercise;
             let portfolio = e.portfolio();
 
-            body = body
-                .child(title(
-                    data["title"].as_str().unwrap_or_default().to_owned(),
-                    ty::PAGE,
-                ))
-                .child(reader::rich(
-                    data["body"].as_str().unwrap_or_default(),
-                    self.large,
-                ));
-            for item in data["materials"].as_array().into_iter().flatten() {
-                body = body.child(cap(item["caption"]
+            let course = &self.paths[self.path].courses[self.course];
+            body = lesson_tools::Tools {
+                name: data["title"].as_str().unwrap_or_default(),
+                title_size: ty::PAGE,
+                compact: navigation_tokens::read_width() < 460.,
+                project: course
+                    .project
+                    .then(|| course_kind(&self.paths[self.path].id, &course.id, true)),
+                bookmarked: data["bookmarked"] == true,
+                notes: &fields.notes,
+                show_notes: state.show_notes,
+                lab: state.notebook.is_some(),
+                listen: can_read().then_some((state.reading, state.speech_error)),
+                lab_available: true,
+                error: state.tools_error,
+            }
+            .render(body, cx)
+            .child(reader::rich(
+                data["body"].as_str().unwrap_or_default(),
+                self.large,
+            ));
+            let materials = data["materials"].as_array().into_iter().flatten();
+            let has_media = materials
+                .clone()
+                .any(|item| matches!(item["kind"].as_str(), Some("mp4" | "wav")));
+            let sample = data["example"].as_str().filter(|s| !s.is_empty());
+            if !has_media && let Some(sample) = sample {
+                body = body.child(reader::example(sample, self.large));
+            }
+            for item in materials {
+                let caption = item["caption"]
                     .as_str()
                     .unwrap_or("Lesson material")
-                    .to_owned()));
+                    .to_owned();
                 let text = item["data"].as_str().unwrap_or_default();
-                body = if item["kind"] == "diagram" {
-                    body.child(reader::example(text, self.large))
-                } else {
-                    body.child(reader::rich(text, self.large))
+                let material = match item["kind"].as_str() {
+                    Some("mp4" | "wav") => recording::controls(
+                        cx,
+                        item["kind"] == "mp4",
+                        Act::Recording(item["id"].as_str().unwrap_or_default().to_owned()),
+                        None,
+                        "Opens the browser player. You can also save a copy there.",
+                    ),
+                    Some("diagram") => reader::example(text, self.large),
+                    _ => reader::rich(text, self.large),
                 };
+                body = body.child(col().gap(px(space::XS)).child(material).child(txt(
+                    caption,
+                    ty::CONTROL,
+                    c.soft,
+                )));
             }
-            if let Some(sample) = data["example"].as_str().filter(|s| !s.is_empty()) {
+            if has_media && let Some(sample) = sample {
                 body = body.child(reader::example(sample, self.large));
             }
             let mut work = col()
@@ -468,11 +738,58 @@ impl Workspace {
                 .gap(px(space::MD))
                 .child(cap(e.label()))
                 .child(reader::rich(&e.task, self.large));
+            let next = if self.next_lesson().is_some() {
+                ("Next lesson", Act::Next)
+            } else {
+                ("Back to overview", Act::Back)
+            };
+            let mut result = state.report.as_ref().filter(|_| !portfolio).map(|report| {
+                let input = fields.value(cx);
+                let feedback = Feedback {
+                    report,
+                    exercise: e,
+                    input: &input,
+                    submitted: state.saved,
+                    xp: state.awarded_xp,
+                    hint: state.hint,
+                    large: self.large,
+                };
+                let mut info = feedback.panel(
+                    cx,
+                    state
+                        .saved
+                        .then(|| key_button(cx, next.0, "arrow-right", next.1.clone(), false)),
+                    state
+                        .saved
+                        .then(|| self.progress["dailyStars"].as_u64().unwrap_or(0) as usize),
+                    Act::EditAnswer,
+                    Act::Hint,
+                );
+                info = info.children(self.earned_receipt(state));
+                if state.saved && self.progress["before"]["firstToday"] == true {
+                    info = info.child(journey::guidance(
+                        self.guide.crew.selected.name(),
+                        &self.quest_plan().suggestion,
+                        |id| {
+                            self.quest_target(id)
+                                .map(|(lesson, act)| (lesson.title.clone(), act))
+                        },
+                        cx,
+                    ));
+                }
+                feedback.details(info)
+            });
             if e.code() {
-                let result = (!state.feedback.is_empty()).then(|| reader::block(&state.feedback));
-                let status = result.as_ref().map(|_| {
-                    super::exercise_view::CodeStatus::from_check(state.correct, state.saved)
+                let status = state.report.as_ref().map(|report| {
+                    super::exercise_view::CodeStatus::from_check(report.pass, state.saved)
                 });
+                let result = if fields.on_results_tab(e) {
+                    result
+                        .take()
+                        .map(|info| info.when(look().modern(), |v| v.border_0().bg(rgba(0))))
+                } else {
+                    None
+                };
                 work = work.child(fields.code(
                     e,
                     navigation_tokens::editor_height(),
@@ -521,10 +838,11 @@ impl Workspace {
                 ));
             }
             work = work.child(actions);
-            if state.hint {
+            if state.hint && (state.report.is_none() || state.correct() || portfolio) {
                 work = work.child(reader::rich(&e.hint, self.large));
             }
-            if !state.feedback.is_empty() {
+            work = work.children(result);
+            if portfolio && state.report.is_some() {
                 let feedback = state.feedback_summary().to_owned();
                 work = work.child(
                     txt(feedback.clone(), ty::BODY, c.ink)
@@ -532,25 +850,29 @@ impl Workspace {
                         .role(Role::Status)
                         .aria_label(feedback),
                 );
-                if state.correct {
+                if state.correct() {
                     work = work.child(reader::rich(&e.feedback, self.large));
-                    if portfolio {
-                        work = work
-                            .child(txt(
-                                "Mark each criterion Met or Revise. Editing resets your review.",
-                                ty::BODY,
-                                c.soft,
-                            ))
-                            .child(rubric_items(e, &state.reviewed, self.large, cx));
-                        work =
-                            work.child(key_chip(cx, "Sample response", state.sample, Act::Sample));
-                        if state.sample {
-                            work = work.child(reader::rich(&e.solution, self.large));
-                        }
+                    work = work
+                        .child(txt(
+                            "Mark each criterion Met or Revise. Editing resets your review.",
+                            ty::BODY,
+                            c.soft,
+                        ))
+                        .child(rubric_items(e, &state.reviewed, self.large, cx))
+                        .child(key_chip(cx, "Sample response", state.sample, Act::Sample));
+                    if state.sample {
+                        work = work.child(reader::rich(&e.solution, self.large));
                     }
                 } else if !state.running {
                     work = work.child(txt("Try again", ty::BODY, c.accent));
                 }
+            }
+            if !state.correct() && !state.running && state.report.is_some() {
+                work = if data["retryLater"] == true {
+                    work.child(txt("Saved for retry", ty::META, c.soft))
+                } else {
+                    work.child(key_chip(cx, "Retry later", false, Act::RetryLater))
+                };
             }
             if !state.draft_status.is_empty() {
                 work = work.child(
@@ -566,14 +888,14 @@ impl Workspace {
                     if portfolio {
                         "Record self-review"
                     } else {
-                        "Record practice"
+                        "Submit for XP"
                     },
                     "",
                     Act::Record,
                     true,
                 ));
             }
-            if state.saved {
+            if portfolio && state.saved {
                 work = work.child(daily_stars(
                     self.progress["dailyStars"].as_u64().unwrap_or(0) as usize,
                 ));
@@ -594,30 +916,13 @@ impl Workspace {
                         cx,
                     ));
                 }
-                if !state.milestones.is_empty() {
-                    let earned = col()
-                        .gap(px(space::XS))
-                        .children(state.milestones.iter().map(|message| {
-                            row()
-                                .gap(px(space::SM))
-                                .child(icon("trophy", 18, c.xp()))
-                                .child(title(message.clone(), ty::CONTROL).min_w_0().flex_1())
-                        }));
-                    let earned = if fields.p.reduce_motion || self.progress["reduceMotion"] == true
-                    {
-                        earned.into_any_element()
-                    } else {
-                        earned
-                            .with_animation(
-                                ("earned", self.generation as usize),
-                                Animation::new(Duration::from_millis(520)).with_easing(ease_in_out),
-                                |v, t| v.opacity(t).relative().top(px(12. * (1. - t))),
-                            )
-                            .into_any_element()
-                    };
-                    work = work.child(earned);
-                }
+                work = work.children(self.earned_receipt(state));
             }
+            let work = if let Some(nb) = &state.notebook {
+                nb.render(e, viewport().height, state.running, Act::Run, cx)
+            } else {
+                work.p(px(space::LG))
+            };
             let header = if navigation_tokens::stacked() {
                 let total = self.paths[self.path].courses[self.course].lessons().count();
                 col()
@@ -626,7 +931,13 @@ impl Workspace {
                     .child(lesson_panes::switcher(
                         cx,
                         "Lesson",
-                        if portfolio { "Write" } else { "Exercise" },
+                        if state.notebook.is_some() {
+                            "Python lab"
+                        } else if portfolio {
+                            "Write"
+                        } else {
+                            "Exercise"
+                        },
                         state.show_task,
                         txt(format!("{}/{}", self.lesson + 1, total), ty::META, c.soft),
                     ))
@@ -641,11 +952,16 @@ impl Workspace {
                 .child(
                     lesson_panes::Panes {
                         lesson_key: &self.generation.to_string(),
-                        work_key: format!("{}-{}", self.generation, fields.tab),
+                        work_key: format!(
+                            "{}-{}-{}",
+                            self.generation,
+                            fields.tab,
+                            state.notebook.is_some()
+                        ),
                         show_task: state.show_task,
                         reviewing: portfolio,
                     }
-                    .render(header, body, work.p(px(space::LG)), None),
+                    .render(header, body, work, None),
                 );
         }
         col()

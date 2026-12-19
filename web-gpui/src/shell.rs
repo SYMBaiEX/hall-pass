@@ -24,6 +24,7 @@ pub enum Page {
     Paths,
     PathMap,
     Courses,
+    Practice,
     Guide,
     Marketplace,
     Achievements,
@@ -257,7 +258,15 @@ impl Workspace {
             .map(|t| t.0)
             .unwrap_or(Dashboard);
         self.page = self.destination(self.page);
-        if let Some(p) = self.paths.iter().position(|path| path.slug == slug) {
+        if self.page == Practice && !id.is_empty() && self.catalog_filters.queue_origin.is_none() {
+            self.catalog_filters.queue_origin = Some((self.path, self.course, self.lesson));
+            self.catalog_filters.queue_order = self.practice_positions(cx);
+        }
+        let returning_to_queue = self.page == Practice && id.is_empty();
+        if returning_to_queue && let Some(pos) = self.catalog_filters.queue_origin.take() {
+            (self.path, self.course, self.lesson) = pos;
+            self.catalog_filters.queue_order.clear();
+        } else if let Some(p) = self.paths.iter().position(|path| path.slug == slug) {
             self.path = p;
             self.resume();
             if self.page == Lessons && n < self.paths[p].courses.len() {
@@ -272,7 +281,9 @@ impl Workspace {
         if !id.is_empty()
             && let Some(pos) = self.locate(id).filter(|p| self.can_open(*p))
         {
-            self.set_plan(self.in_plan());
+            if self.page != Practice {
+                self.set_plan(self.in_plan());
+            }
             (self.path, self.course, self.lesson) = pos;
             self.open(id.to_string(), cx)
         }
@@ -341,13 +352,27 @@ impl Workspace {
         cb.forget();
     }
     pub fn leave_reader(&mut self, cx: &mut Cx) {
-        if self.page != Lessons {
+        if self.page == Practice {
+            if let Some(pos) = self.catalog_filters.queue_origin.take() {
+                (self.path, self.course, self.lesson) = pos;
+            }
+            self.catalog_filters.queue_order.clear();
+        } else if self.page != Lessons {
             self.resume()
         }
         self.record_route("");
         cx.notify()
     }
     pub fn next_lesson(&self) -> Option<Position> {
+        if self.page == Practice {
+            let current = (self.path, self.course, self.lesson);
+            let order = &self.catalog_filters.queue_order;
+            let index = order.iter().position(|&p| p == current)?;
+            return order
+                .get(index + 1)
+                .copied()
+                .filter(|&p| self.stats.available(p));
+        }
         if self.in_plan() {
             return self
                 .stats
@@ -439,7 +464,7 @@ impl Workspace {
             }
             Nav::Market(change) => return self.market_action(change, w, cx),
             Nav::To(page) => {
-                if matches!(page, Paths | Courses | PathMap) {
+                if matches!(page, Paths | Courses | PathMap | Practice) && page != self.page {
                     self.catalog_change(catalog::Change::Clear, w, cx);
                 }
                 self.page = self.destination(page);
@@ -479,10 +504,16 @@ impl Workspace {
                 self.page = Lessons
             }
             Nav::Open(pos) => {
+                if self.page == Practice && self.practice.is_none() {
+                    self.catalog_filters.queue_origin = Some((self.path, self.course, self.lesson));
+                    self.catalog_filters.queue_order = self.practice_positions(cx);
+                }
                 if !self.can_open(pos) {
                     return;
                 }
-                self.set_plan(self.in_plan());
+                if self.page != Practice {
+                    self.set_plan(self.in_plan());
+                }
                 (self.path, self.course, self.lesson) = pos;
                 id = self.paths[self.path].courses[self.course]
                     .lessons()
@@ -699,9 +730,10 @@ impl Workspace {
                 .min_w_0()
                 .h_full()
                 .overflow_y_scroll()
-                .when(matches!(self.page, Paths | Courses | PathMap), |page| {
-                    page.track_scroll(&self.catalog_filters.scroll)
-                })
+                .when(
+                    matches!(self.page, Paths | Courses | PathMap | Practice),
+                    |page| page.track_scroll(&self.catalog_filters.scroll),
+                )
                 .child(
                     col()
                         .max_w(px(layout::CONTENT))
@@ -832,6 +864,7 @@ impl Workspace {
                 !matches!(
                     self.page,
                     Guide
+                        | Practice
                         | Profile
                         | Plan
                         | Paths
@@ -879,6 +912,7 @@ impl Workspace {
         match self.page {
             Marketplace => unreachable!(),
             Paths | PathMap | Courses | Lessons => body = body.child(self.catalog(cx)),
+            Practice => body = body.child(self.practice_queue(cx)),
             Settings => {
                 body = body
                     .child(self.profile_goal(cx))
@@ -932,6 +966,7 @@ impl Workspace {
                     .child(self.profile_identity(cx))
                     .child(self.profile_goal(cx))
                     .child(self.dashboard_week(cx, false))
+                    .child(self.profile_activity(cx))
                     .child(line(
                         "Sign out".into(),
                         format!(

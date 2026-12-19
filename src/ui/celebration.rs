@@ -1,40 +1,11 @@
 //! Present only the changes caused by this submission. Nothing here grants credit.
 use super::*;
-use achievements::{Journey, Track};
+use achievements::Journey;
+#[path = "reward_receipt.rs"]
+mod reward_receipt;
 use insignia::Finish;
+use reward_receipt::Unlock;
 use std::{f32::consts::TAU, time::Instant};
-
-struct Unlock {
-    symbol: &'static str,
-    tier: usize,
-    name: String,
-    reason: String,
-}
-
-impl Unlock {
-    fn new(track: Track, tier: usize) -> Self {
-        let medal = track.tiers()[tier];
-        let n = medal.goal;
-        let unit = track.goal_unit(n);
-        let reason = match track.symbol {
-            "graduation-cap" => format!("Passed {n} {unit}"),
-            "flame" => format!("Studied {n} days in a row"),
-            "code-xml" => format!("Solved {n} {unit}"),
-            "crown" => format!("Reached level {n}"),
-            "calendar-days" if n == 1 => "First day of study".into(),
-            "calendar-days" => format!("Studied on {n} different days"),
-            "book-check" if n == 1 => "Revisited a lesson on a later day".into(),
-            "book-check" => format!("Reviewed {n} lessons on later days"),
-            _ => format!("Completed {n} {unit}"),
-        };
-        Self {
-            symbol: track.symbol,
-            tier,
-            name: format!("{}  ·  {}", track.title, medal.name),
-            reason,
-        }
-    }
-}
 
 pub(super) struct Celebration {
     start: Instant,
@@ -44,10 +15,6 @@ pub(super) struct Celebration {
     milestone: &'static str,
 }
 
-const RECEIPT_BADGE: f32 = 28.;
-const RECEIPT_LINE: f32 = 18.;
-const HIDDEN_LINE: f32 = 15.;
-const SHOWN_MEDALS: usize = 2;
 const REWARD_MARK: f32 = 72.;
 const REWARD_EDGE_MARGIN: f32 = 48.;
 const REWARD_COMPACT_BREAKPOINT: f32 = 740.;
@@ -70,103 +37,6 @@ fn reward_max_width(viewport_width: f32) -> f32 {
     preferred.min(inside_window.max(0.))
 }
 
-fn receipt_text(m: &Unlock, size: f32, line: f32) -> Div {
-    let c = colors();
-    let separator = "  ·  ";
-    let text = format!("{}{}{}", m.name, separator, m.reason);
-    let text_end = text.len();
-    let name_end = m.name.len();
-    let reason_start = name_end + separator.len();
-    div()
-        .min_w_0()
-        .text_size(px(size))
-        .text_color(rgb(c.soft))
-        .line_height(px(line))
-        .truncate()
-        .child(StyledText::new(text).with_highlights(vec![
-            (
-                0..name_end,
-                HighlightStyle {
-                    color: Some(rgb(c.ink).into()),
-                    font_weight: Some(FontWeight::SEMIBOLD),
-                    ..Default::default()
-                },
-            ),
-            (
-                reason_start..text_end,
-                HighlightStyle {
-                    color: Some(rgb(c.soft).into()),
-                    ..Default::default()
-                },
-            ),
-        ]))
-}
-
-fn medal_row(index: usize, m: &Unlock) -> Stateful<Div> {
-    row()
-        .id(("receipt-medal", index))
-        .role(Role::Group)
-        .aria_label(format!("{}. {}", m.name, m.reason))
-        .flex_none()
-        .min_w_0()
-        .gap(px(space::XS))
-        .child(insignia::badge(
-            m.symbol,
-            m.tier,
-            Finish::Earned,
-            RECEIPT_BADGE,
-        ))
-        .child(receipt_text(m, ty::CONTROL as f32, RECEIPT_LINE))
-}
-
-fn more_row(hidden: &[Unlock]) -> Stateful<Div> {
-    let count = hidden.len();
-    let names = hidden
-        .iter()
-        .map(|m| format!("{}. {}", m.name, m.reason))
-        .collect::<Vec<_>>()
-        .join("; ");
-    let detailed = viewport().width >= 740.;
-    row()
-        .id(("receipt-more-medals", count))
-        .role(Role::Group)
-        .aria_label(format!(
-            "{} more {} unlocked: {}",
-            count,
-            if count == 1 { "reward" } else { "rewards" },
-            names
-        ))
-        .flex_none()
-        .min_w_0()
-        .gap(px(space::XS))
-        .child(
-            row()
-                .flex_none()
-                .w(px(RECEIPT_BADGE))
-                .h(px(RECEIPT_LINE))
-                .justify_center()
-                .child(icon("award", mark::SMALL, colors().soft)),
-        )
-        .child(
-            col()
-                .min_w_0()
-                .gap(px(1.))
-                .child(
-                    txt(format!("+{count} more"), ty::META, colors().soft)
-                        .font_weight(FontWeight::MEDIUM)
-                        .line_height(px(RECEIPT_LINE))
-                        .truncate(),
-                )
-                .when(detailed, |details| {
-                    details.children(
-                        hidden
-                            .iter()
-                            .map(|m| receipt_text(m, ty::META as f32, HIDDEN_LINE)),
-                    )
-                }),
-        )
-}
-
 impl Celebration {
     pub fn earned(
         xp: u16,
@@ -177,24 +47,7 @@ impl Celebration {
         name: &str,
     ) -> Option<Self> {
         let after = Journey::from_profile(profile, day);
-        let events = after.milestones(&before, name);
-        let mut medals: Vec<_> = before
-            .medals
-            .tracks
-            .into_iter()
-            .zip(after.medals.tracks)
-            .flat_map(|(old, new)| (old.earned()..new.earned()).map(move |i| Unlock::new(new, i)))
-            .collect();
-        medals.extend(events.into_iter().map(|name| Unlock {
-            symbol: after.current().symbol,
-            tier: after.current().tier,
-            name,
-            reason: format!(
-                "{}  ·  {} of 3 weekly quests",
-                after.current().name,
-                after.completed()
-            ),
-        }));
+        let medals = reward_receipt::unlocks(&before, &after, name);
         (xp > 0 || !medals.is_empty()).then(|| Self {
             start: Instant::now(),
             medals,
@@ -205,13 +58,7 @@ impl Celebration {
     }
 
     pub fn receipt(&self) -> impl Iterator<Item = Stateful<Div>> + use<'_> {
-        let visible = self.medals.len().min(SHOWN_MEDALS);
-        let (shown, hidden) = self.medals.split_at(visible);
-        shown
-            .iter()
-            .enumerate()
-            .map(|(i, m)| medal_row(i, m))
-            .chain((!hidden.is_empty()).then(|| more_row(hidden)))
+        reward_receipt::receipt(&self.medals)
     }
 
     fn interval(&self) -> f32 {

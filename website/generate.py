@@ -47,6 +47,13 @@ def generate():
                         raise ValueError(f'Missing material for {key}')
                     if refs:
                         lesson['assets'] = [name for name in assets if name in refs]
+                        recordings = [
+                            dict(id=name, kind=assets[name]['kind'], caption=assets[name].get('caption', 'Lesson material'))
+                            for name in lesson['assets']
+                            if assets[name]['kind'] in ('wav', 'mp4')
+                        ]
+                        if recordings:
+                            lesson['recordings'] = recordings
                     lesson['revision'] = revision(lesson['exercise'])
                     write(OUT / 'lessons' / f'{key}.json', lesson)
                     index.append(dict(id=key, title=lesson['title'], kind=lesson['exercise']['kind'],

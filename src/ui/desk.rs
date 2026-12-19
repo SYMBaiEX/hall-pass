@@ -5,12 +5,12 @@ pub const OPEN: f32 = 208.;
 
 // A new sidebar destination must resolve to an action on both hosts. Its
 // position also selects the icon and the keyboard traversal order.
-pub(super) const SECTIONS: [(Page, &str); 8] = {
+pub(super) const SECTIONS: [(Page, &str); 9] = {
     #[cfg(target_family = "wasm")]
     use Page::{Achievements, Dashboard, Marketplace};
     #[cfg(not(target_family = "wasm"))]
     use Page::{Awards as Achievements, Home as Dashboard, Shop as Marketplace};
-    use Page::{Certificates, Courses, Guide, Paths, Plan};
+    use Page::{Certificates, Courses, Guide, Paths, Plan, Practice};
     [
         (Dashboard, "Dashboard"),
         (Plan, "Study plan"),
@@ -20,6 +20,7 @@ pub(super) const SECTIONS: [(Page, &str); 8] = {
         (Marketplace, "Marketplace"),
         (Achievements, "Achievements"),
         (Certificates, "Certificates"),
+        (Practice, "Practice"),
     ]
 };
 pub fn navigation(
@@ -139,7 +140,11 @@ fn navigation_list(
                     .w(px(39.))
                     .flex_none()
                     .justify_center()
-                    .child(sidebar_art::icon(i, active, if short { 22. } else { 25. })),
+                    .child(if i == 8 {
+                        div().child(icon("list-checks", if short { 22 } else { 25 }, color))
+                    } else {
+                        sidebar_art::icon(i, active, if short { 22. } else { 25. })
+                    }),
             )
             .child(
                 div()

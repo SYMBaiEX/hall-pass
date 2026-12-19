@@ -20,6 +20,8 @@ guest=$(mktemp -d ./public.XXXXXX)
 trap 'rm -rf "$guest"' EXIT
 mkdir "$guest/media"
 cp -R gpui "$guest/gpui"
+cp ../Vendor/MathJax/math.js "$guest/gpui/math.js"
+cp ../Vendor/MathJax/LICENSE "$guest/gpui/math-LICENSE.txt"
 cp -R orbit "$guest/orbit"
 # Compile the same Earth lighting into the film and the browser's single shader.
 cat orbit/earthrise.sksl >> "$guest/orbit/planet.frag"

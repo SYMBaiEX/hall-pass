@@ -45,6 +45,7 @@ mod fonts;
 mod journey;
 mod lesson;
 mod lesson_panes;
+mod lesson_tools;
 mod library;
 mod market;
 mod market_view;
