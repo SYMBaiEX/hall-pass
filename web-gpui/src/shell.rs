@@ -51,6 +51,7 @@ pub type Position = (usize, usize, usize);
 #[derive(Clone)]
 pub enum Nav {
     To(Page),
+    DismissNotice,
     Market(market_host::Change),
     Toggle,
     Path(usize),
@@ -209,6 +210,18 @@ impl Workspace {
     }
     fn can_open(&self, pos: Position) -> bool {
         self.stats.available(pos) && (!self.in_plan() || self.stats.plan.available(pos))
+    }
+    fn dashboard_prerequisite(&self, pos: Position) -> Option<&str> {
+        if self.can_open(pos) {
+            return None;
+        }
+        let (p, c, i) = if self.in_plan() && !self.stats.plan.available(pos) {
+            self.stats.plan.current()?
+        } else {
+            let (course, lesson) = self.stats.front[pos.0]?;
+            (pos.0, course, lesson)
+        };
+        Some(self.paths[p].courses[c].lessons().nth(i)?.title.as_str())
     }
     fn destination(&self, page: Page) -> Page {
         if self.paths.is_empty()
@@ -420,6 +433,10 @@ impl Workspace {
             }
         }
         match nav {
+            Nav::DismissNotice => {
+                cx.notify();
+                return;
+            }
             Nav::Finder => {
                 self.toggle_finder(w, cx);
                 cx.notify();
@@ -509,6 +526,13 @@ impl Workspace {
                     self.catalog_filters.queue_order = self.practice_positions(cx);
                 }
                 if !self.can_open(pos) {
+                    if self.page == Dashboard {
+                        self.notice = self
+                            .dashboard_prerequisite(pos)
+                            .map(|title| format!("Locked · Complete “{title}” first."))
+                            .unwrap_or_else(|| "Locked · Check your study plan.".into());
+                        cx.notify();
+                    }
                     return;
                 }
                 if self.page != Practice {
@@ -713,6 +737,29 @@ impl Workspace {
             .font_family(ty::SANS)
             .text_color(rgb(c.ink))
             .child(header)
+            .when(self.page == Dashboard && !self.notice.is_empty(), |v| {
+                v.child(
+                    row()
+                        .px(px(space::MD))
+                        .gap(px(space::XS))
+                        .bg(rgb(c.selected))
+                        .child(
+                            txt(self.notice.clone(), ty::CONTROL, c.ink)
+                                .id("dashboard-notice")
+                                .role(Role::Status)
+                                .aria_label(self.notice.clone())
+                                .flex_1()
+                                .min_w_0(),
+                        )
+                        .child(button(
+                            cx,
+                            "Close",
+                            "x",
+                            Act::Nav(Nav::DismissNotice),
+                            false,
+                        )),
+                )
+            })
             .child(
                 row()
                     .flex_1()
@@ -802,7 +849,7 @@ impl Workspace {
             map: to(PathMap),
             awards: to(Achievements),
             open: &|i| Act::Nav(Nav::Open((p, c, i))),
-            available: &|i, _| self.can_open((p, c, i)),
+            prerequisite: &|i| self.dashboard_prerequisite((p, c, i)),
             week: &|two| self.dashboard_week(cx, two),
             journey: &|| self.rewards(cx),
         }
