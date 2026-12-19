@@ -260,6 +260,30 @@ pub(super) enum Edit {
     Delete(u64),
 }
 
+thread_local! {
+    static ROW_FOCUS: std::cell::RefCell<std::collections::HashMap<u64, gpui::FocusHandle>> =
+        std::cell::RefCell::new(std::collections::HashMap::new());
+}
+
+fn row_focus(key: u64, cx: &Cx) -> gpui::FocusHandle {
+    ROW_FOCUS.with(|rows| {
+        rows.borrow_mut()
+            .entry(key)
+            .or_insert_with(|| cx.focus_handle())
+            .clone()
+    })
+}
+
+fn escape_cancels_delete(cx: &Cx, control: Stateful<Div>) -> Stateful<Div> {
+    control.on_key_down(cx.listener(move |s, e: &KeyDownEvent, w, cx| {
+        if e.keystroke.key == "escape" && !e.keystroke.modifiers.modified() && !e.is_held {
+            cx.stop_propagation();
+            w.prevent_default();
+            s.act(Act::Chat(History), w, cx);
+        }
+    }))
+}
+
 impl Chat {
     pub(super) fn manage(&mut self, choice: Choice, id: Character, w: &mut Window, cx: &mut Cx) {
         let mut mode = Some(History);
@@ -270,7 +294,9 @@ impl Chat {
                     self.search.update(cx, |s, cx| s.set_value("", w, cx));
                     self.list_scroll = ScrollHandle::new();
                 }
-                self.search.update(cx, |s, cx| s.focus(w, cx));
+                if !matches!(before, Some(DeleteChat(_))) {
+                    self.search.update(cx, |s, cx| s.focus(w, cx));
+                }
             }
             BackToChat => {
                 mode = None;
@@ -298,7 +324,7 @@ impl Chat {
             }
             DeleteChat(_) => {
                 mode = Some(choice);
-                let focus = self.search.read(cx).focus_handle(cx);
+                let focus = self.rename.read(cx).focus_handle(cx);
                 w.focus(&focus, cx);
             }
             SaveTitle => {
@@ -365,6 +391,25 @@ impl Chat {
         }
         self.library = mode;
         self.error = None;
+        if let Some(DeleteChat(key)) = before {
+            if choice == ConfirmDelete {
+                ROW_FOCUS.with(|rows| rows.borrow_mut().remove(&key));
+                self.search.update(cx, |s, cx| s.focus(w, cx));
+            } else if choice == History {
+                let query = self.search.read(cx).value().trim().to_lowercase();
+                if self
+                    .book
+                    .threads
+                    .iter()
+                    .any(|t| t.id == key && t.matches(&query))
+                {
+                    let focus = row_focus(key, cx);
+                    w.focus(&focus, cx);
+                } else {
+                    self.search.update(cx, |s, cx| s.focus(w, cx));
+                }
+            }
+        }
     }
 
     pub(super) fn tool(
@@ -450,50 +495,24 @@ impl Chat {
                         FontWeight::BOLD
                     }),
                 );
+            let b = escape_cancels_delete(cx, b);
             #[cfg(feature = "visual-tests")]
             let b = smoke::companion::probe(b, label);
             b
         };
         let pane = col().size_full().min_h_0().flex_1().gap(px(space::SM));
-        if let RenameChat(key) | DeleteChat(key) = mode
-            && let Some(t) = self.book.threads.iter().find(|t| t.id == key)
+        if let RenameChat(key) = mode
+            && self.book.threads.iter().any(|t| t.id == key)
         {
-            let rename = matches!(mode, RenameChat(_));
             return pane
                 .justify_center()
-                .child(title(
-                    if rename {
-                        "Rename chat"
-                    } else {
-                        "Delete this chat?"
-                    },
-                    ty::ROW_TITLE,
-                ))
-                .when(rename, |v| {
-                    v.child(Input::new(&self.rename).aria_label("Chat title"))
-                })
-                .when(!rename, |v| {
-                    v.child(txt(t.title.clone(), ty::BODY, c.ink).truncate())
-                        .child(txt(
-                            "This permanently removes the conversation from this device.",
-                            ty::META,
-                            c.soft,
-                        ))
-                })
+                .child(title("Rename chat", ty::ROW_TITLE))
+                .child(Input::new(&self.rename).aria_label("Chat title"))
                 .child(
                     row()
                         .gap(px(space::XS))
-                        .child(if rename {
-                            button("Cancel", "", History, false)
-                        } else {
-                            button("Cancel", "", History, true)
-                                .track_focus(&self.search.read(cx).focus_handle(cx))
-                        })
-                        .child(if rename {
-                            button("Save", "check", SaveTitle, true)
-                        } else {
-                            destructive_button("Delete", "trash", ConfirmDelete)
-                        }),
+                        .child(button("Cancel", "", History, false))
+                        .child(button("Save", "check", SaveTitle, true)),
                 );
         }
         let query = self.search.read(cx).value().trim().to_lowercase();
@@ -523,7 +542,9 @@ impl Chat {
                     first = false;
                 }
                 let current = self.book.active == Some(t.id);
+                let deleting = matches!(mode, DeleteChat(key) if key == t.id);
                 let open = key_tap(cx, format!("Open {}", t.title), Act::Chat(OpenChat(t.id)))
+                    .track_focus(&row_focus(t.id, cx))
                     .flex()
                     .flex_col()
                     .flex_1()
@@ -531,6 +552,15 @@ impl Chat {
                     .aria_selected(current)
                     .gap(px(space::TINY))
                     .py(px(space::SM))
+                    .focus(move |v| {
+                        v.shadow(vec![gpui::BoxShadow {
+                            color: rgb(c.accent).into(),
+                            offset: gpui::point(px(0.), px(0.)),
+                            blur_radius: px(0.),
+                            spread_radius: px(2.),
+                            inset: true,
+                        }])
+                    })
                     .child(
                         txt(t.title.clone(), ty::BODY, c.ink)
                             .truncate()
@@ -558,7 +588,95 @@ impl Chat {
                     );
                 #[cfg(feature = "visual-tests")]
                 let open = smoke::companion::probe(open, "Open conversation");
-                list = list.child(
+                let delete = self.tool(cx, "Delete chat", "trash", DeleteChat(t.id));
+                let thread_row = if deleting {
+                    let cancel_focus = self
+                        .rename
+                        .read(cx)
+                        .focus_handle(cx)
+                        .tab_index(0)
+                        .tab_stop(true);
+                    col()
+                        .flex_none()
+                        .rounded(px(look().corner(radius::CARD)))
+                        .border_1()
+                        .border_color(rgb(mix(c.panel, c.red, 46)))
+                        .bg(grad(mix(c.panel, c.red, 5), mix(c.panel, c.red, 9)))
+                        .shadow(material::contact())
+                        .p(px(space::MD))
+                        .gap(px(space::SM))
+                        .child(
+                            row()
+                                .items_start()
+                                .gap(px(space::SM))
+                                .child(
+                                    col()
+                                        .flex_none()
+                                        .size(px(36.))
+                                        .items_center()
+                                        .justify_center()
+                                        .rounded_full()
+                                        .bg(rgb(mix(c.panel, c.red, 16)))
+                                        .child(icon("trash", mark::LARGE, c.red)),
+                                )
+                                .child(
+                                    col()
+                                        .flex_1()
+                                        .min_w_0()
+                                        .gap(px(space::XXS))
+                                        .child(
+                                            txt("Delete this chat?", ty::ROW_TITLE, c.ink)
+                                                .font_weight(FontWeight::SEMIBOLD),
+                                        )
+                                        .child(
+                                            txt(t.title.clone(), ty::BODY, c.ink)
+                                                .truncate()
+                                                .font_weight(FontWeight::SEMIBOLD),
+                                        )
+                                        .child(
+                                            txt(
+                                                format!(
+                                                    "{} messages · updated {}",
+                                                    t.turns.len() * 2,
+                                                    t.date()
+                                                ),
+                                                ty::LABEL,
+                                                c.soft,
+                                            )
+                                            .truncate(),
+                                        )
+                                        .child(
+                                            txt(
+                                                "This permanently removes the conversation from this device.",
+                                                ty::META,
+                                                c.soft,
+                                            )
+                                            .pt(px(space::XXS)),
+                                        ),
+                                ),
+                        )
+                        .child(
+                            row()
+                                .items_center()
+                                .justify_end()
+                                .gap(px(space::XS))
+                                .child(escape_cancels_delete(
+                                    cx,
+                                    button("Cancel", "", History, true)
+                                        .track_focus(&cancel_focus)
+                                        .focus(move |v| {
+                                            v.shadow(vec![gpui::BoxShadow {
+                                                color: rgb(c.accent).into(),
+                                                offset: gpui::point(px(0.), px(0.)),
+                                                blur_radius: px(0.),
+                                                spread_radius: px(2.),
+                                                inset: false,
+                                            }])
+                                        }),
+                                ))
+                                .child(destructive_button("Delete", "trash", ConfirmDelete)),
+                        )
+                } else {
                     row()
                         .px(px(space::XS))
                         .flex_none()
@@ -573,8 +691,9 @@ impl Chat {
                             PinChat(t.id),
                         ))
                         .child(self.tool(cx, "Rename", "pencil", RenameChat(t.id)))
-                        .child(self.tool(cx, "Delete chat", "trash", DeleteChat(t.id))),
-                );
+                        .child(delete)
+                };
+                list = list.child(thread_row);
                 count += 1;
             }
         }
