@@ -475,33 +475,85 @@ function emptyState(title, body, compact) {
   return box
 }
 
-function renderPlainText(container, text, emptyMessage) {
+// Only lesson prose uses formatting. Treat all other text, including anything
+// inside code spans and fences, literally.
+function appendInline(node, text) {
+  let cursor = 0
+  for (const match of text.matchAll(/`([^`\n]+)`|\*\*([^*\n]+)\*\*/g)) {
+    const [, code, strong] = match
+    node.append(text.slice(cursor, match.index), el(code ? 'code' : 'strong', '', code || strong))
+    cursor = match.index + match[0].length
+  }
+  node.append(text.slice(cursor))
+}
+
+function lessonBlock(content, label) {
+  const pre = el('pre')
+  pre.append(content)
+  // Opening a brief, changing text size or rotating a phone can change
+  // whether this block needs a keyboard stop for horizontal scrolling.
+  const observer = new ResizeObserver(() => {
+    if (pre.scrollWidth > pre.clientWidth) {
+      pre.tabIndex = 0
+      pre.setAttribute('role', 'group')
+      pre.setAttribute('aria-label', label + ', scroll horizontally')
+    } else {
+      pre.removeAttribute('tabindex')
+      pre.removeAttribute('role')
+      pre.removeAttribute('aria-label')
+    }
+  })
+  observer.observe(pre)
+  return pre
+}
+
+function renderLessonText(container, text, emptyMessage) {
   container.replaceChildren()
-  const source = typeof text === 'string' ? text.trim() : ''
+  container.classList.add('lesson-text')
+  const source = typeof text === 'string' ? text.trim().replace(/\r\n/g, '\n') : ''
   if (!source) {
     container.appendChild(el('p', '', emptyMessage || 'No text is pinned to this assignment.'))
     return
   }
-  for (const part of source.split(/\n{2,}/)) {
-    container.appendChild(el('p', '', part.trim()))
+  // Split off whole fences first so blank lines and indentation survive.
+  const blocks = source.split(/^```[\w-]*[ \t]*\n([\s\S]*?)\n```[ \t]*$/gm)
+  for (const [index, block] of blocks.entries()) {
+    if (index % 2) {
+      container.append(lessonBlock(el('code', '', block), 'Lesson example'))
+      continue
+    }
+    for (const part of block.trim().split(/\n{2,}/)) {
+      if (!part) continue
+      const heading = /^## (.+)$/.exec(part)
+      const node = el(heading ? 'h5' : 'p')
+      appendInline(node, heading ? heading[1] : part)
+      container.append(node)
+    }
   }
 }
 
 // The bundled example ends with a self-grading format instruction. Keep the
 // exact practice task in the reading while showing the teacher's format here.
 function classroomQuestion(lesson) {
-  return lesson.id === SAMPLE_LESSON
+  return lesson.id === SAMPLE_LESSON && typeof lesson.task === 'string'
     ? lesson.task.replace(/ Enter the number only, in litres\.$/, '')
     : lesson.task
 }
 
 function renderReading(container, lesson, includeStarter) {
   const task = el('div')
-  renderPlainText(task, lesson.task)
+  renderLessonText(task, lesson.task)
   const reading = el('div')
-  renderPlainText(reading, lesson.body)
+  // The last paragraph in this example explains the desktop grader. The
+  // classroom has its own hand-in flow. Keep the pinned lesson intact.
+  const body = lesson.id === SAMPLE_LESSON && typeof lesson.body === 'string'
+    ? lesson.body.replace(/\n## Try your first check\n\n[^\n]*\*\*Run\*\*[^\n]*\*\*Submit\*\*[^\n]*$/, '')
+    : lesson.body
+  renderLessonText(reading, body)
   container.replaceChildren(el('h4', '', 'Original practice task'), task, el('h4', '', 'Reading'), reading)
-  if (includeStarter && lesson.starter) container.append(el('h4', '', 'Starter text'), el('pre', '', lesson.starter))
+  if (includeStarter && lesson.starter) {
+    container.append(el('h4', '', 'Starter text'), lessonBlock(lesson.starter, 'Starter text'))
+  }
 }
 
 function chooseSample() {
@@ -553,7 +605,7 @@ async function updateLessonSelection() {
   try {
     const preview = await api('/api/preview', { method: 'POST', body: { lessonId: lesson.id } })
     if (state.selectedLessonId !== lesson.id) return
-    renderPlainText(els.previewTask, classroomQuestion(preview), 'No task text available.')
+    renderLessonText(els.previewTask, classroomQuestion(preview), 'No task text available.')
     renderReading(els.previewReading, preview, true)
     els.lessonSelection.textContent = `${lesson.course} · ${lesson.title}`
     els.taskPreview.hidden = false
@@ -976,7 +1028,7 @@ function renderLearnerWorkspace() {
   els.workspaceHeading.textContent = assignment.lesson.title
   els.workspaceMeta.textContent = `${dueDescription(assignment)}`
   els.criterionText.textContent = assignment.criterion
-  renderPlainText(els.lessonTask, classroomQuestion(assignment.lesson), 'No task text is pinned to this assignment.')
+  renderLessonText(els.lessonTask, classroomQuestion(assignment.lesson), 'No task text is pinned to this assignment.')
   renderReading(els.lessonBody, assignment.lesson, false)
   renderOutboxPanel(context)
   renderWriter(context)
