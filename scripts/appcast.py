@@ -49,6 +49,9 @@ def check_release(sdk, verify=False):
         subprocess.run(['codesign', '--verify', '--strict', '--deep', app], check=True)
     check(info['CFBundleIdentifier'] == BUNDLE and info['SUPublicEDKey'] == key
           and info['SUFeedURL'] == f'{REPO}/latest/download/appcast.xml', 'Unexpected update identity')
+    source = subprocess.check_output(['git', 'rev-parse', '--verify', 'HEAD'], text=True).strip()
+    check(info.get('HallPassSourceRevision') == source,
+          'The signed Mac application was not built from this commit')
     version = info['CFBundleShortVersionString']
     build = info['CFBundleVersion']
     check(re.fullmatch(r'\d+\.\d+\.\d+', version) and build.isdecimal(), 'Invalid release version')
