@@ -28,6 +28,7 @@ enum CloudAct {
     OpenLab,
     Billing,
     Help,
+    ToggleDetails,
     Export,
     Review(usize),
     Copy(String, bool),
@@ -111,6 +112,32 @@ pub(super) struct CloudUi {
     local_store_error: Option<String>,
     last_attempt: Option<Instant>,
     sync_hold: Option<transport::SyncHold>,
+    details_open: bool,
+}
+
+#[derive(Clone, Debug)]
+struct StatusCopy {
+    headline: String,
+    guidance: String,
+    technical: Option<String>,
+}
+
+impl StatusCopy {
+    fn new(headline: impl Into<String>, guidance: impl Into<String>) -> Self {
+        Self {
+            headline: headline.into(),
+            guidance: guidance.into(),
+            technical: None,
+        }
+    }
+
+    fn spoken(&self) -> String {
+        if self.guidance.is_empty() {
+            self.headline.clone()
+        } else {
+            format!("{}. {}", self.headline.trim_end_matches('.'), self.guidance)
+        }
+    }
 }
 
 impl CloudUi {
@@ -141,6 +168,7 @@ impl CloudUi {
             local_store_error: None,
             last_attempt: None,
             sync_hold: None,
+            details_open: false,
         }
     }
     // A newly adopted partition and a failed attempt both start dirty.
@@ -169,9 +197,7 @@ impl CloudUi {
 
     fn sign_in_failed(&mut self, error: anyhow::Error, retry: CloudAct) {
         self.retry = Some(retry);
-        self.error = Some(format!(
-            "Sign-in did not finish · {error:#} Open Profile and choose Retry sign-in for a new browser link."
-        ));
+        self.error = Some(format!("{error:#}"));
     }
 
     fn paused(&self, now: u64) -> bool {
@@ -254,59 +280,168 @@ impl CloudUi {
 
     fn status(&self) -> String {
         if offline() {
-            return "HALL_PASS_OFFLINE is a launch setting. To resume cloud sign-in and sync, relaunch without it.".into();
+            self.status_copy().spoken()
+        } else {
+            self.online_status()
         }
-        self.online_status()
+    }
+
+    fn status_copy(&self) -> StatusCopy {
+        let mut copy = if offline() {
+            StatusCopy::new(
+                "You’re working offline",
+                "Cloud sign-in and sync are paused. To use Cloud again, reopen Hall Pass without offline mode.",
+            )
+        } else {
+            self.online_status_copy()
+        };
+        copy.technical = self.technical_detail();
+        copy
     }
 
     fn online_status(&self) -> String {
-        if let Some(error) = &self.error {
-            return format!("Cloud needs attention · {error}");
+        self.online_status_copy().spoken()
+    }
+
+    fn online_status_copy(&self) -> StatusCopy {
+        if self.retry.is_some() {
+            return StatusCopy::new(
+                "Sign-in didn’t finish",
+                "Choose Retry sign-in to open a fresh browser link.",
+            );
+        }
+        if self.error.is_some() {
+            let guidance = if self.signed_in_here() {
+                "Your latest changes are saved on this Mac. Choose Sync now to try again."
+            } else if self.account.is_none() {
+                "Your latest changes are saved on this Mac. Sign in when you’re ready to try again."
+            } else {
+                "Your latest changes are saved on this Mac. Choose Help if this keeps happening."
+            };
+            return StatusCopy::new("Cloud sync needs attention", guidance);
         }
         if self.login.is_some() {
-            return "Finish in your browser. If you closed it, cancel and try again.".into();
+            return StatusCopy::new(
+                "Finish signing in",
+                "Continue in your browser. If the window closed, cancel here and try again.",
+            );
         }
         if self.signing_out {
-            return "Signing out…".into();
+            return StatusCopy::new("Signing out", "Keep Hall Pass open while this finishes.");
         }
         if self.needs_sign_in {
-            return "Sync paused. Sign in again to send changes saved on this Mac.".into();
+            return StatusCopy::new(
+                "Sign in again to sync",
+                "Your changes are saved on this Mac and will be sent after you sign in.",
+            );
         }
         if self.syncing {
-            return "Syncing progress…".into();
+            return StatusCopy::new(
+                "Syncing progress",
+                "You can keep studying while Hall Pass saves your work.",
+            );
         }
         let Some(account) = &self.account else {
-            return "Local only · progress stays in progress.json on this device.".into();
+            return StatusCopy::new(
+                "Your progress stays on this Mac",
+                "Sign in when you want cloud backup or access on another device.",
+            );
         };
         if account.actor != self.active_actor {
-            return "Signed in · choose whether to merge this device’s progress.".into();
+            return StatusCopy::new(
+                "Choose how to combine progress",
+                "Merge this device’s work into the signed-in account, or keep the two copies separate.",
+            );
         }
         if self.paused(now_ms()) {
-            return "Sync paused by the server. Changes stay on this Mac and will retry automatically.".into();
+            return StatusCopy::new(
+                "Sync is paused",
+                "Changes stay on this Mac and will retry automatically.",
+            );
         }
-        if let Some(hold) = self.sync_hold {
-            return hold.to_string();
+        if self.sync_hold == Some(transport::SyncHold::SubscriptionRequired) {
+            return StatusCopy::new(
+                "Cloud sync needs a plan",
+                "Choose Cloud plan to review options. Your changes stay on this Mac.",
+            );
+        }
+        if self.sync_hold == Some(transport::SyncHold::UpdateRequired) {
+            return StatusCopy::new(
+                "Update Hall Pass to sync",
+                "Install the latest version. Your changes stay on this Mac until then.",
+            );
+        }
+        if self.sync_hold.is_some() {
+            return StatusCopy::new(
+                "Sync is paused",
+                "Your changes stay on this Mac. Follow the action below to continue.",
+            );
         }
         let conflicts = self.saved_profile.draft_conflicts.len();
         if conflicts > 0 {
-            return format!(
-                "Review {} below before finishing sync.",
-                count(conflicts, "draft conflict", "draft conflicts")
+            return StatusCopy::new(
+                format!(
+                    "Review {}",
+                    count(conflicts, "draft conflict", "draft conflicts")
+                ),
+                "Choose which version to keep below before sync can finish.",
             );
         }
         if self.rejected_ops > 0 {
-            return format!(
-                "Cloud rejected {}. Export a copy before contacting support.",
-                count(self.rejected_ops, "edit", "edits")
+            return StatusCopy::new(
+                "Some changes weren’t accepted",
+                "Export a copy before contacting support.",
             );
         }
         if self.dirty || self.pending_ops > 0 {
-            return format!(
-                "Waiting to sync {}.",
-                count(self.pending_ops.max(1), "change", "changes")
+            return StatusCopy::new(
+                format!(
+                    "{} waiting to sync",
+                    count(self.pending_ops.max(1), "change", "changes")
+                ),
+                "Hall Pass will send them automatically.",
             );
         }
-        format!("Synced with Hall Pass Cloud as {}.", account.name)
+        StatusCopy::new(
+            "Progress is synced",
+            format!("Hall Pass Cloud is keeping a copy for {}.", account.name),
+        )
+    }
+
+    fn technical_detail(&self) -> Option<String> {
+        let mut details = Vec::new();
+        if offline() {
+            details.push(
+                "Offline mode was enabled at launch with HALL_PASS_OFFLINE. Relaunch without that setting to resume cloud sign-in and sync. Drafts, notes, portfolios and custom module data stay on this Mac; progress.json is the local backup."
+                    .to_owned(),
+            );
+        }
+        if let Some(error) = &self.error {
+            details.push(error.clone());
+        }
+        if self.needs_sign_in {
+            details.push(
+                "The saved cloud session expired or was rejected. Unsent edits remain queued on this Mac."
+                    .to_owned(),
+            );
+        }
+        if self.paused(now_ms()) {
+            details.push(
+                "The server asked Hall Pass to wait before the next sync attempt. The retry time is stored locally so restarting the app does not reset it."
+                    .to_owned(),
+            );
+        }
+        if let Some(hold) = self.sync_hold {
+            details.push(hold.to_string());
+        }
+        if let Some(error) = &self.local_store_error {
+            details.push(format!("Local mirror unavailable · {error}"));
+        }
+        if details.is_empty() {
+            None
+        } else {
+            Some(details.join(" "))
+        }
     }
 }
 
@@ -630,6 +765,21 @@ fn cloud_link(cx: &Cx, label: &str, symbol: &'static str, action: CloudAct) -> S
     cloud_action_events(cx, link, action)
 }
 
+fn cloud_detail_panel(detail: &str, compact: bool) -> Div {
+    div()
+        .flex_none()
+        .p(px(if compact { space::XS } else { space::SM }))
+        .rounded(px(look().corner(radius::CHIP)))
+        .border_1()
+        .border_color(rgb(colors().control_edge))
+        .bg(material::fill(Level::Well))
+        .child(txt(
+            detail.to_owned(),
+            if compact { ty::META } else { ty::CONTROL },
+            colors().soft,
+        ))
+}
+
 impl Hall {
     pub(super) fn bootstrap_cloud(&mut self, w: &Window, cx: &mut Cx) {
         if self.cloud.booting || cloud_bypass() {
@@ -703,6 +853,7 @@ impl Hall {
         self.cloud.rejected_ops = 0;
         self.cloud.review_index = 0;
         self.cloud.retry = None;
+        self.cloud.details_open = false;
         self.cloud.remove_local = false;
         self.cloud.last_attempt = None;
         self.cloud.sync_hold = None;
@@ -1027,6 +1178,7 @@ impl Hall {
                 }
             }
             CloudAct::Help => cx.open_url("https://hallpasslabs.com/help"),
+            CloudAct::ToggleDetails => self.cloud.details_open = !self.cloud.details_open,
             CloudAct::Export => {
                 if self.cloud.signed_in_here() {
                     match store::export_account(&cloud_dir(), &self.cloud.active_actor, &self.p) {
@@ -1113,7 +1265,7 @@ impl Hall {
             return;
         }
         self.complete_setup();
-        if self.cloud.retry.is_some() && self.msg.starts_with("Sign-in did not finish") {
+        if self.cloud.retry.is_some() && self.msg.starts_with("Sign-in didn’t finish") {
             self.msg.clear();
         }
         let attempt = transport::LoginAttempt::default();
@@ -1156,7 +1308,8 @@ impl Hall {
                     Err(e) => {
                         s.cloud.sign_in_failed(e, retry);
                         if s.page != Page::Profile {
-                            s.msg = s.cloud.error.clone().unwrap_or_default();
+                            s.msg = "Sign-in didn’t finish. Open Profile and choose Retry sign-in."
+                                .into();
                         }
                     }
                     Ok(outcome) => {
@@ -1414,7 +1567,7 @@ impl Hall {
         let mut detail = if signed_in {
             self.cloud.identity()
         } else if offline() {
-            "Local study and progress continue.".into()
+            "Backup and sync across devices".into()
         } else {
             "Sign in to resume a saved account or use another method for a separate profile.".into()
         };
@@ -1427,7 +1580,12 @@ impl Hall {
             && self.cloud.local_store_error.is_none()
             && (viewport().inner() < COMPACT_CLOUD_WIDTH
                 || viewport().height < COMPACT_CLOUD_HEIGHT);
-        let mut controls = row().flex_wrap().items_center().gap(px(space::XS));
+        let status_copy = self.cloud.status_copy();
+        let mut controls = row()
+            .flex_wrap()
+            .items_center()
+            .justify_end()
+            .gap(px(space::XS));
         if !self.cloud.signing_out {
             if self.cloud.login.is_some() {
                 controls = controls.child(cloud_button(
@@ -1489,7 +1647,15 @@ impl Hall {
                         CloudAct::ConfirmSignOut,
                     ));
             } else if signed_in {
-                if self.cloud.needs_sign_in && self.cloud.retry.is_none() {
+                if let Some(retry) = &self.cloud.retry {
+                    controls = controls.child(cloud_button(
+                        cx,
+                        "Retry sign-in",
+                        "refresh-cw",
+                        true,
+                        retry.clone(),
+                    ));
+                } else if self.cloud.needs_sign_in {
                     controls = controls.child(cloud_button(
                         cx,
                         "Sign in again",
@@ -1497,7 +1663,7 @@ impl Hall {
                         true,
                         CloudAct::Resume(self.cloud.active_actor.clone()),
                     ));
-                } else if !self.cloud.needs_sign_in {
+                } else {
                     if self.cloud.sync_hold == Some(transport::SyncHold::SubscriptionRequired)
                         && !offline()
                     {
@@ -1528,6 +1694,15 @@ impl Hall {
                 ));
             } else {
                 if !offline() {
+                    if let Some(retry) = &self.cloud.retry {
+                        controls = controls.child(cloud_button(
+                            cx,
+                            "Retry sign-in",
+                            "refresh-cw",
+                            true,
+                            retry.clone(),
+                        ));
+                    }
                     for (actor, provider) in &self.cloud.prefs.methods {
                         let short = actor.chars().take(8).collect::<String>();
                         let mut label = format!("Resume {} · {short}", provider.label());
@@ -1548,21 +1723,15 @@ impl Hall {
                     } else {
                         "Use another account"
                     };
-                    controls =
-                        controls.child(cloud_button(cx, label, "log-in", true, CloudAct::SignIn));
+                    controls = controls.child(cloud_button(
+                        cx,
+                        label,
+                        "log-in",
+                        self.cloud.retry.is_none(),
+                        CloudAct::SignIn,
+                    ));
                 }
             }
-        }
-        if !offline()
-            && let Some(retry) = &self.cloud.retry
-        {
-            controls = controls.child(cloud_button(
-                cx,
-                "Retry sign-in",
-                "refresh-cw",
-                true,
-                retry.clone(),
-            ));
         }
         if self.cloud.signed_in_here() && !self.cloud.signing_out {
             controls = controls.child(cloud_button(
@@ -1574,31 +1743,14 @@ impl Hall {
             ));
         }
         if offline() {
-            if compact_offline {
-                controls = controls
-                    .child(cloud_link(cx, "Help", "external-link", CloudAct::Help))
-                    .child(cloud_link(
-                        cx,
-                        "Open lab",
-                        "external-link",
-                        CloudAct::OpenLab,
-                    ));
-            } else {
-                controls = controls.child(
-                    row()
-                        .flex_none()
-                        .items_center()
-                        .gap(px(space::XS))
-                        .child(txt("External links", ty::META, colors().soft))
-                        .child(cloud_link(cx, "Help", "external-link", CloudAct::Help))
-                        .child(cloud_link(
-                            cx,
-                            "Open lab",
-                            "external-link",
-                            CloudAct::OpenLab,
-                        )),
-                );
-            }
+            controls = controls
+                .child(cloud_link(cx, "Help", "external-link", CloudAct::Help))
+                .child(cloud_link(
+                    cx,
+                    "Open lab",
+                    "external-link",
+                    CloudAct::OpenLab,
+                ));
         } else {
             controls = controls.child(cloud_button(
                 cx,
@@ -1615,9 +1767,21 @@ impl Hall {
                 CloudAct::OpenLab,
             ));
         }
-        let mut status = self.cloud.status();
-        if let Some(error) = &self.cloud.local_store_error {
-            status.push_str(&format!(" Local mirror unavailable · {error}"));
+        if status_copy.technical.is_some() {
+            controls = controls.child(cloud_link(
+                cx,
+                if self.cloud.details_open {
+                    "Hide details"
+                } else {
+                    "Technical details"
+                },
+                if self.cloud.details_open {
+                    "chevron-down"
+                } else {
+                    "chevron-right"
+                },
+                CloudAct::ToggleDetails,
+            ));
         }
         let (state, state_symbol, state_color) = if self.cloud.local_store_error.is_some() {
             ("Needs attention", "circle-x", colors().red)
@@ -1693,12 +1857,17 @@ impl Hall {
                 colors().accent,
             ));
         let visible_status = if compact_offline {
-            "Offline launch mode pauses cloud sync. Relaunch normally.".into()
+            "You’re offline. Progress saves here. Reopen Hall Pass without offline mode to sync."
+                .to_owned()
         } else {
-            status.clone()
+            status_copy.spoken()
         };
-        let status_text = txt(
-            visible_status.clone(),
+        let status_headline = txt(
+            if compact_offline {
+                visible_status.clone()
+            } else {
+                status_copy.headline.clone()
+            },
             if compact_offline {
                 ty::CONTROL
             } else {
@@ -1706,9 +1875,26 @@ impl Hall {
             },
             colors().ink,
         )
+        .font_weight(if compact_offline {
+            FontWeight::MEDIUM
+        } else if look().modern() {
+            FontWeight::SEMIBOLD
+        } else {
+            FontWeight::BOLD
+        })
         .id("welcome-sync-state")
         .role(Role::Status)
         .aria_label(visible_status);
+        let status_guidance = (!compact_offline)
+            .then(|| txt(status_copy.guidance.clone(), ty::CONTROL, colors().soft));
+        let technical_panel = if self.cloud.details_open {
+            status_copy
+                .technical
+                .as_deref()
+                .map(|detail| cloud_detail_panel(detail, compact_offline))
+        } else {
+            None
+        };
         let notice_text = notice.map(|(message, color)| txt(message, ty::CONTROL, color));
         if compact_offline {
             return card().p(px(look().space(space::MD))).child(
@@ -1730,18 +1916,14 @@ impl Hall {
                             )
                             .child(status_pill),
                     )
-                    .child(status_text)
+                    .child(status_headline)
+                    .children(technical_panel)
                     .child(
                         row()
                             .flex_wrap()
                             .items_center()
-                            .justify_between()
+                            .justify_end()
                             .gap(px(space::XS))
-                            .child(txt(
-                                "Backup: progress.json on this Mac.",
-                                ty::META,
-                                colors().soft,
-                            ))
                             .child(controls.flex_none()),
                     ),
             );
@@ -1757,15 +1939,22 @@ impl Hall {
                             .flex_1()
                             .min_w_0()
                             .gap(px(space::XXS))
-                            .child(status_text)
+                            .child(status_headline)
+                            .children(status_guidance)
                             .children(notice_text),
                     )
                     .child(controls.flex_none())
             } else {
                 col()
                     .gap(px(space::SM))
-                    .child(status_text)
-                    .children(notice_text)
+                    .child(
+                        col()
+                            .min_w_0()
+                            .gap(px(space::XXS))
+                            .child(status_headline)
+                            .children(status_guidance)
+                            .children(notice_text),
+                    )
                     .child(controls)
             };
         let review = self.draft_review(cx);
@@ -1796,15 +1985,14 @@ impl Hall {
                             .child(status_pill),
                     )
                     .child(status_controls)
-                    .child(txt(
-                        if offline() {
-                            "Drafts, notes, portfolios and custom module data stay local; progress.json is the backup."
-                        } else {
-                            "Cloud progress is separate for each account. Notes, portfolios and custom module data stay on this Mac; progress.json is the local backup."
-                        },
-                        ty::META,
-                        colors().soft,
-                    ))
+                    .children(technical_panel)
+                    .when(!offline(), |panel| {
+                        panel.child(txt(
+                            "Cloud progress is separate for each account. Notes, portfolios and custom module data stay on this Mac; progress.json is the local backup.",
+                            ty::META,
+                            colors().soft,
+                        ))
+                    })
                     .when(review.is_some(), |panel| panel.child(rule()))
                     .children(review),
             )
@@ -2253,9 +2441,14 @@ mod tests {
         assert_eq!(ui.retry, Some(CloudAct::Resume(actor.clone())));
         assert_eq!(ui.active_actor, actor);
         assert_eq!(ui.pending_ops, 3);
-        let message = ui.error.unwrap();
+        let message = ui.error.as_ref().unwrap();
         assert!(message.contains("timed out"));
-        assert!(message.contains("Retry sign-in"));
+        assert!(ui.online_status().contains("Retry sign-in"));
+        assert!(!ui.online_status().contains("timed out"));
+        assert!(
+            ui.technical_detail()
+                .is_some_and(|detail| detail.contains("timed out"))
+        );
     }
 
     #[test]

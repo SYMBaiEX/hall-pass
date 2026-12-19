@@ -43,7 +43,8 @@ window.PublicSite.register('/orbit/companions.js', (signal) => {
   const greeting = main.querySelector('.intro .lead')
   title.replaceChildren('Hi, I’m ', name, '.')
   greeting.setAttribute('aria-live', 'polite')
-  function introduce() {
+  const { reply } = window.PublicSite
+  function introduce(event) {
     const choice = roster.querySelector('[aria-pressed="true"]')
     if (!choice || main.dataset.companion === choice.dataset.guide) return
     const slug = choice.dataset.guide
@@ -52,15 +53,15 @@ window.PublicSite.register('/orbit/companions.js', (signal) => {
     quiz.querySelector('.quiz-host strong').textContent = name.textContent
     quiz.querySelector('.quiz-host img').src = choice.querySelector('img').src
     if (main.dataset.companion && !document.body.classList.contains('still') && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      if (event?.detail.picked) reply(greeting.textContent)
       greeting.animate([{ opacity: 0, transform: 'translateY(5px)' }, { opacity: 1, transform: 'none' }], { duration: 220, easing: 'ease-out' })
     }
     main.dataset.companion = slug
   }
   // The persistent picker owns selection and storage, including changes from the floating guide.
   introduce()
-  const observer = new MutationObserver(introduce)
-  observer.observe(roster, { subtree: true, attributeFilter: ['aria-pressed'] })
-  signal.addEventListener('abort', () => observer.disconnect(), { once: true })
+  document.addEventListener('guide-choice', introduce, { signal })
+  main.querySelector('[data-cue="0"]').addEventListener('click', () => reply(greeting.textContent), { signal })
 
   const prompt = quiz.querySelector('#quiz-prompt')
   const options = quiz.querySelector('.quiz-options')
@@ -113,7 +114,7 @@ window.PublicSite.register('/orbit/companions.js', (signal) => {
         hint.hidden = true
         next.hidden = false
         illustrate(2)
-        if (right) document.dispatchEvent(new Event('guide-complete'))
+        reply(response.textContent, right ? 3 : 1)
       }
       return option
     }))
@@ -123,14 +124,17 @@ window.PublicSite.register('/orbit/companions.js', (signal) => {
     options.firstElementChild.focus({ preventScroll: true })
     response.textContent = puzzles[index].hint
     illustrate(1)
-    document.dispatchEvent(new Event('guide-hint'))
+    reply(response.textContent, 1)
   }, { signal })
   next.addEventListener('click', () => {
     index = (index + 1) % puzzles.length
     ask()
+    reply(prompt.textContent, 1)
     prompt.focus({ preventScroll: true })
   }, { signal })
   ask()
   quiz.hidden = false
-  main.querySelector('a[href="#guide-quiz"]').hidden = false
+  const start = main.querySelector('a[href="#guide-quiz"]')
+  start.hidden = false
+  start.addEventListener('click', () => reply(prompt.textContent, 1), { signal })
 })

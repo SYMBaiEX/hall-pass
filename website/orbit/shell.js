@@ -10,6 +10,9 @@
       mounts.set(src, mount)
       if (document.currentScript) mount(page.signal)
     },
+    reply(text, cue) {
+      document.dispatchEvent(new CustomEvent('guide-reply', { detail: { text, cue } }))
+    },
     onPage(mount) {
       shared.push(mount)
       mount(page.signal)

@@ -52,26 +52,7 @@ impl Turn {
     }
 
     pub fn duration(&self) -> u64 {
-        (self.reply.len() as u64 * 20).clamp(560, 2600)
-    }
-
-    // Drive the face from the same text clock as the bubbles. Closed
-    // consonants and punctuation break the rhythm between vowel shapes.
-    pub fn speech(&self, ms: u64) -> V {
-        let Some(t) = ms.checked_sub(THINK_MS) else {
-            return V::default();
-        };
-        if t >= self.duration() || self.reply.is_empty() {
-            return V::default();
-        }
-        let cursor = self.reply.len() as u64 * t / self.duration();
-        let beat = (t as f32 * 0.032).sin() * 0.5 + 0.5;
-        match self.reply.as_bytes()[cursor as usize].to_ascii_lowercase() {
-            b'm' | b'b' | b'p' | b' ' | b'.' | b',' | b'?' | b'!' => V::default(),
-            b'u' | b'o' => V(0.72, 1., 0.),
-            b'a' | b'e' | b'i' => V(0.96, 0., 0.),
-            _ => V(0.16 + 0.63 * beat, 0.15, 0.),
-        }
+        speech::reading_ms(&self.reply).into()
     }
 
     // Reveal whole words, including combining marks and joined emoji.
@@ -400,9 +381,10 @@ mod tests {
             lesson: None,
         };
         assert_eq!(t.visible(0), "");
-        assert_eq!(t.speech(0), super::V::default());
-        assert_eq!(t.speech(1600), super::V::default());
-        assert!((THINK_MS..1600).any(|ms| t.speech(ms).0 > 0.9));
+        let score = super::ink::Ink::new(&t).score(&t, 0);
+        assert_eq!(score.mouth(0).0, 0.);
+        assert_eq!(score.mouth(1600).0, 0.);
+        assert!((0..560).any(|ms| score.mouth(ms).0 > 0.9));
         for ms in THINK_MS..1600 {
             let partial = t.visible(ms);
             assert!(t.reply[partial.len()..].starts_with(' ') || partial == t.reply);

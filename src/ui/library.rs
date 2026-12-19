@@ -16,7 +16,7 @@ fn back(cx: &Cx, label: &str, action: Act) -> Stateful<Div> {
         .text_color(rgb(colors().soft))
         .text_size(px(ty::CONTROL as f32))
         .hover(|s| s.text_color(rgb(colors().accent)))
-        .child(div().min_w_0().child(label.to_owned()))
+        .child(div().min_w_0().truncate().child(label.to_owned()))
 }
 
 // Each tile has a real width before GPUI measures its text. In particular,
@@ -25,7 +25,14 @@ pub(super) fn tile_rows(
     tiles: impl IntoIterator<Item = Stateful<Div>>,
     columns: usize,
 ) -> Vec<Div> {
-    let gap = look().space(space::MD);
+    tile_rows_with_gap(tiles, columns, space::MD)
+}
+fn tile_rows_with_gap(
+    tiles: impl IntoIterator<Item = Stateful<Div>>,
+    columns: usize,
+    base_gap: f32,
+) -> Vec<Div> {
+    let gap = look().space(base_gap);
     let width = (viewport().inner() - gap * (columns - 1) as f32) / columns as f32;
     let mut tiles = tiles.into_iter().peekable();
     let mut rows = Vec::new();
@@ -45,9 +52,17 @@ pub(super) fn tile_rows(
 fn intro(heading: &str, subtitle: &str) -> Div {
     col()
         .gap(px(space::XS))
-        .child(title(heading.to_owned(), ty::PAGE))
         .child(
-            txt(subtitle.to_owned(), ty::READING, colors().soft).max_w(px(layout::SUMMARY_WIDTH)),
+            title(heading.to_owned(), ty::PAGE)
+                .min_w_0()
+                .line_clamp(2)
+                .text_ellipsis(),
+        )
+        .child(
+            txt(subtitle.to_owned(), ty::READING, colors().soft)
+                .max_w(px(layout::SUMMARY_WIDTH))
+                .line_clamp(2)
+                .text_ellipsis(),
         )
 }
 fn compact_catalog() -> bool {
@@ -55,6 +70,46 @@ fn compact_catalog() -> bool {
 }
 fn compact_practice_queue() -> bool {
     viewport().height < 600. && viewport().inner() >= 430.
+}
+fn detail_title(text: String, compact: bool) -> Div {
+    let heading = title(text, if compact { ty::SECTION } else { ty::PAGE })
+        .min_w_0()
+        .line_clamp(2)
+        .text_ellipsis();
+    if compact {
+        heading.line_height(relative(1.12))
+    } else {
+        heading
+    }
+}
+fn detail_copy(text: String, compact: bool, lines: usize) -> Div {
+    let copy = txt(
+        text,
+        if compact { ty::CONTROL } else { ty::BODY },
+        colors().soft,
+    )
+    .min_w_0()
+    .max_w(px(layout::SUMMARY_WIDTH))
+    .line_clamp(lines)
+    .text_ellipsis();
+    if compact {
+        copy.line_height(relative(1.3))
+    } else {
+        copy
+    }
+}
+fn detail_meta(text: String, compact: bool) -> Div {
+    let line = txt(
+        text,
+        if compact { ty::META } else { ty::CONTROL },
+        colors().soft,
+    )
+    .min_w_0();
+    if compact {
+        line.truncate().line_height(relative(1.15))
+    } else {
+        line
+    }
 }
 impl Hall {
     pub(super) fn find(&self, cx: &Cx) -> Div {
@@ -97,6 +152,7 @@ impl Hall {
         }
         let q = self.query(cx);
         let results = self.results(cx);
+        let compact = compact_catalog();
         let mut paths = Vec::new();
         for m in &self.lib.modules {
             let hits = results
@@ -106,6 +162,7 @@ impl Hall {
             let Some(first) = hits.first() else { continue };
             let path = m.path();
             let n = self.p.count(m, &path);
+            let complete = n == path.len();
             let count_projects = m.courses.iter().filter(|c| c.project).count();
             let details = if q.is_empty() {
                 format!(
@@ -121,7 +178,7 @@ impl Hall {
                     first.hit.map_or(&first.course.title, |l| &l.title)
                 )
             };
-            let label = if n == path.len() {
+            let label = if complete {
                 "Review"
             } else if n > 0 {
                 "Continue"
@@ -129,6 +186,7 @@ impl Hall {
                 "Explore"
             };
             let (symbol, color) = emblem(&m.id);
+            let art_width = if compact { 88. } else { 104. };
             let tile = tap(
                 cx,
                 format!("{label} {} · {details}", m.title),
@@ -138,8 +196,12 @@ impl Hall {
             .flex_col()
             .min_w_0()
             .justify_between()
-            .gap(px(space::SM))
-            .bg(material::fill(if n > 0 && n < path.len() {
+            .gap(px(look().space(if compact {
+                space::XS
+            } else {
+                space::SM
+            })))
+            .bg(material::fill(if n > 0 && !complete {
                 Level::Selected
             } else {
                 Level::Panel
@@ -148,63 +210,122 @@ impl Hall {
             .shadow(material::contact())
             .border_color(rgb(mix(colors().edge, color, 12)))
             .rounded(px(look().corner(radius::CARD)))
-            .hover(move |h| h.border_color(rgb(color)).bg(rgb(colors().hover)))
-            .px(px(look().space(space::LG)))
-            .py(px(look().space(space::SM)))
+            .hover(move |h| {
+                h.border_color(rgb(color))
+                    .bg(rgb(mix(colors().hover, color, 8)))
+            })
+            .px(px(look().space(if compact {
+                space::SM
+            } else {
+                space::MD
+            })))
+            .py(px(look().space(if compact {
+                space::XS
+            } else {
+                space::SM
+            })))
             .child(
                 row()
-                    .gap(px(space::SM))
+                    .gap(px(if compact { space::XS } else { space::SM }))
                     .child(
                         col()
                             .flex_1()
                             .min_w_0()
                             .gap(px(space::TINY))
-                            .child(title(m.title.clone(), ty::ROW_TITLE))
-                            .child(txt(details, ty::CONTROL, colors().soft)),
+                            .child({
+                                let heading = title(
+                                    m.title.clone(),
+                                    if compact {
+                                        ty::SMALL_TITLE
+                                    } else {
+                                        ty::ROW_TITLE
+                                    },
+                                )
+                                .min_w_0()
+                                .truncate();
+                                if compact {
+                                    heading.line_height(relative(1.12))
+                                } else {
+                                    heading
+                                }
+                            })
+                            .child({
+                                let meta =
+                                    txt(details, ty::META, colors().soft).min_w_0().truncate();
+                                if compact {
+                                    meta.line_height(relative(1.15))
+                                } else {
+                                    meta
+                                }
+                            }),
                     )
-                    .when(look().modern(), |v| v.child(artwork::subject(&m.id, 110.)))
+                    .when(look().modern(), |v| {
+                        v.child(artwork::subject(&m.id, art_width))
+                    })
                     .when(!look().modern(), |v| {
                         v.child(icon(symbol, mark::PATH, color))
                     }),
             )
             .child(
                 row()
-                    .gap(px(space::MD))
-                    .when(n > 0, |v| {
-                        v.child(txt(
-                            format!("{}% complete", n * 100 / path.len()),
-                            ty::META,
-                            colors().soft,
-                        ))
-                        .child(div().flex_1().min_w_0().child(bar(n, path.len(), true)))
-                    })
-                    .when(n == 0, |v| {
-                        v.child(
-                            txt(
-                                if q.is_empty() {
-                                    format!("Start with {}", m.courses[0].title)
-                                } else {
-                                    m.difficulty.clone()
-                                },
-                                ty::META,
-                                colors().soft,
-                            )
+                    .justify_between()
+                    .gap(px(if compact { space::SM } else { space::MD }))
+                    .child(
+                        row()
+                            .flex_1()
                             .min_w_0()
-                            .flex_1(),
-                        )
-                    })
-                    .child(tag("arrow-right", label, colors().ink)),
+                            .gap(px(space::XS))
+                            .when(n > 0, |v| {
+                                v.child(
+                                    txt(
+                                        format!("{}% complete", n * 100 / path.len()),
+                                        ty::META,
+                                        if complete {
+                                            colors().green
+                                        } else {
+                                            colors().soft
+                                        },
+                                    )
+                                    .flex_none(),
+                                )
+                                .child(div().flex_1().min_w_0().child(bar(n, path.len(), true)))
+                            })
+                            .when(n == 0, |v| {
+                                v.child(
+                                    txt(
+                                        if q.is_empty() {
+                                            format!("Start with {}", m.courses[0].title)
+                                        } else {
+                                            m.difficulty.clone()
+                                        },
+                                        ty::META,
+                                        colors().soft,
+                                    )
+                                    .min_w_0()
+                                    .flex_1()
+                                    .truncate(),
+                                )
+                            }),
+                    )
+                    .child(tag("arrow-right", label, colors().accent).flex_none()),
             );
             paths.push(tile)
         }
         let mut page = col()
-            .gap(px(look().space(space::MD)))
+            .gap(px(look().space(if compact {
+                space::SM
+            } else {
+                space::MD
+            })))
             .child(
                 row()
                     .justify_between()
                     .flex_wrap()
-                    .gap(px(space::SM))
-                    .child(title("Learning paths", ty::PAGE))
+                    .gap(px(if compact { space::XS } else { space::SM }))
+                    .child(title(
+                        "Learning paths",
+                        if compact { ty::SECTION } else { ty::PAGE },
+                    ))
                     .child(button(
                         cx,
                         "Study plan",
@@ -215,8 +336,19 @@ impl Hall {
             )
             .child(
                 row()
-                    .gap(px(space::MD))
-                    .child(self.find(cx).min_w_0().flex_1())
+                    .gap(px(if compact { space::SM } else { space::MD }))
+                    .child(
+                        self.find_height(
+                            cx,
+                            if compact {
+                                layout::ACTION
+                            } else {
+                                layout::SEARCH
+                            },
+                        )
+                        .min_w_0()
+                        .flex_1(),
+                    )
                     .child(
                         link(
                             cx,
@@ -233,9 +365,10 @@ impl Hall {
         if paths.is_empty() {
             page = page.child(self.no_matches(cx));
         }
-        page.children(tile_rows(
+        page.children(tile_rows_with_gap(
             paths,
             viewport().columns(layout::PATH_TILE_MIN, 2),
+            if compact { space::SM } else { space::MD },
         ))
     }
 
@@ -256,48 +389,69 @@ impl Hall {
         } else {
             "Start path"
         };
+        let compact = compact_catalog();
         let mut heading = col()
-            .gap(px(space::SM))
+            .gap(px(if compact { space::XXS } else { space::SM }))
             .child(self.back_to(cx, "All paths", Page::Paths))
             .child(
                 row()
+                    .items_center()
                     .justify_between()
-                    .gap(px(space::SM))
+                    .gap(px(if compact { space::XS } else { space::SM }))
                     .flex_wrap()
-                    .child(title(m.title.clone(), ty::PAGE).min_w_0().max_w_full())
-                    .child(button(
-                        cx,
-                        action,
-                        "play",
-                        Act::Go(Page::Study(m.uid(next))),
-                        true,
-                    )),
+                    .child(detail_title(m.title.clone(), compact).flex_1())
+                    .child({
+                        let action_button =
+                            button(cx, action, "play", Act::Go(Page::Study(m.uid(next))), true)
+                                .flex_none();
+                        if compact {
+                            action_button.h(px(COMPACT_CONTROL))
+                        } else {
+                            action_button
+                        }
+                    }),
             )
-            .child(txt(
-                format!(
-                    "{done} of {} lessons  ·  {} min  ·  {}  ·  {}  ·  v{}",
-                    lessons.len(),
-                    m.minutes,
-                    m.difficulty,
-                    m.author,
-                    m.version
-                ),
-                ty::CONTROL,
-                colors().soft,
-            ))
-            .child(
-                txt(m.description.clone(), ty::BODY, colors().soft)
-                    .max_w(px(layout::SUMMARY_WIDTH)),
-            );
+            .child({
+                let metadata = if compact {
+                    format!(
+                        "{done}/{} lessons · {} min · {}",
+                        lessons.len(),
+                        m.minutes,
+                        m.difficulty
+                    )
+                } else {
+                    format!(
+                        "{done} of {} lessons  ·  {} min  ·  {}  ·  {}  ·  v{}",
+                        lessons.len(),
+                        m.minutes,
+                        m.difficulty,
+                        m.author,
+                        m.version
+                    )
+                };
+                detail_meta(metadata, compact)
+            })
+            .child(detail_copy(
+                m.description.clone(),
+                compact,
+                if compact && viewport().height < 500. {
+                    1
+                } else {
+                    2
+                },
+            ));
         if !m.prerequisites.is_empty() {
-            heading = heading.child(txt(
+            heading = heading.child(detail_meta(
                 format!("Prerequisites   {}", m.prerequisites.join(" · ")),
-                ty::CONTROL,
-                colors().soft,
+                compact,
             ))
         }
         col()
-            .gap(px(look().space(space::LG)))
+            .gap(px(look().space(if compact {
+                space::SM
+            } else {
+                space::LG
+            })))
             .child(heading)
             .child(self.catalog_list(cx, true))
     }
@@ -928,24 +1082,19 @@ impl Hall {
             .map(|(_, l)| l);
         let compact = viewport().inner() < 720.;
         let cramped = viewport().height < 600.;
-        let heading = if cramped {
+        let dense = compact || cramped;
+        let heading = if dense {
             col()
                 .gap(px(space::XXS))
-                .child(
-                    title(c.title.clone(), ty::SECTION)
-                        .line_height(relative(1.14))
-                        .min_w_0(),
-                )
-                .child(
-                    txt(c.description.clone(), ty::BODY, colors().soft)
-                        .line_height(relative(1.34))
-                        .max_w(px(layout::SUMMARY_WIDTH)),
-                )
+                .child(detail_title(c.title.clone(), true))
+                .child(detail_copy(c.description.clone(), true, 2))
         } else {
             intro(&c.title, &c.description)
         };
         let mut v = col()
             .gap(px(look().space(if cramped {
+                space::XS
+            } else if compact {
                 space::SM
             } else {
                 space::LG
@@ -967,9 +1116,10 @@ impl Hall {
             .child(heading)
             .child(
                 row()
+                    .items_center()
                     .justify_between()
                     .flex_wrap()
-                    .gap(px(space::SM))
+                    .gap(px(if dense { space::XS } else { space::SM }))
                     .child(
                         txt(
                             if compact {
@@ -981,27 +1131,35 @@ impl Hall {
                                     ls.len()
                                 )
                             },
-                            ty::BODY,
+                            if dense { ty::META } else { ty::BODY },
                             colors().soft,
                         )
-                        .max_w_full()
+                        .flex_1()
                         .min_w_0(),
                     )
-                    .child(button(
-                        cx,
-                        if required.is_some() {
-                            "Go to prerequisite"
-                        } else if n == ls.len() {
-                            "Review"
-                        } else if n == 0 {
-                            "Start learning"
+                    .child({
+                        let action_button = button(
+                            cx,
+                            if required.is_some() {
+                                "Go to prerequisite"
+                            } else if n == ls.len() {
+                                "Review"
+                            } else if n == 0 {
+                                "Start learning"
+                            } else {
+                                "Continue learning"
+                            },
+                            "play",
+                            Act::Go(Page::Study(m.uid(required.unwrap_or(next)))),
+                            true,
+                        )
+                        .flex_none();
+                        if dense {
+                            action_button.h(px(COMPACT_CONTROL))
                         } else {
-                            "Continue learning"
-                        },
-                        "play",
-                        Act::Go(Page::Study(m.uid(required.unwrap_or(next)))),
-                        true,
-                    )),
+                            action_button
+                        }
+                    }),
             )
             .child(bar(n, ls.len(), true))
             .when_some(required, |v, l| {
@@ -1017,7 +1175,13 @@ impl Hall {
                 )
             });
         let padding = look().space(if compact { space::MD } else { space::LG });
-        let row_y = if compact { space::XS } else { space::SM };
+        let row_y = if cramped {
+            space::TINY
+        } else if compact {
+            space::XS
+        } else {
+            space::SM
+        };
         for (i, h) in c.chapters.iter().enumerate() {
             let mut panel = card().overflow_hidden().child(
                 row()

@@ -77,6 +77,8 @@ pub struct Appearance {
     #[cfg(not(target_family = "wasm"))]
     pub wisp: bool,
     #[cfg(not(target_family = "wasm"))]
+    pub guide_muted: bool,
+    #[cfg(not(target_family = "wasm"))]
     pub crew: wisp::Crew,
     pub xp_bar: bool,
     pub dots: bool,
@@ -104,6 +106,8 @@ impl Default for Appearance {
             sidebar_collapsed: false,
             #[cfg(not(target_family = "wasm"))]
             wisp: true,
+            #[cfg(not(target_family = "wasm"))]
+            guide_muted: false,
             #[cfg(not(target_family = "wasm"))]
             crew: Default::default(),
             xp_bar: true,

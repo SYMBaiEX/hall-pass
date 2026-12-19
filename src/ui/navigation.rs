@@ -36,6 +36,7 @@ fn selector(
     cx: &Cx,
     name: &'static str,
     label: String,
+    detail: String,
     width: f32,
     choices: Vec<MenuEntry>,
 ) -> impl IntoElement + use<> {
@@ -43,8 +44,8 @@ fn selector(
     let available =
         viewport().height - layout::STUDY_BAR - viewport().header() - nav::bar_height() - space::MD;
     Button::new(name)
-        .accessibility_label(format!("Select {name} · {label}"))
-        .tooltip(label.clone())
+        .accessibility_label(format!("Select {name} · {detail}"))
+        .tooltip(detail)
         .label(label)
         .dropdown_caret(true)
         .w(px(width))
@@ -73,11 +74,15 @@ fn selector(
 
 const COMPACT_OUTLINE: f32 = 620.;
 const NAV_TARGET: f32 = 44.;
+const COMPACT_BAR: f32 = NAV_TARGET + 2.;
+const COMPACT_SWITCHER: f32 = 34.;
+const COMPACT_SEGMENT: f32 = 32.;
+const COMPACT_SEGMENTED_WIDTH: f32 = 184.;
 const COMPACT_PICKER_MAX: f32 = 320.;
 const COMPACT_PICKER_MIN: f32 = 176.;
 const COMPACT_SYLLABUS_LABEL_MIN: f32 = 560.;
 const COMPACT_SYLLABUS_WIDTH: f32 = 104.;
-const MEDIUM_PICKER_MAX: f32 = 420.;
+const MEDIUM_PICKER_MAX: f32 = 360.;
 const MEDIUM_PICKER_MIN: f32 = 240.;
 const MEDIUM_TOOLBAR_CHROME: f32 = 340.;
 
@@ -140,18 +145,20 @@ fn pane_tab(cx: &Cx, label: &'static str, task: bool, selected: bool) -> Statefu
         Act::ShowTask(task),
     )
     .flex()
-    .flex_none()
+    .flex_1()
+    .min_w_0()
     .h_full()
     .items_center()
-    .px(px(space::XS))
-    .border_b_2()
-    .border_color(rgb(if active {
-        colors().accent
-    } else {
-        colors().panel
-    }))
-    .hover(|v| v.bg(rgb(colors().hover)))
-    .child(txt(label, ty::BODY, color).font_weight(FontWeight::SEMIBOLD))
+    .justify_center()
+    .px(px(space::XXS))
+    .rounded(px(look().corner(radius::CONTROL)))
+    .when(active, |v| v.bg(rgb(colors().control_bottom)))
+    .hover(|v| v.bg(rgb(colors().control_hover)))
+    .child(
+        txt(label, ty::CONTROL, color)
+            .font_weight(FontWeight::SEMIBOLD)
+            .truncate(),
+    )
 }
 
 fn dot_range(current: usize, count: usize) -> std::ops::Range<usize> {
@@ -347,13 +354,14 @@ impl Hall {
         } else {
             ""
         };
-        let count = txt(
-            format!("{position}{} / {}", pos + 1, seq.len()),
-            ty::META,
-            colors().soft,
-        )
-        .whitespace_nowrap()
-        .flex_none();
+        let count_label = if narrow && compact_outline {
+            format!("{}/{}", pos + 1, seq.len())
+        } else {
+            format!("{position}{} / {}", pos + 1, seq.len())
+        };
+        let count = txt(count_label, ty::META, colors().soft)
+            .whitespace_nowrap()
+            .flex_none();
         let compact_syllabus_label = compact_outline && width >= COMPACT_SYLLABUS_LABEL_MIN;
         let mut syllabus_control = tap(
             cx,
@@ -393,7 +401,11 @@ impl Hall {
             .flex_none()
             .min_w_0()
             .px(px(inset))
-            .h(px(nav::bar_height()))
+            .h(px(if compact {
+                COMPACT_BAR
+            } else {
+                nav::bar_height()
+            }))
             .gap(px(gap))
             .border_b_1()
             .border_color(rgb(colors().edge))
@@ -401,11 +413,25 @@ impl Hall {
             .child(nav_icon(cx, "Back", "arrow-left", Act::Back))
             .child(syllabus_control)
             .when(!compact, |bar| bar.child(track));
+        let position_context = if planned {
+            "Study plan"
+        } else if practicing {
+            "Practice queue"
+        } else {
+            "Course progress"
+        };
+        let outline_detail = format!(
+            "{position_context} · {} of {} · {}",
+            pos + 1,
+            seq.len(),
+            l.title
+        );
         if compact_outline {
             bar = bar.child(selector(
                 cx,
                 "outline",
-                format!("L{lesson_number}  {}", l.title),
+                l.title.clone(),
+                outline_detail,
                 compact_picker_width(width, pos > 0, compact_syllabus_label),
                 outline,
             ));
@@ -414,22 +440,29 @@ impl Hall {
                 cx,
                 "outline",
                 format!("Ch. {chapter_number} · L{lesson_number}  {}", l.title),
+                outline_detail,
                 medium_picker_width(width),
                 outline,
             ));
         } else {
+            let chapter_label = format!("Ch. {chapter_number}  {}", h.title);
+            let chapter_detail = chapter_label.clone();
+            let lesson_label = format!("L{lesson_number}  {}", l.title);
+            let lesson_detail = lesson_label.clone();
             bar = bar
                 .child(selector(
                     cx,
                     "chapter",
-                    format!("Ch. {chapter_number}  {}", h.title),
+                    chapter_label,
+                    chapter_detail,
                     nav::CHAPTER,
                     chapters.into_iter().map(MenuEntry::Target).collect(),
                 ))
                 .child(selector(
                     cx,
                     "lesson",
-                    format!("L{lesson_number}  {}", l.title),
+                    lesson_label,
+                    lesson_detail,
                     nav::LESSON,
                     lessons.into_iter().map(MenuEntry::Target).collect(),
                 ));
@@ -463,16 +496,28 @@ impl Hall {
             } else {
                 ("Lesson", "Exercise")
             };
+            let segmented = row()
+                .flex_none()
+                .w(px(COMPACT_SEGMENTED_WIDTH))
+                .h(px(COMPACT_SEGMENT))
+                .items_center()
+                .rounded(px(look().corner(radius::CONTROL)))
+                .border_1()
+                .border_color(rgb(colors().edge))
+                .bg(rgb(colors().deep))
+                .overflow_hidden()
+                .child(pane_tab(cx, read, false, self.show_task))
+                .child(pane_tab(cx, work, true, self.show_task));
             let switcher = row()
                 .flex_none()
-                .h(px(nav::SWITCHER))
-                .px(px(space::SM))
-                .gap(px(space::SM))
+                .h(px(COMPACT_SWITCHER))
+                .items_center()
+                .px(px(space::XS))
+                .gap(px(space::XS))
                 .border_b_1()
                 .border_color(rgb(colors().edge))
                 .bg(rgb(colors().panel))
-                .child(pane_tab(cx, read, false, self.show_task))
-                .child(pane_tab(cx, work, true, self.show_task))
+                .child(segmented)
                 .child(div().flex_1())
                 .child(count);
             bar = col().flex_none().child(bar).child(switcher);

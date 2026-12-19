@@ -4,16 +4,17 @@ use super::*;
 use resvg::{tiny_skia, usvg};
 use std::{cell::RefCell, collections::HashMap, fmt::Write as _};
 
-type Plates = HashMap<(&'static str, bool), Arc<RenderImage>>;
+type Plates = HashMap<(&'static str, bool, bool), Arc<RenderImage>>;
 thread_local! {static PLATES:RefCell<Plates>=RefCell::new(HashMap::new());}
 
 pub fn subject(id: &str, width: f32) -> Div {
     let motif = emblem(id).0;
     let grain = look().texture;
+    let light = look().scheme.light();
     let plate = PLATES.with_borrow_mut(|cache| {
         cache
-            .entry((motif, grain))
-            .or_insert_with(|| render(motif, grain))
+            .entry((motif, grain, light))
+            .or_insert_with(|| render(motif, grain, light))
             .clone()
     });
     div()
@@ -52,123 +53,238 @@ pub fn item(index: usize, side: f32) -> Div {
     }
 }
 
-fn drawing(motif: &str) -> String {
-    let mut s = String::from(
+#[derive(Clone, Copy)]
+struct Palette {
+    plate_a: &'static str,
+    plate_b: &'static str,
+    well_a: &'static str,
+    well_b: &'static str,
+    wire_a: &'static str,
+    wire_b: &'static str,
+    wire_c: &'static str,
+    muted: &'static str,
+    accent_a: &'static str,
+    accent_b: &'static str,
+    pin_a: &'static str,
+    pin_b: &'static str,
+    rim_a: &'static str,
+    rim_b: &'static str,
+    shadow: &'static str,
+}
+
+const DARK: Palette = Palette {
+    plate_a: "#202b38",
+    plate_b: "#080d13",
+    well_a: "#080e15",
+    well_b: "#1a2835",
+    wire_a: "#83a4b9",
+    wire_b: "#f4fbff",
+    wire_c: "#a7c9d8",
+    muted: "#637789",
+    accent_a: "#91f6bd",
+    accent_b: "#58cdf4",
+    pin_a: "#ffffff",
+    pin_b: "#7eb0c3",
+    rim_a: "#e5f7ff",
+    rim_b: "#49667a",
+    shadow: "#03060a",
+};
+
+const LIGHT: Palette = Palette {
+    plate_a: "#f7fbff",
+    plate_b: "#d5e1ec",
+    well_a: "#ffffff",
+    well_b: "#d9e5ef",
+    wire_a: "#526a80",
+    wire_b: "#102334",
+    wire_c: "#30485e",
+    muted: "#7f93a5",
+    accent_a: "#078d78",
+    accent_b: "#1d68c8",
+    pin_a: "#102334",
+    pin_b: "#60788e",
+    rim_a: "#ffffff",
+    rim_b: "#8fa4b6",
+    shadow: "#aebfce",
+};
+
+fn palette(light: bool) -> Palette {
+    if light { LIGHT } else { DARK }
+}
+
+fn drawing(motif: &str, light: bool, grain: bool) -> String {
+    let Palette {
+        plate_a,
+        plate_b,
+        well_a,
+        well_b,
+        wire_a,
+        wire_b,
+        wire_c,
+        muted,
+        accent_a,
+        accent_b,
+        pin_a,
+        pin_b,
+        rim_a,
+        rim_b,
+        shadow,
+    } = palette(light);
+    let mut s = String::new();
+    write!(
+        s,
         r##"<svg xmlns="http://www.w3.org/2000/svg" width="280" height="140" viewBox="0 0 280 140">
         <defs>
-        <linearGradient id="wire" x2="0.85" y2="0.5"><stop stop-color="#555"/><stop offset=".46" stop-color="#eee"/><stop offset="1" stop-color="#666"/></linearGradient>
-        <linearGradient id="lid" x2="0.8" y2="1"><stop stop-color="#565656"/><stop offset=".5" stop-color="#242424"/><stop offset="1" stop-color="#101010"/></linearGradient>
-        <radialGradient id="pin" cx=".3" cy=".2" r=".74"><stop stop-color="white"/><stop offset="1" stop-color="#555"/></radialGradient>
+        <linearGradient id="plate" x1="0" y1="0" x2="1" y2="1"><stop stop-color="{plate_a}"/><stop offset="1" stop-color="{plate_b}"/></linearGradient>
+        <linearGradient id="well" x1="0" y1="0" x2=".8" y2="1"><stop stop-color="{well_a}"/><stop offset="1" stop-color="{well_b}"/></linearGradient>
+        <linearGradient id="wire" x1="0" y1="0" x2=".9" y2=".65"><stop stop-color="{wire_a}"/><stop offset=".48" stop-color="{wire_b}"/><stop offset="1" stop-color="{wire_c}"/></linearGradient>
+        <linearGradient id="accent" x1="0" y1="1" x2="1" y2="0"><stop stop-color="{accent_a}"/><stop offset="1" stop-color="{accent_b}"/></linearGradient>
+        <linearGradient id="rim" x1="0" y1="0" x2="1" y2="1"><stop stop-color="{rim_a}" stop-opacity=".9"/><stop offset=".42" stop-color="{rim_b}" stop-opacity=".35"/><stop offset="1" stop-color="{rim_a}" stop-opacity=".55"/></linearGradient>
+        <radialGradient id="pin" cx=".32" cy=".22" r=".8"><stop stop-color="{pin_a}"/><stop offset="1" stop-color="{pin_b}"/></radialGradient>
+        <radialGradient id="halo" cx=".67" cy=".28" r=".82"><stop stop-color="{accent_b}" stop-opacity=".28"/><stop offset=".52" stop-color="{accent_a}" stop-opacity=".08"/><stop offset="1" stop-color="{accent_b}" stop-opacity="0"/></radialGradient>
+        <clipPath id="plate-window"><rect x="2" y="2" width="276" height="136" rx="22"/></clipPath>
         </defs>
-        <g fill="none" stroke="#484848" stroke-width=".8">
-        <path d="M2 92h36q18 0 18-18t18-18h46M165 84h42q16 0 16-16t16-16h39"/>
-        <path stroke-dasharray="2 4" d="M14 31h28q12 0 12 12t12 12M225 68v30q0 12 12 12h22M140 4v131"/>
-        </g><g fill="url(#pin)"><circle cx="38" cy="92" r="3.2"/><circle cx="245" cy="52" r="3.2"/></g>
-        <g fill="none" stroke="url(#wire)" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round">"##,
-    );
+        <rect x="2" y="2" width="276" height="136" rx="22" fill="url(#plate)"/>
+        <g clip-path="url(#plate-window)">
+        <rect x="2" y="2" width="276" height="136" fill="url(#halo)"/>
+        <path d="M-8 112C41 96 66 93 100 73M181 66c35-23 66-28 107-25" fill="none" stroke="{muted}" stroke-width="2" opacity=".34"/>
+        <path d="M22 39h33q12 0 12 12t12 12M226 92v14q0 12 12 12h20" fill="none" stroke="{muted}" stroke-width="1.7" stroke-dasharray="3 6" opacity=".36"/>
+        <circle cx="30" cy="39" r="3.5" fill="{muted}" opacity=".45"/><circle cx="250" cy="118" r="3.5" fill="{muted}" opacity=".45"/>"##
+    )
+    .unwrap();
+
+    if grain {
+        let mut seed = 29_u32;
+        for _ in 0..30 {
+            seed = seed.wrapping_mul(1664525).wrapping_add(1013904223);
+            let x = 20 + (seed % 240) as i32;
+            seed = seed.wrapping_mul(1664525).wrapping_add(1013904223);
+            let y = 18 + (seed % 104) as i32;
+            let r = 0.55 + ((seed >> 8) % 5) as f32 * 0.14;
+            let opacity = 0.09 + ((seed >> 14) % 9) as f32 * 0.012;
+            write!(
+                s,
+                r#"<circle cx="{x}" cy="{y}" r="{r:.2}" fill="{pin_a}" opacity="{opacity:.3}"/>"#
+            )
+            .unwrap();
+        }
+    }
+
+    s.push_str(r#"<g fill="none" stroke="url(#wire)" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round">"#);
     match motif {
         "globe" => {
-            s.push_str(r#"<g transform="rotate(-24 140 70)"><circle cx="140" cy="70" r="49" fill="url(#lid)"/>"#);
-            for rx in [13, 28, 41] {
-                write!(s, r#"<ellipse cx="140" cy="70" rx="{rx}" ry="49"/>"#).unwrap();
-            }
-            for y in [-39, -25, -9, 9, 25, 39] {
-                let dx = (2401. - (y * y) as f32).sqrt();
+            s.push_str(r#"<ellipse cx="140" cy="70" rx="67" ry="21" transform="rotate(-24 140 70)" stroke="url(#accent)" stroke-width="4" opacity=".74"/><circle cx="140" cy="70" r="45" fill="url(#well)" stroke-width="5.2"/>"#);
+            for rx in [14, 29] {
                 write!(
                     s,
-                    r#"<path d="M{} {}q{dx} 12 {} 0"/>"#,
+                    r#"<ellipse cx="140" cy="70" rx="{rx}" ry="45" stroke-width="2.9" opacity=".82"/>"#
+                )
+                .unwrap();
+            }
+            for y in [-27, 0, 27] {
+                let dx = (2025. - (y * y) as f32).sqrt();
+                write!(
+                    s,
+                    r#"<path d="M{} {}q{dx} 11 {} 0" stroke-width="2.8" opacity=".82"/>"#,
                     140. - dx,
                     70 + y,
                     dx * 2.
                 )
                 .unwrap();
             }
-            s.push_str(r#"</g><path d="M95 55C13 127 259 65 182 43" stroke-width="2.2"/><circle cx="81" cy="73" r="4" fill="url(#pin)"/>"#);
+            s.push_str(r#"<path d="M96 91C124 104 177 99 203 61" stroke="url(#accent)" stroke-width="3.5" opacity=".92"/><circle cx="203" cy="61" r="6.5" fill="url(#accent)"/><circle cx="203" cy="61" r="11" stroke="url(#accent)" stroke-width="1.8" opacity=".32"/>"#);
         }
         "atom" => {
-            for i in 0..6 {
-                write!(
-                    s,
-                    r#"<ellipse cx="140" cy="70" rx="60" ry="19" transform="rotate({} 140 70)"/>"#,
-                    i * 30
-                )
-                .unwrap();
-            }
-            s.push_str(r#"<circle cx="140" cy="70" r="8" fill="url(#pin)"/><circle cx="174" cy="31" r="4" fill="url(#pin)"/>"#);
+            s.push_str(r#"<ellipse cx="140" cy="70" rx="62" ry="21" stroke="url(#accent)" stroke-width="4.2" opacity=".9"/><ellipse cx="140" cy="70" rx="62" ry="21" transform="rotate(60 140 70)"/><ellipse cx="140" cy="70" rx="62" ry="21" transform="rotate(120 140 70)" opacity=".82"/><circle cx="140" cy="70" r="11.5" fill="url(#accent)"/><circle cx="140" cy="70" r="4" fill="url(#pin)" opacity=".9"/><circle cx="195" cy="70" r="6" fill="url(#pin)"/><circle cx="104" cy="40" r="5.5" fill="url(#accent)"/><circle cx="158" cy="111" r="5.5" fill="url(#pin)"/>"#);
         }
-        "brain" | "bot" => {
-            let levels = if motif == "brain" {
-                [3, 5, 4, 2]
-            } else {
-                [1, 3, 3, 1]
-            };
-            let node = |i: usize, j: i32| (77 + i * 42, 70 + (j * 2 - levels[i] + 1) * 12);
-            let mut dots = String::new();
-            for (i, &count) in levels.iter().enumerate() {
-                for j in 0..count {
-                    let (x, y) = node(i, j);
-                    if i > 0 {
-                        for k in 0..levels[i - 1] {
-                            if motif == "bot" && i == 2 && j != k {
-                                continue;
-                            }
-                            let (u, v) = node(i - 1, k);
-                            write!(
-                                s,
-                                r#"<path d="M{u} {v} C{} {v} {} {y} {x} {y}" opacity=".55"/>"#,
-                                u + 24,
-                                x - 24
-                            )
-                            .unwrap();
-                        }
-                    }
-                    let r = if motif == "bot" { 10 } else { 5 };
-                    write!(dots,r#"<circle cx="{x}" cy="{y}" r="{r}" fill="url(#lid)"/><circle cx="{x}" cy="{y}" r="1.5"/>"#).unwrap();
-                }
-            }
-            s += &dots;
+        "brain" => {
+            s.push_str(r#"<path d="M104 83C91 74 94 53 109 47 113 32 132 27 143 36 154 24 176 30 179 46 195 50 201 69 190 81 195 96 181 110 166 105 157 117 136 115 130 103 118 106 106 97 104 83z" fill="url(#well)" stroke-width="5"/><path d="M117 70c10-13 22-3 31-14m-21 31c8-13 21-8 30-20M122 88c12 4 24 1 34-8" stroke-width="3" opacity=".82"/><circle cx="117" cy="70" r="4.7" fill="url(#accent)"/><circle cx="148" cy="56" r="4.2" fill="url(#pin)"/><circle cx="127" cy="87" r="4.4" fill="url(#pin)"/><circle cx="157" cy="80" r="4.7" fill="url(#accent)"/>"#);
+        }
+        "bot" => {
+            s.push_str(r#"<path d="M140 22v14" stroke-width="4"/><circle cx="140" cy="18" r="5.5" fill="url(#accent)"/><path d="M99 67H85m110 0h-14" stroke-width="5.4"/><rect x="99" y="36" width="82" height="67" rx="18" fill="url(#well)" stroke-width="5.2"/><path d="M115 48h50" stroke-width="2.4" opacity=".42"/><circle cx="123" cy="67" r="6.5" fill="url(#accent)"/><circle cx="157" cy="67" r="6.5" fill="url(#accent)"/><path d="M124 86h32" stroke-width="4.2"/>"#);
         }
         "wand-sparkles" => {
-            for i in 0..13 {
-                write!(
-                    s,
-                    r#"<path d="M23 75 C100 {} 110 {} 142 64 S195 {} 258 68"/>"#,
-                    180 - i * 12,
-                    -75 + i * 16,
-                    173 - i * 12
-                )
-                .unwrap();
-            }
+            write!(
+                s,
+                r#"<path d="M92 105L165 37" stroke="{shadow}" stroke-width="10" opacity=".68"/>"#
+            )
+            .unwrap();
+            s.push_str(r#"<path d="M92 105L165 37" stroke-width="5.8"/><path d="M158 44l15-15" stroke="url(#accent)" stroke-width="6"/><path d="M191 19l5.5 14 14 5.5-14 5.5-5.5 14-5.5-14-14-5.5 14-5.5z" fill="url(#accent)"/><path d="M111 35l3.5 9 9 3.5-9 3.5-3.5 9-3.5-9-9-3.5 9-3.5z" fill="url(#pin)" opacity=".95"/><path d="M102 83C119 73 133 62 148 48M119 96c12-7 24-17 34-29" stroke="url(#accent)" stroke-width="2.7" opacity=".62"/><circle cx="204" cy="76" r="3.7" fill="url(#pin)"/><circle cx="87" cy="50" r="3" fill="url(#accent)"/>"#);
         }
         "cpu" => {
-            for i in 0..10 {
-                let x = 108 + i * 7;
+            for i in 0..7 {
+                let x = 109 + i * 10;
                 write!(
                     s,
-                    r#"<path d="M{x} 19v12m0 78v12M89 {}h12m78 0h12"/>"#,
-                    38 + i * 7
+                    r#"<path d="M{x} 18v13m0 78v13M90 {}h11m78 0h11" stroke-width="3.5" opacity=".7"/>"#,
+                    40 + i * 10
                 )
                 .unwrap();
             }
-            s.push_str(r#"<rect x="101" y="31" width="78" height="78" rx="9" fill="url(#lid)"/><rect x="111" y="41" width="58" height="58" rx="5"/><path d="M130 62l-9 8 9 8m20-16 9 8-9 8m-6-23-8 30" stroke-width="2"/>"#);
+            s.push_str(r#"<rect x="101" y="31" width="78" height="78" rx="14" fill="url(#well)" stroke-width="5.2"/><rect x="116" y="46" width="48" height="48" rx="8" stroke="url(#accent)" stroke-width="3.6" opacity=".92"/><path d="M134 61l-10 9 10 9m22-18 10 9-10 9m-5-24-12 30" stroke="url(#accent)" stroke-width="4.7"/>"#);
         }
-        _ => {
-            let blocks = if motif == "blocks" {
-                vec![(98, 49), (182, 49), (140, 73)]
-            } else {
-                vec![(140, 72), (140, 51), (140, 30)]
-            };
-            let depth = if motif == "blocks" { 31 } else { 10 };
-            for (x, y) in blocks {
-                write!(s,r##"<g transform="translate({x} {y})"><path d="M-39 0v{depth}l39 22 39-22V0" fill="#151515"/><path d="M-39 0l39-22 39 22-39 22z" fill="url(#lid)"/><path d="M0 22v{depth}"/></g>"##).unwrap();
+        "blocks" => {
+            s.push_str(r#"<path d="M105 61L140 89l35-28" stroke="url(#accent)" stroke-width="3" opacity=".5"/>"#);
+            for (x, y) in [(105, 61), (175, 61), (140, 89)] {
+                write!(
+                    s,
+                    r##"<g transform="translate({x} {y})"><path d="M-31 0v24l31 17V17z" fill="url(#well)" opacity=".94"/><path d="M31 0v24L0 41V17z" fill="url(#well)" opacity=".68"/><path d="M-31 0l31-17 31 17-31 17z" fill="url(#accent)" opacity=".25"/><path d="M-31 0l31-17 31 17-31 17zM-31 0v24l31 17 31-17V0M0 17v24" stroke-width="3.4"/></g>"##
+                )
+                .unwrap();
             }
         }
+        "code-xml" => {
+            s.push_str(r#"<rect x="91" y="34" width="98" height="72" rx="15" fill="url(#well)" opacity=".76" stroke-width="4"/><path d="M114 50L86 70l28 20" stroke-width="8"/><path d="M166 50l28 20-28 20" stroke-width="8"/><path d="M149 41l-18 58" stroke="url(#accent)" stroke-width="7"/><circle cx="105" cy="43" r="3" fill="url(#accent)"/><circle cx="119" cy="43" r="3" fill="url(#pin)" opacity=".85"/>"#);
+        }
+        "puzzle" => {
+            s.push_str(r#"<path d="M102 50h27c-2-13 20-13 18 0h27v21c13-2 13 20 0 18v21h-27c2 13-20 13-18 0h-27V89c-13 2-13-20 0-18z" fill="url(#well)" stroke-width="5"/><path d="M119 77c10-13 25-13 34-1m-31 22c8-8 20-8 28-1" stroke="url(#accent)" stroke-width="3.8" opacity=".9"/><circle cx="136" cy="87" r="4.5" fill="url(#accent)"/>"#);
+        }
+        _ => {
+            s.push_str(r#"<circle cx="140" cy="70" r="48" fill="url(#well)" stroke-width="5.2"/><circle cx="140" cy="70" r="57" stroke="url(#accent)" stroke-width="2.3" stroke-dasharray="4 8" opacity=".55"/><path d="M140 35l9.5 23 24.5 2-18.8 15.5 6.5 24-21.7-13.5-21.7 13.5 6.5-24L106 60l24.5-2z" fill="url(#accent)"/><circle cx="140" cy="70" r="13" fill="url(#pin)" opacity=".24"/>"#);
+        }
     }
-    s += "</g></svg>";
+    write!(
+        s,
+        r#"</g></g><rect x="2" y="2" width="276" height="136" rx="22" fill="none" stroke="url(#rim)" stroke-width="2.2"/><path d="M25 5h143" stroke="{rim_a}" stroke-width="1.5" opacity=".48" stroke-linecap="round"/><path d="M213 135h43" stroke="{rim_b}" stroke-width="1.3" opacity=".42" stroke-linecap="round"/></svg>"#
+    )
+    .unwrap();
     s
 }
-fn render(motif: &str, grain: bool) -> Arc<RenderImage> {
-    raster(&drawing(motif), 280, 140, grain)
+const CONTRAST_MARKS: usize = 700;
+
+fn contrast_marks(image: &RenderImage, light: bool) -> usize {
+    let Some(bytes) = image.as_bytes(0) else {
+        return 0;
+    };
+    let mut marks = 0;
+    for (i, p) in bytes.as_chunks::<4>().0.iter().enumerate() {
+        if p[3] <= 32 {
+            continue;
+        }
+        let (x, y) = (i % 560, i / 560);
+        if !(170..410).contains(&x) || !(20..260).contains(&y) {
+            continue;
+        }
+        let luminance = 0.2126 * p[2] as f32 + 0.7152 * p[1] as f32 + 0.0722 * p[0] as f32;
+        let contrast = if light {
+            luminance < 70.
+        } else {
+            luminance > 145.
+        };
+        if contrast {
+            marks += 1;
+        }
+    }
+    marks
+}
+
+fn render(motif: &str, grain: bool, light: bool) -> Arc<RenderImage> {
+    let plate = raster(&drawing(motif, light, grain), 280, 140, grain);
+    if contrast_marks(&plate, light) >= CONTRAST_MARKS {
+        plate
+    } else {
+        raster(&drawing("medallion", light, grain), 280, 140, grain)
+    }
 }
 
 pub(super) fn raster(svg: &str, width: u32, height: u32, grain: bool) -> Arc<RenderImage> {
@@ -205,6 +321,19 @@ pub(super) fn raster(svg: &str, width: u32, height: u32, grain: bool) -> Arc<Ren
 
 #[cfg(test)]
 mod tests {
+    fn values(name: &str, light: bool) -> (usize, usize) {
+        let image = super::render(name, false, light);
+        let opaque = image
+            .as_bytes(0)
+            .unwrap()
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .filter(|p| p[3] > 32)
+            .count();
+        (opaque, super::contrast_marks(&image, light))
+    }
+
     #[test]
     fn offline_illustrations_render_without_texture() {
         for name in [
@@ -217,19 +346,36 @@ mod tests {
             "blocks",
             "code-xml",
             "puzzle",
+            "unknown",
         ] {
-            let image = super::render(name, false);
+            let (opaque, ..) = values(name, false);
+            assert!(opaque > 60_000, "{name}: {opaque}");
+        }
+    }
+
+    #[test]
+    fn subject_marks_keep_a_legible_value_range_in_both_schemes() {
+        for name in [
+            "brain",
+            "bot",
+            "globe",
+            "atom",
+            "wand-sparkles",
+            "cpu",
+            "blocks",
+            "code-xml",
+            "puzzle",
+            "unknown",
+        ] {
+            let (_, dark_marks) = values(name, false);
             assert!(
-                image
-                    .as_bytes(0)
-                    .unwrap()
-                    .as_chunks::<4>()
-                    .0
-                    .iter()
-                    .filter(|p| p[3] > 0)
-                    .count()
-                    > 1000,
-                "{name}"
+                dark_marks >= super::CONTRAST_MARKS,
+                "dark {name}: {dark_marks}"
+            );
+            let (_, light_marks) = values(name, true);
+            assert!(
+                light_marks >= super::CONTRAST_MARKS,
+                "light {name}: {light_marks}"
             );
         }
     }
@@ -249,7 +395,11 @@ mod tests {
             "blocks",
             "atom",
         ] {
-            std::fs::write(dir.join(format!("{motif}.svg")), super::drawing(motif)).unwrap();
+            std::fs::write(
+                dir.join(format!("{motif}.svg")),
+                super::drawing(motif, false, false),
+            )
+            .unwrap();
         }
     }
 }

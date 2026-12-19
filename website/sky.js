@@ -422,6 +422,7 @@
     roster.style.setProperty('--selected', index)
     showGuide(button)
     stage.select(index)
+    document.dispatchEvent(new CustomEvent('guide-choice', { detail: { picked: remember } }))
     highlight(-1)
     if (remember && !paused && (stage.active || visible.has(reel))) react(0)
   }
@@ -470,6 +471,18 @@
     update()
   }
   window.PublicSite.onPage((signal) => {
+    if (window.hpSpeech) {
+      const buttons = document.querySelectorAll('.guide-sound')
+      const updateSound = () => {
+        for (const button of buttons) button.textContent = window.hpSpeech.muted ? 'Unmute voice' : 'Mute voice'
+      }
+      for (const button of buttons) {
+        button.hidden = false
+        button.addEventListener('click', () => window.hpSpeech.toggle(), { signal })
+      }
+      window.addEventListener('hp-speech-change', updateSound, { signal })
+      updateSound()
+    }
     document.querySelectorAll('#horizon, .site-end').forEach((el) => approach.observe(el))
     scenes = [...document.querySelectorAll('.orbit')]
     // The homepage already extends the launch horizon into its footer.
@@ -494,6 +507,7 @@
     stage.attach()
     update()
     signal.addEventListener('abort', () => {
+      window.hpSpeech?.stop()
       effects?.revert()
       effects = null
       observer.disconnect()

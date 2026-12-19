@@ -4,6 +4,8 @@ use super::{navigation_tokens as nav, *};
 use base64::{Engine, engine::general_purpose::STANDARD};
 
 const STUDY_BAR_CLEARANCE: f32 = 52.0;
+const COMPACT_PROMPT_HEIGHT: f32 = 26.0;
+const COMPACT_PROMPT_HEIGHT_LARGE: f32 = 32.0;
 
 fn practice_label(e: &Exercise, compact: bool) -> &'static str {
     if e.code() {
@@ -74,6 +76,64 @@ fn exercise_prompt(e: &Exercise, large: bool) -> Div {
     .rounded(px(look().corner(radius::CONTROL)))
 }
 
+fn compact_exercise_prompt(
+    e: &Exercise,
+    large: bool,
+    expanded: bool,
+    toggle: Stateful<Div>,
+) -> Div {
+    row()
+        .items_start()
+        .w_full()
+        .min_w_0()
+        .gap(px(space::XS))
+        .child(icon("target", mark::SMALL, colors().accent))
+        .child(
+            div()
+                .flex_1()
+                .min_w_0()
+                .when(!expanded, |v| {
+                    v.max_h(px(if large {
+                        COMPACT_PROMPT_HEIGHT_LARGE
+                    } else {
+                        COMPACT_PROMPT_HEIGHT
+                    }))
+                    .overflow_hidden()
+                })
+                .child(rich(&e.task, large).when(!expanded, |v| v.line_clamp(1).text_ellipsis())),
+        )
+        .child(
+            toggle
+                .aria_expanded(expanded)
+                .flex_none()
+                .flex()
+                .items_center()
+                .gap(px(space::XXS))
+                .rounded(px(look().corner(radius::CHIP)))
+                .bg(material::fill(Level::Well))
+                .px(px(space::XS))
+                .py(px(space::XXS))
+                .hover(|v| v.bg(material::fill(Level::Selected)))
+                .child(
+                    txt(
+                        if expanded { "Less" } else { "More" },
+                        ty::CONTROL,
+                        colors().soft,
+                    )
+                    .font_weight(FontWeight::SEMIBOLD),
+                )
+                .child(icon(
+                    if expanded {
+                        "chevron-up"
+                    } else {
+                        "chevron-down"
+                    },
+                    mark::SMALL,
+                    colors().soft,
+                )),
+        )
+}
+
 impl Hall {
     fn flip_primer(&mut self, default_open: bool, w: &mut Window, cx: &mut Cx) {
         if self.primer_open.is_none() && default_open != look().primers {
@@ -82,8 +142,8 @@ impl Hall {
         self.act(Act::Primer, w, cx);
     }
 
-    fn primer_toggle(&self, default_open: bool, cx: &Cx) -> Stateful<Div> {
-        interactive(("action", next_id()), "First principles")
+    fn disclosure_toggle(&self, default_open: bool, label: &'static str, cx: &Cx) -> Stateful<Div> {
+        interactive(("action", next_id()), label)
             .on_click(cx.listener(move |s, _, w, cx| {
                 s.flip_primer(default_open, w, cx);
             }))
@@ -99,6 +159,24 @@ impl Hall {
                     }
                 }
             }))
+    }
+
+    fn compact_task_prompt(&self, e: &Exercise, cx: &Cx) -> Div {
+        let expanded = self.primer_open.unwrap_or(false);
+        compact_exercise_prompt(
+            e,
+            self.p.large,
+            expanded,
+            self.disclosure_toggle(
+                false,
+                if expanded {
+                    "Collapse exercise prompt"
+                } else {
+                    "Expand exercise prompt"
+                },
+                cx,
+            ),
+        )
     }
 
     pub(super) fn receipt_guidance(&self, cx: &Cx) -> Div {
@@ -210,7 +288,7 @@ impl Hall {
             let default_open = look().primers && !(short && narrow);
             let expanded = self.primer_open.unwrap_or(default_open);
             let toggle = if short && narrow {
-                self.primer_toggle(default_open, cx)
+                self.disclosure_toggle(default_open, "First principles", cx)
             } else {
                 key_tap(cx, "First principles", Act::Primer)
             };
@@ -373,53 +451,78 @@ impl Hall {
             .map(|(report, sent, _)| super::exercise::CodeStatus::from_check(report.pass, *sent));
         let feedback_first = narrow && self.report.is_some() && !results && !inline_result;
         let dock_controls = narrow && short;
+        let compact_workspace = dock_controls;
+        let mut header = if compact_workspace {
+            row().items_center().gap(px(space::XS))
+        } else {
+            row().justify_between().flex_wrap().gap(px(space::XS))
+        };
+        header = header
+            .child(
+                title(
+                    e.label().to_owned(),
+                    if compact_workspace {
+                        ty::SMALL_TITLE
+                    } else if short {
+                        ty::ROW_TITLE
+                    } else {
+                        ty::CARD_TITLE
+                    },
+                )
+                .when(compact_workspace, |v| v.flex_1().min_w_0().truncate()),
+            )
+            .when(narrow && !e.code(), |row| {
+                row.children(self.read_task_button(compact_workspace, cx))
+            })
+            .when(
+                (short || narrow) && !feedback_first && !results && (!narrow || e.code()),
+                |row| {
+                    row.when_some(self.report.as_ref(), |row, (r, sent, _)| {
+                        let (symbol, message, color) = match (r.pass, sent) {
+                            (true, true) => ("circle-check", "Submitted", colors().green),
+                            (true, false) => ("circle-check", "Passed", colors().green),
+                            _ => ("circle-x", "Try again", colors().red),
+                        };
+                        row.child(tag(symbol, message, color))
+                    })
+                },
+            )
+            .child(tag(
+                if earned { "circle-check" } else { "sparkles" },
+                if earned {
+                    "Completed".into()
+                } else {
+                    format!("{} XP", e.xp)
+                },
+                if earned {
+                    colors().green
+                } else {
+                    colors().xp()
+                },
+            ));
+        let work_inset = nav::inset(nav::work_width());
         let mut right = col()
             .flex_none()
             .min_w_0()
-            .gap(px(nav::gap()))
-            .p(px(nav::inset(nav::work_width())))
-            .child(
-                row()
-                    .justify_between()
-                    .flex_wrap()
-                    .gap(px(space::XS))
-                    .child(title(
-                        e.label().to_owned(),
-                        if short { ty::ROW_TITLE } else { ty::CARD_TITLE },
-                    ))
-                    .when(narrow && !e.code(), |row| {
-                        row.children(self.read_task_button(cx))
-                    })
-                    .when(
-                        (short || narrow) && !feedback_first && !results && (!narrow || e.code()),
-                        |row| {
-                            row.when_some(self.report.as_ref(), |row, (r, sent, _)| {
-                                let (symbol, message, color) = match (r.pass, sent) {
-                                    (true, true) => ("circle-check", "Submitted", colors().green),
-                                    (true, false) => ("circle-check", "Passed", colors().green),
-                                    _ => ("circle-x", "Try again", colors().red),
-                                };
-                                row.child(tag(symbol, message, color))
-                            })
-                        },
-                    )
-                    .child(tag(
-                        if earned { "circle-check" } else { "sparkles" },
-                        if earned {
-                            "Completed".into()
-                        } else {
-                            format!("{} XP", e.xp)
-                        },
-                        if earned {
-                            colors().green
-                        } else {
-                            colors().xp()
-                        },
-                    )),
-            )
+            .gap(px(if compact_workspace {
+                space::XXS
+            } else {
+                nav::gap()
+            }))
+            .px(px(work_inset))
+            .py(px(if compact_workspace {
+                space::XXS
+            } else {
+                work_inset
+            }))
+            .child(header)
             .when(!narrow, |v| v.child(exercise_prompt(e, self.p.large)))
             .when(narrow && !e.code() && !inline_result, |v| {
-                v.child(rich(&e.task, self.p.large))
+                if compact_workspace {
+                    v.child(self.compact_task_prompt(e, cx))
+                } else {
+                    v.child(rich(&e.task, self.p.large))
+                }
             });
         let workspace = |height| {
             if e.code() {
@@ -610,7 +713,12 @@ impl Hall {
         }
         right = right
             .when(inline_result, |v| v.child(self.lab(e, cx)))
-            .when(inline_result, |v| v.child(rich(&e.task, self.p.large)))
+            .when(inline_result && compact_workspace, |v| {
+                v.child(self.compact_task_prompt(e, cx))
+            })
+            .when(inline_result && !compact_workspace, |v| {
+                v.child(rich(&e.task, self.p.large))
+            })
             .when(self.show_solution, |v| v.child(solution));
         if (results || inline_result) && !dock_controls {
             right = right.child(controls());
@@ -853,21 +961,38 @@ impl Hall {
                 .child(work),
         )
     }
-    fn read_task_button(&self, cx: &Cx) -> Option<Div> {
+    fn read_task_button(&self, compact: bool, cx: &Cx) -> Option<Div> {
         narration::Narration::available().then(|| {
+            let label = if self.reading.is_some() {
+                if compact { "Stop" } else { "Stop reading" }
+            } else if compact {
+                "Listen"
+            } else {
+                "Read task aloud"
+            };
             row()
                 .flex_wrap()
-                .child(button(
-                    cx,
-                    if self.reading.is_some() {
-                        "Stop reading"
-                    } else {
-                        "Read task aloud"
-                    },
-                    "audio-lines",
-                    Act::Narrate,
-                    false,
-                ))
+                .gap(px(space::XS))
+                .when(!compact, |v| {
+                    v.child(button(cx, label, "audio-lines", Act::Narrate, false))
+                })
+                .when(compact, |v| {
+                    v.child(
+                        key_tap(cx, label, Act::Narrate)
+                            .flex()
+                            .items_center()
+                            .gap(px(space::XXS))
+                            .rounded(px(look().corner(radius::CHIP)))
+                            .px(px(space::XS))
+                            .py(px(space::XXS))
+                            .hover(|v| v.bg(rgb(colors().hover)))
+                            .child(icon("audio-lines", mark::SMALL, colors().soft))
+                            .child(
+                                txt(label, ty::CONTROL, colors().soft)
+                                    .font_weight(FontWeight::SEMIBOLD),
+                            ),
+                    )
+                })
                 .when(self.speech_error, |v| {
                     v.child(txt(
                         "Couldn’t start the local voice. Check system speech settings.",
@@ -908,11 +1033,11 @@ impl Hall {
                 row()
                     .flex_wrap()
                     .gap(px(space::XS))
-                    .children(self.read_task_button(cx))
+                    .children(self.read_task_button(tight, cx))
                     .child(hint),
             );
         } else {
-            if let Some(read) = self.read_task_button(cx) {
+            if let Some(read) = self.read_task_button(false, cx) {
                 content.push(read);
             }
             content.push(row().child(hint));

@@ -174,6 +174,7 @@ function createGuideStage(character, fallback, highlight, sky) {
       timeout = setTimeout(fail, 8000)
       worker.onerror = fail
       worker.onmessage = ({ data }) => {
+        if (data?.voice) return window.hpSpeech?.receive(data)
         if (data?.sky) return sky.message(data)
         if (data?.direct !== undefined) {
           const next = data.direct ? direct : bitmap
@@ -456,12 +457,14 @@ function createGuideStage(character, fallback, highlight, sky) {
     if (seconds) {
       busy = true
       const pose = poseData(size, seconds, x, y, vx, vy)
+      if (window.hpSpeech?.active) Object.assign(pose, window.hpSpeech.pose(id))
       if (sky.enabled) pose.camera = sky.frame(seconds)
       worker.postMessage(pose)
     }
     frame = requestAnimationFrame(tick)
   }
   function reset() {
+    window.hpSpeech?.stop()
     stopLoops(true)
     settleAt = clock + 2.5
     dock(false)
@@ -479,6 +482,7 @@ function createGuideStage(character, fallback, highlight, sky) {
   function refresh() {
     if (failed) return
     if (!enabled || document.hidden || document.querySelector('#launch-film[open]')) {
+      window.hpSpeech?.stop()
       stopLoops(true)
       cancelAnimationFrame(frame)
       presentation.reset()
@@ -489,11 +493,10 @@ function createGuideStage(character, fallback, highlight, sky) {
       if (!failed) frame = requestAnimationFrame(tick)
     }
   }
-  document.addEventListener('guide-hint', () => {
-    if (enabled && ready && !failed) react(1)
-  })
-  document.addEventListener('guide-complete', () => {
-    if (enabled && ready && !failed) react(3)
+  document.addEventListener('guide-reply', ({ detail: { cue, text } }) => {
+    if (!enabled || !ready || failed || !frame || document.hidden) return
+    if (cue !== undefined) react(cue)
+    window.hpSpeech?.speak(id, text, worker)
   })
   document.addEventListener('visibilitychange', refresh)
   document.addEventListener('film-visibility', refresh)
@@ -538,6 +541,7 @@ function createGuideStage(character, fallback, highlight, sky) {
     },
     react,
     select(index) {
+      window.hpSpeech?.stop()
       id = index
       root.classList.remove('live')
       if (enabled && !failed && ready) {

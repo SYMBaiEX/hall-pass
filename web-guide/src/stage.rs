@@ -12,7 +12,12 @@ mod packed;
 #[allow(dead_code)]
 #[path = "../../src/ui/wisp/rig.rs"]
 mod rig;
+#[path = "../../src/ui/wisp/speech.rs"]
+mod speech;
+mod speech_abi;
 mod topology;
+#[path = "../../src/ui/wisp/voice.rs"]
+mod voice;
 use crew::{Character, Crew};
 use rig::{Emotion, Rig, V};
 
@@ -22,6 +27,7 @@ struct Stage {
     packed_topology: packed::PackedTopology,
     webgl: bool,
     rig: Rig,
+    speech: speech_abi::Utterance,
     renderer: render::Renderer,
     pixels: Vec<u8>,
     topology: topology::Topology,
@@ -78,6 +84,7 @@ pub extern "C" fn draw(
             _ => Emotion::Idle,
         };
         stage.rig.cue = (emotion, age);
+        stage.rig.articulation = stage.speech.articulation(id);
         let fold = cue == 6 && (0.3..1.65).contains(&age) && !held;
         stage
             .rig

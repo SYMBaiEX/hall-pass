@@ -104,11 +104,11 @@ fn expression(n: vec3f) -> vec3f {
     let jaw = params.scene[7].x;
     let pinch = params.scene[7].y;
     let attention = params.scene[7].z;
-    let width = .102 + .05 * joy - .035 * pinch - .025 * held;
+    let width = .102 + .05 * joy + .052 * jaw - .052 * pinch - .025 * held;
     let u = clamp(a / width, -1., 1.);
     let curve = sqrt(max(0., 1. - u * u));
-    let top = .181 + (.03 + .012 * joy - .042 * pinch) * curve;
-    let height = .022 + .078 * joy + .131 * jaw + .07 * held;
+    let top = .181 + (.03 + .012 * joy - .053 * pinch - .022 * jaw) * curve;
+    let height = .022 + .078 * joy + .225 * jaw + .07 * held;
     let lower = top + curve * height;
     let smile = length(vec2f(a - width * u, b - clamp(b, top, lower)));
     let tongue = saturate((b - lower + height * (.42 - .82 * u * u)) * 72.);

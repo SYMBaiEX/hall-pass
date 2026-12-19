@@ -439,7 +439,27 @@ impl Hall {
                 }
             }
             "hash" | "sig" | "mine" | "answer" => {
-                v = v.child(Input::new(&self.entry).aria_label("Answer"));
+                v = v.child(
+                    Input::new(&self.entry)
+                        .aria_label("Answer")
+                        .appearance(true)
+                        .bordered(true)
+                        .focus_bordered(true)
+                        .min_w_0()
+                        .w_full()
+                        .min_h(px(44.))
+                        .px(px(look().space(if compact {
+                            space::SM
+                        } else {
+                            space::MD
+                        })))
+                        .py(px(look().space(space::XS)))
+                        .rounded(px(look().corner(radius::CARD)))
+                        .border_1()
+                        .border_color(rgb(colors().edge))
+                        .bg(rgb(colors().panel))
+                        .text_color(rgb(colors().ink)),
+                );
                 if kind == "hash" || kind == "mine" {
                     let digest = if kind == "hash" {
                         hash(s)

@@ -294,6 +294,7 @@ impl Hall {
         };
         let lesson = self.chat_context().map(|l| l.key.to_owned());
         let chat = &mut self.chat;
+        chat.spoken.get_mut().begin_stream();
         chat.typing = None;
         chat.ink = ink::Ink::default();
         chat.reaction = Some((Instant::now(), Emotion::Thinking));
@@ -363,6 +364,10 @@ impl Hall {
                         Ok(Outcome::Answer(text)) => {
                             let id = look().crew.selected;
                             if let Some(mut turn) = a.pending.take() {
+                                self.chat
+                                    .spoken
+                                    .get_mut()
+                                    .finish_stream(Instant::now(), id, &text);
                                 turn.reply = text;
                                 tools::complete_offers(&self.lib, &mut turn);
                                 self.chat.store_agent_turn(id, turn);
@@ -377,6 +382,9 @@ impl Hall {
         }
         if changed {
             let chat = &mut self.chat;
+            if finished && chat.agent.pending.is_some() {
+                chat.spoken.get_mut().abort_stream();
+            }
             if chat.agent.streaming()
                 && let Some(turn) = &chat.agent.pending
             {
@@ -399,6 +407,7 @@ impl Agent {
 }
 impl Chat {
     pub(super) fn stop_remote(&mut self, id: Character) {
+        self.spoken.get_mut().cancel();
         let a = &mut self.agent;
         a.task = None;
         a.status = "";

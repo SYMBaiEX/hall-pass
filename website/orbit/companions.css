@@ -27,6 +27,18 @@
   font-size: 14px;
   margin-block: 20px 0;
 }
+.companions-page .crew-note .guide-sound {
+  color: var(--companion-ink);
+  font: inherit;
+  font-weight: 600;
+  border: none;
+  background: transparent;
+  padding: 6px 4px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  white-space: nowrap;
+  cursor: pointer;
+}
 .companions-page .workbench {
   width: var(--page);
   margin: clamp(54px, 6vw, 92px) auto;

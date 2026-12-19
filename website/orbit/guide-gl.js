@@ -73,11 +73,11 @@ vec3 pearl(vec3 n) {
         distance(q,vec2(.211,.236))<.0205) ink=ivory;
     float held=scene[4].w, openness=(1.-scene[3].w)*(1.-.36*joy);
     float jaw=scene[7].x, pinch=scene[7].y, attention=scene[7].z;
-    float width=.102+.05*joy-.035*pinch-.025*held;
+    float width=.102+.05*joy+.052*jaw-.052*pinch-.025*held;
     float u=clamp(a/width,-1.,1.);
     float curve=sqrt(max(0.,1.-u*u));
-    float top=.181+(.03+.012*joy-.042*pinch)*curve;
-    float height=.022+.078*joy+.131*jaw+.07*held;
+    float top=.181+(.03+.012*joy-.053*pinch-.022*jaw)*curve;
+    float height=.022+.078*joy+.225*jaw+.07*held;
     float lower=top+curve*height;
     float smile=length(vec2(a-width*u,b-clamp(b,top,lower)));
     float tongue=sat((b-lower+height*(.42-.82*u*u))*72.);

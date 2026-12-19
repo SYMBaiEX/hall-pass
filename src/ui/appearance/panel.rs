@@ -645,6 +645,15 @@ impl Hall {
                 "Click to chat, ask for a lesson hint or take a tour. Drag to move.",
                 ty::META,
                 c.soft,
+            ))
+            .child(flag(
+                cx,
+                "Guide reply sounds",
+                !a.guide_muted,
+                change(Appearance {
+                    guide_muted: !a.guide_muted,
+                    ..a
+                }),
             ));
         for line in wisp::Character::ALL.chunks(3) {
             let mut cards = row().gap(px(grid_gap));
@@ -953,7 +962,14 @@ impl Hall {
         ];
         let tab_button = |i: usize, symbol: &'static str, name: &'static str| {
             let active = self.settings.tab == i;
-            let name = if !dense_tabs && width < 640. {
+            let label = if dense_tabs {
+                match i {
+                    1 => "Type",
+                    2 => "Work",
+                    3 => "Home",
+                    _ => name,
+                }
+            } else if width < 640. {
                 match i {
                     1 => "Type",
                     2 if width < 470. => "Work",
@@ -974,10 +990,9 @@ impl Hall {
                 .items_center()
                 .gap(px(space::XS))
                 .when(dense_tabs, |v| {
-                    v.flex_1()
-                        .min_w_0()
+                    v.flex_none()
                         .justify_center()
-                        .px(px(space::XXS))
+                        .px(px(space::XS))
                         .py(px(space::TINY))
                 })
                 .when(top_tabs && !dense_tabs, |v| {
@@ -990,32 +1005,31 @@ impl Hall {
                 .when(width >= 670., |v| {
                     v.child(icon(symbol, mark::MEDIUM, color))
                 })
-                .child(txt(name, ty::CONTROL, color).font_weight(FontWeight::SEMIBOLD))
+                .child(txt(label, ty::CONTROL, color).font_weight(FontWeight::SEMIBOLD))
         };
         let mut tabs = if dense_tabs {
-            col().gap(px(space::XXS))
+            row().flex_none().gap(px(space::XXS))
         } else if top_tabs {
             row().gap(px(space::TINY))
         } else {
             col().gap(px(space::XS))
         };
-        if dense_tabs {
-            for (row_index, line) in entries.chunks(4).enumerate() {
-                let mut tab_row = row().gap(px(space::XXS));
-                for (offset, &(symbol, name)) in line.iter().enumerate() {
-                    tab_row = tab_row.child(tab_button(row_index * 4 + offset, symbol, name));
-                }
-                for _ in line.len()..4 {
-                    tab_row = tab_row.child(div().flex_1().min_w_0());
-                }
-                tabs = tabs.child(tab_row);
-            }
-        } else {
-            for (i, (symbol, name)) in entries.into_iter().enumerate() {
-                tabs = tabs.child(tab_button(i, symbol, name));
-            }
+        for (i, (symbol, name)) in entries.into_iter().enumerate() {
+            tabs = tabs.child(tab_button(i, symbol, name));
         }
-        nav = nav.child(tabs).when(!top_tabs, |v| {
+        if dense_tabs {
+            nav = nav.child(
+                div()
+                    .w_full()
+                    .min_w_0()
+                    .overflow_x_scrollbar()
+                    .id("settings-tabs")
+                    .child(tabs),
+            );
+        } else {
+            nav = nav.child(tabs);
+        }
+        nav = nav.when(!top_tabs, |v| {
             v.child(div().flex_1())
                 .child(txt(shortcut, ty::META, colors().soft))
                 .child(txt("Esc   Close", ty::META, colors().soft))
@@ -1044,7 +1058,15 @@ impl Hall {
                 colors().soft,
             )
         };
-        let scroll_bottom = inset + if compact { space::LG } else { space::MD };
+        let footer_y = if compact {
+            space::XXS
+        } else if top_tabs {
+            space::XS
+        } else {
+            space::SM
+        };
+        let footer_height = layout::ACTION + 2. * footer_y + 1.;
+        let scroll_bottom = footer_height + inset + if compact { space::TINY } else { space::XXS };
         let fade_panel = colors().panel & 0x00ff_ffff;
         let body = col()
             .flex_1()
@@ -1081,13 +1103,7 @@ impl Hall {
             .child(
                 row()
                     .flex_none()
-                    .py(px(if compact {
-                        space::XXS
-                    } else if top_tabs {
-                        space::XS
-                    } else {
-                        space::SM
-                    }))
+                    .py(px(footer_y))
                     .px(px(inset))
                     .gap(px(if top_tabs { space::XS } else { space::MD }))
                     .child(button(

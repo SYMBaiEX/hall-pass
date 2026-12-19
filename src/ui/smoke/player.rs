@@ -46,6 +46,21 @@ pub(super) fn start(w: &Window, cx: &mut Cx) {
         let state = |cx: &mut AsyncWindowContext, name: &str| {
             this.update(cx, |v, cx| v.player.example(name, cx)).unwrap()
         };
+        let pause_center = |cx: &mut AsyncWindowContext| {
+            cx.update(|w, cx| {
+                this.update(cx, |s, _| s.player.clear_pause_hit_target())
+                    .unwrap();
+                w.refresh();
+                w.draw(cx).clear(cx);
+            })
+            .unwrap();
+            this.update(cx, |s, _| {
+                s.player
+                    .pause_hit_target()
+                    .expect("rendered pause control is missing or clipped")
+            })
+            .unwrap()
+        };
         for (i, scheme) in Scheme::ALL.into_iter().enumerate() {
             act(
                 cx,
@@ -74,12 +89,7 @@ pub(super) fn start(w: &Window, cx: &mut Cx) {
                     }
                     capture(cx, &format!("{tag}-{name}")).await;
                     if name == "playing" {
-                        let (x, y) = match width as u32 {
-                            1320 => (197., 558.),
-                            840 => (185., 248.),
-                            _ => (185., 200.),
-                        };
-                        let center = point(px(x), px(y));
+                        let center = pause_center(cx);
                         cx.update(|w, cx| w.simulate_mouse_move(center, cx))
                             .unwrap();
                         cx.background_executor()
@@ -118,7 +128,14 @@ pub(super) fn start(w: &Window, cx: &mut Cx) {
                             state(cx, "playing");
                         }
 
-                        display::click(cx, x - width / 2., y - height / 2.);
+                        let center = pause_center(cx);
+                        let delta = cx
+                            .update(|w, _| {
+                                let size = w.viewport_size();
+                                center - point(size.width / 2., size.height / 2.)
+                            })
+                            .unwrap();
+                        display::click(cx, delta.x.into(), delta.y.into());
                         cx.background_executor()
                             .timer(Duration::from_millis(120))
                             .await;

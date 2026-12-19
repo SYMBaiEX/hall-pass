@@ -110,6 +110,7 @@ function present(useDirect) {
 }
 
 function paint(data) {
+  if (data.voiceMs !== undefined) rig.speech_seek?.(data.voiceMs)
   if (selected !== data.id) {
     selected = data.id
     if (opening && selected === 0) startWisp()
@@ -142,7 +143,27 @@ function paint(data) {
   present(false)
 }
 
+// Use the worker's existing Wasm instance. Audio preparation is independent
+// of the render ACK, and a failed clip must never disable the guide.
+function prepareSpeech({voice, id, text, audible}) {
+  try {
+    if (rig?.speech_prepare) {
+      const ptr = rig.speech_input()
+      const input = new Uint8Array(rig.memory.buffer, ptr, 4096)
+      const {written} = new TextEncoder().encodeInto(text, input)
+      const duration = rig.speech_prepare(id, written, audible)
+      const samples = audible
+        ? new Int16Array(rig.memory.buffer, rig.speech_pcm(), rig.speech_len()).slice()
+        : null
+      self.postMessage({voice, duration, samples}, samples ? [samples.buffer] : [])
+      return
+    }
+  } catch {}
+  self.postMessage({voice, duration:0})
+}
+
 self.onmessage = async ({ data }) => {
+  if (data.voice) return prepareSpeech(data)
   try {
     if (data.sky) {
       if (data.sky === 'cancel') return fallback(Error('Sky setup timed out'))

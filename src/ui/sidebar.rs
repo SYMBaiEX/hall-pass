@@ -102,6 +102,24 @@ impl Sidebar {
 }
 
 impl Hall {
+    fn sidebar_items(&self, cx: &Cx) -> Vec<(&'static str, Stateful<Div>)> {
+        SECTIONS
+            .into_iter()
+            .enumerate()
+            .map(|(i, (page, name))| {
+                let stop = match page {
+                    Page::Plan => Some(wisp::Stop::Plan),
+                    Page::Guide => Some(wisp::Stop::Guide),
+                    _ => None,
+                };
+                let button = tap(cx, name, Act::Go(page))
+                    .when_some(stop, |b, stop| b.child(self.landmarks.mark(stop)))
+                    .track_focus(&self.sidebar.links[i]);
+                (name, navigation_focus(button))
+            })
+            .collect()
+    }
+
     fn current_section(&self) -> Option<usize> {
         let page = match self.page {
             Page::Map(_) => &Page::Paths,
@@ -212,20 +230,7 @@ impl Hall {
         let c = colors();
         let dock = docked();
         let current = self.current_section();
-        let mut panel = desk::navigation(
-            current,
-            SECTIONS.into_iter().enumerate().map(|(i, (page, name))| {
-                let stop = match page {
-                    Page::Plan => Some(wisp::Stop::Plan),
-                    Page::Guide => Some(wisp::Stop::Guide),
-                    _ => None,
-                };
-                let button = tap(cx, name, Act::Go(page))
-                    .when_some(stop, |b, stop| b.child(self.landmarks.mark(stop)))
-                    .track_focus(&self.sidebar.links[i]);
-                (name, navigation_focus(button))
-            }),
-        );
+        let mut panel = desk::navigation(current, self.sidebar_items(cx));
         if dock && viewport().height >= 780. {
             let key = if self.lib.lookup(&self.p.active).is_none() {
                 self.lib.next(&self.p)
@@ -344,18 +349,16 @@ impl Hall {
             .child(
                 div()
                     .absolute()
-                    .h_full()
+                    .top(px(0.))
+                    .bottom(px(0.))
                     .left(px(-24. * (1. - extent)))
                     .occlude()
                     .shadow_lg()
-                    .child(self.sidebar_panel(cx)),
-            )
-            .child(
-                div()
-                    .absolute()
-                    .left(px(OPEN + space::SM - 24. * (1. - extent)))
-                    .top(px(10.))
-                    .child(close),
+                    .child(desk::drawer_navigation(
+                        self.current_section(),
+                        self.sidebar_items(cx),
+                        close,
+                    )),
             )
     }
 }

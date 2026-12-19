@@ -510,6 +510,7 @@ impl Hall {
                     .unwrap_or(&v.lessons[0]);
                 let chapter = r * chapters + i + 1;
                 let done = count == total;
+                let percent = if total == 0 { 0 } else { count * 100 / total };
                 let state = match (current, done) {
                     (false, _)
                         if self
@@ -581,13 +582,21 @@ impl Hall {
                             .child(
                                 number(format!("{state}  {chapter:02}"), ty::LABEL, tint)
                                     .flex_1()
-                                    .min_w_0(),
+                                    .min_w_0()
+                                    .truncate(),
                             )
-                            .child(number(
-                                format!("{count} / {total}"),
-                                ty::META,
-                                colors().soft,
-                            )),
+                            .child(
+                                row()
+                                    .flex_none()
+                                    .items_center()
+                                    .gap(px(space::XS))
+                                    .child(row().flex_none().w(px(52.)).justify_end().child(
+                                        number(format!("{count}/{total}"), ty::META, colors().soft),
+                                    ))
+                                    .child(row().flex_none().w(px(40.)).justify_end().child(
+                                        number(format!("{percent}%"), ty::META, colors().ink),
+                                    )),
+                            ),
                     )
                     .child(
                         title(
@@ -972,6 +981,7 @@ impl Hall {
         let mut week = row().justify_between();
         for (i, day) in ["M", "T", "W", "T", "F", "S", "S"].into_iter().enumerate() {
             let date = start + Days::new(i as u64);
+            let today = date == d;
             let done = date <= d
                 && (self.p.days.contains(&date)
                     || self.p.history.iter().any(|(_, when, _)| *when == date));
@@ -983,7 +993,7 @@ impl Hall {
                         txt(
                             day,
                             ty::LABEL,
-                            if date == d {
+                            if today {
                                 colors().accent
                             } else {
                                 colors().soft
@@ -996,7 +1006,7 @@ impl Hall {
                             .size(px(layout::CALENDAR_DAY))
                             .rounded_full()
                             .border_1()
-                            .border_color(rgb(if date == d || done {
+                            .border_color(rgb(if today || done {
                                 colors().accent
                             } else {
                                 colors().edge
@@ -1006,16 +1016,25 @@ impl Hall {
                             } else {
                                 colors().deep
                             }))
+                            .items_center()
                             .justify_center()
                             .when(done, |v| {
-                                v.child(icon("check", mark::SMALL, colors().accent))
+                                v.child(
+                                    row()
+                                        .size(px(layout::CALENDAR_DAY - space::XS))
+                                        .rounded_full()
+                                        .bg(rgb(colors().accent))
+                                        .items_center()
+                                        .justify_center()
+                                        .child(icon("check", mark::SMALL, colors().on_primary)),
+                                )
                             })
-                            .when(!done && date == d, |v| {
+                            .when(!done && today, |v| {
                                 v.child(
                                     div()
                                         .size(px(layout::TODAY_DOT))
                                         .rounded_full()
-                                        .bg(rgb(colors().accent)),
+                                        .bg(rgb(colors().ink)),
                                 )
                             }),
                     ),
@@ -1273,12 +1292,16 @@ impl Hall {
             } else {
                 "Start"
             };
-            let stage_label = format!(
-                "STAGE {:02}    /    {} OF {} LESSONS",
-                i + 1,
-                done,
-                ls.len()
-            );
+            let stage_label = if narrow {
+                format!("STAGE {:02}  /  {} OF {} LESSONS", i + 1, done, ls.len())
+            } else {
+                format!(
+                    "STAGE {:02}    /    {} OF {} LESSONS",
+                    i + 1,
+                    done,
+                    ls.len()
+                )
+            };
             let action = button(
                 cx,
                 label,
@@ -1292,6 +1315,11 @@ impl Hall {
                 Act::Go(Page::Study(m.uid(l))),
                 active,
             );
+            let action = if narrow {
+                action.h(px(layout::ACTION - space::TINY)).px(px(space::SM))
+            } else {
+                action
+            };
             let (name, checkpoint) = if !stage.fully_installed(&self.lib)
                 && let Some((_, course, _, _)) = self.lib.lookup(&m.uid(l))
             {
@@ -1299,18 +1327,24 @@ impl Hall {
             } else {
                 (stage.title.to_owned(), stage.checkpoint.to_owned())
             };
-            let name = title(name, ty::SECTION);
-            let checkpoint = txt(checkpoint, ty::BODY, colors().ink);
+            let name = title(name, if narrow { ty::CARD_TITLE } else { ty::SECTION }).min_w_0();
+            let checkpoint = txt(
+                checkpoint,
+                if narrow { ty::CONTROL } else { ty::BODY },
+                if narrow { colors().soft } else { colors().ink },
+            );
             let description = if narrow {
                 col()
                     .gap(px(space::XS))
+                    .child(cap(stage_label))
                     .child(
                         row()
-                            .gap(px(space::XS))
-                            .child(cap(stage_label).flex_1().min_w_0())
-                            .child(action),
+                            .items_center()
+                            .gap(px(space::SM))
+                            .child(name.flex_1().min_w_0())
+                            .child(action.flex_none()),
                     )
-                    .child(name)
+                    .child(bar(done, ls.len(), active))
                     .child(checkpoint)
             } else {
                 row()
@@ -1327,14 +1361,14 @@ impl Hall {
                     .child(action)
             };
             let stage_panel = card()
-                .p(px(look().space(if narrow { space::MD } else { space::LG })))
-                .gap(px(space::SM))
+                .p(px(look().space(if narrow { space::SM } else { space::LG })))
+                .gap(px(if narrow { space::XS } else { space::SM }))
                 .when(active, |v| {
                     v.bg(grad(colors().lift, colors().panel_end))
                         .border_color(rgb(colors().accent))
                 })
                 .child(description)
-                .child(bar(done, ls.len(), active))
+                .when(!narrow, |v| v.child(bar(done, ls.len(), active)))
                 .child(
                     row()
                         .gap(px(space::XS))

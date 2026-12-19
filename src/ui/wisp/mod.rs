@@ -1,5 +1,7 @@
 //! Window-local companion. This entity is a sibling of the cached workspace:
 //! a physics tick never needs to rebuild the editor, sidebar or lesson.
+#[cfg(target_os = "macos")]
+mod audio;
 mod chat;
 pub(super) use chat::{AgentControl, Chat, Choice};
 mod crew;
@@ -10,6 +12,8 @@ mod guide;
 mod metal;
 mod render;
 mod rig;
+mod speech;
+mod voice;
 use super::*;
 use rig::{Rig, V};
 use std::{cell::Cell, rc::Rc, time::Instant};
@@ -106,6 +110,10 @@ const STUDY_CLEARANCE: f32 = layout::STUDY_BAR + 2.;
 const NARROW_WIDTH: f32 = 700.;
 const MEDIUM_WIDTH: f32 = 960.;
 const SHORT_HOME_HEIGHT: f32 = 540.;
+const STUDY_BAR_MUSIC_RESERVE: f32 = 188.;
+const STUDY_BAR_METRIC_START_RATIO: f32 = 0.52;
+const STUDY_BAR_FOCUS_MARGIN: f32 = 6.;
+const STUDY_BAR_FALLBACK_X_RATIO: f32 = 0.36;
 
 fn clamp(p: V, size: V, r: f32) -> V {
     V(
@@ -113,6 +121,38 @@ fn clamp(p: V, size: V, r: f32) -> V {
         p.1.clamp(66. + r, (size.1 - STUDY_CLEARANCE - r).max(66. + r)),
         0.,
     )
+}
+fn compact_study(screen: V) -> bool {
+    screen.0 < NARROW_WIDTH || screen.1 <= SHORT_HOME_HEIGHT
+}
+fn study_lane(screen: V, r: f32) -> (f32, f32) {
+    let left = STUDY_BAR_MUSIC_RESERVE + r + STUDY_BAR_FOCUS_MARGIN;
+    let right = screen.0 * STUDY_BAR_METRIC_START_RATIO - r - STUDY_BAR_FOCUS_MARGIN;
+    if right >= left {
+        (left, right)
+    } else {
+        let x = (screen.0 * STUDY_BAR_FALLBACK_X_RATIO).clamp(r, (screen.0 - r).max(r));
+        (x, x)
+    }
+}
+fn study_park(screen: V, r: f32) -> V {
+    let (left, right) = study_lane(screen, r);
+    V((left + right) * 0.5, screen.1 - layout::STUDY_BAR * 0.5, 0.)
+}
+fn clamp_study(p: V, screen: V, r: f32) -> V {
+    let (left, right) = study_lane(screen, r);
+    V(
+        p.0.clamp(left, right),
+        screen.1 - layout::STUDY_BAR * 0.5,
+        0.,
+    )
+}
+fn clamp_companion(p: V, screen: V, r: f32, parked: bool) -> V {
+    if parked {
+        clamp_study(p, screen, r)
+    } else {
+        clamp(p, screen, r)
+    }
 }
 fn hit_width(side: f32, orb: f32) -> f32 {
     (0.62 - 0.31 * orb) * side
@@ -128,14 +168,11 @@ fn reach(mini: bool, orb: f32) -> f32 {
 }
 fn mini_home(screen: V, page: &Page) -> V {
     let r = mini_reach(1.);
-    let x = screen.0 - r;
-    let narrow = screen.0 < NARROW_WIDTH;
-    if narrow && matches!(page, Page::Practice) {
-        return V(screen.0 * 0.42, screen.1 * 0.62, 0.);
+    if compact_study(screen) {
+        return study_park(screen, r);
     }
-    let home = matches!(page, Page::Home) && compact_home(screen);
-    let lower_actions = narrow && matches!(page, Page::Certificates | Page::Study(_));
-    if home || lower_actions {
+    let x = screen.0 - r;
+    if matches!(page, Page::Home) && compact_home(screen) {
         return V(x, screen.1 * 0.52, 0.);
     }
     V(x, screen.1 - STUDY_CLEARANCE - r, 0.)
@@ -165,14 +202,20 @@ impl Companion {
         cx.observe(&hall, |_, _, cx| cx.notify()).detach();
         cx.observe_window_activation(w, |s, w, cx| {
             if !w.is_window_active() {
+                s.hall.read(cx).chat.silence();
                 s.grab = None;
                 s.last = None;
             }
             cx.notify()
         })
         .detach();
-        cx.observe_window_visibility(w, |_, _, _, cx| cx.notify())
-            .detach();
+        cx.observe_window_visibility(w, |s, w, _, cx| {
+            if !w.is_visible() {
+                s.hall.read(cx).chat.silence();
+            }
+            cx.notify()
+        })
+        .detach();
         Self {
             chat_view: cx.new(|cx| chat::MiniChat::new(hall.clone(), cx)),
             hall,
@@ -215,7 +258,10 @@ impl Companion {
                 w.focus(&focus, cx);
                 Panel::Hello
             }
-            Command::Visit(stop) => Panel::Tour(stop),
+            Command::Visit(stop) => {
+                self.hall.read(cx).chat.queue_tour(stop.copy().1);
+                Panel::Tour(stop)
+            }
             Command::Rest => {
                 self.small = true;
                 Panel::Hidden
@@ -231,12 +277,21 @@ impl Companion {
             }
             _ => Panel::Hidden,
         };
+        if self.panel == Panel::Hidden && !matches!(cmd, Command::OpenGuide) {
+            self.hall.read(cx).chat.silence();
+        }
         cx.notify()
     }
     fn release(&mut self, p: V, w: &mut Window, cx: &mut Wcx) {
         if let Some(g) = self.grab.take() {
             if g.moved || (p - g.start).len() > 4. {
-                self.home = Some(p + g.offset);
+                let mut home = p + g.offset;
+                let size = w.viewport_size();
+                let screen = V(size.width.into(), size.height.into(), 0.);
+                if compact_study(screen) {
+                    home = clamp_study(home, screen, mini_reach(1.));
+                }
+                self.home = Some(home);
                 self.velocity = self.velocity.cap(460.);
                 cx.notify()
             } else {
@@ -313,7 +368,13 @@ impl Companion {
                 self.center = self.center + self.velocity * (dt / steps)
             }
         }
-        self.center = clamp(self.center, screen, reach(mini, self.body.pose().orb));
+        let parked = mini && compact_study(screen);
+        let clearance = if parked {
+            mini_reach(1.)
+        } else {
+            reach(mini, self.body.pose().orb)
+        };
+        self.center = clamp_companion(self.center, screen, clearance, parked);
         // Small adjustments to make room for the guide should keep Wisp unfolded.
         let distance = (dest - self.center).len();
         let flying = self.grab.is_none()
@@ -326,6 +387,7 @@ impl Companion {
             && self.velocity.len() < 4.
             && self.grab.is_none();
         if reduced || resting || !awake {
+            self.hall.read(cx).chat.silence();
             if reduced && self.body.pose().phase != 0. {
                 self.body = Rig::default();
             }
@@ -341,15 +403,25 @@ impl Companion {
             });
             self.body.pause(mini, still);
         } else {
+            let chat = &self.hall.read(cx).chat;
+            self.body.articulation = match self.panel {
+                Panel::Hello if self.grab.is_none() => chat.articulation(false),
+                Panel::Tour(_) if self.grab.is_none() => {
+                    if !flying && self.body.pose().orb < 0.15 {
+                        chat.voice_frame("")
+                    } else {
+                        V::default()
+                    }
+                }
+                _ => {
+                    chat.silence();
+                    V::default()
+                }
+            };
             self.body.cue = if self.panel == Panel::Hello && self.grab.is_none() {
-                self.hall.read(cx).chat.cue()
+                chat.cue()
             } else {
                 (rig::Emotion::Idle, 0.)
-            };
-            self.body.articulation = if self.panel == Panel::Hello && self.grab.is_none() {
-                self.hall.read(cx).chat.articulation()
-            } else {
-                V::default()
             };
             self.body.simulate_cape = look().crew.selected == Character::Wisp;
             self.body.advance(
@@ -385,6 +457,7 @@ impl Render for Companion {
             || hall.player.open
             || hall.sidebar.drawer
         {
+            hall.chat.silence();
             self.grab = None;
             self.panel = Panel::Hidden;
             self.last = None;
@@ -394,6 +467,9 @@ impl Render for Companion {
             return root;
         }
         if self.page != hall.page {
+            if matches!(self.panel, Panel::Tour(_)) {
+                hall.chat.silence();
+            }
             if self.page == Page::Guide || hall.page == Page::Guide {
                 self.body.cue = (rig::Emotion::Idle, 0.);
                 self.flight = flight::Flight::default();
@@ -407,10 +483,14 @@ impl Render for Companion {
         }
 
         if self.page == Page::Guide {
-            let ink = hall.chat.ink_layer(
-                hall.p.reduce_motion || cx.reduce_motion(),
-                Some(self.flight.offset),
-            );
+            let reduced = hall.p.reduce_motion || cx.reduce_motion();
+            self.body.articulation = if w.is_window_active() && w.is_visible() && !reduced {
+                hall.chat.articulation(true)
+            } else {
+                hall.chat.silence();
+                V::default()
+            };
+            let ink = hall.chat.ink_layer(reduced, Some(self.flight.offset));
             return root.child(self.stage_portrait(w, cx)).child(ink);
         }
         let size = w.viewport_size();
@@ -422,15 +502,17 @@ impl Render for Companion {
             None
         };
         if matches!(self.panel, Panel::Tour(_)) && target.is_none() {
+            hall.chat.silence();
             self.panel = Panel::Hello
         }
         let rests_by_default = match &self.page {
             Page::Home => self.small || compact_home(screen),
             _ => true,
         };
+        let compact = compact_study(screen);
         let mini = self.panel == Panel::Hidden
             && rests_by_default
-            && !self.grab.as_ref().is_some_and(|g| g.moved);
+            && (!self.grab.as_ref().is_some_and(|g| g.moved) || compact);
         let mouse = pos(w.mouse_position());
         let home = self.home.unwrap_or(if mini {
             mini_home(screen, &self.page)
@@ -478,7 +560,13 @@ impl Render for Companion {
                 }
             }
         }
-        dest = clamp(dest, screen, reach(mini, self.body.pose().orb));
+        let parked = mini && compact;
+        let clearance = if parked {
+            mini_reach(1.)
+        } else {
+            reach(mini, self.body.pose().orb)
+        };
+        dest = clamp_companion(dest, screen, clearance, parked);
         if mini && self.home.is_none() && self.grab.is_none() {
             self.center = dest;
             self.velocity = V::default();

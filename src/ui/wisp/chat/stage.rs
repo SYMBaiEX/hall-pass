@@ -128,7 +128,6 @@ impl Companion {
                 .advance(dt, crew.selected, cue, pointer * (1. / side), grip);
             let gaze = pointer * (2.6 / side) - self.flight.offset * 2.6;
             self.body.cue = cue;
-            self.body.articulation = hall.chat.articulation();
             self.body.simulate_cape = crew.selected == Character::Wisp;
             self.body
                 .advance(dt, self.flight.velocity * side, gaze, grip.is_some(), false);
