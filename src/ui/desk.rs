@@ -23,11 +23,19 @@ pub(super) const SECTIONS: [(Page, &str); 9] = {
         (Practice, "Practice"),
     ]
 };
+// Reserve the header before deciding whether both section labels fit.
+fn compact_navigation() -> bool {
+    let view = viewport();
+    let rows = SECTIONS.len() as f32;
+    let expanded = 20. + rows * 41. + 2. * 34. + space::SM + (rows + 1.) * 5.;
+    view.height - view.header() < expanded
+}
+
 pub fn navigation(
     current: Option<usize>,
     items: impl IntoIterator<Item = (&'static str, Stateful<Div>)>,
 ) -> Stateful<Div> {
-    let short = viewport().height < 565.;
+    let short = compact_navigation();
     navigation_frame(short).child(navigation_list(current, items, short, false))
 }
 
@@ -36,7 +44,7 @@ pub fn drawer_navigation(
     items: impl IntoIterator<Item = (&'static str, Stateful<Div>)>,
     close: Stateful<Div>,
 ) -> Stateful<Div> {
-    let short = viewport().height < 565.;
+    let short = compact_navigation();
     let row_height = if short { 35. } else { 41. };
     navigation_frame(short)
         .relative()

@@ -1641,8 +1641,12 @@ impl<P: Progress> View<'_, P> {
                     .gap(px(space::SM))
                     .child(title("Nothing in this queue yet", ty::CARD_TITLE))
                     .child(txt(
-                        if filter == "Missed" {
-                            "No unresolved mistakes. Submit an exercise; a mistake stays here until a submitted pass clears it."
+                        if filter == "Missed" && cfg!(target_family = "wasm") {
+                            "After an incorrect answer, choose Retry later to save it here. Submit a correct answer to clear it."
+                        } else if filter == "Missed" {
+                            "A submitted mistake stays here until you submit a correct answer."
+                        } else if cfg!(target_family = "wasm") {
+                            "Clear filters or choose another subject. Choose Retry later after a missed check to practice it here."
                         } else {
                             "Clear filters or choose another subject. Submitted mistakes become Retry missed; passed reviews return when due."
                         },

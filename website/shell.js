@@ -691,14 +691,33 @@
     state.bestStreak = bestStreak(state, days)
     state.practiceDays = days.slice(-366)
   }
+  window.hpRememberRetry = (state, id, revision, now = Date.now()) => {
+    state.missed ??= {}
+    if (!state.retryOrder || typeof state.retryOrder !== 'object' || Array.isArray(state.retryOrder)) state.retryOrder = {}
+    const order = Math.max(now, (Number.isSafeInteger(state.lastRetryOrder) ? state.lastRetryOrder : 0) + 1)
+    state.lastRetryOrder = order
+    state.missed[id] = revision
+    state.retryOrder[id] = {revision, order}
+    return order
+  }
   window.hpMarkPractice = (state, id, status, revision, now = new Date()) => {
     const repeat = state.completed.includes(id) && state.versions[id] === revision
     const previous = state.statuses[id]
     if (typeof revision === 'string') state.versions[id] = revision
     delete state.missed[id]
+    if (state.retryOrder && typeof state.retryOrder === 'object') delete state.retryOrder[id]
     state.last = id
     const day = practiceDate(now)
     const firstAt = repeat && (previous?.firstAt || previous?.at)
+    if (!state.scheduleDates || typeof state.scheduleDates !== 'object' || Array.isArray(state.scheduleDates)) state.scheduleDates = {}
+    const prior = state.scheduleDates[id]
+    const dates = prior?.revision === revision && Array.isArray(prior.dates) ? prior.dates : []
+    const previousDays = repeat ? Object.entries(state.reviews || {})
+      .filter(([, entries]) => entries?.[id] === revision).map(([date]) => date) : []
+    state.scheduleDates[id] = {
+      revision,
+      dates: [...new Set([...dates, ...previousDays, day, ...(repeat && previous?.at ? [practiceDate(new Date(previous.at))] : [])])].sort()
+    }
     state.statuses[id] = {status, at:now.toISOString(), ...(firstAt ? {firstAt} : {})}
     window.hpRememberDay(state, day)
     if (repeat && revision && (!previous?.at || practiceDate(new Date(previous.at)) !== day)) {

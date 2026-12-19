@@ -146,7 +146,7 @@ impl Workspace {
         self.progress["queue"][id]["started"] = started.into();
     }
 
-    pub(crate) fn mark_queue_missed(&mut self, id: &str, revision: &str) {
+    pub(crate) fn mark_queue_missed(&mut self, id: &str, revision: &str, order: u64) {
         if let Some((p, c, i)) = self.locate(id) {
             if self.paths[p].courses[c]
                 .lessons()
@@ -154,7 +154,7 @@ impl Workspace {
                 .is_some_and(|l| l.revision == revision)
             {
                 self.progress["queue"][id]["missed"] = true.into();
-                self.progress["queue"][id]["missOrder"] = u64::MAX.into();
+                self.progress["queue"][id]["missOrder"] = order.into();
             }
         }
     }
@@ -238,7 +238,15 @@ impl Workspace {
                 std::cmp::Reverse(facts["missOrder"].as_u64().unwrap_or_default())
             }),
             "History" => positions.sort_by_key(|(_, facts)| {
-                std::cmp::Reverse(facts["latestAt"].as_u64().unwrap_or_default())
+                std::cmp::Reverse(
+                    facts[if facts["missed"] == true {
+                        "missOrder"
+                    } else {
+                        "latestAt"
+                    }]
+                    .as_u64()
+                    .unwrap_or_default(),
+                )
             }),
             _ => positions.sort_by_key(|(_, facts)| !self.queue_due(facts).is_some()),
         }

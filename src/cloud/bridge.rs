@@ -696,7 +696,7 @@ fn record_success(p: &mut Profile, official: &OfficialLesson, day: NaiveDate) {
         return;
     }
     p.missed.remove(&official.uid);
-    p.schedule_review(&official.credit, day);
+    p.schedule_review(&official.credit, &official.uid);
 }
 
 fn apply_pass(
@@ -980,6 +980,10 @@ mod tests {
         assert_eq!(other.record, 1);
         apply(&mut other, &pending)?;
         assert_eq!(other.record, 3);
+        assert_eq!(
+            other.reviews[&lesson.credit],
+            (third.succ_opt().unwrap(), 2)
+        );
         assert_eq!(other.xp(), restored.xp());
         store::commit(
             dir.path(),

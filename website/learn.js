@@ -23,6 +23,9 @@ function normalize(value) {
   if (Number.isSafeInteger(value.bestStreak)) clean.bestStreak = value.bestStreak
   if (value.recalled && typeof value.recalled === 'object') clean.recalled = value.recalled
   if (value.reviews && typeof value.reviews === 'object') clean.reviews = value.reviews
+  if (value.retryOrder && typeof value.retryOrder === 'object') clean.retryOrder = value.retryOrder
+  if (Number.isSafeInteger(value.lastRetryOrder)) clean.lastRetryOrder = value.lastRetryOrder
+  if (value.scheduleDates && typeof value.scheduleDates === 'object') clean.scheduleDates = value.scheduleDates
   clean.draftAuto = value.draftAuto === true
   for (const field of ['missed','versions']) {
     for (const [key, revision] of Object.entries(value[field] || {})) {
@@ -47,7 +50,8 @@ function normalize(value) {
           text:entry.text,
           savedAt:typeof entry.savedAt === 'string' ? entry.savedAt : null,
           exerciseId:typeof entry.exerciseId === 'string' ? entry.exerciseId : null,
-          revision:typeof entry.revision === 'string' ? entry.revision : null
+          revision:typeof entry.revision === 'string' ? entry.revision : null,
+          started:typeof entry.started === 'boolean' ? entry.started : undefined
         }
       }
     }
@@ -469,7 +473,7 @@ async function open() {
   retry.onclick = () => {
     if (!revision) return
     const state = read()
-    state.missed[l.id] = revision
+    window.hpRememberRetry(state, l.id, revision)
     const saved = write(state)
     retry.hidden = saved
     retry.textContent = saved ? 'Saved for retry' : 'Retry later'
@@ -515,7 +519,7 @@ async function open() {
   }
   function writeDraft(text) {
     const state = read()
-    state.drafts[l.id] = {text, savedAt:new Date().toISOString(), exerciseId:e.id, revision}
+    state.drafts[l.id] = {text, savedAt:new Date().toISOString(), exerciseId:e.id, revision, started:!!text.trim() && text !== originalRaw}
     return write(state)
   }
   function saveDraftNow(manual=true) {

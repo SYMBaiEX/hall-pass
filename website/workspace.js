@@ -20,10 +20,10 @@ window.hpExecute = async (exercise, source) => {
     if (running === controller) running = null
   }
 }
-window.hpSaveDraft = (id, exerciseId, revision, text) => {
+window.hpSaveDraft = (id, exerciseId, revision, text, started) => {
   const state = JSON.parse(localStorage.getItem(storage)) || {}
   state.drafts ??= {}
-  state.drafts[id] = { text, exerciseId, revision, savedAt: new Date().toISOString() }
+  state.drafts[id] = { text, exerciseId, revision, started, savedAt: new Date().toISOString() }
   localStorage.setItem(storage, JSON.stringify(state))
   queueCloudSync()
 }
@@ -58,9 +58,9 @@ function requireAccess(id, state, revision) {
 window.hpRetryLater = (id, revision) => {
   const state = JSON.parse(localStorage.getItem(storage)) || {}
   requireAccess(id, state, revision)
-  state.missed ??= {}
-  state.missed[id] = revision
+  const order = window.hpRememberRetry(state, id, revision)
   localStorage.setItem(storage, JSON.stringify(state))
+  return order
 }
 // Never send a private task to an online speech service.
 let narration
@@ -393,17 +393,23 @@ function practiceQueue(state, now, access) {
     if (!entry || entry.required) continue
     const draft = state.drafts?.[id]
     const started = !entry.done && draft?.revision === lesson.revision &&
-      draft.exerciseId === lesson.exerciseId && typeof draft.text === 'string' && draft.text.trim() !== ''
+      draft.exerciseId === lesson.exerciseId && typeof draft.text === 'string' && draft.text.trim() !== '' && draft.started !== false
     const missed = state.missed?.[id] === lesson.revision
+    const retry = state.retryOrder?.[id]
+    const missOrder = missed && retry?.revision === lesson.revision && Number.isSafeInteger(retry.order)
+      ? retry.order : (missed ? (missedOrder.get(id) ?? 0) + 1 : undefined)
     const saved = read(key('bookmark.' + id)) === '1'
     const submission = entry.done ? state.statuses?.[id] : undefined
     const latest = submission?.at ? day(submission.at) : null
     const latestAt = latest ? Date.parse(submission.at) : undefined
-    // Earlier dates that have left the retained review ledger cannot be inferred.
-    const dates = [...new Set([day(submission?.firstAt), latest, ...(reviewDays.get(id) || [])]
-      .filter(date => date && date <= today))].sort()
+    // Scheduling evidence is independent of the capped reward ledger.
+    const schedule = state.scheduleDates?.[id]
+    const persistedDates = schedule?.revision === lesson.revision && Array.isArray(schedule.dates)
+      ? schedule.dates : []
+    const dates = [...new Set([day(submission?.firstAt), latest, ...persistedDates, ...(reviewDays.get(id) || [])]
+      .filter(date => typeof date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(date) && date <= today))].sort()
     if (started || saved || missed || latest || dates.length) {
-      queue[id] = { started, saved, missed, missOrder: missedOrder.get(id), latest, latestAt, dates }
+      queue[id] = { started, saved, missed, missOrder, latest, latestAt, dates }
     }
   }
   return { queue, queueToday: today }

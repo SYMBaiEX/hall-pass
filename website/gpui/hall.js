@@ -1138,11 +1138,12 @@ function __wbg_get_imports() {
             getDataViewMemory0().setInt32((arg0 >>> 0) + 4 * 1, len1, true);
             getDataViewMemory0().setInt32((arg0 >>> 0) + 4 * 0, ptr1, true);
         }, arguments); },
-        __wbg_hpRetryLater_805e784fc41e851b: function() { return handleError(function (arg0, arg1, arg2, arg3) {
-            hpRetryLater(getStringFromWasm0(arg0, arg1), getStringFromWasm0(arg2, arg3));
+        __wbg_hpRetryLater_249a8fd85c682188: function() { return handleError(function (arg0, arg1, arg2, arg3) {
+            const ret = hpRetryLater(getStringFromWasm0(arg0, arg1), getStringFromWasm0(arg2, arg3));
+            return ret;
         }, arguments); },
-        __wbg_hpSaveDraft_667237d4775d6581: function() { return handleError(function (arg0, arg1, arg2, arg3, arg4, arg5, arg6, arg7) {
-            hpSaveDraft(getStringFromWasm0(arg0, arg1), getStringFromWasm0(arg2, arg3), getStringFromWasm0(arg4, arg5), getStringFromWasm0(arg6, arg7));
+        __wbg_hpSaveDraft_3f39bc1197b8e5fb: function() { return handleError(function (arg0, arg1, arg2, arg3, arg4, arg5, arg6, arg7, arg8) {
+            hpSaveDraft(getStringFromWasm0(arg0, arg1), getStringFromWasm0(arg2, arg3), getStringFromWasm0(arg4, arg5), getStringFromWasm0(arg6, arg7), arg8 !== 0);
         }, arguments); },
         __wbg_hpSignOut_53277d010387ad74: function() {
             const ret = hpSignOut();

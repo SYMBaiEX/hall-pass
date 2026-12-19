@@ -82,10 +82,13 @@ impl Tools<'_> {
                     .when(lab_available, |v| {
                         v.child(key_chip(cx, "Python lab", lab, Act::Notebook))
                     })
-                    .when_some(speech, |v, (playing, failed)| {
-                        v.child(listen(true, playing, failed, cx))
+                    .when_some(speech, |v, (playing, _)| {
+                        v.child(listen(true, playing, false, cx))
                     }),
             );
+        }
+        if speech.is_some_and(|(_, failed)| failed) {
+            left = left.child(speech_failure());
         }
         if show_notes {
             left = left
@@ -136,11 +139,13 @@ pub(super) fn listen(compact: bool, playing: bool, failed: bool, cx: &Cx) -> Div
                     ),
             )
         })
-        .when(failed, |v| {
-            v.child(txt(
-                "Couldn’t start the local voice. Check system speech settings.",
-                ty::CONTROL,
-                colors().soft,
-            ))
-        })
+        .when(failed, |v| v.child(speech_failure()))
+}
+
+fn speech_failure() -> Div {
+    txt(
+        "Couldn’t start the local voice. Check system speech settings.",
+        ty::CONTROL,
+        colors().soft,
+    )
 }

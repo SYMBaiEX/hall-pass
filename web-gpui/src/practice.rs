@@ -15,7 +15,7 @@ extern "C" {
     #[wasm_bindgen(js_name=hpPreference)]
     fn write_pref(name: &str, value: &str) -> bool;
     #[wasm_bindgen(catch,js_name=hpRetryLater)]
-    fn retry_later(id: &str, revision: &str) -> Result<(), JsValue>;
+    fn retry_later(id: &str, revision: &str) -> Result<f64, JsValue>;
     #[wasm_bindgen(js_name = hpCanRead)]
     fn can_read() -> bool;
     #[wasm_bindgen(catch, js_name = hpReadTask)]
@@ -31,7 +31,13 @@ extern "C" {
     #[wasm_bindgen(js_name = hpCancel)]
     pub(super) fn cancel();
     #[wasm_bindgen(catch,js_name=hpSaveDraft)]
-    fn save_draft(id: &str, exercise: &str, revision: &str, value: &str) -> Result<(), JsValue>;
+    fn save_draft(
+        id: &str,
+        exercise: &str,
+        revision: &str,
+        value: &str,
+        started: bool,
+    ) -> Result<(), JsValue>;
     #[wasm_bindgen(catch,js_name=hpRecord)]
     fn record(id: &str, revision: &str, status: &str) -> Result<String, JsValue>;
 }
@@ -97,11 +103,25 @@ pub struct Practice {
     show_notes: bool,
     reading: bool,
     speech_error: bool,
-    tools_error: Option<&'static str>,
+    notes_error: bool,
+    lab_error: bool,
+    bookmark_error: bool,
+    retry_error: bool,
     notebook: Option<notebook::Notebook>,
     notebook_subscription: Option<Subscription>,
 }
 impl Practice {
+    fn tool_errors(&self) -> impl Iterator<Item = &'static str> {
+        [
+            self.notes_error
+                .then_some("Notes could not be saved. Copy them before leaving."),
+            self.lab_error
+                .then_some("Lab could not be saved. Copy your code before leaving."),
+            self.bookmark_error.then_some("Could not save bookmark."),
+        ]
+        .into_iter()
+        .flatten()
+    }
     pub(super) fn lab_open(&self) -> bool {
         self.notebook.is_some()
     }
@@ -153,8 +173,7 @@ impl Practice {
                 if matches!(event, InputEvent::Change)
                     && let Some(s) = &mut v.practice
                 {
-                    s.tools_error = (!write_pref(&key, field.read(cx).value().as_str()))
-                        .then_some("Notes could not be saved. Copy them before leaving.");
+                    s.notes_error = !write_pref(&key, field.read(cx).value().as_str());
                     cx.notify();
                 }
             }),
@@ -249,6 +268,7 @@ impl Workspace {
             &f.exercise.id,
             s.data["revision"].as_str().unwrap(),
             &draft,
+            started,
         )
         .is_ok();
         s.draft_status = if stored {
@@ -302,20 +322,22 @@ impl Workspace {
                 let id = s.data["id"].as_str().unwrap().to_owned();
                 let on = s.data["bookmarked"] != true;
                 if write_pref(&format!("bookmark.{id}"), if on { "1" } else { "0" }) {
+                    s.bookmark_error = false;
                     s.data["bookmarked"] = on.into();
                     self.mark_queue_saved(&id, on);
                 } else {
-                    s.tools_error = Some("Could not save bookmark.");
+                    s.bookmark_error = true;
                 }
             }
             Act::RetryLater => {
                 let id = s.data["id"].as_str().unwrap().to_owned();
                 let revision = s.data["revision"].as_str().unwrap().to_owned();
-                if retry_later(&id, &revision).is_ok() {
+                if let Ok(order) = retry_later(&id, &revision) {
+                    s.retry_error = false;
                     s.data["retryLater"] = true.into();
-                    self.mark_queue_missed(&id, &revision);
+                    self.mark_queue_missed(&id, &revision, order as u64);
                 } else {
-                    s.draft_status = "Could not save for retry. Reopen this lesson.";
+                    s.retry_error = true;
                 }
             }
             Act::Narrate => {
@@ -373,10 +395,7 @@ impl Workspace {
                                 s.epoch += 1;
                                 nb.output.clear();
                                 nb.output_error = false;
-                                s.tools_error =
-                                    (!write_pref(&key, field.read(cx).value().as_str())).then_some(
-                                        "Lab could not be saved. Copy your code before leaving.",
-                                    );
+                                s.lab_error = !write_pref(&key, field.read(cx).value().as_str());
                                 cx.notify();
                             }
                         },
@@ -512,6 +531,7 @@ impl Workspace {
                     self.progress = progress;
                     s.saved = true;
                     s.data["retryLater"] = false.into();
+                    s.retry_error = false;
                     s.draft_status = "Practice recorded on this device.";
                     if self.progress["before"]["firstToday"] == true {
                         guide::speak(self.quest_plan().suggestion.hint);
@@ -692,9 +712,14 @@ impl Workspace {
                 lab: state.notebook.is_some(),
                 listen: can_read().then_some((state.reading, state.speech_error)),
                 lab_available: true,
-                error: state.tools_error,
+                error: None,
             }
             .render(body, cx)
+            .children(
+                state
+                    .tool_errors()
+                    .map(|message| txt(message, ty::META, c.red)),
+            )
             .child(reader::rich(
                 data["body"].as_str().unwrap_or_default(),
                 self.large,
@@ -874,6 +899,9 @@ impl Workspace {
                     work.child(key_chip(cx, "Retry later", false, Act::RetryLater))
                 };
             }
+            if state.retry_error {
+                work = work.child(txt("Could not save for retry. Try again.", ty::META, c.red));
+            }
             if !state.draft_status.is_empty() {
                 work = work.child(
                     txt(state.draft_status, ty::META, c.soft)
@@ -922,6 +950,15 @@ impl Workspace {
                 nb.render(e, viewport().height, state.running, Act::Run, cx)
             } else {
                 work.p(px(space::LG))
+            };
+            let work = if navigation_tokens::stacked() && !state.show_task {
+                work.children(
+                    state
+                        .tool_errors()
+                        .map(|message| txt(message, ty::META, c.red)),
+                )
+            } else {
+                work
             };
             let header = if navigation_tokens::stacked() {
                 let total = self.paths[self.path].courses[self.course].lessons().count();
