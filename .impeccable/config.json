@@ -168,6 +168,15 @@
         ],
         "createdAt": "2026-12-18T08:01:11.025Z",
         "reason": "The public build compresses the Hall Pass code font from website/base.css to WOFF2. The lesson editor and technical labels use Geist Mono as specified by docs/DESIGN.md."
+      },
+      {
+        "rule": "flat-type-hierarchy",
+        "value": "*",
+        "files": [
+          "website/pricing.html"
+        ],
+        "createdAt": "2026-12-19T19:37:20.074Z",
+        "reason": "Codex review: computed pricing H1/body ratios were 2.59 to 3.10 at 320, 390, 768, 1180 and 1440 px in Chrome. Section headings were 32 to 48 px. Rendered hierarchy exceeds the 1.25 threshold."
       }
     ]
   }

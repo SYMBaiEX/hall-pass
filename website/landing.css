@@ -979,19 +979,6 @@ main > .band:has(+ .reading) {
   .hero #guides .reactions .hp-icon { width: 18px; height: 18px; }
 }
 
-.home .subject {
-  display: block;
-  margin-bottom: 16px;
-  font-weight: 600;
-  color: var(--accent);
-  font-size: clamp(14px, 1.2vw, 17px);
-}
-.home .hero .intro p {
-  font-family: var(--sans);
-  font-size: clamp(16px, 1.37vw, 21px);
-  color: var(--muted);
-  max-width: 44ch;
-}
 .home .study-options {
   display: flex;
   align-items: center;

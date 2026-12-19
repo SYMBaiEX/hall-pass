@@ -13,7 +13,11 @@ async function capture(page, name) {
   if (!dir) return
   await fs.mkdir(dir, {recursive:true})
   await page.evaluate(() => document.fonts.ready)
+  // A full-page capture keeps fixed elements at the current viewport offset.
+  const offset = await page.evaluate(() => window.scrollY)
+  await page.evaluate(() => window.scrollTo(0, 0))
   await page.screenshot({path:path.join(dir, name + '.png'), fullPage:true})
+  await page.evaluate(y => window.scrollTo(0, y), offset)
 }
 
 async function test() {
@@ -59,10 +63,25 @@ test().catch(e => { console.error(e); process.exitCode=1 })
 
 async function exercise(teacher, open) {
   const fits = async page => assert(await page.evaluate(() => document.body.scrollWidth <= innerWidth))
+  async function checkTheme(page) {
+    const theme = await page.evaluate(() => {
+      const root = getComputedStyle(document.documentElement)
+      return [root.colorScheme, root.backgroundColor, document.querySelector('meta[name="theme-color"]').content]
+    })
+    assert.deepEqual(theme, ['dark', 'rgb(8, 8, 8)', '#080808'])
+  }
+  async function checkFocus(control) {
+    assert.ok(await control.evaluate(node => {
+      const style = getComputedStyle(node)
+      return node === document.activeElement && style.outlineStyle === 'solid' &&
+        parseFloat(style.outlineWidth) >= 2 && style.outlineColor === 'rgb(99, 215, 255)'
+    }))
+  }
   const id = 'ge01-arithmetic-with-meaning'
   await teacher.locator('#sampleButton').waitFor()
   await capture(teacher, 'teacher')
   await teacher.keyboard.press('Tab')
+  await checkFocus(teacher.locator('.skip-link'))
   await teacher.keyboard.press('Enter')
   await teacher.reload()
   await teacher.locator('#sampleButton').waitFor()
@@ -98,12 +117,14 @@ async function exercise(teacher, open) {
   const buttonBottom = create.y + create.height + await teacher.evaluate(() => scrollY)
   assert.ok(buttonBottom < 800)
   await teacher.emulateMedia({colorScheme:'dark', reducedMotion:'reduce'})
+  await checkTheme(teacher)
   await teacher.setViewportSize({width:320,height:780})
   await preview.locator('summary').click()
   await fits(teacher)
   await capture(teacher, 'narrow-preview-dark')
   await teacher.setViewportSize({width:1240,height:800})
   await teacher.emulateMedia({colorScheme:'light'})
+  await checkTheme(teacher)
   await preview.locator('summary').click()
   await teacher.locator('#criterionInput').fill('Show the equation and answer.')
   await teacher.locator('#createAssignmentButton').click()
@@ -136,6 +157,10 @@ async function exercise(teacher, open) {
   await capture(alex, 'learner-dark')
   await alex.evaluate(() => { document.documentElement.style.fontSize = '' })
   await alex.emulateMedia({colorScheme:'light'})
+  await checkTheme(alex)
+  await editor.focus()
+  await checkFocus(editor)
+  await capture(alex, 'learner-focus')
   await editor.fill(work)
   await alex.locator('#discardDraftButton').click()
   await alex.locator('#cancelDiscardButton').click()
@@ -161,7 +186,7 @@ async function exercise(teacher, open) {
   await teacher.reload()
   const draft = teacher.locator('#teacherAssignments textarea').first()
   await teacher.locator('#nextReview').press('Enter')
-  assert.ok(await draft.evaluate(node => node === document.activeElement))
+  await checkFocus(draft)
   await capture(teacher, 'review')
   await draft.fill('Show the refill in your equation.')
   await teacher.locator('#teacherAssignments').getByRole('button', {name:/feedback|return/i}).first().click()
