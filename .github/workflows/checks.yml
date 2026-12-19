@@ -15,6 +15,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
+      - name: Verify shared Cargo cache isolation and smoke restarts without a GUI
+        run: python3 -B scripts/test-smoke-worktrees.py
       - name: Prepare the pinned Marketplace in an isolated checkout
         run: python3 -B scripts/marketplace.py setup
       - name: Verify offsite recovery and monitoring with synthetic data
@@ -50,6 +52,8 @@ jobs:
           node scripts/test-pickers.cjs
           node --test scripts/test-device-data.cjs scripts/test-reader-access.cjs
           node --test scripts/test-web-marketplace.cjs
+      - name: Check the anonymous sample and keyboard navigation in Chromium
+        run: node scripts/test-public-accessibility.cjs
       - name: Verify the local classroom handoff
         run: |
           node --check classroom/app.js

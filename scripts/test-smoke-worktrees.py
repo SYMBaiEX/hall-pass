@@ -49,6 +49,31 @@ def checkout(root, name, env):
 
 
 class SmokeWorktrees(unittest.TestCase):
+    def test_workspace_wrapper_consumes_parent_once(self):
+        wrapper = SCRIPTS / "smoke-rustc.sh"
+        with TemporaryDirectory(prefix="wrapper test ") as tmp:
+            root = Path(tmp)
+            # Bound a regression to two Bash launches, even when exec reuses the PID.
+            guard = root / "limit.bash"
+            guard.write_text('[[ ${WRAPPER_DEPTH:-0} -lt 2 ]] || exit 72\n'
+                             'export WRAPPER_DEPTH=$((${WRAPPER_DEPTH:-0} + 1))\n')
+            alias = root / "linked wrapper"
+            alias.symlink_to(wrapper)
+            copy = root / "other checkout"
+            shutil.copy2(wrapper, copy)
+            parent = root / "real wrapper"
+            parent.write_text('#!/bin/bash\nprintf "parent:"\nexec "$@"\n')
+            parent.chmod(0o755)
+            for path in (wrapper, alias, copy, parent):
+                with self.subTest(parent=path):
+                    env = dict(os.environ, HALL_PASS_PARENT_WRAPPER=str(path),
+                               BASH_ENV=str(guard), WRAPPER_DEPTH="0")
+                    output = subprocess.check_output(
+                        [wrapper, "/usr/bin/printf", "<%s>", "two words", "", "*"],
+                        env=env, text=True, timeout=3)
+                    prefix = "parent:" if path == parent else ""
+                    self.assertEqual(output, prefix + "<two words><><*>")
+
     def test_older_checkout_and_overlapping_restart(self):
         with TemporaryDirectory(prefix="smoke test ") as tmp:
             root = Path(tmp)

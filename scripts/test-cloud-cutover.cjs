@@ -1,5 +1,8 @@
 // Mac release drill. Run with website dependencies installed and loopback SpacetimeDB on 3700.
 // Ports 17402 and 7411 must be free. Never point these checks at an existing profile.
+// Use --synthetic for an unattended local drill with a pinned marketplace checkout,
+// disposable Chromium and an in-memory test credential store. The default drill
+// still exercises the system browser and Keychain.
 const { chromium } = require('playwright')
 const assert = require('node:assert/strict')
 const { spawn, execFileSync } = require('node:child_process')
@@ -16,7 +19,7 @@ const env = { ...process.env, HP_TEST_ALT_PORT:'1', HP_ORIGIN:origin, HP_AUTH_MO
 
 delete env.HP_DB_TOKEN
 
-function build(tmp, revision) {
+function build(tmp, revision, synthetic = false) {
   // Build each client against the supported gateway. Keep the current
   // checkout and any live development portal's generated files untouched.
   const directory = path.join(tmp, revision || 'candidate')
@@ -31,7 +34,7 @@ function build(tmp, revision) {
   } else {
     sources.push('src/samples.json','launch-film/Hall-Pass-Launch.en.srt','scripts/marketplace.py','marketplace.lock')
     fs.symlinkSync(path.join(root,'marketplace'), path.join(directory,'marketplace'))
-    const files = execFileSync('git',['ls-files','-co','--exclude-standard','-z','--',...sources],{cwd:root})
+    const files = execFileSync('git',['ls-files','-co','--exclude-standard','-z','--',...sources,':!website/node_modules'],{cwd:root})
     const file = path.join(tmp,'candidate.tar')
     execFileSync('tar',['-cf',file,'--null','-T','-'],{cwd:root,input:files})
     execFileSync('tar', ['-xf',file,'-C',directory])
@@ -40,14 +43,30 @@ function build(tmp, revision) {
   // session-aware gateway even when the local test host is the publisher.
   if (revision) {
     for (const dir of ['website/server', 'website/api']) {
-      fs.cpSync(path.join(root,dir),path.join(directory,dir),{recursive:true})
+      // The original workspace includes a private index.html outside the
+      // current archive manifest. Use its own packager for this client only.
+      fs.cpSync(path.join(root,dir),path.join(directory,dir),{
+        recursive:true,
+        filter: source => source !== path.join(root,'website/server/bundle.py'),
+      })
     }
   }
   for (const dir of ['.build/cloud','Art','Vendor','docs/screens','website/node_modules']) {
     fs.mkdirSync(path.dirname(path.join(directory, dir)), {recursive:true})
     fs.symlinkSync(path.join(root, dir), path.join(directory, dir))
   }
-  execFileSync('sh', ['website/sync.sh'], {cwd:directory, env:{...env, VERCEL:'1'}})
+  // Keep synthetic runs offline. CI enforces marketplace.lock and the same
+  // delivery checks run when the candidate is bundled separately.
+  if (synthetic && !revision) {
+    assert(fs.statSync(path.join(directory,'marketplace')).isDirectory())
+    for (const dependency of ['gsap/dist/gsap.min.js','pyodide','sharp']) {
+      assert(fs.existsSync(path.join(directory,'website/node_modules',dependency)), dependency)
+    }
+    execFileSync('sh', ['website/sync.sh'], {cwd:directory, env:{...env, CI:'1', VERCEL:'0'}})
+    execFileSync('python3', ['website/server/bundle.py'], {cwd:directory, env})
+  } else {
+    execFileSync('sh', ['website/sync.sh'], {cwd:directory, env:{...env, VERCEL:'1'}})
+  }
   return directory
 }
 
@@ -102,7 +121,37 @@ async function summary(page) {
   }, id)
 }
 
-async function drill(browser, candidate, previous, control, macFirst, hosted) {
+const localBrowser = {
+  channel:'chrome',
+  args:['--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1'],
+}
+
+// The native test passes its login URL through stdin. Never echo the redirect
+// chain or include its state in process arguments.
+async function testLogin() {
+  const login = new URL(fs.readFileSync(0,'utf8'))
+  const port = login.searchParams.get('port')
+  assert(login.origin === origin && login.pathname === '/api/auth/login')
+  assert(!login.username && !login.password && !login.hash)
+  assert.deepEqual([...login.searchParams.keys()].sort(), ['challenge','port','state'])
+  assert(/^[1-9][0-9]{3,4}$/.test(port) && Number(port) >= 1024 && Number(port) <= 65535)
+  const callback = 'http://127.0.0.1:' + port
+  const browser = await chromium.launch(localBrowser)
+  try {
+    const page = await browser.newPage({serviceWorkers:'block'})
+    await page.route('**/*', route => {
+      const url = new URL(route.request().url())
+      return [origin,'http://127.0.0.1:7411',callback].includes(url.origin) ? route.continue() : route.abort()
+    })
+    const response = await page.goto(login.href, {timeout:10000})
+    const result = new URL(response.url())
+    assert(response.ok() && result.origin === callback && result.pathname === '/callback')
+  } finally {
+    await browser.close()
+  }
+}
+
+async function drill(browser, candidate, previous, control, macFirst, hosted, synthetic) {
   fs.mkdirSync(control)
   const config = {...env, HP_LOCAL_DATABASE:'hall-pass-test-cutover-' + process.pid + '-' + Date.now()}
   if (hosted) {
@@ -117,7 +166,7 @@ async function drill(browser, candidate, previous, control, macFirst, hosted) {
   const wait = name => waitFor(() => {
     if (native.exitCode != null || native.signalCode) throw Error('Native process quit before ' + name)
     return fs.existsSync(path.join(control,name))
-  }, 'Native process stalled before ' + name)
+  }, 'Native process stalled before ' + name, name === 'queued' ? 180000 : 30000)
   const serve = async (cwd, paused) => {
     await stop(gateway)
     const args = hosted ? ['scripts/cloud-dev.mjs'] : ['scripts/spacetime-local.sh','dev']
@@ -144,8 +193,10 @@ async function drill(browser, candidate, previous, control, macFirst, hosted) {
       const { enableOffline } = await import('/offline.js')
       await enableOffline()
     })
-    native = spawn('cargo', ['test','--release','--locked','--offline','--test','cloud_cutover',
-      'offline_cutover','--','--ignored','--exact'], {cwd:root, stdio:'inherit', env:{...env,HP_TEST_CUTOVER:control}})
+    const target = synthetic ? ['--lib','cloud::transport::cutover::offline_cutover']
+      : ['--test','cloud_cutover','offline_cutover']
+    native = spawn('cargo', ['test','--release','--locked','--offline',...target,'--','--ignored','--exact'],
+      {cwd:root, stdio:'inherit', env:{...env,HP_TEST_CUTOVER:control}})
     const exit = once(native, 'exit')
     await wait('queued')
     await context.setOffline(true)
@@ -258,14 +309,15 @@ async function drill(browser, candidate, previous, control, macFirst, hosted) {
   }
 }
 
-async function cutover(hosted) {
+async function cutover(hosted, synthetic = false) {
+  assert(!(hosted && synthetic))
   assert.equal(process.platform, 'darwin')
   const tmp = fs.mkdtempSync(path.join(root,'.build/cutover-'))
-  const browser = await chromium.launch({channel:'chrome'})
+  const browser = await chromium.launch(synthetic ? localBrowser : {channel:'chrome'})
   try {
     const previous = build(tmp, baseline)
-    const candidate = build(tmp)
-    for (const order of [true,false]) await drill(browser, candidate, previous, path.join(tmp,String(order)), order, hosted)
+    const candidate = build(tmp, undefined, synthetic)
+    for (const order of [true,false]) await drill(browser, candidate, previous, path.join(tmp,String(order)), order, hosted, synthetic)
   } finally {
     await browser.close()
     fs.rmSync(tmp, {recursive:true,force:true})
@@ -273,4 +325,14 @@ async function cutover(hosted) {
 }
 
 module.exports = cutover
-if (require.main === module) cutover().catch(e => { console.error(e); process.exitCode = 1 })
+if (require.main === module) {
+  const mode = process.argv[2]
+  if (process.argv.length > 3 || ![undefined,'--synthetic','--test-login'].includes(mode)) {
+    throw Error('Usage: node scripts/test-cloud-cutover.cjs [--synthetic]')
+  }
+  if (mode === '--test-login') {
+    testLogin().catch(() => { console.error('Local test sign-in failed'); process.exitCode = 1 })
+  } else {
+    cutover(undefined, mode === '--synthetic').catch(e => { console.error(e); process.exitCode = 1 })
+  }
+}

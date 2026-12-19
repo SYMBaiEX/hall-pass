@@ -331,6 +331,10 @@ fn key_options(origin: &str) -> security_framework::passwords::PasswordOptions {
 
 #[cfg(any(target_os = "macos", target_os = "ios"))]
 fn load_credential(origin: &str) -> Result<Option<Credential>> {
+    #[cfg(all(test, target_os = "macos"))]
+    if cutover::active() {
+        return cutover::load(origin);
+    }
     use security_framework::passwords::generic_password;
     let _lock = KEYCHAIN
         .lock()
@@ -363,6 +367,10 @@ fn save_credential(origin: &str, credential: &Credential) -> Result<()> {
     use security_framework::passwords::set_generic_password_options;
     validate_credential(credential, origin)?;
     let bytes = serde_json::to_vec(credential).context("could not encode cloud sign-in")?;
+    #[cfg(all(test, target_os = "macos"))]
+    if cutover::active() {
+        return cutover::store(origin, Some(bytes));
+    }
     let _lock = KEYCHAIN
         .lock()
         .map_err(|_| anyhow::anyhow!("Keychain access is unavailable"))?;
@@ -389,6 +397,10 @@ fn save_credential(origin: &str, credential: &Credential) -> Result<()> {
 
 #[cfg(any(target_os = "macos", target_os = "ios"))]
 fn clear_credential(origin: &str) -> Result<()> {
+    #[cfg(all(test, target_os = "macos"))]
+    if cutover::active() {
+        return cutover::store(origin, None);
+    }
     use security_framework::passwords::delete_generic_password_options;
     let _lock = KEYCHAIN
         .lock()
@@ -1016,7 +1028,9 @@ pub fn login_for(attempt: &LoginAttempt, expected: Option<(&str, Provider)>) -> 
     attempt.ensure_pending()?;
     #[cfg(target_os = "ios")]
     let browser = ios_auth::Browser::present(&login_url)?;
-    #[cfg(target_os = "macos")]
+    #[cfg(all(test, target_os = "macos"))]
+    cutover::launch(&login_url, attempt)?;
+    #[cfg(all(not(test), target_os = "macos"))]
     open::that_detached(login_url.as_str()).context("could not open the system browser")?;
     let started = Instant::now();
     let code = wait_for_code(
@@ -1144,6 +1158,10 @@ pub fn sync(_actor: &str, _cursor: u64, _ops: &[Value]) -> Result<Value> {
 pub fn post(_path: &str, _body: &Value) -> Result<Value> {
     Err(anyhow::anyhow!(UNSUPPORTED_PLATFORM))
 }
+
+#[cfg(all(test, target_os = "macos"))]
+#[path = "cutover.rs"]
+mod cutover;
 
 #[cfg(all(target_os = "ios", target_abi = "sim", debug_assertions))]
 #[path = "../../ios/tests/cloud.rs"]

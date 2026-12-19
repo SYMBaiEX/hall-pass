@@ -8,6 +8,20 @@ The [release checks](../.planning/quick/20261217-ship23/SUMMARY.md) cover weekly
 
 For the hosted rehearsal, use an authenticated SpacetimeDB publisher with permission to create temporary databases. Keep the same ports free and run `node scripts/check-maincloud.mjs --maincloud --cutover`. This adds Mac SQLite and Chrome replay in both orders to the hosted recovery and idle expiration checks. Only two newly created test databases are eligible. Confirm both are removed at the end. Local synthetic sign-in keeps the production gateway and user accounts outside this rehearsal. Separately check the signed app and production web client on two physical devices.
 
+## Unattended local cutover
+
+Use a disposable macOS checkout with commit `9c3d3c6` in Git history, Chrome, Playwright, website dependencies, cached Rust dependencies and the Wasm target. The local `marketplace/` catalog and packages must match `marketplace.lock`. Use a separate `.build/cloud` with the pinned SpacetimeDB binaries and no existing database or account data. Leave ports 3700, 17402 and 7411 free.
+
+Start `sh scripts/spacetime-local.sh start` in one terminal. Once it listens on loopback, run this from the same checkout in another terminal.
+
+```sh
+CARGO_NET_OFFLINE=true node scripts/test-cloud-cutover.cjs --synthetic
+```
+
+Look for both `Mac first passed` and `Browser first passed`. Each order uses a fresh database. The drill pauses writes, replays SQLite and Chrome queues across a web rollback, resolves competing drafts and checks that repeat submissions preserve progress and rewards. Both clients use the current gateway. The previous client keeps its original packager. The candidate checks the locked local catalog and runs the current delivery checks. Stop the database with Ctrl+C and discard the fixture afterward.
+
+This optional check uses a local test identity, disposable Chrome and an in-memory native credential store. The standard release drill (`node scripts/test-cloud-cutover.cjs`) still requires system browser handoff and macOS Keychain. Hosted recovery, signed app interaction and physical device checks remain separate.
+
 ## Browser dashboard
 
 [Sync GPUI dashboard](../.github/workflows/web-dashboard.yml) checks the files Cargo actually compiled into the browser workspace and Guide worker. See the [Mac and Cloud parity map](APP-PARITY.md) for view ownership. A change to a shared Rust component, embedded asset, build script or dependency triggers a rebuild with Rust 1.100.1 and wasm-bindgen 0.2.130. Mac-only changes skip compilation. Pull requests test the bundle with read-only permissions.
