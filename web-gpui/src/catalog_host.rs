@@ -92,9 +92,12 @@ impl Workspace {
 
     pub(super) fn catalog_change(&mut self, change: Change, w: &mut Window, cx: &mut Cx) {
         let filters = &mut self.catalog_filters;
-        filters.selection.page = 0;
-        filters.scroll.set_offset(Point::default());
+        if !matches!(change, Change::ShowPrerequisite(_)) {
+            filters.selection.page = 0;
+            filters.scroll.set_offset(Point::default());
+        }
         match change {
+            Change::ShowPrerequisite(id) => filters.explained_lock = id,
             Change::Kind(k) => filters.selection.kind = k,
             Change::Status(s) => filters.selection.status = s,
             Change::Category(id) => filters.category = id,
@@ -131,7 +134,12 @@ impl Workspace {
             Paths => catalog.paths(cx),
             Courses => catalog.courses(cx),
             PathMap => catalog.map(&path.id, cx),
-            Lessons => catalog.syllabus(&path.id, &path.courses[self.course].id, cx),
+            Lessons => catalog.syllabus(
+                &path.id,
+                &path.courses[self.course].id,
+                self.catalog_filters.explained_lock.as_deref(),
+                cx,
+            ),
             _ => unreachable!("catalog page"),
         }
     }

@@ -6,7 +6,7 @@ use crate::{
 use semver::{Version, VersionReq};
 use std::collections::HashMap;
 
-pub use crate::market_query::{Details, FILTERS, LEVELS, Search};
+pub use crate::market_query::{Details, FILTERS, LEVELS, Search, normalize};
 
 macro_rules! impl_details {
     ($model:ty) => {
@@ -43,7 +43,7 @@ impl Item<'_> {
         self.info.official()
     }
 }
-/// Preserve catalog order, then show the user's local-only paths in library order.
+/// Within each match group preserve catalog order, then show the user's local-only paths in library order.
 /// Never advertise an older release or incompatible major as an automatic upgrade.
 /// Final dependency and stable-ID checks still require the whole package.
 pub fn browse<'a>(
@@ -51,7 +51,7 @@ pub fn browse<'a>(
     library: &'a Library,
     search: Search<'_>,
 ) -> Vec<Item<'a>> {
-    let text = search.text.trim().to_lowercase();
+    let text = normalize(search.text);
     let mut local = library
         .modules
         .iter()
@@ -83,6 +83,9 @@ pub fn browse<'a>(
         }
     }
     rows.retain(|row| search.matches(&row.info, row.installed.is_some(), row.update, &text));
+    if !text.is_empty() {
+        rows.sort_by_key(|row| !row.info.exact(&text));
+    }
     rows
 }
 

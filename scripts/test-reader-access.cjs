@@ -203,6 +203,41 @@ test('the GPUI library opens a path, course and syllabus before fetching the fir
   assert.equal(loads, 1)
 })
 
+// GPUI draws the syllabus on one canvas. The second coordinate is below
+// lesson 1.2, where the disclosure inserts the named prerequisite action.
+// Without the disclosure the same coordinates hit another locked lesson.
+for (const [width, x, rowY, actionY] of [[1366,420,465,511], [390,145,457,518]]) {
+  test(`GPUI locked row reveals the prerequisite before fetching it at ${width}px`, {
+    skip: process.platform !== 'darwin' && 'Requires the Mac Chrome WebGPU release environment',
+  }, async t => {
+    const page = await fixture(t, width)
+    const syllabus = origin + '/dashboard#Lessons/general/0/'
+    const expected = '/data/lessons/' + lesson + '.json'
+    const opened = []
+    page.on('request', request => {
+      const {pathname} = new URL(request.url())
+      if (pathname.startsWith('/data/lessons/')) opened.push(pathname)
+    })
+    await page.route(url => url.pathname === expected,
+      route => route.fulfill({path:'website/.study' + expected}))
+    await page.goto(syllabus)
+    await page.locator('canvas:not(#workspace-guide)').waitFor({timeout:20000})
+    await page.waitForTimeout(1050)
+    await page.mouse.click(x, rowY)
+    await page.waitForTimeout(300)
+    assert.equal(page.url(), syllabus)
+    assert.deepEqual(opened, [], 'expanding a lock uses installed metadata only')
+
+    // Open “Arithmetic as a Model of Change” first.
+    await Promise.all([
+      page.waitForResponse(origin + expected),
+      page.waitForURL(syllabus + lesson),
+      page.mouse.click(x, actionY),
+    ])
+    assert.deepEqual(opened, [expected], 'only the first unmet prerequisite may open')
+  })
+}
+
 test('the GPUI phone course filter retains lock and prerequisite routes', {
   skip: process.platform !== 'darwin' && 'Requires the Mac Chrome WebGPU release environment',
 }, async t => {
@@ -510,16 +545,19 @@ test('the GPUI Marketplace installs, opens and removes a path from an empty libr
   }
   const installed = () => page.evaluate(() => [...window.hpLibrary.installedIds()])
   assert.deepEqual(await installed(),[])
-  // Scroll past the examples to the General Education listing at 1400 px.
+  // Returning from a path retains the previous Marketplace scroll position.
+  // Start from the top on each visit so the same wheel delta reaches General Education.
   const showListings = async () => {
     await page.mouse.move(720,721)
+    await page.mouse.wheel(0,-2000)
+    await page.waitForTimeout(300)
     await page.mouse.wheel(0,400)
     await page.waitForTimeout(500)
   }
   await showListings()
-  await click(725,442)
+  await click(725,458)
   await page.waitForFunction(() => window.hpLibrary.installedIds().has('org.hallpass.general'))
-  await click(723,478)
+  await click(723,495)
   await page.waitForURL(origin + '/dashboard#Path/general/0/')
   const draft = JSON.parse(await readFile('website/.study/data/lessons/' + lesson + '.json','utf8'))
   await page.evaluate(({id,exerciseId,revision}) => {
@@ -528,9 +566,9 @@ test('the GPUI Marketplace installs, opens and removes a path from an empty libr
   await click(98,415)
   await page.waitForURL(origin + '/dashboard#Marketplace/general/0/')
   await showListings()
-  await click(617,442)
+  await click(625,458)
   assert.deepEqual(await installed(),['org.hallpass.general'], 'removal needs confirmation')
-  await click(693,442)
+  await click(693,458)
   await page.waitForFunction(() => !window.hpLibrary.installedIds().size)
   await click(94,134)
   await page.waitForURL(origin + '/dashboard#Marketplace//0/')

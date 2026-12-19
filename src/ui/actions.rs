@@ -44,7 +44,7 @@ impl Hall {
         matches!(&self.page, Page::Study(key) if *key == self.p.active
             && self.lib.prerequisite(&self.p, key, self.p.in_plan).is_none())
     }
-    fn execute(&mut self, submit: bool, cx: &mut Cx) {
+    fn execute(&mut self, submit: bool, w: &mut Window, cx: &mut Cx) {
         if !self.can_grade() {
             return;
         }
@@ -72,18 +72,36 @@ impl Hall {
         self.show_solution = false;
         self.epoch += 1;
         let epoch = self.epoch;
-        cx.spawn(async move |this, cx| {
+        let submitted_main = submit && e.code() && self.tab == 0;
+        let results_tab = e.files.len() + 2;
+        cx.spawn_in(w, async move |this, cx| {
             let (r, input) = cx
                 .background_executor()
                 .spawn(async move { (evaluate(&e, &input), input) })
                 .await;
-            this.update(cx, |s, cx| {
-                if epoch != s.epoch {
-                    return;
-                }
-                s.busy = false;
-                s.submitting = false;
-                s.finish_check(r, submit, &input, cx);
+            cx.update(|w, cx| {
+                this.update(cx, |s, cx| {
+                    if epoch != s.epoch {
+                        return;
+                    }
+                    s.busy = false;
+                    s.submitting = false;
+                    // A short split pane cannot show the editor and retry controls
+                    // together. Keep Run and any file the learner switched to in place.
+                    if submitted_main
+                        && !r.pass
+                        && s.tab == 0
+                        && !navigation_tokens::stacked()
+                        && viewport().height < layout::COMPACT_HEIGHT
+                    {
+                        if s.editor.read(cx).focus_handle(cx).is_focused(w) {
+                            w.focus(&s.focus, cx);
+                        }
+                        s.tab = results_tab;
+                    }
+                    s.finish_check(r, submit, &input, cx);
+                })
+                .ok();
             })
             .ok();
         })
@@ -345,6 +363,7 @@ impl Hall {
                 self.search.update(cx, |s, cx| s.focus(w, cx));
             }
             ClearFilters => self.clear_filters(String::new(), w, cx),
+            ShowPrerequisite(id) => self.explained_lock = id,
             Kind(kind) => {
                 self.selection.kind = kind;
                 self.reset_results();
@@ -442,7 +461,7 @@ impl Hall {
                     self.experiment(cx)
                 }
             }
-            Run(submit) => self.execute(submit, cx),
+            Run(submit) => self.execute(submit, w, cx),
             Reset => self.reset_answer(w, cx),
             EditAnswer => self.focus_answer(w, cx),
             Bookmark => {
@@ -545,7 +564,7 @@ impl Hall {
                     self.msg = "Profile saved on this device.".into();
                 }
             }
-            Sample(state) => self.sample = state,
+            Sample(state) => self.sample.apply(state, &self.scroll),
             Details(id) => {
                 self.expanded_listing = (self.expanded_listing.as_ref() != Some(&id)).then_some(id);
             }
@@ -577,6 +596,7 @@ impl Hall {
                     cx.notify();
                     return;
                 };
+                self.failed_install = None;
                 self.installing = Some(entry.id.clone());
                 self.confirm.clear();
                 cx.spawn(async move |this, cx| {
@@ -591,13 +611,16 @@ impl Hall {
                         })
                         .await;
                     this.update(cx, |v, cx| {
-                        v.installing = None;
+                        let installing = v.installing.take();
                         match result {
                             Ok((message, library)) => {
                                 v.replace(library);
                                 v.msg = message;
                             }
-                            Err(e) => v.msg = format!("Couldn’t install this path · {e:#}"),
+                            Err(e) => {
+                                v.failed_install = installing;
+                                v.msg = format!("Couldn’t install this path · {e:#}");
+                            }
                         }
                         cx.notify()
                     })

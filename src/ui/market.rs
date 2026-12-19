@@ -36,9 +36,8 @@ impl Hall {
         )
     }
 
-    fn sample_target(&self) -> sampler::Destination {
+    fn sample_target(&self, id: &str) -> sampler::Destination {
         use sampler::Destination::*;
-        let id = self.sample.path();
         if let Some(path) = self.lib.modules.iter().find(|m| m.id == id)
             && let Some(lesson) = path
                 .ordered()
@@ -47,16 +46,23 @@ impl Hall {
         {
             return Open(path.title.clone(), Act::Go(Page::Study(path.uid(lesson))));
         }
-        if self.installing.is_some() {
-            return Note("Installing a path…");
-        }
         if let Some(entry) = self.catalog.entries.iter().find(|m| m.id == id) {
-            if entry.package.starts_with("https://") && offline() {
-                return Note("Connect to install this path. The examples work offline.");
+            if let Some(pending) = &self.installing {
+                return Waiting(entry.title.clone(), pending == id);
             }
-            return Install(entry.title.clone(), Act::Install(entry.sha256.clone()));
+            if entry.package.starts_with("https://") && offline() {
+                return Note(format!(
+                    "{} · Connect to install. Examples work offline.",
+                    entry.title
+                ));
+            }
+            return Install(
+                entry.title.clone(),
+                Act::Install(entry.sha256.clone()),
+                self.failed_install.as_deref() == Some(id),
+            );
         }
-        Note("This path isn’t in your catalog. Try another example or refresh the listings.")
+        Note("This path isn’t in your catalog. Try another example or refresh the listings.".into())
     }
 
     pub fn market(&self, cx: &Cx) -> Div {
@@ -82,13 +88,17 @@ impl Hall {
                 ],
             ))
             .child(button(cx, refresh, "refresh-cw", Act::Refresh, false));
-        let unfiltered = self.query(cx).is_empty()
+        let text = marketplace::normalize(&self.query(cx));
+        let unfiltered = text.is_empty()
             && self.category.is_empty()
             && self.difficulty.is_empty()
             && self.filter.is_empty();
         let mut page = market_view::heading(compact)
             .when(unfiltered, |v| {
-                v.child(self.sample.render(cx, Act::Sample, self.sample_target()))
+                v.child(
+                    self.sample
+                        .render(cx, Act::Sample, |id| self.sample_target(id)),
+                )
             })
             .child(market_view::listings(tools));
         let local_source = checkout().is_some();
@@ -183,7 +193,7 @@ impl Hall {
             &self.catalog,
             &self.lib,
             marketplace::Search {
-                text: &self.query(cx),
+                text: &text,
                 category: &self.category,
                 difficulty: &self.difficulty,
                 filter: &self.filter,
@@ -192,8 +202,9 @@ impl Hall {
         if items.is_empty() {
             return page.child(market_view::empty(cx, Act::ClearFilters));
         }
+        let columns = viewport().columns(layout::PATH_TILE_MIN, 2);
         page.children(library::tile_rows(
-            items.iter().map(|item| {
+            items.iter().flat_map(|item| {
                 let id = item.info.id;
                 let listing = item
                     .listing
@@ -211,16 +222,22 @@ impl Hall {
                         .is_some_and(|l| l.package.starts_with("https://") && offline()),
                 }
                 .render(&item.info, cx);
-                market_view::listing(
+                let tile = market_view::listing(
                     &item.info,
                     self.expanded_listing.as_deref() == Some(id),
                     compact,
                     Act::Details(id.into()),
                     actions,
                     cx,
-                )
+                );
+                let example = if item.info.exact(&text) {
+                    self.sample.search_example(id, cx, Act::Sample)
+                } else {
+                    None
+                };
+                market_view::result(tile, example, columns)
             }),
-            viewport().columns(layout::PATH_TILE_MIN, 2),
+            columns,
         ))
     }
 }

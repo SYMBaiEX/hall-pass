@@ -241,6 +241,7 @@ enum Act {
     SearchCourses(String),
     BrowsePath(String),
     ClearFilters,
+    ShowPrerequisite(Option<String>),
     Kind(discovery::Kind),
     Status(discovery::Status),
     Results(usize),
@@ -320,6 +321,7 @@ struct Hall {
     index: discovery::Index,
     finder: finder::Finder,
     selection: discovery::Selection,
+    explained_lock: Option<String>,
     last_query: String,
     catalog: Registry,
     msg: String,
@@ -340,6 +342,7 @@ struct Hall {
     submitting: bool,
     refresh: bool,
     installing: Option<String>,
+    failed_install: Option<String>,
     expanded_listing: Option<String>,
     sample: sampler::State,
     catalog_error: Option<String>,
@@ -440,6 +443,7 @@ impl Hall {
 
             finder: finder::Finder::new(w, cx),
             selection: Default::default(),
+            explained_lock: None,
             last_query: String::new(),
             msg,
             catalog: Registry::cached(),
@@ -460,6 +464,7 @@ impl Hall {
             submitting: false,
             refresh: false,
             installing: None,
+            failed_install: None,
             expanded_listing: None,
             sample: sampler::State::default(),
             catalog_error: None,
@@ -760,6 +765,7 @@ impl Hall {
         self.scroll = ScrollHandle::new();
         w.focus(&self.focus, cx);
         self.reset_workspace();
+        self.explained_lock = None;
         self.page = page;
         if self.page == Page::Guide {
             self.chat.resume(w, cx);

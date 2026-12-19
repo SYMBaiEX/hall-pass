@@ -676,7 +676,7 @@ impl Workspace {
                 h.child(self.guide.actor(38., cue))
             })
             .when(state.fields.is_some(), |h| {
-                h.child(key_chip(cx, "Standard editor", false, Act::Standard))
+                h.child(key_chip(cx, "Standard reader", false, Act::Standard))
             });
         let mut body = col()
             .gap(px(space::LG))

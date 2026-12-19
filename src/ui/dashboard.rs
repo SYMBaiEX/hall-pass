@@ -3,6 +3,11 @@
 use super::*;
 use material::{Level, fill as finish, number, surface};
 
+#[cfg(all(feature = "visual-tests", not(target_family = "wasm")))]
+thread_local! {
+    pub(super) static LOCKED_CHAPTER: std::cell::Cell<Option<Point<Pixels>>> = const { std::cell::Cell::new(None) };
+}
+
 pub(super) struct Step<'a> {
     pub id: &'a str,
     pub title: &'a str,
@@ -60,7 +65,7 @@ pub(super) struct Dashboard<'a> {
     pub map: Act,
     pub awards: Act,
     pub open: &'a dyn Fn(usize) -> Act,
-    pub available: &'a dyn Fn(usize, bool) -> bool,
+    pub prerequisite: &'a dyn Fn(usize) -> Option<&'a str>,
     pub week: &'a dyn Fn(bool) -> Div,
     pub journey: &'a dyn Fn() -> Div,
 }
@@ -197,7 +202,7 @@ impl Dashboard<'_> {
                 )
             };
             let steps = ls.iter().enumerate().skip(first).take(5).map(|(i, step)| {
-                let action = (i == at || (self.available)(i, true)).then(|| (self.open)(i));
+                let action = (i == at || (self.prerequisite)(i).is_none()).then(|| (self.open)(i));
                 (i, step.title, step.done, i > 0 && ls[i - 1].done, action)
             });
             let active_panel = if squeezed_hero {
@@ -367,7 +372,7 @@ impl Dashboard<'_> {
                 } else {
                     (colors().orb_top, colors().orb_bottom)
                 };
-                if !selected && !(self.available)(i, true) {
+                if !selected && (self.prerequisite)(i).is_some() {
                     rail = rail.child(
                         row()
                             .size(px(d))
@@ -555,8 +560,10 @@ impl Dashboard<'_> {
                 };
                 let done = count == total;
 
+                let required = (self.prerequisite)(target);
+                let locked = required.is_some();
                 let state = match (current, done) {
-                    (false, _) if !(self.available)(target, false) => "Locked",
+                    _ if locked => "Locked",
                     (true, true) => "Review",
                     (true, _) => "Current",
                     (_, true) => "Complete",
@@ -570,14 +577,31 @@ impl Dashboard<'_> {
                 } else {
                     colors().soft
                 };
-                let button = tap(
-                    cx,
-                    format!(
-                        "Chapter {chapter}, {}, {state}, {count} of {total} lessons completed",
-                        v.title
-                    ),
-                    (self.open)(target),
+                let mut label = format!(
+                    "Chapter {chapter}, {}, {state}, {count} of {total} lessons completed",
+                    v.title
                 );
+                let hint = required.map(|title| format!("Complete “{title}” first."));
+                if let Some(hint) = &hint {
+                    label.push_str(". ");
+                    label.push_str(hint);
+                }
+                let button = tap(cx, label, (self.open)(target)).when_some(hint, |button, hint| {
+                    button.tooltip(move |w, cx| {
+                        gpui_component::tooltip::Tooltip::new(hint.clone()).build(w, cx)
+                    })
+                });
+                #[cfg(all(feature = "visual-tests", not(target_family = "wasm")))]
+                let button = button.when(chapter == 2 && locked, |v| {
+                    v.relative().child(
+                        canvas(
+                            |bounds, _, _| LOCKED_CHAPTER.set(Some(bounds.center())),
+                            |_, _, _, _| {},
+                        )
+                        .absolute()
+                        .inset_0(),
+                    )
+                });
                 line = line.child(
                     surface(
                         button,
@@ -606,7 +630,9 @@ impl Dashboard<'_> {
                         row()
                             .gap(px(space::XS))
                             .child(icon(
-                                if done {
+                                if locked {
+                                    "lock"
+                                } else if done {
                                     "circle-check"
                                 } else if current {
                                     "play"

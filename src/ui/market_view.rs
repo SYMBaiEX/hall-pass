@@ -114,6 +114,30 @@ pub(super) fn empty(cx: &Cx, clear: Act) -> Div {
         .child(title("No paths match these filters", ty::ROW_TITLE))
         .child(row().child(button(cx, "Clear filters", "rotate-ccw", clear, false)))
 }
+/// A wide result uses the neighboring tile for its example. At phone width
+/// the example stays in the same card beneath the path controls.
+pub(super) fn result(
+    listing: Stateful<Div>,
+    example: Option<Div>,
+    columns: usize,
+) -> impl Iterator<Item = Stateful<Div>> {
+    let (listing, adjacent) = match example {
+        Some(example) if columns > 1 => (
+            listing,
+            Some(
+                card()
+                    .id("market-example")
+                    .min_w_0()
+                    .p(px(look().space(space::MD)))
+                    .child(example),
+            ),
+        ),
+        Some(example) => (listing.child(rule()).child(example), None),
+        None => (listing, None),
+    };
+    std::iter::once(listing).chain(adjacent)
+}
+
 pub(super) fn listing(
     info: &market_query::Details<'_>,
     expanded: bool,
