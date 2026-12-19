@@ -1,31 +1,236 @@
 #[cfg(not(target_family = "wasm"))]
-use super::figure::{Kind, figure};
+use super::figure::{Kind, figure, math_run};
 use super::*;
 #[cfg(not(target_family = "wasm"))]
 use gpui_component::clipboard::Clipboard;
 use pulldown_cmark::{CodeBlockKind, Event, Options, Parser, Tag, TagEnd};
+use std::ops::Range;
 
 #[derive(Default)]
 struct Passage {
     text: String,
-    styles: Vec<(std::ops::Range<usize>, HighlightStyle)>,
-    code_fonts: Vec<(std::ops::Range<usize>, SharedString)>,
+    styles: Vec<(Range<usize>, HighlightStyle)>,
+    code_fonts: Vec<(Range<usize>, SharedString)>,
+    inline_math: Vec<(usize, String)>,
 }
 
 impl Passage {
     fn take(&mut self) -> StyledText {
+        self.inline_math.clear();
         StyledText::new(std::mem::take(&mut self.text))
             .with_highlights(std::mem::take(&mut self.styles))
             .with_font_family_overrides(std::mem::take(&mut self.code_fonts))
     }
 
-    fn text_block(&mut self, page: Div, blocks: &mut usize) -> Div {
-        if self.text.is_empty() {
+    fn take_inline(&mut self, em: f32, leading: f32) -> Div {
+        inline_flow(
+            std::mem::take(&mut self.text),
+            std::mem::take(&mut self.styles),
+            std::mem::take(&mut self.code_fonts),
+            std::mem::take(&mut self.inline_math),
+            em,
+            leading,
+        )
+    }
+
+    fn text_block(&mut self, page: Div, blocks: &mut usize, em: f32, leading: f32) -> Div {
+        if self.text.is_empty() && self.inline_math.is_empty() {
             return page;
         }
         *blocks += 1;
-        page.child(div().min_w_0().child(self.take()))
+        if self.inline_math.is_empty() {
+            page.child(div().min_w_0().child(self.take()))
+        } else {
+            page.child(self.take_inline(em, leading))
+        }
     }
+}
+
+#[derive(Clone, Debug, PartialEq)]
+enum InlinePiece {
+    Text(Range<usize>),
+    Math(String),
+}
+
+fn inline_pieces(text: &str, math: &[(usize, String)]) -> Vec<InlinePiece> {
+    let mut pieces = Vec::new();
+    let mut cursor = 0usize;
+    for (at, source) in math {
+        let at = (*at).clamp(cursor, text.len());
+        if at > cursor {
+            pieces.push(InlinePiece::Text(cursor..at));
+        }
+        pieces.push(InlinePiece::Math(source.clone()));
+        cursor = at;
+    }
+    if cursor < text.len() {
+        pieces.push(InlinePiece::Text(cursor..text.len()));
+    }
+    pieces
+}
+
+fn advance_while(
+    text: &str,
+    mut pos: usize,
+    end: usize,
+    predicate: impl Fn(char) -> bool,
+) -> usize {
+    while pos < end {
+        let Some(ch) = text[pos..end].chars().next() else {
+            break;
+        };
+        if !predicate(ch) {
+            break;
+        }
+        pos += ch.len_utf8();
+    }
+    pos
+}
+
+fn word_ranges(
+    text: &str,
+    range: Range<usize>,
+    atomic: &[(Range<usize>, SharedString)],
+) -> Vec<Range<usize>> {
+    let mut words = Vec::new();
+    let mut pos = range.start;
+    while pos < range.end {
+        let start = pos;
+        pos = advance_while(text, pos, range.end, char::is_whitespace);
+        let word = pos;
+        loop {
+            pos = advance_while(text, pos, range.end, |ch| !ch.is_whitespace());
+            let end = atomic
+                .iter()
+                .filter_map(|(inside, _)| {
+                    let end = inside.end.min(range.end);
+                    (word < end && pos >= inside.start && end > pos).then_some(end)
+                })
+                .max();
+            let Some(end) = end else { break };
+            pos = end;
+        }
+        pos = advance_while(text, pos, range.end, char::is_whitespace);
+        if pos == start {
+            break;
+        }
+        words.push(start..pos);
+    }
+    words
+}
+
+fn clipped<T: Clone>(ranges: &[(Range<usize>, T)], outer: &Range<usize>) -> Vec<(Range<usize>, T)> {
+    ranges
+        .iter()
+        .filter_map(|(inner, value)| {
+            let start = inner.start.max(outer.start);
+            let end = inner.end.min(outer.end);
+            (start < end).then(|| (start - outer.start..end - outer.start, value.clone()))
+        })
+        .collect()
+}
+
+fn styled_slice(
+    text: &str,
+    range: Range<usize>,
+    styles: &[(Range<usize>, HighlightStyle)],
+    code_fonts: &[(Range<usize>, SharedString)],
+) -> StyledText {
+    StyledText::new(text[range.clone()].to_owned())
+        .with_highlights(clipped(styles, &range))
+        .with_font_family_overrides(clipped(code_fonts, &range))
+}
+
+fn math_fallback(source: &str) -> StyledText {
+    let source = source.trim();
+    let len = source.len();
+    StyledText::new(source.to_owned())
+        .with_highlights(vec![(
+            0..len,
+            HighlightStyle {
+                color: Some(rgb(colors().code).into()),
+                background_color: Some(rgb(colors().lift).into()),
+                ..Default::default()
+            },
+        )])
+        .with_font_family_overrides(vec![(0..len, look().mono().into())])
+}
+
+enum InlineMath {
+    Raster(AnyElement),
+    Fallback(StyledText),
+}
+
+fn inline_math_presentation(source: &str, em: f32, leading: f32) -> InlineMath {
+    #[cfg(not(target_family = "wasm"))]
+    if let Some(run) = math_run(source, em, leading) {
+        return InlineMath::Raster(run);
+    }
+    #[cfg(target_family = "wasm")]
+    let _ = (em, leading);
+    InlineMath::Fallback(math_fallback(source))
+}
+
+fn inline_math_element(source: &str, em: f32, leading: f32) -> AnyElement {
+    match inline_math_presentation(source, em, leading) {
+        InlineMath::Raster(run) => run,
+        InlineMath::Fallback(text) => text.into_any_element(),
+    }
+}
+
+fn inline_flow(
+    text: String,
+    styles: Vec<(Range<usize>, HighlightStyle)>,
+    code_fonts: Vec<(Range<usize>, SharedString)>,
+    math: Vec<(usize, String)>,
+    em: f32,
+    leading: f32,
+) -> Div {
+    let mut lines = vec![Vec::new()];
+    for piece in inline_pieces(&text, &math) {
+        match piece {
+            InlinePiece::Math(source) => lines
+                .last_mut()
+                .expect("inline flow always has a line")
+                .push(inline_math_element(&source, em, leading)),
+            InlinePiece::Text(range) => {
+                let mut start = range.start;
+                while start < range.end {
+                    let rest = &text[start..range.end];
+                    let line_end = rest.find('\n').map(|n| start + n).unwrap_or(range.end);
+                    let tokens = word_ranges(&text, start..line_end, &code_fonts)
+                        .into_iter()
+                        .map(|word| {
+                            styled_slice(&text, word, &styles, &code_fonts).into_any_element()
+                        });
+                    lines
+                        .last_mut()
+                        .expect("inline flow always has a line")
+                        .extend(tokens);
+                    if line_end == range.end {
+                        break;
+                    }
+                    lines.push(Vec::new());
+                    start = line_end + '\n'.len_utf8();
+                }
+            }
+        }
+    }
+    col()
+        .w_full()
+        .min_w_0()
+        .children(lines.into_iter().map(|mut children| {
+            if children.is_empty() {
+                children.push(StyledText::new(" ").into_any_element());
+            }
+            row()
+                .w_full()
+                .min_w_0()
+                .flex_wrap()
+                .items_end()
+                .children(children)
+                .into_any_element()
+        }))
 }
 
 pub(super) fn rich(body: &str, large: bool) -> Div {
@@ -34,6 +239,8 @@ pub(super) fn rich(body: &str, large: bool) -> Div {
     } else {
         ty::READING
     };
+    let em = size as f32 + if look().serif { 2. } else { 0. };
+    let leading = look().leading as f32 / 100.;
     let mut page = col()
         .min_w_0()
         .gap(px(space::SM))
@@ -42,7 +249,7 @@ pub(super) fn rich(body: &str, large: bool) -> Div {
             v.font_family(ty::DISPLAY_FONT)
                 .text_size(px(size as f32 + 2.))
         })
-        .line_height(relative(look().leading as f32 / 100.));
+        .line_height(relative(leading));
     let mut line = Passage::default();
     let mut blocks = 0usize;
     let mut lists = Vec::new();
@@ -51,21 +258,24 @@ pub(super) fn rich(body: &str, large: bool) -> Div {
     for ev in Parser::new_ext(body, Options::ENABLE_MATH) {
         match ev {
             Event::Start(Tag::CodeBlock(CodeBlockKind::Fenced(lang))) => {
-                page = line.text_block(page, &mut blocks);
+                page = line.text_block(page, &mut blocks, em, leading);
                 fence = match lang.trim() {
                     "tex" | "latex" | "math" => Some(Kind::Formula),
                     "mermaid" => Some(Kind::Diagram),
                     _ => None,
                 };
             }
-            Event::InlineMath(s) | Event::DisplayMath(s) => {
+            Event::InlineMath(s) => {
+                line.inline_math.push((line.text.len(), s.to_string()));
+            }
+            Event::DisplayMath(s) => {
                 page = line
-                    .text_block(page, &mut blocks)
+                    .text_block(page, &mut blocks, em, leading)
                     .child(figure(Kind::Formula, &s, large));
                 blocks += 1;
             }
             Event::Start(Tag::Heading { .. } | Tag::CodeBlock(_)) => {
-                page = line.text_block(page, &mut blocks);
+                page = line.text_block(page, &mut blocks, em, leading);
             }
             Event::End(TagEnd::Heading(level)) => {
                 let (size, before) = match level {
@@ -74,6 +284,12 @@ pub(super) fn rich(body: &str, large: bool) -> Div {
                     }
                     _ => (ty::CARD_TITLE, space::XS),
                 };
+                let content: AnyElement = if line.inline_math.is_empty() {
+                    line.take().into_any_element()
+                } else {
+                    line.take_inline(size as f32, ty::DISPLAY_LEADING)
+                        .into_any_element()
+                };
                 page = page.child(
                     div()
                         .when(blocks > 0, |v| v.mt(px(look().space(before))))
@@ -81,7 +297,7 @@ pub(super) fn rich(body: &str, large: bool) -> Div {
                         .font_weight(FontWeight::BOLD)
                         .text_size(px(size as f32))
                         .line_height(relative(ty::DISPLAY_LEADING))
-                        .child(line.take()),
+                        .child(content),
                 );
                 blocks += 1;
             }
@@ -103,7 +319,7 @@ pub(super) fn rich(body: &str, large: bool) -> Div {
                 lists.pop();
             }
             Event::Start(Tag::Item) => {
-                page = line.text_block(page, &mut blocks);
+                page = line.text_block(page, &mut blocks, em, leading);
                 line.text
                     .push_str(&"  ".repeat(lists.len().saturating_sub(1)));
                 if let Some(Some(n)) = lists.last_mut() {
@@ -114,11 +330,13 @@ pub(super) fn rich(body: &str, large: bool) -> Div {
                 }
             }
             Event::End(TagEnd::Item | TagEnd::Paragraph) => {
-                page = line.text_block(page, &mut blocks)
+                page = line.text_block(page, &mut blocks, em, leading)
             }
             Event::HardBreak | Event::SoftBreak => line.text.push('\n'),
             Event::Rule => {
-                page = line.text_block(page, &mut blocks).child(rule());
+                page = line
+                    .text_block(page, &mut blocks, em, leading)
+                    .child(rule());
                 blocks += 1;
             }
             Event::Text(ref s)
@@ -155,7 +373,7 @@ pub(super) fn rich(body: &str, large: bool) -> Div {
             _ => {}
         }
     }
-    line.text_block(page, &mut blocks)
+    line.text_block(page, &mut blocks, em, leading)
 }
 
 #[cfg(not(target_family = "wasm"))]
@@ -219,4 +437,103 @@ fn figure(_: Kind, text: &str, _: bool) -> Div {
 #[cfg(target_family = "wasm")]
 pub(super) fn example(text: &str, _: bool) -> Div {
     block(text)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{
+        InlineMath, InlinePiece, clipped, inline_math_presentation, inline_pieces, word_ranges,
+    };
+    use gpui::{FontWeight, HighlightStyle};
+    use pulldown_cmark::{Event, Options, Parser};
+
+    #[test]
+    fn inline_math_stays_before_between_and_after_words() {
+        let body = r"$\alpha$ before $\beta$ between after $\gamma$";
+        let mut text = String::new();
+        let mut math = Vec::new();
+        for event in Parser::new_ext(body, Options::ENABLE_MATH) {
+            match event {
+                Event::Text(s) => text.push_str(&s),
+                Event::InlineMath(s) => math.push((text.len(), s.to_string())),
+                Event::SoftBreak | Event::HardBreak => text.push('\n'),
+                _ => {}
+            }
+        }
+
+        assert_eq!(math.len(), 3);
+        assert_eq!(math[0].0, 0);
+        assert!(math[1].0 > 0 && math[1].0 < text.len());
+        assert_eq!(math[2].0, text.len());
+        assert_eq!(
+            inline_pieces(&text, &math),
+            vec![
+                InlinePiece::Math(r"\alpha".into()),
+                InlinePiece::Text(0..math[1].0),
+                InlinePiece::Math(r"\beta".into()),
+                InlinePiece::Text(math[1].0..math[2].0),
+                InlinePiece::Math(r"\gamma".into()),
+            ]
+        );
+    }
+
+    #[test]
+    fn word_tokens_keep_their_separating_space() {
+        let text = "before  middle";
+        let words = word_ranges(text, 0..text.len(), &[]);
+        assert_eq!(words, vec![0..8, 8..text.len()]);
+        assert_eq!(&text[words[0].clone()], "before  ");
+        assert_eq!(&text[words[1].clone()], "middle");
+    }
+
+    #[test]
+    fn inline_code_stays_one_visual_token() {
+        let text = "set lo = m + 1 here";
+        let words = word_ranges(text, 0..text.len(), &[(4..14, "mono".into())]);
+        assert_eq!(&text[words[0].clone()], "set ");
+        assert_eq!(&text[words[1].clone()], "lo = m + 1 ");
+        assert_eq!(&text[words[2].clone()], "here");
+    }
+
+    #[test]
+    fn split_tokens_inherit_the_original_style_range() {
+        let clipped = clipped(
+            &[(
+                2..20,
+                HighlightStyle {
+                    font_weight: Some(FontWeight::BOLD),
+                    ..Default::default()
+                },
+            )],
+            &(8..23),
+        );
+        assert_eq!(clipped.len(), 1);
+        assert_eq!(clipped[0].0, 0..12);
+    }
+
+    #[cfg(not(target_family = "wasm"))]
+    #[test]
+    fn valid_inline_math_keeps_mathjax_raster() {
+        assert!(matches!(
+            inline_math_presentation(r"x^2", 16., 1.55),
+            InlineMath::Raster(_)
+        ));
+    }
+
+    #[test]
+    fn invalid_inline_math_uses_compact_text_fallback() {
+        assert!(matches!(
+            inline_math_presentation(r"\frac{1}", 16., 1.55),
+            InlineMath::Fallback(_)
+        ));
+    }
+
+    #[cfg(target_family = "wasm")]
+    #[test]
+    fn wasm_inline_math_uses_compact_text_fallback() {
+        assert!(matches!(
+            inline_math_presentation(r"x^2", 16., 1.55),
+            InlineMath::Fallback(_)
+        ));
+    }
 }
