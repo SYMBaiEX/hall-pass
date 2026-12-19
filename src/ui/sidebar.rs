@@ -114,8 +114,7 @@ impl Hall {
             Page::Map(_) => &Page::Paths,
             Page::Syllabus(..) => &Page::Courses,
             Page::Study(_) if self.p.in_plan => &Page::Plan,
-            Page::Study(_) if !self.queue.is_empty() => &Page::Guide,
-            Page::Practice => &Page::Guide,
+            Page::Study(_) if !self.queue.is_empty() => &Page::Practice,
             Page::Study(_) => &Page::Courses,
             _ => &self.page,
         };

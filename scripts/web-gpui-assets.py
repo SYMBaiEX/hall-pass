@@ -14,8 +14,8 @@ GUIDE_INPUTS = {'src/ui/wisp/' + name + '.rs' for name in ('rig', 'crew', 'rende
 # host adapters and features awaiting a web implementation can be omitted.
 NATIVE_MODULES = {
     'actions', 'ambient', 'awards', 'celebration', 'chrome', 'cloud', 'dashboard_native',
-    'discovery', 'figure', 'lesson', 'library', 'market', 'music', 'narration', 'navigation',
-    'notebook', 'plugins', 'portfolio', 'profile', 'sidebar', 'smoke', 'updates', 'wisp',
+    'discovery', 'lesson', 'library', 'market', 'music', 'narration', 'navigation',
+    'plugins', 'portfolio', 'profile', 'sidebar', 'smoke', 'updates', 'wisp',
 }
 
 
@@ -33,6 +33,7 @@ def shared_views(source):
 # Require nested modules too. Adding them to FIXED would allow a build to
 # pass after an import was dropped, even if the UI no longer used the code.
 SHARED_VIEWS = shared_views((ROOT / 'src/ui/mod.rs').read_text()) | {
+    'src/ui/lesson_feedback.rs', 'src/ui/reward_receipt.rs', 'src/ui/lesson_recording.rs', 'src/review_schedule.rs',
     'src/ui/appearance/controls.rs', 'src/ui/catalog_index.rs', 'src/market_query.rs',
     'src/ui/wisp/chat/choices.rs', 'src/ui/wisp/chat/ink.rs', 'src/ui/wisp/chat/history.rs',
     'src/ui/wisp/chat/panel.rs', 'src/ui/wisp/chat/dialogue.rs',

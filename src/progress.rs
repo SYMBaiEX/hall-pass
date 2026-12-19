@@ -249,12 +249,22 @@ impl Profile {
             .find(|(k, _, _)| k == &key)
             .is_some_and(|(_, date, pass)| !*pass && self.miss_matches(m, l, *date))
     }
-    pub(crate) fn schedule_review(&mut self, credit: &str, date: NaiveDate) {
-        let (due, gap) = self.reviews.get(credit).copied().unwrap_or((date, 0));
-        if due <= date {
-            let gap = gap.saturating_mul(2).clamp(1, 30);
-            self.reviews
-                .insert(credit.to_owned(), (date + Days::new(gap), gap));
+    pub(crate) fn schedule_review(&mut self, credit: &str, uid: &str) {
+        let Some(first) = self.completed.get(credit).copied() else {
+            return;
+        };
+        // Replay the successful dates following the last failed attempt. This
+        // gives delayed synchronized reviews the same schedule as in-order ones.
+        let dates = self
+            .history
+            .iter()
+            .rev()
+            .filter(|(id, date, _)| id == uid && *date >= first)
+            .take_while(|(_, _, passed)| *passed)
+            .map(|(_, date, _)| *date)
+            .collect();
+        if let Some(interval) = crate::review_schedule::replay(dates) {
+            self.reviews.insert(credit.to_owned(), interval);
         }
     }
 
@@ -310,7 +320,7 @@ impl Profile {
                 self.points.insert(id.clone(), earned);
                 self.completed.insert(id.clone(), date);
             }
-            self.schedule_review(&id, date);
+            self.schedule_review(&id, &uid);
             if l.exercise.code() {
                 self.coding.insert(m.credit(l));
             }

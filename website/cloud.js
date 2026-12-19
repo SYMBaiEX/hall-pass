@@ -532,6 +532,11 @@ class CloudClient {
         if (!practice.reviews || typeof practice.reviews !== 'object' || Array.isArray(practice.reviews)) practice.reviews = {}
         const entries = practice.reviews[day] = { ...practice.reviews[day] }
         entries[op.key] = op.value.revision
+        if (!practice.scheduleDates || typeof practice.scheduleDates !== 'object' || Array.isArray(practice.scheduleDates)) practice.scheduleDates = {}
+        const previous = practice.scheduleDates[op.key]
+        const dates = previous?.revision === op.value.revision && Array.isArray(previous.dates)
+          ? previous.dates : []
+        practice.scheduleDates[op.key] = {revision: op.value.revision, dates: [...new Set([...dates, day])].sort()}
         for (const old of Object.keys(practice.reviews).sort().slice(0,-366)) delete practice.reviews[old]
         const days = Array.isArray(practice.practiceDays) ? practice.practiceDays : []
         practice.practiceDays = [...new Set([...days, day])].sort().slice(-366)

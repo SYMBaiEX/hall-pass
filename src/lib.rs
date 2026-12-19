@@ -3,6 +3,7 @@
 pub mod cloud;
 mod portfolio;
 pub mod progress;
+pub mod review_schedule;
 pub use portfolio::WorkSample;
 pub use progress::*;
 pub mod content;

@@ -211,7 +211,6 @@ impl FinderHost {
             ("Courses", "book-open", Page::Courses),
             ("Study plan", "list-tree", Page::Plan),
             ("Guide", "sparkles", Page::Guide),
-            #[cfg(not(target_family = "wasm"))]
             ("Practice", "list-checks", Page::Practice),
             ("Marketplace", "package-open", Marketplace),
             ("Achievements", "award", Achievements),

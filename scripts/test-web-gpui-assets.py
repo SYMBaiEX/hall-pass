@@ -28,7 +28,8 @@ with tempfile.TemporaryDirectory() as directory:
         (root / name).parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(ROOT / name, root / name)
     verify(root)
-    for file in ['src/ui/lesson_panes.rs', 'src/ui/market_view.rs', 'src/ui/appearance/controls.rs',
+    for file in ['src/ui/lesson_tools.rs', 'src/ui/notebook.rs', 'src/ui/lesson_feedback.rs',
+                 'src/ui/figure.rs', 'src/ui/lesson_recording.rs', 'src/ui/reward_receipt.rs', 'src/review_schedule.rs', 'src/ui/lesson_panes.rs', 'src/ui/market_view.rs', 'src/ui/appearance/controls.rs',
                  'src/ui/wisp/voice.rs', 'src/ui/wisp/chat/dialogue.rs', 'website/orbit/guide.wasm']:
         with (root / file).open('ab') as output:
             output.write(b'\n')

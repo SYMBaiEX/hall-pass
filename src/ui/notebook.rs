@@ -8,6 +8,7 @@ pub(super) struct Notebook {
     pub(super) output_error: bool,
 }
 
+#[cfg(not(target_family = "wasm"))]
 impl Hall {
     pub(super) fn toggle_notebook(&mut self, w: &mut Window, cx: &mut Cx) {
         if self.busy {
@@ -98,12 +99,38 @@ impl Hall {
     }
 
     pub(super) fn notebook_view(&self, e: &Exercise, height: f32, cx: &Cx) -> Div {
-        let nb = self.notebook.as_ref().unwrap();
+        self.notebook
+            .as_ref()
+            .unwrap()
+            .render(e, height, self.busy, Act::Run(false), cx)
+    }
+}
+
+impl Notebook {
+    pub(super) fn append(&self, e: &Exercise, draft: &str, w: &mut Window, cx: &mut Cx) {
+        let prior = self.editor.read(cx).value();
+        let own = e
+            .files
+            .values()
+            .map(String::as_str)
+            .chain(std::iter::once(draft))
+            .collect::<Vec<_>>()
+            .join("\n");
+        let next = if prior.is_empty() {
+            own
+        } else {
+            format!("{prior}\n\n{own}")
+        };
+        self.editor
+            .update(cx, |editor, cx| editor.replace_all(next, w, cx));
+    }
+    pub(super) fn render(&self, e: &Exercise, height: f32, busy: bool, run: Act, cx: &Cx) -> Div {
+        let nb = self;
         let short = height < 620.;
         let compact = nav::work_width() < 520.;
         let tight = compact && short;
         let modern = look().modern();
-        let run_label = if self.busy {
+        let run_label = if busy {
             "Running…"
         } else if compact {
             "Run"
@@ -116,7 +143,7 @@ impl Hall {
             "Control+Enter"
         };
         let run_button = |cx: &Cx| {
-            let control = key_button(cx, run_label, "play", Act::Run(false), true)
+            let control = key_button(cx, run_label, "play", run.clone(), true)
                 .aria_keyshortcuts(run_key)
                 .aria_description("Run the notebook experiment without tests or XP.");
             if tight {
@@ -152,13 +179,13 @@ impl Hall {
             });
         }
         let editor_lines = nb.editor.read(cx).value().lines().count().max(1);
-        let output_active = self.busy || nb.output_error || !nb.output.is_empty();
+        let output_active = busy || nb.output_error || !nb.output.is_empty();
         let output_height = output_panel_height(&nb.output, output_active, compact, height);
         let show_output = tight
             || (modern && short)
             || !nb.output.is_empty()
             || nb.output_error
-            || self.busy
+            || busy
             || !short;
         let feedback_height = if show_output { output_height } else { 0. };
         let editor_height = editor_height_for(
@@ -221,7 +248,7 @@ impl Hall {
                         v.child(output_panel(
                             &nb.output,
                             nb.output_error,
-                            self.busy,
+                            busy,
                             compact,
                             output_height,
                             true,
@@ -235,7 +262,7 @@ impl Hall {
                 v.child(output_panel(
                     &nb.output,
                     nb.output_error,
-                    self.busy,
+                    busy,
                     compact,
                     output_height,
                     false,

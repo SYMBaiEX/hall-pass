@@ -106,6 +106,23 @@ const catalog = require('../website/.study/data/catalog.json')
       return [...picks, pick('2026-12-21')]
     })
     assert.deepEqual(suggestions, [null, null, 'b', null])
+    const queue = await page.evaluate(() => {
+      const state = {completed:[], statuses:{}, versions:{}, missed:{}}
+      const retry = id => window.hpRememberRetry(state, id, 'v1', 100)
+      const orders = [retry('a'), retry('b'), retry('a')]
+      const pass = (day, ids) => {
+        for (const id of ids) window.hpMarkPractice(state, id, 'checked', 'v1', new Date(2026, 11, day, 12))
+      }
+      pass(10, 'abcd')
+      pass(11, 'a')
+      pass(13, 'bcda')
+      pass(14, 'a')
+      return {orders, retries:state.retryOrder, dates:state.scheduleDates.a.dates}
+    })
+    assert.deepEqual(queue, {
+      orders:[100,101,102], retries:{},
+      dates:['2026-12-10','2026-12-11','2026-12-13','2026-12-14'],
+    })
     const weekPlan = await page.evaluate(() => {
       const lessons = Array.from('abcdefg', id => ({id, revision:'v1', xp:10}))
       const paths = [{slug:'general', courses:[{chapters:[{lessons}]}]}]

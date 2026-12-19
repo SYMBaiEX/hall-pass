@@ -492,6 +492,34 @@
   }
   const validDay = day => typeof day === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(day) &&
       Number.isFinite(Date.parse(day)) && new Date(day).toISOString().slice(0,10) === day
+  // A first pass and a review may appear in several ledger fields. Count each
+  // dated lesson once, retaining days whose individual submissions are unknown.
+  window.hpStudyActivity = (state, now = new Date()) => {
+    const recorded = new Map()
+    const remember = (day, id) => {
+      if (!validDay(day)) return
+      if (!recorded.has(day)) recorded.set(day, new Set())
+      if (id) recorded.get(day).add(id)
+    }
+    for (const day of Array.isArray(state.practiceDays) ? state.practiceDays : []) remember(day)
+    for (const [id, entry] of Object.entries(state.statuses || {})) {
+      for (const stamp of [entry?.firstAt, entry?.at]) {
+        if (typeof stamp === 'string' && Number.isFinite(Date.parse(stamp))) {
+          remember(practiceDate(new Date(stamp)), id)
+        }
+      }
+    }
+    for (const [day, entries] of Object.entries(state.reviews || {})) {
+      for (const [id, revision] of Object.entries(entries || {})) {
+        if (typeof revision === 'string' && revision) remember(day, id)
+      }
+    }
+    return Array.from({length:365}, (_, i) => {
+      const date = practiceDate(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 364 + i))
+      const passed = recorded.get(date)?.size || 0
+      return {date, submissions:Math.max(passed, Number(recorded.has(date))), passed}
+    })
+  }
   function bestStreak(state, sortedDays) {
     let best = Number.isSafeInteger(state.bestStreak) ? state.bestStreak : 0
     let streak = 0, previous = -Infinity
@@ -663,14 +691,33 @@
     state.bestStreak = bestStreak(state, days)
     state.practiceDays = days.slice(-366)
   }
+  window.hpRememberRetry = (state, id, revision, now = Date.now()) => {
+    state.missed ??= {}
+    if (!state.retryOrder || typeof state.retryOrder !== 'object' || Array.isArray(state.retryOrder)) state.retryOrder = {}
+    const order = Math.max(now, (Number.isSafeInteger(state.lastRetryOrder) ? state.lastRetryOrder : 0) + 1)
+    state.lastRetryOrder = order
+    state.missed[id] = revision
+    state.retryOrder[id] = {revision, order}
+    return order
+  }
   window.hpMarkPractice = (state, id, status, revision, now = new Date()) => {
     const repeat = state.completed.includes(id) && state.versions[id] === revision
     const previous = state.statuses[id]
     if (typeof revision === 'string') state.versions[id] = revision
     delete state.missed[id]
+    if (state.retryOrder && typeof state.retryOrder === 'object') delete state.retryOrder[id]
     state.last = id
     const day = practiceDate(now)
     const firstAt = repeat && (previous?.firstAt || previous?.at)
+    if (!state.scheduleDates || typeof state.scheduleDates !== 'object' || Array.isArray(state.scheduleDates)) state.scheduleDates = {}
+    const prior = state.scheduleDates[id]
+    const dates = prior?.revision === revision && Array.isArray(prior.dates) ? prior.dates : []
+    const previousDays = repeat ? Object.entries(state.reviews || {})
+      .filter(([, entries]) => entries?.[id] === revision).map(([date]) => date) : []
+    state.scheduleDates[id] = {
+      revision,
+      dates: [...new Set([...dates, ...previousDays, day, ...(repeat && previous?.at ? [practiceDate(new Date(previous.at))] : [])])].sort()
+    }
     state.statuses[id] = {status, at:now.toISOString(), ...(firstAt ? {firstAt} : {})}
     window.hpRememberDay(state, day)
     if (repeat && revision && (!previous?.at || practiceDate(new Date(previous.at)) !== day)) {

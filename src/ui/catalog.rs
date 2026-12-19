@@ -24,6 +24,7 @@ pub enum Change {
     Category(String),
     Results(usize),
     Clear,
+    PracticeFilter(String),
 }
 pub(super) enum Destination<'a> {
     Plan,
@@ -45,6 +46,9 @@ pub(super) trait Host {
 pub(super) struct Filters {
     pub selection: Selection,
     pub category: String,
+    pub exercise: String,
+    pub queue_order: Vec<(usize, usize, usize)>,
+    pub queue_origin: Option<(usize, usize, usize)>,
     pub scroll: ScrollHandle,
 }
 
@@ -1321,5 +1325,465 @@ impl<P: Progress> View<'_, P> {
             v = v.child(panel)
         }
         v
+    }
+}
+
+pub(super) const PRACTICE_FILTERS: [&str; 9] = [
+    "",
+    "Missed",
+    "Due",
+    "Started",
+    "Unfinished",
+    "Bookmarks",
+    "Code",
+    "Labs",
+    "History",
+];
+
+pub(super) struct QueueRow {
+    pub title: String,
+    pub meta: String,
+    pub status: &'static str,
+    pub done: bool,
+    pub due: bool,
+    pub action: Act,
+}
+
+pub(super) struct QueueOffer {
+    pub title: String,
+    pub course: String,
+    pub exercise: &'static str,
+    pub heading: String,
+    pub reason: String,
+    pub label: &'static str,
+    pub symbol: &'static str,
+    pub color: u32,
+    pub action: Act,
+}
+
+fn practice_offer(cx: &Cx, offer: &QueueOffer) -> Stateful<Div> {
+    let cramped = viewport().height < 600.;
+    let QueueOffer {
+        heading,
+        reason,
+        label: action,
+        symbol,
+        color,
+        ..
+    } = offer;
+    let color = *color;
+    let meta = if viewport().inner() < 600. {
+        format!("{reason}  ·  {}", offer.exercise)
+    } else {
+        format!("{reason}  ·  {}  ·  {}", offer.course, offer.exercise)
+    };
+    tap(
+        cx,
+        format!("{action} · {} · {meta}", offer.title),
+        offer.action.clone(),
+    )
+    .rounded(px(look().corner(radius::CARD)))
+    .border_1()
+    .border_color(rgb(mix(colors().edge, color, 26)))
+    .bg(material::fill(Level::Selected))
+    .hover(|v| v.bg(rgb(colors().hover)).border_color(rgb(color)))
+    .px(px(look().space(if cramped {
+        space::MD
+    } else {
+        space::LG
+    })))
+    .py(px(if cramped { space::XXS } else { space::SM }))
+    .child(
+        row()
+            .gap(px(look().space(if cramped {
+                space::SM
+            } else {
+                space::MD
+            })))
+            .child(icon(symbol, mark::MEDIUM, color))
+            .child(
+                col()
+                    .flex_1()
+                    .min_w_0()
+                    .gap(px(if cramped { space::TINY } else { space::XXS }))
+                    .when(!cramped, |v| v.child(cap(heading.clone())))
+                    .child(
+                        title(
+                            offer.title.clone(),
+                            if cramped {
+                                ty::SMALL_TITLE
+                            } else {
+                                ty::ROW_TITLE
+                            },
+                        )
+                        .w_full()
+                        .min_w_0(),
+                    )
+                    .child(
+                        txt(
+                            meta,
+                            if cramped { ty::META } else { ty::CONTROL },
+                            colors().soft,
+                        )
+                        .min_w_0(),
+                    ),
+            )
+            .when(viewport().inner() < 600., |v| {
+                v.child(icon("arrow-right", mark::MEDIUM, color))
+            })
+            .when(viewport().inner() >= 600., |v| {
+                v.child(tag("arrow-right", *action, color).flex_none())
+            }),
+    )
+}
+
+impl<P: Progress> View<'_, P> {
+    fn practice_subject_items(&self) -> Vec<(String, bool, Act)> {
+        let categories: BTreeSet<_> = self.modules.iter().map(|m| m.category.clone()).collect();
+        std::iter::once((
+            "All subjects".into(),
+            self.category.is_empty(),
+            Change::Category(String::new()).into(),
+        ))
+        .chain(
+            categories
+                .into_iter()
+                .map(|c| (c.clone(), self.category == c, Change::Category(c).into())),
+        )
+        .collect()
+    }
+    fn practice_subject_menu(&self, cx: &Cx) -> impl IntoElement + use<P> {
+        let label = if self.category.is_empty() {
+            "All subjects"
+        } else {
+            self.category
+        };
+        action_menu(
+            cx,
+            "subjects",
+            label.to_owned(),
+            self.practice_subject_items(),
+        )
+    }
+    fn practice_category_bar(&self, cx: &Cx) -> Div {
+        row().flex_wrap().gap(px(space::XS)).children(
+            self.practice_subject_items()
+                .into_iter()
+                .map(|(label, selected, action)| chip(cx, &label, selected, action)),
+        )
+    }
+    fn exercise_menu_items(&self, filter: &str) -> Vec<(String, bool, Act)> {
+        PRACTICE_FILTERS
+            .into_iter()
+            .map(|name| {
+                (
+                    if name.is_empty() {
+                        "All exercises"
+                    } else {
+                        name
+                    }
+                    .to_owned(),
+                    filter == name,
+                    Change::PracticeFilter(name.into()).into(),
+                )
+            })
+            .collect()
+    }
+    fn exercise_menu(&self, cx: &Cx, filter: &str) -> impl IntoElement + use<P> {
+        let label = if filter.is_empty() {
+            "All exercises".into()
+        } else {
+            filter.to_owned()
+        };
+        action_menu(cx, "exercises", label, self.exercise_menu_items(filter))
+    }
+    fn compact_practice_filters(&self, cx: &Cx, filter: &str) -> Div {
+        let subject_label = if self.category.is_empty() {
+            "Subjects".to_owned()
+        } else {
+            self.category.to_owned()
+        };
+        let exercise_label = if filter.is_empty() {
+            "Exercises".into()
+        } else {
+            filter.to_owned()
+        };
+        row()
+            .items_center()
+            .gap(px(space::TINY))
+            .child(action_menu(
+                cx,
+                "subjects",
+                subject_label,
+                self.practice_subject_items(),
+            ))
+            .child(action_menu(
+                cx,
+                "exercises",
+                exercise_label,
+                self.exercise_menu_items(filter),
+            ))
+    }
+
+    pub fn practice(
+        &self,
+        cx: &Cx,
+        filter: &str,
+        count: usize,
+        offer: Option<&QueueOffer>,
+        row_at: impl Fn(usize) -> QueueRow,
+    ) -> Div {
+        let filter_buttons = PRACTICE_FILTERS.into_iter().map(|name| {
+            let label = if name.is_empty() { "All" } else { name };
+            chip(
+                cx,
+                label,
+                name == filter,
+                Change::PracticeFilter(name.into()).into(),
+            )
+        });
+        let description = "Practice completed lessons or try the next task in each path. Pass a task to unlock the following lesson.";
+        let cramped = viewport().height < 600.;
+        let wide = look().modern()
+            && viewport().inner() >= 840.
+            && viewport().height >= layout::COMPACT_HEIGHT;
+        let heading = if cramped {
+            col()
+                .gap(px(space::XXS))
+                .child(
+                    title("Practice queue", ty::SECTION)
+                        .line_height(relative(1.14))
+                        .min_w_0(),
+                )
+                .child(
+                    txt(
+                        "Practice completed lessons or unlock the next task.",
+                        ty::CONTROL,
+                        colors().soft,
+                    )
+                    .line_height(relative(1.3))
+                    .max_w(px(layout::SUMMARY_WIDTH)),
+                )
+        } else {
+            intro("Practice queue", description)
+        };
+        let mut view = col()
+            .gap(px(look().space(if cramped {
+                space::TINY
+            } else {
+                space::MD
+            })))
+            .child(heading);
+        if let Some(offer) = offer {
+            view = view.child(practice_offer(cx, offer));
+        }
+        let search_height = if cramped {
+            COMPACT_CONTROL
+        } else {
+            layout::SEARCH
+        };
+        if wide {
+            view = view
+                .child(
+                    row()
+                        .gap(px(space::XS))
+                        .child(
+                            search_field(self.search, "Search exercises", layout::SEARCH)
+                                .flex_1()
+                                .min_w_0(),
+                        )
+                        .child(self.practice_subject_menu(cx)),
+                )
+                .child(
+                    row().child(
+                        row()
+                            .flex_wrap()
+                            .p(px(space::TINY))
+                            .gap(px(space::TINY))
+                            .rounded(px(look().corner(radius::CONTROL)))
+                            .when(pills(), |v| v.rounded_full())
+                            .bg(material::fill(Level::Frame))
+                            .children(filter_buttons),
+                    ),
+                );
+        } else if compact_practice_queue() {
+            view = view.child(search_field(self.search, "Search exercises", search_height));
+        } else {
+            view = view
+                .child(search_field(self.search, "Search exercises", search_height))
+                .child(
+                    if viewport().inner() < 740. || viewport().height < layout::COMPACT_HEIGHT {
+                        row()
+                            .gap(px(space::XS))
+                            .flex_wrap()
+                            .child(self.practice_subject_menu(cx))
+                            .child(self.exercise_menu(cx, filter))
+                    } else {
+                        col()
+                            .gap(px(space::SM))
+                            .child(self.practice_category_bar(cx))
+                            .child(
+                                row()
+                                    .gap(px(space::XS))
+                                    .flex_wrap()
+                                    .children(filter_buttons),
+                            )
+                    },
+                );
+        }
+        if count == 0 {
+            if compact_practice_queue() {
+                view = view.child(self.compact_practice_filters(cx, filter));
+            }
+            return view.child(
+                card()
+                    .p(px(space::LG))
+                    .gap(px(space::SM))
+                    .child(title("Nothing in this queue yet", ty::CARD_TITLE))
+                    .child(txt(
+                        if filter == "Missed" && cfg!(target_family = "wasm") {
+                            "After an incorrect answer, choose Retry later to save it here. Submit a correct answer to clear it."
+                        } else if filter == "Missed" {
+                            "A submitted mistake stays here until you submit a correct answer."
+                        } else if cfg!(target_family = "wasm") {
+                            "Clear filters or choose another subject. Choose Retry later after a missed check to practice it here."
+                        } else {
+                            "Clear filters or choose another subject. Submitted mistakes become Retry missed; passed reviews return when due."
+                        },
+                        ty::BODY,
+                        colors().soft,
+                    ))
+                    .child(row().child(button(
+                        cx,
+                        "Clear filters",
+                        "rotate-ccw",
+                        Change::Clear.into(),
+                        false,
+                    ))),
+            );
+        }
+        let clear = !filter.is_empty()
+            || !self.category.is_empty()
+            || !self.search.read(cx).value().is_empty();
+        self.page_of(
+            cx,
+            count,
+            clear,
+            view,
+            catalog::Paging {
+                noun: "exercises",
+                filters: compact_practice_queue()
+                    .then(|| self.compact_practice_filters(cx, filter)),
+            },
+            |range| {
+                let mut queue = col()
+                    .gap(px(if look().modern() {
+                        layout::RULE
+                    } else {
+                        look().space(space::MD)
+                    }))
+                    .when(look().modern() && count > 0, |v| {
+                        v.bg(rgb(colors().edge))
+                            .border_1()
+                            .border_color(rgb(colors().strong_edge))
+                            .overflow_hidden()
+                            .rounded(px(look().corner(radius::CONTROL)))
+                    });
+                for index in range {
+                    let entry = row_at(index);
+                    let status = entry.status;
+                    queue = queue.child(
+                        tap(
+                            cx,
+                            format!("{status} · {}", entry.title),
+                            entry.action.clone(),
+                        )
+                        .rounded(px(look().corner(radius::CONTROL)))
+                        .border_1()
+                        .border_color(rgb(colors().edge))
+                        .bg(material::fill(Level::Frame))
+                        .when(!look().modern(), |v| {
+                            v.hover(|v| v.border_color(rgb(colors().accent)))
+                        })
+                        .when(look().modern(), |v| {
+                            v.rounded(px(0.))
+                                .border_0()
+                                .hover(|v| v.bg(rgb(colors().hover)))
+                        })
+                        .py(px(if look().modern() {
+                            if cramped { space::TINY } else { space::XS }
+                        } else {
+                            space::SM
+                        }))
+                        .px(px(look().space(if cramped {
+                            space::MD
+                        } else {
+                            space::LG
+                        })))
+                        .child(
+                            row()
+                                .when(cramped, |v| v.items_center())
+                                .gap(px(look().space(if cramped {
+                                    space::SM
+                                } else {
+                                    space::MD
+                                })))
+                                .child(jewel(entry.done, entry.due, mark::SMALL as f32))
+                                .child(
+                                    col()
+                                        .flex_1()
+                                        .min_w_0()
+                                        .child(
+                                            title(
+                                                entry.title.clone(),
+                                                if look().modern() {
+                                                    ty::BODY
+                                                } else {
+                                                    ty::ROW_TITLE
+                                                },
+                                            )
+                                            .min_w_0()
+                                            .truncate()
+                                            .when(cramped, |v| v.line_height(relative(1.12))),
+                                        )
+                                        .child(
+                                            txt(entry.meta.clone(), ty::META, colors().soft)
+                                                .min_w_0()
+                                                .truncate()
+                                                .when(cramped, |v| v.line_height(relative(1.15))),
+                                        ),
+                                )
+                                .child(
+                                    txt(
+                                        if cramped && viewport().inner() < 520. {
+                                            match status {
+                                                "Review due" => "Due",
+                                                "Completed" => "Done",
+                                                _ => status,
+                                            }
+                                        } else {
+                                            status
+                                        },
+                                        if cramped { ty::META } else { ty::CONTROL },
+                                        match status {
+                                            "Completed" => colors().green,
+                                            "Review due" => colors().flame,
+                                            "Continue" => colors().ink,
+                                            _ => colors().soft,
+                                        },
+                                    )
+                                    .flex_none(),
+                                )
+                                .child(icon(
+                                    "chevron-right",
+                                    if cramped { mark::SMALL } else { mark::MEDIUM },
+                                    colors().soft,
+                                )),
+                        ),
+                    )
+                }
+                queue
+            },
+        )
     }
 }

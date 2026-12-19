@@ -36,6 +36,8 @@ test('keyboard export, cancel and confirmed deletion leave another profile intac
     await page.evaluate(async actors => {
       localStorage.setItem('unrelated', 'never-export')
       for (const owner of actors) {
+        for (const tool of ['notes','bookmark','lab'])
+          localStorage.setItem('hallpass.workspace.'+tool+'.lesson.'+owner, owner[0]+'-'+tool)
         localStorage.setItem('hallpass.practice.v1.'+owner, JSON.stringify({draft:owner[0]+'-local'}))
         await new Promise((resolve,reject) => {
           const req = indexedDB.open('hallpass-cloud-'+owner,1)
@@ -54,6 +56,9 @@ test('keyboard export, cancel and confirmed deletion leave another profile intac
     const download = page.waitForEvent('download')
     await page.getByRole('button',{name:'Export study data'}).press('Enter')
     const file = await readFile(await (await download).path(), 'utf8')
+    for (const tool of ['notes','bookmark','lab'])
+      assert.equal(JSON.parse(file).practice['hallpass.workspace.'+tool+'.lesson'], 'a-'+tool)
+    assert.doesNotMatch(file,/b-notes|b-bookmark|b-lab/)
     assert.match(file,/a-local/)
     assert.match(file,/a-queued/)
     assert.doesNotMatch(file,/never-export|fictional@example.test|b-queued|b-local/)

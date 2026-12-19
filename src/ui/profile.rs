@@ -1,218 +1,7 @@
 use super::profile_tokens as pt;
 use super::*;
-use chrono::{Datelike, NaiveDate};
 use gpui_component::tooltip::Tooltip;
 use hall_pass::achievements::Achievements;
-
-fn heat(n: usize) -> u32 {
-    pt::heat()[match n {
-        0 => 0,
-        1 => 1,
-        2..=4 => 2,
-        5..=9 => 3,
-        _ => 4,
-    }]
-}
-
-fn day_cell(day: StudyDay, end: NaiveDate, index: usize) -> Stateful<Div> {
-    let label = format!(
-        "{}   ·   {}   ·   {} passed",
-        day.date.format("%a, %b %-d, %Y"),
-        count(day.submissions, "submission", "submissions"),
-        day.passed
-    );
-    div()
-        .id(("profile-day", index))
-        .aria_label(label.clone())
-        .w_full()
-        .h(px(pt::CELL))
-        .rounded(px(pt::CELL_RADIUS))
-        .bg(rgb(heat(day.submissions)))
-        .when(day.date == end, |v| {
-            v.border_1().border_color(rgb(colors().accent))
-        })
-        .hover(|v| v.border_1().border_color(rgb(colors().ink)))
-        .tooltip(move |window, cx| Tooltip::new(label.clone()).build(window, cx))
-}
-
-fn empty_activity(cx: &Cx) -> Div {
-    let badge = row()
-        .flex_none()
-        .size(px(44.))
-        .justify_center()
-        .rounded_full()
-        .bg(material::fill(Level::Well))
-        .border_1()
-        .border_color(rgb(colors().edge))
-        .child(icon("calendar", mark::LARGE, colors().accent));
-    let heading = title("No practice yet", ty::SMALL_TITLE);
-    let guidance = txt(
-        "Submit any exercise to start a day-by-day record of your practice.",
-        ty::CONTROL,
-        colors().soft,
-    );
-    let action = button(
-        cx,
-        "Browse courses",
-        "book-open",
-        Act::Go(Page::Courses),
-        true,
-    )
-    .flex_none();
-    if viewport().inner() < 560. {
-        col()
-            .gap(px(space::XS))
-            .child(row().gap(px(space::SM)).child(badge).child(heading))
-            .child(guidance)
-            .child(action)
-    } else {
-        row()
-            .gap(px(look().space(space::MD)))
-            .child(badge)
-            .child(
-                col()
-                    .flex_1()
-                    .min_w_0()
-                    .gap(px(space::TINY))
-                    .child(heading)
-                    .child(guidance),
-            )
-            .child(action)
-    }
-    .py(px(space::XS))
-}
-
-fn calendar(p: &Profile, end: NaiveDate, cx: &Cx) -> Div {
-    let days = p.activity(end);
-    let attempts = days.iter().map(|d| d.submissions).sum();
-    let active = days.iter().filter(|d| d.submissions > 0).count();
-    let panel = card()
-        .px(px(look().space(space::LG)))
-        .py(px(look().space(space::MD)))
-        .gap(px(space::SM))
-        .child(
-            row()
-                .flex_wrap()
-                .gap(px(space::XS))
-                .justify_between()
-                .child(title("Study activity", ty::CARD_TITLE))
-                .when(attempts > 0, |v| {
-                    v.child(txt(
-                        format!(
-                            "{}   ·   {}",
-                            count(attempts, "submission", "submissions"),
-                            count(active, "active day", "active days")
-                        ),
-                        ty::CONTROL,
-                        colors().soft,
-                    ))
-                }),
-        );
-    if attempts == 0 {
-        return panel.child(empty_activity(cx));
-    }
-
-    let start = days[0].date;
-    let offset = start.weekday().num_days_from_monday() as usize;
-    let weeks = (days.len() + offset).div_ceil(7);
-    let inset = look().space(space::LG);
-    let available = viewport().inner() - 2. * (inset + layout::RULE) - pt::LABEL_WIDTH;
-    let per_row = if available / weeks as f32 - pt::CELL_GAP < pt::MIN_CELL_WIDTH {
-        weeks.div_ceil(2)
-    } else {
-        weeks
-    };
-    let rows = (0..weeks)
-        .step_by(per_row)
-        .map(|first| calendar_row(&days, end, offset, first..(first + per_row).min(weeks)));
-    let mut scale = row().flex_wrap().gap(px(space::SM)).child(txt(
-        "Submissions per day",
-        ty::LABEL,
-        colors().soft,
-    ));
-    for (shade, label) in pt::heat().into_iter().zip(["0", "1", "2–4", "5–9", "10+"]) {
-        scale = scale.child(
-            row()
-                .gap(px(space::TINY))
-                .child(
-                    div()
-                        .size(px(pt::CELL))
-                        .rounded(px(pt::CELL_RADIUS))
-                        .bg(rgb(shade)),
-                )
-                .child(txt(label, ty::LABEL, colors().soft)),
-        );
-    }
-    panel.children(rows).child(
-        row()
-            .flex_wrap()
-            .gap(px(space::XS))
-            .justify_between()
-            .child(txt(
-                format!(
-                    "{} – {}",
-                    start.format("%b %-d, %Y"),
-                    end.format("%b %-d, %Y")
-                ),
-                ty::META,
-                colors().soft,
-            ))
-            .child(scale),
-    )
-}
-
-// Offset and IDs stay relative to the first week of the rolling
-// year, so splitting the chart never duplicates or reassigns a hover target.
-fn calendar_row(
-    days: &[StudyDay],
-    end: NaiveDate,
-    offset: usize,
-    weeks: std::ops::Range<usize>,
-) -> Div {
-    let mut labels = col()
-        .flex_none()
-        .w(px(pt::LABEL_WIDTH))
-        .gap(px(pt::CELL_GAP))
-        .child(div().h(px(pt::MONTH_HEIGHT)));
-    for weekday in ["Mon", "", "Wed", "", "Fri", "", "Sun"] {
-        labels = labels.child(
-            row()
-                .h(px(pt::CELL))
-                .child(txt(weekday, ty::LABEL, colors().soft)),
-        );
-    }
-    let mut grid = div().flex().gap(px(pt::CELL_GAP)).child(labels);
-    for week in weeks.clone() {
-        let mut block = col().flex_1().min_w_0().gap(px(pt::CELL_GAP));
-        let mut month = div().relative().h(px(pt::MONTH_HEIGHT));
-        let mut cells = vec![];
-        for weekday in 0..7 {
-            let index = week * 7 + weekday;
-            let day = index.checked_sub(offset).and_then(|i| days.get(i));
-            if let Some(day) = day {
-                // A month starting in either of the last two weeks of the
-                // first row has no room there. Carry its name to row two.
-                let first = index == offset && day.date.day() <= 10;
-                let carry = weeks.start > 0 && index == weeks.start * 7 && day.date.day() <= 15;
-                if week + 2 < weeks.end && (day.date.day() == 1 || first || carry) {
-                    month = month.child(
-                        txt(day.date.format("%b").to_string(), ty::LABEL, colors().soft)
-                            .absolute()
-                            .left_0()
-                            .top_0()
-                            .w(px(pt::LABEL_WIDTH)),
-                    );
-                }
-                cells.push(day_cell(*day, end, index).into_any_element());
-            } else {
-                cells.push(div().h(px(pt::CELL)).into_any_element());
-            }
-        }
-        block = block.child(month).children(cells);
-        grid = grid.child(block);
-    }
-    grid
-}
 
 impl Hall {
     pub fn profile(&self, cx: &Cx) -> Div {
@@ -358,7 +147,19 @@ impl Hall {
                 }
                 page.child(card().p(px(look().space(space::MD))).child(review))
             })
-            .child(calendar(p, end, cx))
+            .child(profile_view::calendar(
+                &p.activity(end)
+                    .into_iter()
+                    .map(|day| profile_view::CalendarDay {
+                        date: day.date,
+                        submissions: day.submissions,
+                        passed: day.passed,
+                    })
+                    .collect::<Vec<_>>(),
+                cx,
+                Act::Go(Page::Courses),
+                false,
+            ))
             .child(completed_work)
     }
 

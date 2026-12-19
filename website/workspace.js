@@ -20,14 +20,31 @@ window.hpExecute = async (exercise, source) => {
     if (running === controller) running = null
   }
 }
-window.hpSaveDraft = (id, exerciseId, revision, text) => {
+window.hpSaveDraft = (id, exerciseId, revision, text, started) => {
   const state = JSON.parse(localStorage.getItem(storage)) || {}
   state.drafts ??= {}
-  state.drafts[id] = { text, exerciseId, revision, savedAt: new Date().toISOString() }
+  state.drafts[id] = { text, exerciseId, revision, started, savedAt: new Date().toISOString() }
   localStorage.setItem(storage, JSON.stringify(state))
   queueCloudSync()
 }
 let paths, marketplace
+let mathBundle, mathTypesetter
+window.hpTypesetFormula = source => {
+  if (!mathTypesetter) throw Error('Formula rendering unavailable')
+  return mathTypesetter(source)
+}
+async function prepareMath(lesson) {
+  const exercise = lesson.exercise || {}
+  const fields = [lesson.body, exercise.task, exercise.hint, exercise.feedback, exercise.solution,
+    ...(lesson.materials || []).map(item => item.data)]
+  if (!fields.some(text => typeof text === 'string' && /\$\$[\s\S]+?\$\$|\$[^\n$]+?\$|(?:^|\n)\s*(?:`{3,}|~{3,})(?:math|tex|latex)\s/m.test(text))) return
+  try {
+    mathBundle ||= import('/gpui/math.js').then(() => { mathTypesetter = globalThis.typeset })
+    await mathBundle
+  } catch {
+    mathBundle = undefined
+  }
+}
 window.hpChangeInstall = async (id, add) => {
   const path = marketplace.find(p => p.id === id)
   if (!path) throw Error('Unknown path')
@@ -38,36 +55,192 @@ function requireAccess(id, state, revision) {
   if (!entry || (revision && entry.revision !== revision)) throw Error('Reopen this lesson from the path.')
   if (entry.required) throw Error('Complete ' + entry.required.title + ' first.')
 }
+window.hpRetryLater = (id, revision) => {
+  const state = JSON.parse(localStorage.getItem(storage)) || {}
+  requireAccess(id, state, revision)
+  const order = window.hpRememberRetry(state, id, revision)
+  localStorage.setItem(storage, JSON.stringify(state))
+  return order
+}
+// Never send a private task to an online speech service.
+let narration
+function localVoice() {
+  return window.speechSynthesis?.getVoices().find(v => v.localService && /^en([-_]|$)/i.test(v.lang))
+}
+let taskVoice = localVoice()
+window.speechSynthesis?.addEventListener?.('voiceschanged', () => { taskVoice = localVoice() })
+window.hpCanRead = () => !!taskVoice
+window.hpStopTask = () => {
+  if (!narration) return
+  const current = narration
+  narration = null
+  current.resolve()
+  window.speechSynthesis.cancel()
+}
+window.hpReadTask = task => new Promise((resolve, reject) => {
+  window.hpStopTask()
+  const voice = localVoice()
+  if (!voice) return reject(Error('No local voice'))
+  const utterance = new SpeechSynthesisUtterance(task)
+  utterance.voice = voice
+  utterance.lang = voice.lang
+  const current = { resolve, utterance }
+  narration = current
+  utterance.onend = utterance.onerror = event => {
+    if (narration !== current) return
+    narration = null
+    if (event.type === 'error') reject(Error('Local speech unavailable'))
+    else resolve()
+  }
+  window.speechSynthesis.speak(utterance)
+})
+for (const event of ['hashchange', 'popstate', 'pagehide']) addEventListener(event, window.hpStopTask)
+
+// Recording bodies are fetched only on request. The active lesson descriptor
+// comes from the same entitled, revision-checked lesson as the reader.
+let activeLesson, recording, lessonRequest = 0
+function closeRecording() {
+  const previous = recording
+  recording = null
+  if (!previous) return
+  previous.controller.abort()
+  const player = previous.dialog.querySelector('audio,video')
+  if (player) {
+    player.pause()
+    player.removeAttribute('src')
+    player.load()
+  }
+  previous.dialog.close()
+  previous.dialog.remove()
+  if (previous.url) URL.revokeObjectURL(previous.url)
+}
+addEventListener('pagehide', closeRecording)
+addEventListener('popstate', closeRecording)
+addEventListener('hashchange', closeRecording)
+window.hpOpenRecording = async (id, revision, assetId) => {
+  closeRecording()
+  const lesson = activeLesson
+  const target = readerTarget()
+  const asset = lesson?.recordings.get(assetId)
+  if (!asset || lesson.id !== id || lesson.revision !== revision ||
+      target.lesson !== id || target.slug !== lesson.slug) return
+  const dialog = document.createElement('dialog')
+  dialog.style.cssText = 'color:#eee;background:#171717;border:1px solid #555;border-radius:12px;padding:20px;width:min(540px,calc(100vw - 64px));'
+  dialog.setAttribute('aria-label', 'Lesson recording')
+  const heading = document.createElement('h2')
+  heading.textContent = asset.kind === 'mp4' ? 'Lesson video' : 'Lesson audio'
+  const caption = document.createElement('p')
+  caption.textContent = asset.caption
+  const status = document.createElement('p')
+  status.textContent = 'Loading recording…'
+  status.setAttribute('role', 'status')
+  const close = document.createElement('button')
+  close.type = 'button'
+  close.textContent = 'Close'
+  close.addEventListener('click', closeRecording)
+  dialog.addEventListener('cancel', (event) => {
+    event.preventDefault()
+    closeRecording()
+  })
+  const controller = new AbortController()
+  const current = { dialog, controller }
+  recording = current
+  dialog.append(heading, caption, status, close)
+  document.body.append(dialog)
+  dialog.showModal()
+  close.focus()
+  try {
+    requireAccess(id, saved(storage), revision)
+    const response = await fetch(
+      '/data/assets/' + encodeURIComponent(lesson.slug + '-' + assetId) + '.json',
+      { signal: controller.signal }
+    )
+    if (recording !== current) return
+    if (response.status === 401) {
+      closeRecording()
+      window.hpRequireSignIn?.()
+      return
+    }
+    if (!response.ok) throw Error()
+    const payload = await response.json()
+    if (recording !== current) return
+    requireAccess(id, saved(storage), revision)
+    if (readerTarget().lesson !== id || activeLesson !== lesson ||
+        payload.id !== asset.id || payload.kind !== asset.kind || typeof payload.data !== 'string') throw Error()
+    const bytes = Uint8Array.from(atob(payload.data), character => character.charCodeAt(0))
+    current.url = URL.createObjectURL(new Blob([bytes], {
+      type: asset.kind === 'mp4' ? 'video/mp4' : 'audio/wav',
+    }))
+    const player = document.createElement(asset.kind === 'mp4' ? 'video' : 'audio')
+    player.setAttribute('aria-label', 'Lesson recording')
+    player.controls = true
+    player.preload = 'metadata'
+    player.style.cssText = 'display:block;width:100%;max-height:45vh;margin:12px 0;'
+    player.src = current.url
+    const download = document.createElement('a')
+    download.href = current.url
+    download.download = asset.id + '.' + asset.kind
+    download.textContent = 'Save a copy'
+    status.textContent = 'Ready. Use the player controls to start playback.'
+    player.addEventListener('error', () => {
+      status.textContent = 'This browser could not play the recording. You can save a copy.'
+    })
+    dialog.insertBefore(player, close)
+    dialog.insertBefore(download, close)
+  } catch {
+    if (recording === current) status.textContent = 'Recording unavailable. Close this player and reopen the lesson to retry.'
+  }
+}
 window.hpOpenLesson = async (id, slug) => {
-  requireAccess(id, JSON.parse(localStorage.getItem(storage)))
+  window.hpStopTask()
+  closeRecording()
+  activeLesson = undefined
+  const request = ++lessonRequest
+  requireAccess(id, saved(storage))
+  if (!paths.some(path => path.slug === slug && path.courses.some(course =>
+    course.chapters.some(chapter => chapter.lessons.some(lesson => lesson.id === id)))))
+    throw Error('Reopen this lesson from the path.')
   const response = await (window.hpFetchStudy || fetch)('/data/lessons/' + encodeURIComponent(id) + '.json')
   if (!response.ok) throw Error('Lesson unavailable')
   const lesson = await response.json()
+  if (lesson.id !== id) throw Error('Lesson unavailable')
+  requireAccess(id, saved(storage), lesson.revision)
+  const recordings = new Map()
   if (lesson.assets?.length) {
     try {
+      const metadata = new Map((lesson.recordings || []).map(asset => [asset.id, asset]))
       const assets = await Promise.all(
         lesson.assets.map(async (key) => {
-          const res = await fetch('/data/assets/' + encodeURIComponent(slug + '-' + key) + '.json')
+          const recording = metadata.get(key)
+          if (recording && ['wav', 'mp4'].includes(recording.kind)) return recording
+          const res = await (window.hpFetchStudy || fetch)('/data/assets/' + encodeURIComponent(slug + '-' + key) + '.json')
           if (!res.ok) throw Error()
           return res.json()
         }),
       )
       lesson.materials = assets
         .filter((item) => lesson.assets.includes(item.id))
-        .map(({ kind, caption, data }) => ({
-          kind,
-          caption,
-          data: kind === 'text' || kind === 'diagram' ? data : 'Open this recording on desktop.',
-        }))
+        .map(({ id, kind, caption, data }) => {
+          if (kind === 'wav' || kind === 'mp4') {
+            recordings.set(id, { id, kind, caption })
+            return { id, kind, caption }
+          }
+          return { id, kind, caption, data }
+        })
     } catch {
       lesson.materials = [{ caption: 'Lesson materials unavailable', data: 'Reopen this lesson to retry.' }]
     }
   }
+  if (request === lessonRequest) activeLesson = { id, slug, revision: lesson.revision, recordings }
   try {
     const draft = JSON.parse(localStorage.getItem(storage))?.drafts?.[id]
     if (draft?.revision === lesson.revision && draft.exerciseId === lesson.exercise.id)
       lesson.draft = draft.text
   } catch {}
+  lesson.bookmarked = read(key('bookmark.' + id)) === '1'
+  lesson.notes = read(key('notes.' + id), '')
+  lesson.retryLater = JSON.parse(localStorage.getItem(storage))?.missed?.[id] === lesson.revision
+  await prepareMath(lesson)
   return JSON.stringify(lesson)
 }
 const key = (name) => window.hpKey('hallpass.workspace.' + name)
@@ -85,6 +258,7 @@ function saved(name) {
     return {}
   }
 }
+window.hpReadPreference = name => read(key(name), '')
 window.hpPreference = (name, value) => {
   try {
     if (name === 'goal') {
@@ -104,10 +278,14 @@ window.hpPreference = (name, value) => {
 // History entries contain navigation only. Refresh from actor-scoped storage
 // on Back/Forward so grade changes cannot be undone by restoring an old entry.
 window.hpHistory = (page, slug, course, id) => {
-  if (slug && read(key('path')) !== slug) window.hpPreference('path', slug)
+  if (page !== 'Practice' && slug && read(key('path')) !== slug) window.hpPreference('path', slug)
   document.title = (id ? 'Lesson' : page) + ' · Hall Pass'
   const hash = '#' + [encodeURIComponent(page), slug, course, id].join('/')
-  if (location.hash !== hash) history.pushState({ title: document.title }, '', hash)
+  if (location.hash !== hash) {
+    window.hpStopTask()
+    closeRecording()
+    history.pushState({ title: document.title }, '', hash)
+  }
   standardRoute()
   if (cloudRefreshWaiting) queueMicrotask(refreshWorkspace)
 }
@@ -186,6 +364,56 @@ function route() {
     return ''
   }
 }
+// Supply compact practice facts only for currently installed, openable lessons.
+// Draft text and private notes remain in local storage until a lesson is opened.
+function practiceQueue(state, now, access) {
+  const day = (when) => {
+    if (!when) return null
+    const date = new Date(when)
+    if (!Number.isFinite(date.getTime())) return null
+    return [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-')
+  }
+  const today = day(now)
+  const reviewDays = new Map()
+  for (const [date, reviews] of Object.entries(state.reviews || {})) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || date > today ||
+        !Number.isFinite(Date.parse(date))) continue
+    for (const [id, revision] of Object.entries(reviews || {})) {
+      const lesson = access.get(id)
+      if (!lesson?.done || lesson.required || lesson.revision !== revision) continue
+      if (!reviewDays.has(id)) reviewDays.set(id, [])
+      reviewDays.get(id).push(date)
+    }
+  }
+  const queue = Object.create(null)
+  const missedOrder = new Map(Object.keys(state.missed || {}).map((id, i) => [id, i]))
+  for (const path of paths) for (const course of path.courses) for (const chapter of course.chapters) for (const lesson of chapter.lessons) {
+    const id = lesson.id
+    const entry = access.get(id)
+    if (!entry || entry.required) continue
+    const draft = state.drafts?.[id]
+    const started = !entry.done && draft?.revision === lesson.revision &&
+      draft.exerciseId === lesson.exerciseId && typeof draft.text === 'string' && draft.text.trim() !== '' && draft.started !== false
+    const missed = state.missed?.[id] === lesson.revision
+    const retry = state.retryOrder?.[id]
+    const missOrder = missed && retry?.revision === lesson.revision && Number.isSafeInteger(retry.order)
+      ? retry.order : (missed ? (missedOrder.get(id) ?? 0) + 1 : undefined)
+    const saved = read(key('bookmark.' + id)) === '1'
+    const submission = entry.done ? state.statuses?.[id] : undefined
+    const latest = submission?.at ? day(submission.at) : null
+    const latestAt = latest ? Date.parse(submission.at) : undefined
+    // Scheduling evidence is independent of the capped reward ledger.
+    const schedule = state.scheduleDates?.[id]
+    const persistedDates = schedule?.revision === lesson.revision && Array.isArray(schedule.dates)
+      ? schedule.dates : []
+    const dates = [...new Set([day(submission?.firstAt), latest, ...persistedDates, ...(reviewDays.get(id) || [])]
+      .filter(date => typeof date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(date) && date <= today))].sort()
+    if (started || saved || missed || latest || dates.length) {
+      queue[id] = { started, saved, missed, missOrder, latest, latestAt, dates }
+    }
+  }
+  return { queue, queueToday: today }
+}
 function summary(state, today = new Date(), before) {
   const access = window.hpAccess(paths, state)
   const plan = saved(window.hpKey('hallpass.desk.v1')).plan
@@ -197,9 +425,11 @@ function summary(state, today = new Date(), before) {
     last: state.last,
     completed: state.completed,
     versions: state.versions,
+    ...practiceQueue(state, today, access),
     large: read(window.hpKey('hallpass.reading.large')) === '1',
     goal: window.hpStudyGoal(plan?.goal),
     ...window.hpStudyWeek(state, today),
+    activity: window.hpStudyActivity(state, today),
     ...window.hpRewardSnapshot(marketplace, state, today, access),
     before,
     reduceMotion: matchMedia('(prefers-reduced-motion: reduce)').matches,
