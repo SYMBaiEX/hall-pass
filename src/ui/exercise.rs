@@ -4,11 +4,35 @@ use super::{navigation_tokens as nav, *};
 use hall_pass::grade::hash;
 fn step(cx: &Cx, label: &str, v: String, minus: String, plus: String) -> Div {
     row()
+        .min_w_0()
+        .w_full()
+        .flex_wrap()
         .gap(px(space::SM))
-        .child(txt(label.to_owned(), ty::BODY, colors().ink).flex_1())
-        .child(key_chip(cx, "−", false, Act::Input(minus)))
-        .child(mono(v).w(px(layout::STEP_VALUE)).text_center())
-        .child(key_chip(cx, "+", false, Act::Input(plus)))
+        .items_center()
+        .child(
+            txt(label.to_owned(), ty::BODY, colors().ink)
+                .flex_none()
+                .whitespace_nowrap(),
+        )
+        .child(
+            row()
+                .flex_none()
+                .items_center()
+                .gap(px(space::XS))
+                .child(key_chip(cx, "−", false, Act::Input(minus)))
+                .child(mono(v).w(px(layout::STEP_VALUE)).text_center())
+                .child(key_chip(cx, "+", false, Act::Input(plus))),
+        )
+}
+
+fn measurement(label: &str, value: String, width: f32) -> Div {
+    row()
+        .flex_none()
+        .min_w(px(width))
+        .gap(px(space::XS))
+        .items_center()
+        .child(txt(label.to_owned(), ty::CONTROL, colors().soft).whitespace_nowrap())
+        .child(mono(value).w(px(layout::STEP_VALUE / 2.)).text_right())
 }
 fn pair(s: &str) -> (i32, i32) {
     s.split_once(',')
@@ -582,7 +606,7 @@ impl Hall {
                 } else {
                     &["3", "5", "8", "11"]
                 };
-                let mut line = row().gap(px(space::SM));
+                let mut line = row().gap(px(space::SM)).flex_wrap();
                 for &c in choices {
                     let mut set = s
                         .split('+')
@@ -596,7 +620,8 @@ impl Hall {
                     }
                     line = line.child(
                         key_tap(cx, c, Act::Input(set.join("+")))
-                            .flex_1()
+                            .flex_none()
+                            .min_w(px(if kind == "locks" { 88. } else { 72. }))
                             .p(px(look().space(if nav::work_width() < 510. {
                                 space::SM
                             } else {
@@ -677,15 +702,17 @@ impl Hall {
                     for (i, t) in [1, 3, 5].into_iter().enumerate() {
                         v = v.child(
                             row()
-                                .justify_between()
+                                .min_w_0()
+                                .w_full()
                                 .flex_wrap()
-                                .gap(px(space::XS))
-                                .child(mono(format!("x = {i}")))
-                                .child(mono(format!("Target   {t}")))
-                                .child(mono(format!(
-                                    "Prediction   {}",
-                                    x as i64 * i as i64 + y as i64
-                                ))),
+                                .gap(px(space::SM))
+                                .child(measurement("x =", i.to_string(), 52.))
+                                .child(measurement("Target", t.to_string(), 88.))
+                                .child(measurement(
+                                    "Prediction",
+                                    (x as i64 * i as i64 + y as i64).to_string(),
+                                    128.,
+                                )),
                         )
                     }
                 }
