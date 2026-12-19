@@ -20,6 +20,11 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 FIELD = "edu.fieldnotes"
+EXPECTED_IDS = {
+    FIELD, "org.hallpass.agentic-engineering", "org.hallpass.ai",
+    "org.hallpass.chain", "org.hallpass.cs", "org.hallpass.general",
+    "org.hallpass.quantum", "org.hallpass.vibe-coding", "org.hallpass.web",
+}
 
 
 def require(condition, message):
@@ -72,7 +77,7 @@ def environment(folder):
            if not k.upper().startswith(("HALL_PASS_", "HP_", "PYTHON"))}
     folder.mkdir()
     env.update(HALL_PASS_HOME=str(folder / "Learner data"), HALL_PASS_OFFLINE="1",
-               HALL_PASS_REGISTRY="", HOME=str(folder), USERPROFILE=str(folder),
+               HOME=str(folder), USERPROFILE=str(folder),
                APPDATA=str(folder / "Roaming"), LOCALAPPDATA=str(folder / "Local"),
                XDG_CACHE_HOME=str(folder / "cache"), XDG_CONFIG_HOME=str(folder / "config"),
                XDG_DATA_HOME=str(folder / "data"), XDG_STATE_HOME=str(folder / "state"))
@@ -93,28 +98,70 @@ def cli(launch, cwd, env, *args, reject=False):
     return result.stdout.strip()
 
 
-def check_lessons(launch, cwd, resources):
-    env = environment(cwd / "CLI home")
-    modules = Path(env["HALL_PASS_HOME"]) / "Modules"
-    require(not cli(launch, cwd, env, "list"), "First launch must have an empty library")
-    require(not cli(launch, cwd, env, "marketplace", "list"), "Unexpected offline cache")
-    cli(launch, cwd, env, "marketplace", "install", FIELD, reject=True)
+def listed_ids(launch, cwd, env):
+    lines = cli(launch, cwd, env, "marketplace", "list").splitlines()
+    ids = [line.split()[0] for line in lines]
+    require(len(ids) == len(set(ids)), "Duplicate marketplace listings")
+    return set(ids)
+
+
+def check_bundled_catalog(launch, cwd, resources):
     market = resources / "marketplace"
     catalog = market / "catalog.json"
     require(catalog.read_bytes() == (ROOT / "marketplace/catalog.json").read_bytes(),
             "Shipped catalog differs from the pinned checkout")
-    checked = cli(launch, cwd, env, "check-registry", catalog)
     expected = {row["id"] for row in json.loads(catalog.read_bytes())["entries"]}
-    require(set(checked.splitlines()) == {name + " verified" for name in expected}
-            and FIELD in expected, "Incomplete catalog verification")
-    cli(launch, cwd, {**env, "HALL_PASS_MARKETPLACE_DIR": str(market)},
-        "marketplace", "install", FIELD)
+    require(expected == EXPECTED_IDS, "Shipped catalog must contain exactly nine locked paths")
+
+    # A selected third-party registry must remain isolated from the bundle.
+    custom = environment(cwd / "Custom registry home")
+    custom["HALL_PASS_REGISTRY"] = "https://raw.githubusercontent.com/example/catalog/main/catalog.json"
+    require(not listed_ids(launch, cwd, custom), "Custom registry received the default bundle")
+    cli(launch, cwd, custom, "marketplace", "install", FIELD, reject=True)
+    require(not cli(launch, cwd, custom, "list"), "Custom registry installed an unexpected path")
+
+    # Corrupt only the extracted copy and restore it before the next check.
+    # Appending whitespace preserves valid JSON but changes the locked digest.
+    for name, path in (("Manifest", catalog),
+                       ("Package", market / "packages" / (FIELD + ".json"))):
+        profile = environment(cwd / (name + " mismatch home"))
+        original = path.read_bytes()
+        try:
+            path.write_bytes(original + b" ")
+            if name == "Manifest":
+                require(not listed_ids(launch, cwd, profile), "Mismatched catalog was listed")
+            cli(launch, cwd, profile, "marketplace", "install", FIELD, reject=True)
+            require(not cli(launch, cwd, profile, "list"), "Mismatched contents installed a path")
+        finally:
+            path.write_bytes(original)
+
+    # Explicit checkout selection remains supported independently of fallback.
+    explicit = environment(cwd / "Explicit checkout home")
+    explicit["HALL_PASS_MARKETPLACE_DIR"] = str(market)
+    require(listed_ids(launch, cwd, explicit) == EXPECTED_IDS, "Explicit checkout listings differ")
+    cli(launch, cwd, explicit, "marketplace", "install", FIELD)
+    require(cli(launch, cwd, explicit, "list").startswith(FIELD + " v"),
+            "Explicit checkout install failed")
+    print("Bundled catalog integrity, custom registry isolation and explicit checkout passed")
+
+
+def check_lessons(launch, cwd, resources):
+    env = environment(cwd / "CLI home")
+    modules = Path(env["HALL_PASS_HOME"]) / "Modules"
+    market = resources / "marketplace"
+    require(not cli(launch, cwd, env, "list"), "First launch must have an empty library")
+    require(listed_ids(launch, cwd, env) == EXPECTED_IDS, "Offline default catalog differs")
+    require(not cli(launch, cwd, env, "list"), "Listing a catalog installed a path")
+    checked = cli(launch, cwd, env, "check-registry", market / "catalog.json")
+    require(set(checked.splitlines()) == {name + " verified" for name in EXPECTED_IDS},
+            "Incomplete catalog verification")
+    cli(launch, cwd, env, "marketplace", "install", FIELD)
     require((modules / (FIELD + ".json")).read_bytes() ==
             (market / "packages" / (FIELD + ".json")).read_bytes(), "Installed module mismatch")
     require(cli(launch, cwd, env, "list").startswith(FIELD + " v"), "Offline restart lost install")
     require("8 lessons" in cli(launch, cwd, env, "test-marketplace", modules),
             "Field Notes grading did not run")
-    print("Offline install, restart and grading passed (Field Notes, including JS and SQL)")
+    print("Default bundled offline listing, install, restart and grading passed (Field Notes, including JS and SQL)")
 
     # Put each runner through one real exercise, with the shipped template
     # providing a small module independent of other lessons in the path.
@@ -210,6 +257,7 @@ def main():
     with tempfile.TemporaryDirectory(prefix="Hall Pass smoke ") as folder:
         cwd = Path(folder)
         launch, resources = unpack(args.archive, cwd / "unpacked", sys.platform == "win32")
+        check_bundled_catalog(launch, cwd, resources)
         check_lessons(launch, cwd, resources)
         check_window(launch, cwd)
 
