@@ -185,10 +185,10 @@ mod tests {
         assert_eq!(score.mouth(score.duration()), (0., 0.));
         assert_eq!(score.mouth(u32::MAX), (0., 0.));
         assert!(score.0.last().unwrap().pitch > 1.);
-        for (ms, chunk) in audio
-            .chunks_exact((voice::RATE / 1000) as usize)
-            .enumerate()
-        {
+        const SAMPLES_PER_MS: usize = (voice::RATE / 1000) as usize;
+        let (milliseconds, remainder) = audio.as_chunks::<SAMPLES_PER_MS>();
+        assert!(remainder.is_empty());
+        for (ms, chunk) in milliseconds.iter().enumerate() {
             let jaw = score.mouth(ms as u32).0;
             if jaw > 0.4 {
                 assert!(chunk.iter().any(|s| s.unsigned_abs() > 32));
