@@ -66,10 +66,14 @@ impl Hall {
         } else {
             width
         };
-        let compact_hero = narrow && viewport().height < layout::COMPACT_HEIGHT;
-        let dial = || {
+        let short_height = viewport().height < layout::COMPACT_HEIGHT;
+        let compact_hero = narrow && short_height;
+        let squeezed_hero = short_height && width < 900.;
+        let dial = |compact: bool| {
             let width = if narrow {
                 (area * 0.27).clamp(108., 150.)
+            } else if compact {
+                (area * 0.18).clamp(112., 150.)
             } else {
                 (area * 0.39).max(170.)
             };
@@ -80,7 +84,31 @@ impl Hall {
                 self.p.reduce_motion || cx.reduce_motion(),
             )
         };
-        let visual = (!compact_hero).then(dial);
+        let visual = if compact_hero {
+            None
+        } else {
+            Some(dial(squeezed_hero))
+        };
+        let compact_metadata = || {
+            if narrow {
+                format!(
+                    "{}  /  LESSON {:02} OF {:02}  /  CHAPTER {}",
+                    m.title.to_uppercase(),
+                    at + 1,
+                    ls.len(),
+                    ch + 1,
+                )
+            } else {
+                format!(
+                    "{}  /  LESSON {:02} OF {:02}  /  CHAPTER {}  ·  {}",
+                    m.title.to_uppercase(),
+                    at + 1,
+                    ls.len(),
+                    ch + 1,
+                    h.title.to_uppercase(),
+                )
+            }
+        };
         let active = if look().modern() {
             let action = button(
                 cx,
@@ -91,8 +119,12 @@ impl Hall {
             )
             .relative()
             .child(self.landmarks.mark(wisp::Stop::Lesson))
-            .h(px(layout::ACTIVE_NODE))
-            .px(px(space::XL));
+            .h(px(if squeezed_hero {
+                layout::ACTION
+            } else {
+                layout::ACTIVE_NODE
+            }))
+            .px(px(if squeezed_hero { space::LG } else { space::XL }));
             let tint = if self.p.done(m, l) {
                 colors().green
             } else {
@@ -111,20 +143,6 @@ impl Hall {
                 },
                 tint,
             );
-            let lead = shared::LessonHeading {
-                path: &m.title,
-                lesson: &l.title,
-                at,
-                total: ls.len(),
-                chapter_number: ch + 1,
-                chapter: &h.title,
-                area,
-            }
-            .render(
-                Some(icon("book-open", mark::SMALL, colors().soft).into_any_element()),
-                action,
-                reward,
-            );
             let steps = ls.iter().enumerate().skip(first).take(5).map(|(i, step)| {
                 let action = (i == at
                     || self
@@ -140,14 +158,145 @@ impl Hall {
                     action,
                 )
             });
-            desk::active_lesson(cx, lead, visual, sidebar, narrow, at, steps)
-                .when_some(stage, |v, (i, ..)| v.child(self.warmup(i, l, cx)))
+            let active_panel = if squeezed_hero {
+                let metadata = compact_metadata();
+                let context = col()
+                    .min_w_0()
+                    .flex_1()
+                    .gap(px(space::XS))
+                    .child(
+                        row()
+                            .items_center()
+                            .gap(px(space::XS))
+                            .when(!narrow, |v| {
+                                v.child(icon("book-open", mark::SMALL, colors().soft))
+                            })
+                            .child(cap(metadata).flex_1().min_w_0().truncate()),
+                    )
+                    .child(
+                        title(
+                            l.title.clone(),
+                            if narrow { ty::CARD_TITLE } else { ty::SECTION },
+                        )
+                        .min_w_0()
+                        .truncate(),
+                    )
+                    .child(
+                        row()
+                            .flex_wrap()
+                            .items_center()
+                            .gap(px(space::SM))
+                            .child(action)
+                            .child(reward),
+                    );
+                let node_height = layout::ACTION - space::XS;
+                let mut rail = row()
+                    .items_center()
+                    .h(px(layout::ACTION))
+                    .gap(px(space::XS));
+                let mut position = 0;
+                for (i, step_title, done, connected, target) in steps {
+                    if position > 0 {
+                        rail = rail.child(div().flex_1().h(px(layout::RULE)).rounded_full().bg(
+                            rgb(if connected {
+                                colors().green
+                            } else {
+                                colors().edge
+                            }),
+                        ));
+                    }
+                    position += 1;
+                    let selected = i == at;
+                    let Some(target) = target else {
+                        rail = rail.child(
+                            row()
+                                .h(px(node_height))
+                                .px(px(space::TINY))
+                                .items_center()
+                                .justify_center()
+                                .child(icon("lock", mark::SMALL, colors().soft)),
+                        );
+                        continue;
+                    };
+                    let tint = if done {
+                        colors().green
+                    } else if selected {
+                        colors().ink
+                    } else {
+                        colors().soft
+                    };
+                    let content = row()
+                        .items_center()
+                        .gap(px(space::TINY))
+                        .when(done, |v| {
+                            v.child(icon("check", mark::SMALL, colors().green))
+                        })
+                        .when(selected && !done, |v| {
+                            v.child(icon("play", mark::SMALL, colors().ink))
+                        })
+                        .child(number(format!("{:02}", i + 1), ty::LABEL, tint));
+                    rail = rail.child(
+                        tap(cx, step_title.to_owned(), target)
+                            .flex_none()
+                            .h(px(node_height))
+                            .px(px(space::SM))
+                            .items_center()
+                            .justify_center()
+                            .rounded_full()
+                            .bg(rgb(colors().deep))
+                            .border_1()
+                            .border_color(rgb(if selected {
+                                colors().accent
+                            } else {
+                                colors().strong_edge
+                            }))
+                            .hover(|v| v.border_color(rgb(colors().accent)))
+                            .child(content),
+                    );
+                }
+                surface(col(), Level::Hero)
+                    .rounded(px(look().corner(radius::CARD)))
+                    .when(sidebar, |v| v.flex_1())
+                    .min_w_0()
+                    .px(px(look().space(if narrow { space::MD } else { space::LG })))
+                    .py(px(look().space(space::SM)))
+                    .gap(px(look().space(space::SM)))
+                    .child(
+                        row()
+                            .items_center()
+                            .gap(px(space::MD))
+                            .child(context)
+                            .when_some(visual, |v, visual| v.child(visual)),
+                    )
+                    .child(rail)
+            } else {
+                let lead = shared::LessonHeading {
+                    path: &m.title,
+                    lesson: &l.title,
+                    at,
+                    total: ls.len(),
+                    chapter_number: ch + 1,
+                    chapter: &h.title,
+                    area,
+                }
+                .render(
+                    Some(icon("book-open", mark::SMALL, colors().soft).into_any_element()),
+                    action,
+                    reward,
+                );
+                desk::active_lesson(cx, lead, visual, sidebar, narrow, at, steps)
+            };
+            active_panel.when_some(stage, |v, (i, ..)| v.child(self.warmup(i, l, cx)))
         } else {
             let mut rail = row()
                 .relative()
                 .justify_between()
                 .px(px(space::SM))
-                .h(px(layout::TRACK))
+                .h(px(if squeezed_hero {
+                    layout::ACTION
+                } else {
+                    layout::TRACK
+                }))
                 .child(
                     div()
                         .absolute()
@@ -162,7 +311,13 @@ impl Hall {
             for (i, v) in ls.iter().enumerate().skip(first).take(5) {
                 let selected = i == at;
                 let done = self.p.done(m, v);
-                let d = if selected {
+                let d = if squeezed_hero {
+                    if selected {
+                        layout::ACTION
+                    } else {
+                        layout::ACTION - space::XS
+                    }
+                } else if selected {
                     layout::ACTIVE_NODE
                 } else {
                     layout::NODE
@@ -253,25 +408,42 @@ impl Hall {
                 colors().accent,
             )
             .flex_none();
-            let context = col()
-                .min_w_0()
-                .flex_1()
-                .gap(px(look().space(space::SM)))
-                .child(cap(format!(
+            let metadata = if squeezed_hero {
+                compact_metadata()
+            } else {
+                format!(
                     "{}   /   LESSON {} OF {}",
                     m.title.to_uppercase(),
                     at + 1,
                     ls.len()
-                )))
+                )
+            };
+            let context = col()
+                .min_w_0()
+                .flex_1()
+                .gap(px(look().space(if squeezed_hero {
+                    space::XS
+                } else {
+                    space::SM
+                })))
+                .child(cap(metadata).truncate())
                 .child(title(
                     l.title.clone(),
-                    if area < 640. { ty::SECTION } else { page_size },
+                    if squeezed_hero {
+                        if narrow { ty::CARD_TITLE } else { ty::SECTION }
+                    } else if area < 640. {
+                        ty::SECTION
+                    } else {
+                        page_size
+                    },
                 ))
-                .child(txt(
-                    format!("Chapter {}   ·   {}", ch + 1, h.title),
-                    ty::BODY,
-                    colors().soft,
-                ))
+                .when(!squeezed_hero, |v| {
+                    v.child(txt(
+                        format!("Chapter {}   ·   {}", ch + 1, h.title),
+                        ty::BODY,
+                        colors().soft,
+                    ))
+                })
                 .child(
                     row()
                         .flex_wrap()
@@ -285,7 +457,8 @@ impl Hall {
                                 true,
                             )
                             .relative()
-                            .child(self.landmarks.mark(wisp::Stop::Lesson)),
+                            .child(self.landmarks.mark(wisp::Stop::Lesson))
+                            .when(squeezed_hero, |v| v.h(px(layout::ACTION))),
                         )
                         .child(reward),
                 );
@@ -295,11 +468,25 @@ impl Hall {
                 .min_w_0()
                 .px(px(look().space(if narrow {
                     space::MD
+                } else if squeezed_hero {
+                    space::LG
                 } else {
                     space::XXL
                 })))
-                .py(px(look().space(if narrow { space::MD } else { space::XL })))
-                .gap(px(look().space(if narrow { space::SM } else { space::MD })))
+                .py(px(look().space(if squeezed_hero {
+                    space::SM
+                } else if narrow {
+                    space::MD
+                } else {
+                    space::XL
+                })))
+                .gap(px(look().space(if squeezed_hero {
+                    space::XS
+                } else if narrow {
+                    space::SM
+                } else {
+                    space::MD
+                })))
                 .child(
                     row()
                         .gap(px(space::MD))
@@ -571,7 +758,14 @@ impl Hall {
                     },
                 ))
         } else {
-            title("Dashboard", page_size)
+            title(
+                "Dashboard",
+                if compact_hero {
+                    ty::CARD_TITLE
+                } else {
+                    page_size
+                },
+            )
         };
         let count = txt(
             format!("{n} / {} lessons", ls.len()),
@@ -611,7 +805,7 @@ impl Hall {
                 )
                 .child(syllabus)
         };
-        let compact_heading = narrow && viewport().height < layout::COMPACT_HEIGHT;
+        let compact_heading = compact_hero;
         let actions = |compact: bool| {
             row()
                 .gap(px(look().space(if compact {
@@ -654,10 +848,17 @@ impl Hall {
                         .truncate(),
                 )
         } else {
-            heading_actions(heading, actions(false), narrow)
+            let stacked = narrow && !(compact_heading && width >= 440.);
+            heading_actions(heading, actions(compact_heading), stacked)
         };
         let mut page = col()
-            .gap(px(look().space(if narrow { space::SM } else { space::LG })))
+            .gap(px(look().space(if compact_hero {
+                space::XS
+            } else if narrow {
+                space::SM
+            } else {
+                space::LG
+            })))
             .child(masthead)
             .child(if sidebar {
                 div()
