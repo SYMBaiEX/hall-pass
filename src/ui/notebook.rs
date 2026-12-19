@@ -144,15 +144,25 @@ impl Hall {
                 false,
             ));
         }
-        let editor_height = if tight {
-            (nav::editor_height() - 10.).max(72.)
-        } else if modern && short {
-            nav::editor_height().min((height - 384.).max(96.))
-        } else {
-            nav::editor_height()
-        };
-        let show_output =
-            tight || (modern && short) || !nb.output.is_empty() || self.busy || !short;
+        let editor_lines = nb.editor.read(cx).value().lines().count().max(1);
+        let output_active = self.busy || nb.output_error || !nb.output.is_empty();
+        let output_height = output_panel_height(&nb.output, output_active, compact, height);
+        let show_output = tight
+            || (modern && short)
+            || !nb.output.is_empty()
+            || nb.output_error
+            || self.busy
+            || !short;
+        let feedback_height = if show_output { output_height } else { 0. };
+        let editor_height = editor_height_for(
+            editor_lines,
+            height,
+            feedback_height,
+            short,
+            modern,
+            tight,
+            compact,
+        );
         col()
             .gap(px(nav::gap()))
             .p(px(nav::inset(nav::work_width())))
@@ -206,6 +216,7 @@ impl Hall {
                             nb.output_error,
                             self.busy,
                             compact,
+                            output_height,
                             true,
                         ))
                     })
@@ -219,14 +230,98 @@ impl Hall {
                     nb.output_error,
                     self.busy,
                     compact,
+                    output_height,
                     false,
                 ))
             })
     }
 }
 
-fn output_panel(output: &str, error: bool, busy: bool, compact: bool, docked: bool) -> Div {
+const NOTEBOOK_FRAME_HEIGHT: f32 = 304.;
+
+fn wrapped_line_count(text: &str, columns: usize) -> usize {
+    text.lines()
+        .map(|line| {
+            let len = line.chars().count().max(1);
+            (len + columns - 1) / columns
+        })
+        .sum::<usize>()
+        .max(1)
+}
+
+fn output_line_height(compact: bool) -> f32 {
+    if compact { 17. } else { 19. }
+}
+
+fn output_chrome(compact: bool) -> f32 {
+    if compact { 42. } else { 52. }
+}
+
+fn output_panel_height(output: &str, active: bool, compact: bool, viewport_height: f32) -> f32 {
+    let minimum = if active {
+        if compact { 110. } else { 147. }
+    } else if compact {
+        76.
+    } else {
+        109.
+    };
+    let maximum = if compact { 212. } else { 280. };
+    let viewport_maximum = (viewport_height * 0.38).clamp(minimum, maximum);
+    let columns = if compact { 44 } else { 64 };
+    let lines = wrapped_line_count(output, columns);
+    let content_height = output_chrome(compact) + lines as f32 * output_line_height(compact);
+    content_height.clamp(minimum, viewport_maximum)
+}
+
+fn lines_that_fit(height: f32, line_height: f32, inset: f32, minimum: usize) -> usize {
+    if height <= inset {
+        return minimum;
+    }
+    (((height - inset) / line_height).floor() as usize).max(minimum)
+}
+
+fn editor_height_for(
+    content_lines: usize,
+    viewport_height: f32,
+    feedback_height: f32,
+    short: bool,
+    modern: bool,
+    tight: bool,
+    compact: bool,
+) -> f32 {
+    let (line_height, inset, minimum_lines) = if compact {
+        (20., 20., 3)
+    } else {
+        (22., 26., 4)
+    };
+    let existing_cap = if tight {
+        (nav::editor_height() - 10.).max(72.)
+    } else {
+        nav::editor_height()
+    };
+    let cap_lines = lines_that_fit(existing_cap, line_height, inset, minimum_lines);
+    let wanted_lines = content_lines.clamp(minimum_lines, cap_lines);
+    let viewport_cap = if modern && short {
+        (viewport_height - NOTEBOOK_FRAME_HEIGHT - feedback_height)
+            .max(inset + minimum_lines as f32 * line_height)
+    } else {
+        existing_cap
+    };
+    let fit_lines = lines_that_fit(viewport_cap, line_height, inset, minimum_lines);
+    let visible_lines = wanted_lines.min(fit_lines).max(minimum_lines);
+    inset + visible_lines as f32 * line_height
+}
+
+fn output_panel(
+    output: &str,
+    error: bool,
+    busy: bool,
+    compact: bool,
+    panel_height: f32,
+    docked: bool,
+) -> Div {
     let running = busy && output.is_empty();
+    let body_height = (panel_height - output_chrome(compact)).max(output_line_height(compact));
     let (status, status_color) = if running {
         ("Running…", colors().soft)
     } else if output.is_empty() {
@@ -278,7 +373,15 @@ fn output_panel(output: &str, error: bool, busy: bool, compact: bool, docked: bo
                 })
                 .child(txt(status, ty::META, status_color).font_weight(FontWeight::MEDIUM)),
         )
-        .child(body);
+        .child(
+            col()
+                .w_full()
+                .min_w_0()
+                .h(px(body_height))
+                .overflow_y_scrollbar()
+                .when(output.is_empty(), |v| v.justify_center())
+                .child(body),
+        );
     if docked {
         panel.border_t_1()
     } else {
