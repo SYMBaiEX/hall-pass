@@ -122,10 +122,23 @@ impl Practice {
             && (!self.fields.as_ref().unwrap().exercise.portfolio()
                 || (!self.reviewed.is_empty() && self.reviewed.iter().all(|x| *x == Some(true))))
     }
+    fn feedback_summary(&self) -> &str {
+        if !self.fields.as_ref().unwrap().exercise.code() {
+            &self.feedback
+        } else if self.correct {
+            "Check passed."
+        } else {
+            "Check did not pass."
+        }
+    }
     fn finish(&mut self, report: grade::Report) {
         self.running = false;
         self.correct = report.pass;
         self.feedback = report.output;
+        // Echo the learner-facing summary, never code execution output.
+        if !self.feedback.is_empty() {
+            guide::speak(self.feedback_summary());
+        }
         let fields = self.fields.as_mut().unwrap();
         if fields.exercise.code() {
             fields.tab = fields.exercise.files.len() + 2
@@ -182,6 +195,7 @@ impl Workspace {
         }
         let Some(s) = &mut self.practice else { return };
         if matches!(a, Act::Back) {
+            guide::stop_speech();
             cancel();
             self.practice = None;
             self.leave_reader(cx);
@@ -206,7 +220,14 @@ impl Workspace {
                     .update(cx, |field, cx| field.set_value(value, w, cx));
                 self.edited(&InputEvent::Change, cx);
             }
-            Act::Hint => s.hint = !s.hint,
+            Act::Hint => {
+                s.hint = !s.hint;
+                if s.hint {
+                    guide::speak(&e.hint);
+                } else {
+                    guide::stop_speech();
+                }
+            }
             Act::Sample => s.sample = !s.sample,
             Act::Review(i, yes) => s.reviewed[i] = Some(yes),
             Act::Nav(_) | Act::Back | Act::Standard => unreachable!(),
@@ -255,6 +276,9 @@ impl Workspace {
                     self.progress = progress;
                     s.saved = true;
                     s.draft_status = "Practice recorded on this device.";
+                    if self.progress["before"]["firstToday"] == true {
+                        guide::speak(self.quest_plan().suggestion.hint);
+                    }
                 } else {
                     s.draft_status = "Could not save. Check browser storage and retry.";
                 }
@@ -278,6 +302,8 @@ impl Workspace {
                 s.reset = false;
                 let input = f.value(cx);
                 if e.code() {
+                    guide::stop_speech();
+                    guide::prime();
                     s.running = true;
                     s.feedback.clear();
                     s.correct = false;
@@ -477,16 +503,7 @@ impl Workspace {
                 work = work.child(reader::rich(&e.hint, self.large));
             }
             if !state.feedback.is_empty() {
-                let summary = if state.correct {
-                    "Check passed."
-                } else {
-                    "Check did not pass."
-                };
-                let feedback = if e.code() {
-                    summary.to_owned()
-                } else {
-                    state.feedback.clone()
-                };
+                let feedback = state.feedback_summary().to_owned();
                 work = work.child(
                     txt(feedback.clone(), ty::BODY, c.ink)
                         .id("practice-feedback")

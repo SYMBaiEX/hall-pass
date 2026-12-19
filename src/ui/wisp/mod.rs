@@ -1,5 +1,7 @@
 //! Window-local companion. This entity is a sibling of the cached workspace:
 //! a physics tick never needs to rebuild the editor, sidebar or lesson.
+#[cfg(target_os = "macos")]
+mod audio;
 mod chat;
 pub(super) use chat::{AgentControl, Chat, Choice};
 mod crew;
@@ -10,6 +12,8 @@ mod guide;
 mod metal;
 mod render;
 mod rig;
+mod speech;
+mod voice;
 use super::*;
 use rig::{Rig, V};
 use std::{cell::Cell, rc::Rc, time::Instant};
@@ -165,14 +169,20 @@ impl Companion {
         cx.observe(&hall, |_, _, cx| cx.notify()).detach();
         cx.observe_window_activation(w, |s, w, cx| {
             if !w.is_window_active() {
+                s.hall.read(cx).chat.silence();
                 s.grab = None;
                 s.last = None;
             }
             cx.notify()
         })
         .detach();
-        cx.observe_window_visibility(w, |_, _, _, cx| cx.notify())
-            .detach();
+        cx.observe_window_visibility(w, |s, w, _, cx| {
+            if !w.is_visible() {
+                s.hall.read(cx).chat.silence();
+            }
+            cx.notify()
+        })
+        .detach();
         Self {
             chat_view: cx.new(|cx| chat::MiniChat::new(hall.clone(), cx)),
             hall,
@@ -215,7 +225,10 @@ impl Companion {
                 w.focus(&focus, cx);
                 Panel::Hello
             }
-            Command::Visit(stop) => Panel::Tour(stop),
+            Command::Visit(stop) => {
+                self.hall.read(cx).chat.queue_tour(stop.copy().1);
+                Panel::Tour(stop)
+            }
             Command::Rest => {
                 self.small = true;
                 Panel::Hidden
@@ -231,6 +244,9 @@ impl Companion {
             }
             _ => Panel::Hidden,
         };
+        if self.panel == Panel::Hidden && !matches!(cmd, Command::OpenGuide) {
+            self.hall.read(cx).chat.silence();
+        }
         cx.notify()
     }
     fn release(&mut self, p: V, w: &mut Window, cx: &mut Wcx) {
@@ -326,6 +342,7 @@ impl Companion {
             && self.velocity.len() < 4.
             && self.grab.is_none();
         if reduced || resting || !awake {
+            self.hall.read(cx).chat.silence();
             if reduced && self.body.pose().phase != 0. {
                 self.body = Rig::default();
             }
@@ -341,15 +358,25 @@ impl Companion {
             });
             self.body.pause(mini, still);
         } else {
+            let chat = &self.hall.read(cx).chat;
+            self.body.articulation = match self.panel {
+                Panel::Hello if self.grab.is_none() => chat.articulation(false),
+                Panel::Tour(_) if self.grab.is_none() => {
+                    if !flying && self.body.pose().orb < 0.15 {
+                        chat.voice_frame("")
+                    } else {
+                        V::default()
+                    }
+                }
+                _ => {
+                    chat.silence();
+                    V::default()
+                }
+            };
             self.body.cue = if self.panel == Panel::Hello && self.grab.is_none() {
-                self.hall.read(cx).chat.cue()
+                chat.cue()
             } else {
                 (rig::Emotion::Idle, 0.)
-            };
-            self.body.articulation = if self.panel == Panel::Hello && self.grab.is_none() {
-                self.hall.read(cx).chat.articulation()
-            } else {
-                V::default()
             };
             self.body.simulate_cape = look().crew.selected == Character::Wisp;
             self.body.advance(
@@ -385,6 +412,7 @@ impl Render for Companion {
             || hall.player.open
             || hall.sidebar.drawer
         {
+            hall.chat.silence();
             self.grab = None;
             self.panel = Panel::Hidden;
             self.last = None;
@@ -394,6 +422,9 @@ impl Render for Companion {
             return root;
         }
         if self.page != hall.page {
+            if matches!(self.panel, Panel::Tour(_)) {
+                hall.chat.silence();
+            }
             if self.page == Page::Guide || hall.page == Page::Guide {
                 self.body.cue = (rig::Emotion::Idle, 0.);
                 self.flight = flight::Flight::default();
@@ -407,10 +438,14 @@ impl Render for Companion {
         }
 
         if self.page == Page::Guide {
-            let ink = hall.chat.ink_layer(
-                hall.p.reduce_motion || cx.reduce_motion(),
-                Some(self.flight.offset),
-            );
+            let reduced = hall.p.reduce_motion || cx.reduce_motion();
+            self.body.articulation = if w.is_window_active() && w.is_visible() && !reduced {
+                hall.chat.articulation(true)
+            } else {
+                hall.chat.silence();
+                V::default()
+            };
+            let ink = hall.chat.ink_layer(reduced, Some(self.flight.offset));
             return root.child(self.stage_portrait(w, cx)).child(ink);
         }
         let size = w.viewport_size();
@@ -422,6 +457,7 @@ impl Render for Companion {
             None
         };
         if matches!(self.panel, Panel::Tour(_)) && target.is_none() {
+            hall.chat.silence();
             self.panel = Panel::Hello
         }
         let rests_by_default = match &self.page {

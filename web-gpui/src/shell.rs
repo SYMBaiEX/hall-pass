@@ -60,6 +60,7 @@ pub enum Nav {
     Open(Position),
     Theme(appearance::Scheme),
     Topic(usize),
+    ToggleVoice,
     Crew(guide::Crew),
     Goal(usize),
     Large(bool),
@@ -195,6 +196,7 @@ impl Workspace {
         (self.course, self.lesson) = self.stats.front[self.path].unwrap_or((0, 0))
     }
     fn route(&mut self, s: &str, cx: &mut Cx) {
+        guide::stop_speech();
         let mut parts = s.split('/');
         let name = parts.next().unwrap_or_default();
         let slug = parts.next().unwrap_or_default();
@@ -291,7 +293,17 @@ impl Workspace {
             id,
         )
     }
+    fn speak_topic(&self) {
+        match self.guide.topic {
+            0 => guide::speak(self.quest_plan().suggestion.hint),
+            1 => guide::speak(&format!("{} lessons passed", self.stats.lessons_passed())),
+            _ => guide::speak("Try something different"),
+        }
+    }
     pub fn navigate(&mut self, nav: Nav, w: &mut Window, cx: &mut Cx) {
+        if !matches!(nav, Nav::ToggleVoice) {
+            guide::stop_speech();
+        }
         self.notice.clear();
         let mut id = String::new();
         self.drawer = false;
@@ -310,6 +322,9 @@ impl Workspace {
             Nav::To(page) => {
                 self.page = page;
                 self.resume();
+                if page == Guide {
+                    self.speak_topic();
+                }
                 if page == Search {
                     self.finder
                         .as_ref()
@@ -341,6 +356,12 @@ impl Workspace {
             }
             Nav::Topic(i) => {
                 self.guide.topic = i;
+                self.speak_topic();
+                cx.notify();
+                return;
+            }
+            Nav::ToggleVoice => {
+                guide::toggle_sound();
                 cx.notify();
                 return;
             }

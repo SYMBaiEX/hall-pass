@@ -6,10 +6,39 @@
   let failed = false, ready = false, busy = false, last = 0, since = 0
   let cue, focusX = 0, focusY = 0
   let covered = false
-  const enabled = () => !covered && !failed && !motion.matches &&
-    typeof Worker === 'function' && !!HTMLCanvasElement.prototype.transferControlToOffscreen
+  const supported = typeof Worker === 'function' && !!HTMLCanvasElement.prototype.transferControlToOffscreen
+  const enabled = () => supported && !covered && !failed && !motion.matches
+
+  // Speech belongs to a reply, not a paint. A Guide opened from the drawer
+  // can receive the reply before GPUI has placed its first visible actor.
+  let pendingReply
+  function stopSpeech() {
+    pendingReply = undefined
+    window.hpSpeech?.stop()
+  }
+  function deliver() {
+    if (!pendingReply || !slot || !ready || document.hidden) return
+    const text = pendingReply
+    pendingReply = undefined
+    window.hpSpeech?.speak(slot.id, text, worker)
+  }
+  window.hpGuideStopSpeech = stopSpeech
+  window.hpGuidePrime = () => {
+    if (slot && enabled() && !document.hidden) window.hpSpeech?.prime()
+  }
+  window.hpGuideSpeak = (text) => {
+    if (!text || !supported || failed || motion.matches || document.hidden) return
+    pendingReply = text
+    if (!slot || !ready) window.hpSpeech?.prime()
+    deliver()
+  }
+  window.hpGuideMuted = () => window.hpSpeech?.muted ?? true
+  window.hpGuideToggleSound = () => window.hpSpeech?.toggle()
+  // The toggle can originate in GPUI. Repaint after its action handler returns.
+  addEventListener('hp-speech-change', () => queueMicrotask(() => window.hpRefreshGuide?.()))
 
   function stop() {
+    stopSpeech()
     cancelAnimationFrame(frame)
     frame = 0
     clearTimeout(timeout)
@@ -38,6 +67,7 @@
       worker.onerror = fallback
       const target = canvas.transferControlToOffscreen()
       worker.onmessage = ({data}) => {
+        if (data?.voice) return window.hpSpeech?.receive(data)
         if (data === 'fallback') return fallback()
         clearTimeout(timeout)
         ready = true
@@ -54,15 +84,17 @@
     } catch { fallback() }
   }
   function schedule() {
+    if (pendingReply) deliver()
     if (frame || busy || !ready || !slot || document.hidden) return
     frame = requestAnimationFrame(tick)
   }
   function tick(now) {
     frame = 0
-    if (!slot || document.hidden) return
+    if (!slot || document.hidden) return stopSpeech()
     const {id, tint, x, y, side} = slot
     const age = (now - since) / 1000
-    const interval = age < 2 || pointer?.at > now - 700 ? 33 : 80
+    const speaking = window.hpSpeech?.active
+    const interval = speaking || age < 2 || pointer?.at > now - 700 ? 33 : 80
     if (now - last < interval) return schedule()
     const dt = Math.min((now - last) / 1000, .08)
     const gaze = (p, start) => Math.max(-1, Math.min(1, ((p - start) / side - .5) * .8))
@@ -72,11 +104,18 @@
     last = now
     busy = true
     worker.postMessage({id, tint, side:Math.min(480, Math.ceil(side * devicePixelRatio)),
-      dt, cue, age, x:focusX, y:focusY, vx:0, vy:0, held:false})
+      dt, cue, age, x:focusX, y:focusY, vx:0, vy:0, held:false,
+      ...(speaking ? window.hpSpeech.pose(id) : null)})
   }
   window.hpGuideEnabled = enabled
   window.hpGuideFrame = (occluded) => {
     covered = occluded
+    // GPUI clears the previous slot before painting. Only drop the reply
+    // when this frame really has no visible actor (e.g. a narrow reader).
+    if (pendingReply || window.hpSpeech?.active) {
+      if (covered) stopSpeech()
+      else queueMicrotask(() => { if (!slot) stopSpeech() })
+    }
     slot = null
     if (canvas) canvas.hidden = true
   }
@@ -107,6 +146,6 @@
     since = performance.now()
   }, {passive:true})
   motion.addEventListener('change', () => { stop(); window.hpRefreshGuide?.() })
-  document.addEventListener('visibilitychange', schedule)
-  addEventListener('pagehide', event => { if (!event.persisted) stop() })
+  document.addEventListener('visibilitychange', () => document.hidden ? stopSpeech() : schedule())
+  addEventListener('pagehide', event => event.persisted ? stopSpeech() : stop())
 })()

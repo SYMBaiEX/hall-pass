@@ -2,7 +2,7 @@
 use super::*;
 
 impl Stop {
-    fn copy(self) -> (&'static str, &'static str) {
+    pub(super) fn copy(self) -> (&'static str, &'static str) {
         match self {
             Self::Lesson => (
                 "Your next lesson",

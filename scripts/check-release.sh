@@ -25,7 +25,7 @@ python3 -B scripts/test-security.py
 python3 -B scripts/test-marketplace.py
 npm run cloud:test
 node scripts/test-account.cjs
-node --test scripts/test-device-data.cjs scripts/test-reader-access.cjs scripts/test-web-marketplace.cjs
+node --test scripts/test-device-data.cjs scripts/test-reader-access.cjs scripts/test-web-marketplace.cjs scripts/test-guide-speech.cjs
 node scripts/test-cloud-cutover.cjs
 node --test scripts/test-backup.mjs
 node scripts/test-public-shell.cjs

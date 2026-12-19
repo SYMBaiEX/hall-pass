@@ -4,6 +4,7 @@ pub(in crate::ui) use agent::Control as AgentControl;
 mod dialogue;
 mod history;
 mod ink;
+mod spoken;
 mod stage;
 use super::*;
 use dialogue::Turn;
@@ -11,6 +12,7 @@ use gpui_component::input::{InputGroup, InputGroupAddon};
 use history::{Book, Edit};
 use rig::Emotion;
 use stage::glint;
+use std::cell::RefCell;
 use std::{collections::HashMap, path::Path};
 
 type Names = HashMap<Character, String>;
@@ -74,6 +76,7 @@ pub(in crate::ui) enum Choice {
     Tint(Option<u32>),
     CancelEdit,
     Wave,
+    ToggleVoice,
 }
 use Choice::*;
 
@@ -136,6 +139,7 @@ pub(in crate::ui) struct Chat {
     reaction: Option<(Instant, Emotion)>,
     typing: Option<Task<()>>,
     ink: ink::Ink,
+    spoken: RefCell<spoken::Spoken>,
     pulse: Entity<()>,
     composing: Option<Instant>,
     composer_focused: bool,
@@ -223,6 +227,7 @@ impl Chat {
             error: None,
             typing: None,
             ink: ink::Ink::default(),
+            spoken: Default::default(),
             pulse: cx.new(|_| ()),
             composing: None,
             composer_focused: false,
@@ -299,6 +304,7 @@ impl Chat {
         self.reset_thread();
     }
     fn reset_thread(&mut self) {
+        self.spoken.get_mut().cancel();
         self.agent.reset();
         self.composing = None;
         self.typing = None;
@@ -348,27 +354,33 @@ impl Chat {
             None => panic!("history input requested outside history"),
         }
     }
-    pub(super) fn articulation(&self) -> V {
-        if self.agent.streaming() {
-            if let Some(delta) = self.agent.last_delta
-                && delta.elapsed().as_millis() < 230
-            {
-                let beat = self.elapsed() as f32;
-                return V(
-                    0.55 + 0.4 * (beat * 0.033).sin(),
-                    0.4 + 0.34 * (beat * 0.022).cos(),
-                    0.,
-                );
-            }
+    pub(super) fn silence(&self) {
+        self.spoken.borrow_mut().cancel();
+    }
+    pub(super) fn queue_tour(&self, text: &str) {
+        self.spoken
+            .borrow_mut()
+            .queue_tour(speech::Score::phrase_for(
+                look().crew.selected as u8,
+                text,
+                0,
+            ));
+    }
+    pub(super) fn articulation(&self, stage: bool) -> V {
+        if self.library.is_some() || (stage && self.editing()) {
+            self.silence();
             return V::default();
         }
-        if self.typing.is_some() {
-            self.book.turns().last().map_or(V::default(), |turn| {
-                turn.speech(self.ink.voiced(self.elapsed(), turn))
-            })
-        } else {
-            V::default()
-        }
+        let text = self.agent.pending.as_ref().map_or("", |turn| {
+            spoken::visible_stream(&turn.reply, self.elapsed())
+        });
+        self.voice_frame(text)
+    }
+    pub(super) fn voice_frame(&self, text: &str) -> V {
+        let a = look();
+        self.spoken
+            .borrow_mut()
+            .frame(Instant::now(), a.crew.selected, a.guide_muted, text)
     }
     pub(super) fn cue(&self) -> (Emotion, f32) {
         if self.agent.streaming() {
@@ -402,6 +414,12 @@ impl Chat {
     fn animate(&mut self, cx: &mut Cx) {
         let turn = self.book.turns().last().unwrap();
         self.ink = ink::Ink::new(turn);
+        if let Some((start, _)) = self.reaction {
+            self.spoken.get_mut().say(
+                start + Duration::from_millis(dialogue::THINK_MS),
+                self.ink.score(turn, look().crew.selected as u8),
+            );
+        }
         let long = turn.reply.len() > 200;
         let finish = dialogue::THINK_MS + turn.duration() + ink::SETTLE;
         self.typing = Some(cx.spawn(async move |this, cx| {
@@ -468,7 +486,20 @@ impl Hall {
     pub(in crate::ui) fn chat_choice(&mut self, choice: Choice, w: &mut Window, cx: &mut Cx) {
         let id = look().crew.selected;
         match choice {
+            ToggleVoice => {
+                let a = look();
+                self.customize(
+                    appearance::Change::Apply(appearance::Appearance {
+                        guide_muted: !a.guide_muted,
+                        ..a
+                    }),
+                    w,
+                    cx,
+                );
+                return;
+            }
             EditGuide | CancelEdit | Preview(_) | ResetName => {
+                self.chat.silence();
                 let preview = match choice {
                     EditGuide => Some(look().crew),
                     CancelEdit => None,
@@ -500,6 +531,7 @@ impl Hall {
                 return;
             }
             Wave => {
+                self.chat.silence();
                 self.chat.typing = None;
                 self.chat.reaction = Some((Instant::now(), Emotion::Celebrating));
                 return;
@@ -1138,6 +1170,11 @@ impl Hall {
                 )
         };
         let heading = heading
+            .child(if look().guide_muted {
+                chat.tool(cx, "Unmute guide replies", "volume-x", ToggleVoice)
+            } else {
+                chat.tool(cx, "Mute guide replies", "volume-2", ToggleVoice)
+            })
             .when(!compact, |v| {
                 v.child(chat.tool(cx, "Customize guide", "settings", EditGuide))
             })

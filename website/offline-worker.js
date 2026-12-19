@@ -23,6 +23,7 @@ const STATIC_RESOURCES = [
   '/identity.js',
   '/offline.js',
   '/workspace.js',
+  '/orbit/guide-speech.js',
   '/orbit/workspace-guide.js',
   '/orbit/guide-worker.js',
   '/orbit/guide.wasm',

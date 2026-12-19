@@ -656,12 +656,13 @@ impl Renderer {
                         }
                     }
                     let V(jaw, round, attention) = rig.speech;
-                    let width = 0.102 + 0.05 * joy - 0.035 * round - 0.025 * surprise;
+                    let width = 0.102 + 0.05 * joy + 0.052 * jaw - 0.052 * round - 0.025 * surprise;
                     if a.abs() < width + 0.04 {
                         let u = (a / width).clamp(-1., 1.);
                         let curve = (1. - u * u).sqrt();
-                        let top = 0.181 + (0.03 + 0.012 * joy - 0.042 * round) * curve;
-                        let height = 0.022 + 0.078 * joy + 0.131 * jaw + 0.07 * surprise;
+                        let top =
+                            0.181 + (0.03 + 0.012 * joy - 0.053 * round - 0.022 * jaw) * curve;
+                        let height = 0.022 + 0.078 * joy + 0.225 * jaw + 0.07 * surprise;
                         let lower = top + curve * height;
                         let d =
                             ((a - u * width).powi(2) + (b - b.clamp(top, lower)).powi(2)).sqrt();
@@ -1222,14 +1223,32 @@ mod gallery {
     fn all_six_faces_articulate_and_pause() {
         let mut body = Rig::default();
         let mut open = Rig::default();
-        open.articulation = V(1., 0.6, 0.);
+        let mut rounded = Rig::default();
+        open.articulation = V(0.65, 0., 0.);
+        rounded.articulation = V(0.65, 1., 0.);
         for _ in 0..42 {
-            for rig in [&mut body, &mut open] {
+            for rig in [&mut body, &mut open, &mut rounded] {
                 rig.advance(1. / 120., V::default(), V::default(), false, false);
             }
         }
         for &id in Character::ALL {
             let mut renderer = Renderer::software(Crew::default().pick(id));
+            // Hold jaw and head motion fixed so only the mouth can change.
+            let mut check_rounding = |side| {
+                let wide = renderer.draw(&open, side, 0xb8cff1);
+                let pursed = renderer.draw(&rounded, side, 0xb8cff1);
+                let changed = wide
+                    .chunks_exact(4)
+                    .zip(pursed.chunks_exact(4))
+                    .filter(|(a, b)| a.iter().zip(*b).any(|(x, y)| x.abs_diff(*y) > 30))
+                    .count();
+                assert!(
+                    changed >= 2 * (side / 100).pow(2),
+                    "{id:?} at {side}px changed {changed} pixels"
+                );
+            };
+            check_rounding(100);
+            check_rounding(200);
             let closed = renderer.draw(&body, 240, 0xb8cff1);
             let speaking = renderer.draw(&open, 240, 0xb8cff1);
             assert!(
