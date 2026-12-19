@@ -1,4 +1,10 @@
 fn main() {
+    if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("windows")
+        && std::env::var("CARGO_CFG_TARGET_ENV").as_deref() == Ok("msvc")
+    {
+        // Leave space on the UI thread for MathJax in QuickJS.
+        println!("cargo:rustc-link-arg-bin=hall-pass=/STACK:8388608");
+    }
     if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("ios") {
         let path = "src/grade/ios_python.m";
         println!("cargo:rerun-if-changed={path}");
@@ -44,7 +50,9 @@ fn main() {
             println!("cargo:rerun-if-changed={input}");
         }
         let out = std::path::PathBuf::from(std::env::var_os("OUT_DIR").unwrap());
-        let status = std::process::Command::new("python3")
+        // Use the host interpreter, including when cross-compiling.
+        let python = if cfg!(windows) { "python" } else { "python3" };
+        let status = std::process::Command::new(python)
             .args(["-B", "scripts/marketplace.py", "protocol"])
             .arg(out.join("sync.json"))
             .status()

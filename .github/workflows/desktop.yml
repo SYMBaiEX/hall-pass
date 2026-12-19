@@ -1,0 +1,147 @@
+name: Desktop packages
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/desktop.yml'
+      - 'Cargo.*'
+      - 'build.rs'
+      - 'src/**'
+      - 'tests/**'
+      - 'scripts/*desktop*'
+      - 'scripts/package-linux.sh'
+      - 'scripts/package-windows.*'
+      - 'scripts/marketplace.py'
+      - 'scripts/notices.py'
+      - 'marketplace.lock'
+      - 'linux/**'
+      - 'windows/**'
+      - 'templates/**'
+      - 'Art/**'
+      - 'Vendor/**'
+      - 'LICENSE'
+      - 'THIRD_PARTY.md'
+  push:
+    tags: ['v*']
+  # To rebuild a version, run gh workflow run desktop.yml --ref v0.1.31.
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    if: github.event_name == 'pull_request' || startsWith(github.ref, 'refs/tags/v')
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            platform: linux
+            target: x86_64-unknown-linux-gnu
+            extension: tar.gz
+          - os: windows-2022
+            platform: windows
+            target: x86_64-pc-windows-msvc
+            extension: zip
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 100
+    env:
+      PYTHONUTF8: '1'
+      # Keep the locked catalog and source files byte-identical on Windows.
+      GIT_CONFIG_COUNT: '1'
+      GIT_CONFIG_KEY_0: core.autocrlf
+      GIT_CONFIG_VALUE_0: 'false'
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+      - name: Check release version and prepare the pinned Marketplace
+        shell: bash
+        run: |
+          version=$(python -c 'import tomllib; print(tomllib.load(open("Cargo.toml","rb"))["package"]["version"])')
+          version=${version%$'\r'}
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 1
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            if [[ "$GITHUB_REF_NAME" != "v$version" ]]; then
+              echo "Tag does not match Cargo.toml version $version" >&2
+              exit 1
+            fi
+          fi
+          echo "PACKAGE=Hall-Pass-$version-${{ matrix.platform }}-x86_64.${{ matrix.extension }}" >> "$GITHUB_ENV"
+          python -B scripts/marketplace.py setup
+          rustup default stable
+          rustc -vV
+          rustc -vV | tr -d '\r' | grep -Fx "host: ${{ matrix.target }}"
+      # Reuse compiled dependencies on PR retries. Tagged packages always build clean.
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        if: github.event_name == 'pull_request'
+        with:
+          key: ${{ matrix.target }}
+          cache-workspace-crates: 'false'
+          cache-on-failure: 'true'
+      - name: Install Linux build and virtual display dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential clang cmake pkg-config libfontconfig1-dev libfreetype6-dev \
+            libx11-dev libx11-xcb-dev libxcb1-dev libxcb-xkb-dev libxcb-randr0-dev libxcb-shape0-dev \
+            libxcb-xfixes0-dev libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev libvulkan-dev \
+            libssl-dev libasound2-dev libzstd-dev mesa-vulkan-drivers xvfb xauth x11-utils xdotool \
+            fonts-dejavu-core desktop-file-utils
+      - name: Test and package the Linux desktop
+        if: runner.os == 'Linux'
+        run: |
+          cargo test --locked --release --lib
+          cargo build --locked --release --bin hall-pass
+          bash scripts/package-linux.sh
+          xvfb-run -a python3 -B scripts/test-desktop-release.py "dist/$PACKAGE"
+      - name: Test and package the Windows desktop
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          & "$vs\Common7\Tools\Launch-VsDevShell.ps1" -Arch amd64 -HostArch amd64 -SkipAutomaticLocation
+          $env:LIBCLANG_PATH = "$env:ProgramFiles\LLVM\bin"
+          cargo test --locked --release --lib
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          cargo build --locked --release --bin hall-pass
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          ./scripts/package-windows.ps1
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python -B scripts/test-desktop-release.py "dist/$env:PACKAGE"
+      - name: Verify package digest and record provenance
+        shell: bash
+        run: |
+          python - <<'PYTHON'
+          import hashlib, json, os, subprocess, tomllib
+          from pathlib import Path
+
+          package = Path("dist") / os.environ["PACKAGE"]
+          with package.open("rb") as archive:
+              digest = hashlib.file_digest(archive, "sha256").hexdigest()
+          if Path(f"{package}.sha256").read_bytes() != f"{digest}  {package.name}\n".encode("ascii"):
+              raise SystemExit("Package digest mismatch")
+          commit = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
+          if commit != os.environ["GITHUB_SHA"]:
+              raise SystemExit("Unexpected checkout")
+          record = {
+              "version": tomllib.loads(Path("Cargo.toml").read_text())["package"]["version"],
+              "commit": commit,
+              "target": "${{ matrix.target }}",
+              "sha256": digest,
+          }
+          Path(f"{package}.json").write_bytes((json.dumps(record) + "\n").encode("ascii"))
+          PYTHON
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: desktop-${{ matrix.platform }}-${{ github.sha }}
+          path: |
+            dist/${{ env.PACKAGE }}
+            dist/${{ env.PACKAGE }}.sha256
+            dist/${{ env.PACKAGE }}.json
+          if-no-files-found: error
+          compression-level: 0

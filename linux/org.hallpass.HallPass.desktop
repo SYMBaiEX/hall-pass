@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Hall Pass
+Comment=Explore learning paths and practice lessons offline
+Exec=hall-pass
+Icon=org.hallpass.HallPass
+Terminal=false
+Categories=Education;

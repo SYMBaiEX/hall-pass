@@ -1,3 +1,8 @@
+#![cfg_attr(
+    all(windows, feature = "desktop", not(debug_assertions)),
+    windows_subsystem = "windows"
+)]
+
 use anyhow::Result;
 #[cfg(not(all(target_os = "ios", feature = "desktop")))]
 use anyhow::{Context, ensure};
@@ -28,6 +33,17 @@ fn main() -> Result<()> {
 #[cfg(not(all(target_os = "ios", feature = "desktop")))]
 fn main() -> Result<()> {
     let args = env::args().collect::<Vec<_>>();
+    // A release launched from Explorer has no console. For CLI invocations
+    // reuse the parent terminal, preserving any redirected standard handles.
+    #[cfg(all(windows, feature = "desktop", not(debug_assertions)))]
+    if args.len() > 1 {
+        #[link(name = "kernel32")]
+        unsafe extern "system" {
+            fn AttachConsole(process_id: u32) -> i32;
+        }
+        // SAFETY: ATTACH_PARENT_PROCESS is a constant and carries no pointers.
+        unsafe { AttachConsole(u32::MAX) };
+    }
     let path = || {
         args.get(2)
             .map(Path::new)
