@@ -1273,12 +1273,16 @@ impl Hall {
             } else {
                 "Start"
             };
-            let stage_label = format!(
-                "STAGE {:02}    /    {} OF {} LESSONS",
-                i + 1,
-                done,
-                ls.len()
-            );
+            let stage_label = if narrow {
+                format!("STAGE {:02}  /  {} OF {} LESSONS", i + 1, done, ls.len())
+            } else {
+                format!(
+                    "STAGE {:02}    /    {} OF {} LESSONS",
+                    i + 1,
+                    done,
+                    ls.len()
+                )
+            };
             let action = button(
                 cx,
                 label,
@@ -1292,6 +1296,11 @@ impl Hall {
                 Act::Go(Page::Study(m.uid(l))),
                 active,
             );
+            let action = if narrow {
+                action.h(px(layout::ACTION - space::TINY)).px(px(space::SM))
+            } else {
+                action
+            };
             let (name, checkpoint) = if !stage.fully_installed(&self.lib)
                 && let Some((_, course, _, _)) = self.lib.lookup(&m.uid(l))
             {
@@ -1299,18 +1308,24 @@ impl Hall {
             } else {
                 (stage.title.to_owned(), stage.checkpoint.to_owned())
             };
-            let name = title(name, ty::SECTION);
-            let checkpoint = txt(checkpoint, ty::BODY, colors().ink);
+            let name = title(name, if narrow { ty::CARD_TITLE } else { ty::SECTION }).min_w_0();
+            let checkpoint = txt(
+                checkpoint,
+                if narrow { ty::CONTROL } else { ty::BODY },
+                if narrow { colors().soft } else { colors().ink },
+            );
             let description = if narrow {
                 col()
                     .gap(px(space::XS))
+                    .child(cap(stage_label))
                     .child(
                         row()
-                            .gap(px(space::XS))
-                            .child(cap(stage_label).flex_1().min_w_0())
-                            .child(action),
+                            .items_center()
+                            .gap(px(space::SM))
+                            .child(name.flex_1().min_w_0())
+                            .child(action.flex_none()),
                     )
-                    .child(name)
+                    .child(bar(done, ls.len(), active))
                     .child(checkpoint)
             } else {
                 row()
@@ -1327,14 +1342,14 @@ impl Hall {
                     .child(action)
             };
             let stage_panel = card()
-                .p(px(look().space(if narrow { space::MD } else { space::LG })))
-                .gap(px(space::SM))
+                .p(px(look().space(if narrow { space::SM } else { space::LG })))
+                .gap(px(if narrow { space::XS } else { space::SM }))
                 .when(active, |v| {
                     v.bg(grad(colors().lift, colors().panel_end))
                         .border_color(rgb(colors().accent))
                 })
                 .child(description)
-                .child(bar(done, ls.len(), active))
+                .when(!narrow, |v| v.child(bar(done, ls.len(), active)))
                 .child(
                     row()
                         .gap(px(space::XS))
