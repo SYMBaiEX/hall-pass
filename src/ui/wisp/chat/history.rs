@@ -146,6 +146,7 @@ impl Book {
             },
         );
     }
+    #[cfg(not(target_family = "wasm"))]
     pub fn read(path: &Path) -> anyhow::Result<Self> {
         if !path.try_exists()? {
             return Ok(Self::default());
@@ -162,6 +163,9 @@ impl Book {
         } else {
             serde_json::from_slice(&data)?
         };
+        Self::validated(book)
+    }
+    pub(super) fn validated(book: Self) -> anyhow::Result<Self> {
         let mut seen = std::collections::HashSet::new();
         for t in &book.threads {
             ensure!(
@@ -181,8 +185,16 @@ impl Book {
     }
     // Apply edits to a separate copy so a failed write never loses the
     // current thread or shows a message that hasn't actually been saved.
+    #[cfg(not(target_family = "wasm"))]
     pub fn commit(&mut self, path: &Path, change: Edit) -> anyhow::Result<()> {
-        let mut b = Self::read(path)?;
+        let b = self.edited(Self::read(path)?, change)?;
+        let bytes = serde_json::to_vec(&b)?;
+        ensure!(bytes.len() <= 16 * 1024 * 1024, "Chat file full");
+        atomic(path, &bytes)?;
+        *self = b;
+        Ok(())
+    }
+    pub(super) fn edited(&self, mut b: Self, change: Edit) -> anyhow::Result<Self> {
         ensure!(
             b.revision == self.revision && b.active == self.active,
             "Chat history changed"
@@ -245,11 +257,7 @@ impl Book {
                 }
             }
         }
-        let bytes = serde_json::to_vec(&b)?;
-        ensure!(bytes.len() <= 16 * 1024 * 1024, "Chat file full");
-        atomic(path, &bytes)?;
-        *self = b;
-        Ok(())
+        Ok(b)
     }
 }
 pub(super) enum Edit {
@@ -452,7 +460,7 @@ impl Chat {
         button
     }
 
-    pub(super) fn library_view(&self, mode: Choice, cx: &Cx) -> Div {
+    pub(super) fn library_view(&self, id: Character, mode: Choice, cx: &Cx) -> Div {
         let c = colors();
         let button = |label: &'static str, symbol: &str, choice, primary| {
             let b = key_button(cx, label, symbol, Act::Chat(choice), primary);
@@ -717,7 +725,7 @@ impl Chat {
                 .child(self.tool(cx, "Back to chat", "arrow-left", BackToChat))
                 .child(
                     txt(
-                        format!("Chats with {}", self.name(look().crew.selected)),
+                        format!("Chats with {}", self.name(id)),
                         ty::ROW_TITLE,
                         c.ink,
                     )

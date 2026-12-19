@@ -890,76 +890,13 @@ impl Hall {
         right: Div,
         dock: Option<Div>,
     ) -> Div {
-        let single = nav::stacked();
-        let left_open = !single || !self.show_task;
-        let right_open = !single || self.show_task;
-        let reading = col()
-            .min_w_0()
-            .min_h_0()
-            .when(!single, |v| {
-                v.w(relative(look().share()))
-                    .when(look().reverse, |v| v.border_l_1())
-                    .when(!look().reverse, |v| v.border_r_1())
-                    .border_color(rgb(colors().edge))
-            })
-            .when(single, |v| v.flex_1())
-            .when(!left_open, |v| v.hidden())
-            .child(
-                col()
-                    .flex_1()
-                    .min_h_0()
-                    .items_center()
-                    .child(left.w_full().max_w(px(nav::READING_MAX)))
-                    .overflow_y_scrollbar()
-                    .id(SharedString::from(format!("lesson-{id}"))),
-            );
-        let scroll = col()
-            .flex_1()
-            .min_h_0()
-            .items_center()
-            .child(right.w_full().max_w(px(
-                if !self.review.is_empty() && self.notebook.is_none() {
-                    nav::DRAFT_MAX
-                } else {
-                    nav::LAB_MAX
-                },
-            )))
-            .overflow_y_scrollbar()
-            .id(SharedString::from(format!(
-                "lab-{id}-{}-{}",
-                self.tab,
-                self.notebook.is_some()
-            )));
-        let work = col()
-            .flex_1()
-            .min_w_0()
-            .min_h_0()
-            .bg(rgba(colors().workspace_overlay))
-            .when(!right_open, |v| v.hidden())
-            .child(scroll)
-            .when_some(dock, |v, dock| {
-                v.child(
-                    col()
-                        .w_full()
-                        .flex_none()
-                        .border_t_1()
-                        .border_color(rgb(colors().edge))
-                        .bg(material::fill(Level::Panel))
-                        .px(px(nav::inset(nav::work_width())))
-                        .py(px(space::XS))
-                        .child(dock),
-                )
-            });
-        col().flex_1().min_h_0().min_w_0().child(nav).child(
-            div()
-                .flex()
-                .flex_1()
-                .min_h_0()
-                .min_w_0()
-                .when(look().reverse && !single, |v| v.flex_row_reverse())
-                .child(reading)
-                .child(work),
-        )
+        lesson_panes::Panes {
+            lesson_key: id,
+            work_key: format!("{id}-{}-{}", self.tab, self.notebook.is_some()),
+            show_task: self.show_task,
+            reviewing: !self.review.is_empty() && self.notebook.is_none(),
+        }
+        .render(nav, left, right, dock)
     }
     fn read_task_button(&self, compact: bool, cx: &Cx) -> Option<Div> {
         narration::Narration::available().then(|| {

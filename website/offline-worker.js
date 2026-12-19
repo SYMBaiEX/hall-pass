@@ -52,7 +52,8 @@ const STATIC_RESOURCES = [
 ]
 const STATIC_SET = new Set(STATIC_RESOURCES)
 const GPUI_QUERY = '' // Stamped by scripts/revision-dashboard.mjs on every site build.
-const GPUI_FILES = new Set(['/shell.js', '/workspace.js', '/learn.js', '/gpui/hall.js', '/gpui/hall_bg.wasm'])
+const GPUI_FILES = new Set(['/shell.js', '/workspace.js', '/learn.js', '/gpui/hall.js', '/gpui/hall_bg.wasm',
+  '/orbit/workspace-guide.js', '/orbit/guide-worker.js', '/orbit/guide.wasm', '/orbit/guide-speech.js'])
 
 function bundled(path) {
   return GPUI_FILES.has(path) ? path + GPUI_QUERY : path

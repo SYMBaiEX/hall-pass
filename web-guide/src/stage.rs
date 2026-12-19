@@ -81,6 +81,9 @@ pub extern "C" fn draw(
             0 if age < 1.5 => Emotion::Greeting,
             3 if age < 1.9 => Emotion::Celebrating,
             6 if age < 0.3 => Emotion::Curious,
+            7 if age < 1.5 => Emotion::Thinking,
+            8 if age < 1.5 => Emotion::Listening,
+            9 if age < 1.5 => Emotion::Encouraging,
             _ => Emotion::Idle,
         };
         stage.rig.cue = (emotion, age);

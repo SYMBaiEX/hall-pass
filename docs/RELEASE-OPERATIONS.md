@@ -10,11 +10,11 @@ For the hosted rehearsal, use an authenticated SpacetimeDB publisher with permis
 
 ## Browser dashboard
 
-[Sync GPUI dashboard](../.github/workflows/web-dashboard.yml) checks the files Cargo actually compiled into the browser client. A change to a shared Rust component, embedded asset, build script or dependency triggers a rebuild with Rust 1.100.1 and wasm-bindgen 0.2.130. Mac-only changes skip compilation. Pull requests test the bundle with read-only permissions.
+[Sync GPUI dashboard](../.github/workflows/web-dashboard.yml) checks the files Cargo actually compiled into the browser workspace and Guide worker. See the [Mac and Cloud parity map](APP-PARITY.md) for view ownership. A change to a shared Rust component, embedded asset, build script or dependency triggers a rebuild with Rust 1.100.1 and wasm-bindgen 0.2.130. Mac-only changes skip compilation. Pull requests test the bundle with read-only permissions.
 
 On main a separate job commits only the generated JS, Wasm and `web-gpui/assets.sha256` using the built-in Actions token. A newer push supersedes an older build. Vercel copies the tracked bundle during `website/sync.sh`. Wait for the generated commit to deploy before checking the live dashboard.
 
-Run `sh scripts/build-web-gpui.sh --check` and `node scripts/test-web-bindings.mjs` locally to verify freshness and run the shared grader without a browser. For a forced rebuild, dispatch the workflow on main. If branch rules block the bot's push, use the [manual rebuild](../web-gpui/README.md#rebuild-from-the-repository-root) and include all three generated files in the release PR.
+Run `sh scripts/build-web-gpui.sh --check` and `node scripts/test-web-bindings.mjs` locally to verify freshness and run the shared grader without a browser. Run `node --test scripts/test-guide-speech.cjs scripts/test-cloud-offline.cjs` for all six voices and interrupted offline upgrades. For a forced rebuild, dispatch the workflow on main. If branch rules block the bot's push, use the [manual rebuild](../web-gpui/README.md#rebuild-from-the-repository-root) and include all four generated files in the release PR.
 
 ## Study record cutover
 

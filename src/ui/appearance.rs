@@ -138,6 +138,13 @@ impl Appearance {
     pub fn flat(self) -> bool {
         self.modern() || self.style != Style::Classic
     }
+    pub(super) fn valid(self) -> bool {
+        (1..=3).contains(&self.chapters)
+            && [135, 155, 180].contains(&self.leading)
+            && [13, 14, 16, 18].contains(&self.editor)
+            && [42, 49, 56].contains(&self.reading)
+            && self.accent.is_none_or(|c| c <= tokens::color::RGB_MAX)
+    }
     #[cfg(not(target_family = "wasm"))]
     fn load(path: &Path) -> anyhow::Result<Self> {
         if !path.try_exists()? {
@@ -145,13 +152,7 @@ impl Appearance {
         }
         let a: Self = serde_json::from_slice(&hall_pass::read(path)?)?;
         anyhow::ensure!(
-            (1..=3).contains(&a.chapters)
-                && [135, 155, 180].contains(&a.leading)
-                && [13, 14, 16, 18].contains(&a.editor)
-                && [42, 49, 56].contains(&a.reading)
-                && a.backgrounds.valid()
-                && a.crew.valid()
-                && a.accent.is_none_or(|c| c <= tokens::color::RGB_MAX),
+            a.valid() && a.backgrounds.valid() && a.crew.valid(),
             "Unsupported display value"
         );
         Ok(a)
@@ -165,7 +166,9 @@ impl Appearance {
             Style::Classic if self.modern() => ty::SANS,
             Style::Classic => ty::DISPLAY_FONT,
             Style::Studio => {
-                if cfg!(target_os = "macos") {
+                if cfg!(target_family = "wasm") {
+                    ty::SANS
+                } else if cfg!(target_os = "macos") {
                     ".SystemUIFont"
                 } else if cfg!(target_os = "windows") {
                     "Segoe UI"
@@ -266,20 +269,17 @@ pub(super) enum Change {
     Reset,
 }
 
-#[cfg(not(target_family = "wasm"))]
-fn parse_hex(text: &str) -> Option<u32> {
+pub(super) fn parse_hex(text: &str) -> Option<u32> {
     let raw = text.trim();
     let raw = raw.strip_prefix('#').unwrap_or(raw);
     (raw.len() == 6 && raw.bytes().all(|v| v.is_ascii_hexdigit()))
         .then(|| u32::from_str_radix(raw, 16).ok())
         .flatten()
 }
-#[cfg(not(target_family = "wasm"))]
-fn hex_text(color: u32) -> String {
+pub(super) fn hex_text(color: u32) -> String {
     format!("#{:06X}", color)
 }
-#[cfg(not(target_family = "wasm"))]
-fn accent_source(a: Appearance) -> u32 {
+pub(super) fn accent_source(a: Appearance) -> u32 {
     a.accent.unwrap_or_else(|| a.scheme.seed())
 }
 #[cfg(not(target_family = "wasm"))]
@@ -383,6 +383,8 @@ impl Hall {
         w.refresh();
     }
 }
+#[path = "appearance/controls.rs"]
+pub(super) mod controls;
 #[cfg(not(target_family = "wasm"))]
 #[path = "appearance/panel.rs"]
 mod panel;

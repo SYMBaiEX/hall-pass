@@ -54,9 +54,10 @@ test('out-of-range input and silent punctuation clear the previous voice', () =>
   assert.equal(prepare(rig, 2, true, '…!').samples.length, 0)
 })
 
-function browser() {
+function browser(actor, storage = new Map()) {
   const window = new EventTarget(), document = new EventTarget(), motion = new EventTarget()
-  const storage = new Map(), worker = { postMessage(data) { this.request = data } }
+  if (actor) window.hpKey = key => key + '.' + actor
+  const worker = { postMessage(data) { this.request = data } }
   const state = { window, document, worker, motion, now: 0, plays: [], stops: 0 }
   window.AudioContext = class {
     constructor() { state.context = this; this.state = 'running'; this.currentTime = 0 }
@@ -138,4 +139,29 @@ test('missing audio permits mouthing, and reduced motion cancels pending speech'
   motion.dispatchEvent(new Event('change'))
   speech.speak(3, 'Welcome back!', worker)
   assert(!speech.active)
+})
+
+
+test('shared-device mute toggles stay with the signed-in learner', () => {
+  const storage = new Map()
+  const a = browser('ada', storage)
+  const b = browser('ben', storage)
+  a.speech.toggle()
+  assert.equal(storage.get('hallpass.guide.muted.ada'), '1')
+  assert.equal(storage.has('hallpass.guide.muted'), false)
+  assert.equal(browser('ada', storage).speech.muted, true)
+  const event = Object.assign(new Event('storage'), {key:'hallpass.guide.muted.ada', newValue:'1'})
+  b.window.dispatchEvent(event)
+  assert.equal(b.speech.muted, false)
+  b.speech.speak(4, 'Ready?', b.worker)
+  assert(b.worker.request.audible)
+  b.speech.stop()
+  // A first-time learner can inherit a public mute choice without overwriting it.
+  storage.set('hallpass.guide.muted','1')
+  const c = browser('new', storage)
+  assert(c.speech.muted)
+  c.speech.toggle()
+  assert.equal(storage.get('hallpass.guide.muted.new'), '0')
+  assert.equal(storage.get('hallpass.guide.muted'), '1')
+  assert(!browser('new', storage).speech.muted)
 })

@@ -214,237 +214,15 @@ fn calendar_row(
     grid
 }
 
-fn stats(p: &Profile, end: NaiveDate, dense: bool) -> Div {
-    let metrics = [
-        ("flame", p.streak(end), "Current streak"),
-        ("trophy", p.record, "Best streak"),
-        ("graduation-cap", p.completed.len(), "Exercises passed"),
-        ("code-xml", p.coding.len(), "Code challenges"),
-        ("ribbon", p.credentials.len(), "Certificates"),
-    ];
-    if dense {
-        let cramped = viewport().inner() < 560.;
-        let mut strip = row()
-            .flex_wrap()
-            .gap(px(look().space(if cramped {
-                space::XS
-            } else {
-                space::SM
-            })))
-            .items_center()
-            .when(cramped, |v| v.justify_between());
-        for (symbol, n, label) in metrics {
-            let label = if cramped {
-                match label {
-                    "Current streak" => "Streak",
-                    "Best streak" => "Best",
-                    "Exercises passed" => "Passed",
-                    "Code challenges" => "Code",
-                    "Certificates" => "Certs",
-                    other => other,
-                }
-            } else {
-                label
-            };
-            strip = strip.child(
-                row()
-                    .flex_none()
-                    .items_center()
-                    .gap(px(if cramped { space::TINY } else { space::XS }))
-                    .child(insignia::badge(
-                        symbol,
-                        0,
-                        insignia::Finish::Emblem,
-                        f32::from(mark::MEDIUM),
-                    ))
-                    .child(material::number(
-                        n.to_string(),
-                        ty::SMALL_TITLE,
-                        colors().ink,
-                    ))
-                    .child(txt(label, ty::LABEL, colors().soft)),
-            );
-        }
-        return strip;
-    }
-    let compact = viewport().inner() < pt::FULL_PROFILE;
-    let group =
-        |indices: std::ops::Range<usize>| {
-            let mut strip = row().gap(px(look().space(if compact {
-                space::XS
-            } else {
-                space::MD
-            })));
-            for (position, index) in indices.enumerate() {
-                if position > 0 {
-                    strip = strip.child(
-                        div()
-                            .flex_none()
-                            .w(px(layout::RULE))
-                            .h(px(layout::ACTION))
-                            .bg(rgb(colors().edge)),
-                    );
-                }
-                let (symbol, n, label) = metrics[index];
-                let value = if index < 2 {
-                    count(n, "day", "days")
-                } else {
-                    n.to_string()
-                };
-                let text = txt(label, ty::META, colors().soft);
-                let value = material::number(value, ty::CARD_TITLE, colors().ink);
-                let icon =
-                    insignia::badge(symbol, 0, insignia::Finish::Emblem, f32::from(mark::COURSE));
-                let metric = if compact {
-                    col()
-                        .items_center()
-                        .child(row().gap(px(space::XS)).child(icon).child(value))
-                        .child(text.text_center())
-                } else {
-                    row()
-                        .gap(px(space::SM))
-                        .child(icon)
-                        .child(col().child(value).child(text))
-                };
-                strip = strip.child(metric.flex_1().min_w_0().when(
-                    look().modern() && !compact,
-                    |v| {
-                        v.p(px(space::SM))
-                            .rounded(px(look().corner(radius::CONTROL)))
-                            .bg(material::fill(Level::Well))
-                            .border_1()
-                            .border_color(rgb(colors().edge))
-                    },
-                ));
-            }
-            strip
-        };
-    if viewport().columns(pt::METRIC_WIDTH, metrics.len()) < metrics.len() {
-        col()
-            .gap(px(space::SM))
-            .child(group(0..2))
-            .child(group(2..metrics.len()))
-    } else {
-        group(0..metrics.len())
-    }
-}
-
 impl Hall {
     pub fn profile(&self, cx: &Cx) -> Div {
         let p = &self.p;
         let awards = Achievements::from_profile(p);
         let end = today();
-        let xp = p.xp();
-        let progress = xp % XP_PER_LEVEL;
-        let name = if p.name.is_empty() {
-            "Learner".to_owned()
-        } else {
-            p.name.clone()
-        };
-        let inner = viewport().inner();
-        let stacked = inner < pt::FULL_PROFILE;
         let narrow = viewport().columns(pt::RECORD_WIDTH, 2) == 1;
         let short = viewport().height < layout::COMPACT_HEIGHT;
         let compact = short && narrow;
-        let achievement_label = if compact {
-            format!("Awards {} / {}", awards.earned(), awards.total())
-        } else {
-            format!(
-                "All achievements  ·  {} / {}",
-                awards.earned(),
-                awards.total()
-            )
-        };
         let guide_clearance = layout::BADGE + look().space(space::LG);
-        let identity = row()
-            .gap(px(look().space(if narrow { space::XS } else { space::MD })))
-            .flex_1()
-            .min_w_0()
-            .child(
-                div()
-                    .flex_none()
-                    .rounded_full()
-                    .border_2()
-                    .border_color(rgb(colors().selected_edge))
-                    .child(self.item(
-                        0,
-                        if compact {
-                            mark::USER * 0.8
-                        } else if short {
-                            mark::USER
-                        } else {
-                            mark::PROFILE
-                        },
-                    )),
-            )
-            .child(
-                col()
-                    .flex_1()
-                    .min_w_0()
-                    .gap(px(space::TINY))
-                    .child(
-                        title(
-                            name.clone(),
-                            if compact {
-                                ty::SMALL_TITLE
-                            } else if short {
-                                ty::ROW_TITLE
-                            } else {
-                                ty::SECTION
-                            },
-                        )
-                        .truncate()
-                        .id("profile-name")
-                        .tooltip(move |w, cx| Tooltip::new(name.clone()).build(w, cx)),
-                    )
-                    .child(
-                        row()
-                            .gap(px(space::XS))
-                            .child(insignia::league(p, mark::MEDIUM))
-                            .child(txt(
-                                p.league(),
-                                if compact { ty::META } else { ty::CONTROL },
-                                colors().ink,
-                            )),
-                    ),
-            );
-        let level = col()
-            .w(px(if narrow {
-                pt::LEVEL_COMPACT
-            } else {
-                pt::LEVEL_WIDTH
-            }))
-            .flex_none()
-            .gap(px(space::TINY))
-            .child(
-                row()
-                    .flex_wrap()
-                    .justify_between()
-                    .child(title(
-                        format!("Level {}", p.level()),
-                        if short {
-                            ty::SMALL_TITLE
-                        } else {
-                            ty::ROW_TITLE
-                        },
-                    ))
-                    .child(
-                        txt(
-                            format!("{xp} XP"),
-                            if compact { ty::META } else { ty::CONTROL },
-                            colors().accent,
-                        )
-                        .font_weight(FontWeight::BOLD),
-                    ),
-            )
-            .child(bar(progress, XP_PER_LEVEL, true))
-            .when(!short, |v| {
-                v.child(txt(
-                    format!("{} XP to level {}", XP_PER_LEVEL - progress, p.level() + 1),
-                    ty::META,
-                    colors().soft,
-                ))
-            });
         let certificate_copy = col()
             .min_w_0()
             .gap(px(space::TINY))
@@ -491,35 +269,21 @@ impl Hall {
                 .child(certificate_copy.flex_1())
                 .child(certificate_controls.flex_none())
         };
-        let summary = row()
-            .gap(px(look().space(if short || stacked {
-                space::SM
-            } else {
-                space::XXL
-            })))
-            .child(identity)
-            .child(level);
-        let hero = card()
-            .bg(material::fill(Level::Hero))
-            .px(px(look().space(if compact {
-                space::SM
-            } else if short {
-                space::MD
-            } else {
-                space::LG
-            })))
-            .py(px(look().space(if short { space::XS } else { space::MD })))
-            .gap(px(look().space(if compact {
-                space::XS
-            } else if short {
-                space::SM
-            } else {
-                space::MD
-            })))
-            .child(summary)
-            .child(rule())
-            .child(stats(p, end, short))
-            .child(edit);
+
+        let hero = profile_view::Identity {
+            name: p.name.clone(),
+            xp: p.xp(),
+            streak: p.streak(end),
+            record: p.record,
+            completed: p.completed.len(),
+            coding: p.coding.len(),
+            credentials: p.credentials.len(),
+        }
+        .render(
+            |size| self.item(0, size),
+            insignia::league(p, mark::MEDIUM),
+            Some(edit),
+        );
         let mut topics = learning::mastery(&self.lib, p);
         topics.retain(|t| t.retries + t.due > 0);
         topics.sort_by_key(|t| std::cmp::Reverse((t.retries, t.due)));
@@ -528,6 +292,9 @@ impl Hall {
         } else {
             "Reduce motion"
         };
+        let motion = button(cx, motion, "sparkle", Act::Motion, false).tooltip(|w, cx| {
+            Tooltip::new("Toggle background, progress and celebration motion").build(w, cx)
+        });
         let cloud = self.cloud_controls(cx);
         let completed_work = if narrow && p.courses.is_empty() && p.projects.is_empty() {
             Self::empty_finished(cx)
@@ -545,43 +312,7 @@ impl Hall {
             } else {
                 space::MD
             })))
-            .child(
-                row()
-                    .flex_wrap()
-                    .gap(px(space::XS))
-                    .justify_between()
-                    .child(title(
-                        "Profile",
-                        if compact {
-                            ty::ROW_TITLE
-                        } else if short {
-                            ty::SECTION
-                        } else {
-                            ty::PAGE
-                        },
-                    ))
-                    .child(
-                        row()
-                            .flex_wrap()
-                            .items_center()
-                            .gap(px(look().space(if compact {
-                                space::XS
-                            } else if narrow {
-                                space::SM
-                            } else {
-                                space::LG
-                            })))
-                            .child(button(cx, motion, "sparkle", Act::Motion, false).tooltip(
-                                |w, cx| {
-                                    Tooltip::new(
-                                        "Toggle background, progress and celebration motion",
-                                    )
-                                    .build(w, cx)
-                                },
-                            ))
-                            .child(link(cx, &achievement_label, Act::Go(Page::Awards))),
-                    ),
-            )
+            .child(profile_view::heading(cx, &awards, Some(motion), Act::Go(Page::Awards)))
             .child(hero)
             .child(cloud)
             .when(!p.portfolios.is_empty(), |page| {
@@ -609,14 +340,7 @@ impl Hall {
                 };
                 page.child(card().p(px(look().space(space::MD))).child(body.gap(px(look().space(space::SM)))))
             })
-            .child(card().p(px(look().space(space::MD))).child(
-                col().gap(px(space::SM))
-                    .child(title("Weekly study goal",ty::CARD_TITLE))
-                    .child(txt("Choose how many days to practice each week. Every attempt counts.",ty::CONTROL,colors().soft))
-                    .child((1..=7).fold(row().flex_wrap().gap(px(space::XS)), |v,n| v.child(
-                        button(cx,&format!("{n} {}",if n==1 {"day"} else {"days"}),"calendar",Act::WeeklyGoal(n),p.goal()==n)
-                    )))
-            ))
+            .child(profile_view::weekly_goal(cx, p.goal(), Act::WeeklyGoal))
             .child(card().p(px(look().space(space::MD))).child(
                 col().gap(px(space::SM))
                     .child(title("Take your practice with you",ty::CARD_TITLE))

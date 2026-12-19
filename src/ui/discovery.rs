@@ -1,256 +1,46 @@
-//! Offline discovery shared by Paths, Courses and the keyboard finder.
+//! Local library adapter for the shared discovery index and GPUI catalog.
 use super::*;
+pub use catalog::{Kind, Selection, Status};
 
-#[derive(Default, Clone, Copy, PartialEq, Eq)]
-pub enum Kind {
-    #[default]
-    All,
-    Courses,
-    Projects,
-}
-#[derive(Default, Clone, Copy, PartialEq, Eq)]
-pub enum Status {
-    #[default]
-    All,
-    New,
-    Started,
-    Complete,
-    Saved,
-}
-#[derive(Default, Clone, Copy, PartialEq, Eq)]
-pub struct Selection {
-    pub kind: Kind,
-    pub status: Status,
-    pub page: usize,
-}
-
-pub struct Match<'a> {
-    pub path: &'a Module,
-    pub course: &'a Course,
-    pub index: usize,
-    pub completed: usize,
-    pub total: usize,
-    pub started: bool,
-    pub next: &'a Lesson,
-    pub hit: Option<&'a Lesson>,
-    pub lesson_hit_count: usize,
-    pub rank: u8,
-}
-
-struct Unit {
-    title: String,
-    details: String,
-    lessons: Vec<(String, String)>,
-}
-struct Subject {
-    title: String,
-    courses: Vec<Unit>,
-}
-pub struct Index(Vec<Subject>);
+pub struct Index(pub(super) catalog::Index);
 impl Index {
     pub fn new(lib: &Library) -> Self {
-        Self(
-            lib.modules
-                .iter()
-                .map(|m| Subject {
-                    title: format!("{} {}", m.title, m.category).to_lowercase(),
-                    courses: m
-                        .courses
-                        .iter()
-                        .map(|c| Unit {
-                            title: c.title.to_lowercase(),
-                            details: format!(
-                                "{} {} {}",
-                                c.section,
-                                c.description,
-                                c.chapters
-                                    .iter()
-                                    .map(|h| h.title.as_str())
-                                    .collect::<Vec<_>>()
-                                    .join(" ")
-                            )
-                            .to_lowercase(),
-                            lessons: c
-                                .lessons()
-                                .iter()
-                                .map(|l| (l.title.to_lowercase(), l.body.to_lowercase()))
-                                .collect(),
-                        })
-                        .collect(),
-                })
-                .collect(),
-        )
+        Self(catalog::Index::new(&lib.modules, |l| &l.body))
     }
+}
 
-    pub fn search<'a>(
-        &self,
-        lib: &'a Library,
-        p: &Profile,
-        query: &str,
-        path: &str,
-        selection: Selection,
-    ) -> Vec<Match<'a>> {
-        let terms: Vec<_> = query.split_whitespace().collect();
-        let phrase = terms.join(" ");
-        let mut results = Vec::new();
-        for (m, subject) in lib.modules.iter().zip(&self.0) {
-            if !path.is_empty() && m.id != path {
-                continue;
-            }
-            for (index, (course, unit)) in m.courses.iter().zip(&subject.courses).enumerate() {
-                if matches!(
-                    (selection.kind, course.project),
-                    (Kind::Courses, true) | (Kind::Projects, false)
-                ) {
-                    continue;
-                }
-                let Some((rank, lesson)) = unit.find(&terms, &phrase, subject) else {
-                    continue;
-                };
-                let lessons = course.lessons();
-                let completed = p.count(m, &lessons);
-                let total = lessons.len();
-                let active = lessons
-                    .iter()
-                    .copied()
-                    .find(|l| p.active.split_once('/') == Some((&m.id, &l.id)) && !p.done(m, l));
-                let started =
-                    completed > 0 || active.is_some() || lessons.iter().any(|l| p.started(m, l));
-                let saved = || {
-                    lessons
-                        .iter()
-                        .copied()
-                        .find(|l| p.bookmarks.contains(&m.uid(l)))
-                };
-                let include = match selection.status {
-                    Status::All => true,
-                    Status::Complete => completed == total,
-                    Status::Started => started && completed < total,
-                    Status::New => !started,
-                    Status::Saved => saved().is_some(),
-                };
-                if !include {
-                    continue;
-                }
-                let next = lessons
-                    .iter()
-                    .copied()
-                    .find(|l| !p.done(m, l))
-                    .unwrap_or(lessons[0]);
-                let mut add = |hit, lesson_hit_count| {
-                    results.push(Match {
-                        path: m,
-                        course,
-                        index,
-                        completed,
-                        total,
-                        started,
-                        next,
-                        hit,
-                        lesson_hit_count,
-                        rank,
-                    });
-                };
-                let expand = selection.status == Status::Saved || rank == 2;
-                let hits: Vec<_> = if expand {
-                    lessons
-                        .iter()
-                        .zip(&unit.lessons)
-                        .filter_map(|(l, (title, body))| {
-                            if selection.status == Status::Saved && !p.bookmarks.contains(&m.uid(l))
-                            {
-                                return None;
-                            }
-                            if rank == 2 && !named(title, &terms) {
-                                return None;
-                            }
-                            if rank == 5 && !contains(body, &phrase) {
-                                return None;
-                            }
-                            Some(*l)
-                        })
-                        .collect()
-                } else {
-                    lesson.map(|i| lessons[i]).into_iter().collect()
-                };
-                if hits.is_empty() {
-                    if !expand {
-                        add(None, 0);
-                    }
-                } else {
-                    let lesson_hit_count = hits.len();
-                    for hit in hits {
-                        add(Some(hit), lesson_hit_count);
-                    }
-                }
-            }
-        }
-        // Rank first, then put actionable work ahead of locked material. Locked
-        // courses precede project checkpoints, and completed units remain
-        // available as review at the end.
-        results.sort_by_key(|r| {
-            let stage: u8 = if r.completed == r.total {
-                3
-            } else if lib.prerequisite(p, &r.path.uid(r.next), false).is_none() {
-                0
-            } else if r.course.project {
-                2
-            } else {
-                1
-            };
-            (r.rank, stage, r.index)
-        });
-        results
+impl catalog::Progress for (&Library, &Profile) {
+    fn done(&self, m: &Module, l: &Lesson) -> bool {
+        self.1.done(m, l)
+    }
+    fn started(&self, m: &Module, l: &Lesson) -> bool {
+        (self.1.active.split_once('/') == Some((&m.id, &l.id)) && !self.1.done(m, l))
+            || self.1.started(m, l)
+    }
+    fn saved(&self, m: &Module, l: &Lesson) -> bool {
+        self.1.bookmarks.contains(&m.uid(l))
+    }
+    fn prerequisite(&self, m: &Module, l: &Lesson) -> Option<&Lesson> {
+        self.0
+            .prerequisite(self.1, &m.uid(l), false)
+            .map(|(_, l)| l)
     }
 }
-// Do not match a short subject like "AI" inside "chain" or "training".
-fn contains(text: &str, term: &str) -> bool {
-    if term.len() <= 2 {
-        text.split(|c: char| !c.is_alphanumeric())
-            .any(|word| word == term)
-    } else {
-        text.contains(term)
-    }
-}
-fn named(text: &str, terms: &[&str]) -> bool {
-    terms.iter().all(|term| contains(text, term))
-}
-impl Unit {
-    fn find(&self, terms: &[&str], phrase: &str, subject: &Subject) -> Option<(u8, Option<usize>)> {
-        if terms.is_empty() {
-            return Some((0, None));
-        }
-        if named(&self.title, terms) {
-            return Some((1, None));
-        }
-        if self.lessons.iter().any(|(name, _)| named(name, terms)) {
-            return Some((2, None));
-        }
-        if named(&subject.title, terms) {
-            return Some((3, None));
-        }
-        if terms.iter().all(|term| {
-            contains(&self.title, term)
-                || contains(&subject.title, term)
-                || contains(&self.details, term)
-        }) {
-            return Some((4, None));
-        }
-        // A phrase in the reading is weaker evidence than a chapter title.
-        self.lessons
-            .iter()
-            .position(|(_, body)| contains(body, phrase))
-            .map(|i| (5, Some(i)))
-    }
-}
+
 impl Hall {
-    pub fn results(&self, cx: &Cx) -> Vec<Match<'_>> {
+    #[cfg(feature = "visual-tests")]
+    pub fn results(&self, cx: &Cx) -> Vec<catalog::Match<'_>> {
         let path = match &self.page {
             Page::Map(id) => id,
             _ => &self.category,
         };
-        self.index
-            .search(&self.lib, &self.p, &self.query(cx), path, self.selection)
+        self.index.0.search(
+            &self.lib.modules,
+            &(&self.lib, &self.p),
+            &self.query(cx),
+            path,
+            self.selection,
+        )
     }
     pub fn reset_results(&mut self) {
         self.selection.page = 0;
@@ -264,5 +54,101 @@ impl Hall {
         self.last_query = query.clone();
         self.search.update(cx, |s, cx| s.set_value(query, w, cx));
         self.reset_results();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Kind, Selection, Status, catalog};
+    use hall_pass::{Library, Profile, date, parse};
+
+    fn fixture() -> Library {
+        let mut path = parse(include_bytes!("../../templates/starter.json"), false).unwrap();
+        let mut project = path.courses[0].clone();
+        project.project = true;
+        project.title = "Measurement project".into();
+        project.id = "project".into();
+        let lesson = &mut project.chapters[0].lessons[0];
+        lesson.id = "review".into();
+        lesson.exercise.id = "review-measurements".into();
+        lesson.title = "Contrast two data sets".into();
+        path.courses.push(project);
+        Library {
+            modules: vec![path],
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn metadata_and_full_text_search_agree_on_catalog_and_progress() {
+        let library = fixture();
+        let modules = &library.modules;
+        let path = &modules[0];
+        let full = catalog::Index::new(modules, |lesson| &lesson.body);
+        let metadata = catalog::Index::new(modules, |_| "");
+        let mut learner = Profile::default();
+        let first = &path.courses[0].chapters[0].lessons[0];
+        learner.submit(path, first, true, date("2026-12-15").unwrap());
+        let progress = (&library, &learner);
+        for index in [&metadata, &full] {
+            let results = index.search(modules, &progress, "", "", Selection::default());
+            assert_eq!(results.len(), 2);
+            assert_eq!(results[0].course.id, "project");
+            assert_eq!(results[1].completed, 1);
+            let search = Selection {
+                kind: Kind::Projects,
+                status: Status::New,
+                page: 0,
+            };
+            let matches = index.search(modules, &progress, "contrast sets", &path.id, search);
+            assert_eq!(matches.len(), 1);
+            assert_eq!(matches[0].hit.unwrap().id, "review");
+            assert!(
+                index
+                    .search(modules, &progress, "contrast", "missing", search)
+                    .is_empty()
+            );
+            assert!(
+                index
+                    .search(modules, &progress, "logger", "", search)
+                    .is_empty()
+            );
+        }
+        let reading = |index: &catalog::Index| {
+            index
+                .search(
+                    modules,
+                    &progress,
+                    "spaced five minutes",
+                    "",
+                    Selection::default(),
+                )
+                .len()
+        };
+        assert_eq!(reading(&metadata), 0);
+        assert_eq!(reading(&full), 2);
+    }
+
+    #[test]
+    fn metadata_search_tolerates_empty_installs_and_keeps_prerequisites() {
+        let empty = Library::default();
+        let profile = Profile::default();
+        assert!(
+            catalog::Index::new(&[], |_| "")
+                .search(&[], &(&empty, &profile), "", "", Selection::default())
+                .is_empty()
+        );
+        let library = fixture();
+        let modules = &library.modules;
+        let progress = (&library, &profile);
+        let search = catalog::Index::new(modules, |_| "");
+        let results = search.search(modules, &progress, "", "", Selection::default());
+        assert_eq!(results[0].course.id, "time");
+        assert_eq!(
+            catalog::Progress::prerequisite(&progress, results[1].path, results[1].next)
+                .unwrap()
+                .id,
+            "elapsed"
+        );
     }
 }

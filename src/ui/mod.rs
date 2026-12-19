@@ -4,7 +4,7 @@ use gpui_component::{
     input::{Editor, EditorState, Input, InputEvent, InputState, Textarea, TextareaState},
 };
 use hall_pass::{grade::*, registry::*, *};
-use std::{borrow::Cow, sync::Arc, time::Duration};
+use std::{sync::Arc, time::Duration};
 mod appearance;
 mod tokens;
 #[cfg(target_os = "macos")]
@@ -29,7 +29,9 @@ mod chrome;
 mod header;
 use chrome::stone;
 mod actions;
+mod award_view;
 mod awards;
+mod catalog;
 mod celebration;
 mod cloud;
 mod dashboard;
@@ -39,10 +41,13 @@ mod discovery;
 mod exercise;
 mod figure;
 mod finder;
+mod fonts;
 mod journey;
 mod lesson;
+mod lesson_panes;
 mod library;
 mod market;
+mod market_view;
 mod medals;
 mod music;
 mod narration;
@@ -53,11 +58,13 @@ mod plugins;
 mod portfolio;
 mod profile;
 mod profile_tokens;
+mod profile_view;
 mod reader;
 mod sidebar;
 mod sidebar_art;
 #[cfg(feature = "visual-tests")]
 mod smoke;
+mod study_plan;
 actions!(
     hall,
     [
@@ -80,26 +87,7 @@ pub fn run() {
             #[cfg(target_os = "macos")]
             ambient::sync_motion(cx);
 
-            cx.text_system()
-                .add_fonts(vec![
-                    Cow::Borrowed(include_bytes!("../../Vendor/Alegreya/Alegreya.ttf")),
-                    Cow::Borrowed(include_bytes!("../../Vendor/Geist/Geist-Bold.ttf")),
-                    Cow::Borrowed(include_bytes!("../../Vendor/Geist/Geist-Italic.ttf")),
-                    Cow::Borrowed(include_bytes!("../../Vendor/Geist/Geist-Medium.ttf")),
-                    Cow::Borrowed(include_bytes!("../../Vendor/Geist/Geist-Regular.ttf")),
-                    Cow::Borrowed(include_bytes!("../../Vendor/Geist/Geist-SemiBold.ttf")),
-                    Cow::Borrowed(include_bytes!("../../Vendor/GeistMono/GeistMono-Bold.ttf")),
-                    Cow::Borrowed(include_bytes!(
-                        "../../Vendor/GeistMono/GeistMono-Medium.ttf"
-                    )),
-                    Cow::Borrowed(include_bytes!(
-                        "../../Vendor/GeistMono/GeistMono-Regular.ttf"
-                    )),
-                    Cow::Borrowed(include_bytes!(
-                        "../../Vendor/GeistMono/GeistMono-SemiBold.ttf"
-                    )),
-                ])
-                .unwrap();
+            cx.text_system().add_fonts(fonts::families()).unwrap();
             cx.bind_keys([
                 KeyBinding::new(
                     if cfg!(target_os = "macos") {

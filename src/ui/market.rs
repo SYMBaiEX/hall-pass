@@ -1,15 +1,5 @@
 use super::*;
 
-fn duration_label(minutes: u32) -> String {
-    let hours = minutes / 60;
-    let minutes = minutes % 60;
-    match (hours, minutes) {
-        (0, minutes) => format!("{minutes} min"),
-        (hours, 0) => format!("{hours} h"),
-        (hours, minutes) => format!("{hours} h {minutes} min"),
-    }
-}
-
 impl Hall {
     pub(super) fn empty_library(&self, page: &'static str, cx: &Cx) -> Div {
         let (headline, detail) = if page == "Study plan" {
@@ -69,26 +59,7 @@ impl Hall {
                 ],
             ))
             .child(button(cx, refresh, "refresh-cw", Act::Refresh, false));
-        let mut page = col()
-            .gap(px(look().space(if compact {
-                space::TINY
-            } else if short {
-                space::XS
-            } else {
-                space::MD
-            })))
-            .child(
-                row()
-                    .flex_wrap()
-                    .justify_between()
-                    .gap(px(space::XS))
-                    .child(title(
-                        "Marketplace",
-                        if short { ty::SECTION } else { ty::PAGE },
-                    ))
-                    .child(tools),
-            );
-
+        let mut page = market_view::heading(tools, compact);
         let local_source = checkout().is_some();
         let disconnected = !local_source && offline();
         let no_catalog = self.catalog.entries.is_empty();
@@ -163,47 +134,20 @@ impl Hall {
             );
         }
 
-        let menu = |id: &'static str, choices: Vec<(String, bool, Act)>| {
-            let label = choices
-                .iter()
-                .find(|(_, on, _)| *on)
-                .unwrap_or(&choices[0])
-                .0
-                .clone();
-            action_menu(cx, id, label, choices)
-        };
-        let levels = marketplace::LEVELS.map(|x| {
-            let label = if x.is_empty() {
-                if compact { "Level" } else { "Any difficulty" }
-            } else {
-                x
-            };
-            (label.to_owned(), self.difficulty == x, Act::Level(x.into()))
-        });
-        let filters = marketplace::FILTERS.map(|x| {
-            let label = if x.is_empty() {
-                if compact { "Paths" } else { "All paths" }
-            } else {
-                x
-            };
-            (label.to_owned(), self.filter == x, Act::Filter(x.into()))
-        });
-        let filters_row = row()
-            .flex_wrap()
-            .gap(px(space::XS))
-            .child(self.subject_menu(cx, true))
-            .child(menu("market-difficulty", levels.into()))
-            .child(menu("market-modules", filters.into()));
-        if width >= 740. {
-            page = page.child(
-                row()
-                    .gap(px(space::SM))
-                    .child(self.find(cx).min_w_0().flex_1())
-                    .child(filters_row.flex_none()),
-            );
-        } else {
-            page = page.child(self.find(cx)).child(filters_row);
+        page = market_view::Filters {
+            difficulty: &self.difficulty,
+            filter: &self.filter,
+            level: Act::Level,
+            select: Act::Filter,
+            updates: true,
         }
+        .render(
+            page,
+            self.find(cx),
+            self.subject_menu(cx, true),
+            cx,
+            compact,
+        );
         let items = marketplace::browse(
             &self.catalog,
             &self.lib,
@@ -215,224 +159,37 @@ impl Hall {
             },
         );
         if items.is_empty() {
-            return page.child(
-                card()
-                    .gap(px(space::SM))
-                    .p(px(space::LG))
-                    .child(title("No paths match these filters", ty::ROW_TITLE))
-                    .child(row().child(button(
-                        cx,
-                        "Clear filters",
-                        "rotate-ccw",
-                        Act::ClearFilters,
-                        false,
-                    ))),
-            );
+            return page.child(market_view::empty(cx, Act::ClearFilters));
         }
-        let columns = viewport().columns(layout::PATH_TILE_MIN, 2);
         page.children(library::tile_rows(
-            items.iter().map(|item| self.listing(item, cx, compact)),
-            columns,
-        ))
-    }
-
-    fn listing(&self, item: &marketplace::Item<'_>, cx: &Cx, compact: bool) -> Stateful<Div> {
-        let info = &item.info;
-        let origin = if item.official() {
-            "OFFICIAL"
-        } else {
-            "COMMUNITY"
-        };
-        let c = colors();
-        let (symbol, tint) = emblem(info.id);
-        let expanded = self.expanded_listing.as_deref() == Some(info.id);
-        let heading = if compact {
-            col()
-                .min_w_0()
-                .flex_1()
-                .gap(px(space::TINY))
-                .child(title(info.title.to_owned(), ty::ROW_TITLE))
-                .child(txt(
-                    format!(
-                        "{origin} · {} · {} · {}",
-                        info.difficulty,
-                        info.category,
-                        duration_label(info.minutes)
-                    ),
-                    ty::META,
-                    c.soft,
-                ))
-        } else {
-            col()
-                .min_w_0()
-                .flex_1()
-                .gap(px(space::TINY))
-                .child(cap(format!("{origin}   /   {}", info.difficulty)))
-                .child(title(info.title.to_owned(), ty::CARD_TITLE))
-                .child(txt(
-                    format!("{}   ·   {}", info.category, duration_label(info.minutes)),
-                    ty::META,
-                    c.soft,
-                ))
-        };
-        let description = txt(info.description.to_owned(), ty::BODY, c.soft);
-        let description = if compact && !expanded {
-            description.line_clamp(2).text_ellipsis()
-        } else {
-            description
-        };
-        let mut panel = card()
-            .id(SharedString::from(format!("path-{}", info.id)))
-            .min_w_0()
-            .p(px(look().space(if compact {
-                space::SM
-            } else {
-                space::LG
-            })))
-            .gap(px(if compact { space::XS } else { space::SM }))
-            .hover(move |s| s.border_color(rgb(c.strong_edge)))
-            .child(
-                row()
-                    .gap(px(space::XS))
-                    .child(heading)
-                    .when(look().modern() && !compact, |v| {
-                        v.child(artwork::subject(info.id, 110.))
-                    })
-                    .when(!look().modern() && !compact, |v| {
-                        v.child(icon(symbol, mark::PATH, tint))
-                    }),
-            )
-            .child(description);
-        if expanded {
-            let prereqs = if info.prerequisites.is_empty() {
-                "No prerequisites".to_string()
-            } else {
-                format!("Before you start · {}", info.prerequisites.join(" · "))
-            };
-            panel = panel.child(
-                col()
-                    .gap(px(space::XS))
-                    .child(txt(prereqs, ty::CONTROL, c.ink))
-                    .child(txt(
-                        format!(
-                            "{}   ·   {}   ·   v{}",
-                            info.author, info.license, info.version
-                        ),
-                        ty::META,
-                        c.soft,
-                    )),
-            );
-        }
-        let details = tap(
-            cx,
-            format!("Details · {}", info.title),
-            Act::Details(info.id.into()),
-        )
-        .aria_expanded(expanded)
-        .flex()
-        .gap(px(space::TINY))
-        .items_center()
-        .h(px(layout::ACTION))
-        .child(txt(
-            if expanded { "Less" } else { "Details" },
-            ty::CONTROL,
-            c.soft,
-        ))
-        .child(icon(
-            if expanded {
-                "chevron-up"
-            } else {
-                "chevron-down"
-            },
-            mark::SMALL,
-            c.soft,
-        ))
-        .hover(move |s| s.bg(rgb(c.hover)));
-        let panel = if compact {
-            panel
-        } else {
-            panel.child(div().flex_1())
-        };
-        panel.child(
-            row()
-                .justify_between()
-                .flex_wrap()
-                .gap(px(space::XS))
-                .child(details)
-                .child(self.market_actions(item, cx)),
-        )
-    }
-
-    fn market_actions(&self, item: &marketplace::Item<'_>, cx: &Cx) -> Div {
-        let id = item.info.id;
-        let name = item.info.title;
-        let mut actions = row().gap(px(space::XS)).flex_wrap();
-        if self.installing.as_deref() == Some(id) {
-            return actions.child(tag("download", "Installing…", colors().soft));
-        }
-        if item.installed.is_some() {
-            if self.confirm == id {
-                return actions
-                    .child(button(cx, "Cancel", "", Act::Dismiss, false))
-                    .child(
-                        button(
-                            cx,
-                            "Confirm removal",
-                            "trash-2",
-                            Act::ConfirmRemove(id.into()),
-                            false,
-                        )
-                        .aria_label(format!("Remove {name} and keep progress")),
-                    );
-            }
-            actions = actions
-                .child(
-                    button(cx, "Remove", "", Act::Remove(id.into()), false)
-                        .aria_label(format!("Remove {name}")),
+            items.iter().map(|item| {
+                let id = item.info.id;
+                let listing = item
+                    .listing
+                    .filter(|_| item.installed.is_none() || item.update)
+                    .map(|i| &self.catalog.entries[i]);
+                let actions = market_view::Actions {
+                    pending: self.installing.as_deref() == Some(id),
+                    confirm: self.confirm == id,
+                    open: item.installed.map(|_| Act::Go(Page::Map(id.into()))),
+                    remove: Act::Remove(id.into()),
+                    commit: Act::ConfirmRemove(id.into()),
+                    cancel: Act::Dismiss,
+                    install: listing.map(|l| Act::Install(l.sha256.clone())),
+                    offline: listing
+                        .is_some_and(|l| l.package.starts_with("https://") && offline()),
+                }
+                .render(&item.info, cx);
+                market_view::listing(
+                    &item.info,
+                    self.expanded_listing.as_deref() == Some(id),
+                    compact,
+                    Act::Details(id.into()),
+                    actions,
+                    cx,
                 )
-                .child(
-                    button(
-                        cx,
-                        "Open",
-                        "book-open",
-                        Act::Go(Page::Map(id.into())),
-                        !item.update,
-                    )
-                    .aria_label(format!("Open {name}")),
-                );
-        }
-        if let Some(index) = item.listing
-            && (item.installed.is_none() || item.update)
-        {
-            let listing = &self.catalog.entries[index];
-            let label = if item.update { "Update" } else { "Install" };
-            if listing.package.starts_with("https://") && offline() {
-                actions = actions.child(txt("Requires a connection", ty::META, colors().soft));
-            } else {
-                actions = actions.child(
-                    button(
-                        cx,
-                        label,
-                        "download",
-                        Act::Install(listing.sha256.clone()),
-                        true,
-                    )
-                    .aria_label(format!("{label} {name} version {}", listing.version)),
-                );
-            }
-        }
-        actions
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::duration_label;
-
-    #[test]
-    fn humanized_durations_are_scannable() {
-        assert_eq!(duration_label(40), "40 min");
-        assert_eq!(duration_label(60), "1 h");
-        assert_eq!(duration_label(101), "1 h 41 min");
+            }),
+            viewport().columns(layout::PATH_TILE_MIN, 2),
+        ))
     }
 }

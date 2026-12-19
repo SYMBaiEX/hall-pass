@@ -36,6 +36,17 @@
   addEventListener('storage', event => {
     if (event.key === libraryKey) window.dispatchEvent(new Event('hp-library-change'))
   })
+  // The GPUI count and printable certificate use the same completion rule.
+  window.hpCertificateDate = (rows, state, access, name) => {
+    if (!name?.trim() || name.includes('@') || !rows.length || !rows.every(row => access.get(row.id)?.done)) return NaN
+    // Use each exercise's first pass. A repeat must not move the completion date.
+    return Math.max(...rows.map(row => {
+      if (!row.revision || state.versions?.[row.id] !== row.revision) return NaN
+      const status = state.statuses?.[row.id]
+      const stamp = status?.firstAt || status?.at
+      return typeof stamp === 'string' ? Date.parse(stamp) : NaN
+    }))
+  }
   let identity
   let provider = document.body.dataset.provider || 'unknown'
   const providerLabel = () => identity?.providerLabel(provider) || 'Original sign-in method'

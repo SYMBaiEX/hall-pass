@@ -284,14 +284,15 @@ test('download manifest covers GPUI, protected data and runtime without auth end
   assert(worker.includes("request.headers.has('authorization')"))
 })
 
-test('first visit after a GPUI deploy uses both new files and preserves offline study across an interrupted install', async () => {
+test('first visit after a GPUI deploy updates the dashboard and Guide together and preserves offline study across an interrupted install', async () => {
   const { network, fetchImpl } = mockNetwork()
   const old = loadWorker(fetchImpl)
   await evaluate(old)
   const enabled = await message(old, { type: 'hp-offline-enable', paths: ['org.hallpass.general'], actor: ACTOR, version: '2026.12.18-cloud.1' })
   assert.equal(enabled.message.type, 'hp-offline-ready')
   const cache = await old.caches.open('hallpass-offline-shared-2026.12.18-cloud.1')
-  const files = ['/shell.js', '/workspace.js', '/learn.js', '/gpui/hall.js', '/gpui/hall_bg.wasm']
+  const files = ['/shell.js', '/workspace.js', '/learn.js', '/gpui/hall.js', '/gpui/hall_bg.wasm',
+    '/orbit/workspace-guide.js', '/orbit/guide-worker.js', '/orbit/guide.wasm', '/orbit/guide-speech.js']
   for (const file of files) await cache.put(ORIGIN + file, new Response('previous'))
 
   // The online HTML references new URLs while the old worker is still active.
@@ -348,7 +349,8 @@ test('worker downloads an actor-isolated offline app and serves it without a net
 
   const shared = await worker.caches.open('hallpass-offline-shared-2026.12.18-cloud.1')
   const bundle = ['/identity.js', '/shell.js', '/learn.js',
-    '/workspace.js', '/gpui/hall.js', '/gpui/hall_bg.wasm']
+    '/workspace.js', '/gpui/hall.js', '/gpui/hall_bg.wasm',
+    '/orbit/workspace-guide.js', '/orbit/guide-worker.js', '/orbit/guide.wasm', '/orbit/guide-speech.js']
   for (const file of bundle) await shared.put(ORIGIN + file, new Response('previous'))
   const install = () => {
     let upgrade

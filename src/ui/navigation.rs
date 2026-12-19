@@ -75,9 +75,7 @@ fn selector(
 const COMPACT_OUTLINE: f32 = 620.;
 const NAV_TARGET: f32 = 44.;
 const COMPACT_BAR: f32 = NAV_TARGET + 2.;
-const COMPACT_SWITCHER: f32 = 34.;
-const COMPACT_SEGMENT: f32 = 32.;
-const COMPACT_SEGMENTED_WIDTH: f32 = 184.;
+
 const COMPACT_PICKER_MAX: f32 = 320.;
 const COMPACT_PICKER_MIN: f32 = 176.;
 const COMPACT_SYLLABUS_LABEL_MIN: f32 = 560.;
@@ -126,39 +124,6 @@ fn nav_icon(cx: &Cx, label: &'static str, symbol: &str, act: Act) -> Stateful<Di
         .hover(|v| v.bg(rgb(colors().control_hover)))
         .tooltip(move |w, cx| Tooltip::new(label).build(w, cx))
         .child(icon(symbol, mark::MEDIUM, colors().ink))
-}
-
-fn pane_tab(cx: &Cx, label: &'static str, task: bool, selected: bool) -> Stateful<Div> {
-    let active = task == selected;
-    let color = if active {
-        colors().accent
-    } else {
-        colors().soft
-    };
-    tap(
-        cx,
-        if active {
-            format!("{label} · selected")
-        } else {
-            label.to_owned()
-        },
-        Act::ShowTask(task),
-    )
-    .flex()
-    .flex_1()
-    .min_w_0()
-    .h_full()
-    .items_center()
-    .justify_center()
-    .px(px(space::XXS))
-    .rounded(px(look().corner(radius::CONTROL)))
-    .when(active, |v| v.bg(rgb(colors().control_bottom)))
-    .hover(|v| v.bg(rgb(colors().control_hover)))
-    .child(
-        txt(label, ty::CONTROL, color)
-            .font_weight(FontWeight::SEMIBOLD)
-            .truncate(),
-    )
 }
 
 fn dot_range(current: usize, count: usize) -> std::ops::Range<usize> {
@@ -496,30 +461,7 @@ impl Hall {
             } else {
                 ("Lesson", "Exercise")
             };
-            let segmented = row()
-                .flex_none()
-                .w(px(COMPACT_SEGMENTED_WIDTH))
-                .h(px(COMPACT_SEGMENT))
-                .items_center()
-                .rounded(px(look().corner(radius::CONTROL)))
-                .border_1()
-                .border_color(rgb(colors().edge))
-                .bg(rgb(colors().deep))
-                .overflow_hidden()
-                .child(pane_tab(cx, read, false, self.show_task))
-                .child(pane_tab(cx, work, true, self.show_task));
-            let switcher = row()
-                .flex_none()
-                .h(px(COMPACT_SWITCHER))
-                .items_center()
-                .px(px(space::XS))
-                .gap(px(space::XS))
-                .border_b_1()
-                .border_color(rgb(colors().edge))
-                .bg(rgb(colors().panel))
-                .child(segmented)
-                .child(div().flex_1())
-                .child(count);
+            let switcher = lesson_panes::switcher(cx, read, work, self.show_task, count);
             bar = col().flex_none().child(bar).child(switcher);
         } else {
             bar = bar

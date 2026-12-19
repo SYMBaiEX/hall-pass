@@ -90,16 +90,10 @@ window.HallPass.register('/records.js', async signal => {
     const rows = lessons(path)
     const done = rows.filter(row => access.get(row.id).done).length
     const first = rows.find(row => !access.get(row.id).done && !access.get(row.id).required)
-    // Use each exercise's first pass. A repeat must not move the completion date.
-    const completed = done === rows.length ? Math.max(...rows.map(row => {
-      if (!row.revision || state.versions?.[row.id] !== row.revision) return NaN
-      const status = state.statuses?.[row.id]
-      const stamp = status?.firstAt || status?.at
-      return typeof stamp === 'string' ? Date.parse(stamp) : NaN
-    })) : NaN
     const name = window.HallPass.profile?.displayName?.trim()
     const hasName = name && !name.includes('@')
-    const earned = Boolean(hasName && Number.isFinite(completed))
+    const completed = window.hpCertificateDate(rows, state, access, name)
+    const earned = Number.isFinite(completed)
     recipient.textContent = earned ? name : sampleName
     fitRecipient()
     date.textContent = earned ? formatDay.format(completed) : sampleDate

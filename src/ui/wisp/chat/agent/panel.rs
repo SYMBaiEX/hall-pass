@@ -1,5 +1,4 @@
 use super::*;
-use gpui_component::Sizable;
 
 fn act(control: Control) -> Act {
     Act::Settings(appearance::Change::Agent(control))
@@ -134,21 +133,6 @@ impl Chat {
         name: &str,
         compact: bool,
     ) -> Div {
-        let rows = if compact {
-            COMPACT_COMPOSER_ROWS
-        } else {
-            COMPOSER_ROWS
-        };
-        if self.composer_rows.get() != rows {
-            self.composer_rows.set(rows);
-            let composer = self.composer.clone();
-            let mode = self.composer_rows.clone();
-            cx.spawn(async move |_, cx| {
-                let rows = mode.get();
-                composer.update(cx, |s, cx| s.set_auto_grow(1, rows, cx));
-            })
-            .detach();
-        }
         let a = &self.agent;
         let c = colors();
         let label = if a.remote() {
@@ -198,48 +182,7 @@ impl Chat {
         } else {
             ("Send", "arrow-up", Act::Chat(Submit))
         };
-        let empty = label == "Send" && self.composer.read(cx).value().trim().is_empty();
-        let send = key_button(cx, label, symbol, action, !empty)
-            .flex_none()
-            .when(empty, |v| v.cursor_default());
-        #[cfg(feature = "visual-tests")]
-        let send = smoke::companion::probe(send, label);
-        col()
-            .flex_none()
-            .min_w_0()
-            .gap(px(if compact { space::XXS } else { space::SM }))
-            .border_1()
-            .border_color(rgb(if self.composer_focused {
-                c.accent
-            } else {
-                c.control_edge
-            }))
-            .rounded(px(look().corner(radius::CARD)))
-            .bg(material::fill(Level::Tile))
-            .p(px(if compact { space::XS } else { space::SM }))
-            .child(
-                Textarea::new(&self.composer)
-                    .appearance(false)
-                    .bordered(false)
-                    .when(compact, |v| v.small())
-                    .aria_label(format!(
-                        "Message {name}. Enter to send, Shift Enter for a new line."
-                    )),
-            )
-            .child(
-                row()
-                    .gap(px(space::XXS))
-                    .child(button)
-                    .child(div().flex_1())
-                    .when(!self.at_latest(), |v| {
-                        v.child(self.tool(cx, "Latest", "arrow-down", Latest))
-                    })
-                    .when(
-                        self.at_latest() && !compact && viewport().inner() > 1120.,
-                        |v| v.child(txt("⇧ Enter for a new line", ty::META, c.soft)),
-                    )
-                    .child(send),
-            )
+        self.composer_view(cx, name, compact, button, (label, symbol, action))
     }
 }
 impl Agent {

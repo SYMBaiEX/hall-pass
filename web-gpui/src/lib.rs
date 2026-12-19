@@ -26,23 +26,45 @@ use gpui_component::{
 };
 use grade::{hash, quantum};
 use practice::{Act, Fields as Hall};
+#[path = "../../src/ui/award_view.rs"]
+mod award_view;
+#[path = "../../src/ui/catalog.rs"]
+mod catalog;
 #[path = "../../src/ui/dashboard.rs"]
 mod dashboard;
 #[path = "../../src/ui/dashboard_week.rs"]
 mod dashboard_week;
 #[path = "../../src/ui/desk.rs"]
 mod desk;
+#[path = "../../src/ui/finder.rs"]
+mod finder;
+#[path = "../../src/ui/fonts.rs"]
+mod fonts;
 mod guide;
 #[path = "../../src/ui/header.rs"]
 mod header;
+#[path = "../../src/ui/lesson_panes.rs"]
+mod lesson_panes;
+mod market_host;
+#[path = "../../src/market_query.rs"]
+mod market_query;
+#[path = "../../src/ui/market_view.rs"]
+mod market_view;
 #[path = "../../src/study/plan.rs"]
 mod plan;
 mod plan_home;
+mod profile_host;
+#[path = "../../src/ui/profile_tokens.rs"]
+mod profile_tokens;
+#[path = "../../src/ui/profile_view.rs"]
+mod profile_view;
 mod shell;
 #[path = "../../src/ui/sidebar_art.rs"]
 mod sidebar_art;
+#[path = "../../src/ui/study_plan.rs"]
+mod study_plan;
 use shell::{Nav, Page};
-use tokens::color::Palette;
+use tokens::color::{ACCENTS, DARK_SCRIM, Palette, swatch_ink};
 
 use std::time::Duration;
 use tokens::{effect, mark};
@@ -83,6 +105,25 @@ use material::{Level, surface};
 
 #[derive(Deserialize)]
 struct Path {
+    #[serde(default)]
+    tags: Vec<String>,
+    #[serde(default)]
+    certificate: bool,
+    #[serde(default)]
+    difficulty: String,
+    #[serde(default)]
+    author: String,
+    #[serde(default)]
+    version: String,
+    #[serde(default)]
+    category: String,
+    #[serde(default)]
+    license: String,
+    #[serde(default)]
+    minutes: u32,
+    #[serde(default)]
+    prerequisites: Vec<String>,
+
     slug: String,
     description: String,
     id: String,
@@ -108,18 +149,26 @@ struct Chapter {
 }
 #[derive(Deserialize)]
 struct Lesson {
+    #[serde(default)]
+    kind: String,
     xp: usize,
     id: String,
     title: String,
     revision: String,
 }
 struct Workspace {
+    market: market_host::Market,
+    catalog_search: Option<Entity<InputState>>,
+    catalog_filters: catalog::Filters,
+    catalog_index: catalog::Index,
     study: plan_home::Study,
     overview_tab: usize,
+    settings_tab: usize,
+    accent_hex: Option<Entity<InputState>>,
     page: Page,
     drawer: bool,
     collapsed: bool,
-    finder: Option<Entity<InputState>>,
+    finder: Option<finder::Finder>,
     stats: shell::Stats,
     guide: guide::Guide,
     notice: String,
@@ -138,13 +187,21 @@ fn go(url: &str) {
 }
 
 #[wasm_bindgen]
-pub fn start(catalog: &str, state: &str) -> Result<(), String> {
+pub fn start(catalog: &str, state: &str, listings: &str) -> Result<(), String> {
     gpui_platform::web_init();
     let paths: Vec<Path> = serde_json::from_str(catalog).map_err(|e| e.to_string())?;
     let progress: serde_json::Value = serde_json::from_str(state).map_err(|e| e.to_string())?;
+    let mut market = market_host::Market::default();
+    market.listings = serde_json::from_str(listings).map_err(|e| e.to_string())?;
     let mut view = Workspace {
+        market,
+        catalog_search: None,
+        catalog_filters: Default::default(),
+        catalog_index: catalog::Index::new(&paths, |_| ""),
         study: Default::default(),
         overview_tab: 0,
+        settings_tab: 0,
+        accent_hex: None,
         practice: None,
         page: Page::Dashboard,
         drawer: false,
@@ -167,19 +224,14 @@ pub fn start(catalog: &str, state: &str) -> Result<(), String> {
         .with_assets(icons::Icons)
         .run(move |cx| {
             gpui_component::init(cx);
-            let mut theme = look();
-            theme.scheme =
-                serde_json::from_value(view.progress["scheme"].clone()).unwrap_or_default();
+            let theme = serde_json::from_value::<appearance::Appearance>(
+                view.progress["appearance"].clone(),
+            )
+            .ok()
+            .filter(|a| a.valid())
+            .unwrap_or_default();
             tokens::install(theme, cx);
-            cx.text_system()
-                .add_fonts(vec![
-                    Cow::Borrowed(include_bytes!("../../Vendor/Geist/Geist-Regular.ttf")),
-                    Cow::Borrowed(include_bytes!("../../Vendor/Geist/Geist-SemiBold.ttf")),
-                    Cow::Borrowed(include_bytes!(
-                        "../../Vendor/GeistMono/GeistMono-Medium.ttf"
-                    )),
-                ])
-                .unwrap();
+            cx.text_system().add_fonts(fonts::families()).unwrap();
             cx.open_window(WindowOptions::default(), move |w, cx| {
                 let view = cx.new(|cx| {
                     view.init_shell(w, cx);
@@ -198,7 +250,19 @@ impl Render for Workspace {
         reset_ids();
         if let Some(state) = &mut self.practice {
             state.prepare(self.large, w, cx);
-            return self.reader(self.practice.as_ref().unwrap(), cx);
+            return col()
+                .size_full()
+                .font_family(ty::SANS)
+                .child(
+                    div()
+                        .flex_1()
+                        .min_h_0()
+                        .child(self.reader(self.practice.as_ref().unwrap(), cx)),
+                )
+                .child(self.status_bar(cx));
+        }
+        if self.page == Page::Guide && !self.drawer {
+            self.guide.frame(w, cx);
         }
         self.shell(cx)
     }

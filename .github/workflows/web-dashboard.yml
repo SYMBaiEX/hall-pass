@@ -39,7 +39,8 @@ jobs:
           path: |
             ~/.cargo/registry
             web-gpui/target
-          key: gpui-linux-1.100.1-${{ hashFiles('web-gpui/Cargo.lock', 'scripts/build-web-gpui.sh') }}
+            web-guide/target
+          key: gpui-linux-1.100.1-${{ hashFiles('web-gpui/Cargo.lock', 'web-guide/Cargo.lock', 'scripts/build-web-gpui.sh') }}
       - name: Compile the shared desktop and browser UI
         if: steps.assets.outputs.rebuild == 'true'
         env:
@@ -57,6 +58,8 @@ jobs:
         run: |
           sh scripts/build-web-gpui.sh --check
           node scripts/test-web-bindings.mjs
+          python3 -B scripts/test-web-gpui-assets.py
+          node --test scripts/test-guide-speech.cjs
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: steps.assets.outputs.rebuild == 'true' && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && github.repository == 'SYMBaiEX/hall-pass'
         with:
@@ -64,6 +67,7 @@ jobs:
           path: |
             website/gpui/hall.js
             website/gpui/hall_bg.wasm
+            website/orbit/guide.wasm
             web-gpui/assets.sha256
           if-no-files-found: error
           retention-days: 1
@@ -82,7 +86,7 @@ jobs:
           name: dashboard
       - name: Publish only this revision's generated assets
         run: |
-          git add -- website/gpui/hall.js website/gpui/hall_bg.wasm web-gpui/assets.sha256
+          git add -- website/orbit/guide.wasm website/gpui/hall.js website/gpui/hall_bg.wasm web-gpui/assets.sha256
           if git diff --cached --quiet; then exit 0; fi
           if [[ "$(git ls-remote origin refs/heads/main | cut -f1)" != "$GITHUB_SHA" ]]; then
             echo "Another push superseded this build."
