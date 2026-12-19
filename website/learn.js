@@ -164,6 +164,51 @@ function prose(text) {
       : '<p>'+inline(p)+'</p>').join('')
   }).join('')
 }
+// Read only prose text nodes. Headings, inline code, examples and fences stay literal.
+async function renderLessonMath(article) {
+  const formula = /\$\$([^$]+?)\$\$|\$([^$\n]*\\[a-zA-Z]+[^$\n]*)\$/g
+  const parts = []
+  for (const p of article.querySelectorAll(':scope > p')) {
+    for (const node of p.childNodes) {
+      if (node.nodeType === Node.TEXT_NODE && node.data.includes('$')) {
+        const matches = [...node.data.matchAll(formula)]
+        if (matches.length) parts.push({node, matches})
+      }
+    }
+  }
+  if (!parts.length) return
+  try {
+    await import('/gpui/math.js')
+  } catch {
+    return // Keep the original text if the local bundle is unavailable.
+  }
+  if (signal.aborted || !article.isConnected) return
+  for (const {node, matches} of parts) {
+    const fragment = document.createDocumentFragment()
+    let start = 0
+    for (const match of matches) {
+      const tex = (match[1] || match[2]).trim()
+      if (!tex || tex.length > 2048) continue
+      let svg
+      try { svg = globalThis.typeset(tex) } catch { continue }
+      if (/data-mjx-error|merror/.test(svg)) continue
+      const width = svg.match(/\bwidth="([\d.]+ex)"/)?.[1]
+      if (!width) continue
+      // Isolate generated SVG in an image. Never insert lesson content as markup.
+      const image = new Image()
+      image.alt = tex
+      image.title = tex
+      image.style.width = width
+      const ink = getComputedStyle(node.parentElement).color
+      image.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg.replaceAll('currentColor',ink))
+      image.className = 'lesson-formula'
+      fragment.append(node.data.slice(start,match.index),image)
+      start = match.index + match[0].length
+    }
+    fragment.append(node.data.slice(start))
+    node.replaceWith(fragment)
+  }
+}
 function fold(title, body) {
   return '<details><summary>'+escape(title)+'</summary><div>'+body+'</div></details>'
 }
@@ -250,27 +295,35 @@ async function open() {
   const paths = window.hpLibrary.installed(catalog)
   signal.throwIfAborted()
   const id = new URLSearchParams(location.search).get('id')
-  const list = paths.flatMap(path=>path.courses.flatMap(course=>course.chapters.flatMap(chapter=>
+  const lessonsIn = paths => paths.flatMap(path=>path.courses.flatMap(course=>course.chapters.flatMap(chapter=>
     chapter.lessons.map(lesson=>({path,course,chapter,revision:lesson.revision,id:lesson.id,title:lesson.title})))))
+  const list = lessonsIn(paths)
   const initialState = read()
   const current = list.find(item=>item.id===(id || initialState.last)) || (!id && list[0])
   if (!current && document.body.hasAttribute('data-hosted')) {
-    const requested = catalog.find(p => p.courses.some(c => c.chapters.some(ch => ch.lessons.some(l => l.id === id))))
+    const requested = id && lessonsIn(catalog).find(item => item.id === id)
     signal.throwIfAborted()
     window.HallPass.showPaths(paths)
-    document.title = 'Choose a learning path · Hall Pass'
+    document.title = (requested ? requested.title : 'Choose a learning path')+' · Hall Pass'
     main.innerHTML = `<div class="load-error">
-      <h1>${requested ? escape(requested.title) : id ? 'Lesson unavailable' : 'Choose a learning path'}</h1>
-      <p>${requested ? 'Install this path in your browser to open the lesson. Your synced progress stays with your account.' : id ? 'This lesson is no longer listed. Explore the available paths in the Marketplace.' : 'Install a path from the Marketplace to start practicing.'}</p>
-      <div class="load-actions">${requested ? '<button type="button" class="btn-primary" data-install="'+escape(requested.id)+'">Install path</button>' : ''}
+      <h1>${requested ? escape(requested.path.title) : id ? 'Lesson unavailable' : 'Choose a learning path'}</h1>
+      <p>${requested ? 'Install this path in your browser to open <strong>“'+escape(requested.title)+'”</strong>. Your synced progress stays with your account.' : id ? 'This lesson is no longer listed. Explore the available paths in the Marketplace.' : 'Install a path from the Marketplace to start practicing.'}</p>
+      <div class="load-actions">${requested ? '<button type="button" class="btn-primary" data-install="'+escape(requested.path.id)+'">Install path</button>' : ''}
       <a class="btn" href="/curriculum?marketplace=1">Browse Marketplace</a></div><p role="alert"></p>
     </div>`
     const install = find('[data-install]')
     if (install) install.onclick = async () => {
       install.disabled = true
       try {
-        await window.hpLibrary.changeInstall(requested, true)
-        if (!signal.aborted) await open()
+        await window.hpLibrary.changeInstall(requested.path, true)
+        if (signal.aborted) return
+        await open()
+        if (!signal.aborted) {
+          const heading = find('h1')
+          heading.tabIndex = -1
+          heading.focus({preventScroll:true})
+          heading.scrollIntoView({block:'center',behavior:'instant'})
+        }
       } catch {
         if (signal.aborted) return
         install.disabled = false
@@ -382,6 +435,7 @@ async function open() {
         </div>
       </div>
     </div>`
+  renderLessonMath(find('#lesson-start'))
   saveLast(l.id)
   if (intro) wireTank()
   if (l.assets?.length) Promise.all(l.assets.map(id=>load('assets/'+path.slug+'-'+encodeURIComponent(id)))).then(assets=>{
@@ -745,12 +799,25 @@ async function open() {
     find('#mark').textContent=progressLabel(kind)
     const label=kind==='checked'?'checked practice':'self-review'
     result.dataset.outcome='recorded'
-    result.innerHTML='<strong class="good">✓ '+milestone+'</strong>'+prose(e.feedback)+
-      '<p>Recorded on this device. '+(synced ? 'Your profile keeps this practice when synced. It carries no school credit.' : 'This '+label+' counts as local practice only.')+'</p>'+
-      '<p class="practice-detail">'+stars+'</p>'+nextStep(guide, suggestion)
+    const heading = '<strong class="good">✓ '+milestone+'</strong>'
+    const receipt = '<p>Recorded on this device. '+(synced ? 'Your profile keeps this practice when synced. It carries no school credit.' : 'This '+label+' counts as local practice only.')+'</p>'+
+      '<p class="practice-detail">'+stars+'</p>'
+    const review = prose(e.feedback)
+    const tip = nextStep(guide, suggestion)
+    result.innerHTML = heading + review + receipt + tip
+    // Keep the milestone and Next together when the repeated explanation would push them apart.
+    const header = document.getElementById('site-header').getBoundingClientRect().bottom
+    if (onwardStep.getBoundingClientRect().bottom - result.getBoundingClientRect().top > innerHeight - header - 24) {
+      result.innerHTML = heading + receipt + fold('Review feedback', review + tip)
+      if (onward && suggestion?.id===onward.id) {
+        const title = document.createElement('span')
+        title.textContent = onward.title
+        onwardStep.prepend(title)
+      }
+    }
     if (recording) find('#onward a').focus({preventScroll:true})
     // Centering the next link can put the completion heading behind the sticky header.
-    const start = result.getBoundingClientRect().top - document.getElementById('site-header').getBoundingClientRect().bottom - 12
+    const start = result.getBoundingClientRect().top - header - 12
     const end = onwardStep.getBoundingClientRect().bottom - window.innerHeight + 12
     if (end > 0 || start < 0) window.scrollBy({top:Math.max(end, Math.min(0, start)), behavior:'instant'})
   }

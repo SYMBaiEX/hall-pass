@@ -35,13 +35,11 @@ for (const page of ['workspace', 'learn']) {
     ['src="/' + page + '.js"', 'src="/' + page + '.js' + revision + '"'],
   ])
   await stamp('.study/' + page + '.js', [
+    ["import('/gpui/math.js')", "import('/gpui/math.js" + revision + "')"],
     ["import('/gpui/hall.js')", "import('/gpui/hall.js" + revision + "')"],
     ['await init()', "await init({module_or_path: '/gpui/hall_bg.wasm" + revision + "'})"],
   ])
 }
-await stamp('.study/workspace.js', [
-  ["import('/gpui/math.js')", "import('/gpui/math.js" + revision + "')"],
-])
 await stamp('public/offline-worker.js', [
   ["const GPUI_QUERY = ''", "const GPUI_QUERY = '" + revision + "'"],
 ])
