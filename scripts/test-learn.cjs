@@ -133,6 +133,48 @@ async function openDrafts(page) {
   if (!(await box.evaluate(element => element.open))) await box.locator('summary').click()
 }
 
+test('lesson formulas use local images with text alternatives and keep code literal', async () => {
+  const id = 'ge06-transfer-period-model'
+  const tex = String.raw`T^2=\frac{4\pi^2}{k}m+\frac{4\pi^2}{k}m_e`
+  const {page,context} = await lessonPage({id,earned:true,viewport:{width:320,height:720}})
+  const equation = page.getByRole('img',{name:tex,exact:true})
+  await equation.waitFor()
+  assert.ok(await equation.evaluate(async img=>{
+    await img.decode()
+    return img.src.startsWith('data:image/svg+xml') && img.naturalWidth > 0
+  }))
+  const lesson = JSON.parse(fs.readFileSync(path.join(root,'data/lessons',id+'.json')))
+  lesson.body = [
+    '## Keep $$x$$ literal',
+    'Inline $$P(n)$$ and $\\frac{1}{2}$ next to `$$x$$`.',
+    '```text\n$$x$$\n```',
+    '<b>plain text</b>',
+    '$$' + 'a+'.repeat(60) + 'b$$'
+  ].join('\n\n')
+  // Supply only previously downloaded files while the simulated network is offline.
+  await context.route('**/*',route=>{
+    const url = route.request().url()
+    if (!url.startsWith(baseUrl+'/')) return route.abort()
+    if (url.endsWith('/'+id+'.json')) return route.fulfill({json:lesson})
+    const file = resolveFile(url)
+    return file ? route.fulfill({path:file}) : route.abort()
+  })
+  await context.setOffline(true)
+  await page.reload()
+  await page.getByRole('img',{name:'P(n)',exact:true}).waitFor()
+  assert.equal(await page.locator('#lesson-start .lesson-formula').count(),3)
+  for (const selector of ['h2','pre','code'])
+    assert.match(await page.locator('#lesson-start '+selector).first().innerText(),/\$\$x\$\$/)
+  assert.ok((await page.locator('#lesson-start').innerText()).includes('<b>plain text</b>'))
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+  await context.route('**/gpui/math.js*',route=>route.abort())
+  const unavailable = page.waitForEvent('requestfailed',request=>request.url().includes('/gpui/math.js'))
+  await page.reload()
+  await unavailable
+  await waitForTask(page)
+  assert.ok((await page.locator('#lesson-start').innerText()).includes('$$P(n)$$'))
+})
+
 test('hosted lesson links identify the lesson before installation and open it by keyboard', async () => {
   const profile = encodeURIComponent(JSON.stringify({displayName:'Demo',email:'demo@example.test'}))
   const body = '<body data-hosted data-actor="demo" data-provider="email" data-profile="'+profile+'">'

@@ -164,6 +164,51 @@ function prose(text) {
       : '<p>'+inline(p)+'</p>').join('')
   }).join('')
 }
+// Read only prose text nodes. Headings, inline code, examples and fences stay literal.
+async function renderLessonMath(article) {
+  const formula = /\$\$([^$]+?)\$\$|\$([^$\n]*\\[a-zA-Z]+[^$\n]*)\$/g
+  const parts = []
+  for (const p of article.querySelectorAll(':scope > p')) {
+    for (const node of p.childNodes) {
+      if (node.nodeType === Node.TEXT_NODE && node.data.includes('$')) {
+        const matches = [...node.data.matchAll(formula)]
+        if (matches.length) parts.push({node, matches})
+      }
+    }
+  }
+  if (!parts.length) return
+  try {
+    await import('/gpui/math.js')
+  } catch {
+    return // Keep the original text if the local bundle is unavailable.
+  }
+  if (signal.aborted || !article.isConnected) return
+  for (const {node, matches} of parts) {
+    const fragment = document.createDocumentFragment()
+    let start = 0
+    for (const match of matches) {
+      const tex = (match[1] || match[2]).trim()
+      if (!tex || tex.length > 2048) continue
+      let svg
+      try { svg = globalThis.typeset(tex) } catch { continue }
+      if (/data-mjx-error|merror/.test(svg)) continue
+      const width = svg.match(/\bwidth="([\d.]+ex)"/)?.[1]
+      if (!width) continue
+      // Isolate generated SVG in an image. Never insert lesson content as markup.
+      const image = new Image()
+      image.alt = tex
+      image.title = tex
+      image.style.width = width
+      const ink = getComputedStyle(node.parentElement).color
+      image.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg.replaceAll('currentColor',ink))
+      image.className = 'lesson-formula'
+      fragment.append(node.data.slice(start,match.index),image)
+      start = match.index + match[0].length
+    }
+    fragment.append(node.data.slice(start))
+    node.replaceWith(fragment)
+  }
+}
 function fold(title, body) {
   return '<details><summary>'+escape(title)+'</summary><div>'+body+'</div></details>'
 }
@@ -390,6 +435,7 @@ async function open() {
         </div>
       </div>
     </div>`
+  renderLessonMath(find('#lesson-start'))
   saveLast(l.id)
   if (intro) wireTank()
   if (l.assets?.length) Promise.all(l.assets.map(id=>load('assets/'+path.slug+'-'+encodeURIComponent(id)))).then(assets=>{
