@@ -2,7 +2,7 @@
 .study [hidden]{display:none!important}
 .study-nav,.lesson-step,.study-actions,.feedback-actions,.draft-actions,.task-top,.instrument,.task-tools{display:flex;align-items:center;gap:14px}
 .study-nav,.lesson-step{font-size:14px;color:var(--muted)}
-.study-nav span:nth-child(3){white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.study-nav span:nth-child(3){min-width:0;color:var(--text-secondary);line-height:1.35}
 .study-nav a,#storage{flex:none}
 #storage{margin-left:auto;max-width:44%;white-space:normal;text-align:right}
 .study a:hover,.study details a,.study small a,#mark,.jump-links a:hover,.return-link:hover{color:var(--accent)}
@@ -17,7 +17,7 @@
 .lesson-toolbar{margin-top:14px}
 .lesson-toolbar #focus-tools{margin:0;max-width:100%}
 .jump-links a,.return-link{display:inline-flex;align-items:center;min-height:36px;border:1px solid var(--control-border);border-radius:999px;padding:6px 13px;background:var(--navigation);color:var(--text-secondary);font-size:13px;font-weight:500}
-.jump-task{color:var(--text);border-color:var(--accent)}
+.jump-links .jump-task{color:var(--accent);border-color:var(--accent)}
 .study-grid{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:clamp(20px,3vw,52px);align-items:start}
 .study-grid>*{min-width:0}
 .study article{font-size:17px;line-height:1.7}
@@ -108,17 +108,17 @@
 @media(max-width:840px),(min-width:901px) and (max-width:1070px){
  .study-grid{display:flex;flex-direction:column;gap:28px}
  .study article,.study-side{width:100%;position:static}
- .study-nav{flex-wrap:wrap;gap:6px}
+ .study-nav{flex-wrap:wrap;gap:4px}
  #storage{font-size:12px;margin-left:0;max-width:100%;text-align:left}
- .study-nav span:nth-child(-n+3){display:none}
- .study-head{padding-block:30px 20px}
+ .study-nav span:nth-child(2){display:none}
+ .study-nav span:nth-child(3){flex-basis:100%}
+ .study-head{padding-block:14px 16px}
  .study article,.study article>p:first-child{font-size:16px}
  .study{padding-bottom:46px}
  .instrument{gap:12px}
 }
 @media(max-width:460px){
  .study{padding-top:14px}
- .study h1{margin-bottom:20px}
  .jump-links{gap:6px}
  .jump-links a{flex:1;justify-content:center;min-width:128px}
  .task,.tank{border-radius:18px;padding:16px}

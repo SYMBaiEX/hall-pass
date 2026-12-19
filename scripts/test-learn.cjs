@@ -133,6 +133,72 @@ async function openDrafts(page) {
   if (!(await box.evaluate(element => element.open))) await box.locator('summary').click()
 }
 
+test('hosted lesson links identify the lesson before installation and open it by keyboard', async () => {
+  const profile = encodeURIComponent(JSON.stringify({displayName:'Demo',email:'demo@example.test'}))
+  const body = '<body data-hosted data-actor="demo" data-provider="email" data-profile="'+profile+'">'
+  const html = fs.readFileSync(path.join(root,'learn.html'),'utf8').replace('<body>',body)
+  const downloads = []
+  const {page} = await lessonPage({
+    viewport:{width:320,height:568}, locked:true,
+    route:{url:'**/*',handler:route=>{
+      const {pathname} = new URL(route.request().url())
+      if (pathname === '/learn') return route.fulfill({contentType:'text/html',body:html})
+      if (pathname.startsWith('/data/lessons/')) downloads.push(pathname)
+      return route.continue()
+    }}
+  })
+  const install = page.locator('[data-install]')
+  await install.waitFor()
+  const title = 'Arithmetic as a Model of Change'
+  assert.equal(await page.locator('h1').innerText(),'General Education')
+  assert.ok((await page.locator('.load-error').innerText()).includes(title))
+  assert.deepEqual(downloads, [])
+  await install.press('Enter')
+  await waitForTask(page)
+  await page.locator('h1:focus').waitFor()
+  assert.equal(await page.locator('h1').innerText(),title)
+  assert.deepEqual(downloads, ['/data/lessons/'+firstLesson+'.json'])
+  await page.goto(baseUrl+'/learn?id=missing')
+  await page.getByRole('heading',{name:'Lesson unavailable'}).waitFor()
+  assert.equal(await install.count(),0)
+})
+
+test('large text keeps offline correction, completion and keyboard Next reachable on a short phone', async () => {
+  const {page,context} = await lessonPage({
+    viewport:{width:320,height:568},
+    init:()=>localStorage.setItem('hallpass.reading.large','1')
+  })
+  const input = page.locator('input[name=answer]')
+  const visible = selector => page.locator(selector).evaluate(el=>{
+    const rect = el.getBoundingClientRect()
+    return rect.height > 0 && rect.top >= document.querySelector('#site-header').getBoundingClientRect().bottom && rect.bottom <= innerHeight
+  })
+  await context.setOffline(true)
+  const wrong = '🦋水é'.repeat(250)
+  await input.fill(wrong)
+  await input.press('Enter')
+  assert.ok(await visible('#retry-later'))
+  await page.locator('#recovery-edit').press('Enter')
+  assert.equal(await input.inputValue(),wrong)
+  assert.ok(await visible('input[name=answer]:focus'))
+  await page.keyboard.press('ControlOrMeta+a')
+  await page.keyboard.type('900')
+  await page.keyboard.press('Enter')
+  assert.ok(await visible('#record'))
+  await page.locator('#record').press('Enter')
+  assert.ok(await visible('#result > strong'))
+  assert.ok(await visible('#onward a:focus'))
+  assert.match(await page.locator('#onward').innerText(),/Units Are Part of the Number/)
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth))
+  await context.setOffline(false)
+  await page.keyboard.press('Enter')
+  await page.waitForURL(baseUrl+'/learn?id=ge01-units-and-conversions')
+  await waitForTask(page)
+  await page.goBack()
+  await waitForTask(page)
+  assert.match(await page.locator('#mark').innerText(),/Checked on this device/)
+})
+
 test('first lesson keeps required landmarks, task jumps and 320px layout', async () => {
   const {page} = await lessonPage({viewport:{width:320, height:720}})
   assert.equal(await page.locator('#entry').count(), 1)
@@ -140,10 +206,17 @@ test('first lesson keeps required landmarks, task jumps and 320px layout', async
   assert.equal(await page.locator('input[name="answer"]').count(), 1)
   assert.match(await page.locator('body').innerText(), /Follow the water/)
   assert.match(await page.locator('.privacy-note').innerText(), /Practice stays in this browser.*no school credit/)
-  await page.locator('.jump-task').click()
+  const course = page.getByText('Quantitative Evidence and Scientific Judgment',{exact:true})
+  assert.ok(await course.isVisible())
+  assert.ok(await course.evaluate(el => el.scrollWidth <= el.clientWidth &&
+    el.getBoundingClientRect().bottom <= document.querySelector('#storage').getBoundingClientRect().top))
+  assert.ok(await page.locator('.jump-task').evaluate(el => el.getBoundingClientRect().bottom <= innerHeight))
+  await page.locator('.jump-task').press('Enter')
   await page.waitForFunction(()=>document.activeElement.id==='task',null,{timeout:2500})
   assert.equal(await page.evaluate(() => location.hash), '#task')
   assert.equal(await page.evaluate(() => document.activeElement.id), 'task')
+  await page.locator('.return-link').press('Enter')
+  await page.locator('#lesson-start:focus').waitFor()
   const width = await page.evaluate(() => ({scroll:document.documentElement.scrollWidth, inner:window.innerWidth}))
   assert.ok(width.scroll <= width.inner + 1, JSON.stringify(width))
 })
