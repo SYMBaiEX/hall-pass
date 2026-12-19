@@ -197,11 +197,11 @@ float3 pearl(float3 n, constant Scene& s) {
         distance(q,float2(.211,.236))<.0205) ink=ivory;
     float held=s.forward.w, open=(1.-s.down.w)*(1.-.36*joy);
     float jaw=s.speech.x, pinch=s.speech.y, attention=s.speech.z;
-    float width=.102+.05*joy-.035*pinch-.025*held;
+    float width=.102+.05*joy+.052*jaw-.052*pinch-.025*held;
     float u=clamp(a/width,-1.,1.);
     float curve=sqrt(max(0.,1.-u*u));
-    float top=.181+(.03+.012*joy-.042*pinch)*curve;
-    float height=.022+.078*joy+.131*jaw+.07*held;
+    float top=.181+(.03+.012*joy-.053*pinch-.022*jaw)*curve;
+    float height=.022+.078*joy+.225*jaw+.07*held;
     float lower=top+curve*height;
     float smile=length(float2(a-width*u,b-clamp(b,top,lower)));
     float tongue=saturate((b-lower+height*(.42-.82*u*u))*72.);

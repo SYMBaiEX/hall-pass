@@ -15,10 +15,29 @@ use std::cell::RefCell;
 extern "C" {
     #[wasm_bindgen(js_name = hpGuideEnabled)]
     fn enabled() -> bool;
+    #[wasm_bindgen(js_name = hpGuideSpeak)]
+    pub fn speak(text: &str);
+    #[wasm_bindgen(js_name = hpGuidePrime)]
+    pub fn prime();
+    #[wasm_bindgen(js_name = hpGuideStopSpeech)]
+    pub fn stop_speech();
+    #[wasm_bindgen(js_name = hpGuideMuted)]
+    fn muted() -> bool;
+    #[wasm_bindgen(js_name = hpGuideToggleSound)]
+    pub fn toggle_sound();
     #[wasm_bindgen(js_name = hpGuideFrame)]
     pub fn begin_frame(covered: bool);
     #[wasm_bindgen(js_name = hpGuidePaint)]
     fn paint(id: usize, tint: u32, cue: u32, x: f32, y: f32, side: f32, top: f32, bottom: f32);
+}
+
+fn voice_control(cx: &Cx) -> Stateful<Div> {
+    let label = if muted() {
+        "Unmute voice"
+    } else {
+        "Mute voice"
+    };
+    chip(cx, label, false, Act::Nav(Nav::ToggleVoice))
 }
 
 #[derive(Default)]
@@ -103,7 +122,8 @@ impl Guide {
                 cx,
                 "Customize guide",
                 Act::Nav(Nav::To(Page::Settings)),
-            ));
+            ))
+            .child(voice_control(cx));
         div()
             .flex()
             .when(narrow, |v| v.flex_col())
@@ -183,7 +203,8 @@ impl Guide {
                                                 .bg(rgb(color.unwrap_or(selected.original()))),
                                         )
                                 }),
-                            ),
+                            )
+                            .child(voice_control(cx)),
                     ),
             )
     }

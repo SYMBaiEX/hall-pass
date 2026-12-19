@@ -571,11 +571,34 @@ async function checkLanding(browser, width, mode) {
   if (width <= 920) await toggle.click()
   await page.locator('header a[href="/companions"]').click()
   await page.waitForURL('**/companions')
+  if (live) {
+    // Count buffers without sending any sound to an output device.
+    await page.evaluate(() => {
+      window.guideClips = []
+      const start = AudioBufferSourceNode.prototype.start
+      AudioBufferSourceNode.prototype.start = function (...args) {
+        this.disconnect()
+        start.apply(this, args)
+        window.guideClips.push(this.buffer.getChannelData(0).some(sample => Math.abs(sample) > 0.01))
+      }
+    })
+  }
   await page.locator('[data-guide="luma"]').click()
   await actor.press('Enter')
   if (live) {
     await rendered('luma')
     await page.locator('[data-cue="3"][aria-current=true]').waitFor()
+    await page.waitForFunction(() => window.guideClips.length > 0)
+    const mute = page.locator('.crew-note .guide-sound')
+    await mute.click()
+    assert.equal(await mute.innerText(), 'Unmute voice')
+    await page.locator('[data-cue="0"]').click()
+    await page.waitForFunction(() => window.hpSpeech.pose(2)?.voiceMs > 0)
+    assert.deepEqual(await page.evaluate(() => window.guideClips), [true])
+    await mute.click()
+    await page.locator('.quiz-hint').click()
+    await page.waitForFunction(() => window.guideClips.length > 1)
+    assert.deepEqual(await page.evaluate(() => window.guideClips), [true, true])
   } else {
     assert(await playing(hero))
     assert.equal(await hero.getAttribute('src'), '/films/guides/luma.mp4')

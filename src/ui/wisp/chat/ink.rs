@@ -13,27 +13,15 @@ pub(super) struct Ink {
 }
 impl Ink {
     pub fn new(turn: &Turn) -> Self {
-        // GPUI glyph clusters are indexed by UTF-8 byte offset. All the
-        // bytes in a character share the same onset. Pause at phrase ends.
-        let mut total = 0f32;
-        let mut times = Vec::with_capacity(turn.reply.len());
-        for ch in turn.reply.chars() {
-            times.extend(std::iter::repeat_n(total, ch.len_utf8()));
-            total += match ch {
-                '?' | '!' | '.' | '…' => 5.4,
-                ',' | '—' | '\n' => 3.2,
-                ' ' => 0.62,
-                _ => 1.,
-            };
-        }
-        for time in &mut times {
-            *time *= turn.duration() as f32 / total.max(1.);
-        }
+        let times = speech::onsets(&turn.reply, turn.duration() as u32);
         Self {
             destination: Default::default(),
             layout: Default::default(),
             times: times.into(),
         }
+    }
+    pub fn score(&self, turn: &Turn, id: u8) -> speech::Score {
+        speech::Score::timed(id, &turn.reply, turn.duration() as u32, &self.times)
     }
     // Keep the onsets of existing glyphs when a new token arrives. Switch
     // to the shared rich reader for formatted and longer responses.

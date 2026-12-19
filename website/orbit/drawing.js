@@ -41,11 +41,13 @@ window.PublicSite.register('/orbit/drawing.js', (signal) => {
   let frame
   let untouched = true
 
+  const { reply } = window.PublicSite
   hint.onclick = () => {
     const text = demo.querySelector('#drawing-hint')
     text.hidden = !text.hidden
     hint.setAttribute('aria-expanded', String(!text.hidden))
-    if (!text.hidden) document.dispatchEvent(new Event('guide-hint'))
+    if (!text.hidden) reply(text.textContent, 1)
+    else window.hpSpeech?.stop()
   }
 
   const steppers = [count, turn].map((input) => {
@@ -165,9 +167,10 @@ window.PublicSite.register('/orbit/drawing.js', (signal) => {
     event.preventDefault()
     untouched = false
     draw(true)
-    if (!next.hidden) document.dispatchEvent(new Event('guide-complete'))
+    reply(feedback.value, next.hidden ? 1 : 3)
   }
   form.onreset = () => {
+    window.hpSpeech?.stop()
     untouched = false
     if (hint.getAttribute('aria-expanded') === 'true') hint.click()
     // Native reset restores the inputs after this event's microtasks have run.

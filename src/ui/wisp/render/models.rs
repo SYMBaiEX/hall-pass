@@ -297,23 +297,26 @@ impl Renderer {
         // Two emissive arcs open into a small oval on rounded sounds.
         let size = if puff { 0.71 } else { 1. };
         let V(jaw, round, _) = p.speech;
-        let width = (0.073 + 0.024 * p.delight) * (1. - 0.39 * round - 0.19 * p.held);
+        // Flatten the smile as the lips part so the lower arc stays on Puff's shallow visor.
+        let width = (0.073 + 0.024 * p.delight) * (1. + 0.32 * jaw - 0.52 * round - 0.19 * p.held);
+        let stroke = size * (0.013 + 0.004 * jaw);
+        let gap = (0.116 * jaw + 0.044 * p.held + 0.027 * p.delight.powi(3)).min(0.132);
         let mouth = |x: f32, lower: f32| {
             let bow = (1. - x * x).max(0.);
-            let gap = 0.066 * jaw + 0.044 * p.held + 0.027 * p.delight.powi(3);
             lens(
                 size * x * width + p.focus.0 * 0.018,
                 size * (0.074
-                    + 0.042 * bow * (1. - 0.9 * round - 0.56 * p.held)
+                    + 0.010 * round
+                    + 0.042 * bow * (1. - 0.72 * round - 0.71 * jaw - 0.56 * p.held)
                     + (lower - 0.33) * gap * bow.sqrt())
                     + p.focus.1 * 0.013,
             )
         };
         for lip in [0., 1.] {
-            self.tube(Lamp, 18, Z, |u| (mouth(-(u * PI).cos(), lip), 0.013 * size));
+            self.tube(Lamp, 18, Z, |u| (mouth(-(u * PI).cos(), lip), stroke));
         }
         for side in [-1., 1.] {
-            self.oval(mouth(side, 0.), V(0.013, 0.013, 0.013) * size, Lamp);
+            self.oval(mouth(side, 0.), V(stroke, stroke, stroke), Lamp);
         }
     }
     fn suit(&mut self, p: Pose) {
@@ -483,21 +486,25 @@ impl Renderer {
             );
         }
         let V(jaw, round, _) = p.speech;
-        let gap = (jaw * 2. + p.held).round() * 0.037;
+        // Keep the phosphor blocks but slide them continuously. A one-cell
+        // jump barely separates the strokes at the small guide size.
+        let gap = (jaw * (0.172 - 0.052 * jaw) + p.held.round() * 0.037).min(0.120);
+        let y = 0.103 + 0.014 * p.delight - 0.014 * round;
+        let square = (jaw * 3.).min(1.);
         for k in -2i32..=2 {
-            let a = k as f32;
-            let corner = k.abs() == 2;
-            let x = p.focus.0 * 0.023 + a * (0.048 - 0.014 * round);
-            let y = if corner {
-                0.059
-            } else {
-                0.103 + 0.014 * p.delight - 0.036 * round
-            };
-            if corner {
-                cell(self, x, y + gap * 0.35, 0.024 + gap * 0.39)
+            let x = p.focus.0 * 0.023 + k as f32 * (0.048 + 0.004 * jaw - 0.018 * round);
+            if k.abs() == 2 {
+                let center = 0.059 + gap * 0.35;
+                let height = 0.024 + gap * 0.39;
+                cell(
+                    self,
+                    x,
+                    center + (y - center) * square,
+                    height + (0.018 + gap * 0.6 - height) * square,
+                )
             } else {
                 cell(self, x, y + gap * 0.6, 0.022);
-                if gap > 0. {
+                if gap > 0.002 {
                     cell(self, x, y - gap * 0.6, 0.021);
                 }
             }
@@ -630,21 +637,26 @@ impl Renderer {
             c + V(q.cos() * w, q.sin() * w, r * 0.3 * (1. - v * v))
         });
     }
-    // A recessed upper edge, rounded lower lip and curved tongue share
-    // one surface. The corners stay anchored as the jaw drops.
-    fn laugh(&mut self, c: V, r: f32, p: Pose) {
+    // The lips and tongue share a surface. As the jaw drops, follow
+    // each character's face so the lower lip doesn't sink into the cheek.
+    fn laugh(&mut self, c: V, r: f32, p: Pose, surface_z: impl Fn(f32, f32) -> f32) {
         let V(jaw, round, _) = p.speech;
-        let width = r * (1. + 0.17 * p.delight - 0.27 * round - 0.25 * p.held);
-        let open = 0.32 + 0.39 * p.delight + 0.54 * jaw + 0.35 * p.held;
+        let width = r * (1. + 0.17 * p.delight + 0.09 * jaw - 0.38 * round - 0.25 * p.held);
+        let open = 0.32 + 0.39 * p.delight + 0.92 * jaw + 0.35 * p.held;
+        let follow = (jaw + round).min(1.);
         let lip = |x: f32, y: f32| {
             let h = (1. - x * x).max(0.).sqrt();
-            let top = h * (0.22 * h - 0.08 - 0.31 * round - 0.13 * jaw);
+            let top = h * (0.22 * h - 0.08 - 0.39 * round - 0.20 * jaw);
             let bow = top + y * open * h;
-            c + V(
+            let mut point = c + V(
                 x * width,
                 r * bow,
                 r * (0.036 - 0.18 * x * x - 0.22 * bow * bow),
-            )
+            );
+            if follow > 0. {
+                point.2 += follow * (surface_z(point.0, point.1) + 0.006 - point.2);
+            }
+            point
         };
         self.mesh(29, 11, Mouth, false, |i, j| {
             lip(-(i as f32 * PI / 28.).cos(), j as f32 * 0.1)
@@ -666,6 +678,7 @@ impl Renderer {
             V(r * theta.cos(), r * theta.sin(), 0.208 * b.sin() - 0.064)
         });
         self.oval(V::default(), V(0.539, 0.539, 0.499), Sun);
+        let face_z = |x: f32, y: f32| 0.499 * (1. - (x * x + y * y) / 0.539f32.powi(2)).sqrt();
         for s in [-1., 1.] {
             let eye = V(s * 0.221, -0.118, 0.) + p.focus * 0.041;
             let arc = |x: f32| {
@@ -674,11 +687,7 @@ impl Renderer {
                     + (0.069 - 0.066 * p.blink + 0.016 * p.delight - 0.053 * p.held)
                         * -(x * 1.53).cos()
                     + 0.018 * s * x * p.delight;
-                V(
-                    a,
-                    b,
-                    0.499 * (1. - (a * a + b * b) / 0.539f32.powi(2)).sqrt() + 0.005,
-                )
+                V(a, b, face_z(a, b) + 0.005)
             };
             let attention = p.speech.2.max(p.held);
             let thickness = 0.024 * (1. - 0.91 * attention);
@@ -711,6 +720,7 @@ impl Renderer {
             V(p.focus.0 * 0.024, -0.012 + p.focus.1 * 0.021, 0.506),
             0.123,
             p,
+            face_z,
         );
         let orbit = |u: f32| {
             let a = u * TAU;
@@ -795,6 +805,11 @@ impl Renderer {
             }
         }
         let c = V(0., -0.245, 0.165);
+        let face_z = |x: f32, y: f32| {
+            let x2 = (x / 0.474).powi(2);
+            let v = (y - 0.056 * x2) / 0.256;
+            0.312 * (1. - x2 - v * v).sqrt() - 0.121 * x2 * x2
+        };
         // The crown narrows toward the horns and fans out into the fins.
         self.mesh(57, 37, Sea, true, |i, j| {
             let a = i as f32 * TAU / 56. + PI;
@@ -856,12 +871,7 @@ impl Renderer {
                 (0.233, -0.142, 0.012),
                 (0.317, -0.057, 0.01),
             ] {
-                let z = 0.312
-                    * (1f32
-                        - (x / 0.474f32).powi(2)
-                        - ((y - 0.056 * (x / 0.474f32).powi(2)) / 0.256f32).powi(2))
-                    .sqrt()
-                    - 0.121 * (x / 0.474f32).powi(4);
+                let z = face_z(x, y);
                 self.pivot(c + V(s * x, y, z + 0.007), -0.43, 0.41 * s, 0., |f| {
                     f.sparkle(
                         V::default(),
@@ -876,6 +886,7 @@ impl Renderer {
             c + V(0.015 * p.focus.0, 0.026 + 0.012 * p.focus.1, 0.317),
             0.103,
             p,
+            |x, y| c.2 + face_z(x - c.0, y - c.1),
         );
     }
 }

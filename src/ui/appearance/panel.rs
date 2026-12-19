@@ -645,6 +645,15 @@ impl Hall {
                 "Click to chat, ask for a lesson hint or take a tour. Drag to move.",
                 ty::META,
                 c.soft,
+            ))
+            .child(flag(
+                cx,
+                "Guide reply sounds",
+                !a.guide_muted,
+                change(Appearance {
+                    guide_muted: !a.guide_muted,
+                    ..a
+                }),
             ));
         for line in wisp::Character::ALL.chunks(3) {
             let mut cards = row().gap(px(grid_gap));

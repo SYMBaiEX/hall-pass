@@ -220,7 +220,11 @@ impl Rig {
         );
         let V(jaw, round, _) = self.articulation;
         let want = V(jaw, round, u8::from(attentive) as f32);
-        self.current.speech = self.current.speech.mix(want, 0.185);
+        // Syllables need a quick seal between vowels. Keep the slower
+        // listening expression independent of the jaw at the fixed 120 Hz step.
+        let previous = self.current.speech;
+        self.current.speech = previous.mix(want, 0.43);
+        self.current.speech.2 = previous.2 + (want.2 - previous.2) * 0.185;
         let (joy, tilt, look) = self.cue.0.expression(self.cue.1, look.cap(1.));
         let focus = (look + V(0.21 * (t * 1.61).cos(), -0.24, 0.) * dart).cap(1.);
         self.current.focus = self.current.focus.mix(focus, 0.32);

@@ -24,9 +24,13 @@ fn main() {
         && std::env::var_os("CARGO_FEATURE_DESKTOP").is_some()
     {
         let path = "src/ui/wisp/metal.m";
+        let audio = "src/ui/wisp/audio.m";
+        println!("cargo:rerun-if-changed={audio}");
+        println!("cargo:rustc-link-lib=framework=AVFoundation");
         println!("cargo:rerun-if-changed={path}");
         cc::Build::new()
             .file(path)
+            .file(audio)
             .flag("-fobjc-arc")
             .compile("companion");
         println!("cargo:rustc-link-lib=framework=Metal");
