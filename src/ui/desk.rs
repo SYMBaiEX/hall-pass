@@ -34,20 +34,37 @@ pub fn section_label(route: &'static str) -> &'static str {
     }
 }
 
-// Reserve the header before deciding whether both section labels fit.
-fn compact_navigation() -> bool {
+// The desktop list sits between the title bar and study bar. Keep all
+// keyboard destinations visible, including Practice at minimum height.
+fn navigation_rows() -> (bool, f32) {
     let view = viewport();
+    let mut available = view.height - view.header();
+    let desktop = !cfg!(any(target_family = "wasm", target_os = "ios"));
+    if desktop {
+        available -= layout::STUDY_BAR;
+    }
     let rows = SECTIONS.len() as f32;
     let expanded = 20. + rows * 41. + 2. * 34. + space::SM + (rows + 1.) * 5.;
-    view.height - view.header() < expanded
+    if available >= expanded {
+        return (false, 41.);
+    }
+    // Compact list has 10 px insets, one 7 px divider and a 3 px gap per row.
+    let height = if desktop {
+        ((available - 20. - 7. - rows * 3.) / rows)
+            .floor()
+            .clamp(30., 35.)
+    } else {
+        35.
+    };
+    (true, height)
 }
 
 pub fn navigation(
     current: Option<usize>,
     items: impl IntoIterator<Item = (&'static str, Stateful<Div>)>,
 ) -> Stateful<Div> {
-    let short = compact_navigation();
-    navigation_frame(short).child(navigation_list(current, items, short, false))
+    let (short, row_height) = navigation_rows();
+    navigation_frame(short).child(navigation_list(current, items, short, row_height, false))
 }
 
 pub fn drawer_navigation(
@@ -55,12 +72,11 @@ pub fn drawer_navigation(
     items: impl IntoIterator<Item = (&'static str, Stateful<Div>)>,
     close: Stateful<Div>,
 ) -> Stateful<Div> {
-    let short = compact_navigation();
-    let row_height = if short { 35. } else { 41. };
+    let (short, row_height) = navigation_rows();
     navigation_frame(short)
         .relative()
         .child(
-            navigation_list(current, items, short, true)
+            navigation_list(current, items, short, row_height, true)
                 .flex_1()
                 .min_h_0()
                 .overflow_y_scrollbar(),
@@ -96,6 +112,7 @@ fn navigation_list(
     current: Option<usize>,
     items: impl IntoIterator<Item = (&'static str, Stateful<Div>)>,
     short: bool,
+    row_height: f32,
     bottom_pad: bool,
 ) -> Div {
     let c = colors();
@@ -128,7 +145,7 @@ fn navigation_list(
             .flex()
             .flex_none()
             .items_center()
-            .h(px(if short { 35. } else { 41. }))
+            .h(px(row_height))
             .rounded(px(look().corner(radius::CONTROL)))
             .relative()
             .when(active, |v| {
@@ -151,6 +168,8 @@ fn navigation_list(
             .when(!active, |v| {
                 v.border_1()
                     .border_color(rgba(0))
+                    // The keyboard focus shadow also paints beneath the row.
+                    .focus(|v| v.bg(rgb(c.nav)))
                     .hover(|h| h.bg(rgb(c.hover)).text_color(rgb(c.ink)))
             })
             .text_color(rgb(color))
@@ -180,7 +199,7 @@ fn navigation_list(
             );
         list = list.child(button);
     }
-    if bottom_pad {
+    if bottom_pad && cfg!(any(target_family = "wasm", target_os = "ios")) {
         list = list.child(div().flex_none().h(px(space::MD)));
     }
     list

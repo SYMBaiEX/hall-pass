@@ -105,6 +105,12 @@ impl Hall {
                 let button = tap(cx, name, Act::Go(page))
                     .when_some(stop, |b, stop| b.child(self.landmarks.mark(stop)))
                     .track_focus(&self.sidebar.links[i]);
+                #[cfg(feature = "visual-tests")]
+                let button = if matches!(SECTIONS[i].0, Page::Practice) {
+                    smoke::companion::probe(button, "sidebar-practice")
+                } else {
+                    button
+                };
                 (name, navigation_focus(button))
             })
             .collect()

@@ -225,7 +225,6 @@ impl WeeklyProgress {
                     .child(title(league, ty::SMALL_TITLE).flex_1().min_w_0()),
             )
             .child(link(cx, "Medals", medals).flex_none());
-        let compact = viewport().inner() < 620.;
         if two_column {
             card()
                 .px(px(look().space(space::LG)))
@@ -254,6 +253,17 @@ impl WeeklyProgress {
                         ),
                 )
         } else {
+            // On short dashboards the weekly sidebar sets the height of both
+            // cards. Leave room for the overview tabs above the study bar.
+            let width = viewport().inner();
+            let compact = width < 620.;
+            let gap = if width >= 900. && viewport().height < layout::COMPACT_HEIGHT {
+                space::XS
+            } else if compact {
+                space::SM
+            } else {
+                space::MD
+            };
             card()
                 .px(px(look().space(if compact {
                     space::MD
@@ -265,7 +275,7 @@ impl WeeklyProgress {
                 } else {
                     space::MD
                 })))
-                .gap(px(if compact { space::SM } else { space::MD }))
+                .gap(px(gap))
                 .bg(finish(Level::Panel))
                 .child(header)
                 .child(weekly)

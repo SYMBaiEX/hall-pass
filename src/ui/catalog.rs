@@ -1417,11 +1417,16 @@ fn practice_offer(cx: &Cx, offer: &QueueOffer) -> Stateful<Div> {
         ..
     } = offer;
     let color = *color;
-    let meta = if viewport().inner() < 600. {
-        format!("{reason}  ·  {}", offer.exercise)
+    let narrow = viewport().inner() < 600.;
+    let compact = narrow && compact_practice_queue();
+    let (padding, line_gap) = if compact {
+        (space::TINY, 0.)
+    } else if cramped {
+        (space::XXS, space::TINY)
     } else {
-        format!("{reason}  ·  {}  ·  {}", offer.course, offer.exercise)
+        (space::SM, space::XXS)
     };
+    let meta = format!("{reason}  ·  {}  ·  {}", offer.course, offer.exercise);
     tap(
         cx,
         format!("{action} · {} · {meta}", offer.title),
@@ -1437,7 +1442,7 @@ fn practice_offer(cx: &Cx, offer: &QueueOffer) -> Stateful<Div> {
     } else {
         space::LG
     })))
-    .py(px(if cramped { space::XXS } else { space::SM }))
+    .py(px(padding))
     .child(
         row()
             .gap(px(look().space(if cramped {
@@ -1450,7 +1455,14 @@ fn practice_offer(cx: &Cx, offer: &QueueOffer) -> Stateful<Div> {
                 col()
                     .flex_1()
                     .min_w_0()
-                    .gap(px(if cramped { space::TINY } else { space::XXS }))
+                    .gap(px(line_gap))
+                    .when(compact, |v| {
+                        v.child(
+                            txt(offer.course.clone(), ty::LABEL, colors().soft)
+                                .line_height(relative(1.15))
+                                .truncate(),
+                        )
+                    })
                     .when(!cramped, |v| v.child(cap(heading.clone())))
                     .child(
                         title(
@@ -1466,17 +1478,30 @@ fn practice_offer(cx: &Cx, offer: &QueueOffer) -> Stateful<Div> {
                     )
                     .child(
                         txt(
-                            meta,
+                            if narrow {
+                                format!("{reason}  ·  {}", offer.exercise)
+                            } else {
+                                meta
+                            },
                             if cramped { ty::META } else { ty::CONTROL },
                             colors().soft,
                         )
-                        .min_w_0(),
+                        .min_w_0()
+                        .when(compact, |v| v.line_height(relative(1.15))),
                     ),
             )
-            .when(viewport().inner() < 600., |v| {
+            .when(compact, |v| {
+                let label = if *action == "Start lesson" {
+                    "Start"
+                } else {
+                    *action
+                };
+                v.child(txt(label, ty::META, color).flex_none())
+            })
+            .when(narrow && !compact, |v| {
                 v.child(icon("arrow-right", mark::MEDIUM, color))
             })
-            .when(viewport().inner() >= 600., |v| {
+            .when(!narrow, |v| {
                 v.child(tag("arrow-right", *action, color).flex_none())
             }),
     )

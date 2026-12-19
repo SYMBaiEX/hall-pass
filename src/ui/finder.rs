@@ -24,8 +24,26 @@ pub struct Finder {
     previous: Option<FocusHandle>,
     selected: usize,
     scroll: ScrollHandle,
+    last_results_height: std::cell::Cell<f32>,
 }
 impl Finder {
+    #[cfg(feature = "visual-tests")]
+    pub(super) fn assert_selection_visible(&self) {
+        let bounds = self.scroll.bounds();
+        let row = self
+            .scroll
+            .bounds_for_item(self.selected)
+            .expect("selected Finder result");
+        let offset = self.scroll.offset().y;
+        assert!(
+            row.top() + offset >= bounds.top() && row.bottom() + offset <= bounds.bottom(),
+            "selected result {:?} at {:?} outside {:?}",
+            row,
+            offset,
+            bounds
+        );
+    }
+
     pub fn new(w: &mut Window, cx: &mut Cx) -> Self {
         let input = cx.new(|cx| InputState::new(w, cx));
         cx.subscribe(&input, |s, _, ev: &InputEvent, cx| {
@@ -43,8 +61,19 @@ impl Finder {
             previous: None,
             selected: 0,
             scroll: ScrollHandle::new(),
+            last_results_height: std::cell::Cell::new(0.),
         }
     }
+}
+
+// Use the sidebar name in results, while still accepting earlier page names.
+fn page_match(page: &Page, alias: &'static str, query: &str) -> Option<&'static str> {
+    let label = desk::SECTIONS
+        .iter()
+        .find(|(route, _)| route == page)
+        .map(|(_, name)| desk::section_label(name))
+        .unwrap_or(alias);
+    (label.to_lowercase().contains(query) || alias.to_lowercase().contains(query)).then_some(label)
 }
 
 struct Entry {
@@ -205,7 +234,7 @@ impl FinderHost {
         use Page::{Awards as Achievements, Home as Dashboard, Shop as Marketplace};
         let q = self.finder().input.read(cx).value().trim().to_lowercase();
         let mut entries = Vec::new();
-        for (label, symbol, page) in [
+        for (alias, symbol, page) in [
             ("Dashboard", "house", Dashboard),
             ("Learning paths", "route", Page::Paths),
             ("Courses", "book-open", Page::Courses),
@@ -217,7 +246,7 @@ impl FinderHost {
             ("Certificates", "award", Page::Certificates),
             ("Profile", "user", Page::Profile),
         ] {
-            if label.to_lowercase().contains(&q) {
+            if let Some(label) = page_match(&page, alias, &q) {
                 #[cfg(target_family = "wasm")]
                 let action = Act::Nav(Nav::To(page));
                 #[cfg(not(target_family = "wasm"))]
@@ -331,6 +360,13 @@ impl FinderHost {
         let view = viewport();
         let height = view.height;
         let header = view.header();
+        // A resize can hide the selected result. Only reveal it on layout
+        // changes so a normal redraw never fights manual scrolling.
+        let finder = self.finder();
+        let results_limit = results_height(height, header);
+        if finder.last_results_height.replace(results_limit) != results_limit {
+            finder.scroll.scroll_to_item(selected);
+        }
         let compact = compact_finder(height);
         let (modal_top, modal_bottom) = modal_bounds(height, header);
         let modal = material::surface(col(), Level::Floating)
@@ -363,7 +399,7 @@ impl FinderHost {
             .child(
                 col()
                     .min_h_0()
-                    .max_h(px(results_height(height, header)))
+                    .max_h(px(results_limit))
                     .id("finder-items")
                     .overflow_y_scroll()
                     .track_scroll(&self.finder().scroll)
@@ -449,6 +485,24 @@ mod tests {
         RESULTS_MAX, compact_row_height, layout, modal_bounds, modal_chrome, modal_height,
         results_height,
     };
+
+    #[cfg(not(target_family = "wasm"))]
+    #[test]
+    fn finder_accepts_both_sidebar_and_earlier_page_names() {
+        use super::{Page, page_match};
+        for (page, alias, label) in [
+            (Page::Home, "Dashboard", "Home"),
+            (Page::Paths, "Learning paths", "My paths"),
+            (Page::Courses, "Courses", "My courses"),
+            (Page::Shop, "Marketplace", "Explore"),
+            (Page::Profile, "Profile", "Profile"),
+        ] {
+            for term in [alias, label] {
+                assert_eq!(page_match(&page, alias, &term.to_lowercase()), Some(label));
+            }
+            assert_eq!(page_match(&page, alias, "binary search"), None);
+        }
+    }
 
     #[test]
     fn modal_bounds_clear_the_window_chrome_at_supported_heights() {
