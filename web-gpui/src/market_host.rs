@@ -34,7 +34,9 @@ pub(super) struct Market {
     expanded: Option<usize>,
     pub(super) confirm: Option<usize>,
     pending: Option<usize>,
+    failed_install: Option<String>,
     sample: sampler::State,
+    pub(super) scroll: ScrollHandle,
 }
 impl Path {
     fn details(&self) -> market_query::Details<'_> {
@@ -67,7 +69,7 @@ impl Workspace {
         let market = &mut self.market;
         let confirmed = market.confirm.take();
         match change {
-            Sample(state) => market.sample = state,
+            Sample(state) => market.sample.apply(state, &market.scroll),
             Expand(i) => market.expanded = (market.expanded != Some(i)).then_some(i),
             Filter(value) => market.filter = value,
             Category(value) => market.category = value,
@@ -88,12 +90,14 @@ impl Workspace {
                     return;
                 }
                 let id = market.listings[i].id.clone();
+                market.failed_install = None;
                 market.pending = Some(i);
                 cx.spawn(async move |this,cx| {
                     let result = change_install(&id,add).await;
                     let _ = this.update(cx, |app,cx| {
                         app.market.pending = None;
                         if result.is_err() {
+                            if add { app.market.failed_install = Some(id); }
                             app.notice = "Couldn’t change this library. Check browser storage and try again.".into();
                         } else if app.page == Page::Marketplace {
                             app.notice = if add {"Installed in this browser."} else {"Removed from this browser. Progress and drafts kept."}.into();
@@ -106,18 +110,14 @@ impl Workspace {
         cx.notify();
     }
 
-    fn sample_target(&self) -> sampler::Destination {
+    fn sample_target(&self, id: &str) -> sampler::Destination {
         use sampler::Destination::*;
-        let id = self.market.sample.path();
         if let Some(i) = self.paths.iter().position(|m| m.id == id) {
             let (course, lesson) = self.stats.front[i].unwrap_or((0, 0));
             return Open(
                 self.paths[i].title.clone(),
                 Act::Nav(Nav::Open((i, course, lesson))),
             );
-        }
-        if self.market.pending.is_some() {
-            return Note("Installing a path…");
         }
         if let Some((i, path)) = self
             .market
@@ -126,9 +126,16 @@ impl Workspace {
             .enumerate()
             .find(|(_, m)| m.id == id)
         {
-            return Install(path.title.clone(), action(Change::Install(i, true)));
+            if let Some(pending) = self.market.pending {
+                return Waiting(path.title.clone(), pending == i);
+            }
+            return Install(
+                path.title.clone(),
+                action(Change::Install(i, true)),
+                self.market.failed_install.as_deref() == Some(id),
+            );
         }
-        Note("This path isn’t available here. Try another example.")
+        Note("This path isn’t available here. Try another example.".into())
     }
 
     pub(super) fn market_page(&self, cx: &Cx) -> Div {
@@ -147,10 +154,11 @@ impl Workspace {
             && m.filter.is_empty();
         let page = market_view::heading(compact)
             .when(unfiltered, |v| {
-                v.child(
-                    m.sample
-                        .render(cx, |s| action(Change::Sample(s)), self.sample_target()),
-                )
+                v.child(m.sample.render(
+                    cx,
+                    |s| action(Change::Sample(s)),
+                    |id| self.sample_target(id),
+                ))
             })
             .child(market_view::listings(tools))
             .child(txt(

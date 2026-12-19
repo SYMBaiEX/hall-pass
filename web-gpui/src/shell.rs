@@ -689,6 +689,9 @@ impl Workspace {
                 .min_w_0()
                 .h_full()
                 .overflow_y_scroll()
+                .when(self.page == Marketplace, |v| {
+                    v.track_scroll(&self.market.scroll)
+                })
                 .when(
                     matches!(self.page, Paths | Courses | PathMap | Practice),
                     |page| page.track_scroll(&self.catalog_filters.scroll),

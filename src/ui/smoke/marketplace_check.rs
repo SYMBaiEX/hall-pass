@@ -2,6 +2,43 @@
 use super::engineering::capture;
 use super::*;
 
+fn click(cx: &mut AsyncWindowContext, label: &'static str) {
+    cx.update(|w, cx| {
+        sampler::TRIAL_BUTTONS.with_borrow_mut(|items| items.clear());
+        w.refresh();
+        w.draw(cx).clear(cx);
+        let bounds = sampler::TRIAL_BUTTONS.with_borrow(|items| items[label]);
+        let position = bounds.center();
+        assert!(
+            position.y > px(0.) && position.y < w.viewport_size().height - px(layout::STUDY_BAR)
+        );
+        if label == "open" {
+            assert!(bounds.size.height >= px(44.));
+        }
+        w.simulate_mouse_move(position, cx);
+        w.dispatch_event(
+            PlatformInput::MouseDown(MouseDownEvent {
+                position,
+                button: MouseButton::Left,
+                modifiers: Modifiers::default(),
+                click_count: 1,
+                first_mouse: false,
+            }),
+            cx,
+        );
+        w.dispatch_event(
+            PlatformInput::MouseUp(MouseUpEvent {
+                position,
+                button: MouseButton::Left,
+                modifiers: Modifiers::default(),
+                click_count: 1,
+            }),
+            cx,
+        );
+    })
+    .unwrap();
+}
+
 pub(super) async fn run(this: WeakEntity<Hall>, cx: &mut AsyncWindowContext) {
     let act = |cx: &mut AsyncWindowContext, a| {
         cx.update(|w, cx| this.update(cx, |v, cx| v.act(a, w, cx)).unwrap())
@@ -18,23 +55,24 @@ pub(super) async fn run(this: WeakEntity<Hall>, cx: &mut AsyncWindowContext) {
     .unwrap();
     capture(cx, "browse").await;
     let sample = |cx: &mut AsyncWindowContext, index, minutes, answer| {
-        act(
-            cx,
-            Act::Sample(sampler::State {
-                index,
-                minutes,
-                answer,
-            }),
-        );
+        let trial = this
+            .update(cx, |v, _| v.sample.select(index).update(minutes, answer))
+            .unwrap();
+        act(cx, Act::Sample(trial));
     };
     sample(cx, 0, 1, None);
     capture(cx, "pump").await;
     sample(cx, 0, 3, Some(0));
     capture(cx, "try-again").await;
+    let compare = this.update(cx, |v, _| v.sample.compare()).unwrap();
+    act(cx, Act::Sample(compare));
+    capture(cx, "compare-paths").await;
     sample(cx, 0, 3, Some(1));
     capture(cx, "sample-solved").await;
     sample(cx, 1, 0, Some(1));
     capture(cx, "ai-solved").await;
+    click(cx, "coding");
+    capture(cx, "ai-to-coding").await;
     this.update(cx, |v, _| {
         assert!(v.lib.modules.is_empty() && v.p.history.is_empty() && v.p.active.is_empty());
         assert_eq!(v.p.xp(), 0);
@@ -64,7 +102,28 @@ pub(super) async fn run(this: WeakEntity<Hall>, cx: &mut AsyncWindowContext) {
                     .clone()
             })
             .unwrap();
-        act(cx, Act::Install(checksum));
+        if count == 1 {
+            click(cx, "compare");
+            capture(cx, "before-install").await;
+            // Fixtures make the transient and failure states reproducible even
+            // when the local installation finishes in less than one frame.
+            this.update(cx, |v, cx| {
+                v.installing = Some(id.into());
+                cx.notify();
+            })
+            .unwrap();
+            capture(cx, "compare-pending").await;
+            this.update(cx, |v, cx| {
+                v.installing = None;
+                v.failed_install = Some(id.into());
+                cx.notify();
+            })
+            .unwrap();
+            capture(cx, "compare-failed").await;
+            click(cx, "install");
+        } else {
+            act(cx, Act::Install(checksum));
+        }
         for _ in 0..200 {
             if this.update(cx, |v, _| v.installing.is_none()).unwrap() {
                 break;
@@ -84,12 +143,15 @@ pub(super) async fn run(this: WeakEntity<Hall>, cx: &mut AsyncWindowContext) {
         })
         .unwrap();
         if count == 1 {
-            act(cx, Act::Go(Page::Map(name.into())));
-            act(cx, Act::Go(Page::Study(lesson.into())));
+            capture(cx, "compare-installed").await;
+            click(cx, "open");
+            this.update(cx, |v, _| assert_eq!(v.page, Page::Study(lesson.into())))
+                .unwrap();
             capture(cx, "first-lesson").await;
             act(cx, Act::Input("900".into()));
             act(cx, Act::Bookmark);
             act(cx, Act::Go(Page::Shop));
+            sample(cx, 0, 0, None);
             capture(cx, "installed").await;
         } else if name != id {
             act(cx, Act::Remove(id.into()));

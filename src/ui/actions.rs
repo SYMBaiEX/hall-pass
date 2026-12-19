@@ -545,7 +545,7 @@ impl Hall {
                     self.msg = "Profile saved on this device.".into();
                 }
             }
-            Sample(state) => self.sample = state,
+            Sample(state) => self.sample.apply(state, &self.scroll),
             Details(id) => {
                 self.expanded_listing = (self.expanded_listing.as_ref() != Some(&id)).then_some(id);
             }
@@ -577,6 +577,7 @@ impl Hall {
                     cx.notify();
                     return;
                 };
+                self.failed_install = None;
                 self.installing = Some(entry.id.clone());
                 self.confirm.clear();
                 cx.spawn(async move |this, cx| {
@@ -591,13 +592,16 @@ impl Hall {
                         })
                         .await;
                     this.update(cx, |v, cx| {
-                        v.installing = None;
+                        let installing = v.installing.take();
                         match result {
                             Ok((message, library)) => {
                                 v.replace(library);
                                 v.msg = message;
                             }
-                            Err(e) => v.msg = format!("Couldn’t install this path · {e:#}"),
+                            Err(e) => {
+                                v.failed_install = installing;
+                                v.msg = format!("Couldn’t install this path · {e:#}");
+                            }
                         }
                         cx.notify()
                     })

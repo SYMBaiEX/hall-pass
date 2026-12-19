@@ -36,9 +36,8 @@ impl Hall {
         )
     }
 
-    fn sample_target(&self) -> sampler::Destination {
+    fn sample_target(&self, id: &str) -> sampler::Destination {
         use sampler::Destination::*;
-        let id = self.sample.path();
         if let Some(path) = self.lib.modules.iter().find(|m| m.id == id)
             && let Some(lesson) = path
                 .ordered()
@@ -47,16 +46,23 @@ impl Hall {
         {
             return Open(path.title.clone(), Act::Go(Page::Study(path.uid(lesson))));
         }
-        if self.installing.is_some() {
-            return Note("Installing a path…");
-        }
         if let Some(entry) = self.catalog.entries.iter().find(|m| m.id == id) {
-            if entry.package.starts_with("https://") && offline() {
-                return Note("Connect to install this path. The examples work offline.");
+            if let Some(pending) = &self.installing {
+                return Waiting(entry.title.clone(), pending == id);
             }
-            return Install(entry.title.clone(), Act::Install(entry.sha256.clone()));
+            if entry.package.starts_with("https://") && offline() {
+                return Note(format!(
+                    "{} · Connect to install. Examples work offline.",
+                    entry.title
+                ));
+            }
+            return Install(
+                entry.title.clone(),
+                Act::Install(entry.sha256.clone()),
+                self.failed_install.as_deref() == Some(id),
+            );
         }
-        Note("This path isn’t in your catalog. Try another example or refresh the listings.")
+        Note("This path isn’t in your catalog. Try another example or refresh the listings.".into())
     }
 
     pub fn market(&self, cx: &Cx) -> Div {
@@ -88,7 +94,10 @@ impl Hall {
             && self.filter.is_empty();
         let mut page = market_view::heading(compact)
             .when(unfiltered, |v| {
-                v.child(self.sample.render(cx, Act::Sample, self.sample_target()))
+                v.child(
+                    self.sample
+                        .render(cx, Act::Sample, |id| self.sample_target(id)),
+                )
             })
             .child(market_view::listings(tools));
         let local_source = checkout().is_some();
