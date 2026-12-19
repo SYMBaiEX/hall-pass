@@ -91,7 +91,7 @@ impl Default for Appearance {
             accent: None,
             style: Style::Classic,
             compact: false,
-            texture: false,
+            texture: true,
             #[cfg(not(target_family = "wasm"))]
             backgrounds: ambient::Backgrounds::default(),
             leading: 155,
@@ -101,7 +101,7 @@ impl Default for Appearance {
             primers: true,
             serif: false,
             chapters: layout::CHAPTER_COLUMNS as u8,
-            rewards: false,
+            rewards: true,
             overview: true,
             sidebar_collapsed: false,
             #[cfg(not(target_family = "wasm"))]
@@ -110,12 +110,19 @@ impl Default for Appearance {
             guide_muted: false,
             #[cfg(not(target_family = "wasm"))]
             crew: Default::default(),
-            xp_bar: false,
-            dots: false,
+            xp_bar: true,
+            dots: true,
         }
     }
 }
 impl Appearance {
+    pub fn with_accent(self, color: u32) -> Self {
+        // Applying the theme's own color keeps the accent linked to the theme.
+        Self {
+            accent: (color != self.scheme.seed()).then_some(color),
+            ..self
+        }
+    }
     #[cfg(not(target_family = "wasm"))]
     pub fn glow(self) -> ambient::Glow {
         self.backgrounds.get(self.scheme)
@@ -163,6 +170,7 @@ impl Appearance {
     }
     pub fn display(self) -> &'static str {
         match self.style {
+            Style::Classic if self.modern() => ty::SANS,
             Style::Classic => ty::DISPLAY_FONT,
             Style::Studio => {
                 if cfg!(target_family = "wasm") {
@@ -185,7 +193,7 @@ impl Appearance {
             Corners::Auto => {}
         }
         match self.style {
-            Style::Classic if self.modern() => base * 1.2,
+            Style::Classic if self.modern() => base * 1.85,
             Style::Classic => base,
             Style::Studio => base + 5.,
             Style::Terminal => 2.,
@@ -333,10 +341,7 @@ impl Hall {
                     settings.error = "Use six hex digits, for example #8EC5FC.".into();
                     return;
                 };
-                Appearance {
-                    accent: (accent != settings.a.scheme.seed()).then_some(accent),
-                    ..settings.a
-                }
+                settings.a.with_accent(accent)
             }
             Change::Reset if settings.tab == CHAT_TAB => {
                 return self.agent_control(wisp::AgentControl::Reset, w, cx);
@@ -481,7 +486,7 @@ mod tests {
     fn hex_fields_format_the_current_color() {
         assert_eq!(hex_text(parse_hex("#00d55d").unwrap()), "#00D55D");
         assert_eq!(hex_text(0), "#000000");
-        assert_eq!(hex_text(accent_source(Appearance::default())), "#A1E4C8");
+        assert_eq!(hex_text(accent_source(Appearance::default())), "#E5E5E5");
         let custom = parse_hex("#abcdef").unwrap();
         assert_eq!(
             accent_source(Appearance {

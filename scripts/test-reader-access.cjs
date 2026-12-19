@@ -225,7 +225,7 @@ test('the GPUI phone course filter retains lock and prerequisite routes', {
   await page.waitForTimeout(350)
   assert.deepEqual(opened, [], 'the locked syllabus uses installed metadata')
   const prerequisite = page.waitForResponse(origin + '/data/lessons/' + lesson + '.json')
-  await page.mouse.click(278,204)
+  await page.mouse.click(278,232)
   await page.waitForURL(origin + '/dashboard#Lessons/general/0/' + lesson)
   await prerequisite
   assert.deepEqual(opened, ['/data/lessons/' + lesson + '.json'])
@@ -363,14 +363,7 @@ test('the shared dashboard changes views without reloading and only fetches an u
     await page.mouse.click(x,y)
     await page.waitForTimeout(360)
   }
-  // Rewards are optional. Enable them through Settings to test all three views.
-  await click(1299,32)
-  await page.waitForURL(/#Settings\//)
-  await click(601,335)
-  await click(1332,647)
-  await page.waitForFunction(() => JSON.parse(localStorage.getItem(window.hpKey('hallpass.workspace.appearance')))?.rewards)
-  await click(96,133)
-  await page.waitForURL(/#Dashboard\//)
+  // A fresh workspace exposes all three views before any preference changes.
   const chapters = await panel()
   await click(464,596)
   const courses = await panel()
@@ -379,6 +372,14 @@ test('the shared dashboard changes views without reloading and only fetches an u
   assert(!chapters.equals(courses) && !courses.equals(rewards) && !rewards.equals(chapters))
   await click(1263,275)
   await page.waitForURL(/#Settings\//)
+  await click(601,335) // Dashboard
+  const appearance = () => page.evaluate(() => JSON.parse(
+    localStorage.getItem(window.hpKey('hallpass.workspace.appearance'))))
+  for (const expected of [false, true]) {
+    await click(1332,647) // Streak and rewards
+    const {scheme, texture, xp_bar, dots, rewards} = await appearance()
+    assert.deepEqual([scheme, texture, xp_bar, dots, rewards], ['default', true, true, true, expected])
+  }
   await click(731,256)
   await page.waitForFunction(() => JSON.parse(localStorage.getItem(window.hpKey('hallpass.desk.v1')))?.plan.goal === 5)
   await click(96,133)
@@ -563,6 +564,13 @@ test('shared appearance panels persist per learner and the Guide switches all si
   }
   await page.goto(origin + '/dashboard#Settings/general/0/')
   await ready()
+  await click(398,568) // Evergreen
+  await click(1320,725) // Apply its own mint accent
+  const evergreen = await read('appearance')
+  assert.deepEqual([evergreen.scheme, evergreen.accent], ['grove', null])
+  await click(343,455) // Returning to Default must not carry over the mint accent.
+  const graphite = await read('appearance')
+  assert.deepEqual([graphite.scheme, graphite.accent], ['default', null])
   await click(819,568) // Iris
   assert.equal((await read('appearance')).scheme, 'iris')
   await click(343,455) // Default

@@ -299,7 +299,10 @@ pub(crate) fn typography_panel(large: bool, cx: &Cx) -> Div {
             "Interface",
             group().children(
                 [
-                    (Style::Classic, "Classic"),
+                    (
+                        Style::Classic,
+                        if a.modern() { "Geometric" } else { "Classic" },
+                    ),
                     (Style::Studio, "Studio"),
                     (Style::Terminal, "Terminal"),
                 ]

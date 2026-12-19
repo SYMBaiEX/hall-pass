@@ -177,16 +177,18 @@ function experiment() {
   const marks = Array.from({length:9},(_,i)=>'<path d="M42 '+(27+i*13)+'h'+(i%2?6:10)+'"/>').join('')
   return `<section class="tank" aria-labelledby="tank-title">
     <div class="instrument">
-      <svg viewBox="0 0 166 156" aria-hidden="true" stroke="#173e3a" stroke-width="2.5">
-        <ellipse cx="80" cy="138" rx="74" ry="11" fill="#99b89f" stroke="none"/>
-        <path d="M33 14h86v117a43 10 0 0 1-86 0Z" fill="#fff8dc"/>
-        <ellipse cx="76" cy="131" rx="43" ry="10" fill="#64b6b9" stroke="none"/>
-        <rect id="level" x="33" y="27" width="86" height="104" fill="#64b6b9" stroke="none"/>
-        <ellipse id="surface" cx="76" cy="27" rx="43" ry="8" fill="#a7dcce"/>
-        <path d="M33 14v117a43 10 0 0 0 86 0V14" fill="none"/>
-        <ellipse cx="76" cy="14" rx="43" ry="8" fill="#ffefc4"/>
-        <path d="M119 108h19q14 0 14 14v9h-12v-10h-21Z" fill="#e6af64"/>
-        <path d="M132 108v-8m-8 0h16"/>${marks}
+      <svg viewBox="0 0 145 156" aria-hidden="true">
+        <defs>
+          <linearGradient id="water"><stop stop-color="#70401d"/><stop offset=".48" stop-color="#ce8839"/><stop offset="1" stop-color="#6e4419"/></linearGradient>
+          <linearGradient id="tube"><stop stop-color="#aaa" stop-opacity=".1"/><stop offset=".2" stop-color="#fff" stop-opacity=".19"/><stop offset=".4" stop-color="#999" stop-opacity=".06"/><stop offset="1" stop-color="#fff" stop-opacity=".12"/></linearGradient>
+        </defs>
+        <ellipse cx="76" cy="136" rx="56" ry="14" fill="#090909" stroke="#444"/>
+        <ellipse cx="76" cy="131" rx="43" ry="10" fill="url(#water)"/>
+        <rect id="level" x="33" y="27" width="86" height="104" fill="url(#water)"/>
+        <ellipse id="surface" cx="76" cy="27" rx="43" ry="10" fill="#e9aa5b" stroke="#ffe1b3"/>
+        <path d="M33 18v113a43 10 0 0 0 86 0V18" fill="url(#tube)" stroke="#aaa"/>
+        <ellipse cx="76" cy="18" rx="43" ry="10" fill="none" stroke="#ddd"/>
+        <g stroke="#fff" transform="translate(0 4)">${marks}</g>
       </svg>
       <div><h2 id="tank-title">Follow the water</h2><output id="amount" for="minutes refill">8 L</output>
         <div id="equation">8 − 2 × 0 = 8</div></div>
@@ -744,7 +746,11 @@ async function open() {
     result.innerHTML='<strong class="good">✓ '+milestone+'</strong>'+prose(e.feedback)+
       '<p>Recorded on this device. '+(synced ? 'Your profile keeps this practice when synced. It carries no school credit.' : 'This '+label+' counts as local practice only.')+'</p>'+
       '<p class="practice-detail">'+stars+'</p>'+nextStep(guide, suggestion)
-    if (recording) find('#onward a').focus()
+    if (recording) find('#onward a').focus({preventScroll:true})
+    // Centering the next link can put the completion heading behind the sticky header.
+    const start = result.getBoundingClientRect().top - document.getElementById('site-header').getBoundingClientRect().bottom - 12
+    const end = onwardStep.getBoundingClientRect().bottom - window.innerHeight + 12
+    if (end > 0 || start < 0) window.scrollBy({top:Math.max(end, Math.min(0, start)), behavior:'instant'})
   }
   record.onclick=()=>{
     if (writing && !reviewed()) return

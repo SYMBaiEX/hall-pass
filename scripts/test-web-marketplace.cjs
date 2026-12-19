@@ -53,6 +53,16 @@ test('fresh GPUI, selective website installs, deep links and separate local libr
   await verifyWidth()
   const sample = page.getByRole('region',{name:'Try a subject'})
   const choose = name => sample.getByRole('button',{name,exact:true}).press('Enter')
+  async function checkSolved(name) {
+    const install = sample.getByRole('button',{name:'Install '+name})
+    await install.waitFor()
+    assert.ok(await install.evaluate(button => {
+      const answer = document.activeElement
+      return answer.matches('.sample-line [aria-pressed=true]') &&
+        answer.getBoundingClientRect().top >= document.querySelector('#site-header').getBoundingClientRect().bottom &&
+        button.getBoundingClientRect().bottom <= innerHeight
+    }), 'The selected answer and Install action should be visible together')
+  }
   await sample.waitFor()
   assert(await sample.locator('img').evaluate(img => img.complete && img.naturalWidth > 0))
   await choose('Pump for 1 minute')
@@ -60,14 +70,17 @@ test('fresh GPUI, selective website installs, deep links and separate local libr
   await choose('2 litres')
   await sample.locator('.sample-hint').waitFor()
   await choose('3 litres')
-  await sample.getByRole('button',{name:'Install General Education'}).waitFor()
+  await checkSolved('General Education')
+  if (process.env.HP_SHOTS) await page.screenshot({path:process.env.HP_SHOTS + '/math-solved.png'})
   await choose('Start over')
+  await page.setViewportSize({width:320,height:720})
   await choose('AI')
   await choose('One saves the report')
   await sample.locator('.sample-hint').waitFor()
   await choose('One adjusts its predictions')
-  await sample.getByRole('button',{name:'Install Artificial Intelligence'}).waitFor()
+  await checkSolved('Artificial Intelligence')
   if (process.env.HP_SHOTS) await page.screenshot({path:process.env.HP_SHOTS + '/ai-solved.png'})
+  await page.setViewportSize({width:375,height:790})
   assert.deepEqual(await selected(), [])
   assert(!downloads.some(file => file.includes('/lessons/')))
   await page.getByRole('searchbox').fill('Field Notes')

@@ -195,6 +195,12 @@ test('the tank, partial answer and saved lesson give distinct feedback from the 
   assert.match(await page.locator('#result').innerText(), /Lesson complete/)
   assert.match(await page.locator('#task').innerText(), /Units Are Part of the Number/)
   assert.equal(await page.evaluate(() => document.activeElement.matches('#onward a')), true)
+  assert.ok(await page.evaluate(() => {
+    const heading = document.querySelector('#result > strong').getBoundingClientRect()
+    return heading.top >= document.querySelector('#site-header').getBoundingClientRect().bottom &&
+      document.activeElement.getBoundingClientRect().bottom <= innerHeight
+  }), 'The completion heading and focused next lesson should be visible together')
+  if (process.env.HP_SHOTS) await page.screenshot({path:path.join(process.env.HP_SHOTS,'saved-320.png')})
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true)
   await input.press('Enter')
   await page.locator('#record').press('Enter')

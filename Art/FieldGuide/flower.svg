@@ -1,29 +1,39 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="340" height="270" viewBox="0 0 340 270">
-<circle cx="170" cy="135" r="120" fill="#f5e6bd"/>
-<g fill="none" stroke="#147066" stroke-width="2.2">
-<circle cx="170" cy="83" r="52" transform="rotate(0 170 135)"/>
-<circle cx="170" cy="83" r="52" transform="rotate(15 170 135)"/>
-<circle cx="170" cy="83" r="52" transform="rotate(30 170 135)"/>
-<circle cx="170" cy="83" r="52" transform="rotate(45 170 135)"/>
-<circle cx="170" cy="83" r="52" transform="rotate(60 170 135)"/>
-<circle cx="170" cy="83" r="52" transform="rotate(75 170 135)"/>
-<circle cx="170" cy="83" r="52" transform="rotate(90 170 135)"/>
-<circle cx="170" cy="83" r="52" transform="rotate(105 170 135)"/>
-<circle cx="170" cy="83" r="52" transform="rotate(120 170 135)"/>
-<circle cx="170" cy="83" r="52" transform="rotate(135 170 135)"/>
-<circle cx="170" cy="83" r="52" transform="rotate(150 170 135)"/>
-<circle cx="170" cy="83" r="52" transform="rotate(165 170 135)"/>
-<circle cx="170" cy="83" r="52" transform="rotate(180 170 135)"/>
-<circle cx="170" cy="83" r="52" transform="rotate(195 170 135)"/>
-<circle cx="170" cy="83" r="52" transform="rotate(210 170 135)"/>
-<circle cx="170" cy="83" r="52" transform="rotate(225 170 135)"/>
-<circle cx="170" cy="83" r="52" transform="rotate(240 170 135)"/>
-<circle cx="170" cy="83" r="52" transform="rotate(255 170 135)"/>
-<circle cx="170" cy="83" r="52" transform="rotate(270 170 135)"/>
-<circle cx="170" cy="83" r="52" transform="rotate(285 170 135)"/>
-<circle cx="170" cy="83" r="52" transform="rotate(300 170 135)"/>
-<circle cx="170" cy="83" r="52" transform="rotate(315 170 135)"/>
-<circle cx="170" cy="83" r="52" transform="rotate(330 170 135)"/>
-<circle cx="170" cy="83" r="52" transform="rotate(345 170 135)"/>
-</g><circle cx="170" cy="135" r="13" fill="#eeab47" stroke="#233b39" stroke-width="2"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="340" height="270" viewBox="0 0 340 270" color="#f2f2f2">
+  <defs>
+    <linearGradient id="pen" x2=".8" y2="1">
+      <stop stop-color="#f3ab56"/><stop offset=".36" stop-color="currentColor"/>
+      <stop offset=".63" stop-color="currentColor"/><stop offset="1" stop-color="#818dda"/>
+    </linearGradient>
+  </defs>
+  <g fill="none" stroke="currentColor" stroke-opacity=".3">
+    <circle cx="170" cy="135" r="116" stroke-dasharray="1 6" stroke-width="2"/>
+    <path d="M31 135h25m228 0h25M170 4v17m0 228v17M56 54h10m-5-5v10M271 219h10m-5-5v10"/>
+  </g>
+  <g fill="none" stroke="url(#pen)" stroke-width="1.55">
+    <circle cx="170" cy="83" r="52" transform="rotate(0 170 135)"/>
+    <circle cx="170" cy="83" r="52" transform="rotate(15 170 135)"/>
+    <circle cx="170" cy="83" r="52" transform="rotate(30 170 135)"/>
+    <circle cx="170" cy="83" r="52" transform="rotate(45 170 135)"/>
+    <circle cx="170" cy="83" r="52" transform="rotate(60 170 135)"/>
+    <circle cx="170" cy="83" r="52" transform="rotate(75 170 135)"/>
+    <circle cx="170" cy="83" r="52" transform="rotate(90 170 135)"/>
+    <circle cx="170" cy="83" r="52" transform="rotate(105 170 135)"/>
+    <circle cx="170" cy="83" r="52" transform="rotate(120 170 135)"/>
+    <circle cx="170" cy="83" r="52" transform="rotate(135 170 135)"/>
+    <circle cx="170" cy="83" r="52" transform="rotate(150 170 135)"/>
+    <circle cx="170" cy="83" r="52" transform="rotate(165 170 135)"/>
+    <circle cx="170" cy="83" r="52" transform="rotate(180 170 135)"/>
+    <circle cx="170" cy="83" r="52" transform="rotate(195 170 135)"/>
+    <circle cx="170" cy="83" r="52" transform="rotate(210 170 135)"/>
+    <circle cx="170" cy="83" r="52" transform="rotate(225 170 135)"/>
+    <circle cx="170" cy="83" r="52" transform="rotate(240 170 135)"/>
+    <circle cx="170" cy="83" r="52" transform="rotate(255 170 135)"/>
+    <circle cx="170" cy="83" r="52" transform="rotate(270 170 135)"/>
+    <circle cx="170" cy="83" r="52" transform="rotate(285 170 135)"/>
+    <circle cx="170" cy="83" r="52" transform="rotate(300 170 135)"/>
+    <circle cx="170" cy="83" r="52" transform="rotate(315 170 135)"/>
+    <circle cx="170" cy="83" r="52" transform="rotate(330 170 135)"/>
+    <circle cx="170" cy="83" r="52" transform="rotate(345 170 135)"/>
+  </g>
+  <circle cx="170" cy="135" r="5" fill="#e5953c"/>
 </svg>
