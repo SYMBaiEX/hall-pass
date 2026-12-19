@@ -24,13 +24,7 @@ pub fn txt(t: impl Into<SharedString>, size: u16, color: u32) -> Div {
 }
 pub fn title(t: impl Into<SharedString>, size: u16) -> Div {
     txt(t, size, colors().ink)
-        .font_family(
-            if size < ty::ROW_TITLE && look().style == appearance::Style::Classic {
-                ty::SANS
-            } else {
-                look().display()
-            },
-        )
+        .font_family(look().display())
         .when(look().style == appearance::Style::Terminal, |v| {
             v.text_size(px(size as f32 * 0.85))
         })
@@ -43,7 +37,9 @@ pub fn title(t: impl Into<SharedString>, size: u16) -> Div {
 }
 pub fn cap(t: impl Into<SharedString>) -> Div {
     if look().modern() {
-        return txt(t, ty::LABEL, colors().soft).font_weight(FontWeight::SEMIBOLD);
+        return txt(t, ty::LABEL, colors().soft)
+            .font_family(look().mono())
+            .font_weight(FontWeight::MEDIUM);
     }
     txt(t, ty::LABEL, colors().accent).font_weight(FontWeight::BOLD)
 }

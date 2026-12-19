@@ -159,7 +159,7 @@ pub fn tap(cx: &Cx, label: impl Into<SharedString>, act: Act) -> Stateful<Div> {
 }
 pub fn pills() -> bool {
     look().modern()
-        && look().corners == appearance::Corners::Soft
+        && look().corners != appearance::Corners::Square
         && look().style != appearance::Style::Terminal
 }
 pub fn button(cx: &Cx, t: &str, symbol: &str, a: Act, gold: bool) -> Stateful<Div> {
@@ -171,7 +171,7 @@ pub(super) fn styled_button(
     symbol: &str,
     gold: bool,
 ) -> Stateful<Div> {
-    let round = look().corners == appearance::Corners::Soft;
+    let round = pills() || (!look().flat() && look().corners != appearance::Corners::Square);
     let c = if gold {
         colors().on_primary
     } else {
@@ -206,6 +206,7 @@ pub(super) fn styled_button(
         } else {
             grad(colors().control_top, colors().control_bottom)
         })
+        .shadow(material::contact())
         .hover(move |h| {
             h.bg(if gold {
                 grad(colors().primary_top, colors().primary_hover)

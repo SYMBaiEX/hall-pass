@@ -586,10 +586,7 @@ impl Workspace {
                     cx.notify();
                     return;
                 };
-                appearance::Appearance {
-                    accent: Some(accent),
-                    ..look()
-                }
+                look().with_accent(accent)
             }
             _ => return,
         };

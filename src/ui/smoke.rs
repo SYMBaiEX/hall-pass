@@ -439,8 +439,10 @@ pub(super) fn start(w: &Window, cx: &mut Cx) {
                         .unwrap()
                 })
                 .unwrap();
-                // The certificate image is rasterized off the UI thread.
+                // The first draw starts the thumbnail workers. Drive frames while
+                // waiting for their buttons even if macOS pauses window redraws.
                 for _ in 0..30 {
+                    cx.update(|w, cx| w.draw(cx).clear(cx)).unwrap();
                     if CERT_PREVIEW.get().is_some() {
                         break;
                     }

@@ -448,16 +448,16 @@ mod tests {
     }
 
     #[test]
-    fn default_light_is_neutral_on_pine_and_alternatives_are_opt_in() {
+    fn default_light_is_neutral_and_alternatives_are_opt_in() {
         let a = Appearance::default();
         assert!(a.glow().enabled && a.glow().animate);
         assert_eq!(a.glow().intensity, Intensity::Low);
         assert_eq!(a.glow().speed, Speed::Slow);
         let c = Palette::new(a);
-        assert_eq!(a.glow().tint(a.scheme), GLOW_TINTS[0].1);
-        let [_, r, g, b] = c.bg.to_be_bytes();
-        assert!(g > b && b > r, "Pine canvas");
-        assert_eq!(c.glow_tint, super::resolved_tint(a, &c));
+        for col in [a.glow().tint(a.scheme), c.bg, c.glow_tint] {
+            let [_, r, g, b] = col.to_be_bytes();
+            assert_eq!((r, g), (g, b));
+        }
         for scheme in Scheme::ALL.into_iter().skip(1) {
             assert!(!a.backgrounds.get(scheme).enabled)
         }

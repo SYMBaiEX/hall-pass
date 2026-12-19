@@ -48,6 +48,7 @@ impl State {
         let width = viewport().inner();
         let narrow = width < 650.;
         let small = width < 490.;
+        let beside_tabs = narrow && width >= 336. && viewport().height < 560.;
         let c = colors();
         let tabs = row()
             .flex_wrap()
@@ -84,12 +85,21 @@ impl State {
                     .font_weight(FontWeight::SEMIBOLD),
                 )
             }));
+        // Keep the pump and answers in reach when the window is short.
+        let tabs = if beside_tabs {
+            row()
+                .gap(px(space::XS))
+                .child(tabs.min_w_0().flex_1())
+                .child(illustration(sample, self.litres(), 72.))
+        } else {
+            tabs
+        };
         let mut work = col()
             .min_w_0()
             .gap(px(space::SM))
             .when(!narrow, |v| v.flex_1())
             .child(tabs)
-            .when(narrow, |v| {
+            .when(narrow && !beside_tabs, |v| {
                 v.child(row().justify_center().child(illustration(
                     sample,
                     self.litres(),
@@ -268,29 +278,33 @@ pub fn lesson_art(lesson: &str, width: f32) -> Option<Div> {
         .map(|item| illustration(item, 8, width.min(270.)))
 }
 
+fn diagram(art: &str, litres: u8, ink: u32) -> String {
+    let template = match art {
+        "tank" => include_str!("../../Art/FieldGuide/tank.svg"),
+        "rain" => include_str!("../../Art/FieldGuide/rain.svg"),
+        "flower" => include_str!("../../Art/FieldGuide/flower.svg"),
+        "search" => include_str!("../../Art/FieldGuide/search.svg"),
+        _ => unreachable!("bundled sample artwork"),
+    };
+    let svg = template.replace("currentColor", &format!("#{ink:06x}"));
+    if art == "tank" {
+        // One 15-unit tick per litre. Move the entire surface inside the vessel clip.
+        let drop = 15 * (8 - litres);
+        svg.replace("translate(0 0)", &format!("translate(0 {drop})"))
+    } else {
+        svg
+    }
+}
+
 fn illustration(item: &'static Sample, litres: u8, width: f32) -> Div {
-    type Images = HashMap<(&'static str, u8), Arc<RenderImage>>;
+    type Images = HashMap<(&'static str, u8, u32), Arc<RenderImage>>;
     thread_local! { static ART: RefCell<Images> = RefCell::new(HashMap::new()); }
+    let ink = colors().ink;
+    let level = if item.art == "tank" { litres } else { 0 };
     let image = ART.with_borrow_mut(|images| {
         images
-            .entry((&item.art, litres))
-            .or_insert_with(|| {
-                let tank;
-                let svg = match item.art.as_str() {
-                    "tank" => {
-                        let y = 125 - 15 * litres;
-                        tank = include_str!("../../Art/FieldGuide/tank.svg")
-                            .replace("M0 5 q", &format!("M0 {y} q"))
-                            .replace("cy=\"5\"", &format!("cy=\"{y}\""));
-                        &tank
-                    }
-                    "rain" => include_str!("../../Art/FieldGuide/rain.svg"),
-                    "flower" => include_str!("../../Art/FieldGuide/flower.svg"),
-                    "search" => include_str!("../../Art/FieldGuide/search.svg"),
-                    _ => unreachable!("bundled sample artwork"),
-                };
-                artwork::raster(svg, 340, 270, false)
-            })
+            .entry((&item.art, level, ink))
+            .or_insert_with(|| artwork::raster(&diagram(&item.art, level, ink), 340, 270, false))
             .clone()
     });
     div()
@@ -302,7 +316,36 @@ fn illustration(item: &'static Sample, litres: u8, width: f32) -> Div {
 
 #[cfg(test)]
 mod tests {
-    use super::{SAMPLES, State};
+    use super::{SAMPLES, State, diagram};
+    use resvg::usvg;
+
+    #[test]
+    fn sampler_diagrams_follow_the_current_theme_and_pump() {
+        use super::{
+            appearance::{Appearance, Scheme},
+            tokens::color::Palette,
+        };
+        let ink = |scheme| {
+            Palette::new(Appearance {
+                scheme,
+                ..Appearance::default()
+            })
+            .ink
+        };
+        for item in SAMPLES.iter() {
+            let dark = diagram(&item.art, 8, ink(Scheme::Default));
+            let light = diagram(&item.art, 8, ink(Scheme::Paper));
+            assert_ne!(dark, light);
+            for svg in [dark, light] {
+                usvg::Tree::from_str(&svg, &usvg::Options::default()).unwrap();
+            }
+        }
+        for (litres, drop) in [(8, 0), (6, 30), (4, 60), (2, 90), (3, 75)] {
+            let svg = diagram("tank", litres, ink(Scheme::Default));
+            assert!(svg.contains(&format!(r#"id="water" transform="translate(0 {drop})""#)));
+        }
+    }
+
     #[test]
     fn samples_have_feedback_for_every_choice() {
         for item in SAMPLES.iter() {

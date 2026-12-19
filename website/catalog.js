@@ -217,7 +217,15 @@ window.HallPass.register('/catalog.js', signal => {
       if (!panel.isConnected) return
       const next = sampler()
       panel.replaceWith(next)
-      next.querySelector('[data-choice="'+key+'"]')?.focus({preventScroll:true})
+      const choice = next.querySelector('[data-choice="'+key+'"]')
+      choice?.focus({preventScroll:true})
+      const onward = next.querySelector('[data-choice="install"], a')
+      if (choice && onward) {
+        // Reveal the next action without scrolling the selected answer out of view.
+        const room = choice.getBoundingClientRect().top - $('site-header').getBoundingClientRect().bottom - 12
+        const overflow = onward.getBoundingClientRect().bottom - window.innerHeight + 12
+        if (overflow > 0) window.scrollBy({top:Math.min(room, overflow), behavior:'instant'})
+      }
       $('announce').textContent = message
     }
     function control(label, key, run, style = 'btn') {
@@ -238,8 +246,8 @@ window.HallPass.register('/catalog.js', signal => {
     })
     const drawing = el('img','sample-art')
     drawing.alt = ''
-    const svg = tank ? item.svg.replace('M0 5 q','M0 '+(125-15*litres)+' q')
-      .replace('cy="5"','cy="'+(125-15*litres)+'"') : item.svg
+    // Each tick is 15 SVG units. The pump moves the water as a single layer.
+    const svg = tank ? item.svg.replace('translate(0 0)', 'translate(0 '+(15*(8-litres))+')') : item.svg
     drawing.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg)
     const heading = el('h2', null, item.title)
     work.append(tabs, drawing, heading, el('p',null,item.prompt))

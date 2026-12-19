@@ -27,16 +27,6 @@ pub fn light(top: u32, bottom: u32, angle: f32) -> Background {
 }
 pub fn fill(level: Level) -> Background {
     let c = colors();
-    if look().modern() || look().scheme == appearance::Scheme::Paper {
-        return rgb(match level {
-            Frame => c.nav,
-            Well => c.deep,
-            Hero | Panel | Tile => c.panel,
-            Selected => c.selected,
-            Floating => c.lift,
-        })
-        .into();
-    }
     let lift = |amount| mix(c.panel, c.ink, amount);
     let white = look().scheme.light();
     match level {
@@ -77,14 +67,6 @@ pub fn contact() -> Vec<BoxShadow> {
 }
 pub fn surface<T: Styled>(v: T, level: Level) -> T {
     let c = colors();
-    if level != Floating && (look().modern() || look().scheme == appearance::Scheme::Paper) {
-        let edge = if level == Selected {
-            c.selected_edge
-        } else {
-            c.edge
-        };
-        return v.bg(fill(level)).border_1().border_color(rgb(edge));
-    }
     let edge = match level {
         Hero | Floating => mix(c.strong_edge, c.ink, 10),
         Selected => c.selected_edge,

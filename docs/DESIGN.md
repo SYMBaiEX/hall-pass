@@ -1,6 +1,8 @@
 # Hall Pass appearance
 
-The [Field Guide direction](experience/README.md) gives the first question priority over course management. **Default** uses dark pine surfaces and mint controls. **Parchment** is the warm light option. Some linked feature captures show the previous release. Open the **gear** or press **⌘,** on macOS (**Ctrl+,** elsewhere). Choose **Colors → Blue** for the original navy and gold dashboard. If you already saved a theme, Hall Pass reopens it.
+New installations start with the graphite **Default** theme, silver lighting and white controls. For green surfaces and mint controls, choose **Evergreen**. **Parchment** pairs cream paper with terracotta. Open the **gear** or press **⌘,** on macOS (**Ctrl+,** elsewhere) to change themes. Hall Pass reopens your saved theme and any custom accent.
+
+[Subject examples](experience/README.md) bring a question to the front of Explore. They use the current theme’s text, controls and feedback. Keep the website and standard reader in the graphite family. The classroom has its own workspace and uses the same neutral controls.
 
 ![Color settings with Default selected and Blue next to it](screens/settings.png)
 
@@ -22,9 +24,9 @@ The sidebar separates **Learn** from **Library**. Each theme has eight custom na
 
 ![Weekly goal and portable practice controls](screens/profile.png)
 
-Start with the raised lesson panel. Its title and primary action take the most space. Open a warm-up in place. New profiles start with lesson shortcuts, XP bar, reward summary and texture off. Use Dashboard settings to show the shortcuts and reward details. Explicit preferences persist. Opening lessons use subject artwork when available. The selected tab below joins the panel it controls.
+Start with the raised lesson panel. Its title and primary action take the most space. The numbered shortcuts lead to nearby lessons and the warm-up opens in place. The quieter side panel shows the week, streak and total lessons passed. The selected tab below joins the panel it controls. Hide shortcuts, the XP bar or rewards independently in Settings. Existing preferences persist.
 
-Where a dial appears, read it clockwise from the top. Each arc represents one lesson in course order, so a lesson passed out of sequence fills its own spot. A ring marks the current lesson. Completed arcs are thicker, and the count below includes all passed lessons. The lesson number and completion count are also available as text. The dial scales down in a small window. You can also read progress from the lesson and chapter counts.
+Read the progress dial clockwise from the top. Each arc represents one lesson in course order, so a lesson passed out of sequence fills its own spot. A ring marks the current lesson. Completed arcs are thicker, and the count below includes all passed lessons. The lesson number and completion count are also available as text. The dial scales down in a small window. You can also read progress from the lesson and chapter counts.
 
 [See a chapter after four passes](screens/progress.png) or [watch the dial advance](screens/interactions.mp4). The demo uses a temporary profile and scripted progress. The chapter list pairs the current lesson with a play symbol and marks completed chapters with a check.
 
@@ -100,7 +102,7 @@ Select a preview to see the full dashboard. These captures use the same lesson a
 | **Iris** | **High contrast** | **Custom example** |
 | [![Plum with lavender controls](screens/iris.png)](screens/iris.png) | [![Black with yellow controls](screens/contrast.png)](screens/contrast.png) | [![Glacier with a custom accent and two columns](screens/restored-theme.png)](screens/restored-theme.png) |
 
-For a custom accent, choose a swatch or enter six hex digits such as `#0B7285` and press **Apply**. **Display** shows the shade adjusted for readability on the current background. Switching themes recalculates it from your original choice. The palette icon restores the built-in accent without resetting other settings.
+For a custom accent, choose a swatch or enter six hex digits such as `#0B7285` and press **Apply**. **Display** shows the shade adjusted for readability on the current background. Switching themes recalculates it from your original choice. The palette icon restores the built-in accent without resetting other settings. Applying the theme’s own hex value has the same effect on Mac and in the browser.
 
 ## Ambient light
 
@@ -118,7 +120,7 @@ For a custom accent, choose a swatch or enter six hex digits such as `#0B7285` a
 
 | Settings pane | Choices |
 | --- | --- |
-| [Type & layout](screens/typography.png) | The **Classic** style uses serif headings across palettes. **Studio** uses a system sans serif and **Terminal** uses monospaced headings. Choose comfortable or compact spacing, theme, rounded or square corners, and optional background texture. Lesson text has sans and serif faces, three line heights and a large size. |
+| [Type & layout](screens/typography.png) | Default starts with **Geometric** headings. The other palettes start with **Classic** serif headings. **Studio** uses a system sans serif and **Terminal** uses monospaced headings. Choose comfortable or compact spacing, theme, rounded or square corners, and optional background texture. Lesson text has sans and serif faces, three line heights and a large size. |
 | [Workspace](screens/workspace-settings.png) | Allocate 42%, 49% or 56% of a split view to reading. Put the assignment on the left or right. Choose a 13, 14, 16 or 18 px editor. Open **First principles** automatically or expand it per lesson. **Reduce motion** stops ambient movement, dial and XP transitions, tab and sidebar fades, medal motion and sparks. |
 | [Dashboard](screens/dashboard-settings.png) | Show chapters in a list, two columns or three. Toggle lesson shortcuts, streak and rewards, path overview and the top-bar level and XP. Hiding a section keeps your progress and awards. |
 
@@ -137,13 +139,15 @@ Try the [reversed editor](screens/studio.png) or compare [Studio](screens/defaul
 
 | Role | Default value |
 | --- | --- |
-| Canvas, navigation, panel, code | `#102421` · `#142A26` · `#192F2B` · `#0C1C1B` |
-| Text, primary action, success, retry | `#FFFAF0` · `#A1E4C8` · `#A5E6A3` · `#FFBF77` seeds. Resolve against hover color for readability. Pair feedback with an icon and words. |
-| Parchment canvas, panel, ink, accent | `#F4F2E9` · `#FFFDF6` · `#153B35` · `#086758` |
-| Type | Alegreya for Classic headings from 20 px. Geist for interface and 16 or 19 px reading text. Geist Mono for code. Section 26 px, page 35 px, hero question 38 px. |
-| Geometry and motion | 4 px spacing base. Give the example 24 px padding, 16 px in small windows. Keep one emphasized action. Respect reduced motion. Use static diagrams to explain a change. |
+| Canvas, navigation, panel, raised panel | `#080808` · `#101010` · `#121212` · `#191919` |
+| Ambient source | Silver `#DCDCDC`, mixed with the canvas before applying opacity. Bronze `#EAB791` is optional. |
+| Hover, divider, control border | `#262626` · `#292929` · `#464646` |
+| Main text, secondary text, primary action | `#F2F2F2` · `#B6B6B6` · `#E5E5E5` |
+| Success, retry, XP, focus, special feedback | `#65EE83` · `#FF7381` · `#FFAD52` · `#63D7FF` · `#C09BFF` |
+| Type | Geist for the interface, Geist Mono for code and small technical labels. Lesson text starts at 16 px. Section and page titles use 26 and 35 px. |
+| Geometry and motion | Spacing uses a 4 px base. The selected tab and body share a single outline. A 180 ms fade follows a selection change when motion is enabled. |
 
-At less than 650 px of content width, stack the illustration between the topics and question. Short viewports shrink it further. Wrap the question and answers. Keep the lesson title readable beside the tools menu. The public site uses Wisp for a welcome. Inside a task, the drawing should explain the work. Use the existing icon family and keep a visible keyboard focus indicator and a named control. Use a text alternative for any information encoded in the illustration. Provide recovery for unavailable paths, failed saves and failed submissions. Keep the standard reader usable independently of the canvas.
+Below 650 px of content width, stack the illustration between the topics and the question. In windows under 560 px high with room for the tabs, put a smaller illustration alongside them. Wrap the question and answers. Keep the lesson title readable beside the tools menu. The public site uses Wisp for a welcome. Inside a task, the drawing should explain the work. Use the existing icon family and keep a visible keyboard focus indicator and a named control. Use a text alternative for any information encoded in the illustration. Provide recovery for unavailable paths, failed saves and failed submissions. Keep the standard reader usable independently of the canvas.
 
 ### Implementation
 

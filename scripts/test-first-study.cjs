@@ -8,10 +8,8 @@ const { chromium } = require('playwright')
 const origin = 'https://study.test'
 const output = process.env.HP_SHOTS || '.build/first-study'
 
-// Count colored feedback text below the answers, excluding the illustration,
-// hover effect and borders. A missed wrong-answer click must fail the test.
-async function checkFeedback(page, frame, narrow, correct) {
-  const pixels = await page.evaluate(async ({ data, area, correct }) => {
+async function colorCount(page, frame, area, correct = false) {
+  return page.evaluate(async ({ data, area, correct }) => {
     const img = new Image()
     img.src = 'data:image/png;base64,' + data
     await img.decode()
@@ -25,11 +23,14 @@ async function checkFeedback(page, frame, narrow, correct) {
         count++
     }
     return count
-  }, {
-    data: frame.toString('base64'),
-    area: narrow ? [60, correct ? 455 : 498, 295, 70] : [305, correct ? 385 : 418, 620, 30],
-    correct,
-  })
+  }, { data: frame.toString('base64'), area, correct })
+}
+
+// Count colored feedback text below the answers, excluding the illustration,
+// hover effect and borders. A missed wrong-answer click must fail the test.
+async function checkFeedback(page, frame, narrow, correct) {
+  const area = narrow ? [60, correct ? 455 : 498, 295, 70] : [305, correct ? 385 : 418, 620, 30]
+  const pixels = await colorCount(page, frame, area, correct)
   assert(pixels > 100, 'Missing ' + (correct ? 'success' : 'retry') + ' feedback')
 }
 
@@ -74,20 +75,37 @@ async function explore(browser, html, viewport) {
     await page.waitForURL('**/dashboard#Marketplace//0/')
     await page.locator('canvas:not(#workspace-guide)').waitFor()
     await page.waitForTimeout(1400)
-    await shot('fresh')
+    const fresh = await shot('fresh')
     assert.deepEqual(await state(), { installed: [], practice: null })
+    const tank = [1060, 165, 220, 305]
+    let level
     if (narrow) {
       await click(102, 151) // AI
       await shot('ai')
     } else {
-      for (let minute = 0; minute < 3; minute++) await click(349, 361)
-      await shot('pump')
+      await click(437, 193)
+      await shot('coding')
+      await click(518, 193)
+      await shot('logic')
+      await click(304, 193) // Math
+      // Count the amber water over the whole vessel so vertical recentering
+      // of the illustration doesn't look like a change in the liquid level.
+      level = await colorCount(page, fresh, tank)
+      for (let minute = 1; minute <= 3; minute++) {
+        await click(349, 361)
+        const frame = await shot(minute === 3 ? 'pump' : 'pump-' + minute)
+        const remaining = await colorCount(page, frame, tank)
+        assert(remaining > 100 && remaining < level, 'Pump should lower the water each minute')
+        level = remaining
+      }
     }
     await click(...(narrow ? [96, 434] : [311, 391])) // save report / 2 litres
     await checkFeedback(page, await shot('wrong'), narrow, false)
     assert.deepEqual(await state(), { installed: [], practice: null })
     await click(...(narrow ? [131, 475] : [395, 391])) // change predictions / 3 litres
-    await checkFeedback(page, await shot('right'), narrow, true)
+    const right = await shot('right')
+    await checkFeedback(page, right, narrow, true)
+    if (!narrow) assert(await colorCount(page, right, tank) > level, 'Refill should raise the water')
     assert.deepEqual(await state(), { installed: [], practice: null })
     assert.deepEqual(lessons, [])
     const path = narrow ? 'org.hallpass.ai' : 'org.hallpass.general'
