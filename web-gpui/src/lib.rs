@@ -22,6 +22,7 @@ mod viewport;
 use gpui_component::{
     Root, Theme, ThemeMode,
     input::{Editor, EditorState, Input, InputEvent, InputState, Textarea, TextareaState},
+    scroll::ScrollableElement,
 };
 use grade::{hash, quantum};
 use practice::{Act, Fields as Hall};
