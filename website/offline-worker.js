@@ -54,10 +54,12 @@ const STATIC_RESOURCES = [
 ]
 const STATIC_SET = new Set(STATIC_RESOURCES)
 const GPUI_QUERY = '' // Stamped by scripts/revision-dashboard.mjs on every site build.
-const GPUI_FILES = new Set(['/shell.js', '/workspace.js', '/learn.js', '/gpui/hall.js', '/gpui/hall_bg.wasm', '/gpui/math.js',
+const READER_CSS_QUERY = ''
+const GPUI_FILES = new Set(['/shell.js', '/workspace.js', '/learn.js', '/learn.css', '/gpui/hall.js', '/gpui/hall_bg.wasm', '/gpui/math.js',
   '/orbit/workspace-guide.js', '/orbit/guide-worker.js', '/orbit/guide.wasm', '/orbit/guide-speech.js'])
 
 function bundled(path) {
+  if (path === '/learn.css') return path + READER_CSS_QUERY
   return GPUI_FILES.has(path) ? path + GPUI_QUERY : path
 }
 const MAX_LESSONS = 2000
@@ -513,7 +515,7 @@ async function handleStatic(event, url) {
       if (cacheableResponse(response)) await cache.put(key, response.clone()).catch(() => {})
       return response
     } catch {
-      // Only entry scripts can fall back to a different revision. The entry
+      // Entry scripts and reader styles can fall back to a different revision. The entry
       // itself then requests that revision's matching JS and Wasm together.
       if (url.pathname.startsWith('/gpui/')) return Response.error()
       return (await cache.match(current)) || Response.error()
@@ -594,7 +596,7 @@ self.addEventListener('activate', (event) => {
         const cache = await caches.open(SHARED_CACHE)
         for (const request of await cache.keys()) {
           const url = new URL(request.url)
-          if (GPUI_FILES.has(url.pathname) && url.search !== GPUI_QUERY) await cache.delete(request)
+          if (GPUI_FILES.has(url.pathname) && request.url !== absolute(bundled(url.pathname))) await cache.delete(request)
         }
       }
       await self.clients.claim()

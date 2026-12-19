@@ -984,8 +984,20 @@ main.addEventListener('click',event=>{
   const link=event.target.closest('a[href^="#"]')
   if (!link || !main.contains(link)) return
   const target=main.querySelector(link.getAttribute('href'))
-  if (target) setTimeout(()=>target.focus({preventScroll:true}),0)
+  // Native fragment navigation may already have moved focus, followed by Tab.
+  if (target) setTimeout(()=>{
+    if (document.activeElement === link && location.hash === link.hash) target.focus({preventScroll:true})
+  },0)
 })
+// History can restore scroll but leave focus on the old landmark.
+// Only move that stale focus, never a control the learner has reached.
+window.addEventListener('hashchange',event=>{
+  if (location.href !== event.newURL) return
+  const from=new URL(event.oldURL).hash
+  const to=location.hash
+  if (!((from==='#task' && to==='#lesson-start') || (from==='#lesson-start' && to==='#task'))) return
+  if (document.activeElement === find(from)) find(to)?.focus({preventScroll:true})
+},{signal})
 function loadError(error) {
   if (signal.aborted) return
   main.innerHTML=`<section class="load-error">

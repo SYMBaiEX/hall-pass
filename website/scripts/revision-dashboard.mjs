@@ -40,7 +40,13 @@ for (const page of ['workspace', 'learn']) {
     ['await init()', "await init({module_or_path: '/gpui/hall_bg.wasm" + revision + "'})"],
   ])
 }
+// A CSS-only update should not force another Wasm download.
+const readerCSS = '?gpui=' + createHash('sha256').update(await readFile('.study/learn.css')).digest('hex').slice(0, 16)
+await stamp('.study/learn.html', [
+  ['href="/learn.css"', 'href="/learn.css' + readerCSS + '"'],
+])
 await stamp('public/offline-worker.js', [
+  ["const READER_CSS_QUERY = ''", "const READER_CSS_QUERY = '" + readerCSS + "'"],
   ["const GPUI_QUERY = ''", "const GPUI_QUERY = '" + revision + "'"],
 ])
 
