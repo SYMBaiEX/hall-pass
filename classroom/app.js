@@ -8,7 +8,8 @@ const WORK_LIMIT = 32000
 const FEEDBACK_LIMIT = 4000
 const REQUEST_TIMEOUT = 12000
 const RETRY_DELAY = 15000
-const LESSON_PAGE = 40
+const SAMPLE_LESSON = 'ge01-arithmetic-with-meaning'
+const SAMPLE_CRITERION = 'Show the pump calculation and the refill in one equation.'
 
 const ACTOR_NAMES = {
   teacher: 'Teacher',
@@ -166,6 +167,8 @@ function cacheElements() {
   const ids = [
     'loadingPanel', 'accessPanel', 'accessDetail', 'appShell', 'actorLabel', 'classroomLabel',
     'refreshButton', 'connectionStatus', 'errorBanner', 'teacherView', 'learnerView',
+    'courseSelect', 'sampleButton', 'taskPreview', 'previewTask', 'previewReading',
+    'classDeadline', 'assignmentNav', 'nextReview', 'reviewColumn',
     'assignForm', 'lessonSearch', 'lessonSelect', 'lessonSelection', 'criterionInput', 'dueInput',
     'createAssignmentButton', 'assignError', 'teacherSummary', 'teacherAssignments',
     'learnerSummary', 'assignmentList', 'workspaceEmpty', 'workspaceContent', 'workspaceHeading',
@@ -184,6 +187,23 @@ function cacheElements() {
 function bindEvents() {
   els.refreshButton.addEventListener('click', onManualRefresh)
   els.assignForm.addEventListener('submit', createAssignment)
+  const wide = global.matchMedia('(min-width: 921px)')
+  function placePreview() {
+    if (wide.matches) els.reviewColumn.prepend(els.taskPreview)
+    else els.criterionInput.parentElement.before(els.taskPreview)
+  }
+  wide.addEventListener('change', placePreview)
+  placePreview()
+  els.sampleButton.addEventListener('click', chooseSample)
+  els.courseSelect.addEventListener('change', renderLessonOptions)
+  els.nextReview.addEventListener('click', () => {
+    els.teacherAssignments.querySelector('[data-feedback-input]')?.focus()
+  })
+  els.dueInput.addEventListener('change', () => {
+    els.classDeadline.querySelector('.optional').textContent = els.dueInput.value
+      ? formatDateTime(asIsoUtc(els.dueInput.value))
+      : 'optional'
+  })
   els.lessonSearch.addEventListener('input', renderLessonOptions)
   els.lessonSelect.addEventListener('change', updateLessonSelection)
   els.assignmentList.addEventListener('click', onAssignmentListClick)
@@ -212,7 +232,7 @@ function captureToken() {
   } catch {
     fragment = ''
   }
-  if (fragment) {
+  if (fragment && fragment !== 'main') {
     token = fragment
     try {
       global.sessionStorage.setItem(TOKEN_KEY, token)
@@ -274,7 +294,7 @@ async function api(path, options = {}) {
     response = await global.fetch(path, init)
   } catch (error) {
     const message = error && error.name === 'AbortError'
-      ? 'The local classroom server did not answer in time. Your work remains in the outbox.'
+      ? 'The local classroom server did not answer in time. Check the connection and try again.'
       : 'Could not reach the local classroom server. Check that the demo process is still running.'
     const failure = new Error(message)
     failure.status = 0
@@ -346,13 +366,16 @@ function renderAll() {
   els.classroomLabel.textContent = 'Demo class'
   els.refreshButton.disabled = false
   const teacher = state.actor === 'teacher'
-  global.document.querySelector('.page-heading h1').textContent = teacher ? 'Classroom' : 'My work'
-  global.document.querySelector('.page-heading p').textContent = teacher
-    ? 'Set a task and give each learner feedback on their work.'
-    : 'Review your answer before sending it. Only your teacher sees the work you send.'
+  global.document.querySelector('.page-heading h1').textContent = teacher ? 'Classroom rehearsal' : 'My work'
   els.teacherView.hidden = !teacher
   els.learnerView.hidden = teacher
   if (teacher) {
+    const course = els.courseSelect.value
+    const courses = [...new Set(state.lessons.map(lesson => lesson.course))].sort()
+    els.courseSelect.replaceChildren(new Option('All courses', ''))
+    for (const name of courses) els.courseSelect.add(new Option(name, name))
+    if (courses.includes(course)) els.courseSelect.value = course
+    els.sampleButton.hidden = !state.lessons.some(lesson => lesson.id === SAMPLE_LESSON)
     renderLessonOptions()
     renderTeacherAssignments()
   } else {
@@ -464,37 +487,84 @@ function renderPlainText(container, text, emptyMessage) {
   }
 }
 
-function renderLessonOptions() {
-  if (state.actor !== 'teacher') return
-  const query = els.lessonSearch.value
-  const matches = state.lessons.filter(lesson => lessonMatches(lesson, query))
-  const shown = matches.slice(0, LESSON_PAGE)
-  els.lessonSelect.replaceChildren()
-  for (const lesson of shown) {
-    const option = global.document.createElement('option')
-    option.value = lesson.id
-    option.textContent = lesson.title
-    option.title = `${lesson.title} — ${lesson.course}`
-    els.lessonSelect.appendChild(option)
-  }
-  if (state.selectedLessonId && matches.some(lesson => lesson.id === state.selectedLessonId)) {
-    els.lessonSelect.value = state.selectedLessonId
-  }
-  updateLessonSelection(matches.length)
+// The bundled example ends with a self-grading format instruction. Keep the
+// exact practice task in the reading while showing the teacher's format here.
+function classroomQuestion(lesson) {
+  return lesson.id === SAMPLE_LESSON
+    ? lesson.task.replace(/ Enter the number only, in litres\.$/, '')
+    : lesson.task
 }
 
-function updateLessonSelection(matchCount) {
+function renderReading(container, lesson, includeStarter) {
+  const task = el('div')
+  renderPlainText(task, lesson.task)
+  const reading = el('div')
+  renderPlainText(reading, lesson.body)
+  container.replaceChildren(el('h4', '', 'Original practice task'), task, el('h4', '', 'Reading'), reading)
+  if (includeStarter && lesson.starter) container.append(el('h4', '', 'Starter text'), el('pre', '', lesson.starter))
+}
+
+function chooseSample() {
+  els.lessonSearch.value = ''
+  els.courseSelect.value = ''
+  state.selectedLessonId = SAMPLE_LESSON
+  if (!els.criterionInput.value.trim()) els.criterionInput.value = SAMPLE_CRITERION
+  renderLessonOptions()
+  els.lessonSelect.focus()
+}
+
+function renderLessonOptions() {
+  if (state.actor !== 'teacher') return
+  const course = els.courseSelect.value
+  const matches = state.lessons.filter(lesson =>
+    (!course || lesson.course === course) && lessonMatches(lesson, els.lessonSearch.value))
+  const prompt = matches.length ? 'Choose a lesson' : 'No matches'
+  const options = matches.map(lesson => new Option(lesson.title, lesson.id))
+  els.lessonSelect.replaceChildren(new Option(prompt, ''), ...options)
+  if (matches.some(lesson => lesson.id === state.selectedLessonId)) {
+    els.lessonSelect.value = state.selectedLessonId
+  }
+  updateLessonSelection()
+}
+
+async function updateLessonSelection() {
   const lesson = state.lessons.find(item => item.id === els.lessonSelect.value)
-  state.selectedLessonId = lesson ? lesson.id : ''
-  const query = els.lessonSearch.value.trim()
-  const totalMatches = typeof matchCount === 'number'
-    ? matchCount
-    : state.lessons.filter(item => lessonMatches(item, query)).length
-  const selection = lesson
-    ? `Selected: ${lesson.title} · ${lesson.course}.`
-    : 'No lesson selected.'
-  const narrowing = totalMatches > LESSON_PAGE ? ` First ${LESSON_PAGE} shown.` : ''
-  els.lessonSelection.textContent = `${selection} ${totalMatches} matching lesson${totalMatches===1?"":"s"}.${narrowing}`
+  if (state.selectedLessonId === SAMPLE_LESSON && lesson?.id !== SAMPLE_LESSON &&
+      els.criterionInput.value === SAMPLE_CRITERION) els.criterionInput.value = ''
+  state.selectedLessonId = lesson?.id || ''
+  els.taskPreview.hidden = true
+  els.previewTask.replaceChildren()
+  els.createAssignmentButton.disabled = Boolean(lesson)
+  els.taskPreview.querySelector('details').open = false
+  els.lessonSelect.removeAttribute('aria-invalid')
+  clearInlineError(els.assignError)
+  if (!lesson) {
+    const count = els.lessonSelect.options.length - 1
+    if (!state.lessons.length) {
+      els.lessonSelection.textContent = 'No lessons installed. Run python3 -B scripts/marketplace.py setup in the project folder, then restart the demo.'
+      return
+    }
+    els.lessonSelection.textContent = count
+      ? `${count} matching lesson${count === 1 ? '' : 's'}. Choose one to preview it.`
+      : 'Try another title or select All courses.'
+    return
+  }
+  els.lessonSelection.textContent = 'Opening preview…'
+  try {
+    const preview = await api('/api/preview', { method: 'POST', body: { lessonId: lesson.id } })
+    if (state.selectedLessonId !== lesson.id) return
+    renderPlainText(els.previewTask, classroomQuestion(preview), 'No task text available.')
+    renderReading(els.previewReading, preview, true)
+    els.lessonSelection.textContent = `${lesson.course} · ${lesson.title}`
+    els.taskPreview.hidden = false
+    els.createAssignmentButton.disabled = false
+    setConnection('Connected locally', '')
+  } catch (error) {
+    if (state.selectedLessonId !== lesson.id) return
+    setConnection('Preview unavailable', 'error')
+    els.lessonSelection.textContent = 'Preview unavailable. Choose Refresh to try again.'
+    showInlineError(els.assignError, error.message)
+  }
 }
 
 async function createAssignment(event) {
@@ -513,15 +583,21 @@ async function createAssignment(event) {
     els.lessonSelect.focus()
     return
   }
+  if (els.taskPreview.hidden) {
+    els.lessonSelect.focus()
+    announce(els.lessonSelection.textContent)
+    return
+  }
   if (!criterion) {
     els.criterionInput.setAttribute('aria-invalid', 'true')
-    showInlineError(els.assignError, 'State the completion criterion before assigning the lesson.')
+    showInlineError(els.assignError, 'Tell learners what to include in their response.')
     els.criterionInput.focus()
     return
   }
   if (els.dueInput.value) {
     due = asIsoUtc(els.dueInput.value)
     if (!due) {
+      els.classDeadline.open = true
       els.dueInput.setAttribute('aria-invalid', 'true')
       showInlineError(els.assignError, 'Choose a valid due date or leave the date empty.')
       els.dueInput.focus()
@@ -529,7 +605,8 @@ async function createAssignment(event) {
     }
   }
 
-  els.createAssignmentButton.disabled = true
+  const controls = [...els.assignForm.elements, els.sampleButton, els.refreshButton]
+  for (const control of controls) control.disabled = true
   try {
     const assignment = await api('/api/assignments', {
       method: 'POST',
@@ -537,14 +614,17 @@ async function createAssignment(event) {
     })
     state.assignments = [assignment, ...state.assignments.filter(item => item.id !== assignment.id)]
     els.assignForm.reset()
+    els.classDeadline.open = false
+    els.classDeadline.querySelector('.optional').textContent = 'optional'
     state.selectedLessonId = ''
     renderLessonOptions()
     renderTeacherAssignments()
+    els.teacherAssignments.querySelector('h3').focus()
     announce(`Assignment created: ${assignment.lesson.title}.`)
   } catch (error) {
     showInlineError(els.assignError, error.message)
   } finally {
-    els.createAssignmentButton.disabled = false
+    for (const control of controls) control.disabled = false
   }
 }
 
@@ -554,12 +634,13 @@ function renderTeacherAssignments() {
   const waiting = attempts.filter(attempt => !attempt.feedback).length
   els.teacherSummary.textContent = assignments.length
     ? `${assignments.length} assignment${assignments.length===1?"":"s"} · ${attempts.length} received · ${waiting} waiting for review`
-    : 'No assignments yet.'
+    : 'Assign a lesson to Alex and Sam, then open a learner tab to try it.'
+  els.nextReview.hidden = !waiting
   els.teacherAssignments.replaceChildren()
   if (!assignments.length) {
     els.teacherAssignments.appendChild(emptyState(
-      'No assignments yet',
-      'Choose a lesson and tell the class what you’ll look for.',
+      'How the rehearsal works',
+      'Open the private Alex link from your terminal. Preview and send an answer there. Back here, choose Refresh to review it and ask for a revision.',
       true
     ))
     return
@@ -630,10 +711,9 @@ function renderTeacherAssignmentCard(assignment) {
   const card = el('article', 'assignment-card')
   const header = el('header', 'assignment-card-header')
   const titleBox = el('div', 'assignment-card-title')
-  titleBox.append(
-    el('strong', '', assignment.lesson.title),
-    el('span', 'assignment-meta', `${dueDescription(assignment)}`)
-  )
+  const heading = el('h3', '', assignment.lesson.title)
+  heading.tabIndex = -1
+  titleBox.append(heading)
   const chip = el('span', 'state-chip')
   const attempts = Array.isArray(assignment.attempts) ? assignment.attempts : []
   const waiting = attempts.filter(attempt => !attempt.feedback).length
@@ -643,7 +723,7 @@ function renderTeacherAssignmentCard(assignment) {
   header.append(titleBox, chip)
 
   const detailsGrid = el('dl', 'detail-grid')
-  const criterionTerm = el('dt', '', 'Criterion')
+  const criterionTerm = el('dt', '', 'What to include')
   const criterionValue = el('dd', '', assignment.criterion)
   const criterionCell = el('div')
   criterionCell.append(criterionTerm, criterionValue)
@@ -656,21 +736,14 @@ function renderTeacherAssignmentCard(assignment) {
   const details = el('details', 'assignment-details')
   const summary = el('summary', '', 'Read the assigned lesson')
   const copy = el('div', 'lesson-copy')
-  copy.appendChild(el('h3', '', 'Task'))
-  const task = el('div')
-  renderPlainText(task, assignment.lesson.task, 'No task text is pinned to this assignment.')
-  copy.appendChild(task)
-  copy.appendChild(el('h3', '', 'Lesson'))
-  const body = el('div')
-  renderPlainText(body, assignment.lesson.body, 'No lesson text is pinned to this assignment.')
-  copy.appendChild(body)
+  renderReading(copy, assignment.lesson, true)
   details.append(summary, copy)
 
   const list = el('div', 'attempt-list')
   if (!attempts.length) {
     list.appendChild(emptyState(
       'No work received yet',
-      'Responses will appear here when learners send them.',
+      'Open Alex’s tab and choose Refresh. After sending an answer, refresh this page to review it.',
       true
     ))
   } else {
@@ -725,6 +798,8 @@ function renderTeacherAttempt(assignment, attempt, version) {
 
   if (attempt.feedback) {
     const feedback = el('div', 'feedback-box')
+    feedback.id = `returned-${attempt.id}`
+    feedback.tabIndex = -1
     feedback.append(
       el('strong', '', 'Feedback returned'),
       el('p', '', attempt.feedback)
@@ -808,6 +883,7 @@ async function reviewAttempt(form) {
     }
     delete state.feedbackDrafts[attemptId]
     renderTeacherAssignments()
+    global.document.getElementById(`returned-${attemptId}`)?.focus()
     announce(`Feedback returned for ${actorName(updated.student)}.`)
   } catch (error) {
     showInlineError(errorBox, error.message)
@@ -826,6 +902,7 @@ function onAssignmentListClick(event) {
   hidePreview()
   renderAssignmentList()
   renderLearnerWorkspace()
+  els.workspaceHeading.focus()
 }
 
 function currentLearnerContext() {
@@ -861,18 +938,12 @@ function statusForLearner(assignment) {
 }
 
 function renderAssignmentList() {
+  els.assignmentNav.hidden = state.assignments.length < 2
   els.assignmentList.replaceChildren()
-  els.learnerSummary.textContent = state.assignments.length
-    ? `${state.assignments.length} assignment${state.assignments.length===1?"":"s"}`
-    : 'No assignments yet.'
-  if (!state.assignments.length) {
-    els.assignmentList.appendChild(emptyState(
-      'No assignments yet',
-      'When the teacher assigns a lesson, it will appear here after refresh.',
-      true
-    ))
-    return
-  }
+  if (els.assignmentNav.hidden) return
+  els.learnerSummary.textContent = `${state.assignments.length} assignments`
+  const counts = new Map()
+  for (const { lesson } of state.assignments) counts.set(lesson.id, (counts.get(lesson.id) || 0) + 1)
   for (const assignment of state.assignments) {
     const status = statusForLearner(assignment)
     const button = el('button', 'assignment-choice')
@@ -883,7 +954,11 @@ function renderAssignmentList() {
     const meta = el('span', 'assignment-choice-meta', dueDescription(assignment))
     const chip = el('span', 'state-chip')
     setChip(chip, status.text, status.tone)
-    button.append(title, meta, chip)
+    button.append(title)
+    if (counts.get(assignment.lesson.id) > 1) {
+      button.append(el('span', 'help', assignment.criterion))
+    }
+    button.append(meta, chip)
     els.assignmentList.appendChild(button)
   }
 }
@@ -901,8 +976,8 @@ function renderLearnerWorkspace() {
   els.workspaceHeading.textContent = assignment.lesson.title
   els.workspaceMeta.textContent = `${dueDescription(assignment)}`
   els.criterionText.textContent = assignment.criterion
-  renderPlainText(els.lessonTask, assignment.lesson.task, 'No task text is pinned to this assignment.')
-  renderPlainText(els.lessonBody, assignment.lesson.body, 'No lesson text is pinned to this assignment.')
+  renderPlainText(els.lessonTask, classroomQuestion(assignment.lesson), 'No task text is pinned to this assignment.')
+  renderReading(els.lessonBody, assignment.lesson, false)
   renderOutboxPanel(context)
   renderWriter(context)
   renderHistory(assignment)
