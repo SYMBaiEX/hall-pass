@@ -1,12 +1,14 @@
 Hall Pass for Windows x64
 
 Extract the whole ZIP to a folder you can write to. Open Hall Pass.exe from
-that folder. Keep the DLLs, Vendor, python and marketplace folders beside it.
+the extracted Hall Pass folder. Keep the DLLs, Vendor, python and marketplace
+folders beside it.
 This portable preview is unsigned and requires Direct3D 11 support.
 
-Install a path from Marketplace while online. The marketplace folder also
-contains a snapshot of the course packages. Your work is saved separately
-under %LOCALAPPDATA%\Hall Pass. Keep that folder when updating the app.
+Open Explore and choose a path to install. The bundled course snapshot lets
+you install and study without an internet connection. Reconnect to check for
+newer paths. Your work is saved separately under %LOCALAPPDATA%\Hall Pass.
+To update, close the app and extract the latest ZIP. Keep your saved work folder.
 
 Python lessons run locally using CPython for WebAssembly and Wasmtime.
 The included Python runtime is for Hall Pass. No system Python is needed.

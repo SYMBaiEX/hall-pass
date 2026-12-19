@@ -33,8 +33,8 @@ cargo metadata --format-version 1 --locked --filter-platform x86_64-unknown-linu
   | python3 -IB scripts/notices.py > "$res/Cargo-notices.txt"
 test -s "$res/Cargo-notices.txt"
 
-# Only the locked catalog is available for optional imports. The launcher
-# leaves registry selection and the learner's installed library untouched.
+# Include the locked catalog for first use offline. The app verifies it
+# against marketplace.lock and waits for the learner to pick a path.
 install -m644 templates/starter.json "$res/templates/"
 install -m644 marketplace/{catalog.json,LICENSE} "$res/marketplace/"
 python3 -IB - "$res/marketplace/packages" <<'PYTHON'

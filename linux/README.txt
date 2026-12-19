@@ -8,15 +8,14 @@ The build targets Ubuntu 24.04 x86_64 with glibc, a Wayland or X11 desktop
 and a graphics driver with Vulkan support. If startup reports a missing
 library, run ldd bin/hall-pass and install the missing system package.
 
-Choose a path in Marketplace to install it. For a first install without a
-connection, run this command from the extracted folder to use the included
-catalog for one session.
+Open Explore and choose a path to install. The bundled course snapshot lets
+you install and study without an internet connection. Reconnect to check for
+newer paths.
 
-    HALL_PASS_MARKETPLACE_DIR="$PWD/Resources/marketplace" HALL_PASS_OFFLINE=1 ./hall-pass
-
-Python lessons use the bundled Wasmtime and CPython runtime. You can return
-to installed lessons offline. Your library and practice live in the Hall
-Pass folder under XDG_DATA_HOME, normally ~/.local/share/Hall Pass.
+Python lessons use the bundled Wasmtime and CPython runtime. Your library
+and practice live in the Hall Pass folder under XDG_DATA_HOME, normally
+~/.local/share/Hall Pass. To update, close the app and extract the latest
+archive. Keep your saved work folder.
 
 Optional application menu entry
 

@@ -103,12 +103,22 @@ impl Hall {
             })
             .child(market_view::listings(tools));
         let local_source = checkout().is_some();
+        let included = !local_source
+            && self
+                .catalog
+                .entries
+                .iter()
+                .any(|e| !e.package.starts_with("https://"));
         let disconnected = !local_source && offline();
         let no_catalog = self.catalog.entries.is_empty();
         let no_library = self.lib.modules.is_empty();
         let caption = if compact {
             if self.refresh && no_catalog {
                 "Loading paths…"
+            } else if included && self.catalog_error.is_some() {
+                "Can’t refresh · included paths still work"
+            } else if included {
+                "Included paths work offline"
             } else if disconnected {
                 "Offline · downloads paused"
             } else if self.catalog_error.is_some() {
@@ -130,6 +140,10 @@ impl Hall {
             }
         } else if self.refresh && no_catalog {
             "Loading available paths…"
+        } else if included && self.catalog_error.is_some() {
+            "Couldn’t check for updates. You can still install the included paths offline."
+        } else if included {
+            "You can install included paths offline. Refresh when connected to check for updates."
         } else if disconnected {
             "Offline mode is on. Downloads are paused."
         } else if self.catalog_error.is_some() {
@@ -155,7 +169,7 @@ impl Hall {
             colors().soft,
         );
         page = page.child(status);
-        if let Some(error) = &self.catalog_error {
+        if !included && let Some(error) = &self.catalog_error {
             page = page.child(txt(error.clone(), ty::CONTROL, colors().red));
         }
         for error in &self.lib.errors {
