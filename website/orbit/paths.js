@@ -9,14 +9,19 @@ window.PublicSite.register('/orbit/paths.js', (signal) => {
     const exact = paths.find(path => search.exact(path.dataset.slug, path.querySelector('strong').textContent))
     let count = 0
     for (const path of paths) {
-      const whole = path === exact || search.matches(path.querySelector('strong').textContent)
-      let matches = 0
-      for (const item of path.querySelectorAll('li')) {
-        item.hidden = !whole && !search.matches(item.querySelector('span').textContent + ' ' + item.querySelector('small').textContent)
-        if (!item.hidden) matches++
+      const subject = path.dataset.slug + ' ' + path.querySelector('strong').textContent
+      const courses = [...path.querySelectorAll('li')]
+      const title = item => item.querySelector('span').textContent + ' ' + item.querySelector('small').textContent
+      // Prefer a specific course even when the description also mentions it.
+      const direct = path === exact || search.matches(subject)
+      let matches = direct ? courses : courses.filter(item => search.matches(subject + ' ' + title(item)))
+      if (!matches.length) {
+        const directory = subject + ' ' + path.dataset.search
+        matches = courses.filter(item => search.matches(directory + ' ' + title(item)))
       }
-      path.hidden = !matches
-      if (matches) count++
+      for (const item of courses) item.hidden = !matches.includes(item)
+      path.hidden = !matches.length
+      if (matches.length) count++
       path.open = false
     }
     // Keep visual order and keyboard navigation together. Clearing restores catalog order.

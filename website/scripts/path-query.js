@@ -1,5 +1,5 @@
-// Bundled into both catalogs. Search short terms as words so “AI” can find
-// an AI course without also matching “training” or “blockchain”.
+// Bundled into both catalogs. Search short alphanumeric terms as words so “AI” can find
+// an AI course without also matching “training” or “blockchain”. Keep punctuation in “C#”.
 function hpPathQuery(input) {
   const normalize = text => text.trim().toLowerCase().replace(/\s+/g, ' ')
   const query = normalize(input)
@@ -12,7 +12,7 @@ function hpPathQuery(input) {
       if (!query) return true
       const value = normalize(text)
       const tokens = value.split(/[^\p{L}\p{N}]+/u)
-      return words.every(word => word.length <= 2 ? tokens.includes(word) : value.includes(word))
+      return words.every(word => /^[\p{L}\p{N}]{1,2}$/u.test(word) ? tokens.includes(word) : value.includes(word))
     },
   }
 }

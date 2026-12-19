@@ -111,6 +111,11 @@ test('fresh GPUI, selective website installs, deep links and separate local libr
   assert(await focused(sample.getByRole('button',{name:'AI',exact:true})))
   await page.setViewportSize({width:375,height:790})
   assert.deepEqual(await selected(), [])
+  const shortMatches = await page.evaluate(() => {
+    const titles = ['C# basics', 'C basics', 'C++ basics', 'AI basics', 'Blockchain basics']
+    return ['C#', 'c# basics', 'AI'].map(term => titles.filter(window.hpPathQuery(term).matches))
+  })
+  assert.deepEqual(shortMatches, [['C# basics'], ['C# basics'], ['AI basics']])
   const query = page.getByRole('searchbox')
   for (const [term, subject, topic] of [['CS','Computer Science','Logic'],['Math','General Education','Math'],['coding','Full-Stack Development','Coding'],[' AI ','Artificial Intelligence','AI'],['Artificial   Intelligence','Artificial Intelligence','AI']]) {
     await query.fill(term)

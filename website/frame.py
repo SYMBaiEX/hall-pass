@@ -98,7 +98,11 @@ def path_plates():
         stats = ' · '.join(f'{n} {label}{"s" if n != 1 else ""}' for n, label in
                            [(courses, 'course'), (projects, 'project'), (lessons, 'lesson')])
         titles = ''.join(course_row(c) for c in items)
-        cards.append(f"""<details class="path-plate" id="{anchor}" name="path" data-slug="{escape(slug)}">
+        # Many directory tags repeat course titles already rendered below.
+        course_titles = {c['title'] for c in items}
+        tags = [tag for tag in path['tags'] if tag not in course_titles]
+        metadata = ' '.join([path['category'], path['description'], *tags])
+        cards.append(f"""<details class="path-plate" id="{anchor}" name="path" data-slug="{escape(slug)}" data-search="{escape(metadata)}">
           <summary style="--glyph: url('/orbit/paths/{motif}.svg')">
             <img src="/orbit/paths/{motif}.svg" width="280" height="140" alt="">
             <strong>{escape(path['title'])}</strong><span>{stats}</span>
