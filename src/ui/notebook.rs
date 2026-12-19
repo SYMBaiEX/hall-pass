@@ -130,7 +130,7 @@ impl Hall {
             controls = controls.child(run_button(cx));
         }
         if e.kind == "py" {
-            controls = controls.child(button(
+            let append = button(
                 cx,
                 if e.files.is_empty() {
                     "Append my code"
@@ -142,7 +142,14 @@ impl Hall {
                 "book-open",
                 Act::AppendDraft,
                 false,
-            ));
+            )
+            .bg(material::fill(Level::Well))
+            .shadow(vec![]);
+            controls = controls.child(if tight {
+                append.h(px(31.)).px(px(space::SM))
+            } else {
+                append
+            });
         }
         let editor_lines = nb.editor.read(cx).value().lines().count().max(1);
         let output_active = self.busy || nb.output_error || !nb.output.is_empty();
@@ -332,17 +339,60 @@ fn output_panel(
         ("Latest run", colors().soft)
     };
     let body = if output.is_empty() {
-        txt(
-            if running {
-                "Python is evaluating notebook.py."
-            } else if compact {
-                "Runs start fresh — no tests or XP."
+        if running {
+            row().items_center().gap(px(space::XS)).child(txt(
+                "Python is evaluating notebook.py.",
+                ty::CONTROL,
+                colors().soft,
+            ))
+        } else {
+            let shortcut = if cfg!(target_os = "macos") {
+                "⌘ Enter"
             } else {
-                "Run the notebook to see output here."
-            },
-            ty::CONTROL,
-            colors().soft,
-        )
+                "Ctrl+Enter"
+            };
+            let badge = || {
+                row()
+                    .size(px(24.))
+                    .rounded_full()
+                    .justify_center()
+                    .border_1()
+                    .border_color(rgb(colors().edge))
+                    .bg(material::fill(Level::Panel))
+                    .child(icon("play", mark::SMALL, colors().accent))
+            };
+            if compact {
+                row()
+                    .items_center()
+                    .gap(px(space::XS))
+                    .child(badge())
+                    .child(txt(shortcut, ty::CONTROL, colors().ink).font_weight(FontWeight::MEDIUM))
+                    .child(txt(
+                        "· runs fresh · no tests or XP",
+                        ty::CONTROL,
+                        colors().soft,
+                    ))
+            } else {
+                col()
+                    .items_center()
+                    .gap(px(space::TINY))
+                    .child(
+                        row()
+                            .items_center()
+                            .gap(px(space::XS))
+                            .child(badge())
+                            .child(
+                                txt(format!("Press {shortcut}"), ty::CONTROL, colors().ink)
+                                    .font_weight(FontWeight::MEDIUM),
+                            ),
+                    )
+                    .child(txt(
+                        "Runs fresh · output appears here · no tests or XP",
+                        ty::META,
+                        colors().soft,
+                    ))
+            }
+        }
     } else {
         mono(output.to_owned()).min_w_0().w_full()
     };
@@ -367,7 +417,7 @@ fn output_panel(
             row()
                 .items_center()
                 .gap(px(if compact { space::SM } else { space::XS }))
-                .child(cap("OUTPUT").when(!compact, |v| v.flex_1().min_w_0()))
+                .child(cap("OUTPUT").flex_1().min_w_0())
                 .when(error && !output.is_empty(), |v| {
                     v.child(icon("circle-x", mark::SMALL, colors().red))
                 })
@@ -379,7 +429,7 @@ fn output_panel(
                 .min_w_0()
                 .h(px(body_height))
                 .overflow_y_scrollbar()
-                .when(output.is_empty(), |v| v.justify_center())
+                .when(output.is_empty(), |v| v.justify_center().items_center())
                 .child(body),
         );
     if docked {
