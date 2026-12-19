@@ -17,3 +17,6 @@ for package in packages:
         if path.name.lower().startswith(("license", "notice", "copying", "copyright")) and path.is_file():
             print("\n" + path.name)
             print(path.read_text(errors="replace"))
+    if name == "rquickjs-sys":
+        print("\nQuickJS · quickjs/LICENSE")
+        print((base / "quickjs" / "LICENSE").read_text())

@@ -16,32 +16,8 @@ use std::{
 };
 use url::Url;
 
-fn valid(s: &str) -> bool {
-    s.len() == 22 && s.bytes().all(|b| b.is_ascii_alphanumeric())
-}
+use super::moods::{playlist_id, valid};
 
-pub fn playlist_id(value: &str) -> Option<String> {
-    let s = value.trim();
-    if let Some(id) = s.strip_prefix("spotify:playlist:") {
-        return valid(id).then(|| id.to_owned());
-    }
-    let url = Url::parse(s).ok()?;
-    if url.scheme() != "https"
-        || url.host_str() != Some("open.spotify.com")
-        || url.port().is_some()
-        || !url.username().is_empty()
-        || url.password().is_some()
-    {
-        return None;
-    }
-    let parts: Vec<_> = url.path().trim_matches('/').split('/').collect();
-    let id = match parts.as_slice() {
-        ["playlist", id] => id,
-        [prefix, "playlist", id] if prefix.starts_with("intl-") || *prefix == "embed" => id,
-        _ => return None,
-    };
-    valid(id).then(|| id.to_string())
-}
 // Public application identity. Only the native process holds the PKCE verifier.
 const CLIENT: &str = "66f1a553ad8741edb2e834319f2a5169";
 const HOSTED: &str = "https://auth.hallpasslabs.com/spotify/callback";
@@ -189,7 +165,7 @@ const FAILED: &str = "Spotify couldn’t share this playlist. Try again or paste
 type Result<T> = std::result::Result<T, &'static str>;
 fn agent() -> ureq::Agent {
     ureq::Agent::new_with_config(
-        ureq::Agent::config_builder()
+        hall_pass::http_config()
             .timeout_global(Some(Duration::from_secs(9)))
             .max_redirects(0)
             .build(),

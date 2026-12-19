@@ -17,6 +17,7 @@ pub enum Action {
     Unpin(usize),
     Current,
     Add,
+    #[cfg(target_os = "macos")]
     StartBackground,
     Flow,
     #[cfg(target_os = "macos")]
@@ -569,6 +570,12 @@ impl Hall {
             Action::Pick(_) | Action::Pin if offline() => {
                 browser.notice = Some("Spotify playlists require an internet connection.");
             }
+            #[cfg(target_os = "ios")]
+            Action::Pick(i) => {
+                if let Some((id, _, _)) = browser.shelf.item(i) {
+                    open_music(&format!("https://open.spotify.com/playlist/{id}"), cx);
+                }
+            }
             #[cfg(target_os = "macos")]
             Action::Pick(i) => {
                 if let Some((id, name, _)) = browser.shelf.item(i) {
@@ -582,12 +589,12 @@ impl Hall {
                     browser.open_tracks(page.id.clone(), page.name.clone(), n, true, w, cx)
                 }
             }
-            #[cfg(target_os = "macos")]
+            #[cfg(any(target_os = "macos", target_os = "ios"))]
             Action::Pin => {
                 let Some(id) = cx
                     .read_from_clipboard()
                     .and_then(|v| v.text())
-                    .and_then(|s| spotify::playlist_id(&s))
+                    .and_then(|s| moods::playlist_id(&s))
                 else {
                     browser.notice = Some("Copy a Spotify playlist link first.");
                     return;
@@ -632,12 +639,13 @@ impl Hall {
                 browser.notice =
                     Some("Offline mode is on. Spotify playlists need an internet connection.");
             }
+            #[cfg(target_os = "macos")]
             Action::StartBackground
                 if service == Some(Service::Spotify) && player.playback.state == State::Closed =>
             {
                 self.music(Control::Command(Verb::LaunchBackground), w, cx)
             }
-            Action::Add => cx.open_url(SHARE),
+            Action::Add => open_music(SHARE, cx),
             #[cfg(target_os = "macos")]
             Action::Flow => browser.open_tracks(FLOW.into(), NAME.into(), 0, false, w, cx),
             #[cfg(target_os = "macos")]
@@ -645,7 +653,7 @@ impl Hall {
                 if let Some(id) = cx
                     .read_from_clipboard()
                     .and_then(|v| v.text())
-                    .and_then(|s| spotify::playlist_id(&s))
+                    .and_then(|s| moods::playlist_id(&s))
                 {
                     browser.open_tracks(id, "Spotify playlist".into(), 0, false, w, cx)
                 } else {
@@ -886,7 +894,7 @@ impl Player {
                     )
                     .child(icon("chevron-right", mark::SMALL, c.soft)),
             )
-            .when(cfg!(target_os = "macos"), |v| {
+            .when(cfg!(any(target_os = "macos", target_os = "ios")), |v| {
                 v.child(row().child(link(cx, "All study playlists", act(Action::Moods))))
             })
     }

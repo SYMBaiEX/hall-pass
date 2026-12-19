@@ -16,6 +16,12 @@ const STUDY_BAR_CLEARANCE: f32 = 52.0;
 const COMPACT_PROMPT_HEIGHT: f32 = 26.0;
 const COMPACT_PROMPT_HEIGHT_LARGE: f32 = 32.0;
 
+// On a phone the report gets its own tab. Returning to the main file
+// keeps the last result available without pushing the editor off screen.
+pub(super) fn separate_results(e: &Exercise, stacked_ios: bool) -> Option<usize> {
+    (stacked_ios && e.code()).then_some(e.files.len() + 2)
+}
+
 fn practice_label(e: &Exercise, compact: bool) -> &'static str {
     if e.task.contains("Use **Run**") {
         "Run"
@@ -150,13 +156,16 @@ impl Hall {
         )
     }
 
-    pub(super) fn receipt_guidance(&self, cx: &Cx) -> Div {
+    pub(super) fn receipt_step(&self) -> achievements::QuestStep {
         let day = today();
         let journey = achievements::Journey::from_profile(&self.p, day);
-        let plan = learning::quest_plan(&self.lib, &self.p, day, &journey);
+        learning::quest_plan(&self.lib, &self.p, day, &journey).suggestion
+    }
+
+    pub(super) fn receipt_guidance(&self, step: &achievements::QuestStep, cx: &Cx) -> Div {
         journey::guidance(
             self.chat.name(look().crew.selected),
-            &plan.suggestion,
+            step,
             |key| self.quest_target(key),
             cx,
         )
@@ -200,7 +209,7 @@ impl Hall {
             show_notes: self.show_notes,
             lab: self.notebook.is_some(),
             listen: None,
-            lab_available: cfg!(target_os = "macos"),
+            lab_available: cfg!(any(target_os = "macos", target_os = "ios")),
             error: None,
         }
         .render(left, cx);
@@ -273,7 +282,11 @@ impl Hall {
                         a.kind == "mp4",
                         Act::SaveAsset(a.id.clone(), true),
                         Some(Act::SaveAsset(a.id.clone(), false)),
-                        "Opens in your local media player.",
+                        if cfg!(target_os = "ios") {
+                            "Play here or save a copy to Files."
+                        } else {
+                            "Opens in your local media player."
+                        },
                     );
                 }
                 "png" => {
@@ -341,12 +354,19 @@ impl Hall {
         let inline_result =
             narrow && e.kind == "answer" && self.confirm.is_empty() && self.report.is_some();
         let results = self.on_results_tab(e);
+        let stacked_ios = cfg!(target_os = "ios") && narrow;
+        let report = self
+            .report
+            .as_ref()
+            .filter(|_| separate_results(e, stacked_ios).is_none() || results);
         let code_status = self.report.as_ref().map(|(report, sent, _)| {
             super::exercise::CodeStatus::from_check(report.pass, *sent && !save_failed)
         });
-        let feedback_first = narrow && self.report.is_some() && !results && !inline_result;
-        let dock_controls = narrow && short;
-        let compact_workspace = dock_controls;
+        let feedback_first = narrow && report.is_some() && !results && !inline_result;
+        let dock_controls = narrow
+            && (short || (stacked_ios && report.is_some()))
+            && !viewport().editing_landscape();
+        let compact_workspace = narrow && short;
         let mut header = if compact_workspace {
             row().items_center().gap(px(space::XS))
         } else {
@@ -400,7 +420,7 @@ impl Hall {
             } else {
                 work_inset
             }))
-            .child(header)
+            .when(!viewport().editing_landscape(), |v| v.child(header))
             .when(!narrow, |v| v.child(exercise_prompt(e, self.p.large)))
             .when(narrow && !e.code() && !inline_result, |v| {
                 if compact_workspace {
@@ -442,16 +462,31 @@ impl Hall {
                 .child(answer)
                 .child(rich(&e.feedback, self.p.large))
         }
-        if let Some((r, submitted, xp)) = &self.report {
+        if let Some((r, submitted, xp)) = report {
             let input = if e.code() {
                 self.editor.read(cx).value().to_string()
             } else {
                 self.entry.read(cx).value().to_string()
             };
             let recorded = r.pass && *submitted && !save_failed;
+            // Follow the toolbar's actual route, including a custom practice queue.
+            // A final step that returns to a plan or path has no next lesson.
+            let suggestion = (recorded && self.show_next_step).then(|| self.receipt_step());
+            let onward = match &next.1 {
+                Act::Go(Page::Study(id)) if recorded => self
+                    .lib
+                    .lookup(id)
+                    .map(|(_, _, _, step)| (id.as_str(), step.title.as_str())),
+                _ => None,
+            };
             let feedback = Feedback {
                 report: r,
                 exercise: e,
+                completed: recorded.then_some(feedback::Completion {
+                    title: &l.title,
+                    next: onward,
+                    suggestion: suggestion.as_ref().and_then(|step| step.id.as_deref()),
+                }),
                 input: &input,
                 receipt: if !submitted {
                     Receipt::Check
@@ -482,8 +517,8 @@ impl Hall {
             if let Some(reward) = &self.celebration {
                 info = info.children(reward.receipt());
             }
-            if recorded && self.show_next_step {
-                info = info.child(self.receipt_guidance(cx));
+            if let Some(step) = &suggestion {
+                info = info.child(self.receipt_guidance(step, cx));
             }
             info = feedback.details(info);
             if recorded && self.p.credentials.contains_key(&m.id) {
@@ -609,7 +644,7 @@ impl Hall {
         let ready_to_submit = self
             .report
             .as_ref()
-            .is_some_and(|(r, submitted, _)| r.pass && (!submitted || self.save_error));
+            .is_some_and(|(r, submitted, _)| r.pass && !submitted);
         let practice_key = if cfg!(target_os = "macos") {
             "Meta+Enter"
         } else {
@@ -701,9 +736,21 @@ impl Hall {
         right: Div,
         dock: Option<Div>,
     ) -> Div {
+        let mut work_key = format!("{id}-{}-{}", self.tab, self.notebook.is_some());
+        // Start each new result at its status and recovery/next action, even
+        // when the learner submitted from the bottom of a previous result.
+        if cfg!(target_os = "ios")
+            && nav::stacked()
+            && self.report.is_some()
+            && self.lib.lookup(id).is_some_and(|(_, _, _, lesson)| {
+                !lesson.exercise.code() || self.on_results_tab(&lesson.exercise)
+            })
+        {
+            work_key.push_str(&format!("-check-{}", self.epoch));
+        }
         lesson_panes::Panes {
             lesson_key: id,
-            work_key: format!("{id}-{}-{}", self.tab, self.notebook.is_some()),
+            work_key,
             show_task: self.show_task,
             reviewing: !self.review.is_empty() && self.notebook.is_none(),
         }
@@ -784,40 +831,52 @@ impl Hall {
             return;
         };
         let ext = a.kind.clone();
-        if play {
-            let path = home()
-                .join("Media")
-                .join(format!("{}.{ext}", digest(&bytes)));
-            self.msg = atomic(&path, &bytes)
-                .and_then(|_| Ok(open::that_detached(&path)?))
-                .map(|_| format!("Opened {id} in the local player."))
-                .unwrap_or_else(|e| {
-                    format!("Could not play {id}. Save a copy to choose another player. {e}")
-                });
-            cx.notify();
-            return;
+        #[cfg(target_os = "ios")]
+        {
+            let action = if play {
+                ios_files::Action::Play
+            } else {
+                ios_files::Action::Share
+            };
+            ios_files::export(cx, action, format!("{id}.{ext}"), move || Ok(bytes));
         }
-        let rx = cx.prompt_for_new_path(
-            &dirs::download_dir().unwrap_or_else(home),
-            Some(&format!("{id}.{ext}")),
-        );
-        cx.spawn(async move |this, cx| {
-            if let Ok(Ok(Some(p))) = rx.await {
-                let r = if p.extension().is_some_and(|s| s == ext.as_str()) {
-                    atomic(&p, &bytes)
-                } else {
-                    Err(anyhow::anyhow!("Use the .{ext} file extension"))
-                };
-                this.update(cx, |v, cx| {
-                    v.msg = r
-                        .map(|_| format!("Saved to {}", p.display()))
-                        .unwrap_or_else(|e| e.to_string());
-                    cx.notify()
-                })
-                .ok();
+        #[cfg(not(target_os = "ios"))]
+        {
+            if play {
+                let path = home()
+                    .join("Media")
+                    .join(format!("{}.{ext}", digest(&bytes)));
+                self.msg = atomic(&path, &bytes)
+                    .and_then(|_| Ok(open::that_detached(&path)?))
+                    .map(|_| format!("Opened {id} in the local player."))
+                    .unwrap_or_else(|e| {
+                        format!("Could not play {id}. Save a copy to choose another player. {e}")
+                    });
+                cx.notify();
+                return;
             }
-        })
-        .detach()
+            let rx = cx.prompt_for_new_path(
+                &dirs::download_dir().unwrap_or_else(home),
+                Some(&format!("{id}.{ext}")),
+            );
+            cx.spawn(async move |this, cx| {
+                if let Ok(Ok(Some(p))) = rx.await {
+                    let r = if p.extension().is_some_and(|s| s == ext.as_str()) {
+                        atomic(&p, &bytes)
+                    } else {
+                        Err(anyhow::anyhow!("Use the .{ext} file extension"))
+                    };
+                    this.update(cx, |v, cx| {
+                        v.msg = r
+                            .map(|_| format!("Saved to {}", p.display()))
+                            .unwrap_or_else(|e| e.to_string());
+                        cx.notify()
+                    })
+                    .ok();
+                }
+            })
+            .detach()
+        }
     }
 }
 #[cfg(test)]
@@ -846,6 +905,16 @@ mod tests {
             expected: String::new(),
             compare_oracle: false,
         }
+    }
+
+    #[test]
+    fn phone_code_checks_open_results_after_all_reference_files() {
+        let mut code = exercise("py", "");
+        assert_eq!(super::separate_results(&code, true), Some(2));
+        code.files.insert("data".into(), "x = 1".into());
+        assert_eq!(super::separate_results(&code, true), Some(3));
+        assert_eq!(super::separate_results(&code, false), None);
+        assert_eq!(super::separate_results(&exercise("answer", ""), true), None);
     }
 
     #[test]

@@ -14,6 +14,12 @@ The Apple Silicon app includes the following components. Review date December 15
 
 The packaging step collects license declarations, crate source links and available root license and notice files for the selected Cargo target in `Contents/Resources/Cargo-notices.txt`. Check upstream notices and distribution terms again when updating dependencies or preparing a public release.
 
+## iPhone and iPad
+
+Hall Pass uses a [modified copy of gpui_platform_ios 0.3.0](Vendor/gpui_platform_ios/README.md), copyright 2022–2025 Zed Industries, Inc. The patch connects UIKit accessibility, updates the layout when the keyboard changes, supports the Done key and preserves literal code input. The [Apache 2.0 license](Vendor/gpui_platform_ios/LICENSE-APACHE) ships in `Notices/GPUI-iOS.txt`.
+
+Hall Pass runs Python lessons and the notebook offline in a disposable WebKit worker. The app bundles five files from [Pyodide 0.27.7](https://github.com/pyodide/pyodide/tree/0.27.7), pinned in [website/package-lock.json](website/package-lock.json). Its WebAssembly runtime includes [CPython 3.12.7](https://github.com/python/cpython/tree/v3.12.7) and uses [Emscripten 3.1.58](https://github.com/emscripten-core/emscripten/tree/3.1.58). The bundled `Python/pyodide-lock.json` records those versions. The [runtime notices](ios/Notices/Python-runtime.txt) and license texts ship in `Notices/` at the root of the app bundle.
+
 ## Public site and browser workspace
 
 The orbital scenes use [Earth, cloud and lunar maps](website/orbit/credits.txt). The WebAssembly editor uses [Syntect and the two-face syntax definitions](website/gpui/syntax-notices.txt). The notices ship as separate text files with the public assets.
@@ -21,3 +27,5 @@ The orbital scenes use [Earth, cloud and lunar maps](website/orbit/credits.txt).
 ## Sparkle
 
 Developer ID builds include [Sparkle 2.11.0](https://github.com/sparkle-project/Sparkle/releases/tag/2.11.0) for macOS updates. The distribution includes Sparkle's MIT license and third-party notices in `Contents/Resources/Sparkle-LICENSE.txt`.
+
+The iOS build registers [Noto Sans Regular](ios/Fonts/NotoSans-Regular.ttf) from cosmic-text 0.19.0 as a GPUI startup fallback under the [SIL Open Font License](ios/Notices/NotoSans.txt). The interface uses Hall Pass's existing Geist and Alegreya families.

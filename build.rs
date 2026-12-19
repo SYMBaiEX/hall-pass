@@ -1,4 +1,38 @@
 fn main() {
+    if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("ios") {
+        let path = "src/grade/ios_python.m";
+        println!("cargo:rerun-if-changed={path}");
+        cc::Build::new()
+            .file(path)
+            .flag("-fobjc-arc")
+            .compile("hall_python");
+        for framework in ["Foundation", "CoreGraphics", "WebKit"] {
+            println!("cargo:rustc-link-lib=framework={framework}");
+        }
+        if std::env::var_os("CARGO_FEATURE_DESKTOP").is_some() {
+            let mut ui = cc::Build::new();
+            for path in [
+                "src/cloud/ios_auth.m",
+                "src/ui/ios_access.m",
+                "src/ui/ios_files.m",
+                "src/ui/ios_narration.m",
+                "src/ui/wisp/audio.m",
+            ] {
+                println!("cargo:rerun-if-changed={path}");
+                ui.file(path);
+            }
+            ui.flag("-fobjc-arc").flag("-fblocks").compile("hall_ios");
+            for framework in [
+                "AuthenticationServices",
+                "UIKit",
+                "UniformTypeIdentifiers",
+                "AVKit",
+                "AVFoundation",
+            ] {
+                println!("cargo:rustc-link-lib=framework={framework}");
+            }
+        }
+    }
     // Keep Cargo offline. The checkout is prepared explicitly by setup or link.
     if std::env::var_os("CARGO_FEATURE_DESKTOP").is_some() {
         for input in [

@@ -1,7 +1,12 @@
-use std::io::{self, Write};
-use std::path::Path;
-use std::process::{Child, Command, Stdio};
+use std::io;
+#[cfg(not(target_os = "ios"))]
+use std::{
+    io::Write,
+    path::Path,
+    process::{Child, Command, Stdio},
+};
 
+#[cfg(not(target_os = "ios"))]
 const SAY_PATH: &str = "/usr/bin/say";
 
 trait SpeechProcess {
@@ -9,6 +14,7 @@ trait SpeechProcess {
     fn stop(&mut self);
 }
 
+#[cfg(not(target_os = "ios"))]
 impl SpeechProcess for Child {
     fn playing(&mut self) -> io::Result<bool> {
         Ok(self.try_wait()?.is_none())
@@ -19,6 +25,10 @@ impl SpeechProcess for Child {
     }
 }
 
+// UIKit's speech synthesizer stays on the foreground executor.
+#[cfg(target_os = "ios")]
+type SharedProcess = Box<dyn SpeechProcess>;
+#[cfg(not(target_os = "ios"))]
 type SharedProcess = Box<dyn SpeechProcess + Send>;
 
 #[derive(Default)]
@@ -28,7 +38,14 @@ pub(super) struct Narration {
 
 impl Narration {
     pub(super) fn available() -> bool {
-        cfg!(target_os = "macos") && Path::new(SAY_PATH).is_file()
+        #[cfg(target_os = "ios")]
+        {
+            true
+        }
+        #[cfg(not(target_os = "ios"))]
+        {
+            cfg!(target_os = "macos") && Path::new(SAY_PATH).is_file()
+        }
     }
 
     pub(super) fn start(&mut self, task: &str) -> io::Result<()> {
@@ -82,6 +99,40 @@ impl Drop for Narration {
     }
 }
 
+#[cfg(target_os = "ios")]
+fn spawn_say(task: &str) -> io::Result<SharedProcess> {
+    use std::{ffi::c_void, ptr::NonNull};
+
+    unsafe extern "C" {
+        fn hp_narrate(bytes: *const u8, length: usize) -> *mut c_void;
+        fn hp_narrating(handle: *mut c_void) -> bool;
+        fn hp_narration_release(handle: *mut c_void);
+    }
+
+    struct Voice(NonNull<c_void>);
+    impl SpeechProcess for Voice {
+        fn playing(&mut self) -> io::Result<bool> {
+            // The retained synthesizer is live until Drop.
+            Ok(unsafe { hp_narrating(self.0.as_ptr()) })
+        }
+        fn stop(&mut self) {
+            // Narration drops the handle immediately after stop.
+        }
+    }
+    impl Drop for Voice {
+        fn drop(&mut self) {
+            // Stop and release the retained synthesizer exactly once.
+            unsafe { hp_narration_release(self.0.as_ptr()) }
+        }
+    }
+
+    // The native bridge copies the UTF-8 bytes before returning.
+    let voice = unsafe { hp_narrate(task.as_ptr(), task.len()) };
+    let handle = NonNull::new(voice).ok_or_else(|| io::Error::other("Speech unavailable"))?;
+    Ok(Box::new(Voice(handle)))
+}
+
+#[cfg(not(target_os = "ios"))]
 fn spawn_say(task: &str) -> io::Result<SharedProcess> {
     let mut child = Command::new(SAY_PATH)
         .stdin(Stdio::piped())
@@ -105,6 +156,7 @@ fn spawn_say(task: &str) -> io::Result<SharedProcess> {
     Ok(Box::new(child))
 }
 
+#[cfg(not(target_os = "ios"))]
 fn terminate_child(child: &mut Child) {
     if child.try_wait().ok().flatten().is_none() {
         let _ = child.kill();

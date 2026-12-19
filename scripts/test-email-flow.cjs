@@ -243,7 +243,7 @@ async function check(browser, native) {
   await page.goto(entry)
   assert(await form.isHidden())
   assert(await page.locator('.providers').isHidden())
-  assert.match(await page.locator('#description').textContent(), /original tab or Mac app/)
+  assert.match(await page.locator('#description').textContent(), /original tab or Hall Pass app/)
   assert(await page.locator('#switch-account').isVisible())
   assert.deepEqual(errors, [])
   await page.close()

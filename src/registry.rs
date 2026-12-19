@@ -38,8 +38,15 @@ pub fn digest(data: &[u8]) -> String {
 pub const DEFAULT_CATALOG: &str = "https://raw.githubusercontent.com/SYMBaiEX/hall-pass-marketplace/published/catalog.github.json";
 const OFFICIAL_PACKAGES: &str = "https://raw.githubusercontent.com/SYMBaiEX/hall-pass-marketplace/";
 
+/// The signed iOS bundle contains the locked catalog and all offline packages.
+#[cfg(target_os = "ios")]
+pub fn checkout() -> Option<PathBuf> {
+    Some(resources().join("marketplace"))
+}
+
 /// Local development is explicit. A checkout or symlink near the executable
 /// never changes the registry trusted by an installed application.
+#[cfg(not(target_os = "ios"))]
 pub fn checkout() -> Option<PathBuf> {
     std::env::var_os("HALL_PASS_MARKETPLACE_DIR")
         .filter(|s| !s.is_empty())
@@ -101,7 +108,7 @@ pub fn offline() -> bool {
 }
 fn download(url: &str) -> Result<Vec<u8>> {
     ensure!(!offline(), "Offline mode is on. Use a local JSON package.");
-    let config = ureq::Agent::config_builder()
+    let config = crate::http_config()
         .timeout_global(Some(Duration::from_secs(12)))
         .max_redirects(0)
         .build();

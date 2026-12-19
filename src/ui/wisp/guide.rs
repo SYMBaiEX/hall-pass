@@ -1,6 +1,21 @@
 //! The guide borrows the same surfaces and interactive controls as the workspace.
 use super::*;
 
+// The visible workspace already excludes the IME and safe areas. Keep the
+// floating conversation above the dock as the keyboard changes height.
+fn docked_chat(screen: V) -> (f32, f32, f32, f32) {
+    let gutter = space::SM;
+    let available = (screen.1 - layout::STUDY_BAR).max(0.);
+    let width = (screen.0 - 2. * gutter).clamp(0., 520.);
+    let height = (available - 2. * gutter).clamp(0., 508.);
+    (
+        (screen.0 - width) * 0.5,
+        (available - height - gutter).max(0.),
+        width,
+        height,
+    )
+}
+
 impl Stop {
     pub(super) fn copy(self) -> (&'static str, &'static str) {
         match self {
@@ -22,7 +37,9 @@ impl Stop {
             ),
             Self::Search => (
                 "Find a lesson",
-                if cfg!(target_os = "macos") {
+                if cfg!(target_os = "ios") {
+                    "Tap Search and type a topic. Tap any result to open it."
+                } else if cfg!(target_os = "macos") {
                     "Press ⌘K and type a topic. Pick a lesson with the arrow keys and press Return."
                 } else {
                     "Press Ctrl+K and type a topic. Pick a lesson with the arrow keys and press Enter."
@@ -164,9 +181,18 @@ impl Companion {
                 });
             stop.copy()
         } else {
-            let height = (screen.1 - layout::STUDY_BAR - space::MD).min(488.);
-            let top = (at.1 - height * 0.68)
-                .clamp(space::XS, screen.1 - height - space::XS - layout::STUDY_BAR);
+            let touch = cfg!(target_os = "ios");
+            let docked = touch && compact_study(screen);
+            let (x, top, width, height) = if docked {
+                docked_chat(screen)
+            } else {
+                let height = (screen.1 - layout::STUDY_BAR - space::MD).clamp(0., 488.);
+                let top = (at.1 - height * 0.68).clamp(
+                    space::XS,
+                    (screen.1 - height - space::XS - layout::STUDY_BAR).max(space::XS),
+                );
+                (x, top, width, height)
+            };
             header = header
                 .gap(px(space::TINY))
                 .child(
@@ -177,22 +203,36 @@ impl Companion {
                         .truncate(),
                 )
                 .when_some(stops.first(), |v, (stop, _)| {
-                    v.child(Self::compact_control(
-                        "Take a tour",
-                        Command::Visit(*stop),
-                        true,
-                        cx,
-                    ))
+                    v.child(
+                        Self::compact_control(
+                            if touch { "Tour" } else { "Take a tour" },
+                            Command::Visit(*stop),
+                            true,
+                            cx,
+                        )
+                        .when(touch, |c| c.h(px(44.)).px(px(space::SM))),
+                    )
                 })
-                .child(Self::compact_control(
-                    "Open Guide",
-                    Command::OpenGuide,
-                    false,
-                    cx,
-                ))
-                .child(Self::control("Search", Command::Find, false, cx))
-                .child(Self::control("Shrink", Command::Rest, false, cx))
-                .child(Self::control("Close guide", Command::Close, false, cx));
+                .child(
+                    Self::compact_control("Open Guide", Command::OpenGuide, false, cx)
+                        .when(touch, |c| c.h(px(44.)).px(px(space::SM))),
+                )
+                .when(!touch, |v| {
+                    v.child(Self::control("Search", Command::Find, false, cx))
+                        .child(Self::control("Shrink", Command::Rest, false, cx))
+                })
+                .child(
+                    Self::control("Close guide", Command::Close, false, cx)
+                        .when(touch, |c| c.size(px(44.))),
+                );
+            let chat = if cfg!(target_os = "ios") {
+                self.chat_view.clone().into_any_element()
+            } else {
+                self.chat_view
+                    .clone()
+                    .cached(StyleRefinement::default().size_full())
+                    .into_any_element()
+            };
             return material::surface(col(), Level::Floating)
                 .absolute()
                 .left(px(x))
@@ -204,14 +244,8 @@ impl Companion {
                 .occlude()
                 .when(look().modern(), |v| v.font_family(ty::SANS))
                 .rounded(px(look().corner(radius::CARD)))
-                .child(header.flex_none())
-                .child(
-                    div().flex_1().min_h_0().child(
-                        self.chat_view
-                            .clone()
-                            .cached(StyleRefinement::default().size_full()),
-                    ),
-                );
+                .when(!docked || height >= 190., |v| v.child(header.flex_none()))
+                .child(div().flex_1().min_h_0().child(chat));
         };
         material::surface(col(), Level::Floating)
             .absolute()
@@ -245,5 +279,22 @@ impl Companion {
                 .role(Role::Status),
             )
             .child(buttons.mt(px(space::XS)))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{V, docked_chat, layout, space};
+
+    #[test]
+    fn chat_stays_inside_visible_workspace_during_keyboard_transitions() {
+        for width in [320., 375., 402., 744., 852.] {
+            for height in [168., 250., 381., 424., 690., 842.] {
+                let (x, top, w, h) = docked_chat(V(width, height, 0.));
+                assert!(x >= space::SM && x + w <= width - space::SM);
+                assert!(top >= space::SM && h > 0.);
+                assert!(top + h <= height - layout::STUDY_BAR - space::SM);
+            }
+        }
     }
 }

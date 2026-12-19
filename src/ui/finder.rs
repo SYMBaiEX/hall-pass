@@ -137,6 +137,11 @@ fn modal_chrome(height: f32) -> f32 {
     input_height(height) + footer_height(height) + 4. * layout::RULE
 }
 fn modal_bounds(height: f32, header: f32) -> (f32, f32) {
+    // A landscape keyboard may leave less space than the desktop chrome.
+    // Finder already blocks the underlying toolbar and footer.
+    if height < layout::MIN_HEIGHT {
+        return (space::TINY, (height - space::TINY).max(space::TINY));
+    }
     let inset = if compact_finder(height) {
         space::XS
     } else {
@@ -152,7 +157,9 @@ fn modal_height(height: f32, header: f32) -> f32 {
 }
 fn results_height(height: f32, header: f32) -> f32 {
     let available = (modal_height(height, header) - modal_chrome(height)).clamp(0., RESULTS_MAX);
-    if compact_finder(height) {
+    if height < layout::MIN_HEIGHT {
+        available
+    } else if compact_finder(height) {
         let row = compact_row_height(height);
         let rows = (available / row).floor() - 1.;
         if rows >= 1. { row * rows } else { available }
@@ -357,6 +364,7 @@ impl FinderHost {
     pub fn finder_panel(&self, cx: &Cx) -> Div {
         let entries = self.destinations(cx);
         let selected = self.finder().selected.min(entries.len() - 1);
+        let touch = cfg!(target_os = "ios");
         let view = viewport();
         let height = view.height;
         let header = view.header();
@@ -392,7 +400,14 @@ impl FinderHost {
                         ),
                     )
                     .child(
-                        button(cx, "Esc", "", toggle_action(), false).aria_label("Close finder"),
+                        button(
+                            cx,
+                            if touch { "Close" } else { "Esc" },
+                            "",
+                            toggle_action(),
+                            false,
+                        )
+                        .aria_label("Close finder"),
                     ),
             )
             .child(rule())
@@ -401,6 +416,12 @@ impl FinderHost {
                     .min_h_0()
                     .max_h(px(results_limit))
                     .id("finder-items")
+                    .map(|v| {
+                        #[cfg(target_family = "wasm")]
+                        return v;
+                        #[cfg(not(target_family = "wasm"))]
+                        accessible_scroll(v, &self.finder().scroll)
+                    })
                     .overflow_y_scroll()
                     .track_scroll(&self.finder().scroll)
                     .children(entries.into_iter().enumerate().map(|(i, r)| {
@@ -430,7 +451,7 @@ impl FinderHost {
                                         v.child(txt(r.detail, ty::META, colors().soft).truncate())
                                     }),
                             )
-                            .when(active, |v| {
+                            .when(active && !touch, |v| {
                                 v.child(icon("corner-down-left", mark::MEDIUM, colors().ink))
                             })
                     }))
@@ -439,7 +460,9 @@ impl FinderHost {
             .child(rule())
             .child(
                 txt(
-                    if view.width < 390. {
+                    if touch {
+                        "Tap a result to open it."
+                    } else if view.width < 390. {
                         "↑ ↓ Move     Enter Open     Esc Close"
                     } else {
                         "↑ ↓   Navigate         Enter   Open         Esc   Close"
@@ -501,6 +524,16 @@ mod tests {
                 assert_eq!(page_match(&page, alias, &term.to_lowercase()), Some(label));
             }
             assert_eq!(page_match(&page, alias, "binary search"), None);
+        }
+    }
+
+    #[test]
+    fn finder_keeps_a_tappable_result_above_a_landscape_keyboard() {
+        for height in 145..layout::MIN_HEIGHT as usize {
+            let height = height as f32;
+            let results = results_height(height, layout::SHORT_HEADER);
+            assert!(results >= compact_row_height(height));
+            assert!(results + modal_chrome(height) <= height);
         }
     }
 

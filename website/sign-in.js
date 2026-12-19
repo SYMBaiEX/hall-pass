@@ -24,9 +24,9 @@ function mountSignIn(signal) {
   const history = document.querySelector('#profile-history')
   const welcome = resume
     ? 'Sign in to the original profile to sync your saved work.' +
-      (native ? ' If the browser return times out, restart sign-in from your Mac.' : '')
+      (native ? ' If the browser return times out, restart sign-in in the Hall Pass app.' : '')
     : native
-    ? 'Sign in or create an account to return to Hall Pass for Mac. If the window times out, start again from your Mac.'
+    ? 'Sign in or create an account to return to the Hall Pass app. If this window times out, start again in the app.'
     : description.textContent
 
   function path(provider) {
@@ -64,13 +64,13 @@ function mountSignIn(signal) {
     link.textContent = 'Start a new browser sign-in'
     document.querySelector('h1').textContent = reason === 'expired' ? 'Sign-in expired' : 'Method unavailable'
     description.textContent = reason === 'expired'
-      ? 'Return to your original tab or Mac app and restart sign-in there to resume your saved work.'
+      ? 'Return to your original tab or Hall Pass app and restart sign-in there to resume your saved work.'
       : 'This server doesn’t offer your original sign-in method. Return to the original Hall Pass site to resume your saved work.'
     return
   }
 
   // Recent profiles are navigation hints only. The server verifies the actor
-  // before opening the destination or returning a code to the Mac.
+  // before opening the destination or returning a code to the app.
   import('/identity.js').then(({providerLabel, recentAccounts, resumeURL}) => {
     if (signal?.aborted) return
     if (resume && /^[a-f0-9]{64}$/.test(resume)) {
@@ -109,7 +109,7 @@ function mountSignIn(signal) {
       : error === 'cancelled'
         ? 'Sign-in cancelled. You can try again when you’re ready.'
         : error === 'expired'
-          ? 'This sign-in expired. If you started on Mac, restart sign-in there.'
+          ? 'This sign-in expired. Restart sign-in in the same app or tab.'
           : 'Sign-in didn’t finish. Please try again.'
   }
 

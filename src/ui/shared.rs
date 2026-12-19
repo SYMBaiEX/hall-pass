@@ -1,4 +1,4 @@
-//! Platform-independent GPUI elements used by the Mac and browser workspaces.
+//! Platform-independent GPUI elements used by the native and browser workspaces.
 use super::*;
 #[cfg_attr(feature = "visual-tests", track_caller)]
 fn container() -> Div {
@@ -15,12 +15,33 @@ pub fn row() -> Div {
 pub fn col() -> Div {
     container().flex_col()
 }
+pub(super) fn scroll_pane(content: Div, id: impl Into<ElementId>) -> impl IntoElement {
+    #[cfg(not(target_family = "wasm"))]
+    if cfg!(target_os = "ios") {
+        return ScrollRegion {
+            element: col()
+                .id(id)
+                .flex_1()
+                .min_h_0()
+                .restrict_scroll_to_axis()
+                .child(content.flex_none().min_h_full()),
+            role: Role::ScrollView,
+        }
+        .into_any_element();
+    }
+    content.overflow_y_scrollbar().id(id).into_any_element()
+}
+
 pub fn txt(t: impl Into<SharedString>, size: u16, color: u32) -> Div {
+    let text = t.into();
+    // GPUI emits accessible text only for elements with an explicit identity.
+    #[cfg(target_os = "ios")]
+    let text = gpui::Text::new(("study-text", next_id()).into(), text);
     div()
         .text_size(px(size as f32))
         .line_height(relative(ty::LEADING))
         .text_color(rgb(color))
-        .child(t.into())
+        .child(text)
 }
 pub fn title(t: impl Into<SharedString>, size: u16) -> Div {
     txt(t, size, colors().ink)

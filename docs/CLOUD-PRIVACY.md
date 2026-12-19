@@ -29,13 +29,15 @@ This note defines the privacy boundary for the Hall Pass local-to-cloud migratio
 
 ### Sign-in and sessions
 
-Production uses [direct sign-in](CLOUD.md#production). The development OIDC flow uses PKCE. Browser sign-in establishes a portal session cookie. Desktop sign-in opens the portal with a loopback port, random state and S256 challenge, then exchanges the returned code for a bearer session. Loopback redirects are restricted to `http://127.0.0.1:PORT/callback` with matching state.
+Production uses [direct sign-in](CLOUD.md#production). The development OIDC flow uses PKCE. Browser sign-in establishes a portal session cookie. On Mac, iPhone and iPad, the app opens the portal with a loopback port, random state and S256 challenge, then exchanges the returned code for a bearer session. Loopback redirects are restricted to `http://127.0.0.1:PORT/callback` with matching state.
 
 The portal derives `actor` as a stable SHA-256 hex value within each sign-in method. It stores or returns the actor, sign-in method, name, email and expiry needed by the client. The database token remains only in the server environment. No client, browser page, desktop binary or offline bundle may contain a direct SpacetimeDB credential.
 
 ### Local-first storage
 
-Desktop study remains usable without sign-in. The web app requires sign-in before a first download. Browser progress, drafts, preferences and settings continue to use existing browser storage. Optional offline study copies lesson material into Cache Storage only after the learner chooses it. Mac keeps the local profile in `progress.json` and mirrors it to SQLite. Signed-in snapshots, draft heads, cursors and outgoing operations live in per-actor SQLite records. See [local storage](ARCHITECTURE.md#local-data-and-offline-operation). Anyone with the same browser or operating-system profile may be able to read local copies.
+Mac, iPhone and iPad study work without sign-in. The [iOS manifest](../ios/PrivacyInfo.xcprivacy) covers optional account-linked functionality. Name, email and account ID support sign-in. Lesson interaction and timing, user content such as draft text, and other data such as weekly goals and the larger text setting support sync. The iOS app uses the system sign-in sheet, a device-only Keychain item and the same account-scoped study store as the Mac. Cloud sync excludes local iOS Guide conversations and notes. Sign-out alone can leave profile hints, local work and pending edits. Use a separate device profile on shared hardware.
+
+The web app requires sign-in before a first download. Browser progress, drafts, preferences and settings continue to use existing browser storage. Optional offline study copies lesson material into Cache Storage only after the learner chooses it. Mac keeps the local profile in `progress.json` and mirrors it to SQLite. Signed-in snapshots, draft heads, cursors and outgoing operations live in per-actor SQLite records. See [local storage](ARCHITECTURE.md#local-data-and-offline-operation). Anyone with the same browser or operating-system profile may be able to read local copies.
 
 The browser stores account IDs and provider labels in `hallpass.signin.profiles.v1`. It keeps four recent entries plus hints flagged for pending edits. The flag helps locate work. IndexedDB holds the actual queue. Mac stores account IDs and provider labels alongside the existing merge choices in `cloud-ui.json` and finds pending changes in SQLite. These hints omit email addresses, names, passwords and tokens. They can survive sign-out. A return URL can include the full pseudonymous actor and method in browser history and server logs. Neither grants access. The gateway verifies the authenticated identity separately.
 
@@ -76,7 +78,7 @@ Treat all submitted source and output as learner-controlled content. Do not inde
 
 ### Required controls
 
-- TLS for hosted portal traffic; loopback only for the desktop sign-in redirect.
+- Hosted portal traffic uses TLS. Only the sign-in redirect on Mac, iPhone and iPad uses loopback.
 - State and S256 PKCE validation for OIDC and the Mac handoff. Keep direct provider and password identities separate.
 - Browser writes are same-origin JSON POSTs with `no-store`; desktop bearer requests do not rely on an Origin header.
 - Server-only database token, publisher or delegated portal private SpacetimeDB gateway, strict key format and no client database credentials.
@@ -113,7 +115,7 @@ Deletion has these limits:
 Use the [release runbook](RELEASE-OPERATIONS.md) and [current evidence](../.planning/quick/20261217-p0/SUMMARY.md). Checked controls have automated candidate evidence. Hosted observations and remaining independent checks are listed separately in the evidence.
 
 - [x] Contract conformance tests pass for auth, session, exchange, revoke, profile and delete-user routes.
-- [x] Desktop login uses random state, S256 PKCE and loopback redirect validation; bad state or redirect fails closed.
+- [x] The shared Mac and iOS sign-in code uses random state and S256 PKCE. It rejects invalid loopback redirects and mismatched state.
 - [x] `/auth/options` accurately reports hosted and Spacetime support; signed-out users are not offered cloud sync as active.
 - [x] Browser write requests enforce JSON POST, same origin and no-store; desktop bearer requests remain narrowly scoped.
 - [ ] Database token appears only in server configuration; no token is present in client bundles, pages, source maps or desktop artifacts.

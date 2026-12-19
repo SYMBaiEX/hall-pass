@@ -162,7 +162,11 @@ impl Chat {
             composing: None,
             composer_focused: false,
             slot: StageSlot::default(),
-            configured: home().join("guide-names.json").is_file() || look().crew != Crew::default(),
+            // Open Guide on a phone or tablet continues the conversation
+            // started in the floating panel. Customization is still optional.
+            configured: cfg!(target_os = "ios")
+                || home().join("guide-names.json").is_file()
+                || look().crew != Crew::default(),
             draft: None,
             names,
             field,
@@ -614,7 +618,7 @@ impl Hall {
                 field.set_value("", w, cx);
                 field.focus(w, cx);
             });
-        } else if self.page != Page::Guide {
+        } else if self.page != Page::Guide && !cfg!(target_os = "ios") {
             self.chat
                 .composer
                 .update(cx, |field, cx| field.focus(w, cx));
@@ -810,10 +814,23 @@ impl Hall {
                 .when(cramped, |v| v.size(px(24.)))
         };
         let lesson = self.chat_context();
-        let collapse_suggestions =
-            dense && !chat.book.turns().is_empty() && !matches!(chat.topic, Quiz(_) | Hint(_));
+        let collapse_suggestions = dense
+            && !chat.book.turns().is_empty()
+            && !matches!(chat.topic, Quiz(_) | Hint(_))
+            && !(cfg!(target_os = "ios") && matches!(chat.topic, Answer(..)));
         let heading = if dense {
-            let status = SharedString::from(if streaming {
+            let floating = cfg!(target_os = "ios") && self.page != Page::Guide;
+            let status = SharedString::from(if floating {
+                if typing || streaming {
+                    format!("{name} is typing…")
+                } else if let Some(item) = lesson.as_ref() {
+                    item.title.to_string()
+                } else if chat.agent.remote() {
+                    chat.provider_status().to_string()
+                } else {
+                    "On-device replies".to_string()
+                }
+            } else if streaming {
                 format!("{name} · {}", chat.provider_status())
             } else if typing {
                 format!("{name} is typing…")
@@ -830,17 +847,20 @@ impl Hall {
                             .flex_none(),
                     )
                 })
-                .when(self.page != Page::Guide, |v| {
-                    v.child(icon(
-                        if lesson.is_some() {
-                            "book-open"
-                        } else {
-                            "sparkles"
-                        },
-                        mark::SMALL,
-                        c.accent,
-                    ))
-                })
+                .when(
+                    self.page != Page::Guide && (!floating || lesson.is_some()),
+                    |v| {
+                        v.child(icon(
+                            if lesson.is_some() {
+                                "book-open"
+                            } else {
+                                "sparkles"
+                            },
+                            mark::SMALL,
+                            c.accent,
+                        ))
+                    },
+                )
                 .child(
                     txt(status.clone(), ty::META, c.soft)
                         .flex_1()
@@ -890,6 +910,8 @@ impl Hall {
                                     format!("{name}  ·  {}", chat.provider_status())
                                 } else if typing {
                                     format!("{name} is typing…")
+                                } else if cfg!(target_os = "ios") && !chat.agent.remote() {
+                                    "On-device replies".into()
                                 } else if self.page == Page::Guide {
                                     let rank =
                                         achievements::Journey::rank_for(self.p.completed.len());
@@ -936,12 +958,15 @@ impl Hall {
                 v.child(control("New chat", "plus", NewChat, false))
             });
         frame
-            .child(
-                heading
-                    .flex_none()
-                    .pb(px(if dense { 0. } else { space::XS })),
-            )
-            .child(rule())
+            .when(!viewport().editing_landscape(), |frame| {
+                frame
+                    .child(
+                        heading
+                            .flex_none()
+                            .pb(px(if dense { 0. } else { space::XS })),
+                    )
+                    .child(rule())
+            })
             .child(thread.when(chat.scroll.max_offset().y > px(1.), |v| {
                 v.vertical_scrollbar(&chat.scroll)
             }))
@@ -955,15 +980,19 @@ impl Hall {
             .when(
                 !welcome
                     && !typing
+                    && !(cfg!(target_os = "ios") && chat.composer_focused)
                     && chat.agent.pending.is_none()
                     && !collapse_suggestions
                     && (!chat.agent.remote() || chat.book.turns().is_empty()),
                 |v| v.child(self.suggestions(cx, dense).flex_none()),
             )
             .when(chat.agent.failed(), |v| v.child(chat.agent.footer(cx)))
-            .child(chat.compose_panel(cx, name, dense).when(cramped, |v| {
-                v.gap(px(space::TINY)).px(px(space::XS)).py(px(space::TINY))
-            }))
+            .child(
+                chat.compose_panel(cx, name, dense, self.page != Page::Guide)
+                    .when(cramped, |v| {
+                        v.gap(px(space::TINY)).px(px(space::XS)).py(px(space::TINY))
+                    }),
+            )
     }
 }
 
@@ -1181,6 +1210,12 @@ impl Hall {
         let editing = self.chat.editing();
         let width = viewport().inner();
         let stack = width < 780.;
+        // The compact conversation's portrait lives in its header. When the
+        // keyboard hides that header, discard the previous frame's paint slot.
+        #[cfg(target_os = "ios")]
+        if stack && !editing && self.chat.library.is_none() && viewport().editing_landscape() {
+            self.chat.slot.0.set(None);
+        }
         let compact_edit = stack && editing;
         let pad = look().space(if stack { space::MD } else { space::XL });
         let inner = width;

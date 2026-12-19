@@ -2,7 +2,9 @@
 use crate::{Exercise, resources};
 #[cfg(target_os = "macos")]
 use anyhow::Context as _;
-use anyhow::{Result, bail, ensure};
+#[cfg(not(target_os = "ios"))]
+use anyhow::bail;
+use anyhow::{Result, ensure};
 use std::time::{Duration, Instant};
 #[cfg(target_os = "macos")]
 use std::{
@@ -48,6 +50,10 @@ fn bounded_error(err: anyhow::Error) -> anyhow::Error {
 }
 
 fn execute_inner(e: &Exercise, s: &str) -> Result<String> {
+    #[cfg(target_os = "ios")]
+    if e.kind == "py" {
+        return ios_python::run(s, &e.tests, &e.files);
+    }
     if e.kind == "sql" {
         let mut out = query(&e.tests, s)?;
         for (name, setup) in &e.files {
@@ -66,13 +72,36 @@ fn execute_inner(e: &Exercise, s: &str) -> Result<String> {
         s,
         e.tests
     );
+    #[cfg(not(target_os = "ios"))]
     if e.kind == "py" {
         return python(&script);
     }
-    javascript(&script, e.kind == "ts")
+    let typescript = e.kind == "ts";
+    #[cfg(target_os = "ios")]
+    {
+        // GCD worker stacks can be smaller than the QuickJS 2 MiB JS stack
+        // limit. Leave room for the native compiler and interpreter as well.
+        std::thread::Builder::new()
+            .name("Hall Pass JavaScript".into())
+            .stack_size(8 * 1024 * 1024)
+            .spawn(move || javascript(&script, typescript))?
+            .join()
+            .map_err(|_| anyhow::anyhow!("The JavaScript runner stopped."))?
+    }
+    #[cfg(not(target_os = "ios"))]
+    javascript(&script, typescript)
 }
 
-#[cfg(not(target_os = "macos"))]
+#[cfg(target_os = "ios")]
+#[path = "ios_python.rs"]
+mod ios_python;
+
+#[cfg(target_os = "ios")]
+fn python(s: &str) -> Result<String> {
+    ios_python::run(s, "", &Default::default())
+}
+
+#[cfg(not(any(target_os = "macos", target_os = "ios")))]
 fn python(_s: &str) -> Result<String> {
     bail!("Python requires a packaged isolated runner for this platform.")
 }

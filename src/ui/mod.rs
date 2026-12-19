@@ -42,6 +42,8 @@ mod exercise;
 mod figure;
 mod finder;
 mod fonts;
+#[cfg(target_os = "ios")]
+mod ios_files;
 mod journey;
 mod lesson;
 mod lesson_panes;
@@ -82,9 +84,19 @@ actions!(
     ]
 );
 pub fn run() {
+    #[cfg(target_os = "ios")]
+    chrome::ios_access::install();
     gpui_platform::application()
         .with_assets(gpui_kit_assets::AllAssets)
         .run(|cx| {
+            // UIKit doesn't expose desktop font families through font-kit. Register
+            // a GPUI fallback before the component library probes the system fonts.
+            #[cfg(target_os = "ios")]
+            cx.text_system()
+                .add_fonts(vec![std::borrow::Cow::Borrowed(include_bytes!(
+                    "../../ios/Fonts/NotoSans-Regular.ttf"
+                ))])
+                .unwrap();
             gpui_component::init(cx);
             #[cfg(target_os = "macos")]
             ambient::sync_motion(cx);
@@ -137,7 +149,9 @@ pub fn run() {
                     ToggleSidebar,
                     None,
                 ),
+                #[cfg(not(target_os = "ios"))]
                 KeyBinding::new("cmd-q", Quit, None),
+                #[cfg(not(target_os = "ios"))]
                 KeyBinding::new("ctrl-q", Quit, None),
             ]);
             let (run, submit) = if cfg!(target_os = "macos") {
@@ -149,41 +163,19 @@ pub fn run() {
                 KeyBinding::new(run, RunCheck, Some("Workspace")),
                 KeyBinding::new(submit, SubmitAnswer, Some("Workspace")),
             ]);
+            #[cfg(not(target_os = "ios"))]
             cx.on_action(|_: &Quit, cx| cx.quit());
+            #[cfg(not(target_os = "ios"))]
             cx.on_window_closed(|cx, _| {
                 if cx.windows().is_empty() {
                     cx.quit()
                 }
             })
             .detach();
-            let screen = cx
-                .primary_display()
-                .map(|d| d.bounds().size)
-                .unwrap_or(size(px(1440.), px(930.)));
-            let bounds = Bounds::centered(
-                None,
-                size(
-                    px(layout::WINDOW_WIDTH).min(screen.width - px(36.)),
-                    px(layout::WINDOW_HEIGHT).min(screen.height - px(95.)),
-                ),
-                cx,
-            );
-            #[cfg(feature = "visual-tests")]
-            let bounds = if std::env::var_os("HALL_PASS_COMPACT").is_some() {
-                Bounds::centered(None, size(px(1030.), px(640.)), cx)
-            } else {
-                bounds
-            };
-            let opts = WindowOptions {
-                window_bounds: Some(WindowBounds::Windowed(bounds)),
-                window_min_size: Some(size(px(layout::MIN_WIDTH), px(layout::MIN_HEIGHT))),
-                titlebar: Some(TitlebarOptions {
-                    title: Some("Hall Pass".into()),
-                    appears_transparent: cfg!(target_os = "macos"),
-                    traffic_light_position: Some(point(px(18.), px(25.))),
-                }),
-                ..Default::default()
-            };
+            #[cfg(target_os = "ios")]
+            let opts = WindowOptions::default();
+            #[cfg(not(target_os = "ios"))]
+            let opts = desktop_window_options(cx);
             cx.open_window(opts, |w, cx| {
                 let ui = cx.new(|cx| Hall::new(w, cx));
                 let stage = cx.new(|cx| ambient::Stage::new(ui, w, cx));
@@ -195,6 +187,115 @@ pub fn run() {
             updates::start(cx);
         })
 }
+#[cfg(not(target_os = "ios"))]
+fn desktop_window_options(cx: &App) -> WindowOptions {
+    let screen = cx
+        .primary_display()
+        .map(|d| d.bounds().size)
+        .unwrap_or(size(px(1440.), px(930.)));
+    let bounds = Bounds::centered(
+        None,
+        size(
+            px(layout::WINDOW_WIDTH).min(screen.width - px(36.)),
+            px(layout::WINDOW_HEIGHT).min(screen.height - px(95.)),
+        ),
+        cx,
+    );
+    #[cfg(feature = "visual-tests")]
+    let bounds = if std::env::var_os("HALL_PASS_COMPACT").is_some() {
+        Bounds::centered(None, size(px(1030.), px(640.)), cx)
+    } else {
+        bounds
+    };
+    WindowOptions {
+        window_bounds: Some(WindowBounds::Windowed(bounds)),
+        window_min_size: Some(size(px(layout::MIN_WIDTH), px(layout::MIN_HEIGHT))),
+        titlebar: Some(TitlebarOptions {
+            title: Some("Hall Pass".into()),
+            appears_transparent: cfg!(target_os = "macos"),
+            traffic_light_position: Some(point(px(18.), px(25.))),
+        }),
+        ..Default::default()
+    }
+}
+
+fn workspace_size(w: &Window) -> Size<Pixels> {
+    if cfg!(target_os = "ios") {
+        w.fully_visible_bounds().size
+    } else {
+        w.viewport_size()
+    }
+}
+
+fn modal_layer(id: &'static str, content: impl IntoElement) -> AnyElement {
+    if cfg!(target_os = "ios") {
+        div()
+            .absolute()
+            .inset_0()
+            .id(id)
+            .role(Role::Dialog)
+            .child(content)
+            .into_any_element()
+    } else {
+        content.into_any_element()
+    }
+}
+
+// Resolve the handle during render so it survives redraws and remains scoped
+// to the pane's element ID (including the current lesson or settings tab).
+#[derive(IntoElement)]
+struct ScrollRegion {
+    element: Stateful<Div>,
+    role: Role,
+}
+
+fn scroll_region(element: Stateful<Div>) -> AnyElement {
+    if cfg!(target_os = "ios") {
+        ScrollRegion {
+            element,
+            role: Role::ScrollView,
+        }
+        .into_any_element()
+    } else {
+        element.overflow_y_scroll().into_any_element()
+    }
+}
+
+impl RenderOnce for ScrollRegion {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let id = Element::id(&self.element).expect("scroll region needs an ID");
+        let handle = window
+            .use_keyed_state((id, "accessible-scroll"), cx, |_, _| ScrollHandle::new())
+            .read(cx)
+            .clone();
+        accessible_scroll(self.element, &handle)
+            .role(self.role)
+            .overflow_y_scroll()
+            .track_scroll(&handle)
+            .vertical_scrollbar(&handle)
+    }
+}
+
+fn accessible_scroll(mut element: Stateful<Div>, scroll: &ScrollHandle) -> Stateful<Div> {
+    if cfg!(target_os = "ios") {
+        element = element.role(Role::ScrollView);
+        for (action, direction) in [
+            (AccessibleAction::ScrollDown, -1.),
+            (AccessibleAction::ScrollUp, 1.),
+        ] {
+            let scroll = scroll.clone();
+            element = element.on_a11y_action(action, move |_, window, _| {
+                let mut offset = scroll.offset();
+                let page = scroll.bounds().size.height * 0.85;
+                offset.y = (offset.y + page * direction).clamp(-scroll.max_offset().y, px(0.));
+                scroll.set_offset(offset);
+                window.refresh();
+            });
+        }
+    }
+    element
+}
+
 type Cx<'a> = Context<'a, Hall>;
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 enum Page {
@@ -276,16 +377,19 @@ enum Act {
     Install(String),
     Details(String),
     Sample(sampler::State),
+    #[cfg(not(target_os = "ios"))]
     OpenFolder,
     Remove(String),
     ConfirmRemove(String),
     Export(String),
     SaveAsset(String, bool),
     Dismiss,
+    RetrySave,
     SaveName,
     Motion,
 }
 struct Visit {
+    show_task: bool,
     offset: Point<Pixels>,
     page: Page,
     queue: Vec<String>,
@@ -303,6 +407,21 @@ impl Page {
 
 mod key_controls;
 use key_controls::*;
+
+fn draft_needs_flush(scheduled: bool, save_failed: bool) -> bool {
+    // The timer is consumed even if its write fails.
+    scheduled || save_failed
+}
+
+#[cfg(any(target_os = "ios", test))]
+fn resume_exercise(
+    profile: &Profile,
+    module: &Module,
+    lesson: &Lesson,
+    previous_pane: Option<bool>,
+) -> bool {
+    previous_pane.unwrap_or_else(|| profile.started(module, lesson))
+}
 
 struct Hall {
     chat: wisp::Chat,
@@ -378,6 +497,21 @@ struct Hall {
 impl Hall {
     fn new(w: &mut Window, cx: &mut Cx) -> Self {
         cx.on_release(|s, _| s.flush_draft()).detach();
+        // UIKit may suspend the process before the pending draft timer runs.
+        #[cfg(target_os = "ios")]
+        {
+            let hall = cx.weak_entity();
+            cx.on_app_lifecycle(move |phase, cx| {
+                use AppLifecyclePhase::{Background, Disconnected, Inactive};
+                if matches!(phase, Inactive | Background | Disconnected) {
+                    let _ = hall.update(cx, |s, cx| {
+                        s.flush_draft();
+                        cx.notify();
+                    });
+                }
+            })
+            .detach();
+        }
         cx.on_app_quit(|s, _| {
             s.flush_draft();
             std::future::ready(())
@@ -593,7 +727,8 @@ impl Hall {
                 .timer(Duration::from_millis(500))
                 .await;
             let _ = this.update(cx, |s, cx| {
-                if !s.save() {
+                let was_paused = s.saving_paused();
+                if !s.save() || was_paused {
                     cx.notify();
                 }
             });
@@ -601,12 +736,13 @@ impl Hall {
     }
 
     fn flush_draft(&mut self) {
-        if self.draft_save.is_some() {
+        if draft_needs_flush(self.draft_save.is_some(), self.save_error) {
             self.save();
         }
     }
 
     fn save(&mut self) -> bool {
+        profile::clear_export_notice(&mut self.msg);
         self.draft_save = None;
         if self.cloud.using_cloud() {
             return self.save_cloud_partition();
@@ -693,12 +829,22 @@ impl Hall {
         false
     }
     fn go(&mut self, page: Page, w: &mut Window, cx: &mut Cx) {
+        self.go_with_pane(page, None, w, cx);
+    }
+    fn go_with_pane(
+        &mut self,
+        page: Page,
+        _previous_pane: Option<bool>,
+        w: &mut Window,
+        cx: &mut Cx,
+    ) {
         if self.blocked(&page, self.p.in_plan, cx) {
             return;
         }
         if self.page == page {
             return;
         }
+        profile::clear_export_notice(&mut self.msg);
         self.flush_draft();
         // Share one search field, but keep each browser's filters for the session.
         if self.page.browsable() {
@@ -737,6 +883,7 @@ impl Hall {
         if !matches!((&self.page, &page), (Page::Study(_), Page::Study(_))) {
             let study = matches!(self.page, Page::Study(_));
             self.trail.push(Visit {
+                show_task: self.show_task,
                 offset: self.scroll.offset(),
                 page: self.page.clone(),
                 queue: if study {
@@ -779,6 +926,12 @@ impl Hall {
                 return;
             };
             self.p.active = id.clone();
+            #[cfg(target_os = "ios")]
+            {
+                // Choose a pane only on entry. A resize, keyboard change or
+                // autosave must never undo an explicit switch to the lesson.
+                self.show_task = resume_exercise(&self.p, m, l, _previous_pane);
+            }
             let key = m.credit(l);
             let e = &l.exercise;
             let initial = self
@@ -883,7 +1036,9 @@ impl Render for Hall {
             smoke::VISIBLE_FRAME.set(w.is_visible());
         }
         self.process_cloud_switch(w, cx);
-        Viewport::update(w.viewport_size());
+        Viewport::update(workspace_size(w));
+        #[cfg(target_os = "ios")]
+        Viewport::set_keyboard_visible(w.insets().ime.bottom > px(0.));
         self.landmarks.clear();
         reset_ids();
         let extent = self
@@ -912,7 +1067,10 @@ impl Render for Hall {
             })
             .child(content.flex_1().min_w_0().w_auto())
             .when(!docked && extent > 0., |v| {
-                v.child(self.sidebar_drawer(extent, cx))
+                v.child(modal_layer(
+                    "sidebar-layer",
+                    self.sidebar_drawer(extent, cx),
+                ))
             });
         col()
             .relative()
@@ -965,19 +1123,29 @@ impl Render for Hall {
             .child(header)
             .child(body)
             .child(self.study_bar(w, cx))
-            .when(self.player.open, |v| v.child(self.player_panel(w, cx)))
-            .when(self.finder.open, |v| v.child(self.finder_panel(cx)))
+            .when(self.player.open, |v| {
+                v.child(modal_layer("player-layer", self.player_panel(w, cx)))
+            })
+            .when(self.finder.open, |v| {
+                v.child(modal_layer("finder-layer", self.finder_panel(cx)))
+            })
             .when(self.cloud_needs_overlay(), |v| {
-                v.child(self.cloud_overlay(cx))
+                v.child(modal_layer("account-layer", self.cloud_overlay(cx)))
             })
     }
 }
 impl Hall {
+    fn saving_paused(&self) -> bool {
+        self.save_error || (self.read_error && !self.cloud.using_cloud())
+    }
+
+    fn can_retry_save(&self) -> bool {
+        self.save_error && (!self.read_error || self.cloud.using_cloud())
+    }
+
     fn frame(&self, cx: &Cx) -> Div {
-        let notice = if self.read_error && !self.cloud.using_cloud() {
-            "Could not read progress.json. Progress and drafts cannot be saved until the file is restored.".into()
-        } else if self.save_error {
-            "Could not save progress or drafts. Check the space and permissions in your Hall Pass folder.".into()
+        let notice = if self.saving_paused() {
+            profile::paused_notice(&self.msg, self.read_error && !self.cloud.using_cloud())
         } else if !self.msg.is_empty() {
             self.msg.clone()
         } else if !self.lib.errors.is_empty() && self.page != Page::Shop {
@@ -1022,6 +1190,9 @@ impl Hall {
                             .overflow_y_scroll()
                             .child(txt(notice, ty::CONTROL, colors().accent)),
                     )
+                    .when(self.can_retry_save(), |v| {
+                        v.child(key_button(cx, "Retry save", "", Act::RetrySave, true))
+                    })
                     .when(!self.save_error && !self.read_error, |v| {
                         v.child(if self.msg.is_empty() {
                             key_button(cx, "Inspect", "arrow-right", Act::Go(Page::Shop), false)
@@ -1093,6 +1264,7 @@ impl Hall {
                         .pb(px(layout::PAGE_BOTTOM)),
                 )
                 .id(SharedString::from(format!("scroll-{:?}", self.page)))
+                .map(|v| accessible_scroll(v, &self.scroll))
                 .overflow_y_scroll()
                 .track_scroll(&self.scroll)
                 .vertical_scrollbar(&self.scroll),
@@ -1104,6 +1276,61 @@ impl Hall {
 mod tests {
     use super::activation_press;
     use gpui::Modifiers;
+
+    #[test]
+    fn lifecycle_flush_retries_failed_autosave_without_a_timer() -> anyhow::Result<()> {
+        use hall_pass::{Profile, cloud::store};
+
+        let home = tempfile::tempdir()?;
+        let dir = home.path().join("cloud");
+        let actor = "a".repeat(64);
+        let mut profile = Profile::default();
+        profile.drafts.insert("lesson".into(), "cloud text".into());
+        hall_pass::cloud::bridge::preserve_device_draft(&mut profile, "lesson", "my edit");
+
+        // A file temporarily prevents the store from opening its directory.
+        std::fs::write(&dir, b"busy")?;
+        let failed = store::save(&dir, &actor, &profile, &[]).is_err();
+        assert!(failed);
+        std::fs::rename(&dir, home.path().join("unblocked"))?;
+        if super::draft_needs_flush(false, failed) {
+            store::save(&dir, &actor, &profile, &[])?;
+        }
+        assert_eq!(store::load(&dir, &actor)?, Some(profile));
+        assert!(super::draft_needs_flush(true, false));
+        assert!(!super::draft_needs_flush(false, false));
+        Ok(())
+    }
+
+    #[test]
+    fn ios_resumes_only_unfinished_drafts_unless_reading_was_chosen() {
+        let module =
+            hall_pass::parse(include_bytes!("../../templates/starter.json"), false).unwrap();
+        let lesson = module.ordered().next().unwrap();
+        let mut profile = hall_pass::Profile::default();
+        let resume = |profile: &hall_pass::Profile, pane| {
+            super::resume_exercise(profile, &module, lesson, pane)
+        };
+        assert!(!resume(&profile, None));
+        assert!(resume(&profile, Some(true)));
+        profile.set_draft(&module, lesson, "partial answer".into());
+        assert!(resume(&profile, None));
+        assert!(!resume(&profile, Some(false)));
+        profile.set_draft(
+            &module,
+            lesson,
+            hall_pass::practice::initial(&lesson.exercise).into(),
+        );
+        assert!(!resume(&profile, None));
+        profile.set_draft(&module, lesson, "recorded answer".into());
+        profile.submit(
+            &module,
+            lesson,
+            true,
+            hall_pass::date("2026-12-19").unwrap(),
+        );
+        assert!(!resume(&profile, None));
+    }
 
     #[test]
     fn keyboard_activation_is_once_per_unmodified_press() {

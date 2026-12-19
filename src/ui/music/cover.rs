@@ -33,7 +33,7 @@ pub(super) fn load(service: Service, art: &str, id: &str) -> Option<Vec<u8>> {
         if offline() || !spotify_url(art) {
             return None;
         }
-        let cfg = ureq::Agent::config_builder()
+        let cfg = hall_pass::http_config()
             .max_redirects(0)
             .timeout_global(Some(Duration::from_secs(6)))
             .build();

@@ -7,10 +7,11 @@ use std::cell::Cell;
 pub(super) struct Viewport {
     pub width: f32,
     window_width: f32,
+    keyboard_visible: bool,
     pub height: f32,
 }
 thread_local! {
-    static CURRENT: Cell<Viewport> = const { Cell::new(Viewport{width: layout::WINDOW_WIDTH, window_width: layout::WINDOW_WIDTH, height: layout::WINDOW_HEIGHT}) };
+    static CURRENT: Cell<Viewport> = const { Cell::new(Viewport{width: layout::WINDOW_WIDTH, window_width: layout::WINDOW_WIDTH, height: layout::WINDOW_HEIGHT, keyboard_visible: false}) };
 }
 pub(super) fn viewport() -> Viewport {
     CURRENT.get()
@@ -21,6 +22,7 @@ impl Viewport {
         CURRENT.set(Viewport {
             width: size.width.into(),
             window_width: size.width.into(),
+            keyboard_visible: false,
             height: size.height.into(),
         });
     }
@@ -37,8 +39,24 @@ impl Viewport {
         CURRENT.set(original);
         content
     }
+    #[cfg(target_os = "ios")]
+    pub fn set_keyboard_visible(visible: bool) {
+        CURRENT.set(Self {
+            keyboard_visible: visible,
+            ..viewport()
+        });
+    }
+
+    // With a landscape phone keyboard up, prioritize the active editor.
+    // The study bar retains a Done button to restore navigation.
+    pub fn editing_landscape(self) -> bool {
+        self.keyboard_visible && self.height < 280.
+    }
+
     pub fn header(self) -> f32 {
-        if self.window_width < layout::DESKTOP {
+        if self.editing_landscape() {
+            0.
+        } else if self.window_width < layout::DESKTOP {
             layout::SHORT_HEADER
         } else {
             layout::HEADER
@@ -83,6 +101,7 @@ mod tests {
             let v = Viewport {
                 width: width as f32,
                 window_width: width as f32,
+                keyboard_visible: false,
                 height: 640.,
             };
             for (minimum, limit) in [(layout::PATH_TILE_MIN, 2), (306., 3), (260., 3)] {

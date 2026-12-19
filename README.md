@@ -56,7 +56,7 @@ Press **⌘K** (**Ctrl+K** elsewhere) or use the magnifying glass in the header.
 
 On the dashboard, select **Set goal** and choose one to seven study days. Every submitted attempt counts toward that goal. A streak still requires a passing submission. The [profile](docs/screens/profile.png) also lets you save a private practice file and import missing notes, bookmarks and drafts. Imported work never changes your grades or awards.
 
-The optional [local study desk](platform/README.md) brings a practice file into a browser, lets you compare selected records across sessions and rehearses teacher feedback with fictional accounts. In this build, the website opens with a standalone demo. Browser lessons require signing in to the local study desk. The Mac app still works offline without an account. Open the [interactive roadmap](docs/roadmap.html) locally or read the [storage measurements](docs/STORAGE.md) for the pilot boundaries.
+The optional [local study desk](platform/README.md) brings a practice file into a browser, lets you compare selected records across sessions and rehearses teacher feedback with fictional accounts. The [public sample lesson](https://hallpasslabs.com/sample-lesson) needs no account. The hosted browser library uses Hall Pass Cloud sign-in. The local desk has separate rehearsal accounts. Mac, iPhone and iPad support offline study without an account. Open the [interactive roadmap](docs/roadmap.html) locally or read the [storage measurements](docs/STORAGE.md) for the pilot boundaries.
 
 ## Track your progress
 
@@ -156,7 +156,9 @@ python3 -B scripts/marketplace.py setup
 open "dist/Hall Pass.app"
 ```
 
-The script checks the Python archive digest, builds the desktop client, verifies the linked Marketplace, signs the app locally, checks that the library starts empty and tests the reference solutions against the external packages. Use the [Mac release guide](docs/MAC-RELEASE.md) for Developer ID signing and notarization with `npm run mac:release`. See [verification](docs/VERIFICATION.md) for separate release and GPUI tests. [GPUI](https://gpui.rs/) supports additional targets. Only the ARM64 macOS distribution has been packaged and tested here.
+The script checks the Python archive digest, builds the desktop client, verifies the linked Marketplace, signs the app locally, checks that the library starts empty and tests the reference solutions against the external packages. Use the [Mac release guide](docs/MAC-RELEASE.md) for Developer ID signing and notarization with `npm run mac:release`. See [verification](docs/VERIFICATION.md) for separate release and GPUI tests.
+
+For iPhone and iPad, follow the [native iOS build guide](ios/README.md). The Xcode project builds the shared Rust and GPUI workspace with an offline Marketplace and Python runtime.
 
 ## Author a course
 
