@@ -96,6 +96,7 @@ impl Hall {
             .into_iter()
             .enumerate()
             .map(|(i, (page, name))| {
+                let name = desk::section_label(name);
                 let stop = match page {
                     Page::Plan => Some(wisp::Stop::Plan),
                     Page::Guide => Some(wisp::Stop::Guide),

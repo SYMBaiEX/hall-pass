@@ -37,6 +37,7 @@ impl Hall {
             lessons: ls
                 .iter()
                 .map(|step| dashboard::Step {
+                    id: &step.id,
                     title: &step.title,
                     done: self.p.done(m, step),
                     xp: usize::from(step.exercise.xp),

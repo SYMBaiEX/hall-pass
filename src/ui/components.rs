@@ -77,8 +77,8 @@ pub fn daily_stars(count: usize) -> Div {
     let count = count.min(3);
     let hint = match count {
         0 => "Pass or review 3 different lessons.",
-        1 => "2 more lessons to go.",
-        2 => "One more lesson to go.",
+        1 => "2 more lessons for today’s stars.",
+        2 => "One more lesson for today’s stars.",
         _ => "All 3 stars earned today!",
     };
     col()
@@ -159,7 +159,7 @@ pub fn tap(cx: &Cx, label: impl Into<SharedString>, act: Act) -> Stateful<Div> {
 }
 pub fn pills() -> bool {
     look().modern()
-        && look().corners != appearance::Corners::Square
+        && look().corners == appearance::Corners::Soft
         && look().style != appearance::Style::Terminal
 }
 pub fn button(cx: &Cx, t: &str, symbol: &str, a: Act, gold: bool) -> Stateful<Div> {
@@ -171,7 +171,7 @@ pub(super) fn styled_button(
     symbol: &str,
     gold: bool,
 ) -> Stateful<Div> {
-    let round = pills() || (!look().flat() && look().corners != appearance::Corners::Square);
+    let round = look().corners == appearance::Corners::Soft;
     let c = if gold {
         colors().on_primary
     } else {
@@ -206,7 +206,6 @@ pub(super) fn styled_button(
         } else {
             grad(colors().control_top, colors().control_bottom)
         })
-        .shadow(material::contact())
         .hover(move |h| {
             h.bg(if gold {
                 grad(colors().primary_top, colors().primary_hover)

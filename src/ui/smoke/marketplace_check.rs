@@ -17,6 +17,30 @@ pub(super) async fn run(this: WeakEntity<Hall>, cx: &mut AsyncWindowContext) {
     })
     .unwrap();
     capture(cx, "browse").await;
+    let sample = |cx: &mut AsyncWindowContext, index, minutes, answer| {
+        act(
+            cx,
+            Act::Sample(sampler::State {
+                index,
+                minutes,
+                answer,
+            }),
+        );
+    };
+    sample(cx, 0, 1, None);
+    capture(cx, "pump").await;
+    sample(cx, 0, 3, Some(0));
+    capture(cx, "try-again").await;
+    sample(cx, 0, 3, Some(1));
+    capture(cx, "sample-solved").await;
+    sample(cx, 1, 0, Some(1));
+    capture(cx, "ai-solved").await;
+    this.update(cx, |v, _| {
+        assert!(v.lib.modules.is_empty() && v.p.history.is_empty() && v.p.active.is_empty());
+        assert_eq!(v.p.xp(), 0);
+    })
+    .unwrap();
+    sample(cx, 0, 0, None);
     for page in [
         Page::Home,
         Page::Paths,

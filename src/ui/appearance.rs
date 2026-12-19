@@ -91,7 +91,7 @@ impl Default for Appearance {
             accent: None,
             style: Style::Classic,
             compact: false,
-            texture: true,
+            texture: false,
             #[cfg(not(target_family = "wasm"))]
             backgrounds: ambient::Backgrounds::default(),
             leading: 155,
@@ -101,7 +101,7 @@ impl Default for Appearance {
             primers: true,
             serif: false,
             chapters: layout::CHAPTER_COLUMNS as u8,
-            rewards: true,
+            rewards: false,
             overview: true,
             sidebar_collapsed: false,
             #[cfg(not(target_family = "wasm"))]
@@ -110,8 +110,8 @@ impl Default for Appearance {
             guide_muted: false,
             #[cfg(not(target_family = "wasm"))]
             crew: Default::default(),
-            xp_bar: true,
-            dots: true,
+            xp_bar: false,
+            dots: false,
         }
     }
 }
@@ -163,7 +163,6 @@ impl Appearance {
     }
     pub fn display(self) -> &'static str {
         match self.style {
-            Style::Classic if self.modern() => ty::SANS,
             Style::Classic => ty::DISPLAY_FONT,
             Style::Studio => {
                 if cfg!(target_family = "wasm") {
@@ -186,7 +185,7 @@ impl Appearance {
             Corners::Auto => {}
         }
         match self.style {
-            Style::Classic if self.modern() => base * 1.85,
+            Style::Classic if self.modern() => base * 1.2,
             Style::Classic => base,
             Style::Studio => base + 5.,
             Style::Terminal => 2.,
@@ -482,7 +481,7 @@ mod tests {
     fn hex_fields_format_the_current_color() {
         assert_eq!(hex_text(parse_hex("#00d55d").unwrap()), "#00D55D");
         assert_eq!(hex_text(0), "#000000");
-        assert_eq!(hex_text(accent_source(Appearance::default())), "#E5E5E5");
+        assert_eq!(hex_text(accent_source(Appearance::default())), "#A1E4C8");
         let custom = parse_hex("#abcdef").unwrap();
         assert_eq!(
             accent_source(Appearance {

@@ -180,10 +180,10 @@ async function checkSyntax(page, language) {
     await page.keyboard.type('900')
     await page.mouse.click(700, 274)
     await page.waitForTimeout(550)
-    await page.mouse.click(766, 540)
+    await page.mouse.click(853, 284) // Submit practice beside Check answer
     await page.waitForFunction(() => Object.keys(JSON.parse(localStorage.getItem('hallpass.practice.v1.local')).reviews || {}).length === 1)
     await page.waitForTimeout(680)
-    await page.mouse.click(1210, 647) // Study in the companion receipt
+    await page.mouse.click(1210, 707) // Study below the explanation and rewards
     await page.waitForURL('**/' + two.id, {timeout:5000})
     const reviewed = await page.evaluate(() => JSON.parse(localStorage.getItem('hallpass.practice.v1.local')))
     assert.deepEqual(reviewed.completed, [one.id])
@@ -227,7 +227,11 @@ async function checkSyntax(page, language) {
         await page.mouse.wheel(0, 2500)
         await page.waitForTimeout(450)
       }
-      await page.mouse.click(800, { answer: 461, js: 522, rate: 552, portfolio: 765 }[activity])
+      // The Results tab replaces the code editor. Other checks keep their
+      // actions in place, and self-review still follows the full rubric.
+      await page.mouse.click(activity === 'portfolio' ? 800 : 850, {
+        answer: 220, js: 433, rate: 308, portfolio: 765,
+      }[activity])
       await page.waitForTimeout(350)
       const state = await page.evaluate(() => JSON.parse(localStorage.getItem('hallpass.practice.v1.local')))
       assert.equal(await page.evaluate(value => window.hpDailyStars(value), state), 1)

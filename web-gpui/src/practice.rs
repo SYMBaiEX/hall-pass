@@ -2,7 +2,7 @@ use super::*;
 use wasm_bindgen::JsValue;
 #[path = "../../src/ui/lesson_feedback.rs"]
 mod feedback;
-use feedback::Feedback;
+use feedback::{Feedback, Receipt};
 #[path = "../../src/ui/lesson_recording.rs"]
 mod recording;
 #[path = "../../src/ui/reward_receipt.rs"]
@@ -208,12 +208,12 @@ impl Practice {
         let Some(report) = &self.report else {
             return "";
         };
-        if !self.fields.as_ref().unwrap().exercise.code() {
+        if self.fields.as_ref().unwrap().exercise.portfolio() {
             &report.output
         } else if report.pass {
-            "Check passed."
+            "Correct. Submit to record your practice."
         } else {
-            "Check did not pass."
+            "Try again. Edit your answer or open the hint."
         }
     }
     fn finish(&mut self, report: grade::Report) {
@@ -720,7 +720,7 @@ impl Workspace {
                     .tool_errors()
                     .map(|message| txt(message, ty::META, c.red)),
             )
-            .child(reader::rich(
+            .child(reader::lesson_body(
                 data["body"].as_str().unwrap_or_default(),
                 self.large,
             ));
@@ -770,12 +770,25 @@ impl Workspace {
             };
             let mut result = state.report.as_ref().filter(|_| !portfolio).map(|report| {
                 let input = fields.value(cx);
+                let receipt = if state.saved {
+                    let chapter_done = course.chapters.iter().any(|chapter| {
+                        chapter.lessons.iter().any(|l| data["id"] == l.id)
+                            && chapter.lessons.iter().all(|l| self.stats.done(l))
+                    });
+                    Receipt::saved(
+                        state.awarded_xp,
+                        course.project,
+                        course.lessons().all(|l| self.stats.done(l)),
+                        chapter_done,
+                    )
+                } else {
+                    Receipt::Check
+                };
                 let feedback = Feedback {
                     report,
                     exercise: e,
                     input: &input,
-                    submitted: state.saved,
-                    xp: state.awarded_xp,
+                    receipt,
                     hint: state.hint,
                     large: self.large,
                 };
@@ -783,7 +796,7 @@ impl Workspace {
                     cx,
                     state
                         .saved
-                        .then(|| key_button(cx, next.0, "arrow-right", next.1.clone(), false)),
+                        .then(|| key_button(cx, next.0, "arrow-right", next.1.clone(), true)),
                     state
                         .saved
                         .then(|| self.progress["dailyStars"].as_u64().unwrap_or(0) as usize),
@@ -840,6 +853,8 @@ impl Workspace {
                 "Running…"
             } else if e.code() {
                 "Run code"
+            } else if e.task.contains("Use **Run**") {
+                "Run"
             } else if portfolio {
                 "Check structure"
             } else {
@@ -848,7 +863,15 @@ impl Workspace {
             let mut actions = row()
                 .flex_wrap()
                 .gap(px(space::XS))
-                .child(key_button(cx, label, "", Act::Run, true))
+                .child(key_button(cx, label, "", Act::Run, !state.correct()))
+                .when(!portfolio && state.can_record(), |v| {
+                    v.child(
+                        key_button(cx, "Submit practice", "check", Act::Record, true)
+                            .aria_description(
+                                "Records self-reported practice. A first pass awards XP.",
+                            ),
+                    )
+                })
                 .child(key_chip(cx, "Hint", state.hint, Act::Hint));
             if e.code() {
                 actions = actions.child(key_chip(
@@ -910,18 +933,8 @@ impl Workspace {
                         .aria_label(state.draft_status),
                 );
             }
-            if state.can_record() {
-                work = work.child(key_button(
-                    cx,
-                    if portfolio {
-                        "Record self-review"
-                    } else {
-                        "Submit for XP"
-                    },
-                    "",
-                    Act::Record,
-                    true,
-                ));
+            if portfolio && state.can_record() {
+                work = work.child(key_button(cx, "Record self-review", "", Act::Record, true));
             }
             if portfolio && state.saved {
                 work = work.child(daily_stars(

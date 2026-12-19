@@ -76,8 +76,6 @@ pub struct Palette {
     pub brand: u32,
     pub selected: u32,
     pub selected_edge: u32,
-    pub active_card: u32,
-    pub notice: u32,
     pub selection_overlay: u32,
     pub on_primary: u32,
     pub primary_top: u32,
@@ -109,8 +107,6 @@ pub struct Palette {
     pub ember_bottom: u32,
     pub ember_edge: u32,
     pub studied: u32,
-    pub trophy: u32,
-    pub locked: u32,
     pub confetti: [u32; 7],
     pub medals: [u32; 5],
 }
@@ -124,9 +120,9 @@ impl Scheme {
     fn seeds(self) -> (u32, u32, u32, u32, u32) {
         // Desk, sheet, type, accent and secondary ink.
         match self {
-            Self::Default => (0x080808, 0x121212, 0xf2f2f2, 0xe5e5e5, 0x63d7ff),
+            Self::Default => (0x102421, 0x192f2b, 0xfffaf0, 0xa1e4c8, 0x90cdf3),
             Self::Hall => (0x111620, 0x1c2230, 0xebedf4, 0xf2ca79, 0xa7bdfa),
-            Self::Paper => (0xf4ede0, 0xfffcf4, 0x362820, 0xa03f1f, 0x31675a),
+            Self::Paper => (0xf4f2e9, 0xfffdf6, 0x153b35, 0x086758, 0x924927),
             Self::Grove => (0x0e201f, 0x172e2b, 0xe6f5e8, 0x7fe1b9, 0xdac27a),
             Self::Glacier => (0xeaf0f8, 0xffffff, 0x162844, 0x2857ce, 0x6343ad),
             Self::Iris => (0x1d1729, 0x2c233b, 0xf5ebfe, 0xd8afff, 0xf2a9c6),
@@ -148,7 +144,17 @@ impl Palette {
         let hover = mix(panel, ink, 9);
         let tone = |value| readable(value, hover, letter);
         let accent = tone(a.accent.unwrap_or(seed));
-        let soft = mix(ink, panel, if high { 11 } else { 26 });
+        let soft = mix(
+            ink,
+            panel,
+            if high {
+                11
+            } else if light {
+                21
+            } else {
+                26
+            },
+        );
         let second = tone(second);
         let selected = mix(panel, accent, if light { 9 } else { 11 });
         let edge = mix(panel, ink, if high { 48 } else { 18 });
@@ -198,8 +204,6 @@ impl Palette {
             brand: mix(accent, letter, 20),
             selected,
             selected_edge: edge_accent,
-            active_card: mix(panel, accent, 6),
-            notice: selected,
             selection_overlay: (second << 8) | 60,
             on_primary: surface,
             primary_top: primary,
@@ -235,8 +239,6 @@ impl Palette {
             ember_bottom: mix(panel, flame, 5),
             ember_edge: mix(panel, flame, 41),
             studied: mix(panel, accent, 29),
-            trophy: mix(panel, second, 22),
-            locked: mix(panel, ink, 42),
             confetti: [
                 accent,
                 second,
@@ -255,50 +257,22 @@ impl Palette {
             ],
         };
         if a.modern() {
-            c.nav = 0x101010;
-            c.deep = 0x0b0b0b;
-            c.lift = 0x191919;
-            c.hover = 0x262626;
-            c.edge = 0x292929;
-            c.strong_edge = 0x3b3b3b;
-            c.code_surface = 0x0d0d0d;
-            c.soft = 0xb6b6b6;
-            c.green = 0x65ee83;
-            c.red = 0xff7381;
-            c.flame = 0xffad52;
-            c.syntax_keyword = 0xff8b75;
-            c.syntax_string = c.green;
-            c.syntax_literal = 0xc6a0ff;
+            c.nav = 0x142a26;
+            c.deep = 0x102320;
+            c.code_surface = 0x0c1c1b;
+            c.control_top = c.control_bottom;
+            c.control_edge = c.strong_edge;
+            c.green = tone(0xa5e6a3);
+            c.flame = tone(0xffbf77);
+            c.syntax_keyword = tone(0xff967d);
             c.syntax_function = second;
-            c.syntax_comment = 0x999999;
-            c.code = 0xdadada;
-            c.brand = ink;
-            c.lilac = 0xc09bff;
-            c.math_ink = ink;
-            c.selected = mix(panel, accent, 11);
-            c.selected_edge = mix(panel, accent, 37);
-            c.active_card = mix(panel, accent, 5);
-            c.notice = c.lift;
-            c.selection_overlay = (accent << 8) | 50;
-            c.on_primary = 0x080808;
-            c.primary_hover = mix(accent, WHITE, 45);
-            c.primary_top = mix(accent, RGB_MAX, 80);
-            c.primary_edge = c.primary_top;
-            c.control_top = 0x303030;
-            c.control_bottom = 0x1c1c1c;
-            c.control_hover = 0x393939;
-            c.control_edge = 0x464646;
-            c.reward_top = c.flame;
-            c.reward_bottom = c.flame;
-            c.progress_top = c.green;
-            c.progress_bottom = c.green;
-            c.studied = mix(panel, c.green, 24);
-            c.trophy = c.control_top;
-            c.locked = 0x909090;
+            c.primary_top = accent;
+            c.primary_edge = accent;
+            c.primary_hover = mix(accent, WHITE, 20);
+            c.progress_top = accent;
+            c.progress_bottom = accent;
             c.glow_amber = 0;
             c.glow_blue = 0;
-            c.medals = [0xe7ac79, 0xc9cdd4, c.flame, second, c.lilac];
-            c.confetti = [ink, c.soft, accent, ink, c.green, c.flame, c.lilac];
         }
         #[cfg(not(target_family = "wasm"))]
         {

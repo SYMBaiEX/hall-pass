@@ -13,7 +13,7 @@ fn duration_label(minutes: u32) -> String {
     }
 }
 
-pub(super) fn heading(tools: Div, compact: bool) -> Div {
+pub(super) fn heading(compact: bool) -> Div {
     let short = viewport().height < layout::COMPACT_HEIGHT;
     col()
         .gap(px(look().space(if compact {
@@ -23,17 +23,18 @@ pub(super) fn heading(tools: Div, compact: bool) -> Div {
         } else {
             space::MD
         })))
-        .child(
-            row()
-                .flex_wrap()
-                .justify_between()
-                .gap(px(space::XS))
-                .child(title(
-                    "Marketplace",
-                    if short { ty::SECTION } else { ty::PAGE },
-                ))
-                .child(tools),
-        )
+        .child(title(
+            "Explore a subject",
+            if short { ty::SECTION } else { ty::PAGE },
+        ))
+}
+pub(super) fn listings(tools: Div) -> Div {
+    row()
+        .flex_wrap()
+        .justify_between()
+        .gap(px(space::XS))
+        .child(title("All paths", ty::CARD_TITLE))
+        .child(tools)
 }
 pub(super) struct Filters<'a> {
     pub difficulty: &'a str,
@@ -150,8 +151,12 @@ pub(super) fn listing(
             .min_w_0()
             .flex_1()
             .gap(px(space::TINY))
-            .child(cap(format!("{origin}   /   {}", info.difficulty)))
             .child(title(info.title.to_owned(), ty::CARD_TITLE))
+            .child(txt(
+                format!("{}   ·   {}", info.difficulty, origin.to_lowercase()),
+                ty::META,
+                c.soft,
+            ))
             .child(txt(
                 format!("{}   ·   {}", info.category, duration_label(info.minutes)),
                 ty::META,

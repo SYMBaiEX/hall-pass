@@ -12,6 +12,7 @@ extern "C" {
 #[derive(Clone)]
 pub enum Change {
     Expand(usize),
+    Sample(sampler::State),
     Filter(String),
     Category(String),
     Level(String),
@@ -33,6 +34,7 @@ pub(super) struct Market {
     expanded: Option<usize>,
     pub(super) confirm: Option<usize>,
     pending: Option<usize>,
+    sample: sampler::State,
 }
 impl Path {
     fn details(&self) -> market_query::Details<'_> {
@@ -54,7 +56,7 @@ impl Path {
 
 impl Workspace {
     pub(super) fn init_market(&mut self, w: &mut Window, cx: &mut Cx) {
-        let input = cx.new(|cx| InputState::new(w, cx).placeholder("Search the Marketplace"));
+        let input = cx.new(|cx| InputState::new(w, cx).placeholder("Search paths"));
         cx.subscribe(&input, |_, _, _: &InputEvent, cx| cx.notify())
             .detach();
         self.market.search = Some(input);
@@ -65,6 +67,7 @@ impl Workspace {
         let market = &mut self.market;
         let confirmed = market.confirm.take();
         match change {
+            Sample(state) => market.sample = state,
             Expand(i) => market.expanded = (market.expanded != Some(i)).then_some(i),
             Filter(value) => market.filter = value,
             Category(value) => market.category = value,
@@ -103,6 +106,31 @@ impl Workspace {
         cx.notify();
     }
 
+    fn sample_target(&self) -> sampler::Destination {
+        use sampler::Destination::*;
+        let id = self.market.sample.path();
+        if let Some(i) = self.paths.iter().position(|m| m.id == id) {
+            let (course, lesson) = self.stats.front[i].unwrap_or((0, 0));
+            return Open(
+                self.paths[i].title.clone(),
+                Act::Nav(Nav::Open((i, course, lesson))),
+            );
+        }
+        if self.market.pending.is_some() {
+            return Note("Installing a path…");
+        }
+        if let Some((i, path)) = self
+            .market
+            .listings
+            .iter()
+            .enumerate()
+            .find(|(_, m)| m.id == id)
+        {
+            return Install(path.title.clone(), action(Change::Install(i, true)));
+        }
+        Note("This path isn’t available here. Try another example.")
+    }
+
     pub(super) fn market_page(&self, cx: &Cx) -> Div {
         let m = &self.market;
         let compact = viewport().inner() < 560. || viewport().height < layout::COMPACT_HEIGHT;
@@ -111,7 +139,20 @@ impl Workspace {
             "Standard reader",
             Act::Nav(Nav::External("/curriculum?marketplace=1")),
         ));
-        let page = market_view::heading(tools, compact)
+        let search = m.search.as_ref().unwrap();
+        let text = search.read(cx).value().trim().to_lowercase();
+        let unfiltered = text.is_empty()
+            && m.category.is_empty()
+            && m.difficulty.is_empty()
+            && m.filter.is_empty();
+        let page = market_view::heading(compact)
+            .when(unfiltered, |v| {
+                v.child(
+                    m.sample
+                        .render(cx, |s| action(Change::Sample(s)), self.sample_target()),
+                )
+            })
+            .child(market_view::listings(tools))
             .child(txt(
                 if self.paths.is_empty() {
                     "Choose a path to start your library."
@@ -129,7 +170,6 @@ impl Workspace {
                         .aria_label(self.notice.clone()),
                 )
             });
-        let search = m.search.as_ref().unwrap();
         let categories = m
             .listings
             .iter()
@@ -169,12 +209,11 @@ impl Workspace {
         }
         .render(
             page,
-            catalog::search_field(search, "Search the Marketplace", layout::ACTION),
+            catalog::search_field(search, "Search paths", layout::ACTION),
             subject,
             cx,
             compact,
         );
-        let text = search.read(cx).value().trim().to_lowercase();
         let query = market_query::Search {
             text: &text,
             category: &m.category,

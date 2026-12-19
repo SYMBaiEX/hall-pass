@@ -144,7 +144,7 @@ function recordProgress(id, status, revision, paths, pathSlug, catalog) {
   const after = window.hpJourney(paths, state, undefined, now, pathSlug, catalog)
   const events = window.hpMilestones(before, after)
   const stars = [window.hpStarSummary(after.stars, before.stars), ...events].map(escape).join('<br>')
-  return {saved, previous, stars, guide:after.guide, suggestion:repeated ? null : after.suggestion}
+  return {saved, previous, stars, guide:after.guide, suggestion:repeated ? null : after.suggestion, state}
 }
 async function load(path) {
   const response = await (window.hpFetchStudy || fetch)('/data/' + path + '.json', {signal})
@@ -174,27 +174,25 @@ function diagramAlternative(data, caption) {
   return '<div class="diagram-alternative"><h3>Text version</h3><p>'+escape(readable)+'</p></div>'+fold('Diagram source',block(data))
 }
 function experiment() {
-  const marks = Array.from({length:9},(_,i)=>'<path d="M49 '+(23+i*13)+'h'+(i%2?6:10)+'"/>').join('')
+  const marks = Array.from({length:9},(_,i)=>'<path d="M42 '+(27+i*13)+'h'+(i%2?6:10)+'"/>').join('')
   return `<section class="tank" aria-labelledby="tank-title">
     <div class="instrument">
-      <svg viewBox="0 0 145 156" aria-hidden="true">
-        <defs>
-          <linearGradient id="water"><stop stop-color="#70401d"/><stop offset=".48" stop-color="#ce8839"/><stop offset="1" stop-color="#6e4419"/></linearGradient>
-          <linearGradient id="tube"><stop stop-color="#aaa" stop-opacity=".1"/><stop offset=".2" stop-color="#fff" stop-opacity=".19"/><stop offset=".4" stop-color="#999" stop-opacity=".06"/><stop offset="1" stop-color="#fff" stop-opacity=".12"/></linearGradient>
-        </defs>
-        <ellipse cx="76" cy="136" rx="56" ry="14" fill="#090909" stroke="#444"/>
-        <ellipse cx="76" cy="131" rx="43" ry="10" fill="url(#water)"/>
-        <rect id="level" x="33" y="27" width="86" height="104" fill="url(#water)"/>
-        <ellipse id="surface" cx="76" cy="27" rx="43" ry="10" fill="#e9aa5b" stroke="#ffe1b3"/>
-        <path d="M33 18v113a43 10 0 0 0 86 0V18" fill="url(#tube)" stroke="#aaa"/>
-        <ellipse cx="76" cy="18" rx="43" ry="10" fill="none" stroke="#ddd"/>
-        <g stroke="#fff" transform="translate(0 4)">${marks}</g>
+      <svg viewBox="0 0 166 156" aria-hidden="true" stroke="#173e3a" stroke-width="2.5">
+        <ellipse cx="80" cy="138" rx="74" ry="11" fill="#99b89f" stroke="none"/>
+        <path d="M33 14h86v117a43 10 0 0 1-86 0Z" fill="#fff8dc"/>
+        <ellipse cx="76" cy="131" rx="43" ry="10" fill="#64b6b9" stroke="none"/>
+        <rect id="level" x="33" y="27" width="86" height="104" fill="#64b6b9" stroke="none"/>
+        <ellipse id="surface" cx="76" cy="27" rx="43" ry="8" fill="#a7dcce"/>
+        <path d="M33 14v117a43 10 0 0 0 86 0V14" fill="none"/>
+        <ellipse cx="76" cy="14" rx="43" ry="8" fill="#ffefc4"/>
+        <path d="M119 108h19q14 0 14 14v9h-12v-10h-21Z" fill="#e6af64"/>
+        <path d="M132 108v-8m-8 0h16"/>${marks}
       </svg>
-      <div><p class="example-tag">Example with smaller numbers</p><h2 id="tank-title">Follow the water</h2><output id="amount" for="minutes">8 L</output>
+      <div><h2 id="tank-title">Follow the water</h2><output id="amount" for="minutes refill">8 L</output>
         <div id="equation">8 − 2 × 0 = 8</div></div>
     </div>
-    <label for="minutes">Run the pump <span id="time">0 min</span></label>
-    <input id="minutes" type="range" min="0" max="3" value="0">
+    <label for="minutes">Pump out 2 litres a minute <span id="time">0 min</span></label>
+    <input id="minutes" type="range" min="0" max="3" value="0" aria-valuetext="0 minutes">
     <label><input type="checkbox" id="refill"> Pour 1 litre back in once</label>
   </section>`
 }
@@ -207,6 +205,7 @@ function wireTank(){
     find('#level').setAttribute('y',131-litres*13)
     find('#surface').setAttribute('cy',131-litres*13)
     find('#time').textContent = min+' min'
+    find('#minutes').setAttribute('aria-valuetext', min+(min===1?' minute':' minutes'))
     find('#amount').textContent = litres+' L'
     find('#equation').textContent = '8 − 2 × '+min+(refill?' + 1':'')+' = '+litres
   }
@@ -301,7 +300,7 @@ async function open() {
   const courseUrl = '/curriculum?path='+encodeURIComponent(path.slug)+'&course='+encodeURIComponent(course.id)
   const status = statusFor(initialState,l.id,revision)
   const nextLink = onward ? url(onward.id) : courseUrl
-  const nextLabel = !onward ? 'Course overview' : onward.course===course ? 'Next lesson' : 'Next course'
+  const nextLabel = !onward ? 'Course overview' : onward.course!==course ? 'Next course' : onward.chapter!==chapter ? 'Next chapter' : 'Next lesson'
   document.title = l.title+' · Hall Pass Labs'
   const intro = l.id===first
   const labels = {py:'Python',sql:'SQL',js:'JavaScript',ts:'TypeScript',portfolio:'Written response',order:'Sequence',pick:'Multiple choice',answer:'Short answer'}
@@ -347,15 +346,15 @@ async function open() {
           ${e.kind==='portfolio'?(e.options||[]).map(t=>'<label><input type="checkbox" data-criterion> '+escape(t)+'</label>').join(''):''}
           <small class="privacy-note">${synced ? 'Saved drafts and progress sync when connected. Keep sensitive information out of answers.' : 'Practice stays in this browser.'} It carries no school credit.</small>
           <div class="study-actions">
-            <button type="submit" class="btn btn-primary" id="check">${code?'Run tests':writing?'Check draft':'Check answer'}</button>
+            <button type="submit" class="btn btn-primary" id="check">${code?'Run tests':writing?'Check draft':e.task.includes('Use **Run**')?'Run':'Check answer'}</button>
             <button type="button" class="btn" id="hint" aria-expanded="false" aria-controls="clue">Show hint</button>
           </div>
           <small class="keyboard-note">${short?'Press Enter to check.':multiline?'Use Ctrl or ⌘ + Enter to check.':''}</small>
           <div role="status" aria-live="polite" aria-atomic="true" id="result"></div>
           <div class="feedback-actions" id="feedback-actions" hidden>
             <button type="button" id="record" class="btn btn-primary" hidden disabled>Record practice</button>
-            <button type="button" id="retry-later" class="btn" hidden>Retry later</button>
             <button type="button" id="recovery-edit" class="btn" hidden>Edit answer</button>
+            <button type="button" id="retry-later" class="btn" hidden>Retry later</button>
           </div>
           <div id="clue" hidden>${prose(e.hint || 'No extra hint is available for this task.')}</div>
           <details class="draft-box" ${hasDraft?'open':''}>
@@ -454,6 +453,7 @@ async function open() {
     }
     evaluation = null
     result.replaceChildren()
+    delete result.dataset.outcome
     feedbackActions.hidden = true
     record.hidden = true
     record.disabled = true
@@ -466,9 +466,18 @@ async function open() {
     retry.disabled = !!missedAlready
     retry.textContent = missedAlready ? 'Saved for retry' : 'Retry later'
     result.innerHTML = html
+    result.dataset.outcome = actions.record ? 'checked' : 'retry'
     record.hidden = !actions.record
     recoveryEdit.hidden = !actions.edit
     feedbackActions.hidden = !(actions.record || actions.hint || actions.edit)
+    // Checking with Enter can leave the response below the viewport. Keep
+    // keyboard focus in the answer, and show the explanation and actions.
+    const bottom = feedbackActions.getBoundingClientRect().bottom
+    if (bottom > window.innerHeight) {
+      const tall = bottom - result.getBoundingClientRect().top > window.innerHeight - 110
+      const target = tall ? result : feedbackActions
+      target.scrollIntoView({block:tall?'start':'nearest',behavior:'instant'})
+    }
   }
   retry.onclick = () => {
     if (!revision) return
@@ -673,6 +682,12 @@ async function open() {
     resetDraftArms()
     if (clearPracticeStore()) {
       savedDraft=null
+      recordedText=null
+      hideFeedback()
+      const onwardStep=find('#onward')
+      if (onward) onwardStep.textContent='Complete to unlock'
+      else onwardStep.innerHTML='<a href="'+courseUrl+'">Course overview →</a>'
+      find('#mark').after(onwardStep)
       find('#mark').textContent=''
       updateDraftUI('Local practice and draft working copies were cleared.')
       updateStorageNote()
@@ -702,20 +717,34 @@ async function open() {
       result.textContent='Your progress changed. Reopen the path to continue from the first unfinished lesson.'
       return
     }
-    const {saved, previous, stars, guide, suggestion}=recordProgress(l.id, kind, revision, paths, path.slug, catalog)
+    const {saved, previous, stars, guide, suggestion, state}=recordProgress(l.id, kind, revision, paths, path.slug, catalog)
     if (!saved) {
+      result.dataset.outcome='retry'
       result.innerHTML='<strong>Could not save practice</strong><p>Browser storage is unavailable. Your response is still here. Allow storage or free some space, then try recording again.</p>'
       return
     }
-    find('#onward').innerHTML='<a href="'+nextLink+'">'+nextLabel+' →</a>'
+    const progress = window.hpAccess(paths, state)
+    const done = item => progress.get(item.id)?.done
+    const milestone = previous ? 'Practice already recorded'
+      : lessons.every(done) ? (course.project ? 'Project complete' : 'Course complete')
+      : chapter.lessons.every(done) ? 'Chapter complete' : 'Lesson complete'
+    const onwardStep = find('#onward')
+    onwardStep.innerHTML = (onward && suggestion?.id!==onward.id ? '<span>'+escape(onward.title)+'</span>' : '')+
+      '<a class="btn btn-primary" href="'+nextLink+'">'+nextLabel+' →</a>'
+    feedbackActions.after(onwardStep)
+    evaluation=null
     recordedText = currentRaw()
     const recording = document.activeElement === record
+    record.disabled=true
     record.hidden=true
     feedbackActions.hidden=true
     find('#mark').textContent=progressLabel(kind)
     const label=kind==='checked'?'checked practice':'self-review'
+    result.dataset.outcome='recorded'
+    result.innerHTML='<strong class="good">✓ '+milestone+'</strong>'+prose(e.feedback)+
+      '<p>Recorded on this device. '+(synced ? 'Your profile keeps this practice when synced. It carries no school credit.' : 'This '+label+' counts as local practice only.')+'</p>'+
+      '<p class="practice-detail">'+stars+'</p>'+nextStep(guide, suggestion)
     if (recording) find('#onward a').focus()
-    result.innerHTML='<strong class="good">✓ '+escape(progressLabel(kind)).slice(2)+'</strong><p>'+(previous?'Practice already recorded. ':'Recorded on this device. ')+(synced ? 'Your profile keeps this practice when synced. It carries no school credit.' : 'This '+label+' counts as local practice only.')+'</p><p><strong>'+stars+'</strong></p>'+prose(e.feedback)+nextStep(guide, suggestion)
   }
   record.onclick=()=>{
     if (writing && !reviewed()) return
@@ -790,19 +819,23 @@ async function open() {
     }
     if (passed) {
       evaluation='checked'
-      record.textContent='Record checked practice'
+      record.textContent='Record practice'
       record.disabled=false
-      showFeedback('<strong class="good">Correct</strong>'+prose(e.feedback)+'<p>Record this check to keep it in your browser.</p>',{record:true})
+      showFeedback('<strong class="good">Correct</strong>'+prose(e.feedback)+'<p>Record your practice to save this result.</p>',{record:true})
       return
     }
     evaluation=null
     const unitGuidance=numericUnitGuidance(response)
-    const guidance=unitGuidance || (intro
+    const tankStep = intro && e.solution==='900' && (
+      response==='740' ? 'You found the 740 litres left after pumping. What happens when you add 160 litres?'
+      : response==='540' ? 'The pump removed 540 litres. Subtract that from the starting amount, then add the refill.' : '')
+    const guidance=unitGuidance || tankStep || (intro
       ? 'Work out how much the pump removes in all 12 minutes. Then add the refill just once.'
       : order
         ? 'Check each step and its position.'
-        : 'Check your response against the exact format in the task. Use the hint if you need a starting point.')
-    showFeedback('<strong class="bad">Try again</strong><p>'+escape(guidance)+'</p><p>Your answer is still here.</p>',{hint:true,edit:true})
+        : pick ? 'Compare your choice with the question. Choose another answer to check it.'
+          : 'Check the format in the task or open the hint for a starting point.')
+    showFeedback('<strong class="bad">Try again</strong><p>'+escape(guidance)+'</p>',{hint:true,edit:true})
   }
 
   const speak=find('#speak-task'), speechNote=find('#speech-note')

@@ -45,6 +45,7 @@ const STATIC_RESOURCES = [
   '/media/AppIcon.svg',
   '/media/HallPass.svg',
   '/media/TouchIcon.png',
+  '/media/Alegreya.ttf',
   '/media/Geist-Regular.ttf',
   '/media/Geist-Medium.ttf',
   '/media/Geist-SemiBold.ttf',

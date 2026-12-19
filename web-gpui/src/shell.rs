@@ -91,7 +91,7 @@ pub struct Stats {
     pub(super) journey: achievements::Journey,
     done: HashSet<String>,
     positions: HashMap<String, Position>,
-    front: Vec<Option<(usize, usize)>>,
+    pub(super) front: Vec<Option<(usize, usize)>>,
     xp: usize,
     counts: Vec<(usize, usize)>,
 }
@@ -615,9 +615,10 @@ impl Workspace {
 
         desk::navigation(
             desk::SECTIONS.iter().position(|(p, _)| *p == current),
-            desk::SECTIONS
-                .iter()
-                .map(|&(p, label)| (label, tap(cx, label, to(p)))),
+            desk::SECTIONS.iter().map(|&(p, route)| {
+                let label = desk::section_label(route);
+                (label, tap(cx, label, to(p)))
+            }),
         )
         .when(
             !self.paths.is_empty() && desk::docked() && viewport().height >= 780.,
@@ -759,6 +760,7 @@ impl Workspace {
             lessons: course
                 .lessons()
                 .map(|step| dashboard::Step {
+                    id: &step.id,
                     title: &step.title,
                     done: self.stats.done(step),
                     xp: step.xp,

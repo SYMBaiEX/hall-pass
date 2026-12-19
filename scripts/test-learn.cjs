@@ -173,6 +173,51 @@ test('numeric units guidance precedes conceptual help and recording stays explic
   assert.match(result, /local practice only/)
 })
 
+test('the tank, partial answer and saved lesson give distinct feedback from the keyboard', async () => {
+  const {page} = await lessonPage({viewport:{width:320,height:720}})
+  await page.emulateMedia({reducedMotion:'reduce'})
+  await page.locator('#minutes').press('End')
+  await page.locator('#refill').press('Space')
+  assert.equal(await page.locator('#amount').innerText(), '3 L')
+  assert.equal(await page.locator('#minutes').getAttribute('aria-valuetext'), '3 minutes')
+  const input = page.locator('input[name=answer]')
+  for (const [answer, advice] of [['540','Subtract'],['740','add 160 litres']]) {
+    await input.fill(answer)
+    await input.press('Enter')
+    assert.ok((await page.locator('#result').innerText()).includes(advice))
+    assert.ok(await page.locator('#feedback-actions').evaluate(el=>el.getBoundingClientRect().bottom<=innerHeight))
+    assert.ok(await input.evaluate(el=>document.activeElement===el))
+    assert.equal(await page.locator('#record').isVisible(), false)
+  }
+  await input.fill('900')
+  await input.press('Enter')
+  await page.locator('#record').press('Enter')
+  assert.match(await page.locator('#result').innerText(), /Lesson complete/)
+  assert.match(await page.locator('#task').innerText(), /Units Are Part of the Number/)
+  assert.equal(await page.evaluate(() => document.activeElement.matches('#onward a')), true)
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true)
+  await input.press('Enter')
+  await page.locator('#record').press('Enter')
+  assert.match(await page.locator('#result').innerText(), /Practice already recorded/)
+  assert.equal(await page.locator('#onward a').count(), 1)
+})
+
+test('a completed chapter or course names the boundary and the next step', async () => {
+  const catalog = require(path.join(root,'data/catalog.json'))
+  const course = catalog.find(p=>p.id==='org.hallpass.general').courses[0]
+  for (const [chapter, scope] of [[course.chapters[0],'Chapter'],[course.chapters.at(-1),'Course']]) {
+    const id = chapter.lessons.at(-1).id
+    const e = require(path.join(root,'data/lessons/'+id+'.json')).exercise
+    const {page} = await lessonPage({id,earned:true})
+    if (e.kind==='pick') await page.locator('input[name=answer]').nth(e.options.indexOf(e.solution)).check()
+    else await page.locator('input[name=answer]').fill(e.solution)
+    await page.locator('#check').click()
+    await page.locator('#record').click()
+    assert.ok((await page.locator('#result').innerText()).includes(scope+' complete'))
+    assert.equal(await page.locator('#onward a').innerText(), 'Next '+scope.toLowerCase()+' →')
+  }
+})
+
 test('direct links stop before fetching locked material and point to the missing lesson', async () => {
   let fetched = false
   const {page} = await lessonPage({id:codeLesson,locked:true,route:{url:'**/data/lessons/*.json',handler:r=>{fetched=true;return r.continue()}}})
@@ -382,6 +427,10 @@ test('clearing browser practice is deliberate and removes local records', async 
   await page.locator('#clear-practice').click()
   assert.equal(await page.evaluate(() => localStorage.getItem('hallpass.practice.v1')), null)
   assert.equal((await page.locator('#mark').innerText()).trim(), '')
+  assert.equal(await page.locator('#result').textContent(), '')
+  assert.equal(await page.locator('#onward a').count(), 0)
+  assert.equal(await page.locator('.lesson-step #onward').textContent(), 'Complete to unlock')
+  assert.equal(await input.inputValue(), '900')
 })
 
 test('a blocked write never claims that practice was saved', async () => {

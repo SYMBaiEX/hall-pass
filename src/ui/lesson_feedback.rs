@@ -4,28 +4,54 @@ use super::reader::rich;
 use super::*;
 use grade::{Comparison, Report, answer_format_advice};
 
-pub(super) fn result_status(pass: bool, submitted: bool, xp: u16) -> (String, String) {
-    match (pass, submitted, xp) {
-        (true, true, 0) => (
-            "Practice recorded · No new XP".into(),
-            "Self-reported practice. This pass was already recorded, so no new XP was awarded.".into(),
+#[derive(Clone, Copy)]
+pub(super) enum Receipt {
+    Check,
+    Unsaved,
+    Saved { xp: u16, milestone: &'static str },
+}
+
+impl Receipt {
+    pub fn saved(xp: u16, project: bool, course_done: bool, chapter_done: bool) -> Self {
+        let milestone = match (course_done, project, chapter_done) {
+            (true, true, _) => "Project complete",
+            (true, false, _) => "Course complete",
+            (false, _, true) => "Chapter complete",
+            _ => "Lesson complete",
+        };
+        Self::Saved { xp, milestone }
+    }
+}
+
+pub(super) fn result_status(pass: bool, receipt: Receipt) -> (String, String) {
+    match (pass, receipt) {
+        (true, Receipt::Saved { xp: 0, .. }) => (
+            "Review recorded".into(),
+            "Self-reported practice recorded again. Your first pass already earned XP.".into(),
         ),
-        (true, true, n) => (
-            format!("Practice recorded   ·   +{n} XP"),
-            format!("Self-reported practice. {n} XP awarded."),
+        (true, Receipt::Saved { xp, milestone }) => (
+            format!("{milestone} · +{xp} XP"),
+            format!("{milestone}. Self-reported practice. {xp} XP awarded."),
         ),
-        (true, false, _) => (
-            "Practice check passed · Not submitted".into(),
-            "Practice check passed. Nothing was submitted. Submit for XP when ready, or keep editing."
-                .into(),
+        (true, Receipt::Check) => (
+            "Correct · Submit to record".into(),
+            "Correct. Submit to record your practice, or keep editing.".into(),
         ),
-        (false, true, _) => (
-            "Practice attempt · Needs revision".into(),
-            "Practice attempt recorded. It needs revision. Show the hint or edit the answer.".into(),
+        (false, Receipt::Saved { .. }) => (
+            "Try again · Attempt recorded".into(),
+            "Attempt recorded. Edit your answer and try again.".into(),
         ),
-        (false, false, _) => (
-            "Practice check failed · Not submitted".into(),
-            "Practice check failed. Nothing was submitted. Show the hint or edit the answer.".into(),
+        (false, Receipt::Check) => (
+            "Try again".into(),
+            "Nothing was submitted. Edit your answer and try again.".into(),
+        ),
+        (true, Receipt::Unsaved) => (
+            "Correct · Couldn’t save".into(),
+            "Correct. Practice could not be saved. Keep your work open and retry saving.".into(),
+        ),
+        (false, Receipt::Unsaved) => (
+            "Try again · Couldn’t save".into(),
+            "The attempt could not be saved. Keep your work open.".into(),
         ),
     }
 }
@@ -35,12 +61,24 @@ pub(super) fn recovery_advice(e: &Exercise, input: &str) -> String {
         return advice;
     }
     if e.code() {
-        "Compare the first different line, edit the main file, then run the practice check again."
-            .into()
-    } else if input.trim().is_empty() {
-        "Enter or choose an answer, then use the practice check. Nothing is submitted yet.".into()
-    } else {
-        "Edit the same answer and check it again. Open the hint if you want a next step.".into()
+        return "Check the details below, edit the main file and run the code again.".into();
+    }
+    if input.trim().is_empty() {
+        return "Enter or choose an answer before checking.".into();
+    }
+    if e.kind == "answer" && e.id == "ge01-tank-change-checkpoint" && e.solution == "900" {
+        return match input.trim() {
+            "740" => "You found the 740 litres left after pumping. What happens when you add 160 litres?",
+            "540" => "The pump removed 540 litres. Subtract that from the starting amount, then add the refill.",
+            _ => "Multiply the amount pumped each minute by 12. Add the refill just once.",
+        }.into();
+    }
+    match e.kind.as_str() {
+        "pick" => {
+            "Compare your choice with the question. Choose another answer to check it.".into()
+        }
+        "order" => "Keep the steps that match. Select a step again to remove it.".into(),
+        _ => "Your answer is still here. Change it and check again.".into(),
     }
 }
 
@@ -48,8 +86,7 @@ pub(super) struct Feedback<'a> {
     pub report: &'a Report,
     pub exercise: &'a Exercise,
     pub input: &'a str,
-    pub submitted: bool,
-    pub xp: u16,
+    pub receipt: Receipt,
     pub hint: bool,
     pub large: bool,
 }
@@ -65,8 +102,14 @@ impl Feedback<'_> {
     ) -> Div {
         let r = self.report;
         let e = self.exercise;
-        let color = if r.pass { colors().green } else { colors().red };
-        let (status, announcement) = result_status(r.pass, self.submitted, self.xp);
+        let color = if matches!(self.receipt, Receipt::Unsaved) {
+            colors().red
+        } else if r.pass {
+            colors().green
+        } else {
+            colors().accent
+        };
+        let (status, announcement) = result_status(r.pass, self.receipt);
         let mut info = card()
             .when(look().modern(), |v| {
                 v.border_color(rgb(mix(colors().edge, color, 24)))
@@ -80,7 +123,7 @@ impl Feedback<'_> {
                     .justify_between()
                     .child(
                         tag(
-                            if r.pass { "circle-check" } else { "circle-x" },
+                            if r.pass { "circle-check" } else { "pencil" },
                             status,
                             color,
                         )
@@ -90,6 +133,7 @@ impl Feedback<'_> {
                     )
                     .children(next),
             )
+            .when(r.pass, |v| v.child(rich(&e.feedback, self.large)))
             .children(stars.map(daily_stars));
         if !r.pass {
             let compact = nav::work_width() < 520.;
@@ -124,13 +168,17 @@ impl Feedback<'_> {
             let recovery = col()
                 .id("failure-recovery")
                 .gap(px(space::SM))
-                .child(actions)
-                .children(mismatch)
                 .child(txt(
                     recovery_advice(e, self.input),
-                    ty::CONTROL,
+                    if self.large {
+                        ty::READING_LARGE
+                    } else {
+                        ty::BODY
+                    },
                     colors().ink,
                 ))
+                .child(actions)
+                .children(mismatch)
                 .when(self.hint && !e.hint.trim().is_empty(), |v| {
                     v.child(
                         div()
@@ -154,7 +202,7 @@ impl Feedback<'_> {
         let r = self.report;
         let e = self.exercise;
         if let Some(diff) = &r.comparison {
-            info = info.child(comparison(diff, self.submitted));
+            info = info.child(comparison(diff, !matches!(self.receipt, Receipt::Check)));
         } else if !r.output.is_empty()
             && (r.pass || e.kind != "answer" || answer_format_advice(e, self.input).is_none())
         {
@@ -163,9 +211,6 @@ impl Feedback<'_> {
             } else {
                 mono(r.output.clone())
             });
-        }
-        if r.pass {
-            info = info.child(rich(&e.feedback, self.large));
         }
         info
     }

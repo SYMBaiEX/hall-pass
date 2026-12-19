@@ -29,7 +29,7 @@ function build(tmp, revision) {
     execFileSync('git', ['archive','-o',file,revision,...sources], {cwd:root})
     execFileSync('tar', ['-xf',file,'-C',directory])
   } else {
-    sources.push('launch-film/Hall-Pass-Launch.en.srt','scripts/marketplace.py','marketplace.lock')
+    sources.push('src/samples.json','launch-film/Hall-Pass-Launch.en.srt','scripts/marketplace.py','marketplace.lock')
     fs.symlinkSync(path.join(root,'marketplace'), path.join(directory,'marketplace'))
     const files = execFileSync('git',['ls-files','-co','--exclude-standard','-z','--',...sources],{cwd:root})
     const file = path.join(tmp,'candidate.tar')

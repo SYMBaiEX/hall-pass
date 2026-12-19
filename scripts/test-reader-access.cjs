@@ -225,7 +225,7 @@ test('the GPUI phone course filter retains lock and prerequisite routes', {
   await page.waitForTimeout(350)
   assert.deepEqual(opened, [], 'the locked syllabus uses installed metadata')
   const prerequisite = page.waitForResponse(origin + '/data/lessons/' + lesson + '.json')
-  await page.mouse.click(278,232)
+  await page.mouse.click(278,204)
   await page.waitForURL(origin + '/dashboard#Lessons/general/0/' + lesson)
   await prerequisite
   assert.deepEqual(opened, ['/data/lessons/' + lesson + '.json'])
@@ -363,6 +363,14 @@ test('the shared dashboard changes views without reloading and only fetches an u
     await page.mouse.click(x,y)
     await page.waitForTimeout(360)
   }
+  // Rewards are optional. Enable them through Settings to test all three views.
+  await click(1299,32)
+  await page.waitForURL(/#Settings\//)
+  await click(601,335)
+  await click(1332,647)
+  await page.waitForFunction(() => JSON.parse(localStorage.getItem(window.hpKey('hallpass.workspace.appearance')))?.rewards)
+  await click(96,133)
+  await page.waitForURL(/#Dashboard\//)
   const chapters = await panel()
   await click(464,596)
   const courses = await panel()
@@ -501,10 +509,16 @@ test('the GPUI Marketplace installs, opens and removes a path from an empty libr
   }
   const installed = () => page.evaluate(() => [...window.hpLibrary.installedIds()])
   assert.deepEqual(await installed(),[])
-  // The GPUI canvas at 1400 px shows General Education in the top-left tile.
-  await click(725,450)
+  // Scroll past the examples to the General Education listing at 1400 px.
+  const showListings = async () => {
+    await page.mouse.move(720,721)
+    await page.mouse.wheel(0,400)
+    await page.waitForTimeout(500)
+  }
+  await showListings()
+  await click(725,442)
   await page.waitForFunction(() => window.hpLibrary.installedIds().has('org.hallpass.general'))
-  await click(723,485)
+  await click(723,478)
   await page.waitForURL(origin + '/dashboard#Path/general/0/')
   const draft = JSON.parse(await readFile('website/.study/data/lessons/' + lesson + '.json','utf8'))
   await page.evaluate(({id,exerciseId,revision}) => {
@@ -512,9 +526,10 @@ test('the GPUI Marketplace installs, opens and removes a path from an empty libr
   }, {id:lesson,exerciseId:draft.exercise.id,revision:draft.revision})
   await click(98,415)
   await page.waitForURL(origin + '/dashboard#Marketplace/general/0/')
-  await click(617,450)
+  await showListings()
+  await click(617,442)
   assert.deepEqual(await installed(),['org.hallpass.general'], 'removal needs confirmation')
-  await click(693,450)
+  await click(693,442)
   await page.waitForFunction(() => !window.hpLibrary.installedIds().size)
   await click(94,134)
   await page.waitForURL(origin + '/dashboard#Marketplace//0/')
