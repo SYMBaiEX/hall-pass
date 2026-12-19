@@ -3,6 +3,7 @@ use super::*;
 use achievements::Journey;
 use std::collections::HashMap;
 
+#[cfg(not(target_family = "wasm"))]
 fn action_target(action: &Act) -> Option<&str> {
     match action {
         Act::QuestReview(key) | Act::ResumeStudy(key) => Some(key.as_str()),
@@ -12,10 +13,13 @@ fn action_target(action: &Act) -> Option<&str> {
 }
 
 fn recommendation_key(step: &achievements::QuestStep, resolved: &(String, Act)) -> String {
-    action_target(&resolved.1)
-        .map(str::to_owned)
-        .or_else(|| step.id.clone())
-        .unwrap_or_else(|| resolved.0.clone())
+    // The browser resolves the exact step ID to a position. Desktop actions
+    // can redirect to a different lesson and carry the resolved ID.
+    #[cfg(not(target_family = "wasm"))]
+    if let Some(target) = action_target(&resolved.1) {
+        return target.to_owned();
+    }
+    step.id.clone().unwrap_or_else(|| resolved.0.clone())
 }
 
 fn duplicate_recommendation_note(
