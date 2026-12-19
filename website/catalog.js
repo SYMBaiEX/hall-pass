@@ -25,10 +25,10 @@ window.HallPass.register('/catalog.js', signal => {
   const marketURL = '/curriculum?marketplace=1'
   const library = window.hpLibrary
   let directory
-  let paths, all, active, last, access
+  let paths, all, active, recent, access
   const done = new Set(), missed = new Set()
   const retryMode = () => new URLSearchParams(location.search).get('retry') === '1'
-  let progress
+  let progressDirty = true
   const toLesson = lesson => '/learn?id=' + encodeURIComponent(lesson.id)
   function showPreview(record) {
     const {path, course, chapter, lesson} = record
@@ -104,11 +104,15 @@ window.HallPass.register('/catalog.js', signal => {
     const p = active
     const header = el('div','plate')
     const text = el('div')
-    const first = p.records.find(r=>!done.has(r.lesson.id)) || p.records[0]
-    const hasProgress = p.records.some(r=>done.has(r.lesson.id))
+    const next = p.records.find(r => !access.get(r.lesson.id).done)
+    const returning = recent?.path === p
+    const target = next || (returning ? recent : p.records[0])
+    const start = !returning && next === p.records[0]
     text.append(el('h2',null,p.title),el('p',null,p.description))
     const actions = el('div','actions')
-    actions.append(link(hasProgress ? 'Continue path →' : 'Start path →','btn btn-primary',toLesson(first.lesson)))
+    const label = start ? 'Start path' : (next ? 'Continue' : 'Review') + ' · ' + target.lesson.title
+    actions.append(link(label + ' →','btn btn-primary',toLesson(target.lesson)))
+    if (!next) text.append(el('span', 'index-label', 'Path complete'))
     const req = el('details','requirements')
     req.append(el('summary',null,'Prerequisites'),el('p',null,p.prerequisites.join(' · ') || 'No prior experience needed.'))
     actions.append(req)
@@ -353,6 +357,7 @@ window.HallPass.register('/catalog.js', signal => {
     $('announce').textContent = matches.length + ' matching paths'
   }
   function render() {
+    if (progressDirty) readProgress()
     const params = new URLSearchParams(location.search)
     active = paths.find(p=>p.slug===params.get('path'))
     query.value = (params.get('q') || '').slice(0,100)
@@ -365,7 +370,7 @@ window.HallPass.register('/catalog.js', signal => {
       query.placeholder = 'Search curriculum'
       query.setAttribute('aria-label','Search all lessons and courses')
     }
-    active ||= paths[0]
+    active ||= recent?.path || paths[0]
     const retry = retryMode()
     $('retry').hidden = retry || !missed.size
     $('retry').textContent = 'Retry missed · '+missed.size
@@ -390,16 +395,8 @@ window.HallPass.register('/catalog.js', signal => {
   function refreshLibrary() {
     paths = structuredClone(library.installed(directory))
     all = []
-    done.clear()
-    missed.clear()
     $('rail').replaceChildren()
     $('jump').replaceChildren()
-    $('resume').replaceChildren()
-    try {
-      progress = JSON.parse(localStorage.getItem(window.hpKey('hallpass.practice.v1')))
-      if (Array.isArray(progress?.completed)) progress.completed.forEach(key=>done.add(key))
-      last = progress?.last
-    } catch { /* Private storage may be unavailable. */ }
     $('jump').add(new Option('Select a path',''))
     $('jump').options[0].disabled = true
     paths.forEach(path=>{
@@ -407,8 +404,6 @@ window.HallPass.register('/catalog.js', signal => {
       for (const course of path.courses) {
         course.records = []
         for (const chapter of course.chapters) for (const lesson of chapter.lessons) {
-          if (progress?.missed?.[lesson.id] === lesson.revision) missed.add(lesson.id)
-          if (progress?.versions?.[lesson.id] && progress.versions[lesson.id] !== lesson.revision) done.delete(lesson.id)
           const search = [path.title,course.title,chapter.title,lesson.title,format(lesson)].join(' ').toLowerCase()
           const entry = {path,course,chapter,lesson,search}
           course.records.push(entry)
@@ -422,16 +417,66 @@ window.HallPass.register('/catalog.js', signal => {
       $('rail').append(a)
       $('jump').add(new Option(path.title+' · '+path.records.length+' lessons',path.slug))
     })
-    access = window.hpAccess(paths, progress)
-    const recent = all.find(r=>r.lesson.id===(access.get(last)?.required?.id || last))
-    if (recent) $('resume').append(el('div','index-label','Last opened'),link(recent.lesson.title+' →',null,toLesson(recent.lesson)))
     $('total').textContent = paths.length+(paths.length===1?' path':' paths')+' · '+paths.reduce((n,p)=>n+p.courses.length,0)+' courses and projects · '+all.length+' lessons'
+    progressDirty = true
+    render()
+  }
+  function readProgress() {
+    progressDirty = false
+    let progress
+    try {
+      progress = JSON.parse(localStorage.getItem(window.hpKey('hallpass.practice.v1')))
+    } catch { /* Private storage may be unavailable. */ }
+    access = window.hpAccess(paths, progress)
+    done.clear()
+    missed.clear()
+    const last = all.find(r => r.lesson.id === progress?.last)
+    recent = last
+    // GPUI saves a draft on edit, before a submission sets the last lesson.
+    let newest = -Infinity
+    for (const record of all) {
+      const {lesson} = record
+      const entry = access.get(lesson.id)
+      if (entry.done) done.add(lesson.id)
+      if (progress?.missed?.[lesson.id] === lesson.revision) missed.add(lesson.id)
+      if (last || entry.done || entry.required) continue
+      const draft = progress?.drafts?.[lesson.id]
+      if (!draft || draft.started === false || draft.exerciseId !== lesson.exerciseId ||
+          draft.revision !== lesson.revision || typeof draft.text !== 'string' || !draft.text.trim()) continue
+      const saved = typeof draft.savedAt === 'string' ? Date.parse(draft.savedAt) : NaN
+      if (saved > newest) {
+        newest = saved
+        recent = record
+      }
+    }
+    $('resume').replaceChildren()
+    if (recent) {
+      const required = access.get(recent.lesson.id).required
+      const lesson = required || recent.lesson
+      const label = required ? 'Required first' : last ? 'Last opened' : 'Saved draft'
+      $('resume').append(el('div','index-label',label),link(lesson.title+' →',null,toLesson(lesson)))
+    }
+  }
+  function refreshWhenIdle() {
+    // Keep the preview's return target, search pagination and focused controls intact.
+    if (!progressDirty || signal.aborted || preview.open || query.value || retryMode() ||
+        !syllabus.querySelector('.plate') || syllabus.querySelector('details[open]') ||
+        syllabus.contains(document.activeElement) || $('resume').contains(document.activeElement)) return
     render()
   }
   function init(data) {
     directory = data
     refreshLibrary()
     window.addEventListener('hp-library-change',refreshLibrary,{signal})
+    window.addEventListener('hp-cloud-change', () => {
+      progressDirty = true
+      refreshWhenIdle()
+    }, {signal})
+    $('main').addEventListener('focusout', () => {
+      // Wait for the next control to receive focus before deciding to redraw.
+      if (progressDirty) setTimeout(refreshWhenIdle, 0)
+    }, {signal})
+    syllabus.addEventListener('toggle',refreshWhenIdle,{capture:true, signal})
     $('jump').onchange = e => {window.HallPass.navigate(new URL('/curriculum?path='+e.target.value, location.href))}
     $('find').onsubmit = e => e.preventDefault()
     query.oninput = updateQuery

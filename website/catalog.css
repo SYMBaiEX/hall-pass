@@ -35,6 +35,7 @@
 .plate h2{margin:0 0 10px}
 .plate p,.excerpt,.exercise,.about{color:#c3c3c3;line-height:1.6;overflow-wrap:anywhere}
 .actions{flex-wrap:wrap;gap:14px 22px;margin-top:18px}
+.plate .actions .btn{min-width:0;overflow-wrap:anywhere;text-align:center}
 .requirements[open]{width:100%}
 .requirements summary{cursor:pointer;color:#d6d6d6;font-size:14px;padding:6px 0}
 .requirements p{font-size:14px}
@@ -70,11 +71,11 @@
 .excerpt,.exercise{margin:18px 0;white-space:pre-wrap}
 @media(min-width:901px){
   .atlas aside{display:flex;align-items:center;flex-wrap:wrap;gap:10px 20px}
-  .atlas aside label,.atlas aside #resume .index-label{display:none}
+  .atlas aside label{display:none}
+  #resume:not(:empty){display:flex;align-items:baseline;gap:10px}
   body:not(.hp-open) #jump{display:block;height:44px;margin-bottom:16px}
   #resume:not(:empty),.atlas aside #retry:not([hidden]){margin:0 0 16px;padding:0;border:0;font-size:14px}
   #resume a{margin:0;color:#ccc}
-  #resume a::before{content:"Resume · ";color:var(--muted)}
   .atlas aside #retry:not([hidden]){padding:8px 12px;background:#222}
   .course summary>div{display:flex;align-items:baseline;flex:1;justify-content:space-between;gap:10px}
   .course summary small{flex:none;font-size:13px}
