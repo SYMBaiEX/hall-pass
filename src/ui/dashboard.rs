@@ -510,6 +510,7 @@ impl Hall {
                     .unwrap_or(&v.lessons[0]);
                 let chapter = r * chapters + i + 1;
                 let done = count == total;
+                let percent = if total == 0 { 0 } else { count * 100 / total };
                 let state = match (current, done) {
                     (false, _)
                         if self
@@ -581,13 +582,21 @@ impl Hall {
                             .child(
                                 number(format!("{state}  {chapter:02}"), ty::LABEL, tint)
                                     .flex_1()
-                                    .min_w_0(),
+                                    .min_w_0()
+                                    .truncate(),
                             )
-                            .child(number(
-                                format!("{count} / {total}"),
-                                ty::META,
-                                colors().soft,
-                            )),
+                            .child(
+                                row()
+                                    .flex_none()
+                                    .items_center()
+                                    .gap(px(space::XS))
+                                    .child(row().flex_none().w(px(52.)).justify_end().child(
+                                        number(format!("{count}/{total}"), ty::META, colors().soft),
+                                    ))
+                                    .child(row().flex_none().w(px(40.)).justify_end().child(
+                                        number(format!("{percent}%"), ty::META, colors().ink),
+                                    )),
+                            ),
                     )
                     .child(
                         title(
@@ -972,6 +981,7 @@ impl Hall {
         let mut week = row().justify_between();
         for (i, day) in ["M", "T", "W", "T", "F", "S", "S"].into_iter().enumerate() {
             let date = start + Days::new(i as u64);
+            let today = date == d;
             let done = date <= d
                 && (self.p.days.contains(&date)
                     || self.p.history.iter().any(|(_, when, _)| *when == date));
@@ -983,7 +993,7 @@ impl Hall {
                         txt(
                             day,
                             ty::LABEL,
-                            if date == d {
+                            if today {
                                 colors().accent
                             } else {
                                 colors().soft
@@ -996,7 +1006,7 @@ impl Hall {
                             .size(px(layout::CALENDAR_DAY))
                             .rounded_full()
                             .border_1()
-                            .border_color(rgb(if date == d || done {
+                            .border_color(rgb(if today || done {
                                 colors().accent
                             } else {
                                 colors().edge
@@ -1006,16 +1016,25 @@ impl Hall {
                             } else {
                                 colors().deep
                             }))
+                            .items_center()
                             .justify_center()
                             .when(done, |v| {
-                                v.child(icon("check", mark::SMALL, colors().accent))
+                                v.child(
+                                    row()
+                                        .size(px(layout::CALENDAR_DAY - space::XS))
+                                        .rounded_full()
+                                        .bg(rgb(colors().accent))
+                                        .items_center()
+                                        .justify_center()
+                                        .child(icon("check", mark::SMALL, colors().on_primary)),
+                                )
                             })
-                            .when(!done && date == d, |v| {
+                            .when(!done && today, |v| {
                                 v.child(
                                     div()
                                         .size(px(layout::TODAY_DOT))
                                         .rounded_full()
-                                        .bg(rgb(colors().accent)),
+                                        .bg(rgb(colors().ink)),
                                 )
                             }),
                     ),
