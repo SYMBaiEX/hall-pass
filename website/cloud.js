@@ -190,6 +190,7 @@ class CloudClient {
     this.tabId = randomId(this.crypto)
     this.seq = Date.now() * 1000
     this.running = null
+    this.reconnecting = false
     this.timer = null
     this.reloadRequired = false
     this.stopped = false
@@ -959,6 +960,7 @@ class CloudClient {
         this.emit('signin', this.pendingCount)
         return false
       }
+      this.reconnecting = true
       await this.checkAccount()
       this.authFailed = false
       this.dispatch('hp-auth-restored')
@@ -994,7 +996,15 @@ class CloudClient {
 
   async synchronize(force = false) {
     if (this.stopped || !this.db) return false
-    if (this.running) return this.running
+    if (this.running) {
+      // An in-flight request may carry the old session. If it fails auth, let
+      // foreground callers share one reconnect after the lock is released.
+      // Join an existing reconnect or a scan that has yet to send a request.
+      if (!force || this.reconnecting || (!this.authFailed && !this.requestController)) return this.running
+      const result = await this.running
+      return this.authFailed ? this.synchronize(true) : result
+    }
+    this.reconnecting = force && this.authFailed
     this.running = this.withLock(() => this.runWithScan(force), force)
       .catch(error => {
         if (error?.cloudKind === 'billing') {
