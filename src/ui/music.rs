@@ -1380,7 +1380,13 @@ impl Hall {
                     c.soft,
                 )),
             );
-        let bar = desk::study_bar_frame(0.)
+        // The reward already leaves its own trailing margin for the guide.
+        let reserve = if self.settings.a.wisp && self.page != Page::Guide && reward.is_none() {
+            wisp::footer_reserve(width)
+        } else {
+            0.
+        };
+        let bar = desk::study_bar_frame(reserve)
             .when(self.plugins.music, |v| v.child(player))
             .when(!self.plugins.music && reward.is_none(), |v| {
                 v.child(div().flex_1())
@@ -1389,6 +1395,7 @@ impl Hall {
             return bar.child(reward);
         }
         let date = today();
+        let width = width - reserve;
         let metrics_width = if self.plugins.music {
             (width - if p.ready() { 310. } else { 160. }).max(180.)
         } else {

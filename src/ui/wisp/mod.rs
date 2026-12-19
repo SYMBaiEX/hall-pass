@@ -113,7 +113,18 @@ const SHORT_HOME_HEIGHT: f32 = 540.;
 const STUDY_BAR_MUSIC_RESERVE: f32 = 188.;
 const STUDY_BAR_METRIC_START_RATIO: f32 = 0.52;
 const STUDY_BAR_FOCUS_MARGIN: f32 = 6.;
-const STUDY_BAR_FALLBACK_X_RATIO: f32 = 0.36;
+// If the gap between music and metrics is too small, both the footer and
+// the guide use the same trailing slot. The guide renders in a separate layer.
+const GUIDE_SLOT: f32 = 48.;
+
+pub(super) fn footer_reserve(width: f32) -> f32 {
+    let room = width * STUDY_BAR_METRIC_START_RATIO - STUDY_BAR_MUSIC_RESERVE;
+    if room < 2. * (mini_reach(1.) + STUDY_BAR_FOCUS_MARGIN) {
+        GUIDE_SLOT
+    } else {
+        0.
+    }
+}
 
 fn clamp(p: V, size: V, r: f32) -> V {
     V(
@@ -128,11 +139,12 @@ fn compact_study(screen: V) -> bool {
 fn study_lane(screen: V, r: f32) -> (f32, f32) {
     let left = STUDY_BAR_MUSIC_RESERVE + r + STUDY_BAR_FOCUS_MARGIN;
     let right = screen.0 * STUDY_BAR_METRIC_START_RATIO - r - STUDY_BAR_FOCUS_MARGIN;
-    if right >= left {
-        (left, right)
-    } else {
-        let x = (screen.0 * STUDY_BAR_FALLBACK_X_RATIO).clamp(r, (screen.0 - r).max(r));
+    let reserve = footer_reserve(screen.0);
+    if reserve > 0. {
+        let x = screen.0 - reserve * 0.5;
         (x, x)
+    } else {
+        (left, right.max(left))
     }
 }
 fn study_park(screen: V, r: f32) -> V {
@@ -795,4 +807,32 @@ pub(super) fn portrait(crew: Crew, accent: u32) -> Arc<RenderImage> {
     Arc::new(RenderImage::new(vec![image::Frame::new(
         image::RgbaImage::from_raw(N as u32, N as u32, raw).unwrap(),
     )]))
+}
+
+#[cfg(test)]
+mod footer_tests {
+    use super::{
+        STUDY_BAR_FOCUS_MARGIN, STUDY_BAR_MUSIC_RESERVE, V, footer_reserve, mini_reach, study_lane,
+    };
+
+    #[test]
+    fn compact_guide_keeps_clear_of_music_even_after_dragging() {
+        let radius = mini_reach(1.);
+        for width in 320..700 {
+            let w = width as f32;
+            let reserve = footer_reserve(w);
+            let (left, right) = study_lane(V(w, 812., 0.), radius);
+            assert!(left <= right);
+            let edge = if reserve > 0. {
+                w - reserve
+            } else {
+                STUDY_BAR_MUSIC_RESERVE
+            };
+            assert!(left - radius >= edge + STUDY_BAR_FOCUS_MARGIN);
+            assert!(right + radius <= w - STUDY_BAR_FOCUS_MARGIN);
+        }
+        assert!(footer_reserve(375.) > 0.);
+        assert_eq!(footer_reserve(480.), 0.);
+        assert_eq!(footer_reserve(1320.), 0.);
+    }
 }
