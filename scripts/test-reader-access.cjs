@@ -735,3 +735,151 @@ test('GPUI resolves native diagram outlines only for the active lesson', {
     try { window.hpLessonDiagram('unrelated', false); return false } catch { return true }
   }))
 })
+
+test('returning to Curriculum selects the recent installed path and opens the next unlocked lesson', async t => {
+  const page = await fixture(t, 375, ['org.hallpass.general','org.hallpass.ai'])
+  const first = 'ml-first-what-makes-a-system-learn'
+  const next = 'ml-first-build-one-training-row'
+  const requested = []
+  page.on('request', request => {
+    const path = new URL(request.url()).pathname
+    if (path.startsWith('/data/lessons/')) requested.push(path)
+  })
+  await page.addInitScript(() => Object.defineProperty(navigator, 'gpu', {value:undefined}))
+  await page.goto(origin + '/curriculum')
+  const action = page.locator('.plate .btn-primary')
+  const save = state => page.evaluate(state => {
+    localStorage.setItem(window.hpKey('hallpass.practice.v1'), JSON.stringify(state))
+  }, state)
+  assert.equal(await action.getAttribute('href'), '/learn?id=' + lesson)
+  await save({last:first, completed:[first]})
+  await page.goto(origin + '/dashboard', {waitUntil:'commit'})
+  await page.waitForURL(origin + '/curriculum')
+  assert.equal(await action.getAttribute('href'), '/learn?id=' + next)
+  assert.equal(await page.locator('#jump').inputValue(), 'ai')
+  assert.match(await action.innerText(), /Continue · Build one training row/)
+  assert(await action.evaluate(link => link.getBoundingClientRect().bottom <= innerHeight))
+  assert(await page.evaluate(() => document.body.scrollWidth <= innerWidth))
+  if (process.env.HP_SHOTS) await page.screenshot({path:process.env.HP_SHOTS + '/returning-reader.png'})
+  assert.equal(await page.locator('#resume a').getAttribute('href'), '/learn?id=' + first)
+  assert.deepEqual(requested, [])
+  await reach(page, '.plate .btn-primary')
+  await page.keyboard.press('Enter')
+  await page.locator('#task').waitFor()
+  assert.deepEqual(requested, ['/data/lessons/' + next + '.json'])
+
+  await page.goto(origin + '/curriculum?path=general')
+  assert.equal(await action.getAttribute('href'), '/learn?id=' + lesson)
+  await save({last:next, completed:[first], versions:{[first]:'older'}})
+  await page.goto(origin + '/curriculum')
+  assert.equal(await action.getAttribute('href'), '/learn?id=' + first)
+  assert.equal(await page.locator('#resume a').getAttribute('href'), '/learn?id=' + first)
+  const ids = await page.evaluate(async () => (await window.HallPass.catalog())
+    .find(p => p.slug === 'ai').courses.flatMap(c => c.chapters.flatMap(h => h.lessons.map(l => l.id))))
+  await save({last:next, completed:ids})
+  await page.reload()
+  assert.match(await action.innerText(), /Review · Build one training row/)
+  assert.equal(await action.getAttribute('href'), '/learn?id=' + next)
+  await save({last:'removed-lesson'})
+  await page.reload()
+  assert.equal(await action.getAttribute('href'), '/learn?id=' + lesson)
+  assert.equal(await page.locator('#resume a').count(), 0)
+})
+
+test('dashboard header, backdrop and lesson panel stay graphite on Default and green on Evergreen', {
+  skip: process.platform !== 'darwin' && 'Requires the Mac Chrome WebGPU release environment',
+}, async t => {
+  const page = await fixture(t, 1400)
+  async function check(name, evergreen) {
+    await page.goto(origin + '/dashboard')
+    await page.waitForURL(/#Dashboard\//)
+    await page.locator('canvas:not(#workspace-guide)').waitFor({timeout:20000})
+    await page.locator('#workspace-loading').waitFor({state:'detached'})
+    // Sample broad surfaces away from the progress track, XP and illustrations.
+    // Count pixels instead of comparing entire frames with animated artwork.
+    const frame = await page.screenshot({path:process.env.HP_SHOTS && process.env.HP_SHOTS + '/' + name + '.png'})
+    const samples = await page.evaluate(async data => {
+      const image = new Image()
+      image.src = 'data:image/png;base64,' + data
+      await image.decode()
+      const ctx = new OffscreenCanvas(image.width, image.height).getContext('2d')
+      ctx.drawImage(image, 0, 0)
+      function sample(x, y, w, h) {
+        const pixels = ctx.getImageData(x, y, w, h).data
+        let green = 0, neutral = 0
+        for (let i=0; i<pixels.length; i+=4) {
+          const r = pixels[i], g = pixels[i+1], b = pixels[i+2]
+          if (g-r > 10 && b-r > 6) green++
+          if (r >= 4 && r < 75 && Math.abs(r-g) <= 3 && Math.abs(r-b) <= 3) neutral++
+        }
+        return {green:green/(w*h), neutral:neutral/(w*h)}
+      }
+      return {header:sample(485,8,500,45), backdrop:sample(822,78,150,65), panel:sample(480,350,210,40)}
+    }, frame.toString('base64'))
+    for (const [area, sample] of Object.entries(samples)) {
+      assert((evergreen ? sample.green : sample.neutral) > .85, name+' '+area+' '+JSON.stringify(sample))
+    }
+  }
+  await check('default', false)
+  await page.evaluate(() => localStorage.setItem(window.hpKey('hallpass.workspace.scheme'), 'grove'))
+  await check('legacy-evergreen', true)
+  // A saved Default with an old mint accent still has neutral surfaces.
+  const save = settings => page.evaluate(settings => {
+    localStorage.setItem(window.hpKey('hallpass.workspace.appearance'), JSON.stringify(settings))
+  }, settings)
+  await save({scheme:'default', accent:0xa1e4c8, texture:false, rewards:false})
+  await check('returning-default', false)
+  await save({scheme:'grove'})
+  await check('evergreen', true)
+  await save({scheme:'default'})
+  await check('restored-default', false)
+})
+
+test('Curriculum finds a GPUI draft without last and respects the reader during late sync', async t => {
+  const page = await fixture(t, 390, ['org.hallpass.general','org.hallpass.ai'])
+  await page.goto(origin + '/curriculum')
+  const action = page.locator('.plate .btn-primary')
+  assert.equal(await action.getAttribute('href'), '/learn?id=' + lesson)
+  const [general, ai] = await page.evaluate(async () => (await window.HallPass.catalog())
+    .map(path => path.courses[0].chapters[0].lessons.slice(0,2)))
+  const draft = (item, day) => ({
+    exerciseId:item.exerciseId, revision:item.revision, started:true, text:'Private scratch work',
+    savedAt:new Date(Date.UTC(2026, 11, day)).toISOString(),
+  })
+  const save = state => page.evaluate(state => {
+    localStorage.setItem(window.hpKey('hallpass.practice.v1'), JSON.stringify(state))
+    window.dispatchEvent(new CustomEvent('hp-cloud-change', {detail:{keys:Object.keys(state.drafts)}}))
+  }, state)
+  const drafts = {[ai[0].id]:draft(ai[0],2), [lesson]:draft(general[0],1)}
+  await save({drafts})
+  assert.equal(await action.getAttribute('href'), '/learn?id=' + ai[0].id)
+  await page.reload()
+  assert.equal(await page.locator('#resume a').getAttribute('href'), '/learn?id=' + ai[0].id)
+  assert.equal(await page.getByText('Private scratch work').count(), 0)
+  for (const invalid of [{started:false}, {revision:'old'}, {exerciseId:'old'}, {text:'  '}, {savedAt:'invalid'}]) {
+    await save({drafts:{...drafts, [ai[0].id]:{...drafts[ai[0].id], ...invalid}, [ai[1].id]:draft(ai[1],3)}})
+    assert.equal(await action.getAttribute('href'), '/learn?id=' + lesson)
+  }
+
+  await page.goto(origin + '/curriculum?path=ai')
+  assert.equal(await action.getAttribute('href'), '/learn?id=' + ai[0].id)
+  await action.focus()
+  await save({drafts, last:lesson, completed:[ai[0].id]})
+  assert(await action.evaluate(el => el === document.activeElement))
+  await page.keyboard.press('Tab')
+  await focused(page, '.plate summary')
+  const search = page.getByRole('searchbox')
+  await search.focus()
+  await page.locator('.plate a[href="/learn?id='+ai[1].id+'"]').waitFor()
+  assert(await search.evaluate(el => el === document.activeElement))
+  await search.fill(ai[0].title)
+  const preview = page.getByRole('button',{name:'Preview '+ai[0].title})
+  await preview.click()
+  await page.locator('#preview[open]').waitFor()
+  await save({drafts, last:lesson})
+  await page.keyboard.press('Escape')
+  assert(await preview.evaluate(el => el === document.activeElement))
+  assert.equal(await search.inputValue(), ai[0].title)
+  await search.fill('')
+  assert.equal(await action.getAttribute('href'), '/learn?id=' + ai[0].id)
+})
