@@ -263,6 +263,45 @@ test('first lesson keeps required landmarks, task jumps and 320px layout', async
   assert.ok(width.scroll <= width.inner + 1, JSON.stringify(width))
 })
 
+test('a pending task jump does not reclaim focus from the next control', async () => {
+  const {page} = await lessonPage({viewport:{width:320,height:720}})
+  await page.evaluate(async () => {
+    const jump = document.querySelector('.jump-task')
+    jump.focus()
+    jump.click()
+    // Move before the reader's fallback runs, as a fast keyboard user can.
+    document.querySelector('.return-link').focus()
+    await new Promise(resolve => setTimeout(resolve, 0))
+  })
+  assert.ok(await page.locator('.return-link:focus').isVisible())
+  await page.keyboard.press('Enter')
+  await page.locator('#lesson-start:focus').waitFor()
+})
+
+test('lesson history restores landmark focus without overriding a new focus choice', async () => {
+  const {page} = await lessonPage({viewport:{width:320,height:720}})
+  await page.locator('.jump-task').press('Enter')
+  await page.locator('#task:focus').waitFor()
+  await page.locator('.return-link').press('Enter')
+  await page.locator('#lesson-start:focus').waitFor()
+  const readingY = await page.evaluate(() => scrollY)
+  await page.goBack()
+  await page.locator('#task:focus').waitFor()
+  await page.goForward()
+  await page.locator('#lesson-start:focus').waitFor()
+  assert.equal(await page.evaluate(() => scrollY), readingY)
+
+  await page.goBack()
+  await page.locator('#task:focus').waitFor()
+  await page.evaluate(() => {
+    window.addEventListener('hashchange', () => {
+      document.querySelector('.return-link').focus({preventScroll:true})
+    }, {once:true, capture:true})
+  })
+  await page.goForward()
+  await page.locator('.return-link:focus').waitFor()
+})
+
 test('numeric units guidance precedes conceptual help and recording stays explicit', async () => {
   const {page} = await lessonPage()
   const input = page.locator('input[name="answer"]')

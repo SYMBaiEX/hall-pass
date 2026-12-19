@@ -2,7 +2,10 @@ const test = require('node:test')
 const assert = require('node:assert/strict')
 const fs = require('node:fs/promises')
 const vm = require('node:vm')
-const { webcrypto } = require('node:crypto')
+const os = require('node:os')
+const path = require('node:path')
+const { execFileSync } = require('node:child_process')
+const { createHash, webcrypto } = require('node:crypto')
 
 const ORIGIN = 'https://hallpass.test'
 const ACTOR = 'a'.repeat(64)
@@ -138,6 +141,19 @@ async function evaluate(worker, file = 'website/offline-worker.js') {
   vm.runInContext(code, worker.context, { filename: file })
 }
 
+async function evaluateRevision(worker, revision, css) {
+  const code = await source('website/offline-worker.js')
+  vm.runInContext(code
+    .replace("const GPUI_QUERY = ''", "const GPUI_QUERY = '" + revision + "'")
+    .replace('// Reader CSS revision: unstamped', '// Reader CSS revision: ' + css), worker.context)
+}
+
+function lifecycle(worker, type) {
+  let operation
+  worker.listeners[type][0]({ waitUntil(promise) { operation = promise } })
+  return operation
+}
+
 function port() {
   return {
     messages: [],
@@ -203,7 +219,8 @@ function mockNetwork() {
       return new Response('authentication required', { status: 401, headers: { 'Content-Type': 'text/plain' } })
     }
     let body = 'asset:' + url.pathname
-    if (url.pathname === '/offline.html') body = '<!doctype html><title>Offline</title>You’re offline'
+    if (url.pathname === '/learn.css' && network.readerCSS) body = network.readerCSS
+    else if (url.pathname === '/offline.html') body = '<!doctype html><title>Offline</title>You’re offline'
     else if (url.pathname === '/manifest.webmanifest') body = await source('website/manifest.webmanifest')
     else if (['/workspace', '/dashboard', '/learn', '/curriculum', '/settings'].includes(url.pathname))
       body = `<!doctype html><html><head></head><body data-hosted data-actor="${network.actor}" data-profile="%7B%7D"><main id="main">${url.pathname}</main></body></html>`
@@ -297,27 +314,23 @@ test('first visit after a GPUI deploy updates the dashboard and Guide together a
 
   // The online HTML references new URLs while the old worker is still active.
   const revision = '?gpui=1234567890abcdef'
+  const css = '?gpui=fedcba9876543210'
+  const pinned = file => file + revision
   for (const file of files.filter(file => file !== '/learn.js')) {
-    const response = await fireFetch(old, ORIGIN + file + revision)
+    const response = await fireFetch(old, ORIGIN + pinned(file))
     assert.equal(await response.text(), 'asset:' + file)
   }
 
   const next = loadWorker(fetchImpl)
   next.context.caches = old.caches
-  const code = await source('website/offline-worker.js')
-  vm.runInContext(code.replace("const GPUI_QUERY = ''", "const GPUI_QUERY = '" + revision + "'"), next.context)
-  const lifecycle = type => {
-    let operation
-    next.listeners[type][0]({ waitUntil(promise) { operation = promise } })
-    return operation
-  }
+  await evaluateRevision(next, revision, css)
   network.requests.length = 0
   network.authFailures.add('/learn.js')
-  await assert.rejects(lifecycle('install'))
+  await assert.rejects(lifecycle(next, 'install'))
   for (const file of files) assert.equal(await (await cache.match(ORIGIN + file)).text(), 'previous')
   network.authFailures.clear()
-  await lifecycle('install')
-  await lifecycle('activate')
+  await lifecycle(next, 'install')
+  await lifecycle(next, 'activate')
   assert(!network.requests.some(path => path.includes('hall_bg.wasm')), 'already cached Wasm was downloaded twice')
   const future = '?gpui=abcdef9876543210'
   network.authFailures.add('/gpui/hall_bg.wasm')
@@ -325,15 +338,123 @@ test('first visit after a GPUI deploy updates the dashboard and Guide together a
   assert.equal(await cache.match(ORIGIN + '/gpui/hall.js' + future), undefined)
   network.authFailures.clear()
   network.online = false
+  assert.equal(await (await fireFetch(next, ORIGIN + '/learn.css' + future)).text(), 'asset:/learn.css')
   assert.equal(await (await fireFetch(next, ORIGIN + '/learn.js' + future)).text(), 'asset:/learn.js')
   for (const file of files) {
     assert.equal(await cache.match(ORIGIN + file), undefined)
-    assert.equal(await (await fireFetch(next, ORIGIN + file + revision)).text(), 'asset:' + file)
+    assert.equal(await (await fireFetch(next, ORIGIN + pinned(file))).text(), 'asset:' + file)
     assert.equal(await (await fireFetch(next, ORIGIN + file)).text(), 'asset:' + file)
   }
   assert.equal((await fireFetch(next, ORIGIN + '/learn?lesson=one-lesson')).status, 200)
   const lesson = await fireFetch(next, ORIGIN + '/data/lessons/one-lesson.json')
   assert.equal((await lesson.json()).id, 'one-lesson')
+})
+
+test('CSS-only deployment changes the worker stamp and keeps the old worker stylesheet URL', async () => {
+  const fixture = await fs.mkdtemp(path.join(os.tmpdir(), 'hall-pass-css-'))
+  try {
+    const stamp = path.resolve('website/scripts/revision-dashboard.mjs')
+    const files = {
+      '.study/shell.js': '',
+      '.study/learn.js': "import('/gpui/math.js'); import('/gpui/hall.js'); await init()",
+      '.study/workspace.js': "import('/gpui/math.js'); import('/gpui/hall.js'); await init()",
+      '.study/learn.html': '<link rel="stylesheet" href="/learn.css"><script src="/learn.js"></script>',
+      '.study/workspace.html': '<script src="/workspace.js"></script><script src="/orbit/guide-speech.js"></script><script src="/orbit/workspace-guide.js"></script>',
+      'public/gpui/hall.js': '',
+      'public/gpui/hall_bg.wasm': '',
+      'public/gpui/math.js': '',
+      'public/orbit/guide-speech.js': '',
+      'public/orbit/workspace-guide.js': "'/orbit/guide-worker.js'",
+      'public/orbit/guide-worker.js': "'/orbit/guide.wasm'",
+      'public/orbit/guide.wasm': '',
+      'public/offline-worker.js': await source('website/offline-worker.js'),
+    }
+    async function build(css) {
+      for (const [name, contents] of Object.entries({ ...files, '.study/learn.css': css })) {
+        const dest = path.join(fixture, name)
+        await fs.mkdir(path.dirname(dest), { recursive: true })
+        await fs.writeFile(dest, contents)
+      }
+      execFileSync(process.execPath, [stamp], { cwd: fixture })
+      return {
+        html: await source(path.join(fixture, '.study/learn.html')),
+        worker: await source(path.join(fixture, 'public/offline-worker.js')),
+      }
+    }
+    const old = await build('.study { padding: 12px }')
+    const next = await build('.study { padding: 20px }')
+    assert.equal(old.html, next.html)
+    assert(next.html.includes('href="/learn.css"'))
+    assert.notEqual(old.worker, next.worker)
+    assert.equal(old.worker.replace(/Reader CSS revision: [a-f0-9]{16}/, ''),
+      next.worker.replace(/Reader CSS revision: [a-f0-9]{16}/, ''))
+  } finally {
+    await fs.rm(fixture, { recursive: true, force: true })
+  }
+})
+
+test('a CSS-only update retains the stable stylesheet through failure and retries without downloading Wasm', async () => {
+  const { network, fetchImpl } = mockNetwork()
+  const revision = '?gpui=1234567890abcdef'
+  const cssRevision = text => createHash('sha256').update(text).digest('hex').slice(0, 16)
+  const css = ORIGIN + '/learn.css'
+  const current = await source('website/learn.css')
+  const previous = '.study { padding: 12px }'
+  const old = loadWorker(fetchImpl)
+  await evaluateRevision(old, revision, cssRevision(previous))
+  network.readerCSS = previous
+  const enabled = await message(old, { type: 'hp-offline-enable', paths: ['org.hallpass.general'], actor: ACTOR, version: '2026.12.18-cloud.1' })
+  assert.equal(enabled.message.type, 'hp-offline-ready')
+  const cache = await old.caches.open('hallpass-offline-shared-2026.12.18-cloud.1')
+  assert.equal(await (await cache.match(css)).text(), previous)
+
+  const next = loadWorker(fetchImpl)
+  next.context.caches = old.caches
+  await evaluateRevision(next, revision, cssRevision(current))
+  network.requests.length = 0
+  network.readerCSS = current
+  network.authFailures.add('/learn.css')
+  await assert.rejects(lifecycle(next, 'install'))
+  assert.equal(await (await cache.match(css)).text(), previous)
+  assert.equal(await (await fireFetch(next, css + '?gpui=1234567890abcdef')).text(), previous)
+
+  network.online = false
+  assert.equal(await (await fireFetch(old, css)).text(), previous)
+  assert.equal(await (await fireFetch(next, css)).text(), previous)
+
+  network.online = true
+  network.authFailures.clear()
+  await lifecycle(next, 'install')
+  await lifecycle(next, 'activate')
+  assert.equal(await (await cache.match(css)).text(), current)
+  assert(!network.requests.some(path => path.includes('.wasm')))
+  network.online = false
+  for (const url of [css, css + '?gpui=1234567890abcdef']) {
+    const response = await fireFetch(next, url)
+    assert.equal(response.status, 200)
+    assert.equal(await response.text(), current)
+  }
+  assert.equal((await fireFetch(next, ORIGIN + '/learn')).status, 200)
+  assert.equal((await fireFetch(next, ORIGIN + '/gpui/hall_bg.wasm' + revision)).status, 200)
+})
+
+test('an old worker finishing its first download during installation keeps the successor usable offline', async () => {
+  const { network, fetchImpl } = mockNetwork()
+  const revision = '?gpui=1234567890abcdef'
+  const css = ORIGIN + '/learn.css'
+  const old = loadWorker(fetchImpl)
+  await evaluateRevision(old, revision, 'old')
+  const next = loadWorker(fetchImpl)
+  next.context.caches = old.caches
+  await evaluateRevision(next, revision, 'next')
+  await lifecycle(next, 'install')
+  const enabled = await message(old, { type: 'hp-offline-enable', paths: ['org.hallpass.general'], actor: ACTOR, version: '2026.12.18-cloud.1' })
+  assert.equal(enabled.message.type, 'hp-offline-ready')
+  network.online = false
+  await lifecycle(next, 'activate')
+  assert.equal(await (await fireFetch(next, css)).text(), 'asset:/learn.css')
+  assert.equal((await fireFetch(next, ORIGIN + '/learn')).status, 200)
+  assert.equal((await (await fireFetch(next, ORIGIN + '/data/lessons/one-lesson.json')).json()).id, 'one-lesson')
 })
 
 test('worker downloads an actor-isolated offline app and serves it without a network', async () => {

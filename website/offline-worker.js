@@ -54,6 +54,7 @@ const STATIC_RESOURCES = [
 ]
 const STATIC_SET = new Set(STATIC_RESOURCES)
 const GPUI_QUERY = '' // Stamped by scripts/revision-dashboard.mjs on every site build.
+// Reader CSS revision: unstamped
 const GPUI_FILES = new Set(['/shell.js', '/workspace.js', '/learn.js', '/gpui/hall.js', '/gpui/hall_bg.wasm', '/gpui/math.js',
   '/orbit/workspace-guide.js', '/orbit/guide-worker.js', '/orbit/guide.wasm', '/orbit/guide-speech.js'])
 
@@ -495,6 +496,19 @@ async function handleStatic(event, url) {
     }
   }
   const cache = await caches.open(SHARED_CACHE)
+  // CSS is independently deployable. Keep the stable key readable by previous
+  // workers and refresh the bytes without invalidating the GPUI bundle.
+  if (url.pathname === '/learn.css') {
+    const key = absolute('/learn.css')
+    try {
+      const response = await fetch(new Request(key, { cache: 'no-store', redirect: 'error' }))
+      if (cacheableResponse(response)) {
+        await cache.put(key, response.clone()).catch(() => {})
+        return response
+      }
+    } catch {}
+    return (await cache.match(key)) || Response.error()
+  }
   // A new HTML document can arrive before its worker activates. Request the
   // exact revision immediately. Never revalidate a pinned pair file by file.
   if (GPUI_QUERY && GPUI_FILES.has(url.pathname)) {
@@ -566,7 +580,7 @@ self.addEventListener('install', (event) => {
       // Cache.addAll is atomic, so an interrupted upgrade keeps the previous
       // bundle usable without clearing anyone's downloaded paths.
       if (await sharedReady()) {
-        const bundle = ['/identity.js']
+        const bundle = ['/identity.js', '/learn.css']
         for (const path of GPUI_FILES) {
           const key = bundled(path)
           if (!GPUI_QUERY || !(await cache.match(absolute(key)))) bundle.push(key)
@@ -594,7 +608,7 @@ self.addEventListener('activate', (event) => {
         const cache = await caches.open(SHARED_CACHE)
         for (const request of await cache.keys()) {
           const url = new URL(request.url)
-          if (GPUI_FILES.has(url.pathname) && url.search !== GPUI_QUERY) await cache.delete(request)
+          if (GPUI_FILES.has(url.pathname) && request.url !== absolute(bundled(url.pathname))) await cache.delete(request)
         }
       }
       await self.clients.claim()
