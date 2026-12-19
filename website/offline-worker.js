@@ -54,12 +54,11 @@ const STATIC_RESOURCES = [
 ]
 const STATIC_SET = new Set(STATIC_RESOURCES)
 const GPUI_QUERY = '' // Stamped by scripts/revision-dashboard.mjs on every site build.
-const READER_CSS_QUERY = ''
-const GPUI_FILES = new Set(['/shell.js', '/workspace.js', '/learn.js', '/learn.css', '/gpui/hall.js', '/gpui/hall_bg.wasm', '/gpui/math.js',
+// Reader CSS revision: unstamped
+const GPUI_FILES = new Set(['/shell.js', '/workspace.js', '/learn.js', '/gpui/hall.js', '/gpui/hall_bg.wasm', '/gpui/math.js',
   '/orbit/workspace-guide.js', '/orbit/guide-worker.js', '/orbit/guide.wasm', '/orbit/guide-speech.js'])
 
 function bundled(path) {
-  if (path === '/learn.css') return path + READER_CSS_QUERY
   return GPUI_FILES.has(path) ? path + GPUI_QUERY : path
 }
 const MAX_LESSONS = 2000
@@ -497,6 +496,19 @@ async function handleStatic(event, url) {
     }
   }
   const cache = await caches.open(SHARED_CACHE)
+  // CSS is independently deployable. Keep the stable key readable by previous
+  // workers and refresh the bytes without invalidating the GPUI bundle.
+  if (url.pathname === '/learn.css') {
+    const key = absolute('/learn.css')
+    try {
+      const response = await fetch(new Request(key, { cache: 'no-store', redirect: 'error' }))
+      if (cacheableResponse(response)) {
+        await cache.put(key, response.clone()).catch(() => {})
+        return response
+      }
+    } catch {}
+    return (await cache.match(key)) || Response.error()
+  }
   // A new HTML document can arrive before its worker activates. Request the
   // exact revision immediately. Never revalidate a pinned pair file by file.
   if (GPUI_QUERY && GPUI_FILES.has(url.pathname)) {
@@ -515,7 +527,7 @@ async function handleStatic(event, url) {
       if (cacheableResponse(response)) await cache.put(key, response.clone()).catch(() => {})
       return response
     } catch {
-      // Entry scripts and reader styles can fall back to a different revision. The entry
+      // Only entry scripts can fall back to a different revision. The entry
       // itself then requests that revision's matching JS and Wasm together.
       if (url.pathname.startsWith('/gpui/')) return Response.error()
       return (await cache.match(current)) || Response.error()
@@ -568,7 +580,7 @@ self.addEventListener('install', (event) => {
       // Cache.addAll is atomic, so an interrupted upgrade keeps the previous
       // bundle usable without clearing anyone's downloaded paths.
       if (await sharedReady()) {
-        const bundle = ['/identity.js']
+        const bundle = ['/identity.js', '/learn.css']
         for (const path of GPUI_FILES) {
           const key = bundled(path)
           if (!GPUI_QUERY || !(await cache.match(absolute(key)))) bundle.push(key)
