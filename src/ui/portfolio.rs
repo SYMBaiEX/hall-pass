@@ -591,7 +591,7 @@ impl Hall {
 // finish_check records the piece in memory before saving. Offer that copy
 // directly instead of submitting again, which would record another attempt.
 fn unsaved_portfolio(cx: &Cx) -> Div {
-    let message = "Portfolio not saved. Export a copy before leaving this lesson.";
+    let message = "Latest changes have not been saved. Export a copy before leaving this lesson.";
     col()
         .flex_1()
         .min_h_0()

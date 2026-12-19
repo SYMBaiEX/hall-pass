@@ -644,7 +644,7 @@ impl Hall {
         let ready_to_submit = self
             .report
             .as_ref()
-            .is_some_and(|(r, submitted, _)| r.pass && (!submitted || self.save_error));
+            .is_some_and(|(r, submitted, _)| r.pass && !submitted);
         let practice_key = if cfg!(target_os = "macos") {
             "Meta+Enter"
         } else {

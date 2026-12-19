@@ -384,6 +384,7 @@ enum Act {
     Export(String),
     SaveAsset(String, bool),
     Dismiss,
+    RetrySave,
     SaveName,
     Motion,
 }
@@ -726,7 +727,8 @@ impl Hall {
                 .timer(Duration::from_millis(500))
                 .await;
             let _ = this.update(cx, |s, cx| {
-                if !s.save() {
+                let was_paused = s.saving_paused();
+                if !s.save() || was_paused {
                     cx.notify();
                 }
             });
@@ -740,6 +742,7 @@ impl Hall {
     }
 
     fn save(&mut self) -> bool {
+        profile::clear_export_notice(&mut self.msg);
         self.draft_save = None;
         if self.cloud.using_cloud() {
             return self.save_cloud_partition();
@@ -841,6 +844,7 @@ impl Hall {
         if self.page == page {
             return;
         }
+        profile::clear_export_notice(&mut self.msg);
         self.flush_draft();
         // Share one search field, but keep each browser's filters for the session.
         if self.page.browsable() {
@@ -1131,11 +1135,17 @@ impl Render for Hall {
     }
 }
 impl Hall {
+    fn saving_paused(&self) -> bool {
+        self.save_error || (self.read_error && !self.cloud.using_cloud())
+    }
+
+    fn can_retry_save(&self) -> bool {
+        self.save_error && (!self.read_error || self.cloud.using_cloud())
+    }
+
     fn frame(&self, cx: &Cx) -> Div {
-        let notice = if self.read_error && !self.cloud.using_cloud() {
-            "Could not read progress.json. Progress and drafts cannot be saved until the file is restored.".into()
-        } else if self.save_error {
-            "Could not save progress or drafts. Check the space and permissions in your Hall Pass folder.".into()
+        let notice = if self.saving_paused() {
+            profile::paused_notice(&self.msg, self.read_error && !self.cloud.using_cloud())
         } else if !self.msg.is_empty() {
             self.msg.clone()
         } else if !self.lib.errors.is_empty() && self.page != Page::Shop {
@@ -1180,6 +1190,9 @@ impl Hall {
                             .overflow_y_scroll()
                             .child(txt(notice, ty::CONTROL, colors().accent)),
                     )
+                    .when(self.can_retry_save(), |v| {
+                        v.child(key_button(cx, "Retry save", "", Act::RetrySave, true))
+                    })
                     .when(!self.save_error && !self.read_error, |v| {
                         v.child(if self.msg.is_empty() {
                             key_button(cx, "Inspect", "arrow-right", Act::Go(Page::Shop), false)

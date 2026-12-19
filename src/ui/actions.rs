@@ -594,6 +594,12 @@ impl Hall {
                 self.p.reduce_motion = !self.p.reduce_motion;
                 self.save();
             }
+            RetrySave => {
+                // The attempt and any earned XP are already in the profile.
+                if self.can_retry_save() {
+                    self.save();
+                }
+            }
             SaveName => {
                 self.p.name = self.name.read(cx).value().trim().chars().take(60).collect();
                 if self.save() {

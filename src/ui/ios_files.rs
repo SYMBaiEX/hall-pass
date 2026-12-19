@@ -1,6 +1,6 @@
 //! UIKit presents on GPUI's foreground executor. No provider gets a URL to
 //! the live profile, library or drafts. Each export is a single temporary copy.
-use super::Cx;
+use super::{Cx, profile};
 use anyhow::{Context as _, Result, ensure};
 use futures_channel::oneshot;
 use std::{
@@ -97,12 +97,15 @@ pub(super) fn export(
             .background_executor()
             .spawn(async move { stage(&name, &prepare()?) })
             .await;
+        let sharing = matches!(action, Action::Share);
         let result = match staged {
             Ok((_dir, path)) => present(action, &path).await,
             Err(error) => Err(error),
         };
         let message = match result {
-            Ok(Outcome::Shared) => "File shared.".to_string(),
+            Ok(Outcome::Shared) => profile::FILE_SHARED.to_string(),
+            Ok(Outcome::Cancelled) if sharing => profile::EXPORT_CANCELLED.into(),
+            Err(error) if sharing => format!("{} {error:#}", profile::EXPORT_FAILED),
             Err(error) => format!("{error:#}"),
             _ => return,
         };

@@ -78,6 +78,7 @@ pub(super) enum PendingSwitch {
     Cloud {
         actor: String,
         profile: Profile,
+        fresh: bool,
     },
     Local {
         profile: Profile,
@@ -103,6 +104,7 @@ pub(super) struct CloudUi {
     retry: Option<CloudAct>,
     review_index: usize,
     remove_local: bool,
+    confirmed_removal: Option<(String, Box<Profile>)>,
     signing_out: bool,
     syncing: bool,
     dirty: bool,
@@ -160,6 +162,7 @@ impl CloudUi {
             retry: None,
             review_index: 0,
             remove_local: false,
+            confirmed_removal: None,
             signing_out: false,
             syncing: false,
             dirty: false,
@@ -201,6 +204,35 @@ impl CloudUi {
             && self.pending_ops == 0
             && self.rejected_ops == 0
             && profile.draft_conflicts.is_empty()
+    }
+
+    fn confirm_removal(&mut self) {
+        self.confirmed_removal = self.remove_local.then(|| {
+            (
+                self.active_actor.clone(),
+                Box::new(self.saved_profile.clone()),
+            )
+        });
+    }
+
+    // Logout and a deferred profile switch can both outlast the confirmation.
+    // Notes and other local-only changes need protection even with an empty queue.
+    fn take_removal(&mut self, current: &Profile) -> bool {
+        let confirmed = self.confirmed_removal.take();
+        if !self.remove_local {
+            return false;
+        }
+        let unchanged = confirmed.is_some_and(|(actor, profile)| {
+            actor == self.active_actor
+                && *profile == self.saved_profile
+                && current == &self.saved_profile
+                && self.pending_ops == 0
+                && self.rejected_ops == 0
+        });
+        if !unchanged {
+            self.error = Some("Signed out. Local copy kept because your work changed.".into());
+        }
+        unchanged
     }
 
     fn sign_in_failed(&mut self, error: anyhow::Error, retry: CloudAct) {
@@ -256,12 +288,7 @@ impl CloudUi {
         self.account = Some(account);
     }
 
-    fn accept_account(
-        &mut self,
-        account: transport::Account,
-        cloud_profile: Option<Profile>,
-        current: &Profile,
-    ) {
+    fn accept_account(&mut self, account: transport::Account, cloud_profile: Option<Profile>) {
         let actor = account.actor.clone();
         self.remember(account);
         self.dirty = true;
@@ -270,32 +297,51 @@ impl CloudUi {
         if actor == self.active_actor {
             return;
         }
-        let fresh = cloud_profile.is_none();
-        let profile = cloud_profile.unwrap_or_default();
-        if !self.using_cloud()
-            && !self.prefs.merge_decided.contains(&actor)
-            && needs_merge(&profile, current)
+        self.pending_switch = Some(PendingSwitch::Cloud {
+            actor,
+            fresh: cloud_profile.is_none(),
+            profile: cloud_profile.unwrap_or_default(),
+        });
+    }
+
+    // Only offer an import once the editor has finished composing and saved.
+    // An earlier prompt would hide the editor and snapshot an older local draft.
+    fn take_saved_switch(&mut self, current: &Profile) -> Option<PendingSwitch> {
+        let switch = self.pending_switch.take()?;
+        if let PendingSwitch::Cloud {
+            actor,
+            profile,
+            fresh,
+        } = &switch
+            && !self.using_cloud()
+            && !self.prefs.merge_decided.contains(actor)
+            && needs_merge(profile, current)
         {
             self.merge = Some(MergePrompt {
                 actor: actor.clone(),
                 local: current.clone(),
                 cloud: Some(profile.clone()),
-                fresh,
+                fresh: *fresh,
             });
         }
-        self.pending_switch = Some(PendingSwitch::Cloud { actor, profile });
+        Some(switch)
     }
 
-    fn status(&self) -> String {
-        if offline() {
-            self.status_copy().spoken()
+    fn status(&self, unsaved: bool) -> String {
+        if unsaved || offline() {
+            self.status_copy(unsaved).spoken()
         } else {
             self.online_status()
         }
     }
 
-    fn status_copy(&self) -> StatusCopy {
-        let mut copy = if offline() {
+    fn status_copy(&self, unsaved: bool) -> StatusCopy {
+        let mut copy = if unsaved {
+            StatusCopy::new(
+                "Changes not saved",
+                "Keep Hall Pass open until you save or export your work.",
+            )
+        } else if offline() {
             StatusCopy::new(
                 "You’re working offline",
                 "Cloud sign-in and sync are paused. To use Cloud again, reopen Hall Pass without offline mode.",
@@ -823,7 +869,7 @@ impl Hall {
                 if let Some(error) = boot.cloud_error {
                     s.cloud.error = Some(format!("Cloud storage is unavailable · {error}"));
                 } else if let Some(account) = boot.account {
-                    s.cloud.accept_account(account, boot.cloud_profile, &s.p);
+                    s.cloud.accept_account(account, boot.cloud_profile);
                 }
                 s.process_cloud_switch(w, cx);
                 cx.notify();
@@ -833,20 +879,42 @@ impl Hall {
         .detach();
     }
 
-    // Apply auth changes on completion even if macOS has suspended drawing.
-    // Rendering also retries a deferred switch after a failed draft save.
-    pub(super) fn process_cloud_switch(&mut self, w: &mut Window, cx: &mut Cx) {
-        let Some(switch) = self.cloud.pending_switch.take() else {
-            return;
+    fn study_input_composing(&self, cx: &Cx) -> bool {
+        let Page::Study(id) = &self.page else {
+            return false;
         };
-        // A browser sign-in can finish while the editor is still open.
+        if self.notes.read(cx).is_composing() {
+            return true;
+        }
+        // Other editor entities may still belong to a previous lesson.
+        let Some((_, _, _, lesson)) = self.lib.lookup(id) else {
+            return false;
+        };
+        if lesson.exercise.portfolio() {
+            self.writing.read(cx).is_composing()
+        } else if lesson.exercise.code() {
+            self.editor.read(cx).is_composing()
+        } else {
+            self.entry.read(cx).is_composing()
+        }
+    }
+
+    // Apply auth changes on completion even if macOS has suspended drawing.
+    // Render retries after the IME commits or cancels, or a failed save recovers.
+    pub(super) fn process_cloud_switch(&mut self, w: &mut Window, cx: &mut Cx) {
+        // Marked text has not emitted Change yet. Keep subscriptions alive.
+        if self.cloud.pending_switch.is_none() || self.study_input_composing(cx) {
+            return;
+        }
         if (self.draft_save.is_some() || self.save_error) && !self.save() {
-            self.cloud.pending_switch = Some(switch);
             self.cloud.error = Some("Could not save your draft before switching profiles.".into());
             return;
         }
+        let Some(switch) = self.cloud.take_saved_switch(&self.p) else {
+            return;
+        };
         match switch {
-            PendingSwitch::Cloud { actor, profile } => self.adopt_cloud(actor, profile, w, cx),
+            PendingSwitch::Cloud { actor, profile, .. } => self.adopt_cloud(actor, profile, w, cx),
             PendingSwitch::Local { profile, error } => {
                 self.read_error = error.is_some();
                 if let Some(error) = error {
@@ -914,7 +982,7 @@ impl Hall {
                 .pending_accounts
                 .insert(actor.clone(), self.cloud.pending_ops);
         }
-        if self.cloud.remove_local {
+        if self.cloud.take_removal(&self.p) {
             match store::clear_account(&cloud_dir(), &actor) {
                 Ok(()) => {
                     self.cloud.prefs.methods.remove(&actor);
@@ -1205,7 +1273,7 @@ impl Hall {
                 if self.cloud.signed_in_here() {
                     match store::export_account(&cloud_dir(), &self.cloud.active_actor, &self.p) {
                         Ok(doc) => self.save_document(doc, "Hall-Pass-progress.json", "json", cx),
-                        Err(e) => self.cloud.error = Some(format!("Export failed · {e:#}")),
+                        Err(e) => self.msg = format!("{} {e:#}", profile::EXPORT_FAILED),
                     }
                 }
             }
@@ -1337,7 +1405,7 @@ impl Hall {
                     Ok(outcome) => {
                         s.cloud.error = None;
                         s.cloud
-                            .accept_account(outcome.account, outcome.cloud_profile, &s.p);
+                            .accept_account(outcome.account, outcome.cloud_profile);
                         if s.cloud.signed_in_here() {
                             s.cloud_sync(cx);
                         }
@@ -1372,6 +1440,7 @@ impl Hall {
         }
         self.cloud.generation += 1;
         self.cloud.syncing = false;
+        self.cloud.confirm_removal();
         self.cloud.signing_out = true;
         self.cloud.confirming_sign_out = false;
         self.cloud.error = None;
@@ -1396,6 +1465,9 @@ impl Hall {
                 s.cloud.confirming_sign_out = false;
                 let (logout, signed_out, local) = outcome;
                 s.cloud.error = logout.err();
+                if !signed_out {
+                    s.cloud.confirmed_removal = None;
+                }
                 if signed_out {
                     s.cloud.account = None;
                     s.cloud.needs_sign_in = false;
@@ -1519,7 +1591,7 @@ impl Hall {
                     .child(cloud_button(cx, "Open lab", "external-link", false, CloudAct::OpenLab)),
             )
             .child(
-                txt(self.cloud.status(), ty::META, colors().soft).id("cloud-sync-state").role(Role::Status).aria_label(self.cloud.status()),
+                txt(self.cloud.status(self.saving_paused()), ty::META, colors().soft).id("cloud-sync-state").role(Role::Status).aria_label(self.cloud.status(self.saving_paused())),
             )
     }
 
@@ -1560,7 +1632,7 @@ impl Hall {
                     .child(cloud_button(cx, "Merge device progress", "upload", true, CloudAct::Merge))
                     .child(cloud_button(cx, "Keep separate", "x", false, CloudAct::KeepSeparate)),
             )
-            .child(txt(self.cloud.status(), ty::META, colors().soft).id("account-sync-state").role(Role::Status).aria_label(self.cloud.status()))
+            .child(txt(self.cloud.status(self.saving_paused()), ty::META, colors().soft).id("account-sync-state").role(Role::Status).aria_label(self.cloud.status(self.saving_paused())))
     }
 
     pub(super) fn cloud_overlay(&self, cx: &Cx) -> Div {
@@ -1617,12 +1689,14 @@ impl Hall {
             detail.push_str(" · Local profile still active");
         }
         let mut notice: Option<(String, u32)> = None;
-        let compact_offline = offline()
+        let unsaved = self.saving_paused();
+        let compact_offline = !unsaved
+            && offline()
             && !signed_in
             && self.cloud.local_store_error.is_none()
             && (viewport().inner() < COMPACT_CLOUD_WIDTH
                 || viewport().height < COMPACT_CLOUD_HEIGHT);
-        let status_copy = self.cloud.status_copy();
+        let status_copy = self.cloud.status_copy(unsaved);
         let mut controls = row()
             .flex_wrap()
             .items_center()
@@ -1826,7 +1900,8 @@ impl Hall {
                 CloudAct::ToggleDetails,
             ));
         }
-        let (state, state_symbol, state_color) = if self.cloud.local_store_error.is_some() {
+        let storage_error = unsaved || self.cloud.local_store_error.is_some();
+        let (state, state_symbol, state_color) = if storage_error {
             ("Needs attention", "circle-x", colors().red)
         } else if offline() {
             ("Offline", "cloud", colors().soft)
@@ -2406,6 +2481,65 @@ mod tests {
     }
 
     #[test]
+    fn save_failure_overrides_cloud_receipts_until_retry() -> anyhow::Result<()> {
+        use hall_pass::cloud::store;
+        let home = tempfile::tempdir()?;
+        let dir = home.path().join("cloud");
+        let mut profile = Profile::default();
+        let mut ui = CloudUi::new(&profile);
+        ui.active_actor = "a".repeat(64);
+        ui.account = Some(identity(&ui.active_actor));
+        let module = hall_pass::parse(include_bytes!("../../templates/starter.json"), false)?;
+        let lesson = module.ordered().next().unwrap();
+        let xp = profile.submit(&module, lesson, true, hall_pass::today());
+        assert!(xp > 0);
+        let ops = bridge::diff(&ui.saved_profile, &profile);
+        std::fs::write(&dir, b"busy")?;
+        let failed = store::save(&dir, &ui.active_actor, &profile, &ops).is_err();
+        assert!(failed);
+        assert_eq!(ui.status_copy(failed).headline, "Changes not saved");
+        ui.error = Some("Storage unavailable".into());
+        assert!(!ui.status(failed).contains("are saved"));
+        std::fs::rename(&dir, home.path().join("unblocked"))?;
+        store::save(&dir, &ui.active_actor, &profile, &ops)?;
+        let saved = store::load(&dir, &ui.active_actor)?.unwrap();
+        assert_eq!(saved.history.len(), 1);
+        assert_eq!(saved.xp(), usize::from(xp));
+        assert_ne!(ui.status_copy(false).headline, "Changes not saved");
+        Ok(())
+    }
+
+    #[test]
+    fn delayed_removal_keeps_newer_edits_and_only_applies_to_the_confirmed_actor() {
+        let profile = Profile::default();
+        let mut ui = CloudUi::new(&profile);
+        ui.active_actor = "a".repeat(64);
+        ui.remove_local = true;
+        ui.confirm_removal();
+
+        let mut changed = profile.clone();
+        changed
+            .notes
+            .insert("lesson".into(), "Written during sign-out".into());
+        assert!(bridge::diff(&profile, &changed).is_empty());
+        let mut later = ui.clone();
+        assert!(!later.take_removal(&changed));
+        let mut saved = ui.clone();
+        saved.saved_profile = changed.clone();
+        assert!(!saved.take_removal(&changed));
+        assert!(saved.error.unwrap().contains("Local copy kept"));
+
+        let mut queued = ui.clone();
+        queued.pending_ops = 1;
+        assert!(!queued.take_removal(&profile));
+        let mut switched = ui.clone();
+        switched.active_actor = "b".repeat(64);
+        assert!(!switched.take_removal(&profile));
+        assert!(ui.take_removal(&profile));
+        assert!(!ui.take_removal(&profile));
+    }
+
+    #[test]
     fn local_removal_requires_the_current_saved_profile_and_an_empty_queue() {
         let profile = Profile::default();
         let mut ui = CloudUi::new(&profile);
@@ -2522,7 +2656,7 @@ mod tests {
             "org.hallpass.general/exercise/ge01-tank-change-checkpoint".into(),
             "typed during login".into(),
         );
-        state.accept_account(identity(&actor), Some(Profile::default()), &profile);
+        state.accept_account(identity(&actor), Some(Profile::default()));
         assert!(state.pending_switch.is_none() && state.merge.is_none());
         assert_eq!(state.active_actor, actor);
         assert!(!state.needs_sign_in && state.signed_in_here());
@@ -2533,6 +2667,22 @@ mod tests {
             "offline"
         );
         assert!(state.identity().contains("Google"));
+    }
+
+    #[test]
+    fn import_waits_for_the_final_local_draft() {
+        let actor = "b".repeat(64);
+        let mut local = Profile::default();
+        let mut state = CloudUi::new(&local);
+        state.accept_account(identity(&actor), None);
+        assert!(state.merge.is_none());
+        assert!(state.pending_switch.is_some());
+        let key = "org.hallpass.general/exercise/ge01-tank-change-checkpoint";
+        local.drafts.insert(key.into(), "日本語".into());
+        state.take_saved_switch(&local).unwrap();
+        let prompt = state.merge.unwrap();
+        assert!(prompt.fresh);
+        assert_eq!(prompt.local.drafts[key], "日本語");
     }
 
     #[test]
@@ -2553,7 +2703,8 @@ mod tests {
         state.prefs = serde_json::from_str(&encoded).unwrap();
         let mut restored = identity(&actor);
         restored.provider = transport::Provider::Unknown;
-        state.accept_account(restored, None, &local);
+        state.accept_account(restored, None);
+        state.take_saved_switch(&local).unwrap();
         assert!(state.identity().contains("Google"));
         assert_eq!(state.active_actor, "local");
         let prompt = state.merge.unwrap();
@@ -2639,7 +2790,8 @@ mod tests {
         local.drafts.insert("one".into(), "device".into());
         let actor = "a".repeat(64);
         let mut ui = CloudUi::new(&local);
-        ui.accept_account(identity(&actor), Some(cloud.clone()), &local);
+        ui.accept_account(identity(&actor), Some(cloud.clone()));
+        ui.take_saved_switch(&local).unwrap();
         assert!(ui.merge.is_some());
         ui.active_actor = actor;
         ui.dirty = false;
