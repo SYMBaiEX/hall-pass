@@ -2,6 +2,7 @@ const BATCH_OPS = 32
 const BATCH_BYTES = 256 * 1024
 const VALUE_BYTES = 96 * 1024
 const POLL_MS = 15000
+const REQUEST_MS = 12000
 const RETRIES = [1000, 2000, 5000, 10000, 30000]
 
 const clone = value => value === undefined ? undefined : JSON.parse(JSON.stringify(value))
@@ -299,19 +300,32 @@ class CloudClient {
       .sort((a, b) => (a.seq || 0) - (b.seq || 0) || a.at - b.at || a.id.localeCompare(b.id))
   }
 
+  // These calls hold the writer lock for every tab on this account. Bound
+  // both the wait for headers and the download of a successful response.
+  async request(url, options) {
+    const fetcher = this.win.fetch || globalThis.fetch
+    const controller = new AbortController()
+    this.requestController = controller
+    const timer = setTimeout(() => controller.abort(), REQUEST_MS)
+    try {
+      const response = await fetcher.call(this.win, url, { ...options, signal: controller.signal })
+      const data = response.ok ? await response.json() : undefined
+      return { response, data }
+    } catch (error) {
+      if (error instanceof SyntaxError) throw cloudError('error', 'Cloud reply was not JSON', error)
+      throw cloudError('offline', 'Cloud request failed', error)
+    } finally {
+      clearTimeout(timer)
+      this.requestController = null
+    }
+  }
+
   async catalog() {
     if (this.catalogData) return this.catalogData
-    const fetcher = this.win.fetch || globalThis.fetch
-    let response
-    try {
-      response = await fetcher.call(this.win, '/data/catalog.json', { credentials: 'same-origin' })
-    } catch (error) {
-      throw cloudError('offline', 'Catalog could not be loaded', error)
-    }
+    const { response, data } = await this.request('/data/catalog.json', { credentials: 'same-origin' })
     if (response.status === 401) throw cloudError('auth', 'Sign in required')
     if (response.status === 402) throw cloudError('billing', 'Cloud plan required')
     if (!response.ok) throw cloudError('error', 'Catalog returned ' + response.status)
-    const data = await response.json()
     if (!Array.isArray(data)) throw cloudError('error', 'Catalog was not a list')
     this.catalogData = data
     this.lessons = lessonIndex(data)
@@ -409,14 +423,13 @@ class CloudClient {
   // A tab can outlive its cookie. Re-check the original actor before retrying
   // its outbox, even when another method uses the very same email.
   async checkAccount() {
-    const response = await this.win.fetch('/api/me', {
+    const { response, data: account } = await this.request('/api/me', {
       method: 'POST', credentials: 'same-origin', cache: 'no-store',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ actor: this.actor }),
     })
     if ([401, 409].includes(response.status)) throw cloudError('auth', 'Sign in required')
     if (!response.ok) throw cloudError('error', 'Could not check account')
-    const account = await response.json()
     if (account.actor !== this.actor) throw cloudError('auth', 'Account changed')
     this.reportProvider(account.provider)
   }
@@ -433,19 +446,13 @@ class CloudClient {
 
   async post(body) {
     if (this.win.navigator?.onLine === false) throw cloudError('offline', 'Browser is offline')
-    const fetcher = this.win.fetch || globalThis.fetch
-    let response
-    try {
-      response = await fetcher.call(this.win, '/api/sync', {
-        method: 'POST',
-        credentials: 'same-origin',
-        cache: 'no-store',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body),
-      })
-    } catch (error) {
-      throw cloudError('offline', 'Sync request failed', error)
-    }
+    const { response, data } = await this.request('/api/sync', {
+      method: 'POST',
+      credentials: 'same-origin',
+      cache: 'no-store',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    })
     if (response.status === 401) throw cloudError('auth', 'Sign in required')
     if (response.status === 402) throw cloudError('billing', 'Cloud plan required')
     // Replaying an unchanged rejected request cannot repair the payload.
@@ -463,11 +470,7 @@ class CloudClient {
     // A cursor conflict also returns 409. Only show sign-in if the identity changed.
     if (response.status === 409) await this.checkAccount()
     if (!response.ok) throw cloudError('error', 'Sync returned ' + response.status)
-    try {
-      return await response.json()
-    } catch (error) {
-      throw cloudError('error', 'Sync reply was not JSON', error)
-    }
+    return data
   }
 
   validRemote(op) {
@@ -1031,6 +1034,7 @@ class CloudClient {
 
   stop() {
     this.stopped = true
+    this.requestController?.abort()
     this.win.document?.removeEventListener?.('click', this.onRecovery)
     this.dialog?.remove()
     delete this.win.hpDraftRecovery

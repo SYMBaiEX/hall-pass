@@ -441,6 +441,43 @@ test('initial import is durable, catalog-exact, actor-scoped and commits acknowl
   client.stop()
 })
 
+for (const stalled of ['catalog', 'sync headers', 'sync body', 'account']) {
+  test('a stalled ' + stalled + ' releases the writer and retries safely', async t => {
+    t.mock.timers.enable({ apis: ['setTimeout'] })
+    const server = makeServer({
+      onSync: (_, n) => stalled === 'account' && n === 1 ? { status: 401 } : {},
+    })
+    const world = makeWorld(server)
+    const window = world.window(actorA)
+    const events = watch(window)
+    seedPractice(world.group, actorA, { completed: [lesson1.id], versions: {} })
+    const endpoint = stalled === 'catalog' ? '/data/catalog.json' : stalled === 'account' ? '/api/me' : '/api/sync'
+    let waiting = false
+    window.fetch = async (url, init) => {
+      const response = await server.fetch(url, init)
+      if (url !== endpoint || waiting) return response
+      const wait = () => new Promise((_, reject) => {
+        init.signal.addEventListener('abort', () => reject(init.signal.reason), { once: true })
+        waiting = true
+      })
+      return stalled === 'sync body' ? { ...response, json: wait } : wait()
+    }
+    const client = await start(window)
+    t.after(() => client.stop())
+    if (stalled === 'account') assert.equal(await window.hpSyncNow(), false)
+    const current = window.hpSyncNow()
+    await until(() => waiting, 'request stalled with an abort signal')
+    t.mock.timers.tick(12000)
+    assert.equal(await current, false)
+    assert.equal(window.localStorage.getItem(client.leaseKey), null)
+    assert.equal(events.status.at(-1).state, stalled === 'account' ? 'signin' : 'offline')
+    assert.equal(await window.hpSyncNow(), true)
+    assert.equal(server.calls.at(-1).ops.length, 1)
+    assert.deepEqual(server.calls.at(-1).ops, server.calls[0].ops)
+    assert.deepEqual(await client.getOps(), [])
+  })
+}
+
 test('a lost sync response is retried with the same durable op ids', async () => {
   let fail = true
   const server = makeServer({
