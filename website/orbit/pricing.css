@@ -73,6 +73,16 @@
   object-position: 62% 50%;
   z-index: -1;
 }
+/* Keep the desktop architecture caption readable where the moon crosses it. */
+.pass:not(.cloud-pass) .pass-face::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  height: calc(var(--inset) + 78px);
+  background: linear-gradient(transparent, #05050794 25%, #05050794);
+  z-index: -1;
+  pointer-events: none;
+}
 .pricing .pass-face h2 {
   font-size: clamp(21px, 2vw, 27px);
   font-weight: 600;
