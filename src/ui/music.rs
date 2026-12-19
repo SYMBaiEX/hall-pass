@@ -264,6 +264,8 @@ pub(super) struct Player {
     popover_previous: FocusHandle,
     popover_toggle: FocusHandle,
     popover_next: FocusHandle,
+    #[cfg(feature = "visual-tests")]
+    pause_target: std::rc::Rc<std::cell::Cell<Option<Point<Pixels>>>>,
     sampled: Instant,
     cover: cover::Cover,
     sources: bool,
@@ -324,6 +326,14 @@ impl Player {
     pub fn revealed(&self) -> bool {
         self.open
     }
+    #[cfg(feature = "visual-tests")]
+    pub fn clear_pause_hit_target(&self) {
+        self.pause_target.set(None);
+    }
+    #[cfg(feature = "visual-tests")]
+    pub fn pause_hit_target(&self) -> Option<Point<Pixels>> {
+        self.pause_target.get()
+    }
     pub fn browser_visible(&self) -> bool {
         self.browser.visible() || self.sources
     }
@@ -363,6 +373,8 @@ impl Player {
                 .focus_handle()
                 .tab_stop(true)
                 .tab_index(TRANSPORT_TAB_START + 2),
+            #[cfg(feature = "visual-tests")]
+            pause_target: Default::default(),
             sampled: Instant::now(),
             cover: cover::Cover::default(),
             sources: false,
@@ -524,7 +536,7 @@ impl Player {
     fn popover_transport(&self, cx: &Cx) -> Div {
         let control = |verb, label, glyph, primary| {
             let c = colors();
-            tap(cx, label, Act::Music(Control::Command(verb)))
+            let button = tap(cx, label, Act::Music(Control::Command(verb)))
                 .when(primary, |v| v.track_focus(&self.popover_toggle))
                 .when(matches!(verb, Verb::Previous), |v| {
                     v.track_focus(&self.popover_previous)
@@ -554,7 +566,25 @@ impl Player {
                     glyph,
                     if primary { mark::MEDIUM } else { mark::SMALL },
                     if primary { c.nav } else { c.ink },
-                ))
+                ));
+            #[cfg(feature = "visual-tests")]
+            let button = if primary {
+                let target = self.pause_target.clone();
+                button.relative().child(
+                    canvas(
+                        move |bounds, w, _| {
+                            let center = bounds.center();
+                            target.set(w.content_mask().bounds.contains(&center).then_some(center))
+                        },
+                        |_, _, _, _| (),
+                    )
+                    .absolute()
+                    .inset_0(),
+                )
+            } else {
+                button
+            };
+            button
         };
         let playing = self.playback.state == State::Playing;
         row()
