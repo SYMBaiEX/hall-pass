@@ -15,7 +15,9 @@ python="$PWD/.build/python/bin/python3.15"
 "$python" -B scripts/marketplace.py verify
 cargo fmt --check
 cargo clippy --release --locked --offline --all-targets --features visual-tests -- -D warnings
-cargo test --release --locked --offline --no-fail-fast | tee "$log/tests"
+# Cargo remains offline. The transport tests use a disposable loopback server
+# to exercise 401 and 429 responses. Keep the app offline for packaging below.
+HALL_PASS_OFFLINE=0 cargo test --release --locked --offline --no-fail-fast | tee "$log/tests"
 cargo run --release --locked --offline --no-default-features -- schema > "$log/module.schema.json"
 cmp "$log/module.schema.json" marketplace/schemas/module.schema.json
 "$python" -B marketplace/catalog.py check
