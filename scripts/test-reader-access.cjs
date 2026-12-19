@@ -545,16 +545,19 @@ test('the GPUI Marketplace installs, opens and removes a path from an empty libr
   }
   const installed = () => page.evaluate(() => [...window.hpLibrary.installedIds()])
   assert.deepEqual(await installed(),[])
-  // Scroll past the examples to the General Education listing at 1400 px.
+  // Returning from a path retains the previous Marketplace scroll position.
+  // Start from the top on each visit so the same wheel delta reaches General Education.
   const showListings = async () => {
     await page.mouse.move(720,721)
+    await page.mouse.wheel(0,-2000)
+    await page.waitForTimeout(300)
     await page.mouse.wheel(0,400)
     await page.waitForTimeout(500)
   }
   await showListings()
-  await click(725,442)
+  await click(725,458)
   await page.waitForFunction(() => window.hpLibrary.installedIds().has('org.hallpass.general'))
-  await click(723,478)
+  await click(723,495)
   await page.waitForURL(origin + '/dashboard#Path/general/0/')
   const draft = JSON.parse(await readFile('website/.study/data/lessons/' + lesson + '.json','utf8'))
   await page.evaluate(({id,exerciseId,revision}) => {
@@ -563,9 +566,9 @@ test('the GPUI Marketplace installs, opens and removes a path from an empty libr
   await click(98,415)
   await page.waitForURL(origin + '/dashboard#Marketplace/general/0/')
   await showListings()
-  await click(617,442)
+  await click(625,458)
   assert.deepEqual(await installed(),['org.hallpass.general'], 'removal needs confirmation')
-  await click(693,442)
+  await click(693,458)
   await page.waitForFunction(() => !window.hpLibrary.installedIds().size)
   await click(94,134)
   await page.waitForURL(origin + '/dashboard#Marketplace//0/')
