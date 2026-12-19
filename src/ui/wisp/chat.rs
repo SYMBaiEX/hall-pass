@@ -10,15 +10,14 @@ use super::*;
 use dialogue::Turn;
 use gpui_component::input::{InputGroup, InputGroupAddon};
 use history::{Book, Edit};
+use ink::glint;
 use rig::Emotion;
-use stage::glint;
 use std::cell::RefCell;
 use std::{collections::HashMap, path::Path};
 
 type Names = HashMap<Character, String>;
 
-const COMPOSER_ROWS: usize = 4;
-const COMPACT_COMPOSER_ROWS: usize = 2;
+use panel::COMPOSER_ROWS;
 
 fn nickname(text: &str) -> Result<&str, &'static str> {
     let text = text.trim();
@@ -37,80 +36,11 @@ fn load_names(path: &Path) -> anyhow::Result<Names> {
     Ok(names)
 }
 
-#[derive(Clone, Copy, PartialEq, Debug, serde::Serialize, serde::Deserialize)]
-pub(in crate::ui) enum Choice {
-    Start,
-    Next,
-    Progress,
-    Explore,
-    Quiz(usize),
-    Answer(usize, usize),
-    Hello,
-    CheckIn,
-    LessonTask,
-    LessonHint,
-    Introduce,
-    Hint(usize),
-    Thanks,
-    Win,
-    Stuck,
-    Unknown,
-    AgentReply,
-    Interrupted,
-    Submit,
-    History,
-    BackToChat,
-    NewChat,
-    OpenChat(u64),
-    RenameChat(u64),
-    SaveTitle,
-    PinChat(u64),
-    DeleteChat(u64),
-    ConfirmDelete,
-    Earlier,
-    Latest,
-    Save,
-    ResetName,
-    EditGuide,
-    Preview(Character),
-    Tint(Option<u32>),
-    CancelEdit,
-    Wave,
-    ToggleVoice,
-}
+mod choices;
 use Choice::*;
-
-struct Question {
-    prompt: &'static str,
-    options: [&'static str; 3],
-    correct: usize,
-    hint: &'static str,
-    explanation: &'static str,
-}
-const QUIZ: &[Question] = &[
-    Question {
-        prompt: "A number doubles three times, starting at 2. What do you get?",
-        options: ["6", "8", "16"],
-        correct: 2,
-        hint: "Start at 2. Write down the result each time you multiply by 2. You need three results.",
-        explanation: "Double 2 to get 4, then 8, then 16.",
-    },
-    Question {
-        prompt: "You have 8 sorted cards and rule out half each time. How many cuts leave just one card?",
-        options: ["2", "3", "4"],
-        correct: 1,
-        hint: "One cut leaves 4 cards. How many more halvings does it take to reach 1?",
-        explanation: "Three cuts take you from 8 to 4 to 2 to 1. That’s the idea behind binary search.",
-    },
-    Question {
-        prompt: "A folder has 5 files. You copy 2 of them into the same folder with new names. How many files are there now?",
-        options: ["7", "5", "3"],
-        correct: 0,
-        hint: "The two files have new names. Do the originals disappear when you make a copy?",
-        explanation: "Copying leaves the originals in place, so the two new files bring the total to 7.",
-    },
-];
-
+pub(in crate::ui) use choices::Choice;
+use choices::QUIZ;
+mod panel;
 type SlotBounds = (Bounds<Pixels>, ContentMask<Pixels>);
 #[derive(Default, Clone)]
 struct StageSlot(Rc<Cell<Option<SlotBounds>>>);
@@ -660,11 +590,13 @@ impl Hall {
             },
             week: (topic == Progress).then(|| {
                 let date = today();
-                (
-                    learning::week(&self.p, date, self.p.goal()),
-                    self.p.days.contains(&date)
+                let week = learning::week(&self.p, date, self.p.goal());
+                dialogue::Week {
+                    days: week.days,
+                    target: week.target,
+                    studied_today: self.p.days.contains(&date)
                         || self.p.history.iter().any(|(_, d, _)| *d == date),
-                )
+                }
             }),
         });
         let topic = turn.topic;
@@ -696,158 +628,37 @@ impl Hall {
     }
 
     fn suggestions(&self, cx: &Cx, dense: bool) -> Div {
-        let answered = dense && !self.chat.book.turns().is_empty();
-        let mut options = Vec::new();
-        let mut option = |label: &'static str, act: Act| {
-            let tile = key_chip(cx, label, false, act);
-            #[cfg(feature = "visual-tests")]
-            let tile = smoke::companion::probe(tile, label);
-            options.push(tile);
-        };
-        let studying = self.chat_context().is_some();
-        if studying && !matches!(self.chat.topic, Quiz(_) | Hint(_)) {
-            option("Lesson hint", Act::Chat(LessonHint));
-            option("Assignment", Act::Chat(LessonTask));
-        }
-        match self.chat.topic {
-            Next if !studying => {
-                if let Some(key) = self
-                    .chat
-                    .book
-                    .turns()
-                    .last()
-                    .and_then(|t| t.lesson.as_ref())
-                    && let Some((m, _, _, l)) = self.lib.lookup(key)
-                {
-                    let action = if self.p.done(m, l) {
-                        Act::QuestReview(key.clone())
-                    } else {
-                        Act::Go(Page::Study(key.clone()))
-                    };
-                    option("Open lesson", action);
+        self.chat.suggestions(
+            cx,
+            dense,
+            self.chat_context().is_some(),
+            panel::Links {
+                marketplace: Act::Go(Page::Shop),
+                plan: Act::Go(Page::Plan),
+                awards: Act::Go(Page::Awards),
+                goal: Act::Go(Page::Profile),
+                finder: Act::Finder,
+                paths: Act::Go(Page::Paths),
+            },
+            |key| {
+                let (m, _, _, l) = self.lib.lookup(key)?;
+                Some(if self.p.done(m, l) {
+                    Act::QuestReview(key.to_owned())
                 } else {
-                    option("Browse modules", Act::Go(Page::Shop));
-                }
-                option("View study plan", Act::Go(Page::Plan));
-            }
-            Progress => {
-                option("See achievements", Act::Go(Page::Awards));
-                option("Adjust weekly goal", Act::Go(Page::Profile));
-            }
-            Explore => {
-                option("Find a lesson", Act::Finder);
-                option("Browse paths", Act::Go(Page::Paths));
-            }
-            Quiz(i) | Hint(i) => {
-                for (n, label) in QUIZ[i].options.iter().enumerate() {
-                    option(label, Act::Chat(Answer(i, n)));
-                }
-                if matches!(self.chat.topic, Quiz(_)) {
-                    option(
-                        if answered { "Hint" } else { "Give me a hint" },
-                        Act::Chat(Hint(i)),
-                    );
-                }
-            }
-            Answer(i, _) => {
-                option("Another question", Act::Chat(Quiz((i + 1) % QUIZ.len())));
-            }
-            Unknown => {
-                if let Some(t) = self.chat.book.turns().last() {
-                    option("Search courses", Act::SearchCourses(t.question.clone()));
-                }
-                option("Quiz me", Act::Chat(Quiz(0)));
-            }
-            _ if dense && !studying => {
-                option("Next lesson", Act::Chat(Next));
-                option("Quiz me", Act::Chat(Quiz(0)));
-                option("Progress", Act::Chat(Progress));
-            }
-            _ if studying => {
-                option("Quiz me", Act::Chat(Quiz(0)));
-            }
-            _ => {
-                option("What should I study next?", Act::Chat(Next));
-                option("Quiz me", Act::Chat(Quiz(0)));
-                option("How am I doing?", Act::Chat(Progress));
-                option("Help me find something", Act::Chat(Explore));
-                if self.chat.book.turns().is_empty() {
-                    option("How are you?", Act::Chat(CheckIn));
-                }
-            }
-        }
-        if !answered
-            && (!studying || matches!(self.chat.topic, Quiz(_) | Hint(_)))
-            && matches!(
-                self.chat.topic,
-                Next | Progress | Explore | Quiz(_) | Hint(_) | Answer(..) | Unknown
-            )
-        {
-            option("More topics", Act::Chat(Start));
-        }
-        row().flex_wrap().gap(px(space::XS)).children(options)
+                    Act::Go(Page::Study(key.to_owned()))
+                })
+            },
+            Act::SearchCourses,
+        )
     }
 
     fn welcome_chat(&self, cx: &Cx, name: &str, id: Character) -> Div {
-        let c = colors();
         let next = learning::recommended_lesson(&self.lib, &self.p, today())
             .and_then(|(key, _)| self.lib.lookup(&key))
             .map_or("Find your starting point", |(_, _, _, lesson)| {
                 &lesson.title
             });
-        let prompt = |label: &'static str, symbol: &str, choice| {
-            let button = key_tap(cx, label, Act::Chat(choice));
-            #[cfg(feature = "visual-tests")]
-            let button = smoke::companion::probe(button, label);
-            button
-                .flex()
-                .items_center()
-                .min_w_0()
-                .gap(px(space::SM))
-                .p(px(space::MD))
-                .rounded(px(look().corner(radius::CARD)))
-                .border_1()
-                .border_color(rgb(c.edge))
-                .hover(|v| v.bg(rgb(c.hover)).border_color(rgb(c.control_edge)))
-                .child(icon(symbol, mark::MEDAL, c.accent))
-        };
-        let mut options = row().gap(px(space::XS));
-        if viewport().inner() < 480. {
-            options = options.flex_col().items_stretch();
-        }
-        for (label, symbol, choice) in [
-            ("Quiz me", "list-checks", Quiz(0)),
-            ("How am I doing?", "chart-no-axes-column", Progress),
-        ] {
-            options = options.child(
-                prompt(label, symbol, choice)
-                    .when(viewport().inner() >= 480., |v| v.flex_1())
-                    .child(txt(label, ty::BODY, c.ink).font_weight(FontWeight::MEDIUM)),
-            );
-        }
-        col()
-            .flex_none()
-            .gap(px(space::XS))
-            .pb(px(space::XS))
-            .child(title(format!("Hi, I’m {name}."), ty::PAGE))
-            .child(txt(dialogue::greeting(id), ty::READING, c.soft).mb(px(space::SM)))
-            .child(
-                prompt("What should I study next?", "book-open", Next)
-                    .bg(material::fill(Level::Tile))
-                    .child(
-                        col()
-                            .flex_1()
-                            .min_w_0()
-                            .gap(px(space::TINY))
-                            .child(
-                                txt("What should I study next?", ty::READING, c.ink)
-                                    .font_weight(FontWeight::SEMIBOLD),
-                            )
-                            .child(txt(next.to_owned(), ty::CONTROL, c.soft).truncate()),
-                    )
-                    .child(icon("arrow-up-right", mark::MEDIUM, c.soft)),
-            )
-            .child(options)
+        self.chat.welcome(cx, name, id, next)
     }
 
     fn guide_week(&self, cx: &Cx) -> Div {
@@ -929,7 +740,7 @@ impl Hall {
         }));
         if let Some(mode) = chat.library {
             return frame
-                .child(chat.library_view(mode, cx))
+                .child(chat.library_view(id, mode, cx))
                 .when_some(chat.error, |v, e| v.child(txt(e, ty::META, c.ink)));
         }
         let type_size = if self.p.large {
@@ -940,134 +751,25 @@ impl Hall {
         let streaming = chat.agent.streaming();
         let typing = chat.typing.is_some() && !self.p.reduce_motion && !cx.reduce_motion();
         let ms = chat.elapsed();
-        let bubble = |user: bool| {
-            let light = look().scheme.light();
-            div()
-                .flex_none()
-                .max_w(relative(if cramped {
-                    0.94
-                } else if dense {
-                    0.88
-                } else if user {
-                    0.76
-                } else {
-                    0.84
-                }))
-                .px(px(if cramped { space::XS } else { space::SM }))
-                .py(px(if cramped { space::TINY } else { space::XS }))
-                .rounded(px(look().corner(radius::CARD)))
-                .border_1()
-                .when(user, |v| {
-                    v.self_end()
-                        .bg(grad(c.primary_top, c.primary_bottom))
-                        .border_color(rgb(c.primary_edge))
-                        .rounded_br(px(look().corner(2.)))
-                })
-                .when(!user, |v| {
-                    v.self_start()
-                        .bg(material::light(
-                            mix(c.panel, c.ink, if light { 5 } else { 9 }),
-                            mix(c.panel, c.ink, if light { 9 } else { 5 }),
-                            173.,
-                        ))
-                        .border_color(rgb(mix(c.edge, c.ink, 8)))
-                        .rounded_bl(px(look().corner(2.)))
-                })
-        };
-        // Follow changes in reply height, composer wrapping and window size
-        // only while the learner is reading at the end.
-        if chat.at_latest() {
-            chat.show_latest();
-        }
+        let bubble = |user| panel::bubble(user, dense, cramped);
         let welcome = !compact
             && chat.book.turns().is_empty()
             && chat.agent.pending.is_none()
             && viewport().height >= 660.;
-        let mut thread = col()
-            .flex_1()
-            .min_h_0()
-            .id("guide-chat-history")
-            .aria_label(format!("Conversation with {name}"))
-            .overflow_y_scroll()
-            .track_scroll(&chat.scroll)
-            .when(!welcome, |v| v.pr(px(space::SM)))
-            .py(px(if cramped { 0. } else { space::XS }))
-            .gap(px(if cramped {
-                space::XS
-            } else if dense {
-                space::SM
-            } else {
-                space::LG
-            }))
-            // This spacer collapses to zero for overflowing conversations.
-            // End justification would make the first messages unreachable.
-            .child(div().flex_grow(1.).min_h_0())
-            .when(
-                !welcome && chat.book.turns().is_empty() && chat.agent.pending.is_none(),
-                |v| {
-                    v.child(bubble(false).child(txt(
-                        format!("Hi, I’m {name}. {}", dialogue::greeting(id)),
-                        type_size,
-                        c.ink,
-                    )))
-                },
-            );
-        if welcome {
-            thread = thread
-                .child(
-                    self.welcome_chat(cx, name, id)
-                        .w_full()
-                        .max_w(px(560.))
-                        .self_center(),
-                )
-                .child(div().flex_grow(1.).min_h_0());
-        }
-        let first = chat.book.turns().len().saturating_sub(chat.visible);
-        if first > 0 {
-            thread = thread.child(
-                key_chip(cx, "Show earlier messages", false, Act::Chat(Earlier)).self_center(),
-            );
-        }
-        for (i, turn) in chat.book.turns().iter().enumerate().skip(first) {
-            let latest = i + 1 == chat.book.turns().len();
-            let text = if latest && typing {
-                if ms < dialogue::THINK_MS {
-                    ""
-                } else if turn.reply.len() > 200 {
-                    turn.visible(chat.ink.voiced(ms, turn) + 135)
-                } else {
-                    &turn.reply
-                }
-            } else {
-                &turn.reply
-            };
-            let exchange = col()
-                .flex_none()
-                .min_w_0()
-                .gap(px(if cramped { space::TINY } else { space::XS }))
-                .child(bubble(true).child(txt(turn.question.clone(), type_size, c.on_primary)));
-            let reply = if text.is_empty() {
-                bubble(false).child(chat.ink.thinking())
-            } else if latest && typing {
-                bubble(false).child(chat.ink.measure(text, type_size))
-            } else if matches!(turn.topic, AgentReply | Interrupted) {
-                self.rich_reply(cx, turn, compact)
-            } else {
-                bubble(false).child(txt(text.to_owned(), type_size, c.ink))
-            };
-            thread =
-                thread.child(if latest {
-                    exchange.child(reply.id("guide-reply").role(Role::Status).aria_label(
-                        if typing {
-                            format!("{name} is typing")
-                        } else {
-                            format!("{name} says {}", turn.reply)
-                        },
-                    ))
-                } else {
-                    exchange.child(reply)
-                });
-        }
+        let mut thread = chat.thread(
+            cx,
+            panel::ThreadView {
+                name,
+                id,
+                dense,
+                cramped,
+                type_size,
+                invite: welcome.then(|| self.welcome_chat(cx, name, id)),
+                pending: chat.agent.pending.is_some(),
+                elapsed: typing.then_some(ms),
+            },
+            |turn| self.rich_reply(cx, turn, compact),
+        );
         if let Some(t) = &chat.agent.pending {
             let mut exchange = col()
                 .flex_none()

@@ -173,7 +173,7 @@ async function checkSyntax(page, language) {
     await page.waitForTimeout(1700)
     // GPUI draws one Review action under Next with Kip when Second look
     // recommends the same lesson. Its quest row only explains the shared credit.
-    await page.mouse.click(668, 480)
+    await page.mouse.click(668, 535)
     await page.waitForURL('**/' + one.id)
     await page.waitForTimeout(500)
     await page.mouse.click(754, 222)
@@ -219,12 +219,15 @@ async function checkSyntax(page, language) {
       await page.mouse.click(700, { answer: 220, js: 605, rate: 308, portfolio: 580 }[activity])
       await page.waitForTimeout(500)
       if (activity === 'portfolio') {
-        await page.mouse.click(1220, 812)
+        await page.mouse.move(1220, 706)
+        await page.mouse.wheel(0, 2500)
+        await page.waitForTimeout(450)
+        await page.mouse.click(1220, 706) // Met
         await page.waitForTimeout(250)
         await page.mouse.wheel(0, 2500)
         await page.waitForTimeout(450)
       }
-      await page.mouse.click(800, { answer: 386, js: 545, rate: 477, portfolio: 807 }[activity])
+      await page.mouse.click(800, { answer: 386, js: 545, rate: 477, portfolio: 765 }[activity])
       await page.waitForTimeout(350)
       const state = await page.evaluate(() => JSON.parse(localStorage.getItem('hallpass.practice.v1.local')))
       assert.equal(await page.evaluate(value => window.hpDailyStars(value), state), 1)
@@ -300,6 +303,11 @@ async function checkSyntax(page, language) {
     await page.waitForTimeout(500)
     await page.setViewportSize({ width: 390, height: 844 })
     await page.waitForTimeout(500)
+    const reading = await page.screenshot({clip: {x:20, y:130, width:310, height:400}})
+    await page.mouse.click(145, 80) // Exercise tab in the compact shared panes
+    await page.waitForTimeout(350)
+    const assignment = await page.screenshot({clip: {x:20, y:130, width:310, height:400}})
+    assert(!assignment.equals(reading), 'the mobile assignment pane should replace the reading')
     await page.mouse.move(220, 450)
     await page.mouse.wheel(0, 6000)
     await page.waitForTimeout(500)

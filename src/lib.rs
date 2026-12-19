@@ -9,6 +9,7 @@ pub mod content;
 pub mod grade;
 pub mod handoff;
 pub mod learning;
+pub mod market_query;
 pub mod marketplace;
 pub mod practice;
 pub mod registry;

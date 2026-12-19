@@ -4,7 +4,8 @@ import { createHash } from 'node:crypto'
 import { readFile, readdir, writeFile } from 'node:fs/promises'
 
 const hash = createHash('sha256')
-for (const file of ['.study/shell.js', '.study/workspace.js', '.study/learn.js', 'public/gpui/hall.js', 'public/gpui/hall_bg.wasm']) {
+for (const file of ['.study/shell.js', '.study/workspace.js', '.study/learn.js', 'public/gpui/hall.js', 'public/gpui/hall_bg.wasm',
+  'public/orbit/guide-speech.js', 'public/orbit/workspace-guide.js', 'public/orbit/guide-worker.js', 'public/orbit/guide.wasm']) {
   hash.update(await readFile(file))
 }
 const revision = '?gpui=' + hash.digest('hex').slice(0, 16)
@@ -40,4 +41,14 @@ for (const page of ['workspace', 'learn']) {
 }
 await stamp('public/offline-worker.js', [
   ["const GPUI_QUERY = ''", "const GPUI_QUERY = '" + revision + "'"],
+])
+
+// Every actor dependency must belong to the same generation as its GPUI caller.
+await stamp('.study/workspace.html', ['guide-speech', 'workspace-guide'].map(name =>
+  [`src="/orbit/${name}.js"`, `src="/orbit/${name}.js${revision}"`]))
+await stamp('public/orbit/workspace-guide.js', [
+  ["'/orbit/guide-worker.js'", `'/orbit/guide-worker.js${revision}'`],
+])
+await stamp('public/orbit/guide-worker.js', [
+  ["'/orbit/guide.wasm'", `'/orbit/guide.wasm${revision}'`],
 ])

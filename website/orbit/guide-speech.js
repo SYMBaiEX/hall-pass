@@ -1,10 +1,11 @@
 // One guide, one reply. The existing worker scores a short UTF-8 excerpt
 // locally. Only the mute preference survives the page.
 ;(() => {
-  const key = 'hallpass.guide.muted'
+  const shared = 'hallpass.guide.muted'
+  const key = window.hpKey?.(shared) ?? shared
   const motion = matchMedia('(prefers-reduced-motion: reduce)')
   let muted = false
-  try { muted = localStorage.getItem(key) === '1' } catch {}
+  try { muted = (localStorage.getItem(key) ?? localStorage.getItem(shared)) === '1' } catch {}
   let serial = 0, reply, deadline, context, idle, sound
 
   function park(delay = 100) {

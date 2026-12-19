@@ -9,7 +9,7 @@ const origin = 'https://study.test'
 const actor = 'e'.repeat(64)
 const lesson = 'ge01-arithmetic-with-meaning'
 const profile = encodeURIComponent(JSON.stringify({displayName:'Test learner', email:'learner@example.test'}))
-async function fixture(t, width = 1366) {
+async function fixture(t, width = 1366, installed = ['org.hallpass.general']) {
   const browser = await chromium.launch(process.env.CI ? {} : { channel:'chrome' })
   const page = await browser.newPage({viewport:{width,height:880},reducedMotion:'reduce'})
   const failures = []
@@ -18,10 +18,11 @@ async function fixture(t, width = 1366) {
     assert.deepEqual(failures, [])
   })
   page.setDefaultTimeout(5000)
-  await page.addInitScript(actor => {
+  await page.addInitScript(({actor, installed}) => {
     if (window !== window.top || location.origin !== 'https://study.test') return
-    localStorage.setItem('hallpass.library.v1.' + actor, JSON.stringify(['org.hallpass.general']))
-  }, actor)
+    const library = 'hallpass.library.v1.' + actor
+    if (localStorage.getItem(library) == null) localStorage.setItem(library, JSON.stringify(installed))
+  }, {actor, installed})
   page.on('pageerror', error => failures.push(error.message))
   let attempts = 0
   let signouts = 0
@@ -167,6 +168,69 @@ test('a dashboard lesson survives handoff without WebGPU', async t => {
   await page.waitForURL(origin + '/learn?id=' + lesson)
 })
 
+test('the GPUI library opens a path, course and syllabus before fetching the first unlocked lesson', {
+  skip: process.platform !== 'darwin' && 'Requires the Mac Chrome WebGPU release environment',
+}, async t => {
+  const page = await fixture(t, 1400)
+  const opened = []
+  let loads = 0
+  page.on('request', request => {
+    const {pathname} = new URL(request.url())
+    if (pathname === '/gpui/hall_bg.wasm') loads++
+    if (pathname.startsWith('/data/lessons/')) opened.push(pathname)
+  })
+  await page.route(url => url.pathname === '/data/lessons/' + lesson + '.json',
+    route => route.fulfill({path:'website/.study/data/lessons/' + lesson + '.json'}))
+  await page.goto(origin + '/dashboard#Paths/general/0/')
+  await page.locator('canvas:not(#workspace-guide)').waitFor({timeout:20000})
+  await page.waitForTimeout(1050)
+  // Single GPUI canvas at a fixed desktop viewport, including its docked sidebar.
+  const visit = async (x, y, fragment) => {
+    await page.mouse.click(x, y)
+    await page.waitForURL(origin + '/dashboard#' + fragment)
+    await page.waitForTimeout(300)
+  }
+  await visit(395, 260, 'Path/general/0/')
+  await visit(410, 407, 'Lessons/general/0/')
+  assert.deepEqual(opened, [])
+  await page.mouse.click(420, 465)
+  await page.waitForTimeout(240)
+  assert.deepEqual(opened, [], 'a locked lesson must stay closed')
+  const first = page.waitForResponse(origin + '/data/lessons/' + lesson + '.json')
+  await visit(420, 413, 'Lessons/general/0/' + lesson)
+  await first
+  assert.deepEqual(opened, ['/data/lessons/' + lesson + '.json'])
+  assert.equal(loads, 1)
+})
+
+test('the GPUI phone course filter retains lock and prerequisite routes', {
+  skip: process.platform !== 'darwin' && 'Requires the Mac Chrome WebGPU release environment',
+}, async t => {
+  const page = await fixture(t, 390)
+  const opened = []
+  page.on('request', request => {
+    const {pathname} = new URL(request.url())
+    if (pathname.startsWith('/data/lessons/')) opened.push(pathname)
+  })
+  await page.route(url => url.pathname === '/data/lessons/' + lesson + '.json',
+    route => route.fulfill({path:'website/.study/data/lessons/' + lesson + '.json'}))
+  await page.goto(origin + '/dashboard#Courses/general/0/')
+  await page.locator('canvas:not(#workspace-guide)').waitFor({timeout:20000})
+  await page.waitForTimeout(1050)
+  await page.mouse.click(132,124)
+  await page.keyboard.type('physical and living')
+  await page.waitForTimeout(450)
+  await page.mouse.click(125,238)
+  await page.waitForURL(origin + '/dashboard#Lessons/general/2/')
+  await page.waitForTimeout(350)
+  assert.deepEqual(opened, [], 'the locked syllabus uses installed metadata')
+  const prerequisite = page.waitForResponse(origin + '/data/lessons/' + lesson + '.json')
+  await page.mouse.click(278,232)
+  await page.waitForURL(origin + '/dashboard#Lessons/general/0/' + lesson)
+  await prerequisite
+  assert.deepEqual(opened, ['/data/lessons/' + lesson + '.json'])
+})
+
 test('keyboard route survives graphics startup and opens the same lesson', {
   skip: process.platform !== 'darwin' && 'Requires the Mac Chrome WebGPU release environment',
 }, async t => {
@@ -206,9 +270,11 @@ test('the signed-in workspace reuses a live guide and respects motion changes', 
     return pixels !== window.firstPose
   },original)
   await page.goto(origin + '/workspace#Settings/general/0/')
+  await page.waitForFunction(canvas => canvas.hidden, original)
+  await page.mouse.click(697,335)
   await page.waitForFunction(canvas => canvas.offsetWidth > 90 && canvas.offsetWidth < 200, original)
   for (const [id,x] of [[1,500],[3,621],[4,687],[5,744],[0,445],[2,561]]) {
-    await page.mouse.click(x,543)
+    await page.mouse.click(x,457)
     await page.waitForFunction(({canvas,id}) => canvas.isConnected && !canvas.hidden &&
       canvas.dataset.actor === String(id), {canvas:original,id})
   }
@@ -305,15 +371,205 @@ test('the shared dashboard changes views without reloading and only fetches an u
   assert(!chapters.equals(courses) && !courses.equals(rewards) && !rewards.equals(chapters))
   await click(1263,275)
   await page.waitForURL(/#Settings\//)
-  await click(578,309)
+  await click(731,256)
   await page.waitForFunction(() => JSON.parse(localStorage.getItem(window.hpKey('hallpass.desk.v1')))?.plan.goal === 5)
   await click(96,133)
   await page.waitForURL(/#Dashboard\//)
   await click(96,178)
   await page.waitForURL(/#Study%20plan\//)
   assert.deepEqual(opened, [])
-  await click(455,389)
+  await click(455,477)
   assert.deepEqual(opened, ['/data/lessons/' + lesson + '.json'])
   assert.equal(modules.length, 1)
   assert.match(modules[0], /\?gpui=[a-f0-9]{16}$/)
+})
+
+test('Guide replies use the active voice, follow-ups, mute, and silent per-profile history', {
+  skip: process.platform !== 'darwin' && 'Requires the Mac Chrome WebGPU release environment',
+}, async t => {
+  const page = await fixture(t,1400)
+  await page.emulateMedia({reducedMotion:'no-preference'})
+  await page.addInitScript(actor => {
+    localStorage.setItem('hallpass.workspace.crew.' + actor, JSON.stringify({selected:'luma'}))
+    // Count actual calls to Web Audio and the existing guide worker. Leave the
+    // audio graph disconnected from the speakers during automated playback.
+    window.voiceProbe = {requests:[], starts:[], mouths:0}
+    const connect = AudioNode.prototype.connect
+    AudioNode.prototype.connect = function(target, ...args) {
+      if (target instanceof AudioDestinationNode) return target
+      return connect.call(this, target, ...args)
+    }
+    const start = AudioBufferSourceNode.prototype.start
+    AudioBufferSourceNode.prototype.start = function(...args) {
+      window.voiceProbe.starts.push([this.buffer.sampleRate, this.buffer.length])
+      return start.apply(this,args)
+    }
+    const post = Worker.prototype.postMessage
+    Worker.prototype.postMessage = function(data, ...args) {
+      if (data?.voice) window.voiceProbe.requests.push([data.id, data.audible])
+      if (data?.voiceMs > 0) window.voiceProbe.mouths++
+      return post.call(this,data,...args)
+    }
+  },actor)
+  await page.goto(origin + '/workspace#Guide/general/0/')
+  const actorCanvas = page.locator('#workspace-guide[data-actor="2"]')
+  await actorCanvas.waitFor({timeout:20000})
+  const send = async text => {
+    await page.mouse.click(890,729)
+    await page.keyboard.type(text)
+    await page.keyboard.press('Enter')
+  }
+  const book = () => page.evaluate(() => JSON.parse(localStorage.getItem(window.hpKey('hallpass.workspace.chat.luma'))))
+  const probe = () => page.evaluate(() => window.voiceProbe)
+  await send('Quiz me')
+  await page.waitForFunction(() => window.voiceProbe.starts.length && window.voiceProbe.mouths > 0)
+  const first = await probe()
+  assert.deepEqual(first.requests, [[2,true]])
+  assert.equal(first.starts[0][0],24000)
+  assert(first.starts[0][1] > 1000)
+  assert.match((await book()).threads[0].turns[0].reply, /doubles three times/)
+  await page.mouse.click(1220,115)
+  await page.waitForFunction(() => window.hpSpeech.muted)
+  const prior = (await probe()).mouths
+  await send('16')
+  await page.waitForFunction(before => window.voiceProbe.requests.length === 2 &&
+    window.voiceProbe.mouths > before, prior)
+  const second = await probe()
+  assert.deepEqual(second.requests, [[2,true],[2,false]])
+  assert.equal(second.starts.length,1)
+  const saved = await book()
+  assert.equal(saved.threads[0].turns.length,2)
+  assert.match(saved.threads[0].turns[1].reply, /You got it!/)
+  assert.equal(await page.evaluate(() => localStorage.getItem('hallpass.workspace.chat.luma')), null)
+  await page.reload()
+  await actorCanvas.waitFor({timeout:20000})
+  await page.waitForTimeout(750)
+  assert.deepEqual((await probe()).requests, [])
+  assert(await page.evaluate(() => window.hpSpeech.muted))
+  assert.deepEqual(await book(),saved)
+})
+
+test('the shared Finder opens pages and lessons and sends locked hits to their syllabus', {
+  skip: process.platform !== 'darwin' && 'Requires the Mac Chrome WebGPU release environment',
+}, async t => {
+  const page = await fixture(t,1400)
+  const opened = []
+  page.on('request', request => {
+    const {pathname} = new URL(request.url())
+    if (pathname.startsWith('/data/lessons/')) opened.push(pathname)
+  })
+  await page.route(url => url.pathname === '/data/lessons/' + lesson + '.json',
+    route => route.fulfill({path:'website/.study/data/lessons/' + lesson + '.json'}))
+  await page.goto(origin + '/dashboard')
+  await page.locator('canvas:not(#workspace-guide)').waitFor({timeout:20000})
+  await page.waitForTimeout(1050)
+  const find = async (query, fragment) => {
+    if (query) await page.mouse.click(130,32)
+    else await page.keyboard.press('Control+k')
+    await page.waitForTimeout(240)
+    if (query) await page.keyboard.type(query)
+    else await page.keyboard.press('ArrowDown')
+    await page.keyboard.press('Enter')
+    await page.waitForURL(origin + '/dashboard#' + fragment)
+    await page.waitForTimeout(300)
+  }
+  await find('', 'Paths/general/0/')
+  await find('units are part', 'Lessons/general/0/')
+  assert.deepEqual(opened, [])
+  await find('arithmetic as a model', 'Lessons/general/0/' + lesson)
+  assert.deepEqual(opened, ['/data/lessons/' + lesson + '.json'])
+})
+
+test('the GPUI Marketplace installs, opens and removes a path from an empty library in one workspace', {
+  skip: process.platform !== 'darwin' && 'Requires the Mac Chrome WebGPU release environment',
+}, async t => {
+  const page = await fixture(t,1400,[])
+  const opened = []
+  let loads = 0
+  page.on('request', request => {
+    const {pathname} = new URL(request.url())
+    if (pathname === '/gpui/hall_bg.wasm') loads++
+    if (pathname.startsWith('/data/lessons/')) opened.push(pathname)
+  })
+  await page.goto(origin + '/dashboard')
+  await page.locator('canvas:not(#workspace-guide)').waitFor({timeout:20000})
+  await page.waitForURL(origin + '/dashboard#Marketplace//0/')
+  await page.waitForTimeout(1050)
+  const click = async (x,y) => {
+    await page.mouse.click(x,y)
+    await page.waitForTimeout(300)
+  }
+  const installed = () => page.evaluate(() => [...window.hpLibrary.installedIds()])
+  assert.deepEqual(await installed(),[])
+  // The GPUI canvas at 1400 px shows General Education in the top-left tile.
+  await click(725,450)
+  await page.waitForFunction(() => window.hpLibrary.installedIds().has('org.hallpass.general'))
+  await click(723,485)
+  await page.waitForURL(origin + '/dashboard#Path/general/0/')
+  const draft = JSON.parse(await readFile('website/.study/data/lessons/' + lesson + '.json','utf8'))
+  await page.evaluate(({id,exerciseId,revision}) => {
+    window.hpSaveDraft(id,exerciseId,revision,'work in progress')
+  }, {id:lesson,exerciseId:draft.exercise.id,revision:draft.revision})
+  await click(98,415)
+  await page.waitForURL(origin + '/dashboard#Marketplace/general/0/')
+  await click(617,450)
+  assert.deepEqual(await installed(),['org.hallpass.general'], 'removal needs confirmation')
+  await click(693,450)
+  await page.waitForFunction(() => !window.hpLibrary.installedIds().size)
+  await click(94,134)
+  await page.waitForURL(origin + '/dashboard#Marketplace//0/')
+  // Search must drop the removed path's lesson index immediately.
+  await click(94,317)
+  await page.waitForURL(origin + '/dashboard#Guide//0/')
+  await page.keyboard.press('Meta+k')
+  await page.waitForTimeout(240)
+  await page.keyboard.type('arithmetic as a model')
+  await page.keyboard.press('Enter')
+  await page.waitForURL(origin + '/dashboard#Marketplace//0/')
+  assert.equal(await page.evaluate(() => localStorage.getItem('hallpass.library.v1')),null)
+  assert.equal(await page.evaluate(id => JSON.parse(localStorage.getItem(
+    window.hpKey('hallpass.practice.v1'))).drafts[id].text, lesson),'work in progress')
+  assert.deepEqual(opened,[])
+  assert.equal(loads,1)
+})
+
+test('shared appearance panels persist per learner and the Guide switches all six companions', {
+  skip: process.platform !== 'darwin' && 'Requires the Mac Chrome WebGPU release environment',
+}, async t => {
+  const page = await fixture(t,1400)
+  const click = async (x,y) => {
+    await page.mouse.click(x,y)
+    await page.waitForTimeout(200)
+  }
+  const read = key => page.evaluate(k => JSON.parse(localStorage.getItem(window.hpKey('hallpass.workspace.' + k))), key)
+  const ready = async () => {
+    await page.locator('canvas:not(#workspace-guide)').waitFor({timeout:20000})
+    await page.waitForTimeout(1050)
+  }
+  await page.goto(origin + '/dashboard#Settings/general/0/')
+  await ready()
+  await click(819,568) // Iris
+  assert.equal((await read('appearance')).scheme, 'iris')
+  await click(343,455) // Default
+  await click(497,335) // Workspace
+  await click(1327,539)
+  await click(1325,592)
+  await click(1254,648)
+  const look = await read('appearance')
+  assert.deepEqual([look.scheme,look.reading,look.reverse,look.editor],['default',56,true,16])
+  await click(694,335)
+  for (const [x, id] of [[502,'kip'],[630,'byte'],[693,'puff'],[750,'sol'],[443,'wisp'],[561,'luma']]) {
+    await click(x,457)
+    assert.equal((await read('crew')).selected,id)
+  }
+  await page.reload()
+  await ready()
+  await click(416,725) // changing just the accent must retain restored layout choices
+  const updated = await read('appearance')
+  assert(updated.accent)
+  assert.deepEqual({...updated,accent:null},look)
+  await click(1352,32)
+  await page.waitForURL(/#Profile\//)
+  await click(1197,114)
+  await page.waitForURL(/#Achievements\//)
 })

@@ -17,6 +17,9 @@ extern "C" {
 
 #[derive(Clone)]
 pub enum Act {
+    Settings(appearance::Change),
+    Large,
+    Chat(guide::Choice),
     Nav(Nav),
     Input(String),
     File(usize),
@@ -25,6 +28,7 @@ pub enum Act {
     Reset,
     Review(usize, bool),
     Sample,
+    ShowTask(bool),
     Standard,
     Back,
     Next,
@@ -56,6 +60,7 @@ pub struct Practice {
     hint: bool,
     reset: bool,
     sample: bool,
+    show_task: bool,
     reviewed: Vec<Option<bool>>,
     draft_status: &'static str,
     epoch: usize,
@@ -189,6 +194,17 @@ impl Workspace {
         cx.notify();
     }
     pub fn act(&mut self, a: Act, w: &mut Window, cx: &mut Cx) {
+        if let Act::Settings(change) = a {
+            return self.customize(change, w, cx);
+        }
+        if matches!(a, Act::Large) {
+            self.large = !self.large;
+            self.save("large", if self.large { "1" } else { "0" }, cx);
+            return;
+        }
+        if let Act::Chat(choice) = a {
+            return self.chat_choice(choice, w, cx);
+        }
         if let Act::Nav(nav) = a {
             self.navigate(nav, w, cx);
             return;
@@ -228,9 +244,15 @@ impl Workspace {
                     guide::stop_speech();
                 }
             }
+            Act::ShowTask(task) => s.show_task = task,
             Act::Sample => s.sample = !s.sample,
             Act::Review(i, yes) => s.reviewed[i] = Some(yes),
-            Act::Nav(_) | Act::Back | Act::Standard => unreachable!(),
+            Act::Large
+            | Act::Settings(_)
+            | Act::Chat(_)
+            | Act::Nav(_)
+            | Act::Back
+            | Act::Standard => unreachable!(),
             Act::Next => {
                 if !s.saved {
                     return;
@@ -596,40 +618,35 @@ impl Workspace {
                     work = work.child(earned);
                 }
             }
-            if !navigation_tokens::stacked() {
-                return col()
-                    .size_full()
-                    .bg(rgb(c.bg))
-                    .text_color(rgb(c.ink))
-                    .font_family(ty::SANS)
+            let header = if navigation_tokens::stacked() {
+                let total = self.paths[self.path].courses[self.course].lessons().count();
+                col()
+                    .flex_none()
                     .child(header)
-                    .child(
-                        row()
-                            .items_start()
-                            .flex_1()
-                            .min_h_0()
-                            .child(
-                                div()
-                                    .id(("reading", self.generation))
-                                    .flex_1()
-                                    .min_w_0()
-                                    .h_full()
-                                    .overflow_y_scroll()
-                                    .child(body),
-                            )
-                            .child(
-                                div()
-                                    .id(("work", self.generation))
-                                    .w(relative(1. - look().share()))
-                                    .h_full()
-                                    .overflow_y_scroll()
-                                    .p(px(space::LG))
-                                    .bg(rgb(c.panel))
-                                    .child(work),
-                            ),
-                    );
-            }
-            body = body.child(rule()).child(work);
+                    .child(lesson_panes::switcher(
+                        cx,
+                        "Lesson",
+                        if portfolio { "Write" } else { "Exercise" },
+                        state.show_task,
+                        txt(format!("{}/{}", self.lesson + 1, total), ty::META, c.soft),
+                    ))
+            } else {
+                header
+            };
+            return col()
+                .size_full()
+                .bg(rgb(c.bg))
+                .text_color(rgb(c.ink))
+                .font_family(ty::SANS)
+                .child(
+                    lesson_panes::Panes {
+                        lesson_key: &self.generation.to_string(),
+                        work_key: format!("{}-{}", self.generation, fields.tab),
+                        show_task: state.show_task,
+                        reviewing: portfolio,
+                    }
+                    .render(header, body, work.p(px(space::LG)), None),
+                );
         }
         col()
             .size_full()

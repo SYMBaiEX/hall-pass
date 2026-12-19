@@ -22,6 +22,9 @@
     pendingReply = undefined
     window.hpSpeech?.speak(slot.id, text, worker)
   }
+  // The GPUI host writes through hpPreference using exactly this scope. Keep
+  // chat history on this device, out of cloud progress and browser URLs.
+  window.hpGuideRead = name => localStorage.getItem(window.hpKey('hallpass.workspace.' + name))
   window.hpGuideStopSpeech = stopSpeech
   window.hpGuidePrime = () => {
     if (slot && enabled() && !document.hidden) window.hpSpeech?.prime()

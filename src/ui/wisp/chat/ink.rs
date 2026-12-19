@@ -3,6 +3,35 @@
 use super::*;
 use std::cell::RefCell;
 
+pub(super) fn glint(w: &mut Window, at: Point<Pixels>, radius: f32, ink: u32, alpha: f32) {
+    if radius > 3. {
+        let mut star = PathBuilder::fill();
+        let p = |x: f32, y: f32| at + point(px(radius * x), px(radius * y));
+        star.move_to(p(0., -1.));
+        star.curve_to(p(0.78, 0.), p(0.10, -0.12));
+        star.curve_to(p(0., 1.), p(0.10, 0.12));
+        star.curve_to(p(-0.78, 0.), p(-0.10, 0.12));
+        star.curve_to(p(0., -1.), p(-0.10, -0.12));
+        star.close();
+        if let Ok(path) = star.build() {
+            w.paint_path(path, rgb(ink).opacity(alpha));
+            return;
+        }
+    }
+    for (x, y) in [(radius, 0.68), (0.68, radius), (1.36, 1.36)] {
+        let extent = point(px(x), px(y));
+        let color = rgba((ink << 8) | (255. * alpha.clamp(0., 1.)) as u32);
+        w.paint_quad(quad(
+            Bounds::new(at - extent, size(extent.x * 2., extent.y * 2.)),
+            px(2.),
+            color,
+            px(0.),
+            color,
+            BorderStyle::Solid,
+        ));
+    }
+}
+
 pub(super) const SETTLE: u64 = 215;
 type InkLayout = (TextLayout, ContentMask<Pixels>);
 #[derive(Default, Clone)]
@@ -71,7 +100,7 @@ impl Ink {
 
     // The guide casts a spark into the next bubble. Keep the arc local
     // when the portrait is above the viewport or the learner scrolls away.
-    fn cast(&self, ms: u64, origin: Option<Point<Pixels>>, crew: Crew, w: &mut Window) {
+    pub(super) fn cast(&self, ms: u64, origin: Option<Point<Pixels>>, crew: Crew, w: &mut Window) {
         let Some(end) = self.destination.get() else {
             return;
         };
@@ -152,7 +181,7 @@ impl Ink {
                 .inset_0(),
             )
     }
-    fn paint(&self, ms: u64, crew: Crew, w: &mut Window) {
+    pub(super) fn paint(&self, ms: u64, crew: Crew, w: &mut Window) {
         let view = self.layout.borrow();
         let Some((layout, mask)) = view.as_ref() else {
             return;
@@ -256,6 +285,7 @@ impl Ink {
     }
 }
 
+#[cfg(not(target_family = "wasm"))]
 impl Chat {
     pub(in crate::ui::wisp) fn ink_layer(
         &self,

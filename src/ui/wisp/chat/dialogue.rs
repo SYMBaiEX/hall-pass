@@ -233,6 +233,12 @@ pub(super) struct LessonContext<'a> {
     pub task: &'a str,
     pub hint: &'a str,
 }
+pub(super) struct Week {
+    pub days: usize,
+    pub target: usize,
+    pub studied_today: bool,
+}
+
 pub(super) struct Request<'a> {
     pub guide: Character,
     pub nickname: &'a str,
@@ -242,7 +248,7 @@ pub(super) struct Request<'a> {
     pub history: &'a [Turn],
     pub lesson: Option<LessonContext<'a>>,
     pub next: Option<(String, &'a str, &'a str)>,
-    pub week: Option<(learning::Week, bool)>,
+    pub week: Option<Week>,
 }
 
 pub(super) trait Provider {
@@ -292,10 +298,10 @@ impl Provider for Scripted {
                 ("What should I study next?",reply)
             }
             Progress => {
-                let (week,studied_today)=week.expect("Progress includes the weekly snapshot");
+                let week=week.expect("Progress includes the weekly snapshot");
                 let tip = if week.days >= week.target {
                     "You hit your goal!"
-                } else if studied_today {
+                } else if week.studied_today {
                     "Today already counts. Come back tomorrow to add another day."
                 } else {
                     "Submit one attempt today to add a day."

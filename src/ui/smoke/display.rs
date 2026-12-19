@@ -71,6 +71,7 @@ fn custom() -> Appearance {
         overview: false,
         sidebar_collapsed: true,
         wisp: false,
+        guide_muted: false,
         crew: wisp::Crew::default()
             .pick(wisp::Character::Sol)
             .dyed(Some(0x9944ee)),

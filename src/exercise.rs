@@ -76,8 +76,11 @@ impl Exercise {
             && !self.portfolio()
             && !matches!(self.kind.as_str(), "pick" | "order" | "answer")
     }
-    pub fn label(&self) -> &str {
-        match self.kind.as_str() {
+    pub fn label(&self) -> &'static str {
+        Self::kind_label(&self.kind)
+    }
+    pub fn kind_label(kind: &str) -> &'static str {
+        match kind {
             "py" => "Python 3",
             "js" => "JavaScript",
             "ts" => "TypeScript",

@@ -28,5 +28,8 @@ fi
     target/wasm32-unknown-unknown/release/hall_pass_web.wasm
 )
 if [ -z "${HP_GPUI_OUT:-}" ]; then
+  # The actor runs on a dedicated worker. Ship its rig and voice renderer
+  # alongside the UI that drives them, using the same source revision.
+  HP_GUIDE_OUT= sh scripts/build-web-guide.sh
   python3 -B scripts/web-gpui-assets.py record
 fi

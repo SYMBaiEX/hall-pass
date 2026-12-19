@@ -1,6 +1,9 @@
 // The same geometry, clothing and expression rig as the Mac Guide. Rasterize
 // still poses only when motion is disabled or the browser lacks worker rendering.
 use super::*;
+#[path = "guide_chat.rs"]
+mod chat;
+pub(crate) use chat::Choice;
 #[path = "../../src/ui/wisp/crew.rs"]
 mod crew;
 #[path = "../../src/ui/wisp/render.rs"]
@@ -43,8 +46,8 @@ fn voice_control(cx: &Cx) -> Stateful<Div> {
 #[derive(Default)]
 pub struct Guide {
     pub crew: Crew,
-    pub topic: usize,
-    portrait: RefCell<Option<(Crew, usize, Arc<RenderImage>)>>,
+    chat: Option<chat::Chat>,
+    portrait: RefCell<Option<(Crew, Arc<RenderImage>)>>,
 }
 impl Guide {
     pub fn restore(&mut self, progress: &serde_json::Value) {
@@ -55,18 +58,14 @@ impl Guide {
     }
     pub(super) fn portrait(&self) -> Arc<RenderImage> {
         let mut cache = self.portrait.borrow_mut();
-        if let Some((crew, topic, image)) = cache.as_ref()
-            && (*crew, *topic) == (self.crew, self.topic)
+        if let Some((crew, image)) = cache.as_ref()
+            && *crew == self.crew
         {
             return image.clone();
         }
         let mut rig = Rig::default();
         rig.simulate_cape = self.crew.selected == Character::Wisp;
-        let mood = match self.topic {
-            1 => Emotion::Celebrating,
-            2 => Emotion::Curious,
-            _ => Emotion::Greeting,
-        };
+        let mood = Emotion::Greeting;
         for tick in 0..52 {
             rig.cue = (mood, tick as f32 / 120.);
             rig.advance(1. / 120., V::default(), V(0.45, -0.15, 0.), false, false)
@@ -78,7 +77,7 @@ impl Guide {
         let image = Arc::new(RenderImage::new(vec![image::Frame::new(
             image::RgbaImage::from_raw(SIDE as u32, SIDE as u32, pixels).unwrap(),
         )]));
-        *cache = Some((self.crew, self.topic, image.clone()));
+        *cache = Some((self.crew, image.clone()));
         image
     }
     // GPUI owns layout, scroll clipping and hit testing. Publish just the visible
@@ -106,48 +105,6 @@ impl Guide {
         )
         .size(px(side))
         .into_any_element()
-    }
-    pub fn show(&self, cx: &Cx, reply: Div) -> Div {
-        let size = (viewport().inner() * 0.42).clamp(165., 375.);
-        let narrow = viewport().inner() < 740.;
-        let primary = self.crew.selected;
-        let portrait = self.actor(size, [0, 3, 1].get(self.topic).copied().unwrap_or(0));
-        let left = col()
-            .items_center()
-            .justify_center()
-            .when(!narrow, |v| v.flex_1())
-            .child(portrait)
-            .child(title(primary.name(), ty::SECTION))
-            .child(link(
-                cx,
-                "Customize guide",
-                Act::Nav(Nav::To(Page::Settings)),
-            ))
-            .child(voice_control(cx));
-        div()
-            .flex()
-            .when(narrow, |v| v.flex_col())
-            .items_center()
-            .gap(px(space::LG))
-            .child(left)
-            .child(
-                col()
-                    .when(!narrow, |v| v.flex_1())
-                    .when(narrow, |v| v.w_full())
-                    .min_w_0()
-                    .gap(px(18.))
-                    .child(
-                        row().flex_wrap().gap(px(6.)).children(
-                            ["Study next", "My progress", "Explore"]
-                                .into_iter()
-                                .enumerate()
-                                .map(|(i, label)| {
-                                    chip(cx, label, i == self.topic, Act::Nav(Nav::Topic(i)))
-                                }),
-                        ),
-                    )
-                    .child(reply),
-            )
     }
     pub fn preferences(&self, cx: &Cx) -> Div {
         let c = colors();

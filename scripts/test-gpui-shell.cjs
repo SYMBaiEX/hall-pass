@@ -25,8 +25,13 @@ const assert = require('node:assert/strict')
     page.waitForURL((url) => url.hash.startsWith('#' + encodeURIComponent(name) + '/'))
   try {
     await page.goto(origin + '/api/auth/login?next=/dashboard')
-    await page.locator('[data-install="org.hallpass.general"]').click()
-    await page.goto(origin + '/dashboard')
+    await page.waitForURL('**/dashboard#Marketplace//0/')
+    await page.locator('canvas:not(#workspace-guide)').waitFor()
+    await page.waitForTimeout(1400)
+    await click(733, 448)
+    await page.waitForFunction(() => window.hpLibrary.installedIds().has('org.hallpass.general'))
+    await click(97, 132)
+    await expectPage('Dashboard')
     await page.locator('canvas:not(#workspace-guide)').waitFor()
     await page.waitForTimeout(1400)
     await click(100, 180)
@@ -38,8 +43,9 @@ const assert = require('node:assert/strict')
     await click(1152, 32)
     await expectPage('Settings')
     const pref = (name) => page.evaluate((name) => localStorage.getItem(window.hpKey(name)), name)
-    await click(578, 307)
+    await click(731, 256)
     assert(JSON.parse(await pref('hallpass.desk.v1')).plan.goal > 0)
+    await click(697, 335) // Guide tab
     for (const [name, x] of Object.entries({
       kip: 500,
       byte: 630,
@@ -48,10 +54,10 @@ const assert = require('node:assert/strict')
       wisp: 445,
       luma: 561,
     })) {
-      await click(x, 543)
+      await click(x, 457)
       assert.equal(JSON.parse(await pref('hallpass.workspace.crew')).selected, name)
     }
-    await click(560, 586)
+    await click(560, 505)
     assert(JSON.parse(await pref('hallpass.workspace.crew')).luma)
     await click(100, 315)
     await expectPage('Guide')

@@ -2,11 +2,24 @@
 //! route with the progress snapshot, never while painting the dashboard.
 use super::*;
 use shell::{Position, Stats};
+use std::collections::BTreeSet;
 
-#[derive(Default)]
 pub(super) struct Study {
     pub active: bool,
     preview: Option<Preview>,
+    pub(super) show_guide: bool,
+    pub(super) guide_sections: BTreeSet<usize>,
+}
+
+impl Default for Study {
+    fn default() -> Self {
+        Self {
+            active: false,
+            preview: None,
+            show_guide: false,
+            guide_sections: [0].into(),
+        }
+    }
 }
 
 struct Preview {
@@ -137,9 +150,10 @@ impl Workspace {
     }
 
     pub(super) fn study_plan(&self, cx: &Cx) -> Div {
-        let mut body = col().gap(px(space::MD));
         if self.stats.plan.stages.is_empty() {
-            return body
+            return col()
+                .gap(px(space::MD))
+                .child(title("Your study plan", ty::PAGE))
                 .child(txt(
                     "Your installed paths are available for independent study.",
                     ty::BODY,
@@ -151,67 +165,40 @@ impl Workspace {
                     Act::Nav(Nav::To(Page::Paths)),
                 ));
         }
-        body = body.child(txt("These stages follow your installed paths. Finish each lesson to unlock the next. You can also study a path on its own.", ty::BODY, colors().ink));
-        for (index, stage) in self.stats.plan.stages.iter().enumerate() {
-            let pos @ (p, c, i) = stage.target;
-            let path = &self.paths[p];
-            let course = &path.courses[c];
-            let (title_text, checkpoint) = stage.heading(course);
-            let ready = self.stats.plan.available(pos) && self.stats.available(pos);
-            let complete = stage.done == stage.total;
-            let label = if complete {
-                "Review"
-            } else if stage.done == 0 {
-                "Start"
-            } else {
-                "Continue"
-            };
-            let heading = title(title_text.to_owned(), ty::CARD_TITLE).min_w_0();
-            let action = if ready {
-                row().child(button(
-                    cx,
-                    label,
-                    if complete { "circle-check" } else { "play" },
-                    Act::Nav(Nav::Open(pos)),
-                    !complete,
-                ))
-            } else {
-                row()
-                    .gap(px(space::XS))
-                    .child(icon("lock", mark::SMALL, colors().soft))
-                    .child(cap("LOCKED"))
-            };
-            let stage_card = card()
-                .p(px(look().space(space::MD)))
-                .gap(px(space::SM))
-                .child(cap(format!(
-                    "STAGE {:02}  /  {} OF {} LESSONS",
-                    index + 1,
-                    stage.done,
-                    stage.total
-                )))
-                .child(dashboard::heading_actions(
-                    heading,
-                    action,
-                    viewport().inner() < 620.,
-                ))
-                .when(!checkpoint.is_empty(), |v| {
-                    v.child(txt(checkpoint.to_owned(), ty::CONTROL, colors().soft))
-                })
-                .child(bar(stage.done, stage.total, ready && !complete))
-                .child(txt(
-                    format!(
-                        "{}   ·   {}",
-                        path.title,
-                        course.lessons().nth(i).unwrap().title
-                    ),
-                    ty::BODY,
-                    colors().soft,
-                ))
-                .when(ready, |v| v.child(self.plan_warmup(index, pos, cx)));
-            body = body.child(stage_card);
+        let stages = self
+            .stats
+            .plan
+            .stages
+            .iter()
+            .enumerate()
+            .map(|(index, stage)| {
+                let pos @ (p, c, i) = stage.target;
+                let path = &self.paths[p];
+                let course = &path.courses[c];
+                let (name, checkpoint) = stage.heading(course);
+                let ready = self.stats.plan.available(pos) && self.stats.available(pos);
+                study_plan::Stage {
+                    name,
+                    checkpoint,
+                    path: &path.title,
+                    lesson: &course.lessons().nth(i).unwrap().title,
+                    done: stage.done,
+                    total: stage.total,
+                    open: ready.then_some(Act::Nav(Nav::Open(pos))),
+                    warmup: ready.then(|| self.plan_warmup(index, pos, cx)),
+                }
+            })
+            .collect();
+        study_plan::Plan {
+            stages,
+            shortcut: ("My profile", Act::Nav(Nav::To(Page::Profile))),
+            show_guide: self.study.show_guide,
+            guide_sections: &self.study.guide_sections,
+            large: self.large,
+            toggle_guide: Act::Nav(Nav::TogglePlanGuide),
+            toggle_section: |i| Act::Nav(Nav::PlanSection(i)),
         }
-        body
+        .render(cx)
     }
 
     pub(super) fn preview_open(&self, pos: Position) -> bool {

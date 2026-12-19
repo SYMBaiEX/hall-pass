@@ -1,0 +1,75 @@
+//! Guide actions and the built-in quiz bank on Mac and in the browser.
+use super::Character;
+
+#[derive(Clone, Copy, PartialEq, Debug, serde::Serialize, serde::Deserialize)]
+pub(crate) enum Choice {
+    Start,
+    Next,
+    Progress,
+    Explore,
+    Quiz(usize),
+    Answer(usize, usize),
+    Hello,
+    CheckIn,
+    LessonTask,
+    LessonHint,
+    Introduce,
+    Hint(usize),
+    Thanks,
+    Win,
+    Stuck,
+    Unknown,
+    AgentReply,
+    Interrupted,
+    Submit,
+    History,
+    BackToChat,
+    NewChat,
+    OpenChat(u64),
+    RenameChat(u64),
+    SaveTitle,
+    PinChat(u64),
+    DeleteChat(u64),
+    ConfirmDelete,
+    Earlier,
+    Latest,
+    Save,
+    ResetName,
+    EditGuide,
+    Preview(Character),
+    Tint(Option<u32>),
+    CancelEdit,
+    Wave,
+    ToggleVoice,
+}
+
+pub(super) struct Question {
+    pub prompt: &'static str,
+    pub options: [&'static str; 3],
+    pub correct: usize,
+    pub hint: &'static str,
+    pub explanation: &'static str,
+}
+pub(super) const QUIZ: &[Question] = &[
+    Question {
+        prompt: "A number doubles three times, starting at 2. What do you get?",
+        options: ["6", "8", "16"],
+        correct: 2,
+        hint: "Start at 2. Write down the result each time you multiply by 2. You need three results.",
+        explanation: "Double 2 to get 4, then 8, then 16.",
+    },
+    Question {
+        prompt: "You have 8 sorted cards and rule out half each time. How many cuts leave just one card?",
+        options: ["2", "3", "4"],
+        correct: 1,
+        hint: "One cut leaves 4 cards. How many more halvings does it take to reach 1?",
+        explanation: "Three cuts take you from 8 to 4 to 2 to 1. That’s the idea behind binary search.",
+    },
+    Question {
+        prompt: "A folder has 5 files. You copy 2 of them into the same folder with new names. How many files are there now?",
+        options: ["7", "5", "3"],
+        correct: 0,
+        hint: "The two files have new names. Do the originals disappear when you make a copy?",
+        explanation: "Copying leaves the originals in place, so the two new files bring the total to 7.",
+    },
+];

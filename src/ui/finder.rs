@@ -1,5 +1,22 @@
-//! A short list of destinations, scoped to the local library.
+//! Desktop and Cloud quick switcher, scoped to installed paths.
 use super::*;
+use catalog::{Destination, Host, Progress};
+
+#[cfg(not(target_family = "wasm"))]
+use super::Hall as FinderHost;
+#[cfg(target_family = "wasm")]
+use super::Workspace as FinderHost;
+
+fn toggle_action() -> Act {
+    #[cfg(not(target_family = "wasm"))]
+    {
+        Act::Finder
+    }
+    #[cfg(target_family = "wasm")]
+    {
+        Act::Nav(Nav::Finder)
+    }
+}
 
 pub struct Finder {
     pub open: bool,
@@ -10,12 +27,12 @@ pub struct Finder {
 }
 impl Finder {
     pub fn new(w: &mut Window, cx: &mut Cx) -> Self {
-        let input =
-            cx.new(|cx| InputState::new(w, cx).placeholder("Find a lesson, course, path or page"));
+        let input = cx.new(|cx| InputState::new(w, cx));
         cx.subscribe(&input, |s, _, ev: &InputEvent, cx| {
             if matches!(ev, InputEvent::Change) {
-                s.finder.selected = 0;
-                s.finder.scroll.set_offset(Point::default());
+                let finder = s.finder_mut();
+                finder.selected = 0;
+                finder.scroll.set_offset(Point::default());
                 cx.notify();
             }
         })
@@ -37,12 +54,12 @@ struct Entry {
     action: Act,
 }
 impl Entry {
-    fn new(label: &str, detail: &str, symbol: &'static str, page: Page) -> Self {
+    fn new(label: &str, detail: &str, symbol: &'static str, action: Act) -> Self {
         Self {
             label: label.into(),
             detail: detail.into(),
             symbol,
-            action: Act::Pick(page),
+            action,
         }
     }
 }
@@ -115,123 +132,192 @@ fn results_height(height: f32, header: f32) -> f32 {
     }
 }
 
-impl Hall {
+impl FinderHost {
+    // The browser creates inputs when the GPUI window opens.
+    fn finder(&self) -> &Finder {
+        #[cfg(target_family = "wasm")]
+        {
+            self.finder.as_ref().expect("finder initialized")
+        }
+        #[cfg(not(target_family = "wasm"))]
+        {
+            &self.finder
+        }
+    }
+
+    fn finder_mut(&mut self) -> &mut Finder {
+        #[cfg(target_family = "wasm")]
+        {
+            self.finder.as_mut().expect("finder initialized")
+        }
+        #[cfg(not(target_family = "wasm"))]
+        {
+            &mut self.finder
+        }
+    }
+
     pub fn toggle_finder(&mut self, w: &mut Window, cx: &mut Cx) {
-        let f = &mut self.finder;
+        let f = self.finder_mut();
         f.open = !f.open;
         if f.open {
             f.previous = w.focused(cx);
+            let prompt = if viewport().width < 450. {
+                "Find in Hall Pass"
+            } else {
+                "Find a lesson, course, path or page"
+            };
             f.input.update(cx, |s, cx| {
+                s.set_placeholder(prompt, w, cx);
                 s.set_value("", w, cx);
                 s.focus(w, cx)
             });
             f.selected = 0;
             f.scroll.set_offset(Point::default());
         } else {
-            w.focus(&f.previous.take().unwrap_or_else(|| self.focus.clone()), cx);
+            let previous = f.previous.take();
+            #[cfg(not(target_family = "wasm"))]
+            let previous = previous.or_else(|| Some(self.focus.clone()));
+            if let Some(handle) = previous {
+                w.focus(&handle, cx);
+            } else {
+                w.blur(cx);
+            }
         }
     }
+    fn finder_destination(&self, destination: Destination<'_>) -> Act {
+        #[cfg(target_family = "wasm")]
+        {
+            self.destination(destination)
+        }
+        // Native picks must also dismiss the overlay and leave a practice queue.
+        #[cfg(not(target_family = "wasm"))]
+        match self.destination(destination) {
+            Act::Go(page) => Act::Pick(page),
+            Act::BrowsePath(id) => Act::Pick(Page::Map(id)),
+            action => action,
+        }
+    }
+
     fn destinations(&self, cx: &Cx) -> Vec<Entry> {
-        let q = self.finder.input.read(cx).value().trim().to_lowercase();
+        #[cfg(target_family = "wasm")]
+        use Page::{Achievements, Dashboard, Marketplace};
+        #[cfg(not(target_family = "wasm"))]
+        use Page::{Awards as Achievements, Home as Dashboard, Shop as Marketplace};
+        let q = self.finder().input.read(cx).value().trim().to_lowercase();
         let mut entries = Vec::new();
         for (label, symbol, page) in [
-            ("Dashboard", "house", Page::Home),
+            ("Dashboard", "house", Dashboard),
             ("Learning paths", "route", Page::Paths),
             ("Courses", "book-open", Page::Courses),
             ("Study plan", "list-tree", Page::Plan),
             ("Guide", "sparkles", Page::Guide),
+            #[cfg(not(target_family = "wasm"))]
             ("Practice", "list-checks", Page::Practice),
-            ("Marketplace", "package-open", Page::Shop),
-            ("Achievements", "award", Page::Awards),
+            ("Marketplace", "package-open", Marketplace),
+            ("Achievements", "award", Achievements),
             ("Certificates", "award", Page::Certificates),
             ("Profile", "user", Page::Profile),
         ] {
             if label.to_lowercase().contains(&q) {
-                entries.push(Entry::new(label, "Page", symbol, page));
+                #[cfg(target_family = "wasm")]
+                let action = Act::Nav(Nav::To(page));
+                #[cfg(not(target_family = "wasm"))]
+                let action = Act::Pick(page);
+                entries.push(Entry::new(label, "Page", symbol, action));
             }
         }
         if q.is_empty() {
             return entries;
         }
-        for m in &self.lib.modules {
+        #[cfg(target_family = "wasm")]
+        let (modules, index, progress) = (&self.paths, &self.catalog_index, self);
+        #[cfg(not(target_family = "wasm"))]
+        let (modules, index, progress) = (&self.lib.modules, &self.index.0, (&self.lib, &self.p));
+        if modules.is_empty() {
+            entries.push(Entry::new(
+                "Browse Marketplace",
+                "No installed paths",
+                "package-open",
+                self.finder_destination(Destination::Marketplace),
+            ));
+            return entries;
+        }
+        for m in modules {
             if m.title.to_lowercase().contains(&q) || m.category.to_lowercase() == q {
                 entries.push(Entry::new(
                     &m.title,
                     "Path",
                     "route",
-                    Page::Map(m.id.clone()),
+                    self.finder_destination(Destination::Browse(m)),
                 ));
             }
         }
-        let matches = self
-            .index
-            .search(&self.lib, &self.p, &q, "", Default::default());
-        for r in matches {
-            if let Some(l) = r.hit {
-                if self
-                    .lib
-                    .prerequisite(&self.p, &r.path.uid(l), false)
-                    .is_some()
-                {
-                    entries.push(Entry::new(
-                        &l.title,
-                        &format!("Locked · View {}", r.course.title),
-                        "lock",
-                        Page::Syllabus(r.path.id.clone(), r.course.id.clone()),
-                    ));
-                    continue;
-                }
-                entries.push(Entry::new(
-                    &l.title,
-                    &format!("Lesson  ·  {}", r.course.title),
-                    "file-text",
-                    Page::Study(r.path.uid(l)),
-                ));
-            } else {
-                entries.push(Entry::new(
-                    &r.course.title,
-                    &format!("{}  ·  {}", course_label(r.path, r.course), r.path.title),
-                    "book-open",
-                    Page::Syllabus(r.path.id.clone(), r.course.id.clone()),
-                ));
-            }
+        for r in index.search(modules, &progress, &q, "", Default::default()) {
             if entries.len() >= 8 {
                 break;
             }
+            let syllabus = || self.finder_destination(Destination::Syllabus(r.path, r.course));
+            let entry = if let Some(l) = r.hit {
+                if progress.prerequisite(r.path, l).is_some() {
+                    Entry::new(
+                        &l.title,
+                        &format!("Locked · View {}", r.course.title),
+                        "lock",
+                        syllabus(),
+                    )
+                } else {
+                    Entry::new(
+                        &l.title,
+                        &format!("Lesson  ·  {}", r.course.title),
+                        "file-text",
+                        self.finder_destination(Destination::Study(r.path, l)),
+                    )
+                }
+            } else {
+                let kind = course_kind(&r.path.id, &r.course.id, r.course.project);
+                Entry::new(
+                    &r.course.title,
+                    &format!("{kind}  ·  {}", r.path.title),
+                    "book-open",
+                    syllabus(),
+                )
+            };
+            entries.push(entry);
         }
         entries.truncate(8);
-        entries.push(Entry {
-            label: if entries.is_empty() {
-                "No matches · Browse all courses"
-            } else {
-                "See all course results"
-            }
-            .into(),
-            detail: String::new(),
-            symbol: "search",
-            action: Act::SearchCourses(if entries.is_empty() { String::new() } else { q }),
-        });
+        let (label, detail, query) = if entries.is_empty() {
+            ("Browse all courses", "No matches", String::new())
+        } else {
+            ("See all course results", "", q)
+        };
+        entries.push(Entry::new(
+            label,
+            detail,
+            "search",
+            self.finder_destination(Destination::SearchCourses(query)),
+        ));
         entries
     }
     pub fn find_key(&mut self, ev: &KeyDownEvent, w: &mut Window, cx: &mut Cx) {
         let key = ev.keystroke.key.as_str();
         if key == "escape" {
-            self.act(Act::Finder, w, cx);
-        } else if self.finder.input.read(cx).focus_handle(cx).is_focused(w)
+            self.act(toggle_action(), w, cx);
+        } else if self.finder().input.read(cx).focus_handle(cx).is_focused(w)
             && matches!(key, "up" | "down" | "enter")
         {
             let items = self.destinations(cx);
             let n = items.len();
-            let i = self.finder.selected.min(n - 1);
+            let i = self.finder().selected.min(n - 1);
             if key == "enter" {
                 self.act(items[i].action.clone(), w, cx);
             } else {
-                self.finder.selected = if key == "down" {
+                self.finder_mut().selected = if key == "down" {
                     (i + 1) % n
                 } else {
                     (i + n - 1) % n
                 };
-                self.finder.scroll.scroll_to_item(self.finder.selected);
+                let f = self.finder();
+                f.scroll.scroll_to_item(f.selected);
                 cx.notify();
             }
         } else {
@@ -242,7 +328,7 @@ impl Hall {
     }
     pub fn finder_panel(&self, cx: &Cx) -> Div {
         let entries = self.destinations(cx);
-        let selected = self.finder.selected.min(entries.len() - 1);
+        let selected = self.finder().selected.min(entries.len() - 1);
         let view = viewport();
         let height = view.height;
         let header = view.header();
@@ -264,13 +350,15 @@ impl Hall {
                     .child(icon("search", mark::LARGE, colors().soft))
                     .child(
                         div().flex_1().min_w_0().child(
-                            Input::new(&self.finder.input)
+                            Input::new(&self.finder().input)
                                 .appearance(false)
                                 .cleanable(true)
                                 .aria_label("Find in Hall Pass"),
                         ),
                     )
-                    .child(button(cx, "Esc", "", Act::Finder, false).aria_label("Close finder")),
+                    .child(
+                        button(cx, "Esc", "", toggle_action(), false).aria_label("Close finder"),
+                    ),
             )
             .child(rule())
             .child(
@@ -279,7 +367,7 @@ impl Hall {
                     .max_h(px(results_height(height, header)))
                     .id("finder-items")
                     .overflow_y_scroll()
-                    .track_scroll(&self.finder.scroll)
+                    .track_scroll(&self.finder().scroll)
                     .children(entries.into_iter().enumerate().map(|(i, r)| {
                         let active = i == selected;
                         tap(cx, format!("{} {}", r.label, r.detail), r.action)
@@ -311,12 +399,16 @@ impl Hall {
                                 v.child(icon("corner-down-left", mark::MEDIUM, colors().ink))
                             })
                     }))
-                    .vertical_scrollbar(&self.finder.scroll),
+                    .vertical_scrollbar(&self.finder().scroll),
             )
             .child(rule())
             .child(
                 txt(
-                    "↑ ↓   Navigate         Enter   Open         Esc   Close",
+                    if view.width < 390. {
+                        "↑ ↓ Move     Enter Open     Esc Close"
+                    } else {
+                        "↑ ↓   Navigate         Enter   Open         Esc   Close"
+                    },
                     ty::META,
                     colors().soft,
                 )
@@ -335,7 +427,7 @@ impl Hall {
                     .inset_0()
                     .bg(rgba(DARK_SCRIM))
                     .id("dismiss-finder")
-                    .on_click(cx.listener(|s, _, w, cx| s.act(Act::Finder, w, cx))),
+                    .on_click(cx.listener(|s, _, w, cx| s.act(toggle_action(), w, cx))),
             )
             .child(
                 div()
