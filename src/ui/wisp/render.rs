@@ -1238,8 +1238,10 @@ mod gallery {
                 let wide = renderer.draw(&open, side, 0xb8cff1);
                 let pursed = renderer.draw(&rounded, side, 0xb8cff1);
                 let changed = wide
-                    .chunks_exact(4)
-                    .zip(pursed.chunks_exact(4))
+                    .as_chunks::<4>()
+                    .0
+                    .iter()
+                    .zip(pursed.as_chunks::<4>().0)
                     .filter(|(a, b)| a.iter().zip(*b).any(|(x, y)| x.abs_diff(*y) > 30))
                     .count();
                 assert!(

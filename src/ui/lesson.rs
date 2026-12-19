@@ -729,7 +729,7 @@ impl Hall {
         if dock_controls {
             right = right.pb(px(STUDY_BAR_CLEARANCE));
         }
-        self.lesson_panes_with_dock(id, nav, left, right, dock_controls.then(|| controls()))
+        self.lesson_panes_with_dock(id, nav, left, right, dock_controls.then(controls))
     }
 
     fn exercise_controls(&self, e: &Exercise, earned: bool, cx: &Cx) -> Div {

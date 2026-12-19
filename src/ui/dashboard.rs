@@ -194,8 +194,7 @@ impl Hall {
                     .items_center()
                     .h(px(layout::ACTION))
                     .gap(px(space::XS));
-                let mut position = 0;
-                for (i, step_title, done, connected, target) in steps {
+                for (position, (i, step_title, done, connected, target)) in steps.enumerate() {
                     if position > 0 {
                         rail = rail.child(div().flex_1().h(px(layout::RULE)).rounded_full().bg(
                             rgb(if connected {
@@ -205,7 +204,6 @@ impl Hall {
                             }),
                         ));
                     }
-                    position += 1;
                     let selected = i == at;
                     let Some(target) = target else {
                         rail = rail.child(
@@ -510,7 +508,7 @@ impl Hall {
                     .unwrap_or(&v.lessons[0]);
                 let chapter = r * chapters + i + 1;
                 let done = count == total;
-                let percent = if total == 0 { 0 } else { count * 100 / total };
+                let percent = (count * 100).checked_div(total).unwrap_or_default();
                 let state = match (current, done) {
                     (false, _)
                         if self

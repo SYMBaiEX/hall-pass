@@ -172,7 +172,7 @@ fn cached(kind: Kind, source: &str) -> Option<Raster> {
 pub(super) fn math_run(source: &str, em: f32, leading: f32) -> Option<AnyElement> {
     let source = format!("{{\\textstyle {}}}", source.trim());
     let r = cached(Kind::Formula, &source)?;
-    let scale = (em / layout::MATH_EM as f32).clamp(0.6, 1.1);
+    let scale = (em / layout::MATH_EM).clamp(0.6, 1.1);
     let width = (r.width * scale).min(em * 24.);
     let aspect = r.aspect_ratio();
     let height = width / aspect;

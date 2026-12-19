@@ -250,7 +250,7 @@ fn wrapped_line_count(text: &str, columns: usize) -> usize {
     text.lines()
         .map(|line| {
             let len = line.chars().count().max(1);
-            (len + columns - 1) / columns
+            len.div_ceil(columns)
         })
         .sum::<usize>()
         .max(1)
