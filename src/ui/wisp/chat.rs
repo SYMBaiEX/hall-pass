@@ -1251,11 +1251,20 @@ impl Hall {
         col().items_center().justify_center().child(sky)
     }
 
-    fn guide_setup(&self, cx: &Cx, available: f32) -> Div {
+    fn guide_setup(&self, cx: &Cx, available: f32, compact: bool, stage: Option<Div>) -> Div {
         let crew = self.chat.preview();
         let c = colors();
-        let size = ((available - 5. * space::XS) / 6. - 5.).clamp(36., 59.);
-        let mut picker = row().gap(px(space::XS)).flex_wrap();
+        let picker_gap = if compact { space::TINY } else { space::XS };
+        let control_gap = if compact { space::TINY } else { space::XS };
+        let section_gap = if compact { space::XS } else { space::LG };
+        let field_gap = if compact { space::TINY } else { space::SM };
+        let label_size = if compact { ty::CONTROL } else { ty::BODY };
+        let greeting_size = if compact { ty::META } else { ty::CONTROL };
+        let size = ((available - 5. * picker_gap) / 6. - 5.).clamp(
+            if compact { 32. } else { 36. },
+            if compact { 40. } else { 59. },
+        );
+        let mut picker = row().gap(px(picker_gap)).flex_wrap();
         for &id in Character::ALL {
             let label = id.name();
             let chosen = crew.selected == id;
@@ -1263,7 +1272,7 @@ impl Hall {
                 .flex()
                 .flex_col()
                 .items_center()
-                .gap(px(space::XS))
+                .gap(px(control_gap))
                 .aria_selected(chosen)
                 .child(
                     div()
@@ -1281,97 +1290,147 @@ impl Hall {
         }
         let field = |label: &str| {
             col()
-                .gap(px(space::SM))
-                .child(txt(label.to_owned(), ty::BODY, c.ink).font_weight(FontWeight::SEMIBOLD))
+                .gap(px(field_gap))
+                .child(txt(label.to_owned(), label_size, c.ink).font_weight(FontWeight::SEMIBOLD))
         };
+        let greeting = txt(dialogue::greeting(crew.selected), greeting_size, c.soft);
+        let companion = field("Choose your companion")
+            .child(picker)
+            .child(if compact {
+                greeting.truncate()
+            } else {
+                greeting
+            });
+        let color = field(&format!("{} color", crew.selected.part()))
+            .child(self.guide_palette(cx, Some(crew)));
+        let name = field("Guide name").child(
+            row()
+                .gap(px(space::XS))
+                .child(
+                    div().min_w_0().flex_1().child(
+                        InputGroup::new("guide-name-field")
+                            .input(Input::new(&self.chat.field).aria_label("Guide name"))
+                            .addon(InputGroupAddon::new("guide-name-edit").child(icon(
+                                "pencil",
+                                mark::SMALL,
+                                c.soft,
+                            )))
+                            .min_h(px(layout::ACTION))
+                            .bg(material::fill(Level::Well))
+                            .border_color(rgb(c.strong_edge)),
+                    ),
+                )
+                .when(self.chat.names.contains_key(&crew.selected), |v| {
+                    v.child(key_button(cx, "Reset", "", Act::Chat(ResetName), false))
+                }),
+        );
+        let note_text = if compact {
+            "Chats, name and color stay on this device."
+        } else {
+            "Each companion keeps its own chats, name and color on this device."
+        };
+        let note = txt(note_text, ty::META, c.soft);
         let save = key_button(cx, "Save guide", "check", Act::Chat(Save), true);
         #[cfg(feature = "visual-tests")]
         let save = smoke::companion::probe(save, "Save guide");
-        col()
-            .justify_center()
-            .gap(px(space::LG))
-            .child(field("Choose your companion").child(picker).child(txt(
-                dialogue::greeting(crew.selected),
-                ty::CONTROL,
-                c.soft,
-            )))
-            .child(rule())
-            .child(
-                field(&format!("{} color", crew.selected.part()))
-                    .child(self.guide_palette(cx, Some(crew))),
-            )
-            .child(
-                field("Guide name").child(
+        let actions = row()
+            .gap(px(space::XS))
+            .child(save)
+            .when(self.chat.configured, |v| {
+                v.child(key_button(cx, "Cancel", "", Act::Chat(CancelEdit), false))
+            });
+        let setup = col().justify_center().gap(px(section_gap));
+        if compact {
+            let footer_text = if self.chat.message.is_empty() {
+                note_text.to_owned()
+            } else {
+                self.chat.message.clone()
+            };
+            let footer = if self.chat.message.is_empty() {
+                txt(footer_text, ty::META, c.soft)
+                    .truncate()
+                    .id("guide-setup-note")
+            } else {
+                txt(footer_text, ty::META, c.soft)
+                    .truncate()
+                    .id("guide-name-status")
+                    .role(Role::Status)
+            };
+            setup
+                .child(
                     row()
-                        .gap(px(space::XS))
-                        .child(
-                            div().min_w_0().flex_1().child(
-                                InputGroup::new("guide-name-field")
-                                    .input(Input::new(&self.chat.field).aria_label("Guide name"))
-                                    .addon(InputGroupAddon::new("guide-name-edit").child(icon(
-                                        "pencil",
-                                        mark::SMALL,
-                                        c.soft,
-                                    )))
-                                    .min_h(px(layout::ACTION))
-                                    .bg(material::fill(Level::Well))
-                                    .border_color(rgb(c.strong_edge)),
-                            ),
-                        )
-                        .when(self.chat.names.contains_key(&crew.selected), |v| {
-                            v.child(key_button(cx, "Reset", "", Act::Chat(ResetName), false))
-                        }),
-                ),
-            )
-            .when(!self.chat.message.is_empty(), |v| {
-                v.child(
-                    txt(self.chat.message.clone(), ty::META, c.soft)
-                        .id("guide-name-status")
-                        .role(Role::Status),
+                        .items_start()
+                        .gap(px(space::SM))
+                        .when_some(stage, |v, stage| v.child(stage.flex_none()))
+                        .child(companion.flex_1().min_w_0()),
                 )
-            })
-            .child(txt(
-                "Each companion keeps its own chats, name and color on this device.",
-                ty::META,
-                c.soft,
-            ))
-            .child(
-                row()
-                    .gap(px(space::XS))
-                    .child(save)
-                    .when(self.chat.configured, |v| {
-                        v.child(key_button(cx, "Cancel", "", Act::Chat(CancelEdit), false))
-                    }),
-            )
+                .child(rule())
+                .child(color)
+                .child(
+                    row()
+                        .items_end()
+                        .gap(px(space::SM))
+                        .child(name.flex_1().min_w_0())
+                        .child(actions.flex_none()),
+                )
+                .child(footer)
+        } else {
+            setup
+                .child(companion)
+                .child(rule())
+                .child(color)
+                .child(name)
+                .when(!self.chat.message.is_empty(), |v| {
+                    v.child(
+                        txt(self.chat.message.clone(), ty::META, c.soft)
+                            .id("guide-name-status")
+                            .role(Role::Status),
+                    )
+                })
+                .child(note)
+                .child(actions)
+        }
     }
 
     pub(in crate::ui) fn guide_page(&self, cx: &Cx) -> Div {
         let editing = self.chat.editing();
         let width = viewport().inner();
         let stack = width < 780.;
+        let compact_edit = stack && editing;
         let pad = look().space(if stack { space::MD } else { space::XL });
         let inner = width;
         let left = (inner - pad) * 0.46;
         let side = if stack && !editing {
             48.
+        } else if compact_edit {
+            (viewport().height * 0.22).clamp(96., 120.)
         } else if stack {
             (viewport().height * 0.36).clamp(156., 296.)
         } else {
             // Leave enough room for the cape at the far end of a glide.
             (left * 0.84).min((viewport().height - 210.).clamp(180., 565.))
         };
-        let stage = self.guide_stage(side, cx);
         let week = !stack && !editing && viewport().height >= 715.;
+        let setup_width = if compact_edit {
+            inner - side - space::SM
+        } else if stack {
+            inner
+        } else {
+            inner - left - pad
+        };
         let content = if editing {
-            self.guide_setup(cx, if stack { inner } else { inner - left - pad })
+            let setup_stage = compact_edit.then(|| self.guide_stage(side, cx));
+            self.guide_setup(cx, setup_width, compact_edit, setup_stage)
         } else {
             self.conversation(cx, false)
         };
-        let split = if stack {
+        let split = if compact_edit {
+            content
+        } else if stack {
             col()
                 .gap(px(pad))
                 .when(editing || self.chat.library.is_some(), |v| {
-                    v.child(stage.flex_none())
+                    v.child(self.guide_stage(side, cx).flex_none())
                 })
                 .child(content.when(!editing, |v| v.flex_1().min_h_0()))
         } else {
@@ -1383,15 +1442,22 @@ impl Hall {
                         .w(px(left))
                         .flex_none()
                         .min_h_0()
-                        .child(stage.flex_1().min_h_0())
+                        .child(self.guide_stage(side, cx).flex_1().min_h_0())
                         .when(week, |v| v.child(self.guide_week(cx))),
                 )
                 .child(content.flex_1().min_w_0())
         };
         col()
             .when(editing, |v| {
-                v.gap(px(space::LG))
-                    .child(title("Customize your guide", ty::PAGE))
+                v.gap(px(if compact_edit { space::XS } else { space::LG }))
+                    .child(title(
+                        "Customize your guide",
+                        if compact_edit {
+                            ty::ROW_TITLE
+                        } else {
+                            ty::PAGE
+                        },
+                    ))
             })
             .child(split.when(!editing, |v| v.flex_1().min_h_0()))
             .when(!self.settings.error.is_empty(), |v| {
