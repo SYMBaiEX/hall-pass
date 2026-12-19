@@ -215,7 +215,11 @@ pub(super) fn weekly_goal(cx: &Cx, goal: u8, choose: impl Fn(u8) -> Act) -> Div 
             .gap(px(space::SM))
             .child(title("Weekly study goal", ty::CARD_TITLE))
             .child(txt(
-                "Choose how many days to practice each week. Every attempt counts.",
+                if cfg!(target_family = "wasm") {
+                    "Choose how many days to practice each week. Submit a correct answer to mark a study day."
+                } else {
+                    "Choose how many days to practice each week. Every submitted attempt counts."
+                },
                 ty::CONTROL,
                 colors().soft,
             ))

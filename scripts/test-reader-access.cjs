@@ -393,19 +393,19 @@ test('the shared dashboard changes views without reloading and only fetches an u
   await page.locator('canvas:not(#workspace-guide)').waitFor({timeout:20000})
   await page.waitForTimeout(1050)
   // GPUI renders these controls on a single canvas at this fixed viewport.
-  const panel = () => page.screenshot({clip:{x:280,y:645,width:650,height:120}})
+  const panel = () => page.screenshot({clip:{x:280,y:565,width:650,height:120}})
   const click = async (x,y) => {
     await page.mouse.click(x,y)
     await page.waitForTimeout(360)
   }
   // A fresh workspace exposes all three views before any preference changes.
   const chapters = await panel()
-  await click(464,596)
+  await click(464,518) // Path overview
   const courses = await panel()
-  await click(600,596)
+  await click(610,518) // Rewards
   const rewards = await panel()
   assert(!chapters.equals(courses) && !courses.equals(rewards) && !rewards.equals(chapters))
-  await click(1263,275)
+  await click(1275,235) // Set goal
   await page.waitForURL(/#Settings\//)
   await click(601,335) // Dashboard
   const appearance = () => page.evaluate(() => JSON.parse(

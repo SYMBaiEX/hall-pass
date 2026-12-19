@@ -413,14 +413,55 @@ pub struct StudyMetrics {
     pub xp_today: usize,
 }
 
+impl StudyMetrics {
+    fn plan_text(&self, compact: bool) -> String {
+        match (self.stars, compact) {
+            (0, true) => "Plan".into(),
+            (0, false) => "Study plan".into(),
+            (n, true) => format!("{n}/3"),
+            (n, false) => format!("{n}/3 stars today"),
+        }
+    }
+
+    fn profile_text(&self, compact: bool) -> String {
+        match (self.streak, compact) {
+            (0, _) => "Profile".into(),
+            (n, true) => format!("{n}d"),
+            (n, false) => format!("{n}-day streak"),
+        }
+    }
+
+    fn achievement_labels(&self, show_today: bool) -> (String, String) {
+        let remaining = achievements::XP_PER_LEVEL - self.xp % achievements::XP_PER_LEVEL;
+        let level = achievements::level_for_xp(self.xp) + 1;
+        let progress = format!("{remaining} XP to level {level}");
+        let mut label = progress.clone();
+        let mut text = if self.xp == 0 {
+            "Achievements".into()
+        } else {
+            progress
+        };
+        if show_today {
+            let today = format!(" · {} XP today", self.xp_today);
+            label.push_str(&today);
+            if self.xp_today > 0 {
+                text.push_str(&today);
+            }
+        }
+        label.push_str(" · Open achievements");
+        (text, label)
+    }
+
+    fn practice_text(&self, empty: &str) -> String {
+        match self.lessons_today {
+            0 => empty.to_owned(),
+            1 => "1 lesson today".into(),
+            n => format!("{n} lessons today"),
+        }
+    }
+}
+
 pub fn study_metrics(cx: &Cx, metrics: StudyMetrics, width: f32) -> Div {
-    let StudyMetrics {
-        stars,
-        streak,
-        xp,
-        lessons_today,
-        xp_today,
-    } = metrics;
     #[cfg(target_family = "wasm")]
     let (plan, profile, awards, practice) = (
         Act::Nav(Nav::To(Page::Plan)),
@@ -442,7 +483,11 @@ pub fn study_metrics(cx: &Cx, metrics: StudyMetrics, width: f32) -> Div {
             .items_center()
             .flex_none()
             .gap(px(space::XXS))
-            .h(px(32.))
+            .h(px(if cfg!(target_os = "ios") {
+                layout::STUDY_BAR
+            } else {
+                32.
+            }))
             .px(px(space::XS))
             .rounded(px(look().corner(radius::CONTROL)))
             .hover(|v| v.bg(rgb(c.hover)))
@@ -450,12 +495,8 @@ pub fn study_metrics(cx: &Cx, metrics: StudyMetrics, width: f32) -> Div {
             .child(txt(text, ty::META, c.ink).whitespace_nowrap())
     };
     if !look().rewards {
-        let label = match lessons_today {
-            0 => "Review and practice".to_owned(),
-            1 => "1 lesson today".to_owned(),
-            n => format!("{n} lessons today"),
-        };
         return row().when(width >= 175., |v| {
+            let label = metrics.practice_text("Review and practice");
             v.child(stat(
                 "book-check",
                 label.clone(),
@@ -465,67 +506,121 @@ pub fn study_metrics(cx: &Cx, metrics: StudyMetrics, width: f32) -> Div {
             ))
         });
     }
-    let remaining = achievements::XP_PER_LEVEL - xp % achievements::XP_PER_LEVEL;
-    let level = achievements::level_for_xp(xp) + 1;
+    let compact = width < 360.;
     row()
         .flex_none()
         .gap(px(if width < 500. { space::XXS } else { space::SM }))
         .child(stat(
-            "star",
-            if width < 360. {
-                format!("{stars}/3")
-            } else {
-                format!("{stars}/3 stars today")
-            },
-            format!("{stars} of 3 daily stars · Open study plan"),
-            c.xp(),
+            if metrics.stars == 0 { "route" } else { "star" },
+            metrics.plan_text(compact),
+            format!("{} of 3 daily stars · Open study plan", metrics.stars),
+            if metrics.stars == 0 { c.soft } else { c.xp() },
             plan,
         ))
         .when(width >= 205., |r| {
             r.child(stat(
-                "flame",
-                if width < 360. {
-                    format!("{streak}d")
-                } else {
-                    format!("{streak}-day streak")
-                },
-                format!("{streak}-day streak · Open profile"),
-                c.flame,
+                if metrics.streak == 0 { "user" } else { "flame" },
+                metrics.profile_text(compact),
+                format!("{}-day streak · Open profile", metrics.streak),
+                if metrics.streak == 0 { c.soft } else { c.flame },
                 profile,
             ))
         })
         .when(width >= 490., |r| {
+            // Both XP totals open the same destination. Keep one focus stop.
+            let (text, label) = metrics.achievement_labels(width >= 650.);
             r.child(stat(
-                "zap",
-                format!("{remaining} XP to level {level}"),
-                format!("{remaining} XP to level {level} · Open achievements"),
-                c.xp(),
-                awards.clone(),
-            ))
-        })
-        .when(width >= 650., |r| {
-            r.child(stat(
-                "zap",
-                format!("{xp_today} XP today"),
-                format!("{xp_today} XP today · Open achievements"),
-                c.xp(),
+                if metrics.xp == 0 { "award" } else { "zap" },
+                text,
+                label,
+                if metrics.xp == 0 { c.soft } else { c.xp() },
                 awards,
             ))
         })
         .when(width >= 840., |r| {
             r.child(stat(
                 "book-check",
+                metrics.practice_text("Practice"),
                 format!(
-                    "{lessons_today} {} today",
-                    if lessons_today == 1 {
-                        "lesson"
-                    } else {
-                        "lessons"
-                    }
+                    "{} lessons completed today · Open practice",
+                    metrics.lessons_today
                 ),
-                format!("{lessons_today} lessons completed today · Open practice"),
                 c.soft,
                 practice,
             ))
         })
+}
+
+#[cfg(test)]
+mod study_metric_tests {
+    use super::{StudyMetrics, achievements};
+
+    fn fresh() -> StudyMetrics {
+        StudyMetrics {
+            stars: 0,
+            streak: 0,
+            xp: 0,
+            lessons_today: 0,
+            xp_today: 0,
+        }
+    }
+
+    #[test]
+    fn empty_progress_names_the_destinations() {
+        let metrics = fresh();
+        assert_eq!(metrics.plan_text(true), "Plan");
+        assert_eq!(metrics.plan_text(false), "Study plan");
+        assert_eq!(metrics.profile_text(true), "Profile");
+        assert_eq!(metrics.profile_text(false), "Profile");
+        let (text, label) = metrics.achievement_labels(true);
+        assert_eq!(text, "Achievements");
+        assert_eq!(
+            label,
+            format!(
+                "{} XP to level 2 · 0 XP today · Open achievements",
+                achievements::XP_PER_LEVEL
+            )
+        );
+        assert_eq!(metrics.practice_text("Practice"), "Practice");
+        assert_eq!(
+            metrics.practice_text("Review and practice"),
+            "Review and practice"
+        );
+    }
+
+    #[test]
+    fn earned_totals_share_one_achievement_action() {
+        let metrics = StudyMetrics {
+            stars: 1,
+            streak: 4,
+            xp: achievements::XP_PER_LEVEL - 10,
+            lessons_today: 1,
+            xp_today: 10,
+        };
+        assert_eq!(metrics.plan_text(true), "1/3");
+        assert_eq!(metrics.plan_text(false), "1/3 stars today");
+        assert_eq!(metrics.profile_text(true), "4d");
+        assert_eq!(metrics.profile_text(false), "4-day streak");
+        assert_eq!(metrics.practice_text("Practice"), "1 lesson today");
+        assert_eq!(metrics.achievement_labels(false).0, "10 XP to level 2");
+        let (text, label) = metrics.achievement_labels(true);
+        assert_eq!(text, "10 XP to level 2 · 10 XP today");
+        assert_eq!(label, format!("{text} · Open achievements"));
+    }
+
+    #[test]
+    fn reviewing_a_lesson_can_earn_a_star_without_new_xp() {
+        let metrics = StudyMetrics {
+            stars: 1,
+            xp: achievements::XP_PER_LEVEL,
+            ..fresh()
+        };
+        assert_eq!(metrics.plan_text(true), "1/3");
+        assert_eq!(metrics.profile_text(false), "Profile");
+        assert_eq!(
+            metrics.achievement_labels(true).0,
+            format!("{} XP to level 3", achievements::XP_PER_LEVEL)
+        );
+        assert_eq!(metrics.practice_text("Practice"), "Practice");
+    }
 }

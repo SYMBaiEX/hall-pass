@@ -478,7 +478,14 @@ impl Dashboard<'_> {
                 } else {
                     space::SM
                 })))
-                .child(cap(metadata).truncate())
+                .child(if narrow && !squeezed_hero {
+                    col()
+                        .min_w_0()
+                        .child(cap(self.path_title.to_uppercase()))
+                        .child(cap(format!("LESSON {} OF {}", at + 1, ls.len())))
+                } else {
+                    cap(metadata).truncate()
+                })
                 .child(title(
                     l.title.to_owned(),
                     if squeezed_hero {
