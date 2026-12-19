@@ -75,6 +75,21 @@ const catalog = require('../website/.study/data/catalog.json')
       {todayIndex:2, week:[true,true,true,false,false,false,false], streak:4},
       {todayIndex:6, week:[true,true,true,true,false,true,false], streak:1},
     ])
+    const removed = await page.evaluate(() => {
+      const lessons = ['a','b'].map(id => ({id, revision:'v1', xp:10}))
+      const paths = lessons.map(lesson => ({courses:[{chapters:[{lessons:[lesson]}]}]}))
+      const state = {completed:['a','b'], versions:{a:'v1', b:'v1'}, statuses:{
+        a:{firstAt:'2026-12-14T12:00:00', at:'2026-12-16T12:00:00'},
+        b:{at:'2026-12-15T12:00:00'},
+      }}
+      const now = new Date('2026-12-14T12:00:00')
+      const access = window.hpAccess(paths, state)
+      const available = window.hpAccess(paths.slice(0,1), state)
+      const facts = window.hpRewardFacts(paths, state, new Date('2026-12-17T12:00:00'), access, available)
+      return [window.hpDailyStars(state, now), window.hpStudyWeek(state, now).streak,
+        facts.xp, facts.reviewId, window.hpCertificateDate(lessons, state, access, 'Taylor Lee')]
+    })
+    assert.deepEqual(removed, [1, 1, 20, 'a', Date.parse('2026-12-15T12:00:00')])
     const scenarios = require('../tests/fixtures/weekly-rewards.json')
     const actual = await page.evaluate(({passes, checkpoints}) => {
       const lessons = [...new Set(passes.map(([, id]) => id))].map(id => ({ id, revision: 'v1', xp: 10, kind: 'answer' }))
