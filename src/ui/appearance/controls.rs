@@ -527,3 +527,92 @@ pub(crate) fn workspace_layout(cx: &Cx) -> Div {
             ),
         ))
 }
+
+pub(crate) fn settings_tabs(
+    cx: &Cx,
+    selected: usize,
+    width: f32,
+    top_tabs: bool,
+    native: bool,
+) -> AnyElement {
+    let dense_tabs = top_tabs && width < 600.;
+    let entries = [
+        (0, "palette", "Colors", true),
+        (1, "type", "Type & layout", true),
+        (2, "panels-top-left", "Workspace", true),
+        (3, "layout-dashboard", "Dashboard", true),
+        (4, "orbit", "Ambient", native),
+        (5, "sparkles", "Guide", true),
+        (6, "message-circle", "Chat", native),
+    ];
+    let tab_button = |i: usize, symbol: &'static str, name: &'static str| {
+        let active = selected == i;
+        let label = if dense_tabs {
+            match i {
+                1 => "Type",
+                2 => "Work",
+                3 => "Home",
+                _ => name,
+            }
+        } else if width < 640. {
+            match i {
+                1 => "Type",
+                2 if width < 470. => "Work",
+                3 => "Home",
+                _ => name,
+            }
+        } else {
+            name
+        };
+        let color = if active {
+            colors().accent
+        } else {
+            colors().soft
+        };
+        tap(cx, name, Act::Settings(Change::Tab(i)))
+            .aria_selected(active)
+            .flex()
+            .items_center()
+            .gap(px(space::XS))
+            .when(dense_tabs, |v| {
+                v.flex_none()
+                    .justify_center()
+                    .px(px(space::XS))
+                    .py(px(space::TINY))
+            })
+            .when(top_tabs && !dense_tabs, |v| {
+                v.flex_grow(1.).justify_center().py(px(space::XS))
+            })
+            .when(!top_tabs, |v| v.p(px(space::SM)))
+            .rounded(px(look().corner(radius::CONTROL)))
+            .when(active, |v| v.bg(rgb(colors().selected)))
+            .hover(|v| v.bg(rgb(colors().hover)))
+            .when(width >= 670., |v| {
+                v.child(icon(symbol, mark::MEDIUM, color))
+            })
+            .child(txt(label, ty::CONTROL, color).font_weight(FontWeight::SEMIBOLD))
+    };
+    let mut tabs = if dense_tabs {
+        row().flex_none().gap(px(space::XXS))
+    } else if top_tabs {
+        row().gap(px(space::TINY))
+    } else {
+        col().gap(px(space::XS))
+    };
+    for (i, symbol, name, available) in entries {
+        if available {
+            tabs = tabs.child(tab_button(i, symbol, name));
+        }
+    }
+    if dense_tabs {
+        div()
+            .w_full()
+            .min_w_0()
+            .overflow_x_scrollbar()
+            .id("settings-tabs")
+            .child(tabs)
+            .into_any_element()
+    } else {
+        tabs.into_any_element()
+    }
+}
