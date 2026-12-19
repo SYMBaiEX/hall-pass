@@ -253,6 +253,9 @@ for page, html in pages.items():
                                 lambda m: m[1] + reading_layout(m[2], *sections[section]) + m[3],
                                 html, count=1, flags=re.S)
         assert changed, route
+        # Skip both the global header and the section directory.
+        html = html.replace('class="hp-skip" href="#main"', 'class="hp-skip" href="#page-title"', 1)
+        html = html.replace('<h1>', '<h1 id="page-title" tabindex="-1">', 1)
     extra = '<link rel="stylesheet" href="/orbit/font.css"/><link rel="stylesheet" href="/orbit/components.css"/>' + assets(html)
     if route in {'/', '/pricing', '/companions'}:
         extra += f'<link rel="stylesheet" href="/orbit/{route[1:] or "home"}.css"/>'

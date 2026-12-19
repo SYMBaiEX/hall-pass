@@ -940,7 +940,18 @@ test('confirmed reader cleanup removes only this profile’s private editor copi
   }, { mine, other, backup, lesson })
   const button = page.locator('[data-draft-recovery]').first()
   assert.match(await button.textContent(), /\(1\)/)
-  // A second document can still have the old copy open in its review dialog.
+  // Click as soon as the other tab exposes recovery, before the rest of
+  // startup finishes. An IndexedDB request can still be reading queued edits.
+  await page.addInitScript(() => {
+    if (window.name !== 'review') return
+    const observer = new MutationObserver(() => {
+      const open = document.querySelector('[data-draft-recovery]:not([hidden])')
+      if (!open) return
+      observer.disconnect()
+      open.click()
+    })
+    observer.observe(document, {subtree:true, childList:true, attributes:true, attributeFilter:['hidden']})
+  })
   await page.evaluate(() => {
     const frame = document.createElement('iframe')
     frame.name = 'review'
@@ -949,7 +960,6 @@ test('confirmed reader cleanup removes only this profile’s private editor copi
   })
   await page.waitForFunction(() => window.frames.review?.hpDraftRecovery)
   const review = page.frame({name:'review'})
-  await review.evaluate(() => document.querySelector('[data-draft-recovery]').click())
   await review.locator('#hp-draft-recovery').waitFor()
   await page.locator('.draft-box summary').click()
   const clear = page.locator('#clear-practice')
