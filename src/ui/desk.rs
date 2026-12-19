@@ -6,9 +6,37 @@ pub fn navigation(
     current: Option<usize>,
     items: impl IntoIterator<Item = (&'static str, Stateful<Div>)>,
 ) -> Stateful<Div> {
-    let c = colors();
     let short = viewport().height < 565.;
-    let mut panel = col()
+    navigation_frame(short).child(navigation_list(current, items, short, false))
+}
+
+pub fn drawer_navigation(
+    current: Option<usize>,
+    items: impl IntoIterator<Item = (&'static str, Stateful<Div>)>,
+    close: Stateful<Div>,
+) -> Stateful<Div> {
+    let short = viewport().height < 565.;
+    let row_height = if short { 35. } else { 41. };
+    navigation_frame(short)
+        .relative()
+        .child(
+            navigation_list(current, items, short, true)
+                .flex_1()
+                .min_h_0()
+                .overflow_y_scrollbar(),
+        )
+        .child(
+            div()
+                .absolute()
+                .top(px(10. + (row_height - layout::ACTION) / 2.))
+                .right(px(10.))
+                .child(close),
+        )
+}
+
+fn navigation_frame(short: bool) -> Stateful<Div> {
+    let c = colors();
+    col()
         .id("page-navigation")
         .tab_group()
         .role(Role::Navigation)
@@ -21,10 +49,20 @@ pub fn navigation(
         .border_r_1()
         .border_color(rgb(c.edge))
         .p(px(10.))
-        .gap(px(if short { 3. } else { 5. }));
+        .gap(px(if short { 3. } else { 5. }))
+}
+
+fn navigation_list(
+    current: Option<usize>,
+    items: impl IntoIterator<Item = (&'static str, Stateful<Div>)>,
+    short: bool,
+    bottom_pad: bool,
+) -> Div {
+    let c = colors();
+    let mut list = col().w_full().gap(px(if short { 3. } else { 5. }));
     for (i, (name, button)) in items.into_iter().enumerate() {
         if i == 0 || i == 5 {
-            panel = panel
+            list = list
                 .when(!short, |v| {
                     v.child(
                         row()
@@ -96,9 +134,12 @@ pub fn navigation(
                     })
                     .child(name),
             );
-        panel = panel.child(button);
+        list = list.child(button);
     }
-    panel
+    if bottom_pad {
+        list = list.child(div().flex_none().h(px(space::MD)));
+    }
+    list
 }
 pub fn active_lesson<'a>(
     cx: &Cx,
