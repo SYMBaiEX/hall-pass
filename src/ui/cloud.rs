@@ -13,6 +13,12 @@ const STATUS_ACTIONS_INLINE: f32 = 900.;
 const COMPACT_CLOUD_WIDTH: f32 = 720.;
 const COMPACT_CLOUD_HEIGHT: f32 = 560.;
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum SyncTrigger {
+    Automatic,
+    Manual,
+}
+
 pub(super) struct ProfileSynced;
 impl EventEmitter<ProfileSynced> for Hall {}
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -179,6 +185,38 @@ impl CloudUi {
     // A newly adopted partition and a failed attempt both start dirty.
     fn needs_snapshot(&self, profile: &Profile, save_error: bool) -> bool {
         self.dirty || save_error || self.saved_profile != *profile
+    }
+
+    fn automatic_sync_due(&self, now: Instant, save_error: bool) -> bool {
+        let due = self.last_attempt.is_none_or(|last| {
+            now.saturating_duration_since(last) >= Duration::from_secs(SYNC_SECONDS)
+        });
+        !self.syncing && (due || (!save_error && self.dirty && self.error.is_none()))
+    }
+
+    fn allow_sync_attempt(&mut self, trigger: SyncTrigger, now: u64, message: &mut String) -> bool {
+        if self.syncing || self.paused(now) {
+            return false;
+        }
+        if trigger == SyncTrigger::Manual {
+            self.sync_hold = None;
+            profile::clear_export_notice(message);
+        }
+        self.sync_hold.is_none()
+    }
+
+    fn local_save_failed(
+        &mut self,
+        now: Instant,
+        message: &mut String,
+        error: impl std::fmt::Display,
+    ) {
+        // A failed preflight never reaches the network attempt timestamp.
+        // Preserve any current export result or other foreground warning.
+        self.last_attempt = Some(now);
+        if message.is_empty() || message.starts_with("Progress could not be saved") {
+            *message = format!("Progress could not be saved • {error:#}");
+        }
     }
 
     fn setup_visible(&self) -> bool {
@@ -1011,6 +1049,9 @@ impl Hall {
     }
 
     pub(super) fn save_cloud_partition(&mut self) -> bool {
+        // Background sync also flushes the draft, without dismissing the
+        // foreground export result as an explicit save or Retry would.
+        self.draft_save = None;
         let actor = self.cloud.active_actor.clone();
         let base = &self.cloud.saved_profile;
         let ops = if base == &self.p {
@@ -1032,7 +1073,8 @@ impl Hall {
             }
             Err(e) => {
                 self.save_error = true;
-                self.msg = format!("Progress could not be saved • {e:#}");
+                self.cloud
+                    .local_save_failed(Instant::now(), &mut self.msg, e);
                 false
             }
         }
@@ -1060,21 +1102,18 @@ impl Hall {
         if self.cloud.merge.is_some() || !self.cloud.signed_in_here() {
             return;
         }
-        let due = self
+        if self
             .cloud
-            .last_attempt
-            .is_none_or(|last| last.elapsed() >= Duration::from_secs(SYNC_SECONDS));
-        if !self.cloud.syncing && (due || (self.cloud.dirty && self.cloud.error.is_none())) {
-            self.cloud_sync(cx);
+            .automatic_sync_due(Instant::now(), self.save_error)
+        {
+            self.cloud_sync(cx, SyncTrigger::Automatic);
         }
     }
 
-    pub(super) fn cloud_sync(&mut self, cx: &mut Cx) {
+    fn cloud_sync(&mut self, cx: &mut Cx, trigger: SyncTrigger) {
         if self.cloud.signing_out
             || self.cloud.login.is_some()
             || self.cloud.needs_sign_in
-            || self.cloud.sync_hold.is_some()
-            || self.cloud.paused(now_ms())
             || self.cloud.pending_switch.is_some()
         {
             return;
@@ -1098,14 +1137,19 @@ impl Hall {
             cx.notify();
             return;
         }
-        if self.cloud.syncing {
+        if !self
+            .cloud
+            .allow_sync_attempt(trigger, now_ms(), &mut self.msg)
+        {
             return;
         }
         if self.save_error {
             cx.notify();
         }
-        if self.cloud.needs_snapshot(&self.p, self.save_error) && !self.save() {
-            self.cloud.error = Some("Fix local cloud storage before syncing.".into());
+        if self.cloud.needs_snapshot(&self.p, self.save_error) && !self.save_cloud_partition() {
+            self.cloud
+                .error
+                .get_or_insert_with(|| "Fix local cloud storage before syncing.".into());
             cx.notify();
             return;
         }
@@ -1165,7 +1209,9 @@ impl Hall {
                 }
                 // A reply can beat the draft autosave timer. Persist any new
                 // edits before advancing the saved snapshot or the cursor.
-                if (self.save_error || self.cloud.saved_profile != self.p) && !self.save() {
+                if (self.save_error || self.cloud.saved_profile != self.p)
+                    && !self.save_cloud_partition()
+                {
                     self.cloud.dirty = true;
                     cx.notify();
                     return;
@@ -1227,7 +1273,7 @@ impl Hall {
                     self.cloud.dirty = true;
                 }
                 if self.cloud.dirty {
-                    self.cloud_sync(cx);
+                    self.cloud_sync(cx, SyncTrigger::Automatic);
                 }
             }
         }
@@ -1301,10 +1347,7 @@ impl Hall {
                 self.cloud.confirming_sign_out =
                     !self.cloud.signing_out && self.cloud.account.is_some();
             }
-            CloudAct::SyncNow => {
-                self.cloud.sync_hold = None;
-                self.cloud_sync(cx);
-            }
+            CloudAct::SyncNow => self.cloud_sync(cx, SyncTrigger::Manual),
             CloudAct::OpenLab => cx.open_url(&cloud_page("/lab")),
             CloudAct::Billing => cx.open_url(&cloud_page("/billing")),
             CloudAct::Merge => self.cloud_merge(w, cx),
@@ -1333,7 +1376,7 @@ impl Hall {
                 self.cloud.dirty = true;
                 self.cloud.error = None;
                 self.msg = "Draft choice saved on this device.".into();
-                self.cloud_sync(cx);
+                self.cloud_sync(cx, SyncTrigger::Automatic);
             }
             Err(e) => self.cloud.error = Some(format!("Both versions kept · {e:#}")),
         }
@@ -1407,7 +1450,7 @@ impl Hall {
                         s.cloud
                             .accept_account(outcome.account, outcome.cloud_profile);
                         if s.cloud.signed_in_here() {
-                            s.cloud_sync(cx);
+                            s.cloud_sync(cx, SyncTrigger::Automatic);
                         }
                     }
                 }
@@ -2382,10 +2425,56 @@ pub(super) async fn check_refresh(this: WeakEntity<Hall>, cx: &mut AsyncWindowCo
     println!("Scholar 10 rendered, one sync event");
     assert_eq!(smoke::SYNC_REFRESH.get(), 1);
     if !reveal {
-        check_milestone_replay(this, cx, actor);
+        check_milestone_replay(this.clone(), cx, actor);
+        check_composing_switch(&this, cx);
     }
     std::fs::write(home().join("complete"), "cloud").unwrap();
     cx.update(|_, cx| cx.quit()).unwrap();
+}
+
+// Use the existing isolated cloud fixture and the same marked-text API as UIKit.
+#[cfg(feature = "visual-tests")]
+fn check_composing_switch(this: &WeakEntity<Hall>, cx: &mut AsyncWindowContext) {
+    use gpui::EntityInputHandler;
+
+    let lesson = "org.hallpass.general/ge01-arithmetic-with-meaning";
+    for (actor, committed) in [("c".repeat(64), None), ("d".repeat(64), Some("日本"))] {
+        this.update_in(cx, |v, w, cx| {
+            v.adopt_cloud(actor.clone(), Profile::default(), w, cx);
+            v.go(Page::Study(lesson.into()), w, cx);
+            assert_eq!(v.p.active, lesson);
+        })
+        .unwrap();
+        this.update_in(cx, |v, w, cx| {
+            v.notes.update(cx, |input, cx| {
+                input.replace_and_mark_text_in_range(None, "にほん", Some(3..3), w, cx);
+            });
+            v.cloud.pending_switch = Some(PendingSwitch::Local {
+                profile: Profile::default(),
+                error: None,
+            });
+            v.process_cloud_switch(w, cx);
+            assert_eq!(v.cloud.active_actor, actor);
+            assert!(v.cloud.pending_switch.is_some());
+            v.notes.update(cx, |input, cx| match committed {
+                Some(text) => input.replace_text_in_range(None, text, w, cx),
+                None => input.replace_and_mark_text_in_range(None, "", None, w, cx),
+            });
+        })
+        .unwrap();
+        // Deliver Change before retrying, just as the next render would.
+        this.update_in(cx, |v, w, cx| {
+            v.process_cloud_switch(w, cx);
+            assert_eq!(v.cloud.active_actor, "local");
+            assert!(!v.p.notes.contains_key(lesson));
+        })
+        .unwrap();
+        let saved = store::load(&cloud_dir(), &actor).unwrap().unwrap();
+        assert_eq!(saved.notes.get(lesson).map(String::as_str), committed);
+    }
+    println!(
+        "Profile switch waited for IME cancellation and saved committed notes to the original profile"
+    );
 }
 
 #[cfg(feature = "visual-tests")]
@@ -2478,6 +2567,78 @@ mod tests {
             provider: transport::Provider::Google,
             expires_at: u64::MAX,
         }
+    }
+
+    #[test]
+    fn blocked_manual_sync_preserves_export_feedback_and_hold() {
+        use super::{SyncTrigger, profile};
+        let mut ui = CloudUi::new(&Profile::default());
+        let mut message = profile::FILE_SHARED.to_owned();
+        ui.sync_hold = Some(transport::SyncHold::UpdateRequired);
+        ui.prefs.retry_at_ms.insert(ui.active_actor.clone(), 2000);
+        assert!(!ui.allow_sync_attempt(SyncTrigger::Manual, 1999, &mut message));
+        ui.syncing = true;
+        assert!(!ui.allow_sync_attempt(SyncTrigger::Manual, 2000, &mut message));
+        ui.syncing = false;
+        assert!(!ui.allow_sync_attempt(SyncTrigger::Automatic, 2000, &mut message));
+        assert_eq!(message, profile::FILE_SHARED);
+        assert!(ui.allow_sync_attempt(SyncTrigger::Manual, 2000, &mut message));
+        assert!(message.is_empty());
+        assert!(ui.sync_hold.is_none());
+    }
+
+    #[test]
+    fn failed_local_save_limits_only_automatic_retries_and_keeps_notices() {
+        use super::{Duration, Instant, SYNC_SECONDS, profile};
+        let mut ui = CloudUi::new(&Profile::default());
+        ui.dirty = true;
+        ui.pending_ops = 2;
+        let start = Instant::now();
+        let interval = Duration::from_secs(SYNC_SECONDS);
+        let mut message = profile::EXPORT_FAILED.to_owned();
+        ui.local_save_failed(start, &mut message, "full");
+        assert!(!ui.automatic_sync_due(start + Duration::from_secs(2), true));
+        assert!(ui.automatic_sync_due(start + interval, true));
+        assert_eq!(message, profile::EXPORT_FAILED);
+        ui.error = Some("Network unavailable".into());
+        ui.local_save_failed(start + interval, &mut message, "full");
+        assert!(!ui.automatic_sync_due(start + interval + Duration::from_secs(2), true));
+        assert_eq!(ui.error.as_deref(), Some("Network unavailable"));
+        assert_eq!(ui.pending_ops, 2);
+        assert!(ui.dirty);
+        // A successful explicit save can drain new work immediately.
+        ui.error = None;
+        assert!(ui.automatic_sync_due(start + interval, false));
+        let mut message = profile::FILE_SHARED.to_owned();
+        ui.local_save_failed(start, &mut message, "full");
+        assert_eq!(message, profile::FILE_SHARED);
+        profile::clear_export_notice(&mut message);
+        ui.local_save_failed(start, &mut message, "full");
+        assert!(message.starts_with("Progress could not be saved"));
+    }
+
+    #[test]
+    fn delayed_reply_retries_from_the_failed_save_of_the_newer_draft() {
+        use super::{Duration, Instant, SYNC_SECONDS};
+        let mut current = Profile::default();
+        let mut ui = CloudUi::new(&current);
+        let sent = Instant::now();
+        let interval = Duration::from_secs(SYNC_SECONDS);
+        ui.last_attempt = Some(sent);
+        ui.syncing = true;
+        current.drafts.insert("lesson".into(), "newer input".into());
+        let reply = sent + interval + Duration::from_secs(2);
+        assert!(!ui.automatic_sync_due(reply, false));
+        ui.syncing = false;
+        assert!(ui.needs_snapshot(&current, false));
+        let mut warning = String::from("Keep this draft open.");
+        ui.local_save_failed(reply, &mut warning, "disk full");
+        ui.dirty = true;
+        assert!(!ui.automatic_sync_due(reply + Duration::from_secs(2), true));
+        assert!(ui.automatic_sync_due(reply + interval, true));
+        assert_eq!(warning, "Keep this draft open.");
+        assert!(!ui.saved_profile.drafts.contains_key("lesson"));
+        assert_eq!(current.drafts["lesson"], "newer input");
     }
 
     #[test]
