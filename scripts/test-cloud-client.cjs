@@ -1666,3 +1666,102 @@ for (const identical of [true, false]) {
     }
   })
 }
+
+test('switching back during a local scan retries a lost pass receipt and the latest draft', async t => {
+  const gateway = await gatewayServer()
+  let active = actorA
+  let lost = false
+  const probes = []
+  const world = makeWorld({ fetch: async (url, init) => {
+    if (url === '/api/me') {
+      probes.push(JSON.parse(init.body).actor)
+      return jsonResponse({ actor: active })
+    }
+    if (url === '/api/sync' && JSON.parse(init.body).actor !== active) return jsonResponse({}, 409)
+    const response = await gateway.fetch(url, init)
+    if (url === '/api/sync' && !lost) {
+      lost = true
+      throw Error('connection lost after commit')
+    }
+    return response
+  } })
+  const key = lesson1.id
+  const practice = {
+    completed: [key], versions: { [key]: lesson1.revision },
+    drafts: { [key]: { ...passValue(lesson1), text: 'saved answer' } },
+  }
+  seedPractice(world.group, actorA, practice)
+  const win = world.window(actorA)
+  const events = watch(win)
+  const client = await start(win)
+  t.after(() => client.stop())
+  assert.equal(await win.hpSyncNow(), false)
+  const original = gateway.calls[0].ops
+  assert.deepEqual(original.map(op => op.kind), ['pass', 'draft'])
+
+  active = actorB
+  assert.equal(await win.hpSyncNow(), false)
+  assert.deepEqual(events.status.at(-1), { state: 'signin', pending: 2 })
+  assert.equal(gateway.calls.length, 1)
+  assert.equal(world.group.data.has('hallpass.practice.v1.' + actorB), false)
+
+  // Another tab saves an edit just before the original account reconnects.
+  practice.drafts[key].text = 'edited while disconnected'
+  const other = world.window(actorA)
+  other.localStorage.setItem(other.hpKey('hallpass.practice.v1'), JSON.stringify(practice))
+  await Promise.resolve()
+  assert.ok(client.running)
+  active = actorA
+  win.dispatchEvent({ type: 'online' })
+  assert.equal(await win.hpSyncNow(), true)
+  assert.deepEqual(probes, [actorA, actorA], 'one mismatch and one shared reconnect check')
+  assert.equal(gateway.calls.length, 2)
+  assert.deepEqual(events.status.at(-1), { state: 'synced', pending: 0 })
+  assert.deepEqual(gateway.calls[1].ops.slice(0, 2), original)
+  assert.equal(gateway.calls[1].ops[2].value.base, original[1].id)
+  assert.equal(gateway.state().events.filter(op => op.kind === 'pass').length, 1)
+  assert.equal(gateway.state().events.find(op => op.kind === 'draft').value.text, 'edited while disconnected')
+  assert.deepEqual(await client.getOps(), [])
+})
+
+for (const outcome of ['restored', 'different account', 'still signed out']) {
+  test('foreground retries during a pending 401 share one account check: ' + outcome, async t => {
+    let release, confirmAccount
+    const probes = []
+    const server = makeServer({
+      onSync: (_, n) => {
+        if (n === 1) return new Promise(resolve => { release = resolve })
+        return outcome === 'still signed out' ? { status: 401 } : {}
+      },
+      onIdentity: actor => {
+        probes.push(actor)
+        return new Promise(resolve => { confirmAccount = resolve })
+      },
+    })
+    const world = makeWorld(server)
+    seedPractice(world.group, actorA, { completed: [lesson1.id], versions: {} })
+    const win = world.window(actorA)
+    const events = watch(win)
+    const client = await start(win)
+    t.after(() => client.stop())
+    await until(() => !!release)
+    win.dispatchEvent({ type: 'online' })
+    const retries = [win.hpSyncNow(), win.hpSyncNow()]
+    release({ status: 401 })
+    await until(() => !!confirmAccount)
+    // More foreground events during the identity check must join that check.
+    win.dispatchEvent({ type: 'online' })
+    retries.push(win.hpSyncNow())
+    assert.equal(server.calls.length, 1)
+    confirmAccount(jsonResponse({ actor: outcome === 'different account' ? actorB : actorA }))
+    const restored = outcome === 'restored'
+    assert.deepEqual(await Promise.all(retries), [restored, restored, restored])
+    assert.deepEqual(probes, [actorA])
+    assert.equal(server.calls.length, outcome === 'different account' ? 1 : 2)
+    if (server.calls.length === 2) assert.deepEqual(server.calls[1], server.calls[0])
+    assert.deepEqual(events.status.at(-1), restored
+      ? { state: 'synced', pending: 0 }
+      : { state: 'signin', pending: 1 })
+    if (!restored) assert.equal(client.timer, null)
+  })
+}
