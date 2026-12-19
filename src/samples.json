@@ -1,0 +1,34 @@
+[
+  {
+    "path":"org.hallpass.general", "topic":"Math", "art":"tank",
+    "title":"How much water is left?",
+    "prompt":"A tank holds 8 litres. A pump drains 2 litres a minute for 3 minutes. You pour 1 litre back in.",
+    "choices":["2 litres","3 litres","5 litres"], "correct":1,
+    "replies":["That’s what’s left after pumping. Add the litre you poured back in.","Exactly. The pump took 6 litres, leaving 2. Adding 1 brings the tank to 3 litres.","The pump runs for all 3 minutes. Take out 2 litres three times, then add 1."],
+    "next":"Try the same idea with a bigger tank. You’ll use arithmetic to check measurements in science and engineering."
+  },
+  {
+    "path":"org.hallpass.ai", "topic":"AI", "art":"rain",
+    "title":"A missed storm",
+    "prompt":"Two weather apps miss a storm. Which one learns from its mistake?",
+    "choices":["One saves the report","One adjusts its predictions"], "correct":1,
+    "replies":["A log keeps evidence. What would have to change for that evidence to affect the next forecast?","Yes. The second app uses the missed storm to change how it predicts the next one."],
+    "next":"Start with predictions and basic arithmetic. Data analysts test predictions against real observations. The Coding example leads to Python from Scratch when you’re ready for projects."
+  },
+  {
+    "path":"org.hallpass.web", "topic":"Coding", "art":"flower",
+    "title":"Can a loop draw a flower?",
+    "prompt":"A pen draws a circle and turns. It repeats 24 times. How far should it turn each time to make one full turn?",
+    "choices":["15 degrees","12 degrees","30 degrees"], "correct":0,
+    "replies":["You closed the pattern. 24 turns of 15° make exactly 360°.","That makes 288°. There’s a gap of 72°. Try a slightly larger turn.","That makes 720°, so the pen goes around twice. Try half the angle."],
+    "next":"Start with Python from Scratch. No coding experience needed. Software developers use loops to automate repeated work."
+  },
+  {
+    "path":"org.hallpass.cs", "topic":"Logic", "art":"search",
+    "title":"How would you find page 72?",
+    "prompt":"A 100-page book is open at page 50. Which pages can you rule out in one step?",
+    "choices":["Pages 51 to 100","Pages 1 to 50"], "correct":1,
+    "replies":["Page 72 is still in that half. Which pages have numbers too small to be the answer?","Right. Every number up to 50 is too small. You cut the search in half."],
+    "next":"See how computer scientists turn a search strategy into an algorithm. Review fractions and basic algebra in General Education if needed."
+  }
+]

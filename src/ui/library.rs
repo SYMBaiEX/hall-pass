@@ -71,7 +71,7 @@ impl Hall {
             &self.search,
             match self.page {
                 Page::Practice => "Search exercises",
-                _ => "Search marketplace",
+                _ => "Search paths",
             },
             height,
         )

@@ -201,9 +201,114 @@ window.HallPass.register('/catalog.js', signal => {
     card.append(cover,name,el('p',null,path.description),info,actions)
     return card
   }
+  // A preview never touches the practice store, changes the current path or loads a lesson.
+  let example = 0, minutes = 0, answer = null
+  function sampler() {
+    const examples = window.hpExamples
+    const item = examples[example]
+    const solved = answer === item.correct
+    const tank = item.art === 'tank'
+    const litres = solved ? 3 : 8 - 2 * minutes
+    const panel = el('section', 'sampler')
+    panel.setAttribute('aria-label', 'Try a subject')
+    const work = el('div','sample-work')
+    const tabs = el('div','sample-topics')
+    function update(key, message) {
+      if (!panel.isConnected) return
+      const next = sampler()
+      panel.replaceWith(next)
+      next.querySelector('[data-choice="'+key+'"]')?.focus({preventScroll:true})
+      $('announce').textContent = message
+    }
+    function control(label, key, run, style = 'btn') {
+      const button = action(label,style,run)
+      button.dataset.choice = key
+      return button
+    }
+    examples.forEach(({topic,title}, i) => {
+      const button = control(topic, 'topic'+i, () => {
+        if (i === example) return
+        example = i
+        minutes = 0
+        answer = null
+        update('topic'+i, title + ' ' + examples[i].prompt)
+      },'sample-topic')
+      button.setAttribute('aria-pressed',i === example)
+      tabs.append(button)
+    })
+    const drawing = el('img','sample-art')
+    drawing.alt = ''
+    const svg = tank ? item.svg.replace('M0 5 q','M0 '+(125-15*litres)+' q')
+      .replace('cy="5"','cy="'+(125-15*litres)+'"') : item.svg
+    drawing.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg)
+    const heading = el('h2', null, item.title)
+    work.append(tabs, drawing, heading, el('p',null,item.prompt))
+    if (tank) {
+      const status = solved ? '8 − (2 × 3) + 1 = 3 litres' :
+        minutes ? '8 − (2 × '+minutes+') = '+litres+' litres' : 'Start with 8 litres'
+      const pump = control('Pump for 1 minute', 'pump', () => {
+        if (minutes >= 3 || solved) return
+        minutes++
+        answer = null
+        update(minutes === 3 ? 'option0' : 'pump', (8 - 2 * minutes) + ' litres left after pumping.')
+      },'btn-primary')
+      pump.disabled = solved || minutes === 3
+      const line = el('div','sample-line')
+      line.append(pump,el('span',null,status))
+      work.append(line)
+    }
+    const choices = el('div','sample-line')
+    item.choices.forEach((option,i) => {
+      const button = control(option,'option'+i,() => {
+        if (solved) return
+        answer = i
+        update('option'+i,item.replies[i] + (i === item.correct ? ' ' + item.next : ''))
+      })
+      if (solved) button.setAttribute('aria-disabled','true')
+      button.setAttribute('aria-pressed',i === answer)
+      choices.append(button)
+    })
+    work.append(choices)
+    if (answer !== null) work.append(el('p',solved ? 'sample-success' : 'sample-hint',item.replies[answer]))
+    if (solved) {
+      work.append(el('p',null,item.next))
+      const path = directory.find(p=>p.id===item.path)
+      const installed = paths.find(p=>p.id===item.path)
+      if (installed) {
+        const activity = installed.records.find(r=>!done.has(r.lesson.id)) || installed.records[0]
+        const first = access.get(activity.lesson.id)?.required || activity.lesson
+        work.append(link('Open lesson · '+first.title, 'btn-primary', toLesson(first)))
+      } else if (path) {
+        const button = control('Install '+path.title,'install',async () => {
+          button.disabled = true
+          try {
+            await library.changeInstall(path,true)
+            if (signal.aborted) return
+            $('library-status').textContent = path.title+' installed in this browser. Offline download is separate.'
+            syllabus.querySelector('.sampler a')?.focus()
+          } catch {
+            button.disabled = false
+            $('library-status').textContent = 'Couldn’t install this path. Check your browser storage and try again.'
+            $('announce').textContent = $('library-status').textContent
+          }
+        },'btn-primary')
+        work.append(button)
+      } else work.append(el('p',null,'This path is unavailable. Try another example.'))
+    }
+    const footer = el('div','sample-line')
+    if (minutes || answer !== null) footer.append(control('Start over','reset',()=>{
+      minutes = 0
+      answer = null
+      update(tank ? 'pump' : 'option0', 'Example reset.')
+    }))
+    footer.append(el('small', null, 'Try as often as you like. This example isn’t saved.'))
+    work.append(footer)
+    panel.append(work)
+    return panel
+  }
   function market(requested) {
     document.title = 'Marketplace · Hall Pass'
-    $('main').querySelector('h1').textContent = 'Marketplace'
+    $('main').querySelector('h1').textContent = 'Explore a subject'
     $('main').querySelector('aside').hidden = true
     $('total').textContent = directory.length + ' paths · ' + paths.length + ' installed in this browser'
     query.placeholder = 'Find a path or course'
@@ -235,7 +340,8 @@ window.HallPass.register('/catalog.js', signal => {
       note.append(el('p',null,'Choose a path to add to your library. Lessons load as you open them.'),
         link('Contribute a course ↗','peek','https://github.com/SYMBaiEX/hall-pass-marketplace/blob/main/CONTRIBUTING.md'))
     }
-    syllabus.replaceChildren(note,shelf,more)
+    const showSample = !requested && !query.value.trim() && window.hpExamples?.length
+    syllabus.replaceChildren(...(showSample ? [sampler()] : []),note,shelf,more)
     $('announce').textContent = matches.length + ' matching paths'
   }
   function render() {

@@ -24,7 +24,13 @@ pub fn txt(t: impl Into<SharedString>, size: u16, color: u32) -> Div {
 }
 pub fn title(t: impl Into<SharedString>, size: u16) -> Div {
     txt(t, size, colors().ink)
-        .font_family(look().display())
+        .font_family(
+            if size < ty::ROW_TITLE && look().style == appearance::Style::Classic {
+                ty::SANS
+            } else {
+                look().display()
+            },
+        )
         .when(look().style == appearance::Style::Terminal, |v| {
             v.text_size(px(size as f32 * 0.85))
         })
@@ -37,9 +43,7 @@ pub fn title(t: impl Into<SharedString>, size: u16) -> Div {
 }
 pub fn cap(t: impl Into<SharedString>) -> Div {
     if look().modern() {
-        return txt(t, ty::LABEL, colors().soft)
-            .font_family(look().mono())
-            .font_weight(FontWeight::MEDIUM);
+        return txt(t, ty::LABEL, colors().soft).font_weight(FontWeight::SEMIBOLD);
     }
     txt(t, ty::LABEL, colors().accent).font_weight(FontWeight::BOLD)
 }
@@ -79,8 +83,8 @@ impl LessonHeading<'_> {
                     .flex_wrap()
                     .when(area >= 640., |v| v.children(book))
                     .child(cap(format!(
-                        "{}   /   LESSON {:02} OF {:02}",
-                        path.to_uppercase(),
+                        "{}   ·   Lesson {} of {}",
+                        path,
                         at + 1,
                         total
                     ))),

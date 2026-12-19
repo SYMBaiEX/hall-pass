@@ -545,6 +545,7 @@ impl Hall {
                     self.msg = "Profile saved on this device.".into();
                 }
             }
+            Sample(state) => self.sample = state,
             Details(id) => {
                 self.expanded_listing = (self.expanded_listing.as_ref() != Some(&id)).then_some(id);
             }

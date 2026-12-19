@@ -6,9 +6,11 @@
 
 [Watch on YouTube](https://www.youtube.com/watch?v=E3wgwAXLH1A) · [Watch with transcript](https://hallpasslabs.com/#watch) · [Try the lesson without an account](https://hallpasslabs.com/sample-lesson) · [Explore the paths](https://hallpasslabs.com/paths) · [Film credits](website/orbit/credits.txt)
 
-The free Mac app starts with an empty library, a grader, language runtimes and a practice queue. Choose from nine paths and 927 lessons in [Hall Pass Marketplace](https://github.com/SYMBaiEX/hall-pass-marketplace). Install just the paths you want, then study offline without an account or API key. Optional [Hall Pass Cloud](https://hallpasslabs.com/pricing) lets you sync progress and compatible drafts when you reconnect and continue in your browser.
+The Mac app in this source tree starts with four examples you can try before installing a course. Pump water out of a tank, compare weather forecasts, draw a flower or work out a search strategy. Choose from nine paths and 927 lessons in [Hall Pass Marketplace](https://github.com/SYMBaiEX/hall-pass-marketplace). Install just the paths you want, then study offline without an account or API key. Optional [Hall Pass Cloud](https://hallpasslabs.com/pricing) lets you sync progress and compatible drafts when you reconnect and continue in your browser.
 
-![Default dashboard with the current lesson, weekly activity and chapter shortcuts](docs/screens/home.png)
+![The current lesson and chapter list on Mac](docs/experience/evidence/after-home.png)
+
+[Explore the redesign and test evidence](docs/experience/README.md) · [Rehearse an assignment with fictional learners](classroom/README.md)
 
 [Browser dashboard](docs/DESIGN.md#study-in-a-browser) · [Visit Hall Pass](https://hallpasslabs.com/) · [Run the web pilot](platform/README.md) · [Watch a study session](docs/screens/interactions.mp4) · [Explore the workspace](docs/screens/code.png) · [Customize Hall Pass](docs/DESIGN.md) · [Before and after](docs/GALLERY.md)
 
@@ -24,11 +26,13 @@ Hall Pass is signed with Developer ID and notarized by Apple. Open the DMG in Do
 
 **Updates.** If you have 0.1.16 or earlier, install the new DMG once. Starting with 0.1.17, the official build checks GitHub daily on macOS 12 or later and installs downloaded updates on quit. Use **Hall Pass → Check for Updates…** or change your preferences in **Settings → Workspace**. On macOS 11, use the DMG for future versions. Source builds and `HALL_PASS_OFFLINE=1` skip Sparkle.
 
-1. Open **Marketplace**, choose a path and select **Install**. Try **Field Notes** for a short course or **Computer Science** for a longer sequence. Each install includes the courses and projects in that path. The [self-study guide](https://github.com/SYMBaiEX/hall-pass-marketplace/blob/main/curriculum/STUDY.md) suggests starting points and a five-hour week.
-2. Start a subject in **Paths** or follow the combined **Study plan**. Each passing submission unlocks the next lesson. You can browse future syllabi and revisit completed work. **Run** alone does not unlock the next lesson. Select the **gear** to adjust reading size. Save a bookmark or write a private note.
-3. Read the example, then try the assignment. **Run** checks the current draft. **Submit** checks it again and saves the attempt. The first passing submission earns XP. You can retry freely. Use **⌘ Return** and **⇧ ⌘ Return** in the workspace.
+In this source build the Marketplace is called **Explore**. Published releases may show the earlier labels.
+
+1. Open **Explore** and try a question, or scroll to **All paths**, choose a path and select **Install**. Try **Field Notes** for a short course or **Computer Science** for a longer sequence. Each install includes the courses and projects in that path. The [self-study guide](https://github.com/SYMBaiEX/hall-pass-marketplace/blob/main/curriculum/STUDY.md) suggests starting points and a five-hour week.
+2. Start a subject in **My paths** or follow the combined **Study plan**. Each passing submission unlocks the next lesson. You can browse future syllabi and revisit completed work. Checking an answer alone does not unlock the next lesson. Select the **gear** to adjust reading size. Save a bookmark or write a private note.
+3. Read the example, then try the assignment. **Check answer** or **Run** checks the current draft. **Submit** checks it again and saves the attempt. The first passing submission earns XP. You can retry freely. Use **⌘ Return** and **⇧ ⌘ Return** in the workspace.
 4. Open **[Guide](docs/screens/guide-page.png)** to choose and name a companion, ask what to study next or take a quick quiz. For optional [ChatGPT replies](docs/GUIDE-INTEGRATION.md), choose **Settings → Chat → ChatGPT via Codex**. The default ChatGPT model is GPT-6 Luna. Search for **Practice** with the magnifying glass to revisit missed exercises, review work due today or filter by topic. The avatar opens **Profile**. Check the activity calendar, completed courses and projects. In **Achievements**, select a medal to [keep its requirements open](docs/screens/pinned.png). Choose [Certificates](docs/screens/certificates.png) to save a PDF or open an unfinished path.
-5. Return to **Marketplace** to add, update or remove paths. Removing a path preserves your work. **New module** saves a starter to edit. **Import module** checks a local JSON package. **Modules folder** opens the watched directory.
+5. Return to **Explore** to add, update or remove paths. Removing a path preserves your work. **New module** saves a starter to edit. **Import module** checks a local JSON package. **Modules folder** opens the watched directory.
 
 [Paths](docs/screens/paths.png) · [Courses](docs/screens/courses.png) · [Practice](docs/screens/practice.png) · [Settings](docs/screens/settings.png) · [Results](docs/screens/results.png) · [Level up](docs/screens/level-up.png) · [Profile](docs/screens/profile.png) · [Achievements](docs/screens/awards.png) · [Marketplace](docs/screens/market.png)
 

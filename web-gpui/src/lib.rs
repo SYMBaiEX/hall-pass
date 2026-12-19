@@ -64,6 +64,8 @@ mod profile_host;
 mod profile_tokens;
 #[path = "../../src/ui/profile_view.rs"]
 mod profile_view;
+#[path = "../../src/ui/sampler.rs"]
+mod sampler;
 mod shell;
 #[path = "../../src/ui/sidebar_art.rs"]
 mod sidebar_art;

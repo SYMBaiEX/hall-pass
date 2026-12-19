@@ -23,6 +23,17 @@ pub(super) const SECTIONS: [(Page, &str); 9] = {
         (Practice, "Practice"),
     ]
 };
+// Keep the historical names for saved routes and links from earlier clients.
+pub fn section_label(route: &'static str) -> &'static str {
+    match route {
+        "Dashboard" => "Home",
+        "Marketplace" => "Explore",
+        "Paths" => "My paths",
+        "Courses" => "My courses",
+        _ => route,
+    }
+}
+
 // Reserve the header before deciding whether both section labels fit.
 fn compact_navigation() -> bool {
     let view = viewport();
@@ -419,6 +430,22 @@ pub fn study_metrics(cx: &Cx, metrics: StudyMetrics, width: f32) -> Div {
             .child(icon(symbol, mark::SMALL, color))
             .child(txt(text, ty::META, c.ink).whitespace_nowrap())
     };
+    if !look().rewards {
+        let label = match lessons_today {
+            0 => "Review and practice".to_owned(),
+            1 => "1 lesson today".to_owned(),
+            n => format!("{n} lessons today"),
+        };
+        return row().when(width >= 175., |v| {
+            v.child(stat(
+                "book-check",
+                label.clone(),
+                format!("{label} · Open practice"),
+                c.accent,
+                practice,
+            ))
+        });
+    }
     let remaining = achievements::XP_PER_LEVEL - xp % achievements::XP_PER_LEVEL;
     let level = achievements::level_for_xp(xp) + 1;
     row()

@@ -36,6 +36,29 @@ impl Hall {
         )
     }
 
+    fn sample_target(&self) -> sampler::Destination {
+        use sampler::Destination::*;
+        let id = self.sample.path();
+        if let Some(path) = self.lib.modules.iter().find(|m| m.id == id)
+            && let Some(lesson) = path
+                .ordered()
+                .find(|l| !self.p.done(path, l))
+                .or_else(|| path.ordered().next())
+        {
+            return Open(path.title.clone(), Act::Go(Page::Study(path.uid(lesson))));
+        }
+        if self.installing.is_some() {
+            return Note("Installing a path…");
+        }
+        if let Some(entry) = self.catalog.entries.iter().find(|m| m.id == id) {
+            if entry.package.starts_with("https://") && offline() {
+                return Note("Connect to install this path. The examples work offline.");
+            }
+            return Install(entry.title.clone(), Act::Install(entry.sha256.clone()));
+        }
+        Note("This path isn’t in your catalog. Try another example or refresh the listings.")
+    }
+
     pub fn market(&self, cx: &Cx) -> Div {
         let width = viewport().inner();
         let short = viewport().height < layout::COMPACT_HEIGHT;
@@ -59,7 +82,15 @@ impl Hall {
                 ],
             ))
             .child(button(cx, refresh, "refresh-cw", Act::Refresh, false));
-        let mut page = market_view::heading(tools, compact);
+        let unfiltered = self.query(cx).is_empty()
+            && self.category.is_empty()
+            && self.difficulty.is_empty()
+            && self.filter.is_empty();
+        let mut page = market_view::heading(compact)
+            .when(unfiltered, |v| {
+                v.child(self.sample.render(cx, Act::Sample, self.sample_target()))
+            })
+            .child(market_view::listings(tools));
         let local_source = checkout().is_some();
         let disconnected = !local_source && offline();
         let no_catalog = self.catalog.entries.is_empty();

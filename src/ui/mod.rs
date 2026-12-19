@@ -61,6 +61,7 @@ mod profile;
 mod profile_tokens;
 mod profile_view;
 mod reader;
+mod sampler;
 mod sidebar;
 mod sidebar_art;
 #[cfg(feature = "visual-tests")]
@@ -273,6 +274,7 @@ enum Act {
     Template,
     Install(String),
     Details(String),
+    Sample(sampler::State),
     OpenFolder,
     Remove(String),
     ConfirmRemove(String),
@@ -339,6 +341,7 @@ struct Hall {
     refresh: bool,
     installing: Option<String>,
     expanded_listing: Option<String>,
+    sample: sampler::State,
     catalog_error: Option<String>,
     epoch: u64,
     tab: usize,
@@ -458,6 +461,7 @@ impl Hall {
             refresh: false,
             installing: None,
             expanded_listing: None,
+            sample: sampler::State::default(),
             catalog_error: None,
             epoch: 0,
             tab: 0,
