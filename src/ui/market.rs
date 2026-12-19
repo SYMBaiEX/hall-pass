@@ -88,7 +88,8 @@ impl Hall {
                 ],
             ))
             .child(button(cx, refresh, "refresh-cw", Act::Refresh, false));
-        let unfiltered = self.query(cx).is_empty()
+        let text = marketplace::normalize(&self.query(cx));
+        let unfiltered = text.is_empty()
             && self.category.is_empty()
             && self.difficulty.is_empty()
             && self.filter.is_empty();
@@ -192,7 +193,7 @@ impl Hall {
             &self.catalog,
             &self.lib,
             marketplace::Search {
-                text: &self.query(cx),
+                text: &text,
                 category: &self.category,
                 difficulty: &self.difficulty,
                 filter: &self.filter,
@@ -201,8 +202,9 @@ impl Hall {
         if items.is_empty() {
             return page.child(market_view::empty(cx, Act::ClearFilters));
         }
+        let columns = viewport().columns(layout::PATH_TILE_MIN, 2);
         page.children(library::tile_rows(
-            items.iter().map(|item| {
+            items.iter().flat_map(|item| {
                 let id = item.info.id;
                 let listing = item
                     .listing
@@ -220,16 +222,22 @@ impl Hall {
                         .is_some_and(|l| l.package.starts_with("https://") && offline()),
                 }
                 .render(&item.info, cx);
-                market_view::listing(
+                let tile = market_view::listing(
                     &item.info,
                     self.expanded_listing.as_deref() == Some(id),
                     compact,
                     Act::Details(id.into()),
                     actions,
                     cx,
-                )
+                );
+                let example = if item.info.exact(&text) {
+                    self.sample.search_example(id, cx, Act::Sample)
+                } else {
+                    None
+                };
+                market_view::result(tile, example, columns)
             }),
-            viewport().columns(layout::PATH_TILE_MIN, 2),
+            columns,
         ))
     }
 }

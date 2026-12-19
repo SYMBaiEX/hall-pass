@@ -59,8 +59,13 @@ impl Path {
 impl Workspace {
     pub(super) fn init_market(&mut self, w: &mut Window, cx: &mut Cx) {
         let input = cx.new(|cx| InputState::new(w, cx).placeholder("Search paths"));
-        cx.subscribe(&input, |_, _, _: &InputEvent, cx| cx.notify())
-            .detach();
+        cx.subscribe(&input, |app, _, event: &InputEvent, cx| {
+            if matches!(event, InputEvent::Change) {
+                app.market.scroll.set_offset(Point::default());
+            }
+            cx.notify()
+        })
+        .detach();
         self.market.search = Some(input);
     }
 
@@ -147,7 +152,7 @@ impl Workspace {
             Act::Nav(Nav::External("/curriculum?marketplace=1")),
         ));
         let search = m.search.as_ref().unwrap();
-        let text = search.read(cx).value().trim().to_lowercase();
+        let text = market_query::normalize(&search.read(cx).value());
         let unfiltered = text.is_empty()
             && m.category.is_empty()
             && m.difficulty.is_empty()
@@ -228,12 +233,24 @@ impl Workspace {
             difficulty: &m.difficulty,
             filter: &m.filter,
         };
-        let tiles = m.listings.iter().enumerate().filter_map(|(i, p)| {
-            let installed = self.paths.iter().position(|path| path.id == p.id);
-            let info = p.details();
-            if !query.matches(&info, installed.is_some(), false, &text) {
-                return None;
-            }
+        let mut matches = m
+            .listings
+            .iter()
+            .enumerate()
+            .filter_map(|(i, p)| {
+                let installed = self.paths.iter().position(|path| path.id == p.id);
+                let info = p.details();
+                if !query.matches(&info, installed.is_some(), false, &text) {
+                    return None;
+                }
+                Some((i, installed, info))
+            })
+            .collect::<Vec<_>>();
+        if !text.is_empty() {
+            matches.sort_by_key(|(_, _, info)| !info.exact(&text));
+        }
+        let columns = viewport().columns(layout::PATH_TILE_MIN, 2);
+        let tiles = matches.into_iter().flat_map(|(i, installed, info)| {
             let actions = market_view::Actions {
                 pending: m.pending == Some(i),
                 confirm: m.confirm == Some(i),
@@ -247,16 +264,23 @@ impl Workspace {
                 offline: false,
             }
             .render(&info, cx);
-            Some(market_view::listing(
+            let tile = market_view::listing(
                 &info,
                 m.expanded == Some(i),
                 compact,
                 action(Change::Expand(i)),
                 actions,
                 cx,
-            ))
+            );
+            let example = if info.exact(&text) {
+                m.sample
+                    .search_example(info.id, cx, |s| action(Change::Sample(s)))
+            } else {
+                None
+            };
+            market_view::result(tile, example, columns)
         });
-        let rows = catalog::tile_rows(tiles, viewport().columns(layout::PATH_TILE_MIN, 2));
+        let rows = catalog::tile_rows(tiles, columns);
         if rows.is_empty() {
             page.child(market_view::empty(cx, action(Change::Clear)))
         } else {

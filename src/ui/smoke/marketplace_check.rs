@@ -54,6 +54,20 @@ pub(super) async fn run(this: WeakEntity<Hall>, cx: &mut AsyncWindowContext) {
     })
     .unwrap();
     capture(cx, "browse").await;
+    let search = |cx: &mut AsyncWindowContext, text: &'static str| {
+        cx.update(|w, cx| {
+            this.update(cx, |v, cx| {
+                v.search
+                    .update(cx, |input, cx| input.set_value(text, w, cx));
+                cx.notify();
+            })
+            .unwrap();
+        })
+        .unwrap();
+    };
+    search(cx, "AI");
+    capture(cx, "search-ai").await;
+    search(cx, "");
     let sample = |cx: &mut AsyncWindowContext, index, minutes, answer| {
         let trial = this
             .update(cx, |v, _| v.sample.select(index).update(minutes, answer))

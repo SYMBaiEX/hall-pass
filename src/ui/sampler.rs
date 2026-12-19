@@ -164,77 +164,56 @@ impl State {
             }))
     }
 
-    pub fn render(
-        self,
-        cx: &Cx,
-        change: fn(State) -> Act,
-        target: impl Fn(&str) -> Destination,
-    ) -> Div {
-        if self.comparing {
-            return self.comparison(cx, change, target);
+    // Keep the unfiltered sampler's selected tab and comparison mode intact
+    // while a search result updates its own attempt.
+    fn with_attempts(self, trial: Self) -> Self {
+        Self {
+            attempts: trial.attempts,
+            ..self
         }
+    }
+
+    pub fn search_example(self, id: &str, cx: &Cx, change: fn(State) -> Act) -> Option<Div> {
+        let index = SAMPLES.iter().position(|s| s.path == id)?;
+        let sample = &SAMPLES[index];
+        let trial = self.select(index);
+        let update = |s| change(self.with_attempts(s));
+        let work = col()
+            .min_w_0()
+            .gap(px(space::XS))
+            .child(
+                row()
+                    .gap(px(space::SM))
+                    .child(illustration(sample, trial.litres(), 64.))
+                    .child(
+                        title(sample.title.clone(), ty::ROW_TITLE)
+                            .min_w_0()
+                            .flex_1(),
+                    ),
+            )
+            .child(txt(sample.prompt.clone(), ty::BODY, colors().ink));
+        let attempt = trial.attempt();
+        Some(
+            trial
+                .question(cx, work, update)
+                .when(attempt.minutes > 0 || attempt.answer.is_some(), |v| {
+                    v.child(row().child(button(
+                        cx,
+                        "Start over",
+                        "rotate-ccw",
+                        update(trial.update(0, None)),
+                        false,
+                    )))
+                })
+                .child(txt("This example isn’t saved.", ty::META, colors().soft)),
+        )
+    }
+
+    fn question(self, cx: &Cx, mut work: Div, change: impl Fn(State) -> Act) -> Div {
+        let c = colors();
         let sample = &SAMPLES[self.index];
         let Attempt { minutes, answer } = self.attempt();
         let answer = answer.map(usize::from);
-        let width = viewport().inner();
-        let narrow = width < 650.;
-        let small = width < 490.;
-        let beside_tabs = narrow && width >= 336. && viewport().height < 560.;
-        let c = colors();
-        let tabs = row()
-            .flex_wrap()
-            .gap(px(space::TINY))
-            .children(SAMPLES.iter().enumerate().map(|(index, item)| {
-                let current = index == self.index;
-                tap(
-                    cx,
-                    self.select(index).trial_label(),
-                    change(self.select(index)),
-                )
-                .aria_selected(current)
-                .flex()
-                .items_center()
-                .justify_center()
-                .h(px(layout::ACTION))
-                .px(px(if small { space::XS } else { space::MD }))
-                .border_b_2()
-                .border_color(rgb(if current { c.accent } else { c.edge }))
-                .hover(|v| v.bg(rgb(c.hover)))
-                .child(
-                    txt(
-                        item.topic.clone(),
-                        ty::CONTROL,
-                        if current { c.accent } else { c.soft },
-                    )
-                    .font_weight(FontWeight::SEMIBOLD),
-                )
-            }));
-        // Keep the pump and answers in reach when the window is short.
-        let tabs = if beside_tabs {
-            row()
-                .gap(px(space::XS))
-                .child(tabs.min_w_0().flex_1())
-                .child(illustration(sample, self.litres(), 72.))
-        } else {
-            tabs
-        };
-        let mut work = col()
-            .min_w_0()
-            .gap(px(space::SM))
-            .when(!narrow, |v| v.flex_1())
-            .child(tabs)
-            .when(narrow && !beside_tabs, |v| {
-                v.child(row().justify_center().child(illustration(
-                    sample,
-                    self.litres(),
-                    if viewport().height < 650. { 90. } else { 144. },
-                )))
-            })
-            .child(title(
-                sample.title.clone(),
-                if small { ty::SECTION } else { ty::HERO },
-            ))
-            .child(txt(sample.prompt.clone(), ty::ANSWER, c.ink).max_w(px(590.)));
         let tank = sample.art == "tank";
         if tank && !self.solved() {
             let mut controls = row().gap(px(space::SM)).flex_wrap();
@@ -303,23 +282,97 @@ impl State {
                             .min_w_0(),
                     ),
             );
-            if good {
-                let mut next = target(&sample.path).render(cx);
-                if sample.path == "org.hallpass.ai"
-                    && let Some(index) = SAMPLES.iter().position(|s| s.path == "org.hallpass.web")
-                {
-                    let coding = self.select(index);
-                    let related = row().child(
-                        button(cx, &coding.trial_label(), "", change(coding), false).min_h(px(44.)),
-                    );
-                    #[cfg(all(feature = "visual-tests", not(target_family = "wasm")))]
-                    let related = probe(related, "coding", 0);
-                    next = next.child(related);
-                }
-                work = work
-                    .child(txt(sample.next.clone(), ty::BODY, c.ink))
-                    .child(next);
+        }
+        work
+    }
+
+    pub fn render(
+        self,
+        cx: &Cx,
+        change: fn(State) -> Act,
+        target: impl Fn(&str) -> Destination,
+    ) -> Div {
+        if self.comparing {
+            return self.comparison(cx, change, target);
+        }
+        let sample = &SAMPLES[self.index];
+        let Attempt { minutes, answer } = self.attempt();
+        let width = viewport().inner();
+        let narrow = width < 650.;
+        let small = width < 490.;
+        let beside_tabs = narrow && width >= 336. && viewport().height < 560.;
+        let c = colors();
+        let tabs = row()
+            .flex_wrap()
+            .gap(px(space::TINY))
+            .children(SAMPLES.iter().enumerate().map(|(index, item)| {
+                let current = index == self.index;
+                tap(
+                    cx,
+                    self.select(index).trial_label(),
+                    change(self.select(index)),
+                )
+                .aria_selected(current)
+                .flex()
+                .items_center()
+                .justify_center()
+                .h(px(layout::ACTION))
+                .px(px(if small { space::XS } else { space::MD }))
+                .border_b_2()
+                .border_color(rgb(if current { c.accent } else { c.edge }))
+                .hover(|v| v.bg(rgb(c.hover)))
+                .child(
+                    txt(
+                        item.topic.clone(),
+                        ty::CONTROL,
+                        if current { c.accent } else { c.soft },
+                    )
+                    .font_weight(FontWeight::SEMIBOLD),
+                )
+            }));
+        // Keep the pump and answers in reach when the window is short.
+        let tabs = if beside_tabs {
+            row()
+                .gap(px(space::XS))
+                .child(tabs.min_w_0().flex_1())
+                .child(illustration(sample, self.litres(), 72.))
+        } else {
+            tabs
+        };
+        let mut work = col()
+            .min_w_0()
+            .gap(px(space::SM))
+            .when(!narrow, |v| v.flex_1())
+            .child(tabs)
+            .when(narrow && !beside_tabs, |v| {
+                v.child(row().justify_center().child(illustration(
+                    sample,
+                    self.litres(),
+                    if viewport().height < 650. { 90. } else { 144. },
+                )))
+            })
+            .child(title(
+                sample.title.clone(),
+                if small { ty::SECTION } else { ty::HERO },
+            ))
+            .child(txt(sample.prompt.clone(), ty::ANSWER, c.ink).max_w(px(590.)));
+        work = self.question(cx, work, change);
+        if self.solved() {
+            let mut next = target(&sample.path).render(cx);
+            if sample.path == "org.hallpass.ai"
+                && let Some(index) = SAMPLES.iter().position(|s| s.path == "org.hallpass.web")
+            {
+                let coding = self.select(index);
+                let related = row().child(
+                    button(cx, &coding.trial_label(), "", change(coding), false).min_h(px(44.)),
+                );
+                #[cfg(all(feature = "visual-tests", not(target_family = "wasm")))]
+                let related = probe(related, "coding", 0);
+                next = next.child(related);
             }
+            work = work
+                .child(txt(sample.next.clone(), ty::BODY, c.ink))
+                .child(next);
         }
         let footer = row().flex_wrap().gap(px(space::XS)).child(button(
             cx,
@@ -605,6 +658,24 @@ mod tests {
         assert_eq!(state.trial_label(), "Try Math");
         assert!(state.select(1).solved());
         assert!(!State::default().select(1).solved());
+    }
+
+    #[test]
+    fn a_search_attempt_keeps_the_previous_tab_and_comparison() {
+        let previous = State::default().update(2, Some(0)).compare();
+        let ai = SAMPLES
+            .iter()
+            .position(|item| item.path == "org.hallpass.ai")
+            .unwrap();
+        let trial = previous
+            .select(ai)
+            .update(0, Some(SAMPLES[ai].correct as u8));
+        let after = previous.with_attempts(trial);
+        assert!(after.comparing);
+        assert_eq!(after.index, previous.index);
+        assert_eq!(after.litres(), 4);
+        assert!(after.select(ai).solved());
+        assert!(!previous.select(ai).solved());
     }
 
     #[test]

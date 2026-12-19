@@ -488,3 +488,85 @@ fn private_forks_cannot_use_public_cloud_keys_even_through_the_watched_folder() 
     assert_eq!(scan().modules.len(), 2);
     Ok(())
 }
+
+#[test]
+fn marketplace_prioritizes_subject_shortcuts_without_changing_listing_identity() -> Result<()> {
+    use hall_pass::{
+        Library,
+        marketplace::{Search, browse},
+    };
+    let catalog = Registry::parse_manifest(LOCAL)?;
+    let library = Library::default();
+    let find = |text: &str| {
+        browse(
+            &catalog,
+            &library,
+            Search {
+                text,
+                ..Default::default()
+            },
+        )
+    };
+    for (query, expected) in [
+        (" AI ", "org.hallpass.ai"),
+        ("Artificial  INTELLIGENCE", "org.hallpass.ai"),
+        ("Cs", "org.hallpass.cs"),
+        ("Web", "org.hallpass.web"),
+        ("math", "org.hallpass.general"),
+        ("logic", "org.hallpass.cs"),
+        ("coding", "org.hallpass.web"),
+    ] {
+        let rows = find(query);
+        assert_eq!(rows[0].info.id, expected, "{query}");
+        for item in rows {
+            assert_eq!(catalog.entries[item.listing.unwrap()].id, item.info.id);
+        }
+    }
+    assert!(
+        find("AI  storm")
+            .iter()
+            .any(|i| i.info.id == "org.hallpass.ai")
+    );
+    assert!(find("AI rain gauge").is_empty());
+    let ai = find("ai");
+    assert!(ai.iter().any(|i| i.info.id == "org.hallpass.vibe-coding"));
+    assert!(!ai.iter().any(|i| i.info.id == "edu.fieldnotes")); // rain
+    assert!(!ai.iter().any(|i| i.info.id == "org.hallpass.chain"));
+    assert!(find("rain").iter().any(|i| i.info.id == "edu.fieldnotes"));
+    assert_eq!(
+        find("").iter().map(|i| i.info.id).collect::<Vec<_>>(),
+        catalog
+            .entries
+            .iter()
+            .map(|e| e.id.as_str())
+            .collect::<Vec<_>>()
+    );
+    for filter in ["Installed", "Community", "Updates"] {
+        assert!(
+            browse(
+                &catalog,
+                &library,
+                Search {
+                    text: "AI",
+                    filter,
+                    ..Default::default()
+                }
+            )
+            .is_empty()
+        );
+    }
+    assert!(
+        browse(
+            &catalog,
+            &library,
+            Search {
+                text: "AI",
+                category: "Data Science",
+                ..Default::default()
+            }
+        )
+        .iter()
+        .all(|i| i.info.category == "Data Science")
+    );
+    Ok(())
+}
