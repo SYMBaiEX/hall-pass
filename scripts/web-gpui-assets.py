@@ -14,7 +14,7 @@ GUIDE_INPUTS = {'src/ui/wisp/' + name + '.rs' for name in ('rig', 'crew', 'rende
 # host adapters and features awaiting a web implementation can be omitted.
 NATIVE_MODULES = {
     'actions', 'ambient', 'awards', 'celebration', 'chrome', 'cloud', 'dashboard_native',
-    'discovery', 'ios_files', 'lesson', 'library', 'market', 'music', 'narration', 'navigation',
+    'discovery', 'ios_files', 'lesson', 'library', 'mac', 'market', 'music', 'narration', 'navigation',
     'plugins', 'portfolio', 'profile', 'sidebar', 'smoke', 'updates', 'wisp',
 }
 
