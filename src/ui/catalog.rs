@@ -1632,6 +1632,7 @@ impl<P: Progress> View<'_, P> {
         filter: &str,
         count: usize,
         offer: Option<&QueueOffer>,
+        quick: Option<Div>,
         row_at: impl Fn(usize) -> QueueRow,
     ) -> Div {
         let filter_buttons = PRACTICE_FILTERS.into_iter().map(|name| {
@@ -1674,7 +1675,8 @@ impl<P: Progress> View<'_, P> {
             } else {
                 space::MD
             })))
-            .child(heading);
+            .child(heading)
+            .children(quick);
         if let Some(offer) = offer {
             view = view.child(practice_offer(cx, offer));
         }

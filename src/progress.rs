@@ -24,7 +24,8 @@ pub struct MissedEvidence {
     pub date: NaiveDate,
 }
 
-fn fingerprint(e: &Exercise) -> String {
+/// The normalized exercise identity used for missed attempts and authored explanations.
+pub fn fingerprint(e: &Exercise) -> String {
     let encoded = serde_json::to_vec(e).unwrap_or_default();
     format!("{:x}", Sha256::digest(encoded))
 }

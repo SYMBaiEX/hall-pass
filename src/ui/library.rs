@@ -254,7 +254,32 @@ impl Hall {
                 action: Act::Go(Page::Study(key.clone())),
             }
         };
+        // The same filtered queue owns eligibility. A completion alone cannot
+        // open a removed, edited or newly locked exercise.
+        let entries: Vec<_> = keys
+            .iter()
+            .filter_map(|key| {
+                let (m, _, _, l) = self.lib.lookup(key)?;
+                if !self.p.done(m, l) {
+                    return None;
+                }
+                let revision = lesson_twist::native_revision(&m.id, &l.id, &l.exercise);
+                if revision.is_empty() || self.lib.prerequisite(&self.p, key, false).is_some() {
+                    return None;
+                }
+                Some(recall::Entry {
+                    lesson: l.id.clone(),
+                    exercise: l.exercise.id.clone(),
+                    revision: revision.into(),
+                    path: m.id.clone(),
+                    title: l.title.clone(),
+                    due: self.p.due(m, l),
+                    open: Act::Go(Page::Study(key.clone())),
+                })
+            })
+            .collect();
+        let quick = recall::render(&self.recall, &entries, cx);
         self.library_view()
-            .practice(cx, &self.filter, keys.len(), offer.as_ref(), row_at)
+            .practice(cx, &self.filter, keys.len(), offer.as_ref(), quick, row_at)
     }
 }

@@ -477,7 +477,9 @@ impl Hall {
             };
             let feedback = Feedback {
                 report: r,
+                path_id: &m.id,
                 lesson_id: &l.id,
+                revision: lesson_twist::native_revision(&m.id, &l.id, e),
                 insight: &self.insight,
                 exercise: e,
                 completed: recorded.then_some(feedback::Completion {

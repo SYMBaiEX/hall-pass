@@ -39,6 +39,7 @@ mod dashboard_native;
 mod dashboard_week;
 mod discovery;
 mod exercise;
+mod experiment;
 mod figure;
 mod finder;
 mod fonts;
@@ -64,6 +65,7 @@ mod profile;
 mod profile_tokens;
 mod profile_view;
 mod reader;
+mod recall;
 mod sampler;
 mod sidebar;
 mod sidebar_art;
@@ -379,6 +381,7 @@ enum Act {
     Install(String),
     Details(String),
     Sample(sampler::State),
+    Recall(recall::Action),
     #[cfg(not(target_os = "ios"))]
     OpenFolder,
     Remove(String),
@@ -467,6 +470,7 @@ struct Hall {
     failed_install: Option<String>,
     expanded_listing: Option<String>,
     sample: sampler::State,
+    recall: recall::State,
     catalog_error: Option<String>,
     epoch: u64,
     tab: usize,
@@ -605,6 +609,7 @@ impl Hall {
             failed_install: None,
             expanded_listing: None,
             sample: sampler::State::default(),
+            recall: Default::default(),
             catalog_error: None,
             epoch: 0,
             tab: 0,
@@ -848,6 +853,9 @@ impl Hall {
         }
         if self.page == page {
             return;
+        }
+        if self.page == Page::Practice {
+            self.recall.clear();
         }
         profile::clear_export_notice(&mut self.msg);
         self.flush_draft();

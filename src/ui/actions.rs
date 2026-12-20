@@ -637,6 +637,12 @@ impl Hall {
                 }
             }
             Sample(state) => self.sample.apply(state, &self.scroll),
+            Recall(action) => {
+                if self.page == Page::Practice {
+                    self.recall.apply(action);
+                    self.scroll.set_offset(Point::default());
+                }
+            }
             Details(id) => {
                 self.expanded_listing = (self.expanded_listing.as_ref() != Some(&id)).then_some(id);
             }
