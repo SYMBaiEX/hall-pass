@@ -449,6 +449,7 @@
     const days = new Set(Array.isArray(state.practiceDays) ? state.practiceDays : [])
     for (const entry of Object.values(state.statuses || {})) {
       if (entry?.at) days.add(practiceDate(new Date(entry.at)))
+      if (entry?.firstAt) days.add(practiceDate(new Date(entry.firstAt)))
     }
     const date = offset => new Date(today.getFullYear(), today.getMonth(), today.getDate() + offset)
     const practiced = offset => offset <= 0 && days.has(practiceDate(date(offset)))
@@ -480,8 +481,8 @@
     const lessons = new Set()
     for (const id of Array.isArray(state.completed) ? state.completed : []) {
       if (access && !access.get(id)?.done) continue
-      const at = state.statuses?.[id]?.at
-      if ((at && practiceDate(new Date(at)) === today) ||
+      const status = state.statuses?.[id]
+      if ([status?.at, status?.firstAt].some(at => at && practiceDate(new Date(at)) === today) ||
           (typeof reviews[id] === 'string' && reviews[id] === state.versions?.[id])) lessons.add(id)
       if (lessons.size === 3) break
     }
@@ -603,7 +604,7 @@
     }
     let reviewId = null
     for (const [id, day] of latest) {
-      if (day >= today || !available.has(id) || available.get(id).required) continue
+      if (day >= today || !available.get(id)?.done || available.get(id).required) continue
       const oldest = latest.get(reviewId)
       if (!oldest || day < oldest || (day === oldest && id < reviewId)) reviewId = id
     }

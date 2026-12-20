@@ -230,9 +230,11 @@ function mockNetwork() {
       body = JSON.stringify({ id: 'fieldnotes-start', assets: [] })
     }
     else if (url.pathname === '/data/lessons/one-lesson.json')
-      body = JSON.stringify({ id: 'one-lesson', revision: 'revision-one', assets: ['material'], exercise: { id: 'exercise-one', kind: 'answer' } })
+      body = JSON.stringify({ id: 'one-lesson', revision: 'revision-one', assets: ['material', 'recording'], recordings: [{ id: 'recording', kind: 'wav', caption: 'Recording' }], exercise: { id: 'exercise-one', kind: 'answer' } })
     else if (url.pathname === '/data/assets/general-material.json')
       body = JSON.stringify({ id: 'material', kind: 'text', caption: 'Material', data: 'Reference' })
+    else if (url.pathname === '/data/assets/general-recording.json')
+      body = JSON.stringify({ id: 'recording', kind: 'wav', caption: 'Recording', data: 'UklGRg==' })
     return new Response(body, { status: 200, headers: { 'Content-Type': contentType(url.pathname) } })
   }
   return { network, fetchImpl }
@@ -464,7 +466,7 @@ test('worker downloads an actor-isolated offline app and serves it without a net
   const enabled = await message(worker, { type: 'hp-offline-enable', paths: ['org.hallpass.general'], actor: ACTOR, version: '2026.12.18-cloud.1' })
   assert.equal(enabled.message.type, 'hp-offline-ready')
   assert.equal(enabled.message.lessons, 1)
-  assert.equal(enabled.message.materials, 1)
+  assert.equal(enabled.message.materials, 2)
   assert(enabled.progress.some((entry) => entry.phase === 'assets'))
   assert(enabled.progress.some((entry) => entry.phase === 'lessons'))
 
@@ -496,6 +498,9 @@ test('worker downloads an actor-isolated offline app and serves it without a net
   const catalog = await fireFetch(worker, ORIGIN + '/data/catalog.json')
   assert.equal(catalog.status, 200)
   assert.equal((await catalog.json())[0].slug, 'general')
+  const recording = await fireFetch(worker, ORIGIN + '/data/assets/general-recording.json')
+  assert.equal(recording.status, 200)
+  assert.deepEqual(await recording.json(), { id: 'recording', kind: 'wav', caption: 'Recording', data: 'UklGRg==' })
   const runtime = await fireFetch(worker, ORIGIN + '/runtime/pyodide.js')
   assert.equal(runtime.status, 200)
   assert.match(await runtime.text(), /asset:\/runtime\/pyodide\.js/)
@@ -519,6 +524,18 @@ test('worker downloads an actor-isolated offline app and serves it without a net
   assert.doesNotMatch(fallbackText, new RegExp('data-actor="' + ACTOR + '"'))
 })
 
+test('recording authentication failures invalidate the offline recording cache', async () => {
+  const { network, fetchImpl } = mockNetwork()
+  const worker = loadWorker(fetchImpl)
+  await evaluate(worker)
+  await message(worker, { type: 'hp-offline-enable', paths: ['org.hallpass.general'], actor: ACTOR, version: '2026.12.18-cloud.1' })
+  const recording = ORIGIN + '/data/assets/general-recording.json'
+  network.authFailures.add('/data/assets/general-recording.json')
+  assert.equal((await fireFetch(worker, recording)).status, 401)
+  network.online = false
+  assert.equal((await fireFetch(worker, recording)).status, 0)
+})
+
 test('a different signed-in actor cannot use another actor cache', async () => {
   const { network, fetchImpl } = mockNetwork()
   const worker = loadWorker(fetchImpl)
@@ -537,6 +554,7 @@ test('a different signed-in actor cannot use another actor cache', async () => {
   assert.doesNotMatch(body, new RegExp('data-actor="' + ACTOR + '"'))
   assert.match(body, /offline/i)
   assert.equal(worker.caches.stores.has(firstCache), false)
+  assert.equal((await fireFetch(worker, ORIGIN + '/data/assets/general-recording.json', 'client-two')).status, 0)
 })
 
 test('successful sign-out response purges the offline account cache', async () => {
@@ -603,6 +621,7 @@ test('offline downloads require explicit installs, retain the full index and rem
   assert.equal(removed.type,'hp-offline-path-removed')
   assert.equal((await fetchData('lessons/one-lesson')).status,0)
   assert.equal((await fetchData('assets/general-material')).status,0)
+  assert.equal((await fetchData('assets/general-recording')).status,0)
   assert.equal((await fetchData('lessons/fieldnotes-start')).status,200)
   assert.equal((await fetchData('catalog')).status,200)
   await message(worker,{...req,type:'hp-offline-clear'})
