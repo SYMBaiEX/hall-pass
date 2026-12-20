@@ -66,10 +66,25 @@
 #result:not(:empty){margin-top:18px;padding:14px 16px;border:1px solid var(--control-border);border-radius:14px;background:var(--navigation)}
 #result strong{color:var(--accent)}
 #result>strong:first-child{display:block;font:600 18px/1.25 var(--sans);letter-spacing:-.02em;margin-bottom:8px}
+#result .recovery-note{color:var(--ink);font-weight:500}
+#result .tank-steps{margin:12px 0;border-top:1px solid var(--divider);border-bottom:1px solid var(--divider);padding:9px 0}
+#result .tank-steps summary{color:var(--focus);cursor:pointer;font-weight:500}
+#result .tank-steps summary:focus-visible{outline:3px solid var(--focus);outline-offset:3px}
+#result .tank-steps ol{margin:12px 0 4px;padding-left:24px;display:grid;gap:10px;color:var(--text-secondary)}
+#result .tank-steps li strong,#result .tank-steps li span{display:block;overflow-wrap:anywhere}
+#result .tank-steps li strong{color:var(--ink);font-size:inherit}
+#result .tank-steps li span{font-variant-numeric:tabular-nums}
 #result .practice-detail{font-size:14px;color:var(--muted)}
 .task #onward{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-top:15px}
 .task #onward span{font:500 16px/1.3 var(--sans);letter-spacing:-.015em;flex:1 1 140px}
 .task #onward .btn-primary{flex:none}
+.lesson-twist{margin-top:14px;border-top:1px solid var(--divider);padding-top:12px}
+.lesson-twist p{margin:8px 0;color:var(--text-secondary);overflow-wrap:anywhere}
+.lesson-twist .twist-choices{display:grid;gap:8px}
+.lesson-twist .twist-choices button{min-height:44px;white-space:normal;text-align:left;justify-content:flex-start}
+.lesson-twist .twist-choices button[aria-pressed=true]{border-color:var(--accent)}
+.lesson-twist .twist-feedback[data-correct=true]{color:var(--success)}
+.lesson-twist .twist-feedback[data-correct=false]{color:var(--retry)}
 .task:has(#result:is([data-outcome=checked],[data-outcome=recorded])) #check{background:var(--panel);color:var(--ink);border-color:var(--control-border);box-shadow:none}
 .task #recovery-edit{color:var(--ink);border-color:var(--accent)}
 .task :is(input,textarea,button,a):focus-visible,.tank input:focus-visible{outline:3px solid var(--focus);outline-offset:3px}

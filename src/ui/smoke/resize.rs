@@ -252,7 +252,41 @@ async fn home_retry(this: &WeakEntity<Hall>, cx: &mut AsyncWindowContext) {
 
     act(cx, Act::Input("900".into()));
     engineering::check(this, cx, true, true, award).await;
+    cx.update(|w, _| w.resize(size(px(1320.), px(890.))))
+        .unwrap();
+    let profile = this
+        .update(cx, |v, _| serde_json::to_value(&v.p).unwrap())
+        .unwrap();
+    let twist = |cx: &mut AsyncWindowContext, expected| {
+        this.update(cx, |v, _| {
+            assert_eq!(v.insight.snapshot(), expected);
+            assert_eq!(v.page, Page::Study(first.clone()));
+            assert_eq!(serde_json::to_value(&v.p).unwrap(), profile);
+            let (result, recorded, credit) = v.report.as_ref().unwrap();
+            assert!(result.pass && *recorded);
+            assert_eq!(*credit, award);
+        })
+        .unwrap();
+    };
+    twist(cx, (false, None));
+    engineering::capture(cx, "home-retry-twist-available").await;
+    companion::click(cx, "Lesson twist");
+    twist(cx, (true, None));
+    engineering::capture(cx, "home-retry-twist-open").await;
+    companion::click(cx, "Lesson choice 1");
+    twist(cx, (true, Some(1)));
+    engineering::capture(cx, "home-retry-twist-wrong").await;
+    companion::click(cx, "Lesson choice 0");
+    twist(cx, (true, Some(0)));
+    engineering::capture(cx, "home-retry-twist-correct").await;
+    companion::click(cx, "Lesson twist");
+    twist(cx, (false, Some(0)));
+    companion::click(cx, "Lesson twist");
+    twist(cx, (true, Some(0)));
+    engineering::capture(cx, "home-retry-twist-restored").await;
     act(cx, Act::Go(Page::Home));
+    cx.update(|w, _| w.resize(size(px(480.), px(440.))))
+        .unwrap();
     let next = this
         .update(cx, |v, _| {
             let (m, _, _, l) = v.lib.lookup(&first).unwrap();
@@ -268,6 +302,7 @@ async fn home_retry(this: &WeakEntity<Hall>, cx: &mut AsyncWindowContext) {
     companion::click(cx, "Continue learning");
     this.update(cx, |v, _| {
         assert_eq!(v.page, Page::Study(next));
+        assert_eq!(v.insight.snapshot(), (false, None));
         assert_eq!((v.p.xp(), v.p.history.len()), (usize::from(award), 2));
         // Simulate the intervening plan prerequisites already completed,
         // without entering the next subject or fabricating its history.

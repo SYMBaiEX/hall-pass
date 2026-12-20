@@ -206,15 +206,25 @@ window.HallPass.register('/catalog.js', signal => {
     return card
   }
   // A preview never touches the practice store, changes the current path or loads a lesson.
-  const attempts = (window.hpExamples || []).map(() => ({ minutes:0, answer:null }))
+  const freshAttempt = () => ({minutes:0, answer:null, twist:false, twistAnswer:null})
+  const attempts = (window.hpExamples || []).map(freshAttempt)
   const browseView = { index:0, comparing:false }
   let suggested = -1, view = browseView
+  function tankLevel(attempt) {
+    if (attempt.twist) return attempt.twistAnswer === null ? 3 : [7,1,5][attempt.twistAnswer]
+    return attempt.answer === null ? 8 - 2 * attempt.minutes : [2,3,5][attempt.answer]
+  }
+  const volume = litres => litres + (litres === 1 ? ' litre' : ' litres')
   function illustration(item, attempt) {
     const drawing = el('img','sample-art')
     drawing.alt = ''
-    const litres = attempt.answer === item.correct ? 3 : 8 - 2 * attempt.minutes
+    const answer = attempt.twist ? attempt.twistAnswer : attempt.answer
+    const state = answer === null ? 0 : (attempt.twist ? 4 : 1) + answer
     // Each tick is 15 SVG units. The pump moves the water as a single layer.
-    const svg = item.art === 'tank' ? item.svg.replace('translate(0 0)', 'translate(0 '+(15*(8-litres))+')') : item.svg
+    const svg = item.art === 'tank'
+      ? item.svg.replace('translate(0 0)', 'translate(0 '+(15*(8-tankLevel(attempt)))+')')
+      : state ? item.svg.replace('id="view-0" opacity="1"', 'id="view-0" opacity="0"')
+        .replace('id="view-'+state+'" opacity="0"', 'id="view-'+state+'" opacity="1"') : item.svg
     drawing.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg)
     return drawing
   }
@@ -223,10 +233,13 @@ window.HallPass.register('/catalog.js', signal => {
     const example = view.index
     const item = examples[example]
     const attempt = attempts[example]
-    const { minutes, answer } = attempt
-    const solved = answer === item.correct
+    const {minutes, twist} = attempt
+    const round = twist ? item.twist : item
+    const answer = twist ? attempt.twistAnswer : attempt.answer
+    const solved = answer === round.correct
+    const firstSolved = attempt.answer === item.correct
     const tank = item.art === 'tank'
-    const litres = solved ? 3 : 8 - 2 * minutes
+    const litres = tank ? tankLevel(attempt) : null
     const panel = el('section', 'sampler')
     panel.setAttribute('aria-label', 'Try a subject')
     const work = el('div','sample-work')
@@ -240,12 +253,13 @@ window.HallPass.register('/catalog.js', signal => {
       if (key === 'back' || key.startsWith('topic')) {
         next.scrollIntoView({block:'start',behavior:'instant'})
       }
-      const onward = next.querySelector('[data-choice="install"], a')?.parentElement
-      if (choice && onward && key.startsWith('option')) {
-        // Reveal the next action without scrolling the selected answer out of view.
+      if (choice && (key.startsWith('option') || key === 'pump')) {
+        choice.scrollIntoView({block:'nearest',behavior:'instant'})
+        const onward = next.querySelector('[data-choice="install"], a')?.parentElement || next.querySelector('.sample-feedback')
+        // Keep the focused answer visible while revealing feedback and the next action.
         const room = choice.getBoundingClientRect().top - $('site-header').getBoundingClientRect().bottom - 12
-        const overflow = onward.getBoundingClientRect().bottom - window.innerHeight + 12
-        if (overflow > 0) window.scrollBy({top:Math.min(room, overflow), behavior:'instant'})
+        const overflow = onward ? onward.getBoundingClientRect().bottom - window.innerHeight + 12 : 0
+        if (room > 0 && overflow > 0) window.scrollBy({top:Math.min(room, overflow), behavior:'instant'})
       }
       $('announce').textContent = message
     }
@@ -257,11 +271,12 @@ window.HallPass.register('/catalog.js', signal => {
     function select(i) {
       view.index = i
       view.comparing = false
-      update('topic'+i, examples[i].title + ' ' + examples[i].prompt)
+      update('topic'+i, examples[i].title + ' ' + (attempts[i].twist ? examples[i].twist.prompt : examples[i].prompt))
     }
     function trial(i) {
-      const {answer,minutes} = attempts[i]
-      const label = answer === examples[i].correct ? 'Review' : minutes || answer !== null ? 'Resume' : 'Try'
+      const {answer,minutes,twist,twistAnswer} = attempts[i]
+      const finished = answer === examples[i].correct && (!twist || twistAnswer === examples[i].twist.correct)
+      const label = finished ? 'Review' : minutes || answer !== null ? 'Resume' : 'Try'
       return control(label+' '+examples[i].topic,'trial'+i,()=>select(i))
     }
     function target(actions,i) {
@@ -331,39 +346,50 @@ window.HallPass.register('/catalog.js', signal => {
       tabs.append(button)
     })
     const drawing = illustration(item,attempt)
-    const heading = el('h2', null, item.title)
-    work.append(tabs, drawing, heading, el('p',null,item.prompt))
+    const heading = el('h2', null, round.title)
+    const prompt = el('div','sample-prompt')
+    prompt.append(el('p',null,round.prompt))
+    if (answer === null) prompt.append(el('small',null,'Choose an answer to see what changes.'))
+    work.append(tabs, heading, prompt, drawing)
     if (tank) {
-      const status = solved ? '8 − (2 × 3) + 1 = 3 litres' :
-        minutes ? '8 − (2 × '+minutes+') = '+litres+' litres' : 'Start with 8 litres'
+      const status = answer !== null
+        ? solved ? (twist ? '3 + 4 − 2 = 5 litres' : '8 − (2 × 3) + 1 = 3 litres') : 'Your prediction · '+volume(litres)
+        : twist ? 'Start with 3 litres' : minutes ? '8 − (2 × '+minutes+') = '+litres+' litres' : 'Start with 8 litres'
       const pump = control('Pump for 1 minute', 'pump', () => {
         if (minutes >= 3 || solved) return
         attempt.minutes++
         attempt.answer = null
         update(attempt.minutes === 3 ? 'option0' : 'pump', (8 - 2 * attempt.minutes) + ' litres left after pumping.')
-      },'btn-primary')
+      })
       pump.disabled = solved || minutes === 3
       const line = el('div','sample-line')
-      line.append(pump,el('span',null,status))
+      if (!twist) line.append(pump)
+      line.append(el('span',null,status))
       work.append(line)
     }
     const choices = el('div','sample-line')
-    item.choices.forEach((option,i) => {
+    round.choices.forEach((option,i) => {
       const button = control(option,'option'+i,() => {
         if (solved) return
-        attempt.answer = i
-        update('option'+i,item.replies[i] + (i === item.correct ? ' ' + item.next : ''))
+        if (twist) attempt.twistAnswer = i
+        else attempt.answer = i
+        const prediction = tank && i !== round.correct ? 'Your prediction was '+volume(tankLevel(attempt))+'. ' : ''
+        update('option'+i,prediction + round.replies[i] + (!twist && i === round.correct ? ' ' + item.next : ''))
       })
       if (solved) button.setAttribute('aria-disabled','true')
       button.setAttribute('aria-pressed',i === answer)
       choices.append(button)
     })
     work.append(choices)
-    if (answer !== null) work.append(el('p',solved ? 'sample-success' : 'sample-hint',item.replies[answer]))
-    if (solved) {
-      work.append(el('p',null,item.next))
+    if (answer !== null) work.append(el('p','sample-feedback '+(solved ? 'sample-success' : 'sample-hint'),round.replies[answer]))
+    if (firstSolved) {
+      if (!twist) work.append(el('p',null,item.next))
       const actions = el('div','sample-line')
       target(actions,example)
+      if (item.twist) actions.append(control(twist ? 'Back to example' : 'Try a twist','twist',()=>{
+        attempt.twist = !twist
+        update('option0', (twist ? 'Example. ' + item.prompt : 'Try a twist. ' + item.twist.prompt))
+      }))
       const coding = examples.findIndex(e => e.path === 'org.hallpass.web')
       if (item.path === 'org.hallpass.ai' && coding >= 0) actions.append(trial(coding))
       work.append(actions)
@@ -373,12 +399,11 @@ window.HallPass.register('/catalog.js', signal => {
       view.comparing = true
       update('back','Compare paths')
     }))
-    if (minutes || answer !== null) footer.append(control('Start over','reset',()=>{
-      attempt.minutes = 0
-      attempt.answer = null
-      update(tank ? 'pump' : 'option0', 'Example reset.')
+    if (minutes || attempt.answer !== null || twist) footer.append(control('Start over','reset',()=>{
+      Object.assign(attempt, freshAttempt())
+      update(tank ? 'pump' : 'option0', 'Example reset. '+item.prompt)
     }))
-    footer.append(el('small', null, 'Try as often as you like. This example isn’t saved.'))
+    footer.append(el('small', null, 'Your answers aren’t saved.'))
     work.append(footer)
     panel.append(work)
     return panel

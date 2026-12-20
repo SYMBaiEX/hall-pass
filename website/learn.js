@@ -458,6 +458,7 @@ async function open() {
   const existingDraft = validDraft()
   let savedDraft = null
   let evaluation = null
+  let missedResponse = null
   let pending = null
   const criteria = [...form.querySelectorAll('[data-criterion]')]
   const reviewed = () => criteria.length===e.options.length && criteria.every(box=>box.checked)
@@ -515,6 +516,7 @@ async function open() {
       pending = null
     }
     evaluation = null
+    find('.lesson-twist')?.remove()
     result.replaceChildren()
     delete result.dataset.outcome
     feedbackActions.hidden = true
@@ -776,6 +778,39 @@ async function open() {
     const link = target ? ' <a href="'+url(id)+'#task">'+escape(label)+' “'+escape(target.title)+'” →</a>' : ''
     return '<p class="guide-next"><strong>'+escape(guide)+'</strong> · '+escape(hint)+link+'</p>'
   }
+  function showLessonTwist(onwardStep) {
+    onwardStep.parentElement.querySelector('.lesson-twist')?.remove()
+    const twist = window.hpLessonTwists?.find(item => item.lesson === l.id && item.exercise === e.id)
+    if (!twist) return
+    const panel = document.createElement('section')
+    panel.className = 'lesson-twist'
+    panel.innerHTML = `<button type="button" class="btn" aria-controls="lesson-twist-content" aria-expanded="false">Try a twist</button>
+      <div id="lesson-twist-content" hidden>
+        <p>Optional · no credit or points</p>
+        <p id="lesson-twist-prompt"><strong>${escape(twist.prompt)}</strong></p>
+        <div class="twist-choices" role="group" aria-labelledby="lesson-twist-prompt">${twist.choices.map(choice => `<button type="button" class="btn" aria-pressed="false">${escape(choice)}</button>`).join('')}</div>
+        <p role="status" aria-live="polite" aria-atomic="true" class="twist-feedback"></p>
+      </div>`
+    const toggle = panel.querySelector('button')
+    const content = panel.querySelector('#lesson-twist-content')
+    const feedback = panel.querySelector('.twist-feedback')
+    const choices = [...panel.querySelectorAll('.twist-choices button')]
+    toggle.onclick = () => {
+      content.hidden = !content.hidden
+      toggle.setAttribute('aria-expanded', String(!content.hidden))
+      toggle.textContent = content.hidden ? 'Try a twist' : 'Close twist'
+    }
+    choices.forEach((choice, index) => choice.onclick = () => {
+      choices.forEach(button => button.setAttribute('aria-pressed', String(button === choice)))
+      const correct = index === twist.correct
+      feedback.textContent = (correct ? 'Correct. ' : 'Try again. ') + twist.replies[index]
+      feedback.dataset.correct = String(correct)
+    })
+    panel.addEventListener('keydown', event => {
+      if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') event.stopPropagation()
+    })
+    onwardStep.after(panel)
+  }
   function markDone(kind) {
     if (window.hpAccess(paths,read()).get(l.id)?.required) {
       result.textContent='Your progress changed. Reopen the path to continue from the first unfinished lesson.'
@@ -821,6 +856,7 @@ async function open() {
         onwardStep.prepend(title)
       }
     }
+    if (kind === 'checked') showLessonTwist(onwardStep)
     if (recording) find('#onward a').focus({preventScroll:true})
     // Centering the next link can put the completion heading behind the sticky header.
     const start = result.getBoundingClientRect().top - header - 12
@@ -880,6 +916,7 @@ async function open() {
         }
         if (run.signal.aborted || raw!==currentRaw()) return
         if (!passed) {
+          missedResponse = response
           showFeedback('<strong class="bad">Try again</strong>'+block(output),{hint:true,edit:true})
           return
         }
@@ -899,14 +936,21 @@ async function open() {
       }
     }
     if (passed) {
+      const recovered = missedResponse !== null && missedResponse !== response
+      missedResponse = null
       evaluation='checked'
       record.textContent='Record practice'
       record.disabled=false
-      showFeedback('<strong class="good">Correct</strong>'+prose(e.feedback)+'<p>Record your practice to save this result.</p>',{record:true})
+      const recovery = recovered ? '<p class="recovery-note">You revised your answer and got it right.</p>' : ''
+      const explanation = e.id === 'ge01-tank-change-checkpoint' && e.solution === '900'
+        ? '<details class="tank-steps"><summary>See why</summary><ol><li><strong>540 litres removed</strong><span>45 × 12 = 540</span></li><li><strong>740 litres remaining</strong><span>1,280 − 540 = 740</span></li><li><strong>900 litres after refill</strong><span>740 + 160 = 900</span></li></ol></details>' : ''
+      showFeedback('<strong class="good">Correct</strong>'+recovery+prose(e.feedback)+explanation+'<p>Record your practice to save this result.</p>',{record:true})
       return
     }
     evaluation=null
     const unitGuidance=numericUnitGuidance(response)
+    const numericFormatError = short && canonicalNumber(e.solution) !== null && canonicalNumber(response) === null
+    if (!unitGuidance && !numericFormatError) missedResponse = response
     const tankStep = intro && e.solution==='900' && (
       response==='740' ? 'You found the 740 litres left after pumping. What happens when you add 160 litres?'
       : response==='540' ? 'The pump removed 540 litres. Subtract that from the starting amount, then add the refill.' : '')

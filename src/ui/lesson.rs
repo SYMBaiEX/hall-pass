@@ -474,6 +474,8 @@ impl Hall {
             };
             let feedback = Feedback {
                 report: r,
+                lesson_id: &l.id,
+                insight: &self.insight,
                 exercise: e,
                 completed: recorded.then_some(feedback::Completion {
                     title: &l.title,
@@ -1004,6 +1006,24 @@ mod tests {
         assert_eq!(practice_label(&exercise("answer", "900"), true), "Check");
         assert_eq!(practice_label(&exercise("py", ""), true), "Run");
         assert_eq!(submit_label(true), "Submit");
+    }
+
+    #[test]
+    fn only_a_changed_checked_answer_counts_as_a_correction() {
+        let e = exercise("answer", "900");
+        let mut insight = super::lesson_twist::Insight::default();
+        for (answer, expected) in [
+            ("", false),
+            ("900 L", false),
+            ("900", false),
+            ("740", false),
+            ("900", true),
+            ("900", false),
+        ] {
+            let report = hall_pass::grade::evaluate(&e, answer);
+            insight.checked(&e, answer, &report);
+            assert_eq!(insight.corrected(), expected, "{answer}");
+        }
     }
 
     #[test]

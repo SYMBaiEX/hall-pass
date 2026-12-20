@@ -49,6 +49,8 @@ mod header;
 mod lesson_panes;
 #[path = "../../src/ui/lesson_tools.rs"]
 mod lesson_tools;
+#[path = "../../src/ui/lesson_twist.rs"]
+mod lesson_twist;
 mod market_host;
 #[path = "../../src/market_query.rs"]
 mod market_query;

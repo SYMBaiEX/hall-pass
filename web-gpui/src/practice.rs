@@ -60,6 +60,7 @@ pub enum Act {
     EditAnswer,
     Run,
     Hint,
+    ExploreAnswer(lesson_twist::Action),
     Reset,
     Review(usize, bool),
     Sample,
@@ -88,6 +89,7 @@ pub struct Practice {
     data: serde_json::Value,
     fields: Option<Fields>,
     report: Option<grade::Report>,
+    insight: lesson_twist::Insight,
     saved: bool,
     awarded_xp: u16,
     milestones: Vec<reward_receipt::Unlock>,
@@ -216,7 +218,9 @@ impl Practice {
             "Try again. Edit your answer or open the hint."
         }
     }
-    fn finish(&mut self, report: grade::Report) {
+    fn finish(&mut self, report: grade::Report, input: &str) {
+        self.insight
+            .checked(&self.fields.as_ref().unwrap().exercise, input, &report);
         self.running = false;
         self.report = Some(report);
         // Echo the learner-facing summary, never code execution output.
@@ -478,6 +482,11 @@ impl Workspace {
                     .update(cx, |field, cx| field.set_value(value, w, cx));
                 self.edited(&InputEvent::Change, cx);
             }
+            Act::ExploreAnswer(action) => {
+                if s.report.as_ref().is_some_and(|report| report.pass) {
+                    s.insight.activate(action);
+                }
+            }
             Act::Hint => {
                 s.hint = !s.hint;
                 if s.hint {
@@ -530,6 +539,7 @@ impl Workspace {
                     self.stats = stats;
                     self.progress = progress;
                     s.saved = true;
+                    s.insight = Default::default();
                     s.data["retryLater"] = false.into();
                     s.retry_error = false;
                     s.draft_status = "Practice recorded on this device.";
@@ -593,7 +603,7 @@ impl Workspace {
                                     .as_string()
                                     .ok_or_else(|| anyhow::anyhow!("Missing output"))
                             });
-                            s.finish(report);
+                            s.finish(report, &input);
                             cx.notify();
                         })
                         .ok();
@@ -601,7 +611,7 @@ impl Workspace {
                     .detach();
                 } else {
                     let report = evaluate(e, &input);
-                    s.finish(report);
+                    s.finish(report, &input);
                 }
             }
         }
@@ -790,6 +800,8 @@ impl Workspace {
                     .then(|| self.quest_plan().suggestion);
                 let feedback = Feedback {
                     report,
+                    lesson_id: data["id"].as_str().unwrap_or_default(),
+                    insight: &state.insight,
                     exercise: e,
                     completed: recorded.then(|| feedback::Completion {
                         title: data["title"].as_str().unwrap_or_default(),

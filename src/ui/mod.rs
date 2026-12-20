@@ -48,6 +48,7 @@ mod journey;
 mod lesson;
 mod lesson_panes;
 mod lesson_tools;
+mod lesson_twist;
 mod library;
 mod market;
 mod market_view;
@@ -365,6 +366,7 @@ enum Act {
     Bookmark,
     Narrate,
     Hint,
+    ExploreAnswer(lesson_twist::Action),
     Notes,
     Solution,
     File(usize),
@@ -452,6 +454,7 @@ struct Hall {
     review: Vec<Option<bool>>,
     editor: Entity<EditorState>,
     report: Option<(Report, bool, u16)>,
+    insight: lesson_twist::Insight,
     show_next_step: bool,
     celebration: Option<celebration::Celebration>,
     player: music::Player,
@@ -589,6 +592,7 @@ impl Hall {
             review: vec![],
             editor: cx.new(|cx| EditorState::new(w, cx)),
             report: None,
+            insight: Default::default(),
             show_next_step: false,
             celebration: None,
             player: music::Player::new(w, cx),
@@ -810,6 +814,7 @@ impl Hall {
         self.review.clear();
         self.confirm.clear();
         self.report = None;
+        self.insight = Default::default();
         self.celebration = None;
         self.epoch += 1;
         self.busy = false;

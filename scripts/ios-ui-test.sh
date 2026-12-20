@@ -9,7 +9,16 @@ filters=()
 cases=(testWispDismissAndOpenGuide testWispFloatingRotation testWispFullGuideRotation)
 compare=testCompareAndResume
 themes=testThemeAndProgress
-if [[ ${1:-} == --rotation ]]; then
+sampler=testSamplerTransferToLesson
+if [[ ${1:-} == --sampler || ${1:-} == --sampler-small ]]; then
+  if [[ $1 == --sampler-small ]]; then
+    model=iPhone-16e
+    derived="$derived-rotation"
+  fi
+  shift
+  cases=("$sampler")
+  policy=only
+elif [[ ${1:-} == --rotation ]]; then
   shift
   derived="$derived-rotation"
   model=iPhone-16e
@@ -29,7 +38,7 @@ elif [[ ${1:-} == --themes || ${1:-} == --themes-ipad ]]; then
   cases=("$themes")
   policy=only
 else
-  cases+=("$compare" "$themes")
+  cases+=("$compare" "$themes" "$sampler")
   policy=skip
 fi
 for test in "${cases[@]}"; do

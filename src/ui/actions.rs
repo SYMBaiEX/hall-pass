@@ -170,6 +170,7 @@ impl Hall {
         ) {
             self.tab = tab;
         }
+        self.insight.checked(&l.exercise, input, &r);
         self.report = Some((r, submit, n));
         if !self.save() {
             self.show_next_step = false;
@@ -538,6 +539,15 @@ impl Hall {
                 }
             }
             Hint => self.show_hint = !self.show_hint,
+            ExploreAnswer(action) => {
+                if self
+                    .report
+                    .as_ref()
+                    .is_some_and(|(report, _, _)| report.pass)
+                {
+                    self.insight.activate(action);
+                }
+            }
             Solution => {
                 if !self
                     .lib

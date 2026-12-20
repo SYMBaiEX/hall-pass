@@ -74,25 +74,105 @@ pub(super) async fn run(this: WeakEntity<Hall>, cx: &mut AsyncWindowContext) {
             .unwrap();
         act(cx, Act::Sample(trial));
     };
-    sample(cx, 0, 1, None);
+    let check = |cx: &mut AsyncWindowContext, expected| {
+        this.update(cx, |v, _| {
+            assert_eq!(v.sample.test_state(), expected);
+            assert!(v.lib.modules.is_empty() && v.p.history.is_empty());
+            assert!(v.p.active.is_empty() && v.p.completed.is_empty() && v.p.drafts.is_empty());
+            assert!(v.p.points.is_empty());
+            assert_eq!(v.p.xp(), 0);
+        })
+        .unwrap();
+    };
+    for minute in 1..=3 {
+        click(cx, "pump");
+        check(cx, (0, false, minute, None, None, false, false));
+    }
     capture(cx, "pump").await;
-    sample(cx, 0, 3, Some(0));
+    click(cx, "answer-0");
+    check(cx, (0, false, 3, Some(0), None, false, false));
     capture(cx, "try-again").await;
-    let compare = this.update(cx, |v, _| v.sample.compare()).unwrap();
-    act(cx, Act::Sample(compare));
+    click(cx, "compare");
     capture(cx, "compare-paths").await;
-    sample(cx, 0, 3, Some(1));
+    click(cx, "back-example");
+    check(cx, (0, false, 3, Some(0), None, false, false));
+    click(cx, "answer-1");
+    check(cx, (0, false, 3, Some(1), None, true, true));
     capture(cx, "sample-solved").await;
-    sample(cx, 1, 0, Some(1));
+    click(cx, "twist");
+    check(cx, (0, true, 3, Some(1), None, true, false));
+    click(cx, "answer-0");
+    check(cx, (0, true, 3, Some(1), Some(0), true, false));
+    capture(cx, "math-twist-wrong").await;
+    click(cx, "answer-2");
+    check(cx, (0, true, 3, Some(1), Some(2), true, true));
+    capture(cx, "math-twist-solved").await;
+    click(cx, "back-example");
+    check(cx, (0, false, 3, Some(1), Some(2), true, true));
+
+    click(cx, "topic-1");
+    check(cx, (1, false, 0, None, None, false, false));
+    click(cx, "answer-0");
+    check(cx, (1, false, 0, Some(0), None, false, false));
+    capture(cx, "ai-try-again").await;
+    click(cx, "answer-1");
+    check(cx, (1, false, 0, Some(1), None, true, true));
     capture(cx, "ai-solved").await;
+    click(cx, "twist");
+    click(cx, "answer-1");
+    check(cx, (1, true, 0, Some(1), Some(1), true, false));
+    capture(cx, "ai-twist-wrong").await;
+    click(cx, "answer-0");
+    check(cx, (1, true, 0, Some(1), Some(0), true, true));
+    capture(cx, "ai-twist-solved").await;
+    // The optional second round must not hide the first round's onward route.
     click(cx, "coding");
     capture(cx, "ai-to-coding").await;
-    this.update(cx, |v, _| {
-        assert!(v.lib.modules.is_empty() && v.p.history.is_empty() && v.p.active.is_empty());
-        assert_eq!(v.p.xp(), 0);
-    })
-    .unwrap();
-    sample(cx, 0, 0, None);
+    check(cx, (2, false, 0, None, None, false, false));
+    click(cx, "answer-1");
+    check(cx, (2, false, 0, Some(1), None, false, false));
+    click(cx, "answer-0");
+    check(cx, (2, false, 0, Some(0), None, true, true));
+    click(cx, "twist");
+    click(cx, "answer-0");
+    check(cx, (2, true, 0, Some(0), Some(0), true, false));
+    capture(cx, "coding-twist-wrong").await;
+    click(cx, "answer-1");
+    check(cx, (2, true, 0, Some(0), Some(1), true, true));
+    capture(cx, "coding-twist-solved").await;
+
+    click(cx, "topic-3");
+    check(cx, (3, false, 0, None, None, false, false));
+    click(cx, "answer-0");
+    check(cx, (3, false, 0, Some(0), None, false, false));
+    click(cx, "answer-1");
+    check(cx, (3, false, 0, Some(1), None, true, true));
+    click(cx, "twist");
+    click(cx, "answer-1");
+    check(cx, (3, true, 0, Some(1), Some(1), true, false));
+    capture(cx, "logic-twist-wrong").await;
+    click(cx, "answer-0");
+    check(cx, (3, true, 0, Some(1), Some(0), true, true));
+    capture(cx, "logic-twist-solved").await;
+
+    click(cx, "topic-0");
+    check(cx, (0, false, 3, Some(1), Some(2), true, true));
+    click(cx, "twist");
+    check(cx, (0, true, 3, Some(1), Some(2), true, true));
+    capture(cx, "math-twist-restored").await;
+    click(cx, "reset");
+    check(cx, (0, false, 0, None, None, false, false));
+    capture(cx, "sample-reset").await;
+    click(cx, "topic-1");
+    check(cx, (1, true, 0, Some(1), Some(0), true, true));
+    click(cx, "topic-0");
+    check(cx, (0, false, 0, None, None, false, false));
+    assert!(Library::scan().modules.is_empty());
+    if home().join("progress.json").is_file() {
+        let saved = Profile::load(&home().join("progress.json")).unwrap();
+        assert!(saved.history.is_empty() && saved.completed.is_empty() && saved.drafts.is_empty());
+        assert!(saved.active.is_empty() && saved.points.is_empty());
+    }
     for page in [
         Page::Home,
         Page::Paths,

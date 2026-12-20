@@ -98,6 +98,8 @@ impl Completion<'_> {
 
 pub(super) struct Feedback<'a> {
     pub report: &'a Report,
+    pub lesson_id: &'a str,
+    pub insight: &'a lesson_twist::Insight,
     pub exercise: &'a Exercise,
     pub completed: Option<Completion<'a>>,
     pub input: &'a str,
@@ -125,6 +127,10 @@ impl Feedback<'_> {
             colors().accent
         };
         let (status, mut announcement) = result_status(r.pass, self.receipt);
+        let correction = r.pass && self.insight.corrected();
+        if correction {
+            announcement.push_str(" You revised your answer and got it right.");
+        }
         if let Some(done) = &self.completed {
             announcement.push_str(&format!(" You practiced {}.", done.title));
             if let Some((_, next_title)) = done.next {
@@ -154,7 +160,27 @@ impl Feedback<'_> {
                     )
                     .children(next),
             )
+            .when(correction, |v| {
+                v.child(txt(
+                    "You revised your answer and got it right.",
+                    if self.large {
+                        ty::READING_LARGE
+                    } else {
+                        ty::BODY
+                    },
+                    colors().ink,
+                ))
+            })
             .when(r.pass, |v| v.child(rich(&e.feedback, self.large)))
+            .when(r.pass && !matches!(self.receipt, Receipt::Unsaved), |v| {
+                v.children(self.insight.panel(
+                    cx,
+                    self.lesson_id,
+                    e,
+                    self.completed.is_some(),
+                    self.large,
+                ))
+            })
             .when_some(
                 self.completed.as_ref().and_then(Completion::separate_title),
                 |v, title| {
