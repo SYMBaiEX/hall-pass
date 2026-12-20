@@ -294,7 +294,9 @@ pub(super) fn listing(
         .child(actions);
     panel
         .child(description)
-        .children(details_content)
+        .when_some(details_content, |v, details| {
+            v.child(material::reveal("path-requirements", details))
+        })
         .when(!compact || cfg!(target_os = "macos"), |v| {
             v.child(div().flex_1())
         })

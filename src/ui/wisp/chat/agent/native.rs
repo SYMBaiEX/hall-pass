@@ -145,6 +145,7 @@ impl Harness for Server {
                 })))
                 .build(),
         );
+        stream.track_request(&client)?;
         match job {
             Job::Connect { .. } => {
                 let mut response = client
@@ -193,6 +194,46 @@ impl Harness for Server {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn stop_interrupts_a_stalled_local_response() {
+        use std::{io::Write, net::TcpListener, sync::mpsc, thread};
+        struct Waiting(String, mpsc::Sender<()>);
+        impl Harness for Waiting {
+            fn run(&mut self, _: Job, stream: &Stream) -> Result<Outcome> {
+                let agent = ureq::Agent::new_with_config(
+                    hall_pass::http_config()
+                        .proxy(None)
+                        .timeout_global(Some(Duration::from_secs(8)))
+                        .build(),
+                );
+                stream.track_request(&agent)?;
+                let mut response = agent.get(&self.0).call().unwrap();
+                let result = answer(response.body_mut().as_reader(), |_| {
+                    self.1.send(()).unwrap();
+                    Ok(())
+                });
+                self.1.send(()).unwrap();
+                result.map(Outcome::Answer)
+            }
+        }
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("http://{}", listener.local_addr().unwrap());
+        let (tx, rx) = mpsc::channel();
+        let (hold, wait) = mpsc::channel::<()>();
+        let server = thread::spawn(move || {
+            let (mut socket, _) = listener.accept().unwrap();
+            socket.write_all(b"HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nContent-Length: 8192\r\n\r\ndata: {\"choices\":[{\"delta\":{\"content\":\"Hi\"}}]}\n\n").unwrap();
+            let _ = wait.recv_timeout(Duration::from_secs(10));
+        });
+        let run = Run::start(Box::new(Waiting(url, tx)), Job::Connect { login: false });
+        rx.recv_timeout(Duration::from_secs(3)).unwrap();
+        drop(run);
+        rx.recv_timeout(Duration::from_secs(2))
+            .expect("Stop must unblock the pending read");
+        drop(hold);
+        server.join().unwrap();
+    }
+
     #[test]
     fn local_choices_and_stream() {
         assert!(models(br#"{"data":[]}"#).is_err());

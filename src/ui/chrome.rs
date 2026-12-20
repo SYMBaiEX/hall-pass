@@ -186,6 +186,33 @@ impl Hall {
                 .child(icon("arrow-left", mark::LARGE, colors().soft))
                 .into_any_element()
         });
+        #[cfg(target_os = "macos")]
+        let accessory = if self.forward.is_empty() || self.workshop_open || viewport().width < 540.
+        {
+            accessory
+        } else {
+            Some(
+                row()
+                    .gap(px(space::TINY))
+                    .children(accessory)
+                    .child(
+                        tap(cx, "Go forward", Act::Forward)
+                            .aria_keyshortcuts("Meta+]")
+                            .size(px(layout::ACTION))
+                            .flex_none()
+                            .flex()
+                            .items_center()
+                            .justify_center()
+                            .rounded(px(look().corner(radius::CONTROL)))
+                            .hover(|v| v.bg(rgb(colors().hover)))
+                            .tooltip(|w, cx| {
+                                gpui_component::tooltip::Tooltip::new("Forward  ⌘]").build(w, cx)
+                            })
+                            .child(icon("arrow-right", mark::LARGE, colors().soft)),
+                    )
+                    .into_any_element(),
+            )
+        };
         header::Header {
             toggle,
             search,

@@ -345,7 +345,12 @@ impl RenderOnce for MedalCard {
                     .py(px(space::TINY))
                     .child(buttons),
             )
-            .when_some(selected, |v, i| v.child(rule()).child(medals[i].details()))
+            .when_some(selected, |v, i| {
+                v.child(rule()).child(material::reveal(
+                    SharedString::from(format!("medal-{}-{i}", track.title)),
+                    medals[i].details(),
+                ))
+            })
     }
 }
 

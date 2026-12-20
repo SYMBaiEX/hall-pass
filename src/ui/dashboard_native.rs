@@ -228,7 +228,8 @@ impl Hall {
     pub(super) fn study_plan(&self, cx: &Cx) -> Div {
         let mut stages = Vec::new();
         let mut ready = true;
-        for stage in study::installed_stages(&self.lib) {
+        // Use the authored index for disclosures even when earlier paths are absent.
+        for (_plan_index, stage) in study::PLAN.iter().enumerate() {
             let lessons = stage.lessons(&self.lib);
             let Some(&first) = lessons.first() else {
                 continue;
@@ -247,6 +248,8 @@ impl Hall {
                 (stage.title, stage.checkpoint)
             };
             stages.push(study_plan::Stage {
+                #[cfg(target_os = "macos")]
+                plan_index: _plan_index,
                 name,
                 checkpoint,
                 path: &m.title,

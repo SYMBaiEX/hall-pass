@@ -236,6 +236,8 @@ impl Render for Stage {
     fn render(&mut self, w: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let a = look();
         let g = a.glow();
+        #[cfg(target_os = "macos")]
+        material::MOTION.set(!self.hall.read(cx).p.reduce_motion && !cx.reduce_motion());
         let moving = g.enabled
             && g.animate
             && !self.hall.read(cx).p.reduce_motion

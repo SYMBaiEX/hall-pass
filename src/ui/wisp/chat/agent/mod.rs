@@ -83,6 +83,7 @@ pub(super) struct Agent {
     signed_out: bool,
     status: &'static str,
     pub last_delta: Option<Instant>,
+    pub started: Option<Instant>,
     failed: bool,
     save_error: bool,
 }
@@ -183,6 +184,7 @@ impl Agent {
         self.failed = false;
         self.has_thread = false;
         self.last_delta = None;
+        self.started = Some(Instant::now());
         let adapter = self.adapter.take().unwrap_or_else(backend.create);
         let run = Run::start(adapter, job);
         let mut delivery = Delivery::default();

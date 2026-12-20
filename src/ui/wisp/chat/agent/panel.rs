@@ -41,6 +41,11 @@ impl Chat {
         }
     }
 
+    #[cfg(target_os = "macos")]
+    pub(in crate::ui) fn provider_save_failed(&self) -> bool {
+        self.agent.save_error
+    }
+
     pub(in crate::ui) fn agent_settings(&self, cx: &Cx) -> Div {
         let c = colors();
         let a = &self.agent;

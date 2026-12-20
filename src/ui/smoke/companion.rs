@@ -331,6 +331,8 @@ pub(super) fn start(w: &Window, cx: &mut Cx) {
                 assert!(!partial.is_empty() && !partial.ends_with("print?"));
             })
             .unwrap();
+            // Clicking the portrait while words arrive must not restart delivery.
+            act(cx, Act::Chat(wisp::Choice::Wave));
             engineering::capture(cx, "chat-writing").await;
             wait_for_reply(cx, &this).await;
             engineering::capture(cx, "chat-reply").await;

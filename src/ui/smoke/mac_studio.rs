@@ -1,6 +1,15 @@
 //! Private Mac-only overview of the learning studio at two viewport sizes.
 use super::{engineering::capture, *};
 
+// A background window may not get a display tick until capture. Paint the
+// entrance now so each screenshot includes the settled controls.
+async fn settle_pane(cx: &mut AsyncWindowContext) {
+    cx.update(|w, cx| w.draw(cx).clear(cx)).unwrap();
+    cx.background_executor()
+        .timer(Duration::from_millis(effect::REVEAL_MS))
+        .await;
+}
+
 pub(super) fn start(w: &Window, cx: &mut Cx) {
     cx.spawn_in(w, async move |this, cx| {
         let act = |cx: &mut AsyncWindowContext, action| {
@@ -26,6 +35,17 @@ pub(super) fn start(w: &Window, cx: &mut Cx) {
                 .await;
             cx.update(|w, _| assert_eq!(w.viewport_size(), viewport))
                 .unwrap();
+            this.update(cx, |_, _| {
+                for (message, bytes) in [
+                    ("Try $x$ next", " next".len()),
+                    ("Try $x$", 0),
+                    ("```python\nprint('π')\n```", "print('π')".len()),
+                ] {
+                    let (_, end) = reader::rich_layout(message, false);
+                    assert_eq!(end.expect("Guide pen endpoint").1, bytes);
+                }
+            })
+            .unwrap();
             let prefix = format!("mac-studio-{width}x{height}");
             for (name, page) in [
                 ("explore", Page::Shop),
@@ -63,7 +83,46 @@ pub(super) fn start(w: &Window, cx: &mut Cx) {
             this.update(cx, |v, _| assert!(!v.finder.open)).unwrap();
 
             use appearance::Change;
-            act(cx, Act::Settings(Change::Toggle));
+            display::key(cx, "cmd-k");
+            cx.update(|w, cx| {
+                this.update(cx, |h, cx| {
+                    assert!(h.finder.open);
+                    h.finder
+                        .input
+                        .update(cx, |s, cx| s.set_value("reduce motion", w, cx));
+                    cx.notify();
+                })
+                .unwrap()
+            })
+            .unwrap();
+            capture(cx, &format!("{prefix}-find-motion")).await;
+            display::key(cx, "enter");
+            this.update(cx, |h, _| {
+                assert!(!h.finder.open && h.settings.open && h.settings.tab == 2)
+            })
+            .unwrap();
+            act(cx, Act::Motion);
+            act(cx, Act::Settings(Change::Tab(1)));
+            act(cx, Act::Large);
+            act(cx, Act::Settings(Change::ResetSection));
+            this.update(cx, |h, _| assert!(!h.p.large && h.p.reduce_motion))
+                .unwrap();
+            capture(cx, &format!("{prefix}-reset-section")).await;
+            assert!(!material::motion());
+            display::key(cx, "cmd-z");
+            this.update(cx, |h, _| assert!(h.p.large && h.p.reduce_motion))
+                .unwrap();
+            act(cx, Act::Large);
+            act(cx, Act::Settings(Change::Tab(2)));
+            act(cx, Act::Motion);
+            display::key(cx, "cmd-8");
+            this.update(cx, |h, _| assert_eq!(h.settings.tab, appearance::KEYS_TAB))
+                .unwrap();
+            settle_pane(cx).await;
+            capture(cx, &format!("{prefix}-settings-shortcuts")).await;
+            display::key(cx, "cmd-3");
+            this.update(cx, |h, _| assert_eq!(h.settings.tab, 2))
+                .unwrap();
             for (tab, name) in [
                 (0, "colors"),
                 (1, "type"),
@@ -76,6 +135,7 @@ pub(super) fn start(w: &Window, cx: &mut Cx) {
                 act(cx, Act::Settings(Change::Tab(tab)));
                 this.update(cx, |v, _| assert!(v.settings.open && v.settings.tab == tab))
                     .unwrap();
+                settle_pane(cx).await;
                 capture(cx, &format!("{prefix}-settings-{name}")).await;
             }
             act(cx, Act::Settings(Change::Toggle));
@@ -193,6 +253,25 @@ pub(super) fn start(w: &Window, cx: &mut Cx) {
                     capture(cx, &format!("{prefix}-math-shortcut-exercise")).await;
                 }
             }
+            let (lesson, stage) = this
+                .update(cx, |h, _| (h.page.clone(), h.lesson_stage))
+                .unwrap();
+            act(cx, Act::Go(Page::Courses));
+            display::key(cx, "cmd-[");
+            this.update(cx, |h, _| {
+                assert_eq!(h.page, lesson);
+                assert_eq!(h.lesson_stage, stage);
+            })
+            .unwrap();
+            capture(cx, &format!("{prefix}-forward")).await;
+            display::key(cx, "cmd-]");
+            this.update(cx, |h, _| assert_eq!(h.page, Page::Courses))
+                .unwrap();
+            act(cx, Act::Back);
+            act(cx, Act::Go(Page::Plan));
+            this.update(cx, |h, _| assert!(h.forward.is_empty()))
+                .unwrap();
+            act(cx, Act::Back);
             if width == 1320. {
                 display::key(cx, "cmd-k");
                 cx.update(|w, cx| {

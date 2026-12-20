@@ -85,13 +85,31 @@ pub(super) enum Event {
     },
     Done(Box<dyn Harness>, Result<Outcome>),
 }
+#[cfg(target_os = "macos")]
+type Request = Arc<std::sync::OnceLock<ureq::Agent>>;
+
 pub(super) struct Stream {
+    #[cfg(target_os = "macos")]
+    request: Request,
     sender: mpsc::SyncSender<Event>,
     stopped: Arc<AtomicBool>,
 }
 impl Stream {
+    #[cfg(target_os = "macos")]
+    pub fn track_request(&self, client: &ureq::Agent) -> Result<()> {
+        // Each job has its own client. Check Stop after registering to cover
+        // cancellation before the worker thread even started.
+        self.request
+            .set(client.clone())
+            .map_err(|_| "Already connected")?;
+        if self.stopped() {
+            return Err("Stopped");
+        }
+        Ok(())
+    }
+
     pub fn stopped(&self) -> bool {
-        self.stopped.load(Ordering::Relaxed)
+        self.stopped.load(Ordering::Acquire)
     }
     pub fn send(&self, e: Event) -> Result<()> {
         self.sender.send(e).map_err(|_| "Guide disconnected")
@@ -104,19 +122,29 @@ impl Stream {
     }
 }
 pub(super) struct Run {
+    #[cfg(target_os = "macos")]
+    request: Request,
     pub events: mpsc::Receiver<Event>,
     stop: Arc<AtomicBool>,
 }
 impl Drop for Run {
     fn drop(&mut self) {
-        self.stop.store(true, Ordering::Relaxed);
+        self.stop.store(true, Ordering::Release);
+        #[cfg(target_os = "macos")]
+        if let Some(client) = self.request.get() {
+            client.clone().shutdown();
+        }
     }
 }
 impl Run {
     pub fn start(mut adapter: Box<dyn Harness>, job: Job) -> Self {
         let (sender, events) = mpsc::sync_channel(96);
         let stop = Arc::new(AtomicBool::new(false));
+        #[cfg(target_os = "macos")]
+        let request = Request::default();
         let stream = Stream {
+            #[cfg(target_os = "macos")]
+            request: request.clone(),
             sender,
             stopped: stop.clone(),
         };
@@ -124,7 +152,12 @@ impl Run {
             let result = adapter.run(job, &stream);
             let _ = stream.send(Event::Done(adapter, result));
         });
-        Self { events, stop }
+        Self {
+            events,
+            stop,
+            #[cfg(target_os = "macos")]
+            request,
+        }
     }
 }
 

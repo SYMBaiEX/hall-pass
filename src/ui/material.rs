@@ -88,6 +88,36 @@ pub fn number(value: impl Into<SharedString>, size: u16, color: u32) -> Div {
         .font_weight(FontWeight::MEDIUM)
 }
 
+// Sample the OS and learner preferences once when the Mac window begins
+// rendering. Child controls (including RenderOnce medal cards) share that frame.
+#[cfg(target_os = "macos")]
+thread_local! { pub(super) static MOTION: std::cell::Cell<bool> = const { std::cell::Cell::new(false) }; }
+
+pub fn motion() -> bool {
+    #[cfg(target_os = "macos")]
+    {
+        MOTION.get()
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        false
+    }
+}
+
+pub fn reveal(id: impl Into<ElementId>, content: Div) -> AnyElement {
+    if !motion() {
+        return content.into_any_element();
+    }
+    // Keep the destination space reserved so neighboring controls stay put.
+    content
+        .with_animation(
+            id,
+            Animation::new(Duration::from_millis(effect::REVEAL_MS)).with_easing(ease_in_out),
+            |v, t| v.relative().top(px(4. * (1. - t))).opacity(0.56 + t * 0.44),
+        )
+        .into_any_element()
+}
+
 /// Near-critical damping keeps a moving progress indicator inside its track.
 pub fn progress(target: f32) -> SpringAnimation<f32> {
     SpringAnimation::new(SpringConfig::new(240., 31., 1.)).to(target)

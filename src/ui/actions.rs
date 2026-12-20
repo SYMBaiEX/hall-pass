@@ -250,7 +250,8 @@ impl Hall {
     pub(super) fn act(&mut self, a: Act, w: &mut Window, cx: &mut Cx) {
         use Act::*;
         #[cfg(target_os = "macos")]
-        if self.finder.open && matches!(a, OpenWorkshop) {
+        if self.finder.open && matches!(a, OpenWorkshop | Settings(appearance::Change::OpenTab(_)))
+        {
             self.toggle_finder(w, cx);
         }
         if self.finder.open && !matches!(a, Finder | Pick(_) | SearchCourses(_)) {
@@ -409,34 +410,8 @@ impl Hall {
                 }
                 self.go(page, w, cx)
             }
-            Back => {
-                if let Some(visit) = self.trail.pop() {
-                    if self.blocked(&visit.page, visit.plan, cx) {
-                        return;
-                    }
-                    let prev = std::mem::take(&mut self.trail);
-                    if matches!(visit.page, Page::Study(_)) {
-                        if visit.practice {
-                            self.p.begin_practice();
-                        }
-                        self.queue = visit.queue;
-                        self.p.in_plan = visit.plan;
-                    }
-                    #[cfg(target_os = "macos")]
-                    let restore = matches!(visit.page, Page::Study(_));
-                    self.go_with_pane(visit.page, Some(visit.show_task), w, cx);
-                    #[cfg(target_os = "macos")]
-                    if restore && matches!(self.page, Page::Study(_)) {
-                        self.lesson_stage = visit.lesson_stage;
-                        self.example_part = visit.example_part;
-                        self.show_task = visit.show_task;
-                    }
-                    self.scroll.set_offset(visit.offset);
-                    self.trail = prev;
-                } else {
-                    self.go(Page::Home, w, cx)
-                }
-            }
+            Back => self.revisit(false, w, cx),
+            Forward => self.revisit(true, w, cx),
             Finder => self.toggle_finder(w, cx),
             Pick(dest) => {
                 self.toggle_finder(w, cx);
@@ -660,6 +635,8 @@ impl Hall {
                 self.tab = n;
             }
             Large => {
+                #[cfg(target_os = "macos")]
+                self.settings.remember(self.p.large, self.p.reduce_motion);
                 self.p.large = !self.p.large;
                 self.save();
             }
@@ -689,6 +666,8 @@ impl Hall {
                 }
             }
             Motion => {
+                #[cfg(target_os = "macos")]
+                self.settings.remember(self.p.large, self.p.reduce_motion);
                 self.p.reduce_motion = !self.p.reduce_motion;
                 self.save();
             }

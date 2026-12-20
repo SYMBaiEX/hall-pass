@@ -279,6 +279,12 @@ impl Chat {
     }
 
     fn elapsed(&self) -> u64 {
+        // A wave changes the guide's expression without restarting the pen.
+        if self.agent.streaming()
+            && let Some(start) = self.agent.started
+        {
+            return start.elapsed().as_millis() as u64;
+        }
         self.reaction
             .map_or(0, |(start, _)| start.elapsed().as_millis() as u64)
     }

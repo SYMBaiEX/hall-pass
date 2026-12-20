@@ -27,6 +27,28 @@ pub(super) fn compact_viewport() -> bool {
     view.width < 600. || view.height < 520.
 }
 pub(super) fn flag(cx: &Cx, label: &str, selected: bool, action: Act) -> Div {
+    let thumb = div()
+        .size(px(mark::MEDIUM as f32))
+        .rounded_full()
+        .shadow(material::contact())
+        .bg(rgb(if selected {
+            colors().on_primary
+        } else {
+            colors().panel
+        }));
+    let distance = mark::USER_SWITCH - 2. * mark::SWITCH_INSET - mark::MEDIUM as f32;
+    let target = if selected { 1. } else { 0. };
+    let thumb = if material::motion() {
+        thumb
+            .with_spring(
+                SharedString::from(format!("switch-{label}")),
+                material::progress(target),
+                move |v, t| v.ml(px(distance * t.clamp(0., 1.))),
+            )
+            .into_any_element()
+    } else {
+        thumb.ml(px(distance * target)).into_any_element()
+    };
     setting(
         label,
         tap(
@@ -54,18 +76,7 @@ pub(super) fn flag(cx: &Cx, label: &str, selected: bool, action: Act) -> Div {
                 } else {
                     colors().strong_edge
                 }))
-                .when(selected, |v| v.justify_end())
-                .child(
-                    div()
-                        .size(px(mark::MEDIUM as f32))
-                        .rounded_full()
-                        .shadow(material::contact())
-                        .bg(rgb(if selected {
-                            colors().on_primary
-                        } else {
-                            colors().panel
-                        })),
-                ),
+                .child(thumb),
         ),
     )
 }
@@ -544,12 +555,16 @@ pub(crate) fn settings_tabs(cx: &Cx, selected: usize, width: f32, top_tabs: bool
         (4, "orbit", "Ambient", native),
         (5, "sparkles", "Guide", true),
         (6, "message-circle", "Chat", native),
+        #[cfg(target_os = "macos")]
+        (KEYS_TAB, "list-checks", "Shortcuts", true),
     ];
     let tab_button = |i: usize, symbol: &'static str, name: &'static str| {
         let active = selected == i;
-        let label = if width < 640. {
+        let label = if width < 640. || (cfg!(target_os = "macos") && top_tabs) {
             match i {
                 1 => "Type",
+                #[cfg(target_os = "macos")]
+                KEYS_TAB => "Keys",
                 2 if dense_tabs && width < 510. => "Layout",
                 _ => name,
             }

@@ -4,6 +4,8 @@ use super::*;
 use std::collections::BTreeSet;
 
 pub(super) struct Stage<'a> {
+    #[cfg(target_os = "macos")]
+    pub plan_index: usize,
     pub name: &'a str,
     pub checkpoint: &'a str,
     pub path: &'a str,
@@ -144,6 +146,8 @@ impl Plan<'_> {
         let count = self.stages.len();
         for (i, stage) in self.stages.into_iter().enumerate() {
             let Stage {
+                #[cfg(target_os = "macos")]
+                plan_index,
                 name,
                 checkpoint,
                 path,
@@ -193,7 +197,9 @@ impl Plan<'_> {
             };
             if mac {
                 // Tips and stage disclosures are separate groups in the plan.
-                let key = STUDY_TIPS.len() + i;
+                #[cfg(not(target_os = "macos"))]
+                let plan_index = i;
+                let key = STUDY_TIPS.len() + plan_index;
                 let expanded = active != self.guide_sections.contains(&key);
                 let index = material::surface(
                     row()
@@ -279,41 +285,44 @@ impl Plan<'_> {
                     })
                     .child(header)
                     .when(expanded, |v| {
-                        v.child(
-                            txt(
-                                checkpoint.to_owned(),
-                                if self.large {
-                                    ty::READING_LARGE
-                                } else {
-                                    ty::CONTROL
-                                },
-                                colors().soft,
+                        let details = col()
+                            .gap(px(space::XS))
+                            .child(
+                                txt(
+                                    checkpoint.to_owned(),
+                                    if self.large {
+                                        ty::READING_LARGE
+                                    } else {
+                                        ty::CONTROL
+                                    },
+                                    colors().soft,
+                                )
+                                .max_w(px(820.)),
                             )
-                            .max_w(px(820.)),
-                        )
-                        .child(
-                            row()
-                                .gap(px(space::XS))
-                                .child(icon("book-open", mark::SMALL, colors().soft))
-                                .child(
-                                    txt(
-                                        format!(
-                                            "{} · {lesson}",
-                                            if locked {
-                                                "Upcoming"
-                                            } else if finished {
-                                                "Review"
-                                            } else {
-                                                "Next lesson"
-                                            }
-                                        ),
-                                        ty::CONTROL,
-                                        colors().ink,
-                                    )
-                                    .flex_1()
-                                    .min_w_0(),
-                                ),
-                        )
+                            .child(
+                                row()
+                                    .gap(px(space::XS))
+                                    .child(icon("book-open", mark::SMALL, colors().soft))
+                                    .child(
+                                        txt(
+                                            format!(
+                                                "{} · {lesson}",
+                                                if locked {
+                                                    "Upcoming"
+                                                } else if finished {
+                                                    "Review"
+                                                } else {
+                                                    "Next lesson"
+                                                }
+                                            ),
+                                            ty::CONTROL,
+                                            colors().ink,
+                                        )
+                                        .flex_1()
+                                        .min_w_0(),
+                                    ),
+                            );
+                        v.child(material::reveal(("stage-details", key), details))
                     })
                     .children(warmup);
                 page = page.child(stage_panel);
