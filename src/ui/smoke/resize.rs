@@ -194,10 +194,111 @@ async fn home_controls(this: &WeakEntity<Hall>, cx: &mut AsyncWindowContext) {
     }
 }
 
+async fn home_retry(this: &WeakEntity<Hall>, cx: &mut AsyncWindowContext) {
+    let act = |cx: &mut AsyncWindowContext, action| {
+        cx.update(|w, cx| this.update(cx, |v, cx| v.act(action, w, cx)).unwrap())
+            .unwrap()
+    };
+    let (first, fresh, award) = this
+        .update(cx, |v, _| {
+            assert!(v.p.completed.is_empty() && v.p.history.is_empty());
+            assert_eq!(v.p.xp(), 0);
+            let first = v.lib.next(&v.p).unwrap();
+            let (module, _, _, lesson) = v.lib.lookup(&first).unwrap();
+            assert_eq!(lesson.id, "ge01-arithmetic-with-meaning");
+            let (other, step) = study::route(&v.lib)
+                .find(|(path, _)| path.id != module.id)
+                .unwrap();
+            (first, other.uid(step), lesson.exercise.xp)
+        })
+        .unwrap();
+    cx.update(|w, _| w.resize(size(px(1320.), px(890.))))
+        .unwrap();
+    engineering::capture(cx, "home-retry-initial-start").await;
+    companion::click(cx, "Start learning");
+    this.update(cx, |v, _| assert_eq!(v.page, Page::Study(first.clone())))
+        .unwrap();
+
+    act(cx, Act::Input("901".into()));
+    engineering::check(this, cx, true, false, 0).await;
+    act(cx, Act::Go(Page::Home));
+    this.update(cx, |v, _| {
+        let (m, _, _, l) = v.lib.lookup(&first).unwrap();
+        let saved = Profile::load(&home().join("progress.json")).unwrap();
+        assert!(saved.unresolved_miss(m, l));
+        assert_eq!(saved.drafts[&m.credit(l)], "901");
+        assert_eq!(v.lib.next(&v.p).as_deref(), Some(first.as_str()));
+    })
+    .unwrap();
+
+    for (width, height) in [(1320., 890.), (480., 440.)] {
+        cx.update(|w, _| w.resize(size(px(width), px(height))))
+            .unwrap();
+        engineering::capture(cx, &format!("home-retry-{width}-action")).await;
+        companion::click(cx, "Retry lesson");
+        this.update(cx, |v, cx| {
+            let (m, _, _, l) = v.lib.lookup(&first).unwrap();
+            assert_eq!(v.page, Page::Study(first.clone()));
+            assert_eq!(v.entry.read(cx).value().as_str(), "901");
+            assert!(!v.p.done(m, l) && v.p.unresolved_miss(m, l));
+            assert_eq!((v.p.xp(), v.p.history.len()), (0, 1));
+        })
+        .unwrap();
+        engineering::capture(cx, &format!("home-retry-{width}-saved-work")).await;
+        if width != 480. {
+            act(cx, Act::Go(Page::Home));
+        }
+    }
+
+    act(cx, Act::Input("900".into()));
+    engineering::check(this, cx, true, true, award).await;
+    act(cx, Act::Go(Page::Home));
+    let next = this
+        .update(cx, |v, _| {
+            let (m, _, _, l) = v.lib.lookup(&first).unwrap();
+            assert!(v.p.done(m, l) && !v.p.unresolved_miss(m, l));
+            assert_eq!((v.p.xp(), v.p.history.len()), (usize::from(award), 2));
+            let next = v.lib.next(&v.p).unwrap();
+            assert_ne!(next, first);
+            assert_eq!(v.lib.lookup(&next).unwrap().0.id, m.id);
+            next
+        })
+        .unwrap();
+    engineering::capture(cx, "home-retry-480-continue").await;
+    companion::click(cx, "Continue learning");
+    this.update(cx, |v, _| {
+        assert_eq!(v.page, Page::Study(next));
+        assert_eq!((v.p.xp(), v.p.history.len()), (usize::from(award), 2));
+        // Simulate the intervening plan prerequisites already completed,
+        // without entering the next subject or fabricating its history.
+        seed_before(v, &fresh, true);
+        let (m, _, _, _) = v.lib.lookup(&fresh).unwrap();
+        assert!(m.path().iter().all(|l| !v.p.done(m, l)));
+        assert_eq!(v.lib.next(&v.p).as_deref(), Some(fresh.as_str()));
+    })
+    .unwrap();
+    act(cx, Act::Go(Page::Home));
+    engineering::capture(cx, "home-retry-480-fresh-path").await;
+    companion::click(cx, "Start learning");
+    this.update(cx, |v, _| {
+        assert_eq!(v.page, Page::Study(fresh));
+        assert_eq!((v.p.xp(), v.p.history.len()), (usize::from(award), 2));
+    })
+    .unwrap();
+    println!(
+        "Verified first start, unresolved retry and saved work at both widths, one credit, continuation and untouched path start"
+    );
+}
+
 pub(super) fn start(w: &Window, cx: &mut Cx) {
     cx.spawn_in(w, async move |this, cx| {
-        if std::env::var("HALL_PASS_PAGES").as_deref() == Ok("home-controls") {
-            home_controls(&this, cx).await;
+        let pages = std::env::var("HALL_PASS_PAGES").unwrap_or_default();
+        if matches!(pages.as_str(), "home-controls" | "home-retry") {
+            if pages == "home-retry" {
+                home_retry(&this, cx).await;
+            } else {
+                home_controls(&this, cx).await;
+            }
             std::fs::write(home().join("complete"), "ok").unwrap();
             cx.update(|_, cx| cx.quit()).unwrap();
             return;

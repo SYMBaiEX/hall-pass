@@ -922,6 +922,58 @@ test('Curriculum finds a GPUI draft without last and respects the reader during 
   assert.equal(await action.getAttribute('href'), '/learn?id=' + ai[0].id)
 })
 
+test('Curriculum restores a valid draft in the selected second subject, preserving the first subject', async t => {
+  const page = await fixture(t, 390, ['org.hallpass.general','org.hallpass.ai'])
+  await page.goto(origin + '/curriculum')
+  const action = page.locator('.plate .btn-primary')
+  const resume = page.locator('#resume a')
+  const [general, ai] = await page.evaluate(async () => (await window.HallPass.catalog())
+    .map(path => path.courses[0].chapters[0].lessons.slice(0,2)))
+  const state = {last:general[0].id, completed:[general[0].id], versions:{[general[0].id]:general[0].revision}}
+  const draft = {exerciseId:ai[0].exerciseId, revision:ai[0].revision, started:true,
+    text:'Private scratch work', savedAt:new Date().toISOString()}
+  const save = (state, selected = 'ai') => page.evaluate(({state, selected}) => {
+    localStorage.setItem(window.hpKey('hallpass.practice.v1'), JSON.stringify(state))
+    localStorage.setItem(window.hpKey('hallpass.workspace.path'), selected)
+  }, {state, selected})
+  const selected = page.locator('#jump')
+
+  // The selected AI path is still pristine until a current draft is saved.
+  await save(state)
+  await page.goto(origin + '/curriculum?path=ai')
+  assert.equal(await action.innerText(), 'Start path →')
+  assert.equal(await action.getAttribute('href'), '/learn?id=' + ai[0].id)
+  await save({...state, drafts:{[ai[0].id]:draft}})
+  await page.goto(origin + '/curriculum')
+  assert.equal(await selected.inputValue(), 'ai')
+  assert.match(await action.innerText(), /Continue · What makes a system learn/)
+  assert.equal(await resume.getAttribute('href'), '/learn?id=' + ai[0].id)
+  assert.match(await page.locator('#resume').innerText(), /Saved draft/i)
+  await page.reload()
+  assert.equal(await resume.getAttribute('href'), '/learn?id=' + ai[0].id)
+  assert.equal(await page.getByText('Private scratch work').count(), 0)
+  await reach(page, '.plate .btn-primary')
+  await page.keyboard.press('Enter')
+  await page.locator('#task').waitFor()
+  assert.match(page.url(), new RegExp(ai[0].id + '$'))
+
+  await page.goto(origin + '/curriculum?path=general')
+  assert.equal(await selected.inputValue(), 'general')
+  assert.equal(await action.getAttribute('href'), '/learn?id=' + general[1].id)
+  assert.match(await action.innerText(), /Continue · Units Are Part of the Number/i)
+
+  // Do not resume a stale or locked draft, or override an actual same-subject visit.
+  await save({...state, drafts:{[ai[0].id]:{...draft, revision:'older'}, [ai[1].id]:{
+    ...draft, exerciseId:ai[1].exerciseId, revision:ai[1].revision,
+  }}})
+  await page.goto(origin + '/curriculum')
+  assert.equal(await selected.inputValue(), 'general')
+  assert.equal(await resume.getAttribute('href'), '/learn?id=' + general[0].id)
+  await save({...state, drafts:{[ai[0].id]:draft}}, 'general')
+  await page.reload()
+  assert.equal(await resume.getAttribute('href'), '/learn?id=' + general[0].id)
+})
+
 test('confirmed reader cleanup removes only this profile’s private editor copies and refreshes recovery', async t => {
   const page = await fixture(t)
   const copies = 'hallpass.workspace.open-drafts.'

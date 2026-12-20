@@ -53,6 +53,7 @@ pub(super) struct Dashboard<'a> {
     pub chapters: Vec<ChapterRow<'a>>,
     pub courses: Vec<CourseRow<'a>>,
     pub started: bool,
+    pub retry: bool,
     pub stage: Option<(usize, usize, &'a str)>,
     pub warmup: Option<Div>,
     pub bridge_open: bool,
@@ -83,6 +84,18 @@ pub(super) fn heading_actions(heading: Div, actions: Div, stacked: bool) -> Div 
     }
 }
 
+fn lesson_action_label(completed: bool, started: bool, retry: bool) -> &'static str {
+    if completed {
+        "Review path"
+    } else if retry {
+        "Retry lesson"
+    } else if started {
+        "Continue learning"
+    } else {
+        "Start learning"
+    }
+}
+
 impl Dashboard<'_> {
     pub(super) fn render(self, cx: &Cx) -> Div {
         let ls = &self.lessons;
@@ -105,13 +118,11 @@ impl Dashboard<'_> {
         let sidebar = look().rewards && width >= 900.;
         let page_size = if width < 800. { ty::SECTION } else { ty::PAGE };
         let chapters = viewport().columns(280., usize::from(look().chapters));
-        let start_label = if completed == path_total {
-            "Review path"
-        } else if n == 0 && !self.started {
-            "Start learning"
-        } else {
-            "Continue learning"
-        };
+        let start_label = lesson_action_label(
+            completed == path_total,
+            self.started || n > 0,
+            self.retry && !l.done,
+        );
         let area = if sidebar {
             width - layout::SIDEBAR - space::MD
         } else {
@@ -175,6 +186,8 @@ impl Dashboard<'_> {
                     layout::ACTIVE_NODE
                 }))
                 .px(px(if squeezed_hero { space::LG } else { space::XL }));
+            #[cfg(all(feature = "visual-tests", not(target_family = "wasm")))]
+            let action = smoke::companion::probe(action, start_label);
             let tint = if l.done {
                 colors().green
             } else {
@@ -470,6 +483,12 @@ impl Dashboard<'_> {
                     ls.len()
                 )
             };
+            let action = button(cx, start_label, "play", (self.open)(at), true)
+                .relative()
+                .children(self.landmark)
+                .when(squeezed_hero, |v| v.h(px(layout::ACTION)));
+            #[cfg(all(feature = "visual-tests", not(target_family = "wasm")))]
+            let action = smoke::companion::probe(action, start_label);
             let context = col()
                 .min_w_0()
                 .flex_1()
@@ -507,12 +526,7 @@ impl Dashboard<'_> {
                     row()
                         .flex_wrap()
                         .gap(px(space::SM))
-                        .child(
-                            button(cx, start_label, "play", (self.open)(at), true)
-                                .relative()
-                                .children(self.landmark)
-                                .when(squeezed_hero, |v| v.h(px(layout::ACTION))),
-                        )
+                        .child(action)
                         .child(reward),
                 );
             surface(col(), Level::Hero)
@@ -1093,4 +1107,18 @@ pub(super) fn warmup_content(
         .when(show_hint, |v| {
             v.child(lesson::rich(hint, large).text_color(rgb(colors().green)))
         })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::lesson_action_label;
+
+    #[test]
+    fn current_lesson_action_reflects_the_path_and_pending_retry() {
+        assert_eq!(lesson_action_label(false, false, false), "Start learning");
+        assert_eq!(lesson_action_label(false, true, false), "Continue learning");
+        assert_eq!(lesson_action_label(false, false, true), "Retry lesson");
+        assert_eq!(lesson_action_label(false, true, true), "Retry lesson");
+        assert_eq!(lesson_action_label(true, true, true), "Review path");
+    }
 }

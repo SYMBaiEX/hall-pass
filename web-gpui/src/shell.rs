@@ -800,6 +800,22 @@ impl Workspace {
         let course = &path.courses[c];
         let stage = self.active_stage();
         let pos = (p, c, self.lesson);
+        let lesson = course.lessons().nth(self.lesson).expect("current lesson");
+        let started = self.progress["last"]
+            .as_str()
+            .and_then(|id| self.locate(id))
+            .is_some_and(|(previous, ..)| previous == p)
+            || path
+                .courses
+                .iter()
+                .flat_map(|course| course.lessons())
+                .any(|step| {
+                    self.stats.done(step)
+                        || self.progress["queue"][&step.id]["started"] == true
+                        || self.progress["queue"][&step.id]["missed"] == true
+                });
+        let retry =
+            !self.stats.done(lesson) && self.progress["queue"][&lesson.id]["missed"] == true;
         dashboard::Dashboard {
             path_title: &path.title,
             path_id: &path.id,
@@ -834,10 +850,8 @@ impl Workspace {
                     syllabus: Act::Nav(Nav::Course(index)),
                 })
                 .collect(),
-            started: self.progress["last"]
-                .as_str()
-                .and_then(|s| self.locate(s))
-                .is_some(),
+            started,
+            retry,
             stage,
             warmup: stage.map(|(index, ..)| self.plan_warmup(index, pos, cx)),
             bridge_open: stage.is_some() && self.preview_open(pos),

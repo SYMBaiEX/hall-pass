@@ -170,6 +170,38 @@ impl Celebration {
         } else {
             format!("{name}. {reason}")
         };
+        // Phone study bars share a narrow row with music, keyboard and Guide.
+        // Keep the transient success short; the receipt contains every medal and reason.
+        if cfg!(target_os = "ios") && compact {
+            let status = if self.medals.get(i).is_some() {
+                "Reward earned"
+            } else {
+                self.milestone
+            };
+            return Some(
+                row()
+                    .id("study-reward")
+                    .role(Role::Status)
+                    .aria_label(label)
+                    .opacity(opacity)
+                    .flex_none()
+                    .gap(px(space::XS))
+                    .child(insignia::badge(symbol, tier, finish, 24.))
+                    .child(
+                        col()
+                            .child(
+                                txt(status, ty::CONTROL, c.ink).font_weight(FontWeight::SEMIBOLD),
+                            )
+                            .when(self.xp > 0, |v| {
+                                v.child(material::number(
+                                    format!("+{} XP", self.xp),
+                                    ty::CONTROL,
+                                    c.xp(),
+                                ))
+                            }),
+                    ),
+            );
+        }
         let level_label = if tight {
             format!("Lv. {level}")
         } else if promoted {
@@ -353,7 +385,12 @@ mod tests {
             ["graduation-cap", "code-xml", "calendar-days", "book-check"]
         );
         assert_eq!(first.receipt().count(), 3);
+        assert_eq!((first.xp, first.total), (30, 30));
+        assert_eq!(first.medals[0].name, "Scholar  ·  Bronze");
+        assert_eq!(first.medals[0].reason, "Passed 1 lesson");
+        assert_eq!(first.medals[1].name, "Code artisan  ·  Bronze");
         assert_eq!(first.medals[1].reason, "Solved 1 coding exercise");
+        assert_eq!(first.medals[2].reason, "First day of study");
         let before = Journey::from_profile(&p, today());
         p.history.push(("one".into(), date, true));
         assert!(Celebration::earned(0, &p, before, "Review", date, "Kip").is_none());
