@@ -6,7 +6,11 @@ use crate::ui::appearance::{Appearance, Change, Scheme, Style};
 pub(super) fn key(cx: &mut AsyncWindowContext, key: &'static str) {
     cx.update(|w, cx| {
         w.draw(cx).clear(cx);
-        w.dispatch_keystroke(Keystroke::parse(key).unwrap(), cx);
+        // GPUI simulates the press and text input, but focused buttons
+        // activate on release, as they do for a physical keyboard.
+        let keystroke = Keystroke::parse(key).unwrap();
+        w.dispatch_keystroke(keystroke.clone(), cx);
+        w.dispatch_event(PlatformInput::KeyUp(KeyUpEvent { keystroke }), cx);
     })
     .unwrap()
 }

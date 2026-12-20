@@ -85,19 +85,7 @@ impl Companion {
                     .px(px(space::SM))
             }
         };
-        let control = control
-            .on_click(cx.listener(move |s, _, w, cx| s.command(cmd, w, cx)))
-            .on_key_down(cx.listener(move |s, e: &KeyDownEvent, w, cx| {
-                if matches!(e.keystroke.key.as_str(), "enter" | "space")
-                    && e.keystroke.modifiers == Modifiers::default()
-                {
-                    cx.stop_propagation();
-                    w.prevent_default();
-                    if !e.is_held {
-                        s.command(cmd, w, cx)
-                    }
-                }
-            }));
+        let control = control.on_click(cx.listener(move |s, _, w, cx| s.command(cmd, w, cx)));
         #[cfg(feature = "visual-tests")]
         let control = control.relative().child(
             canvas(

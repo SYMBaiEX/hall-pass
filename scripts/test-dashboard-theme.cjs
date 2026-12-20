@@ -148,6 +148,74 @@ for (const { width, height, start, shortcuts } of [
   })
 }
 
+test('compact Paths clears an empty search once with Enter or Space', async t => {
+  const browser = await chromium.launch({ channel: 'chrome', args: ['--enable-unsafe-swiftshader'] })
+  t.after(() => browser.close())
+  const page = await dashboard(browser, { width: 390, height: 844 })
+  const shot = async name => {
+    if (process.env.HP_SHOTS) await page.screenshot({ path: process.env.HP_SHOTS + '/paths-clear-' + name + '.png' })
+  }
+  await home(page)
+  await page.mouse.click(41, 31) // Open the compact navigation drawer.
+  await painted(page)
+  await page.mouse.click(80, 160) // Learning paths
+  await page.waitForURL(/#Paths\//)
+  await painted(page)
+  const route = page.url()
+  // The installed path's artwork sits here. The no-match panel covers the
+  // same region with its plain background. Focus rings lie elsewhere.
+  const artwork = () => page.screenshot({ clip: { x: 275, y: 175, width: 80, height: 39 } })
+  // All courses inherits keyboard focus after the empty state disappears.
+  // Its outline must leave the transparent link's label readable.
+  const linkText = () => page.screenshot({ clip: { x: 285, y: 126, width: 80, height: 18 } })
+  const difference = async (before, after) => page.evaluate(async ([a, b]) => {
+    const pixels = async data => {
+      const image = new Image()
+      image.src = 'data:image/png;base64,' + data
+      await image.decode()
+      const ctx = new OffscreenCanvas(image.width, image.height).getContext('2d')
+      ctx.drawImage(image, 0, 0)
+      return ctx.getImageData(0, 0, image.width, image.height).data
+    }
+    const [first, second] = await Promise.all([pixels(a), pixels(b)])
+    let changed = 0
+    for (let i = 0; i < first.length; i += 4) {
+      if ([0, 1, 2].some(c => Math.abs(first[i + c] - second[i + c]) > 8)) changed++
+    }
+    return changed / (first.length / 4)
+  }, [before.toString('base64'), after.toString('base64')])
+  const collection = await artwork()
+  const unfocused = await linkText()
+  for (const key of ['Enter', 'Space']) {
+    await page.mouse.click(90, 133) // Search library
+    await page.keyboard.type('qqq-no-matching-lesson')
+    await painted(page)
+    const empty = await artwork()
+    assert((await difference(collection, empty)) > 0.1, 'Search should hide the installed path')
+    await page.keyboard.press('Tab') // Matching courses
+    await painted(page)
+    await page.keyboard.press('Tab') // Clear search
+    await painted(page)
+    await shot(key + '-focused')
+    // A repeated keydown must neither activate the focused control nor move
+    // its focus to another button. The release clears exactly once.
+    for (let i = 0; i < 2; i++) {
+      await page.keyboard.down(key)
+      await painted(page)
+      assert.equal(page.url(), route, key + ' down should stay on Paths')
+      assert((await difference(empty, await artwork())) < 0.05, key + ' down should retain the empty search')
+    }
+    await shot(key + '-held')
+    await page.keyboard.up(key)
+    await painted(page)
+    assert.equal(page.url(), route, key + ' up should stay on Paths')
+    const cleared = await artwork()
+    assert((await difference(collection, cleared)) < 0.05, key + ' up should restore the installed path')
+    assert((await difference(unfocused, await linkText())) < 0.4, 'Focus must not paint over All courses')
+    await shot(key + '-cleared')
+  }
+})
+
 test('only a correct submission counts toward a persistent weekly goal, including with rewards hidden', async t => {
   const browser = await chromium.launch({ channel: 'chrome', args: ['--enable-unsafe-swiftshader'] })
   t.after(() => browser.close())

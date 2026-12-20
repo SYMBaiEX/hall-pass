@@ -156,42 +156,98 @@ pub(super) fn start(w: &Window, cx: &mut Cx) {
                     assert!(s.player.open && !s.player.browser_visible())
                 })
                 .unwrap();
-                music(
-                    cx,
-                    Control::Browse(Action::Studio(music::studio::Command::Open)),
-                );
-                capture(cx, &format!("{tag}-library")).await;
-                key(cx, "escape");
-                this.update(cx, |s, cx| {
-                    s.player.sample_spotify();
-                    cx.notify()
-                })
-                .unwrap();
-                capture(cx, &format!("{tag}-tracks")).await;
-                music(cx, Control::Browse(Action::Play(Some(1))));
-                cx.background_executor()
-                    .timer(Duration::from_millis(130))
-                    .await;
-                this.update(cx, |s, _| {
-                    assert!(s.player.browser_visible());
-                    assert_eq!(s.player.sample().2, "Evening light");
-                })
-                .unwrap();
-                // Click the active row three times without waiting for the bridge.
-                for expected in [false, true, false] {
-                    music(cx, Control::Browse(Action::Play(Some(1))));
-                    this.update(cx, |s, _| assert_eq!(s.player.sample().1, expected))
+                #[cfg(target_os = "macos")]
+                {
+                    music(
+                        cx,
+                        Control::Browse(Action::Studio(music::studio::Command::Open)),
+                    );
+                    capture(cx, &format!("{tag}-library")).await;
+                    key(cx, "escape");
+                    this.update(cx, |s, cx| {
+                        s.player.sample_spotify();
+                        cx.notify()
+                    })
+                    .unwrap();
+                    music::playlist::reset_compact_playlist_bounds();
+                    capture(cx, &format!("{tag}-tracks")).await;
+                    let delta = cx
+                        .update(|w, _| {
+                            let (track, count) = music::playlist::compact_playlist_bounds();
+                            let viewport = w.viewport_size();
+                            assert!(track.size.height >= px(30.));
+                            assert!(track.bottom() <= count.top());
+                            assert!(count.bottom() <= viewport.height - px(layout::STUDY_BAR));
+                            track.center() - point(viewport.width / 2., viewport.height / 2.)
+                        })
                         .unwrap();
+                    display::click(cx, delta.x.into(), delta.y.into());
+                    let mut track_index = 2;
+                    cx.background_executor()
+                        .timer(Duration::from_millis(130))
+                        .await;
+                    this.update(cx, |s, _| {
+                        assert!(s.player.browser_visible());
+                        // The synthetic transport returns a fixed title for starts;
+                        // the selected ID proves which row received the click.
+                        assert!(s.player.sample_playlist_track_is_current(track_index));
+                        assert!(s.player.sample().1);
+                        assert_eq!(s.player.sample().2, "Evening light");
+                    })
+                    .unwrap();
+                    if i == 0 && width == 480. {
+                        cx.update(|w, cx| {
+                            let (track, _) = music::playlist::compact_playlist_bounds();
+                            let position = track.center();
+                            w.simulate_mouse_move(position, cx);
+                            w.dispatch_event(
+                                PlatformInput::Scroll(ScrollEvent {
+                                    position,
+                                    delta: ScrollDelta::Pixels(point(px(0.), px(-200_000.))),
+                                    ..Default::default()
+                                }),
+                                cx,
+                            );
+                        })
+                        .unwrap();
+                        capture(cx, &format!("{tag}-tracks-end")).await;
+                        let delta = cx
+                            .update(|w, _| {
+                                let (track, count) = music::playlist::last_playlist_bounds();
+                                let viewport = w.viewport_size();
+                                assert!(track.size.height >= px(30.));
+                                assert!(track.bottom() <= count.top());
+                                assert!(count.bottom() <= viewport.height - px(layout::STUDY_BAR));
+                                track.center() - point(viewport.width / 2., viewport.height / 2.)
+                            })
+                            .unwrap();
+                        display::click(cx, delta.x.into(), delta.y.into());
+                        track_index = 5;
+                        cx.background_executor()
+                            .timer(Duration::from_millis(130))
+                            .await;
+                        this.update(cx, |s, _| {
+                            assert!(s.player.sample_playlist_track_is_current(track_index));
+                            assert!(s.player.sample().1);
+                        })
+                        .unwrap();
+                    }
+                    // Click the active row three times without waiting for the bridge.
+                    for expected in [false, true, false] {
+                        music(cx, Control::Browse(Action::Play(Some(track_index))));
+                        this.update(cx, |s, _| assert_eq!(s.player.sample().1, expected))
+                            .unwrap();
+                    }
+                    cx.background_executor()
+                        .timer(Duration::from_millis(130))
+                        .await;
+                    key(cx, "escape");
+                    this.update(cx, |s, _| {
+                        assert!(!s.player.sample().1);
+                        assert_eq!(s.player.sample().2, "Evening light")
+                    })
+                    .unwrap();
                 }
-                cx.background_executor()
-                    .timer(Duration::from_millis(130))
-                    .await;
-                key(cx, "escape");
-                this.update(cx, |s, _| {
-                    assert!(!s.player.sample().1);
-                    assert_eq!(s.player.sample().2, "Evening light")
-                })
-                .unwrap();
                 music(cx, Control::Sources);
                 key(cx, "escape");
                 this.update(cx, |s, _| {
@@ -203,6 +259,36 @@ pub(super) fn start(w: &Window, cx: &mut Cx) {
                 this.update(cx, |s, _| assert!(!s.player.open)).unwrap();
                 capture(cx, &format!("{tag}-bar")).await;
                 music(cx, Control::Disconnect);
+            }
+        }
+        #[cfg(target_os = "macos")]
+        {
+            act(cx, Act::Settings(Change::Apply(Appearance::default())));
+            for (width, height) in [(1320., 890.), (480., 440.)] {
+                cx.update(|w, _| w.resize(size(px(width), px(height))))
+                    .unwrap();
+                state(cx, "playing");
+                music(cx, Control::Panel);
+                for (scenario, expected) in [
+                    ("playing", Some("Now playing")),
+                    ("paused", Some("Paused")),
+                    ("idle", None),
+                    ("error", None),
+                    ("other-provider", None),
+                    ("different-track", None),
+                ] {
+                    this.update(cx, |s, cx| {
+                        assert_eq!(s.player.sample_studio_tracks(scenario, cx), expected);
+                        assert!(s.player.open && s.player.browser_visible());
+                        cx.notify();
+                    })
+                    .unwrap();
+                    capture(cx, &format!("studio-{width}-{scenario}")).await;
+                }
+                key(cx, "escape");
+                key(cx, "escape");
+                music(cx, Control::Disconnect);
+                this.update(cx, |s, _| assert!(!s.player.open)).unwrap();
             }
         }
         cx.update(|w, _| w.resize(size(px(1320.), px(890.))))

@@ -96,9 +96,18 @@ pub(super) fn start(w: &Window, cx: &mut Cx) {
             assert!(v.results(cx).is_empty() && v.selection.page == 0)
         })
         .unwrap();
-        act(cx, Act::ClearFilters);
-        this.update(cx, |v, cx| assert_eq!(v.results(cx).len(), 110))
-            .unwrap();
+        capture(cx, "course-filter-empty").await;
+        companion::click(cx, "Clear filters");
+        this.update(cx, |v, cx| {
+            assert_eq!(v.page, Page::Courses);
+            assert!(v.query(cx).is_empty());
+            assert!(v.category.is_empty());
+            assert!(v.selection.kind == Kind::All && v.selection.status == Status::All);
+            assert_eq!(v.selection.page, 0);
+            assert_eq!(v.results(cx).len(), 110);
+        })
+        .unwrap();
+        capture(cx, "course-filter-reset").await;
         key(cx, if mac { "cmd-f" } else { "ctrl-f" });
         cx.update(|w, cx| {
             this.update(cx, |v, cx| {
@@ -133,6 +142,27 @@ pub(super) fn start(w: &Window, cx: &mut Cx) {
         })
         .unwrap();
         capture(cx, "narrow-courses").await;
+        act(
+            cx,
+            Act::SearchCourses("smoke-no-matching-course-2026".into()),
+        );
+        this.update(cx, |v, cx| {
+            assert!(!v.query(cx).is_empty());
+            assert!(v.results(cx).is_empty());
+        })
+        .unwrap();
+        capture(cx, "narrow-search-empty").await;
+        companion::click(cx, "Clear search");
+        this.update(cx, |v, cx| {
+            assert_eq!(v.page, Page::Courses);
+            assert!(v.query(cx).is_empty());
+            assert!(v.category.is_empty());
+            assert!(v.selection.kind == Kind::All && v.selection.status == Status::All);
+            assert_eq!(v.selection.page, 0);
+            assert_eq!(v.results(cx).len(), 110);
+        })
+        .unwrap();
+        capture(cx, "narrow-search-reset").await;
         key(cx, sidebar);
         cx.background_executor()
             .timer(Duration::from_millis(290))

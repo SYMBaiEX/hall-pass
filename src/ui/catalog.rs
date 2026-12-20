@@ -80,6 +80,18 @@ const PER_PAGE: usize = 8;
 pub(super) const COMPACT_CONTROL: f32 = 30.;
 const COMPACT_ROW_ICON: f32 = 28.;
 
+fn clear_results(searching: bool, filtering: bool) -> Option<(&'static str, &'static str)> {
+    match (searching, filtering) {
+        (true, true) => Some((
+            "Clear search and filters",
+            "Try another search or clear the search and filters.",
+        )),
+        (true, false) => Some(("Clear search", "Try another topic or clear your search.")),
+        (false, true) => Some(("Clear filters", "Choose another filter or clear filters.")),
+        (false, false) => None,
+    }
+}
+
 pub(super) fn back(cx: &Cx, label: &str, action: Act) -> Stateful<Div> {
     tap(cx, label.to_owned(), action)
         .flex()
@@ -438,7 +450,7 @@ impl<P: Progress> View<'_, P> {
                     ),
             );
         if paths.is_empty() {
-            page = page.child(self.no_matches(cx));
+            page = page.child(self.no_matches(cx, "paths"));
         }
         page.children(tile_rows_with_gap(
             paths,
@@ -561,32 +573,51 @@ impl<P: Progress> View<'_, P> {
             )
             .child(self.catalog_list(cx, false))
     }
-    fn no_matches(&self, cx: &Cx) -> Div {
+    fn no_matches(&self, cx: &Cx, noun: &str) -> Div {
+        let searching = !self.query(cx).is_empty();
+        let filtering = self.selection.kind != Kind::All
+            || self.selection.status != Status::All
+            || (self.scoped.is_none() && !self.category.is_empty());
+        let clear = clear_results(searching, filtering);
+        let heading = if clear.is_some() {
+            format!("No matching {noun}")
+        } else {
+            format!("No {noun} available")
+        };
+        let detail = match clear {
+            Some((_, detail)) => detail,
+            None if self.scoped.is_some() => "Browse your other installed paths.",
+            None => "Explore to find another path to install.",
+        };
         card()
             .gap(px(space::SM))
             .p(px(space::LG))
-            .child(title("No matches", ty::ROW_TITLE))
-            .child(txt(
-                "Try another topic or remove your filters.",
-                ty::BODY,
-                colors().soft,
-            ))
+            .child(title(heading, ty::ROW_TITLE))
+            .child(txt(detail, ty::BODY, colors().soft))
             .child(
                 row()
                     .flex_wrap()
                     .gap(px(space::SM))
-                    .child(button(
-                        cx,
-                        "Clear filters",
-                        "rotate-ccw",
-                        Change::Clear.into(),
-                        false,
-                    ))
-                    .child(link(
-                        cx,
-                        "Marketplace",
-                        self.host.destination(Destination::Marketplace),
-                    )),
+                    .when_some(clear, |v, (label, _)| {
+                        let clear = button(cx, label, "rotate-ccw", Change::Clear.into(), false);
+                        #[cfg(all(feature = "visual-tests", not(target_family = "wasm")))]
+                        let clear = smoke::companion::probe(clear, label);
+                        v.child(clear)
+                    })
+                    .when(clear.is_none() && self.scoped.is_some(), |v| {
+                        v.child(link(
+                            cx,
+                            "My paths",
+                            self.host.destination(Destination::Paths),
+                        ))
+                    })
+                    .when(clear.is_none() && self.scoped.is_none(), |v| {
+                        v.child(link(
+                            cx,
+                            "Explore",
+                            self.host.destination(Destination::Marketplace),
+                        ))
+                    }),
             )
     }
     fn catalog_list(&self, cx: &Cx, scoped: bool) -> Div {
@@ -729,7 +760,7 @@ impl<P: Progress> View<'_, P> {
             )
         }
         if all == 0 {
-            return page_view.child(self.no_matches(cx));
+            return page_view.child(self.no_matches(cx, "courses"));
         }
         self.page_of(
             cx,
@@ -1705,31 +1736,68 @@ impl<P: Progress> View<'_, P> {
             if compact_practice_queue() {
                 view = view.child(self.compact_practice_filters(cx, filter));
             }
+            let searching = !self.query(cx).is_empty();
+            let clear = clear_results(searching, !filter.is_empty() || !self.category.is_empty());
+            let (heading, detail) = if let Some((_, detail)) = clear.filter(|_| searching) {
+                ("No matching exercises", detail)
+            } else {
+                match filter {
+                    "Missed" if cfg!(target_family = "wasm") => (
+                        "No missed exercises here",
+                        "After an incorrect answer, choose Retry later to save it for practice. Submit a correct answer to clear it.",
+                    ),
+                    "Missed" => (
+                        "No missed exercises here",
+                        "A submitted mistake stays in Practice until you submit a correct answer.",
+                    ),
+                    "History" if cfg!(target_family = "wasm") => (
+                        "No practice history here",
+                        "Submit a correct answer or choose Retry later to record an exercise.",
+                    ),
+                    "History" => (
+                        "No practice history here",
+                        "Submit an exercise to record your practice.",
+                    ),
+                    "Due" => (
+                        "No reviews due here",
+                        "Clear filters to find another exercise to practice.",
+                    ),
+                    _ => match clear {
+                        Some((_, detail)) => ("No matching exercises", detail),
+                        None => (
+                            "No exercises available",
+                            "Choose another installed path to study.",
+                        ),
+                    },
+                }
+            };
             return view.child(
                 card()
                     .p(px(space::LG))
                     .gap(px(space::SM))
-                    .child(title("Nothing in this queue yet", ty::CARD_TITLE))
-                    .child(txt(
-                        if filter == "Missed" && cfg!(target_family = "wasm") {
-                            "After an incorrect answer, choose Retry later to save it here. Submit a correct answer to clear it."
-                        } else if filter == "Missed" {
-                            "A submitted mistake stays here until you submit a correct answer."
-                        } else if cfg!(target_family = "wasm") {
-                            "Clear filters or choose another subject. Choose Retry later after a missed check to practice it here."
-                        } else {
-                            "Clear filters or choose another subject. Submitted mistakes become Retry missed; passed reviews return when due."
-                        },
-                        ty::BODY,
-                        colors().soft,
-                    ))
-                    .child(row().child(button(
-                        cx,
-                        "Clear filters",
-                        "rotate-ccw",
-                        Change::Clear.into(),
-                        false,
-                    ))),
+                    .child(title(heading, ty::CARD_TITLE))
+                    .child(txt(detail, ty::BODY, colors().soft))
+                    .child(
+                        row()
+                            .flex_wrap()
+                            .gap(px(space::SM))
+                            .when_some(clear, |v, (label, _)| {
+                                v.child(button(
+                                    cx,
+                                    label,
+                                    "rotate-ccw",
+                                    Change::Clear.into(),
+                                    false,
+                                ))
+                            })
+                            .when(clear.is_none(), |v| {
+                                v.child(link(
+                                    cx,
+                                    "My paths",
+                                    self.host.destination(Destination::Paths),
+                                ))
+                            }),
+                    ),
             );
         }
         let clear = !filter.is_empty()
@@ -1855,5 +1923,25 @@ impl<P: Progress> View<'_, P> {
                 queue
             },
         )
+    }
+}
+
+#[cfg(test)]
+mod recovery_tests {
+    use super::clear_results;
+
+    #[test]
+    fn reset_action_names_only_the_removable_criteria() {
+        for (searching, filtering, expected) in [
+            (false, false, None),
+            (true, false, Some("Clear search")),
+            (false, true, Some("Clear filters")),
+            (true, true, Some("Clear search and filters")),
+        ] {
+            assert_eq!(
+                clear_results(searching, filtering).map(|(label, _)| label),
+                expected
+            );
+        }
     }
 }

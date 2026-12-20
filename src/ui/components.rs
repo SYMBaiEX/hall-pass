@@ -147,14 +147,18 @@ pub(super) fn interactive(
                 spread_radius: px(width),
                 ..material::shade(0., 0., 0., 0)
             };
+            // GPUI paints shadows in order. Keep the dark or light theme's
+            // inner surface behind text even when a link has no fill.
             x.shadow(vec![
-                ring(layout::RULE, colors().deep),
                 ring(layout::INDICATOR + layout::RULE, colors().ink),
+                ring(layout::RULE, colors().deep),
             ])
         })
 }
 pub fn tap(cx: &Cx, label: impl Into<SharedString>, act: Act) -> Stateful<Div> {
-    key_operable(cx, interactive(("action", next_id()), label), act.clone())
+    // GPUI synthesizes an on_click event for an unmodified Enter/Space
+    // release. Do not also dispatch the action on key down.
+    interactive(("action", next_id()), label)
         .on_click(cx.listener(move |s, _, w, cx| s.act(act.clone(), w, cx)))
 }
 pub fn pills() -> bool {
@@ -382,6 +386,85 @@ pub(super) fn count(n: usize, singular: &str, plural: &str) -> String {
 pub use super::shared::emblem;
 
 pub use super::shared::{mono, rule};
+
+pub(super) struct RubricProgress {
+    met: usize,
+    revise: usize,
+    unreviewed: usize,
+}
+
+impl RubricProgress {
+    pub(super) fn new(review: &[Option<bool>]) -> Self {
+        Self {
+            met: review.iter().filter(|mark| **mark == Some(true)).count(),
+            revise: review.iter().filter(|mark| **mark == Some(false)).count(),
+            unreviewed: review.iter().filter(|mark| mark.is_none()).count(),
+        }
+    }
+
+    pub(super) fn all_met(&self) -> bool {
+        self.met > 0 && self.revise == 0 && self.unreviewed == 0
+    }
+
+    pub(super) fn needs_revision(&self) -> bool {
+        self.revise > 0
+    }
+
+    pub(super) fn summary(&self) -> String {
+        if self.all_met() {
+            format!("All {} met", self.met)
+        } else {
+            format!(
+                "{} met · {} to revise · {} unreviewed",
+                self.met, self.revise, self.unreviewed
+            )
+        }
+    }
+
+    pub(super) fn compact_guidance(&self) -> &'static str {
+        if self.needs_revision() {
+            "Edit draft. Editing resets marks."
+        } else if self.all_met() {
+            "Check length and content before submitting."
+        } else {
+            "Mark Met or Revise. Editing resets marks."
+        }
+    }
+
+    pub(super) fn guidance(&self) -> &'static str {
+        if self.needs_revision() {
+            "Edit your draft to address Revise marks. Editing resets all marks."
+        } else if self.all_met() {
+            "Check the assignment length and content before submitting."
+        } else {
+            "Assess the unreviewed criteria yourself. Mark each Met or Revise. Editing resets marks."
+        }
+    }
+}
+
+#[cfg(test)]
+mod rubric_progress_tests {
+    use super::RubricProgress;
+
+    #[test]
+    fn progress_distinguishes_unreviewed_and_revise() {
+        let incomplete = RubricProgress::new(&[Some(true), None]);
+        assert_eq!(incomplete.summary(), "1 met · 0 to revise · 1 unreviewed");
+        assert!(incomplete.guidance().contains("unreviewed"));
+        assert!(!incomplete.all_met());
+
+        let revise = RubricProgress::new(&[Some(true), Some(false), None]);
+        assert_eq!(revise.summary(), "1 met · 1 to revise · 1 unreviewed");
+        assert!(revise.guidance().contains("Edit your draft"));
+        assert!(!revise.all_met());
+
+        let complete = RubricProgress::new(&[Some(true), Some(true)]);
+        assert_eq!(complete.summary(), "All 2 met");
+        assert!(complete.all_met());
+        assert!(complete.guidance().contains("before submitting"));
+        assert!(!RubricProgress::new(&[]).all_met());
+    }
+}
 
 pub(super) fn rubric_items(e: &Exercise, review: &[Option<bool>], large: bool, cx: &Cx) -> Div {
     let mut list = col().gap(px(space::XS)).flex_none();

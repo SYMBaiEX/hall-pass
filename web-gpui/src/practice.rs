@@ -904,6 +904,14 @@ impl Workspace {
                 work = work.child(reader::rich(&e.hint, self.large));
             }
             work = work.children(result);
+            if portfolio && !state.draft_status.is_empty() {
+                work = work.child(
+                    txt(state.draft_status, ty::META, c.soft)
+                        .id("draft-status")
+                        .role(Role::Status)
+                        .aria_label(state.draft_status),
+                );
+            }
             if portfolio && state.report.is_some() {
                 let feedback = state.feedback_summary().to_owned();
                 work = work.child(
@@ -914,12 +922,31 @@ impl Workspace {
                 );
                 if state.correct() {
                     work = work.child(reader::rich(&e.feedback, self.large));
+                    let review = RubricProgress::new(&state.reviewed);
+                    let summary = review.summary();
                     work = work
-                        .child(txt(
-                            "Mark each criterion Met or Revise. Editing resets your review.",
-                            ty::BODY,
-                            c.soft,
-                        ))
+                        .child(
+                            txt(
+                                summary.clone(),
+                                ty::CONTROL,
+                                if review.all_met() { c.green } else { c.soft },
+                            )
+                            .font_weight(FontWeight::BOLD)
+                            .id("rubric-progress")
+                            .role(Role::Status)
+                            .aria_label(summary),
+                        )
+                        .when(!state.saved, |v| {
+                            v.child(txt(
+                                review.guidance(),
+                                ty::BODY,
+                                if review.needs_revision() {
+                                    c.accent
+                                } else {
+                                    c.soft
+                                },
+                            ))
+                        })
                         .child(rubric_items(e, &state.reviewed, self.large, cx))
                         .child(key_chip(cx, "Sample response", state.sample, Act::Sample));
                     if state.sample {
@@ -939,7 +966,7 @@ impl Workspace {
             if state.retry_error {
                 work = work.child(txt("Could not save for retry. Try again.", ty::META, c.red));
             }
-            if !state.draft_status.is_empty() {
+            if !portfolio && !state.draft_status.is_empty() {
                 work = work.child(
                     txt(state.draft_status, ty::META, c.soft)
                         .id("draft-status")

@@ -811,20 +811,7 @@ fn cloud_page(path: &str) -> String {
 }
 
 fn cloud_action_events(cx: &Cx, control: Stateful<Div>, action: CloudAct) -> Stateful<Div> {
-    let click = action.clone();
-    control
-        .on_click(cx.listener(move |s, _, w, cx| s.cloud_action(click.clone(), w, cx)))
-        .on_key_down(cx.listener(move |s, e: &KeyDownEvent, w, cx| {
-            if matches!(e.keystroke.key.as_str(), "enter" | "space")
-                && e.keystroke.modifiers == Modifiers::default()
-            {
-                cx.stop_propagation();
-                w.prevent_default();
-                if !e.is_held {
-                    s.cloud_action(action.clone(), w, cx)
-                }
-            }
-        }))
+    control.on_click(cx.listener(move |s, _, w, cx| s.cloud_action(action.clone(), w, cx)))
 }
 
 fn cloud_button(

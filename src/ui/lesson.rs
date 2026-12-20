@@ -120,22 +120,9 @@ impl Hall {
     }
 
     fn disclosure_toggle(&self, default_open: bool, label: &'static str, cx: &Cx) -> Stateful<Div> {
-        interactive(("action", next_id()), label)
-            .on_click(cx.listener(move |s, _, w, cx| {
-                s.flip_primer(default_open, w, cx);
-            }))
-            .on_key_down(cx.listener(move |s, e: &KeyDownEvent, w, cx| {
-                let activation = matches!(e.keystroke.key.as_str(), "enter" | "space")
-                    && e.keystroke.modifiers == Modifiers::default();
-                if activation {
-                    cx.stop_propagation();
-                    w.prevent_default();
-                    if activation_press(e.keystroke.key.as_str(), e.keystroke.modifiers, e.is_held)
-                    {
-                        s.flip_primer(default_open, w, cx);
-                    }
-                }
-            }))
+        interactive(("action", next_id()), label).on_click(cx.listener(move |s, _, w, cx| {
+            s.flip_primer(default_open, w, cx);
+        }))
     }
 
     fn compact_task_prompt(&self, e: &Exercise, cx: &Cx) -> Div {

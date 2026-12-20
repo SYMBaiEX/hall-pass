@@ -376,6 +376,51 @@ pub(super) fn start(w: &Window, cx: &mut Cx) {
                 {
                     scroll(cx, &format!("{pair}-{name}-end"), single_pane).await;
                 }
+                if *name == "writing" {
+                    cx.update(|w, cx| {
+                        this.update(cx, |v, cx| {
+                            v.act(Act::Input("Synthetic draft for review.".into()), w, cx);
+                            assert!(!v.review.is_empty());
+                            assert!(v.review.iter().all(Option::is_none));
+                            v.act(Act::File(1), w, cx);
+                            assert_eq!(v.tab, 1);
+                        })
+                        .unwrap()
+                    })
+                    .unwrap();
+                    engineering::capture(cx, &format!("{pair}-rubric-pending")).await;
+                    if single_pane {
+                        scroll(cx, &format!("{pair}-rubric-pending-end"), true).await;
+                    }
+                    cx.update(|w, cx| {
+                        this.update(cx, |v, cx| {
+                            v.act(Act::Review(0, false), w, cx);
+                            assert_eq!(v.review[0], Some(false));
+                            assert_eq!(v.tab, 1);
+                        })
+                        .unwrap()
+                    })
+                    .unwrap();
+                    engineering::capture(cx, &format!("{pair}-rubric-revise")).await;
+                    if single_pane {
+                        scroll(cx, &format!("{pair}-rubric-revise-end"), true).await;
+                    }
+                    cx.update(|w, cx| {
+                        this.update(cx, |v, cx| {
+                            v.act(Act::File(0), w, cx);
+                            assert_eq!(v.tab, 0);
+                            assert_eq!(
+                                v.writing.read(cx).value().as_str(),
+                                "Synthetic draft for review."
+                            );
+                            v.act(Act::Input("Synthetic revised draft.".into()), w, cx);
+                            assert!(v.review.iter().all(Option::is_none));
+                        })
+                        .unwrap()
+                    })
+                    .unwrap();
+                    engineering::capture(cx, &format!("{pair}-rubric-return")).await;
+                }
                 if *name == "paths" {
                     let tile = LAST_TILE.get().expect("last path card");
                     println!("{pair} bottom path {tile:?}");
