@@ -68,8 +68,27 @@ pub(super) fn start(w: &Window, cx: &mut Cx) {
             super::companion::click(cx, "Home path menu");
             capture(cx, &format!("{prefix}-home-menu")).await;
             display::key(cx, "escape");
+            if width > 800. {
+                let goal = this.update(cx, |v, _| v.p.goal()).unwrap();
+                companion::click(cx, "weekly-goal");
+                capture(cx, &format!("{prefix}-goal-menu")).await;
+                display::key(cx, "down");
+                display::key(cx, "enter");
+                this.update(cx, |v, _| {
+                    assert_ne!(v.p.goal(), goal);
+                    assert_eq!(v.page, Page::Home);
+                })
+                .unwrap();
+                act(cx, Act::WeeklyGoal(goal));
+            }
             for (index, section) in [(1, "path"), (2, "progress"), (0, "course")] {
-                act(cx, Act::Overview(index));
+                if index == 1 {
+                    companion::click(cx, "overview-tabs");
+                } else {
+                    act(cx, Act::Overview(index));
+                }
+                this.update(cx, |h, _| assert_eq!(h.overview_tab, index))
+                    .unwrap();
                 settle_pane(cx).await;
                 capture(cx, &format!("{prefix}-home-{section}")).await;
             }
@@ -133,7 +152,21 @@ pub(super) fn start(w: &Window, cx: &mut Cx) {
             .unwrap();
             act(cx, Act::Motion);
             act(cx, Act::Settings(Change::Tab(1)));
-            act(cx, Act::Large);
+            if width > 800. {
+                settle_pane(cx).await;
+                this.update(cx, |_, cx| assert!(cx.reduce_motion()))
+                    .unwrap();
+                companion::click(cx, "interface-style");
+                this.update(cx, |h, _| {
+                    assert_eq!(h.settings.a.style, appearance::Style::Studio)
+                })
+                .unwrap();
+                display::key(cx, "cmd-z");
+                companion::click(cx, "large-lesson-text");
+                this.update(cx, |h, _| assert!(h.p.large)).unwrap();
+            } else {
+                act(cx, Act::Large);
+            }
             act(cx, Act::Settings(Change::ResetSection));
             this.update(cx, |h, _| assert!(!h.p.large && h.p.reduce_motion))
                 .unwrap();

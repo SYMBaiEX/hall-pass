@@ -120,18 +120,15 @@ impl Hall {
                             )),
                     ),
             ))
-            .child(setting(
+            .child(choices(
+                cx,
                 "Intensity",
-                group().children(
-                    [
-                        (Intensity::Low, "Low"),
-                        (Intensity::Medium, "Medium"),
-                        (Intensity::High, "High"),
-                    ]
-                    .map(|(intensity, label)| {
-                        option(cx, label, a.with_glow(Glow { intensity, ..g }))
-                    }),
-                ),
+                [
+                    (Intensity::Low, "Low"),
+                    (Intensity::Medium, "Medium"),
+                    (Intensity::High, "High"),
+                ]
+                .map(|(intensity, label)| (label, a.with_glow(Glow { intensity, ..g }))),
             ))
             .child(rule())
             .child(flag(
@@ -143,16 +140,15 @@ impl Hall {
                     ..g
                 }),
             ))
-            .child(setting(
+            .child(choices(
+                cx,
                 "Animation speed",
-                group().children(
-                    [
-                        (Speed::Slow, "Slow"),
-                        (Speed::Steady, "Steady"),
-                        (Speed::Brisk, "Brisk"),
-                    ]
-                    .map(|(speed, label)| option(cx, label, a.with_glow(Glow { speed, ..g }))),
-                ),
+                [
+                    (Speed::Slow, "Slow"),
+                    (Speed::Steady, "Steady"),
+                    (Speed::Brisk, "Brisk"),
+                ]
+                .map(|(speed, label)| (label, a.with_glow(Glow { speed, ..g }))),
             ))
             .child(txt(hint, ty::META, colors().soft))
     }
@@ -302,14 +298,15 @@ impl Hall {
                         .gap(px(space::XS))
                         .child(txt(label, ty::CONTROL, colors().ink))
                         .child(
-                            material::surface(row(), Level::Well)
-                                .rounded(px(look().corner(6.)))
-                                .px(px(space::XS))
-                                .py(px(2.))
-                                .child(
-                                    txt(keys, ty::CONTROL, colors().ink)
-                                        .font_weight(FontWeight::SEMIBOLD),
-                                ),
+                            row()
+                                .gap(px(3.))
+                                .children(keys.split_whitespace().map(|key| {
+                                    gpui_component::kbd::Kbd::label(key)
+                                        .outline()
+                                        .px(px(space::XS))
+                                        .py(px(4.))
+                                        .text_color(rgb(colors().ink))
+                                })),
                         )
                 }))
         };
@@ -351,6 +348,10 @@ impl Hall {
     }
 
     fn workspace_panel(&self, cx: &Cx) -> Div {
+        #[cfg(target_os = "macos")]
+        let system_reduced = ambient::system_reduced();
+        #[cfg(not(target_os = "macos"))]
+        let system_reduced = false;
         let a = look();
         let compact = compact_viewport();
         col()
@@ -360,7 +361,7 @@ impl Hall {
                 v.child(material::surface(col(), Level::Well)
                     .rounded(px(look().corner(14.))).p(px(12.)).gap(px(space::XS))
                     .child(flag(cx, "Reduce motion", self.p.reduce_motion, Act::Motion))
-                    .child(txt(if cx.reduce_motion() {
+                    .child(txt(if system_reduced {
                         "Reduce Motion is also on in macOS. Animations stay off while it’s enabled."
                     } else {
                         "Limit transitions, Guide animations and background movement."
@@ -576,15 +577,18 @@ impl Hall {
                 4 => "Reset background",
                 _ => "Reset guide",
             };
+            let reset = button(
+                cx,
+                if compact { "Reset tab" } else { label },
+                "rotate-ccw",
+                Act::Settings(Change::ResetSection),
+                false,
+            );
+            #[cfg(feature = "visual-tests")]
+            let reset = smoke::companion::probe(reset, "reset-settings-tab");
             row()
                 .gap(px(space::XS))
-                .child(button(
-                    cx,
-                    if compact { "Reset tab" } else { label },
-                    "rotate-ccw",
-                    Act::Settings(Change::ResetSection),
-                    false,
-                ))
+                .child(reset)
                 .when(self.settings.undo.is_some(), |v| {
                     v.child(button(
                         cx,
@@ -703,7 +707,6 @@ impl Hall {
                             let Ok(number @ 1..=8) = key.parse::<usize>() else {
                                 return;
                             };
-                            w.focus(&s.settings.focus, cx);
                             Change::Tab(number - 1)
                         }
                     };

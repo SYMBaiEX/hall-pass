@@ -175,6 +175,10 @@ impl WeeklyProgress {
             )
         }
         if cfg!(not(any(target_os = "ios", target_family = "wasm"))) {
+            #[cfg(target_os = "macos")]
+            let summary =
+                mac::kit::week_summary(self.heading(), self.goal_label(days), days, self.target);
+            #[cfg(not(target_os = "macos"))]
             let summary = col()
                 .min_w_0()
                 .gap(px(space::XS))
@@ -202,7 +206,16 @@ impl WeeklyProgress {
                     row()
                         .flex_wrap()
                         .gap(px(space::SM))
-                        .child(link(cx, "Set goal", set_goal))
+                        .child({
+                            #[cfg(target_os = "macos")]
+                            {
+                                mac::kit::weekly_goal(cx, self.target)
+                            }
+                            #[cfg(not(target_os = "macos"))]
+                            {
+                                link(cx, "Set goal", set_goal)
+                            }
+                        })
                         .child(link(cx, "Medals", medals)),
                 );
         }

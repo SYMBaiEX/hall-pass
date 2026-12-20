@@ -34,6 +34,8 @@ fn navigation_focus(control: Stateful<Div>) -> Stateful<Div> {
 struct Fade {
     start: Instant,
     from: f32,
+    #[cfg(target_os = "macos")]
+    velocity: f32,
     docked: bool,
 }
 
@@ -63,15 +65,21 @@ impl Sidebar {
             self.drawer
         }
     }
-    fn sample(&self) -> f32 {
+    fn sample(&self) -> (f32, f32) {
         let end = if self.expanded() { 1. } else { 0. };
         if let Some(f) = &self.fade
             && f.docked == docked()
         {
-            let t = (f.start.elapsed().as_secs_f32() / FADE).min(1.);
-            return f.from + (end - f.from) * t * t * (3. - 2. * t);
+            let seconds = f.start.elapsed().as_secs_f32();
+            #[cfg(target_os = "macos")]
+            return mac::motion::panel(f.from, f.velocity, end, seconds);
+            #[cfg(not(target_os = "macos"))]
+            {
+                let t = (seconds / FADE).min(1.);
+                return (f.from + (end - f.from) * t * t * (3. - 2. * t), 0.);
+            }
         }
-        end
+        (end, 0.)
     }
     pub fn extent(&mut self, w: &mut Window, reduced: bool, cx: &mut Cx) -> f32 {
         if docked() && self.drawer {
@@ -86,7 +94,7 @@ impl Sidebar {
         if self.fade.is_some() {
             w.request_animation_frame()
         }
-        self.sample()
+        self.sample().0
     }
     fn restore(&mut self, w: &mut Window, cx: &mut Cx) {
         if let Some(handle) = self.before.take() {
@@ -133,7 +141,7 @@ impl Hall {
         SECTIONS.iter().position(|(p, _)| p == page)
     }
     pub fn toggle_sidebar(&mut self, w: &mut Window, cx: &mut Cx) {
-        let from = self.sidebar.sample();
+        let (from, _velocity) = self.sidebar.sample();
         if docked() {
             if self.sidebar.links.iter().any(|h| h.is_focused(w)) {
                 w.focus(&self.sidebar.toggle, cx);
@@ -159,6 +167,8 @@ impl Hall {
         self.sidebar.fade = Some(Fade {
             start: Instant::now(),
             from,
+            #[cfg(target_os = "macos")]
+            velocity: _velocity,
             docked: docked(),
         });
         cx.notify();
@@ -227,7 +237,15 @@ impl Hall {
     }
 
     // Keep focus order and destination labels identical in all three sizes.
-    fn desktop_list(&self, cx: &Cx, short: bool, height: f32, rail: bool, drawer: bool) -> Div {
+    fn desktop_list(
+        &self,
+        cx: &Cx,
+        short: bool,
+        height: f32,
+        rail: bool,
+        drawer: bool,
+        extent: f32,
+    ) -> Div {
         use material::Level;
         let c = colors();
         let current = self.current_section();
@@ -235,14 +253,19 @@ impl Hall {
         let mut list = col().w_full().gap(px(3.));
         for (i, (name, button)) in items.into_iter().enumerate() {
             if i % 3 == 0 {
-                if rail || short {
+                if short || (rail && !cfg!(target_os = "macos")) {
                     if i > 0 {
                         list = list.child(div().h(px(3.)).flex_none());
                     }
                 } else {
+                    // Collapse the space above the icons along with the panel.
+                    let open = if drawer && i == 0 { 39. } else { 30. };
+                    let closed = if i == 0 { 0. } else { 3. };
                     list = list.child(
                         row()
-                            .h(px(if drawer && i == 0 { 39. } else { 30. }))
+                            .overflow_hidden()
+                            .opacity(extent)
+                            .h(px(closed + (open - closed) * extent))
                             .flex_none()
                             .px(px(space::XS))
                             .child(
@@ -326,7 +349,7 @@ impl Hall {
         list
     }
 
-    fn navigation(&self, cx: &Cx, close: Option<Stateful<Div>>) -> Stateful<Div> {
+    fn navigation(&self, cx: &Cx, close: Option<Stateful<Div>>, extent: f32) -> Stateful<Div> {
         if cfg!(target_os = "ios") {
             return match close {
                 None => desk::navigation(self.current_section(), self.sidebar_items(cx)),
@@ -336,8 +359,13 @@ impl Hall {
             };
         }
         let (short, height) = desk::navigation_rows();
-        let rail = close.is_none() && self.sidebar.sample() <= 0.;
-        let links = self.desktop_list(cx, short, height, rail, close.is_some());
+        let rail = close.is_none() && extent <= 0.;
+        let spacing = if cfg!(target_os = "macos") && close.is_none() {
+            extent
+        } else {
+            1.
+        };
+        let links = self.desktop_list(cx, short, height, rail, close.is_some(), spacing);
         let frame = desk::navigation_frame(short).when(rail, |v| v.w(px(desk::RAIL)));
         if let Some(close) = close {
             frame
@@ -352,10 +380,10 @@ impl Hall {
         }
     }
 
-    pub fn sidebar_panel(&self, cx: &Cx) -> impl IntoElement + use<> {
+    pub fn sidebar_panel(&self, extent: f32, cx: &Cx) -> impl IntoElement + use<> {
         let dock = docked();
-        let mut panel = self.navigation(cx, None);
-        if dock && self.sidebar.sample() > 0. && viewport().height >= 780. {
+        let mut panel = self.navigation(cx, None, extent);
+        if dock && extent > 0. && viewport().height >= 780. {
             let key = if self.lib.lookup(&self.p.active).is_none() {
                 self.lib.next(&self.p)
             } else {
@@ -436,7 +464,7 @@ impl Hall {
                     .left(px(-24. * (1. - extent)))
                     .occlude()
                     .shadow_lg()
-                    .child(self.navigation(cx, Some(close))),
+                    .child(self.navigation(cx, Some(close), extent)),
             )
     }
 }

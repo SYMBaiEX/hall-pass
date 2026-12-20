@@ -251,6 +251,9 @@ async fn exercise_display(this: WeakEntity<Hall>, cx: &mut AsyncWindowContext) {
             click(cx, 74., -62.);
             assert_eq!(look().glow().color, Some(0xeab791));
             capture(cx, "bronze").await;
+            #[cfg(target_os = "macos")]
+            super::companion::click(cx, "reset-settings-tab");
+            #[cfg(not(target_os = "macos"))]
             click(cx, 315., -251.);
             assert_eq!(look().glow(), ambient::Glow::recommended(Scheme::Default));
             assert_eq!(look().glow().tint(Scheme::Default), 0xdcdcdc);

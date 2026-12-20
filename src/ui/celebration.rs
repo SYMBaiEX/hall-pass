@@ -163,6 +163,9 @@ impl Celebration {
             Finish::Emblem => 38.,
             _ => 52.,
         };
+        #[cfg(target_os = "macos")]
+        let scale = mac::motion::medal_scale(tempo);
+        #[cfg(not(target_os = "macos"))]
         let scale = 1. - 0.72 * (-7.6 * tempo).exp() * (14. * tempo).cos();
         let side = size * scale;
         let label = if self.xp > 0 {

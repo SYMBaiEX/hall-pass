@@ -416,6 +416,11 @@ impl Hall {
             Change::Tab(idx) => {
                 #[cfg(target_os = "macos")]
                 if settings.tab != idx {
+                    // Kit controls own focus while mounted. Return it to the dialog
+                    // before removing the focused control with the outgoing pane.
+                    if settings.open {
+                        w.focus(&settings.focus, cx);
+                    }
                     settings.undo = None;
                 }
                 settings.error.clear();

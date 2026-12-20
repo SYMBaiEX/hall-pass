@@ -1281,6 +1281,9 @@ impl Dashboard<'_> {
         if (desktop_home || look().modern()) && look().overview {
             let index = self.overview_tab.min(if look().rewards { 2 } else { 1 });
             let compact = width < 620.;
+            #[cfg(target_os = "macos")]
+            let tabs = mac::kit::overview(cx, index, look().rewards, self.overview);
+            #[cfg(not(target_os = "macos"))]
             let tabs = row()
                 .gap(px(if compact { space::TINY } else { space::SM }))
                 .children(

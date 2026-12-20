@@ -2,7 +2,9 @@
 //! Neither the reader position nor a preview changes a learner's credits.
 use super::*;
 
+pub(super) mod kit;
 mod lesson;
+pub(super) mod motion;
 mod orientation;
 pub(super) mod workshop;
 

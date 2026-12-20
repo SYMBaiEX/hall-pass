@@ -4,6 +4,27 @@ use tokens::settings as ui;
 pub(super) fn change(a: Appearance) -> Act {
     Act::Settings(Change::Apply(a))
 }
+pub(super) fn choices<const N: usize>(
+    cx: &Cx,
+    name: &'static str,
+    items: [(&'static str, Appearance); N],
+) -> Div {
+    #[cfg(target_os = "macos")]
+    {
+        let options = items
+            .into_iter()
+            .map(|(label, next)| (label.to_string(), look() == next, change(next)))
+            .collect();
+        setting(name, mac::kit::choices(cx, name, options))
+    }
+    #[cfg(not(target_os = "macos"))]
+    setting(
+        name,
+        group().children(items.map(|(label, next)| option(cx, label, next))),
+    )
+}
+
+#[cfg(not(target_os = "macos"))]
 pub(super) fn option(cx: &Cx, label: &str, next: Appearance) -> Stateful<Div> {
     chip(cx, label, look() == next, change(next))
 }
@@ -22,10 +43,16 @@ pub(super) fn setting(label: &str, controls: impl IntoElement) -> Div {
 pub(super) fn group() -> Div {
     row().flex_wrap().gap(px(space::XS))
 }
-pub(super) fn compact_viewport() -> bool {
+pub(crate) fn compact_viewport() -> bool {
     let view = viewport();
     view.width < 600. || view.height < 520.
 }
+#[cfg(target_os = "macos")]
+pub(super) fn flag(cx: &Cx, label: &str, selected: bool, action: Act) -> Div {
+    setting(label, mac::kit::toggle(cx, label, selected, action))
+}
+
+#[cfg(not(target_os = "macos"))]
 pub(super) fn flag(cx: &Cx, label: &str, selected: bool, action: Act) -> Div {
     let thumb = div()
         .size(px(mark::MEDIUM as f32))
@@ -306,51 +333,46 @@ pub(crate) fn typography_panel(large: bool, cx: &Cx) -> Div {
                     large,
                 )),
         )
-        .child(setting(
+        .child(choices(
+            cx,
             "Interface",
-            group().children(
-                [
-                    (
-                        Style::Classic,
-                        if a.modern() { "Geometric" } else { "Classic" },
-                    ),
-                    (Style::Studio, "Studio"),
-                    (Style::Terminal, "Terminal"),
-                ]
-                .map(|(style, label)| option(cx, label, Appearance { style, ..a })),
-            ),
+            [
+                (
+                    Style::Classic,
+                    if a.modern() { "Geometric" } else { "Classic" },
+                ),
+                (Style::Studio, "Studio"),
+                (Style::Terminal, "Terminal"),
+            ]
+            .map(|(style, label)| (label, Appearance { style, ..a })),
         ))
-        .child(setting(
+        .child(choices(
+            cx,
             "Spacing",
-            group().children(
-                [(false, "Comfortable"), (true, "Compact")]
-                    .map(|(compact, label)| option(cx, label, Appearance { compact, ..a })),
-            ),
+            [(false, "Comfortable"), (true, "Compact")]
+                .map(|(compact, label)| (label, Appearance { compact, ..a })),
         ))
-        .child(setting(
+        .child(choices(
+            cx,
             "Corners",
-            group().children(
-                [
-                    (Corners::Auto, "Theme"),
-                    (Corners::Soft, "Rounded"),
-                    (Corners::Square, "Square"),
-                ]
-                .map(|(corners, label)| option(cx, label, Appearance { corners, ..a })),
-            ),
+            [
+                (Corners::Auto, "Theme"),
+                (Corners::Soft, "Rounded"),
+                (Corners::Square, "Square"),
+            ]
+            .map(|(corners, label)| (label, Appearance { corners, ..a })),
         ))
-        .child(setting(
+        .child(choices(
+            cx,
             "Lesson text",
-            group().children(
-                [(false, "Sans"), (true, "Serif")]
-                    .map(|(serif, label)| option(cx, label, Appearance { serif, ..a })),
-            ),
+            [(false, "Sans"), (true, "Serif")]
+                .map(|(serif, label)| (label, Appearance { serif, ..a })),
         ))
-        .child(setting(
+        .child(choices(
+            cx,
             "Line height",
-            group()
-                .children([135, 155, 180].map(|leading| {
-                    option(cx, &format!("{leading}%"), Appearance { leading, ..a })
-                })),
+            [(135, "135%"), (155, "155%"), (180, "180%")]
+                .map(|(leading, label)| (label, Appearance { leading, ..a })),
         ))
         .child(flag(cx, "Large lesson text", large, Act::Large))
         .child(flag(
@@ -418,13 +440,8 @@ pub(crate) fn home_panel(cx: &Cx) -> Div {
             .gap(px(if compact { space::SM } else { space::MD }))
             .child(title(desk::section_label("Dashboard"), ty::SECTION))
             .child(preview)
-            .child(setting(
-                "Chapters",
-                group().children(
-                    [(1, "List"), (2, "Two columns"), (3, "Three columns")]
-                        .map(|(chapters, label)| option(cx, label, Appearance { chapters, ..a })),
-                ),
-            ))
+            .child(choices(cx, "Chapters", [(1, "List"), (2, "Two columns"), (3, "Three columns")]
+                        .map(|(chapters, label)| (label, Appearance { chapters, ..a }))))
             .child(flag(
                 cx,
                 "Numbered lesson shortcuts",
@@ -516,26 +533,23 @@ pub(crate) fn workspace_layout(cx: &Cx) -> Div {
     col()
         .gap(px(if compact { space::MD } else { space::LG }))
         .child(sample)
-        .child(setting(
+        .child(choices(
+            cx,
             "Reading width",
-            group()
-                .children([42, 49, 56].map(|reading| {
-                    option(cx, &format!("{reading}%"), Appearance { reading, ..a })
-                })),
+            [(42, "42%"), (49, "49%"), (56, "56%")]
+                .map(|(reading, label)| (label, Appearance { reading, ..a })),
         ))
-        .child(setting(
+        .child(choices(
+            cx,
             "Assignment pane",
-            group().children(
-                [(false, "Right"), (true, "Left")]
-                    .map(|(reverse, label)| option(cx, label, Appearance { reverse, ..a })),
-            ),
+            [(false, "Right"), (true, "Left")]
+                .map(|(reverse, label)| (label, Appearance { reverse, ..a })),
         ))
-        .child(setting(
+        .child(choices(
+            cx,
             "Code editor",
-            group().children(
-                [13, 14, 16, 18]
-                    .map(|editor| option(cx, &format!("{editor} px"), Appearance { editor, ..a })),
-            ),
+            [(13, "13 px"), (14, "14 px"), (16, "16 px"), (18, "18 px")]
+                .map(|(editor, label)| (label, Appearance { editor, ..a })),
         ))
 }
 

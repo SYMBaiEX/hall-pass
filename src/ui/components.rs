@@ -123,8 +123,13 @@ pub(super) fn answer_mark(pass: bool, size: u16, tone: u32, reduced: bool) -> Di
     }
     slot.child(glyph.with_animation(
         "correct-answer-mark",
-        Animation::new(Duration::from_millis(effect::REVEAL_MS)).with_easing(ease_in_out),
+        Animation::new(Duration::from_millis(effect::REVEAL_MS)),
         move |v, t| {
+            #[cfg(target_os = "macos")]
+            let scale = mac::motion::success_scale(t);
+            #[cfg(not(target_os = "macos"))]
+            let t = ease_in_out(t);
+            #[cfg(not(target_os = "macos"))]
             let scale = if t < 0.7 {
                 0.72 + 0.52 * t
             } else {

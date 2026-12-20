@@ -259,9 +259,15 @@ impl Ink {
                             Point::default()
                         } else {
                             let curl = (index as f32 * 0.61).sin();
+                            // Only the arriving letters move. Keep the shaped line,
+                            // the speech clock and the pen endpoint independent.
+                            #[cfg(target_os = "macos")]
+                            let travel = 1. - crate::ui::mac::motion::reveal(t);
+                            #[cfg(not(target_os = "macos"))]
+                            let travel = u * u;
                             point(
-                                px(u * u * (6. + 3. * curl)),
-                                px(u * u * (8. + 4. * curl)
+                                px(travel * (6. + 3. * curl)),
+                                px(travel * (8. + 4. * curl)
                                     - 2.7 * (t * std::f32::consts::PI).sin()),
                             )
                         };

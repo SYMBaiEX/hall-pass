@@ -71,7 +71,9 @@ pub mod mark {
     pub const PATH: u16 = 37;
     pub const BRAND: f32 = 37.;
     pub const USER: f32 = 40.;
+    #[cfg(not(target_os = "macos"))]
     pub const USER_SWITCH: f32 = 43.;
+    #[cfg(not(target_os = "macos"))]
     pub const SWITCH_INSET: f32 = 3.;
     pub const PROFILE: f32 = 56.;
     pub const CHEST: f32 = 53.;
@@ -186,6 +188,19 @@ pub fn install(a: Appearance, cx: &mut App) {
             palette.button_hover = rgb(c.control_hover).into();
             palette.accent = rgb(c.selected).into();
             palette.accent_foreground = rgb(c.ink).into();
+            #[cfg(target_os = "macos")]
+            {
+                palette.switch = rgb(c.strong_edge).into();
+                palette.switch_thumb = rgb(c.on_primary).into();
+                palette.tab_bar_segmented = rgb(c.strong_edge).into();
+                palette.button_primary = rgb(c.accent).into();
+                palette.button_primary_foreground = rgb(c.on_primary).into();
+                palette.button_primary_active = rgb(c.accent).into();
+                palette.button_primary_hover = rgb(c.accent).into();
+                palette.tab_active = rgb(c.selected).into();
+                palette.tab_foreground = rgb(c.ink).into();
+                palette.tab_active_foreground = rgb(c.ink).into();
+            }
             palette.list = rgb(c.lift).into();
             palette.list_active = rgb(c.selected).into();
             palette.list_hover = rgb(c.hover).into();

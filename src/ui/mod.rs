@@ -105,7 +105,7 @@ pub fn run() {
                 .unwrap();
             gpui_component::init(cx);
             #[cfg(target_os = "macos")]
-            ambient::sync_motion(cx);
+            ambient::sync_motion(cx, false);
 
             cx.text_system().add_fonts(fonts::families()).unwrap();
             cx.bind_keys([
@@ -714,7 +714,10 @@ impl Hall {
             loop {
                 cx.background_executor().timer(Duration::from_secs(2)).await;
                 #[cfg(target_os = "macos")]
-                if this.update(cx, |_, cx| ambient::sync_motion(cx)).is_err() {
+                if this
+                    .update(cx, |h, cx| ambient::sync_motion(cx, h.p.reduce_motion))
+                    .is_err()
+                {
                     break;
                 }
                 let updated = modified();
@@ -1193,7 +1196,7 @@ impl Render for Hall {
                         .h_full()
                         .overflow_hidden()
                         .when(cfg!(target_os = "ios"), |v| v.opacity(extent))
-                        .child(self.sidebar_panel(cx)),
+                        .child(self.sidebar_panel(extent, cx)),
                 )
             })
             .child(content.flex_1().min_w_0().w_auto())

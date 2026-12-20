@@ -109,12 +109,13 @@ pub fn reveal(id: impl Into<ElementId>, content: Div) -> AnyElement {
         return content.into_any_element();
     }
     // Keep the destination space reserved so neighboring controls stay put.
+    let animation = Animation::new(Duration::from_millis(effect::REVEAL_MS));
+    #[cfg(target_os = "macos")]
+    let animation = animation.with_easing(mac::motion::reveal);
     content
-        .with_animation(
-            id,
-            Animation::new(Duration::from_millis(effect::REVEAL_MS)).with_easing(ease_in_out),
-            |v, t| v.relative().top(px(4. * (1. - t))).opacity(0.56 + t * 0.44),
-        )
+        .with_animation(id, animation, |v, t| {
+            v.relative().top(px(4. * (1. - t))).opacity(0.56 + t * 0.44)
+        })
         .into_any_element()
 }
 
