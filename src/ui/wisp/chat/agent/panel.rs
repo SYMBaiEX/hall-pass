@@ -132,6 +132,7 @@ impl Chat {
         cx: &Cx,
         name: &str,
         compact: bool,
+        floating: bool,
     ) -> Div {
         let a = &self.agent;
         let c = colors();
@@ -167,6 +168,23 @@ impl Chat {
         .child(icon("settings", mark::SMALL, c.soft));
         #[cfg(feature = "visual-tests")]
         let button = smoke::companion::probe(button, "Chat settings");
+        // The floating chat owns the accessibility tree. A keyboard in
+        // landscape leaves no header and the study bar is outside the dialog.
+        let button = if cfg!(target_os = "ios") && floating && viewport().editing_landscape() {
+            interactive("guide-hide-keyboard", "Hide keyboard")
+                .flex()
+                .items_center()
+                .justify_center()
+                .min_w(px(60.))
+                .min_h(px(44.))
+                .child(txt("Done", ty::CONTROL, c.ink).font_weight(FontWeight::SEMIBOLD))
+                .on_click(cx.listener(|s, _, w, cx| {
+                    w.focus(&s.focus, cx);
+                    w.dismiss_virtual_keyboard();
+                }))
+        } else {
+            button
+        };
         let (label, symbol, action) = if a.busy() {
             ("Stop", "square", act(Control::Stop))
         } else if a.remote() && !a.ready() {

@@ -1,5 +1,9 @@
 use super::*;
 
+#[cfg(any(target_os = "ios", test))]
+#[path = "ios_access.rs"]
+pub(super) mod ios_access;
+
 fn sidebar_label(expanded: bool) -> &'static str {
     if expanded {
         "Collapse sidebar"
@@ -185,7 +189,7 @@ impl Hall {
         header::Header {
             toggle,
             search,
-            shortcut: Some(shortcut),
+            shortcut: (!cfg!(target_os = "ios")).then_some(shortcut),
             home: Act::Go(Page::Home),
             accessory,
             settings: tap(cx, "Settings", Act::Settings(appearance::Change::Toggle))

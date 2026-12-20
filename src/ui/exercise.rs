@@ -92,21 +92,21 @@ impl Hall {
         let outcome = status.map(|check| match check {
             CodeStatus::Submitted => (
                 "circle-check",
-                "Submitted",
+                "Recorded",
                 colors().green,
-                "Practice recorded. Open Results for the receipt and output.",
+                "Practice recorded. Open Results for the explanation and output.",
             ),
             CodeStatus::Passed => (
                 "circle-check",
                 "Passed",
                 colors().green,
-                "Practice check passed. Open Results for details.",
+                "Check passed. Submit to record your practice.",
             ),
             CodeStatus::Retry => (
-                "circle-x",
+                "pencil",
                 "Try again",
-                colors().red,
-                "Practice check failed. Open Results to compare expected and actual output.",
+                colors().accent,
+                "Open Results to see what to change. Your code is still here.",
             ),
         });
         let outcome_width = outcome.map_or(0., |(_, label, _, _)| {
@@ -128,7 +128,7 @@ impl Hall {
         let file_tab = |name: &str, symbol: &str, index, essential: bool| {
             let action = Act::File(index);
             if modern {
-                let tab = surfaces::tab(
+                surfaces::tab(
                     cx,
                     name,
                     if width < 415. && !essential {
@@ -137,10 +137,9 @@ impl Hall {
                         symbol
                     },
                     self.tab == index,
-                    action.clone(),
+                    action,
                     true,
-                );
-                key_operable(cx, tab, action)
+                )
             } else {
                 key_chip(cx, name, self.tab == index, action)
             }
@@ -294,6 +293,7 @@ impl Hall {
                 for (i, o) in e.options.iter().enumerate() {
                     v = v.child(
                         key_tap(cx, o.clone(), Act::Input(o.clone()))
+                            .aria_selected(o == s)
                             .min_w_0()
                             .rounded(px(look().corner(radius::CARD)))
                             .border_1()
@@ -352,6 +352,7 @@ impl Hall {
                                       number: Option<usize>,
                                       input: String| {
                         key_tap(cx, key, Act::Input(input))
+                            .aria_selected(selected)
                             .min_w_0()
                             .w_full()
                             .rounded(px(look().corner(radius::CARD)))

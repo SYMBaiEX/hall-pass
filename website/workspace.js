@@ -23,8 +23,27 @@ window.hpExecute = async (exercise, source) => {
 window.hpSaveDraft = (id, exerciseId, revision, text, started) => {
   const state = JSON.parse(localStorage.getItem(storage)) || {}
   state.drafts ??= {}
-  state.drafts[id] = { text, exerciseId, revision, started, savedAt: new Date().toISOString() }
-  localStorage.setItem(storage, JSON.stringify(state))
+  const draft = { text, exerciseId, revision, started, savedAt: new Date().toISOString() }
+  const field = activeLesson?.id === id && activeLesson.revision === revision ? activeLesson : null
+  // The GPUI field is intentionally retained while a lesson is open. Its text
+  // can lag storage after a sync or an edit in another tab.
+  const saved = state.drafts[id]
+  const matches = other => saved?.text === other?.text && saved?.revision === other?.revision &&
+    saved?.exerciseId === other?.exerciseId
+  if (field && window.document.body.dataset.actor && !matches(field.saved) && !matches(draft)) {
+    // Keep private copies separate from practice data rewritten by older tabs.
+    const storageKey = window.hpKey('hallpass.workspace.open-drafts')
+    const copies = JSON.parse(localStorage.getItem(storageKey)) || {}
+    field.copyId ??= 'open-' + window.crypto.randomUUID()
+    const firstEdit = !copies[field.copyId]
+    copies[field.copyId] = { key: id, alternate: draft }
+    localStorage.setItem(storageKey, JSON.stringify(copies))
+    if (firstEdit) window.hpDraftRecovery?.refresh?.()
+  } else {
+    state.drafts[id] = draft
+    localStorage.setItem(storage, JSON.stringify(state))
+  }
+  if (field) field.saved = draft
   queueCloudSync()
 }
 let paths, marketplace
@@ -244,6 +263,7 @@ window.hpOpenLesson = async (id, slug) => {
     const draft = JSON.parse(localStorage.getItem(storage))?.drafts?.[id]
     if (draft?.revision === lesson.revision && draft.exerciseId === lesson.exercise.id)
       lesson.draft = draft.text
+    if (request === lessonRequest) activeLesson.saved = draft
   } catch {}
   lesson.bookmarked = read(key('bookmark.' + id)) === '1'
   lesson.notes = read(key('notes.' + id), '')

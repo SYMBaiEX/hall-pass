@@ -329,7 +329,7 @@ impl Hall {
 
     pub(super) fn export_portfolio(&mut self, cx: &mut Cx) {
         if self.p.portfolios.is_empty() {
-            self.msg = "Submit a program or self-reviewed piece first.".into();
+            self.msg = format!("{EXPORT_FAILED} Submit a program or self-reviewed piece first.");
             return;
         }
         let document = self.p.portfolio_markdown();
@@ -337,29 +337,102 @@ impl Hall {
     }
 
     pub(super) fn save_document(
-        &self,
+        &mut self,
         document: String,
         name: &'static str,
         ext: &'static str,
         cx: &mut Cx,
     ) {
+        clear_export_notice(&mut self.msg);
+        #[cfg(target_os = "ios")]
+        {
+            debug_assert!(name.ends_with(ext));
+            ios_files::export(cx, ios_files::Action::Share, name.into(), move || {
+                Ok(document.into_bytes())
+            });
+        }
+        #[cfg(not(target_os = "ios"))]
         let rx = cx.prompt_for_new_path(&dirs::download_dir().unwrap_or_else(home), Some(name));
+        #[cfg(not(target_os = "ios"))]
         cx.spawn(async move |this, cx| {
-            if let Ok(Ok(Some(path))) = rx.await {
-                let result = if path.extension().is_some_and(|v| v == ext) {
-                    atomic(&path, document.as_bytes())
-                } else {
-                    Err(anyhow::anyhow!("Use the .{ext} file extension"))
-                };
-                this.update(cx, |s, cx| {
-                    s.msg = result
-                        .map(|_| format!("Saved to {}", path.display()))
-                        .unwrap_or_else(|e| e.to_string());
-                    cx.notify()
-                })
-                .ok();
-            }
+            let message = match rx.await {
+                Ok(Ok(Some(path))) if path.extension().is_none_or(|v| v != ext) => {
+                    format!("{EXPORT_FAILED} Use the .{ext} file extension.")
+                }
+                Ok(Ok(Some(path))) => match atomic(&path, document.as_bytes()) {
+                    Ok(()) => format!("{FILE_SAVED} {}", path.display()),
+                    Err(error) => format!("{EXPORT_FAILED} {error}"),
+                },
+                Ok(Ok(None)) => EXPORT_CANCELLED.into(),
+                Ok(Err(error)) => format!("{EXPORT_FAILED} {error}"),
+                Err(_) => format!("{EXPORT_FAILED} The save dialog closed unexpectedly."),
+            };
+            let _ = this.update(cx, |s, cx| {
+                s.msg = message;
+                cx.notify();
+            });
         })
         .detach()
+    }
+}
+
+// The current message is the sole result. Never replay a separate cached
+// success after a later failure, cancellation or save attempt.
+pub(super) const EXPORT_FAILED: &str = "Export failed.";
+pub(super) const EXPORT_CANCELLED: &str = "Export cancelled.";
+const FILE_SAVED: &str = "File saved.";
+pub(super) const FILE_SHARED: &str = "File shared.";
+
+fn export_result(message: &str) -> Option<&'static str> {
+    [EXPORT_FAILED, EXPORT_CANCELLED, FILE_SAVED, FILE_SHARED]
+        .into_iter()
+        .find(|prefix| message.starts_with(prefix))
+}
+
+pub(super) fn clear_export_notice(message: &mut String) {
+    if export_result(message).is_some() {
+        message.clear();
+    }
+}
+
+pub(super) fn paused_notice(message: &str, unreadable: bool) -> String {
+    let Some(outcome) = export_result(message) else {
+        return if unreadable {
+            "Could not read progress.json. Progress and drafts cannot be saved until the file is restored.".into()
+        } else {
+            "Latest changes are only in memory. Retry saving or export a copy from Profile before closing.".into()
+        };
+    };
+    // Keep both states ahead of any long path or OS error on small screens.
+    let warning = if unreadable {
+        "Saving paused. Restore progress.json."
+    } else {
+        "Progress unsaved. Keep Hall Pass open."
+    };
+    format!("{outcome} {warning}{}", &message[outcome.len()..])
+}
+
+#[cfg(test)]
+mod export_tests {
+    use super::{
+        EXPORT_CANCELLED, EXPORT_FAILED, FILE_SAVED, FILE_SHARED, clear_export_notice,
+        paused_notice,
+    };
+
+    #[test]
+    fn file_result_and_unsaved_progress_are_distinct() {
+        let mut message = format!("{FILE_SAVED} /Downloads/practice.json");
+        assert!(paused_notice(&message, false).starts_with("File saved. Progress unsaved."));
+        clear_export_notice(&mut message);
+        assert!(paused_notice(&message, false).starts_with("Latest changes"));
+        let failed = format!("{EXPORT_FAILED} Use the .json file extension.");
+        assert!(paused_notice(&failed, false).starts_with("Export failed. Progress unsaved."));
+        assert!(paused_notice(&failed, false).ends_with("Use the .json file extension."));
+        assert!(paused_notice(FILE_SHARED, true).starts_with("File shared. Saving paused."));
+        assert!(
+            paused_notice(EXPORT_CANCELLED, false)
+                .starts_with("Export cancelled. Progress unsaved.")
+        );
+        assert!(!paused_notice("Profile saved on this device.", false).contains("Profile saved"));
     }
 }

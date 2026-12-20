@@ -161,7 +161,7 @@ ensure_binaries() {
 ensure_layout() {
   mkdir -p "$PRIVATE_DIR"
   if [ ! -e "$PRIVATE_DIR/key.pem" ] && [ ! -e "$PRIVATE_DIR/pub.pem" ] && [ ! -e "$OWNER_FILE" ] && [ ! -e "$DATA_DIR" ]; then
-    openssl ecparam -genkey -name prime256v1 -noout -out "$PRIVATE_DIR/key.pem"
+    openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:prime256v1 -out "$PRIVATE_DIR/key.pem"
     openssl ec -in "$PRIVATE_DIR/key.pem" -pubout -out "$PRIVATE_DIR/pub.pem"
   fi
   [ -s "$PRIVATE_DIR/key.pem" ] || die "missing $PRIVATE_DIR/key.pem"

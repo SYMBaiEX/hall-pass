@@ -57,11 +57,12 @@ body {
   min-height: 100vh;
   margin: 0;
   color: var(--text);
-  font: 400 16px/1.55 Geist, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font: 400 1rem/1.55 Geist, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   background:
     radial-gradient(680px 360px at 12% -10%, rgba(220, 220, 220, 0.07), transparent 68%),
     radial-gradient(760px 420px at 96% 8%, rgba(220, 220, 220, 0.045), transparent 70%),
     linear-gradient(180deg, #090909 0%, var(--canvas) 42%);
+  overflow-wrap: anywhere;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
 }
@@ -90,6 +91,8 @@ figure {
 h1,
 h2,
 h3,
+h4,
+h5,
 strong,
 th {
   font-weight: 600;
@@ -98,7 +101,7 @@ th {
 h1 {
   max-width: 760px;
   color: var(--text-strong);
-  font-size: 34px;
+  font-size: 2.125rem;
   line-height: 1.12;
   letter-spacing: -0.045em;
   text-wrap: balance;
@@ -106,15 +109,16 @@ h1 {
 
 h2 {
   color: var(--text-strong);
-  font-size: 24px;
+  font-size: 1.5rem;
   line-height: 1.2;
   letter-spacing: -0.034em;
   text-wrap: balance;
 }
 
-h3 {
+h3,
+.lesson-text h5 {
   color: var(--text-strong);
-  font-size: 17px;
+  font-size: 1.0625rem;
   line-height: 1.3;
   letter-spacing: -0.018em;
 }
@@ -248,14 +252,14 @@ textarea {
 }
 
 .brand-text strong {
-  font-size: 19px;
+  font-size: 1.1875rem;
   letter-spacing: -0.045em;
 }
 
 .brand-text span {
   margin-top: 4px;
   color: var(--muted);
-  font-size: 12px;
+  font-size: .75rem;
   letter-spacing: 0.01em;
 }
 
@@ -270,7 +274,7 @@ textarea {
 .session-copy {
   display: grid;
   color: var(--muted);
-  font-size: 13px;
+  font-size: .8125rem;
   line-height: 1.3;
   text-align: right;
 }
@@ -292,7 +296,7 @@ textarea {
   color: var(--text);
   box-shadow: var(--inset-highlight), 0 4px 12px rgba(0, 0, 0, 0.26);
   font-weight: 600;
-  font-size: 14px;
+  font-size: .875rem;
   letter-spacing: -0.012em;
   text-decoration: none;
   transition: transform 150ms ease-out, border-color 150ms ease-out, background 150ms ease-out, filter 150ms ease-out;
@@ -343,9 +347,9 @@ textarea {
 .page {
   position: relative;
   z-index: 1;
-  width: min(1440px, calc(100% - 32px));
+  width: min(1190px, calc(100% - 48px));
   margin: 0 auto;
-  padding: 34px 0 78px;
+  padding: 22px 0 48px;
 }
 
 .material {
@@ -373,18 +377,19 @@ textarea {
   align-items: flex-end;
   justify-content: space-between;
   gap: 28px;
-  margin-bottom: 24px;
+  margin-bottom: 16px;
 }
 
 .page-heading p {
-  margin-top: 12px;
+  margin-top: 4px;
+  font-size: .9375rem;
   color: var(--muted);
 }
 
 .sync-panel {
   display: inline-flex;
   align-items: center;
-  flex: 0 0 auto;
+  flex: 0 1 auto;
   gap: 9px;
   min-height: 36px;
   padding: 7px 12px;
@@ -392,7 +397,7 @@ textarea {
   border-radius: 999px;
   background: rgba(18, 18, 18, 0.76);
   color: var(--muted);
-  font-size: 13px;
+  font-size: .8125rem;
 }
 
 .sync-dot {
@@ -431,7 +436,7 @@ textarea {
 }
 
 .teacher-layout {
-  grid-template-columns: minmax(310px, 405px) minmax(0, 1fr);
+  grid-template-columns: minmax(370px, 46%) minmax(0, 1fr);
 }
 
 .learner-layout {
@@ -443,44 +448,70 @@ textarea {
 .assignment-nav,
 .workspace {
   min-width: 0;
-  padding: clamp(20px, 2.7vw, 32px);
+  padding: clamp(18px, 2vw, 26px);
 }
 
-.assign-panel,
-.assignment-nav {
-  position: sticky;
-  top: 92px;
+.assignment-nav[hidden] + .workspace {
+  grid-column: 1 / -1;
+  width: min(100%, 820px);
+  margin-inline: auto;
 }
 
 .section-heading {
   display: grid;
   gap: 10px;
-  margin-bottom: 22px;
+  margin-bottom: 14px;
 }
 
 .section-heading p,
 .help {
   color: var(--muted);
-  font-size: 14px;
+  font-size: .875rem;
   line-height: 1.45;
 }
 
 form,
 .field {
   display: grid;
+  min-width: 0;
 }
 
-form {
-  gap: 18px;
+form { gap: 12px; }
+.field { gap: 5px; }
+
+.filters {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
 }
 
-.field {
-  gap: 7px;
+#reviewColumn {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
 }
+
+#reviewColumn #taskPreview {
+  padding: 22px;
+  box-shadow: var(--inset-highlight), var(--shadow);
+}
+
+#taskPreview {
+  min-width: 0;
+  border: 1px solid rgba(99, 215, 255, 0.28);
+  background: linear-gradient(145deg, #191919, var(--panel) 58%);
+  padding: 14px;
+  border-radius: var(--radius-medium);
+}
+
+#previewTask, #lessonTask { margin-top: 6px; }
+#classDeadline > summary { padding: 6px 0; }
+#classDeadline[open] { display: grid; gap: 6px; }
+#nextReview { margin-top: 10px; }
 
 label {
   color: var(--text-strong);
-  font-size: 14px;
+  font-size: .875rem;
   font-weight: 600;
   letter-spacing: -0.008em;
 }
@@ -488,7 +519,7 @@ label {
 .optional {
   margin-left: 5px;
   color: var(--quiet);
-  font-size: 12px;
+  font-size: .8125rem;
   font-weight: 400;
 }
 
@@ -496,7 +527,8 @@ input,
 select,
 textarea {
   width: 100%;
-  border: 1px solid #3b3b3b;
+  min-width: 0;
+  border: 1px solid var(--border);
   border-radius: var(--radius-small);
   background: var(--recessed);
   box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.54);
@@ -507,15 +539,15 @@ textarea {
 input:hover:not(:disabled),
 select:hover:not(:disabled),
 textarea:hover:not(:disabled) {
-  border-color: #505050;
+  border-color: #606060;
 }
 
 input:focus,
 select:focus,
 textarea:focus {
   border-color: var(--focus);
-  outline: none;
-  box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.54), 0 0 0 3px rgba(99, 215, 255, 0.18);
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
 }
 
 input[aria-invalid="true"],
@@ -531,7 +563,7 @@ input {
 
 input::placeholder,
 textarea::placeholder {
-  color: #858585;
+  color: var(--quiet);
   opacity: 1;
 }
 
@@ -540,38 +572,17 @@ select {
   padding: 8px;
 }
 
-select[size] {
-  min-height: 184px;
-  padding: 6px;
-}
-
-select option {
-  white-space: normal;
-  overflow-wrap: anywhere;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  padding: 7px 8px;
-  border-radius: 7px;
-  background: var(--recessed);
-  color: var(--text);
-}
-
-select option:checked {
-  background: #e5e5e5;
-  color: #111111;
-}
-
 textarea {
-  min-height: 104px;
+  min-height: 76px;
   padding: 12px;
   line-height: 1.55;
   resize: vertical;
 }
 
 #answerInput {
-  min-height: 250px;
+  min-height: 148px;
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 14px;
+  font-size: .875rem;
   line-height: 1.6;
 }
 
@@ -588,7 +599,7 @@ textarea {
 
 .form-error {
   color: var(--danger-text);
-  font-size: 14px;
+  font-size: .875rem;
   line-height: 1.45;
 }
 
@@ -602,7 +613,7 @@ textarea {
 
 .confirm-strip p {
   color: #ffd0a0;
-  font-size: 14px;
+  font-size: .875rem;
 }
 
 .review-heading-row {
@@ -677,24 +688,24 @@ textarea {
 .attempt-meta,
 .receipt-line {
   color: var(--muted);
-  font-size: 13px;
+  font-size: .8125rem;
   line-height: 1.4;
 }
 
 .state-chip {
   display: inline-flex;
   align-items: center;
-  width: max-content;
+  width: fit-content;
   min-height: 26px;
   padding: 3px 9px;
   border: 1px solid var(--divider);
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.035);
   color: var(--muted);
-  font-size: 12px;
+  font-size: .8125rem;
   font-weight: 600;
   line-height: 1.25;
-  white-space: nowrap;
+  max-width: 100%;
 }
 
 .state-chip.ready {
@@ -720,37 +731,33 @@ textarea {
 .workspace-header {
   display: grid;
   gap: 10px;
-  padding-bottom: 20px;
+  padding-bottom: 12px;
   border-bottom: 1px solid var(--divider);
 }
 
 .criterion-box,
 .outbox-panel,
-.writer,
 .preview-panel,
-.history,
+.history-item,
 .assignment-card,
 .attempt-card {
   border: 1px solid #333333;
   border-radius: var(--radius-medium);
-  background: rgba(255, 255, 255, 0.022);
 }
 
 .criterion-box {
   display: grid;
-  gap: 8px;
-  margin-top: 18px;
-  padding: 16px;
+  gap: 5px;
+  margin-top: 14px;
+  padding: 12px 14px;
   border-color: rgba(99, 215, 255, 0.28);
   background: rgba(99, 215, 255, 0.055);
 }
 
-.criterion-box p {
-  color: var(--text);
-}
+.question { margin-top: 14px; }
 
 .lesson-details {
-  margin-top: 16px;
+  margin-top: 10px;
   border: 1px solid #333333;
   border-radius: var(--radius-medium);
   background: rgba(0, 0, 0, 0.12);
@@ -758,7 +765,7 @@ textarea {
 
 summary {
   cursor: pointer;
-  padding: 13px 15px;
+  padding: 9px 12px;
   color: var(--text-strong);
   font-weight: 600;
   border-radius: var(--radius-medium);
@@ -770,23 +777,50 @@ summary:hover {
 
 .lesson-copy {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 13px;
-  padding: 0 16px 16px;
+  padding: 12px 16px 16px;
   color: var(--muted);
 }
 
-.lesson-copy h3 {
-  margin-top: 8px;
+.lesson-text > * + *,
+#lessonBody > * + * {
+  margin-top: 12px;
 }
 
-.lesson-copy p {
-  margin-bottom: 12px;
-  color: #cfcfcf;
+.lesson-text h5 { margin: 0; }
+.lesson-text > * + h5 { margin-top: 18px; }
+
+.lesson-text p {
+  color: var(--text);
   white-space: pre-line;
 }
 
-.lesson-copy p:last-child {
-  margin-bottom: 0;
+.lesson-text p code {
+  display: inline-block;
+  max-width: 100%;
+  line-height: 1.3;
+}
+
+.lesson-text pre,
+.lesson-copy > pre {
+  min-width: 0;
+  white-space: pre;
+  overflow-x: auto;
+  padding: 12px;
+  border: 1px solid var(--divider);
+  border-radius: var(--radius-small);
+  background: var(--recessed);
+  color: var(--text);
+  font-size: .875rem;
+}
+
+.lesson-text pre code {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font-size: inherit;
 }
 
 .outbox-panel {
@@ -800,7 +834,7 @@ summary:hover {
 
 .outbox-panel p {
   color: #ffd0a0;
-  font-size: 14px;
+  font-size: .875rem;
 }
 
 .outbox-details {
@@ -813,9 +847,9 @@ summary:hover {
   padding: 12px;
   border: 1px solid rgba(255, 173, 82, 0.25);
   border-radius: var(--radius-small);
-  background: rgba(0, 0, 0, 0.22);
+  background: var(--recessed);
   color: var(--text);
-  font: 13px/1.55 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font: .8125rem/1.55 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 
 .writer,
@@ -825,6 +859,12 @@ summary:hover {
   gap: 14px;
   margin-top: 18px;
   padding: 18px;
+}
+
+.writer, .history {
+  border: 0;
+  padding: 0;
+  gap: 10px;
 }
 
 .writer-heading {
@@ -844,11 +884,11 @@ summary:hover {
   justify-content: space-between;
   gap: 14px;
   color: var(--muted);
-  font-size: 13px;
+  font-size: .8125rem;
 }
 
 .editor-meta span:last-child {
-  flex: 0 0 auto;
+  flex: 0 1 auto;
   font-variant-numeric: tabular-nums;
 }
 
@@ -874,7 +914,7 @@ summary:hover {
 
 .preview-meta dt {
   color: var(--muted);
-  font-size: 13px;
+  font-size: .8125rem;
 }
 
 .preview-meta dd {
@@ -892,7 +932,7 @@ summary:hover {
   background: var(--recessed);
   color: var(--text);
   box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.5);
-  font: 14px/1.6 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font: .875rem/1.6 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 
 .history-list:empty::before {
@@ -939,7 +979,7 @@ summary:hover {
 
 .revision-note {
   color: var(--muted);
-  font-size: 13px;
+  font-size: .8125rem;
 }
 
 .feedback-box {
@@ -971,22 +1011,24 @@ summary:hover {
 
 .assignment-card {
   display: grid;
+  min-width: 0;
   gap: 16px;
   padding: clamp(16px, 2vw, 22px);
   background: linear-gradient(180deg, rgba(255, 255, 255, 0.024), rgba(255, 255, 255, 0.008));
 }
 
 .assignment-card h3 {
-  font-size: 19px;
+  font-size: 1.1875rem;
 }
 
 .assignment-details {
+  min-width: 0;
   border-top: 1px solid var(--divider);
   padding-top: 0;
 }
 
 .assignment-details summary {
-  margin-left: -15px;
+  margin-left: -12px;
 }
 
 .assignment-details .lesson-copy {
@@ -1009,14 +1051,14 @@ summary:hover {
 
 .detail-grid dt {
   color: var(--muted);
-  font-size: 12px;
+  font-size: .8125rem;
 }
 
 .detail-grid dd {
   margin-top: 4px;
   overflow-wrap: anywhere;
   color: var(--text);
-  font-size: 14px;
+  font-size: .875rem;
 }
 
 .pill-row {
@@ -1032,29 +1074,24 @@ summary:hover {
 
 .version-label {
   color: var(--muted);
-  font-size: 13px;
+  font-size: .8125rem;
 }
 
 .footer {
   position: relative;
   z-index: 1;
-  width: min(1440px, calc(100% - 32px));
+  width: min(1190px, calc(100% - 48px));
   margin: 0 auto;
   padding: 22px 0 30px;
   border-top: 1px solid var(--divider);
   color: var(--muted);
-  font-size: 13px;
+  font-size: .8125rem;
 }
 
-@media (max-width: 1080px) {
+@media (max-width: 920px) {
   .teacher-layout,
   .learner-layout {
-    grid-template-columns: 1fr;
-  }
-
-  .assign-panel,
-  .assignment-nav {
-    position: static;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .assignment-list {
@@ -1064,59 +1101,51 @@ summary:hover {
 
 @media (max-width: 720px) {
   html {
-    scroll-padding-top: 118px;
+    scroll-padding-top: 10px;
   }
 
   .topbar {
-    align-items: flex-start;
-    flex-direction: column;
-    gap: 10px;
-    padding-block: 12px;
+    position: static;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 8px 12px;
   }
 
-  .session-tools {
-    width: 100%;
-    justify-content: space-between;
-  }
-
-  .session-copy {
-    text-align: left;
-  }
+  .session-tools { gap: 8px; }
 
   .page {
-    width: min(100% - 22px, 1440px);
-    padding-top: 24px;
+    width: calc(100% - 22px);
+    padding-top: 12px;
   }
 
   .page-heading {
-    align-items: stretch;
+    align-items: flex-start;
     flex-direction: column;
-    gap: 16px;
+    gap: 4px;
+    margin-bottom: 10px;
   }
 
-  .sync-panel {
-    width: max-content;
-  }
+  .sync-panel { min-height: 22px; padding-block: 4px; }
 
   h1 {
-    font-size: 29px;
+    font-size: 1.8125rem;
   }
 
   h2 {
-    font-size: 22px;
+    font-size: 1.375rem;
   }
 
   .assign-panel,
   .review-panel,
   .assignment-nav,
   .workspace {
-    padding: 18px;
+    padding: 14px;
     border-radius: 20px;
   }
 
   .preview-meta div,
   .detail-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .writer-heading,
@@ -1138,9 +1167,11 @@ summary:hover {
 }
 
 @media (max-width: 430px) {
-  .brand-text strong {
-    font-size: 17px;
-  }
+  .brand-text strong { font-size: 1.0625rem; }
+  .filters { grid-template-columns: minmax(0, 1fr); }
+  .writer-heading, .editor-meta { gap: 6px; }
+  .session-tools { flex-wrap: wrap; }
+  .editor-meta span:last-child { flex: auto; }
 
   .brand-mark {
     width: 30px;
@@ -1155,18 +1186,23 @@ summary:hover {
   }
 
   .assignment-list {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .button:hover:not(:disabled),
+  .button:active:not(:disabled),
+  .assignment-choice:hover {
+    transform: none;
+  }
+
   *,
   *::before,
   *::after {
     scroll-behavior: auto !important;
-    transition-duration: 0.01ms !important;
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
+    transition: none !important;
+    animation: none !important;
   }
 }
 

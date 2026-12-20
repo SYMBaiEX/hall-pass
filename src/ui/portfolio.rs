@@ -3,6 +3,21 @@ use super::{lesson::rich, navigation_tokens as nav, *};
 
 const OVERLAY_SAFE_RIGHT: f32 = layout::ACTION + space::XS;
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Submission {
+    Draft,
+    Unsaved,
+    Saved(u16),
+}
+
+fn submission(xp: Option<u16>, save_failed: bool) -> Submission {
+    match xp {
+        None => Submission::Draft,
+        Some(_) if save_failed => Submission::Unsaved,
+        Some(xp) => Submission::Saved(xp),
+    }
+}
+
 impl Hall {
     pub(super) fn check_portfolio(&mut self, submit: bool, cx: &mut Cx) {
         let Some((_, _, _, l)) = self.lib.lookup(&self.p.active) else {
@@ -36,10 +51,12 @@ impl Hall {
         let e = &l.exercise;
         let short = nav::work_height() < 490.;
         let draft = self.writing.read(cx).value();
-        let submitted = self
+        let submitted_xp = self
             .report
             .as_ref()
             .and_then(|(r, sent, xp)| (r.pass && *sent).then_some(*xp));
+        let save_failed = self.read_error || self.save_error;
+        let status = submission(submitted_xp, save_failed);
         let preview = self.tab == 1 && !draft.is_empty();
         let (panel, left) = if self.show_solution {
             (
@@ -72,7 +89,7 @@ impl Hall {
                     .min_w_0()
                     .p(px(nav::inset(nav::read_width())))
                     .gap(px(nav::gap()))
-                    .child(cap(if submitted.is_some() {
+                    .child(cap(if matches!(status, Submission::Saved(_)) {
                         "SUBMITTED RESPONSE"
                     } else {
                         "DRAFT PREVIEW"
@@ -105,9 +122,9 @@ impl Hall {
         } else {
             ("brief", brief)
         };
-        let earned = self.p.done(m, l);
-        let tight_draft = nav::work_height() < 296. && !preview && submitted.is_none();
-        let mut right = col()
+        let earned = !save_failed && self.p.done(m, l);
+        let tight_draft = nav::work_height() < 296. && !preview && status == Submission::Draft;
+        let right = col()
             .flex_1()
             .min_w_0()
             .min_h(px(if tight_draft {
@@ -127,19 +144,21 @@ impl Hall {
                         .gap(px(space::SM))
                         .child(title("Writing studio", ty::SECTION))
                         .child(div().flex_1())
-                        .child(tag(
-                            if earned { "circle-check" } else { "sparkles" },
-                            if earned {
-                                "Completed".to_owned()
-                            } else {
-                                format!("{} XP", e.xp)
-                            },
-                            if earned {
-                                colors().green
-                            } else {
-                                colors().accent
-                            },
-                        )),
+                        .when(!save_failed, |row| {
+                            row.child(tag(
+                                if earned { "circle-check" } else { "sparkles" },
+                                if earned {
+                                    "Completed".to_owned()
+                                } else {
+                                    format!("{} XP", e.xp)
+                                },
+                                if earned {
+                                    colors().green
+                                } else {
+                                    colors().accent
+                                },
+                            ))
+                        }),
                 )
             })
             .child(
@@ -148,7 +167,7 @@ impl Hall {
                     .flex_wrap()
                     .gap(px(space::XS))
                     .child(tag("notebook-pen", "Self-assessed", colors().lilac))
-                    .when(short, |row| {
+                    .when(short && !save_failed, |row| {
                         row.child(txt(
                             if earned {
                                 "Completed".to_owned()
@@ -182,13 +201,12 @@ impl Hall {
                     }),
             )
             .child(rule());
-        if let Some(xp) = submitted {
-            right = right.child(self.writing_receipt(e, xp, next, cx));
-        } else if self.tab == 1 {
-            right = right.child(self.rubric(e, cx));
-        } else {
-            right = right.child(self.draft_editor(e, &draft, cx));
-        }
+        let right = right.child(match status {
+            Submission::Saved(xp) => self.writing_receipt(e, xp, next, cx),
+            Submission::Unsaved => unsaved_portfolio(cx),
+            Submission::Draft if self.tab == 1 => self.rubric(e, cx),
+            Submission::Draft => self.draft_editor(e, &draft, cx),
+        });
         self.lesson_panes(
             &format!("portfolio-{}-{panel}", self.p.active),
             nav,
@@ -412,34 +430,27 @@ impl Hall {
     }
 
     fn rubric(&self, e: &Exercise, cx: &Cx) -> Div {
-        let met = self.review.iter().filter(|v| **v == Some(true)).count();
-        let total = e.options.len();
-        let revise = self.review.contains(&Some(false));
+        let review = RubricProgress::new(&self.review);
         let list = rubric_items(e, &self.review, self.p.large, cx);
         let compact = nav::work_height() < 490.;
-        let guidance = match &self.report {
-            Some((r, _, _)) if !r.pass => r.output.as_str(),
-            Some((r, _, _)) if r.pass => {
-                "Structure checked. Verify the assignment length and content yourself. Mark each criterion Met or Revise."
+        let save_failed = self.read_error || self.save_error;
+        let failed_check = self.report.as_ref().filter(|(report, _, _)| !report.pass);
+        let guidance = if save_failed {
+            "Saving paused. Copy your draft before leaving."
+        } else if let Some((report, _, _)) = failed_check {
+            report.output.as_str()
+        } else if compact {
+            if review.needs_revision() || review.all_met() {
+                review.compact_guidance()
+            } else {
+                "Mark each. Editing resets marks."
             }
-            _ if revise => {
-                "Edit the draft to address the criteria marked Revise. Editing resets all marks."
-            }
-            _ if met == total => {
-                "Check the assignment length before you submit. All criteria are marked Met."
-            }
-            _ => {
-                "You assess the content. Mark every criterion Met before submitting. Editing resets all marks."
-            }
+        } else {
+            review.guidance()
         };
-        let compact_guidance = match &self.report {
-            Some((r, _, _)) if !r.pass => r.output.as_str(),
-            Some((r, _, _)) if r.pass => "Structure checked. Verify length and content yourself.",
-            _ if revise => "Address Revise marks. Editing resets all marks.",
-            _ if met == total => "All criteria Met. Check length before submitting.",
-            _ => "Mark each criterion Met to submit. Editing resets marks.",
-        };
-        let guidance_color = if revise || self.report.as_ref().is_some_and(|r| !r.0.pass) {
+        let guidance_color = if save_failed {
+            colors().red
+        } else if review.needs_revision() || failed_check.is_some() {
             colors().accent
         } else {
             colors().soft
@@ -449,71 +460,73 @@ impl Hall {
                 .min_h_0()
                 .flex_1()
                 .gap(px(if compact { space::XXS } else { space::SM }));
-        if compact {
-            panel = panel.child(
-                row()
-                    .flex_none()
-                    .gap(px(space::XS))
-                    .child(
-                        txt(
-                            format!("{met} of {total} met"),
-                            ty::CONTROL,
-                            if met == total {
-                                colors().green
-                            } else {
-                                colors().soft
-                            },
-                        )
-                        .font_weight(FontWeight::BOLD)
-                        .flex_none(),
-                    )
-                    .child(
-                        col()
-                            .id("rubric-guidance")
-                            .flex_1()
-                            .min_w_0()
-                            .max_h(px(layout::ACTION))
-                            .overflow_y_scroll()
-                            .child(txt(compact_guidance, ty::CONTROL, guidance_color).flex_none()),
-                    ),
-            );
-        } else {
-            panel = panel
-                .child(
-                    row()
-                        .justify_between()
-                        .flex_none()
-                        .child(title("Self-review", ty::CARD_TITLE))
-                        .child(txt(
-                            format!("{met} of {total} met"),
-                            ty::CONTROL,
-                            if met == total {
-                                colors().green
-                            } else {
-                                colors().soft
-                            },
-                        )),
-                )
-                .child(
-                    col()
-                        .id("rubric-guidance")
-                        .overflow_y_scroll()
-                        .max_h(px(layout::NOTES))
-                        .flex_none()
-                        .child(txt(guidance, ty::CONTROL, guidance_color).flex_none()),
-                );
+        if !compact {
+            panel = panel.child(title("Self-review", ty::CARD_TITLE));
         }
+        let priority_guidance = save_failed || failed_check.is_some();
+        let summary = review.summary();
+        let progress = txt(
+            summary.clone(),
+            ty::CONTROL,
+            if review.all_met() {
+                colors().green
+            } else {
+                colors().soft
+            },
+        )
+        .font_weight(FontWeight::BOLD)
+        .id("rubric-progress")
+        .role(Role::Status)
+        .aria_label(summary);
+        let detail = txt(guidance, ty::CONTROL, guidance_color).flex_none();
+        panel = if compact {
+            panel.child(
+                col()
+                    .id("rubric-guidance")
+                    .max_h(px(layout::ACTION + space::MD))
+                    .overflow_y_scroll()
+                    .flex_none()
+                    .child(if priority_guidance {
+                        col().gap(px(space::XXS)).child(detail).child(progress)
+                    } else {
+                        row()
+                            .flex_wrap()
+                            .gap(px(space::XS))
+                            .child(progress)
+                            .child(detail)
+                    }),
+            )
+        } else {
+            panel.child(
+                col()
+                    .id("rubric-guidance")
+                    .max_h(px(layout::NOTES))
+                    .overflow_y_scroll()
+                    .flex_none()
+                    .gap(px(space::XXS))
+                    .when(priority_guidance, |v| v.child(detail))
+                    .child(progress)
+                    .when(!priority_guidance, |v| {
+                        v.child(txt(guidance, ty::CONTROL, guidance_color).flex_none())
+                    }),
+            )
+        };
         panel
             .child(
                 col()
                     .id(SharedString::from(format!("rubric-{}", self.p.active)))
                     .min_h_0()
                     .flex_1()
-                    .overflow_y_scroll()
                     .when(compact, |v| {
-                        v.max_h(px((nav::work_height() - 129.).max(72.)))
+                        let guidance_reserve = if priority_guidance || nav::work_width() < 440. {
+                            space::MD
+                        } else {
+                            0.
+                        };
+                        v.max_h(px((nav::work_height() - 147. - guidance_reserve).max(72.)))
                     })
-                    .child(list),
+                    .child(list)
+                    .map(scroll_region),
             )
             .when(compact, |v| v.child(rule()))
             .child(
@@ -523,7 +536,13 @@ impl Hall {
                     .flex_wrap()
                     .pr(px(OVERLAY_SAFE_RIGHT))
                     .child(button(cx, "Edit draft", "pencil", Act::File(0), false))
-                    .child(button(cx, "Submit", "check", Act::Run(true), met == total)),
+                    .child(button(
+                        cx,
+                        "Submit",
+                        "check",
+                        Act::Run(true),
+                        review.all_met(),
+                    )),
             )
     }
 
@@ -532,10 +551,7 @@ impl Hall {
             .child(tag("circle-check", if xp > 0 { format!("Self-assessed  ·  +{xp} XP") } else { "Self-assessed  ·  XP already earned".to_owned() }, colors().green))
             .child(title("Portfolio submitted", ty::SECTION))
             .children(self.celebration.iter().flat_map(|reward| reward.receipt()))
-            .when(self.show_next_step, |body| body.child(self.receipt_guidance(cx)))
-            .when(self.read_error || self.save_error, |body| {
-                body.child(txt("Saving paused. Export your work before leaving.", ty::CONTROL, colors().red))
-            })
+            .when(self.show_next_step, |body| body.child(self.receipt_guidance(&self.receipt_step(), cx)))
             .child(txt(format!("You marked all {} criteria Met. Hall Pass checked the structure only.", e.options.len()), ty::BODY, colors().soft))
             .child(rule())
             .child(cap("REFLECTION"))
@@ -551,8 +567,8 @@ impl Hall {
                     .id("writing-receipt")
                     .flex_1()
                     .min_h_0()
-                    .overflow_y_scroll()
-                    .child(body),
+                    .child(body)
+                    .map(scroll_region),
             )
             .child(
                 row()
@@ -570,5 +586,50 @@ impl Hall {
                     .child(div().flex_1())
                     .child(button(cx, next.0, "arrow-right", next.1, true)),
             )
+    }
+}
+
+// finish_check records the piece in memory before saving. Offer that copy
+// directly instead of submitting again, which would record another attempt.
+fn unsaved_portfolio(cx: &Cx) -> Div {
+    let message = "Latest changes have not been saved. Export a copy before leaving this lesson.";
+    col()
+        .flex_1()
+        .min_h_0()
+        .gap(px(space::SM))
+        .child(
+            txt(message, ty::BODY, colors().red)
+                .id("portfolio-save-failed")
+                .role(Role::Status)
+                .aria_label(message),
+        )
+        .child(
+            row()
+                .flex_wrap()
+                .gap(px(space::XS))
+                .pr(px(OVERLAY_SAFE_RIGHT))
+                .child(button(
+                    cx,
+                    "Export portfolio",
+                    "download",
+                    Act::ExportPortfolio,
+                    true,
+                ))
+                .child(button(cx, "Edit draft", "pencil", Act::File(0), false)),
+        )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Submission, submission};
+
+    #[test]
+    fn portfolio_receipt_requires_a_saved_submission() {
+        for xp in [0, 15] {
+            assert_eq!(submission(Some(xp), true), Submission::Unsaved);
+            assert_eq!(submission(Some(xp), false), Submission::Saved(xp));
+        }
+        assert_eq!(submission(None, true), Submission::Draft);
+        assert_eq!(submission(None, false), Submission::Draft);
     }
 }

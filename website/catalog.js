@@ -25,10 +25,10 @@ window.HallPass.register('/catalog.js', signal => {
   const marketURL = '/curriculum?marketplace=1'
   const library = window.hpLibrary
   let directory
-  let paths, all, active, last, access
+  let paths, all, active, recent, access
   const done = new Set(), missed = new Set()
   const retryMode = () => new URLSearchParams(location.search).get('retry') === '1'
-  let progress
+  let progressDirty = true
   const toLesson = lesson => '/learn?id=' + encodeURIComponent(lesson.id)
   function showPreview(record) {
     const {path, course, chapter, lesson} = record
@@ -104,11 +104,15 @@ window.HallPass.register('/catalog.js', signal => {
     const p = active
     const header = el('div','plate')
     const text = el('div')
-    const first = p.records.find(r=>!done.has(r.lesson.id)) || p.records[0]
-    const hasProgress = p.records.some(r=>done.has(r.lesson.id))
+    const next = p.records.find(r => !access.get(r.lesson.id).done)
+    const returning = recent?.path === p
+    const target = next || (returning ? recent : p.records[0])
+    const start = !returning && next === p.records[0]
     text.append(el('h2',null,p.title),el('p',null,p.description))
     const actions = el('div','actions')
-    actions.append(link(hasProgress ? 'Continue path →' : 'Start path →','btn btn-primary',toLesson(first.lesson)))
+    const label = start ? 'Start path' : (next ? 'Continue' : 'Review') + ' · ' + target.lesson.title
+    actions.append(link(label + ' →','btn btn-primary',toLesson(target.lesson)))
+    if (!next) text.append(el('span', 'index-label', 'Path complete'))
     const req = el('details','requirements')
     req.append(el('summary',null,'Prerequisites'),el('p',null,p.prerequisites.join(' · ') || 'No prior experience needed.'))
     actions.append(req)
@@ -201,19 +205,199 @@ window.HallPass.register('/catalog.js', signal => {
     card.append(cover,name,el('p',null,path.description),info,actions)
     return card
   }
+  // A preview never touches the practice store, changes the current path or loads a lesson.
+  const attempts = (window.hpExamples || []).map(() => ({ minutes:0, answer:null }))
+  const browseView = { index:0, comparing:false }
+  let suggested = -1, view = browseView
+  function illustration(item, attempt) {
+    const drawing = el('img','sample-art')
+    drawing.alt = ''
+    const litres = attempt.answer === item.correct ? 3 : 8 - 2 * attempt.minutes
+    // Each tick is 15 SVG units. The pump moves the water as a single layer.
+    const svg = item.art === 'tank' ? item.svg.replace('translate(0 0)', 'translate(0 '+(15*(8-litres))+')') : item.svg
+    drawing.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg)
+    return drawing
+  }
+  function sampler() {
+    const examples = window.hpExamples
+    const example = view.index
+    const item = examples[example]
+    const attempt = attempts[example]
+    const { minutes, answer } = attempt
+    const solved = answer === item.correct
+    const tank = item.art === 'tank'
+    const litres = solved ? 3 : 8 - 2 * minutes
+    const panel = el('section', 'sampler')
+    panel.setAttribute('aria-label', 'Try a subject')
+    const work = el('div','sample-work')
+    const tabs = el('div','sample-topics')
+    function update(key, message) {
+      if (!panel.isConnected) return
+      const next = sampler()
+      panel.replaceWith(next)
+      const choice = next.querySelector('[data-choice="'+key+'"]')
+      choice?.focus({preventScroll:true})
+      if (key === 'back' || key.startsWith('topic')) {
+        next.scrollIntoView({block:'start',behavior:'instant'})
+      }
+      const onward = next.querySelector('[data-choice="install"], a')?.parentElement
+      if (choice && onward && key.startsWith('option')) {
+        // Reveal the next action without scrolling the selected answer out of view.
+        const room = choice.getBoundingClientRect().top - $('site-header').getBoundingClientRect().bottom - 12
+        const overflow = onward.getBoundingClientRect().bottom - window.innerHeight + 12
+        if (overflow > 0) window.scrollBy({top:Math.min(room, overflow), behavior:'instant'})
+      }
+      $('announce').textContent = message
+    }
+    function control(label, key, run, style = 'btn') {
+      const button = action(label,style,run)
+      button.dataset.choice = key
+      return button
+    }
+    function select(i) {
+      view.index = i
+      view.comparing = false
+      update('topic'+i, examples[i].title + ' ' + examples[i].prompt)
+    }
+    function trial(i) {
+      const {answer,minutes} = attempts[i]
+      const label = answer === examples[i].correct ? 'Review' : minutes || answer !== null ? 'Resume' : 'Try'
+      return control(label+' '+examples[i].topic,'trial'+i,()=>select(i))
+    }
+    function target(actions,i) {
+      const path = directory.find(p => p.id === examples[i].path)
+      if (!path) {
+        actions.append(el('span',null,'This path is unavailable.'))
+        return
+      }
+      const installed = paths.find(p => p.id === path.id)
+      const style = view.comparing && !installed ? 'btn' : 'btn-primary'
+      if (installed) {
+        const activity = installed.records.find(r=>!done.has(r.lesson.id)) || installed.records[0]
+        const first = access.get(activity.lesson.id)?.required || activity.lesson
+        const open = link(view.comparing ? 'Open lesson' : 'Open lesson · '+first.title, style, toLesson(first))
+        open.dataset.target = i
+        if (view.comparing) open.setAttribute('aria-label','Open lesson in '+path.title+' · '+first.title)
+        actions.prepend(open)
+        return
+      }
+      const error = el('span','sample-error')
+      error.setAttribute('role','alert')
+      const label = view.comparing ? 'Install path' : 'Install '+path.title
+      const button = control(label,'install',async () => {
+        if (button.getAttribute('aria-disabled') === 'true') return
+        error.textContent = ''
+        button.setAttribute('aria-disabled','true')
+        button.textContent = 'Installing…'
+        $('announce').textContent = 'Installing '+path.title+'…'
+        try {
+          await library.changeInstall(path,true)
+          if (signal.aborted) return
+          $('library-status').textContent = path.title+' installed in this browser. Offline download is separate.'
+          const onward = syllabus.querySelector('.sampler a[data-target="'+i+'"], .plate .btn-primary')
+          onward?.focus()
+        } catch {
+          button.removeAttribute('aria-disabled')
+          button.textContent = view.comparing ? 'Retry install' : label
+          if (view.comparing) button.setAttribute('aria-label','Retry install · '+path.title)
+          error.textContent = 'Couldn’t install '+path.title+'. Check your browser storage and try again.'
+        }
+      },style)
+      if (view.comparing) button.setAttribute('aria-label','Install path · '+path.title)
+      actions.append(button,error)
+    }
+    if (view.comparing) {
+      const header = el('div','sample-line')
+      header.append(el('h2',null,'Compare paths'),control('Back to example','back',()=>select(example)))
+      panel.append(header,el('p','sample-intro','Try any example in this session. Your answers aren’t saved.'))
+      examples.forEach((sample,i) => {
+        const row = el('article','sample-row')
+        const details = el('div')
+        const path = directory.find(p=>p.id===sample.path)
+        const installed = paths.some(p=>p.id===sample.path)
+        const detail = installed ? path.title+' · In your library' : path?.title
+        details.append(el('h3',null,sample.goal),el('p',null,sample.work),el('small',null,detail))
+        const actions = el('div','sample-line')
+        actions.append(trial(i))
+        target(actions,i)
+        row.append(illustration(sample,attempts[i]),details,actions)
+        panel.append(row)
+      })
+      return panel
+    }
+    examples.forEach(({topic}, i) => {
+      const button = control(topic,'topic'+i,()=>select(i),'sample-topic')
+      button.setAttribute('aria-pressed',i === example)
+      tabs.append(button)
+    })
+    const drawing = illustration(item,attempt)
+    const heading = el('h2', null, item.title)
+    work.append(tabs, drawing, heading, el('p',null,item.prompt))
+    if (tank) {
+      const status = solved ? '8 − (2 × 3) + 1 = 3 litres' :
+        minutes ? '8 − (2 × '+minutes+') = '+litres+' litres' : 'Start with 8 litres'
+      const pump = control('Pump for 1 minute', 'pump', () => {
+        if (minutes >= 3 || solved) return
+        attempt.minutes++
+        attempt.answer = null
+        update(attempt.minutes === 3 ? 'option0' : 'pump', (8 - 2 * attempt.minutes) + ' litres left after pumping.')
+      },'btn-primary')
+      pump.disabled = solved || minutes === 3
+      const line = el('div','sample-line')
+      line.append(pump,el('span',null,status))
+      work.append(line)
+    }
+    const choices = el('div','sample-line')
+    item.choices.forEach((option,i) => {
+      const button = control(option,'option'+i,() => {
+        if (solved) return
+        attempt.answer = i
+        update('option'+i,item.replies[i] + (i === item.correct ? ' ' + item.next : ''))
+      })
+      if (solved) button.setAttribute('aria-disabled','true')
+      button.setAttribute('aria-pressed',i === answer)
+      choices.append(button)
+    })
+    work.append(choices)
+    if (answer !== null) work.append(el('p',solved ? 'sample-success' : 'sample-hint',item.replies[answer]))
+    if (solved) {
+      work.append(el('p',null,item.next))
+      const actions = el('div','sample-line')
+      target(actions,example)
+      const coding = examples.findIndex(e => e.path === 'org.hallpass.web')
+      if (item.path === 'org.hallpass.ai' && coding >= 0) actions.append(trial(coding))
+      work.append(actions)
+    }
+    const footer = el('div','sample-line')
+    footer.append(control('Compare paths','compare',()=>{
+      view.comparing = true
+      update('back','Compare paths')
+    }))
+    if (minutes || answer !== null) footer.append(control('Start over','reset',()=>{
+      attempt.minutes = 0
+      attempt.answer = null
+      update(tank ? 'pump' : 'option0', 'Example reset.')
+    }))
+    footer.append(el('small', null, 'Try as often as you like. This example isn’t saved.'))
+    work.append(footer)
+    panel.append(work)
+    return panel
+  }
   function market(requested) {
     document.title = 'Marketplace · Hall Pass'
-    $('main').querySelector('h1').textContent = 'Marketplace'
+    $('main').querySelector('h1').textContent = 'Explore a subject'
     $('main').querySelector('aside').hidden = true
     $('total').textContent = directory.length + ' paths · ' + paths.length + ' installed in this browser'
     query.placeholder = 'Find a path or course'
     query.setAttribute('aria-label',query.placeholder)
-    const words = query.value.trim().toLowerCase().split(/\s+/)
+    const search = hpPathQuery(query.value)
+    const exact = search.query ? directory.find(p => search.exact(p.slug,p.title)) : requested
     const matches = directory.filter(p => {
-      if (requested && !query.value) return p === requested
-      const text = [p.title,p.description,p.category,p.difficulty,p.author,...p.tags,...p.courses.map(c => c.title)].join(' ').toLowerCase()
-      return words.every(word => text.includes(word))
+      if (requested && !search.query) return p === requested
+      const text = [p.title,p.description,p.category,p.difficulty,p.author,...p.tags,...p.courses.map(c => c.title)].join(' ')
+      return p !== exact && search.matches(text)
     })
+    if (exact && search.query) matches.unshift(exact)
     const shelf = el('div','shelf')
     let cursor = 0
     const more = action('Show more paths', 'btn', () => {
@@ -228,17 +412,24 @@ window.HallPass.register('/catalog.js', signal => {
     }
     next()
     const note = el('div','market-note')
-    if (requested || !matches.length) {
+    if ((requested && !search.query) || !matches.length) {
       note.append(el('p',null,!matches.length ? 'No paths found.' : 'Install this path to open its syllabus.'),
         link('View all paths','peek',marketURL))
     } else {
       note.append(el('p',null,'Choose a path to add to your library. Lessons load as you open them.'),
         link('Contribute a course ↗','peek','https://github.com/SYMBaiEX/hall-pass-marketplace/blob/main/CONTRIBUTING.md'))
     }
-    syllabus.replaceChildren(note,shelf,more)
+    const samples = window.hpExamples || []
+    const match = samples.findIndex(item => item.path === exact?.id)
+    // Keep the learner's chosen tab and answer through a library refresh.
+    if (match !== suggested) view = match < 0 ? browseView : { index:match, comparing:false }
+    suggested = match
+    const showSample = match >= 0 || (!requested && !search.query && samples.length)
+    syllabus.replaceChildren(...(showSample ? [sampler()] : []),note,shelf,more)
     $('announce').textContent = matches.length + ' matching paths'
   }
   function render() {
+    if (progressDirty) readProgress()
     const params = new URLSearchParams(location.search)
     active = paths.find(p=>p.slug===params.get('path'))
     query.value = (params.get('q') || '').slice(0,100)
@@ -251,7 +442,7 @@ window.HallPass.register('/catalog.js', signal => {
       query.placeholder = 'Search curriculum'
       query.setAttribute('aria-label','Search all lessons and courses')
     }
-    active ||= paths[0]
+    active ||= recent?.path || paths[0]
     const retry = retryMode()
     $('retry').hidden = retry || !missed.size
     $('retry').textContent = 'Retry missed · '+missed.size
@@ -276,16 +467,8 @@ window.HallPass.register('/catalog.js', signal => {
   function refreshLibrary() {
     paths = structuredClone(library.installed(directory))
     all = []
-    done.clear()
-    missed.clear()
     $('rail').replaceChildren()
     $('jump').replaceChildren()
-    $('resume').replaceChildren()
-    try {
-      progress = JSON.parse(localStorage.getItem(window.hpKey('hallpass.practice.v1')))
-      if (Array.isArray(progress?.completed)) progress.completed.forEach(key=>done.add(key))
-      last = progress?.last
-    } catch { /* Private storage may be unavailable. */ }
     $('jump').add(new Option('Select a path',''))
     $('jump').options[0].disabled = true
     paths.forEach(path=>{
@@ -293,8 +476,6 @@ window.HallPass.register('/catalog.js', signal => {
       for (const course of path.courses) {
         course.records = []
         for (const chapter of course.chapters) for (const lesson of chapter.lessons) {
-          if (progress?.missed?.[lesson.id] === lesson.revision) missed.add(lesson.id)
-          if (progress?.versions?.[lesson.id] && progress.versions[lesson.id] !== lesson.revision) done.delete(lesson.id)
           const search = [path.title,course.title,chapter.title,lesson.title,format(lesson)].join(' ').toLowerCase()
           const entry = {path,course,chapter,lesson,search}
           course.records.push(entry)
@@ -308,16 +489,66 @@ window.HallPass.register('/catalog.js', signal => {
       $('rail').append(a)
       $('jump').add(new Option(path.title+' · '+path.records.length+' lessons',path.slug))
     })
-    access = window.hpAccess(paths, progress)
-    const recent = all.find(r=>r.lesson.id===(access.get(last)?.required?.id || last))
-    if (recent) $('resume').append(el('div','index-label','Last opened'),link(recent.lesson.title+' →',null,toLesson(recent.lesson)))
     $('total').textContent = paths.length+(paths.length===1?' path':' paths')+' · '+paths.reduce((n,p)=>n+p.courses.length,0)+' courses and projects · '+all.length+' lessons'
+    progressDirty = true
+    render()
+  }
+  function readProgress() {
+    progressDirty = false
+    let progress
+    try {
+      progress = JSON.parse(localStorage.getItem(window.hpKey('hallpass.practice.v1')))
+    } catch { /* Private storage may be unavailable. */ }
+    access = window.hpAccess(paths, progress)
+    done.clear()
+    missed.clear()
+    const last = all.find(r => r.lesson.id === progress?.last)
+    recent = last
+    // GPUI saves a draft on edit, before a submission sets the last lesson.
+    let newest = -Infinity
+    for (const record of all) {
+      const {lesson} = record
+      const entry = access.get(lesson.id)
+      if (entry.done) done.add(lesson.id)
+      if (progress?.missed?.[lesson.id] === lesson.revision) missed.add(lesson.id)
+      if (last || entry.done || entry.required) continue
+      const draft = progress?.drafts?.[lesson.id]
+      if (!draft || draft.started === false || draft.exerciseId !== lesson.exerciseId ||
+          draft.revision !== lesson.revision || typeof draft.text !== 'string' || !draft.text.trim()) continue
+      const saved = typeof draft.savedAt === 'string' ? Date.parse(draft.savedAt) : NaN
+      if (saved > newest) {
+        newest = saved
+        recent = record
+      }
+    }
+    $('resume').replaceChildren()
+    if (recent) {
+      const required = access.get(recent.lesson.id).required
+      const lesson = required || recent.lesson
+      const label = required ? 'Required first' : last ? 'Last opened' : 'Saved draft'
+      $('resume').append(el('div','index-label',label),link(lesson.title+' →',null,toLesson(lesson)))
+    }
+  }
+  function refreshWhenIdle() {
+    // Keep the preview's return target, search pagination and focused controls intact.
+    if (!progressDirty || signal.aborted || preview.open || query.value || retryMode() ||
+        !syllabus.querySelector('.plate') || syllabus.querySelector('details[open]') ||
+        syllabus.contains(document.activeElement) || $('resume').contains(document.activeElement)) return
     render()
   }
   function init(data) {
     directory = data
     refreshLibrary()
     window.addEventListener('hp-library-change',refreshLibrary,{signal})
+    window.addEventListener('hp-cloud-change', () => {
+      progressDirty = true
+      refreshWhenIdle()
+    }, {signal})
+    $('main').addEventListener('focusout', () => {
+      // Wait for the next control to receive focus before deciding to redraw.
+      if (progressDirty) setTimeout(refreshWhenIdle, 0)
+    }, {signal})
+    syllabus.addEventListener('toggle',refreshWhenIdle,{capture:true, signal})
     $('jump').onchange = e => {window.HallPass.navigate(new URL('/curriculum?path='+e.target.value, location.href))}
     $('find').onsubmit = e => e.preventDefault()
     query.oninput = updateQuery

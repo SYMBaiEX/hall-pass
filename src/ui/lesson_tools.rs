@@ -55,12 +55,7 @@ impl Tools<'_> {
             left = left.child(
                 row()
                     .gap(px(space::XS))
-                    .child(
-                        title(name.to_owned(), title_size)
-                            .flex_1()
-                            .min_w_0()
-                            .truncate(),
-                    )
+                    .child(title(name.to_owned(), title_size).flex_1().min_w_0())
                     .child(action_menu(cx, "lesson-aids", "Lesson tools".into(), aids)),
             );
         } else {

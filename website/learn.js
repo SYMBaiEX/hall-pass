@@ -104,6 +104,7 @@ function clearPracticeStore() {
     localStorage.removeItem(window.hpKey('hallpass.desk.v1'))
     localStorage.removeItem(storage)
     localStorage.removeItem(backupStorage)
+    localStorage.removeItem(window.hpKey('hallpass.workspace.open-drafts'))
     storageAvailable = true
     return true
   } catch {
@@ -144,7 +145,7 @@ function recordProgress(id, status, revision, paths, pathSlug, catalog) {
   const after = window.hpJourney(paths, state, undefined, now, pathSlug, catalog)
   const events = window.hpMilestones(before, after)
   const stars = [window.hpStarSummary(after.stars, before.stars), ...events].map(escape).join('<br>')
-  return {saved, previous, stars, guide:after.guide, suggestion:repeated ? null : after.suggestion}
+  return {saved, previous, stars, guide:after.guide, suggestion:repeated ? null : after.suggestion, state}
 }
 async function load(path) {
   const response = await (window.hpFetchStudy || fetch)('/data/' + path + '.json', {signal})
@@ -163,6 +164,51 @@ function prose(text) {
       : '<p>'+inline(p)+'</p>').join('')
   }).join('')
 }
+// Read only prose text nodes. Headings, inline code, examples and fences stay literal.
+async function renderLessonMath(article) {
+  const formula = /\$\$([^$]+?)\$\$|\$([^$\n]*\\[a-zA-Z]+[^$\n]*)\$/g
+  const parts = []
+  for (const p of article.querySelectorAll(':scope > p')) {
+    for (const node of p.childNodes) {
+      if (node.nodeType === Node.TEXT_NODE && node.data.includes('$')) {
+        const matches = [...node.data.matchAll(formula)]
+        if (matches.length) parts.push({node, matches})
+      }
+    }
+  }
+  if (!parts.length) return
+  try {
+    await import('/gpui/math.js')
+  } catch {
+    return // Keep the original text if the local bundle is unavailable.
+  }
+  if (signal.aborted || !article.isConnected) return
+  for (const {node, matches} of parts) {
+    const fragment = document.createDocumentFragment()
+    let start = 0
+    for (const match of matches) {
+      const tex = (match[1] || match[2]).trim()
+      if (!tex || tex.length > 2048) continue
+      let svg
+      try { svg = globalThis.typeset(tex) } catch { continue }
+      if (/data-mjx-error|merror/.test(svg)) continue
+      const width = svg.match(/\bwidth="([\d.]+ex)"/)?.[1]
+      if (!width) continue
+      // Isolate generated SVG in an image. Never insert lesson content as markup.
+      const image = new Image()
+      image.alt = tex
+      image.title = tex
+      image.style.width = width
+      const ink = getComputedStyle(node.parentElement).color
+      image.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg.replaceAll('currentColor',ink))
+      image.className = 'lesson-formula'
+      fragment.append(node.data.slice(start,match.index),image)
+      start = match.index + match[0].length
+    }
+    fragment.append(node.data.slice(start))
+    node.replaceWith(fragment)
+  }
+}
 function fold(title, body) {
   return '<details><summary>'+escape(title)+'</summary><div>'+body+'</div></details>'
 }
@@ -174,7 +220,7 @@ function diagramAlternative(data, caption) {
   return '<div class="diagram-alternative"><h3>Text version</h3><p>'+escape(readable)+'</p></div>'+fold('Diagram source',block(data))
 }
 function experiment() {
-  const marks = Array.from({length:9},(_,i)=>'<path d="M49 '+(23+i*13)+'h'+(i%2?6:10)+'"/>').join('')
+  const marks = Array.from({length:9},(_,i)=>'<path d="M42 '+(27+i*13)+'h'+(i%2?6:10)+'"/>').join('')
   return `<section class="tank" aria-labelledby="tank-title">
     <div class="instrument">
       <svg viewBox="0 0 145 156" aria-hidden="true">
@@ -190,11 +236,11 @@ function experiment() {
         <ellipse cx="76" cy="18" rx="43" ry="10" fill="none" stroke="#ddd"/>
         <g stroke="#fff" transform="translate(0 4)">${marks}</g>
       </svg>
-      <div><p class="example-tag">Example with smaller numbers</p><h2 id="tank-title">Follow the water</h2><output id="amount" for="minutes">8 L</output>
+      <div><h2 id="tank-title">Follow the water</h2><output id="amount" for="minutes refill">8 L</output>
         <div id="equation">8 − 2 × 0 = 8</div></div>
     </div>
-    <label for="minutes">Run the pump <span id="time">0 min</span></label>
-    <input id="minutes" type="range" min="0" max="3" value="0">
+    <label for="minutes">Pump out 2 litres a minute <span id="time">0 min</span></label>
+    <input id="minutes" type="range" min="0" max="3" value="0" aria-valuetext="0 minutes">
     <label><input type="checkbox" id="refill"> Pour 1 litre back in once</label>
   </section>`
 }
@@ -207,6 +253,7 @@ function wireTank(){
     find('#level').setAttribute('y',131-litres*13)
     find('#surface').setAttribute('cy',131-litres*13)
     find('#time').textContent = min+' min'
+    find('#minutes').setAttribute('aria-valuetext', min+(min===1?' minute':' minutes'))
     find('#amount').textContent = litres+' L'
     find('#equation').textContent = '8 − 2 × '+min+(refill?' + 1':'')+' = '+litres
   }
@@ -248,27 +295,35 @@ async function open() {
   const paths = window.hpLibrary.installed(catalog)
   signal.throwIfAborted()
   const id = new URLSearchParams(location.search).get('id')
-  const list = paths.flatMap(path=>path.courses.flatMap(course=>course.chapters.flatMap(chapter=>
+  const lessonsIn = paths => paths.flatMap(path=>path.courses.flatMap(course=>course.chapters.flatMap(chapter=>
     chapter.lessons.map(lesson=>({path,course,chapter,revision:lesson.revision,id:lesson.id,title:lesson.title})))))
+  const list = lessonsIn(paths)
   const initialState = read()
   const current = list.find(item=>item.id===(id || initialState.last)) || (!id && list[0])
   if (!current && document.body.hasAttribute('data-hosted')) {
-    const requested = catalog.find(p => p.courses.some(c => c.chapters.some(ch => ch.lessons.some(l => l.id === id))))
+    const requested = id && lessonsIn(catalog).find(item => item.id === id)
     signal.throwIfAborted()
     window.HallPass.showPaths(paths)
-    document.title = 'Choose a learning path · Hall Pass'
+    document.title = (requested ? requested.title : 'Choose a learning path')+' · Hall Pass'
     main.innerHTML = `<div class="load-error">
-      <h1>${requested ? escape(requested.title) : id ? 'Lesson unavailable' : 'Choose a learning path'}</h1>
-      <p>${requested ? 'Install this path in your browser to open the lesson. Your synced progress stays with your account.' : id ? 'This lesson is no longer listed. Explore the available paths in the Marketplace.' : 'Install a path from the Marketplace to start practicing.'}</p>
-      <div class="load-actions">${requested ? '<button type="button" class="btn-primary" data-install="'+escape(requested.id)+'">Install path</button>' : ''}
+      <h1>${requested ? escape(requested.path.title) : id ? 'Lesson unavailable' : 'Choose a learning path'}</h1>
+      <p>${requested ? 'Install this path in your browser to open <strong>“'+escape(requested.title)+'”</strong>. Your synced progress stays with your account.' : id ? 'This lesson is no longer listed. Explore the available paths in the Marketplace.' : 'Install a path from the Marketplace to start practicing.'}</p>
+      <div class="load-actions">${requested ? '<button type="button" class="btn-primary" data-install="'+escape(requested.path.id)+'">Install path</button>' : ''}
       <a class="btn" href="/curriculum?marketplace=1">Browse Marketplace</a></div><p role="alert"></p>
     </div>`
     const install = find('[data-install]')
     if (install) install.onclick = async () => {
       install.disabled = true
       try {
-        await window.hpLibrary.changeInstall(requested, true)
-        if (!signal.aborted) await open()
+        await window.hpLibrary.changeInstall(requested.path, true)
+        if (signal.aborted) return
+        await open()
+        if (!signal.aborted) {
+          const heading = find('h1')
+          heading.tabIndex = -1
+          heading.focus({preventScroll:true})
+          heading.scrollIntoView({block:'center',behavior:'instant'})
+        }
       } catch {
         if (signal.aborted) return
         install.disabled = false
@@ -301,7 +356,7 @@ async function open() {
   const courseUrl = '/curriculum?path='+encodeURIComponent(path.slug)+'&course='+encodeURIComponent(course.id)
   const status = statusFor(initialState,l.id,revision)
   const nextLink = onward ? url(onward.id) : courseUrl
-  const nextLabel = !onward ? 'Course overview' : onward.course===course ? 'Next lesson' : 'Next course'
+  const nextLabel = !onward ? 'Course overview' : onward.course!==course ? 'Next course' : onward.chapter!==chapter ? 'Next chapter' : 'Next lesson'
   document.title = l.title+' · Hall Pass Labs'
   const intro = l.id===first
   const labels = {py:'Python',sql:'SQL',js:'JavaScript',ts:'TypeScript',portfolio:'Written response',order:'Sequence',pick:'Multiple choice',answer:'Short answer'}
@@ -347,15 +402,15 @@ async function open() {
           ${e.kind==='portfolio'?(e.options||[]).map(t=>'<label><input type="checkbox" data-criterion> '+escape(t)+'</label>').join(''):''}
           <small class="privacy-note">${synced ? 'Saved drafts and progress sync when connected. Keep sensitive information out of answers.' : 'Practice stays in this browser.'} It carries no school credit.</small>
           <div class="study-actions">
-            <button type="submit" class="btn btn-primary" id="check">${code?'Run tests':writing?'Check draft':'Check answer'}</button>
+            <button type="submit" class="btn btn-primary" id="check">${code?'Run tests':writing?'Check draft':e.task.includes('Use **Run**')?'Run':'Check answer'}</button>
             <button type="button" class="btn" id="hint" aria-expanded="false" aria-controls="clue">Show hint</button>
           </div>
           <small class="keyboard-note">${short?'Press Enter to check.':multiline?'Use Ctrl or ⌘ + Enter to check.':''}</small>
           <div role="status" aria-live="polite" aria-atomic="true" id="result"></div>
           <div class="feedback-actions" id="feedback-actions" hidden>
             <button type="button" id="record" class="btn btn-primary" hidden disabled>Record practice</button>
-            <button type="button" id="retry-later" class="btn" hidden>Retry later</button>
             <button type="button" id="recovery-edit" class="btn" hidden>Edit answer</button>
+            <button type="button" id="retry-later" class="btn" hidden>Retry later</button>
           </div>
           <div id="clue" hidden>${prose(e.hint || 'No extra hint is available for this task.')}</div>
           <details class="draft-box" ${hasDraft?'open':''}>
@@ -380,6 +435,7 @@ async function open() {
         </div>
       </div>
     </div>`
+  renderLessonMath(find('#lesson-start'))
   saveLast(l.id)
   if (intro) wireTank()
   if (l.assets?.length) Promise.all(l.assets.map(id=>load('assets/'+path.slug+'-'+encodeURIComponent(id)))).then(assets=>{
@@ -454,6 +510,7 @@ async function open() {
     }
     evaluation = null
     result.replaceChildren()
+    delete result.dataset.outcome
     feedbackActions.hidden = true
     record.hidden = true
     record.disabled = true
@@ -466,9 +523,18 @@ async function open() {
     retry.disabled = !!missedAlready
     retry.textContent = missedAlready ? 'Saved for retry' : 'Retry later'
     result.innerHTML = html
+    result.dataset.outcome = actions.record ? 'checked' : 'retry'
     record.hidden = !actions.record
     recoveryEdit.hidden = !actions.edit
     feedbackActions.hidden = !(actions.record || actions.hint || actions.edit)
+    // Checking with Enter can leave the response below the viewport. Keep
+    // keyboard focus in the answer, and show the explanation and actions.
+    const bottom = feedbackActions.getBoundingClientRect().bottom
+    if (bottom > window.innerHeight) {
+      const tall = bottom - result.getBoundingClientRect().top > window.innerHeight - 110
+      const target = tall ? result : feedbackActions
+      target.scrollIntoView({block:tall?'start':'nearest',behavior:'instant'})
+    }
   }
   retry.onclick = () => {
     if (!revision) return
@@ -665,16 +731,23 @@ async function open() {
   clearPractice.onclick=()=>{
     if (!clearArmed) {
       clearArmed=true
-      clearPractice.textContent='Confirm clear all browser practice'
+      clearPractice.textContent='Confirm clear for this profile'
       restoreArmed=deleteArmed=false
-      updateDraftUI('This removes the working copies of practice marks, drafts, study settings and the local notebook for this profile. It cannot be undone.' + (synced ? ' Queued changes and cloud copies can return on sync.' : ''))
+      updateDraftUI('This permanently clears this profile’s browser practice, saved drafts, private draft copies, study settings and local notebook. The answer in this form stays visible.' + (synced ? ' Queued changes and cloud copies remain and may return on sync.' : ''))
       return
     }
     resetDraftArms()
     if (clearPracticeStore()) {
+      window.hpDraftRecovery?.refresh?.()
       savedDraft=null
+      recordedText=null
+      hideFeedback()
+      const onwardStep=find('#onward')
+      if (onward) onwardStep.textContent='Complete to unlock'
+      else onwardStep.innerHTML='<a href="'+courseUrl+'">Course overview →</a>'
+      find('#mark').after(onwardStep)
       find('#mark').textContent=''
-      updateDraftUI('Local practice and draft working copies were cleared.')
+      updateDraftUI('Browser practice and private draft copies cleared for this profile. The answer in this form stays visible.')
       updateStorageNote()
     } else {
       updateDraftUI('Practice data could not be cleared because browser storage is unavailable.')
@@ -702,20 +775,51 @@ async function open() {
       result.textContent='Your progress changed. Reopen the path to continue from the first unfinished lesson.'
       return
     }
-    const {saved, previous, stars, guide, suggestion}=recordProgress(l.id, kind, revision, paths, path.slug, catalog)
+    const {saved, previous, stars, guide, suggestion, state}=recordProgress(l.id, kind, revision, paths, path.slug, catalog)
     if (!saved) {
+      result.dataset.outcome='retry'
       result.innerHTML='<strong>Could not save practice</strong><p>Browser storage is unavailable. Your response is still here. Allow storage or free some space, then try recording again.</p>'
       return
     }
-    find('#onward').innerHTML='<a href="'+nextLink+'">'+nextLabel+' →</a>'
+    const progress = window.hpAccess(paths, state)
+    const done = item => progress.get(item.id)?.done
+    const milestone = previous ? 'Practice already recorded'
+      : lessons.every(done) ? (course.project ? 'Project complete' : 'Course complete')
+      : chapter.lessons.every(done) ? 'Chapter complete' : 'Lesson complete'
+    const onwardStep = find('#onward')
+    onwardStep.innerHTML = (onward && suggestion?.id!==onward.id ? '<span>'+escape(onward.title)+'</span>' : '')+
+      '<a class="btn btn-primary" href="'+nextLink+'">'+nextLabel+' →</a>'
+    feedbackActions.after(onwardStep)
+    evaluation=null
     recordedText = currentRaw()
     const recording = document.activeElement === record
+    record.disabled=true
     record.hidden=true
     feedbackActions.hidden=true
     find('#mark').textContent=progressLabel(kind)
     const label=kind==='checked'?'checked practice':'self-review'
-    if (recording) find('#onward a').focus()
-    result.innerHTML='<strong class="good">✓ '+escape(progressLabel(kind)).slice(2)+'</strong><p>'+(previous?'Practice already recorded. ':'Recorded on this device. ')+(synced ? 'Your profile keeps this practice when synced. It carries no school credit.' : 'This '+label+' counts as local practice only.')+'</p><p><strong>'+stars+'</strong></p>'+prose(e.feedback)+nextStep(guide, suggestion)
+    result.dataset.outcome='recorded'
+    const heading = '<strong class="good">✓ '+milestone+'</strong>'
+    const receipt = '<p>Recorded on this device. '+(synced ? 'Your profile keeps this practice when synced. It carries no school credit.' : 'This '+label+' counts as local practice only.')+'</p>'+
+      '<p class="practice-detail">'+stars+'</p>'
+    const review = prose(e.feedback)
+    const tip = nextStep(guide, suggestion)
+    result.innerHTML = heading + review + receipt + tip
+    // Keep the milestone and Next together when the repeated explanation would push them apart.
+    const header = document.getElementById('site-header').getBoundingClientRect().bottom
+    if (onwardStep.getBoundingClientRect().bottom - result.getBoundingClientRect().top > innerHeight - header - 24) {
+      result.innerHTML = heading + receipt + fold('Review feedback', review + tip)
+      if (onward && suggestion?.id===onward.id) {
+        const title = document.createElement('span')
+        title.textContent = onward.title
+        onwardStep.prepend(title)
+      }
+    }
+    if (recording) find('#onward a').focus({preventScroll:true})
+    // Centering the next link can put the completion heading behind the sticky header.
+    const start = result.getBoundingClientRect().top - header - 12
+    const end = onwardStep.getBoundingClientRect().bottom - window.innerHeight + 12
+    if (end > 0 || start < 0) window.scrollBy({top:Math.max(end, Math.min(0, start)), behavior:'instant'})
   }
   record.onclick=()=>{
     if (writing && !reviewed()) return
@@ -790,19 +894,23 @@ async function open() {
     }
     if (passed) {
       evaluation='checked'
-      record.textContent='Record checked practice'
+      record.textContent='Record practice'
       record.disabled=false
-      showFeedback('<strong class="good">Correct</strong>'+prose(e.feedback)+'<p>Record this check to keep it in your browser.</p>',{record:true})
+      showFeedback('<strong class="good">Correct</strong>'+prose(e.feedback)+'<p>Record your practice to save this result.</p>',{record:true})
       return
     }
     evaluation=null
     const unitGuidance=numericUnitGuidance(response)
-    const guidance=unitGuidance || (intro
+    const tankStep = intro && e.solution==='900' && (
+      response==='740' ? 'You found the 740 litres left after pumping. What happens when you add 160 litres?'
+      : response==='540' ? 'The pump removed 540 litres. Subtract that from the starting amount, then add the refill.' : '')
+    const guidance=unitGuidance || tankStep || (intro
       ? 'Work out how much the pump removes in all 12 minutes. Then add the refill just once.'
       : order
         ? 'Check each step and its position.'
-        : 'Check your response against the exact format in the task. Use the hint if you need a starting point.')
-    showFeedback('<strong class="bad">Try again</strong><p>'+escape(guidance)+'</p><p>Your answer is still here.</p>',{hint:true,edit:true})
+        : pick ? 'Compare your choice with the question. Choose another answer to check it.'
+          : 'Check the format in the task or open the hint for a starting point.')
+    showFeedback('<strong class="bad">Try again</strong><p>'+escape(guidance)+'</p>',{hint:true,edit:true})
   }
 
   const speak=find('#speak-task'), speechNote=find('#speech-note')
@@ -876,8 +984,20 @@ main.addEventListener('click',event=>{
   const link=event.target.closest('a[href^="#"]')
   if (!link || !main.contains(link)) return
   const target=main.querySelector(link.getAttribute('href'))
-  if (target) setTimeout(()=>target.focus({preventScroll:true}),0)
+  // Native fragment navigation may already have moved focus, followed by Tab.
+  if (target) setTimeout(()=>{
+    if (document.activeElement === link && location.hash === link.hash) target.focus({preventScroll:true})
+  },0)
 })
+// History can restore scroll but leave focus on the old landmark.
+// Only move that stale focus, never a control the learner has reached.
+window.addEventListener('hashchange',event=>{
+  if (location.href !== event.newURL) return
+  const from=new URL(event.oldURL).hash
+  const to=location.hash
+  if (!((from==='#task' && to==='#lesson-start') || (from==='#lesson-start' && to==='#task'))) return
+  if (document.activeElement === find(from)) find(to)?.focus({preventScroll:true})
+},{signal})
 function loadError(error) {
   if (signal.aborted) return
   main.innerHTML=`<section class="load-error">

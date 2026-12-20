@@ -1,6 +1,8 @@
 # Hall Pass appearance
 
-**Default** is the first theme on a new installation. Open the **gear** or press **⌘,** on macOS (**Ctrl+,** elsewhere). Choose **Colors → Blue** for the original navy and gold dashboard. If you already saved a theme, Hall Pass reopens it.
+New installations start with the graphite **Default** theme, silver lighting and white controls. For green surfaces and mint controls, choose **Evergreen**. **Parchment** pairs cream paper with terracotta. Open the **gear** or press **⌘,** on macOS (**Ctrl+,** elsewhere) to change themes. Hall Pass reopens your saved theme and any custom accent.
+
+[Subject examples](experience/README.md) bring a question to the front of Explore. They use the current theme’s text, controls and feedback. Keep the website and standard reader in the graphite family. The classroom has its own workspace and uses the same neutral controls.
 
 ![Color settings with Default selected and Blue next to it](screens/settings.png)
 
@@ -16,15 +18,15 @@ The sidebar separates **Learn** from **Library**. Each theme has eight custom na
 
 ## Read the dashboard
 
-![The current lesson, progress dial, weekly study goal and connected chapters](screens/home.png)
+![One lesson to open, a warm-up and the chapter list](experience/evidence/after-home.png)
 
 **Set goal** opens the profile. Practice days count submitted attempts, including retries. The streak counts consecutive days with a pass. Course review links prioritize missed work before scheduled review. The transfer controls sit below weekly goals so work can move without changing local credit.
 
 ![Weekly goal and portable practice controls](screens/profile.png)
 
-Start with the raised lesson panel. Its title and primary action take the most space. The numbered shortcuts lead to nearby lessons and the warm-up opens in place. The quieter side panel shows the week, streak and total lessons passed. The selected tab below joins the panel it controls.
+Start with the raised lesson panel. Its title and primary action take the most space. The numbered shortcuts lead to nearby lessons and the warm-up opens in place. The quieter side panel shows the week, streak and total lessons passed. The selected tab below joins the panel it controls. Hide shortcuts, the XP bar or rewards independently in Settings. Existing preferences persist.
 
-Read the dial clockwise from the top. Each arc represents one lesson in course order, so a lesson passed out of sequence fills its own spot. A ring marks the current lesson. Completed arcs are thicker, and the count below includes all passed lessons. The lesson number and completion count are also available as text. The dial scales down in a small window. You can also read progress from the lesson and chapter counts.
+Read the progress dial clockwise from the top. Each arc represents one lesson in course order, so a lesson passed out of sequence fills its own spot. A ring marks the current lesson. Completed arcs are thicker, and the count below includes all passed lessons. The lesson number and completion count are also available as text. The dial scales down in a small window. You can also read progress from the lesson and chapter counts.
 
 [See a chapter after four passes](screens/progress.png) or [watch the dial advance](screens/interactions.mp4). The demo uses a temporary profile and scripted progress. The chapter list pairs the current lesson with a play symbol and marks completed chapters with a check.
 
@@ -44,7 +46,7 @@ Click the floating companion to chat, start a tour or search for a lesson. Drag 
 
 ## Study in a browser
 
-The [signed-out homepage](screens/web-home.png), [phone view](screens/web-home-mobile.png) and [Companions page](https://hallpasslabs.com/companions) use the Default theme. Pick Wisp, Kip, Luma, Byte, Puff or Sol and play a greeting, celebration or fold. Arrow keys move between guides. The live WebAssembly guide follows the pointer and springs back when you release a drag. On wide screens, scroll to bring your guide to the study desk. Further down the page, the guide follows in the margin or in the header on smaller screens. Pause motion returns to a still portrait. Reduced motion starts with still frames and plays individual reactions on request. The [study desk tour](https://hallpasslabs.com/study-desk) shows five Mac screens and the web dashboard. The [sample lesson](https://hallpasslabs.com/sample-lesson) previews a Python turtle loop locally. Change the turn angle and circle count to close the flower.
+The [signed-out homepage](experience/evidence/after-public.png), [phone lesson](experience/evidence/phone-flower.png) and [Companions page](https://hallpasslabs.com/companions) use the Default theme. Pick Wisp, Kip, Luma, Byte, Puff or Sol and play a greeting, celebration or fold. Arrow keys move between guides. The live WebAssembly guide follows the pointer and springs back when you release a drag. On wide screens, scroll to bring your guide to the study desk. Further down the page, the guide follows in the margin or in the header on smaller screens. Pause motion returns to a still portrait. Reduced motion starts with still frames and plays individual reactions on request. The [study desk tour](https://hallpasslabs.com/study-desk) shows five Mac screens and the web dashboard. The [sample lesson](https://hallpasslabs.com/sample-lesson) previews a Python turtle loop locally. Change the turn angle and circle count to close the flower.
 
 [Sign in](screens/web-home-signin.png) to reach the study desk. Opening a protected lesson link while signed out opens sign-in and returns you to that lesson afterward.
 
@@ -60,7 +62,7 @@ On [a phone](screens/web-gpui-mobile.png), the sidebar becomes a drawer. Use [Gu
 
 [Watch two submissions](screens/rewards.mp4). A new medal settles into the study bar as sparks trace its edge. Read the tier and the action that earned it beside the badge. If several unlock at once, they appear in turn. The result keeps the full list. A pass with XP alone shows a lightning emblem and progress toward the next level. Neither event takes focus or delays **Next**.
 
-Between submissions the bar shows today’s progress and the streak. It keeps the same height when you open [Study music](screens/music.png).
+Between submissions the bar offers review and practice. With rewards visible it also shows daily progress. It keeps the same height when you open [Study music](screens/music.png).
 
 ## Listen without leaving the lesson
 
@@ -100,7 +102,7 @@ Select a preview to see the full dashboard. These captures use the same lesson a
 | **Iris** | **High contrast** | **Custom example** |
 | [![Plum with lavender controls](screens/iris.png)](screens/iris.png) | [![Black with yellow controls](screens/contrast.png)](screens/contrast.png) | [![Glacier with a custom accent and two columns](screens/restored-theme.png)](screens/restored-theme.png) |
 
-For a custom accent, choose a swatch or enter six hex digits such as `#0B7285` and press **Apply**. **Display** shows the shade adjusted for readability on the current background. Switching themes recalculates it from your original choice. The palette icon restores the built-in accent without resetting other settings.
+For a custom accent, choose a swatch or enter six hex digits such as `#0B7285` and press **Apply**. **Display** shows the shade adjusted for readability on the current background. Switching themes recalculates it from your original choice. The palette icon restores the built-in accent without resetting other settings. Applying the theme’s own hex value has the same effect on Mac and in the browser.
 
 ## Ambient light
 
@@ -144,6 +146,8 @@ Try the [reversed editor](screens/studio.png) or compare [Studio](screens/defaul
 | Success, retry, XP, focus, special feedback | `#65EE83` · `#FF7381` · `#FFAD52` · `#63D7FF` · `#C09BFF` |
 | Type | Geist for the interface, Geist Mono for code and small technical labels. Lesson text starts at 16 px. Section and page titles use 26 and 35 px. |
 | Geometry and motion | Spacing uses a 4 px base. The selected tab and body share a single outline. A 180 ms fade follows a selection change when motion is enabled. |
+
+Below 650 px of content width, stack the illustration between the topics and the question. In windows under 560 px high with room for the tabs, put a smaller illustration alongside them. Wrap the question and answers. Keep the lesson title readable beside the tools menu. The public site uses Wisp for a welcome. Inside a task, the drawing should explain the work. Use the existing icon family and keep a visible keyboard focus indicator and a named control. Use a text alternative for any information encoded in the illustration. Provide recovery for unavailable paths, failed saves and failed submissions. Keep the standard reader usable independently of the canvas.
 
 ### Implementation
 

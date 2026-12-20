@@ -441,6 +441,43 @@ test('initial import is durable, catalog-exact, actor-scoped and commits acknowl
   client.stop()
 })
 
+for (const stalled of ['catalog', 'sync headers', 'sync body', 'account']) {
+  test('a stalled ' + stalled + ' releases the writer and retries safely', async t => {
+    t.mock.timers.enable({ apis: ['setTimeout'] })
+    const server = makeServer({
+      onSync: (_, n) => stalled === 'account' && n === 1 ? { status: 401 } : {},
+    })
+    const world = makeWorld(server)
+    const window = world.window(actorA)
+    const events = watch(window)
+    seedPractice(world.group, actorA, { completed: [lesson1.id], versions: {} })
+    const endpoint = stalled === 'catalog' ? '/data/catalog.json' : stalled === 'account' ? '/api/me' : '/api/sync'
+    let waiting = false
+    window.fetch = async (url, init) => {
+      const response = await server.fetch(url, init)
+      if (url !== endpoint || waiting) return response
+      const wait = () => new Promise((_, reject) => {
+        init.signal.addEventListener('abort', () => reject(init.signal.reason), { once: true })
+        waiting = true
+      })
+      return stalled === 'sync body' ? { ...response, json: wait } : wait()
+    }
+    const client = await start(window)
+    t.after(() => client.stop())
+    if (stalled === 'account') assert.equal(await window.hpSyncNow(), false)
+    const current = window.hpSyncNow()
+    await until(() => waiting, 'request stalled with an abort signal')
+    t.mock.timers.tick(12000)
+    assert.equal(await current, false)
+    assert.equal(window.localStorage.getItem(client.leaseKey), null)
+    assert.equal(events.status.at(-1).state, stalled === 'account' ? 'signin' : 'offline')
+    assert.equal(await window.hpSyncNow(), true)
+    assert.equal(server.calls.at(-1).ops.length, 1)
+    assert.deepEqual(server.calls.at(-1).ops, server.calls[0].ops)
+    assert.deepEqual(await client.getOps(), [])
+  })
+}
+
 test('a lost sync response is retried with the same durable op ids', async () => {
   let fail = true
   const server = makeServer({
@@ -990,7 +1027,7 @@ test('acknowledged conflict stays visible until the learner explicitly resolves 
   assert.equal(events.status.at(-1).state, 'error')
   save('revised')
   await window.hpSyncNow()
-  assert.equal(server.calls.at(-1).ops[0].value.base, 'server-head')
+  assert.equal(server.calls.at(-1).ops[0].value.base, '', 'typing is not an explicit resolution')
   assert.equal(events.status.at(-1).state, 'error')
   const [entry] = await window.hpDraftRecovery.list()
   assert.equal(entry.alternate, 'mine')
@@ -1284,6 +1321,74 @@ async function gatewayServer() {
   return { ...server, state: () => state }
 }
 
+for (const typing of [false, true]) {
+  test('lost draft receipt followed by a second device edit, typing during retry: ' + typing, async t => {
+    const server = await gatewayServer()
+    const write = (world, text) => seedPractice(world.group, actorA, {
+      drafts: { [lesson1.id]: { ...passValue(lesson1), text } },
+    })
+    let lost = false
+    let edited = false
+    const first = makeWorld({ fetch: async (url, init) => {
+      const response = await server.fetch(url, init)
+      if (url === '/api/sync') {
+        if (!lost) {
+          lost = true
+          throw Error('connection lost after commit')
+        }
+        if (typing && !edited) {
+          edited = true
+          write(first, 'typing during retry')
+        }
+      }
+      return response
+    } })
+    write(first, 'original')
+    const initial = first.window(actorA)
+    const client = await start(initial)
+    t.after(() => client.stop())
+    assert.equal(await initial.hpSyncNow(), false)
+    client.stop()
+    const original = server.calls[0].ops[0]
+
+    const second = makeWorld(server)
+    const other = second.window(actorA)
+    const peer = await start(other)
+    t.after(() => peer.stop())
+    assert.equal(await other.hpSyncNow(), true)
+    assert.equal(readPractice(second.group, actorA).drafts[lesson1.id].text, 'original')
+    write(second, 'second device')
+    assert.equal(await other.hpSyncNow(), true)
+    const remote = server.calls.at(-1).ops[0]
+    assert.equal(remote.value.base, original.id)
+
+    const retryIndex = server.calls.length
+    const reopened = first.window(actorA)
+    const events = watch(reopened)
+    const resumed = await start(reopened)
+    t.after(() => resumed.stop())
+    assert.equal(await reopened.hpSyncNow(), true)
+    assert.deepEqual(server.calls[retryIndex].ops, [original])
+    const local = readPractice(first.group, actorA).drafts[lesson1.id].text
+    if (typing) {
+      assert.equal(local, 'typing during retry')
+      assert.equal(server.calls.at(-1).ops[0].value.base, original.id)
+      const [entry] = await reopened.hpDraftRecovery.list()
+      assert.equal(entry.cloud, 'second device')
+      assert.equal(entry.alternate, local)
+      assert.equal(server.state().events.find(op => op.kind === 'draft').id, remote.id)
+      assert.equal(events.status.at(-1).state, 'error')
+    } else {
+      assert.equal(local, 'second device')
+      assert.equal(events.status.at(-1).state, 'synced')
+      assert.deepEqual(await reopened.hpDraftRecovery.list(), [])
+      write(first, 'revised after reading')
+      assert.equal(await reopened.hpSyncNow(), true)
+      assert.equal(server.calls.at(-1).ops[0].value.base, remote.id)
+    }
+  })
+}
+
 for (const first of [0, 1]) {
   test('gateway conflict round trip with device ' + first + ' reconnecting first', async t => {
     const server = await gatewayServer()
@@ -1430,3 +1535,233 @@ test('a delayed tab cannot commit an old page after losing its lease', async t =
   assert.equal(readPractice(world.group, actorA).drafts[lesson1.id].text, 'page 2')
   assert.equal((await first.snapshotPart('draftBases', {}))[lesson1.id], 'head2')
 })
+
+test('a GPUI lesson left open across a lost receipt must not overwrite a newer draft', async t => {
+  const server = await gatewayServer()
+  let lost = false
+  const first = makeWorld({ fetch: async (url, init) => {
+    const response = await server.fetch(url, init)
+    if (url === '/api/sync' && !lost) {
+      lost = true
+      throw Error('lost receipt')
+    }
+    return response
+  } })
+  const a = first.window(actorA)
+  a.hpAccess = () => new Map([[lesson1.id, lesson1]])
+  a.hpFetchStudy = async () => jsonResponse({ ...lesson1, exercise: { id: lesson1.exerciseId } })
+  a.hpWatchStudyDay = () => {}
+  // Exercise the real host callbacks without launching the WebGPU renderer.
+  const source = require('node:fs').readFileSync(require.resolve('../website/workspace.js'), 'utf8')
+    .split('const loading = document.getElementById')[0]
+  require('node:vm').runInNewContext(source + '\npaths = catalog;', {
+    window: a, localStorage: a.localStorage, addEventListener: a.addEventListener.bind(a), catalog,
+    location: { hash: '#Practice/path/0/lesson-1' }, queueMicrotask
+  })
+  seedPractice(first.group, actorA, { completed: [lesson1.id], versions: { [lesson1.id]: lesson1.revision } })
+  a.hpSaveDraft(lesson1.id, lesson1.exerciseId, lesson1.revision, 'original', true)
+  const visible = JSON.parse(await a.hpOpenLesson(lesson1.id, 'path')).draft
+  a.hpListen(() => assert.fail('Unexpected lesson redraw'), () => {}, () => {})
+  const client = await start(a)
+  t.after(() => client.stop())
+  assert.equal(await a.hpSyncNow(), false)
+  const second = makeWorld(server)
+  const b = second.window(actorA)
+  const peer = await start(b)
+  t.after(() => peer.stop())
+  assert.equal(await b.hpSyncNow(), true)
+  seedPractice(second.group, actorA, { drafts: { [lesson1.id]: { ...passValue(lesson1), text: 'second device' } } })
+  assert.equal(await b.hpSyncNow(), true)
+  assert.equal(await a.hpSyncNow(), true)
+  assert.equal(readPractice(first.group, actorA).drafts[lesson1.id].text, 'second device')
+  const edit = text => a.hpSaveDraft(lesson1.id, lesson1.exerciseId, lesson1.revision, text, true)
+  edit(visible + ' plus')
+  await a.hpSyncNow()
+  const [stale] = await a.hpDraftRecovery.list()
+  edit(visible + ' plus edits')
+  await a.hpSyncNow()
+  await assert.rejects(a.hpDraftRecovery.resolve(stale, 'cloud'), /Draft changed/)
+  assert.deepEqual(readPractice(first.group, actorA).completed, [lesson1.id])
+  assert.equal(server.state().events.filter(op => op.kind === 'pass').length, 1)
+  assert.equal(server.state().events.find(op => op.kind === 'draft').value.text, 'second device')
+  client.stop()
+  const reopened = first.window(actorA)
+  const resumed = await start(reopened)
+  t.after(() => resumed.stop())
+  await reopened.hpSyncNow()
+  const entries = await reopened.hpDraftRecovery.list()
+  assert.equal(entries.length, 1)
+  assert.equal(entries[0].cloud, 'second device')
+  assert.equal(entries[0].alternate, 'original plus edits')
+  await reopened.hpDraftRecovery.resolve(entries[0], 'alternate')
+  assert.deepEqual(await reopened.hpDraftRecovery.list(), [])
+  assert.equal(server.state().events.find(op => op.kind === 'draft').value.text, 'original plus edits')
+  assert.equal(server.state().events.filter(op => op.kind === 'pass').length, 1)
+})
+
+test('a lost conflict receipt does not hide a resolution from another device', async t => {
+  const server = await gatewayServer()
+  const owner = makeWorld(server)
+  const draft = text => ({ drafts: { [lesson1.id]: { ...passValue(lesson1), text } } })
+  seedPractice(owner.group, actorA, draft('winning text'))
+  const peer = await start(owner.window(actorA))
+  t.after(() => peer.stop())
+  await peer.win.hpSyncNow()
+  let lost = false
+  const second = makeWorld({ fetch: async (url, init) => {
+    const response = await server.fetch(url, init)
+    if (url === '/api/sync' && !lost) {
+      lost = true
+      throw Error('lost conflict receipt')
+    }
+    return response
+  } })
+  seedPractice(second.group, actorA, draft('competing text'))
+  const client = await start(second.window(actorA))
+  t.after(() => client.stop())
+  assert.equal(await client.win.hpSyncNow(), false)
+  await peer.win.hpSyncNow()
+  const [entry] = await peer.win.hpDraftRecovery.list()
+  await peer.win.hpDraftRecovery.resolve(entry, 'cloud')
+  assert.equal(await client.win.hpSyncNow(), true)
+  assert.deepEqual(await client.win.hpDraftRecovery.list(), [])
+  assert.equal(readPractice(second.group, actorA).drafts[lesson1.id].text, 'winning text')
+})
+
+for (const identical of [true, false]) {
+  test('typing while another draft is acknowledged, identical content: ' + identical, async t => {
+    const server = await gatewayServer()
+    const owner = makeWorld(server)
+    const draft = text => ({ drafts: { [lesson1.id]: { ...passValue(lesson1), text } } })
+    seedPractice(owner.group, actorA, draft('cloud original'))
+    const peer = await start(owner.window(actorA))
+    t.after(() => peer.stop())
+    await peer.win.hpSyncNow()
+    let typed = false
+    const second = makeWorld({ fetch: async (url, init) => {
+      const response = await server.fetch(url, init)
+      if (url === '/api/sync' && !typed) {
+        typed = true
+        seedPractice(second.group, actorA, draft('new local text'))
+      }
+      return response
+    } })
+    seedPractice(second.group, actorA, draft(identical ? 'cloud original' : 'unrelated old text'))
+    const client = await start(second.window(actorA))
+    t.after(() => client.stop())
+    assert.equal(await client.win.hpSyncNow(), true)
+    assert.equal(readPractice(second.group, actorA).drafts[lesson1.id].text, 'new local text')
+    const conflicts = await client.win.hpDraftRecovery.list()
+    const head = server.state().events.find(op => op.kind === 'draft')
+    assert.equal(head.value.text, identical ? 'new local text' : 'cloud original')
+    if (identical) assert.deepEqual(conflicts, [])
+    else {
+      assert(conflicts.some(entry => entry.cloud === 'cloud original' && entry.local === 'new local text'))
+      // The other editor saw the actual winning text, so can still build on it.
+      await peer.win.hpSyncNow()
+      seedPractice(owner.group, actorA, draft('edited visible winner'))
+      await peer.win.hpSyncNow()
+      assert.equal(server.calls.at(-1).ops[0].value.base, head.id)
+      assert.equal(server.state().events.find(op => op.kind === 'draft').value.text, 'edited visible winner')
+    }
+  })
+}
+
+test('switching back during a local scan retries a lost pass receipt and the latest draft', async t => {
+  const gateway = await gatewayServer()
+  let active = actorA
+  let lost = false
+  const probes = []
+  const world = makeWorld({ fetch: async (url, init) => {
+    if (url === '/api/me') {
+      probes.push(JSON.parse(init.body).actor)
+      return jsonResponse({ actor: active })
+    }
+    if (url === '/api/sync' && JSON.parse(init.body).actor !== active) return jsonResponse({}, 409)
+    const response = await gateway.fetch(url, init)
+    if (url === '/api/sync' && !lost) {
+      lost = true
+      throw Error('connection lost after commit')
+    }
+    return response
+  } })
+  const key = lesson1.id
+  const practice = {
+    completed: [key], versions: { [key]: lesson1.revision },
+    drafts: { [key]: { ...passValue(lesson1), text: 'saved answer' } },
+  }
+  seedPractice(world.group, actorA, practice)
+  const win = world.window(actorA)
+  const events = watch(win)
+  const client = await start(win)
+  t.after(() => client.stop())
+  assert.equal(await win.hpSyncNow(), false)
+  const original = gateway.calls[0].ops
+  assert.deepEqual(original.map(op => op.kind), ['pass', 'draft'])
+
+  active = actorB
+  assert.equal(await win.hpSyncNow(), false)
+  assert.deepEqual(events.status.at(-1), { state: 'signin', pending: 2 })
+  assert.equal(gateway.calls.length, 1)
+  assert.equal(world.group.data.has('hallpass.practice.v1.' + actorB), false)
+
+  // Another tab saves an edit just before the original account reconnects.
+  practice.drafts[key].text = 'edited while disconnected'
+  const other = world.window(actorA)
+  other.localStorage.setItem(other.hpKey('hallpass.practice.v1'), JSON.stringify(practice))
+  await Promise.resolve()
+  assert.ok(client.running)
+  active = actorA
+  win.dispatchEvent({ type: 'online' })
+  assert.equal(await win.hpSyncNow(), true)
+  assert.deepEqual(probes, [actorA, actorA], 'one mismatch and one shared reconnect check')
+  assert.equal(gateway.calls.length, 2)
+  assert.deepEqual(events.status.at(-1), { state: 'synced', pending: 0 })
+  assert.deepEqual(gateway.calls[1].ops.slice(0, 2), original)
+  assert.equal(gateway.calls[1].ops[2].value.base, original[1].id)
+  assert.equal(gateway.state().events.filter(op => op.kind === 'pass').length, 1)
+  assert.equal(gateway.state().events.find(op => op.kind === 'draft').value.text, 'edited while disconnected')
+  assert.deepEqual(await client.getOps(), [])
+})
+
+for (const outcome of ['restored', 'different account', 'still signed out']) {
+  test('foreground retries during a pending 401 share one account check: ' + outcome, async t => {
+    let release, confirmAccount
+    const probes = []
+    const server = makeServer({
+      onSync: (_, n) => {
+        if (n === 1) return new Promise(resolve => { release = resolve })
+        return outcome === 'still signed out' ? { status: 401 } : {}
+      },
+      onIdentity: actor => {
+        probes.push(actor)
+        return new Promise(resolve => { confirmAccount = resolve })
+      },
+    })
+    const world = makeWorld(server)
+    seedPractice(world.group, actorA, { completed: [lesson1.id], versions: {} })
+    const win = world.window(actorA)
+    const events = watch(win)
+    const client = await start(win)
+    t.after(() => client.stop())
+    await until(() => !!release)
+    win.dispatchEvent({ type: 'online' })
+    const retries = [win.hpSyncNow(), win.hpSyncNow()]
+    release({ status: 401 })
+    await until(() => !!confirmAccount)
+    // More foreground events during the identity check must join that check.
+    win.dispatchEvent({ type: 'online' })
+    retries.push(win.hpSyncNow())
+    assert.equal(server.calls.length, 1)
+    confirmAccount(jsonResponse({ actor: outcome === 'different account' ? actorB : actorA }))
+    const restored = outcome === 'restored'
+    assert.deepEqual(await Promise.all(retries), [restored, restored, restored])
+    assert.deepEqual(probes, [actorA])
+    assert.equal(server.calls.length, outcome === 'different account' ? 1 : 2)
+    if (server.calls.length === 2) assert.deepEqual(server.calls[1], server.calls[0])
+    assert.deepEqual(events.status.at(-1), restored
+      ? { state: 'synced', pending: 0 }
+      : { state: 'signin', pending: 1 })
+    if (!restored) assert.equal(client.timer, null)
+  })
+}

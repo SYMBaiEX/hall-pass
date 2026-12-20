@@ -64,6 +64,8 @@ mod profile_host;
 mod profile_tokens;
 #[path = "../../src/ui/profile_view.rs"]
 mod profile_view;
+#[path = "../../src/ui/sampler.rs"]
+mod sampler;
 mod shell;
 #[path = "../../src/ui/sidebar_art.rs"]
 mod sidebar_art;
@@ -232,6 +234,12 @@ pub fn start(catalog: &str, state: &str, listings: &str) -> Result<(), String> {
         .with_assets(icons::Icons)
         .run(move |cx| {
             gpui_component::init(cx);
+            // The WASM input keymap already binds Ctrl+A; macOS browsers send Meta+A.
+            cx.bind_keys([KeyBinding::new(
+                "cmd-a",
+                gpui_component::input::SelectAll,
+                Some("Input"),
+            )]);
             let theme = serde_json::from_value::<appearance::Appearance>(
                 view.progress["appearance"].clone(),
             )
@@ -268,7 +276,7 @@ impl Workspace {
         };
         desk::study_bar_frame(reserve)
             .when(show_download, |bar| {
-                bar.child(link(cx, "Mac app", Act::Nav(Nav::External("/desktop"))))
+                bar.child(link(cx, "Desktop app", Act::Nav(Nav::External("/desktop"))))
             })
             .child(div().flex_1())
             .child(desk::study_metrics(

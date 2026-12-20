@@ -37,6 +37,7 @@ impl Hall {
             lessons: ls
                 .iter()
                 .map(|step| dashboard::Step {
+                    id: &step.id,
                     title: &step.title,
                     done: self.p.done(m, step),
                     xp: usize::from(step.exercise.xp),
@@ -76,10 +77,10 @@ impl Hall {
             map: Act::Go(Page::Map(m.id.clone())),
             awards: Act::Go(Page::Awards),
             open: &|i| Act::Go(Page::Study(m.uid(ls[i]))),
-            available: &|i, rail| {
+            prerequisite: &|i| {
                 self.lib
-                    .prerequisite(&self.p, &m.uid(ls[i]), rail && self.p.in_plan)
-                    .is_none()
+                    .prerequisite(&self.p, &m.uid(ls[i]), self.p.in_plan)
+                    .map(|(_, required)| required.title.as_str())
             },
             week: &|two| self.dashboard_week(cx, two),
             journey: &|| {

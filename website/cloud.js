@@ -2,6 +2,7 @@ const BATCH_OPS = 32
 const BATCH_BYTES = 256 * 1024
 const VALUE_BYTES = 96 * 1024
 const POLL_MS = 15000
+const REQUEST_MS = 12000
 const RETRIES = [1000, 2000, 5000, 10000, 30000]
 
 const clone = value => value === undefined ? undefined : JSON.parse(JSON.stringify(value))
@@ -181,6 +182,7 @@ class CloudClient {
       return typeof scoped === 'string' && scoped.endsWith('.' + actor) ? scoped : name + '.' + actor
     }
     this.practiceKey = this.key('hallpass.practice.v1')
+    this.openDraftKey = this.key('hallpass.workspace.open-drafts')
     this.deskKey = this.key('hallpass.desk.v1')
     this.largeKey = this.key('hallpass.reading.large')
     this.leaseKey = this.key('hallpass.cloud.leader')
@@ -188,6 +190,7 @@ class CloudClient {
     this.tabId = randomId(this.crypto)
     this.seq = Date.now() * 1000
     this.running = null
+    this.reconnecting = false
     this.timer = null
     this.reloadRequired = false
     this.stopped = false
@@ -202,14 +205,28 @@ class CloudClient {
   }
 
   async start() {
+    this.win.hpStopCloud = () => this.stop()
     this.win.hpSyncNow = async () => this.synchronize(true)
     try {
       if (!this.win.indexedDB) throw Error('IndexedDB unavailable')
-      this.db = await this.open()
-      this.db.onversionchange = () => this.stop()
-      this.win.hpStopCloud = () => this.stop()
+      const db = await this.open()
+      if (this.stopped) {
+        db.close()
+        return this
+      }
+      this.db = db
+      db.onversionchange = () => this.stop()
+      // A second tab can open a conflict as soon as updateRecovery reveals it.
+      this.onRecovery = event => {
+        if (!event.target.closest?.('[data-draft-recovery]')) return
+        showRecovery(this).catch(() => this.emit('error', this.pendingCount))
+      }
+      this.win.document?.addEventListener?.('click', this.onRecovery)
       this.win.hpDraftRecovery = {
         list: () => this.recoveryList(),
+        refresh: () => this.updateRecovery().then(count => {
+          if (count) this.emit('error', this.pendingCount + count, count)
+        }).catch(() => this.emit('error', this.pendingCount)),
         resolve: (entry, choice) => this.resolveDraft(entry, choice),
       }
       await this.updateRecovery()
@@ -218,6 +235,8 @@ class CloudClient {
       this.emit('error', 0)
       return this
     }
+    // Closing IndexedDB still lets the current read complete.
+    if (this.stopped) return this
     this.listen()
     this.emit('syncing', this.pendingCount)
     this.synchronize(true)
@@ -299,19 +318,32 @@ class CloudClient {
       .sort((a, b) => (a.seq || 0) - (b.seq || 0) || a.at - b.at || a.id.localeCompare(b.id))
   }
 
+  // These calls hold the writer lock for every tab on this account. Bound
+  // both the wait for headers and the download of a successful response.
+  async request(url, options) {
+    const fetcher = this.win.fetch || globalThis.fetch
+    const controller = new AbortController()
+    this.requestController = controller
+    const timer = setTimeout(() => controller.abort(), REQUEST_MS)
+    try {
+      const response = await fetcher.call(this.win, url, { ...options, signal: controller.signal })
+      const data = response.ok ? await response.json() : undefined
+      return { response, data }
+    } catch (error) {
+      if (error instanceof SyntaxError) throw cloudError('error', 'Cloud reply was not JSON', error)
+      throw cloudError('offline', 'Cloud request failed', error)
+    } finally {
+      clearTimeout(timer)
+      this.requestController = null
+    }
+  }
+
   async catalog() {
     if (this.catalogData) return this.catalogData
-    const fetcher = this.win.fetch || globalThis.fetch
-    let response
-    try {
-      response = await fetcher.call(this.win, '/data/catalog.json', { credentials: 'same-origin' })
-    } catch (error) {
-      throw cloudError('offline', 'Catalog could not be loaded', error)
-    }
+    const { response, data } = await this.request('/data/catalog.json', { credentials: 'same-origin' })
     if (response.status === 401) throw cloudError('auth', 'Sign in required')
     if (response.status === 402) throw cloudError('billing', 'Cloud plan required')
     if (!response.ok) throw cloudError('error', 'Catalog returned ' + response.status)
-    const data = await response.json()
     if (!Array.isArray(data)) throw cloudError('error', 'Catalog was not a list')
     this.catalogData = data
     this.lessons = lessonIndex(data)
@@ -342,10 +374,21 @@ class CloudClient {
     const revision = await this.recover()
     const current = this.readAll()
     if (!current.practiceOk || !current.deskOk) throw Error('Local study data could not be read')
-    const [before, bases, imported, pending] = await Promise.all([
+    const [before, bases, imported, pending, conflicts] = await Promise.all([
       this.snapshotPart('semantic', blank()), this.snapshotPart('draftBases', {}),
-      this.meta('imported', false), this.getOps(),
+      this.meta('imported', false), this.getOps(), this.meta('conflicts', {}),
     ])
+    // An unresolved alternate does not authorize overwriting the cloud head.
+    // Only an explicit resolution can use that unseen parent.
+    if (Object.keys(conflicts).length) {
+      const heads = await this.snapshotPart('draftHeads', {})
+      for (const { key, rejected } of Object.values(conflicts)) {
+        const head = heads[key]
+        const { text, exerciseId, revision } = head?.value || {}
+        const visible = head?.id === bases[key] && same(before.drafts[key], { text, exerciseId, revision })
+        if (!rejected && !visible) bases[key] = ''
+      }
+    }
     // Preserve edit order across reloads. A retry can already be committed
     // on the server, so never mutate or discard earlier queued operations.
     const latest = new Map()
@@ -409,14 +452,13 @@ class CloudClient {
   // A tab can outlive its cookie. Re-check the original actor before retrying
   // its outbox, even when another method uses the very same email.
   async checkAccount() {
-    const response = await this.win.fetch('/api/me', {
+    const { response, data: account } = await this.request('/api/me', {
       method: 'POST', credentials: 'same-origin', cache: 'no-store',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ actor: this.actor }),
     })
     if ([401, 409].includes(response.status)) throw cloudError('auth', 'Sign in required')
     if (!response.ok) throw cloudError('error', 'Could not check account')
-    const account = await response.json()
     if (account.actor !== this.actor) throw cloudError('auth', 'Account changed')
     this.reportProvider(account.provider)
   }
@@ -433,19 +475,13 @@ class CloudClient {
 
   async post(body) {
     if (this.win.navigator?.onLine === false) throw cloudError('offline', 'Browser is offline')
-    const fetcher = this.win.fetch || globalThis.fetch
-    let response
-    try {
-      response = await fetcher.call(this.win, '/api/sync', {
-        method: 'POST',
-        credentials: 'same-origin',
-        cache: 'no-store',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body),
-      })
-    } catch (error) {
-      throw cloudError('offline', 'Sync request failed', error)
-    }
+    const { response, data } = await this.request('/api/sync', {
+      method: 'POST',
+      credentials: 'same-origin',
+      cache: 'no-store',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    })
     if (response.status === 401) throw cloudError('auth', 'Sign in required')
     if (response.status === 402) throw cloudError('billing', 'Cloud plan required')
     // Replaying an unchanged rejected request cannot repair the payload.
@@ -463,11 +499,7 @@ class CloudClient {
     // A cursor conflict also returns 409. Only show sign-in if the identity changed.
     if (response.status === 409) await this.checkAccount()
     if (!response.ok) throw cloudError('error', 'Sync returned ' + response.status)
-    try {
-      return await response.json()
-    } catch (error) {
-      throw cloudError('error', 'Sync reply was not JSON', error)
-    }
+    return data
   }
 
   validRemote(op) {
@@ -505,19 +537,27 @@ class CloudClient {
     let largeDirty = false
     const appliedKeys = []
     const ownIds = new Set(context.pendingBefore.map(op => op.id))
-    const settledKeys = new Set(context.batch.map(opKey))
-    for (const entry of Object.values(context.conflicts)) settledKeys.add('draft:' + entry.key)
+    const protectedKeys = new Set()
+    // A retry after a lost reply can return a newer edit from another device.
+    // Start from the last version this learner wrote until we apply that edit.
+    for (const op of context.batch) {
+      const result = context.results.get(op.id)
+      if (op.kind === 'draft' && result && !result.conflictId) nextBases[op.key] = op.id
+      else protectedKeys.add(opKey(op))
+    }
+    for (const entry of Object.values(context.conflicts)) protectedKeys.add('draft:' + entry.key)
     const pendingKeys = new Set(context.pendingBefore.filter(op => !context.batchIds.has(op.id)).map(opKey))
 
     for (const op of changes) {
       if (!this.validRemote(op)) continue
+      const previousBase = nextBases[op.key]
       if (op.kind === 'draft') {
         nextBases[op.key] = op.id
         heads[op.key] = op
       }
       // The server echoes accepted drafts. Their ids become the next edit bases.
       if (ownIds.has(op.id)) continue
-      const conflict = pendingKeys.has(opKey(op)) || settledKeys.has(opKey(op))
+      const conflict = pendingKeys.has(opKey(op)) || protectedKeys.has(opKey(op))
       if (op.kind === 'recall') {
         if (!practice || !same(current.semantic.passes[op.key], op.value)) continue
         practice.recalled = { ...practice.recalled, [op.key]: op.value.revision }
@@ -592,7 +632,8 @@ class CloudClient {
         if (!same(local, snapshot)) {
           // The learner typed during an incremental read. This new text
           // descends from the draft they saw, not the just-arrived head.
-          nextBases[op.key] = bases[op.key] || ''
+          // The gateway can reuse a different id for identical text.
+          if (!same(remote, snapshot)) nextBases[op.key] = previousBase || ''
           continue
         }
         if (conflict) continue
@@ -672,10 +713,14 @@ class CloudClient {
     const batchIds = new Set(ids)
     const batch = pendingBefore.filter(op => batchIds.has(op.id))
     for (const id of reply.resolvedConflictIds) delete conflicts[id]
-    const { semantic, bases, keys } = this.applyChanges(reply.changes, { ...context, batchIds, batch })
     const failures = new Set(unresolved)
     const rejected = new Map(reply.rejected.map(entry => [entry.id, entry.reason]))
-    const results = new Map(reply.draftResults.map(entry => [entry.id, entry]))
+    // A receipt describes the original submission. Its conflict may already
+    // have been resolved by another device before the retry reached us.
+    const results = new Map(reply.draftResults.map(entry => [
+      entry.id, reply.resolvedConflictIds.includes(entry.conflictId) ? { ...entry, conflictId: '' } : entry,
+    ]))
+    const { semantic, bases, keys } = this.applyChanges(reply.changes, { ...context, batchIds, batch, results })
     for (const op of batch) {
       tx.ops.delete(op.id)
       if (rejected.has(op.id)) failures.add(opKey(op))
@@ -686,9 +731,9 @@ class CloudClient {
         conflicts[op.id] = { id: op.id, key: op.key, reason: rejected.get(op.id), rejected: true, alternate: op.value }
       } else {
         if (op.resolutionId && !result.conflictId) delete conflicts[op.resolutionId]
-        bases[op.key] = result.headId
         if (result.headId === op.id) heads[op.key] = op
         if (result.conflictId) {
+          bases[op.key] = result.headId
           conflicts[result.conflictId] = {
             id: result.conflictId, key: op.key, reason: 'Drafts changed on two devices', alternate: op.value,
           }
@@ -711,13 +756,23 @@ class CloudClient {
     return keys
   }
 
+  openCopies() {
+    const copies = parseObject(this.storage.getItem(this.openDraftKey))
+    if (!copies.ok) throw Error('Could not read private draft copies')
+    return copies.value
+  }
+
   async recoveryList() {
     const [conflicts, heads, bases, pending, more] = await Promise.all([
       this.meta('conflicts', {}), this.snapshotPart('draftHeads', {}), this.snapshotPart('draftBases', {}),
       this.getOps(), this.meta('more', false),
     ])
     const local = this.readAll().practice.drafts || {}
-    return Object.values(conflicts).map(({ id, key, reason, alternate }) => {
+    const openDraftCopies = this.openCopies()
+    const copies = Object.entries(openDraftCopies).map(([id, { key, alternate }]) => ({
+      id, key, alternate, reason: 'This lesson changed while it was open. Your separate edit is the competing draft.',
+    }))
+    return [...Object.values(conflicts), ...copies].map(({ id, key, reason, alternate }) => {
       const head = heads[key]
       return {
         id, key, reason, lesson: this.lessons?.get(key)?.title || key,
@@ -729,7 +784,9 @@ class CloudClient {
   }
 
   async updateRecovery() {
-    const count = Object.keys(await this.meta('conflicts', {})).length
+    const count = Object.keys(await this.meta('conflicts', {})).length +
+      Object.keys(this.openCopies()).length
+    if (this.stopped) return 0
     for (const button of this.win.document.querySelectorAll?.('[data-draft-recovery]') || []) {
       button.hidden = !count
       button.textContent = 'Review draft conflicts (' + count + ')'
@@ -754,6 +811,29 @@ class CloudClient {
       throw Error('That version is unavailable.')
     }
     const { key, id, base, local } = current
+    // A retained editor's private copy never went to the gateway. Persist the
+    // choice before removing the copy so an interruption can only retain both.
+    if (id.startsWith('open-')) {
+      const { practice, practiceOk } = this.readAll()
+      const copies = this.openCopies()
+      const copy = copies[id]
+      const lesson = this.lessons.get(key)
+      if (!practiceOk || copy?.key !== key || copy.alternate.text !== current.alternate ||
+          practice.drafts?.[key]?.text !== local) throw Error('Draft changed. Reopen the list to review it.')
+      if (!lesson || lesson.revision !== copy.alternate.revision || lesson.exerciseId !== copy.alternate.exerciseId) {
+        throw Error('Lesson changed. Export the drafts before continuing.')
+      }
+      practice.drafts ||= {}
+      if (choice !== 'local') practice.drafts[key] = {
+        text: current[choice], exerciseId: lesson.exerciseId, revision: lesson.revision, savedAt: new Date().toISOString(),
+      }
+      this.storage.setItem(this.practiceKey, JSON.stringify(practice))
+      delete copies[id]
+      this.storage.setItem(this.openDraftKey, JSON.stringify(copies))
+      this.notifyChanges([key])
+      await this.updateRecovery()
+      return true
+    }
     const conflict = (await this.meta('conflicts', {}))[id]
     const lesson = this.lessons.get(key)
     const value = { text: current[choice], base, exerciseId: lesson?.exerciseId, revision: lesson?.revision }
@@ -894,6 +974,7 @@ class CloudClient {
         this.emit('signin', this.pendingCount)
         return false
       }
+      this.reconnecting = true
       await this.checkAccount()
       this.authFailed = false
       this.dispatch('hp-auth-restored')
@@ -929,7 +1010,15 @@ class CloudClient {
 
   async synchronize(force = false) {
     if (this.stopped || !this.db) return false
-    if (this.running) return this.running
+    if (this.running) {
+      // An in-flight request may carry the old session. If it fails auth, let
+      // foreground callers share one reconnect after the lock is released.
+      // Join an existing reconnect or a scan that has yet to send a request.
+      if (!force || this.reconnecting || (!this.authFailed && !this.requestController)) return this.running
+      const result = await this.running
+      return this.authFailed ? this.synchronize(true) : result
+    }
+    this.reconnecting = force && this.authFailed
     this.running = this.withLock(() => this.runWithScan(force), force)
       .catch(error => {
         if (error?.cloudKind === 'billing') {
@@ -974,7 +1063,7 @@ class CloudClient {
   }
 
   emit(state, pending, conflicts = 0) {
-    if (!this.stopped) this.dispatch('hp-cloud-status', conflicts ? { state, pending, conflicts } : { state, pending })
+    this.dispatch('hp-cloud-status', conflicts ? { state, pending, conflicts } : { state, pending })
   }
 
   event(name, detail) {
@@ -983,26 +1072,27 @@ class CloudClient {
   }
 
   dispatch(name, detail) {
+    if (this.stopped) return
     if (typeof this.win.dispatchEvent === 'function') this.win.dispatchEvent(this.event(name, detail))
   }
 
   postMessage(message) {
+    if (this.stopped) return
     try {
       this.channel?.postMessage({ ...message, actor: this.actor, source: this.tabId })
     } catch {}
   }
 
   listen() {
-    const watched = new Set([this.practiceKey, this.deskKey, this.largeKey])
+    const watched = new Set([this.practiceKey, this.openDraftKey, this.deskKey, this.largeKey])
     this.onStorage = event => {
       if (!event.key || !watched.has(event.key)) return
+      if (event.key === this.openDraftKey && event.newValue === null) {
+        this.dialog?.close()
+        this.win.hpDraftRecovery?.refresh()
+      }
       this.localChange()
     }
-    this.onRecovery = event => {
-      if (!event.target.closest?.('[data-draft-recovery]')) return
-      showRecovery(this).catch(() => this.emit('error', this.pendingCount))
-    }
-    this.win.document?.addEventListener?.('click', this.onRecovery)
     this.onOnline = () => this.synchronize(true)
     this.onAuthRequired = () => { this.authFailed = true }
     this.onVisible = () => {
@@ -1030,8 +1120,11 @@ class CloudClient {
   }
 
   stop() {
+    if (this.stopped) return
     this.stopped = true
+    this.requestController?.abort()
     this.win.document?.removeEventListener?.('click', this.onRecovery)
+    for (const button of this.win.document.querySelectorAll?.('[data-draft-recovery]') || []) button.hidden = true
     this.dialog?.remove()
     delete this.win.hpDraftRecovery
     clearTimeout(this.timer)
@@ -1141,6 +1234,8 @@ export async function startCloud() {
   const win = globalThis.window
   const actor = win?.document?.body?.dataset?.actor || ''
   if (!win) throw Error('Cloud sync requires a browser window')
+  // Only one client can own the recovery controls and sync hooks in a window.
+  win.hpStopCloud?.()
   if (!actor) {
     win.hpSyncNow = async () => false
     const EventType = win.CustomEvent || globalThis.CustomEvent

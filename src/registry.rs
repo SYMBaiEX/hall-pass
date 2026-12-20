@@ -38,13 +38,45 @@ pub fn digest(data: &[u8]) -> String {
 pub const DEFAULT_CATALOG: &str = "https://raw.githubusercontent.com/SYMBaiEX/hall-pass-marketplace/published/catalog.github.json";
 const OFFICIAL_PACKAGES: &str = "https://raw.githubusercontent.com/SYMBaiEX/hall-pass-marketplace/";
 
-/// Local development is explicit. A checkout or symlink near the executable
-/// never changes the registry trusted by an installed application.
+/// The signed iOS bundle contains the locked catalog and all offline packages.
+#[cfg(target_os = "ios")]
+pub fn checkout() -> Option<PathBuf> {
+    Some(resources().join("marketplace"))
+}
+
+/// Local development is explicit. A nearby directory alone never changes
+/// the registry trusted by an installed application.
+#[cfg(not(target_os = "ios"))]
 pub fn checkout() -> Option<PathBuf> {
     std::env::var_os("HALL_PASS_MARKETPLACE_DIR")
         .filter(|s| !s.is_empty())
         .map(PathBuf::from)
 }
+
+// Only the Windows and Linux archives ship the public marketplace snapshot.
+// Do not use resources() here; its development fallback is not an archive.
+fn portable_marketplace() -> Option<PathBuf> {
+    if !cfg!(any(windows, target_os = "linux")) {
+        return None;
+    }
+    let executable = std::env::current_exe().ok()?;
+    let bin = executable.parent()?;
+    let directory = if cfg!(windows) {
+        bin.to_owned()
+    } else {
+        if !bin.ends_with("bin") {
+            return None;
+        }
+        bin.parent()?.join("Resources")
+    };
+    directory
+        .join("Vendor/TypeScript")
+        .is_dir()
+        .then(|| directory.join("marketplace"))
+}
+
+#[cfg(test)]
+mod portable_tests;
 
 pub fn remote() -> Option<String> {
     if checkout().is_some() {
@@ -101,7 +133,7 @@ pub fn offline() -> bool {
 }
 fn download(url: &str) -> Result<Vec<u8>> {
     ensure!(!offline(), "Offline mode is on. Use a local JSON package.");
-    let config = ureq::Agent::config_builder()
+    let config = crate::http_config()
         .timeout_global(Some(Duration::from_secs(12)))
         .max_redirects(0)
         .build();
@@ -147,6 +179,52 @@ impl Registry {
         let source = remote();
         let cache = Self::cache_for(source.as_deref());
         Self::cached_from(&cache, source.as_deref(), checkout().as_deref())
+            .with_snapshot(source.as_deref(), portable_marketplace().as_deref())
+    }
+    fn snapshot(root: &Path) -> Option<Self> {
+        if root.is_symlink() || root.join("packages").is_symlink() {
+            return None;
+        }
+        let pin: serde_json::Value =
+            serde_json::from_str(include_str!("../marketplace.lock")).ok()?;
+        let bytes = read(&root.join("catalog.json")).ok()?;
+        if digest(&bytes) != pin.get("catalogSha256")?.as_str()? {
+            return None;
+        }
+        Self::load_for(&bytes, None).ok()
+    }
+    /// Keep remote cache files intact. Only the built-in feed can use the
+    /// locked archive as its initial catalog or as a source of identical bytes.
+    fn with_snapshot(mut self, source: Option<&str>, folder: Option<&Path>) -> Self {
+        if source != Some(DEFAULT_CATALOG) {
+            return self;
+        }
+        let Some(root) = folder else { return self };
+        let Some(mut included) = Self::snapshot(root) else {
+            return self;
+        };
+        included.entries.retain(|entry| {
+            root.join(&entry.package)
+                .symlink_metadata()
+                .is_ok_and(|m| m.is_file() && m.len() <= MAX)
+        });
+        if self.format == 0 {
+            return included;
+        }
+        // A successful refresh is authoritative, including removed listings,
+        // a deliberately empty catalog and newer versions of the same path.
+        for listing in &mut self.entries {
+            if listing.official_revision().is_none() {
+                continue;
+            }
+            if let Some(local) = included.entries.iter().find(|local| local.id == listing.id) {
+                let url = std::mem::replace(&mut listing.package, local.package.clone());
+                if listing != local {
+                    listing.package = url;
+                }
+            }
+        }
+        self
     }
     pub fn cached_from(cache: &Path, source: Option<&str>, checkout: Option<&Path>) -> Self {
         if source.is_none()
@@ -217,6 +295,7 @@ impl Registry {
             &checkout().unwrap_or_default().join("catalog.json"),
             download,
         )
+        .map(|catalog| catalog.with_snapshot(source, portable_marketplace().as_deref()))
     }
 }
 impl Listing {
@@ -281,6 +360,19 @@ impl Listing {
     }
     pub fn fetch_current(&self) -> Result<Vec<u8>> {
         let root = checkout();
+        if root.is_none()
+            && !self.package.starts_with("https://")
+            && remote().as_deref() == Some(DEFAULT_CATALOG)
+            && let Some(dir) = portable_marketplace()
+        {
+            // Bind the action to the locked entry again at install time.
+            // fetch() verifies the package digest and the parsed metadata.
+            ensure!(
+                Registry::snapshot(&dir).is_some_and(|r| r.entries.contains(self)),
+                "Included path changed. Refresh the catalog or extract the download again."
+            );
+            return self.fetch(&dir);
+        }
         ensure!(
             self.package.starts_with("https://") == root.is_none(),
             "Marketplace source changed. Refresh the catalog."

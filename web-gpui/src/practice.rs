@@ -2,7 +2,7 @@ use super::*;
 use wasm_bindgen::JsValue;
 #[path = "../../src/ui/lesson_feedback.rs"]
 mod feedback;
-use feedback::Feedback;
+use feedback::{Feedback, Receipt};
 #[path = "../../src/ui/lesson_recording.rs"]
 mod recording;
 #[path = "../../src/ui/reward_receipt.rs"]
@@ -208,12 +208,12 @@ impl Practice {
         let Some(report) = &self.report else {
             return "";
         };
-        if !self.fields.as_ref().unwrap().exercise.code() {
+        if self.fields.as_ref().unwrap().exercise.portfolio() {
             &report.output
         } else if report.pass {
-            "Check passed."
+            "Correct. Submit to record your practice."
         } else {
-            "Check did not pass."
+            "Try again. Edit your answer or open the hint."
         }
     }
     fn finish(&mut self, report: grade::Report) {
@@ -676,7 +676,7 @@ impl Workspace {
                 h.child(self.guide.actor(38., cue))
             })
             .when(state.fields.is_some(), |h| {
-                h.child(key_chip(cx, "Standard editor", false, Act::Standard))
+                h.child(key_chip(cx, "Standard reader", false, Act::Standard))
             });
         let mut body = col()
             .gap(px(space::LG))
@@ -720,7 +720,7 @@ impl Workspace {
                     .tool_errors()
                     .map(|message| txt(message, ty::META, c.red)),
             )
-            .child(reader::rich(
+            .child(reader::lesson_body(
                 data["body"].as_str().unwrap_or_default(),
                 self.large,
             ));
@@ -763,19 +763,46 @@ impl Workspace {
                 .gap(px(space::MD))
                 .child(cap(e.label()))
                 .child(reader::rich(&e.task, self.large));
-            let next = if self.next_lesson().is_some() {
+            let onward = self.next_lesson();
+            let next = if onward.is_some() {
                 ("Next lesson", Act::Next)
             } else {
                 ("Back to overview", Act::Back)
             };
             let mut result = state.report.as_ref().filter(|_| !portfolio).map(|report| {
                 let input = fields.value(cx);
+                let receipt = if state.saved {
+                    let chapter_done = course.chapters.iter().any(|chapter| {
+                        chapter.lessons.iter().any(|l| data["id"] == l.id)
+                            && chapter.lessons.iter().all(|l| self.stats.done(l))
+                    });
+                    Receipt::saved(
+                        state.awarded_xp,
+                        course.project,
+                        course.lessons().all(|l| self.stats.done(l)),
+                        chapter_done,
+                    )
+                } else {
+                    Receipt::Check
+                };
+                let recorded = state.saved && report.pass;
+                let suggestion = (recorded && self.progress["before"]["firstToday"] == true)
+                    .then(|| self.quest_plan().suggestion);
                 let feedback = Feedback {
                     report,
                     exercise: e,
+                    completed: recorded.then(|| feedback::Completion {
+                        title: data["title"].as_str().unwrap_or_default(),
+                        next: onward.and_then(|(p, c, i)| {
+                            self.paths[p].courses[c]
+                                .lessons()
+                                .nth(i)
+                                .map(|step| (step.id.as_str(), step.title.as_str()))
+                        }),
+                        suggestion: suggestion.as_ref().and_then(|step| step.id.as_deref()),
+                    }),
                     input: &input,
-                    submitted: state.saved,
-                    xp: state.awarded_xp,
+                    receipt,
                     hint: state.hint,
                     large: self.large,
                 };
@@ -783,7 +810,7 @@ impl Workspace {
                     cx,
                     state
                         .saved
-                        .then(|| key_button(cx, next.0, "arrow-right", next.1.clone(), false)),
+                        .then(|| key_button(cx, next.0, "arrow-right", next.1.clone(), true)),
                     state
                         .saved
                         .then(|| self.progress["dailyStars"].as_u64().unwrap_or(0) as usize),
@@ -791,10 +818,10 @@ impl Workspace {
                     Act::Hint,
                 );
                 info = info.children(self.earned_receipt(state));
-                if state.saved && self.progress["before"]["firstToday"] == true {
+                if let Some(step) = &suggestion {
                     info = info.child(journey::guidance(
                         self.guide.crew.selected.name(),
-                        &self.quest_plan().suggestion,
+                        step,
                         |id| {
                             self.quest_target(id)
                                 .map(|(lesson, act)| (lesson.title.clone(), act))
@@ -840,6 +867,8 @@ impl Workspace {
                 "Running…"
             } else if e.code() {
                 "Run code"
+            } else if e.task.contains("Use **Run**") {
+                "Run"
             } else if portfolio {
                 "Check structure"
             } else {
@@ -848,7 +877,15 @@ impl Workspace {
             let mut actions = row()
                 .flex_wrap()
                 .gap(px(space::XS))
-                .child(key_button(cx, label, "", Act::Run, true))
+                .child(key_button(cx, label, "", Act::Run, !state.correct()))
+                .when(!portfolio && state.can_record(), |v| {
+                    v.child(
+                        key_button(cx, "Submit practice", "check", Act::Record, true)
+                            .aria_description(
+                                "Records self-reported practice. A first pass awards XP.",
+                            ),
+                    )
+                })
                 .child(key_chip(cx, "Hint", state.hint, Act::Hint));
             if e.code() {
                 actions = actions.child(key_chip(
@@ -867,6 +904,14 @@ impl Workspace {
                 work = work.child(reader::rich(&e.hint, self.large));
             }
             work = work.children(result);
+            if portfolio && !state.draft_status.is_empty() {
+                work = work.child(
+                    txt(state.draft_status, ty::META, c.soft)
+                        .id("draft-status")
+                        .role(Role::Status)
+                        .aria_label(state.draft_status),
+                );
+            }
             if portfolio && state.report.is_some() {
                 let feedback = state.feedback_summary().to_owned();
                 work = work.child(
@@ -877,12 +922,31 @@ impl Workspace {
                 );
                 if state.correct() {
                     work = work.child(reader::rich(&e.feedback, self.large));
+                    let review = RubricProgress::new(&state.reviewed);
+                    let summary = review.summary();
                     work = work
-                        .child(txt(
-                            "Mark each criterion Met or Revise. Editing resets your review.",
-                            ty::BODY,
-                            c.soft,
-                        ))
+                        .child(
+                            txt(
+                                summary.clone(),
+                                ty::CONTROL,
+                                if review.all_met() { c.green } else { c.soft },
+                            )
+                            .font_weight(FontWeight::BOLD)
+                            .id("rubric-progress")
+                            .role(Role::Status)
+                            .aria_label(summary),
+                        )
+                        .when(!state.saved, |v| {
+                            v.child(txt(
+                                review.guidance(),
+                                ty::BODY,
+                                if review.needs_revision() {
+                                    c.accent
+                                } else {
+                                    c.soft
+                                },
+                            ))
+                        })
                         .child(rubric_items(e, &state.reviewed, self.large, cx))
                         .child(key_chip(cx, "Sample response", state.sample, Act::Sample));
                     if state.sample {
@@ -902,7 +966,7 @@ impl Workspace {
             if state.retry_error {
                 work = work.child(txt("Could not save for retry. Try again.", ty::META, c.red));
             }
-            if !state.draft_status.is_empty() {
+            if !portfolio && !state.draft_status.is_empty() {
                 work = work.child(
                     txt(state.draft_status, ty::META, c.soft)
                         .id("draft-status")
@@ -910,18 +974,8 @@ impl Workspace {
                         .aria_label(state.draft_status),
                 );
             }
-            if state.can_record() {
-                work = work.child(key_button(
-                    cx,
-                    if portfolio {
-                        "Record self-review"
-                    } else {
-                        "Submit for XP"
-                    },
-                    "",
-                    Act::Record,
-                    true,
-                ));
+            if portfolio && state.can_record() {
+                work = work.child(key_button(cx, "Record self-review", "", Act::Record, true));
             }
             if portfolio && state.saved {
                 work = work.child(daily_stars(

@@ -472,7 +472,16 @@ async function checkLanding(browser, width, mode) {
   await page.locator('#general[open]').waitFor()
   assert.match(await page.locator('#general li:visible').first().innerText(), /Close Reading/)
   await search.fill('Python from Scratch')
+  // Other paths recommend this course in their descriptions. The exact
+  // course is still first and can be opened by keyboard.
+  assert.deepEqual(await page.locator('.path-plate:visible').evaluateAll(paths => paths.map(path => path.id)),
+    ['full-stack', 'ai', 'quantum'])
+  await search.press('Tab')
+  const fullStack = page.locator('#full-stack summary')
+  assert(await fullStack.evaluate(el => el === document.activeElement))
+  await fullStack.press('Enter')
   await page.locator('#full-stack[open]').waitFor()
+  assert.deepEqual(await page.locator('#full-stack li:visible span').allTextContents(), ['Python from Scratch'])
   await search.fill('zzzzzzzz')
   await page.locator('.empty-paths').waitFor()
   await search.fill('')

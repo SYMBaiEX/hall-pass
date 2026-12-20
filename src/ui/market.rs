@@ -10,12 +10,12 @@ impl Hall {
         } else if !self.p.history.is_empty() || !self.p.active.is_empty() {
             (
                 "Bring your paths back",
-                "Reinstall a path on this Mac to pick up your saved progress and drafts.",
+                "Reinstall a path on this device to pick up your saved progress and drafts.",
             )
         } else {
             (
                 "What would you like to learn?",
-                "Choose a path in the Marketplace. Install it once and study offline on this Mac.",
+                "Choose a path in the Marketplace. Install it once and study offline on this device.",
             )
         };
         col().gap(px(space::LG)).child(title(page, ty::PAGE)).child(
@@ -34,6 +34,35 @@ impl Hall {
                     true,
                 ))),
         )
+    }
+
+    fn sample_target(&self, id: &str) -> sampler::Destination {
+        use sampler::Destination::*;
+        if let Some(path) = self.lib.modules.iter().find(|m| m.id == id)
+            && let Some(lesson) = path
+                .ordered()
+                .find(|l| !self.p.done(path, l))
+                .or_else(|| path.ordered().next())
+        {
+            return Open(path.title.clone(), Act::Go(Page::Study(path.uid(lesson))));
+        }
+        if let Some(entry) = self.catalog.entries.iter().find(|m| m.id == id) {
+            if let Some(pending) = &self.installing {
+                return Waiting(entry.title.clone(), pending == id);
+            }
+            if entry.package.starts_with("https://") && offline() {
+                return Note(format!(
+                    "{} · Connect to install. Examples work offline.",
+                    entry.title
+                ));
+            }
+            return Install(
+                entry.title.clone(),
+                Act::Install(entry.sha256.clone()),
+                self.failed_install.as_deref() == Some(id),
+            );
+        }
+        Note("This path isn’t in your catalog. Try another example or refresh the listings.".into())
     }
 
     pub fn market(&self, cx: &Cx) -> Div {
@@ -55,18 +84,41 @@ impl Hall {
                 vec![
                     ("Import module".into(), false, Act::Import),
                     ("New module".into(), false, Act::Template),
+                    #[cfg(not(target_os = "ios"))]
                     ("Modules folder".into(), false, Act::OpenFolder),
                 ],
             ))
             .child(button(cx, refresh, "refresh-cw", Act::Refresh, false));
-        let mut page = market_view::heading(tools, compact);
+        let text = marketplace::normalize(&self.query(cx));
+        let unfiltered = text.is_empty()
+            && self.category.is_empty()
+            && self.difficulty.is_empty()
+            && self.filter.is_empty();
+        let mut page = market_view::heading(compact)
+            .when(unfiltered, |v| {
+                v.child(
+                    self.sample
+                        .render(cx, Act::Sample, |id| self.sample_target(id)),
+                )
+            })
+            .child(market_view::listings(tools));
         let local_source = checkout().is_some();
+        let included = !local_source
+            && self
+                .catalog
+                .entries
+                .iter()
+                .any(|e| !e.package.starts_with("https://"));
         let disconnected = !local_source && offline();
         let no_catalog = self.catalog.entries.is_empty();
         let no_library = self.lib.modules.is_empty();
         let caption = if compact {
             if self.refresh && no_catalog {
                 "Loading paths…"
+            } else if included && self.catalog_error.is_some() {
+                "Can’t refresh · included paths still work"
+            } else if included {
+                "Included paths work offline"
             } else if disconnected {
                 "Offline · downloads paused"
             } else if self.catalog_error.is_some() {
@@ -75,6 +127,8 @@ impl Hall {
                 } else {
                     "Saved listings · refresh for updates"
                 }
+            } else if cfg!(target_os = "ios") && local_source {
+                "Available offline · choose a path to study"
             } else if local_source {
                 "Linked marketplace · choose what to install"
             } else if no_library && (!self.p.history.is_empty() || !self.p.active.is_empty()) {
@@ -86,6 +140,10 @@ impl Hall {
             }
         } else if self.refresh && no_catalog {
             "Loading available paths…"
+        } else if included && self.catalog_error.is_some() {
+            "Couldn’t check for updates. You can still install the included paths offline."
+        } else if included {
+            "You can install included paths offline. Refresh when connected to check for updates."
         } else if disconnected {
             "Offline mode is on. Downloads are paused."
         } else if self.catalog_error.is_some() {
@@ -94,14 +152,16 @@ impl Hall {
             } else {
                 "Showing saved listings. Refresh to check for updates."
             }
+        } else if cfg!(target_os = "ios") && local_source {
+            "All paths are included in the app. Add a path to your library to study offline."
         } else if local_source {
             "Linked marketplace · Refresh updates the listings. You choose what to install."
         } else if no_library && (!self.p.history.is_empty() || !self.p.active.is_empty()) {
-            "Reinstall a path to resume your saved progress on this Mac."
+            "Reinstall a path to resume your saved progress on this device."
         } else if no_library {
             "Pick a path to start your library. Once installed, you can study it offline."
         } else {
-            "Choose what to keep on this Mac. Removing a path preserves your progress."
+            "Choose what to keep on this device. Removing a path preserves your progress."
         };
         let status = txt(
             caption,
@@ -109,7 +169,7 @@ impl Hall {
             colors().soft,
         );
         page = page.child(status);
-        if let Some(error) = &self.catalog_error {
+        if !included && let Some(error) = &self.catalog_error {
             page = page.child(txt(error.clone(), ty::CONTROL, colors().red));
         }
         for error in &self.lib.errors {
@@ -120,9 +180,9 @@ impl Hall {
                 return page;
             }
             let help = if disconnected {
-                "Turn off offline mode to refresh the catalog, or import a module from this Mac."
+                "Turn off offline mode to refresh the catalog, or import a module from this device."
             } else {
-                "Refresh the catalog to try again, or import a module from this Mac."
+                "Refresh the catalog to try again, or import a module from this device."
             };
             return page.child(
                 card()
@@ -152,7 +212,7 @@ impl Hall {
             &self.catalog,
             &self.lib,
             marketplace::Search {
-                text: &self.query(cx),
+                text: &text,
                 category: &self.category,
                 difficulty: &self.difficulty,
                 filter: &self.filter,
@@ -161,8 +221,9 @@ impl Hall {
         if items.is_empty() {
             return page.child(market_view::empty(cx, Act::ClearFilters));
         }
+        let columns = viewport().columns(layout::PATH_TILE_MIN, 2);
         page.children(library::tile_rows(
-            items.iter().map(|item| {
+            items.iter().flat_map(|item| {
                 let id = item.info.id;
                 let listing = item
                     .listing
@@ -180,16 +241,22 @@ impl Hall {
                         .is_some_and(|l| l.package.starts_with("https://") && offline()),
                 }
                 .render(&item.info, cx);
-                market_view::listing(
+                let tile = market_view::listing(
                     &item.info,
                     self.expanded_listing.as_deref() == Some(id),
                     compact,
                     Act::Details(id.into()),
                     actions,
                     cx,
-                )
+                );
+                let example = if item.info.exact(&text) {
+                    self.sample.search_example(id, cx, Act::Sample)
+                } else {
+                    None
+                };
+                market_view::result(tile, example, columns)
             }),
-            viewport().columns(layout::PATH_TILE_MIN, 2),
+            columns,
         ))
     }
 }

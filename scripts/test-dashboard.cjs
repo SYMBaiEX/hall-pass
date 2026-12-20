@@ -85,11 +85,16 @@ const catalog = require('../website/.study/data/catalog.json')
       const now = new Date('2026-12-14T12:00:00')
       const access = window.hpAccess(paths, state)
       const available = window.hpAccess(paths.slice(0,1), state)
-      const facts = window.hpRewardFacts(paths, state, new Date('2026-12-17T12:00:00'), access, available)
+      const today = new Date('2026-12-17T12:00:00')
+      const facts = window.hpRewardFacts(paths, state, today, access, available)
+      // The current installation can have a revised lesson while the account
+      // retains a historical completion from the previous edition.
+      const revised = window.hpAccess(paths, {...state, versions:{a:'v1', b:'v0'}})
+      const review = window.hpRewardFacts(paths, state, today, access, revised).reviewId
       return [window.hpDailyStars(state, now), window.hpStudyWeek(state, now).streak,
-        facts.xp, facts.reviewId, window.hpCertificateDate(lessons, state, access, 'Taylor Lee')]
+        facts.xp, facts.reviewId, review, window.hpCertificateDate(lessons, state, access, 'Taylor Lee')]
     })
-    assert.deepEqual(removed, [1, 1, 20, 'a', Date.parse('2026-12-15T12:00:00')])
+    assert.deepEqual(removed, [1, 1, 20, 'a', 'a', Date.parse('2026-12-15T12:00:00')])
     const scenarios = require('../tests/fixtures/weekly-rewards.json')
     const actual = await page.evaluate(({passes, checkpoints}) => {
       const lessons = [...new Set(passes.map(([, id]) => id))].map(id => ({ id, revision: 'v1', xp: 10, kind: 'answer' }))

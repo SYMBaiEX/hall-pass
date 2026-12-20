@@ -96,9 +96,18 @@ pub(super) fn start(w: &Window, cx: &mut Cx) {
             assert!(v.results(cx).is_empty() && v.selection.page == 0)
         })
         .unwrap();
-        act(cx, Act::ClearFilters);
-        this.update(cx, |v, cx| assert_eq!(v.results(cx).len(), 110))
-            .unwrap();
+        capture(cx, "course-filter-empty").await;
+        companion::click(cx, "Clear filters");
+        this.update(cx, |v, cx| {
+            assert_eq!(v.page, Page::Courses);
+            assert!(v.query(cx).is_empty());
+            assert!(v.category.is_empty());
+            assert!(v.selection.kind == Kind::All && v.selection.status == Status::All);
+            assert_eq!(v.selection.page, 0);
+            assert_eq!(v.results(cx).len(), 110);
+        })
+        .unwrap();
+        capture(cx, "course-filter-reset").await;
         key(cx, if mac { "cmd-f" } else { "ctrl-f" });
         cx.update(|w, cx| {
             this.update(cx, |v, cx| {
@@ -107,15 +116,73 @@ pub(super) fn start(w: &Window, cx: &mut Cx) {
             .unwrap()
         })
         .unwrap();
+        key(cx, find);
+        key(cx, "up");
+        capture(cx, "last-page").await;
         cx.update(|w, _| w.resize(size(px(480.), px(440.))))
             .unwrap();
+        capture(cx, "last-page-short").await;
+        this.update(cx, |v, _| v.finder.assert_selection_visible())
+            .unwrap();
+        for letter in ["h", "o", "m", "e"] {
+            key(cx, letter);
+        }
+        capture(cx, "finder-home").await;
+        this.update(cx, |v, cx| {
+            assert_eq!(v.finder.input.read(cx).value().as_str(), "home");
+            v.finder.assert_selection_visible();
+        })
+        .unwrap();
+        key(cx, "escape");
+        cx.update(|w, cx| {
+            this.update(cx, |v, cx| {
+                assert!(v.search.read(cx).focus_handle(cx).is_focused(w));
+            })
+            .unwrap()
+        })
+        .unwrap();
         capture(cx, "narrow-courses").await;
+        act(
+            cx,
+            Act::SearchCourses("smoke-no-matching-course-2026".into()),
+        );
+        this.update(cx, |v, cx| {
+            assert!(!v.query(cx).is_empty());
+            assert!(v.results(cx).is_empty());
+        })
+        .unwrap();
+        capture(cx, "narrow-search-empty").await;
+        companion::click(cx, "Clear search");
+        this.update(cx, |v, cx| {
+            assert_eq!(v.page, Page::Courses);
+            assert!(v.query(cx).is_empty());
+            assert!(v.category.is_empty());
+            assert!(v.selection.kind == Kind::All && v.selection.status == Status::All);
+            assert_eq!(v.selection.page, 0);
+            assert_eq!(v.results(cx).len(), 110);
+        })
+        .unwrap();
+        capture(cx, "narrow-search-reset").await;
         key(cx, sidebar);
         cx.background_executor()
             .timer(Duration::from_millis(290))
             .await;
         capture(cx, "sidebar-drawer").await;
         this.update(cx, |v, _| assert!(v.sidebar.drawer)).unwrap();
+        key(cx, "end");
+        capture(cx, "sidebar-end").await;
+        let practice = companion::locate("sidebar-practice");
+        assert!(practice.y + px(layout::ACTION / 2.) <= px(440. - layout::STUDY_BAR));
+        // Sample the empty end of the focused row in the default dark theme.
+        let frame = image::open(home().join("sidebar-end.png"))
+            .unwrap()
+            .into_luma8();
+        let x = (f32::from(practice.x) + 52.) * frame.width() as f32 / 480.;
+        let y = f32::from(practice.y) * frame.height() as f32 / 440.;
+        assert!(
+            frame.get_pixel(x as u32, y as u32)[0] < 110,
+            "Focus ring filled the Practice row"
+        );
         key(cx, "escape");
         cx.background_executor()
             .timer(Duration::from_millis(290))
@@ -301,6 +368,11 @@ pub(super) fn start(w: &Window, cx: &mut Cx) {
         .unwrap();
         super::engineering::check(&this, cx, false, true, 0).await;
         println!("verified changed answer reset, recovery, and unrecorded practice");
+        key(cx, find);
+        enter(cx, "Home");
+        key(cx, "enter");
+        this.update(cx, |v, _| assert_eq!(v.page, Page::Home))
+            .unwrap();
         std::fs::write(home().join("complete"), "navigation").unwrap();
         println!("verified finder, results, return navigation, practice and saved lessons");
         cx.update(|_, cx| cx.quit()).unwrap();

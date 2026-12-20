@@ -39,7 +39,7 @@
     <div class="page-heading">
       <div>
         <h1>Classroom pilot</h1>
-        <p></p>
+        <p><strong>Fictional work only.</strong> This browser can keep drafts. Use a private profile.</p>
       </div>
       <div class="sync-panel" aria-live="polite">
         <span class="sync-dot" aria-hidden="true"></span>
@@ -53,29 +53,43 @@
       <section class="material assign-panel" aria-labelledby="assignHeading">
         <div class="section-heading">
           <h2 id="assignHeading">Assign a lesson</h2>
-          <p>The class keeps this version of the lesson even if the original changes.</p>
+          <button id="sampleButton" class="button secondary" type="button">Try the water tank example</button>
         </div>
         <form id="assignForm" novalidate>
-          <div class="field">
-            <label for="lessonSearch">Find a lesson</label>
-            <input id="lessonSearch" type="search" autocomplete="off" spellcheck="false" aria-describedby="lessonSearchHelp" placeholder="Search by title or course">
-            <p id="lessonSearchHelp" class="help">Search the text lessons, then choose one result.</p>
+          <div class="filters">
+            <div class="field">
+              <label for="courseSelect">Course</label>
+              <select id="courseSelect"><option value="">All courses</option></select>
+            </div>
+            <div class="field">
+              <label for="lessonSearch">Find a lesson</label>
+              <input id="lessonSearch" type="search" autocomplete="off" spellcheck="false" placeholder="Title or course">
+            </div>
           </div>
           <div class="field">
-            <label for="lessonSelect">Matching lessons</label>
-            <select id="lessonSelect" size="8" required aria-describedby="lessonSelection"></select>
-            <p id="lessonSelection" class="help" role="status">No lesson selected.</p>
+            <label for="lessonSelect">Lesson</label>
+            <select id="lessonSelect" required aria-describedby="lessonSelection previewTask"></select>
+            <p id="lessonSelection" class="help" role="status"></p>
+          </div>
+          <div id="taskPreview" hidden>
+            <h3>Learner preview</h3>
+            <div id="previewTask"></div>
+            <details class="lesson-details">
+              <summary>Check original task, reading and starter</summary>
+              <div id="previewReading" class="lesson-copy"></div>
+            </details>
           </div>
           <div class="field">
             <label for="criterionInput">What to include</label>
-            <textarea id="criterionInput" rows="4" required aria-describedby="criterionHelp"></textarea>
-            <p id="criterionHelp" class="help">Explain what a complete response should include.</p>
+            <textarea id="criterionInput" rows="2" required aria-describedby="criterionHelp"></textarea>
+            <p id="criterionHelp" class="help">Your instructions take priority. Learners send text and can’t run code here.</p>
           </div>
-          <div class="field">
-            <label for="dueInput">Due date <span class="optional">optional</span></label>
+          <details id="classDeadline">
+            <summary>Due date <span class="optional">optional</span></summary>
+            <label for="dueInput">Class deadline in your local time</label>
             <input id="dueInput" type="datetime-local" aria-describedby="dueHelp">
-            <p id="dueHelp" class="help">Use your local time. You can still review late work.</p>
-          </div>
+            <p id="dueHelp" class="help">You can still review late work.</p>
+          </details>
           <div class="form-actions">
             <button id="createAssignmentButton" class="button primary" type="submit">Create assignment</button>
           </div>
@@ -83,19 +97,22 @@
         </form>
       </section>
 
-      <section class="material review-panel" aria-labelledby="reviewHeading">
-        <div class="section-heading review-heading-row">
-          <div>
-            <h2 id="reviewHeading">Review work</h2>
-            <p id="teacherSummary">No assignments yet.</p>
+      <div id="reviewColumn">
+        <section class="material review-panel" aria-labelledby="reviewHeading">
+          <div class="section-heading review-heading-row">
+            <div>
+              <h2 id="reviewHeading">Review work</h2>
+              <p id="teacherSummary"></p>
+              <button type="button" id="nextReview" class="button secondary" hidden>Review next response</button>
+            </div>
           </div>
-        </div>
-        <div id="teacherAssignments" class="assignment-stack"></div>
-      </section>
+          <div id="teacherAssignments" class="assignment-stack"></div>
+        </section>
+      </div>
     </div>
 
     <div id="learnerView" class="learner-layout" hidden>
-      <aside class="material assignment-nav" aria-labelledby="assignmentsHeading">
+      <aside id="assignmentNav" class="material assignment-nav" aria-labelledby="assignmentsHeading">
         <div class="section-heading">
           <h2 id="assignmentsHeading">Assignments</h2>
           <p id="learnerSummary">Your assigned work appears here.</p>
@@ -105,39 +122,40 @@
 
       <section class="material workspace" aria-label="Assignment workspace">
         <div id="workspaceEmpty" class="empty-state">
-          <h2 id="workspaceHeadingEmpty">Choose an assignment</h2>
-          <p>Select a lesson to read the criterion, prepare a draft and preview the exact hand-in before sending.</p>
+          <h2 id="workspaceHeadingEmpty">Waiting for a lesson</h2>
+          <p>Choose Refresh after the teacher creates an assignment.</p>
         </div>
 
         <div id="workspaceContent" hidden>
           <header class="workspace-header">
-            <h2 id="workspaceHeading"></h2>
+            <h2 id="workspaceHeading" tabindex="-1"></h2>
             <p id="workspaceMeta" class="help"></p>
           </header>
 
-          <section class="criterion-box" aria-labelledby="criterionHeading">
-            <h3 id="criterionHeading">What to include</h3>
-            <p id="criterionText"></p>
-          </section>
-
-          <section class="lesson-copy">
-            <h3>Task</h3>
+          <section class="question">
+            <h3>Question</h3>
             <div id="lessonTask"></div>
           </section>
           <details class="lesson-details">
             <summary>Read the lesson brief</summary>
             <div class="lesson-copy">
+              <p class="help">This reading comes from the study app. Here, send a text response to the teacher.</p>
               <div id="lessonBody"></div>
             </div>
           </details>
+          <section class="criterion-box" aria-labelledby="criterionHeading">
+            <h3 id="criterionHeading">What to include</h3>
+            <p id="criterionText"></p>
+            <p class="help">Follow your teacher’s instructions if the original answer format differs.</p>
+          </section>
 
-          <section id="outboxPanel" class="outbox-panel" aria-labelledby="outboxHeading" hidden>
+          <section id="outboxPanel" class="outbox-panel" aria-labelledby="outboxHeading" aria-describedby="outboxMessage" tabindex="-1" hidden>
             <div>
-              <h3 id="outboxHeading">Waiting to send</h3>
+              <h3 id="outboxHeading">Waiting for a receipt</h3>
               <p id="outboxMessage"></p>
             </div>
             <details class="outbox-details">
-              <summary>Preview the waiting hand-in</summary>
+              <summary>Review saved response</summary>
               <pre id="outboxWork"></pre>
             </details>
             <div class="form-actions compact-actions">
@@ -146,7 +164,7 @@
             </div>
           </section>
 
-          <section class="writer" aria-labelledby="writeHeading">
+          <section id="writer" class="writer" aria-labelledby="writeHeading">
             <div class="writer-heading">
               <div>
                 <h3 id="writeHeading">Your work</h3>
@@ -155,7 +173,7 @@
               <span id="workState" class="state-chip"></span>
             </div>
             <label class="visually-hidden" for="answerInput">Your work</label>
-            <textarea id="answerInput" rows="12" maxlength="32000" spellcheck="true"></textarea>
+            <textarea id="answerInput" aria-describedby="writerHelp criterionText workError" rows="7" maxlength="32000" spellcheck="true"></textarea>
             <div class="editor-meta">
               <span id="draftStatus">Drafts are saved on this device.</span>
               <span id="characterCount">0 of 32,000 characters</span>
@@ -208,7 +226,7 @@
 </main>
 
 <footer class="footer">
-  <p>Local demo · Use fictional work only. Receipts confirm delivery. No grades or awards are issued.</p>
+  <p>Local demo · This computer keeps submissions and feedback. Receipts confirm delivery. No grades or awards are issued.</p>
 </footer>
 
 <div id="liveStatus" class="visually-hidden" role="status" aria-live="polite"></div>

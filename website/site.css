@@ -334,6 +334,9 @@ dialog svg {
     display: none;
   }
 }
+.site-end :is(a, button) {
+  scroll-margin-block: 8px;
+}
 .foot-deck {
   gap: 32px;
   margin-bottom: 32px;
@@ -462,14 +465,23 @@ dialog svg {
     --bar: 70px;
     --page: 90%;
   }
+  .topbar {
+    height: auto;
+    min-height: var(--bar);
+  }
   .nav-inner {
-    height: 56px;
+    min-height: 56px;
+    height: auto;
     padding-inline: 16px 9px;
     gap: 12px;
     border-radius: 19px;
   }
   .nav-inner .mast {
     margin-right: auto;
+    white-space: normal;
+  }
+  .nav-inner .mast img {
+    flex-shrink: 0;
   }
   .nav-toggle {
     display: grid;
@@ -535,10 +547,12 @@ dialog svg {
     display: none;
   }
   .foot-deck {
+    flex-wrap: wrap;
     gap: 12px;
     margin-bottom: 28px;
   }
   .site-end .brand {
+    flex-shrink: 0;
     font-size: 21px;
   }
   .site-end .brand img {
@@ -550,8 +564,15 @@ dialog svg {
     gap: 6px;
   }
   .foot-grid {
-    grid-template-columns: 1fr 1fr;
+    display: flex;
+    flex-wrap: wrap;
     gap: 28px 12px;
+  }
+  .foot-intro {
+    flex-basis: 100%;
+  }
+  .foot-grid nav {
+    flex: 1 1 calc(50% - 6px);
   }
   .foot-line span {
     width: 100%;
@@ -1036,5 +1057,121 @@ body.info .privacy h2,
   }
   .nav-inner .mast {
     font-size: 18px;
+  }
+}
+
+.auth-body .access-options {
+  margin-top: 12px;
+  font-size: 15px;
+}
+.auth-body .access-options a {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.manual .document .reading:has(+ :is(#demo, #schools)) {
+  padding-block: 18px;
+}
+.reading:has(+ :is(#demo, #schools)) .page-intro {
+  margin: 0;
+  padding: 0;
+}
+.reading:has(+ :is(#demo, #schools)) .page-intro::before {
+  content: none;
+}
+.reading:has(+ :is(#demo, #schools)) .page-intro .lead {
+  margin-top: 8px;
+  max-width: 62ch;
+}
+.manual .document #demo {
+  margin: 0 auto;
+}
+.manual #drawing-title {
+  display: none;
+}
+.manual #demo .drawing-task > p {
+  margin: 0 0 18px;
+}
+.manual #demo #console {
+  padding: clamp(12px, 2cqi, 22px);
+}
+.manual .document #schools {
+  margin: 8px auto 0;
+  gap: 20px;
+}
+@container document (min-width: 680px) {
+  .manual .document #demo {
+    grid-template-columns: minmax(360px, 1.1fr) minmax(0, 1fr);
+    gap: 22px;
+    max-width: none;
+  }
+  .manual .document #schools {
+    grid-template-columns: minmax(0, .78fr) minmax(0, 1.22fr);
+  }
+}
+@container document (max-width: 679px) {
+  .manual .document #demo {
+    gap: 10px;
+  }
+  .manual #demo .drawing-task {
+    display: contents;
+  }
+  .manual #demo .drawing-task > p {
+    margin: 0;
+  }
+  .manual #demo .drawing-board {
+    grid-row: 2;
+    width: min(100%, 350px);
+    grid-template-columns: 1fr 1fr;
+    align-items: center;
+    gap: 10px;
+  }
+  .manual #demo .drawing-board :is(small, .engraved) {
+    color: var(--ink);
+    font-size: 14px;
+    line-height: 1.4;
+    text-wrap: balance;
+  }
+  .manual #demo .drawing-board .engraved {
+    letter-spacing: 0;
+    gap: 2px 6px;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  .manual #demo .drawing-code {
+    padding-block: 6px;
+  }
+  .manual #demo .drawing-code > div {
+    line-height: 40px;
+  }
+  .manual #demo .drawing-controls {
+    margin-top: 10px;
+  }
+  .manual #demo #console .instrument-head {
+    margin-bottom: 4px;
+  }
+  .manual #schools .review-intro p {
+    margin: 10px 0;
+  }
+  .manual .document #schools {
+    gap: 12px;
+    margin-top: 0;
+  }
+  .manual #schools .review-intro .btn {
+    padding: 0;
+    min-height: 32px;
+    border: none;
+    background: none;
+    box-shadow: none;
+    color: var(--accent);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  .manual #review :is(.review-work, .review-choices) {
+    margin-block: 12px;
+  }
+  .manual #demo .lesson-response {
+    margin-top: 10px;
+    padding-top: 8px;
   }
 }

@@ -88,6 +88,9 @@ async function checkEntrance(item) {
   await p.locator('#turn').fill('15')
   await p.locator('#draw').click()
   await p.locator('#continue').click()
+  await p.waitForURL(base + '/sample-lesson#another-flower')
+  await p.locator('#another-flower').waitFor()
+  await p.locator('header .signin-link').click()
   await p.locator('#email:enabled').waitFor()
   // The shared sign-in dialog offers Google and GitHub. The local pilot
   // can also exercise a Facebook callback directly without a public button.

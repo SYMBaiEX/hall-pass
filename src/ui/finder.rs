@@ -24,8 +24,26 @@ pub struct Finder {
     previous: Option<FocusHandle>,
     selected: usize,
     scroll: ScrollHandle,
+    last_results_height: std::cell::Cell<f32>,
 }
 impl Finder {
+    #[cfg(feature = "visual-tests")]
+    pub(super) fn assert_selection_visible(&self) {
+        let bounds = self.scroll.bounds();
+        let row = self
+            .scroll
+            .bounds_for_item(self.selected)
+            .expect("selected Finder result");
+        let offset = self.scroll.offset().y;
+        assert!(
+            row.top() + offset >= bounds.top() && row.bottom() + offset <= bounds.bottom(),
+            "selected result {:?} at {:?} outside {:?}",
+            row,
+            offset,
+            bounds
+        );
+    }
+
     pub fn new(w: &mut Window, cx: &mut Cx) -> Self {
         let input = cx.new(|cx| InputState::new(w, cx));
         cx.subscribe(&input, |s, _, ev: &InputEvent, cx| {
@@ -43,8 +61,19 @@ impl Finder {
             previous: None,
             selected: 0,
             scroll: ScrollHandle::new(),
+            last_results_height: std::cell::Cell::new(0.),
         }
     }
+}
+
+// Use the sidebar name in results, while still accepting earlier page names.
+fn page_match(page: &Page, alias: &'static str, query: &str) -> Option<&'static str> {
+    let label = desk::SECTIONS
+        .iter()
+        .find(|(route, _)| route == page)
+        .map(|(_, name)| desk::section_label(name))
+        .unwrap_or(alias);
+    (label.to_lowercase().contains(query) || alias.to_lowercase().contains(query)).then_some(label)
 }
 
 struct Entry {
@@ -108,6 +137,11 @@ fn modal_chrome(height: f32) -> f32 {
     input_height(height) + footer_height(height) + 4. * layout::RULE
 }
 fn modal_bounds(height: f32, header: f32) -> (f32, f32) {
+    // A landscape keyboard may leave less space than the desktop chrome.
+    // Finder already blocks the underlying toolbar and footer.
+    if height < layout::MIN_HEIGHT {
+        return (space::TINY, (height - space::TINY).max(space::TINY));
+    }
     let inset = if compact_finder(height) {
         space::XS
     } else {
@@ -123,7 +157,9 @@ fn modal_height(height: f32, header: f32) -> f32 {
 }
 fn results_height(height: f32, header: f32) -> f32 {
     let available = (modal_height(height, header) - modal_chrome(height)).clamp(0., RESULTS_MAX);
-    if compact_finder(height) {
+    if height < layout::MIN_HEIGHT {
+        available
+    } else if compact_finder(height) {
         let row = compact_row_height(height);
         let rows = (available / row).floor() - 1.;
         if rows >= 1. { row * rows } else { available }
@@ -205,7 +241,7 @@ impl FinderHost {
         use Page::{Awards as Achievements, Home as Dashboard, Shop as Marketplace};
         let q = self.finder().input.read(cx).value().trim().to_lowercase();
         let mut entries = Vec::new();
-        for (label, symbol, page) in [
+        for (alias, symbol, page) in [
             ("Dashboard", "house", Dashboard),
             ("Learning paths", "route", Page::Paths),
             ("Courses", "book-open", Page::Courses),
@@ -217,7 +253,7 @@ impl FinderHost {
             ("Certificates", "award", Page::Certificates),
             ("Profile", "user", Page::Profile),
         ] {
-            if label.to_lowercase().contains(&q) {
+            if let Some(label) = page_match(&page, alias, &q) {
                 #[cfg(target_family = "wasm")]
                 let action = Act::Nav(Nav::To(page));
                 #[cfg(not(target_family = "wasm"))]
@@ -328,9 +364,17 @@ impl FinderHost {
     pub fn finder_panel(&self, cx: &Cx) -> Div {
         let entries = self.destinations(cx);
         let selected = self.finder().selected.min(entries.len() - 1);
+        let touch = cfg!(target_os = "ios");
         let view = viewport();
         let height = view.height;
         let header = view.header();
+        // A resize can hide the selected result. Only reveal it on layout
+        // changes so a normal redraw never fights manual scrolling.
+        let finder = self.finder();
+        let results_limit = results_height(height, header);
+        if finder.last_results_height.replace(results_limit) != results_limit {
+            finder.scroll.scroll_to_item(selected);
+        }
         let compact = compact_finder(height);
         let (modal_top, modal_bottom) = modal_bounds(height, header);
         let modal = material::surface(col(), Level::Floating)
@@ -356,15 +400,28 @@ impl FinderHost {
                         ),
                     )
                     .child(
-                        button(cx, "Esc", "", toggle_action(), false).aria_label("Close finder"),
+                        button(
+                            cx,
+                            if touch { "Close" } else { "Esc" },
+                            "",
+                            toggle_action(),
+                            false,
+                        )
+                        .aria_label("Close finder"),
                     ),
             )
             .child(rule())
             .child(
                 col()
                     .min_h_0()
-                    .max_h(px(results_height(height, header)))
+                    .max_h(px(results_limit))
                     .id("finder-items")
+                    .map(|v| {
+                        #[cfg(target_family = "wasm")]
+                        return v;
+                        #[cfg(not(target_family = "wasm"))]
+                        accessible_scroll(v, &self.finder().scroll)
+                    })
                     .overflow_y_scroll()
                     .track_scroll(&self.finder().scroll)
                     .children(entries.into_iter().enumerate().map(|(i, r)| {
@@ -394,7 +451,7 @@ impl FinderHost {
                                         v.child(txt(r.detail, ty::META, colors().soft).truncate())
                                     }),
                             )
-                            .when(active, |v| {
+                            .when(active && !touch, |v| {
                                 v.child(icon("corner-down-left", mark::MEDIUM, colors().ink))
                             })
                     }))
@@ -403,7 +460,9 @@ impl FinderHost {
             .child(rule())
             .child(
                 txt(
-                    if view.width < 390. {
+                    if touch {
+                        "Tap a result to open it."
+                    } else if view.width < 390. {
                         "↑ ↓ Move     Enter Open     Esc Close"
                     } else {
                         "↑ ↓   Navigate         Enter   Open         Esc   Close"
@@ -449,6 +508,34 @@ mod tests {
         RESULTS_MAX, compact_row_height, layout, modal_bounds, modal_chrome, modal_height,
         results_height,
     };
+
+    #[cfg(not(target_family = "wasm"))]
+    #[test]
+    fn finder_accepts_both_sidebar_and_earlier_page_names() {
+        use super::{Page, page_match};
+        for (page, alias, label) in [
+            (Page::Home, "Dashboard", "Home"),
+            (Page::Paths, "Learning paths", "My paths"),
+            (Page::Courses, "Courses", "My courses"),
+            (Page::Shop, "Marketplace", "Explore"),
+            (Page::Profile, "Profile", "Profile"),
+        ] {
+            for term in [alias, label] {
+                assert_eq!(page_match(&page, alias, &term.to_lowercase()), Some(label));
+            }
+            assert_eq!(page_match(&page, alias, "binary search"), None);
+        }
+    }
+
+    #[test]
+    fn finder_keeps_a_tappable_result_above_a_landscape_keyboard() {
+        for height in 145..layout::MIN_HEIGHT as usize {
+            let height = height as f32;
+            let results = results_height(height, layout::SHORT_HEADER);
+            assert!(results >= compact_row_height(height));
+            assert!(results + modal_chrome(height) <= height);
+        }
+    }
 
     #[test]
     fn modal_bounds_clear_the_window_chrome_at_supported_heights() {

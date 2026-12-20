@@ -188,7 +188,11 @@ impl Hall {
                 change(Appearance { wisp: !a.wisp, ..a }),
             ))
             .child(txt(
-                "Click to chat, ask for a lesson hint or take a tour. Drag to move.",
+                if cfg!(target_os = "ios") {
+                    "Tap your guide to chat, ask for a lesson hint or take a tour."
+                } else {
+                    "Click to chat, ask for a lesson hint or take a tour. Drag to move."
+                },
                 ty::META,
                 c.soft,
             ))
@@ -360,7 +364,11 @@ impl Hall {
                         ),
                     ))
                     .child(txt(
-                        "Control music and browse playlists. Uninstalling keeps your pinned links.",
+                        if cfg!(target_os = "ios") {
+                            "Open Apple Music or Spotify and pin Spotify playlists on this device."
+                        } else {
+                            "Control music and browse playlists. Uninstalling keeps your pinned links."
+                        },
                         ty::META,
                         colors().soft,
                     )),
@@ -405,7 +413,7 @@ impl Hall {
         } else {
             space::XL
         };
-        let show_shortcuts = width >= 620.;
+        let show_shortcuts = !cfg!(target_os = "ios") && width >= 620.;
         let shortcut = if cfg!(target_os = "macos") {
             "⌘ ,   Settings"
         } else {
@@ -436,8 +444,8 @@ impl Hall {
             }))
             .gap(px(if dense_tabs { space::XXS } else { space::XS }))
             .child(heading);
-        nav = nav.child(settings_tabs(cx, self.settings.tab, width, top_tabs, true));
-        nav = nav.when(!top_tabs, |v| {
+        nav = nav.child(settings_tabs(cx, self.settings.tab, width, top_tabs));
+        nav = nav.when(!top_tabs && show_shortcuts, |v| {
             v.child(div().flex_1())
                 .child(txt(shortcut, ty::META, colors().soft))
                 .child(txt("Esc   Close", ty::META, colors().soft))
@@ -490,8 +498,9 @@ impl Hall {
                             .flex_1()
                             .min_h_0()
                             .child(pane.p(px(inset)).pb(px(scroll_bottom)).flex_none())
-                            .overflow_y_scrollbar()
-                            .id(("settings-scroll", self.settings.tab)),
+                            .map(|v| {
+                                shared::scroll_pane(v, ("settings-scroll", self.settings.tab))
+                            }),
                     )
                     .when(compact, |v| {
                         v.child(

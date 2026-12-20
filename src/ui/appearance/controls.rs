@@ -528,13 +528,8 @@ pub(crate) fn workspace_layout(cx: &Cx) -> Div {
         ))
 }
 
-pub(crate) fn settings_tabs(
-    cx: &Cx,
-    selected: usize,
-    width: f32,
-    top_tabs: bool,
-    native: bool,
-) -> AnyElement {
+pub(crate) fn settings_tabs(cx: &Cx, selected: usize, width: f32, top_tabs: bool) -> AnyElement {
+    let native = !cfg!(target_family = "wasm");
     let dense_tabs = top_tabs && width < 600.;
     let entries = [
         (0, "palette", "Colors", true),
@@ -547,17 +542,10 @@ pub(crate) fn settings_tabs(
     ];
     let tab_button = |i: usize, symbol: &'static str, name: &'static str| {
         let active = selected == i;
-        let label = if dense_tabs {
+        let label = if width < 640. {
             match i {
                 1 => "Type",
-                2 => "Work",
-                3 => "Home",
-                _ => name,
-            }
-        } else if width < 640. {
-            match i {
-                1 => "Type",
-                2 if width < 470. => "Work",
+                2 if dense_tabs => "Work",
                 3 => "Home",
                 _ => name,
             }

@@ -98,8 +98,7 @@ impl Panes<'_> {
                     .min_h_0()
                     .items_center()
                     .child(left.w_full().max_w(px(nav::READING_MAX)))
-                    .overflow_y_scrollbar()
-                    .id(SharedString::from(format!("lesson-{}", self.lesson_key))),
+                    .map(|v| shared::scroll_pane(v, format!("lesson-{}", self.lesson_key))),
             );
         let scroll = col()
             .flex_1()
@@ -110,8 +109,7 @@ impl Panes<'_> {
             } else {
                 nav::LAB_MAX
             })))
-            .overflow_y_scrollbar()
-            .id(SharedString::from(format!("lab-{}", self.work_key)));
+            .map(|v| shared::scroll_pane(v, format!("lab-{}", self.work_key)));
         let work = col()
             .flex_1()
             .min_w_0()

@@ -373,10 +373,19 @@ fn output_panel(
                 colors().soft,
             ))
         } else {
-            let shortcut = if cfg!(target_os = "macos") {
-                "⌘ Enter"
+            let prompt = if cfg!(target_os = "ios") {
+                if compact {
+                    "Tap Run"
+                } else {
+                    "Tap Run experiment"
+                }
             } else {
-                "Ctrl+Enter"
+                match (cfg!(target_os = "macos"), compact) {
+                    (true, true) => "⌘ Enter",
+                    (true, false) => "Press ⌘ Enter",
+                    (false, true) => "Ctrl+Enter",
+                    (false, false) => "Press Ctrl+Enter",
+                }
             };
             let badge = || {
                 row()
@@ -393,7 +402,7 @@ fn output_panel(
                     .items_center()
                     .gap(px(space::XS))
                     .child(badge())
-                    .child(txt(shortcut, ty::CONTROL, colors().ink).font_weight(FontWeight::MEDIUM))
+                    .child(txt(prompt, ty::CONTROL, colors().ink).font_weight(FontWeight::MEDIUM))
                     .child(txt(
                         "· runs fresh · no tests or XP",
                         ty::CONTROL,
@@ -409,7 +418,7 @@ fn output_panel(
                             .gap(px(space::XS))
                             .child(badge())
                             .child(
-                                txt(format!("Press {shortcut}"), ty::CONTROL, colors().ink)
+                                txt(prompt, ty::CONTROL, colors().ink)
                                     .font_weight(FontWeight::MEDIUM),
                             ),
                     )

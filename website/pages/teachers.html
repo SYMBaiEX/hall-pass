@@ -1,36 +1,73 @@
 <article class="reading">
-  <h1>Hall Pass in the classroom</h1>
+  <h1>Try a classroom activity</h1>
   <p class="lead">
-    One question can turn a correct answer into an explanation. Try giving feedback to Alex,
-    a fictional learner, then play both roles in a local classroom pilot.
+    Compare drafts. No sign-in needed.
   </p>
 </article>
 <!-- include:schools -->
 <article class="reading">
-  <h2 id="pilot">Try the pilot on your computer</h2>
+  <h2>Try the same tank problem</h2>
+  <p>
+    <a href="/learn?id=ge01-arithmetic-with-meaning">Open the water tank exercise in General Education</a>.
+    Sign in to Hall Pass Cloud and install the path in this browser. In written work, ask learners
+    to show the units. In the answer box, enter just the number.
+    You can also demonstrate the flower activity below without signing in.
+  </p>
+  <h2 id="different-tank">Try a different tank</h2>
+  <p>
+    Project this question without signing in. A tank holds <strong>60 litres</strong>.
+    A pump removes <strong>4 litres every minute</strong> for <strong>6 minutes</strong>.
+    After the pump stops, you add <strong>8 litres once</strong>.
+  </p>
+  <p>
+    How much water is in the tank now? Write one equation.
+    Which amount repeats, and which do you count only once?
+  </p>
+  <details>
+    <summary>Show the worked example</summary>
+    <p>
+      The pump removes 4 litres six times, so 24 litres leave the tank.
+      That leaves 36 litres. Add the 8-litre refill just once.
+    </p>
+    <p><strong>60 − (4 × 6) + 8 = 44 L</strong></p>
+  </details>
+  <h2>Demonstrate a lesson</h2>
+  <p>
+    Project the <a href="/sample-lesson">free flower lesson</a>. Ask everyone to predict how the
+    gap will change when you increase the angle by one degree. Try it together, then ask how
+    to make a full turn. The sample works without student sign-ins.
+  </p>
+  <h2 id="pilot">Rehearse both roles on one computer</h2>
+  <p>
+    <strong>Use fictional work only.</strong> This local pilot is for evaluating assignments and feedback.
+    It cannot enroll a class. Keep names and student records out of the rehearsal.
+  </p>
   <p>
     The classroom pilot runs separately from the Mac app and Hall Pass Cloud. You’ll need the
     <a href="https://github.com/SYMBaiEX/hall-pass">Hall Pass source code</a> and Python 3.9 or later.
-    Open the project folder in a terminal and run this command.
+    Open the project folder in a terminal. On a fresh checkout, run the first command to
+    download lessons with Git over the internet. The second starts the local pilot.
   </p>
-  <pre><code>python3 -B -m classroom.server</code></pre>
+  <pre><code>python3 -B scripts/marketplace.py setup
+python3 -B -m classroom.server</code></pre>
   <p>
-    Open the Teacher and Alex links from the terminal in separate tabs. Keep the links private and use only
-    fictional work. The pilot saves submissions and feedback on your computer.
+    Use a separate browser profile. Open the Teacher and Alex links from the terminal in separate tabs.
+    Keep the terminal and links off the projector. The pilot saves submissions and feedback on your computer.
   </p>
   <h2>Compare the two drafts</h2>
   <ol>
     <li>
-      In <strong>Teacher</strong>, choose “Arithmetic as a Model of Change” in General Education. Set the
-      criterion to “Show the pump and the refill in one equation.” Assign the problem.
+      In <strong>Teacher</strong>, choose <strong>Try the water tank example</strong>. Preview the question
+      and check the prompt to show the pump calculation and the refill in one equation.
+      Choose <strong>Create assignment</strong>.
     </li>
     <li>
       In <strong>Alex</strong>, refresh the assignments. Enter <code>900</code>, preview the answer and send
       it. The receipt confirms delivery.
     </li>
     <li>
-      In <strong>Teacher</strong>, refresh and return feedback. Try “Which amount changes every minute, and
-      which amount do you add just once?”
+      In <strong>Teacher</strong>, refresh and choose <strong>Review next response</strong>. Ask Alex
+      “Which amount changes every minute, and which amount do you add just once?”
     </li>
     <li>
       In <strong>Alex</strong>, refresh and send a revision with <code>1280 − 45 × 12 + 160 = 900 L</code>.

@@ -1,0 +1,29 @@
+Hall Pass for iPhone and iPad
+Offline Python runtime
+
+Hall Pass includes five unmodified files from the Pyodide 0.27.7 npm package.
+The Python directory contains pyodide.js, pyodide.asm.js, pyodide.asm.wasm,
+python_stdlib.zip and pyodide-lock.json. Packages listed in the lockfile are
+not necessarily included in the app.
+
+Pyodide 0.27.7
+Pyodide contributors
+Mozilla Public License 2.0, included in Pyodide-0.27.7-LICENSE.txt
+The corresponding source code is available free of charge at
+https://github.com/pyodide/pyodide/tree/0.27.7
+
+CPython 3.12.7 and the Python standard library
+Python Software Foundation and contributors
+Python Software Foundation License Version 2 and historical notices,
+included in CPython-3.12.7-LICENSE.txt
+https://github.com/python/cpython/tree/v3.12.7
+
+Pyodide builds CPython for WebAssembly and provides JavaScript integration.
+The upstream port and build changes are available at
+https://github.com/pyodide/pyodide/tree/0.27.7/cpython
+
+Emscripten 3.1.58
+Emscripten authors and contributors
+MIT and University of Illinois/NCSA Open Source License texts and notices
+are included in Emscripten-3.1.58-LICENSE.txt.
+https://github.com/emscripten-core/emscripten/tree/3.1.58

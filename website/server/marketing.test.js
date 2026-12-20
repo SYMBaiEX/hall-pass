@@ -166,6 +166,19 @@ test('independent learners can review sync, support and Guide disclosure before 
   assert.match(privacy, /Queued or synced copies may return/)
 })
 
+test('offline installation advice distinguishes bundled paths from newer versions', async () => {
+  const install = await readFile('public/install.html', 'utf8')
+  const faq = await readFile('public/faq.html', 'utf8')
+  for (const platform of ['windows', 'linux', 'faq']) {
+    const section = platform === 'faq' ? faq : install.split('id="' + platform + '"')[1]?.split('</section>')[0]
+    assert.ok(section, platform)
+    const text = section.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ')
+    assert.match(text, /fresh setup[^.]*nine included paths/i, platform)
+    assert.match(text, /newer version[^.]*reconnect to install/i, platform)
+    assert.match(text, /installed lessons work offline/i, platform)
+  }
+})
+
 test('the launch price agrees across signup, checkout, FAQ and billing terms', async () => {
   for (const file of ['pricing.html', 'billing.js', 'faq.html', 'terms.html']) {
     const content = await readFile('public/' + file, 'utf8')
@@ -178,7 +191,7 @@ test('pricing gives both plans an action and discloses the trial and renewal', a
   const html = await readFile('public/pricing.html', 'utf8')
   const plans = html.match(/<article class="pass[^"]*">[\s\S]*?<\/article>/g)
   assert.equal(plans.length, 2)
-  assert.match(plans[0], /Free[\s\S]+Hall-Pass-macOS-arm64\.dmg/)
+  assert.match(plans[0], /Free[\s\S]+href="\/install">Choose your desktop download/)
   assert.match(plans[1], /\$11\.99[\s\S]+USD per month[\s\S]+7 days free with a card/)
   assert.match(html, /Differences only[\s\S]+<table id="features"/)
   assert.match(html, /id="first-trial"[\s\S]+Cancel before the trial ends/)

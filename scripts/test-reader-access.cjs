@@ -203,6 +203,41 @@ test('the GPUI library opens a path, course and syllabus before fetching the fir
   assert.equal(loads, 1)
 })
 
+// GPUI draws the syllabus on one canvas. The second coordinate is below
+// lesson 1.2, where the disclosure inserts the named prerequisite action.
+// Without the disclosure the same coordinates hit another locked lesson.
+for (const [width, x, rowY, actionY] of [[1366,420,465,511], [390,145,457,518]]) {
+  test(`GPUI locked row reveals the prerequisite before fetching it at ${width}px`, {
+    skip: process.platform !== 'darwin' && 'Requires the Mac Chrome WebGPU release environment',
+  }, async t => {
+    const page = await fixture(t, width)
+    const syllabus = origin + '/dashboard#Lessons/general/0/'
+    const expected = '/data/lessons/' + lesson + '.json'
+    const opened = []
+    page.on('request', request => {
+      const {pathname} = new URL(request.url())
+      if (pathname.startsWith('/data/lessons/')) opened.push(pathname)
+    })
+    await page.route(url => url.pathname === expected,
+      route => route.fulfill({path:'website/.study' + expected}))
+    await page.goto(syllabus)
+    await page.locator('canvas:not(#workspace-guide)').waitFor({timeout:20000})
+    await page.waitForTimeout(1050)
+    await page.mouse.click(x, rowY)
+    await page.waitForTimeout(300)
+    assert.equal(page.url(), syllabus)
+    assert.deepEqual(opened, [], 'expanding a lock uses installed metadata only')
+
+    // Open “Arithmetic as a Model of Change” first.
+    await Promise.all([
+      page.waitForResponse(origin + expected),
+      page.waitForURL(syllabus + lesson),
+      page.mouse.click(x, actionY),
+    ])
+    assert.deepEqual(opened, [expected], 'only the first unmet prerequisite may open')
+  })
+}
+
 test('the GPUI phone course filter retains lock and prerequisite routes', {
   skip: process.platform !== 'darwin' && 'Requires the Mac Chrome WebGPU release environment',
 }, async t => {
@@ -358,19 +393,28 @@ test('the shared dashboard changes views without reloading and only fetches an u
   await page.locator('canvas:not(#workspace-guide)').waitFor({timeout:20000})
   await page.waitForTimeout(1050)
   // GPUI renders these controls on a single canvas at this fixed viewport.
-  const panel = () => page.screenshot({clip:{x:280,y:645,width:650,height:120}})
+  const panel = () => page.screenshot({clip:{x:280,y:565,width:650,height:120}})
   const click = async (x,y) => {
     await page.mouse.click(x,y)
     await page.waitForTimeout(360)
   }
+  // A fresh workspace exposes all three views before any preference changes.
   const chapters = await panel()
-  await click(464,596)
+  await click(464,518) // Path overview
   const courses = await panel()
-  await click(600,596)
+  await click(610,518) // Rewards
   const rewards = await panel()
   assert(!chapters.equals(courses) && !courses.equals(rewards) && !rewards.equals(chapters))
-  await click(1263,275)
+  await click(1275,235) // Set goal
   await page.waitForURL(/#Settings\//)
+  await click(1048,335) // Dashboard
+  const appearance = () => page.evaluate(() => JSON.parse(
+    localStorage.getItem(window.hpKey('hallpass.workspace.appearance'))))
+  for (const expected of [false, true]) {
+    await click(1332,647) // Streak and rewards
+    const {scheme, texture, xp_bar, dots, rewards} = await appearance()
+    assert.deepEqual([scheme, texture, xp_bar, dots, rewards], ['default', true, true, true, expected])
+  }
   await click(731,256)
   await page.waitForFunction(() => JSON.parse(localStorage.getItem(window.hpKey('hallpass.desk.v1')))?.plan.goal === 5)
   await click(96,133)
@@ -501,10 +545,19 @@ test('the GPUI Marketplace installs, opens and removes a path from an empty libr
   }
   const installed = () => page.evaluate(() => [...window.hpLibrary.installedIds()])
   assert.deepEqual(await installed(),[])
-  // The GPUI canvas at 1400 px shows General Education in the top-left tile.
-  await click(725,450)
+  // Returning from a path retains the previous Marketplace scroll position.
+  // Start from the top on each visit so the same wheel delta reaches General Education.
+  const showListings = async () => {
+    await page.mouse.move(720,721)
+    await page.mouse.wheel(0,-2000)
+    await page.waitForTimeout(300)
+    await page.mouse.wheel(0,400)
+    await page.waitForTimeout(500)
+  }
+  await showListings()
+  await click(725,458)
   await page.waitForFunction(() => window.hpLibrary.installedIds().has('org.hallpass.general'))
-  await click(723,485)
+  await click(723,495)
   await page.waitForURL(origin + '/dashboard#Path/general/0/')
   const draft = JSON.parse(await readFile('website/.study/data/lessons/' + lesson + '.json','utf8'))
   await page.evaluate(({id,exerciseId,revision}) => {
@@ -512,9 +565,10 @@ test('the GPUI Marketplace installs, opens and removes a path from an empty libr
   }, {id:lesson,exerciseId:draft.exercise.id,revision:draft.revision})
   await click(98,415)
   await page.waitForURL(origin + '/dashboard#Marketplace/general/0/')
-  await click(617,450)
+  await showListings()
+  await click(625,458)
   assert.deepEqual(await installed(),['org.hallpass.general'], 'removal needs confirmation')
-  await click(693,450)
+  await click(693,458)
   await page.waitForFunction(() => !window.hpLibrary.installedIds().size)
   await click(94,134)
   await page.waitForURL(origin + '/dashboard#Marketplace//0/')
@@ -548,6 +602,13 @@ test('shared appearance panels persist per learner and the Guide switches all si
   }
   await page.goto(origin + '/dashboard#Settings/general/0/')
   await ready()
+  await click(398,568) // Evergreen
+  await click(1320,725) // Apply its own mint accent
+  const evergreen = await read('appearance')
+  assert.deepEqual([evergreen.scheme, evergreen.accent], ['grove', null])
+  await click(343,455) // Returning to Default must not carry over the mint accent.
+  const graphite = await read('appearance')
+  assert.deepEqual([graphite.scheme, graphite.accent], ['default', null])
   await click(819,568) // Iris
   assert.equal((await read('appearance')).scheme, 'iris')
   await click(343,455) // Default
@@ -711,4 +772,212 @@ test('GPUI resolves native diagram outlines only for the active lesson', {
   assert.ok(await page.evaluate(() => {
     try { window.hpLessonDiagram('unrelated', false); return false } catch { return true }
   }))
+})
+
+test('returning to Curriculum selects the recent installed path and opens the next unlocked lesson', async t => {
+  const page = await fixture(t, 375, ['org.hallpass.general','org.hallpass.ai'])
+  const first = 'ml-first-what-makes-a-system-learn'
+  const next = 'ml-first-build-one-training-row'
+  const requested = []
+  page.on('request', request => {
+    const path = new URL(request.url()).pathname
+    if (path.startsWith('/data/lessons/')) requested.push(path)
+  })
+  await page.addInitScript(() => Object.defineProperty(navigator, 'gpu', {value:undefined}))
+  await page.goto(origin + '/curriculum')
+  const action = page.locator('.plate .btn-primary')
+  const save = state => page.evaluate(state => {
+    localStorage.setItem(window.hpKey('hallpass.practice.v1'), JSON.stringify(state))
+  }, state)
+  assert.equal(await action.getAttribute('href'), '/learn?id=' + lesson)
+  await save({last:first, completed:[first]})
+  await page.goto(origin + '/dashboard', {waitUntil:'commit'})
+  await page.waitForURL(origin + '/curriculum')
+  assert.equal(await action.getAttribute('href'), '/learn?id=' + next)
+  assert.equal(await page.locator('#jump').inputValue(), 'ai')
+  assert.match(await action.innerText(), /Continue · Build one training row/)
+  assert(await action.evaluate(link => link.getBoundingClientRect().bottom <= innerHeight))
+  assert(await page.evaluate(() => document.body.scrollWidth <= innerWidth))
+  if (process.env.HP_SHOTS) await page.screenshot({path:process.env.HP_SHOTS + '/returning-reader.png'})
+  assert.equal(await page.locator('#resume a').getAttribute('href'), '/learn?id=' + first)
+  assert.deepEqual(requested, [])
+  await reach(page, '.plate .btn-primary')
+  await page.keyboard.press('Enter')
+  await page.locator('#task').waitFor()
+  assert.deepEqual(requested, ['/data/lessons/' + next + '.json'])
+
+  await page.goto(origin + '/curriculum?path=general')
+  assert.equal(await action.getAttribute('href'), '/learn?id=' + lesson)
+  await save({last:next, completed:[first], versions:{[first]:'older'}})
+  await page.goto(origin + '/curriculum')
+  assert.equal(await action.getAttribute('href'), '/learn?id=' + first)
+  assert.equal(await page.locator('#resume a').getAttribute('href'), '/learn?id=' + first)
+  const ids = await page.evaluate(async () => (await window.HallPass.catalog())
+    .find(p => p.slug === 'ai').courses.flatMap(c => c.chapters.flatMap(h => h.lessons.map(l => l.id))))
+  await save({last:next, completed:ids})
+  await page.reload()
+  assert.match(await action.innerText(), /Review · Build one training row/)
+  assert.equal(await action.getAttribute('href'), '/learn?id=' + next)
+  await save({last:'removed-lesson'})
+  await page.reload()
+  assert.equal(await action.getAttribute('href'), '/learn?id=' + lesson)
+  assert.equal(await page.locator('#resume a').count(), 0)
+})
+
+test('dashboard header, backdrop and lesson panel stay graphite on Default and green on Evergreen', {
+  skip: process.platform !== 'darwin' && 'Requires the Mac Chrome WebGPU release environment',
+}, async t => {
+  const page = await fixture(t, 1400)
+  async function check(name, evergreen) {
+    await page.goto(origin + '/dashboard')
+    await page.waitForURL(/#Dashboard\//)
+    await page.locator('canvas:not(#workspace-guide)').waitFor({timeout:20000})
+    await page.locator('#workspace-loading').waitFor({state:'detached'})
+    // Sample broad surfaces away from the progress track, XP and illustrations.
+    // Count pixels instead of comparing entire frames with animated artwork.
+    const frame = await page.screenshot({path:process.env.HP_SHOTS && process.env.HP_SHOTS + '/' + name + '.png'})
+    const samples = await page.evaluate(async data => {
+      const image = new Image()
+      image.src = 'data:image/png;base64,' + data
+      await image.decode()
+      const ctx = new OffscreenCanvas(image.width, image.height).getContext('2d')
+      ctx.drawImage(image, 0, 0)
+      function sample(x, y, w, h) {
+        const pixels = ctx.getImageData(x, y, w, h).data
+        let green = 0, neutral = 0
+        for (let i=0; i<pixels.length; i+=4) {
+          const r = pixels[i], g = pixels[i+1], b = pixels[i+2]
+          if (g-r > 10 && b-r > 6) green++
+          if (r >= 4 && r < 75 && Math.abs(r-g) <= 3 && Math.abs(r-b) <= 3) neutral++
+        }
+        return {green:green/(w*h), neutral:neutral/(w*h)}
+      }
+      return {header:sample(485,8,500,45), backdrop:sample(822,78,150,65), panel:sample(480,350,210,40)}
+    }, frame.toString('base64'))
+    for (const [area, sample] of Object.entries(samples)) {
+      assert((evergreen ? sample.green : sample.neutral) > .85, name+' '+area+' '+JSON.stringify(sample))
+    }
+  }
+  await check('default', false)
+  await page.evaluate(() => localStorage.setItem(window.hpKey('hallpass.workspace.scheme'), 'grove'))
+  await check('legacy-evergreen', true)
+  // A saved Default with an old mint accent still has neutral surfaces.
+  const save = settings => page.evaluate(settings => {
+    localStorage.setItem(window.hpKey('hallpass.workspace.appearance'), JSON.stringify(settings))
+  }, settings)
+  await save({scheme:'default', accent:0xa1e4c8, texture:false, rewards:false})
+  await check('returning-default', false)
+  await save({scheme:'grove'})
+  await check('evergreen', true)
+  await save({scheme:'default'})
+  await check('restored-default', false)
+})
+
+test('Curriculum finds a GPUI draft without last and respects the reader during late sync', async t => {
+  const page = await fixture(t, 390, ['org.hallpass.general','org.hallpass.ai'])
+  await page.goto(origin + '/curriculum')
+  const action = page.locator('.plate .btn-primary')
+  assert.equal(await action.getAttribute('href'), '/learn?id=' + lesson)
+  const [general, ai] = await page.evaluate(async () => (await window.HallPass.catalog())
+    .map(path => path.courses[0].chapters[0].lessons.slice(0,2)))
+  const draft = (item, day) => ({
+    exerciseId:item.exerciseId, revision:item.revision, started:true, text:'Private scratch work',
+    savedAt:new Date(Date.UTC(2026, 11, day)).toISOString(),
+  })
+  const save = state => page.evaluate(state => {
+    localStorage.setItem(window.hpKey('hallpass.practice.v1'), JSON.stringify(state))
+    window.dispatchEvent(new CustomEvent('hp-cloud-change', {detail:{keys:Object.keys(state.drafts)}}))
+  }, state)
+  const drafts = {[ai[0].id]:draft(ai[0],2), [lesson]:draft(general[0],1)}
+  await save({drafts})
+  assert.equal(await action.getAttribute('href'), '/learn?id=' + ai[0].id)
+  await page.reload()
+  assert.equal(await page.locator('#resume a').getAttribute('href'), '/learn?id=' + ai[0].id)
+  assert.equal(await page.getByText('Private scratch work').count(), 0)
+  for (const invalid of [{started:false}, {revision:'old'}, {exerciseId:'old'}, {text:'  '}, {savedAt:'invalid'}]) {
+    await save({drafts:{...drafts, [ai[0].id]:{...drafts[ai[0].id], ...invalid}, [ai[1].id]:draft(ai[1],3)}})
+    assert.equal(await action.getAttribute('href'), '/learn?id=' + lesson)
+  }
+
+  await page.goto(origin + '/curriculum?path=ai')
+  assert.equal(await action.getAttribute('href'), '/learn?id=' + ai[0].id)
+  await action.focus()
+  await save({drafts, last:lesson, completed:[ai[0].id]})
+  assert(await action.evaluate(el => el === document.activeElement))
+  await page.keyboard.press('Tab')
+  await focused(page, '.plate summary')
+  const search = page.getByRole('searchbox')
+  await search.focus()
+  await page.locator('.plate a[href="/learn?id='+ai[1].id+'"]').waitFor()
+  assert(await search.evaluate(el => el === document.activeElement))
+  await search.fill(ai[0].title)
+  const preview = page.getByRole('button',{name:'Preview '+ai[0].title})
+  await preview.click()
+  await page.locator('#preview[open]').waitFor()
+  await save({drafts, last:lesson})
+  await page.keyboard.press('Escape')
+  assert(await preview.evaluate(el => el === document.activeElement))
+  assert.equal(await search.inputValue(), ai[0].title)
+  await search.fill('')
+  assert.equal(await action.getAttribute('href'), '/learn?id=' + ai[0].id)
+})
+
+test('confirmed reader cleanup removes only this profile’s private editor copies and refreshes recovery', async t => {
+  const page = await fixture(t)
+  const copies = 'hallpass.workspace.open-drafts.'
+  const mine = copies + actor
+  const other = copies + 'f'.repeat(64)
+  const backup = 'hallpass.practice.v1.' + actor + '.corrupt-backup'
+  await page.goto(origin + '/learn?id=' + lesson)
+  await page.locator('#retry-lesson').click()
+  await page.locator('#lesson-start').waitFor()
+  await page.evaluate(async ({ mine, other, backup, lesson }) => {
+    await window.hpCloudReady
+    localStorage.setItem(mine, JSON.stringify({ 'open-test': { key: lesson, alternate: { text: 'private edit' } } }))
+    localStorage.setItem(other, 'another profile')
+    localStorage.setItem(backup, 'old practice')
+    await window.hpDraftRecovery.refresh()
+  }, { mine, other, backup, lesson })
+  const button = page.locator('[data-draft-recovery]').first()
+  assert.match(await button.textContent(), /\(1\)/)
+  // Click as soon as the other tab exposes recovery, before the rest of
+  // startup finishes. An IndexedDB request can still be reading queued edits.
+  await page.addInitScript(() => {
+    if (window.name !== 'review') return
+    const observer = new MutationObserver(() => {
+      const open = document.querySelector('[data-draft-recovery]:not([hidden])')
+      if (!open) return
+      observer.disconnect()
+      open.click()
+    })
+    observer.observe(document, {subtree:true, childList:true, attributes:true, attributeFilter:['hidden']})
+  })
+  await page.evaluate(() => {
+    const frame = document.createElement('iframe')
+    frame.name = 'review'
+    frame.src = location.href
+    document.body.append(frame)
+  })
+  await page.waitForFunction(() => window.frames.review?.hpDraftRecovery)
+  const review = page.frame({name:'review'})
+  await review.locator('#hp-draft-recovery').waitFor()
+  await page.locator('.draft-box summary').click()
+  const clear = page.locator('#clear-practice')
+  await clear.click()
+  assert.match(await page.locator('#draft-status').innerText(), /private draft copies/)
+  assert.match(await page.locator('#draft-status').innerText(), /Queued changes/)
+  assert.equal(await page.evaluate(async () => (await hpDraftRecovery.list()).length), 1)
+  await clear.click()
+  await page.waitForFunction(() => document.querySelector('[data-draft-recovery]').hidden)
+  await review.locator('#hp-draft-recovery').waitFor({state:'detached'})
+  await review.waitForFunction(() => document.querySelector('[data-draft-recovery]').hidden)
+  assert.deepEqual(await page.evaluate(async ({mine, other, backup}) => ({
+    mine: localStorage.getItem(mine), other: localStorage.getItem(other),
+    backup: localStorage.getItem(backup), entries: await hpDraftRecovery.list(),
+  }), {mine, other, backup}), {mine:null, other:'another profile', backup:null, entries:[]})
+  await page.reload()
+  assert.deepEqual(await page.evaluate(async () => {
+    await window.hpCloudReady
+    return hpDraftRecovery.list()
+  }), [])
 })

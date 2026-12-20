@@ -1,4 +1,44 @@
 fn main() {
+    if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("windows")
+        && std::env::var("CARGO_CFG_TARGET_ENV").as_deref() == Ok("msvc")
+    {
+        // Leave space on the UI thread for MathJax in QuickJS.
+        println!("cargo:rustc-link-arg-bin=hall-pass=/STACK:8388608");
+    }
+    if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("ios") {
+        let path = "src/grade/ios_python.m";
+        println!("cargo:rerun-if-changed={path}");
+        cc::Build::new()
+            .file(path)
+            .flag("-fobjc-arc")
+            .compile("hall_python");
+        for framework in ["Foundation", "CoreGraphics", "WebKit"] {
+            println!("cargo:rustc-link-lib=framework={framework}");
+        }
+        if std::env::var_os("CARGO_FEATURE_DESKTOP").is_some() {
+            let mut ui = cc::Build::new();
+            for path in [
+                "src/cloud/ios_auth.m",
+                "src/ui/ios_access.m",
+                "src/ui/ios_files.m",
+                "src/ui/ios_narration.m",
+                "src/ui/wisp/audio.m",
+            ] {
+                println!("cargo:rerun-if-changed={path}");
+                ui.file(path);
+            }
+            ui.flag("-fobjc-arc").flag("-fblocks").compile("hall_ios");
+            for framework in [
+                "AuthenticationServices",
+                "UIKit",
+                "UniformTypeIdentifiers",
+                "AVKit",
+                "AVFoundation",
+            ] {
+                println!("cargo:rustc-link-lib=framework={framework}");
+            }
+        }
+    }
     // Keep Cargo offline. The checkout is prepared explicitly by setup or link.
     if std::env::var_os("CARGO_FEATURE_DESKTOP").is_some() {
         for input in [
@@ -10,7 +50,9 @@ fn main() {
             println!("cargo:rerun-if-changed={input}");
         }
         let out = std::path::PathBuf::from(std::env::var_os("OUT_DIR").unwrap());
-        let status = std::process::Command::new("python3")
+        // Use the host interpreter, including when cross-compiling.
+        let python = if cfg!(windows) { "python" } else { "python3" };
+        let status = std::process::Command::new(python)
             .args(["-B", "scripts/marketplace.py", "protocol"])
             .arg(out.join("sync.json"))
             .status()

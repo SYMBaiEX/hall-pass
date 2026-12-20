@@ -12,6 +12,7 @@ extern "C" {
 #[derive(Clone)]
 pub enum Change {
     Expand(usize),
+    Sample(sampler::State),
     Filter(String),
     Category(String),
     Level(String),
@@ -33,6 +34,9 @@ pub(super) struct Market {
     expanded: Option<usize>,
     pub(super) confirm: Option<usize>,
     pending: Option<usize>,
+    failed_install: Option<String>,
+    sample: sampler::State,
+    pub(super) scroll: ScrollHandle,
 }
 impl Path {
     fn details(&self) -> market_query::Details<'_> {
@@ -54,9 +58,14 @@ impl Path {
 
 impl Workspace {
     pub(super) fn init_market(&mut self, w: &mut Window, cx: &mut Cx) {
-        let input = cx.new(|cx| InputState::new(w, cx).placeholder("Search the Marketplace"));
-        cx.subscribe(&input, |_, _, _: &InputEvent, cx| cx.notify())
-            .detach();
+        let input = cx.new(|cx| InputState::new(w, cx).placeholder("Search paths"));
+        cx.subscribe(&input, |app, _, event: &InputEvent, cx| {
+            if matches!(event, InputEvent::Change) {
+                app.market.scroll.set_offset(Point::default());
+            }
+            cx.notify()
+        })
+        .detach();
         self.market.search = Some(input);
     }
 
@@ -65,6 +74,7 @@ impl Workspace {
         let market = &mut self.market;
         let confirmed = market.confirm.take();
         match change {
+            Sample(state) => market.sample.apply(state, &market.scroll),
             Expand(i) => market.expanded = (market.expanded != Some(i)).then_some(i),
             Filter(value) => market.filter = value,
             Category(value) => market.category = value,
@@ -85,12 +95,14 @@ impl Workspace {
                     return;
                 }
                 let id = market.listings[i].id.clone();
+                market.failed_install = None;
                 market.pending = Some(i);
                 cx.spawn(async move |this,cx| {
                     let result = change_install(&id,add).await;
                     let _ = this.update(cx, |app,cx| {
                         app.market.pending = None;
                         if result.is_err() {
+                            if add { app.market.failed_install = Some(id); }
                             app.notice = "Couldn’t change this library. Check browser storage and try again.".into();
                         } else if app.page == Page::Marketplace {
                             app.notice = if add {"Installed in this browser."} else {"Removed from this browser. Progress and drafts kept."}.into();
@@ -103,6 +115,34 @@ impl Workspace {
         cx.notify();
     }
 
+    fn sample_target(&self, id: &str) -> sampler::Destination {
+        use sampler::Destination::*;
+        if let Some(i) = self.paths.iter().position(|m| m.id == id) {
+            let (course, lesson) = self.stats.front[i].unwrap_or((0, 0));
+            return Open(
+                self.paths[i].title.clone(),
+                Act::Nav(Nav::Open((i, course, lesson))),
+            );
+        }
+        if let Some((i, path)) = self
+            .market
+            .listings
+            .iter()
+            .enumerate()
+            .find(|(_, m)| m.id == id)
+        {
+            if let Some(pending) = self.market.pending {
+                return Waiting(path.title.clone(), pending == i);
+            }
+            return Install(
+                path.title.clone(),
+                action(Change::Install(i, true)),
+                self.market.failed_install.as_deref() == Some(id),
+            );
+        }
+        Note("This path isn’t available here. Try another example.".into())
+    }
+
     pub(super) fn market_page(&self, cx: &Cx) -> Div {
         let m = &self.market;
         let compact = viewport().inner() < 560. || viewport().height < layout::COMPACT_HEIGHT;
@@ -111,7 +151,21 @@ impl Workspace {
             "Standard reader",
             Act::Nav(Nav::External("/curriculum?marketplace=1")),
         ));
-        let page = market_view::heading(tools, compact)
+        let search = m.search.as_ref().unwrap();
+        let text = market_query::normalize(&search.read(cx).value());
+        let unfiltered = text.is_empty()
+            && m.category.is_empty()
+            && m.difficulty.is_empty()
+            && m.filter.is_empty();
+        let page = market_view::heading(compact)
+            .when(unfiltered, |v| {
+                v.child(m.sample.render(
+                    cx,
+                    |s| action(Change::Sample(s)),
+                    |id| self.sample_target(id),
+                ))
+            })
+            .child(market_view::listings(tools))
             .child(txt(
                 if self.paths.is_empty() {
                     "Choose a path to start your library."
@@ -129,7 +183,6 @@ impl Workspace {
                         .aria_label(self.notice.clone()),
                 )
             });
-        let search = m.search.as_ref().unwrap();
         let categories = m
             .listings
             .iter()
@@ -169,24 +222,35 @@ impl Workspace {
         }
         .render(
             page,
-            catalog::search_field(search, "Search the Marketplace", layout::ACTION),
+            catalog::search_field(search, "Search paths", layout::ACTION),
             subject,
             cx,
             compact,
         );
-        let text = search.read(cx).value().trim().to_lowercase();
         let query = market_query::Search {
             text: &text,
             category: &m.category,
             difficulty: &m.difficulty,
             filter: &m.filter,
         };
-        let tiles = m.listings.iter().enumerate().filter_map(|(i, p)| {
-            let installed = self.paths.iter().position(|path| path.id == p.id);
-            let info = p.details();
-            if !query.matches(&info, installed.is_some(), false, &text) {
-                return None;
-            }
+        let mut matches = m
+            .listings
+            .iter()
+            .enumerate()
+            .filter_map(|(i, p)| {
+                let installed = self.paths.iter().position(|path| path.id == p.id);
+                let info = p.details();
+                if !query.matches(&info, installed.is_some(), false, &text) {
+                    return None;
+                }
+                Some((i, installed, info))
+            })
+            .collect::<Vec<_>>();
+        if !text.is_empty() {
+            matches.sort_by_key(|(_, _, info)| !info.exact(&text));
+        }
+        let columns = viewport().columns(layout::PATH_TILE_MIN, 2);
+        let tiles = matches.into_iter().flat_map(|(i, installed, info)| {
             let actions = market_view::Actions {
                 pending: m.pending == Some(i),
                 confirm: m.confirm == Some(i),
@@ -200,16 +264,23 @@ impl Workspace {
                 offline: false,
             }
             .render(&info, cx);
-            Some(market_view::listing(
+            let tile = market_view::listing(
                 &info,
                 m.expanded == Some(i),
                 compact,
                 action(Change::Expand(i)),
                 actions,
                 cx,
-            ))
+            );
+            let example = if info.exact(&text) {
+                m.sample
+                    .search_example(info.id, cx, |s| action(Change::Sample(s)))
+            } else {
+                None
+            };
+            market_view::result(tile, example, columns)
         });
-        let rows = catalog::tile_rows(tiles, viewport().columns(layout::PATH_TILE_MIN, 2));
+        let rows = catalog::tile_rows(tiles, columns);
         if rows.is_empty() {
             page.child(market_view::empty(cx, action(Change::Clear)))
         } else {

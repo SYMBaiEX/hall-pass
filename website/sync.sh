@@ -82,6 +82,18 @@ mv "$guest" public
 
 # Only the authenticated server may read this directory.
 cp *.css *.js learn.html workspace.html curriculum.html profile.html settings.html lab.html .study/
+# Include the exact native examples and drawings in the cached HTML reader.
+python3 -B - <<'PYTHON'
+from pathlib import Path
+import json
+samples = json.loads(Path('../src/samples.json').read_text())
+for item in samples:
+    item['svg'] = Path('../Art/FieldGuide',item['art'] + '.svg').read_text()
+# Keep the guest and offline reader search rules identical without another request.
+search = Path('scripts/path-query.js').read_text()
+Path('public/orbit/paths.js').write_text(search + Path('orbit/paths.js').read_text())
+Path('.study/catalog.js').write_text(search + 'window.hpExamples = ' + json.dumps(samples) + ';\n' + Path('catalog.js').read_text())
+PYTHON
 # The accessible lesson reader uses the same bundled thresholds and names as Rust and Wasm.
 { printf 'window.hpRewardRules = '; cat ../src/rewards.json; printf ';\n'; cat shell.js; } > .study/shell.js
 cp public/desktop.html .study/desktop.html

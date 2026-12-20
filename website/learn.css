@@ -2,7 +2,7 @@
 .study [hidden]{display:none!important}
 .study-nav,.lesson-step,.study-actions,.feedback-actions,.draft-actions,.task-top,.instrument,.task-tools{display:flex;align-items:center;gap:14px}
 .study-nav,.lesson-step{font-size:14px;color:var(--muted)}
-.study-nav span:nth-child(3){white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.study-nav span:nth-child(3){min-width:0;color:var(--text-secondary);line-height:1.35}
 .study-nav a,#storage{flex:none}
 #storage{margin-left:auto;max-width:44%;white-space:normal;text-align:right}
 .study a:hover,.study details a,.study small a,#mark,.jump-links a:hover,.return-link:hover{color:var(--accent)}
@@ -17,13 +17,14 @@
 .lesson-toolbar{margin-top:14px}
 .lesson-toolbar #focus-tools{margin:0;max-width:100%}
 .jump-links a,.return-link{display:inline-flex;align-items:center;min-height:36px;border:1px solid var(--control-border);border-radius:999px;padding:6px 13px;background:var(--navigation);color:var(--text-secondary);font-size:13px;font-weight:500}
-.jump-task{color:var(--text);border-color:var(--accent)}
+.jump-links .jump-task{color:var(--accent);border-color:var(--accent)}
 .study-grid{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:clamp(20px,3vw,52px);align-items:start}
 .study-grid>*{min-width:0}
 .study article{font-size:17px;line-height:1.7}
 .study article>p{max-width:74ch}
 .study article:focus,.task:focus{outline:2px solid var(--focus);outline-offset:5px}
 .study p{color:#cecece;white-space:pre-line;margin:0 0 18px}
+.study .lesson-formula{max-width:100%;height:auto;vertical-align:middle}
 .study article>p:first-child{color:#efeeeb;font-size:19px}
 .study h2{font-size:22px;line-height:1.2;letter-spacing:-.035em;margin:24px 0 12px}
 .study pre,.study code,.study textarea,.study input[name=answer]:not([type=radio]){background:#0a0a0a;box-shadow:inset 0 2px 7px #0007;border:1px solid #363636;border-radius:12px;padding:14px;font:14px/1.65 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere;color:#ededed}
@@ -35,7 +36,6 @@
 .study summary{cursor:pointer;font-weight:500;padding-block:14px}
 .study summary:hover{color:var(--accent)}
 .study input{accent-color:var(--accent)}
-.example-tag{font:12px/1.5 var(--mono);color:var(--xp);text-transform:uppercase;letter-spacing:.06em;margin:0 0 6px}
 .diagram-alternative{border:1px solid var(--control-border);border-radius:14px;background:var(--navigation);padding:14px 16px;margin:8px 0 16px}
 .diagram-alternative h3{font-size:13px;margin:0 0 6px;color:var(--text)}
 .diagram-alternative p{font-size:15px;margin:0}
@@ -65,13 +65,23 @@
 .keyboard-note{font-size:13px!important;margin-top:10px!important}
 #result:not(:empty){margin-top:18px;padding:14px 16px;border:1px solid var(--control-border);border-radius:14px;background:var(--navigation)}
 #result strong{color:var(--accent)}
+#result>strong:first-child{display:block;font:600 18px/1.25 var(--sans);letter-spacing:-.02em;margin-bottom:8px}
+#result .practice-detail{font-size:14px;color:var(--muted)}
+.task #onward{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-top:15px}
+.task #onward span{font:500 16px/1.3 var(--sans);letter-spacing:-.015em;flex:1 1 140px}
+.task #onward .btn-primary{flex:none}
+.task:has(#result:is([data-outcome=checked],[data-outcome=recorded])) #check{background:var(--panel);color:var(--ink);border-color:var(--control-border);box-shadow:none}
+.task #recovery-edit{color:var(--ink);border-color:var(--accent)}
+.task :is(input,textarea,button,a):focus-visible,.tank input:focus-visible{outline:3px solid var(--focus);outline-offset:3px}
+.study.reading-large #result p,.study.reading-large #prompt p,.study.reading-large #clue p,.study.reading-large #entry .option{font-size:19px}
+@media(prefers-reduced-motion:reduce){.study :is(.btn,.btn-primary){transform:none;transition:none}}
 #result .good{color:var(--success)}
 #result .bad{color:var(--retry)}
 #result p,#clue p{font-size:15px;margin:5px 0;color:var(--text-secondary)}
 #result .guide-next{margin-top:12px;overflow-wrap:anywhere}
 #result .guide-next a{color:var(--focus);text-decoration:underline;text-underline-offset:3px}
 #clue{margin-top:18px;border-left:3px solid var(--xp);padding-left:14px}
-.feedback-actions{margin-top:12px;flex-wrap:wrap;gap:10px}
+.feedback-actions{margin-top:12px;flex-wrap:wrap;gap:10px;scroll-margin-bottom:16px}
 .lesson-step{margin:18px 5px;flex-wrap:wrap}
 #mark{text-align:center;font-size:13px}
 .study small{display:block;color:var(--muted);margin:12px 0;font-size:14px;line-height:1.5}
@@ -99,27 +109,28 @@
 @media(max-width:840px),(min-width:901px) and (max-width:1070px){
  .study-grid{display:flex;flex-direction:column;gap:28px}
  .study article,.study-side{width:100%;position:static}
- .study-nav{flex-wrap:wrap;gap:6px}
+ .study-nav{flex-wrap:wrap;gap:4px}
  #storage{font-size:12px;margin-left:0;max-width:100%;text-align:left}
- .study-nav span:nth-child(-n+3){display:none}
- .study-head{padding-block:30px 20px}
+ .study-nav span:nth-child(2){display:none}
+ .study-nav span:nth-child(3){flex-basis:100%}
+ .study-head{padding-block:14px 16px}
  .study article,.study article>p:first-child{font-size:16px}
  .study{padding-bottom:46px}
  .instrument{gap:12px}
 }
 @media(max-width:460px){
  .study{padding-top:14px}
- .study h1{margin-bottom:20px}
  .jump-links{gap:6px}
  .jump-links a{flex:1;justify-content:center;min-width:128px}
  .task,.tank{border-radius:18px;padding:16px}
  .task-top{align-items:flex-start;flex-direction:column}
  .return-link{align-self:flex-start}
- .study-actions,.feedback-actions,.draft-actions{align-items:stretch;flex-direction:column}
- .study-actions .btn,.feedback-actions .btn,.draft-actions .btn{width:100%}
- .study-actions button:first-child{flex:auto}
+ .study-actions,.feedback-actions{align-items:stretch;gap:8px}
+ .study-actions button.btn,.feedback-actions .btn{min-height:44px;padding-inline:10px;flex:auto}
+ .draft-actions{align-items:stretch;flex-direction:column}
+ .draft-actions .btn{width:100%}
  .instrument{align-items:flex-start;flex-direction:column}
- .instrument svg{width:min(58%,150px)}
+ .instrument svg{width:min(44%,126px)}
  #entry .option{padding:11px 10px;gap:9px}
  .lesson-step{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:center;gap:6px 12px;margin-inline:0}
  .lesson-step a{display:flex;align-items:center;min-height:44px}

@@ -28,7 +28,8 @@ const assert = require('node:assert/strict')
     await page.waitForURL('**/dashboard#Marketplace//0/')
     await page.locator('canvas:not(#workspace-guide)').waitFor()
     await page.waitForTimeout(1400)
-    await click(733, 448)
+    await click(395, 410) // 3 litres
+    await click(515, 496) // Install General Education
     await page.waitForFunction(() => window.hpLibrary.installedIds().has('org.hallpass.general'))
     await click(97, 132)
     await expectPage('Dashboard')

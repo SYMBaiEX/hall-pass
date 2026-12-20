@@ -3,6 +3,7 @@
 # matching wasm-bindgen binary. Never republish a developer's working database.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+if ! command -v cargo >/dev/null; then source "$HOME/.cargo/env"; fi
 mkdir -p .build
 temp=$(mktemp -d "$PWD/.build/verify-release.XXXXXX")
 trap 'rm -rf "$temp"' EXIT
@@ -13,6 +14,23 @@ fi
 # The tracked Wasm may come from Linux CI. Verify source and asset hashes,
 # then exercise both JS/Wasm pairs without assuming identical host toolchains.
 sh scripts/build-web-gpui.sh --check
+python3 -B scripts/test-web-gpui-assets.py
+python3 -B scripts/test-smoke-worktrees.py
+# The publisher parses Cargo.toml with the standard library's tomllib. On a
+# fresh checkout macOS may still resolve python3 to Apple's older interpreter.
+publisher_python=""
+for python in .build/python/bin/python3.15 python3 python3.15 python3.14 python3.13 python3.12 python3.11; do
+  if "$python" -ISB -c 'import tomllib' 2>/dev/null; then
+    publisher_python="$python"
+    break
+  fi
+done
+if [[ -z $publisher_python ]]; then
+  echo 'Install Python 3.11 or newer, or prepare the Mac package first.' >&2
+  exit 1
+fi
+"$publisher_python" -ISB scripts/test-publish-desktop.py
+"$publisher_python" -ISB scripts/test-verify-public-release.py
 node scripts/test-web-bindings.mjs
 HP_RELEASE_WASM=1 HP_GPUI_OUT="$temp" sh scripts/build-web-gpui.sh
 node scripts/test-web-bindings.mjs "$temp"
@@ -29,9 +47,16 @@ python3 -B scripts/test-marketplace.py
 npm run cloud:test
 node scripts/test-account.cjs
 node --test scripts/test-device-data.cjs scripts/test-reader-access.cjs scripts/test-web-marketplace.cjs scripts/test-guide-speech.cjs
+# Run real Chrome journeys serially before the local Cloud cutover.
+# The canvas checks require WebGPU and must fail if the renderer is unavailable.
+node --test scripts/test-first-study.cjs
+node --test scripts/test-dashboard-theme.cjs
+node scripts/test-learn.cjs
+node scripts/test-classroom.cjs
+HP_BROWSER=chrome node scripts/test-public-accessibility.cjs
+node scripts/test-public-shell.cjs
 node scripts/test-cloud-cutover.cjs
 node --test scripts/test-backup.mjs
-node scripts/test-public-shell.cjs
 node scripts/test-orbit.cjs
 id="$(date +%s)-$$"
 export HP_LOCAL_DATABASE="hall-pass-test-check-$id" HP_TEST_RESTORE_DATABASE="hall-pass-test-restore-$id"

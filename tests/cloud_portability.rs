@@ -311,6 +311,51 @@ fn gateway(state: &mut Value, cursor: u64, ops: &[Value]) -> anyhow::Result<Valu
 
 #[test]
 #[ignore = "requires Node.js for the actual gateway reducer"]
+fn edit_before_next_page_builds_on_the_accepted_draft() -> anyhow::Result<()> {
+    let home = tempfile::tempdir()?;
+    let dir = home.path();
+    let actor = &"c".repeat(64);
+    let m = module();
+    let mut state = Value::Null;
+    let mut profile = Profile::default();
+    // Three edits fit a 256 KiB request but only two fit a 192 KiB page.
+    for lesson in &m.path()[..3] {
+        profile
+            .drafts
+            .insert(m.credit(lesson), "a".repeat(68 * 1024));
+    }
+    let edits = bridge::diff(&Profile::default(), &profile);
+    store::save(dir, actor, &profile, &edits)?;
+    let (_, batch) = store::pending(dir, actor)?;
+    assert_eq!(batch.len(), 3);
+    let page = gateway(&mut state, 0, &batch)?;
+    assert_eq!(page["changes"].as_array().unwrap().len(), 2);
+    assert_eq!(page["more"], true);
+    let applied = store::replay_profile(dir, actor, &profile, &page)?;
+    store::commit(dir, actor, &applied, &page)?;
+
+    let saved = store::load(dir, actor)?.unwrap();
+    let mut next = saved.clone();
+    let lesson = m
+        .path()
+        .into_iter()
+        .find(|l| l.id == batch[2]["key"])
+        .unwrap();
+    next.drafts.insert(m.credit(lesson), "finished".into());
+    store::save(dir, actor, &next, &bridge::diff(&saved, &next))?;
+    let (cursor, edits) = store::pending(dir, actor)?;
+    assert_eq!(edits[0]["value"]["base"], batch[2]["id"]);
+    let page = gateway(&mut state, cursor, &edits)?;
+    assert_eq!(page["draftResults"][0]["conflictId"], "");
+    assert_eq!(page["more"], false);
+    let applied = store::replay_profile(dir, actor, &next, &page)?;
+    store::commit(dir, actor, &applied, &page)?;
+    assert_eq!(store::load(dir, actor)?.unwrap(), next);
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires Node.js for the actual gateway reducer"]
 fn gateway_compaction_reconnect_resolution_and_restart() -> anyhow::Result<()> {
     let actor = &"a".repeat(64);
     let m = module();
@@ -380,5 +425,73 @@ fn gateway_compaction_reconnect_resolution_and_restart() -> anyhow::Result<()> {
         assert_eq!(reloaded.draft_conflicts.len(), 4);
         assert!(reloaded.drafts[&credit].starts_with(if early_head { "remote" } else { "local0" }));
     }
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires Node.js for the actual gateway reducer"]
+fn lost_reply_with_an_open_editor() -> anyhow::Result<()> {
+    let home = tempfile::tempdir()?;
+    let dir = home.path();
+    let actor = &"c".repeat(64);
+    let m = module();
+    let lesson = m.path()[0];
+    let key = m.credit(lesson);
+    let mut state = Value::Null;
+    let mut p = Profile::default();
+    p.submit(
+        &m,
+        lesson,
+        true,
+        NaiveDate::from_ymd_opt(2026, 12, 16).unwrap(),
+    );
+    p.set_draft(&m, lesson, "original".into());
+    let xp = p.xp();
+    store::save(dir, actor, &p, &bridge::diff(&Profile::default(), &p))?;
+    let (_, original) = store::pending(dir, actor)?;
+    let lost = gateway(&mut state, 0, &original)?;
+    let editor = p.drafts[&key].clone(); // field initialized on entering the lesson
+    let mut peer = p.clone();
+    peer.set_draft(&m, lesson, "second device".into());
+    let mut remote = bridge::diff(&p, &peer);
+    remote[0]["value"]["base"] =
+        original.iter().find(|op| op["kind"] == "draft").unwrap()["id"].clone();
+    let receipt = gateway(&mut state, lost["cursor"].as_u64().unwrap(), &remote)?;
+    assert_eq!(receipt["draftResults"][0]["conflictId"], "");
+    let retry = gateway(&mut state, 0, &original)?;
+    let applied = store::replay_profile(dir, actor, &p, &retry)?;
+    store::commit(dir, actor, &applied, &retry)?;
+    assert_eq!(applied.drafts[&key], "second device");
+    assert_eq!(applied.xp(), xp);
+    assert!(applied.done(&m, lesson));
+    assert!(applied.draft_conflicts.is_empty());
+    // Model the GPUI buffer retained across a profile swap, then exercise
+    // the same change handler used by text, code and portfolio editors.
+    let mut field = bridge::OpenDraft::default();
+    assert!(field.observe(&key, &p, &applied));
+    let mut changed = applied.clone();
+    assert!(field.edit(&mut changed, &m, lesson, format!("{editor} plus")));
+    assert!(field.edit(&mut changed, &m, lesson, format!("{editor} plus edits")));
+    store::save(dir, actor, &changed, &bridge::diff(&applied, &changed))?;
+    let (cursor, ops) = store::pending(dir, actor)?;
+    assert!(ops.is_empty());
+    let saved = store::load(dir, actor)?.unwrap();
+    assert_eq!(saved.xp(), xp);
+    assert_eq!(saved.drafts[&key], "second device");
+    assert_eq!(saved.draft_conflicts.len(), 1);
+    let (id, copy) = saved.draft_conflicts.first_key_value().unwrap();
+    assert_eq!(copy.text, "original plus edits");
+    let (kept, edits) = bridge::resolve_draft(&saved, id, false)?;
+    assert!(edits.is_empty());
+    assert_eq!(kept.drafts[&key], "second device");
+    let (chosen, edits) = bridge::resolve_draft(&saved, id, true)?;
+    store::save(dir, actor, &chosen, &edits)?;
+    let (_, queue) = store::pending(dir, actor)?;
+    assert_eq!(queue[0]["value"]["base"], remote[0]["id"]);
+    let receipt = gateway(&mut state, cursor, &queue)?;
+    let synced = store::replay_profile(dir, actor, &chosen, &receipt)?;
+    assert_eq!(synced.drafts[&key], "original plus edits");
+    assert!(synced.draft_conflicts.is_empty());
+    assert_eq!(synced.xp(), xp);
     Ok(())
 }

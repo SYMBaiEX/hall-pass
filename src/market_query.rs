@@ -33,7 +33,31 @@ pub struct Search<'a> {
     pub filter: &'a str,
 }
 
+pub fn normalize(value: &str) -> String {
+    value
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
+        .to_lowercase()
+}
+
 impl Details<'_> {
+    /// Official slugs and the names used on the trial tabs are path shortcuts.
+    /// A match in a description or tag is still useful, but ranks below these.
+    pub fn exact(&self, text: &str) -> bool {
+        if text.is_empty() {
+            return false;
+        }
+        normalize(self.title) == text
+            || self.id.strip_prefix("org.hallpass.") == Some(text)
+            || matches!(
+                (text, self.id),
+                ("math", "org.hallpass.general")
+                    | ("logic", "org.hallpass.cs")
+                    | ("coding", "org.hallpass.web")
+            )
+    }
+
     pub fn official(&self) -> bool {
         self.id.starts_with("org.hallpass.")
     }
@@ -52,16 +76,31 @@ impl Search<'_> {
             && (self.category.is_empty() || self.category == d.category)
             && (self.difficulty.is_empty() || self.difficulty == d.difficulty)
             && (text.is_empty()
-                || [
-                    d.id,
-                    d.title,
-                    d.author,
-                    d.category,
-                    d.description,
-                    d.license,
-                ]
-                .into_iter()
-                .chain(d.tags.iter().map(String::as_str))
-                .any(|value| value.to_lowercase().contains(text)))
+                || d.exact(text)
+                || text.split_whitespace().all(|term| {
+                    // Match AI as a word, but keep symbols in names like C#.
+                    let short =
+                        term.chars().count() <= 2 && term.chars().all(char::is_alphanumeric);
+                    [
+                        d.id,
+                        d.title,
+                        d.author,
+                        d.category,
+                        d.description,
+                        d.license,
+                    ]
+                    .into_iter()
+                    .chain(d.tags.iter().map(String::as_str))
+                    .any(|value| {
+                        let value = value.to_lowercase();
+                        if short {
+                            value
+                                .split(|c: char| !c.is_alphanumeric())
+                                .any(|word| word == term)
+                        } else {
+                            value.contains(term)
+                        }
+                    })
+                }))
     }
 }

@@ -44,6 +44,15 @@ class Pilot(unittest.TestCase):
                     due="2025-01-01T12:00:00Z")
         return self.call("teacher", "assignments", form)
 
+    def test_preview_is_teacher_only_and_does_not_assign(self):
+        choice = {"lessonId": "ge01-arithmetic-with-meaning"}
+        self.call("sam", "preview", choice, 403)
+        self.call("teacher", "preview", {"lessonId": "absent"}, 400)
+        preview = self.call("teacher", "preview", choice)
+        self.assertFalse(self.call("teacher")["assignments"])
+        self.assertFalse(self.call("alex")["assignments"])
+        self.assertEqual(preview, self.assign()["lesson"])
+
     def test_lost_reply_and_revised_response(self):
         assignment = self.assign()
         self.assertEqual(assignment["lesson"]["starter"], "")

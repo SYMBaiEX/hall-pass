@@ -229,6 +229,21 @@ fn inline_flow(
         }))
 }
 
+/// The original first check describes a desktop split view and the old Run button.
+/// Keep the bundled lesson intact and present instructions that work in both layouts.
+pub(super) fn lesson_body(body: &str, large: bool) -> Div {
+    if let Some(intro) = body.strip_suffix(concat!(
+        "Scroll this side to **Your task** below the example. Use **My notes** above for scratch work. ",
+        "On the other side enter just the final number, with no letters or commas. ",
+        "**Run** lets you check a guess. If you see **Try again**, use **Get a hint** and check which ",
+        "amount repeats. You can edit and run again. When it passes, **Submit** records the completion ",
+        "and earns points. Choose **Next** to continue."
+    )) {
+        return rich(&format!("{intro}Enter just the final number, without letters or commas. **Check** gives feedback. If you need a hint, think about which amount repeats. You can edit and check again. **Submit** records your practice. Choose **Next** to keep going."), large);
+    }
+    rich(body, large)
+}
+
 pub(super) fn rich(body: &str, large: bool) -> Div {
     let size = if large {
         ty::READING_LARGE

@@ -8,7 +8,10 @@ const WORK_LIMIT = 32000
 const FEEDBACK_LIMIT = 4000
 const REQUEST_TIMEOUT = 12000
 const RETRY_DELAY = 15000
-const LESSON_PAGE = 40
+const UNSAVED_WARNING = 'Copy your response before you reload or leave. This browser could not save your latest changes.'
+const PAUSED_WARNING = 'Retries paused. Reopen your current role link in the same browser profile. Your waiting response is still saved here.'
+const SAMPLE_LESSON = 'ge01-arithmetic-with-meaning'
+const SAMPLE_CRITERION = 'Show the pump calculation and the refill in one equation.'
 
 const ACTOR_NAMES = {
   teacher: 'Teacher',
@@ -26,12 +29,15 @@ const state = {
   selectedAssignmentId: '',
   selectedLessonId: '',
   feedbackDrafts: {},
+  unsavedDrafts: new Map(),
   preview: null,
   editorKey: '',
   editorBase: '',
   activeOutboxKey: '',
   restoreConfirmKey: '',
   discardConfirmKey: '',
+  refreshFailed: false,
+  roleExpired: false,
   loading: false,
   flushing: false,
   retryTimer: 0
@@ -166,10 +172,12 @@ function cacheElements() {
   const ids = [
     'loadingPanel', 'accessPanel', 'accessDetail', 'appShell', 'actorLabel', 'classroomLabel',
     'refreshButton', 'connectionStatus', 'errorBanner', 'teacherView', 'learnerView',
+    'courseSelect', 'sampleButton', 'taskPreview', 'previewTask', 'previewReading',
+    'classDeadline', 'assignmentNav', 'nextReview', 'reviewColumn',
     'assignForm', 'lessonSearch', 'lessonSelect', 'lessonSelection', 'criterionInput', 'dueInput',
     'createAssignmentButton', 'assignError', 'teacherSummary', 'teacherAssignments',
     'learnerSummary', 'assignmentList', 'workspaceEmpty', 'workspaceContent', 'workspaceHeading',
-    'workspaceMeta', 'criterionText', 'lessonTask', 'lessonBody', 'outboxPanel', 'outboxMessage',
+    'workspaceMeta', 'criterionText', 'lessonTask', 'lessonBody', 'outboxPanel', 'outboxHeading', 'outboxMessage', 'writer',
     'outboxWork', 'retryOutboxButton', 'restoreOutboxButton', 'writerHelp', 'workState',
     'answerInput', 'draftStatus', 'characterCount', 'workError', 'discardConfirm',
     'confirmDiscardButton', 'cancelDiscardButton', 'previewButton', 'discardDraftButton',
@@ -184,6 +192,23 @@ function cacheElements() {
 function bindEvents() {
   els.refreshButton.addEventListener('click', onManualRefresh)
   els.assignForm.addEventListener('submit', createAssignment)
+  const wide = global.matchMedia('(min-width: 921px)')
+  function placePreview() {
+    if (wide.matches) els.reviewColumn.prepend(els.taskPreview)
+    else els.criterionInput.parentElement.before(els.taskPreview)
+  }
+  wide.addEventListener('change', placePreview)
+  placePreview()
+  els.sampleButton.addEventListener('click', chooseSample)
+  els.courseSelect.addEventListener('change', renderLessonOptions)
+  els.nextReview.addEventListener('click', () => {
+    els.teacherAssignments.querySelector('[data-feedback-input]')?.focus()
+  })
+  els.dueInput.addEventListener('change', () => {
+    els.classDeadline.querySelector('.optional').textContent = els.dueInput.value
+      ? formatDateTime(asIsoUtc(els.dueInput.value))
+      : 'optional'
+  })
   els.lessonSearch.addEventListener('input', renderLessonOptions)
   els.lessonSelect.addEventListener('change', updateLessonSelection)
   els.assignmentList.addEventListener('click', onAssignmentListClick)
@@ -201,6 +226,7 @@ function bindEvents() {
   els.restoreOutboxButton.addEventListener('click', restoreActiveOutbox)
   els.teacherAssignments.addEventListener('submit', onTeacherReviewSubmit)
   els.teacherAssignments.addEventListener('input', onTeacherFeedbackInput)
+  global.addEventListener('offline', updateConnectionFromOutbox)
   global.addEventListener('online', () => flushOutbox())
 }
 
@@ -212,7 +238,7 @@ function captureToken() {
   } catch {
     fragment = ''
   }
-  if (fragment) {
+  if (fragment && fragment !== 'main') {
     token = fragment
     try {
       global.sessionStorage.setItem(TOKEN_KEY, token)
@@ -270,11 +296,15 @@ async function api(path, options = {}) {
     init.body = JSON.stringify(options.body)
   }
   let response
+  let payload
   try {
     response = await global.fetch(path, init)
+    // A connection can fail after headers arrive. Keep the timeout running
+    // through the body and never treat an unreadable success as a receipt.
+    payload = await response.json().catch(() => null)
   } catch (error) {
     const message = error && error.name === 'AbortError'
-      ? 'The local classroom server did not answer in time. Your work remains in the outbox.'
+      ? 'The local classroom server did not answer in time. Check the connection and try again.'
       : 'Could not reach the local classroom server. Check that the demo process is still running.'
     const failure = new Error(message)
     failure.status = 0
@@ -283,15 +313,14 @@ async function api(path, options = {}) {
     global.clearTimeout(timer)
   }
 
-  let payload = {}
-  try {
-    payload = await response.json()
-  } catch {
-    payload = {}
-  }
   if (!response.ok) {
-    const failure = new Error(payload.error || 'The classroom action failed.')
+    const failure = new Error(payload?.error || 'The classroom action failed.')
     failure.status = response.status
+    throw failure
+  }
+  if (!payload) {
+    const failure = new Error('The reply was incomplete. Refresh to check what arrived.')
+    failure.status = 0
     throw failure
   }
   return payload
@@ -307,10 +336,19 @@ async function refreshState(options = {}) {
     if (!data || typeof data.actor !== 'string' || typeof data.classroomId !== 'string') {
       throw new Error('The classroom response was incomplete.')
     }
+    state.refreshFailed = false
     state.actor = data.actor
     state.classroomId = data.classroomId
     state.assignments = Array.isArray(data.assignments) ? data.assignments : []
     state.lessons = Array.isArray(data.lessons) ? data.lessons : []
+    // A refresh may be the first time a lost receipt reaches this tab.
+    for (const record of readOutboxRecords()) {
+      const assignment = state.assignments.find(item => item.id === record.assignmentId)
+      if (assignment?.attempts.some(attempt => matchesReceipt(record, attempt))) {
+        removeOutboxRecord(record)
+        clearMatchingDraft(record)
+      }
+    }
     chooseAssignment()
     els.loadingPanel.hidden = true
     els.accessPanel.hidden = true
@@ -321,38 +359,46 @@ async function refreshState(options = {}) {
     if (options.manual) announce('Classroom refreshed.')
     return true
   } catch (error) {
-    if (options.initial || error.status === 401 || error.status === 403) {
+    if (error.status === 401 || error.status === 403) {
+      state.roleExpired = true
+      scheduleOutboxRetry()
+    }
+    if (options.initial || state.roleExpired) {
       showAccess(error.message)
     } else {
-      setConnection('Refresh failed', 'error')
+      state.refreshFailed = true
+      updateConnectionFromOutbox()
       showGlobalError(error.message)
     }
     return false
   } finally {
     state.loading = false
-    els.refreshButton.disabled = false
+    els.refreshButton.disabled = state.flushing || state.roleExpired
   }
 }
 
 async function onManualRefresh() {
+  if (state.loading || state.flushing || state.roleExpired) return
   clearGlobalError()
   announce('Refreshing classroom…')
   await flushOutbox()
-  await refreshState({ manual: true })
+  if (!state.roleExpired) await refreshState({ manual: true })
 }
 
 function renderAll() {
   els.actorLabel.textContent = actorName(state.actor)
   els.classroomLabel.textContent = 'Demo class'
-  els.refreshButton.disabled = false
   const teacher = state.actor === 'teacher'
-  global.document.querySelector('.page-heading h1').textContent = teacher ? 'Classroom' : 'My work'
-  global.document.querySelector('.page-heading p').textContent = teacher
-    ? 'Set a task and give each learner feedback on their work.'
-    : 'Review your answer before sending it. Only your teacher sees the work you send.'
+  global.document.querySelector('.page-heading h1').textContent = teacher ? 'Classroom rehearsal' : 'My work'
   els.teacherView.hidden = !teacher
   els.learnerView.hidden = teacher
   if (teacher) {
+    const course = els.courseSelect.value
+    const courses = [...new Set(state.lessons.map(lesson => lesson.course))].sort()
+    els.courseSelect.replaceChildren(new Option('All courses', ''))
+    for (const name of courses) els.courseSelect.add(new Option(name, name))
+    if (courses.includes(course)) els.courseSelect.value = course
+    els.sampleButton.hidden = !state.lessons.some(lesson => lesson.id === SAMPLE_LESSON)
     renderLessonOptions()
     renderTeacherAssignments()
   } else {
@@ -385,8 +431,11 @@ function updateConnectionFromOutbox() {
   const records = readOutboxRecords()
   const waiting = records.filter(record => record.state !== 'blocked').length
   const blocked = records.filter(record => record.state === 'blocked').length
-  if (blocked) setConnection('A hand-in needs attention', 'error')
-  else if (waiting) setConnection('Hand-in waiting to send', 'waiting')
+  if (state.roleExpired) setConnection('Role link expired', 'error')
+  else if (blocked) setConnection('A hand-in needs attention', 'error')
+  else if (waiting) setConnection('Waiting for a receipt', 'waiting')
+  else if (state.refreshFailed) setConnection('Refresh failed', 'error')
+  else if (global.navigator.onLine === false) setConnection('Browser offline', 'offline')
   else setConnection('Connected locally', '')
 }
 
@@ -452,49 +501,148 @@ function emptyState(title, body, compact) {
   return box
 }
 
-function renderPlainText(container, text, emptyMessage) {
+// Only lesson prose uses formatting. Treat all other text, including anything
+// inside code spans and fences, literally.
+function appendInline(node, text) {
+  let cursor = 0
+  for (const match of text.matchAll(/`([^`\n]+)`|\*\*([^*\n]+)\*\*/g)) {
+    const [, code, strong] = match
+    node.append(text.slice(cursor, match.index), el(code ? 'code' : 'strong', '', code || strong))
+    cursor = match.index + match[0].length
+  }
+  node.append(text.slice(cursor))
+}
+
+function lessonBlock(content, label) {
+  const pre = el('pre')
+  pre.append(content)
+  // Opening a brief, changing text size or rotating a phone can change
+  // whether this block needs a keyboard stop for horizontal scrolling.
+  const observer = new ResizeObserver(() => {
+    if (pre.scrollWidth > pre.clientWidth) {
+      pre.tabIndex = 0
+      pre.setAttribute('role', 'group')
+      pre.setAttribute('aria-label', label + ', scroll horizontally')
+    } else {
+      pre.removeAttribute('tabindex')
+      pre.removeAttribute('role')
+      pre.removeAttribute('aria-label')
+    }
+  })
+  observer.observe(pre)
+  return pre
+}
+
+function renderLessonText(container, text, emptyMessage) {
   container.replaceChildren()
-  const source = typeof text === 'string' ? text.trim() : ''
+  container.classList.add('lesson-text')
+  const source = typeof text === 'string' ? text.trim().replace(/\r\n/g, '\n') : ''
   if (!source) {
     container.appendChild(el('p', '', emptyMessage || 'No text is pinned to this assignment.'))
     return
   }
-  for (const part of source.split(/\n{2,}/)) {
-    container.appendChild(el('p', '', part.trim()))
+  // Split off whole fences first so blank lines and indentation survive.
+  const blocks = source.split(/^```[\w-]*[ \t]*\n([\s\S]*?)\n```[ \t]*$/gm)
+  for (const [index, block] of blocks.entries()) {
+    if (index % 2) {
+      container.append(lessonBlock(el('code', '', block), 'Lesson example'))
+      continue
+    }
+    for (const part of block.trim().split(/\n{2,}/)) {
+      if (!part) continue
+      const heading = /^## (.+)$/.exec(part)
+      const node = el(heading ? 'h5' : 'p')
+      appendInline(node, heading ? heading[1] : part)
+      container.append(node)
+    }
   }
+}
+
+// The bundled example ends with a self-grading format instruction. Keep the
+// exact practice task in the reading while showing the teacher's format here.
+function classroomQuestion(lesson) {
+  return lesson.id === SAMPLE_LESSON && typeof lesson.task === 'string'
+    ? lesson.task.replace(/ Enter the number only, in litres\.$/, '')
+    : lesson.task
+}
+
+function renderReading(container, lesson, includeStarter) {
+  const task = el('div')
+  renderLessonText(task, lesson.task)
+  const reading = el('div')
+  // The last paragraph in this example explains the desktop grader. The
+  // classroom has its own hand-in flow. Keep the pinned lesson intact.
+  const body = lesson.id === SAMPLE_LESSON && typeof lesson.body === 'string'
+    ? lesson.body.replace(/\n## Try your first check\n\n[^\n]*\*\*Run\*\*[^\n]*\*\*Submit\*\*[^\n]*$/, '')
+    : lesson.body
+  renderLessonText(reading, body)
+  container.replaceChildren(el('h4', '', 'Original practice task'), task, el('h4', '', 'Reading'), reading)
+  if (includeStarter && lesson.starter) {
+    container.append(el('h4', '', 'Starter text'), lessonBlock(lesson.starter, 'Starter text'))
+  }
+}
+
+function chooseSample() {
+  els.lessonSearch.value = ''
+  els.courseSelect.value = ''
+  state.selectedLessonId = SAMPLE_LESSON
+  if (!els.criterionInput.value.trim()) els.criterionInput.value = SAMPLE_CRITERION
+  renderLessonOptions()
+  els.lessonSelect.focus()
 }
 
 function renderLessonOptions() {
   if (state.actor !== 'teacher') return
-  const query = els.lessonSearch.value
-  const matches = state.lessons.filter(lesson => lessonMatches(lesson, query))
-  const shown = matches.slice(0, LESSON_PAGE)
-  els.lessonSelect.replaceChildren()
-  for (const lesson of shown) {
-    const option = global.document.createElement('option')
-    option.value = lesson.id
-    option.textContent = lesson.title
-    option.title = `${lesson.title} — ${lesson.course}`
-    els.lessonSelect.appendChild(option)
-  }
-  if (state.selectedLessonId && matches.some(lesson => lesson.id === state.selectedLessonId)) {
+  const course = els.courseSelect.value
+  const matches = state.lessons.filter(lesson =>
+    (!course || lesson.course === course) && lessonMatches(lesson, els.lessonSearch.value))
+  const prompt = matches.length ? 'Choose a lesson' : 'No matches'
+  const options = matches.map(lesson => new Option(lesson.title, lesson.id))
+  els.lessonSelect.replaceChildren(new Option(prompt, ''), ...options)
+  if (matches.some(lesson => lesson.id === state.selectedLessonId)) {
     els.lessonSelect.value = state.selectedLessonId
   }
-  updateLessonSelection(matches.length)
+  updateLessonSelection()
 }
 
-function updateLessonSelection(matchCount) {
+async function updateLessonSelection() {
   const lesson = state.lessons.find(item => item.id === els.lessonSelect.value)
-  state.selectedLessonId = lesson ? lesson.id : ''
-  const query = els.lessonSearch.value.trim()
-  const totalMatches = typeof matchCount === 'number'
-    ? matchCount
-    : state.lessons.filter(item => lessonMatches(item, query)).length
-  const selection = lesson
-    ? `Selected: ${lesson.title} · ${lesson.course}.`
-    : 'No lesson selected.'
-  const narrowing = totalMatches > LESSON_PAGE ? ` First ${LESSON_PAGE} shown.` : ''
-  els.lessonSelection.textContent = `${selection} ${totalMatches} matching lesson${totalMatches===1?"":"s"}.${narrowing}`
+  if (state.selectedLessonId === SAMPLE_LESSON && lesson?.id !== SAMPLE_LESSON &&
+      els.criterionInput.value === SAMPLE_CRITERION) els.criterionInput.value = ''
+  state.selectedLessonId = lesson?.id || ''
+  els.taskPreview.hidden = true
+  els.previewTask.replaceChildren()
+  els.createAssignmentButton.disabled = Boolean(lesson)
+  els.taskPreview.querySelector('details').open = false
+  els.lessonSelect.removeAttribute('aria-invalid')
+  clearInlineError(els.assignError)
+  if (!lesson) {
+    const count = els.lessonSelect.options.length - 1
+    if (!state.lessons.length) {
+      els.lessonSelection.textContent = 'No lessons installed. Run python3 -B scripts/marketplace.py setup in the project folder, then restart the demo.'
+      return
+    }
+    els.lessonSelection.textContent = count
+      ? `${count} matching lesson${count === 1 ? '' : 's'}. Choose one to preview it.`
+      : 'Try another title or select All courses.'
+    return
+  }
+  els.lessonSelection.textContent = 'Opening preview…'
+  try {
+    const preview = await api('/api/preview', { method: 'POST', body: { lessonId: lesson.id } })
+    if (state.selectedLessonId !== lesson.id) return
+    renderLessonText(els.previewTask, classroomQuestion(preview), 'No task text available.')
+    renderReading(els.previewReading, preview, true)
+    els.lessonSelection.textContent = `${lesson.course} · ${lesson.title}`
+    els.taskPreview.hidden = false
+    els.createAssignmentButton.disabled = false
+    setConnection('Connected locally', '')
+  } catch (error) {
+    if (state.selectedLessonId !== lesson.id) return
+    setConnection('Preview unavailable', 'error')
+    els.lessonSelection.textContent = 'Preview unavailable. Choose Refresh to try again.'
+    showInlineError(els.assignError, error.message)
+  }
 }
 
 async function createAssignment(event) {
@@ -513,15 +661,21 @@ async function createAssignment(event) {
     els.lessonSelect.focus()
     return
   }
+  if (els.taskPreview.hidden) {
+    els.lessonSelect.focus()
+    announce(els.lessonSelection.textContent)
+    return
+  }
   if (!criterion) {
     els.criterionInput.setAttribute('aria-invalid', 'true')
-    showInlineError(els.assignError, 'State the completion criterion before assigning the lesson.')
+    showInlineError(els.assignError, 'Tell learners what to include in their response.')
     els.criterionInput.focus()
     return
   }
   if (els.dueInput.value) {
     due = asIsoUtc(els.dueInput.value)
     if (!due) {
+      els.classDeadline.open = true
       els.dueInput.setAttribute('aria-invalid', 'true')
       showInlineError(els.assignError, 'Choose a valid due date or leave the date empty.')
       els.dueInput.focus()
@@ -529,7 +683,8 @@ async function createAssignment(event) {
     }
   }
 
-  els.createAssignmentButton.disabled = true
+  const controls = [...els.assignForm.elements, els.sampleButton, els.refreshButton]
+  for (const control of controls) control.disabled = true
   try {
     const assignment = await api('/api/assignments', {
       method: 'POST',
@@ -537,14 +692,17 @@ async function createAssignment(event) {
     })
     state.assignments = [assignment, ...state.assignments.filter(item => item.id !== assignment.id)]
     els.assignForm.reset()
+    els.classDeadline.open = false
+    els.classDeadline.querySelector('.optional').textContent = 'optional'
     state.selectedLessonId = ''
     renderLessonOptions()
     renderTeacherAssignments()
+    els.teacherAssignments.querySelector('h3').focus()
     announce(`Assignment created: ${assignment.lesson.title}.`)
   } catch (error) {
     showInlineError(els.assignError, error.message)
   } finally {
-    els.createAssignmentButton.disabled = false
+    for (const control of controls) control.disabled = false
   }
 }
 
@@ -554,12 +712,13 @@ function renderTeacherAssignments() {
   const waiting = attempts.filter(attempt => !attempt.feedback).length
   els.teacherSummary.textContent = assignments.length
     ? `${assignments.length} assignment${assignments.length===1?"":"s"} · ${attempts.length} received · ${waiting} waiting for review`
-    : 'No assignments yet.'
+    : 'Assign a lesson to Alex and Sam, then open a learner tab to try it.'
+  els.nextReview.hidden = !waiting
   els.teacherAssignments.replaceChildren()
   if (!assignments.length) {
     els.teacherAssignments.appendChild(emptyState(
-      'No assignments yet',
-      'Choose a lesson and tell the class what you’ll look for.',
+      'How the rehearsal works',
+      'Open the private Alex link from your terminal. Preview and send an answer there. Back here, choose Refresh to review it and ask for a revision.',
       true
     ))
     return
@@ -630,10 +789,9 @@ function renderTeacherAssignmentCard(assignment) {
   const card = el('article', 'assignment-card')
   const header = el('header', 'assignment-card-header')
   const titleBox = el('div', 'assignment-card-title')
-  titleBox.append(
-    el('strong', '', assignment.lesson.title),
-    el('span', 'assignment-meta', `${dueDescription(assignment)}`)
-  )
+  const heading = el('h3', '', assignment.lesson.title)
+  heading.tabIndex = -1
+  titleBox.append(heading)
   const chip = el('span', 'state-chip')
   const attempts = Array.isArray(assignment.attempts) ? assignment.attempts : []
   const waiting = attempts.filter(attempt => !attempt.feedback).length
@@ -643,7 +801,7 @@ function renderTeacherAssignmentCard(assignment) {
   header.append(titleBox, chip)
 
   const detailsGrid = el('dl', 'detail-grid')
-  const criterionTerm = el('dt', '', 'Criterion')
+  const criterionTerm = el('dt', '', 'What to include')
   const criterionValue = el('dd', '', assignment.criterion)
   const criterionCell = el('div')
   criterionCell.append(criterionTerm, criterionValue)
@@ -656,21 +814,14 @@ function renderTeacherAssignmentCard(assignment) {
   const details = el('details', 'assignment-details')
   const summary = el('summary', '', 'Read the assigned lesson')
   const copy = el('div', 'lesson-copy')
-  copy.appendChild(el('h3', '', 'Task'))
-  const task = el('div')
-  renderPlainText(task, assignment.lesson.task, 'No task text is pinned to this assignment.')
-  copy.appendChild(task)
-  copy.appendChild(el('h3', '', 'Lesson'))
-  const body = el('div')
-  renderPlainText(body, assignment.lesson.body, 'No lesson text is pinned to this assignment.')
-  copy.appendChild(body)
+  renderReading(copy, assignment.lesson, true)
   details.append(summary, copy)
 
   const list = el('div', 'attempt-list')
   if (!attempts.length) {
     list.appendChild(emptyState(
       'No work received yet',
-      'Responses will appear here when learners send them.',
+      'Open Alex’s tab and choose Refresh. After sending an answer, refresh this page to review it.',
       true
     ))
   } else {
@@ -725,6 +876,8 @@ function renderTeacherAttempt(assignment, attempt, version) {
 
   if (attempt.feedback) {
     const feedback = el('div', 'feedback-box')
+    feedback.id = `returned-${attempt.id}`
+    feedback.tabIndex = -1
     feedback.append(
       el('strong', '', 'Feedback returned'),
       el('p', '', attempt.feedback)
@@ -808,6 +961,7 @@ async function reviewAttempt(form) {
     }
     delete state.feedbackDrafts[attemptId]
     renderTeacherAssignments()
+    global.document.getElementById(`returned-${attemptId}`)?.focus()
     announce(`Feedback returned for ${actorName(updated.student)}.`)
   } catch (error) {
     showInlineError(errorBox, error.message)
@@ -826,6 +980,7 @@ function onAssignmentListClick(event) {
   hidePreview()
   renderAssignmentList()
   renderLearnerWorkspace()
+  els.workspaceHeading.focus()
 }
 
 function currentLearnerContext() {
@@ -846,33 +1001,25 @@ function statusForLearner(assignment) {
   const outbox = findOutboxForAssignment(assignment.id)
   if (outbox) {
     if (outbox.state === 'blocked') return { text: 'Needs attention', tone: 'error' }
-    return { text: 'Waiting to send', tone: 'waiting' }
-  }
-  if (chain.phase === 'first') {
-    const draft = readDraft(draftKey(state.classroomId, state.actor, assignment.id, ''))
-    return draft && draft.work !== chain.base
-      ? { text: 'Saved here', tone: 'waiting' }
-      : { text: 'Not started', tone: '' }
+    if (state.roleExpired) return { text: 'Retries paused', tone: 'error' }
+    return { text: 'Waiting for a receipt', tone: 'waiting' }
   }
   if (chain.phase === 'waiting-review') return { text: 'Received by teacher', tone: 'ready' }
-  const revisionDraft = readDraft(draftKey(state.classroomId, state.actor, assignment.id, chain.previous))
-  if (revisionDraft && revisionDraft.work !== chain.base) return { text: 'Saved here', tone: 'waiting' }
-  return { text: 'Feedback ready', tone: 'returned' }
+  const draft = readDraft(draftKey(state.classroomId, state.actor, assignment.id, chain.previous))
+  if (draft?.unsaved) return { text: 'Unsaved', tone: 'error' }
+  if (draft && draft.work !== chain.base) return { text: 'Saved here', tone: 'waiting' }
+  return chain.phase === 'first'
+    ? { text: 'Not started', tone: '' }
+    : { text: 'Feedback ready', tone: 'returned' }
 }
 
 function renderAssignmentList() {
+  els.assignmentNav.hidden = state.assignments.length < 2
   els.assignmentList.replaceChildren()
-  els.learnerSummary.textContent = state.assignments.length
-    ? `${state.assignments.length} assignment${state.assignments.length===1?"":"s"}`
-    : 'No assignments yet.'
-  if (!state.assignments.length) {
-    els.assignmentList.appendChild(emptyState(
-      'No assignments yet',
-      'When the teacher assigns a lesson, it will appear here after refresh.',
-      true
-    ))
-    return
-  }
+  if (els.assignmentNav.hidden) return
+  els.learnerSummary.textContent = `${state.assignments.length} assignments`
+  const counts = new Map()
+  for (const { lesson } of state.assignments) counts.set(lesson.id, (counts.get(lesson.id) || 0) + 1)
   for (const assignment of state.assignments) {
     const status = statusForLearner(assignment)
     const button = el('button', 'assignment-choice')
@@ -883,7 +1030,11 @@ function renderAssignmentList() {
     const meta = el('span', 'assignment-choice-meta', dueDescription(assignment))
     const chip = el('span', 'state-chip')
     setChip(chip, status.text, status.tone)
-    button.append(title, meta, chip)
+    button.append(title)
+    if (counts.get(assignment.lesson.id) > 1) {
+      button.append(el('span', 'help', assignment.criterion))
+    }
+    button.append(meta, chip)
     els.assignmentList.appendChild(button)
   }
 }
@@ -901,10 +1052,11 @@ function renderLearnerWorkspace() {
   els.workspaceHeading.textContent = assignment.lesson.title
   els.workspaceMeta.textContent = `${dueDescription(assignment)}`
   els.criterionText.textContent = assignment.criterion
-  renderPlainText(els.lessonTask, assignment.lesson.task, 'No task text is pinned to this assignment.')
-  renderPlainText(els.lessonBody, assignment.lesson.body, 'No lesson text is pinned to this assignment.')
+  renderLessonText(els.lessonTask, classroomQuestion(assignment.lesson), 'No task text is pinned to this assignment.')
+  renderReading(els.lessonBody, assignment.lesson, false)
   renderOutboxPanel(context)
-  renderWriter(context)
+  els.writer.hidden = Boolean(outbox)
+  if (!outbox) renderWriter(context)
   renderHistory(assignment)
 }
 
@@ -918,30 +1070,33 @@ function renderOutboxPanel(context) {
   }
   state.activeOutboxKey = outbox.key
   els.outboxPanel.hidden = false
-  if (outbox.state === 'blocked') {
-    els.outboxMessage.textContent = `The server did not accept this hand-in: ${outbox.lastError || 'the response was not confirmed'} Restore it to a draft or retry after refreshing.`
-  } else if (outbox.state === 'sending') {
-    els.outboxMessage.textContent = `Sending your response. If the connection drops, we’ll retry the same copy.`
+  const sending = outbox.state === 'sending'
+  const blocked = outbox.state === 'blocked'
+  els.outboxHeading.textContent = blocked ? 'Hand-in needs attention' : 'Waiting for a receipt'
+  if (blocked) {
+    els.outboxMessage.textContent = `The server declined this hand-in. ${outbox.lastError} Restore it to a draft or refresh before retrying.`
+  } else if (state.roleExpired) {
+    els.outboxHeading.textContent = 'Role link expired'
+    els.outboxMessage.textContent = PAUSED_WARNING
+  } else if (sending) {
+    els.outboxMessage.textContent = 'Saved in this browser. Sending your response…'
   } else {
-    const tries = outbox.tries ? ` ${outbox.tries} ${outbox.tries === 1 ? 'try' : 'tries'} so far.` : ''
-    els.outboxMessage.textContent = `Saved on this device.${tries} We’ll try again while this tab is open.`
+    els.outboxMessage.textContent = 'Saved in this browser. Your teacher may already have this response. Keep this tab open and we’ll retry the same copy automatically.'
   }
   els.outboxWork.textContent = outbox.work
-  els.retryOutboxButton.disabled = state.flushing || outbox.state === 'sending'
+  els.retryOutboxButton.disabled = state.flushing || state.roleExpired
+  els.restoreOutboxButton.disabled = state.flushing
   els.restoreOutboxButton.textContent = state.restoreConfirmKey === outbox.key
     ? 'Overwrite draft and restore'
     : 'Restore to draft'
 }
 
 function renderWriter(context) {
-  const { assignment, chain, outbox, key } = context
-  const storedDraft = chain.canSubmit ? readDraft(key) : null
-  const canEdit = chain.canSubmit && !outbox
-  let value = chain.base
-  if (outbox) value = outbox.work
-  else if (!chain.canSubmit) value = chain.base
-  else if (state.editorKey === key && global.document.activeElement === els.answerInput) value = els.answerInput.value
-  else value = storedDraft ? storedDraft.work : chain.base
+  const { assignment, chain, key } = context
+  const canEdit = chain.canSubmit
+  const storedDraft = canEdit ? readDraft(key) : null
+  const editing = state.editorKey === key && global.document.activeElement === els.answerInput
+  const value = canEdit && editing ? els.answerInput.value : storedDraft?.work ?? chain.base
 
   if (state.editorKey !== key) {
     state.editorKey = key
@@ -952,18 +1107,19 @@ function renderWriter(context) {
   els.answerInput.placeholder = chain.canSubmit ? 'Write your response' : 'Revision opens after feedback'
   els.answerInput.removeAttribute('aria-invalid')
 
-  if (outbox) {
-    els.writerHelp.textContent = 'Editing is paused while the previewed hand-in waits in the outbox. You can restore it to a draft if the server cannot accept it.'
-  } else if (chain.phase === 'first') {
-    els.writerHelp.textContent = 'Your draft stays in this browser until you send it.'
+  if (chain.phase === 'first') {
+    els.writerHelp.textContent = 'This draft stays in your browser until you send it.'
   } else if (chain.phase === 'revision') {
     els.writerHelp.replaceChildren(el('strong', '', 'Feedback from your teacher'), el('span', '', chain.latest.feedback))
   } else {
     els.writerHelp.textContent = 'The latest version is with the teacher. Revision opens after feedback is returned.'
   }
 
-  if (outbox) {
-    els.draftStatus.textContent = 'Waiting for a receipt.'
+  clearInlineError(els.workError)
+  if (storedDraft?.unsaved) {
+    els.draftStatus.textContent = 'Latest changes not saved.'
+    els.workError.textContent = UNSAVED_WARNING
+    els.workError.hidden = false
   } else if (!chain.canSubmit) {
     els.draftStatus.textContent = 'The received work is read-only while the teacher reviews it.'
   } else if (storedDraft && storedDraft.work !== chain.base) {
@@ -986,7 +1142,7 @@ function renderHistory(assignment) {
   if (!attempts.length) {
     els.historyList.appendChild(emptyState(
       'No receipt yet',
-      'Your response will appear here after you send it.',
+      'Your response will appear here when the classroom confirms delivery.',
       true
     ))
     return
@@ -1003,6 +1159,8 @@ function renderHistory(assignment) {
     setChip(chip, attempt.feedback ? 'Returned for revision' : 'Received by teacher', attempt.feedback ? 'returned' : 'ready')
     header.append(titleBox, chip)
     const receipt = el('p', 'receipt-line', `Received ${formatDateTime(attempt.received)} · Receipt ${shortDigest(attempt.id)}`)
+    receipt.id = `receipt-${attempt.id}`
+    receipt.tabIndex = -1
     item.append(header, receipt, workSample(assignment, attempt))
     if (attempt.feedback) {
       const feedback = el('div', 'feedback-box')
@@ -1022,6 +1180,8 @@ function onDraftInput() {
   const work = els.answerInput.value
   state.editorKey = context.key
   state.editorBase = context.chain.base
+  clearInlineError(els.workError)
+  els.answerInput.removeAttribute('aria-invalid')
   if (work === context.chain.base) {
     clearDraft(context.key)
     els.draftStatus.textContent = 'Back to the starting text.'
@@ -1029,10 +1189,10 @@ function onDraftInput() {
     try {
       writeDraft(context.key, work)
       els.draftStatus.textContent = `Saved here at ${formatDateTime(new Date().toISOString())}.`
-      clearInlineError(els.workError)
-      els.answerInput.removeAttribute('aria-invalid')
     } catch {
-      showInlineError(els.workError, 'Browser storage is unavailable, so this draft cannot be protected across reloads.')
+      state.unsavedDrafts.set(context.key, work)
+      els.draftStatus.textContent = 'Latest changes not saved.'
+      showInlineError(els.workError, UNSAVED_WARNING)
     }
   }
   const status = statusForLearner(context.assignment)
@@ -1090,6 +1250,8 @@ function showPreview() {
     els.answerInput.focus()
     return
   }
+  renderWriter(context)
+  renderAssignmentList()
   state.preview = {
     assignmentId: context.assignment.id,
     previous: context.chain.previous,
@@ -1121,6 +1283,10 @@ async function sendPreview() {
     showInlineError(els.previewError, 'The assignment state changed. Refresh and review the hand-in again.')
     return
   }
+  if (state.roleExpired) {
+    showInlineError(els.previewError, 'Reopen your current role link before sending. Your draft is saved in this browser.')
+    return
+  }
   els.sendButton.disabled = true
   try {
     createOutboxRecord(state.preview)
@@ -1133,12 +1299,16 @@ async function sendPreview() {
   hidePreview()
   renderAssignmentList()
   renderLearnerWorkspace()
-  announce('Saved here. Sending now.')
+  els.outboxPanel.focus()
+  announce('Saved here. Waiting for a receipt.')
   await flushOutbox()
   els.sendButton.disabled = false
 }
 
 function readDraft(key) {
+  // A background retry may rerender another assignment while storage is full.
+  // Keep the newest edit for this tab, scoped like the persistent draft.
+  if (state.unsavedDrafts.has(key)) return { work: state.unsavedDrafts.get(key), unsaved: true }
   try {
     const raw = global.localStorage.getItem(key)
     if (!raw) return null
@@ -1158,9 +1328,11 @@ function writeDraft(key, work) {
     work,
     savedAt: new Date().toISOString()
   }))
+  state.unsavedDrafts.delete(key)
 }
 
 function clearDraft(key) {
+  state.unsavedDrafts.delete(key)
   try {
     global.localStorage.removeItem(key)
   } catch {
@@ -1244,14 +1416,30 @@ function isTransientError(error) {
   return error.status === 0 || error.status === 408 || error.status === 429 || error.status >= 500
 }
 
-async function flushOutbox(options = {}) {
-  if (state.flushing || !state.classroomId || !state.actor) return
+function matchesReceipt(record, attempt) {
+  return attempt?.id === record.attemptId && attempt.student === record.actor &&
+    attempt.previous === record.previous && attempt.work === record.work &&
+    typeof attempt.received === 'string' && Number.isFinite(Date.parse(attempt.received))
+}
+
+async function flushOutbox() {
+  if (state.flushing || state.roleExpired || !state.classroomId || !state.actor) return
+  if (state.loading) {
+    scheduleOutboxRetry()
+    return
+  }
+  const records = readOutboxRecords().filter(record => record.state !== 'blocked')
+  if (!records.length) {
+    updateConnectionFromOutbox()
+    return
+  }
+  const focused = els.outboxPanel.contains(global.document.activeElement) && activeOutbox()
   state.flushing = true
+  els.refreshButton.disabled = true
   try {
-    const records = readOutboxRecords()
-      .filter(record => options.includeBlocked || record.state !== 'blocked')
-    if (records.length) setConnection('Sending waiting hand-in…', 'waiting')
+    setConnection('Sending waiting hand-in…', 'waiting')
     for (const record of records) {
+      if (state.roleExpired) break
       try {
         await sendOutboxRecord(record)
       } catch (error) {
@@ -1260,11 +1448,17 @@ async function flushOutbox(options = {}) {
     }
   } finally {
     state.flushing = false
+    els.refreshButton.disabled = state.roleExpired
     updateConnectionFromOutbox()
     scheduleOutboxRetry()
     if (state.actor !== 'teacher') {
       renderAssignmentList()
       renderLearnerWorkspace()
+      if (focused && state.selectedAssignmentId === focused.assignmentId &&
+          global.document.activeElement === global.document.body) {
+        if (!els.outboxPanel.hidden) els.outboxPanel.focus()
+        else global.document.getElementById(`receipt-${focused.attemptId}`)?.focus()
+      }
     }
   }
 }
@@ -1291,6 +1485,11 @@ async function sendOutboxRecord(record) {
         previous: current.previous
       }
     })
+    if (!matchesReceipt(current, attempt)) {
+      const failure = new Error('The reply did not confirm this hand-in.')
+      failure.status = 0
+      throw failure
+    }
     // Keep the receipt even if the subsequent refresh loses its connection.
     const assignment = state.assignments.find(item => item.id === current.assignmentId)
     if (assignment && !assignment.attempts.some(item => item.id === attempt.id)) {
@@ -1304,8 +1503,10 @@ async function sendOutboxRecord(record) {
   } catch (error) {
     current.lastError = error.message
     if (error.status === 401 || error.status === 403) {
+      // The saved copy belongs to the role, but only this tab's link expired.
+      state.roleExpired = true
       current.state = 'queued'
-      showGlobalError('This tab is no longer authorized. Reopen the same role link; the waiting hand-in is still stored here.')
+      showGlobalError(PAUSED_WARNING)
     } else if (isTransientError(error)) {
       current.state = 'queued'
       setConnection('Will retry sending', 'waiting')
@@ -1330,6 +1531,7 @@ function clearMatchingDraft(record) {
 
 function scheduleOutboxRetry() {
   if (state.retryTimer) global.clearTimeout(state.retryTimer)
+  if (state.roleExpired) return
   const waiting = readOutboxRecords().some(record => record.state === 'queued' || record.state === 'sending')
   if (!waiting) return
   state.retryTimer = global.setTimeout(() => flushOutbox(), RETRY_DELAY)
@@ -1341,6 +1543,7 @@ function activeOutbox() {
 }
 
 function retryActiveOutbox() {
+  if (state.roleExpired || state.flushing) return
   const record = activeOutbox()
   if (!record) return
   try {
@@ -1349,10 +1552,12 @@ function retryActiveOutbox() {
     showGlobalError('Browser storage is unavailable, so the retry state could not be saved.')
     return
   }
-  flushOutbox({ includeBlocked: true })
+  els.outboxPanel.focus()
+  flushOutbox()
 }
 
 function restoreActiveOutbox() {
+  if (state.flushing) return
   const record = activeOutbox()
   if (!record) return
   const key = draftKey(record.classroomId, record.actor, record.assignmentId, record.previous)
@@ -1376,7 +1581,9 @@ function restoreActiveOutbox() {
   updateConnectionFromOutbox()
   renderAssignmentList()
   renderLearnerWorkspace()
-  announce('Outbox hand-in restored to a local draft. Nothing was sent or discarded.')
+  els.answerInput.focus()
+  els.draftStatus.textContent = 'Retries stopped. Refresh before sending again to see if your teacher already received this response.'
+  announce(els.draftStatus.textContent)
 }
 
 const exported = {

@@ -19,16 +19,16 @@ menus = {
     'Resources': [
         ('book', 'Field notes', '/blog', 'Stories behind the lessons'),
         ('sync', 'Sync and backup', '/sync', 'Take your progress with you'),
-        ('download', 'Installation', '/install', 'Set up your Mac'),
+        ('download', 'Installation', '/install', 'Set up your desktop'),
         ('code', 'Create a course', '/create-course', 'Teach a subject you know'),
         ('history', 'Release notes', '/releases', 'See what changed'),
         ('help', 'Common questions', '/faq', 'Accounts, pricing and updates'),
     ],
 }
 groups = {
-    'Product': [('Study desk', '/study-desk'), ('Mac app', '/desktop'), ('Sync and backup', '/sync'), ('Pricing', '/pricing'), ('Cloud plan', '/billing')],
+    'Product': [('Study desk', '/study-desk'), ('Desktop app', '/desktop'), ('Sync and backup', '/sync'), ('Pricing', '/pricing'), ('Cloud plan', '/billing')],
     'Learn': [('Free lesson', '/sample-lesson'), ('Learning paths', '/paths'), ('Companions', '/companions'), ('Create a course', '/create-course'), ('For teachers', '/teachers')],
-    'Resources': [('Field notes', '/blog'), ('Study guide', '/study-guide'), ('Install on Mac', '/install'), ('FAQ', '/faq'), ('Get help', '/help')],
+    'Resources': [('Field notes', '/blog'), ('Study guide', '/study-guide'), ('Desktop downloads', '/install'), ('FAQ', '/faq'), ('Get help', '/help')],
     'Open source': [('GitHub ↗', repo), ('Connect via MCP', '/connect-mcp'), ('Releases', '/releases'), ('Architecture ↗', source + '/docs/ARCHITECTURE.md')],
 }
 
@@ -98,7 +98,11 @@ def path_plates():
         stats = ' · '.join(f'{n} {label}{"s" if n != 1 else ""}' for n, label in
                            [(courses, 'course'), (projects, 'project'), (lessons, 'lesson')])
         titles = ''.join(course_row(c) for c in items)
-        cards.append(f"""<details class="path-plate" id="{anchor}" name="path">
+        # Many directory tags repeat course titles already rendered below.
+        course_titles = {c['title'] for c in items}
+        tags = [tag for tag in path['tags'] if tag not in course_titles]
+        metadata = ' '.join([path['category'], path['description'], *tags])
+        cards.append(f"""<details class="path-plate" id="{anchor}" name="path" data-slug="{escape(slug)}" data-search="{escape(metadata)}">
           <summary style="--glyph: url('/orbit/paths/{motif}.svg')">
             <img src="/orbit/paths/{motif}.svg" width="280" height="140" alt="">
             <strong>{escape(path['title'])}</strong><span>{stats}</span>
@@ -249,6 +253,9 @@ for page, html in pages.items():
                                 lambda m: m[1] + reading_layout(m[2], *sections[section]) + m[3],
                                 html, count=1, flags=re.S)
         assert changed, route
+        # Skip both the global header and the section directory.
+        html = html.replace('class="hp-skip" href="#main"', 'class="hp-skip" href="#page-title"', 1)
+        html = html.replace('<h1>', '<h1 id="page-title" tabindex="-1">', 1)
     extra = '<link rel="stylesheet" href="/orbit/font.css"/><link rel="stylesheet" href="/orbit/components.css"/>' + assets(html)
     if route in {'/', '/pricing', '/companions'}:
         extra += f'<link rel="stylesheet" href="/orbit/{route[1:] or "home"}.css"/>'

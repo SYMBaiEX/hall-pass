@@ -133,8 +133,75 @@ async fn live_editor(this: &WeakEntity<Hall>, cx: &mut AsyncWindowContext, id: &
         .unwrap();
     }
 }
+// Exercise the rendered Home controls at both widths. The compact
+// card sits below the first lesson and must be reached by scrolling.
+async fn home_controls(this: &WeakEntity<Hall>, cx: &mut AsyncWindowContext) {
+    this.update(cx, |v, _| {
+        assert!(v.p.completed.is_empty());
+        assert!(v.p.history.is_empty());
+    })
+    .unwrap();
+    for (width, height, plan, profile, goal, medals) in [
+        (
+            480.,
+            440.,
+            (110., 198.),
+            (185., 198.),
+            (141., -99.),
+            (-178., 98.),
+        ),
+        (
+            1030.,
+            640.,
+            (122., 299.),
+            (236., 299.),
+            (409., -96.),
+            (232., 109.),
+        ),
+    ] {
+        let viewport = size(px(width), px(height));
+        cx.update(|w, _| w.resize(viewport)).unwrap();
+        cx.background_executor()
+            .timer(Duration::from_millis(230))
+            .await;
+        for (name, coordinates, destination, weekly) in [
+            ("plan", plan, Page::Plan, false),
+            ("profile", profile, Page::Profile, false),
+            ("goal", goal, Page::Profile, true),
+            ("medals", medals, Page::Awards, true),
+        ] {
+            cx.update(|w, cx| {
+                this.update(cx, |v, cx| {
+                    assert_eq!(w.viewport_size(), viewport);
+                    v.act(Act::Go(Page::Home), w, cx);
+                    v.scroll.set_offset(Point::default());
+                    cx.notify();
+                })
+                .unwrap()
+            })
+            .unwrap();
+            engineering::capture(cx, &format!("{width}-{name}-home")).await;
+            if weekly && width < 900. {
+                scroll(cx, &format!("{width}-{name}-weekly"), false).await;
+            }
+            display::click(cx, coordinates.0, coordinates.1);
+            engineering::capture(cx, &format!("{width}-{name}-destination")).await;
+            this.update(cx, |v, _| {
+                assert_eq!(v.page, destination, "{width}px Home {name}");
+            })
+            .unwrap();
+        }
+    }
+}
+
 pub(super) fn start(w: &Window, cx: &mut Cx) {
     cx.spawn_in(w, async move |this, cx| {
+        if std::env::var("HALL_PASS_PAGES").as_deref() == Ok("home-controls") {
+            home_controls(&this, cx).await;
+            std::fs::write(home().join("complete"), "ok").unwrap();
+            cx.update(|_, cx| cx.quit()).unwrap();
+            return;
+        }
         let labs = this.update(cx, |v, _| lab_routes(v)).unwrap();
         let routes = this
             .update(cx, |v, _| {
@@ -308,6 +375,51 @@ pub(super) fn start(w: &Window, cx: &mut Cx) {
                     )
                 {
                     scroll(cx, &format!("{pair}-{name}-end"), single_pane).await;
+                }
+                if *name == "writing" {
+                    cx.update(|w, cx| {
+                        this.update(cx, |v, cx| {
+                            v.act(Act::Input("Synthetic draft for review.".into()), w, cx);
+                            assert!(!v.review.is_empty());
+                            assert!(v.review.iter().all(Option::is_none));
+                            v.act(Act::File(1), w, cx);
+                            assert_eq!(v.tab, 1);
+                        })
+                        .unwrap()
+                    })
+                    .unwrap();
+                    engineering::capture(cx, &format!("{pair}-rubric-pending")).await;
+                    if single_pane {
+                        scroll(cx, &format!("{pair}-rubric-pending-end"), true).await;
+                    }
+                    cx.update(|w, cx| {
+                        this.update(cx, |v, cx| {
+                            v.act(Act::Review(0, false), w, cx);
+                            assert_eq!(v.review[0], Some(false));
+                            assert_eq!(v.tab, 1);
+                        })
+                        .unwrap()
+                    })
+                    .unwrap();
+                    engineering::capture(cx, &format!("{pair}-rubric-revise")).await;
+                    if single_pane {
+                        scroll(cx, &format!("{pair}-rubric-revise-end"), true).await;
+                    }
+                    cx.update(|w, cx| {
+                        this.update(cx, |v, cx| {
+                            v.act(Act::File(0), w, cx);
+                            assert_eq!(v.tab, 0);
+                            assert_eq!(
+                                v.writing.read(cx).value().as_str(),
+                                "Synthetic draft for review."
+                            );
+                            v.act(Act::Input("Synthetic revised draft.".into()), w, cx);
+                            assert!(v.review.iter().all(Option::is_none));
+                        })
+                        .unwrap()
+                    })
+                    .unwrap();
+                    engineering::capture(cx, &format!("{pair}-rubric-return")).await;
                 }
                 if *name == "paths" {
                     let tile = LAST_TILE.get().expect("last path card");

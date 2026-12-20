@@ -14,6 +14,20 @@ fn reset_decision(current: &str, initial: &str, confirmed: bool) -> ResetDecisio
     }
 }
 
+fn import_practice_for_actor(
+    requested: &str,
+    active: &str,
+    library: &Library,
+    profile: &mut Profile,
+    bytes: &[u8],
+) -> anyhow::Result<(usize, usize)> {
+    anyhow::ensure!(
+        requested == active,
+        "The active profile changed. Choose the file again from the intended profile."
+    );
+    handoff::import(library, profile, bytes)
+}
+
 impl Hall {
     pub(super) fn sync(&mut self, cx: &mut Cx) {
         if self.refresh {
@@ -44,7 +58,7 @@ impl Hall {
         matches!(&self.page, Page::Study(key) if *key == self.p.active
             && self.lib.prerequisite(&self.p, key, self.p.in_plan).is_none())
     }
-    fn execute(&mut self, submit: bool, cx: &mut Cx) {
+    fn execute(&mut self, submit: bool, w: &mut Window, cx: &mut Cx) {
         if !self.can_grade() {
             return;
         }
@@ -72,18 +86,36 @@ impl Hall {
         self.show_solution = false;
         self.epoch += 1;
         let epoch = self.epoch;
-        cx.spawn(async move |this, cx| {
+        let submitted_main = submit && e.code() && self.tab == 0;
+        let results_tab = e.files.len() + 2;
+        cx.spawn_in(w, async move |this, cx| {
             let (r, input) = cx
                 .background_executor()
                 .spawn(async move { (evaluate(&e, &input), input) })
                 .await;
-            this.update(cx, |s, cx| {
-                if epoch != s.epoch {
-                    return;
-                }
-                s.busy = false;
-                s.submitting = false;
-                s.finish_check(r, submit, &input, cx);
+            cx.update(|w, cx| {
+                this.update(cx, |s, cx| {
+                    if epoch != s.epoch {
+                        return;
+                    }
+                    s.busy = false;
+                    s.submitting = false;
+                    // A short split pane cannot show the editor and retry controls
+                    // together. Keep Run and any file the learner switched to in place.
+                    if submitted_main
+                        && !r.pass
+                        && s.tab == 0
+                        && !navigation_tokens::stacked()
+                        && viewport().height < layout::COMPACT_HEIGHT
+                    {
+                        if s.editor.read(cx).focus_handle(cx).is_focused(w) {
+                            w.focus(&s.focus, cx);
+                        }
+                        s.tab = results_tab;
+                    }
+                    s.finish_check(r, submit, &input, cx);
+                })
+                .ok();
             })
             .ok();
         })
@@ -132,6 +164,12 @@ impl Hall {
         } else {
             0
         };
+        if let Some(tab) = lesson::separate_results(
+            &l.exercise,
+            cfg!(target_os = "ios") && navigation_tokens::stacked(),
+        ) {
+            self.tab = tab;
+        }
         self.report = Some((r, submit, n));
         if !self.save() {
             self.show_next_step = false;
@@ -165,6 +203,9 @@ impl Hall {
             self.tab = 0;
             self.editor.update(cx, |s, cx| s.focus(w, cx));
         } else if matches!(e.kind.as_str(), "answer" | "hash" | "sig" | "mine") {
+            if cfg!(target_os = "ios") && navigation_tokens::stacked() {
+                self.report = None;
+            }
             self.entry.update(cx, |s, cx| s.focus(w, cx));
         } else {
             w.focus(&self.focus, cx);
@@ -222,6 +263,13 @@ impl Hall {
         }
         if matches!(a, Run(_) | File(_)) {
             self.show_task = true;
+        }
+        #[cfg(target_os = "ios")]
+        if matches!(a, Run(_) | File(_) | ShowTask(_) | Notebook | SaveName)
+            && w.insets().ime.bottom > px(0.)
+        {
+            w.focus(&self.focus, cx);
+            w.dismiss_virtual_keyboard();
         }
         if !matches!(a, Music(_)) && self.player.open {
             self.close_player(w, cx);
@@ -311,7 +359,7 @@ impl Hall {
                         self.queue = visit.queue;
                         self.p.in_plan = visit.plan;
                     }
-                    self.go(visit.page, w, cx);
+                    self.go_with_pane(visit.page, Some(visit.show_task), w, cx);
                     self.scroll.set_offset(visit.offset);
                     self.trail = prev;
                 } else {
@@ -345,6 +393,7 @@ impl Hall {
                 self.search.update(cx, |s, cx| s.focus(w, cx));
             }
             ClearFilters => self.clear_filters(String::new(), w, cx),
+            ShowPrerequisite(id) => self.explained_lock = id,
             Kind(kind) => {
                 self.selection.kind = kind;
                 self.reset_results();
@@ -387,32 +436,39 @@ impl Hall {
                 }
             }
             ImportPractice => {
-                let rx = cx.prompt_for_paths(PathPromptOptions {
-                    files: true,
-                    directories: false,
-                    multiple: false,
-                    prompt: Some("Add missing drafts, notes and bookmarks".into()),
-                });
-                cx.spawn(async move |this,cx| {
-                    if let Ok(Ok(Some(paths)))=rx.await && let Some(path)=paths.first(){
-                        let bytes=read(path);
-                        this.update(cx,|s,cx|{
-                            if s.read_error || s.busy {
-                                s.msg="Wait until your work can be saved before importing.".into();
-                            }else{
-                                let old=s.p.clone();
-                                match bytes.and_then(|b|handoff::import(&s.lib,&mut s.p,&b)) {
-                                    Ok((added,skipped))=>{
-                                        if s.save(){s.msg=format!("Added {added} items · Skipped {skipped} existing or incompatible items")}
-                                        else{s.p=old}
-                                    }
-                                    Err(e)=>s.msg=format!("Practice import failed · {e}")
+                // Both the picker and the file read can outlive a profile switch.
+                let actor = self.cloud.active_actor.clone();
+                Self::import_json(
+                    cx,
+                    "Add missing drafts, notes and bookmarks",
+                    move |s, bytes| {
+                        if s.read_error || s.busy {
+                            s.msg = "Wait until your work can be saved before importing.".into();
+                            return;
+                        }
+                        let old = s.p.clone();
+                        match bytes.and_then(|b| {
+                            import_practice_for_actor(
+                                &actor,
+                                &s.cloud.active_actor,
+                                &s.lib,
+                                &mut s.p,
+                                &b,
+                            )
+                        }) {
+                            Ok((added, skipped)) => {
+                                if s.save() {
+                                    s.msg = format!(
+                                        "Added {added} items · Skipped {skipped} existing or incompatible items"
+                                    );
+                                } else {
+                                    s.p = old;
                                 }
                             }
-                            cx.notify();
-                        }).ok();
-                    }
-                }).detach();
+                            Err(e) => s.msg = format!("Practice import failed · {e}"),
+                        }
+                    },
+                )
             }
             ExportPractice => self.export_practice(cx),
             WeeklyGoal(days) => {
@@ -442,7 +498,7 @@ impl Hall {
                     self.experiment(cx)
                 }
             }
-            Run(submit) => self.execute(submit, cx),
+            Run(submit) => self.execute(submit, w, cx),
             Reset => self.reset_answer(w, cx),
             EditAnswer => self.focus_answer(w, cx),
             Bookmark => {
@@ -518,6 +574,7 @@ impl Hall {
                 }
             }
             Refresh => self.sync(cx),
+            #[cfg(not(target_os = "ios"))]
             OpenFolder => {
                 if let Err(e) =
                     std::fs::create_dir_all(local()).and_then(|_| open::that_detached(local()))
@@ -537,6 +594,12 @@ impl Hall {
                 self.p.reduce_motion = !self.p.reduce_motion;
                 self.save();
             }
+            RetrySave => {
+                // The attempt and any earned XP are already in the profile.
+                if self.can_retry_save() {
+                    self.save();
+                }
+            }
             SaveName => {
                 self.p.name = self.name.read(cx).value().trim().chars().take(60).collect();
                 if self.save() {
@@ -545,6 +608,7 @@ impl Hall {
                     self.msg = "Profile saved on this device.".into();
                 }
             }
+            Sample(state) => self.sample.apply(state, &self.scroll),
             Details(id) => {
                 self.expanded_listing = (self.expanded_listing.as_ref() != Some(&id)).then_some(id);
             }
@@ -576,6 +640,7 @@ impl Hall {
                     cx.notify();
                     return;
                 };
+                self.failed_install = None;
                 self.installing = Some(entry.id.clone());
                 self.confirm.clear();
                 cx.spawn(async move |this, cx| {
@@ -590,13 +655,16 @@ impl Hall {
                         })
                         .await;
                     this.update(cx, |v, cx| {
-                        v.installing = None;
+                        let installing = v.installing.take();
                         match result {
                             Ok((message, library)) => {
                                 v.replace(library);
                                 v.msg = message;
                             }
-                            Err(e) => v.msg = format!("Couldn’t install this path · {e:#}"),
+                            Err(e) => {
+                                v.failed_install = installing;
+                                v.msg = format!("Couldn’t install this path · {e:#}");
+                            }
                         }
                         cx.notify()
                     })
@@ -604,6 +672,14 @@ impl Hall {
                 })
                 .detach();
             }
+            #[cfg(target_os = "ios")]
+            Template => ios_files::export(
+                cx,
+                ios_files::Action::Share,
+                "my-course.json".into(),
+                || Ok(include_bytes!("../../templates/starter.json").to_vec()),
+            ),
+            #[cfg(not(target_os = "ios"))]
             Template => {
                 let rx = cx.prompt_for_new_path(
                     &dirs::document_dir().unwrap_or_else(home),
@@ -628,31 +704,49 @@ impl Hall {
                     }).ok();
                 }).detach();
             }
-            Import => {
-                let rx = cx.prompt_for_paths(PathPromptOptions {
-                    files: true,
-                    directories: false,
-                    multiple: false,
-                    prompt: Some("Import module".into()),
-                });
-                cx.spawn(async move |this, cx| {
-                    if let Ok(Ok(Some(paths))) = rx.await
-                        && let Some(p) = paths.first()
-                    {
-                        this.update(cx, |s, cx| {
-                            s.install(read(p));
-                            cx.notify()
-                        })
-                        .ok();
-                    }
-                })
-                .detach();
-            }
+            Import => Self::import_json(cx, "Import module", Self::install),
             Export(id) => self.certificate(&id, cx),
             SaveAsset(id, play) => self.save_asset(&id, play, cx),
         }
         cx.notify()
     }
+    fn import_json(
+        cx: &mut Cx,
+        _prompt: &'static str,
+        apply: impl FnOnce(&mut Hall, anyhow::Result<Vec<u8>>) + 'static,
+    ) {
+        #[cfg(not(target_os = "ios"))]
+        let picker = cx.prompt_for_paths(PathPromptOptions {
+            files: true,
+            directories: false,
+            multiple: false,
+            prompt: Some(_prompt.into()),
+        });
+        cx.spawn(async move |this, cx| {
+            #[cfg(target_os = "ios")]
+            let path = ios_files::pick_json().await;
+            #[cfg(not(target_os = "ios"))]
+            let path = match picker.await {
+                Ok(files) => files.map(|paths| paths.and_then(|p| p.into_iter().next())),
+                Err(_) => return,
+            };
+            let data = match path {
+                Ok(None) => return,
+                Ok(Some(path)) => {
+                    cx.background_executor()
+                        .spawn(async move { read(&path) })
+                        .await
+                }
+                Err(error) => Err(error),
+            };
+            let _ = this.update(cx, |s, cx| {
+                apply(s, data);
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
     pub(super) fn install(&mut self, data: anyhow::Result<Vec<u8>>) {
         self.reload();
         self.msg = data
@@ -665,6 +759,48 @@ impl Hall {
 #[cfg(test)]
 mod tests {
     use super::{ResetDecision, reset_decision};
+
+    #[test]
+    fn delayed_practice_import_only_updates_the_original_actor() -> anyhow::Result<()> {
+        use hall_pass::{Library, Profile, handoff};
+
+        let module = hall_pass::parse(include_bytes!("../../templates/starter.json"), false)?;
+        let lesson = module.ordered().next().unwrap();
+        let mut source = Profile::default();
+        source.set_draft(&module, lesson, "my answer".into());
+        source
+            .notes
+            .insert(module.uid(lesson), "private note".into());
+        let library = Library {
+            modules: vec![module],
+            ..Default::default()
+        };
+        let bytes = serde_json::to_vec(&handoff::export(&library, &source))?;
+        let actor = "a".repeat(64);
+        let other = "b".repeat(64);
+        let mut destination = Profile::default();
+        for (requested, active) in [
+            (actor.as_str(), "local"),
+            ("local", actor.as_str()),
+            (actor.as_str(), other.as_str()),
+        ] {
+            assert!(
+                super::import_practice_for_actor(
+                    requested,
+                    active,
+                    &library,
+                    &mut destination,
+                    &bytes,
+                )
+                .is_err()
+            );
+            assert_eq!(destination, Profile::default());
+        }
+        super::import_practice_for_actor(&actor, &actor, &library, &mut destination, &bytes)?;
+        assert_eq!(destination.drafts, source.drafts);
+        assert_eq!(destination.notes, source.notes);
+        Ok(())
+    }
 
     #[test]
     fn recovery_reset_prompts_only_for_exactly_changed_input() {

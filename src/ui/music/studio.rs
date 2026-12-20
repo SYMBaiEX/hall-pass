@@ -323,7 +323,61 @@ pub fn expand(cx: &Cx) -> Stateful<Div> {
     tool(cx, "Open music library", "expand", Command::Open)
 }
 
+fn active_track_status(current: bool, state: &State) -> Option<&'static str> {
+    match (current, state) {
+        (true, State::Playing) => Some("Now playing"),
+        (true, State::Paused) => Some("Paused"),
+        _ => None,
+    }
+}
+
 impl Player {
+    #[cfg(feature = "visual-tests")]
+    pub fn sample_studio_tracks(&mut self, scenario: &str, cx: &mut Cx) -> Option<&'static str> {
+        assert!(offline() && home().join(".test-profile").is_file());
+        self.browser.view = View::Studio;
+        self.studio.tab = Tab::Search;
+        self.studio.rows(
+            [
+                "The courtyard beneath a long winter evening sky",
+                "Evening light",
+                "Rain on the glass",
+            ]
+            .into_iter()
+            .enumerate()
+            .map(|(i, name)| Item {
+                id: format!("{i:022}"),
+                name: name.into(),
+                detail: "Hall Pass synthetic study session".into(),
+                art: String::new(),
+                track: true,
+            })
+            .collect(),
+            cx,
+        );
+        let (service, state, index) = match scenario {
+            "playing" => (Service::Spotify, State::Playing, 0),
+            "paused" => (Service::Spotify, State::Paused, 0),
+            "idle" => (Service::Spotify, State::Idle, 0),
+            "error" => (Service::Spotify, State::Error, 0),
+            "other-provider" => (Service::Apple, State::Playing, 0),
+            "different-track" => (Service::Spotify, State::Playing, 99),
+            _ => panic!("Unknown synthetic Studio playback scenario: {scenario}"),
+        };
+        self.service = Some(service);
+        self.playback = Playback {
+            state,
+            id: format!("{index:022}"),
+            title: "Synthetic study music".into(),
+            ..Playback::default()
+        };
+        let item = &self.studio.items[0];
+        active_track_status(
+            item.track && self.current_spotify_track(&item.id),
+            &self.playback.state,
+        )
+    }
+
     pub fn studio_panel(&self, cx: &Cx) -> Div {
         use Command::*;
         let s = &self.studio;
@@ -432,26 +486,41 @@ impl Player {
                     .role(Role::Status),
             )
         }
+        let mut list = col().w_full().gap(px(6.)).flex_none();
         for (i, item) in s.items.iter().enumerate() {
+            let current = item.track && self.current_spotify_track(&item.id);
+            let active = active_track_status(current, &self.playback.state);
+            let playing = current && self.playback.state == State::Playing;
             let mut r = material::surface(
                 row(),
-                if i == 0 && s.tab == Tab::Picks {
+                if active.is_some() || (i == 0 && s.tab == Tab::Picks) {
                     Level::Selected
                 } else {
                     Level::Tile
                 },
             )
+            .w_full()
             .gap(px(8.))
             .rounded(px(look().corner(12.)))
-            .p(px(7.))
+            .px(px(7.))
+            .py(px(5.))
             .flex_none();
             if let Some(Some(pic)) = s.art.get(i) {
                 r = r.child(img(pic.clone()).size(px(42.)).rounded(px(6.)))
             } else {
                 r = r.child(moods::sleeve(if s.tab == Tab::Picks { i } else { 4 }))
             }
-            let current = item.track && self.current_spotify_track(&item.id);
-            let playing = current && self.playback.state == State::Playing;
+            let detail = match active {
+                Some(status) if !item.detail.is_empty() => format!("{status} · {}", item.detail),
+                Some(status) => status.to_owned(),
+                None => item.detail.to_string(),
+            };
+            let playback_action = if playing { "Pause" } else { "Play" };
+            let item_description = if detail.is_empty() {
+                item.name.clone()
+            } else {
+                format!("{} · {detail}", item.name)
+            };
             let text = col()
                 .min_w_0()
                 .flex_1()
@@ -459,12 +528,12 @@ impl Player {
                     txt(
                         item.name.clone(),
                         ty::CONTROL,
-                        if current { c.accent } else { c.ink },
+                        if active.is_some() { c.accent } else { c.ink },
                     )
                     .font_weight(FontWeight::SEMIBOLD)
                     .truncate(),
                 )
-                .child(txt(item.detail.clone(), ty::META, c.soft).truncate());
+                .child(txt(detail, ty::META, c.soft).truncate());
             if item.track && !self.can_start_spotify() {
                 r = r.child(text);
             } else {
@@ -472,15 +541,12 @@ impl Player {
                     tap(
                         cx,
                         format!(
-                            "{} {}",
-                            if playing {
-                                "Pause"
-                            } else if item.track {
-                                "Play"
+                            "{} {item_description}",
+                            if item.track {
+                                playback_action
                             } else {
                                 "Browse"
-                            },
-                            item.name
+                            }
                         ),
                         action(if item.track { Play(i) } else { Browse(i) }),
                     )
@@ -493,16 +559,19 @@ impl Player {
                 );
             }
             if self.can_start_spotify() {
-                r = r.child(tool(
-                    cx,
-                    if playing {
-                        "Pause in Spotify"
-                    } else {
-                        "Play in Spotify"
-                    },
-                    if playing { "pause" } else { "play" },
-                    Play(i),
-                ))
+                r = r.child(
+                    tool(
+                        cx,
+                        if playing {
+                            "Pause in Spotify"
+                        } else {
+                            "Play in Spotify"
+                        },
+                        if playing { "pause" } else { "play" },
+                        Play(i),
+                    )
+                    .aria_label(format!("{playback_action} in Spotify · {item_description}")),
+                )
             }
             if item.track && s.target.is_some() && connected {
                 r = r.child(tool(cx, "Add to created playlist", "list-plus", Add(i)))
@@ -511,7 +580,10 @@ impl Player {
             if !item.track {
                 r = r.child(tool(cx, "Browse playlist", "chevron-right", Browse(i)))
             }
-            body = body.child(r)
+            list = list.child(r)
+        }
+        if !s.items.is_empty() {
+            body = body.child(list);
         }
         if s.next || s.offset > 0 {
             body = body.child(
@@ -592,5 +664,32 @@ impl Player {
                         .child(body),
                 ),
             )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{State, active_track_status};
+
+    #[test]
+    fn active_track_status_requires_matching_track_and_confirmed_playback() {
+        assert_eq!(
+            active_track_status(true, &State::Playing),
+            Some("Now playing")
+        );
+        assert_eq!(active_track_status(true, &State::Paused), Some("Paused"));
+        for state in [
+            State::Idle,
+            State::Opening,
+            State::Missing,
+            State::Closed,
+            State::Denied,
+            State::Error,
+        ] {
+            assert_eq!(active_track_status(true, &state), None);
+        }
+        for state in [State::Playing, State::Paused] {
+            assert_eq!(active_track_status(false, &state), None);
+        }
     }
 }

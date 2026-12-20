@@ -23,20 +23,48 @@ pub(super) const SECTIONS: [(Page, &str); 9] = {
         (Practice, "Practice"),
     ]
 };
-// Reserve the header before deciding whether both section labels fit.
-fn compact_navigation() -> bool {
+// Keep the historical names for saved routes and links from earlier clients.
+pub fn section_label(route: &'static str) -> &'static str {
+    match route {
+        "Dashboard" => "Home",
+        "Marketplace" => "Explore",
+        "Paths" => "My paths",
+        "Courses" => "My courses",
+        _ => route,
+    }
+}
+
+// The desktop list sits between the title bar and study bar. Keep all
+// keyboard destinations visible, including Practice at minimum height.
+fn navigation_rows() -> (bool, f32) {
     let view = viewport();
+    let mut available = view.height - view.header();
+    let desktop = !cfg!(any(target_family = "wasm", target_os = "ios"));
+    if desktop {
+        available -= layout::STUDY_BAR;
+    }
     let rows = SECTIONS.len() as f32;
     let expanded = 20. + rows * 41. + 2. * 34. + space::SM + (rows + 1.) * 5.;
-    view.height - view.header() < expanded
+    if available >= expanded {
+        return (false, 41.);
+    }
+    // Compact list has 10 px insets, one 7 px divider and a 3 px gap per row.
+    let height = if desktop {
+        ((available - 20. - 7. - rows * 3.) / rows)
+            .floor()
+            .clamp(30., 35.)
+    } else {
+        35.
+    };
+    (true, height)
 }
 
 pub fn navigation(
     current: Option<usize>,
     items: impl IntoIterator<Item = (&'static str, Stateful<Div>)>,
 ) -> Stateful<Div> {
-    let short = compact_navigation();
-    navigation_frame(short).child(navigation_list(current, items, short, false))
+    let (short, row_height) = navigation_rows();
+    navigation_frame(short).child(navigation_list(current, items, short, row_height, false))
 }
 
 pub fn drawer_navigation(
@@ -44,15 +72,14 @@ pub fn drawer_navigation(
     items: impl IntoIterator<Item = (&'static str, Stateful<Div>)>,
     close: Stateful<Div>,
 ) -> Stateful<Div> {
-    let short = compact_navigation();
-    let row_height = if short { 35. } else { 41. };
+    let (short, row_height) = navigation_rows();
     navigation_frame(short)
         .relative()
         .child(
-            navigation_list(current, items, short, true)
+            navigation_list(current, items, short, row_height, true)
                 .flex_1()
                 .min_h_0()
-                .overflow_y_scrollbar(),
+                .map(|v| shared::scroll_pane(v, "drawer-navigation")),
         )
         .child(
             div()
@@ -85,6 +112,7 @@ fn navigation_list(
     current: Option<usize>,
     items: impl IntoIterator<Item = (&'static str, Stateful<Div>)>,
     short: bool,
+    row_height: f32,
     bottom_pad: bool,
 ) -> Div {
     let c = colors();
@@ -117,7 +145,7 @@ fn navigation_list(
             .flex()
             .flex_none()
             .items_center()
-            .h(px(if short { 35. } else { 41. }))
+            .h(px(row_height))
             .rounded(px(look().corner(radius::CONTROL)))
             .relative()
             .when(active, |v| {
@@ -140,6 +168,8 @@ fn navigation_list(
             .when(!active, |v| {
                 v.border_1()
                     .border_color(rgba(0))
+                    // The keyboard focus shadow also paints beneath the row.
+                    .focus(|v| v.bg(rgb(c.nav)))
                     .hover(|h| h.bg(rgb(c.hover)).text_color(rgb(c.ink)))
             })
             .text_color(rgb(color))
@@ -169,7 +199,7 @@ fn navigation_list(
             );
         list = list.child(button);
     }
-    if bottom_pad {
+    if bottom_pad && cfg!(any(target_family = "wasm", target_os = "ios")) {
         list = list.child(div().flex_none().h(px(space::MD)));
     }
     list
@@ -383,14 +413,55 @@ pub struct StudyMetrics {
     pub xp_today: usize,
 }
 
+impl StudyMetrics {
+    fn plan_text(&self, compact: bool) -> String {
+        match (self.stars, compact) {
+            (0, true) => "Plan".into(),
+            (0, false) => "Study plan".into(),
+            (n, true) => format!("{n}/3"),
+            (n, false) => format!("{n}/3 stars today"),
+        }
+    }
+
+    fn profile_text(&self, compact: bool) -> String {
+        match (self.streak, compact) {
+            (0, _) => "Profile".into(),
+            (n, true) => format!("{n}d"),
+            (n, false) => format!("{n}-day streak"),
+        }
+    }
+
+    fn achievement_labels(&self, show_today: bool) -> (String, String) {
+        let remaining = achievements::XP_PER_LEVEL - self.xp % achievements::XP_PER_LEVEL;
+        let level = achievements::level_for_xp(self.xp) + 1;
+        let progress = format!("{remaining} XP to level {level}");
+        let mut label = progress.clone();
+        let mut text = if self.xp == 0 {
+            "Achievements".into()
+        } else {
+            progress
+        };
+        if show_today {
+            let today = format!(" · {} XP today", self.xp_today);
+            label.push_str(&today);
+            if self.xp_today > 0 {
+                text.push_str(&today);
+            }
+        }
+        label.push_str(" · Open achievements");
+        (text, label)
+    }
+
+    fn practice_text(&self, empty: &str) -> String {
+        match self.lessons_today {
+            0 => empty.to_owned(),
+            1 => "1 lesson today".into(),
+            n => format!("{n} lessons today"),
+        }
+    }
+}
+
 pub fn study_metrics(cx: &Cx, metrics: StudyMetrics, width: f32) -> Div {
-    let StudyMetrics {
-        stars,
-        streak,
-        xp,
-        lessons_today,
-        xp_today,
-    } = metrics;
     #[cfg(target_family = "wasm")]
     let (plan, profile, awards, practice) = (
         Act::Nav(Nav::To(Page::Plan)),
@@ -412,74 +483,144 @@ pub fn study_metrics(cx: &Cx, metrics: StudyMetrics, width: f32) -> Div {
             .items_center()
             .flex_none()
             .gap(px(space::XXS))
-            .h(px(32.))
+            .h(px(if cfg!(target_os = "ios") {
+                layout::STUDY_BAR
+            } else {
+                32.
+            }))
             .px(px(space::XS))
             .rounded(px(look().corner(radius::CONTROL)))
             .hover(|v| v.bg(rgb(c.hover)))
             .child(icon(symbol, mark::SMALL, color))
             .child(txt(text, ty::META, c.ink).whitespace_nowrap())
     };
-    let remaining = achievements::XP_PER_LEVEL - xp % achievements::XP_PER_LEVEL;
-    let level = achievements::level_for_xp(xp) + 1;
+    if !look().rewards {
+        return row().when(width >= 175., |v| {
+            let label = metrics.practice_text("Review and practice");
+            v.child(stat(
+                "book-check",
+                label.clone(),
+                format!("{label} · Open practice"),
+                c.accent,
+                practice,
+            ))
+        });
+    }
+    let compact = width < 360.;
     row()
         .flex_none()
         .gap(px(if width < 500. { space::XXS } else { space::SM }))
         .child(stat(
-            "star",
-            if width < 360. {
-                format!("{stars}/3")
-            } else {
-                format!("{stars}/3 stars today")
-            },
-            format!("{stars} of 3 daily stars · Open study plan"),
-            c.xp(),
+            if metrics.stars == 0 { "route" } else { "star" },
+            metrics.plan_text(compact),
+            format!("{} of 3 daily stars · Open study plan", metrics.stars),
+            if metrics.stars == 0 { c.soft } else { c.xp() },
             plan,
         ))
         .when(width >= 205., |r| {
             r.child(stat(
-                "flame",
-                if width < 360. {
-                    format!("{streak}d")
-                } else {
-                    format!("{streak}-day streak")
-                },
-                format!("{streak}-day streak · Open profile"),
-                c.flame,
+                if metrics.streak == 0 { "user" } else { "flame" },
+                metrics.profile_text(compact),
+                format!("{}-day streak · Open profile", metrics.streak),
+                if metrics.streak == 0 { c.soft } else { c.flame },
                 profile,
             ))
         })
         .when(width >= 490., |r| {
+            // Both XP totals open the same destination. Keep one focus stop.
+            let (text, label) = metrics.achievement_labels(width >= 650.);
             r.child(stat(
-                "zap",
-                format!("{remaining} XP to level {level}"),
-                format!("{remaining} XP to level {level} · Open achievements"),
-                c.xp(),
-                awards.clone(),
-            ))
-        })
-        .when(width >= 650., |r| {
-            r.child(stat(
-                "zap",
-                format!("{xp_today} XP today"),
-                format!("{xp_today} XP today · Open achievements"),
-                c.xp(),
+                if metrics.xp == 0 { "award" } else { "zap" },
+                text,
+                label,
+                if metrics.xp == 0 { c.soft } else { c.xp() },
                 awards,
             ))
         })
         .when(width >= 840., |r| {
             r.child(stat(
                 "book-check",
+                metrics.practice_text("Practice"),
                 format!(
-                    "{lessons_today} {} today",
-                    if lessons_today == 1 {
-                        "lesson"
-                    } else {
-                        "lessons"
-                    }
+                    "{} lessons completed today · Open practice",
+                    metrics.lessons_today
                 ),
-                format!("{lessons_today} lessons completed today · Open practice"),
                 c.soft,
                 practice,
             ))
         })
+}
+
+#[cfg(test)]
+mod study_metric_tests {
+    use super::{StudyMetrics, achievements};
+
+    fn fresh() -> StudyMetrics {
+        StudyMetrics {
+            stars: 0,
+            streak: 0,
+            xp: 0,
+            lessons_today: 0,
+            xp_today: 0,
+        }
+    }
+
+    #[test]
+    fn empty_progress_names_the_destinations() {
+        let metrics = fresh();
+        assert_eq!(metrics.plan_text(true), "Plan");
+        assert_eq!(metrics.plan_text(false), "Study plan");
+        assert_eq!(metrics.profile_text(true), "Profile");
+        assert_eq!(metrics.profile_text(false), "Profile");
+        let (text, label) = metrics.achievement_labels(true);
+        assert_eq!(text, "Achievements");
+        assert_eq!(
+            label,
+            format!(
+                "{} XP to level 2 · 0 XP today · Open achievements",
+                achievements::XP_PER_LEVEL
+            )
+        );
+        assert_eq!(metrics.practice_text("Practice"), "Practice");
+        assert_eq!(
+            metrics.practice_text("Review and practice"),
+            "Review and practice"
+        );
+    }
+
+    #[test]
+    fn earned_totals_share_one_achievement_action() {
+        let metrics = StudyMetrics {
+            stars: 1,
+            streak: 4,
+            xp: achievements::XP_PER_LEVEL - 10,
+            lessons_today: 1,
+            xp_today: 10,
+        };
+        assert_eq!(metrics.plan_text(true), "1/3");
+        assert_eq!(metrics.plan_text(false), "1/3 stars today");
+        assert_eq!(metrics.profile_text(true), "4d");
+        assert_eq!(metrics.profile_text(false), "4-day streak");
+        assert_eq!(metrics.practice_text("Practice"), "1 lesson today");
+        assert_eq!(metrics.achievement_labels(false).0, "10 XP to level 2");
+        let (text, label) = metrics.achievement_labels(true);
+        assert_eq!(text, "10 XP to level 2 · 10 XP today");
+        assert_eq!(label, format!("{text} · Open achievements"));
+    }
+
+    #[test]
+    fn reviewing_a_lesson_can_earn_a_star_without_new_xp() {
+        let metrics = StudyMetrics {
+            stars: 1,
+            xp: achievements::XP_PER_LEVEL,
+            ..fresh()
+        };
+        assert_eq!(metrics.plan_text(true), "1/3");
+        assert_eq!(metrics.profile_text(false), "Profile");
+        assert_eq!(
+            metrics.achievement_labels(true).0,
+            format!("{} XP to level 3", achievements::XP_PER_LEVEL)
+        );
+        assert_eq!(metrics.practice_text("Practice"), "Practice");
+    }
 }

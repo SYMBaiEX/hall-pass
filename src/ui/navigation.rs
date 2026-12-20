@@ -43,6 +43,7 @@ fn selector(
     let hall = cx.weak_entity();
     let available =
         viewport().height - layout::STUDY_BAR - viewport().header() - nav::bar_height() - space::MD;
+    let menu_width = nav::MENU_WIDTH.min(viewport().inner());
     Button::new(name)
         .accessibility_label(format!("Select {name} · {detail}"))
         .tooltip(detail)
@@ -56,9 +57,9 @@ fn selector(
         .dropdown_menu(move |menu, _, _| {
             let mut menu = menu
                 .accessibility_label(name)
-                .min_w(px(nav::MENU_WIDTH))
-                .max_w(px(nav::MENU_WIDTH))
-                .max_h(px(nav::MENU_HEIGHT.min(available)))
+                .min_w(px(menu_width))
+                .max_w(px(menu_width))
+                .max_h(px(available.clamp(NAV_TARGET, nav::MENU_HEIGHT)))
                 .scrollable(true);
             for entry in &choices {
                 let item = match entry {
@@ -104,8 +105,13 @@ fn compact_chrome(has_previous: bool, syllabus_label: bool) -> f32 {
 }
 
 fn compact_picker_width(width: f32, has_previous: bool, syllabus_label: bool) -> f32 {
-    (width - compact_chrome(has_previous, syllabus_label))
-        .clamp(COMPACT_PICKER_MIN, COMPACT_PICKER_MAX)
+    let available = width - compact_chrome(has_previous, syllabus_label);
+    let minimum = if width < layout::MIN_WIDTH {
+        NAV_TARGET
+    } else {
+        COMPACT_PICKER_MIN
+    };
+    available.clamp(minimum, COMPACT_PICKER_MAX)
 }
 
 fn medium_picker_width(width: f32) -> f32 {
@@ -289,8 +295,7 @@ impl Hall {
                 .rounded(px(look().corner(radius::CHIP)))
                 .focus_visible(|v| v.border_1().border_color(rgb(colors().accent)))
                 .when(!active, |v| {
-                    key_operable(cx, v, Act::Go(Page::Study(target.clone())))
-                        .cursor_pointer()
+                    v.cursor_pointer()
                         .hover(|v| v.bg(rgb(colors().hover)))
                         .on_click(cx.listener(move |s, _, w, cx| {
                             s.act(Act::Go(Page::Study(target.clone())), w, cx)
@@ -468,6 +473,9 @@ impl Hall {
                 .child(count)
                 .child(link(cx, next.0, next.1.clone()).flex_none());
         }
+        if viewport().editing_landscape() {
+            bar = div().hidden();
+        }
         (bar, next)
     }
 }
@@ -488,6 +496,17 @@ mod tests {
                     assert!(picker >= COMPACT_PICKER_MIN);
                     assert!(picker + compact_chrome(has_previous, syllabus_label) <= width as f32);
                 }
+            }
+        }
+    }
+
+    #[test]
+    fn phone_outline_keeps_both_arrows_inside_the_viewport() {
+        for width in 320..layout::MIN_WIDTH as usize {
+            for previous in [false, true] {
+                let picker = compact_picker_width(width as f32, previous, false);
+                assert!(picker >= 90.);
+                assert!(picker + compact_chrome(previous, false) <= width as f32);
             }
         }
     }

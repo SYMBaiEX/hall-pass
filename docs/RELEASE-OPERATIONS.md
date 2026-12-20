@@ -1,12 +1,28 @@
 # Hall Pass release operations
 
-## Supported build
+## Release checks
 
-Mac 0.1.23 (26), worker `2026.12.17-cloud.7`, the [session-aware gateway](CLOUD.md#production) and strict SpacetimeDB module use the same v2 study contract. Run `npm run check:release` on macOS with Chrome, the pinned database host on 3700, available test ports 17402 and 7411, and the [cutover prerequisites](../.planning/quick/20261217-p0/NATIVE.md). The script compares both rebuilt Wasm artifacts and the catalog, runs the Mac, gateway and browser suites, rolls the web client back and forward, then checks two fresh databases.
+Use the [desktop release procedure](MAC-RELEASE.md) for a coordinated Mac, Windows and Linux release. The [session-aware gateway](CLOUD.md#production) and the strict SpacetimeDB module share the v2 study contract with Mac and the browser. The Windows and Linux previews store progress locally.
 
-The [release checks](../.planning/quick/20261217-ship23/SUMMARY.md) cover weekly quest actions and companion guidance. The post-lesson suggestion and worker `2026.12.17-cloud.8` are pending release.
+Run `npm run check:release` on macOS with Chrome, the pinned database host on 3700, available test ports 17402 and 7411, and the [cutover prerequisites](../.planning/quick/20261217-p0/NATIVE.md). The script compares both rebuilt Wasm artifacts and the catalog, runs the Mac, gateway and browser suites, rolls the web client back and forward, then checks two fresh databases.
+
+The [0.1.23 verification record](../.planning/quick/20261217-ship23/SUMMARY.md) covers weekly quest actions and companion guidance. For a new candidate, read the worker version from [offline-worker.js](../website/offline-worker.js) and run the checks against the new code.
 
 For the hosted rehearsal, use an authenticated SpacetimeDB publisher with permission to create temporary databases. Keep the same ports free and run `node scripts/check-maincloud.mjs --maincloud --cutover`. This adds Mac SQLite and Chrome replay in both orders to the hosted recovery and idle expiration checks. Only two newly created test databases are eligible. Confirm both are removed at the end. Local synthetic sign-in keeps the production gateway and user accounts outside this rehearsal. Separately check the signed app and production web client on two physical devices.
+
+## Unattended local cutover
+
+Use a disposable macOS checkout with commit `9c3d3c6` in Git history, Chrome, Playwright, website dependencies, cached Rust dependencies and the Wasm target. The local `marketplace/` catalog and packages must match `marketplace.lock`. Use a separate `.build/cloud` with the pinned SpacetimeDB binaries and no existing database or account data. Leave ports 3700, 17402 and 7411 free.
+
+Start `sh scripts/spacetime-local.sh start` in one terminal. Once it listens on loopback, run this from the same checkout in another terminal.
+
+```sh
+CARGO_NET_OFFLINE=true node scripts/test-cloud-cutover.cjs --synthetic
+```
+
+Look for both `Mac first passed` and `Browser first passed`. Each order uses a fresh database. The drill pauses writes, replays SQLite and Chrome queues across a web rollback, resolves competing drafts and checks that repeat submissions preserve progress and rewards. Both clients use the current gateway. The previous client keeps its original packager. The candidate checks the locked local catalog and runs the current delivery checks. Stop the database with Ctrl+C and discard the fixture afterward.
+
+This optional check uses a local test identity, disposable Chrome and an in-memory native credential store. The standard release drill (`node scripts/test-cloud-cutover.cjs`) still requires system browser handoff and macOS Keychain. Hosted recovery, signed app interaction and physical device checks remain separate.
 
 ## Browser dashboard
 

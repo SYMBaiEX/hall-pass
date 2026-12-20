@@ -6,7 +6,7 @@ use base64::{Engine, engine::general_purpose::STANDARD};
 mod feedback;
 #[path = "lesson_recording.rs"]
 mod recording;
-use feedback::Feedback;
+use feedback::{Feedback, Receipt};
 #[cfg(test)]
 use feedback::{
     comparison_line, first_mismatch, recovery_advice, result_status, split_error_output,
@@ -16,8 +16,16 @@ const STUDY_BAR_CLEARANCE: f32 = 52.0;
 const COMPACT_PROMPT_HEIGHT: f32 = 26.0;
 const COMPACT_PROMPT_HEIGHT_LARGE: f32 = 32.0;
 
+// On a phone the report gets its own tab. Returning to the main file
+// keeps the last result available without pushing the editor off screen.
+pub(super) fn separate_results(e: &Exercise, stacked_ios: bool) -> Option<usize> {
+    (stacked_ios && e.code()).then_some(e.files.len() + 2)
+}
+
 fn practice_label(e: &Exercise, compact: bool) -> &'static str {
-    if e.code() {
+    if e.task.contains("Use **Run**") {
+        "Run"
+    } else if e.code() {
         if compact { "Run" } else { "Run code" }
     } else if compact {
         "Check"
@@ -27,7 +35,7 @@ fn practice_label(e: &Exercise, compact: bool) -> &'static str {
 }
 
 fn submit_label(compact: bool) -> &'static str {
-    if compact { "Submit" } else { "Submit for XP" }
+    if compact { "Submit" } else { "Submit practice" }
 }
 
 fn exercise_prompt(e: &Exercise, large: bool) -> Div {
@@ -112,22 +120,9 @@ impl Hall {
     }
 
     fn disclosure_toggle(&self, default_open: bool, label: &'static str, cx: &Cx) -> Stateful<Div> {
-        interactive(("action", next_id()), label)
-            .on_click(cx.listener(move |s, _, w, cx| {
-                s.flip_primer(default_open, w, cx);
-            }))
-            .on_key_down(cx.listener(move |s, e: &KeyDownEvent, w, cx| {
-                let activation = matches!(e.keystroke.key.as_str(), "enter" | "space")
-                    && e.keystroke.modifiers == Modifiers::default();
-                if activation {
-                    cx.stop_propagation();
-                    w.prevent_default();
-                    if activation_press(e.keystroke.key.as_str(), e.keystroke.modifiers, e.is_held)
-                    {
-                        s.flip_primer(default_open, w, cx);
-                    }
-                }
-            }))
+        interactive(("action", next_id()), label).on_click(cx.listener(move |s, _, w, cx| {
+            s.flip_primer(default_open, w, cx);
+        }))
     }
 
     fn compact_task_prompt(&self, e: &Exercise, cx: &Cx) -> Div {
@@ -148,13 +143,16 @@ impl Hall {
         )
     }
 
-    pub(super) fn receipt_guidance(&self, cx: &Cx) -> Div {
+    pub(super) fn receipt_step(&self) -> achievements::QuestStep {
         let day = today();
         let journey = achievements::Journey::from_profile(&self.p, day);
-        let plan = learning::quest_plan(&self.lib, &self.p, day, &journey);
+        learning::quest_plan(&self.lib, &self.p, day, &journey).suggestion
+    }
+
+    pub(super) fn receipt_guidance(&self, step: &achievements::QuestStep, cx: &Cx) -> Div {
         journey::guidance(
             self.chat.name(look().crew.selected),
-            &plan.suggestion,
+            step,
             |key| self.quest_target(key),
             cx,
         )
@@ -198,7 +196,12 @@ impl Hall {
             show_notes: self.show_notes,
             lab: self.notebook.is_some(),
             listen: None,
-            lab_available: cfg!(target_os = "macos"),
+            lab_available: cfg!(any(
+                target_os = "macos",
+                target_os = "ios",
+                windows,
+                target_os = "linux"
+            )),
             error: None,
         }
         .render(left, cx);
@@ -249,7 +252,7 @@ impl Hall {
         } else if task_first {
             left = self.task(left, e, cx);
         }
-        left = left.child(rich(&l.body, self.p.large));
+        left = left.child(super::reader::lesson_body(&l.body, self.p.large));
         let has_media = l.assets.iter().any(|id| {
             m.assets
                 .iter()
@@ -271,7 +274,11 @@ impl Hall {
                         a.kind == "mp4",
                         Act::SaveAsset(a.id.clone(), true),
                         Some(Act::SaveAsset(a.id.clone(), false)),
-                        "Opens in your local media player.",
+                        if cfg!(target_os = "ios") {
+                            "Play here or save a copy to Files."
+                        } else {
+                            "Opens in your local media player."
+                        },
                     );
                 }
                 "png" => {
@@ -334,17 +341,24 @@ impl Hall {
         if e.portfolio() {
             return self.writing_studio(m, l, nav, next, left, cx);
         }
+        let save_failed = self.read_error || self.save_error;
         let earned = self.p.done(m, l);
         let inline_result =
             narrow && e.kind == "answer" && self.confirm.is_empty() && self.report.is_some();
         let results = self.on_results_tab(e);
-        let code_status = self
+        let stacked_ios = cfg!(target_os = "ios") && narrow;
+        let report = self
             .report
             .as_ref()
-            .map(|(report, sent, _)| super::exercise::CodeStatus::from_check(report.pass, *sent));
-        let feedback_first = narrow && self.report.is_some() && !results && !inline_result;
-        let dock_controls = narrow && short;
-        let compact_workspace = dock_controls;
+            .filter(|_| separate_results(e, stacked_ios).is_none() || results);
+        let code_status = self.report.as_ref().map(|(report, sent, _)| {
+            super::exercise::CodeStatus::from_check(report.pass, *sent && !save_failed)
+        });
+        let feedback_first = narrow && report.is_some() && !results && !inline_result;
+        let dock_controls = narrow
+            && (short || (stacked_ios && report.is_some()))
+            && !viewport().editing_landscape();
+        let compact_workspace = narrow && short;
         let mut header = if compact_workspace {
             row().items_center().gap(px(space::XS))
         } else {
@@ -371,28 +385,18 @@ impl Hall {
                 (short || narrow) && !feedback_first && !results && (!narrow || e.code()),
                 |row| {
                     row.when_some(self.report.as_ref(), |row, (r, sent, _)| {
-                        let (symbol, message, color) = match (r.pass, sent) {
-                            (true, true) => ("circle-check", "Submitted", colors().green),
+                        let (symbol, message, color) = match (r.pass, *sent && !save_failed) {
+                            (true, true) => ("circle-check", "Recorded", colors().green),
                             (true, false) => ("circle-check", "Passed", colors().green),
-                            _ => ("circle-x", "Try again", colors().red),
+                            _ => ("pencil", "Try again", colors().accent),
                         };
                         row.child(tag(symbol, message, color))
                     })
                 },
             )
-            .child(tag(
-                if earned { "circle-check" } else { "sparkles" },
-                if earned {
-                    "Completed".into()
-                } else {
-                    format!("{} XP", e.xp)
-                },
-                if earned {
-                    colors().green
-                } else {
-                    colors().xp()
-                },
-            ));
+            .when(earned && !save_failed && self.report.is_none(), |row| {
+                row.child(tag("circle-check", "Completed", colors().green))
+            });
         let work_inset = nav::inset(nav::work_width());
         let mut right = col()
             .flex_none()
@@ -408,7 +412,7 @@ impl Hall {
             } else {
                 work_inset
             }))
-            .child(header)
+            .when(!viewport().editing_landscape(), |v| v.child(header))
             .when(!narrow, |v| v.child(exercise_prompt(e, self.p.large)))
             .when(narrow && !e.code() && !inline_result, |v| {
                 if compact_workspace {
@@ -450,37 +454,67 @@ impl Hall {
                 .child(answer)
                 .child(rich(&e.feedback, self.p.large))
         }
-        if let Some((r, submitted, xp)) = &self.report {
+        let mut dock_notice = None;
+        if let Some((r, submitted, xp)) = report {
             let input = if e.code() {
                 self.editor.read(cx).value().to_string()
             } else {
                 self.entry.read(cx).value().to_string()
             };
+            let recorded = r.pass && *submitted && !save_failed;
+            // Follow the toolbar's actual route, including a custom practice queue.
+            // A final step that returns to a plan or path has no next lesson.
+            let suggestion = (recorded && self.show_next_step).then(|| self.receipt_step());
+            let onward = match &next.1 {
+                Act::Go(Page::Study(id)) if recorded => self
+                    .lib
+                    .lookup(id)
+                    .map(|(_, _, _, step)| (id.as_str(), step.title.as_str())),
+                _ => None,
+            };
             let feedback = Feedback {
                 report: r,
                 exercise: e,
+                completed: recorded.then_some(feedback::Completion {
+                    title: &l.title,
+                    next: onward,
+                    suggestion: suggestion.as_ref().and_then(|step| step.id.as_deref()),
+                }),
                 input: &input,
-                submitted: *submitted,
-                xp: *xp,
+                receipt: if !submitted {
+                    Receipt::Check
+                } else if save_failed {
+                    Receipt::Unsaved
+                } else {
+                    Receipt::saved(
+                        *xp,
+                        c.project,
+                        *xp > 0
+                            && c.chapters
+                                .iter()
+                                .flat_map(|chapter| &chapter.lessons)
+                                .all(|step| self.p.done(m, step)),
+                        *xp > 0 && h.lessons.iter().all(|step| self.p.done(m, step)),
+                    )
+                },
                 hint: self.show_hint,
                 large: self.p.large,
             };
             let mut info = feedback.panel(
                 cx,
-                (r.pass && *submitted)
-                    .then(|| key_button(cx, next.0, "arrow-right", next.1.clone(), false)),
-                (r.pass && *submitted).then(|| self.p.daily_stars(today())),
+                recorded.then(|| key_button(cx, next.0, "arrow-right", next.1.clone(), true)),
+                recorded.then(|| self.p.daily_stars(today())),
                 Act::EditAnswer,
                 Act::Hint,
             );
             if let Some(reward) = &self.celebration {
                 info = info.children(reward.receipt());
             }
-            if *submitted && r.pass && self.show_next_step {
-                info = info.child(self.receipt_guidance(cx));
+            if let Some(step) = &suggestion {
+                info = info.child(self.receipt_guidance(step, cx));
             }
             info = feedback.details(info);
-            if *submitted && r.pass && self.p.credentials.contains_key(&m.id) {
+            if recorded && self.p.credentials.contains_key(&m.id) {
                 info = info.child(link(cx, "View certificate", Act::Go(Page::Certificates)))
             }
             right = right.child(if results {
@@ -498,13 +532,19 @@ impl Hall {
             right = right.child(self.code(e, nav::editor_height(), code_status, None, cx));
         } else if !self.show_solution {
             let practice = practice_label(e, false);
-            right = right.child(rule()).child(txt(
+            let notice = txt(
                 format!(
-                    "{practice} lets you retry privately. Submit records self-reported practice. Your first pass earns XP."
+                    "{practice} gives feedback. Submit records your attempt as self-reported practice."
                 ),
                 ty::CONTROL,
                 colors().soft,
-            ))
+            );
+            // Keep both lines above the buttons when the keyboard shortens the editor.
+            if stacked_ios && dock_controls && e.code() {
+                dock_notice = Some(notice);
+            } else {
+                right = right.child(rule()).child(notice);
+            }
         }
         if feedback_first {
             if !dock_controls {
@@ -530,7 +570,11 @@ impl Hall {
         if dock_controls {
             right = right.pb(px(STUDY_BAR_CLEARANCE));
         }
-        self.lesson_panes_with_dock(id, nav, left, right, dock_controls.then(controls))
+        let dock = dock_controls.then(|| match dock_notice {
+            Some(notice) => col().gap(px(space::XXS)).child(notice).child(controls()),
+            None => controls(),
+        });
+        self.lesson_panes_with_dock(id, nav, left, right, dock)
     }
 
     fn exercise_controls(&self, e: &Exercise, earned: bool, cx: &Cx) -> Div {
@@ -600,6 +644,10 @@ impl Hall {
         } else {
             submit_label(compact)
         };
+        let ready_to_submit = self
+            .report
+            .as_ref()
+            .is_some_and(|(r, submitted, _)| r.pass && !submitted);
         let practice_key = if cfg!(target_os = "macos") {
             "Meta+Enter"
         } else {
@@ -625,7 +673,7 @@ impl Hall {
                         "text-search"
                     },
                     Act::Run(false),
-                    true,
+                    self.report.is_none(),
                 )
                 .aria_keyshortcuts(practice_key)
                 .aria_description("Practice only. Does not record history or XP."),
@@ -636,7 +684,7 @@ impl Hall {
                     submit,
                     if compact { "" } else { "check" },
                     Act::Run(true),
-                    false,
+                    ready_to_submit,
                 )
                 .aria_keyshortcuts(submit_key)
                 .aria_description("Records self-reported practice. A first pass awards XP."),
@@ -691,9 +739,21 @@ impl Hall {
         right: Div,
         dock: Option<Div>,
     ) -> Div {
+        let mut work_key = format!("{id}-{}-{}", self.tab, self.notebook.is_some());
+        // Start each new result at its status and recovery/next action, even
+        // when the learner submitted from the bottom of a previous result.
+        if cfg!(target_os = "ios")
+            && nav::stacked()
+            && self.report.is_some()
+            && self.lib.lookup(id).is_some_and(|(_, _, _, lesson)| {
+                !lesson.exercise.code() || self.on_results_tab(&lesson.exercise)
+            })
+        {
+            work_key.push_str(&format!("-check-{}", self.epoch));
+        }
         lesson_panes::Panes {
             lesson_key: id,
-            work_key: format!("{id}-{}-{}", self.tab, self.notebook.is_some()),
+            work_key,
             show_task: self.show_task,
             reviewing: !self.review.is_empty() && self.notebook.is_none(),
         }
@@ -774,46 +834,58 @@ impl Hall {
             return;
         };
         let ext = a.kind.clone();
-        if play {
-            let path = home()
-                .join("Media")
-                .join(format!("{}.{ext}", digest(&bytes)));
-            self.msg = atomic(&path, &bytes)
-                .and_then(|_| Ok(open::that_detached(&path)?))
-                .map(|_| format!("Opened {id} in the local player."))
-                .unwrap_or_else(|e| {
-                    format!("Could not play {id}. Save a copy to choose another player. {e}")
-                });
-            cx.notify();
-            return;
+        #[cfg(target_os = "ios")]
+        {
+            let action = if play {
+                ios_files::Action::Play
+            } else {
+                ios_files::Action::Share
+            };
+            ios_files::export(cx, action, format!("{id}.{ext}"), move || Ok(bytes));
         }
-        let rx = cx.prompt_for_new_path(
-            &dirs::download_dir().unwrap_or_else(home),
-            Some(&format!("{id}.{ext}")),
-        );
-        cx.spawn(async move |this, cx| {
-            if let Ok(Ok(Some(p))) = rx.await {
-                let r = if p.extension().is_some_and(|s| s == ext.as_str()) {
-                    atomic(&p, &bytes)
-                } else {
-                    Err(anyhow::anyhow!("Use the .{ext} file extension"))
-                };
-                this.update(cx, |v, cx| {
-                    v.msg = r
-                        .map(|_| format!("Saved to {}", p.display()))
-                        .unwrap_or_else(|e| e.to_string());
-                    cx.notify()
-                })
-                .ok();
+        #[cfg(not(target_os = "ios"))]
+        {
+            if play {
+                let path = home()
+                    .join("Media")
+                    .join(format!("{}.{ext}", digest(&bytes)));
+                self.msg = atomic(&path, &bytes)
+                    .and_then(|_| Ok(open::that_detached(&path)?))
+                    .map(|_| format!("Opened {id} in the local player."))
+                    .unwrap_or_else(|e| {
+                        format!("Could not play {id}. Save a copy to choose another player. {e}")
+                    });
+                cx.notify();
+                return;
             }
-        })
-        .detach()
+            let rx = cx.prompt_for_new_path(
+                &dirs::download_dir().unwrap_or_else(home),
+                Some(&format!("{id}.{ext}")),
+            );
+            cx.spawn(async move |this, cx| {
+                if let Ok(Ok(Some(p))) = rx.await {
+                    let r = if p.extension().is_some_and(|s| s == ext.as_str()) {
+                        atomic(&p, &bytes)
+                    } else {
+                        Err(anyhow::anyhow!("Use the .{ext} file extension"))
+                    };
+                    this.update(cx, |v, cx| {
+                        v.msg = r
+                            .map(|_| format!("Saved to {}", p.display()))
+                            .unwrap_or_else(|e| e.to_string());
+                        cx.notify()
+                    })
+                    .ok();
+                }
+            })
+            .detach()
+        }
     }
 }
 #[cfg(test)]
 mod tests {
     use super::{
-        comparison_line, first_mismatch, practice_label, recovery_advice, result_status,
+        Receipt, comparison_line, first_mismatch, practice_label, recovery_advice, result_status,
         split_error_output, submit_label,
     };
     use hall_pass::Exercise;
@@ -839,33 +911,48 @@ mod tests {
     }
 
     #[test]
+    fn phone_code_checks_open_results_after_all_reference_files() {
+        let mut code = exercise("py", "");
+        assert_eq!(super::separate_results(&code, true), Some(2));
+        code.files.insert("data".into(), "x = 1".into());
+        assert_eq!(super::separate_results(&code, true), Some(3));
+        assert_eq!(super::separate_results(&code, false), None);
+        assert_eq!(super::separate_results(&exercise("answer", ""), true), None);
+    }
+
+    #[test]
     fn recovery_status_distinguishes_private_checks_from_recorded_practice() {
-        let (visual, spoken) = result_status(false, false, 0);
-        assert!(visual.contains("Practice check failed"));
-        assert!(visual.contains("Not submitted"));
+        let (visual, spoken) = result_status(false, Receipt::Check);
+        assert_eq!(visual, "Try again");
         assert!(spoken.contains("Nothing was submitted"));
-        assert!(spoken.contains("Show the hint or edit the answer"));
 
-        let (visual, spoken) = result_status(false, true, 0);
-        assert!(visual.contains("Practice attempt"));
-        assert!(!visual.contains("Practice check"));
-        assert!(spoken.contains("needs revision"));
+        let (visual, _) = result_status(false, Receipt::saved(0, false, false, false));
+        assert!(visual.contains("Attempt recorded"));
 
-        let (visual, spoken) = result_status(true, false, 0);
-        assert!(visual.contains("Practice check passed"));
-        assert!(visual.contains("Not submitted"));
-        assert!(spoken.contains("Submit for XP"));
+        let (visual, spoken) = result_status(true, Receipt::Check);
+        assert!(visual.contains("Correct"));
+        assert!(spoken.contains("Submit to record"));
 
-        let (visual, spoken) = result_status(true, true, 12);
-        assert!(visual.contains("Practice recorded"));
-        assert!(visual.contains("+12 XP"));
-        assert!(spoken.contains("12 XP awarded"));
-        assert!(spoken.contains("Self-reported practice"));
-
-        let (visual, spoken) = result_status(true, true, 0);
-        assert!(visual.contains("Practice recorded"));
-        assert!(visual.contains("No new XP"));
-        assert!(spoken.contains("Self-reported practice"));
+        for (project, course, chapter, expected) in [
+            (false, false, false, "Lesson"),
+            (false, false, true, "Chapter"),
+            (false, true, true, "Course"),
+            (true, true, true, "Project"),
+        ] {
+            let (visual, spoken) =
+                result_status(true, Receipt::saved(12, project, course, chapter));
+            assert_eq!(visual, format!("{expected} complete · +12 XP"));
+            assert!(spoken.contains("12 XP awarded"));
+            assert!(spoken.contains("Self-reported practice"));
+        }
+        let (visual, _) = result_status(true, Receipt::saved(0, false, true, true));
+        assert_eq!(visual, "Review recorded");
+        for passed in [true, false] {
+            let (visual, spoken) = result_status(passed, Receipt::Unsaved);
+            assert!(visual.contains("Couldn’t save"));
+            assert!(!visual.contains("XP"));
+            assert!(spoken.contains("could not be saved"));
+        }
     }
 
     #[test]
@@ -913,7 +1000,7 @@ mod tests {
             "Check answer"
         );
         assert_eq!(practice_label(&exercise("py", ""), false), "Run code");
-        assert_eq!(submit_label(false), "Submit for XP");
+        assert_eq!(submit_label(false), "Submit practice");
         assert_eq!(practice_label(&exercise("answer", "900"), true), "Check");
         assert_eq!(practice_label(&exercise("py", ""), true), "Run");
         assert_eq!(submit_label(true), "Submit");
@@ -927,11 +1014,15 @@ mod tests {
         assert!(advice.contains("remove the unit"));
 
         let advice = recovery_advice(&exercise("pick", "yes"), "wrong choice");
-        assert!(advice.contains("Edit the same answer"));
-        assert!(advice.contains("Open the hint"));
+        assert!(advice.contains("Choose another answer"));
+        let mut tank = numeric;
+        tank.id = "ge01-tank-change-checkpoint".into();
+        assert!(recovery_advice(&tank, "740").contains("add 160 litres"));
+        assert!(recovery_advice(&tank, "540").contains("Subtract"));
+        assert!(recovery_advice(&tank, "900 L").contains("remove the unit"));
 
         let advice = recovery_advice(&exercise("py", ""), "print('draft')");
         assert!(advice.contains("edit the main file"));
-        assert!(advice.contains("practice check"));
+        assert!(advice.contains("run the code again"));
     }
 }

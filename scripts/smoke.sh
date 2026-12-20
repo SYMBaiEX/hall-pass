@@ -13,14 +13,35 @@ esac
 echo "$HALL_PASS_HOME"
 touch "$HALL_PASS_HOME/.test-profile"
 sed -e 's/example.readings/org.demo.intervals/' -e 's/"certificate": false/"certificate": true/' templates/starter.json > "$HALL_PASS_HOME/demo.json"
-cargo build --release --locked --features visual-tests
-run="$PWD/target/release/hall-pass"
+# Reuse the configured dependency cache, but distinguish same-name workspace
+# crates by checkout. Cargo publishes the executable to our private target
+# under its build lock, so another build cannot replace it between launches.
+# Within one checkout Cargo still relies on normal source mtimes. Restoring
+# older timestamps in place requires a fresh cache.
+cache=$(cargo metadata --locked --no-deps --format-version 1 |
+  python3 -c 'import json, sys; print(json.load(sys.stdin)["build_directory"])')
+target="$HALL_PASS_HOME/target"
+run=$(
+  HALL_PASS_PARENT_WRAPPER="${RUSTC_WORKSPACE_WRAPPER-${CARGO_BUILD_RUSTC_WORKSPACE_WRAPPER:-}}" \
+  RUSTC_WORKSPACE_WRAPPER="$PWD/scripts/smoke-rustc.sh" CARGO_BUILD_BUILD_DIR="$cache" \
+    cargo build --release --locked --features visual-tests --bin hall-pass \
+      --target-dir "$target" --message-format=json-render-diagnostics |
+    python3 -c '
+import json, sys
+from pathlib import Path
+paths = [Path(msg["executable"]).resolve() for msg in map(json.loads, sys.stdin)
+         if msg.get("reason") == "compiler-artifact" and msg.get("executable")
+         and msg["target"]["name"] == "hall-pass" and "bin" in msg["target"]["kind"]]
+if len(paths) != 1 or not paths[0].is_relative_to(Path(sys.argv[1]).resolve()):
+    sys.exit("Expected one private hall-pass executable from Cargo")
+print(paths[0])' "$target"
+)
 if [ -n "${HALL_PASS_BUNDLE:-}" ]; then
   # Replace only the binary of this private copy with the instrumented build.
   dest="$HALL_PASS_HOME/QA.app"
   ditto "$HALL_PASS_BUNDLE" "$dest"
+  cp "$run" "$dest/Contents/MacOS/Hall Pass"
   run="$dest/Contents/MacOS/Hall Pass"
-  cp "$PWD/target/release/hall-pass" "$run"
   # Avoid inheriting the installed app’s window restoration and crash prompts.
   plutil -replace CFBundleIdentifier -string "org.hallpass.qa.$(basename "$HALL_PASS_HOME")" "$dest/Contents/Info.plist"
   codesign --sign - --force --deep "$dest"

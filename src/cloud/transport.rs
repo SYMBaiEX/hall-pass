@@ -1,26 +1,30 @@
-//! Blocking desktop transport for the hosted Hall Pass portal.
+//! Blocking Apple client transport for the hosted Hall Pass portal.
 //!
-//! Credentials stay in the macOS Keychain, scoped to the exact configured
+//! Credentials stay in the system Keychain, scoped to the exact configured
 //! origin. Network calls are blocking, small, JSON-only, and never follow
-//! redirects. Non-macOS builds fail closed.
+//! redirects. Other targets fail closed.
+
+#[cfg(target_os = "ios")]
+#[path = "ios_auth.rs"]
+mod ios_auth;
 
 use anyhow::Result;
 use serde_json::Value;
 
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "ios"))]
 use anyhow::{Context, bail, ensure};
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "ios"))]
 use base64::{Engine as _, engine::general_purpose::URL_SAFE_NO_PAD};
 use serde::{Deserialize, Serialize};
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "ios"))]
 use serde_json::json;
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "ios"))]
 use sha2::{Digest, Sha256};
 use std::sync::{
     Arc,
     atomic::{AtomicBool, Ordering},
 };
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "ios"))]
 use std::{
     collections::HashSet,
     io::{BufRead, BufReader, Read, Write},
@@ -28,7 +32,7 @@ use std::{
     sync::Mutex,
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "ios"))]
 use url::{Host, Url};
 
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Serialize, Deserialize)]
@@ -66,9 +70,9 @@ impl std::fmt::Display for SyncHold {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::RetryAfter(seconds) => write!(f, "Sync paused for {seconds} seconds."),
-            Self::SubscriptionRequired => f.write_str("Sync paused. Check your Cloud plan, then choose Sync now. Your changes stay on this Mac."),
+            Self::SubscriptionRequired => f.write_str("Sync paused. Check your Cloud plan, then choose Sync now. Your changes stay on this device."),
             Self::UpdateRequired => {
-                f.write_str("Update Hall Pass and retry sync. Your changes are saved on this Mac.")
+                f.write_str("Update Hall Pass and retry sync. Your changes are saved on this device.")
             }
         }
     }
@@ -81,7 +85,9 @@ pub struct SignInRequired;
 
 impl std::fmt::Display for SignInRequired {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str("Sign in again with the same account. Your local progress stays on this Mac.")
+        f.write_str(
+            "Sign in again with the same account. Your local progress stays on this device.",
+        )
     }
 }
 impl std::error::Error for SignInRequired {}
@@ -104,7 +110,7 @@ impl LoginAttempt {
         !self.0.swap(true, Ordering::AcqRel)
     }
 
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", target_os = "ios"))]
     fn ensure_pending(&self) -> Result<()> {
         ensure!(!self.0.load(Ordering::Acquire), "Sign-in cancelled.");
         Ok(())
@@ -120,32 +126,32 @@ pub struct Account {
     pub expires_at: u64,
 }
 
-#[cfg(not(target_os = "macos"))]
-const NON_MAC: &str = "Hall Pass Cloud is only available on macOS.";
+#[cfg(not(any(target_os = "macos", target_os = "ios")))]
+const UNSUPPORTED_PLATFORM: &str = "Hall Pass Cloud is only available on macOS and iOS.";
 
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "ios"))]
 const DEFAULT_ORIGIN: &str = "https://hallpasslabs.com";
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "ios"))]
 const OFFLINE_ERROR: &str = "Offline mode is on. Hall Pass Cloud did not use the network.";
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "ios"))]
 const SERVICE: &str = "Hall Pass · Cloud";
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "ios"))]
 const NOT_FOUND: i32 = -25300; // errSecItemNotFound
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "ios"))]
 // Allow the shared browser flow to complete email verification and sign in again.
 const LOGIN_TIMEOUT: Duration = Duration::from_secs(15 * 60);
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "ios"))]
 const REQUEST_LIMIT: usize = 256 * 1024;
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "ios"))]
 const REPLY_LIMIT: u64 = 1024 * 1024;
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "ios"))]
 const OP_VALUE_LIMIT: usize = 96 * 1024;
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "ios"))]
 const MAX_HEAD: u64 = 8192;
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "ios"))]
 static KEYCHAIN: Mutex<()> = Mutex::new(());
 
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "ios"))]
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Credential {
@@ -158,7 +164,7 @@ struct Credential {
     expires_at: u64,
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "ios"))]
 impl Credential {
     fn account(&self) -> Account {
         Account {
@@ -172,7 +178,7 @@ impl Credential {
     }
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "ios"))]
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct ExchangeReply {
@@ -185,12 +191,12 @@ struct ExchangeReply {
     expires_at: u64,
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "ios"))]
 fn offline() -> bool {
     std::env::var("HALL_PASS_OFFLINE").is_ok_and(|value| value == "1")
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "ios"))]
 fn now_ms() -> u64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -198,7 +204,7 @@ fn now_ms() -> u64 {
         .unwrap_or(0)
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "ios"))]
 fn root_only(raw: &str) -> bool {
     let Some((scheme, rest)) = raw.split_once("://") else {
         return false;
@@ -212,7 +218,7 @@ fn root_only(raw: &str) -> bool {
     }
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "ios"))]
 fn validate_origin(raw: &str) -> Result<String> {
     ensure!(
         !raw.is_empty() && raw.len() <= 200 && raw.bytes().all(|b| (0x21..=0x7e).contains(&b)),
@@ -246,12 +252,15 @@ fn validate_origin(raw: &str) -> Result<String> {
     Ok(normalized)
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "ios"))]
 fn origin() -> Result<String> {
+    #[cfg(target_os = "ios")]
+    return validate_origin(DEFAULT_ORIGIN);
+    #[cfg(target_os = "macos")]
     validate_origin(&std::env::var("HP_ORIGIN").unwrap_or_else(|_| DEFAULT_ORIGIN.to_owned()))
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "ios"))]
 fn valid_actor(actor: &str) -> bool {
     actor.len() == 64
         && actor
@@ -259,17 +268,17 @@ fn valid_actor(actor: &str) -> bool {
             .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "ios"))]
 fn valid_secret(token: &str) -> bool {
     !token.is_empty() && token.len() <= 4096 && token.bytes().all(|b| (0x21..=0x7e).contains(&b))
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "ios"))]
 fn clean_text(value: &str, max: usize) -> bool {
     value.len() <= max && value.chars().all(|c| !c.is_control())
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "ios"))]
 fn validate_account(actor: &str, name: &str, email: &str) -> Result<()> {
     ensure!(valid_actor(actor), "portal returned an invalid actor");
     ensure!(clean_text(name, 200), "portal returned an invalid name");
@@ -277,7 +286,7 @@ fn validate_account(actor: &str, name: &str, email: &str) -> Result<()> {
     Ok(())
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "ios"))]
 fn make_credential(origin: &str, token: String, account: &Account) -> Result<Credential> {
     validate_account(&account.actor, &account.name, &account.email)?;
     ensure!(valid_secret(&token), "portal returned an invalid token");
@@ -296,7 +305,7 @@ fn make_credential(origin: &str, token: String, account: &Account) -> Result<Cre
     })
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "ios"))]
 fn validate_credential(credential: &Credential, origin: &str) -> Result<()> {
     ensure!(
         credential.version == 1 && credential.origin == origin,
@@ -310,7 +319,7 @@ fn validate_credential(credential: &Credential, origin: &str) -> Result<()> {
     Ok(())
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "ios"))]
 fn key_options(origin: &str) -> security_framework::passwords::PasswordOptions {
     use security_framework::passwords::PasswordOptions;
     let digest = format!("{:x}", Sha256::digest(origin.as_bytes()));
@@ -320,13 +329,25 @@ fn key_options(origin: &str) -> security_framework::passwords::PasswordOptions {
     options
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "ios"))]
 fn load_credential(origin: &str) -> Result<Option<Credential>> {
+    #[cfg(all(test, target_os = "macos"))]
+    if cutover::active() {
+        return cutover::load(origin);
+    }
     use security_framework::passwords::generic_password;
     let _lock = KEYCHAIN
         .lock()
         .map_err(|_| anyhow::anyhow!("Keychain access is unavailable"))?;
-    match generic_password(key_options(origin)) {
+    decode_keychain_result(origin, generic_password(key_options(origin)))
+}
+
+#[cfg(any(target_os = "macos", target_os = "ios"))]
+fn decode_keychain_result(
+    origin: &str,
+    result: security_framework::base::Result<Vec<u8>>,
+) -> Result<Option<Credential>> {
+    match result {
         Ok(bytes) => {
             let credential: Credential = serde_json::from_slice(&bytes)
                 .map_err(|_| anyhow::anyhow!("stored cloud sign-in is invalid"))?;
@@ -334,26 +355,52 @@ fn load_credential(origin: &str) -> Result<Option<Credential>> {
             Ok(Some(credential))
         }
         Err(e) if e.code() == NOT_FOUND => Ok(None),
-        Err(_) => Err(anyhow::anyhow!(
-            "could not read Hall Pass Cloud from Keychain"
+        Err(e) => Err(anyhow::anyhow!(
+            "could not read Hall Pass Cloud from Keychain (OSStatus {})",
+            e.code()
         )),
     }
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "ios"))]
 fn save_credential(origin: &str, credential: &Credential) -> Result<()> {
     use security_framework::passwords::set_generic_password_options;
     validate_credential(credential, origin)?;
     let bytes = serde_json::to_vec(credential).context("could not encode cloud sign-in")?;
+    #[cfg(all(test, target_os = "macos"))]
+    if cutover::active() {
+        return cutover::store(origin, Some(bytes));
+    }
     let _lock = KEYCHAIN
         .lock()
         .map_err(|_| anyhow::anyhow!("Keychain access is unavailable"))?;
-    set_generic_password_options(&bytes, key_options(origin))
-        .map_err(|_| anyhow::anyhow!("could not save Hall Pass Cloud in Keychain"))
+    let options = key_options(origin);
+    #[cfg(target_os = "ios")]
+    let options = {
+        use security_framework::access_control::{ProtectionMode, SecAccessControl};
+        let mut options = options;
+        let access = SecAccessControl::create_with_protection(
+            Some(ProtectionMode::AccessibleWhenUnlockedThisDeviceOnly),
+            0,
+        )
+        .context("could not configure Keychain protection")?;
+        options.set_access_control(access);
+        options
+    };
+    set_generic_password_options(&bytes, options).map_err(|e| {
+        anyhow::anyhow!(
+            "could not save Hall Pass Cloud in Keychain (OSStatus {})",
+            e.code()
+        )
+    })
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "ios"))]
 fn clear_credential(origin: &str) -> Result<()> {
+    #[cfg(all(test, target_os = "macos"))]
+    if cutover::active() {
+        return cutover::store(origin, None);
+    }
     use security_framework::passwords::delete_generic_password_options;
     let _lock = KEYCHAIN
         .lock()
@@ -361,18 +408,19 @@ fn clear_credential(origin: &str) -> Result<()> {
     match delete_generic_password_options(key_options(origin)) {
         Ok(()) => Ok(()),
         Err(e) if e.code() == NOT_FOUND => Ok(()),
-        Err(_) => Err(anyhow::anyhow!(
-            "could not clear Hall Pass Cloud from Keychain"
+        Err(e) => Err(anyhow::anyhow!(
+            "could not clear Hall Pass Cloud from Keychain (OSStatus {})",
+            e.code()
         )),
     }
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "ios"))]
 fn expired(expires_at: u64, now: u64) -> bool {
     expires_at <= now
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "ios"))]
 fn credential_for_network() -> Result<(String, Credential)> {
     ensure!(!offline(), OFFLINE_ERROR);
     let origin = origin()?;
@@ -384,7 +432,7 @@ fn credential_for_network() -> Result<(String, Credential)> {
     Ok((origin, credential))
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "ios"))]
 fn validate_api_path(path: &str) -> Result<()> {
     ensure!(
         path.starts_with("/api/")
@@ -398,7 +446,7 @@ fn validate_api_path(path: &str) -> Result<()> {
     Ok(())
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "ios"))]
 fn endpoint(origin: &str, path: &str) -> Result<String> {
     validate_api_path(path)?;
     let joined = format!("{origin}{path}");
@@ -421,7 +469,7 @@ fn endpoint(origin: &str, path: &str) -> Result<String> {
     Ok(joined)
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "ios"))]
 fn loopback_origin(origin: &str) -> bool {
     Url::parse(origin).ok().is_some_and(|url| match url.host() {
         Some(Host::Ipv4(ip)) => ip.is_loopback(),
@@ -430,19 +478,23 @@ fn loopback_origin(origin: &str) -> bool {
     })
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "ios"))]
 fn agent(direct: bool) -> ureq::Agent {
-    let builder = ureq::Agent::config_builder()
+    let builder = crate::http_config()
         .timeout_global(Some(Duration::from_secs(12)))
         .max_redirects(0)
         .http_status_as_error(false)
         .max_response_header_size(16 * 1024)
-        .user_agent("hall-pass-desktop");
+        .user_agent(if cfg!(target_os = "ios") {
+            "hall-pass-ios"
+        } else {
+            "hall-pass-desktop"
+        });
     let builder = if direct { builder.proxy(None) } else { builder };
     ureq::Agent::new_with_config(builder.build())
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "ios"))]
 fn send_json(origin: &str, path: &str, body: &Value, bearer: Option<&str>) -> Result<Vec<u8>> {
     ensure!(!offline(), OFFLINE_ERROR);
     ensure!(body.is_object(), "portal writes require a JSON object");
@@ -505,7 +557,7 @@ fn send_json(origin: &str, path: &str, body: &Value, bearer: Option<&str>) -> Re
         .context("could not read portal response")
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "ios"))]
 fn parse_json(bytes: &[u8]) -> Result<Value> {
     if bytes.is_empty() {
         return Ok(Value::Null);
@@ -513,18 +565,18 @@ fn parse_json(bytes: &[u8]) -> Result<Value> {
     serde_json::from_slice(bytes).context("portal returned invalid JSON")
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "ios"))]
 fn authenticated_post(path: &str, body: &Value) -> Result<Value> {
     let (origin, credential) = credential_for_network()?;
     parse_json(&send_json(&origin, path, body, Some(&credential.token))?)
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "ios"))]
 fn revoke_token(origin: &str, token: &str) -> Result<()> {
     send_json(origin, "/api/auth/sign-out", &json!({}), Some(token)).map(|_| ())
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "ios"))]
 fn random_token() -> Result<String> {
     let mut bytes = [0u8; 32];
     getrandom::fill(&mut bytes)
@@ -532,7 +584,7 @@ fn random_token() -> Result<String> {
     Ok(URL_SAFE_NO_PAD.encode(bytes))
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "ios"))]
 fn constant_time_eq(a: &[u8], b: &[u8]) -> bool {
     if a.len() != b.len() {
         return false;
@@ -540,7 +592,7 @@ fn constant_time_eq(a: &[u8], b: &[u8]) -> bool {
     a.iter().zip(b).fold(0u8, |acc, (x, y)| acc | (x ^ y)) == 0
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "ios"))]
 fn callback_code(target: &str, expected_state: &str) -> Option<String> {
     if target.len() > 4096 || !target.starts_with("/callback?") {
         return None;
@@ -578,7 +630,7 @@ fn callback_code(target: &str, expected_state: &str) -> Option<String> {
     }
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "ios"))]
 fn host_matches<'a>(lines: impl Iterator<Item = &'a str>, port: u16) -> bool {
     let expected = format!("127.0.0.1:{port}");
     let mut found = false;
@@ -599,7 +651,7 @@ fn host_matches<'a>(lines: impl Iterator<Item = &'a str>, port: u16) -> bool {
     found
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "ios"))]
 fn callback_code_from_head(head: &str, state: &str, port: u16) -> Option<String> {
     let mut lines = head.lines();
     let first = lines.next()?;
@@ -617,7 +669,7 @@ fn callback_code_from_head(head: &str, state: &str, port: u16) -> Option<String>
     callback_code(target, state)
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "ios"))]
 fn read_head(conn: &TcpStream) -> Option<String> {
     let mut reader = BufReader::new(conn.take(MAX_HEAD));
     let mut head = String::new();
@@ -635,12 +687,12 @@ fn read_head(conn: &TcpStream) -> Option<String> {
     None
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "ios"))]
 fn write_callback_response(conn: &mut TcpStream, success: bool) {
     let (status, message) = if success {
         (
             "200 OK",
-            "Return to Hall Pass on your Mac to finish signing in. You can close this tab.",
+            "Return to Hall Pass on your device to finish signing in. You can close this tab.",
         )
     } else {
         (
@@ -659,20 +711,24 @@ fn write_callback_response(conn: &mut TcpStream, success: bool) {
     );
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "ios"))]
 fn wait_for_code(
     listener: &TcpListener,
     state: &str,
     port: u16,
     elapsed: impl Fn() -> Duration,
-    attempt: &LoginAttempt,
+    pending: impl Fn() -> Result<()>,
 ) -> Result<String> {
-    loop {
-        attempt.ensure_pending()?;
+    let check = || -> Result<()> {
+        pending()?;
         ensure!(
             elapsed() < LOGIN_TIMEOUT,
-            "Sign-in timed out. Start sign-in again from your Mac."
+            "Sign-in timed out. Start sign-in again from Hall Pass."
         );
+        Ok(())
+    };
+    loop {
+        check()?;
         match listener.accept() {
             Ok((mut conn, peer)) => {
                 if !peer.ip().is_loopback() {
@@ -689,6 +745,8 @@ fn wait_for_code(
                 }
                 let code =
                     read_head(&conn).and_then(|head| callback_code_from_head(&head, state, port));
+                // Cancellation or expiry can occur while a split request is read.
+                check()?;
                 write_callback_response(&mut conn, code.is_some());
                 if let Some(code) = code {
                     return Ok(code);
@@ -702,7 +760,7 @@ fn wait_for_code(
     }
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "ios"))]
 fn parse_exchange(bytes: &[u8], now: u64) -> Result<(String, Account)> {
     let reply: ExchangeReply = serde_json::from_slice(bytes)
         .map_err(|_| anyhow::anyhow!("portal returned an invalid sign-in"))?;
@@ -728,10 +786,10 @@ fn parse_exchange(bytes: &[u8], now: u64) -> Result<(String, Account)> {
     ))
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "ios"))]
 use super::valid_op_id;
 
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "ios"))]
 fn valid_key(key: &str) -> bool {
     !key.is_empty()
         && key.len() <= 180
@@ -740,7 +798,7 @@ fn valid_key(key: &str) -> bool {
             .all(|b| b.is_ascii_alphanumeric() || b"-_:.".contains(&b))
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "ios"))]
 fn required_string<'a>(
     object: &'a serde_json::Map<String, Value>,
     key: &str,
@@ -754,7 +812,7 @@ fn required_string<'a>(
     Ok(value)
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "ios"))]
 fn validate_ops(ops: &[Value]) -> Result<()> {
     ensure!(ops.len() <= 32, "sync batch has more than 32 ops");
     let mut ids = HashSet::new();
@@ -838,7 +896,7 @@ fn validate_ops(ops: &[Value]) -> Result<()> {
     Ok(())
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "ios"))]
 fn validate_sync_reply(reply: &Value) -> Result<()> {
     let object = reply.as_object().context("sync reply must be an object")?;
     ensure!(object.len() == 8, "sync reply has unexpected fields");
@@ -924,7 +982,7 @@ pub fn login() -> Result<Account> {
     login_for(&LoginAttempt::default(), None)
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "ios"))]
 fn check_return(expected: Option<(&str, Provider)>, account: &Account) -> Result<()> {
     if let Some((actor, method)) = expected {
         ensure!(
@@ -935,7 +993,7 @@ fn check_return(expected: Option<(&str, Provider)>, account: &Account) -> Result
     Ok(())
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "ios"))]
 pub fn login_for(attempt: &LoginAttempt, expected: Option<(&str, Provider)>) -> Result<Account> {
     ensure!(!offline(), OFFLINE_ERROR);
     attempt.ensure_pending()?;
@@ -968,9 +1026,28 @@ pub fn login_for(attempt: &LoginAttempt, expected: Option<(&str, Provider)>) -> 
         }
     }
     attempt.ensure_pending()?;
+    #[cfg(target_os = "ios")]
+    let browser = ios_auth::Browser::present(&login_url)?;
+    #[cfg(all(test, target_os = "macos"))]
+    cutover::launch(&login_url, attempt)?;
+    #[cfg(all(not(test), target_os = "macos"))]
     open::that_detached(login_url.as_str()).context("could not open the system browser")?;
     let started = Instant::now();
-    let code = wait_for_code(&listener, &state, port, || started.elapsed(), attempt)?;
+    let code = wait_for_code(
+        &listener,
+        &state,
+        port,
+        || started.elapsed(),
+        || {
+            #[cfg(target_os = "ios")]
+            browser.check()?;
+            attempt.ensure_pending()
+        },
+    )?;
+    drop(listener);
+    #[cfg(target_os = "ios")]
+    drop(browser);
+    attempt.ensure_pending()?;
     let bytes = send_json(
         &origin,
         "/api/auth/exchange",
@@ -995,7 +1072,7 @@ pub fn login_for(attempt: &LoginAttempt, expected: Option<(&str, Provider)>) -> 
 }
 
 /// Read the current unexpired account from Keychain. This performs no network access.
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "ios"))]
 pub fn current() -> Result<Option<Account>> {
     let origin = origin()?;
     let Some(credential) = load_credential(&origin)? else {
@@ -1009,7 +1086,7 @@ pub fn current() -> Result<Option<Account>> {
 }
 
 /// Revoke the server token when possible and always clear the local Keychain item.
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "ios"))]
 pub fn logout() -> Result<()> {
     let origin = origin()?;
     let Some(credential) = load_credential(&origin)? else {
@@ -1026,7 +1103,7 @@ pub fn logout() -> Result<()> {
 }
 
 /// Submit one sync batch and return the portal's validated JSON reply.
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "ios"))]
 pub fn sync(actor: &str, cursor: u64, ops: &[Value]) -> Result<Value> {
     ensure!(valid_actor(actor), "sync actor must be a sha256 hex string");
     validate_ops(ops)?;
@@ -1051,38 +1128,46 @@ pub fn sync(actor: &str, cursor: u64, ops: &[Value]) -> Result<Value> {
 }
 
 /// Make an authenticated JSON POST to a portal `/api/` path.
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "ios"))]
 pub fn post(path: &str, body: &Value) -> Result<Value> {
     validate_api_path(path)?;
     authenticated_post(path, body)
 }
 
-#[cfg(not(target_os = "macos"))]
+#[cfg(not(any(target_os = "macos", target_os = "ios")))]
 pub fn login_for(_attempt: &LoginAttempt, _expected: Option<(&str, Provider)>) -> Result<Account> {
-    Err(anyhow::anyhow!(NON_MAC))
+    Err(anyhow::anyhow!(UNSUPPORTED_PLATFORM))
 }
 
-#[cfg(not(target_os = "macos"))]
+#[cfg(not(any(target_os = "macos", target_os = "ios")))]
 pub fn current() -> Result<Option<Account>> {
-    Err(anyhow::anyhow!(NON_MAC))
+    Err(anyhow::anyhow!(UNSUPPORTED_PLATFORM))
 }
 
-#[cfg(not(target_os = "macos"))]
+#[cfg(not(any(target_os = "macos", target_os = "ios")))]
 pub fn logout() -> Result<()> {
-    Err(anyhow::anyhow!(NON_MAC))
+    Err(anyhow::anyhow!(UNSUPPORTED_PLATFORM))
 }
 
-#[cfg(not(target_os = "macos"))]
+#[cfg(not(any(target_os = "macos", target_os = "ios")))]
 pub fn sync(_actor: &str, _cursor: u64, _ops: &[Value]) -> Result<Value> {
-    Err(anyhow::anyhow!(NON_MAC))
+    Err(anyhow::anyhow!(UNSUPPORTED_PLATFORM))
 }
 
-#[cfg(not(target_os = "macos"))]
+#[cfg(not(any(target_os = "macos", target_os = "ios")))]
 pub fn post(_path: &str, _body: &Value) -> Result<Value> {
-    Err(anyhow::anyhow!(NON_MAC))
+    Err(anyhow::anyhow!(UNSUPPORTED_PLATFORM))
 }
 
 #[cfg(all(test, target_os = "macos"))]
+#[path = "cutover.rs"]
+mod cutover;
+
+#[cfg(all(target_os = "ios", target_abi = "sim", debug_assertions))]
+#[path = "../../ios/tests/cloud.rs"]
+pub(crate) mod simulator;
+
+#[cfg(all(test, any(target_os = "macos", target_os = "ios")))]
 mod tests {
     use super::*;
 
@@ -1098,6 +1183,41 @@ mod tests {
             "value": {"exerciseId": "exercise", "revision": "revision"},
             "at": 1
         })
+    }
+
+    #[test]
+    fn browser_cancellation_and_expiry_win_over_an_inflight_callback() {
+        use std::cell::Cell;
+        for cancel in [true, false] {
+            let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
+            listener.set_nonblocking(true).unwrap();
+            let endpoint = listener.local_addr().unwrap();
+            let mut browser = TcpStream::connect(endpoint).unwrap();
+            write!(
+                browser,
+                "GET /callback?code=fixture&state=expected HTTP/1.1\r\nHost: {endpoint}\r\n\r\n"
+            )
+            .unwrap();
+            let checked = Cell::new(false);
+            let result = wait_for_code(
+                &listener,
+                "expected",
+                endpoint.port(),
+                || {
+                    if cancel || !checked.replace(true) {
+                        Duration::ZERO
+                    } else {
+                        LOGIN_TIMEOUT
+                    }
+                },
+                || {
+                    ensure!(!cancel || !checked.replace(true), "Sheet cancelled");
+                    Ok(())
+                },
+            );
+            let error = result.unwrap_err().to_string();
+            assert!(error.contains(if cancel { "cancelled" } else { "timed out" }));
+        }
     }
 
     #[test]
@@ -1126,29 +1246,16 @@ mod tests {
             }
         };
         assert_eq!(
-            wait_for_code(
-                &listener,
-                "exact-state",
-                port,
-                elapsed,
-                &LoginAttempt::default()
-            )
-            .unwrap(),
+            wait_for_code(&listener, "exact-state", port, elapsed, || Ok(())).unwrap(),
             "abc123XYZ"
         );
         sender.join().unwrap();
         assert_eq!(LOGIN_TIMEOUT, Duration::from_secs(900));
         assert!(
-            wait_for_code(
-                &listener,
-                "exact-state",
-                port,
-                || LOGIN_TIMEOUT,
-                &LoginAttempt::default()
-            )
-            .unwrap_err()
-            .to_string()
-            .contains("timed out")
+            wait_for_code(&listener, "exact-state", port, || LOGIN_TIMEOUT, || Ok(()))
+                .unwrap_err()
+                .to_string()
+                .contains("timed out")
         );
     }
 
@@ -1432,6 +1539,18 @@ mod tests {
         let finished = LoginAttempt::default();
         assert!(finished.claim());
         assert!(!finished.cancel());
+    }
+
+    #[test]
+    fn only_a_missing_keychain_item_means_signed_out() {
+        use security_framework::base::Error;
+        let read = |code| decode_keychain_result(DEFAULT_ORIGIN, Err(Error::from_code(code)));
+        assert!(matches!(read(NOT_FOUND), Ok(None)));
+        for code in [-34018, -25308] {
+            let error = read(code).err().expect("Keychain failure must be visible");
+            assert!(error.to_string().contains(&code.to_string()));
+        }
+        assert!(decode_keychain_result(DEFAULT_ORIGIN, Ok(vec![])).is_err());
     }
 
     #[test]

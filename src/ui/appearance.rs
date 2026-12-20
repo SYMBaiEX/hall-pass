@@ -116,6 +116,13 @@ impl Default for Appearance {
     }
 }
 impl Appearance {
+    pub fn with_accent(self, color: u32) -> Self {
+        // Applying the theme's own color keeps the accent linked to the theme.
+        Self {
+            accent: (color != self.scheme.seed()).then_some(color),
+            ..self
+        }
+    }
     #[cfg(not(target_family = "wasm"))]
     pub fn glow(self) -> ambient::Glow {
         self.backgrounds.get(self.scheme)
@@ -166,7 +173,7 @@ impl Appearance {
             Style::Classic if self.modern() => ty::SANS,
             Style::Classic => ty::DISPLAY_FONT,
             Style::Studio => {
-                if cfg!(target_family = "wasm") {
+                if cfg!(any(target_family = "wasm", target_os = "ios")) {
                     ty::SANS
                 } else if cfg!(target_os = "macos") {
                     ".SystemUIFont"
@@ -334,10 +341,7 @@ impl Hall {
                     settings.error = "Use six hex digits, for example #8EC5FC.".into();
                     return;
                 };
-                Appearance {
-                    accent: (accent != settings.a.scheme.seed()).then_some(accent),
-                    ..settings.a
-                }
+                settings.a.with_accent(accent)
             }
             Change::Reset if settings.tab == CHAT_TAB => {
                 return self.agent_control(wisp::AgentControl::Reset, w, cx);

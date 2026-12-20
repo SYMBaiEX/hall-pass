@@ -1,10 +1,12 @@
 //! Native code execution boundary. Discovery, import and validation never enter here.
 use crate::{Exercise, resources};
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", windows, target_os = "linux"))]
 use anyhow::Context as _;
-use anyhow::{Result, bail, ensure};
+#[cfg(not(target_os = "ios"))]
+use anyhow::bail;
+use anyhow::{Result, ensure};
 use std::time::{Duration, Instant};
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", windows, target_os = "linux"))]
 use std::{
     io::{Read, Write},
     process::{Command, Stdio},
@@ -48,6 +50,10 @@ fn bounded_error(err: anyhow::Error) -> anyhow::Error {
 }
 
 fn execute_inner(e: &Exercise, s: &str) -> Result<String> {
+    #[cfg(target_os = "ios")]
+    if e.kind == "py" {
+        return ios_python::run(s, &e.tests, &e.files);
+    }
     if e.kind == "sql" {
         let mut out = query(&e.tests, s)?;
         for (name, setup) in &e.files {
@@ -66,13 +72,36 @@ fn execute_inner(e: &Exercise, s: &str) -> Result<String> {
         s,
         e.tests
     );
+    #[cfg(not(target_os = "ios"))]
     if e.kind == "py" {
         return python(&script);
     }
-    javascript(&script, e.kind == "ts")
+    let typescript = e.kind == "ts";
+    #[cfg(any(target_os = "ios", windows, target_os = "linux"))]
+    {
+        // Worker stacks can be smaller than the QuickJS 2 MiB JS stack
+        // limit. Leave room for the native compiler and interpreter as well.
+        std::thread::Builder::new()
+            .name("Hall Pass JavaScript".into())
+            .stack_size(8 * 1024 * 1024)
+            .spawn(move || javascript(&script, typescript))?
+            .join()
+            .map_err(|_| anyhow::anyhow!("The JavaScript runner stopped."))?
+    }
+    #[cfg(not(any(target_os = "ios", windows, target_os = "linux")))]
+    javascript(&script, typescript)
 }
 
-#[cfg(not(target_os = "macos"))]
+#[cfg(target_os = "ios")]
+#[path = "ios_python.rs"]
+mod ios_python;
+
+#[cfg(target_os = "ios")]
+fn python(s: &str) -> Result<String> {
+    ios_python::run(s, "", &Default::default())
+}
+
+#[cfg(not(any(target_os = "macos", target_os = "ios", windows, target_os = "linux")))]
 fn python(_s: &str) -> Result<String> {
     bail!("Python requires a packaged isolated runner for this platform.")
 }
@@ -119,13 +148,63 @@ fn python(s: &str) -> Result<String> {
     const RUN: &str = "import sys,resource
 resource.setrlimit(resource.RLIMIT_CPU,(3,3))
 exec(compile(sys.stdin.read(),'main.py','exec'),{'__name__':'__main__'})";
-    let mut child = Command::new("/usr/bin/sandbox-exec")
-        .env_clear()
-        .current_dir("/")
+    let mut cmd = Command::new("/usr/bin/sandbox-exec");
+    cmd.current_dir("/")
         .args(["-D", &format!("RUNTIME={}", dir.display())])
         .args(["-D", &format!("PYTHON={}", python.display()), "-p", policy])
         .arg(python)
-        .args(["-ISB", "-c", RUN])
+        .args(["-ISB", "-c", RUN]);
+    run_python(cmd, s)
+}
+
+#[cfg(any(windows, target_os = "linux"))]
+fn python(s: &str) -> Result<String> {
+    // Only use the packaged runtime. A working directory or PATH entry must
+    // never select the interpreter that runs an exercise.
+    let exe = std::env::current_exe()?;
+    let bin = exe.parent().context("App directory missing")?;
+    #[cfg(windows)]
+    let dir = bin.join("python");
+    #[cfg(target_os = "linux")]
+    let dir = bin.join("../Resources/python");
+    wasi_python(&dir, s)
+}
+
+#[cfg(any(windows, target_os = "linux", all(test, target_os = "macos")))]
+fn wasi_python(dir: &std::path::Path, s: &str) -> Result<String> {
+    let runtime = dir.join(if cfg!(windows) {
+        "wasmtime.exe"
+    } else {
+        "wasmtime"
+    });
+    let module = dir.join("python.wasm");
+    ensure!(
+        runtime.is_file() && module.is_file(),
+        "Bundled Python missing. Reinstall Hall Pass."
+    );
+    // WASI gets only standard streams. No host directories, environment,
+    // network or precompiled native modules are granted to Python.
+    let mut cmd = Command::new(runtime);
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        cmd.creation_flags(0x08000000); // CREATE_NO_WINDOW
+    }
+    cmd.current_dir(dir)
+        .args(["run", "-C", "cache=n", "-W", "max-memory-size=536870912"])
+        .arg(module)
+        .args([
+            "-ISB",
+            "-c",
+            "import sys;exec(compile(sys.stdin.read(),'main.py','exec'),{'__name__':'__main__'})",
+        ]);
+    run_python(cmd, s)
+}
+
+#[cfg(any(target_os = "macos", windows, target_os = "linux"))]
+fn run_python(mut cmd: Command, s: &str) -> Result<String> {
+    let mut child = cmd
+        .env_clear()
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
@@ -146,11 +225,13 @@ exec(compile(sys.stdin.read(),'main.py','exec'),{'__name__':'__main__'})";
     let out = capture(child.stdout.take().unwrap());
     let err = capture(child.stderr.take().unwrap());
     let start = Instant::now();
+    #[cfg(target_os = "macos")]
     let mut missed_samples = 0;
     let status = loop {
         if let Some(s) = child.try_wait()? {
             break s;
         }
+        #[cfg(target_os = "macos")]
         match python_resident_bytes(child.id()) {
             Some(bytes) if bytes <= 512 * 1024 * 1024 => missed_samples = 0,
             // Darwin may temporarily hide task information during exec or exit.
@@ -291,4 +372,52 @@ fn query(schema: &str, s: &str) -> Result<String> {
 pub(super) fn experiment(text: &str) -> Result<String> {
     ensure!(text.len() < INPUT_LIMIT, "Lab limit is 96 KB.");
     python(text).map_err(bounded_error)
+}
+
+#[cfg(all(test, any(windows, target_os = "linux", target_os = "macos")))]
+mod desktop_python_tests {
+    use super::*;
+
+    #[test]
+    fn missing_runtime_never_selects_system_python() {
+        let dir = tempfile::tempdir().unwrap();
+        let error = wasi_python(dir.path(), "print(1)").unwrap_err();
+        assert!(error.to_string().contains("Bundled Python missing"));
+    }
+
+    #[test]
+    #[ignore = "set HP_TEST_WASI_DIR to the trusted packaged python directory"]
+    fn isolated_python_limits_and_recovery() -> Result<()> {
+        let dir = std::path::PathBuf::from(
+            std::env::var_os("HP_TEST_WASI_DIR").context("missing fixture")?,
+        )
+        .canonicalize()?;
+        let run = |code| wasi_python(&dir, code);
+        assert_eq!(
+            run(
+                "import os, math\nassert not os.path.exists('python.wasm')\nassert 'HP_TEST_WASI_DIR' not in os.environ\nx = 3\nprint(math.factorial(x))"
+            )?,
+            "6\n"
+        );
+        assert!(
+            run("print(x)")
+                .unwrap_err()
+                .to_string()
+                .contains("NameError")
+        );
+        assert!(
+            run("print('x' * 32767)")
+                .unwrap_err()
+                .to_string()
+                .contains("Too much output")
+        );
+        assert!(
+            run("while True: pass")
+                .unwrap_err()
+                .to_string()
+                .contains("Time limit")
+        );
+        assert_eq!(run("print(42)")?, "42\n");
+        Ok(())
+    }
 }

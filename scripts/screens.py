@@ -36,7 +36,7 @@ def captures(evidence, matrix):
                  "path-tab", "reward-tab", "studio", "restored-theme", "first-principles", "warmup"):
         yield name, appearance / f"{name}.png"
     yield "home", appearance / "original.png"
-    for i, theme in enumerate(("blue", "parchment", "evergreen", "glacier", "iris", "contrast"), 1):
+    for i, theme in enumerate(("blue", "parchment", "glacier", "evergreen", "iris", "contrast"), 1):
         yield theme, appearance / f"scheme-{i}.png"
     for style in ("Studio", "Terminal"):
         yield f"default-{style.lower()}", appearance / f"scheme-0-{style}.png"

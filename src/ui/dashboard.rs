@@ -3,7 +3,13 @@
 use super::*;
 use material::{Level, fill as finish, number, surface};
 
+#[cfg(all(feature = "visual-tests", not(target_family = "wasm")))]
+thread_local! {
+    pub(super) static LOCKED_CHAPTER: std::cell::Cell<Option<Point<Pixels>>> = const { std::cell::Cell::new(None) };
+}
+
 pub(super) struct Step<'a> {
+    pub id: &'a str,
     pub title: &'a str,
     pub done: bool,
     pub xp: usize,
@@ -59,7 +65,7 @@ pub(super) struct Dashboard<'a> {
     pub map: Act,
     pub awards: Act,
     pub open: &'a dyn Fn(usize) -> Act,
-    pub available: &'a dyn Fn(usize, bool) -> bool,
+    pub prerequisite: &'a dyn Fn(usize) -> Option<&'a str>,
     pub week: &'a dyn Fn(bool) -> Div,
     pub journey: &'a dyn Fn() -> Div,
 }
@@ -122,6 +128,11 @@ impl Dashboard<'_> {
             } else {
                 (area * 0.39).max(170.)
             };
+            if !look().rewards
+                && let Some(art) = sampler::lesson_art(l.id, width)
+            {
+                return art;
+            }
             orbit::dial(
                 width,
                 ls.iter().map(|l| l.done).collect(),
@@ -169,17 +180,29 @@ impl Dashboard<'_> {
             } else {
                 colors().xp()
             };
-            let reward = tag(
-                if l.done { "circle-check" } else { "sparkles" },
-                if l.done {
-                    "Completed".into()
-                } else {
-                    format!("+{} XP", l.xp)
-                },
-                tint,
-            );
+            let reward = if !look().rewards {
+                txt(
+                    if n == 0 {
+                        String::new()
+                    } else {
+                        format!("{n} of {} lessons complete", ls.len())
+                    },
+                    ty::CONTROL,
+                    colors().soft,
+                )
+            } else {
+                tag(
+                    if l.done { "circle-check" } else { "sparkles" },
+                    if l.done {
+                        "Completed".into()
+                    } else {
+                        format!("+{} XP", l.xp)
+                    },
+                    tint,
+                )
+            };
             let steps = ls.iter().enumerate().skip(first).take(5).map(|(i, step)| {
-                let action = (i == at || (self.available)(i, true)).then(|| (self.open)(i));
+                let action = (i == at || (self.prerequisite)(i).is_none()).then(|| (self.open)(i));
                 (i, step.title, step.done, i > 0 && ls[i - 1].done, action)
             });
             let active_panel = if squeezed_hero {
@@ -290,7 +313,7 @@ impl Dashboard<'_> {
                             .child(context)
                             .when_some(visual, |v, visual| v.child(visual)),
                     )
-                    .child(rail)
+                    .when(look().dots, |v| v.child(rail))
             } else {
                 let lead = shared::LessonHeading {
                     path: self.path_title,
@@ -349,7 +372,7 @@ impl Dashboard<'_> {
                 } else {
                     (colors().orb_top, colors().orb_bottom)
                 };
-                if !selected && !(self.available)(i, true) {
+                if !selected && (self.prerequisite)(i).is_some() {
                     rail = rail.child(
                         row()
                             .size(px(d))
@@ -415,15 +438,27 @@ impl Dashboard<'_> {
                     );
                 rail = rail.child(node)
             }
-            let reward = tag(
-                "sparkles",
-                if l.done {
-                    "Completed".to_owned()
-                } else {
-                    format!("+{} XP", l.xp)
-                },
-                colors().accent,
-            )
+            let reward = if !look().rewards {
+                txt(
+                    if n == 0 {
+                        String::new()
+                    } else {
+                        format!("{n} of {} lessons complete", ls.len())
+                    },
+                    ty::CONTROL,
+                    colors().soft,
+                )
+            } else {
+                tag(
+                    "sparkles",
+                    if l.done {
+                        "Completed".to_owned()
+                    } else {
+                        format!("+{} XP", l.xp)
+                    },
+                    colors().accent,
+                )
+            }
             .flex_none();
             let metadata = if squeezed_hero {
                 compact_metadata()
@@ -443,7 +478,14 @@ impl Dashboard<'_> {
                 } else {
                     space::SM
                 })))
-                .child(cap(metadata).truncate())
+                .child(if narrow && !squeezed_hero {
+                    col()
+                        .min_w_0()
+                        .child(cap(self.path_title.to_uppercase()))
+                        .child(cap(format!("LESSON {} OF {}", at + 1, ls.len())))
+                } else {
+                    cap(metadata).truncate()
+                })
                 .child(title(
                     l.title.to_owned(),
                     if squeezed_hero {
@@ -524,14 +566,16 @@ impl Dashboard<'_> {
                         .unwrap_or(v.lessons.start)
                 };
                 let done = count == total;
-                let percent = (count * 100).checked_div(total).unwrap_or_default();
+
+                let required = (self.prerequisite)(target);
+                let locked = required.is_some();
                 let state = match (current, done) {
-                    (false, _) if !(self.available)(target, false) => "LOCKED",
-                    (true, true) => "REVIEW",
-                    (true, _) => "CURRENT",
-                    (_, true) => "COMPLETE",
-                    _ if count > 0 => "STARTED",
-                    _ => "CHAPTER",
+                    _ if locked => "Locked",
+                    (true, true) => "Review",
+                    (true, _) => "Current",
+                    (_, true) => "Complete",
+                    _ if count > 0 => "Started",
+                    _ => "Available",
                 };
                 let tint = if done {
                     colors().green
@@ -540,14 +584,31 @@ impl Dashboard<'_> {
                 } else {
                     colors().soft
                 };
-                let button = tap(
-                    cx,
-                    format!(
-                        "Chapter {chapter}, {}, {state}, {count} of {total} lessons completed",
-                        v.title
-                    ),
-                    (self.open)(target),
+                let mut label = format!(
+                    "Chapter {chapter}, {}, {state}, {count} of {total} lessons completed",
+                    v.title
                 );
+                let hint = required.map(|title| format!("Complete “{title}” first."));
+                if let Some(hint) = &hint {
+                    label.push_str(". ");
+                    label.push_str(hint);
+                }
+                let button = tap(cx, label, (self.open)(target)).when_some(hint, |button, hint| {
+                    button.tooltip(move |w, cx| {
+                        gpui_component::tooltip::Tooltip::new(hint.clone()).build(w, cx)
+                    })
+                });
+                #[cfg(all(feature = "visual-tests", not(target_family = "wasm")))]
+                let button = button.when(chapter == 2 && locked, |v| {
+                    v.relative().child(
+                        canvas(
+                            |bounds, _, _| LOCKED_CHAPTER.set(Some(bounds.center())),
+                            |_, _, _, _| {},
+                        )
+                        .absolute()
+                        .inset_0(),
+                    )
+                });
                 line = line.child(
                     surface(
                         button,
@@ -576,7 +637,9 @@ impl Dashboard<'_> {
                         row()
                             .gap(px(space::XS))
                             .child(icon(
-                                if done {
+                                if locked {
+                                    "lock"
+                                } else if done {
                                     "circle-check"
                                 } else if current {
                                     "play"
@@ -587,23 +650,23 @@ impl Dashboard<'_> {
                                 tint,
                             ))
                             .child(
-                                number(format!("{state}  {chapter:02}"), ty::LABEL, tint)
+                                txt(format!("Chapter {chapter}  ·  {state}"), ty::META, tint)
                                     .flex_1()
                                     .min_w_0()
                                     .truncate(),
                             )
-                            .child(
-                                row()
-                                    .flex_none()
-                                    .items_center()
-                                    .gap(px(space::XS))
-                                    .child(row().flex_none().w(px(52.)).justify_end().child(
-                                        number(format!("{count}/{total}"), ty::META, colors().soft),
-                                    ))
-                                    .child(row().flex_none().w(px(40.)).justify_end().child(
-                                        number(format!("{percent}%"), ty::META, colors().ink),
-                                    )),
-                            ),
+                            .child(txt(
+                                if count > 0 {
+                                    format!("{count} of {total}")
+                                } else {
+                                    format!(
+                                        "{total} {}",
+                                        if total == 1 { "lesson" } else { "lessons" }
+                                    )
+                                },
+                                ty::META,
+                                colors().soft,
+                            )),
                     )
                     .child(
                         title(
@@ -616,7 +679,7 @@ impl Dashboard<'_> {
                         )
                         .flex_1(),
                     )
-                    .child(bar(count, total, current)),
+                    .when(count > 0, |v| v.child(bar(count, total, current))),
                 );
             }
             for _ in group.len()..chapters {
@@ -749,10 +812,7 @@ impl Dashboard<'_> {
         let heading = if let Some((i, total, stage_title)) = stage {
             col()
                 .gap(px(space::TINY))
-                .child(cap(format!(
-                    "STUDY PLAN     /     STAGE {} OF {total}",
-                    i + 1
-                )))
+                .child(cap(format!("Study plan   ·   Stage {} of {total}", i + 1)))
                 .child(title(
                     stage_title.to_owned(),
                     if look().modern() {
@@ -763,7 +823,11 @@ impl Dashboard<'_> {
                 ))
         } else {
             title(
-                "Dashboard",
+                if self.started {
+                    "Pick up where you left off"
+                } else {
+                    "Your first lesson"
+                },
                 if compact_hero {
                     ty::CARD_TITLE
                 } else {

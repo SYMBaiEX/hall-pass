@@ -17,6 +17,7 @@ pub enum Action {
     Unpin(usize),
     Current,
     Add,
+    #[cfg(target_os = "macos")]
     StartBackground,
     Flow,
     #[cfg(target_os = "macos")]
@@ -569,6 +570,12 @@ impl Hall {
             Action::Pick(_) | Action::Pin if offline() => {
                 browser.notice = Some("Spotify playlists require an internet connection.");
             }
+            #[cfg(target_os = "ios")]
+            Action::Pick(i) => {
+                if let Some((id, _, _)) = browser.shelf.item(i) {
+                    open_music(&format!("https://open.spotify.com/playlist/{id}"), cx);
+                }
+            }
             #[cfg(target_os = "macos")]
             Action::Pick(i) => {
                 if let Some((id, name, _)) = browser.shelf.item(i) {
@@ -582,12 +589,12 @@ impl Hall {
                     browser.open_tracks(page.id.clone(), page.name.clone(), n, true, w, cx)
                 }
             }
-            #[cfg(target_os = "macos")]
+            #[cfg(any(target_os = "macos", target_os = "ios"))]
             Action::Pin => {
                 let Some(id) = cx
                     .read_from_clipboard()
                     .and_then(|v| v.text())
-                    .and_then(|s| spotify::playlist_id(&s))
+                    .and_then(|s| moods::playlist_id(&s))
                 else {
                     browser.notice = Some("Copy a Spotify playlist link first.");
                     return;
@@ -632,12 +639,13 @@ impl Hall {
                 browser.notice =
                     Some("Offline mode is on. Spotify playlists need an internet connection.");
             }
+            #[cfg(target_os = "macos")]
             Action::StartBackground
                 if service == Some(Service::Spotify) && player.playback.state == State::Closed =>
             {
                 self.music(Control::Command(Verb::LaunchBackground), w, cx)
             }
-            Action::Add => cx.open_url(SHARE),
+            Action::Add => open_music(SHARE, cx),
             #[cfg(target_os = "macos")]
             Action::Flow => browser.open_tracks(FLOW.into(), NAME.into(), 0, false, w, cx),
             #[cfg(target_os = "macos")]
@@ -645,7 +653,7 @@ impl Hall {
                 if let Some(id) = cx
                     .read_from_clipboard()
                     .and_then(|v| v.text())
-                    .and_then(|s| spotify::playlist_id(&s))
+                    .and_then(|s| moods::playlist_id(&s))
                 {
                     browser.open_tracks(id, "Spotify playlist".into(), 0, false, w, cx)
                 } else {
@@ -831,7 +839,66 @@ fn tracks(items: &[Track], offset: usize, compact: bool) -> Div {
     list
 }
 
+#[cfg(all(feature = "visual-tests", target_os = "macos"))]
+thread_local! {
+    static THIRD_TRACK: std::cell::Cell<Option<Bounds<Pixels>>> = const { std::cell::Cell::new(None) };
+    static LAST_TRACK: std::cell::Cell<Option<Bounds<Pixels>>> = const { std::cell::Cell::new(None) };
+    static TRACK_COUNT: std::cell::Cell<Option<Bounds<Pixels>>> = const { std::cell::Cell::new(None) };
+}
+
+#[cfg(all(feature = "visual-tests", target_os = "macos"))]
+fn measure_playlist(
+    target: &'static std::thread::LocalKey<std::cell::Cell<Option<Bounds<Pixels>>>>,
+) -> impl IntoElement {
+    canvas(
+        move |bounds, w, _| {
+            let mask = w.content_mask().bounds;
+            let top_left = point(bounds.left() + px(1.), bounds.top() + px(1.));
+            let bottom_right = point(bounds.right() - px(1.), bounds.bottom() - px(1.));
+            target
+                .set((mask.contains(&top_left) && mask.contains(&bottom_right)).then_some(bounds));
+        },
+        |_, _, _, _| (),
+    )
+    .absolute()
+    .inset_0()
+}
+
+#[cfg(all(feature = "visual-tests", target_os = "macos"))]
+pub(in crate::ui) fn reset_compact_playlist_bounds() {
+    THIRD_TRACK.set(None);
+    LAST_TRACK.set(None);
+    TRACK_COUNT.set(None);
+}
+
+#[cfg(all(feature = "visual-tests", target_os = "macos"))]
+pub(in crate::ui) fn compact_playlist_bounds() -> (Bounds<Pixels>, Bounds<Pixels>) {
+    (
+        THIRD_TRACK
+            .get()
+            .expect("third playlist row is missing or clipped"),
+        TRACK_COUNT
+            .get()
+            .expect("playlist count is missing or clipped"),
+    )
+}
+
+#[cfg(all(feature = "visual-tests", target_os = "macos"))]
+pub(in crate::ui) fn last_playlist_bounds() -> (Bounds<Pixels>, Bounds<Pixels>) {
+    (
+        LAST_TRACK
+            .get()
+            .expect("last playlist row is missing or clipped"),
+        TRACK_COUNT
+            .get()
+            .expect("playlist count is missing or clipped"),
+    )
+}
+
 fn paging_footer(cx: &Cx, count: String, previous: Option<Action>, next: Option<Action>) -> Div {
+    let count = txt(count, ty::META, colors().soft);
+    #[cfg(all(feature = "visual-tests", target_os = "macos"))]
+    let count = count.relative().child(measure_playlist(&TRACK_COUNT));
     col().flex_none().gap(px(4.)).child(rule()).child(
         row()
             .flex_none()
@@ -845,13 +912,19 @@ fn paging_footer(cx: &Cx, count: String, previous: Option<Action>, next: Option<
                         v.child(small(cx, "Previous tracks", "chevron-left", action))
                     }),
             )
-            .child(txt(count, ty::META, colors().soft))
+            .child(count)
             .child(div().w(px(30.)).flex_none().when_some(next, |v, action| {
                 v.child(small(cx, "More tracks", "chevron-right", action))
             })),
     )
 }
 impl Player {
+    #[cfg(all(feature = "visual-tests", target_os = "macos"))]
+    pub(in crate::ui) fn sample_playlist_track_is_current(&self, index: usize) -> bool {
+        matches!(&self.browser.view, View::Tracks(page)
+            if page.items.get(index).is_some_and(|item| self.current_spotify_track(&item.id)))
+    }
+
     pub fn recommendation(&self, cx: &Cx) -> Div {
         let c = colors();
         let action = if cfg!(target_os = "macos") {
@@ -886,11 +959,11 @@ impl Player {
                     )
                     .child(icon("chevron-right", mark::SMALL, c.soft)),
             )
-            .when(cfg!(target_os = "macos"), |v| {
+            .when(cfg!(any(target_os = "macos", target_os = "ios")), |v| {
                 v.child(row().child(link(cx, "All study playlists", act(Action::Moods))))
             })
     }
-    pub fn playlist_panel(&self, cx: &Cx) -> Div {
+    pub fn playlist_panel(&self, cx: &Cx, max_height: f32) -> Div {
         let b = &self.browser;
         let c = colors();
         let name = match &b.view {
@@ -900,7 +973,10 @@ impl Player {
             View::Tracks(page) => &page.name,
             _ => "Current playlist",
         };
-        let limit = px(available_height().min(550.) - 2. * PAD - 2.);
+        // Use the enclosing player's actual height budget, including its padding.
+        let limit = px((max_height.min(550.) - 2. * PAD - 2.).max(0.));
+        #[cfg(target_os = "macos")]
+        let compact = limit < px(340.);
         let mut panel = col().max_h(limit).gap(px(6.)).child(
             row()
                 .gap(px(space::XS))
@@ -1003,53 +1079,70 @@ impl Player {
                         false,
                     )));
                 }
+                let mut track_list =
+                    col()
+                        .flex_none()
+                        .gap(px(if compact { 3. } else { space::SM }));
                 for (i, item) in page.items.iter().enumerate() {
                     let current = self.current_spotify_track(&item.id);
                     let playing = current && self.playback.state == State::Playing;
+                    let title = if compact && !item.detail.is_empty() {
+                        format!("{} · {}", item.name, item.detail)
+                    } else {
+                        item.name.clone()
+                    };
                     let label = col()
                         .min_w_0()
                         .flex_1()
                         .child(
-                            txt(
-                                item.name.clone(),
-                                ty::CONTROL,
-                                if current { c.accent } else { c.ink },
-                            )
-                            .truncate(),
+                            txt(title, ty::CONTROL, if current { c.accent } else { c.ink })
+                                .truncate(),
                         )
-                        .child(txt(item.detail.clone(), ty::META, c.soft).truncate());
+                        .when(!compact, |v| {
+                            v.child(txt(item.detail.clone(), ty::META, c.soft).truncate())
+                        });
                     if self.can_start_spotify() {
-                        body = body.child(
-                            tap(
-                                cx,
-                                format!(
-                                    "{} {} by {}",
-                                    if playing { "Pause" } else { "Play" },
-                                    item.name,
-                                    item.detail
-                                ),
-                                act(Action::Play(Some(i))),
-                            )
-                            .flex()
-                            .items_center()
-                            .flex_none()
-                            .gap(px(10.))
-                            .p(px(7.))
-                            .rounded(px(9.))
-                            .when(current, |v| v.bg(material::fill(Level::Selected)))
-                            .hover(|v| v.bg(rgb(c.hover)))
-                            .child(icon(
-                                if playing { "pause" } else { "play" },
-                                mark::SMALL,
-                                c.soft,
-                            ))
-                            .child(label),
+                        let track = tap(
+                            cx,
+                            format!(
+                                "{} {} by {}",
+                                if playing { "Pause" } else { "Play" },
+                                item.name,
+                                item.detail
+                            ),
+                            act(Action::Play(Some(i))),
                         )
+                        .flex()
+                        .items_center()
+                        .flex_none()
+                        .gap(px(10.))
+                        .px(px(7.))
+                        .py(px(if compact { 4. } else { 7. }))
+                        .min_h(px(30.))
+                        .rounded(px(9.))
+                        .when(current, |v| v.bg(material::fill(Level::Selected)))
+                        .hover(|v| v.bg(rgb(c.hover)))
+                        .child(icon(
+                            if playing { "pause" } else { "play" },
+                            mark::SMALL,
+                            c.soft,
+                        ))
+                        .child(label);
+                        #[cfg(feature = "visual-tests")]
+                        let track = if i == 2 {
+                            track.relative().child(measure_playlist(&THIRD_TRACK))
+                        } else if i + 1 == page.items.len() {
+                            track.relative().child(measure_playlist(&LAST_TRACK))
+                        } else {
+                            track
+                        };
+                        track_list = track_list.child(track)
                     } else {
-                        body = body.child(label.flex_none())
+                        track_list = track_list.child(label.flex_none())
                     }
                 }
                 if !page.items.is_empty() {
+                    body = body.child(track_list);
                     let end = page.offset + page.items.len();
                     let count = if page.more {
                         format!("{}–{end} tracks", page.offset + 1)

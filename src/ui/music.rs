@@ -17,6 +17,21 @@ mod spotify;
 
 const TRANSPORT_TAB_START: isize = -3;
 
+// Universal links can hand playback to the installed iOS app. A modal
+// Safari view would stop playing as soon as the learner returned to class.
+fn open_music(url: &str, _cx: &mut Cx) {
+    #[cfg(target_os = "ios")]
+    {
+        unsafe extern "C" {
+            fn hp_open_music(bytes: *const u8, length: usize);
+        }
+        // Only fixed service URLs and validated playlist IDs reach this call.
+        unsafe { hp_open_music(url.as_ptr(), url.len()) }
+    }
+    #[cfg(not(target_os = "ios"))]
+    _cx.open_url(url);
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Service {
     Spotify,
@@ -898,7 +913,7 @@ impl Hall {
             }
             Control::Select(service) => {
                 if !cfg!(target_os = "macos") {
-                    cx.open_url(service.web());
+                    open_music(service.web(), cx);
                     return;
                 }
                 p.cover.clear(cx);
@@ -1214,7 +1229,7 @@ impl Hall {
             return panel.child(p.studio_panel(cx));
         }
         if p.browser.visible() {
-            return panel.child(p.playlist_panel(cx));
+            return panel.child(p.playlist_panel(cx, max_height));
         }
         if let Some(service) = p.service
             && p.ready()
@@ -1317,12 +1332,20 @@ impl Hall {
         } else {
             panel = panel.child(txt(if cfg!(target_os="macos") {
                 "Choose a player to control what’s already playing on this Mac."
+            } else if cfg!(target_os = "ios") {
+                "Choose a player to open its app or website. Use Control Center for playback."
             } else {"Choose a web player to open in your browser. Playback controls are available on Mac."},ty::CONTROL,c.soft).flex_none());
         }
         if let Some(notice) = p.browser.notice() {
             panel = panel.child(txt(notice, ty::META, c.soft))
         }
-        if compact {
+        if compact && cfg!(target_os = "ios") {
+            panel.child(row().child(link(
+                cx,
+                "Study playlists",
+                Act::Music(Control::Browse(playlist::Action::Moods)),
+            )))
+        } else if compact {
             panel
         } else {
             panel.child(p.recommendation(cx))
@@ -1337,6 +1360,8 @@ impl Hall {
             .celebration
             .as_ref()
             .and_then(|event| event.display(w, self.p.reduce_motion || cx.reduce_motion()));
+        let touch = cfg!(target_os = "ios");
+        let keyboard = touch && w.insets().ime.bottom > px(0.);
         let narrow = width < 740. && reward.is_some();
         let full = p.ready() && width >= 860.;
         let label = p
@@ -1380,16 +1405,69 @@ impl Hall {
                     c.soft,
                 )),
             );
-        let bar = desk::study_bar_frame(0.)
-            .when(self.plugins.music, |v| v.child(player))
-            .when(!self.plugins.music && reward.is_none(), |v| {
-                v.child(div().flex_1())
-            });
+        // Desktop rewards include their own guide margin. The touch bar
+        // reserves a slot even when it shows a reward or keyboard control.
+        let reserve =
+            if self.settings.a.wisp && self.page != Page::Guide && (touch || reward.is_none()) {
+                wisp::footer_reserve(width)
+            } else {
+                0.
+            };
+        let width = width - reserve;
+        let bar = desk::study_bar_frame(reserve);
+        let bar = if touch {
+            let leading = row().flex_1().min_w_0();
+            // In short landscape the floating conversation provides its own
+            // accessible Done button. Keep the footer slot clear underneath.
+            let leading = if keyboard
+                && viewport().editing_landscape()
+                && self.page != Page::Guide
+                && self.chat.composer.read(cx).focus_handle(cx).is_focused(w)
+            {
+                leading
+            } else if keyboard {
+                leading.child(
+                    interactive("hide-keyboard", "Hide keyboard")
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .h(px(layout::STUDY_BAR))
+                        .min_w(px(60.))
+                        .child(txt("Done", ty::CONTROL, c.accent).font_weight(FontWeight::SEMIBOLD))
+                        .on_click(cx.listener(|s, _, w, cx| {
+                            w.focus(&s.focus, cx);
+                            w.dismiss_virtual_keyboard();
+                        })),
+                )
+            } else if self.plugins.music {
+                leading.child(
+                    tap(cx, "Study music", Act::Music(Control::Panel))
+                        .aria_expanded(p.open)
+                        .flex()
+                        .items_center()
+                        .gap(px(space::XXS))
+                        .h(px(layout::STUDY_BAR))
+                        .min_w(px(44.))
+                        .child(icon("headphones", mark::MEDIUM, c.soft))
+                        .child(txt("Music", ty::CONTROL, c.ink)),
+                )
+            } else {
+                leading
+            };
+            bar.child(leading)
+        } else {
+            bar.when(self.plugins.music, |v| v.child(player))
+                .when(!self.plugins.music && reward.is_none(), |v| {
+                    v.child(div().flex_1())
+                })
+        };
         if let Some(reward) = reward {
-            return bar.child(reward);
+            return bar.child(reward.when(touch, |v| v.mr_0().max_w(px(width * 0.5))));
         }
         let date = today();
-        let metrics_width = if self.plugins.music {
+        let metrics_width = if touch {
+            width * 0.52
+        } else if self.plugins.music {
             (width - if p.ready() { 310. } else { 160. }).max(180.)
         } else {
             width

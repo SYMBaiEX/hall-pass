@@ -53,20 +53,86 @@ Neither command publishes anything.
 
 ## Publish the release
 
-Commit the tested sources, push the matching tag, and publish all assets together.
-For example, with version 0.1.17 and a local release notes file, run
+Build from a clean checkout of the tested merge commit. Signing embeds the
+commit in the application as `HallPassSourceRevision`. The signed update
+must match the checkout used for publication. Push a new matching tag once
+all three platforms have passed review. For version 0.1.31, run
 
 ```sh
-git tag v0.1.17
-git push origin v0.1.17
-npm run mac:publish -- .build/release-notes.md
-git push origin main
+git tag v0.1.31
+git push origin v0.1.31
+gh run list --workflow desktop.yml --branch v0.1.31 --json databaseId,headSha,status,conclusion
 ```
 
-The publish command checks the remote tag, notarized DMG, ZIP, feed, and
-checksums before creating a public GitHub release. Use a new tag for every
-release. A push to main alone does not trigger an update. Avoid publishing
-a latest release without these assets or replacing a versioned ZIP.
+Wait for the Windows and Linux packaging jobs to succeed for that exact tag
+and commit. If a new run is needed, dispatch the workflow for the tag with
+`gh workflow run desktop.yml --ref v0.1.31`. Use the successful run's numeric
+ID as `RUN_ID` below. The working checkout, signed Mac packages and tagged
+commit must all be from the same tested source revision.
+
+```sh
+npm run mac:publish -- .build/release-notes.md RUN_ID
+gh release view v0.1.31 --json databaseId,isDraft,assets
+```
+
+The first command checks the tag, CI artifact provenance and checksums,
+notarized Mac installers, signed Sparkle feed and increasing build number.
+The draft contains nine assets including the five Mac files, Windows ZIP and
+checksum, and Linux tar.gz and checksum. Review the draft for exactly those
+files and record its numeric ID (`databaseId` in the command above).
+The existing latest release remains public during staging.
+
+After verifying the draft, publish the same release using its numeric
+`DRAFT_ID` in the following command.
+
+```sh
+npm run mac:publish -- .build/release-notes.md RUN_ID --publish DRAFT_ID
+```
+
+This re-downloads and verifies the candidate draft before publishing it as
+latest. It then downloads and checks all nine published files. If the
+publish request times out or the post-publication check fails, the release
+may already be live. Inspect its ID and the latest feed before any retry.
+If staging is interrupted, inspect the existing draft
+by tag and ID and compare its complete asset set with the verified local
+files and CI artifacts. Resume publication by explicit draft ID when the
+draft is complete. If files are missing or differ, resolve the draft
+before attempting publication. Preserve the previous public release,
+avoid overwriting assets or reusing a published tag, and never publish an
+incomplete draft manually.
+
+### Check what learners receive
+
+In the clean checkout used for signing, run this check while the two native
+artifacts are still available. Use the same desktop workflow run ID as
+publication. Keep the packaged Python at `.build/python/bin/python3.15`
+and all five files in `dist/notarized/`.
+
+```sh
+npm run mac:check-live -- RUN_ID "/path/to/previous/Hall Pass.app"
+```
+
+The check verifies the signed update and notarized installer. It uses GitHub CLI to read
+the release, tag, native run and artifacts. It downloads the nine published
+files and the latest DMG and appcast without GitHub credentials. They must
+match the verified packages byte for byte. A changed tag, run attempt,
+release or digest fails the check.
+
+The app path is optional. Use the previous notarized app from its release
+ZIP. The check verifies the app's signing team, notarization and update
+key before loading its Sparkle framework in a temporary process. Sparkle
+must discover the expected version, build and ZIP URL in an information-only
+check. This does not launch the learner app or install the update. Omit
+the path to check just the downloads and signatures.
+
+If the check fails, inspect the reported version, run and URLs. Recheck
+after a delayed public download becomes available. The command never
+creates, edits or republishes a release.
+
+After verifying delivery, update the site's links and checksums in
+[`install.html`](../website/pages/install.html), [release history](../website/pages/releases.html),
+[README](../README.md) and [browser checks](../scripts/test-public-shell.cjs).
+Keep links to previous downloads in release history.
 
 The website links to the latest DMG. Sparkle checks
 [the latest feed](https://github.com/SYMBaiEX/hall-pass/releases/latest/download/appcast.xml)

@@ -23,8 +23,8 @@ pub mod ty {
     pub const SANS: &str = "Geist";
     pub const TECH: &str = "Geist Mono";
     pub const DISPLAY_FONT: &str = "Alegreya";
-    // The browser text system can only resolve bundled families.
-    pub const MONO_FONT: &str = if cfg!(target_family = "wasm") {
+    // Use bundled families in the browser and on iOS.
+    pub const MONO_FONT: &str = if cfg!(any(target_family = "wasm", target_os = "ios")) {
         TECH
     } else if cfg!(target_os = "macos") {
         "Menlo"
@@ -162,7 +162,7 @@ pub fn install(a: Appearance, cx: &mut App) {
         theme.radius = px(look().corner(radius::CONTROL));
         theme.radius_lg = px(look().corner(radius::CARD));
         theme.mono_font_size = px(a.editor as f32);
-        if cfg!(target_family = "wasm") || a.modern() {
+        if cfg!(any(target_family = "wasm", target_os = "ios")) || a.modern() {
             theme.font_family = ty::SANS.into();
             theme.mono_font_family = ty::TECH.into();
         } else {
@@ -229,6 +229,63 @@ pub fn install(a: Appearance, cx: &mut App) {
 #[cfg(test)]
 mod tests {
     use super::{Appearance, Palette, appearance, color};
+
+    #[test]
+    fn built_in_themes_keep_their_own_surfaces_and_accents() {
+        use appearance::Scheme;
+
+        let start = Appearance::default();
+        assert_eq!(start.scheme, Scheme::Default);
+        assert_eq!(start.display(), "Geist");
+        assert_eq!(start.accent, None);
+        let default = Palette::new(start);
+        assert_eq!((default.nav, default.lift), (0x101010, 0x191919));
+
+        for (scheme, label, canvas, panel, accent) in [
+            (Scheme::Default, "Default", 0x080808, 0x121212, 0xe5e5e5),
+            (Scheme::Hall, "Blue", 0x111620, 0x1c2230, 0xf2ca79),
+            (Scheme::Paper, "Parchment", 0xf4ede0, 0xfffcf4, 0xa03f1f),
+            (Scheme::Glacier, "Glacier", 0xeaf0f8, 0xffffff, 0x2857ce),
+            (Scheme::Grove, "Evergreen", 0x0e201f, 0x172e2b, 0x7fe1b9),
+            (Scheme::Iris, "Iris", 0x1d1729, 0x2c233b, 0xd8afff),
+            (
+                Scheme::Midnight,
+                "High contrast",
+                0x000000,
+                0x0c0e13,
+                0xffeb60,
+            ),
+        ] {
+            let selected = Appearance { scheme, ..start };
+            let c = Palette::new(selected);
+            assert_eq!(scheme.label(), label);
+            assert_eq!(selected.with_accent(accent).accent, None, "{label}");
+            assert_eq!(
+                (c.bg, c.panel, scheme.seed()),
+                (canvas, panel, accent),
+                "{label}"
+            );
+            assert_eq!(c.primary_bottom, c.accent, "{label}");
+        }
+    }
+
+    #[test]
+    fn saved_accent_overrides_only_the_chosen_theme_accent() {
+        let saved = serde_json::json!({
+            "scheme": "default",
+            "accent": 0x7fe1b9,
+            "rewards": false,
+            "xp_bar": false,
+            "dots": false
+        });
+        let custom: Appearance = serde_json::from_value(saved).unwrap();
+        assert!(!custom.rewards && !custom.xp_bar && !custom.dots);
+        let c = Palette::new(custom);
+        assert_eq!((c.bg, c.panel, c.accent), (0x080808, 0x121212, 0x7fe1b9));
+        let reset = Palette::new(custom.with_accent(custom.scheme.seed()));
+        assert_eq!(reset.accent, 0xe5e5e5);
+    }
+
     #[test]
     fn text_pairs_are_legible() {
         for scheme in appearance::Scheme::ALL {

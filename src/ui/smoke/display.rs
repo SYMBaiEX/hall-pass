@@ -6,7 +6,11 @@ use crate::ui::appearance::{Appearance, Change, Scheme, Style};
 pub(super) fn key(cx: &mut AsyncWindowContext, key: &'static str) {
     cx.update(|w, cx| {
         w.draw(cx).clear(cx);
-        w.dispatch_keystroke(Keystroke::parse(key).unwrap(), cx);
+        // GPUI simulates the press and text input, but focused buttons
+        // activate on release, as they do for a physical keyboard.
+        let keystroke = Keystroke::parse(key).unwrap();
+        w.dispatch_keystroke(keystroke.clone(), cx);
+        w.dispatch_event(PlatformInput::KeyUp(KeyUpEvent { keystroke }), cx);
     })
     .unwrap()
 }
@@ -39,6 +43,32 @@ pub(super) fn click(cx: &mut AsyncWindowContext, dx: f32, dy: f32) {
     })
     .unwrap();
 }
+// Check the composited Home frame as well as the selected settings. A stale
+// cached layer can keep the previous palette even when look() is correct.
+fn check_home_surface(name: &str, scheme: Scheme) {
+    let frame = image::open(home().join(format!("{name}.png")))
+        .unwrap()
+        .into_rgb8();
+    // Broad ranges tolerate material gradients, display scale and animation.
+    let matching = frame
+        .pixels()
+        .step_by(17)
+        .filter(|pixel| {
+            let [r, g, b] = pixel.0;
+            match scheme {
+                Scheme::Default => r < 50 && r.abs_diff(g) <= 2 && r.abs_diff(b) <= 2,
+                Scheme::Grove => g < 80 && g > r.saturating_add(10) && g.abs_diff(b) < 10,
+                _ => unreachable!(),
+            }
+        })
+        .count();
+    let samples = frame.pixels().len().div_ceil(17);
+    assert!(
+        matching * 2 > samples,
+        "{name}: only {matching}/{samples} pixels match {scheme:?}"
+    );
+}
+
 const NOTE: &str = "# Hello from the offline editor\nprint(7)";
 fn custom() -> Appearance {
     let mut backgrounds = ambient::Backgrounds::default();
@@ -82,12 +112,67 @@ fn custom() -> Appearance {
 pub(super) fn start(w: &Window, cx: &mut Cx) {
     cx.spawn_in(w, exercise_display).detach();
 }
+async fn check_locked_chapter(this: &WeakEntity<Hall>, cx: &mut AsyncWindowContext) {
+    let (expected, active, trail) = this
+        .update(cx, |h, cx| {
+            assert!(h.page == Page::Home && h.msg.is_empty());
+            let key = h.lib.next(&h.p).unwrap();
+            let (_, _, _, first) = h.lib.lookup(&key).unwrap();
+            cx.notify();
+            (
+                format!("Locked · Complete “{}” first.", first.title),
+                h.p.active.clone(),
+                h.trail.len(),
+            )
+        })
+        .unwrap();
+    let offset = cx
+        .update(|w, cx| {
+            w.draw(cx).clear(cx);
+            let center = w.viewport_size().map(|side| side / 2.);
+            let target = dashboard::LOCKED_CHAPTER
+                .get()
+                .expect("second chapter is locked");
+            // Bring the chapter into view even when the compact window stacks cards.
+            this.update(cx, |h, cx| {
+                h.scroll
+                    .set_offset(point(px(0.), (center.height - target.y).min(px(0.))));
+                cx.notify();
+            })
+            .unwrap();
+            w.draw(cx).clear(cx);
+            dashboard::LOCKED_CHAPTER.get().unwrap() - point(center.width, center.height)
+        })
+        .unwrap();
+    click(cx, offset.x.into(), offset.y.into());
+    capture(cx, "locked-chapter").await;
+    cx.update(|w, cx| {
+        this.update(cx, |h, cx| {
+            assert!(h.page == Page::Home);
+            assert_eq!(h.msg, expected);
+            assert_eq!(h.p.active, active);
+            assert_eq!(h.trail.len(), trail);
+            h.act(Act::Dismiss, w, cx);
+            assert!(h.msg.is_empty() && h.page == Page::Home);
+            // The next fixture replaces the focused chapter with another course.
+            w.focus(&h.focus, cx);
+            h.scroll.set_offset(Default::default());
+            cx.notify();
+        })
+        .unwrap()
+    })
+    .unwrap();
+}
+
 async fn exercise_display(this: WeakEntity<Hall>, cx: &mut AsyncWindowContext) {
     let restarting = home().join("restart").exists();
     let act = |cx: &mut AsyncWindowContext, a: Act| {
         cx.update(|w, cx| this.update(cx, |v, cx| v.act(a, w, cx)).unwrap())
             .unwrap();
     };
+    if !restarting {
+        check_locked_chapter(&this, cx).await;
+    }
     let lesson = this
         .update(cx, |v, _| {
             assert_eq!(v.p.xp(), 0);
@@ -125,6 +210,18 @@ async fn exercise_display(this: WeakEntity<Hall>, cx: &mut AsyncWindowContext) {
         .unwrap();
     } else {
         capture(cx, "original").await;
+        check_home_surface("original", Scheme::Default);
+        for (scheme, name) in [
+            (Scheme::Grove, "evergreen-home"),
+            (Scheme::Default, "default-home"),
+        ] {
+            act(
+                cx,
+                Act::Settings(Change::Apply(Appearance { scheme, ..look() })),
+            );
+            capture(cx, name).await;
+            check_home_surface(name, scheme);
+        }
         insignia::collection_sheet();
         for (tab, name) in [(1, "path-tab"), (2, "reward-tab")] {
             act(cx, Act::Overview(tab));

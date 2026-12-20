@@ -1,5 +1,13 @@
-# Hall Pass Labs
-## Platform
-Web and macOS. Hall Pass is an open-source study desk for learners who want to practice with working code. Students can study locally without an account on Mac, or sign in to continue between devices. Educators can inspect and extend the lessons.
-## Public experience
-Show the actual workspace, a runnable example, and the Mac installation steps. Keep account choices and pricing legible. Wisp and the orbital artwork connect the site to the app. Respect motion preferences and preserve keyboard navigation. Public examples must stay separate from signed-in coursework. Never imply that local completions are verified credentials.
+# Hall Pass
+
+Hall Pass is an open-source place to try a subject, practice a skill and keep your work. A curious student, a career changer and an engineer returning to a project should all be able to start from a question that matters to them.
+
+## Product decisions
+
+- Offer an experiment before asking for a commitment. Make the first change visible and reversible. Let people choose another subject without starting over.
+- Return to the work. Lead with the next unfinished lesson, keep drafts safe and put the evidence of progress beside the task. Keep search, editors, course tools and review within reach.
+- Explain a mistake, give a next step and let the learner try again. Separate a private check from recorded practice and assessed credit. Recognition should never delay the next action.
+- Keep local study useful without a subscription. Cover the cost of running optional hosted services through the service offer. Explain the device, download, account and billing boundaries before sign-in.
+- Give educators and families a way to evaluate the experience before involving students. Keep administration separate. Preserve the fictional-data boundary of the classroom rehearsal.
+
+See the [decision record, evidence and verification](docs/experience/README.md) and [design system](docs/DESIGN.md).
