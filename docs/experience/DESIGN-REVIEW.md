@@ -115,3 +115,15 @@ A first choice gets a hint about what to look for. A revised choice gets an expl
 After a correct submission, try the same situation with a single change. The extra minute of pumping takes another 45 litres out of the tank. The practice result stays at one lesson and one award. Returning Home shows the previous lesson under Practiced and a direction for the next one.
 
 [An extra minute](evidence/practice/recorded.png) · [Home after reloading](evidence/practice/practiced.jpg)
+
+## CD-17 · Try a subject before choosing a course
+
+The previous directory asked a visitor to search or choose from nine paths. The new first screen offers a question with a working illustration. An early phone layout put the choices below the fold. At 320 × 844, all three answers now fit, and changing the question keeps the selected subject clear of the sticky navigation. The forecast drawing labels the prediction and the actual weather.
+
+[Previous directory](evidence/discovery/previous.png) · [First question](evidence/discovery/question.png) · [Small phone](evidence/discovery/refill.png) · [Forecast](evidence/discovery/weather.png) · [Desktop](evidence/discovery/desktop.png)
+
+## CD-18 · Keep the free route visible
+
+After the weather question, the learner can open Artificial Intelligence and choose between the free desktop app and Cloud. The download page names Machine Learning Foundations. Switching operating systems or reloading keeps that guidance. The link does not install a course automatically. A teacher can share a clean starting question even after answering it. If the browser declines to copy the link, it selects the address for manual copying.
+
+[The two study options](evidence/discovery/choice.png) · [The first course on the download page](evidence/discovery/download.png)
