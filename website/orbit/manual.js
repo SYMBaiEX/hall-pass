@@ -65,7 +65,7 @@ window.PublicSite.register('/orbit/manual.js', (signal) => {
         else group.scrollIntoView()
       } else if (!location.hash) choose(initial)
     }
-    choose(panels[0])
+    choose(initial)
     followLink()
     window.addEventListener('hashchange', followLink, { signal })
   }

@@ -523,6 +523,29 @@ async function checkPlatformDefaults(browser) {
     await selected(page, expected)
     assert.equal(new URL(page.url()).hash, '', name)
     if (name === 'Windows' || name === 'Linux') {
+      // Skip to content is an unrelated fragment, but the detected platform
+      // must still be used when that URL is opened or refreshed.
+      await page.locator('.hp-skip').press('Enter')
+      await page.waitForURL(origin + '/install#page-title')
+      await selected(page, expected)
+      await page.reload()
+      await selected(page, expected)
+      await page.goto(origin + '/pricing')
+      await page.goto(origin + '/install#page-title')
+      await selected(page, expected)
+
+      // In-page navigation must preserve an explicitly chosen platform,
+      // and Back must restore its platform fragment.
+      const other = expected === 'windows' ? 'linux' : 'windows'
+      await page.locator('[data-desktop-platform] button[aria-controls=' + other + ']').press('Enter')
+      await selected(page, other)
+      await page.locator('.hp-skip').press('Enter')
+      await page.waitForURL(origin + '/install#page-title')
+      await selected(page, other)
+      await page.goBack()
+      await page.waitForURL(origin + '/install#' + other)
+      await selected(page, other)
+
       for (const [hash, id] of [['windows','windows'],['linux','linux'],['silicon','silicon'],['intel','intel'],['updates','silicon']]) {
         await page.goto(origin + '/install#' + hash)
         await selected(page,id)
