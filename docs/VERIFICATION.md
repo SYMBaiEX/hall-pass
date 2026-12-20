@@ -1,5 +1,15 @@
 # Hall Pass verification
 
+## A short development pass
+
+Group edits to one learning journey before running the browser checks. With the pinned Marketplace, root and website dependencies, Chrome and Playwright Chromium installed, run `npm run test:learning` from the client root. It checks the tracked browser assets and assembles the site once. The checks cover drawing a pattern, trying subjects, opening the first lesson, recovering from a mistake and recording practice explicitly.
+
+For a Rust or art change that makes the tracked dashboard stale, rebuild it once with `HP_RELEASE_WASM=1 sh scripts/build-web-gpui.sh` using the pinned wasm-bindgen. HTML, CSS and browser test edits can reuse a current dashboard. After a browser assertion fails, rerun its file against that same site while fixing the test. Reassemble when the site source changes.
+
+For native changes, filter the UI tests to the affected modules. For example, `cargo test --locked --release --bin hall-pass -- ui::sampler ui::lesson ui::dashboard` exercises exploration, feedback and resuming. The Mac journeys use `bash scripts/smoke.sh marketplace`, `HALL_PASS_PAGES=choice-feedback bash scripts/smoke.sh resize` and `HALL_PASS_PAGES=home-retry bash scripts/smoke.sh resize`. On the simulator, `bash scripts/ios-ui-test.sh --sampler-small` and `bash scripts/ios-ui-test.sh --compare` cover the phone and iPad.
+
+Keep `npm run check:release` for a release candidate. Its full Rust and website suites supply the shared Cloud checks. It then runs the remaining Cloud fixtures once. Standalone `npm run cloud:test` still includes both sets.
+
 ## Marketplace checks
 
 From the client root, prepare the [pinned checkout](../marketplace.lock) once while connected. The setup command points the local `marketplace` symlink at that revision. If you were using an editable fork, restore it afterward with `python3 -B scripts/marketplace.py link ../hall-pass-marketplace`.

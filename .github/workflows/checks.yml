@@ -3,6 +3,9 @@ on:
   push:
     branches: [main]
   pull_request:
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 permissions:
   contents: read
 jobs:
@@ -56,6 +59,7 @@ jobs:
           node scripts/test-pickers.cjs
           node --test scripts/test-device-data.cjs scripts/test-reader-access.cjs
           node --test scripts/test-web-marketplace.cjs
+          node scripts/test-drawing-demo.cjs
       - name: Check the anonymous sample and keyboard navigation in Chromium
         run: node scripts/test-public-accessibility.cjs
       - name: Verify the local classroom handoff

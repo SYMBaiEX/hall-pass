@@ -44,7 +44,9 @@ cargo clippy --manifest-path services/spacetime/Cargo.toml --locked --target was
 npm test --prefix website
 python3 -B scripts/test-security.py
 python3 -B scripts/test-marketplace.py
-npm run cloud:test
+# The full Rust and website runs above already include cloud_portability,
+# runner_limits and the four website/server suites from cloud:test.
+npm run cloud:test:fixtures
 node scripts/test-account.cjs
 node --test scripts/test-device-data.cjs scripts/test-reader-access.cjs scripts/test-web-marketplace.cjs scripts/test-guide-speech.cjs
 # Run real Chrome journeys serially before the local Cloud cutover.
@@ -55,6 +57,7 @@ node scripts/test-learn.cjs
 node scripts/test-classroom.cjs
 HP_BROWSER=chrome node scripts/test-public-accessibility.cjs
 node scripts/test-public-shell.cjs
+node scripts/test-drawing-demo.cjs
 node scripts/test-cloud-cutover.cjs
 node --test scripts/test-backup.mjs
 node scripts/test-orbit.cjs

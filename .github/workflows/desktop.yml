@@ -25,6 +25,12 @@ on:
   # To rebuild a version, run gh workflow run desktop.yml --ref v0.1.31.
   workflow_dispatch:
 
+# Only newer commits on the same PR supersede a build. Each release and
+# manually requested rebuild keeps an independent group.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 permissions:
   contents: read
 
