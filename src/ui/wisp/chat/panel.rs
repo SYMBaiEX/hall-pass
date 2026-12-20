@@ -127,10 +127,40 @@ impl Chat {
             .detach();
         }
         let empty = label == "Send" && self.composer.read(cx).value().trim().is_empty();
+        #[cfg(target_os = "macos")]
+        let send = {
+            use gpui_component::{
+                Disableable,
+                button::{Button, ButtonVariants},
+            };
+            let primary = label != "Stop";
+            let control = Button::new("guide-composer-action")
+                .accessibility_label(label)
+                .when(primary, |b| b.primary())
+                .when(label == "Stop", |b| b.outline())
+                .disabled(empty)
+                .when(compact, |b| b.small())
+                .child(
+                    row()
+                        .gap(px(space::XS))
+                        .child(icon(
+                            symbol,
+                            mark::SMALL,
+                            if primary { c.on_primary } else { c.ink },
+                        ))
+                        .child(label),
+                )
+                .on_click(cx.listener(move |h, _, w, cx| h.act(action.clone(), w, cx)));
+            let slot = div().id("guide-composer-slot").child(control);
+            #[cfg(feature = "visual-tests")]
+            let slot = smoke::companion::probe(slot, label);
+            slot
+        };
+        #[cfg(not(target_os = "macos"))]
         let send = key_button(cx, label, symbol, action, !empty)
             .flex_none()
             .when(empty, |v| v.cursor_default());
-        #[cfg(feature = "visual-tests")]
+        #[cfg(all(feature = "visual-tests", not(target_os = "macos")))]
         let send = smoke::companion::probe(send, label);
         col()
             .flex_none()

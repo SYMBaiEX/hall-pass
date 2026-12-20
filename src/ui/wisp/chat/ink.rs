@@ -34,11 +34,16 @@ pub(super) fn glint(w: &mut Window, at: Point<Pixels>, radius: f32, ink: u32, al
 
 pub(super) const SETTLE: u64 = 215;
 type InkLayout = (TextLayout, ContentMask<Pixels>);
+#[cfg(not(target_family = "wasm"))]
+type PenFrame = (Point<Pixels>, Instant);
 #[derive(Default, Clone)]
 pub(super) struct Ink {
     layout: Rc<RefCell<Option<InkLayout>>>,
     times: Rc<[f32]>,
     destination: Rc<Cell<Option<Point<Pixels>>>>,
+    #[cfg(not(target_family = "wasm"))]
+    pen: Rc<Cell<Option<PenFrame>>>,
+    previous: Rc<str>,
 }
 impl Ink {
     pub fn new(turn: &Turn) -> Self {
@@ -47,6 +52,9 @@ impl Ink {
             destination: Default::default(),
             layout: Default::default(),
             times: times.into(),
+            #[cfg(not(target_family = "wasm"))]
+            pen: Default::default(),
+            previous: Default::default(),
         }
     }
     pub fn score(&self, turn: &Turn, id: u8) -> speech::Score {
@@ -57,10 +65,20 @@ impl Ink {
     pub fn update_stream(&mut self, text: &str, ms: u64) {
         if !Self::simple(text) {
             self.times = Rc::default();
+            self.previous = Rc::default();
             *self.layout.borrow_mut() = None;
             return;
         }
         let mut times = self.times.to_vec();
+        let shared = self
+            .previous
+            .chars()
+            .zip(text.chars())
+            .take_while(|(old, new)| old == new)
+            .map(|(ch, _)| ch.len_utf8())
+            .sum::<usize>();
+        times.truncate(shared);
+        self.previous = Rc::from(text);
         let now = ms.saturating_sub(dialogue::THINK_MS) as f32;
         times.truncate(text.len());
         let start = text.floor_char_boundary(times.len());
@@ -168,6 +186,40 @@ impl Ink {
                     );
                 }
             }
+        }
+    }
+
+    // Follow a shaped Markdown endpoint on the display clock. Reflows and
+    // scroll jumps reset the pen rather than dragging it across old messages.
+    #[cfg(not(target_family = "wasm"))]
+    fn write_rich(&self, elapsed: u64, last_delta: Option<Instant>, crew: Crew, w: &mut Window) {
+        let Some(target) = self.destination.get() else {
+            self.pen.set(None);
+            return;
+        };
+        let now = Instant::now();
+        let point = self.pen.get().map_or(target, |(from, last)| {
+            let seconds = now.saturating_duration_since(last).as_secs_f32();
+            let delta = target - from;
+            if seconds > 0.25 || f32::from(delta.y).abs() > 24. || f32::from(delta.x).abs() > 100. {
+                return target;
+            }
+            #[cfg(target_os = "macos")]
+            let fraction = crate::ui::mac::motion::pen_follow(seconds);
+            #[cfg(not(target_os = "macos"))]
+            let fraction = (seconds * 24.).min(1.);
+            from + delta * fraction
+        });
+        self.pen.set(Some((point, now)));
+        let age = last_delta.map_or(0., |last| now.saturating_duration_since(last).as_secs_f32());
+        let fade = (1. - age / (SETTLE as f32 / 1000.)).clamp(0., 1.);
+        let phase = elapsed as f32 * 0.018;
+        let color = mix(colors().ink, crew.color(), 58);
+        glint(w, point, 4.5 + phase.sin() * 1.2, color, fade);
+        for i in 1..=3 {
+            let t = i as f32 / 4.;
+            let at = point + gpui::point(px(-t * 13.), px((phase - i as f32).sin() * 4.));
+            glint(w, at, 2.5 * (1. - t), color, fade * (1. - t));
         }
     }
 
@@ -335,6 +387,8 @@ impl Chat {
             && !(stage.is_some() && self.editing());
         let ink = self.ink.clone();
         let elapsed = self.elapsed();
+        let sampled = Instant::now();
+        let last_delta = self.agent.last_delta;
         let waiting = self.agent.streaming()
             && self
                 .agent
@@ -354,12 +408,15 @@ impl Chat {
                 if !live {
                     return;
                 }
+                let elapsed = elapsed + sampled.elapsed().as_millis() as u64;
                 if let Some(t) = elapsed.checked_sub(dialogue::THINK_MS) {
-                    if waiting || formatted {
+                    if waiting {
                         ink.cast(t % dialogue::THINK_MS, None, crew, w);
-                        return;
+                    } else if formatted {
+                        ink.write_rich(t, last_delta, crew, w);
+                    } else {
+                        ink.paint(t, crew, w);
                     }
-                    ink.paint(t, crew, w);
                 } else {
                     let origin = stage.and_then(|drift| {
                         let (b, mask) = slot.0.get()?;
@@ -390,6 +447,9 @@ mod tests {
         let first = ink.times.clone();
         ink.update_stream("A🌙B finished", THINK_MS + 30);
         assert_eq!(&ink.times[..6], first.as_ref());
+        ink.update_stream("A☀️B finished", THINK_MS + 80);
+        assert_eq!(ink.times[0], first[0]);
+        assert!(ink.times[1] >= 80.);
     }
 
     #[test]

@@ -230,6 +230,9 @@ pub(super) struct Companion {
 impl Companion {
     pub fn new(hall: Entity<Hall>, w: &mut Window, cx: &mut Wcx) -> Self {
         cx.observe(&hall, |_, _, cx| cx.notify()).detach();
+        #[cfg(target_os = "macos")]
+        cx.observe(&hall.read(cx).chat.pulse.clone(), |_, _, cx| cx.notify())
+            .detach();
         cx.observe_window_activation(w, |s, w, cx| {
             if !w.is_window_active() {
                 s.hall.read(cx).chat.silence();

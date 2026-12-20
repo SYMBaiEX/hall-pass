@@ -533,7 +533,9 @@ impl Studio {
                     .child(action("Keep draft", "", Action::CancelReplace, false))
                     .child(action(label, "", replacement, true))));
         }
-        let tabs = row().flex_wrap().gap(px(space::XS)).children(
+        let tabs = kit::segments(
+            cx,
+            "workshop-section",
             [
                 ("Path details", Section::Path),
                 ("Lesson editor", Section::Lesson),
@@ -541,13 +543,14 @@ impl Studio {
             ]
             .into_iter()
             .map(|(label, section)| {
-                chip(
-                    cx,
+                (
                     label,
+                    label.to_owned(),
                     self.section == section,
                     Act::Workshop(Action::Section(section)),
                 )
-            }),
+            })
+            .collect(),
         );
         let tools = row()
             .flex_wrap()
@@ -601,7 +604,10 @@ impl Studio {
             })
             .child(rule());
         if self.section == Section::Preview {
-            return page.child(self.preview(document, cx, large));
+            return page.child(material::reveal(
+                "workshop-preview",
+                self.preview(document, cx, large),
+            ));
         }
         let editor = match self.section {
             Section::Path => self.path_form(editors, &document.snapshot(), cx),

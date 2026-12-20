@@ -191,24 +191,19 @@ impl Insight {
                     } else {
                         colors().accent
                     };
-                    v.child(
-                        row()
-                            .items_start()
-                            .gap(px(space::XS))
-                            .child(icon(
-                                if correct { "circle-check" } else { "lightbulb" },
-                                mark::LARGE,
-                                tone,
-                            ))
-                            .child(
-                                txt(reply.clone(), size, tone)
-                                    .flex_1()
-                                    .min_w_0()
-                                    .id("twist-feedback")
-                                    .role(Role::Status)
-                                    .aria_label(reply),
-                            ),
-                    )
+                    let feedback = row()
+                        .items_start()
+                        .gap(px(space::XS))
+                        .child(answer_mark(correct, mark::LARGE, tone, !material::motion()))
+                        .child(
+                            txt(reply.clone(), size, tone)
+                                .flex_1()
+                                .min_w_0()
+                                .id("twist-feedback")
+                                .role(Role::Status)
+                                .aria_label(reply),
+                        );
+                    v.child(material::reveal(("twist-feedback", i), feedback))
                 })
                 .child(txt(
                     "For practice only. Your result stays the same.",

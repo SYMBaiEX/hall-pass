@@ -70,7 +70,9 @@ pub(in crate::ui) struct Chat {
     typing: Option<Task<()>>,
     ink: ink::Ink,
     spoken: RefCell<spoken::Spoken>,
-    pulse: Entity<()>,
+    pub(super) pulse: Entity<()>,
+    #[cfg(target_os = "macos")]
+    transcript: Entity<MiniChat>,
     composing: Option<Instant>,
     composer_focused: bool,
 }
@@ -141,6 +143,12 @@ impl Chat {
             }
         })
         .detach();
+        let pulse = cx.new(|_| ());
+        #[cfg(target_os = "macos")]
+        let transcript = {
+            let hall = cx.entity();
+            cx.new(|cx| MiniChat::with_pulse(hall, pulse.clone(), false, cx))
+        };
         let mut chat = Self {
             composer,
             composer_rows: Rc::new(Cell::new(COMPOSER_ROWS)),
@@ -158,7 +166,9 @@ impl Chat {
             typing: None,
             ink: ink::Ink::default(),
             spoken: Default::default(),
-            pulse: cx.new(|_| ()),
+            pulse,
+            #[cfg(target_os = "macos")]
+            transcript,
             composing: None,
             composer_focused: false,
             slot: StageSlot::default(),
@@ -395,10 +405,9 @@ impl Chat {
                             chat.typing = None;
                         }
 
-                        if h.page == Page::Guide {
+                        chat.pulse.update(cx, |_, cx| cx.notify());
+                        if h.page == Page::Guide && (finished || !cfg!(target_os = "macos")) {
                             cx.notify();
-                        } else {
-                            chat.pulse.update(cx, |_, cx| cx.notify());
                         }
                         !finished
                     })
@@ -817,7 +826,11 @@ impl Hall {
                         .w_full()
                         .max_w(px(size as f32 * 40.))
                 } else {
-                    let (body, last) = reader::rich_layout(&t.reply, self.p.large);
+                    let (body, last) = if animate {
+                        reader::streaming_layout(&t.reply, self.p.large)
+                    } else {
+                        reader::rich_layout(&t.reply, self.p.large)
+                    };
                     if animate {
                         chat.ink.track(body, last)
                     } else {
@@ -1030,19 +1043,35 @@ impl Hall {
 
 // The floating view borrows the Hall conversation, including its input and
 // scroll position. Only reply ticks invalidate it during the animation.
-pub(super) struct MiniChat(Entity<Hall>);
+pub(super) struct MiniChat {
+    hall: WeakEntity<Hall>,
+    compact: bool,
+}
 impl MiniChat {
     pub(super) fn new(hall: Entity<Hall>, cx: &mut Context<Self>) -> Self {
-        cx.observe(&hall, |_, _, cx| cx.notify()).detach();
         let pulse = hall.read(cx).chat.pulse.clone();
+        Self::with_pulse(hall, pulse, true, cx)
+    }
+    fn with_pulse(
+        hall: Entity<Hall>,
+        pulse: Entity<()>,
+        compact: bool,
+        cx: &mut Context<Self>,
+    ) -> Self {
+        cx.observe(&hall, |_, _, cx| cx.notify()).detach();
         cx.observe(&pulse, |_, _, cx| cx.notify()).detach();
-        Self(hall)
+        Self {
+            hall: hall.downgrade(),
+            compact,
+        }
     }
 }
 impl Render for MiniChat {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         reset_ids();
-        self.0.update(cx, |h, cx| h.conversation(cx, true))
+        self.hall
+            .update(cx, |h, cx| h.conversation(cx, self.compact))
+            .unwrap_or_else(|_| div())
     }
 }
 impl Hall {
@@ -1326,7 +1355,17 @@ impl Hall {
             let setup_stage = compact_edit.then(|| self.guide_stage(side, cx));
             self.guide_setup(cx, setup_width, compact_edit, setup_stage)
         } else {
-            self.conversation(cx, false)
+            #[cfg(target_os = "macos")]
+            let conversation = div()
+                .flex()
+                .flex_col()
+                .size_full()
+                .min_h_0()
+                .min_w_0()
+                .child(self.chat.transcript.clone());
+            #[cfg(not(target_os = "macos"))]
+            let conversation = self.conversation(cx, false);
+            conversation
         };
         let split = if compact_edit {
             content

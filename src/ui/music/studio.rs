@@ -386,17 +386,45 @@ impl Player {
         let wide = viewport().width >= 760. && playlist::available_height() >= 385.;
         let mut body = col().gap(px(10.)).flex_none();
         if connected {
-            body = body.child(
-                row().gap(px(6.)).flex_wrap().children(
-                    [
-                        ("Study", Tab::Picks, Open),
-                        ("Library", Tab::Library, Library),
-                        ("Search", Tab::Search, Search),
-                        ("New playlist", Tab::New, New),
-                    ]
-                    .map(|(label, tab, cmd)| chip(cx, label, s.tab == tab, action(cmd))),
-                ),
+            #[cfg(target_os = "macos")]
+            let tabs = mac::kit::segments(
+                cx,
+                "music-studio-tabs",
+                [
+                    ("Study", Tab::Picks, Open),
+                    ("Library", Tab::Library, Library),
+                    ("Search", Tab::Search, Search),
+                    ("New playlist", Tab::New, New),
+                ]
+                .into_iter()
+                .map(|(label, tab, command)| {
+                    (
+                        label,
+                        format!("Music, {label}"),
+                        s.tab == tab,
+                        action(command),
+                    )
+                })
+                .collect(),
             );
+            #[cfg(target_os = "macos")]
+            {
+                body = body.child(tabs);
+            }
+            #[cfg(not(target_os = "macos"))]
+            {
+                body = body.child(
+                    row().gap(px(6.)).flex_wrap().children(
+                        [
+                            ("Study", Tab::Picks, Open),
+                            ("Library", Tab::Library, Library),
+                            ("Search", Tab::Search, Search),
+                            ("New playlist", Tab::New, New),
+                        ]
+                        .map(|(label, tab, cmd)| chip(cx, label, s.tab == tab, action(cmd))),
+                    ),
+                );
+            }
         } else if self.browser.signing_in.is_some() {
             body = body.child(txt(self.browser.connecting_message(), ty::CONTROL, c.soft))
         } else if !offline() && spotify::client_id().is_some() {

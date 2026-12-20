@@ -1,8 +1,11 @@
 //! The same reading/assignment panes and compact tabs on both hosts.
 use super::{navigation_tokens as nav, *};
 const COMPACT_SWITCHER: f32 = 34.;
+#[cfg(not(target_os = "macos"))]
 const COMPACT_SEGMENT: f32 = 32.;
+#[cfg(not(target_os = "macos"))]
 const COMPACT_SEGMENTED_WIDTH: f32 = 184.;
+#[cfg(not(target_os = "macos"))]
 fn pane_tab(cx: &Cx, label: &'static str, task: bool, selected: bool) -> Stateful<Div> {
     let active = task == selected;
     let color = if active {
@@ -43,6 +46,21 @@ pub(super) fn switcher(
     selected: bool,
     count: impl IntoElement,
 ) -> Div {
+    #[cfg(target_os = "macos")]
+    let segmented = mac::kit::segments(
+        cx,
+        "lesson-work-pane",
+        vec![
+            (
+                read,
+                format!("{read} pane"),
+                !selected,
+                Act::ShowTask(false),
+            ),
+            (work, format!("{work} pane"), selected, Act::ShowTask(true)),
+        ],
+    );
+    #[cfg(not(target_os = "macos"))]
     let segmented = row()
         .flex_none()
         .w(px(COMPACT_SEGMENTED_WIDTH))

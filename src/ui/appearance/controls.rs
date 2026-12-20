@@ -572,6 +572,33 @@ pub(crate) fn settings_tabs(cx: &Cx, selected: usize, width: f32, top_tabs: bool
         #[cfg(target_os = "macos")]
         (KEYS_TAB, "list-checks", "Shortcuts", true),
     ];
+    #[cfg(target_os = "macos")]
+    if top_tabs {
+        let options = entries
+            .iter()
+            .map(|&(i, _, name, _)| {
+                let label = match i {
+                    1 => "Type",
+                    2 => "Layout",
+                    KEYS_TAB => "Keys",
+                    _ => name,
+                };
+                (
+                    label,
+                    name.to_owned(),
+                    selected == i,
+                    Act::Settings(Change::Tab(i)),
+                )
+            })
+            .collect();
+        return div()
+            .w_full()
+            .min_w_0()
+            .id("settings-tabs")
+            .overflow_x_scrollbar()
+            .child(mac::kit::segments(cx, "settings-sections", options))
+            .into_any_element();
+    }
     let tab_button = |i: usize, symbol: &'static str, name: &'static str| {
         let active = selected == i;
         let label = if width < 640. || (cfg!(target_os = "macos") && top_tabs) {

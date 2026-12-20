@@ -313,8 +313,8 @@ async function check(browser, width, reduced = false) {
       const release = 'https://github.com/SYMBaiEX/hall-pass/releases/'
       const platforms = [
         ['Mac', 'silicon', release + 'latest/download/Hall-Pass-macOS-arm64.dmg'],
-        ['Windows', 'windows', release + 'download/v0.1.33/Hall-Pass-0.1.33-windows-x86_64.zip'],
-        ['Linux', 'linux', release + 'download/v0.1.33/Hall-Pass-0.1.33-linux-x86_64.tar.gz'],
+        ['Windows', 'windows', release + 'download/v0.1.34/Hall-Pass-0.1.34-windows-x86_64.zip'],
+        ['Linux', 'linux', release + 'download/v0.1.34/Hall-Pass-0.1.34-linux-x86_64.tar.gz'],
         ['Intel Mac', 'intel', null],
       ]
       const first = chooser.getByRole('button', {name:'Mac', exact:true})
@@ -334,7 +334,7 @@ async function check(browser, width, reduced = false) {
         if (download) assert.equal(await panel.locator('.actions .btn-primary').first().getAttribute('href'), download)
         if (id === 'windows' || id === 'linux') {
           assert.equal(await panel.getByRole('link', {name:'SHA-256 checksum'}).getAttribute('href'), download + '.sha256')
-          assert.equal(await panel.getByRole('link', {name:'Release notes'}).getAttribute('href'), release + 'tag/v0.1.33')
+          assert.equal(await panel.getByRole('link', {name:'Release notes'}).getAttribute('href'), release + 'tag/v0.1.34')
         }
         assert(await page.evaluate(() => document.body.scrollWidth <= innerWidth), label)
       }
@@ -565,7 +565,7 @@ async function checkPlatformDefaults(browser) {
       await selected(page,'silicon')
       await page.goto(origin + '/releases')
       await page.locator('[data-switch] [aria-pressed=true]').waitFor()
-      assert.equal(await page.locator('[data-switch] [aria-pressed=true]').getAttribute('aria-controls'),'v0.1.33')
+      assert.equal(await page.locator('[data-switch] [aria-pressed=true]').getAttribute('aria-controls'),'v0.1.34')
     }
     await page.close()
   }

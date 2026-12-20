@@ -21,6 +21,13 @@ fn unit(spring: Spring, t: f32) -> f32 {
     }
 }
 
+// Exponential response of a critically damped spring sampled on the
+// display clock. The bounded gain keeps short deltas moving even at 120 Hz.
+pub(in crate::ui) fn pen_follow(seconds: f32) -> f32 {
+    let (position, _) = Spring::new(0.065, 0.).sample(0., 20., 1., seconds);
+    position.clamp(0., 1.)
+}
+
 pub(in crate::ui) fn reveal(t: f32) -> f32 {
     unit(REVEAL, t)
 }
