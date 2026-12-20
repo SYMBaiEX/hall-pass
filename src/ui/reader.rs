@@ -7,6 +7,7 @@ use std::ops::Range;
 
 #[derive(Default)]
 struct Passage {
+    end: Option<(TextLayout, usize)>,
     text: String,
     styles: Vec<(Range<usize>, HighlightStyle)>,
     code_fonts: Vec<(Range<usize>, SharedString)>,
@@ -16,17 +17,22 @@ struct Passage {
 impl Passage {
     fn take(&mut self) -> StyledText {
         self.inline_math.clear();
-        StyledText::new(std::mem::take(&mut self.text))
+        let len = self.text.len();
+        let text = StyledText::new(std::mem::take(&mut self.text))
             .with_highlights(std::mem::take(&mut self.styles))
-            .with_font_family_overrides(std::mem::take(&mut self.code_fonts))
+            .with_font_family_overrides(std::mem::take(&mut self.code_fonts));
+        self.end = Some((text.layout().clone(), len));
+        text
     }
 
     fn take_inline(&mut self, em: f32, leading: f32) -> Div {
+        self.end = None;
         inline_flow(
             std::mem::take(&mut self.text),
             std::mem::take(&mut self.styles),
             std::mem::take(&mut self.code_fonts),
             std::mem::take(&mut self.inline_math),
+            &mut self.end,
             em,
             leading,
         )
@@ -179,16 +185,18 @@ fn inline_flow(
     styles: Vec<(Range<usize>, HighlightStyle)>,
     code_fonts: Vec<(Range<usize>, SharedString)>,
     math: Vec<(usize, String)>,
+    end: &mut Option<(TextLayout, usize)>,
     em: f32,
     leading: f32,
 ) -> Div {
     let mut lines = vec![Vec::new()];
     for piece in inline_pieces(&text, &math) {
         match piece {
-            InlinePiece::Math(source) => lines
-                .last_mut()
-                .expect("inline flow always has a line")
-                .push(inline_math_element(&source, em, leading)),
+            InlinePiece::Math(source) => {
+                let line = lines.last_mut().expect("inline flow always has a line");
+                line.push(inline_math_element(&source, em, leading));
+                *end = None;
+            }
             InlinePiece::Text(range) => {
                 let mut start = range.start;
                 while start < range.end {
@@ -197,7 +205,10 @@ fn inline_flow(
                     let tokens = word_ranges(&text, start..line_end, &code_fonts)
                         .into_iter()
                         .map(|word| {
-                            styled_slice(&text, word, &styles, &code_fonts).into_any_element()
+                            let len = word.len();
+                            let token = styled_slice(&text, word, &styles, &code_fonts);
+                            *end = Some((token.layout().clone(), len));
+                            token.into_any_element()
                         });
                     lines
                         .last_mut()
@@ -211,6 +222,13 @@ fn inline_flow(
                 }
             }
         }
+    }
+    if end.is_none() && cfg!(target_os = "macos") {
+        // Raster math has no text layout. A zero-width glyph after the formula
+        // follows it onto the correct wrapped line.
+        let anchor = StyledText::new("\u{200b}");
+        *end = Some((anchor.layout().clone(), 0));
+        lines.last_mut().unwrap().push(anchor.into_any_element());
     }
     col()
         .w_full()
@@ -283,6 +301,12 @@ pub(super) fn guided_body(body: &str, large: bool) -> Div {
 }
 
 pub(super) fn rich(body: &str, large: bool) -> Div {
+    rich_layout(body, large).0
+}
+
+// Let the Guide position the pen on the actual shaped text, even when
+// Markdown delimiters, a heading or inline code change the glyph offsets.
+pub(super) fn rich_layout(body: &str, large: bool) -> (Div, Option<(TextLayout, usize)>) {
     let size = if large {
         ty::READING_LARGE
     } else {
@@ -374,15 +398,19 @@ pub(super) fn rich(body: &str, large: bool) -> Div {
                 blocks += 1;
             }
             Event::End(TagEnd::CodeBlock) => {
+                let mut end = None;
                 page = page.child(match fence.take() {
                     Some(kind) => reading_figure(kind, &line.text, large),
                     None if cfg!(target_os = "macos") || look().modern() => {
-                        example(line.text.trim_end_matches('\n'), large)
+                        example_with_end(line.text.trim_end_matches('\n'), large, &mut end)
                     }
                     None => block(line.text.trim_end_matches('\n')),
                 });
                 blocks += 1;
-                line = Passage::default();
+                line = Passage {
+                    end,
+                    ..Passage::default()
+                };
             }
             Event::Start(Tag::Strong) => bold += 1,
             Event::End(TagEnd::Strong) => bold -= 1,
@@ -449,7 +477,8 @@ pub(super) fn rich(body: &str, large: bool) -> Div {
             _ => {}
         }
     }
-    line.text_block(page, &mut blocks, em, leading)
+    let page = line.text_block(page, &mut blocks, em, leading);
+    (page, line.end)
 }
 
 fn reading_figure(kind: Kind, source: &str, large: bool) -> Div {
@@ -461,6 +490,11 @@ fn reading_figure(kind: Kind, source: &str, large: bool) -> Div {
 
 #[cfg(not(target_family = "wasm"))]
 pub(super) fn example(text: &str, large: bool) -> Div {
+    example_with_end(text, large, &mut None)
+}
+
+#[cfg(not(target_family = "wasm"))]
+fn example_with_end(text: &str, large: bool, _end: &mut Option<(TextLayout, usize)>) -> Div {
     let size = if cfg!(target_os = "macos") {
         if large { ty::READING_LARGE } else { ty::BODY }
     } else if large {
@@ -469,6 +503,18 @@ pub(super) fn example(text: &str, large: bool) -> Div {
         ty::CONTROL
     };
     let content: SharedString = text.to_owned().into();
+    #[cfg(target_os = "macos")]
+    let code = {
+        let styled = StyledText::new(content.clone());
+        *_end = Some((styled.layout().clone(), text.len()));
+        div()
+            .font_family(look().mono())
+            .text_color(rgb(colors().code))
+            .line_height(relative(look().leading as f32 / 100.))
+            .child(styled)
+    };
+    #[cfg(not(target_os = "macos"))]
+    let code = mono(content.clone());
     col()
         .w_full()
         .min_w_0()
@@ -509,8 +555,7 @@ pub(super) fn example(text: &str, large: bool) -> Div {
         )
         .child(rule())
         .child(
-            mono(content)
-                .min_w_0()
+            code.min_w_0()
                 .text_size(px(size as f32))
                 .p(px(space::SM))
                 .when(cfg!(target_os = "macos"), |v| {
@@ -534,6 +579,11 @@ pub(super) fn block(body: &str) -> Div {
                     v.text_size(px(ty::BODY as f32))
                 }),
         )
+}
+
+#[cfg(target_family = "wasm")]
+fn example_with_end(text: &str, large: bool, _: &mut Option<(TextLayout, usize)>) -> Div {
+    example(text, large)
 }
 
 #[cfg(target_family = "wasm")]

@@ -6,6 +6,14 @@ The first ChatGPT model is **GPT-6 Luna** (`gpt-6-luna`). Reasoning starts at th
 
 Press Enter to send or Shift+Enter for another line. Stop interrupts generation. Failed requests offer Retry. The floating chat shares the Guide page’s current conversation. Each companion has a distinct teaching style and separate history. Try asking “Find a loop lesson and let me open it” or “How close am I to my weekly goal?”
 
+## Choosing a provider on Mac
+
+Open **Settings → Chat** to see detected installations. The provider menu includes **On device** and ChatGPT via Codex. When Hall Pass finds Ollama or LM Studio, it also offers that server. Reopen Chat settings after installing an app. Hall Pass can recognize Claude and OpenCode installations, but it has no chat connection for them.
+
+Start the selected server and choose **Refresh** to query its model list. Choose a chat model in **Model**. The **Reasoning effort** menu appears only when a model advertises supported levels. Hall Pass connects to Ollama on `127.0.0.1:11434` and LM Studio on `127.0.0.1:1234`. Both use `/v1/models` and streaming `/v1/chat/completions`. Hall Pass never starts either server or downloads models.
+
+The server receives your message and up to three recent exchanges from this conversation with the same provider. Its configuration determines where inference happens. Automatic lesson and progress tools require Codex. Choose **On device** for the built-in offline replies.
+
 ## Reading and revisiting a chat
 
 Short conversations sit above the composer. Wisp follows incoming text until you scroll up. Use the down arrow beside Send to return to the latest reply. The transcript initially shows up to 50 exchanges. **Show earlier messages** loads the previous batch above the current exchanges.

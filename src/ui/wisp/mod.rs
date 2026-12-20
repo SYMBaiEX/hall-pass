@@ -579,6 +579,17 @@ impl Render for Companion {
             self.grab = None;
         }
 
+        // A cached or throttled ambient background is not an animation clock
+        // for the pen. Drive just the companion layer while letters are landing.
+        if (self.page == Page::Guide || self.panel == Panel::Hello)
+            && hall.chat.writing()
+            && w.is_window_active()
+            && w.is_visible()
+            && !hall.p.reduce_motion
+            && !cx.reduce_motion()
+        {
+            w.request_animation_frame();
+        }
         if self.page == Page::Guide {
             let reduced = hall.p.reduce_motion || cx.reduce_motion();
             self.body.articulation = if w.is_window_active() && w.is_visible() && !reduced {

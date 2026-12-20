@@ -74,30 +74,29 @@ impl Tools<'_> {
                     .child(action_menu(cx, "lesson-aids", "Lesson tools".into(), aids)),
             );
         } else if native_mac {
-            left = left.child(
-                row()
-                    .gap(px(space::XS))
-                    .flex_wrap()
-                    .items_center()
-                    .child(mac_tool(
-                        cx,
-                        if bookmarked { "Bookmarked" } else { "Bookmark" },
+            #[cfg(target_os = "macos")]
+            {
+                let mut tools = vec![
+                    (
+                        if bookmarked { "Bookmarked" } else { "Bookmark" }.into(),
                         bookmarked,
                         Act::Bookmark,
-                    ))
-                    .child(mac_tool(cx, "My notes", show_notes, Act::Notes))
-                    .when(lab_available, |v| {
-                        v.child(mac_tool(cx, "Python lab", lab, Act::Notebook))
-                    })
-                    .when_some(speech, |v, (playing, _)| {
-                        v.child(mac_tool(
-                            cx,
-                            if playing { "Stop reading" } else { "Listen" },
-                            playing,
-                            Act::Narrate,
-                        ))
-                    }),
-            );
+                    ),
+                    ("My notes".into(), show_notes, Act::Notes),
+                ];
+                if lab_available {
+                    tools.push(("Python lab".into(), lab, Act::Notebook));
+                }
+                left = left.child(
+                    row()
+                        .gap(px(space::XS))
+                        .flex_wrap()
+                        .child(mac::kit::choices(cx, "Lesson tools", tools))
+                        .when_some(speech, |v, (playing, _)| {
+                            v.child(listen(true, playing, false, cx))
+                        }),
+                );
+            }
         } else {
             left = left.child(
                 row()
@@ -142,28 +141,6 @@ impl Tools<'_> {
         }
         left
     }
-}
-
-fn mac_tool(cx: &Cx, label: &str, selected: bool, action: Act) -> Stateful<Div> {
-    let c = colors();
-    key_tap(cx, label.to_owned(), action)
-        .aria_selected(selected)
-        .flex_none()
-        .flex()
-        .items_center()
-        .min_h(px(36.))
-        .px(px(space::SM))
-        .rounded(px(look().corner(radius::CONTROL)))
-        .when(selected, |v| v.bg(rgb(c.selected)))
-        .hover(|v| v.bg(rgb(c.hover)))
-        .child(
-            txt(
-                label.to_owned(),
-                ty::CONTROL,
-                if selected { c.ink } else { c.soft },
-            )
-            .font_weight(FontWeight::MEDIUM),
-        )
 }
 
 pub(super) fn listen(compact: bool, playing: bool, failed: bool, cx: &Cx) -> Div {

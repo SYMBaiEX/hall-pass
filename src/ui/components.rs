@@ -123,8 +123,13 @@ pub(super) fn answer_mark(pass: bool, size: u16, tone: u32, reduced: bool) -> Di
     }
     slot.child(glyph.with_animation(
         "correct-answer-mark",
-        Animation::new(Duration::from_millis(effect::REVEAL_MS)).with_easing(ease_in_out),
+        Animation::new(Duration::from_millis(effect::REVEAL_MS)),
         move |v, t| {
+            #[cfg(target_os = "macos")]
+            let scale = mac::motion::success_scale(t);
+            #[cfg(not(target_os = "macos"))]
+            let t = ease_in_out(t);
+            #[cfg(not(target_os = "macos"))]
             let scale = if t < 0.7 {
                 0.72 + 0.52 * t
             } else {
@@ -404,22 +409,51 @@ fn track() -> Div {
         .border_color(rgb(colors().strong_edge))
         .bg(material::fill(Level::Well))
 }
-fn progress_fill(gold: bool) -> Div {
+fn progress_color(gold: bool) -> u32 {
     let c = colors();
-    let tone = if gold && (!look().modern() || look().accent.is_some()) {
+    if gold && (!look().modern() || look().accent.is_some()) {
         c.accent
     } else {
         c.green
-    };
+    }
+}
+
+fn progress_fill(gold: bool) -> Div {
+    let tone = progress_color(gold);
     div()
         .rounded_full()
         .h_full()
-        .bg(grad(mix(tone, c.ink, 20), tone))
+        .bg(grad(mix(tone, colors().ink, 20), tone))
 }
 pub fn bar(done: usize, all: usize, gold: bool) -> Div {
     let fraction = (done as f32 / all.max(1) as f32).min(1.);
     track().child(progress_fill(gold).w(relative(fraction)))
 }
+/// Keep the goal and its unit available to assistive technology on Mac.
+pub fn goal_bar(
+    id: impl Into<ElementId>,
+    label: &str,
+    done: usize,
+    total: usize,
+    gold: bool,
+) -> Div {
+    #[cfg(target_os = "macos")]
+    {
+        mac::kit::progress(
+            id,
+            format!("{label}, {done} of {total}"),
+            done,
+            total,
+            progress_color(gold),
+        )
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = (id, label);
+        bar(done, total, gold)
+    }
+}
+
 pub fn level_bar(xp: usize, total: usize, reduced: bool) -> Div {
     let fraction = (xp as f32 / total as f32).min(1.);
     if reduced {

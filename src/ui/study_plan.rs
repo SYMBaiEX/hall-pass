@@ -4,6 +4,8 @@ use super::*;
 use std::collections::BTreeSet;
 
 pub(super) struct Stage<'a> {
+    #[cfg(target_os = "macos")]
+    pub plan_index: usize,
     pub name: &'a str,
     pub checkpoint: &'a str,
     pub path: &'a str,
@@ -29,14 +31,30 @@ impl Plan<'_> {
         let mac = cfg!(target_os = "macos");
         let narrow = viewport().inner() < if mac { 760. } else { 620. };
         let heading = title(
-            if mac {
-                "Study plan across subjects"
-            } else {
-                "Your study plan"
-            },
+            if mac { "Study plan" } else { "Your study plan" },
             if narrow { ty::SECTION } else { ty::PAGE },
         );
         let shortcut = link(cx, self.shortcut.0, self.shortcut.1);
+        #[cfg(target_os = "macos")]
+        let guide = mac::kit::segments(
+            cx,
+            "study-plan-view",
+            vec![
+                (
+                    "Stages",
+                    "Study plan stages".into(),
+                    !self.show_guide,
+                    self.toggle_guide.clone(),
+                ),
+                (
+                    "Study tips",
+                    "Study tips".into(),
+                    self.show_guide,
+                    self.toggle_guide.clone(),
+                ),
+            ],
+        );
+        #[cfg(not(target_os = "macos"))]
         let guide = button(
             cx,
             if self.show_guide {
@@ -53,7 +71,16 @@ impl Plan<'_> {
             ty::CONTROL,
             colors().soft,
         );
-        let (heading, actions) = if narrow {
+        let (heading, actions) = if mac && !narrow {
+            (
+                dashboard::heading_actions(
+                    heading,
+                    row().gap(px(space::SM)).child(guide).child(shortcut),
+                    false,
+                ),
+                row(),
+            )
+        } else if narrow {
             (
                 heading,
                 col()
@@ -70,29 +97,53 @@ impl Plan<'_> {
                     .when(!mac, |v| v.child(tip.flex_1().min_w_0())),
             )
         };
-        let introduction = if mac {
-            "Study across your installed subjects if you choose. Finish each stage to unlock the next."
-        } else {
-            "These stages follow your installed paths. Finish each lesson to unlock the next. You can also study a path on its own."
-        };
         let mut page = col()
-            .gap(px(look().space(if narrow { space::SM } else { space::MD })))
-            .child(heading)
-            .child(txt(introduction, ty::BODY, colors().ink).max_w(px(780.)))
-            .child(actions);
+            .gap(px(look().space(if narrow || mac {
+                space::SM
+            } else {
+                space::MD
+            })))
+            .child(heading);
         #[cfg(target_os = "macos")]
         {
-            page = page.child(
-                row()
-                    .flex_wrap()
-                    .gap(px(space::SM))
-                    .child(txt(
-                        "Prefer to stay with one subject?",
-                        ty::CONTROL,
-                        colors().soft,
-                    ))
-                    .child(link(cx, "Choose a path", Act::Go(Page::Paths))),
-            );
+            let completed = self.stages.iter().filter(|s| s.done == s.total).count();
+            if !self.show_guide && !self.stages.is_empty() {
+                let total = self.stages.len();
+                page = page.child(
+                    row()
+                        .gap(px(space::SM))
+                        .child(mac::kit::goal_ring(
+                            "plan-total",
+                            format!("{completed} of {total} stages complete"),
+                            completed,
+                            total,
+                            32.,
+                        ))
+                        .child(
+                            col()
+                                .flex_1()
+                                .min_w_0()
+                                .child(title(
+                                    format!("{completed} of {total} stages complete"),
+                                    ty::CONTROL,
+                                ))
+                                .when(completed < total, |v| {
+                                    v.child(txt(
+                                        "Finish a stage to unlock the next.",
+                                        ty::META,
+                                        colors().soft,
+                                    ))
+                                }),
+                        )
+                        .child(link(cx, "Choose a path", Act::Go(Page::Paths))),
+                );
+            }
+        }
+        if !mac {
+            page = page.child(txt("These stages follow your installed paths. Finish each lesson to unlock the next. You can also study a path on its own.", ty::BODY, colors().ink).max_w(px(780.)));
+        }
+        if !mac || narrow {
+            page = page.child(actions);
         }
         if self.show_guide {
             for (i, &(heading, body)) in STUDY_TIPS.iter().enumerate() {
@@ -130,20 +181,25 @@ impl Plan<'_> {
                                 )),
                         )
                         .when(open, |v| {
-                            v.child(
-                                lesson::rich(body, self.large)
-                                    .px(px(look().space(space::MD)))
-                                    .pb(px(look().space(space::MD))),
-                            )
+                            let detail = lesson::rich(body, self.large)
+                                .px(px(look().space(space::MD)))
+                                .pb(px(look().space(space::MD)));
+                            #[cfg(target_os = "macos")]
+                            let detail = material::reveal(("study-tip", i), detail);
+                            v.child(detail)
                         }),
                 );
             }
             page = page.child(row().child(link(cx, "Back to my stages", self.toggle_guide)));
+            if mac {
+                return page;
+            }
         }
         let count = self.stages.len();
-        let mut previous_stage: Option<&str> = None;
         for (i, stage) in self.stages.into_iter().enumerate() {
             let Stage {
+                #[cfg(target_os = "macos")]
+                plan_index,
                 name,
                 checkpoint,
                 path,
@@ -188,83 +244,140 @@ impl Plan<'_> {
                     control
                 };
                 row().child(action)
-            } else if mac {
-                row().child(txt(
-                    "Complete earlier stages first",
-                    ty::CONTROL,
-                    colors().soft,
-                ))
             } else {
                 tag("lock", label, colors().soft)
             };
             if mac {
+                // Tips and stage disclosures are separate groups in the plan.
+                #[cfg(not(target_os = "macos"))]
+                let plan_index = i;
+                let key = STUDY_TIPS.len() + plan_index;
+                let expanded = active != self.guide_sections.contains(&key);
+                let index = material::surface(
+                    row()
+                        .justify_center()
+                        .flex_none()
+                        .size(px(36.))
+                        .rounded(px(look().corner(radius::CHIP))),
+                    if active {
+                        material::Level::Selected
+                    } else {
+                        material::Level::Well
+                    },
+                )
+                .child(material::number(
+                    format!("{:02}", i + 1),
+                    ty::BODY,
+                    if finished {
+                        colors().green
+                    } else if active {
+                        colors().ink
+                    } else {
+                        colors().soft
+                    },
+                ));
                 let context = col()
                     .min_w_0()
-                    .gap(px(space::XS))
+                    .flex_1()
+                    .gap(px(space::TINY))
+                    .child(txt(path.to_owned(), ty::META, colors().soft))
+                    .child(title(name.to_owned(), ty::ROW_TITLE));
+                let heading = tap(
+                    cx,
+                    format!("Stage {} · {name} · Goal and lesson", i + 1),
+                    (self.toggle_section)(key),
+                )
+                .aria_expanded(expanded)
+                .flex()
+                .items_center()
+                .gap(px(space::SM))
+                .min_w_0()
+                .flex_1()
+                .child(index)
+                .child(context)
+                .child(icon(
+                    if expanded {
+                        "chevron-up"
+                    } else {
+                        "chevron-down"
+                    },
+                    mark::SMALL,
+                    colors().soft,
+                ));
+                let progress = col()
+                    .gap(px(space::TINY))
                     .child(txt(
-                        format!("Stage {} of {count}", i + 1),
-                        ty::CONTROL,
-                        colors().soft,
-                    ))
-                    .child(title(
-                        name.to_owned(),
-                        if narrow { ty::CARD_TITLE } else { ty::SECTION },
-                    ))
-                    .child(txt(
-                        if locked {
-                            format!("Upcoming · {path} · {lesson}")
-                        } else if finished {
-                            format!("Review · {path} · {lesson}")
-                        } else {
-                            format!("Next lesson · {path} · {lesson}")
-                        },
-                        ty::CONTROL,
-                        colors().ink,
-                    ))
-                    .child(txt(
-                        if done == 0 {
-                            format!("{total} lessons")
-                        } else {
-                            format!("{done} of {total} lessons complete")
-                        },
+                        format!("{done} of {total} lessons"),
                         ty::META,
                         colors().soft,
-                    ));
-                let destination = if narrow {
-                    context.child(action)
-                } else {
-                    row()
-                        .items_center()
-                        .gap(px(space::MD))
-                        .child(context.flex_1())
-                        .child(action.flex_none())
-                };
-                page = page.child(
+                    ))
+                    .child(goal_bar(("stage-progress", key), name, done, total, active));
+                let status = row()
+                    .gap(px(space::MD))
+                    .child(
+                        progress
+                            .when(narrow, |v| v.min_w_0().flex_1())
+                            .when(!narrow, |v| v.w(px(layout::COURSE_PROGRESS))),
+                    )
+                    .child(row().justify_end().w(px(148.)).child(action));
+                let header = if narrow {
                     col()
-                        .min_w_0()
-                        .gap(px(space::SM))
-                        .child(rule())
-                        .child(destination)
-                        .when_some(previous_stage, |v, previous| {
-                            v.child(txt(
-                                format!("Follows · {previous}"),
-                                ty::META,
-                                colors().soft,
-                            ))
-                        })
-                        .child(title("Stage goal", ty::ROW_TITLE))
-                        .child(txt(
-                            checkpoint.to_owned(),
-                            if self.large {
-                                ty::READING_LARGE
-                            } else {
-                                ty::BODY
-                            },
-                            colors().ink,
-                        ))
-                        .children(warmup),
-                );
-                previous_stage = Some(name);
+                        .gap(px(space::XS))
+                        .child(heading.flex_none())
+                        .child(status)
+                } else {
+                    row().gap(px(space::LG)).child(heading).child(status)
+                };
+                let stage_panel = card()
+                    .p(px(look().space(if narrow { space::SM } else { space::MD })))
+                    .gap(px(space::XS))
+                    .when(active, |v| {
+                        v.bg(material::fill(material::Level::Hero))
+                            .border_color(rgb(colors().selected_edge))
+                    })
+                    .child(header)
+                    .when(expanded, |v| {
+                        let details = col()
+                            .gap(px(space::XS))
+                            .child(
+                                txt(
+                                    checkpoint.to_owned(),
+                                    if self.large {
+                                        ty::READING_LARGE
+                                    } else {
+                                        ty::CONTROL
+                                    },
+                                    colors().soft,
+                                )
+                                .max_w(px(820.)),
+                            )
+                            .child(
+                                row()
+                                    .gap(px(space::XS))
+                                    .child(icon("book-open", mark::SMALL, colors().soft))
+                                    .child(
+                                        txt(
+                                            format!(
+                                                "{} · {lesson}",
+                                                if locked {
+                                                    "Upcoming"
+                                                } else if finished {
+                                                    "Review"
+                                                } else {
+                                                    "Next lesson"
+                                                }
+                                            ),
+                                            ty::CONTROL,
+                                            colors().ink,
+                                        )
+                                        .flex_1()
+                                        .min_w_0(),
+                                    ),
+                            );
+                        v.child(material::reveal(("stage-details", key), details))
+                    })
+                    .children(warmup);
+                page = page.child(material::settle_row(("plan-stage", key), i, stage_panel));
                 continue;
             }
             let name = title(

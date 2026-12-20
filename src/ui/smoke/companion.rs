@@ -45,6 +45,16 @@ async fn wait(cx: &mut AsyncWindowContext, ms: u64) {
 }
 // Suggestions appear only after the voice and typewriter have settled.
 // Wait for the actual control so changing speech cadence cannot race a click.
+async fn wait_for_reply(cx: &mut AsyncWindowContext, this: &WeakEntity<Hall>) {
+    for _ in 0..120 {
+        wait(cx, 50).await;
+        if this.update(cx, |h, _| h.chat.incoming().is_none()).unwrap() {
+            return;
+        }
+    }
+    panic!("Guide did not finish its reply");
+}
+
 async fn wait_for_choice(cx: &mut AsyncWindowContext, label: &str) {
     for _ in 0..100 {
         wait(cx, 80).await;
@@ -294,6 +304,15 @@ pub(super) fn start(w: &Window, cx: &mut Cx) {
             act(cx, control(A::Model(0)));
             act(cx, control(A::Effort(0)));
             engineering::capture(cx, "chat-provider").await;
+            #[cfg(target_os = "macos")]
+            {
+                click(cx, "Reasoning effort");
+                wait(cx, 120).await;
+                engineering::capture(cx, "chat-effort-menu").await;
+                display::key(cx, "escape");
+                wait(cx, 80).await;
+                this.update(cx, |h, _| assert!(h.settings.open)).unwrap();
+            }
             act(cx, Act::Settings(appearance::Change::Toggle));
             compose(cx, "How does indexing work in Python?");
             display::key(cx, "shift-enter");
@@ -303,7 +322,19 @@ pub(super) fn start(w: &Window, cx: &mut Cx) {
             })
             .unwrap();
             display::key(cx, "enter");
-            wait(cx, 1250).await;
+            wait(cx, 640).await;
+            this.update(cx, |h, _| {
+                let partial = h
+                    .chat
+                    .incoming()
+                    .expect("Reply skipped the animated stream");
+                assert!(!partial.is_empty() && !partial.ends_with("print?"));
+            })
+            .unwrap();
+            // Clicking the portrait while words arrive must not restart delivery.
+            act(cx, Act::Chat(wisp::Choice::Wave));
+            engineering::capture(cx, "chat-writing").await;
+            wait_for_reply(cx, &this).await;
             engineering::capture(cx, "chat-reply").await;
             this.update(cx, |h, _| {
                 assert_eq!(h.chat.topic, wisp::Choice::AgentReply)
@@ -315,7 +346,7 @@ pub(super) fn start(w: &Window, cx: &mut Cx) {
             click(cx, "New chat");
             wait(cx, 150).await;
             click(cx, "What should I study next?");
-            wait(cx, 400).await;
+            wait_for_reply(cx, &this).await;
             engineering::capture(cx, "chat-lesson").await;
             click(cx, "Draft follow-up");
             wait(cx, 120).await;
@@ -334,7 +365,7 @@ pub(super) fn start(w: &Window, cx: &mut Cx) {
             act(cx, Act::Back);
             wait(cx, 150).await;
             display::key(cx, "enter");
-            wait(cx, 400).await;
+            wait_for_reply(cx, &this).await;
             this.update(cx, |h, cx| {
                 assert!(h.chat.composer.read(cx).value().is_empty());
                 assert_eq!(h.chat.topic, wisp::Choice::AgentReply);
@@ -349,7 +380,7 @@ pub(super) fn start(w: &Window, cx: &mut Cx) {
             .unwrap();
             compose(cx, "long response");
             display::key(cx, "enter");
-            wait(cx, 350).await;
+            wait(cx, 880).await;
             this.update(cx, |h, _| assert!(h.chat.at_latest())).unwrap();
             let position = this
                 .update(cx, |h, _| h.chat.scroll.bounds().center())
@@ -367,7 +398,7 @@ pub(super) fn start(w: &Window, cx: &mut Cx) {
             .unwrap();
             wait(cx, 150).await;
             let offset = this.update(cx, |h, _| h.chat.scroll.offset()).unwrap();
-            wait(cx, 1200).await;
+            wait_for_reply(cx, &this).await;
             engineering::capture(cx, "chat-scrolled").await;
             if !this
                 .update(cx, |h, _| {

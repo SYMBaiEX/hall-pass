@@ -1,6 +1,15 @@
 //! Private Mac-only overview of the learning studio at two viewport sizes.
 use super::{engineering::capture, *};
 
+// A background window may not get a display tick until capture. Paint the
+// entrance now so each screenshot includes the settled controls.
+async fn settle_pane(cx: &mut AsyncWindowContext) {
+    cx.update(|w, cx| w.draw(cx).clear(cx)).unwrap();
+    cx.background_executor()
+        .timer(Duration::from_millis(effect::REVEAL_MS))
+        .await;
+}
+
 pub(super) fn start(w: &Window, cx: &mut Cx) {
     cx.spawn_in(w, async move |this, cx| {
         let act = |cx: &mut AsyncWindowContext, action| {
@@ -26,6 +35,17 @@ pub(super) fn start(w: &Window, cx: &mut Cx) {
                 .await;
             cx.update(|w, _| assert_eq!(w.viewport_size(), viewport))
                 .unwrap();
+            this.update(cx, |_, _| {
+                for (message, bytes) in [
+                    ("Try $x$ next", " next".len()),
+                    ("Try $x$", 0),
+                    ("```python\nprint('π')\n```", "print('π')".len()),
+                ] {
+                    let (_, end) = reader::rich_layout(message, false);
+                    assert_eq!(end.expect("Guide pen endpoint").1, bytes);
+                }
+            })
+            .unwrap();
             let prefix = format!("mac-studio-{width}x{height}");
             for (name, page) in [
                 ("explore", Page::Shop),
@@ -42,9 +62,136 @@ pub(super) fn start(w: &Window, cx: &mut Cx) {
             ] {
                 act(cx, Act::Go(page.clone()));
                 this.update(cx, |v, _| assert_eq!(v.page, page)).unwrap();
+                settle_pane(cx).await;
                 capture(cx, &format!("{prefix}-{name}")).await;
+                if page == Page::Plan {
+                    for (label, open) in [("Study tips", true), ("Stages", false)] {
+                        companion::click(cx, label);
+                        this.update(cx, |v, _| assert_eq!(v.show_guide, open))
+                            .unwrap();
+                        if open {
+                            settle_pane(cx).await;
+                            capture(cx, &format!("{prefix}-study-tips")).await;
+                        }
+                    }
+                }
+                if page == Page::Plan && width < 1000. {
+                    act(cx, Act::Go(Page::Study(math.into())));
+                    this.update(cx, |v, _| {
+                        assert!(v.p.in_plan);
+                        assert_eq!(v.page, Page::Study(math.into()));
+                        assert_eq!(v.queue, v.plan_queue());
+                    })
+                    .unwrap();
+                }
+                if page == Page::Practice && width > 1000. {
+                    for (label, expected) in
+                        [("History", "History"), ("Missed", "Missed"), ("All", "")]
+                    {
+                        companion::click(cx, label);
+                        this.update(cx, |v, _| {
+                            assert_eq!(v.filter, expected);
+                            assert_eq!(v.selection.page, 0);
+                        })
+                        .unwrap();
+                    }
+                }
+                if page == Page::Awards {
+                    for (label, target) in [
+                        ("Certificates", Page::Certificates),
+                        ("Medals", Page::Awards),
+                    ] {
+                        companion::click(cx, label);
+                        this.update(cx, |v, _| assert_eq!(v.page, target)).unwrap();
+                    }
+                }
+                if page == Page::Paths {
+                    companion::click(cx, "In progress");
+                    this.update(cx, |v, _| {
+                        assert!(v.selection.status == catalog::Status::Started)
+                    })
+                    .unwrap();
+                    companion::click(cx, "Bookmarked");
+                    this.update(cx, |v, _| {
+                        assert!(v.selection.status == catalog::Status::Saved)
+                    })
+                    .unwrap();
+                    capture(cx, &format!("{prefix}-paths-bookmarked")).await;
+                    companion::click(cx, "All paths");
+                    this.update(cx, |v, _| {
+                        assert!(v.selection.status == catalog::Status::All)
+                    })
+                    .unwrap();
+                }
+                if page == Page::Courses && width > 800. {
+                    // Select page 2 on Kit's numbered pager at 1320 × 870.
+                    display::click(cx, 455., -209.);
+                    this.update(cx, |v, _| assert_eq!(v.selection.page, 1))
+                        .unwrap();
+                    settle_pane(cx).await;
+                    capture(cx, &format!("{prefix}-courses-page-two")).await;
+                    companion::click(cx, "Projects");
+                    this.update(cx, |v, cx| {
+                        assert_eq!(v.selection.page, 0);
+                        let hits = v.results(cx);
+                        assert!(!hits.is_empty() && hits.iter().all(|r| r.course.project));
+                    })
+                    .unwrap();
+                    settle_pane(cx).await;
+                    capture(cx, &format!("{prefix}-projects")).await;
+                    companion::click(cx, "All types");
+                }
             }
             act(cx, Act::Go(Page::Home));
+            super::companion::click(cx, "Home path menu");
+            capture(cx, &format!("{prefix}-home-menu")).await;
+            display::key(cx, "escape");
+            if width > 800. {
+                let goal = this.update(cx, |v, _| v.p.goal()).unwrap();
+                companion::click(cx, "weekly-goal");
+                capture(cx, &format!("{prefix}-goal-menu")).await;
+                display::key(cx, "down");
+                display::key(cx, "enter");
+                this.update(cx, |v, _| {
+                    assert_ne!(v.p.goal(), goal);
+                    assert_eq!(v.page, Page::Home);
+                })
+                .unwrap();
+                act(cx, Act::WeeklyGoal(goal));
+            }
+            for (index, section) in [(1, "path"), (2, "progress"), (0, "course")] {
+                if index == 1 {
+                    companion::click(cx, "overview-tabs");
+                } else {
+                    act(cx, Act::Overview(index));
+                }
+                this.update(cx, |h, _| assert_eq!(h.overview_tab, index))
+                    .unwrap();
+                settle_pane(cx).await;
+                capture(cx, &format!("{prefix}-home-{section}")).await;
+            }
+            display::key(cx, "cmd-alt-s");
+            settle_pane(cx).await;
+            capture(cx, &format!("{prefix}-navigation")).await;
+            if width < 800. {
+                this.update(cx, |v, _| assert!(v.sidebar.drawer)).unwrap();
+                display::key(cx, "end");
+                display::key(cx, "enter");
+                this.update(cx, |v, _| assert_eq!(v.page, Page::Practice))
+                    .unwrap();
+                act(cx, Act::Back);
+            } else {
+                this.update(cx, |v, _| assert!(v.settings.a.sidebar_collapsed))
+                    .unwrap();
+                super::companion::click(cx, "sidebar-practice");
+                this.update(cx, |v, _| assert_eq!(v.page, Page::Practice))
+                    .unwrap();
+                act(cx, Act::Back);
+                display::key(cx, "cmd-alt-s");
+            }
+            settle_pane(cx).await;
+            this.update(cx, |v, _| assert_eq!(v.page, Page::Home))
+                .unwrap();
             act(cx, Act::Finder);
             this.update(cx, |v, _| assert!(v.finder.open)).unwrap();
             capture(cx, &format!("{prefix}-finder")).await;
@@ -63,7 +210,60 @@ pub(super) fn start(w: &Window, cx: &mut Cx) {
             this.update(cx, |v, _| assert!(!v.finder.open)).unwrap();
 
             use appearance::Change;
-            act(cx, Act::Settings(Change::Toggle));
+            display::key(cx, "cmd-k");
+            cx.update(|w, cx| {
+                this.update(cx, |h, cx| {
+                    assert!(h.finder.open);
+                    h.finder
+                        .input
+                        .update(cx, |s, cx| s.set_value("reduce motion", w, cx));
+                    cx.notify();
+                })
+                .unwrap()
+            })
+            .unwrap();
+            capture(cx, &format!("{prefix}-find-motion")).await;
+            display::key(cx, "enter");
+            this.update(cx, |h, _| {
+                assert!(!h.finder.open && h.settings.open && h.settings.tab == 2)
+            })
+            .unwrap();
+            act(cx, Act::Motion);
+            act(cx, Act::Settings(Change::Tab(1)));
+            if width > 800. {
+                settle_pane(cx).await;
+                this.update(cx, |_, cx| assert!(cx.reduce_motion()))
+                    .unwrap();
+                companion::click(cx, "interface-style");
+                this.update(cx, |h, _| {
+                    assert_eq!(h.settings.a.style, appearance::Style::Studio)
+                })
+                .unwrap();
+                display::key(cx, "cmd-z");
+                companion::click(cx, "large-lesson-text");
+                this.update(cx, |h, _| assert!(h.p.large)).unwrap();
+            } else {
+                act(cx, Act::Large);
+            }
+            act(cx, Act::Settings(Change::ResetSection));
+            this.update(cx, |h, _| assert!(!h.p.large && h.p.reduce_motion))
+                .unwrap();
+            capture(cx, &format!("{prefix}-reset-section")).await;
+            assert!(!material::motion());
+            display::key(cx, "cmd-z");
+            this.update(cx, |h, _| assert!(h.p.large && h.p.reduce_motion))
+                .unwrap();
+            act(cx, Act::Large);
+            act(cx, Act::Settings(Change::Tab(2)));
+            act(cx, Act::Motion);
+            display::key(cx, "cmd-8");
+            this.update(cx, |h, _| assert_eq!(h.settings.tab, appearance::KEYS_TAB))
+                .unwrap();
+            settle_pane(cx).await;
+            capture(cx, &format!("{prefix}-settings-shortcuts")).await;
+            display::key(cx, "cmd-3");
+            this.update(cx, |h, _| assert_eq!(h.settings.tab, 2))
+                .unwrap();
             for (tab, name) in [
                 (0, "colors"),
                 (1, "type"),
@@ -76,6 +276,7 @@ pub(super) fn start(w: &Window, cx: &mut Cx) {
                 act(cx, Act::Settings(Change::Tab(tab)));
                 this.update(cx, |v, _| assert!(v.settings.open && v.settings.tab == tab))
                     .unwrap();
+                settle_pane(cx).await;
                 capture(cx, &format!("{prefix}-settings-{name}")).await;
             }
             act(cx, Act::Settings(Change::Toggle));
@@ -114,12 +315,13 @@ pub(super) fn start(w: &Window, cx: &mut Cx) {
                     ("exercise", mac::Stage::Exercise),
                 ] {
                     if !(width == 1320. && name == "math" && stage == mac::Stage::Overview) {
-                        act(cx, Act::LessonStage(stage));
+                        companion::click(cx, stage.label(super::viewport().inner() < 510.));
                     }
                     this.update(cx, |v, _| {
                         assert!(v.lesson_stage == stage, "incorrect lesson stage");
                     })
                     .unwrap();
+                    settle_pane(cx).await;
                     capture(cx, &format!("{prefix}-{name}-{stage_name}")).await;
                     if name == "math" && stage == mac::Stage::Overview && width == 1320. {
                         for litres in [6, 4, 2, 3, 8] {
@@ -130,9 +332,17 @@ pub(super) fn start(w: &Window, cx: &mut Cx) {
                             })
                             .unwrap();
                             if litres == 3 {
+                                settle_pane(cx).await;
                                 capture(cx, &format!("{prefix}-math-refilled")).await;
                             }
                         }
+                    }
+                    if name == "math" && stage == mac::Stage::Read && width == 1320. {
+                        companion::click(cx, "lesson-notes");
+                        this.update(cx, |v, _| assert!(v.show_notes)).unwrap();
+                        capture(cx, &format!("{prefix}-math-notes")).await;
+                        companion::click(cx, "lesson-notes");
+                        this.update(cx, |v, _| assert!(!v.show_notes)).unwrap();
                     }
                     if name == "math" && stage == mac::Stage::Example {
                         if width == 1320. {
@@ -148,6 +358,16 @@ pub(super) fn start(w: &Window, cx: &mut Cx) {
                                 assert_eq!(v.example_part, 1);
                             })
                             .unwrap();
+                            companion::click(cx, "Read");
+                            companion::click(cx, "Example");
+                            this.update(cx, |v, cx| {
+                                assert_eq!(
+                                    v.reader_session.smoke_prediction_input(cx).as_deref(),
+                                    Some("168")
+                                )
+                            })
+                            .unwrap();
+                            settle_pane(cx).await;
                             capture(cx, &format!("{prefix}-math-prediction")).await;
                             display::key(cx, "enter");
                             this.update(cx, |v, _| {
@@ -193,6 +413,25 @@ pub(super) fn start(w: &Window, cx: &mut Cx) {
                     capture(cx, &format!("{prefix}-math-shortcut-exercise")).await;
                 }
             }
+            let (lesson, stage) = this
+                .update(cx, |h, _| (h.page.clone(), h.lesson_stage))
+                .unwrap();
+            act(cx, Act::Go(Page::Courses));
+            display::key(cx, "cmd-[");
+            this.update(cx, |h, _| {
+                assert_eq!(h.page, lesson);
+                assert_eq!(h.lesson_stage, stage);
+            })
+            .unwrap();
+            capture(cx, &format!("{prefix}-forward")).await;
+            display::key(cx, "cmd-]");
+            this.update(cx, |h, _| assert_eq!(h.page, Page::Courses))
+                .unwrap();
+            act(cx, Act::Back);
+            act(cx, Act::Go(Page::Plan));
+            this.update(cx, |h, _| assert!(h.forward.is_empty()))
+                .unwrap();
+            act(cx, Act::Back);
             if width == 1320. {
                 display::key(cx, "cmd-k");
                 cx.update(|w, cx| {
@@ -435,10 +674,42 @@ pub(super) fn start(w: &Window, cx: &mut Cx) {
         .unwrap();
         capture(cx, "mac-studio-first-math-next").await;
 
+        // Two saved lessons in one course must be reachable independently.
+        act(cx, Act::Bookmark);
+        act(cx, Act::Go(Page::Study(math.into())));
+        act(cx, Act::Bookmark);
+        act(cx, Act::Go(Page::Paths));
+        companion::click(cx, "Bookmarked");
+        settle_pane(cx).await;
+        capture(cx, "mac-studio-1320x870-saved-paths").await;
+        companion::click(cx, "bookmarked-path");
+        this.update(cx, |v, cx| {
+            assert_eq!(v.page, Page::Map(path.clone()));
+            assert!(v.selection.status == catalog::Status::Saved);
+            let hits = v.results(cx);
+            assert_eq!(hits.len(), 2);
+            assert!(
+                hits.iter()
+                    .all(|r| r.hit.is_some() && r.course.id == course)
+            );
+        })
+        .unwrap();
+        settle_pane(cx).await;
+        capture(cx, "mac-studio-1320x870-saved-lessons").await;
+        act(cx, Act::Back);
+        this.update(cx, |v, _| {
+            assert!(v.page == Page::Paths && v.selection.status == catalog::Status::Saved)
+        })
+        .unwrap();
+        companion::click(cx, "All paths");
+
         for (width, height) in [(1320., 870.), (560., 610.)] {
             let prefix = format!("mac-studio-{width}x{height}");
             cx.update(|w, _| w.resize(size(px(width), px(height))))
                 .unwrap();
+            act(cx, Act::Go(Page::Home));
+            settle_pane(cx).await;
+            capture(cx, &format!("{prefix}-home-after-win")).await;
             act(cx, Act::Go(Page::Profile));
             capture(cx, &format!("{prefix}-profile-after-win")).await;
             act(cx, Act::Go(Page::Awards));
@@ -487,6 +758,40 @@ pub(super) fn start(w: &Window, cx: &mut Cx) {
                 println!("Scholar detail unavailable at {width}x{height}");
             }
         }
+        cx.update(|w, _| w.resize(size(px(480.), px(440.))))
+            .unwrap();
+        act(cx, Act::Go(Page::Study(math.into())));
+        act(cx, Act::LessonStage(mac::Stage::Read));
+        settle_pane(cx).await;
+        cx.update(|w, _| assert_eq!(w.viewport_size(), size(px(480.), px(440.))))
+            .unwrap();
+        companion::click(cx, "Intro");
+        this.update(cx, |v, _| assert_eq!(v.lesson_stage, mac::Stage::Overview))
+            .unwrap();
+        settle_pane(cx).await;
+        capture(cx, "mac-studio-480x440-math-orientation").await;
+        companion::click(cx, "Try");
+        this.update(cx, |v, _| assert_eq!(v.lesson_stage, mac::Stage::Exercise))
+            .unwrap();
+        act(cx, Act::Go(Page::Home));
+        settle_pane(cx).await;
+        display::key(cx, "cmd-alt-s");
+        display::key(cx, "end");
+        settle_pane(cx).await;
+        capture(cx, "mac-studio-short-drawer").await;
+        let practice = companion::locate("sidebar-practice");
+        let frame = image::open(home().join("mac-studio-short-drawer.png"))
+            .unwrap()
+            .into_luma8();
+        let x = (f32::from(practice.x) + 52.) * frame.width() as f32 / 480.;
+        let y = f32::from(practice.y) * frame.height() as f32 / 440.;
+        assert!(
+            frame.get_pixel(x as u32, y as u32)[0] < 110,
+            "The focus ring obscured Practice"
+        );
+        display::key(cx, "enter");
+        this.update(cx, |v, _| assert_eq!(v.page, Page::Practice))
+            .unwrap();
         std::fs::write(home().join("complete"), "mac-studio").unwrap();
         println!("Captured the Mac study studio at wide and compact sizes");
         cx.update(|_, cx| cx.quit()).unwrap();

@@ -18,7 +18,7 @@ pub(super) fn heading(compact: bool) -> Div {
     col()
         .gap(px(look().space(if compact {
             space::TINY
-        } else if short {
+        } else if short || cfg!(target_os = "macos") {
             space::XS
         } else {
             space::MD
@@ -129,15 +129,11 @@ pub(super) fn result(
         Some(example) if columns > 1 => (
             listing,
             Some(
-                (if cfg!(target_os = "macos") {
-                    col()
-                } else {
-                    card()
-                })
-                .id("market-example")
-                .min_w_0()
-                .p(px(look().space(space::MD)))
-                .child(example),
+                card()
+                    .id("market-example")
+                    .min_w_0()
+                    .p(px(look().space(space::MD)))
+                    .child(example),
             ),
         ),
         Some(example) => (listing.child(rule()).child(example), None),
@@ -218,28 +214,21 @@ pub(super) fn listing(
             ))
     };
     let description = txt(info.description.to_owned(), ty::BODY, c.soft);
-    let description = if compact && !expanded {
+    let description = if (compact || cfg!(target_os = "macos")) && !expanded {
         description.line_clamp(2).text_ellipsis()
     } else {
         description
     };
-    let surface = if cfg!(target_os = "macos") {
-        col().border_b_1().border_color(rgb(c.edge))
-    } else {
-        card()
-    };
-    let panel = surface
+    let panel = card()
         .id(SharedString::from(format!("path-{}", info.id)))
         .min_w_0()
-        .p(px(look().space(if compact {
+        .p(px(look().space(if compact || cfg!(target_os = "macos") {
             space::SM
         } else {
             space::LG
         })))
         .gap(px(if compact { space::XS } else { space::SM }))
-        .when(!cfg!(target_os = "macos"), |v| {
-            v.hover(move |s| s.border_color(rgb(c.strong_edge)))
-        })
+        .hover(move |s| s.border_color(rgb(c.strong_edge)))
         .child(
             row()
                 .gap(px(space::XS))
@@ -247,7 +236,7 @@ pub(super) fn listing(
                 .when(look().modern() && !compact, |v| {
                     v.child(artwork::subject(
                         info.id,
-                        if cfg!(target_os = "macos") { 60. } else { 110. },
+                        if cfg!(target_os = "macos") { 84. } else { 110. },
                     ))
                 })
                 .when(!look().modern() && !compact, |v| {
@@ -303,20 +292,15 @@ pub(super) fn listing(
         .gap(px(space::XS))
         .child(details)
         .child(actions);
-    if cfg!(target_os = "macos") {
-        // Make installation and the installed-path destination visible before
-        // a long description increases the height of the storefront row.
-        panel
-            .child(controls)
-            .child(description)
-            .children(details_content)
-    } else {
-        panel
-            .child(description)
-            .children(details_content)
-            .when(!compact, |v| v.child(div().flex_1()))
-            .child(controls)
-    }
+    panel
+        .child(description)
+        .when_some(details_content, |v, details| {
+            v.child(material::reveal("path-requirements", details))
+        })
+        .when(!compact || cfg!(target_os = "macos"), |v| {
+            v.child(div().flex_1())
+        })
+        .child(controls)
 }
 
 pub(super) struct Actions {

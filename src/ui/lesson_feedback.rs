@@ -163,6 +163,22 @@ impl Feedback<'_> {
                 announcement.push_str(&format!(" Up next, {next_title}."));
             }
         }
+        #[cfg(target_os = "macos")]
+        let result = row()
+            .gap(px(space::XS))
+            .child(answer_mark(
+                r.pass && !matches!(self.receipt, Receipt::Unsaved),
+                mark::LARGE,
+                color,
+                !material::motion(),
+            ))
+            .child(title(status, ty::CONTROL).text_color(rgb(color)));
+        #[cfg(not(target_os = "macos"))]
+        let result = tag(
+            if r.pass { "circle-check" } else { "pencil" },
+            status,
+            color,
+        );
         let mut info = card()
             .when(look().modern(), |v| {
                 v.border_color(rgb(mix(colors().edge, color, 24)))
@@ -175,12 +191,7 @@ impl Feedback<'_> {
                     .gap(px(space::XS))
                     .justify_between()
                     .child(
-                        tag(
-                            if r.pass { "circle-check" } else { "pencil" },
-                            status,
-                            color,
-                        )
-                        .id("exercise-result-status")
+                        result.id("exercise-result-status")
                         .role(Role::Status)
                         .aria_label(announcement),
                     )
@@ -318,11 +329,17 @@ impl Feedback<'_> {
                             .role(Role::Group)
                             .aria_label("Hint")
                             .bg(material::fill(Level::Selected))
-                            .border_l_2()
-                            .border_color(rgb(colors().accent))
+                            .when(cfg!(target_os = "macos"), |v| {
+                                v.border_1()
+                                    .rounded(px(look().corner(radius::CONTROL)))
+                                    .border_color(rgb(colors().selected_edge))
+                            })
+                            .when(!cfg!(target_os = "macos"), |v| {
+                                v.border_l_2().border_color(rgb(colors().accent))
+                            })
                             .px(px(look().space(space::MD)))
                             .py(px(space::SM))
-                            .child(rich(&e.hint, self.large)),
+                            .child(material::reveal("retry-hint", rich(&e.hint, self.large))),
                     )
                 });
             info = info.child(recovery);

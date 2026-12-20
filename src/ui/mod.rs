@@ -85,7 +85,8 @@ actions!(
         ToggleSidebar,
         OpenFinder,
         FindHere,
-        GoBack
+        GoBack,
+        GoForward
     ]
 );
 pub fn run() {
@@ -104,7 +105,7 @@ pub fn run() {
                 .unwrap();
             gpui_component::init(cx);
             #[cfg(target_os = "macos")]
-            ambient::sync_motion(cx);
+            ambient::sync_motion(cx, false);
 
             cx.text_system().add_fonts(fonts::families()).unwrap();
             cx.bind_keys([
@@ -145,6 +146,8 @@ pub fn run() {
                     GoBack,
                     None,
                 ),
+                #[cfg(target_os = "macos")]
+                KeyBinding::new("cmd-]", GoForward, None),
                 KeyBinding::new(
                     if cfg!(target_os = "macos") {
                         "cmd-alt-s"
@@ -356,6 +359,7 @@ enum Act {
     QuestReview(String),
     ResumeStudy(String),
     Back,
+    Forward,
     Finder,
     Pick(Page),
     SearchCourses(String),
@@ -470,6 +474,7 @@ struct Hall {
     p: Profile,
     page: Page,
     trail: Vec<Visit>,
+    forward: Vec<Visit>,
     scroll: ScrollHandle,
 
     index: discovery::Index,
@@ -621,6 +626,7 @@ impl Hall {
             p,
             page,
             trail: vec![],
+            forward: vec![],
             scroll: ScrollHandle::new(),
 
             finder: finder::Finder::new(w, cx),
@@ -708,7 +714,10 @@ impl Hall {
             loop {
                 cx.background_executor().timer(Duration::from_secs(2)).await;
                 #[cfg(target_os = "macos")]
-                if this.update(cx, |_, cx| ambient::sync_motion(cx)).is_err() {
+                if this
+                    .update(cx, |h, cx| ambient::sync_motion(cx, h.p.reduce_motion))
+                    .is_err()
+                {
                     break;
                 }
                 let updated = modified();
@@ -820,6 +829,7 @@ impl Hall {
         }
     }
     fn replace(&mut self, new: Library) {
+        self.forward.clear();
         if let Page::Study(key) = &self.page {
             let changed = match (self.lib.lookup(key), new.lookup(key)) {
                 (Some((a, _, _, l)), Some((b, _, _, n))) => {
@@ -883,6 +893,65 @@ impl Hall {
         }
         false
     }
+    fn take_visit(&mut self) -> Visit {
+        let study = matches!(self.page, Page::Study(_));
+        Visit {
+            #[cfg(target_os = "macos")]
+            lesson_stage: self.lesson_stage,
+            #[cfg(target_os = "macos")]
+            example_part: self.example_part,
+            show_task: self.show_task,
+            offset: self.scroll.offset(),
+            page: self.page.clone(),
+            queue: if study {
+                std::mem::take(&mut self.queue)
+            } else {
+                vec![]
+            },
+            practice: study && self.p.practice_origin.is_some(),
+            plan: study && self.p.in_plan,
+        }
+    }
+
+    fn revisit(&mut self, forward: bool, w: &mut Window, cx: &mut Cx) {
+        let history = if forward {
+            &mut self.forward
+        } else {
+            &mut self.trail
+        };
+        let Some(visit) = history.pop() else {
+            if !forward {
+                self.go(Page::Home, w, cx);
+            }
+            return;
+        };
+        if self.blocked(&visit.page, visit.plan, cx) {
+            return;
+        }
+        let old = self.take_visit();
+        if forward {
+            self.trail.push(old);
+        } else if cfg!(target_os = "macos") {
+            self.forward.push(old);
+        }
+        let study = matches!(visit.page, Page::Study(_));
+        if study {
+            if visit.practice {
+                self.p.begin_practice();
+            }
+            self.queue = visit.queue;
+            self.p.in_plan = visit.plan;
+        }
+        self.go_with_pane(visit.page, Some(visit.show_task), w, cx);
+        #[cfg(target_os = "macos")]
+        if study && matches!(self.page, Page::Study(_)) {
+            self.lesson_stage = visit.lesson_stage;
+            self.example_part = visit.example_part;
+            self.show_task = visit.show_task;
+        }
+        self.scroll.set_offset(visit.offset);
+    }
+
     fn go(&mut self, page: Page, w: &mut Window, cx: &mut Cx) {
         self.go_with_pane(page, None, w, cx);
     }
@@ -942,30 +1011,19 @@ impl Hall {
             self.category = saved.category;
             self.difficulty = saved.difficulty;
         }
-        if !matches!((&self.page, &page), (Page::Study(_), Page::Study(_))) {
-            let study = matches!(self.page, Page::Study(_));
-            self.trail.push(Visit {
-                #[cfg(target_os = "macos")]
-                lesson_stage: self.lesson_stage,
-                #[cfg(target_os = "macos")]
-                example_part: self.example_part,
-                show_task: self.show_task,
-                offset: self.scroll.offset(),
-                page: self.page.clone(),
-                queue: if study {
-                    std::mem::take(&mut self.queue)
-                } else {
-                    vec![]
-                },
-                practice: study && self.p.practice_origin.is_some(),
-                plan: study && self.p.in_plan,
-            });
-            if self.trail.len() > 64 {
-                self.trail.remove(0);
+        // Replaying a visit already moved the current page to the opposite stack.
+        if _previous_pane.is_none() {
+            self.forward.clear();
+            if !matches!((&self.page, &page), (Page::Study(_), Page::Study(_))) {
+                let visit = self.take_visit();
+                self.trail.push(visit);
+                if self.trail.len() > 64 {
+                    self.trail.remove(0);
+                }
             }
-        }
-        if page == Page::Home {
-            self.trail.clear()
+            if page == Page::Home {
+                self.trail.clear()
+            }
         }
         if !self.read_error && !self.save_error {
             self.msg = if self.submitting {
@@ -1137,8 +1195,8 @@ impl Render for Hall {
                         .w(px(width))
                         .h_full()
                         .overflow_hidden()
-                        .opacity(extent)
-                        .child(self.sidebar_panel(cx)),
+                        .when(cfg!(target_os = "ios"), |v| v.opacity(extent))
+                        .child(self.sidebar_panel(extent, cx)),
                 )
             })
             .child(content.flex_1().min_w_0().w_auto())
@@ -1171,6 +1229,11 @@ impl Render for Hall {
                 }))
             })
             .on_action(cx.listener(|s, _: &OpenFinder, w, cx| s.act(Act::Finder, w, cx)))
+            .on_action(cx.listener(|s, _: &GoForward, w, cx| {
+                if !s.forward.is_empty() {
+                    s.act(Act::Forward, w, cx);
+                }
+            }))
             .on_action(cx.listener(|s, _: &GoBack, w, cx| {
                 if !s.trail.is_empty() {
                     s.act(Act::Back, w, cx)

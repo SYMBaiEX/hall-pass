@@ -8,7 +8,12 @@ pub fn docked() -> bool {
     desk::docked()
 }
 pub fn width(extent: f32) -> f32 {
-    (OPEN * extent).round()
+    let rail = if cfg!(target_os = "ios") {
+        0.
+    } else {
+        desk::RAIL
+    };
+    (rail + (OPEN - rail) * extent).round()
 }
 
 fn navigation_focus(control: Stateful<Div>) -> Stateful<Div> {
@@ -29,6 +34,8 @@ fn navigation_focus(control: Stateful<Div>) -> Stateful<Div> {
 struct Fade {
     start: Instant,
     from: f32,
+    #[cfg(target_os = "macos")]
+    velocity: f32,
     docked: bool,
 }
 
@@ -58,15 +65,21 @@ impl Sidebar {
             self.drawer
         }
     }
-    fn sample(&self) -> f32 {
+    fn sample(&self) -> (f32, f32) {
         let end = if self.expanded() { 1. } else { 0. };
         if let Some(f) = &self.fade
             && f.docked == docked()
         {
-            let t = (f.start.elapsed().as_secs_f32() / FADE).min(1.);
-            return f.from + (end - f.from) * t * t * (3. - 2. * t);
+            let seconds = f.start.elapsed().as_secs_f32();
+            #[cfg(target_os = "macos")]
+            return mac::motion::panel(f.from, f.velocity, end, seconds);
+            #[cfg(not(target_os = "macos"))]
+            {
+                let t = (seconds / FADE).min(1.);
+                return (f.from + (end - f.from) * t * t * (3. - 2. * t), 0.);
+            }
         }
-        end
+        (end, 0.)
     }
     pub fn extent(&mut self, w: &mut Window, reduced: bool, cx: &mut Cx) -> f32 {
         if docked() && self.drawer {
@@ -81,7 +94,7 @@ impl Sidebar {
         if self.fade.is_some() {
             w.request_animation_frame()
         }
-        self.sample()
+        self.sample().0
     }
     fn restore(&mut self, w: &mut Window, cx: &mut Cx) {
         if let Some(handle) = self.before.take() {
@@ -128,7 +141,7 @@ impl Hall {
         SECTIONS.iter().position(|(p, _)| p == page)
     }
     pub fn toggle_sidebar(&mut self, w: &mut Window, cx: &mut Cx) {
-        let from = self.sidebar.sample();
+        let (from, _velocity) = self.sidebar.sample();
         if docked() {
             if self.sidebar.links.iter().any(|h| h.is_focused(w)) {
                 w.focus(&self.sidebar.toggle, cx);
@@ -154,6 +167,8 @@ impl Hall {
         self.sidebar.fade = Some(Fade {
             start: Instant::now(),
             from,
+            #[cfg(target_os = "macos")]
+            velocity: _velocity,
             docked: docked(),
         });
         cx.notify();
@@ -221,11 +236,154 @@ impl Hall {
         w.prevent_default();
     }
 
-    pub fn sidebar_panel(&self, cx: &Cx) -> impl IntoElement + use<> {
-        let dock = docked();
+    // Keep focus order and destination labels identical in all three sizes.
+    fn desktop_list(
+        &self,
+        cx: &Cx,
+        short: bool,
+        height: f32,
+        rail: bool,
+        drawer: bool,
+        extent: f32,
+    ) -> Div {
+        use material::Level;
+        let c = colors();
         let current = self.current_section();
-        let mut panel = desk::navigation(current, self.sidebar_items(cx));
-        if dock && viewport().height >= 780. {
+        let items = self.sidebar_items(cx);
+        let mut list = col().w_full().gap(px(3.));
+        for (i, (name, button)) in items.into_iter().enumerate() {
+            if i % 3 == 0 {
+                if short || (rail && !cfg!(target_os = "macos")) {
+                    if i > 0 {
+                        list = list.child(div().h(px(3.)).flex_none());
+                    }
+                } else {
+                    // Collapse the space above the icons along with the panel.
+                    let open = if drawer && i == 0 { 39. } else { 30. };
+                    let closed = if i == 0 { 0. } else { 3. };
+                    list = list.child(
+                        row()
+                            .overflow_hidden()
+                            .opacity(extent)
+                            .h(px(closed + (open - closed) * extent))
+                            .flex_none()
+                            .px(px(space::XS))
+                            .child(
+                                txt(["Study", "Library", "Progress"][i / 3], ty::META, c.soft)
+                                    .font_weight(FontWeight::SEMIBOLD),
+                            ),
+                    );
+                }
+            }
+            let active = current == Some(i);
+            let color = if active { c.ink } else { c.soft };
+            // The engraving set has its own stable order shared with Cloud.
+            let art = [0, 1, 4, 2, 3, 5, 6, 7, 8][i];
+            let total = match SECTIONS[i].0 {
+                Page::Paths => Some(self.lib.modules.len()),
+                Page::Courses => Some(self.lib.modules.iter().map(|m| m.courses.len()).sum()),
+                _ => None,
+            };
+            let glyph = if art == 4 {
+                div().child(img(self.guide_image(look().crew)).size(px(26.)))
+            } else if art == 8 {
+                div().child(icon("list-checks", 20, color))
+            } else {
+                sidebar_art::icon(art, active, 21.)
+            };
+            let button = button
+                .aria_selected(active)
+                .flex()
+                .flex_none()
+                .items_center()
+                .h(px(height))
+                .rounded(px(look().corner(10.)))
+                .when(rail, |v| {
+                    v.justify_center().tooltip(move |w, cx| {
+                        gpui_component::tooltip::Tooltip::new(name).build(w, cx)
+                    })
+                })
+                .when(drawer && short && i == 0, |v| {
+                    v.mr(px(layout::ACTION + space::XS))
+                })
+                .when(active, |v| {
+                    material::surface(v, Level::Selected).shadow(material::contact())
+                })
+                .when(!active, |v| {
+                    v.border_1()
+                        .border_color(rgba(0))
+                        // The focus ring also paints behind the button.
+                        .focus(|v| v.bg(rgb(c.nav)))
+                        .hover(|v| v.bg(rgb(c.hover)).border_color(rgb(c.edge)))
+                })
+                .child(row().flex_none().w(px(38.)).justify_center().child(glyph))
+                .when(!rail, |v| {
+                    v.child(
+                        txt(name, ty::CONTROL, color)
+                            .whitespace_nowrap()
+                            .font_weight(if active {
+                                FontWeight::SEMIBOLD
+                            } else {
+                                FontWeight::MEDIUM
+                            }),
+                    )
+                    .when_some(total, |v, count| {
+                        v.child(div().flex_1()).child(
+                            material::surface(row(), Level::Well)
+                                .rounded(px(look().corner(6.)))
+                                .min_w(px(24.))
+                                .justify_center()
+                                .px(px(space::XXS))
+                                .mr(px(space::XS))
+                                .child(material::number(count.to_string(), ty::LABEL, color)),
+                        )
+                    })
+                    .when(active && total.is_none(), |v| {
+                        v.child(div().flex_1())
+                            .child(icon("chevron-right", mark::SMALL, color))
+                            .pr(px(space::XS))
+                    })
+                });
+            list = list.child(button);
+        }
+        list
+    }
+
+    fn navigation(&self, cx: &Cx, close: Option<Stateful<Div>>, extent: f32) -> Stateful<Div> {
+        if cfg!(target_os = "ios") {
+            return match close {
+                None => desk::navigation(self.current_section(), self.sidebar_items(cx)),
+                Some(close) => {
+                    desk::drawer_navigation(self.current_section(), self.sidebar_items(cx), close)
+                }
+            };
+        }
+        let (short, height) = desk::navigation_rows();
+        let rail = close.is_none() && extent <= 0.;
+        let spacing = if cfg!(target_os = "macos") && close.is_none() {
+            extent
+        } else {
+            1.
+        };
+        let links = self.desktop_list(cx, short, height, rail, close.is_some(), spacing);
+        let frame = desk::navigation_frame(short).when(rail, |v| v.w(px(desk::RAIL)));
+        if let Some(close) = close {
+            frame
+                .relative()
+                .child(shared::scroll_pane(
+                    links.flex_1().min_h_0(),
+                    "drawer-navigation",
+                ))
+                .child(div().absolute().top(px(10.)).right(px(10.)).child(close))
+        } else {
+            frame.child(links)
+        }
+    }
+
+    pub fn sidebar_panel(&self, extent: f32, cx: &Cx) -> impl IntoElement + use<> {
+        let dock = docked();
+        let mut panel = self.navigation(cx, None, extent);
+        if dock && extent > 0. && viewport().height >= 780. {
             let key = if self.lib.lookup(&self.p.active).is_none() {
                 self.lib.next(&self.p)
             } else {
@@ -306,11 +464,7 @@ impl Hall {
                     .left(px(-24. * (1. - extent)))
                     .occlude()
                     .shadow_lg()
-                    .child(desk::drawer_navigation(
-                        self.current_section(),
-                        self.sidebar_items(cx),
-                        close,
-                    )),
+                    .child(self.navigation(cx, Some(close), extent)),
             )
     }
 }

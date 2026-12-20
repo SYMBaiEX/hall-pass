@@ -269,7 +269,22 @@ impl Chat {
     pub(in crate::ui) fn at_latest(&self) -> bool {
         self.scroll.max_offset().y + self.scroll.offset().y <= px(1.)
     }
+    #[cfg(feature = "visual-tests")]
+    pub(in crate::ui) fn incoming(&self) -> Option<&str> {
+        self.agent.pending.as_ref().map(|t| t.reply.as_str())
+    }
+
+    pub(super) fn writing(&self) -> bool {
+        self.typing.is_some() || self.agent.streaming()
+    }
+
     fn elapsed(&self) -> u64 {
+        // A wave changes the guide's expression without restarting the pen.
+        if self.agent.streaming()
+            && let Some(start) = self.agent.started
+        {
+            return start.elapsed().as_millis() as u64;
+        }
         self.reaction
             .map_or(0, |(start, _)| start.elapsed().as_millis() as u64)
     }
@@ -788,16 +803,28 @@ impl Hall {
             let animate = streaming && !self.p.reduce_motion && !cx.reduce_motion();
             if animate && t.reply.is_empty() {
                 exchange = exchange.child(bubble(false).child(chat.ink.thinking()));
-            } else if animate && ink::Ink::simple(&t.reply) {
-                exchange =
-                    exchange.child(bubble(false).child(chat.ink.measure(&t.reply, type_size)));
             } else if !t.reply.is_empty() {
-                exchange = exchange.child(
-                    col()
-                        .flex_none()
-                        .min_w_0()
-                        .child(reader::rich(&t.reply, self.p.large)),
-                );
+                let body = if animate && ink::Ink::simple(&t.reply) {
+                    let size = if self.p.large {
+                        ty::READING_LARGE
+                    } else {
+                        ty::READING
+                    } + if look().serif { 2 } else { 0 };
+                    chat.ink
+                        .measure(&t.reply, size)
+                        .when(look().serif, |v| v.font_family(ty::DISPLAY_FONT))
+                        .line_height(relative(look().leading as f32 / 100.))
+                        .w_full()
+                        .max_w(px(size as f32 * 40.))
+                } else {
+                    let (body, last) = reader::rich_layout(&t.reply, self.p.large);
+                    if animate {
+                        chat.ink.track(body, last)
+                    } else {
+                        body
+                    }
+                };
+                exchange = exchange.child(self.reply_frame(t, compact).child(body));
             }
             thread = thread.child(exchange);
             if streaming {

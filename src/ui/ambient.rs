@@ -94,9 +94,21 @@ impl From<Backgrounds> for BTreeMap<Scheme, Glow> {
 }
 
 #[cfg(target_os = "macos")]
-pub fn sync_motion(cx: &mut App) {
+thread_local! { static SYSTEM_REDUCED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) }; }
+
+#[cfg(target_os = "macos")]
+pub(super) fn system_reduced() -> bool {
+    SYSTEM_REDUCED.get()
+}
+
+#[cfg(target_os = "macos")]
+pub fn sync_motion(cx: &mut App, preference: bool) {
     use objc2_app_kit::NSWorkspace;
-    cx.set_reduce_motion(NSWorkspace::sharedWorkspace().accessibilityDisplayShouldReduceMotion());
+    let reduced = NSWorkspace::sharedWorkspace().accessibilityDisplayShouldReduceMotion();
+    if SYSTEM_REDUCED.replace(reduced) != reduced {
+        cx.refresh_windows();
+    }
+    cx.set_reduce_motion(reduced || preference);
 }
 
 #[derive(Default)]
@@ -236,6 +248,13 @@ impl Render for Stage {
     fn render(&mut self, w: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let a = look();
         let g = a.glow();
+        #[cfg(target_os = "macos")]
+        {
+            // Apply the profile to Kit too, including changes from undo and profile switches.
+            let reduced = self.hall.read(cx).p.reduce_motion || system_reduced();
+            cx.set_reduce_motion(reduced);
+            material::MOTION.set(!reduced);
+        }
         let moving = g.enabled
             && g.animate
             && !self.hall.read(cx).p.reduce_motion

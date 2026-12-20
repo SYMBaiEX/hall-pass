@@ -746,6 +746,7 @@ mod tests {
     use super::{Book, Choice::*, Edit, Turn, atomic, title_for};
     fn exchange(i: usize) -> Turn {
         Turn {
+            provider: None,
             offers: vec![],
             sent_at: None,
             question: format!("Study {i}"),

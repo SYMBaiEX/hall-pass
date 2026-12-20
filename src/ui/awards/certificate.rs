@@ -117,13 +117,9 @@ pub(super) fn thumbnail(
     // Carry the exact PDF glyph outlines into the app's renderer.
     let svg = artwork(student, label, id, date)?.to_string(&Default::default());
     let tree = resvg::usvg::Tree::from_str(&svg, &Default::default())?;
-    let mut image =
-        tiny_skia::Pixmap::new(594, 420).context("Could not allocate certificate preview")?;
-    resvg::render(
-        &tree,
-        tiny_skia::Transform::from_scale(0.5, 0.5),
-        &mut image.as_mut(),
-    );
+    let mut image = tiny_skia::Pixmap::new(tree.size().width() as u32, tree.size().height() as u32)
+        .context("Could not allocate certificate preview")?;
+    resvg::render(&tree, tiny_skia::Transform::identity(), &mut image.as_mut());
     Ok(image)
 }
 
@@ -179,7 +175,12 @@ mod tests {
         let objects = String::from_utf8_lossy(&pdf);
         assert!(objects.contains("/ToUnicode") && objects.contains("/FontFile2"));
         let sample = thumbnail(student, title, code, day)?;
-        assert_eq!((sample.width(), sample.height()), (594, 420));
+        assert_eq!((sample.width(), sample.height()), (1188, 840));
+        if let Some(dir) = std::env::var_os("HALL_PASS_CERTIFICATE_SAMPLE_DIR") {
+            let dir = std::path::PathBuf::from(dir);
+            std::fs::write(dir.join("sample.pdf"), pdf)?;
+            sample.save_png(dir.join("sample.png"))?;
+        }
         Ok(())
     }
 }

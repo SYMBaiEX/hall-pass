@@ -113,6 +113,44 @@ fn palette(light: bool) -> Palette {
 }
 
 fn drawing(motif: &str, light: bool, grain: bool) -> String {
+    let finish = palette(light);
+    #[cfg(target_os = "macos")]
+    let finish = {
+        let mut finish = finish;
+        // Neutral machined metal with a different enamel inlay per subject.
+        if !light {
+            finish = Palette {
+                plate_a: "#414142",
+                plate_b: "#101011",
+                well_a: "#101011",
+                well_b: "#262628",
+                wire_a: "#a5a5a6",
+                wire_b: "#fafafa",
+                wire_c: "#cccacc",
+                muted: "#68686a",
+                pin_b: "#98989c",
+                rim_a: "#efeff1",
+                rim_b: "#636366",
+                shadow: "#050505",
+                ..finish
+            };
+        }
+        (finish.accent_a, finish.accent_b) = match motif {
+            "globe" => ("#ffda8c", "#f4a05e"),
+            "code-xml" => ("#a9efce", "#53c5a3"),
+            "brain" => ("#f6b1d0", "#e57198"),
+            "cpu" => ("#ffae82", "#fc8167"),
+            "blocks" => ("#ffe897", "#f9b54f"),
+            "atom" => ("#d8c5ff", "#ae8bf0"),
+            "wand-sparkles" => ("#ffb0ef", "#ce78e7"),
+            "bot" => ("#cbf785", "#8ace68"),
+            _ => ("#fbfafa", "#c4c4c4"),
+        };
+        if light {
+            finish.accent_b = "#534c45";
+        }
+        finish
+    };
     let Palette {
         plate_a,
         plate_b,
@@ -129,7 +167,7 @@ fn drawing(motif: &str, light: bool, grain: bool) -> String {
         rim_a,
         rim_b,
         shadow,
-    } = palette(light);
+    } = finish;
     let mut s = String::new();
     write!(
         s,

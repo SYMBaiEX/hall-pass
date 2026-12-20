@@ -57,13 +57,15 @@ impl Hall {
                 row()
                     .justify_between()
                     .child(title("Ambient", ty::SECTION))
-                    .child(button(
-                        cx,
-                        "Reset background",
-                        "rotate-ccw",
-                        update(default),
-                        false,
-                    )),
+                    .when(!cfg!(target_os = "macos"), |v| {
+                        v.child(button(
+                            cx,
+                            "Reset background",
+                            "rotate-ccw",
+                            update(default),
+                            false,
+                        ))
+                    }),
             )
             .child(
                 row()
@@ -118,18 +120,15 @@ impl Hall {
                             )),
                     ),
             ))
-            .child(setting(
+            .child(choices(
+                cx,
                 "Intensity",
-                group().children(
-                    [
-                        (Intensity::Low, "Low"),
-                        (Intensity::Medium, "Medium"),
-                        (Intensity::High, "High"),
-                    ]
-                    .map(|(intensity, label)| {
-                        option(cx, label, a.with_glow(Glow { intensity, ..g }))
-                    }),
-                ),
+                [
+                    (Intensity::Low, "Low"),
+                    (Intensity::Medium, "Medium"),
+                    (Intensity::High, "High"),
+                ]
+                .map(|(intensity, label)| (label, a.with_glow(Glow { intensity, ..g }))),
             ))
             .child(rule())
             .child(flag(
@@ -141,16 +140,15 @@ impl Hall {
                     ..g
                 }),
             ))
-            .child(setting(
+            .child(choices(
+                cx,
                 "Animation speed",
-                group().children(
-                    [
-                        (Speed::Slow, "Slow"),
-                        (Speed::Steady, "Steady"),
-                        (Speed::Brisk, "Brisk"),
-                    ]
-                    .map(|(speed, label)| option(cx, label, a.with_glow(Glow { speed, ..g }))),
-                ),
+                [
+                    (Speed::Slow, "Slow"),
+                    (Speed::Steady, "Steady"),
+                    (Speed::Brisk, "Brisk"),
+                ]
+                .map(|(speed, label)| (label, a.with_glow(Glow { speed, ..g }))),
             ))
             .child(txt(hint, ty::META, colors().soft))
     }
@@ -286,12 +284,89 @@ impl Hall {
         }
         palette
     }
+    #[cfg(target_os = "macos")]
+    fn shortcuts_panel(&self, narrow: bool) -> Div {
+        let group = |name: &'static str, shortcuts: &[(&'static str, &'static str)]| {
+            card()
+                .px(px(space::MD))
+                .py(px(space::SM))
+                .gap(px(space::XS))
+                .child(title(name, ty::CARD_TITLE))
+                .children(shortcuts.iter().map(|&(label, keys)| {
+                    row()
+                        .justify_between()
+                        .gap(px(space::XS))
+                        .child(txt(label, ty::CONTROL, colors().ink))
+                        .child(
+                            row()
+                                .gap(px(3.))
+                                .children(keys.split_whitespace().map(|key| {
+                                    gpui_component::kbd::Kbd::label(key)
+                                        .outline()
+                                        .px(px(space::XS))
+                                        .py(px(4.))
+                                        .text_color(rgb(colors().ink))
+                                })),
+                        )
+                }))
+        };
+        let navigation = group(
+            "Navigation",
+            &[
+                ("Search Hall Pass", "⌘ K"),
+                ("Search this list", "⌘ F"),
+                ("Back", "⌘ ["),
+                ("Forward", "⌘ ]"),
+                ("Toggle sidebar", "⌥ ⌘ S"),
+            ],
+        );
+        let settings = group(
+            "Settings",
+            &[
+                ("Open or close", "⌘ ,"),
+                ("Switch tabs", "⌘ 1–8"),
+                ("Undo last change", "⌘ Z"),
+                ("Close", "Esc"),
+            ],
+        );
+        let browsing = if narrow {
+            col().child(navigation).child(settings)
+        } else {
+            row()
+                .items_stretch()
+                .child(navigation.flex_1())
+                .child(settings.flex_1())
+        };
+        col()
+            .gap(px(space::SM))
+            .child(title("Keyboard shortcuts", ty::SECTION))
+            .child(browsing.gap(px(space::SM)))
+            .child(group(
+                "Lessons",
+                &[("Run a check", "⌘ Return"), ("Submit answer", "⇧ ⌘ Return")],
+            ))
+    }
+
     fn workspace_panel(&self, cx: &Cx) -> Div {
+        #[cfg(target_os = "macos")]
+        let system_reduced = ambient::system_reduced();
+        #[cfg(not(target_os = "macos"))]
+        let system_reduced = false;
         let a = look();
         let compact = compact_viewport();
         col()
             .gap(px(if compact { space::MD } else { space::LG }))
             .child(title("Workspace", ty::SECTION))
+            .when(cfg!(target_os = "macos"), |v| {
+                v.child(material::surface(col(), Level::Well)
+                    .rounded(px(look().corner(14.))).p(px(12.)).gap(px(space::XS))
+                    .child(flag(cx, "Reduce motion", self.p.reduce_motion, Act::Motion))
+                    .child(txt(if system_reduced {
+                        "Reduce Motion is also on in macOS. Animations stay off while it’s enabled."
+                    } else {
+                        "Limit transitions, Guide animations and background movement."
+                    }, ty::META, colors().soft)))
+            })
             .map(|panel| {
                 #[cfg(target_os = "macos")]
                 if let Some(updater) = cx.try_global::<updates::Updates>() {
@@ -393,7 +468,7 @@ impl Hall {
                         colors().soft,
                     )),
             )
-            .child(flag(cx, "Reduce motion", self.p.reduce_motion, Act::Motion))
+            .when(!cfg!(target_os = "macos"), |v| v.child(flag(cx, "Reduce motion", self.p.reduce_motion, Act::Motion)))
     }
     pub(in crate::ui) fn settings_panel(&self, phase: f32, cx: &Cx) -> Div {
         let close = Act::Settings(Change::Toggle);
@@ -415,7 +490,7 @@ impl Hall {
         };
         let show_shortcuts = !cfg!(target_os = "ios") && width >= 620.;
         let shortcut = if cfg!(target_os = "macos") {
-            "⌘ ,   Settings"
+            "⌘1–8   Switch tabs"
         } else {
             "Ctrl ,   Settings"
         };
@@ -456,7 +531,15 @@ impl Hall {
             3 => home_panel(cx),
             AMBIENT_TAB => self.ambient_panel(phase, cx),
             5 => self.guide_panel(height < 540., cx),
+            #[cfg(target_os = "macos")]
+            CHAT_TAB => col()
+                .gap(px(space::SM))
+                .child(title("Chat", ty::SECTION))
+                .child(self.chat.agent_settings(cx)),
+            #[cfg(not(target_os = "macos"))]
             CHAT_TAB => self.chat.agent_settings(cx),
+            #[cfg(target_os = "macos")]
+            KEYS_TAB => self.shortcuts_panel(dense_tabs),
             _ => palette_panel(&self.settings.hex, cx),
         };
         let status = if !self.settings.error.is_empty() {
@@ -474,6 +557,56 @@ impl Hall {
                 colors().soft,
             )
         };
+        #[cfg(target_os = "macos")]
+        let reset = if self.settings.tab == KEYS_TAB {
+            row()
+        } else if self.settings.tab == CHAT_TAB {
+            row().child(button(
+                cx,
+                "Reset provider",
+                "rotate-ccw",
+                Act::Settings(Change::Reset),
+                false,
+            ))
+        } else {
+            let label = match self.settings.tab {
+                0 => "Reset colors",
+                1 => "Reset type & layout",
+                2 => "Reset workspace",
+                3 => "Reset home",
+                4 => "Reset background",
+                _ => "Reset guide",
+            };
+            let reset = button(
+                cx,
+                if compact { "Reset tab" } else { label },
+                "rotate-ccw",
+                Act::Settings(Change::ResetSection),
+                false,
+            );
+            #[cfg(feature = "visual-tests")]
+            let reset = smoke::companion::probe(reset, "reset-settings-tab");
+            row()
+                .gap(px(space::XS))
+                .child(reset)
+                .when(self.settings.undo.is_some(), |v| {
+                    v.child(button(
+                        cx,
+                        "Undo",
+                        "undo-2",
+                        Act::Settings(Change::UndoSection),
+                        false,
+                    ))
+                })
+        };
+        #[cfg(not(target_os = "macos"))]
+        let reset = row().child(button(
+            cx,
+            "Reset defaults",
+            "rotate-ccw",
+            Act::Settings(Change::Reset),
+            false,
+        ));
         let footer_y = if compact {
             space::XXS
         } else if top_tabs {
@@ -497,7 +630,10 @@ impl Hall {
                         col()
                             .flex_1()
                             .min_h_0()
-                            .child(pane.p(px(inset)).pb(px(scroll_bottom)).flex_none())
+                            .child(material::reveal(
+                                ("settings-pane", self.settings.tab),
+                                pane.p(px(inset)).pb(px(scroll_bottom)).flex_none(),
+                            ))
                             .map(|v| {
                                 shared::scroll_pane(v, ("settings-scroll", self.settings.tab))
                             }),
@@ -523,14 +659,16 @@ impl Hall {
                     .py(px(footer_y))
                     .px(px(inset))
                     .gap(px(if top_tabs { space::XS } else { space::MD }))
-                    .child(button(
-                        cx,
-                        "Reset defaults",
-                        "rotate-ccw",
-                        Act::Settings(Change::Reset),
-                        false,
-                    ))
-                    .child(status.flex_1().min_w_0())
+                    .child(reset)
+                    .map(|v| {
+                        #[cfg(target_os = "macos")]
+                        if self.settings.tab == KEYS_TAB
+                            || (self.settings.tab == CHAT_TAB && self.chat.provider_save_failed())
+                        {
+                            return v.child(div().flex_1());
+                        }
+                        v.child(status.flex_1().min_w_0())
+                    })
                     .child(button(cx, "Done", "check", close.clone(), true)),
             );
         div()
@@ -548,6 +686,38 @@ impl Hall {
                 }),
             )
             .key_context("Appearance")
+            .map(|view| {
+                #[cfg(target_os = "macos")]
+                let view = view.capture_key_down(cx.listener(|s, e: &KeyDownEvent, w, cx| {
+                    let command = Modifiers {
+                        platform: true,
+                        ..Default::default()
+                    };
+                    if e.keystroke.modifiers != command {
+                        return;
+                    }
+                    let change = match e.keystroke.key.as_str() {
+                        "z" if s.settings.undo.is_some()
+                            && !s.settings.hex.read(cx).focus_handle(cx).is_focused(w)
+                            && !s.settings.glow_hex.read(cx).focus_handle(cx).is_focused(w) =>
+                        {
+                            Change::UndoSection
+                        }
+                        key => {
+                            let Ok(number @ 1..=8) = key.parse::<usize>() else {
+                                return;
+                            };
+                            Change::Tab(number - 1)
+                        }
+                    };
+                    w.prevent_default();
+                    cx.stop_propagation();
+                    if !e.is_held {
+                        s.act(Act::Settings(change), w, cx);
+                    }
+                }));
+                view
+            })
             .on_action(cx.listener(|s, _: &CloseSettings, w, cx| {
                 s.act(Act::Settings(Change::Toggle), w, cx)
             }))

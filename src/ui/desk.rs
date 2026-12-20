@@ -4,6 +4,9 @@ use material::Level;
 #[cfg(not(target_os = "macos"))]
 use material::{fill as finish, surface};
 pub const OPEN: f32 = 208.;
+const DESKTOP: bool = !cfg!(any(target_family = "wasm", target_os = "ios"));
+#[cfg(not(target_family = "wasm"))]
+pub const RAIL: f32 = 62.;
 
 // A new sidebar destination must resolve to an action on both hosts. Its
 // position also selects the icon and the keyboard traversal order.
@@ -13,17 +16,31 @@ pub(super) const SECTIONS: [(Page, &str); 9] = {
     #[cfg(not(target_family = "wasm"))]
     use Page::{Awards as Achievements, Home as Dashboard, Shop as Marketplace};
     use Page::{Certificates, Courses, Guide, Paths, Plan, Practice};
-    [
-        (Dashboard, "Dashboard"),
-        (Plan, "Study plan"),
-        (Paths, "Paths"),
-        (Courses, "Courses"),
-        (Guide, "Guide"),
-        (Marketplace, "Marketplace"),
-        (Achievements, "Achievements"),
-        (Certificates, "Certificates"),
-        (Practice, "Practice"),
-    ]
+    if DESKTOP {
+        [
+            (Dashboard, "Dashboard"),
+            (Plan, "Study plan"),
+            (Guide, "Guide"),
+            (Paths, "Paths"),
+            (Courses, "Courses"),
+            (Marketplace, "Marketplace"),
+            (Achievements, "Achievements"),
+            (Certificates, "Certificates"),
+            (Practice, "Practice"),
+        ]
+    } else {
+        [
+            (Dashboard, "Dashboard"),
+            (Plan, "Study plan"),
+            (Paths, "Paths"),
+            (Courses, "Courses"),
+            (Guide, "Guide"),
+            (Marketplace, "Marketplace"),
+            (Achievements, "Achievements"),
+            (Certificates, "Certificates"),
+            (Practice, "Practice"),
+        ]
+    }
 };
 // Keep the historical names for saved routes and links from earlier clients.
 pub fn section_label(route: &'static str) -> &'static str {
@@ -38,31 +55,24 @@ pub fn section_label(route: &'static str) -> &'static str {
 
 // The desktop list sits between the title bar and study bar. Keep all
 // keyboard destinations visible, including Practice at minimum height.
-fn navigation_rows() -> (bool, f32) {
+pub(super) fn navigation_rows() -> (bool, f32) {
     let view = viewport();
     let mut available = view.height - view.header();
-    let desktop = !cfg!(any(target_family = "wasm", target_os = "ios"));
-    if desktop {
-        available -= layout::STUDY_BAR;
-    }
     let rows = SECTIONS.len() as f32;
-    let native_mac = cfg!(target_os = "macos");
-    let row_height = if native_mac { 37. } else { 41. };
-    let heading_height = if native_mac { 22. } else { 34. };
-    let gap = if native_mac { 3. } else { 5. };
-    let expanded = 20. + rows * row_height + 2. * heading_height + space::SM + (rows + 1.) * gap;
-    if available >= expanded {
-        return (false, row_height);
+    if DESKTOP {
+        available -= layout::STUDY_BAR;
+        if available >= 492. {
+            return (false, if available >= 540. { 40. } else { 36. });
+        }
+        // Insets, two small group gaps and the spaces between nine controls.
+        return (true, ((available - 58.) / rows).floor().clamp(28., 36.));
     }
-    // Compact list has 10 px insets, one 7 px divider and a 3 px gap per row.
-    let height = if desktop {
-        ((available - 20. - 7. - rows * 3.) / rows)
-            .floor()
-            .clamp(30., 35.)
+    let expanded = 20. + rows * 41. + 2. * 34. + space::SM + (rows + 1.) * 5.;
+    if available >= expanded {
+        (false, 41.)
     } else {
-        35.
-    };
-    (true, height)
+        (true, 35.)
+    }
 }
 
 pub fn navigation(
@@ -96,7 +106,7 @@ pub fn drawer_navigation(
         )
 }
 
-fn navigation_frame(short: bool) -> Stateful<Div> {
+pub(super) fn navigation_frame(short: bool) -> Stateful<Div> {
     let c = colors();
     col()
         .id("page-navigation")
@@ -126,10 +136,7 @@ fn navigation_list(
     bottom_pad: bool,
 ) -> Div {
     let c = colors();
-    let native_mac = cfg!(target_os = "macos");
-    let mut list = col()
-        .w_full()
-        .gap(px(if short || native_mac { 3. } else { 5. }));
+    let mut list = col().w_full().gap(px(if short { 3. } else { 5. }));
     for (i, (name, button)) in items.into_iter().enumerate() {
         if i == 0 || i == 5 {
             list = list
@@ -137,20 +144,14 @@ fn navigation_list(
                     v.child(
                         row()
                             .flex_none()
-                            .h(px(if native_mac { 22. } else { 34. }))
+                            .h(px(34.))
                             .pl(px(12.))
                             .when(i == 5, |r| r.mt(px(space::SM)))
-                            .child(if native_mac {
-                                txt(if i == 0 { "Learn" } else { "Library" }, ty::LABEL, c.soft)
-                                    .font_weight(FontWeight::SEMIBOLD)
-                                    .whitespace_nowrap()
-                            } else {
-                                cap(if i == 0 { "LEARN" } else { "LIBRARY" }).whitespace_nowrap()
-                            })
+                            .child(
+                                cap(if i == 0 { "LEARN" } else { "LIBRARY" }).whitespace_nowrap(),
+                            )
                             .gap(px(space::SM))
-                            .when(!native_mac, |v| {
-                                v.child(div().flex_1().mr(px(space::SM)).h(px(1.)).bg(rgb(c.edge)))
-                            }),
+                            .child(div().flex_1().mr(px(space::SM)).h(px(1.)).bg(rgb(c.edge))),
                     )
                 })
                 .when(short && i == 5, |v| {
@@ -167,12 +168,7 @@ fn navigation_list(
             .h(px(row_height))
             .rounded(px(look().corner(radius::CONTROL)))
             .relative()
-            .when(active && native_mac, |v| {
-                v.border_1()
-                    .border_color(rgb(c.selected_edge))
-                    .bg(material::fill(Level::Selected))
-            })
-            .when(active && !native_mac, |v| {
+            .when(active, |v| {
                 material::surface(v, Level::Selected)
                     .bg(material::light(
                         mix(c.nav, c.accent, 17),
@@ -199,33 +195,13 @@ fn navigation_list(
             .text_color(rgb(color))
             .child(
                 row()
-                    .w(px(if native_mac { 35. } else { 39. }))
+                    .w(px(39.))
                     .flex_none()
                     .justify_center()
                     .child(if i == 8 {
-                        div().child(icon(
-                            "list-checks",
-                            if native_mac {
-                                20
-                            } else if short {
-                                22
-                            } else {
-                                25
-                            },
-                            color,
-                        ))
+                        div().child(icon("list-checks", if short { 22 } else { 25 }, color))
                     } else {
-                        sidebar_art::icon(
-                            i,
-                            active,
-                            if native_mac {
-                                20.
-                            } else if short {
-                                22.
-                            } else {
-                                25.
-                            },
-                        )
+                        sidebar_art::icon(i, active, if short { 22. } else { 25. })
                     }),
             )
             .child(
@@ -233,7 +209,7 @@ fn navigation_list(
                     .flex_none()
                     .whitespace_nowrap()
                     .pl(px(3.))
-                    .text_size(px(if native_mac { ty::CONTROL } else { ty::BODY } as f32))
+                    .text_size(px(ty::BODY as f32))
                     .font_weight(if active {
                         FontWeight::SEMIBOLD
                     } else {
@@ -377,10 +353,7 @@ pub(super) fn current_path(
     let c = colors();
     let name = title.to_owned();
     let label = format!("Open {name} path · {count} of {total} lessons complete");
-    let native_mac = cfg!(target_os = "macos");
-    tap(cx, label, open)
-        .when(!native_mac, |v| material::surface(v, Level::Tile))
-        .when(native_mac, |v| v.border_1().border_color(rgb(c.edge)))
+    material::surface(tap(cx, label, open), Level::Tile)
         .flex_none()
         .flex()
         .flex_col()
@@ -389,30 +362,26 @@ pub(super) fn current_path(
         .overflow_hidden()
         .hover(|h| {
             let h = h.border_color(rgb(c.selected_edge));
-            if native_mac { h.bg(rgb(c.hover)) } else { h }
+            if DESKTOP { h.bg(rgb(c.hover)) } else { h }
         })
         .tooltip(move |w, cx| {
             gpui_component::tooltip::Tooltip::new(format!("Open {name}")).build(w, cx)
         })
-        .when(!native_mac, |v| {
-            v.child(
-                div()
-                    .flex_none()
-                    .h(px(48.))
-                    .overflow_hidden()
-                    .border_b_1()
-                    .border_color(rgb(c.edge))
-                    .child(div().mt(px(-12.)).child(sidebar_art::scene())),
-            )
-        })
+        .child(
+            div()
+                .flex_none()
+                .h(px(48.))
+                .overflow_hidden()
+                .border_b_1()
+                .border_color(rgb(c.edge))
+                .child(div().mt(px(-12.)).child(sidebar_art::scene())),
+        )
         .child(
             col()
                 .gap(px(space::XXS))
                 .px(px(space::SM))
                 .py(px(space::XS))
-                .when(native_mac, |v| {
-                    v.child(txt("Current path", ty::META, c.soft))
-                })
+                .when(DESKTOP, |v| v.child(txt("Current path", ty::META, c.soft)))
                 .child(
                     row()
                         .items_center()
@@ -422,8 +391,8 @@ pub(super) fn current_path(
                                 .font_weight(FontWeight::SEMIBOLD)
                                 .flex_1()
                                 .min_w_0()
-                                .when(native_mac, |v| v.line_clamp(2).text_ellipsis())
-                                .when(!native_mac, |v| v.truncate()),
+                                .when(DESKTOP, |v| v.line_clamp(2).text_ellipsis())
+                                .when(!DESKTOP, |v| v.truncate()),
                         )
                         .child(icon("chevron-right", mark::SMALL, c.soft)),
                 )

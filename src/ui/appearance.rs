@@ -209,10 +209,70 @@ impl Appearance {
 #[cfg(not(target_family = "wasm"))]
 pub(super) const AMBIENT_TAB: usize = 4;
 pub(super) const CHAT_TAB: usize = 6;
+#[cfg(target_os = "macos")]
+pub(super) const KEYS_TAB: usize = 7;
+
+#[cfg(target_os = "macos")]
+impl Appearance {
+    // Restore just the settings in this pane. Keep other themes’ ambient
+    // preferences, sidebar state, installed tools and update choices intact.
+    fn reset_section(self, tab: usize) -> Self {
+        let d = Self::default();
+        match tab {
+            0 => Self {
+                scheme: d.scheme,
+                accent: d.accent,
+                ..self
+            },
+            1 => Self {
+                style: d.style,
+                compact: d.compact,
+                corners: d.corners,
+                leading: d.leading,
+                serif: d.serif,
+                texture: d.texture,
+                ..self
+            },
+            2 => Self {
+                reading: d.reading,
+                editor: d.editor,
+                reverse: d.reverse,
+                primers: d.primers,
+                ..self
+            },
+            3 => Self {
+                chapters: d.chapters,
+                rewards: d.rewards,
+                overview: d.overview,
+                dots: d.dots,
+                xp_bar: d.xp_bar,
+                ..self
+            },
+            AMBIENT_TAB => self.with_glow(ambient::Glow::recommended(self.scheme)),
+            5 => Self {
+                wisp: d.wisp,
+                guide_muted: d.guide_muted,
+                crew: d.crew,
+                ..self
+            },
+            _ => self,
+        }
+    }
+}
+
+#[cfg(target_os = "macos")]
+struct Undo {
+    appearance: Appearance,
+    large: bool,
+    reduced: bool,
+}
+
 #[cfg(not(target_family = "wasm"))]
 pub(super) struct Settings {
     pub a: Appearance,
     pub open: bool,
+    #[cfg(target_os = "macos")]
+    undo: Option<Undo>,
     pub tab: usize,
     portraits: std::cell::RefCell<Vec<(wisp::Character, Arc<RenderImage>)>>,
     pub error: String,
@@ -235,6 +295,8 @@ impl Settings {
         let settings = Self {
             a,
             open: false,
+            #[cfg(target_os = "macos")]
+            undo: None,
             tab: 0,
             portraits: Default::default(),
             error,
@@ -245,6 +307,16 @@ impl Settings {
         };
         settings.sync_color_inputs(true, true, w, cx);
         settings
+    }
+    #[cfg(target_os = "macos")]
+    pub(super) fn remember(&mut self, large: bool, reduced: bool) {
+        if self.open {
+            self.undo = Some(Undo {
+                appearance: self.a,
+                large,
+                reduced,
+            });
+        }
     }
     fn sync_color_inputs(&self, glow: bool, accent: bool, w: &mut Window, cx: &mut Cx) {
         if glow {
@@ -270,6 +342,12 @@ pub(super) enum Change {
     InstallMusic(bool),
     Toggle,
     Tab(usize),
+    #[cfg(target_os = "macos")]
+    OpenTab(usize),
+    #[cfg(target_os = "macos")]
+    ResetSection,
+    #[cfg(target_os = "macos")]
+    UndoSection,
     Apply(Appearance),
     Hex,
     GlowHex,
@@ -306,9 +384,25 @@ impl Hall {
             }
             Change::Agent(ctrl) => return self.agent_control(ctrl, w, cx),
             Change::InstallMusic(value) => return self.set_music_installed(value, w, cx),
+            #[cfg(target_os = "macos")]
+            Change::OpenTab(tab) => {
+                self.customize(Change::Tab(tab), w, cx);
+                if !self.settings.open {
+                    self.customize(Change::Toggle, w, cx);
+                }
+                return;
+            }
             Change::Toggle => {
+                #[cfg(target_os = "macos")]
+                {
+                    settings.undo = None;
+                }
                 settings.open = !settings.open;
                 if settings.open {
+                    #[cfg(target_os = "macos")]
+                    if settings.tab == CHAT_TAB {
+                        self.chat.discover_providers();
+                    }
                     settings.sync_color_inputs(true, true, w, cx);
                     settings.before = w.focused(cx);
                     w.focus(&settings.focus, cx);
@@ -320,8 +414,21 @@ impl Hall {
                 return;
             }
             Change::Tab(idx) => {
+                #[cfg(target_os = "macos")]
+                if settings.tab != idx {
+                    // Kit controls own focus while mounted. Return it to the dialog
+                    // before removing the focused control with the outgoing pane.
+                    if settings.open {
+                        w.focus(&settings.focus, cx);
+                    }
+                    settings.undo = None;
+                }
                 settings.error.clear();
                 settings.tab = idx;
+                #[cfg(target_os = "macos")]
+                if idx == CHAT_TAB && settings.open {
+                    self.chat.discover_providers();
+                }
                 return;
             }
             Change::Apply(value) => value,
@@ -343,6 +450,33 @@ impl Hall {
                 };
                 settings.a.with_accent(accent)
             }
+            #[cfg(target_os = "macos")]
+            Change::UndoSection => {
+                let Some(undo) = settings.undo.take() else {
+                    return;
+                };
+                if (self.p.large, self.p.reduce_motion) != (undo.large, undo.reduced) {
+                    self.p.large = undo.large;
+                    self.p.reduce_motion = undo.reduced;
+                    self.save();
+                }
+                undo.appearance
+            }
+            #[cfg(target_os = "macos")]
+            Change::ResetSection => {
+                let next = settings.a.reset_section(settings.tab);
+                let reset_large = settings.tab == 1 && self.p.large;
+                let reset_motion = settings.tab == 2 && self.p.reduce_motion;
+                if next != settings.a || reset_large || reset_motion {
+                    settings.remember(self.p.large, self.p.reduce_motion);
+                    if reset_large || reset_motion {
+                        self.p.large &= !reset_large;
+                        self.p.reduce_motion &= !reset_motion;
+                        self.save();
+                    }
+                }
+                next
+            }
             Change::Reset if settings.tab == CHAT_TAB => {
                 return self.agent_control(wisp::AgentControl::Reset, w, cx);
             }
@@ -353,6 +487,12 @@ impl Hall {
                 Appearance::default()
             }
         };
+        #[cfg(target_os = "macos")]
+        if next != self.settings.a
+            && matches!(change, Change::Apply(_) | Change::Hex | Change::GlowHex)
+        {
+            self.settings.remember(self.p.large, self.p.reduce_motion);
+        }
         if next.primers != self.settings.a.primers || matches!(change, Change::Reset) {
             self.primer_open = None;
         }
@@ -361,9 +501,15 @@ impl Hall {
             Err(e) => format!("Preview only. Could not save appearance ({e})."),
         };
         let old = self.settings.a;
-        let sync_glow = old.glow().tint(old.scheme) != next.glow().tint(next.scheme)
+        #[cfg(target_os = "macos")]
+        let restore = matches!(change, Change::ResetSection | Change::UndoSection);
+        #[cfg(not(target_os = "macos"))]
+        let restore = false;
+        let sync_glow = restore
+            || old.glow().tint(old.scheme) != next.glow().tint(next.scheme)
             || matches!(change, Change::GlowHex | Change::Reset);
-        let sync_accent = accent_source(old) != accent_source(next)
+        let sync_accent = restore
+            || accent_source(old) != accent_source(next)
             || matches!(change, Change::Hex | Change::Reset);
         self.settings.portraits.get_mut().retain(|(id, img)| {
             if old.crew.pick(*id).color() != next.crew.pick(*id).color()
@@ -396,6 +542,50 @@ mod panel;
 #[cfg(test)]
 mod tests {
     use super::{Appearance, Scheme, accent_source, hex_text, parse_hex};
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn resets_leave_other_sections_and_the_sidebar_alone() {
+        let a = Appearance {
+            scheme: Scheme::Grove,
+            compact: true,
+            reverse: true,
+            sidebar_collapsed: true,
+            guide_muted: true,
+            dots: false,
+            ..Appearance::default()
+        };
+        assert_eq!(
+            a.reset_section(0),
+            Appearance {
+                scheme: Scheme::Default,
+                ..a
+            }
+        );
+        assert_eq!(
+            a.reset_section(1),
+            Appearance {
+                compact: false,
+                ..a
+            }
+        );
+        assert_eq!(
+            a.reset_section(2),
+            Appearance {
+                reverse: false,
+                ..a
+            }
+        );
+        assert_eq!(a.reset_section(3), Appearance { dots: true, ..a });
+        assert_eq!(
+            a.reset_section(5),
+            Appearance {
+                guide_muted: false,
+                ..a
+            }
+        );
+        assert_eq!(a.reset_section(super::CHAT_TAB), a);
+    }
+
     #[test]
     fn settings_do_not_depend_on_progress() {
         let dir = tempfile::tempdir().unwrap();

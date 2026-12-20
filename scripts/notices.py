@@ -10,7 +10,13 @@ for package in packages:
     base = Path(package["manifest_path"]).parent
     name, version = package["name"], package["version"]
     print(f"\n{'=' * 72}\n{name} {version} · {package['license']}")
-    print(f"https://crates.io/crates/{name}/{version}")
+    if package["source"].startswith("git+"):
+        print(package["source"].removeprefix("git+"))
+        # The two pinned Rune crates share the workspace MIT notice.
+        if name in {"rune-alloc", "rune-motion"}:
+            print((base.parents[1] / "LICENSE").read_text())
+    else:
+        print(f"https://crates.io/crates/{name}/{version}")
     if package["repository"]:
         print(package["repository"])
     for path in sorted(base.iterdir()):

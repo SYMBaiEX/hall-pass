@@ -217,13 +217,15 @@ pub(super) fn start(w: &Window, cx: &mut Cx) {
                 this.update(cx, |v, cx| match page {
                     "home" => {
                         assert_eq!(v.p.xp(), 0);
-                        assert!(v.p.in_plan);
+                        assert_eq!(v.p.in_plan, !cfg!(target_os = "macos"));
                         assert_eq!(v.lib.next(&v.p).as_ref(), v.plan_queue().first());
                     }
                     "first" => {
                         v.act(Act::Go(Page::Paths), w, cx);
                         let key = "org.hallpass.chain/foundations-digital-fingerprints";
                         v.act(Act::Go(Page::Study(key.into())), w, cx);
+                        #[cfg(target_os = "macos")]
+                        v.act(Act::LessonStage(mac::Stage::Exercise), w, cx);
                         assert!(!v.p.in_plan);
                     }
                     "hash-run" => {
@@ -248,7 +250,9 @@ pub(super) fn start(w: &Window, cx: &mut Cx) {
                             .into_iter()
                             .find(|k| k == "org.hallpass.chain/chain-receipt-make-a-leaf")
                             .unwrap();
-                        v.act(Act::Go(Page::Study(k)), w, cx)
+                        v.act(Act::Go(Page::Study(k)), w, cx);
+                        #[cfg(target_os = "macos")]
+                        v.act(Act::LessonStage(mac::Stage::Exercise), w, cx);
                     }
                     "run" => v.act(Act::Run(false), w, cx),
                     "failed-submission" => {
@@ -303,6 +307,8 @@ pub(super) fn start(w: &Window, cx: &mut Cx) {
                         v.install(read(&home().join("demo.json")));
                         assert!(v.lib.lookup(key).is_some());
                         v.act(Act::Go(Page::Study(key.into())), w, cx);
+                        #[cfg(target_os = "macos")]
+                        v.act(Act::LessonStage(mac::Stage::Exercise), w, cx);
                         v.act(Act::Bookmark, w, cx);
                         v.notes
                             .update(cx, |s, cx| s.replace_all("Five gaps", w, cx))
@@ -351,6 +357,8 @@ pub(super) fn start(w: &Window, cx: &mut Cx) {
                         let answer = step.exercise.solution.clone();
                         let code = step.exercise.code();
                         v.act(Act::Go(Page::Study(m.uid(step))), w, cx);
+                        #[cfg(target_os = "macos")]
+                        v.act(Act::LessonStage(mac::Stage::Exercise), w, cx);
                         if code {
                             v.editor.update(cx, |s, cx| s.set_value(answer, w, cx));
                         } else {
@@ -366,6 +374,8 @@ pub(super) fn start(w: &Window, cx: &mut Cx) {
                         let id = "org.hallpass.chain/chain-receipt-make-a-leaf";
                         let solution = v.lib.lookup(id).unwrap().3.exercise.solution.clone();
                         v.act(Act::Go(Page::Study(id.into())), w, cx);
+                        #[cfg(target_os = "macos")]
+                        v.act(Act::LessonStage(mac::Stage::Exercise), w, cx);
                         assert_eq!(v.editor.read(cx).value().to_string(), solution);
                     }
                     "level-up" => v.act(Act::Run(true), w, cx),
@@ -511,6 +521,10 @@ pub(super) fn start(w: &Window, cx: &mut Cx) {
                         })
                         .unwrap();
                     display::click(cx, delta.x.into(), delta.y.into());
+                    cx.update(|w, cx| w.draw(cx).clear(cx)).unwrap();
+                    cx.background_executor()
+                        .timer(Duration::from_millis(effect::REVEAL_MS))
+                        .await;
                     engineering::capture(
                         cx,
                         if open {

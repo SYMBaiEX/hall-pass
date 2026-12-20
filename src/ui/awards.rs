@@ -51,18 +51,32 @@ impl Hall {
             || self.journey_panel(&progress, cx),
             |list| {
                 let mut certificates = display::collection(list, self, cx);
-                for m in &self.lib.modules {
-                    if !m.certificate || p.credentials.contains_key(&m.id) {
-                        continue;
-                    }
-                    let ls = m.path();
-                    let n = p.count(m, &ls);
-                    certificates = certificates.child(award_view::progress(
+                let mut remaining: Vec<_> = self
+                    .lib
+                    .modules
+                    .iter()
+                    .filter(|m| m.certificate && !p.credentials.contains_key(&m.id))
+                    .map(|m| {
+                        let lessons = m.path();
+                        (m, p.count(m, &lessons), lessons.len())
+                    })
+                    .collect();
+                // Keep ties in library order, with the closest certificate first.
+                remaining.sort_by_key(|(_, done, total)| {
+                    std::cmp::Reverse(done * 10000 / (*total).max(1))
+                });
+                for (i, (m, n, total)) in remaining.into_iter().enumerate() {
+                    let card = award_view::progress(
                         cx,
                         &m.title,
                         n,
-                        ls.len(),
+                        total,
                         Act::Go(Page::Map(m.id.clone())),
+                    );
+                    certificates = certificates.child(material::settle_row(
+                        SharedString::from(format!("eligible-{}", m.id)),
+                        i,
+                        card,
                     ));
                 }
                 certificates

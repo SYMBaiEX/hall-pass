@@ -977,6 +977,7 @@ impl Hall {
         self.cloud.last_attempt = None;
         self.cloud.sync_hold = None;
         self.trail.clear();
+        self.forward.clear();
         self.queue.clear();
         self.reset_workspace();
         if matches!(self.page, Page::Study(_)) {

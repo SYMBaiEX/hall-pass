@@ -9,6 +9,8 @@ mod codex;
 mod engine;
 #[cfg(feature = "visual-tests")]
 mod fixture;
+#[cfg(target_os = "macos")]
+mod native;
 mod panel;
 mod tools;
 use super::*;
@@ -45,6 +47,18 @@ const BACKENDS: &[Backend] = &[
         label: "Test adapter",
         create: || Box::<fixture::Fixture>::default(),
     },
+    #[cfg(target_os = "macos")]
+    Backend {
+        id: "ollama",
+        label: "Ollama",
+        create: || Box::new(native::Server::Ollama),
+    },
+    #[cfg(target_os = "macos")]
+    Backend {
+        id: "lmstudio",
+        label: "LM Studio",
+        create: || Box::new(native::Server::Studio),
+    },
 ];
 impl Backend {
     fn enabled(&self) -> bool {
@@ -58,6 +72,8 @@ impl Backend {
 #[derive(Default)]
 pub(super) struct Agent {
     prefs: Preferences,
+    #[cfg(target_os = "macos")]
+    installed: Vec<(&'static str, &'static str)>,
     models: Vec<Model>,
     adapter: Option<Box<dyn Harness>>,
     task: Option<Task<()>>,
@@ -67,6 +83,7 @@ pub(super) struct Agent {
     signed_out: bool,
     status: &'static str,
     pub last_delta: Option<Instant>,
+    pub started: Option<Instant>,
     failed: bool,
     save_error: bool,
 }
@@ -74,12 +91,13 @@ fn short(s: &str, n: usize) -> String {
     s.chars().take(n).collect()
 }
 
-fn excerpt(turns: &[Turn]) -> String {
+fn excerpt(turns: &[Turn], provider: &str) -> String {
     // Never upload local practice, interrupted replies, or other conversations.
     let mut pairs = turns
         .iter()
         .rev()
-        .filter(|t| t.topic == AgentReply)
+        // Codex was the only production adapter before provider tags.
+        .filter(|t| t.topic == AgentReply && t.provider.as_deref().unwrap_or("codex") == provider)
         .take(3)
         .map(|t| [short(&t.question, 240), short(&t.reply, 480)])
         .collect::<Vec<_>>();
@@ -141,7 +159,7 @@ impl Agent {
             return "Sign in with ChatGPT";
         }
         if self.models.is_empty() {
-            return "Connect ChatGPT";
+            return "Connect a model in Chat settings.";
         }
         if !self.ready() {
             return "Selected model unavailable. Choose a model below.";
@@ -160,22 +178,28 @@ impl Agent {
             return;
         }
         self.status = match job {
-            Job::Connect { .. } => "Connecting to Codex…",
+            Job::Connect { .. } => "Connecting…",
             Job::Ask(_) => "Thinking…",
         };
         self.failed = false;
         self.has_thread = false;
         self.last_delta = None;
+        self.started = Some(Instant::now());
         let adapter = self.adapter.take().unwrap_or_else(backend.create);
         let run = Run::start(adapter, job);
+        let mut delivery = Delivery::default();
         // Drain small deltas together. An inactive Guide has no polling timer.
         self.task = Some(cx.spawn(async move |this, cx| {
             loop {
                 cx.background_executor()
-                    .timer(Duration::from_millis(40))
+                    .timer(Duration::from_millis(if delivery.writing() {
+                        16
+                    } else {
+                        40
+                    }))
                     .await;
                 if !this
-                    .update(cx, |h, cx| h.poll_guide(&run, cx))
+                    .update(cx, |h, cx| h.poll_guide(&run, &mut delivery, cx))
                     .unwrap_or(false)
                 {
                     break;
@@ -184,6 +208,67 @@ impl Agent {
         }));
     }
 }
+// Keep transport bursts out of the display clock. The task owns the buffer,
+// so Stop or changing conversations drops any queued text with the worker.
+#[derive(Default)]
+struct Delivery {
+    target: String,
+    last: u64,
+    done: bool,
+}
+impl Delivery {
+    fn writing(&self) -> bool {
+        self.done || !self.target.is_empty()
+    }
+
+    fn advance(&mut self, visible: &mut String, ms: u64, animate: bool) -> (bool, bool) {
+        if !animate {
+            let changed = *visible != self.target;
+            if changed {
+                visible.clone_from(&self.target);
+            }
+            return (changed, self.done);
+        }
+        if ms < dialogue::THINK_MS {
+            return (false, false);
+        }
+        let mut changed = false;
+        if !self.target.starts_with(visible.as_str()) {
+            // A provider can revise a partial result. Keep the common prefix.
+            let same = visible
+                .chars()
+                .zip(self.target.chars())
+                .take_while(|(a, b)| a == b)
+                .map(|(c, _)| c.len_utf8())
+                .sum();
+            visible.truncate(same);
+            changed = true;
+        }
+        let rest = &self.target[visible.len()..];
+        if !rest.is_empty() {
+            let dt = ms.saturating_sub(self.last).clamp(1, 40) as usize;
+            // Increase throughput on large bursts without growing a long queue.
+            let count = (dt * (1 + rest.len() / 56)).div_ceil(9);
+            let end = rest
+                .char_indices()
+                .nth(count)
+                .map_or(rest.len(), |(i, _)| i);
+            visible.push_str(&rest[..end]);
+            self.last = ms;
+            changed = true;
+        }
+        let delay = if ink::Ink::simple(visible) {
+            ink::SETTLE
+        } else {
+            0
+        };
+        (
+            changed,
+            self.done && *visible == self.target && ms >= self.last + delay,
+        )
+    }
+}
+
 impl Hall {
     pub(in crate::ui) fn agent_control(&mut self, control: Control, w: &mut Window, cx: &mut Cx) {
         use Control::*;
@@ -216,6 +301,9 @@ impl Hall {
                 if matches!(control, Reset) {
                     a.prefs = Preferences::default();
                 }
+                if matches!(a.prefs.provider.as_str(), "lmstudio" | "ollama") {
+                    a.prefs = Preferences::default();
+                }
                 a.prefs.provider.clear();
                 a.adapter = None;
                 a.models.clear();
@@ -228,11 +316,13 @@ impl Hall {
                     let Some(backend) = BACKENDS.get(i).filter(|b| b.enabled()) else {
                         return;
                     };
-                    if !a.prefs.provider.is_empty() && a.prefs.provider != backend.id {
-                        a.prefs = Preferences {
-                            provider: backend.id.into(),
-                            ..Default::default()
-                        };
+                    if a.prefs.provider != backend.id
+                        && (!a.prefs.provider.is_empty() || backend.id != "codex")
+                    {
+                        a.prefs = Preferences::default();
+                        if matches!(backend.id, "ollama" | "lmstudio") {
+                            a.prefs.model.clear();
+                        }
                     }
                     a.prefs.provider = backend.id.into();
                 }
@@ -290,10 +380,10 @@ impl Hall {
             },
             message: question.clone(),
             location: tools::location(self),
-            recap: if self.chat.agent.has_thread {
+            recap: if self.chat.agent.has_thread && self.chat.agent.prefs.provider == "codex" {
                 String::new()
             } else {
-                excerpt(self.chat.book.turns())
+                excerpt(self.chat.book.turns(), &self.chat.agent.prefs.provider)
             },
             settings: self.chat.agent.prefs.clone(),
             conversation: self.chat.agent.conversation,
@@ -307,6 +397,7 @@ impl Hall {
         chat.error = None;
         chat.composing = None;
         chat.agent.pending = Some(Turn {
+            provider: Some(chat.agent.prefs.provider.clone()),
             offers: vec![],
             sent_at: None,
             question,
@@ -317,10 +408,13 @@ impl Hall {
         chat.agent.launch(Job::Ask(prompt), cx);
         chat.show_latest();
     }
-    fn poll_guide(&mut self, run: &Run, cx: &mut Cx) -> bool {
+    fn poll_guide(&mut self, run: &Run, delivery: &mut Delivery, cx: &mut Cx) -> bool {
         let mut changed = false;
         let mut finished = false;
         for _ in 0..96 {
+            if delivery.done {
+                break;
+            }
             let event = match run.events.try_recv() {
                 Ok(e) => e,
                 Err(std::sync::mpsc::TryRecvError::Empty) => break,
@@ -344,21 +438,18 @@ impl Hall {
                     let _ = reply.send(self.guide_tool(&name, &args));
                 }
                 Event::Text { replace, text } => {
-                    if let Some(t) = a.pending.as_mut() {
-                        if replace {
-                            t.reply.clear()
-                        }
-                        t.reply.push_str(&text);
-                        a.last_delta = Some(Instant::now());
-                        a.status = "Writing…";
+                    if replace {
+                        delivery.target.clear();
                     }
+                    delivery.target.push_str(&text);
+                    a.last_delta = Some(Instant::now());
+                    a.status = "Writing…";
                 }
                 Event::Done(adapter, result) => {
-                    a.task = None;
-                    a.status = "";
                     if result.is_ok() {
                         a.adapter = Some(adapter);
                     }
+                    a.status = "";
                     match result {
                         Ok(Outcome::SignedOut) => a.signed_out = true,
                         Ok(Outcome::Ready(models)) => {
@@ -368,33 +459,52 @@ impl Hall {
                             a.save();
                         }
                         Ok(Outcome::Answer(text)) => {
-                            let id = look().crew.selected;
-                            if let Some(mut turn) = a.pending.take() {
-                                self.chat
-                                    .spoken
-                                    .get_mut()
-                                    .finish_stream(Instant::now(), id, &text);
-                                turn.reply = text;
-                                tools::complete_offers(&self.lib, &mut turn);
-                                self.chat.store_agent_turn(id, turn);
-                            }
+                            delivery.target = text;
+                            delivery.done = true;
+                            a.last_delta = Some(Instant::now());
+                            a.status = "Writing…";
+                            break;
                         }
                         Err(e) => a.failure(e),
                     }
+                    a.task = None;
                     finished = true;
                     break;
                 }
             }
         }
+        if !finished && delivery.writing() {
+            let chat = &mut self.chat;
+            let ms = chat.elapsed();
+            let animate = !self.p.reduce_motion && !cx.reduce_motion();
+            if let Some(turn) = &mut chat.agent.pending {
+                let (advanced, settled) = delivery.advance(&mut turn.reply, ms, animate);
+                changed |= advanced;
+                if advanced {
+                    chat.ink.update_stream(&turn.reply, ms);
+                }
+                if settled {
+                    let id = look().crew.selected;
+                    let mut turn = chat.agent.pending.take().unwrap();
+                    chat.agent.task = None;
+                    chat.agent.status = "";
+                    chat.spoken
+                        .get_mut()
+                        .finish_stream(Instant::now(), id, &turn.reply);
+                    tools::complete_offers(&self.lib, &mut turn);
+                    chat.store_agent_turn(id, turn);
+                    finished = true;
+                    changed = true;
+                }
+            }
+        }
         if changed {
             let chat = &mut self.chat;
-            if finished && chat.agent.pending.is_some() {
+            if finished && let Some(turn) = &mut chat.agent.pending {
+                if chat.agent.failed {
+                    turn.reply = std::mem::take(&mut delivery.target);
+                }
                 chat.spoken.get_mut().abort_stream();
-            }
-            if chat.agent.streaming()
-                && let Some(turn) = &chat.agent.pending
-            {
-                chat.ink.update_stream(&turn.reply, chat.elapsed());
             }
             chat.pulse.update(cx, |_, cx| cx.notify());
             if self.page == Page::Guide || self.settings.open {
@@ -419,6 +529,9 @@ impl Chat {
         a.status = "";
         a.failed = false;
         if let Some(mut t) = a.pending.take() {
+            // The adapter may have completed while the last words were being drawn.
+            // Do not resume a provider thread containing a discarded answer.
+            a.adapter = None;
             t.topic = Interrupted;
             t.offers.clear();
             if !t.reply.is_empty() {
@@ -449,6 +562,27 @@ impl Agent {
 mod tests {
     use super::{AgentReply, Interrupted, LessonHint, Turn, excerpt};
     #[test]
+    fn burst_revisions_and_reduced_motion() {
+        let mut d = super::Delivery {
+            target: "hello 🎓".repeat(32),
+            ..Default::default()
+        };
+        let mut v = String::new();
+        assert_eq!(d.advance(&mut v, 0, true), (false, false));
+        assert_eq!(d.advance(&mut v, 500, true), (true, false));
+        assert!(!v.is_empty() && v.len() < d.target.len());
+        d.target = "hi 🌕".into();
+        d.done = true;
+        assert!(!d.advance(&mut v, 520, true).1);
+        d.advance(&mut v, 550, true);
+        assert!(d.advance(&mut v, 850, true).1);
+        assert_eq!(v, d.target);
+        d.target = "**bold**".repeat(500);
+        assert!(d.advance(&mut v, 851, false).1);
+        assert_eq!(v, d.target);
+    }
+
+    #[test]
     fn recap_is_bounded_and_excludes_local_and_interrupted_turns() {
         let turns = [
             AgentReply,
@@ -461,6 +595,7 @@ mod tests {
         .into_iter()
         .enumerate()
         .map(|(i, topic)| Turn {
+            provider: None,
             offers: vec![],
             sent_at: None,
             question: format!("question-{i}"),
@@ -469,7 +604,8 @@ mod tests {
             lesson: None,
         })
         .collect::<Vec<_>>();
-        let recap = excerpt(&turns);
+        let recap = excerpt(&turns, "codex");
+        assert!(excerpt(&turns, "ollama").is_empty());
         assert!(!recap.contains("question-0"));
         assert!(!recap.contains("question-4"));
         assert!(!recap.contains("question-5"));

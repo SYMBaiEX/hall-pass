@@ -346,14 +346,10 @@ impl State {
             ));
         #[cfg(all(feature = "visual-tests", not(target_family = "wasm")))]
         let header = probe(header, "back-example", 1);
-        let surface = if cfg!(target_os = "macos") {
-            col()
-        } else {
-            material::surface(col(), Level::Hero)
-        };
+        let surface = material::surface(col(), Level::Hero);
         surface
             .p(px(if cfg!(target_os = "macos") {
-                space::XS
+                space::SM
             } else if compact || short {
                 space::MD
             } else {
@@ -628,6 +624,25 @@ impl State {
         let compact_mac = cfg!(target_os = "macos") && narrow;
         let beside_tabs = !compact_mac && narrow && width >= 336. && viewport().height < 560.;
         let c = colors();
+        #[cfg(target_os = "macos")]
+        let tabs = mac::kit::segments(
+            cx,
+            "explore-trials",
+            SAMPLES
+                .iter()
+                .enumerate()
+                .map(|(index, item)| {
+                    let trial = self.select(index);
+                    (
+                        item.topic.as_str(),
+                        trial.trial_label(),
+                        index == self.index,
+                        change(trial),
+                    )
+                })
+                .collect(),
+        );
+        #[cfg(not(target_os = "macos"))]
         let tabs = row()
             .flex_wrap()
             .gap(px(space::TINY))
@@ -656,18 +671,18 @@ impl State {
                     .font_weight(FontWeight::SEMIBOLD),
                 )
             }));
-        #[cfg(all(feature = "visual-tests", not(target_family = "wasm")))]
+        #[cfg(all(
+            feature = "visual-tests",
+            not(target_family = "wasm"),
+            not(target_os = "macos")
+        ))]
         let tabs = probes(tabs, &["topic-0", "topic-1", "topic-2", "topic-3"]);
         if self.in_experiment() {
-            let surface = if cfg!(target_os = "macos") {
-                col()
-            } else {
-                material::surface(col(), Level::Hero)
-            };
+            let surface = material::surface(col(), Level::Hero);
             return surface
                 .min_w_0()
                 .p(px(if cfg!(target_os = "macos") {
-                    space::XS
+                    space::SM
                 } else if small {
                     space::MD
                 } else {
@@ -689,21 +704,33 @@ impl State {
         };
         let heading = title(
             self.heading(),
-            if compact_mac || small {
+            if cfg!(target_os = "macos") || small {
                 ty::SECTION
             } else {
                 ty::HERO
             },
         );
+        #[cfg(target_os = "macos")]
+        let heading = material::reveal(("trial-title", self.index), heading);
         let prompt = txt(
             self.prompt(),
-            if compact_mac { ty::BODY } else { ty::ANSWER },
+            if cfg!(target_os = "macos") {
+                ty::BODY
+            } else {
+                ty::ANSWER
+            },
             c.ink,
         )
         .max_w(px(590.));
+        #[cfg(target_os = "macos")]
+        let prompt = material::reveal(("trial-prompt", self.index), prompt);
         let mut work = col()
             .min_w_0()
-            .gap(px(if compact_mac { space::XS } else { space::SM }))
+            .gap(px(if cfg!(target_os = "macos") {
+                space::XS
+            } else {
+                space::SM
+            }))
             .when(!narrow, |v| v.flex_1())
             .child(tabs);
         if compact_mac {
@@ -720,7 +747,7 @@ impl State {
                             .child(heading)
                             .child(prompt),
                     )
-                    .child(illustration(sample, self.visual_state(), art)),
+                    .child(interactive_art(sample, self.visual_state(), art)),
             );
         } else {
             work = work
@@ -787,15 +814,11 @@ impl State {
             c.soft,
         )));
 
-        let surface = if cfg!(target_os = "macos") {
-            row()
-        } else {
-            material::surface(row(), Level::Hero)
-        };
+        let surface = material::surface(row(), Level::Hero);
         surface
             .min_w_0()
             .p(px(if cfg!(target_os = "macos") {
-                space::XS
+                space::SM
             } else if small {
                 space::MD
             } else {
@@ -805,7 +828,7 @@ impl State {
             .rounded(px(look().corner(radius::CARD)))
             .child(work.when(narrow, |v| v.w_full()))
             .when(!narrow, |v| {
-                v.child(illustration(
+                v.child(interactive_art(
                     sample,
                     self.visual_state(),
                     (width
@@ -815,7 +838,7 @@ impl State {
                             0.30
                         })
                     .min(if cfg!(target_os = "macos") {
-                        360.
+                        297.
                     } else {
                         315.
                     }),
@@ -967,7 +990,7 @@ pub(super) fn tank_art(litres: u8, width: f32) -> Option<Div> {
     SAMPLES
         .iter()
         .find(|s| s.art == "tank")
-        .map(|item| illustration(item, litres.min(8), width))
+        .map(|item| interactive_art(item, litres.min(8), width))
 }
 
 pub fn lesson_art(lesson: &str, width: f32) -> Option<Div> {
@@ -1012,6 +1035,14 @@ fn diagram(art: &str, state: u8, ink: u32) -> String {
     } else {
         svg
     }
+}
+
+fn interactive_art(item: &'static Sample, state: u8, width: f32) -> Div {
+    #[cfg(target_os = "macos")]
+    if item.art == "tank" && material::motion() {
+        return mac::tank::render(state, width);
+    }
+    illustration(item, state, width)
 }
 
 fn illustration(item: &'static Sample, state: u8, width: f32) -> Div {

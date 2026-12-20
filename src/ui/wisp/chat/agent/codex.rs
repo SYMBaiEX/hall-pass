@@ -15,6 +15,11 @@ const PROTOCOL: &str = "Codex returned an unexpected response. Update Codex and 
 const LOGIN: &str = "Sign in with ChatGPT in Chat settings.";
 const MAX_ANSWER: usize = 128 * 1024;
 
+#[cfg(target_os = "macos")]
+fn executable() -> PathBuf {
+    super::native::binary("codex").unwrap_or_else(|| "codex".into())
+}
+#[cfg(not(target_os = "macos"))]
 fn executable() -> PathBuf {
     let mut paths = Vec::new();
     if let Some(home) = dirs::home_dir() {

@@ -98,6 +98,82 @@ fn workshop_match(query: &str) -> bool {
         })
 }
 
+#[cfg(target_os = "macos")]
+fn setting_matches(query: &str) -> Vec<Entry> {
+    let panels = [
+        (
+            "Colors",
+            "Theme, accent and hex color",
+            "palette",
+            "colour dark light evergreen",
+        ),
+        (
+            "Type & layout",
+            "Spacing, corners, lesson text and line height",
+            "type",
+            "font size large compact serif rounded square interface texture grain",
+        ),
+        (
+            "Workspace",
+            "Reduce motion, editor, examples, music and updates",
+            "panels-top-left",
+            "animation accessibility reading width assignment pane",
+        ),
+        (
+            "Home",
+            "Chapters, streak, rewards and XP",
+            "layout-dashboard",
+            "dashboard columns overview level",
+        ),
+        (
+            "Ambient",
+            "Background glow, intensity and speed",
+            "orbit",
+            "tint animated",
+        ),
+        (
+            "Guide",
+            "Companion, color and reply sounds",
+            "sparkles",
+            "wisp mute voice audio mascot",
+        ),
+        (
+            "Chat",
+            "Provider, model and reasoning effort",
+            "message-circle",
+            "chatgpt codex ollama lm studio ai",
+        ),
+        (
+            "Shortcuts",
+            "Keyboard commands for navigation and lessons",
+            "list-checks",
+            "keys hotkeys",
+        ),
+    ];
+    let terms: Vec<_> = query.split_whitespace().collect();
+    if terms.is_empty() || !terms.iter().any(|t| t.len() >= 3) {
+        return vec![];
+    }
+    panels
+        .iter()
+        .enumerate()
+        .filter_map(|(i, (name, detail, symbol, aliases))| {
+            let keywords = format!("settings preferences {name} {detail} {aliases}").to_lowercase();
+            terms
+                .iter()
+                .all(|t| keywords.split_whitespace().any(|word| word.starts_with(t)))
+                .then(|| {
+                    Entry::new(
+                        &format!("Settings · {name}"),
+                        detail,
+                        symbol,
+                        Act::Settings(appearance::Change::OpenTab(i)),
+                    )
+                })
+        })
+        .collect()
+}
+
 struct Entry {
     label: String,
     detail: String,
@@ -222,7 +298,11 @@ impl FinderHost {
             let prompt = if viewport().width < 450. {
                 "Find in Hall Pass"
             } else {
-                "Find a lesson, course, path or page"
+                if cfg!(target_os = "macos") {
+                    "Find a lesson, path, page or setting"
+                } else {
+                    "Find a lesson, course, path or page"
+                }
             };
             f.input.update(cx, |s, cx| {
                 s.set_placeholder(prompt, w, cx);
@@ -286,6 +366,8 @@ impl FinderHost {
         if q.is_empty() {
             return entries;
         }
+        #[cfg(target_os = "macos")]
+        entries.extend(setting_matches(&q));
         #[cfg(target_os = "macos")]
         if workshop_match(&q) {
             entries.push(Entry::new(
@@ -528,7 +610,7 @@ impl FinderHost {
                     .flex()
                     .items_center()
                     .justify_center()
-                    .child(modal),
+                    .child(material::reveal("quick-finder", modal)),
             )
     }
 }
@@ -539,6 +621,26 @@ mod tests {
         RESULTS_MAX, compact_row_height, layout, modal_bounds, modal_chrome, modal_height,
         results_height,
     };
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn find_settings_by_name_or_control() {
+        for (q, expected) in [
+            ("motion", 2),
+            ("line height", 1),
+            ("chat settings", 6),
+            ("reasoning effort", 6),
+            ("guide sound", 5),
+            ("keyboard", 7),
+        ] {
+            let items = super::setting_matches(q);
+            assert!(
+                matches!(items[0].action, super::Act::Settings(super::appearance::Change::OpenTab(i)) if i == expected)
+            );
+        }
+        assert!(super::setting_matches("bg").is_empty());
+        assert_eq!(super::setting_matches("settings").len(), 8);
+    }
 
     #[cfg(not(target_family = "wasm"))]
     #[test]

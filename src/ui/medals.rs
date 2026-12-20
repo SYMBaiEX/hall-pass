@@ -95,7 +95,13 @@ impl Medal {
                     .child(title(self.label(), ty::SMALL_TITLE).flex_1().min_w_0()),
             )
             .child(tag(marker, self.status(), shade))
-            .child(bar(self.track.count, self.tier.goal, earned))
+            .child(goal_bar(
+                "medal-detail",
+                &self.label(),
+                self.track.count,
+                self.tier.goal,
+                earned,
+            ))
             .child(
                 col()
                     .gap(px(space::TINY))
@@ -113,19 +119,34 @@ impl Medal {
         let finish = self.finish();
         let unlocked = finish == Finish::Earned;
         let next = finish == Finish::Next;
-        let highlighted = unlocked || next;
+        let square = cfg!(target_os = "macos");
+        let highlighted = unlocked || (next && !square);
         let (marker, shade) = self.marker();
         let edge = if open || unlocked {
             self.color
-        } else if next {
+        } else if next && !square {
             mix(colors().edge, self.color, 76)
         } else {
             colors().edge
         };
         let fill = mix(colors().panel, self.color, if unlocked { 14 } else { 10 });
-        let stamp = self
-            .image(layout::BADGE)
-            .when(!highlighted, |v| v.opacity(0.68));
+        let stamp = if square {
+            badge(
+                self.track.symbol,
+                self.index,
+                if unlocked {
+                    Finish::Earned
+                } else {
+                    Finish::Locked
+                },
+                36.,
+            )
+        } else {
+            self.image(layout::BADGE)
+        }
+        .when(!highlighted, |v| {
+            v.opacity(if square { 0.72 } else { 0.68 })
+        });
         col()
             .id(("medal", i))
             .tab_index(0)
@@ -140,10 +161,12 @@ impl Medal {
             ))
             .items_center()
             .flex_none()
-            .w(px(layout::BADGE + space::SM))
+            .when(square, |v| v.size(px(48.)).justify_center())
+            .when(!square, |v| {
+                v.w(px(layout::BADGE + space::SM)).py(px(space::XS))
+            })
             .cursor_pointer()
             .gap(px(space::XS))
-            .py(px(space::XS))
             .rounded(px(look().corner(radius::CHIP)))
             .border_1()
             .border_color(rgb(edge))
@@ -183,30 +206,32 @@ impl Medal {
                 }
             })
             .child(stamp)
-            .child(txt(
-                self.tier.name,
-                ty::LABEL,
-                if highlighted {
-                    self.color
-                } else {
-                    quiet_text()
-                },
-            ))
-            .child(
-                row()
-                    .items_center()
-                    .gap(px(space::TINY))
-                    .child(icon(marker, mark::SMALL, shade))
-                    .child(material::number(
-                        self.tier.goal.to_string(),
-                        ty::LABEL,
-                        if highlighted {
-                            colors().ink
-                        } else {
-                            quiet_text()
-                        },
-                    )),
-            )
+            .when(!square, |v| {
+                v.child(txt(
+                    self.tier.name,
+                    ty::LABEL,
+                    if highlighted {
+                        self.color
+                    } else {
+                        quiet_text()
+                    },
+                ))
+                .child(
+                    row()
+                        .items_center()
+                        .gap(px(space::TINY))
+                        .child(icon(marker, mark::SMALL, shade))
+                        .child(material::number(
+                            self.tier.goal.to_string(),
+                            ty::LABEL,
+                            if highlighted {
+                                colors().ink
+                            } else {
+                                quiet_text()
+                            },
+                        )),
+                )
+            })
     }
 }
 
@@ -286,7 +311,16 @@ impl RenderOnce for MedalCard {
             .child(
                 row()
                     .gap(px(space::SM))
-                    .child(badge(track.symbol, 0, Finish::Emblem, layout::TRACK))
+                    .child(badge(
+                        track.symbol,
+                        0,
+                        Finish::Emblem,
+                        if cfg!(target_os = "macos") {
+                            40.
+                        } else {
+                            layout::TRACK
+                        },
+                    ))
                     .child(
                         col()
                             .flex_1()
@@ -307,7 +341,13 @@ impl RenderOnce for MedalCard {
                                     )),
                             )
                             .child(txt(summary, ty::META, colors().soft))
-                            .child(bar(track.count, current.goal, true)),
+                            .child(goal_bar(
+                                "track-progress",
+                                track.title,
+                                track.count,
+                                current.goal,
+                                true,
+                            )),
                     ),
             )
             .child(
@@ -317,21 +357,32 @@ impl RenderOnce for MedalCard {
                     .py(px(space::TINY))
                     .child(buttons),
             )
-            .when_some(selected, |v, i| v.child(rule()).child(medals[i].details()))
+            .when_some(selected, |v, i| {
+                v.child(rule()).child(material::reveal(
+                    SharedString::from(format!("medal-{}-{i}", track.title)),
+                    medals[i].details(),
+                ))
+            })
     }
 }
 
 pub fn grid(collection: &Achievements) -> Div {
-    let columns = viewport().columns(TRACK_MIN_WIDTH, layout::CHAPTER_COLUMNS);
+    let columns = viewport().columns(
+        if cfg!(target_os = "macos") {
+            318.
+        } else {
+            TRACK_MIN_WIDTH
+        },
+        layout::CHAPTER_COLUMNS,
+    );
     let mut view = col().gap(px(look().space(space::MD)));
-    for group in collection.tracks.chunks(columns) {
-        view = view.child(
-            row()
-                .items_stretch()
-                .gap(px(look().space(space::MD)))
-                .children(group.iter().copied().map(MedalCard))
-                .children((group.len()..columns).map(|_| div().flex_1().min_w_0())),
-        );
+    for (index, group) in collection.tracks.chunks(columns).enumerate() {
+        let line = row()
+            .items_stretch()
+            .gap(px(look().space(space::MD)))
+            .children(group.iter().copied().map(MedalCard))
+            .children((group.len()..columns).map(|_| div().flex_1().min_w_0()));
+        view = view.child(material::settle_row(("medal-row", index), index, line));
     }
     view
 }

@@ -3,6 +3,14 @@ use super::engineering::capture;
 use super::*;
 
 fn click(cx: &mut AsyncWindowContext, label: &'static str) {
+    #[cfg(target_os = "macos")]
+    if let Some(topic) = label.strip_prefix("topic-") {
+        companion::click(
+            cx,
+            ["Math", "AI", "Coding", "Logic"][topic.parse::<usize>().unwrap()],
+        );
+        return;
+    }
     cx.update(|w, cx| {
         sampler::TRIAL_BUTTONS.with_borrow_mut(|items| items.clear());
         w.refresh();

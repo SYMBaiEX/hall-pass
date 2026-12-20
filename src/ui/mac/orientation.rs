@@ -359,6 +359,12 @@ pub(in crate::ui) fn opening(
         }
     }
 
+    let guide = material::surface(guide, Level::Panel)
+        .rounded(px(look().corner(radius::CARD)))
+        .p(px(space::MD));
+    let arc = material::surface(arc, Level::Tile)
+        .rounded(px(look().corner(radius::CARD)))
+        .p(px(space::MD));
     let content = col()
         .w_full()
         .min_w_0()
@@ -373,14 +379,13 @@ pub(in crate::ui) fn opening(
         content.child(
             row()
                 .items_start()
-                .gap(px(40.))
+                .gap(px(space::MD))
                 .child(
                     col()
                         .min_w_0()
                         .flex_1()
                         .gap(px(22.))
                         .child(hero)
-                        .child(rule())
                         .child(guide),
                 )
                 .child(arc.flex_1().max_w(px(320.))),
@@ -389,12 +394,12 @@ pub(in crate::ui) fn opening(
         let lower = if wide {
             row()
                 .items_start()
-                .gap(px(40.))
+                .gap(px(space::MD))
                 .child(guide.flex_1())
                 .child(arc.flex_1().max_w(px(340.)))
         } else {
-            col().gap(px(space::XL)).child(guide).child(arc)
+            col().gap(px(space::MD)).child(guide).child(arc)
         };
-        content.child(hero).child(rule()).child(lower)
+        content.child(hero).child(lower)
     }
 }

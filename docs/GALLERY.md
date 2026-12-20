@@ -4,6 +4,19 @@
 
 These are native Hall Pass windows at 1320 × 890 logical pixels with temporary profiles. Select an image to enlarge it. The first comparison shows two versions of Default. The later tables preserve the original Blue captures alongside the current Default theme.
 
+## Compare local Mac builds
+
+Run `bash scripts/smoke.sh mac-studio` on each build. The first line of each run gives the temporary profile directory. Pass the current directory first and the earlier one after `--before`.
+
+```sh
+python3 scripts/mac-gallery.py "$current" --before "$previous"
+open .build/mac-gallery/index.html
+```
+
+[The gallery script](../scripts/mac-gallery.py) copies named PNG captures into the local gallery. Select a screen and window size, then choose **Compare** to see matching captures side by side. Click either image for full resolution. The comparison works offline.
+
+To include theme and Guide states, pass additional capture directories from `bash scripts/smoke.sh appearance` and `HALL_PASS_CHAT_TEST=1 bash scripts/smoke.sh wisp` before `--before`. The gallery can also display a single run without a baseline.
+
 ## The latest changes
 
 [Watch the sidebar, medals, XP and music controls](screens/rewards.mp4). Compare the [expanded workspace](screens/code.png) with a [hidden sidebar](screens/sidebar-collapsed.png), or see the [small-window drawer](screens/sidebar-drawer.png). The study bar keeps the lesson available while [medals appear](screens/level-up.png).
