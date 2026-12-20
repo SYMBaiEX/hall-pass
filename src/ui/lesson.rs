@@ -413,8 +413,13 @@ impl Hall {
         let previewing_choice = e.kind == "pick" && report.is_some_and(|(_, sent, _)| !sent);
         let feedback_first =
             narrow && report.is_some() && !results && !inline_result && !previewing_choice;
+        let inline_first_answer = cfg!(target_os = "macos")
+            && e.kind == "answer"
+            && self.report.is_none()
+            && self.confirm.is_empty();
         let dock_controls = narrow
             && (short || (stacked_ios && report.is_some() && !previewing_choice))
+            && !inline_first_answer
             && !viewport().editing_landscape();
         let compact_workspace = narrow && short;
         let mut header = if compact_workspace {
@@ -445,7 +450,15 @@ impl Hall {
                     row.when_some(self.report.as_ref(), |row, (r, sent, _)| {
                         let (symbol, message, color) = match (r.pass, *sent && !save_failed) {
                             (true, true) => ("circle-check", "Recorded", colors().green),
-                            (true, false) => ("circle-check", "Passed", colors().green),
+                            (true, false) => (
+                                "circle-check",
+                                if cfg!(target_os = "macos") {
+                                    "Correct"
+                                } else {
+                                    "Passed"
+                                },
+                                colors().green,
+                            ),
                             _ => ("pencil", "Try again", colors().accent),
                         };
                         row.child(tag(symbol, message, color))
@@ -599,18 +612,46 @@ impl Hall {
             right = right.child(self.code(e, nav::editor_height(), code_status, None, cx));
         } else if !self.show_solution {
             let practice = practice_label(e, false);
-            let notice = txt(
+            let message = if cfg!(target_os = "macos") {
+                if e.kind == "pick" {
+                    "Choose an answer for feedback. Submit records your attempt; a correct submission completes the lesson.".to_owned()
+                } else {
+                    format!(
+                        "{practice} gives feedback without recording an attempt. Submit records your attempt; a correct submission completes the lesson."
+                    )
+                }
+            } else {
                 format!(
                     "{practice} gives feedback. Submit records your attempt as self-reported practice."
-                ),
-                ty::CONTROL,
-                colors().soft,
-            );
+                )
+            };
+            let notice = txt(message, ty::CONTROL, colors().soft);
             // Keep both lines above the buttons when the keyboard shortens the editor.
             if stacked_ios && dock_controls && e.code() {
                 dock_notice = Some(notice);
             } else {
                 right = right.child(rule()).child(notice);
+                if cfg!(target_os = "macos") && narrow && !e.code() && !e.hint.trim().is_empty() {
+                    right = right.child(
+                        row().child(
+                            key_button(
+                                cx,
+                                if self.show_hint {
+                                    "Hide hint"
+                                } else {
+                                    "Get a hint"
+                                },
+                                "lightbulb",
+                                Act::Hint,
+                                false,
+                            )
+                            .aria_expanded(self.show_hint),
+                        ),
+                    );
+                    if self.show_hint {
+                        right = right.child(rich(&e.hint, self.p.large));
+                    }
+                }
             }
         }
         if feedback_first {
@@ -750,7 +791,11 @@ impl Hall {
             ready_to_submit,
         )
         .aria_keyshortcuts(submit_key)
-        .aria_description("Records self-reported practice. A first pass awards XP.");
+        .aria_description(if cfg!(target_os = "macos") {
+            "Records this attempt. A first correct submission completes the lesson and earns XP."
+        } else {
+            "Records self-reported practice. A first pass awards XP."
+        });
         #[cfg(all(feature = "visual-tests", not(target_family = "wasm")))]
         let submit_button = if e.kind == "pick" {
             smoke::companion::probe(submit_button, "Quick submit")
@@ -776,7 +821,11 @@ impl Hall {
                         self.report.is_none(),
                     )
                     .aria_keyshortcuts(practice_key)
-                    .aria_description("Practice only. Does not record history or XP."),
+                    .aria_description(if cfg!(target_os = "macos") {
+                        "Checks the answer without recording an attempt or earning XP."
+                    } else {
+                        "Practice only. Does not record history or XP."
+                    }),
                 )
             })
             .child(submit_button)

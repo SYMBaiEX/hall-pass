@@ -67,7 +67,7 @@ impl FieldInput {
         }
     }
 
-    fn render(&self, label: &'static str, height: f32) -> Div {
+    fn render(&self, label: &'static str, height: f32, busy: bool) -> Div {
         let field = col()
             .min_w_0()
             .gap(px(space::TINY))
@@ -75,6 +75,7 @@ impl FieldInput {
         match self {
             Self::Single(state) => field.child(
                 Input::new(state)
+                    .disabled(busy)
                     .aria_label(label)
                     .h(px(37.))
                     .border_1()
@@ -83,6 +84,7 @@ impl FieldInput {
             ),
             Self::Multi(state) => field.child(
                 Textarea::new(state)
+                    .disabled(busy)
                     .aria_label(label)
                     .h(px(height.max(72.)))
                     .border_1()
@@ -160,12 +162,21 @@ impl Editors {
             }));
         }
         for key in ["module_title", "lesson_title"] {
-            if let FieldInput::Single(title) = &inputs[key] {
-                subscriptions.push(cx.subscribe(title, |_, _, event, cx| {
-                    if matches!(event, InputEvent::Change) {
-                        cx.notify();
-                    }
-                }));
+            match &inputs[key] {
+                FieldInput::Single(title) => {
+                    subscriptions.push(cx.subscribe(title, |_, _, event, cx| {
+                        if matches!(event, InputEvent::Change) {
+                            cx.notify();
+                        }
+                    }))
+                }
+                FieldInput::Multi(title) => {
+                    subscriptions.push(cx.subscribe(title, |_, _, event, cx| {
+                        if matches!(event, InputEvent::Change) {
+                            cx.notify();
+                        }
+                    }))
+                }
             }
         }
         Self {
@@ -213,8 +224,8 @@ impl Editors {
         fields
     }
 
-    fn field(&self, key: &'static str, label: &'static str, height: f32) -> Div {
-        self.inputs[key].render(label, height)
+    fn field(&self, key: &'static str, label: &'static str, height: f32, busy: bool) -> Div {
+        self.inputs[key].render(label, height, busy)
     }
 }
 
@@ -380,7 +391,12 @@ impl Studio {
                     }
                     Ok(data) => data,
                     Err(error) => {
-                        studio.message = Some((true, format!("{error:#}")));
+                        let detail = if draft {
+                            format!("Could not save this draft. {error:#}. Your work is still open.")
+                        } else {
+                            format!("Module needs changes. {error:#}. Your work is still open. Save a draft to keep it while you make corrections.")
+                        };
+                        studio.message = Some((true, detail));
                         return None;
                     }
                 };
@@ -415,7 +431,7 @@ impl Studio {
                     studio.busy = false;
                     studio.message = Some(match result {
                         Ok(message) => (false, message),
-                        Err(error) => (true, format!("{error:#}")),
+                        Err(error) => (true, format!("{error:#}. Your draft remains open; choose Save draft or Export module to try again.")),
                     });
                     cx.notify();
                 }
@@ -461,12 +477,12 @@ impl Studio {
                     .rounded(px(look().corner(radius::CARD)))
                     .p(px(space::XL)).gap(px(space::MD))
                     .child(title("Build your first lesson", ty::SECTION))
-                    .child(txt("Start with a working lesson about time intervals. Edit the explanation, try it as a learner, then reuse the structure for your own course.", ty::BODY, colors().soft).max_w(px(580.)))
+                    .child(txt("Start with a working lesson about time intervals. Edit one explanation, open Learner preview, then build on the lesson in the Course sequence.", ty::BODY, colors().soft).max_w(px(580.)))
                     .child(row().flex_wrap().gap(px(space::XS))
                         .child(action("Use example lesson", "book-open", Action::Starter, true))
                         .child(action("Blank draft", "plus", Action::New, false))
                         .child(action("Open draft or module", "folder-open", Action::Open, false)))
-                    .child(txt("Save a draft to keep unfinished work, or export a completed module. Quitting or switching accounts discards unsaved work.", ty::CONTROL, colors().soft))
+                    .child(txt("Save draft keeps unfinished work in an editable JSON file. Export module checks the content and creates a separate file you can import from Explore. Save before quitting or switching accounts.", ty::CONTROL, colors().soft))
                     .children(self.notice())
                     .when(self.busy, |v| v.child(txt("Preparing the file…", ty::CONTROL, colors().soft))),
             );
@@ -491,7 +507,9 @@ impl Studio {
                             },
                             ty::SECTION,
                         ))
-                        .child(txt("Course workshop", ty::META, colors().soft))
+                        .when(wide || self.section != Section::Preview, |v| {
+                            v.child(txt("Course workshop", ty::META, colors().soft))
+                        })
                         .when_some(self.opened_from.as_ref(), |v, source| {
                             v.child(txt(
                                 format!("Opened from {source}"),
@@ -569,7 +587,11 @@ impl Studio {
                     .child(tools),
             )
             .child(txt(
-                "Save drafts before quitting or switching accounts.",
+                if wide || self.section != Section::Preview {
+                    "Save drafts before quitting or switching accounts. Export checks and creates a separate module."
+                } else {
+                    "Save drafts before quitting or switching accounts."
+                },
                 ty::META,
                 colors().soft,
             ))
@@ -842,40 +864,40 @@ impl Studio {
         col().min_w_0().gap(px(space::MD))
             .child(title("Path details", ty::SECTION))
             .child(txt("Explain who the path is for and what a learner will be able to do. Start with an achievable outcome.", ty::BODY, colors().soft))
-            .child(edit.field("module_title", "Path title", 37.))
-            .child(edit.field("module_description", "Purpose and context", 96.))
-            .child(edit.field("objectives", "Learning objectives (one per line)", 96.))
-            .child(edit.field("prerequisites", "Prerequisites (one per line, if needed)", 74.))
-            .child(edit.field("author", "Author", 37.))
-            .child(edit.field("license", "License", 37.))
-            .child(edit.field("category", "Subject", 37.))
-            .child(edit.field("difficulty", "Difficulty", 37.))
-            .child(edit.field("minutes", "Estimated minutes", 37.))
+            .child(edit.field("module_title", "Path title", 37., self.busy))
+            .child(edit.field("module_description", "Purpose and context", 96., self.busy))
+            .child(edit.field("objectives", "Learning objectives (one per line)", 96., self.busy))
+            .child(edit.field("prerequisites", "Prerequisites (one per line, if needed)", 74., self.busy))
+            .child(edit.field("author", "Author", 37., self.busy))
+            .child(edit.field("license", "License", 37., self.busy))
+            .child(edit.field("category", "Subject", 37., self.busy))
+            .child(edit.field("difficulty", "Difficulty (Beginner, Intermediate, Advanced or Mixed)", 37., self.busy))
+            .child(edit.field("minutes", "Estimated minutes", 37., self.busy))
             .child(txt(format!("Module ID  {}", fields.module_id), ty::META, colors().soft))
             .child(rule())
             .child(title("Selected course and chapter", ty::ROW_TITLE))
-            .child(edit.field("course_title", "Course title", 37.))
-            .child(edit.field("course_section", "Section", 37.))
-            .child(edit.field("course_description", "Course purpose or project", 96.))
+            .child(edit.field("course_title", "Course title", 37., self.busy))
+            .child(edit.field("course_section", "Section", 37., self.busy))
+            .child(edit.field("course_description", "Course purpose or project", 96., self.busy))
             .child(chip(cx, "Project course", fields.project, Act::Workshop(Action::ToggleProject)))
-            .child(edit.field("chapter_title", "Chapter title", 37.))
+            .child(edit.field("chapter_title", "Chapter title", 37., self.busy))
     }
 
     fn lesson_form(&self, edit: &Editors, doc: &Document, cx: &Cx) -> Div {
         let fields = doc.snapshot();
         let mut form = col().min_w_0().gap(px(space::MD))
             .child(title("Lesson editor", ty::SECTION))
-            .child(edit.field("lesson_title", "Lesson title", 37.))
-            .child(edit.field("primer", "First principles (optional)", 96.))
+            .child(edit.field("lesson_title", "Lesson title", 37., self.busy))
+            .child(edit.field("primer", "First principles (optional)", 96., self.busy))
             .child(txt("Introduce the idea simply. Give a brief reason it matters or where it came from, then build the fundamentals.", ty::CONTROL, colors().soft))
-            .child(edit.field("body", "Explanation", 192.))
-            .child(edit.field("example", "Worked example", 126.))
+            .child(edit.field("body", "Explanation", 192., self.busy))
+            .child(edit.field("example", "Worked example", 126., self.busy))
             .child(txt("Leave a blank line between steps. Learners can predict what happens before they reveal the next one.", ty::CONTROL, colors().soft))
             .child(rule())
             .child(title("Practice exercise", ty::ROW_TITLE))
-            .child(edit.field("task", "Learner task", 110.));
+            .child(edit.field("task", "Learner task", 110., self.busy));
         form = if fields.short_answer {
-            form.child(edit.field("solution", "Expected answer", 37.))
+            form.child(edit.field("solution", "Expected answer", 37., self.busy))
         } else if fields.choice {
             let options = edit.inputs.get("options").map(|entry| entry.value(cx));
             let answer = fields.solution;
@@ -912,7 +934,7 @@ impl Studio {
                         .child(txt("These choices include line breaks or spacing. You can select an answer here and edit the original formatting in the module file.", ty::CONTROL, colors().soft))
                         .children(existing.iter().enumerate().map(|(index, option)| txt(format!("{}. {}", index+1, option), ty::BODY, colors().ink)))
                 } else {
-                    edit.field("options", "Answer choices (one per line)", 110.)
+                    edit.field("options", "Answer choices (one per line)", 110., self.busy)
                 })
                 .child(
                     txt("Correct answer", ty::CONTROL, colors().ink)
@@ -957,8 +979,8 @@ impl Studio {
         } else {
             form.child(txt(format!("Existing {} exercise. Its answer, options, tests and code are preserved by this draft.", fields.exercise_kind), ty::CONTROL, colors().soft))
         };
-        form.child(edit.field("hint", "Hint", 86.))
-            .child(edit.field("feedback", "Explanation after answering", 110.))
+        form.child(edit.field("hint", "Hint", 86., self.busy))
+            .child(edit.field("feedback", "Explanation after answering", 110., self.busy))
             .child(txt("Make the feedback explain why the answer works. For a project, break the first task into a small, testable step.", ty::CONTROL, colors().soft))
     }
 
@@ -984,16 +1006,48 @@ impl Studio {
         let action = |label, symbol, action, primary| {
             button(cx, label, symbol, Act::Workshop(action), primary)
         };
-        let mut view = col().min_w_0().gap(px(space::LG))
-            .child(row().flex_wrap().justify_between().gap(px(space::SM))
-                .child(title("Learner preview", ty::SECTION))
-                .child(action("Return to lesson editor", "pencil", Action::Section(Section::Lesson), false)))
-            .child(txt("Preview only. Exercise controls demonstrate the learner's flow without checking answers, running code or recording progress.", ty::CONTROL, palette.soft))
-            .child(row().flex_wrap().gap(px(space::XS)).children([
-                ("Opening", PreviewStage::Opening, Action::PreviewOpening),
-                ("Reading", PreviewStage::Reading, Action::PreviewRead),
-                ("Exercise", PreviewStage::Exercise, Action::PreviewExercise),
-            ].into_iter().map(|(label, stage, action)| chip(cx, label, self.preview_stage == stage, Act::Workshop(action)))));
+        let wide = viewport().inner() >= 760.;
+        let mut view = col()
+            .min_w_0()
+            .gap(px(if wide { space::LG } else { space::SM }))
+            .when(wide, |v| {
+                v.child(
+                    row()
+                        .flex_wrap()
+                        .justify_between()
+                        .gap(px(space::SM))
+                        .child(title("Learner preview", ty::SECTION))
+                        .child(action(
+                            "Return to lesson editor",
+                            "pencil",
+                            Action::Section(Section::Lesson),
+                            false,
+                        )),
+                )
+            })
+            .child(txt(
+                "Preview only. No answer checking, code execution or recorded progress.",
+                ty::CONTROL,
+                palette.soft,
+            ))
+            .child(
+                row().flex_wrap().gap(px(space::XS)).children(
+                    [
+                        ("Opening", PreviewStage::Opening, Action::PreviewOpening),
+                        ("Reading", PreviewStage::Reading, Action::PreviewRead),
+                        ("Exercise", PreviewStage::Exercise, Action::PreviewExercise),
+                    ]
+                    .into_iter()
+                    .map(|(label, stage, action)| {
+                        chip(
+                            cx,
+                            label,
+                            self.preview_stage == stage,
+                            Act::Workshop(action),
+                        )
+                    }),
+                ),
+            );
         match self.preview_stage {
             PreviewStage::Opening if l.title.trim().is_empty() || l.body.trim().is_empty() => {
                 view = view.child(col().max_w(px(620.)).gap(px(space::MD))

@@ -95,7 +95,10 @@ fn clear_results(searching: bool, filtering: bool) -> Option<(&'static str, &'st
 }
 
 pub(super) fn back(cx: &Cx, label: &str, action: Act) -> Stateful<Div> {
-    tap(cx, label.to_owned(), action)
+    let control = tap(cx, label.to_owned(), action);
+    #[cfg(feature = "visual-tests")]
+    let control = smoke::companion::probe(control, "Catalog breadcrumb");
+    control
         .flex()
         .items_center()
         .self_start()
@@ -573,7 +576,13 @@ impl<P: Progress> View<'_, P> {
                     }),
             )
             .child({
-                let metadata = if compact {
+                let metadata = if cfg!(target_os = "macos") {
+                    format!(
+                        "{done} of {} lessons completed · {} estimated study time",
+                        lessons.len(),
+                        market_view::duration_label(m.minutes)
+                    )
+                } else if compact {
                     format!(
                         "{done}/{} lessons · {} min · {}",
                         lessons.len(),
@@ -1386,7 +1395,10 @@ impl<P: Progress> View<'_, P> {
                                 "Go to prerequisite"
                             } else if n == ls.len() {
                                 "Review"
-                            } else if n == 0 {
+                            } else if n == 0
+                                && !(cfg!(target_os = "macos")
+                                    && ls.iter().any(|l| self.progress.started(m, l)))
+                            {
                                 "Start learning"
                             } else {
                                 "Continue learning"
@@ -1732,9 +1744,17 @@ fn practice_offer(cx: &Cx, offer: &QueueOffer) -> Stateful<Div> {
                     .gap(px(line_gap))
                     .when(compact, |v| {
                         v.child(
-                            txt(offer.course.clone(), ty::LABEL, colors().soft)
-                                .line_height(relative(1.15))
-                                .truncate(),
+                            txt(
+                                if cfg!(target_os = "macos") {
+                                    format!("{heading} · {}", offer.course)
+                                } else {
+                                    offer.course.clone()
+                                },
+                                ty::LABEL,
+                                colors().soft,
+                            )
+                            .line_height(relative(1.15))
+                            .truncate(),
                         )
                     })
                     .when(!cramped, |v| v.child(cap(heading.clone())))
@@ -1887,7 +1907,16 @@ impl<P: Progress> View<'_, P> {
                 Change::PracticeFilter(name.into()).into(),
             )
         });
-        let description = "Practice completed lessons or try the next task in each path. Pass a task to unlock the following lesson.";
+        let description = if cfg!(target_os = "macos") {
+            "Retry missed work, review completed lessons or try the next available exercise."
+        } else {
+            "Practice completed lessons or try the next task in each path. Pass a task to unlock the following lesson."
+        };
+        let page_title = if cfg!(target_os = "macos") {
+            "Practice"
+        } else {
+            "Practice queue"
+        };
         let cramped = viewport().height < 600.;
         let wide = look().modern()
             && viewport().inner() >= 840.
@@ -1896,13 +1925,17 @@ impl<P: Progress> View<'_, P> {
             col()
                 .gap(px(space::XXS))
                 .child(
-                    title("Practice queue", ty::SECTION)
+                    title(page_title, ty::SECTION)
                         .line_height(relative(1.14))
                         .min_w_0(),
                 )
                 .child(
                     txt(
-                        "Practice completed lessons or unlock the next task.",
+                        if cfg!(target_os = "macos") {
+                            description
+                        } else {
+                            "Practice completed lessons or unlock the next task."
+                        },
                         ty::CONTROL,
                         colors().soft,
                     )
@@ -1910,7 +1943,7 @@ impl<P: Progress> View<'_, P> {
                     .max_w(px(layout::SUMMARY_WIDTH)),
                 )
         } else {
-            intro("Practice queue", description)
+            intro(page_title, description)
         };
         let mut view = col()
             .gap(px(look().space(if cramped {

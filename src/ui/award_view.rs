@@ -31,7 +31,15 @@ impl Awards<'_> {
         let stacked = viewport().inner() < CERTIFICATE_INLINE;
         let height_constrained = viewport().height < layout::COMPACT_HEIGHT;
         let compact = stacked && height_constrained;
-        let heading = title("Achievements", if compact { ty::SECTION } else { ty::PAGE });
+        let certificate_page = cfg!(target_os = "macos") && certs;
+        let heading = title(
+            if certificate_page {
+                "Certificates"
+            } else {
+                "Achievements"
+            },
+            if compact { ty::SECTION } else { ty::PAGE },
+        );
         let medal_count = tag(
             "trophy",
             format!(
@@ -47,7 +55,9 @@ impl Awards<'_> {
             colors().soft,
         );
         let profile = link(cx, "Profile", profile).flex_none();
-        let heading = if stacked {
+        let heading = if certificate_page {
+            row().justify_between().child(heading).child(profile)
+        } else if stacked {
             col()
                 .gap(px(space::TINY))
                 .child(row().justify_between().child(heading).child(profile))
@@ -108,7 +118,7 @@ impl Awards<'_> {
             return view.child(records(col().gap(px(gap))));
         }
         let medals = medals::grid(collection);
-        if height_constrained {
+        if height_constrained && !cfg!(target_os = "macos") {
             view.child(medals).child(journey())
         } else {
             view.child(journey()).child(medals)

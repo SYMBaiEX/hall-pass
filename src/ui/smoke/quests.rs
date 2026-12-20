@@ -22,6 +22,19 @@ pub(super) fn start(w: &Window, cx: &mut Cx) {
             .unwrap()
         })
         .unwrap();
+        // RankStrip opens and closes the focused crest on two successive frames.
+        // Stay on Awards until its second frame has run on the UI thread.
+        let keyboard = home().join("after-journey-crests-keyboard.png");
+        for _ in 0..120 {
+            if keyboard.is_file() {
+                break;
+            }
+            cx.update(|w, _| w.refresh()).unwrap();
+            cx.background_executor()
+                .timer(Duration::from_millis(25))
+                .await;
+        }
+        assert!(keyboard.is_file(), "Rank keyboard check did not complete");
         capture(cx, "weekly").await;
         for (i, id) in [next, next, review].into_iter().enumerate() {
             cx.update(|w, cx| {

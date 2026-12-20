@@ -181,6 +181,14 @@ mod tests {
     fn guide_and_quests_follow_passes_and_reset_on_monday() {
         use crate::achievements::Journey;
         let lib = library();
+        // On Mac the starter path is chosen for learners, independently of disk order.
+        #[cfg(target_os = "macos")]
+        let m = lib
+            .modules
+            .iter()
+            .find(|m| m.id == "org.hallpass.general")
+            .expect("General Education starter path");
+        #[cfg(not(target_os = "macos"))]
         let m = &lib.modules[0];
         let lessons = m.ordered().take(6).collect::<Vec<_>>();
         let mut p = Profile::default();

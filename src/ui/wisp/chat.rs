@@ -471,6 +471,7 @@ impl Hall {
                 return;
             }
             Save => {
+                let first_start = cfg!(target_os = "macos") && !self.chat.configured;
                 let crew = self.chat.preview();
                 if let Err(e) = self.chat.save_name(crew.selected, w, cx) {
                     self.chat.message = e.to_string();
@@ -492,7 +493,11 @@ impl Hall {
                 self.chat.draft = None;
                 self.chat.show_latest();
                 self.scroll.set_offset(point(px(0.), px(0.)));
-                w.focus(&self.focus, cx);
+                if first_start {
+                    self.chat.composer.update(cx, |s, cx| s.focus(w, cx));
+                } else {
+                    w.focus(&self.focus, cx);
+                }
                 return;
             }
             Latest => {
@@ -1068,6 +1073,7 @@ impl Hall {
     fn guide_setup(&self, cx: &Cx, available: f32, compact: bool, stage: Option<Div>) -> Div {
         let crew = self.chat.preview();
         let c = colors();
+        let first_visit = cfg!(target_os = "macos") && !self.chat.configured;
         let picker_gap = if compact { space::TINY } else { space::XS };
         let control_gap = if compact { space::TINY } else { space::XS };
         let section_gap = if compact { space::XS } else { space::LG };
@@ -1108,13 +1114,17 @@ impl Hall {
                 .child(txt(label.to_owned(), label_size, c.ink).font_weight(FontWeight::SEMIBOLD))
         };
         let greeting = txt(dialogue::greeting(crew.selected), greeting_size, c.soft);
-        let companion = field("Choose your companion")
-            .child(picker)
-            .child(if compact {
-                greeting.truncate()
-            } else {
-                greeting
-            });
+        let companion = field(if first_visit {
+            "Choose a different companion (optional)"
+        } else {
+            "Choose your companion"
+        })
+        .child(picker)
+        .child(if compact {
+            greeting.truncate()
+        } else {
+            greeting
+        });
         let color = field(&format!("{} color", crew.selected.part()))
             .child(self.guide_palette(cx, Some(crew)));
         let name = field("Guide name").child(
@@ -1138,22 +1148,68 @@ impl Hall {
                     v.child(key_button(cx, "Reset", "", Act::Chat(ResetName), false))
                 }),
         );
-        let note_text = if compact {
+        let note_text = if cfg!(target_os = "macos") && self.chat.agent.remote() {
+            "Your guide preferences and chat history are saved on this device."
+        } else if compact {
             "Chats, name and color stay on this device."
         } else {
             "Each companion keeps its own chats, name and color on this device."
         };
         let note = txt(note_text, ty::META, c.soft);
-        let save = key_button(cx, "Save guide", "check", Act::Chat(Save), true);
+        let save_label = if first_visit {
+            format!("Start with {}", crew.selected.name())
+        } else {
+            "Save guide".to_owned()
+        };
+        let save = key_button(
+            cx,
+            &save_label,
+            if first_visit { "arrow-right" } else { "check" },
+            Act::Chat(Save),
+            true,
+        );
         #[cfg(feature = "visual-tests")]
-        let save = smoke::companion::probe(save, "Save guide");
+        let save = smoke::companion::probe(
+            save,
+            if first_visit && crew.selected == Character::Wisp {
+                "Start with Wisp"
+            } else {
+                "Save guide"
+            },
+        );
         let actions = row()
             .gap(px(space::XS))
             .child(save)
             .when(self.chat.configured, |v| {
                 v.child(key_button(cx, "Cancel", "", Act::Chat(CancelEdit), false))
             });
-        let setup = col().justify_center().gap(px(section_gap));
+        let (starter, actions) = if first_visit {
+            let intro = col()
+                .gap(px(space::XS))
+                .child(txt(
+                    "Find your next lesson, try a short quiz or review your progress.",
+                    ty::CONTROL,
+                    c.ink,
+                ))
+                .child(txt(
+                    if self.chat.agent.remote() {
+                        "This uses your selected chat connection. You can also choose on-device help in chat settings."
+                    } else {
+                        "Scripted study replies work offline. Change your companion, color or name below if you like."
+                    },
+                    ty::META,
+                    c.soft,
+                ))
+                .child(actions)
+                .child(rule());
+            (Some(intro), None)
+        } else {
+            (None, Some(actions))
+        };
+        let setup = col()
+            .justify_center()
+            .gap(px(section_gap))
+            .children(starter);
         if compact {
             let footer_text = if self.chat.message.is_empty() {
                 note_text.to_owned()
@@ -1185,7 +1241,7 @@ impl Hall {
                         .items_end()
                         .gap(px(space::SM))
                         .child(name.flex_1().min_w_0())
-                        .child(actions.flex_none()),
+                        .children(actions.map(|v| v.flex_none())),
                 )
                 .child(footer)
         } else {
@@ -1202,12 +1258,13 @@ impl Hall {
                     )
                 })
                 .child(note)
-                .child(actions)
+                .children(actions)
         }
     }
 
     pub(in crate::ui) fn guide_page(&self, cx: &Cx) -> Div {
         let editing = self.chat.editing();
+        let first_visit = cfg!(target_os = "macos") && !self.chat.configured;
         let width = viewport().inner();
         let stack = width < 780.;
         // The compact conversation's portrait lives in its header. When the
@@ -1271,7 +1328,11 @@ impl Hall {
             .when(editing, |v| {
                 v.gap(px(if compact_edit { space::XS } else { space::LG }))
                     .child(title(
-                        "Customize your guide",
+                        if first_visit {
+                            "Meet your guide"
+                        } else {
+                            "Customize your guide"
+                        },
                         if compact_edit {
                             ty::ROW_TITLE
                         } else {

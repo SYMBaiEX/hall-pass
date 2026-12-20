@@ -334,7 +334,7 @@ impl Hall {
                     .rounded(px(look().corner(14.)))
                     .p(px(12.))
                     .gap(px(6.))
-                    .child(txt("Interface plugins", ty::META, colors().soft))
+                    .child(txt("Study tools", ty::META, colors().soft))
                     .child(setting(
                         "Workspace guide",
                         button(
@@ -380,7 +380,7 @@ impl Hall {
                     .gap(px(space::TINY))
                     .child(flag(
                         cx,
-                        "Open first principles by default",
+                        "Show extra examples by default",
                         a.primers,
                         change(Appearance {
                             primers: !a.primers,
@@ -388,7 +388,7 @@ impl Hall {
                         }),
                     ))
                     .child(txt(
-                        "Show the extra worked example when a lesson includes one.",
+                        "Opens the worked example in lessons that include one.",
                         ty::META,
                         colors().soft,
                     )),

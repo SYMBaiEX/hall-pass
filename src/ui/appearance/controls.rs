@@ -405,7 +405,7 @@ pub(crate) fn home_panel(cx: &Cx) -> Div {
         });
     col()
             .gap(px(if compact { space::SM } else { space::MD }))
-            .child(title("Dashboard", ty::SECTION))
+            .child(title(desk::section_label("Dashboard"), ty::SECTION))
             .child(preview)
             .child(setting(
                 "Chapters",
@@ -535,7 +535,12 @@ pub(crate) fn settings_tabs(cx: &Cx, selected: usize, width: f32, top_tabs: bool
         (0, "palette", "Colors", true),
         (1, "type", "Type & layout", true),
         (2, "panels-top-left", "Workspace", true),
-        (3, "layout-dashboard", "Dashboard", true),
+        (
+            3,
+            "layout-dashboard",
+            desk::section_label("Dashboard"),
+            true,
+        ),
         (4, "orbit", "Ambient", native),
         (5, "sparkles", "Guide", true),
         (6, "message-circle", "Chat", native),
@@ -545,8 +550,7 @@ pub(crate) fn settings_tabs(cx: &Cx, selected: usize, width: f32, top_tabs: bool
         let label = if width < 640. {
             match i {
                 1 => "Type",
-                2 if dense_tabs => "Work",
-                3 => "Home",
+                2 if dense_tabs && width < 510. => "Layout",
                 _ => name,
             }
         } else {

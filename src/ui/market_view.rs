@@ -3,7 +3,7 @@ use super::*;
 #[cfg(not(target_family = "wasm"))]
 use hall_pass::market_query;
 
-fn duration_label(minutes: u32) -> String {
+pub(super) fn duration_label(minutes: u32) -> String {
     let hours = minutes / 60;
     let minutes = minutes % 60;
     match (hours, minutes) {
@@ -228,7 +228,7 @@ pub(super) fn listing(
     } else {
         card()
     };
-    let mut panel = surface
+    let panel = surface
         .id(SharedString::from(format!("path-{}", info.id)))
         .min_w_0()
         .p(px(look().space(if compact {
@@ -253,15 +253,14 @@ pub(super) fn listing(
                 .when(!look().modern() && !compact, |v| {
                     v.child(icon(symbol, mark::PATH, tint))
                 }),
-        )
-        .child(description);
-    if expanded {
+        );
+    let details_content = if expanded {
         let prereqs = if info.prerequisites.is_empty() {
             "No prerequisites".to_string()
         } else {
             format!("Before you start · {}", info.prerequisites.join(" · "))
         };
-        panel = panel.child(
+        Some(
             col()
                 .gap(px(space::XS))
                 .child(txt(prereqs, ty::CONTROL, c.ink))
@@ -273,8 +272,10 @@ pub(super) fn listing(
                     ty::META,
                     c.soft,
                 )),
-        );
-    }
+        )
+    } else {
+        None
+    };
     let details = tap(cx, format!("Details · {}", info.title), details)
         .aria_expanded(expanded)
         .flex()
@@ -296,19 +297,26 @@ pub(super) fn listing(
             c.soft,
         ))
         .hover(move |s| s.bg(rgb(c.hover)));
-    let panel = if compact {
+    let controls = row()
+        .justify_between()
+        .flex_wrap()
+        .gap(px(space::XS))
+        .child(details)
+        .child(actions);
+    if cfg!(target_os = "macos") {
+        // Make installation and the installed-path destination visible before
+        // a long description increases the height of the storefront row.
         panel
+            .child(controls)
+            .child(description)
+            .children(details_content)
     } else {
-        panel.child(div().flex_1())
-    };
-    panel.child(
-        row()
-            .justify_between()
-            .flex_wrap()
-            .gap(px(space::XS))
-            .child(details)
-            .child(actions),
-    )
+        panel
+            .child(description)
+            .children(details_content)
+            .when(!compact, |v| v.child(div().flex_1()))
+            .child(controls)
+    }
 }
 
 pub(super) struct Actions {
@@ -351,8 +359,18 @@ impl Actions {
             actions = actions
                 .child(button(cx, "Remove", "", remove, false).aria_label(format!("Remove {name}")))
                 .child(
-                    button(cx, "Open", "book-open", open, install.is_none())
-                        .aria_label(format!("Open {name}")),
+                    button(
+                        cx,
+                        if cfg!(target_os = "macos") {
+                            "Open path"
+                        } else {
+                            "Open"
+                        },
+                        "book-open",
+                        open,
+                        install.is_none(),
+                    )
+                    .aria_label(format!("Open {name}")),
                 );
         }
         if let Some(install) = install {
