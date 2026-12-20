@@ -6,7 +6,7 @@
     "choices": ["855 litres", "900 litres"],
     "correct": 0,
     "replies": [
-      "Exactly. One extra minute removes another 45 litres, so 900 − 45 = 855 litres.",
+      "One extra minute removes another 45 litres, so 900 − 45 = 855 litres.",
       "900 litres was the result after 12 minutes. Take away another 45 litres for the extra minute."
     ]
   },
@@ -18,7 +18,7 @@
     "correct": 1,
     "replies": [
       "Training changes the model using past outcomes. The cutoff has stayed the same here.",
-      "Right. It applies the rule to new data without changing the cutoff. That’s inference."
+      "It applies the rule to new data without changing the cutoff. That’s inference."
     ]
   },
   {
@@ -28,7 +28,7 @@
     "choices": ["Dome closed", "Dome ready"],
     "correct": 0,
     "replies": [
-      "Right. Python displays the text between the quotes, including its capital D and space.",
+      "Python displays the text between the quotes, including its capital D and space.",
       "That was your earlier message. Look at the new text between the quotes."
     ]
   },
@@ -40,7 +40,7 @@
     "correct": 1,
     "replies": [
       "Three steps might be enough, but they could stop the search too early. The rule needs a definite way to recognize the target.",
-      "Exactly. Finding page 72 tells you when to stop, however many steps the search takes."
+      "Finding page 72 tells you when to stop, however many steps the search takes."
     ]
   }
 ]

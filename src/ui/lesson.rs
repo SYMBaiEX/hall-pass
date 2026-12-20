@@ -354,9 +354,12 @@ impl Hall {
         let code_status = self.report.as_ref().map(|(report, sent, _)| {
             super::exercise::CodeStatus::from_check(report.pass, *sent && !save_failed)
         });
-        let feedback_first = narrow && report.is_some() && !results && !inline_result;
+        // In-place feedback must never move another answer under a second tap.
+        let previewing_choice = e.kind == "pick" && report.is_some_and(|(_, sent, _)| !sent);
+        let feedback_first =
+            narrow && report.is_some() && !results && !inline_result && !previewing_choice;
         let dock_controls = narrow
-            && (short || (stacked_ios && report.is_some()))
+            && (short || (stacked_ios && report.is_some() && !previewing_choice))
             && !viewport().editing_landscape();
         let compact_workspace = narrow && short;
         let mut header = if compact_workspace {
@@ -425,7 +428,7 @@ impl Hall {
             if e.code() {
                 self.code(e, height, code_status, None, cx)
             } else {
-                self.lab(e, cx)
+                self.lab(e, report.map(|(r, _, _)| r.pass), cx)
             }
         };
         if !results && !inline_result && !feedback_first {
@@ -555,7 +558,7 @@ impl Hall {
             right = right.child(workspace(nav::editor_height()));
         }
         right = right
-            .when(inline_result, |v| v.child(self.lab(e, cx)))
+            .when(inline_result, |v| v.child(self.lab(e, None, cx)))
             .when(inline_result && compact_workspace, |v| {
                 v.child(self.compact_task_prompt(e, cx))
             })
@@ -660,37 +663,44 @@ impl Hall {
         } else {
             "Control+Shift+Enter"
         };
+        let submit_button = key_button(
+            cx,
+            submit,
+            if compact { "" } else { "check" },
+            Act::Run(true),
+            ready_to_submit,
+        )
+        .aria_keyshortcuts(submit_key)
+        .aria_description("Records self-reported practice. A first pass awards XP.");
+        #[cfg(all(feature = "visual-tests", not(target_family = "wasm")))]
+        let submit_button = if e.kind == "pick" {
+            smoke::companion::probe(submit_button, "Quick submit")
+        } else {
+            submit_button
+        };
         row()
             .gap(px(space::XS))
             .flex_wrap()
-            .child(
-                key_button(
-                    cx,
-                    practice,
-                    if compact {
-                        ""
-                    } else if e.code() {
-                        "play"
-                    } else {
-                        "text-search"
-                    },
-                    Act::Run(false),
-                    self.report.is_none(),
+            .when(e.kind != "pick" || self.report.is_none(), |v| {
+                v.child(
+                    key_button(
+                        cx,
+                        practice,
+                        if compact {
+                            ""
+                        } else if e.code() {
+                            "play"
+                        } else {
+                            "text-search"
+                        },
+                        Act::Run(false),
+                        self.report.is_none(),
+                    )
+                    .aria_keyshortcuts(practice_key)
+                    .aria_description("Practice only. Does not record history or XP."),
                 )
-                .aria_keyshortcuts(practice_key)
-                .aria_description("Practice only. Does not record history or XP."),
-            )
-            .child(
-                key_button(
-                    cx,
-                    submit,
-                    if compact { "" } else { "check" },
-                    Act::Run(true),
-                    ready_to_submit,
-                )
-                .aria_keyshortcuts(submit_key)
-                .aria_description("Records self-reported practice. A first pass awards XP."),
-            )
+            })
+            .child(submit_button)
             .child(
                 key_button(
                     cx,

@@ -139,7 +139,11 @@ impl Insight {
                 .child(options)
                 .when_some(self.answer, |v, i| {
                     let correct = twist.correct == i;
-                    let reply = twist.replies[i].clone();
+                    let reply = format!(
+                        "{} {}",
+                        if correct { "Correct." } else { "Try again." },
+                        twist.replies[i]
+                    );
                     let tone = if correct {
                         colors().green
                     } else {

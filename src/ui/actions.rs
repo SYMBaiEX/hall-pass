@@ -420,6 +420,24 @@ impl Hall {
                 self.reset_results();
             }
             Input(x) => {
+                if self.can_grade()
+                    && let Some((_, _, _, l)) = self.lib.lookup(&self.p.active)
+                    && l.exercise.kind == "pick"
+                {
+                    if !l.exercise.options.contains(&x)
+                        || (self.report.is_some() && self.entry.read(cx).value().as_str() == x)
+                    {
+                        return;
+                    }
+                    let result = evaluate(&l.exercise, &x);
+                    self.insight.checked(&l.exercise, &x, &result);
+                    self.show_hint = !result.pass && !l.exercise.hint.trim().is_empty();
+                    self.entry.update(cx, |s, cx| s.set_value(x.clone(), w, cx));
+                    self.changed(x, cx);
+                    // Only an explicit submission can enter the learner's history.
+                    self.report = Some((result, false, 0));
+                    return;
+                }
                 if self.review.is_empty() {
                     self.entry.update(cx, |s, cx| s.set_value(x.clone(), w, cx));
                 } else {

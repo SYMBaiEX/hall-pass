@@ -127,8 +127,13 @@ impl Practice {
     pub(super) fn lab_open(&self) -> bool {
         self.notebook.is_some()
     }
-    pub fn prepare(&mut self, large: bool, w: &mut Window, cx: &mut Cx) {
-        if self.fields.is_some() || self.data.is_null() || self.failed {
+    pub fn prepare(&mut self, large: bool, reduced: bool, w: &mut Window, cx: &mut Cx) {
+        let reduce_motion = reduced || cx.reduce_motion();
+        if let Some(fields) = self.fields.as_mut() {
+            fields.p.reduce_motion = reduce_motion;
+            return;
+        }
+        if self.data.is_null() || self.failed {
             return;
         }
         let Ok(e) = serde_json::from_value::<Exercise>(self.data["exercise"].clone()) else {
@@ -170,7 +175,7 @@ impl Practice {
                 .default_value(self.data["notes"].as_str().unwrap_or_default().to_owned())
         });
         let key = format!("notes.{}", self.data["id"].as_str().unwrap_or_default());
-        let subscriptions = vec![
+        let mut subscriptions = vec![
             cx.subscribe(&notes, move |v, field, event: &InputEvent, cx| {
                 if matches!(event, InputEvent::Change)
                     && let Some(s) = &mut v.practice
@@ -179,10 +184,15 @@ impl Practice {
                     cx.notify();
                 }
             }),
-            cx.subscribe(&entry, |v, _, event: &InputEvent, cx| v.edited(event, cx)),
             cx.subscribe(&editor, |v, _, event: &InputEvent, cx| v.edited(event, cx)),
             cx.subscribe(&writing, |v, _, event: &InputEvent, cx| v.edited(event, cx)),
         ];
+        // A pick uses the hidden field only for its draft. Act::Input handles
+        // the tap explicitly so no delayed edit erases the private result.
+        if e.kind != "pick" {
+            subscriptions
+                .push(cx.subscribe(&entry, |v, _, event: &InputEvent, cx| v.edited(event, cx)));
+        }
         self.fields = Some(Fields {
             entry,
             editor,
@@ -193,7 +203,7 @@ impl Practice {
             _subscriptions: subscriptions,
             p: Preferences {
                 large,
-                reduce_motion: cx.reduce_motion(),
+                reduce_motion,
             },
         });
     }
@@ -478,6 +488,24 @@ impl Workspace {
                 }
             }
             Act::Input(value) => {
+                if e.kind == "pick" {
+                    if !e.options.contains(&value)
+                        || (s.report.is_some() && f.entry.read(cx).value().as_str() == value)
+                    {
+                        return;
+                    }
+                    let result = evaluate(e, &value);
+                    s.insight.checked(e, &value, &result);
+                    s.hint = !result.pass && !e.hint.trim().is_empty();
+                    f.entry
+                        .update(cx, |field, cx| field.set_value(value, w, cx));
+                    self.edited(&InputEvent::Change, cx);
+                    if let Some(s) = &mut self.practice {
+                        s.report = Some(result);
+                    }
+                    cx.notify();
+                    return;
+                }
                 f.entry
                     .update(cx, |field, cx| field.set_value(value, w, cx));
                 self.edited(&InputEvent::Change, cx);
@@ -873,7 +901,7 @@ impl Workspace {
                         "{words} words · {paragraphs} qualifying paragraphs"
                     )));
             } else {
-                work = work.child(fields.lab(e, cx));
+                work = work.child(fields.lab(e, state.report.as_ref().map(|r| r.pass), cx));
             }
             let label = if state.running {
                 "Running…"
@@ -889,7 +917,9 @@ impl Workspace {
             let mut actions = row()
                 .flex_wrap()
                 .gap(px(space::XS))
-                .child(key_button(cx, label, "", Act::Run, !state.correct()))
+                .when(e.kind != "pick" || state.report.is_none(), |v| {
+                    v.child(key_button(cx, label, "", Act::Run, !state.correct()))
+                })
                 .when(!portfolio && state.can_record(), |v| {
                     v.child(
                         key_button(cx, "Submit practice", "check", Act::Record, true)

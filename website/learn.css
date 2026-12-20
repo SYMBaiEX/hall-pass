@@ -62,6 +62,9 @@
 #speech-note{color:var(--muted);font-size:13px;line-height:1.45;flex:1;min-width:170px}
 .study-actions{margin-top:18px;flex-wrap:wrap;gap:10px}
 .study-actions button:first-child{flex:1}
+.pick-actions #record{min-height:44px}
+.pick-actions #record:disabled{background:var(--panel);color:var(--muted);border-color:var(--control-border);box-shadow:none;cursor:default}
+.pick-actions #record:disabled:hover{transform:none;filter:none}
 .keyboard-note{font-size:13px!important;margin-top:10px!important}
 #result:not(:empty){margin-top:18px;padding:14px 16px;border:1px solid var(--control-border);border-radius:14px;background:var(--navigation)}
 #result strong{color:var(--accent)}
@@ -104,6 +107,12 @@
 #entry .option{display:flex;align-items:baseline;text-align:left;gap:12px;border:1px solid #363636;border-radius:14px;margin-bottom:8px;padding:12px;width:100%;background:var(--navigation);white-space:pre-wrap;color:var(--text)}
 #entry .option:hover{background:var(--hover)}
 #entry .option:has(:checked),#entry .option[aria-pressed=true]{border-color:var(--accent);background:#29241d}
+#entry[role=radiogroup] .option-text{flex:1;min-width:0}
+#entry .pick-indicator{flex:none;width:1em;text-align:center;font-weight:600}
+#entry[data-outcome=checked] .option:has(:checked){border-color:var(--success)}
+#entry[data-outcome=retry] .option:has(:checked){border-color:var(--retry)}
+#entry[data-outcome=checked] .option:has(:checked) .pick-indicator::before{content:"✓";color:var(--success)}
+#entry[data-outcome=retry] .option:has(:checked) .pick-indicator::before{content:"↺";color:var(--retry)}
 #entry b{color:var(--accent)}
 .draft-box{border-top:1px solid var(--divider);margin-top:22px;padding:0 0 6px}
 .draft-box>summary{color:var(--text-secondary);font-size:14px;font-weight:500}

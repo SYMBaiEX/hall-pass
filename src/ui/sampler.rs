@@ -328,7 +328,13 @@ impl State {
         }
     }
 
-    pub fn search_example(self, id: &str, cx: &Cx, change: fn(State) -> Act) -> Option<Div> {
+    pub fn search_example(
+        self,
+        id: &str,
+        cx: &Cx,
+        reduced: bool,
+        change: fn(State) -> Act,
+    ) -> Option<Div> {
         let index = SAMPLES.iter().position(|s| s.path == id)?;
         let sample = &SAMPLES[index];
         let trial = self.select(index);
@@ -345,7 +351,7 @@ impl State {
             .child(txt(trial.prompt(), ty::BODY, colors().ink));
         Some(
             trial
-                .question(cx, work, update)
+                .question(cx, work, reduced, update)
                 .children(trial.twist_controls(cx, update))
                 .when(trial.changed(), |v| {
                     let controls = row().child(button(
@@ -363,7 +369,7 @@ impl State {
         )
     }
 
-    fn question(self, cx: &Cx, mut work: Div, change: impl Fn(State) -> Act) -> Div {
+    fn question(self, cx: &Cx, mut work: Div, reduced: bool, change: impl Fn(State) -> Act) -> Div {
         let c = colors();
         let sample = &SAMPLES[self.index];
         let attempt = self.attempt();
@@ -466,10 +472,11 @@ impl State {
                 row()
                     .gap(px(space::XS))
                     .items_start()
-                    .child(icon(
-                        if solved { "circle-check" } else { "lightbulb" },
+                    .child(answer_mark(
+                        solved,
                         mark::LARGE,
                         tone,
+                        reduced || cx.reduce_motion(),
                     ))
                     .child(
                         message("sample-result", replies[answer].clone(), tone)
@@ -484,6 +491,7 @@ impl State {
     pub fn render(
         self,
         cx: &Cx,
+        reduced: bool,
         change: fn(State) -> Act,
         target: impl Fn(&str) -> Destination,
     ) -> Div {
@@ -552,7 +560,7 @@ impl State {
                 if small { ty::SECTION } else { ty::HERO },
             ))
             .child(txt(self.prompt(), ty::ANSWER, c.ink).max_w(px(590.)));
-        work = self.question(cx, work, change);
+        work = self.question(cx, work, reduced, change);
         if self.solved() {
             let mut next = target(&sample.path).render(cx);
             if sample.path == "org.hallpass.ai"

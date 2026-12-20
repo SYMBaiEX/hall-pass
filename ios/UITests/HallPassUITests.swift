@@ -343,6 +343,34 @@ final class HallPassUITests: XCTestCase {
         visible("Level 1")
         visible("0 XP")
         capture("No XP from examples")
+
+        // The AI sample already has a solved attempt. Revisit Explore, install
+        // its real first lesson, and practice by selecting answers directly.
+        let explore = find("Explore")
+        if !explore.exists || !explore.isHittable { visible("Expand sidebar").tap() }
+        visible("Explore").tap()
+        sampleControl("Review AI").tap()
+        sampleControl("Install AI path · Artificial Intelligence").tap()
+        sampleControl("Open lesson · Artificial Intelligence").tap()
+        visible("What makes a system learn[?]")
+        visible("Exercise").tap()
+        let wrong = "Ringing the bell with a fixed cutoff"
+        let correct = "Choosing a cutoff using last year's labeled storms"
+        let choice = visible(wrong)
+        let correctPosition = visible(correct).frame.midY
+        choice.tap()
+        XCTAssertTrue(visible(wrong).isSelected)
+        XCTAssertEqual(visible(correct).frame.midY, correctPosition, accuracy: 2)
+        visible("Nothing was submitted[.] Choose another answer to try again[.]")
+        capture("AI answer instant retry")
+        visible(correct).tap()
+        XCTAssertTrue(visible(correct).isSelected)
+        XCTAssertEqual(visible(correct).frame.midY, correctPosition, accuracy: 2)
+        visible("Correct[.] Submit to record your practice, or keep editing[.] You revised your answer and got it right[.]")
+        capture("AI answer corrected")
+        visible("Submit( practice)?").tap()
+        visible("Lesson complete.*10 XP awarded.*")
+        capture("AI practice recorded")
     }
 
     // A sample can grow after feedback, or shrink when the twist opens. Search

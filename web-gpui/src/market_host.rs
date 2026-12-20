@@ -161,6 +161,7 @@ impl Workspace {
             .when(unfiltered, |v| {
                 v.child(m.sample.render(
                     cx,
+                    self.progress["reduceMotion"] == true,
                     |s| action(Change::Sample(s)),
                     |id| self.sample_target(id),
                 ))
@@ -274,7 +275,9 @@ impl Workspace {
             );
             let example = if info.exact(&text) {
                 m.sample
-                    .search_example(info.id, cx, |s| action(Change::Sample(s)))
+                    .search_example(info.id, cx, self.progress["reduceMotion"] == true, |s| {
+                        action(Change::Sample(s))
+                    })
             } else {
                 None
             };

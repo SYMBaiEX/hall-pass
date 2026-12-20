@@ -294,7 +294,7 @@ impl Render for Workspace {
         Viewport::update(w.viewport_size());
         reset_ids();
         if let Some(state) = &mut self.practice {
-            state.prepare(self.large, w, cx);
+            state.prepare(self.large, self.progress["reduceMotion"] == true, w, cx);
             return col()
                 .capture_key_down(cx.listener(|s, e: &KeyDownEvent, w, cx| {
                     let mods = e.keystroke.modifiers;

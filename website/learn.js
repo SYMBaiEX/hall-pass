@@ -407,14 +407,15 @@ async function open() {
           ${e.tests?fold('Test cases',block(e.tests)+block(e.expected||'')):''}
           ${e.kind==='portfolio'?(e.options||[]).map(t=>'<label><input type="checkbox" data-criterion> '+escape(t)+'</label>').join(''):''}
           <small class="privacy-note">${synced ? 'Saved drafts and progress sync when connected. Keep sensitive information out of answers.' : 'Practice stays in this browser.'} It carries no school credit.</small>
-          <div class="study-actions">
+          <div class="study-actions${pick?' pick-actions':''}">
             <button type="submit" class="btn btn-primary" id="check">${code?'Run tests':writing?'Check draft':e.task.includes('Use **Run**')?'Run':'Check answer'}</button>
             <button type="button" class="btn" id="hint" aria-expanded="false" aria-controls="clue">Show hint</button>
+            ${pick?'<button type="button" id="record" class="btn btn-primary" disabled>Record practice</button>':''}
           </div>
           <small class="keyboard-note">${short?'Press Enter to check.':multiline?'Use Ctrl or ⌘ + Enter to check.':''}</small>
           <div role="status" aria-live="polite" aria-atomic="true" id="result"></div>
           <div class="feedback-actions" id="feedback-actions" hidden>
-            <button type="button" id="record" class="btn btn-primary" hidden disabled>Record practice</button>
+            ${pick?'':'<button type="button" id="record" class="btn btn-primary" hidden disabled>Record practice</button>'}
             <button type="button" id="recovery-edit" class="btn" hidden>Edit answer</button>
             <button type="button" id="retry-later" class="btn" hidden>Retry later</button>
           </div>
@@ -519,28 +520,32 @@ async function open() {
     find('.lesson-twist')?.remove()
     result.replaceChildren()
     delete result.dataset.outcome
+    if (pick) delete entry.dataset.outcome
     feedbackActions.hidden = true
-    record.hidden = true
+    record.hidden = !pick
     record.disabled = true
     retry.hidden = true
     recoveryEdit.hidden = true
   }
-  function showFeedback(html, actions={}) {
+  function showFeedback(html, actions={}, reveal=true) {
     const missedAlready = revision && read().missed[l.id] === revision
     retry.hidden = !actions.hint || !storageAvailable || !revision || !!missedAlready
     retry.disabled = !!missedAlready
     retry.textContent = missedAlready ? 'Saved for retry' : 'Retry later'
     result.innerHTML = html
     result.dataset.outcome = actions.record ? 'checked' : 'retry'
-    record.hidden = !actions.record
+    if (pick) entry.dataset.outcome = result.dataset.outcome
+    record.hidden = !pick && !actions.record
     recoveryEdit.hidden = !actions.edit
-    feedbackActions.hidden = !(actions.record || actions.hint || actions.edit)
+    feedbackActions.hidden = !((!pick && actions.record) || actions.hint || actions.edit)
+    if (!reveal) return
     // Checking with Enter can leave the response below the viewport. Keep
     // keyboard focus in the answer, and show the explanation and actions.
-    const bottom = feedbackActions.getBoundingClientRect().bottom
+    const last = pick && feedbackActions.hidden ? result : feedbackActions
+    const bottom = last.getBoundingClientRect().bottom
     if (bottom > window.innerHeight) {
       const tall = bottom - result.getBoundingClientRect().top > window.innerHeight - 110
-      const target = tall ? result : feedbackActions
+      const target = tall ? result : last
       target.scrollIntoView({block:tall?'start':'nearest',behavior:'instant'})
     }
   }
@@ -634,7 +639,7 @@ async function open() {
       if (field) field.value = text
     }
   }
-  function afterEdit() {
+  function afterEdit(event) {
     if (writing) for (const box of criteria) box.checked=false
     hideFeedback()
     resetDraftArms()
@@ -646,6 +651,10 @@ async function open() {
       else if (validDraft()) removeDraft('Draft removed because the answer returned to its starting text.',false)
     }
     updateDraftUI()
+    if (pick && event?.isTrusted && event.target.matches('input[name=answer]:checked')) {
+      const response = responseForCheck()
+      if (response) finishCheck(response, response===e.solution, false)
+    }
   }
   function drawOrder(){
     entry.innerHTML='<small>Select steps in order. Select a numbered step to remove it.</small>'+e.options.map((option,i)=>{
@@ -665,7 +674,7 @@ async function open() {
   else if (pick) {
     entry.setAttribute('role', 'radiogroup')
     entry.setAttribute('aria-labelledby', 'prompt')
-    entry.innerHTML=e.options.map((option,i)=>`<label class="option"><input type="radio" name="answer" value="${i}" required aria-required="true"> ${inline(option)}</label>`).join('')
+    entry.innerHTML=e.options.map((option,i)=>`<label class="option"><input type="radio" name="answer" value="${i}" required aria-required="true"><span class="option-text">${inline(option)}</span><span class="pick-indicator" aria-hidden="true"></span></label>`).join('')
   } else if (short) entry.innerHTML='<input aria-label="Your answer" aria-describedby="prompt format-help" name="answer" placeholder="Enter your answer" required aria-required="true" autocomplete="off">'
   else entry.innerHTML='<textarea aria-label="Your work" aria-describedby="prompt self-help" name="answer" spellcheck="false" rows="7" placeholder="Write your response" required aria-required="true">'+escape(e.starter||'')+'</textarea>'
   entry.oninput = afterEdit
@@ -721,6 +730,7 @@ async function open() {
     applyRaw(draft.text)
     savedDraft=draft.text
     caret=null
+    if (pick) missedResponse=null
     hideFeedback()
     updateDraftUI('Draft restored exactly as saved, including spaces and indentation.')
     focusAnswer(false)
@@ -749,6 +759,7 @@ async function open() {
       window.hpDraftRecovery?.refresh?.()
       savedDraft=null
       recordedText=null
+      if (pick) missedResponse=null
       hideFeedback()
       const onwardStep=find('#onward')
       if (onward) onwardStep.textContent='Complete to unlock'
@@ -881,6 +892,10 @@ async function open() {
     resetDraftArms()
     const raw=currentRaw()
     const response=responseForCheck()
+    if (pick && evaluation==='checked' && response===e.solution) {
+      result.scrollIntoView({block:'nearest',behavior:'instant'})
+      return
+    }
     hideFeedback()
     if (!response || (multiline && !raw.trim())) {
       showFeedback('<strong class="bad">Enter a response first</strong><p>Nothing was checked or recorded. Use Edit answer to return to the same field.</p>',{edit:true})
@@ -935,7 +950,11 @@ async function open() {
         if (pending===run) pending=null
       }
     }
+    finishCheck(response, passed)
+  }
+  function finishCheck(response, passed, reveal=true) {
     if (passed) {
+      if (pick) setHint(false)
       const recovered = missedResponse !== null && missedResponse !== response
       missedResponse = null
       evaluation='checked'
@@ -944,7 +963,7 @@ async function open() {
       const recovery = recovered ? '<p class="recovery-note">You revised your answer and got it right.</p>' : ''
       const explanation = e.id === 'ge01-tank-change-checkpoint' && e.solution === '900'
         ? '<details class="tank-steps"><summary>See why</summary><ol><li><strong>540 litres removed</strong><span>45 × 12 = 540</span></li><li><strong>740 litres remaining</strong><span>1,280 − 540 = 740</span></li><li><strong>900 litres after refill</strong><span>740 + 160 = 900</span></li></ol></details>' : ''
-      showFeedback('<strong class="good">Correct</strong>'+recovery+prose(e.feedback)+explanation+'<p>Record your practice to save this result.</p>',{record:true})
+      showFeedback('<strong class="good">Correct</strong>'+recovery+prose(e.feedback)+explanation+'<p>Record your practice to save this result.</p>',{record:true},reveal)
       return
     }
     evaluation=null
@@ -958,9 +977,10 @@ async function open() {
       ? 'Work out how much the pump removes in all 12 minutes. Then add the refill just once.'
       : order
         ? 'Check each step and its position.'
-        : pick ? 'Compare your choice with the question. Choose another answer to check it.'
+        : pick ? 'Choose another answer to try again.'
           : 'Check the format in the task or open the hint for a starting point.')
-    showFeedback('<strong class="bad">Try again</strong><p>'+escape(guidance)+'</p>',{hint:true,edit:true})
+    if (pick && e.hint) setHint(true)
+    showFeedback('<strong class="bad">Try again</strong><p>'+escape(guidance)+'</p>',{hint:true,edit:!pick},reveal)
   }
 
   const speak=find('#speak-task'), speechNote=find('#speech-note')

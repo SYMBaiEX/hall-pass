@@ -83,10 +83,13 @@ window.PublicSite.register('/orbit/drawing.js', (signal) => {
     challenge.hidden = !guidedChallenge && !complete
     course.hidden = !guidedChallenge || !complete
     if (!guidedChallenge) challengeCount = count.valueAsNumber === 45 ? 12 : 45
+    const wrongCount = guidedChallenge && count.valueAsNumber !== challengeCount
     const prompt = guidedChallenge
-      ? complete
-        ? 'You used the same rule with a different number of petals. Keep experimenting, or take it into Python.'
-        : 'Now fit ' + challengeCount + ' circles into one full turn. Change the turn angle to close the gap.'
+      ? wrongCount
+        ? 'For this puzzle, set the number of circles back to ' + challengeCount + '.'
+        : complete
+          ? 'You used the same rule with a different number of petals. Keep experimenting, or take it into Python.'
+          : 'Fit ' + challengeCount + ' circles into one full turn. Change the turn angle to reach 360°.'
       : 'You closed the gap! Can you use the same rule to fit ' + challengeCount + ' circles into one turn?'
     if (challengePrompt.textContent !== prompt) challengePrompt.textContent = prompt
     challengeStart.textContent = guidedChallenge ? 'Return to first flower' : 'Try ' + challengeCount + ' circles'
@@ -120,9 +123,14 @@ window.PublicSite.register('/orbit/drawing.js', (signal) => {
         : delta < 0
           ? n + ' turns of ' + angle + '° leave a ' + -delta + '° gap.'
           : 'You went ' + delta + '° past a full turn. Try a smaller number.'
-    next.hidden = delta !== 0
+    const wrongCount = guidedChallenge && n !== challengeCount
+    if (wrongCount) {
+      feedback.value = n + ' × ' + angle + '° = ' + total + '°. This puzzle needs ' + challengeCount + ' circles.'
+    }
+    const complete = delta === 0 && !wrongCount
+    next.hidden = !complete || guidedChallenge
     pattern.hidden = !home || next.hidden
-    updateChallenge(delta === 0 && (!guidedChallenge || n === challengeCount))
+    updateChallenge(complete)
 
     // Turtle starts heading right, sweeps counterclockwise, then turns in place.
     curves.replaceChildren()
@@ -211,7 +219,7 @@ window.PublicSite.register('/orbit/drawing.js', (signal) => {
     event.preventDefault()
     untouched = false
     draw(true)
-    reply(feedback.value, next.hidden ? 1 : 3)
+    reply(feedback.value, next.hidden && course.hidden ? 1 : 3)
   }
   form.onreset = () => {
     window.hpSpeech?.stop()

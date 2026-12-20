@@ -136,6 +136,56 @@ test('reader recovers a failed load and announces check, retry, submission and f
   await page.waitForURL(origin + '/')
 })
 
+test('real single-choice lesson gives private feedback before explicit recording', async t => {
+  const pathId = 'org.hallpass.ai'
+  const id = 'ml-first-what-makes-a-system-learn'
+  const data = JSON.parse(await readFile('website/.study/data/lessons/' + id + '.json', 'utf8'))
+  const exercise = data.exercise
+  assert.equal(exercise.kind, 'pick')
+  const correct = exercise.options.indexOf(exercise.solution)
+  assert.equal(correct, 0)
+  const page = await fixture(t, 390, [pathId])
+  await page.goto(origin + '/learn?id=' + id)
+  const radios = page.getByRole('radio')
+  await radios.first().waitFor()
+  const snapshot = () => page.evaluate(() => {
+    const state = JSON.parse(localStorage.getItem(window.hpKey('hallpass.practice.v1')) || '{}')
+    return {completed:state.completed || [], statuses:state.statuses || {}, versions:state.versions || {},
+      missed:state.missed || {}, reviews:state.reviews || {}, stars:window.hpDailyStars(state)}
+  })
+  const before = await snapshot()
+  const record = page.locator('#record')
+  assert.equal(await record.isVisible(), true)
+  assert.equal(await record.isDisabled(), true)
+  const controlsAt = await record.evaluate(button => button.offsetTop)
+  await radios.nth(1).click()
+  assert.equal(await radios.nth(1).evaluate(node => node === document.activeElement), true)
+  assert.match(await page.locator('#result').innerText(), /Try again/)
+  assert.equal(await page.locator('#clue').isVisible(), true)
+  assert.equal(await page.locator('#recovery-edit').isVisible(), false)
+  assert.equal(await record.isEnabled() && await record.isVisible(), false)
+  assert.deepEqual(await snapshot(), before)
+  await page.keyboard.press('ArrowUp')
+  assert.equal(await radios.nth(correct).isChecked(), true)
+  assert.equal(await radios.nth(correct).evaluate(node => node === document.activeElement), true)
+  assert.equal(await page.locator('#clue').isVisible(), false)
+  assert.match(await page.locator('#result').innerText(), /You revised your answer and got it right/)
+  assert.equal(await record.isEnabled() && await record.isVisible(), true)
+  assert.equal(await record.evaluate(button => button.offsetTop), controlsAt)
+  assert.deepEqual(await snapshot(), before)
+  await reach(page, '#record')
+  await page.keyboard.press('Enter')
+  await focused(page, '#onward a')
+  assert.equal(await record.isVisible(), false)
+  assert.match(await page.locator('#result').innerText(), /Recorded on this device/)
+  const after = await snapshot()
+  assert.deepEqual(after.completed, [id])
+  assert.equal(after.statuses[id].status, 'checked')
+  assert.equal(after.versions[id], data.revision)
+  assert.equal(after.stars, 1)
+  assert.deepEqual(after.missed, before.missed)
+})
+
 test('keyboard reset preserves code error, correction and sign-in focus on a narrow screen', async t => {
   const page = await fixture(t,390)
   await page.goto(origin + '/sign-in')

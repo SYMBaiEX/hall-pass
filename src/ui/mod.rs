@@ -973,14 +973,18 @@ impl Hall {
                         .line_number(true)
                         .default_value(initial)
                 });
-                self.subscriptions.push(cx.subscribe(
-                    &self.entry,
-                    |s, field, ev: &InputEvent, cx| {
-                        if matches!(ev, InputEvent::Change) {
-                            s.changed(field.read(cx).value().to_string(), cx)
-                        }
-                    },
-                ));
+                // Choice taps already update the draft and its private check together.
+                // Subscribing to this hidden field would clear that result a second time.
+                if e.kind != "pick" {
+                    self.subscriptions.push(cx.subscribe(
+                        &self.entry,
+                        |s, field, ev: &InputEvent, cx| {
+                            if matches!(ev, InputEvent::Change) {
+                                s.changed(field.read(cx).value().to_string(), cx)
+                            }
+                        },
+                    ));
+                }
                 self.subscriptions.push(cx.subscribe(
                     &self.editor,
                     |s, field, ev: &InputEvent, cx| {

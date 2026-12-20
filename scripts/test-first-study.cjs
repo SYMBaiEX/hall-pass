@@ -26,6 +26,27 @@ async function colorCount(page, frame, area, correct = false) {
   }, { data: frame.toString('base64'), area, correct })
 }
 
+// Compare rendered feedback in a bounded region instead of exact image
+// equality, which is sensitive to antialiasing and unrelated animation.
+async function changedPixels(page, before, after, area) {
+  return page.evaluate(async ({frames, area}) => {
+    const pixels = async data => {
+      const img = new Image()
+      img.src = 'data:image/png;base64,' + data
+      await img.decode()
+      const ctx = new OffscreenCanvas(img.width, img.height).getContext('2d')
+      ctx.drawImage(img, 0, 0)
+      return ctx.getImageData(...area).data
+    }
+    const [first, second] = await Promise.all(frames.map(pixels))
+    let count = 0
+    for (let i = 0; i < first.length; i += 4) {
+      if ([0, 1, 2].some(channel => Math.abs(first[i + channel] - second[i + channel]) > 20)) count++
+    }
+    return count
+  }, {frames:[before, after].map(frame => frame.toString('base64')), area})
+}
+
 // Count colored feedback text below the answers, excluding the illustration,
 // hover effect and borders. A missed wrong-answer click must fail the test.
 async function checkFeedback(page, frame, narrow, correct) {
@@ -159,9 +180,37 @@ async function explore(browser, html, viewport) {
     assert.deepEqual(lessons, ['/data/lessons/' + lesson + '.json'])
     if (narrow) {
       await click(143, 78) // Exercise
-      await shot('exercise')
-      await click(121, 250) // choose a cutoff from last year's storms
-      await click(87, 466)
+      const exercise = await shot('exercise')
+      const practice = async () => JSON.parse((await state()).practice || '{}')
+      const progress = snapshot => ({
+        completed: snapshot.completed || [],
+        statuses: snapshot.statuses || {},
+        missed: snapshot.missed || {},
+        practiceDays: snapshot.practiceDays || [],
+        scheduleDates: snapshot.scheduleDates || {},
+        reviews: snapshot.reviews || {},
+      })
+      const initialProgress = progress(await practice())
+      await click(150, 337) // B · Ringing the bell with a fixed cutoff
+      const wrong = await shot('exercise-wrong')
+      const wrongPractice = await practice()
+      assert(wrongPractice.drafts?.[lesson]?.text, 'The wrong choice remains a local draft')
+      assert.deepEqual(progress(wrongPractice), initialProgress, 'A private retry must not record progress')
+      const feedback = [20, 490, 350, 270]
+      assert(await changedPixels(page, exercise, wrong, feedback) > 500,
+        'The wrong choice must immediately render feedback below the answers')
+      await click(121, 250) // A · Choosing a cutoff using last year's labeled storms
+      const correct = await shot('exercise-correct')
+      const correctPractice = await practice()
+      assert(correctPractice.drafts?.[lesson]?.text, 'The corrected choice remains a local draft')
+      assert.notEqual(correctPractice.drafts[lesson].text, wrongPractice.drafts[lesson].text)
+      assert.deepEqual(progress(correctPractice), initialProgress, 'A private correct answer must not record progress')
+      assert(await colorCount(page, correct, feedback, true) > 100,
+        'The corrected choice must immediately render green feedback')
+      assert(await changedPixels(page, wrong, correct, feedback) > 500,
+        'Correcting the choice must replace its feedback')
+      // Neither choice invokes Check answer. The shared submit below is
+      // the only action allowed to create progress.
     } else {
       await click(791, 202)
       await page.keyboard.type('900')
@@ -171,7 +220,7 @@ async function explore(browser, html, viewport) {
     const checked = JSON.parse((await state()).practice)
     assert(checked.drafts[lesson].text)
     assert.deepEqual(checked.completed || [], [])
-    await click(...(narrow ? [219, 467] : [914, 259])) // Submit practice
+    await click(...(narrow ? [90, 467] : [914, 259])) // Submit practice
     await shot('submitted')
     const recorded = JSON.parse((await state()).practice)
     assert.deepEqual(recorded.completed, [lesson])

@@ -325,14 +325,128 @@ async fn home_retry(this: &WeakEntity<Hall>, cx: &mut AsyncWindowContext) {
     );
 }
 
+async fn choice_feedback(this: &WeakEntity<Hall>, cx: &mut AsyncWindowContext) {
+    async fn wait_report(
+        this: &WeakEntity<Hall>,
+        cx: &mut AsyncWindowContext,
+        pass: bool,
+        submitted: bool,
+        xp: u16,
+    ) {
+        for _ in 0..500 {
+            cx.background_executor()
+                .timer(Duration::from_millis(10))
+                .await;
+            if this
+                .update(cx, |v, _| {
+                    !v.busy
+                        && v.report.as_ref().is_some_and(|(report, recorded, credit)| {
+                            (report.pass, *recorded, *credit) == (pass, submitted, xp)
+                        })
+                })
+                .unwrap()
+            {
+                return;
+            }
+        }
+        panic!("Choice did not produce the expected feedback");
+    }
+
+    let act = |cx: &mut AsyncWindowContext, action| {
+        cx.update(|w, cx| this.update(cx, |v, cx| v.act(action, w, cx)).unwrap())
+            .unwrap()
+    };
+    let lesson = "org.hallpass.ai/ml-first-what-makes-a-system-learn";
+    let (wrong, correct, award) = this
+        .update(cx, |v, _| {
+            assert!(v.p.history.is_empty() && v.p.completed.is_empty());
+            let (_, _, _, step) = v.lib.lookup(lesson).unwrap();
+            let e = &step.exercise;
+            assert_eq!(e.kind, "pick");
+            assert_eq!(e.options[0], e.solution);
+            assert_ne!(e.options[1], e.solution);
+            (e.options[1].clone(), e.solution.clone(), e.xp)
+        })
+        .unwrap();
+    cx.update(|w, _| w.resize(size(px(1320.), px(890.))))
+        .unwrap();
+    act(cx, Act::Go(Page::Paths));
+    act(cx, Act::Go(Page::Study(lesson.into())));
+    act(cx, Act::ShowTask(true));
+    engineering::capture(cx, "choice-feedback-initial").await;
+    this.update(cx, |v, _| assert!(v.report.is_none())).unwrap();
+
+    companion::click(cx, "Quick choice 1");
+    wait_report(this, cx, false, false, 0).await;
+    this.update(cx, |v, cx| {
+        assert_eq!(v.page, Page::Study(lesson.into()));
+        assert_eq!(v.entry.read(cx).value().as_str(), wrong);
+        assert!(!v.insight.corrected());
+        assert!(v.p.history.is_empty() && v.p.missed.is_empty() && v.p.completed.is_empty());
+        assert_eq!(v.p.xp(), 0);
+        assert!(v.celebration.is_none());
+    })
+    .unwrap();
+    engineering::capture(cx, "choice-feedback-wrong").await;
+
+    companion::click(cx, "Quick choice 0");
+    wait_report(this, cx, true, false, 0).await;
+    this.update(cx, |v, cx| {
+        assert_eq!(v.page, Page::Study(lesson.into()));
+        assert_eq!(v.entry.read(cx).value().as_str(), correct);
+        assert!(v.insight.corrected());
+        assert!(v.p.history.is_empty() && v.p.missed.is_empty() && v.p.completed.is_empty());
+        assert_eq!(v.p.xp(), 0);
+        assert!(v.celebration.is_none());
+    })
+    .unwrap();
+    engineering::capture(cx, "choice-feedback-corrected").await;
+    cx.update(|w, _| w.resize(size(px(480.), px(440.))))
+        .unwrap();
+    engineering::capture(cx, "choice-feedback-compact").await;
+    cx.update(|w, _| w.resize(size(px(1320.), px(890.))))
+        .unwrap();
+
+    companion::click(cx, "Quick submit");
+    wait_report(this, cx, true, true, award).await;
+    let next = this
+        .update(cx, |v, _| {
+            let (m, _, _, l) = v.lib.lookup(lesson).unwrap();
+            assert!(v.p.done(m, l) && v.p.missed.is_empty());
+            assert_eq!((v.p.xp(), v.p.history.len()), (usize::from(award), 1));
+            assert_eq!(v.p.history[0].0, lesson);
+            assert!(v.p.history[0].2);
+            let next = v.lib.next(&v.p).unwrap();
+            assert_ne!(next, lesson);
+            next
+        })
+        .unwrap();
+    engineering::capture(cx, "choice-feedback-recorded").await;
+    act(cx, Act::Go(Page::Home));
+    companion::click(cx, "Continue learning");
+    this.update(cx, |v, _| {
+        assert_eq!(v.page, Page::Study(next));
+        assert!(v.report.is_none() && !v.insight.corrected());
+        assert_eq!((v.p.xp(), v.p.history.len()), (usize::from(award), 1));
+    })
+    .unwrap();
+    engineering::capture(cx, "choice-feedback-next").await;
+    println!(
+        "Verified wrong-to-correct choice feedback without credit, explicit submission and clean continuation"
+    );
+}
+
 pub(super) fn start(w: &Window, cx: &mut Cx) {
     cx.spawn_in(w, async move |this, cx| {
         let pages = std::env::var("HALL_PASS_PAGES").unwrap_or_default();
-        if matches!(pages.as_str(), "home-controls" | "home-retry") {
-            if pages == "home-retry" {
-                home_retry(&this, cx).await;
-            } else {
-                home_controls(&this, cx).await;
+        if matches!(
+            pages.as_str(),
+            "home-controls" | "home-retry" | "choice-feedback"
+        ) {
+            match pages.as_str() {
+                "home-retry" => home_retry(&this, cx).await,
+                "choice-feedback" => choice_feedback(&this, cx).await,
+                _ => home_controls(&this, cx).await,
             }
             std::fs::write(home().join("complete"), "ok").unwrap();
             cx.update(|_, cx| cx.quit()).unwrap();
