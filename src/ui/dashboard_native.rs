@@ -12,7 +12,7 @@ fn path_started(profile: &Profile, module: &Module) -> bool {
     })
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(not(target_os = "ios"))]
 fn lesson_purpose(lesson: &Lesson, course: &Course) -> String {
     // The opening prose gives the learner context without exposing the answer.
     // Skip headings, code and markup rather than displaying their raw syntax.
@@ -51,7 +51,7 @@ fn lesson_purpose(lesson: &Lesson, course: &Course) -> String {
 impl Hall {
     pub fn dashboard(&self, cx: &Cx) -> Div {
         let Some(key) = self.lib.next(&self.p) else {
-            #[cfg(target_os = "macos")]
+            #[cfg(not(target_os = "ios"))]
             if self.lib.modules.is_empty() {
                 return self.empty_home(cx);
             }
@@ -79,11 +79,44 @@ impl Hall {
                 };
                 (i, study::installed_stages(&self.lib).count(), title)
             });
-        #[cfg(target_os = "macos")]
+        #[cfg(not(target_os = "ios"))]
         let purpose = lesson_purpose(l, c);
         let ls = c.lessons();
         let at = ls.iter().position(|p| p.id == l.id).unwrap();
+        #[cfg(not(target_os = "ios"))]
+        let path_menu = {
+            let options = self
+                .lib
+                .modules
+                .iter()
+                .map(|path| {
+                    (
+                        path.title.clone(),
+                        path.id == m.id,
+                        Act::Go(Page::Map(path.id.clone())),
+                    )
+                })
+                .chain([("All my paths".to_owned(), false, Act::Go(Page::Paths))])
+                .collect();
+            let label = if m.title.chars().count() > 28 {
+                "My paths".to_owned()
+            } else {
+                m.title.clone()
+            };
+            let menu = div().id("home-path-picker").child(action_menu(
+                cx,
+                "home-path-menu",
+                label,
+                options,
+            ));
+            #[cfg(feature = "visual-tests")]
+            let menu = smoke::companion::probe(menu, "Home path menu");
+            menu.into_any_element()
+        };
         dashboard::Dashboard {
+            #[cfg(not(target_os = "ios"))]
+            path_menu,
+            #[cfg(target_os = "ios")]
             path_title: &m.title,
             path_id: &m.id,
             course: m.courses.iter().position(|v| v.id == c.id).unwrap(),
@@ -120,9 +153,9 @@ impl Hall {
                 .collect(),
             started: path_started(&self.p, m),
             retry: !self.p.done(m, l) && self.p.unresolved_miss(m, l),
-            #[cfg(target_os = "macos")]
+            #[cfg(not(target_os = "ios"))]
             purpose: &purpose,
-            #[cfg(target_os = "macos")]
+            #[cfg(not(target_os = "ios"))]
             upcoming_project: if c.project {
                 None
             } else {
@@ -133,16 +166,16 @@ impl Hall {
                     .find(|course| course.project)
                     .map(|course| course.title.as_str())
             },
-            #[cfg(target_os = "macos")]
+            #[cfg(not(target_os = "ios"))]
             current_started: self.p.started(m, l),
-            #[cfg(target_os = "macos")]
+            #[cfg(not(target_os = "ios"))]
             last_completed: m
                 .ordered()
                 .take_while(|step| step.id != l.id)
                 .filter(|step| self.p.done(m, step))
                 .last()
                 .map(|step| step.title.as_str()),
-            #[cfg(target_os = "macos")]
+            #[cfg(not(target_os = "ios"))]
             large: self.p.large,
             stage,
             warmup: stage.map(|(i, ..)| self.warmup(i, l, cx)),
@@ -168,7 +201,7 @@ impl Hall {
         }
         .render(cx)
     }
-    #[cfg(target_os = "macos")]
+    #[cfg(not(target_os = "ios"))]
     fn empty_home(&self, cx: &Cx) -> Div {
         let width = viewport().inner();
         let roomy = width >= 700. && viewport().height >= layout::COMPACT_HEIGHT;
@@ -211,7 +244,9 @@ impl Hall {
             .gap(px(space::LG))
             .child(title("Home", if roomy { ty::PAGE } else { ty::SECTION }))
             .child(
-                row()
+                material::surface(row(), material::Level::Hero)
+                    .rounded(px(look().corner(radius::CARD)))
+                    .p(px(space::LG))
                     .items_center()
                     .gap(px(space::LG))
                     .child(context)

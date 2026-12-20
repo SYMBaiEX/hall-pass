@@ -1192,7 +1192,7 @@ impl Render for Hall {
                         .w(px(width))
                         .h_full()
                         .overflow_hidden()
-                        .opacity(extent)
+                        .when(cfg!(target_os = "ios"), |v| v.opacity(extent))
                         .child(self.sidebar_panel(cx)),
                 )
             })

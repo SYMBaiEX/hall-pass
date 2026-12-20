@@ -65,6 +65,36 @@ pub(super) fn start(w: &Window, cx: &mut Cx) {
                 capture(cx, &format!("{prefix}-{name}")).await;
             }
             act(cx, Act::Go(Page::Home));
+            super::companion::click(cx, "Home path menu");
+            capture(cx, &format!("{prefix}-home-menu")).await;
+            display::key(cx, "escape");
+            for (index, section) in [(1, "path"), (2, "progress"), (0, "course")] {
+                act(cx, Act::Overview(index));
+                settle_pane(cx).await;
+                capture(cx, &format!("{prefix}-home-{section}")).await;
+            }
+            display::key(cx, "cmd-alt-s");
+            settle_pane(cx).await;
+            capture(cx, &format!("{prefix}-navigation")).await;
+            if width < 800. {
+                this.update(cx, |v, _| assert!(v.sidebar.drawer)).unwrap();
+                display::key(cx, "end");
+                display::key(cx, "enter");
+                this.update(cx, |v, _| assert_eq!(v.page, Page::Practice))
+                    .unwrap();
+                act(cx, Act::Back);
+            } else {
+                this.update(cx, |v, _| assert!(v.settings.a.sidebar_collapsed))
+                    .unwrap();
+                super::companion::click(cx, "sidebar-practice");
+                this.update(cx, |v, _| assert_eq!(v.page, Page::Practice))
+                    .unwrap();
+                act(cx, Act::Back);
+                display::key(cx, "cmd-alt-s");
+            }
+            settle_pane(cx).await;
+            this.update(cx, |v, _| assert_eq!(v.page, Page::Home))
+                .unwrap();
             act(cx, Act::Finder);
             this.update(cx, |v, _| assert!(v.finder.open)).unwrap();
             capture(cx, &format!("{prefix}-finder")).await;
@@ -518,6 +548,9 @@ pub(super) fn start(w: &Window, cx: &mut Cx) {
             let prefix = format!("mac-studio-{width}x{height}");
             cx.update(|w, _| w.resize(size(px(width), px(height))))
                 .unwrap();
+            act(cx, Act::Go(Page::Home));
+            settle_pane(cx).await;
+            capture(cx, &format!("{prefix}-home-after-win")).await;
             act(cx, Act::Go(Page::Profile));
             capture(cx, &format!("{prefix}-profile-after-win")).await;
             act(cx, Act::Go(Page::Awards));
@@ -566,6 +599,27 @@ pub(super) fn start(w: &Window, cx: &mut Cx) {
                 println!("Scholar detail unavailable at {width}x{height}");
             }
         }
+        cx.update(|w, _| w.resize(size(px(480.), px(440.))))
+            .unwrap();
+        act(cx, Act::Go(Page::Home));
+        settle_pane(cx).await;
+        display::key(cx, "cmd-alt-s");
+        display::key(cx, "end");
+        settle_pane(cx).await;
+        capture(cx, "mac-studio-short-drawer").await;
+        let practice = companion::locate("sidebar-practice");
+        let frame = image::open(home().join("mac-studio-short-drawer.png"))
+            .unwrap()
+            .into_luma8();
+        let x = (f32::from(practice.x) + 52.) * frame.width() as f32 / 480.;
+        let y = f32::from(practice.y) * frame.height() as f32 / 440.;
+        assert!(
+            frame.get_pixel(x as u32, y as u32)[0] < 110,
+            "The focus ring obscured Practice"
+        );
+        display::key(cx, "enter");
+        this.update(cx, |v, _| assert_eq!(v.page, Page::Practice))
+            .unwrap();
         std::fs::write(home().join("complete"), "mac-studio").unwrap();
         println!("Captured the Mac study studio at wide and compact sizes");
         cx.update(|_, cx| cx.quit()).unwrap();

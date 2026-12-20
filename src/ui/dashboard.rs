@@ -1,7 +1,7 @@
 //! Shared by the native app and Cloud. The hosts supply progress and actions,
 //! keeping all layout, content decisions and interaction states in this view.
 use super::*;
-#[cfg(not(target_os = "macos"))]
+#[cfg(any(target_os = "ios", target_family = "wasm"))]
 use material::number;
 use material::{Level, fill as finish, surface};
 
@@ -47,6 +47,9 @@ pub(super) struct CourseRow<'a> {
 }
 
 pub(super) struct Dashboard<'a> {
+    #[cfg(not(any(target_os = "ios", target_family = "wasm")))]
+    pub path_menu: AnyElement,
+    #[cfg(any(target_os = "ios", target_family = "wasm"))]
     pub path_title: &'a str,
     pub path_id: &'a str,
     pub course: usize,
@@ -56,15 +59,15 @@ pub(super) struct Dashboard<'a> {
     pub courses: Vec<CourseRow<'a>>,
     pub started: bool,
     pub retry: bool,
-    #[cfg(target_os = "macos")]
+    #[cfg(not(any(target_os = "ios", target_family = "wasm")))]
     pub purpose: &'a str,
-    #[cfg(target_os = "macos")]
+    #[cfg(not(any(target_os = "ios", target_family = "wasm")))]
     pub upcoming_project: Option<&'a str>,
-    #[cfg(target_os = "macos")]
+    #[cfg(not(any(target_os = "ios", target_family = "wasm")))]
     pub current_started: bool,
-    #[cfg(target_os = "macos")]
+    #[cfg(not(any(target_os = "ios", target_family = "wasm")))]
     pub last_completed: Option<&'a str>,
-    #[cfg(target_os = "macos")]
+    #[cfg(not(any(target_os = "ios", target_family = "wasm")))]
     pub large: bool,
     pub stage: Option<(usize, usize, &'a str)>,
     pub warmup: Option<Div>,
@@ -96,7 +99,7 @@ pub(super) fn heading_actions(heading: Div, actions: Div, stacked: bool) -> Div 
     }
 }
 
-#[cfg(any(test, not(target_os = "macos")))]
+#[cfg(any(test, target_os = "ios", target_family = "wasm"))]
 fn previous_completed<'a>(lessons: &[Step<'a>], at: usize) -> Option<&'a str> {
     lessons
         .get(..at)?
@@ -133,26 +136,26 @@ impl Dashboard<'_> {
         let n = c.done;
         let completed: usize = self.courses.iter().map(|v| v.done).sum();
         let path_total: usize = self.courses.iter().map(|v| v.total).sum();
-        #[cfg(not(target_os = "macos"))]
+        #[cfg(any(target_os = "ios", target_family = "wasm"))]
         let first = at.saturating_sub(2).min(ls.len().saturating_sub(5));
         let stage = self.stage;
         let width = viewport().inner();
         let narrow = width < 620.;
-        let desktop_home = cfg!(target_os = "macos");
-        let sidebar = !desktop_home && look().rewards && width >= 900.;
+        let desktop_home = cfg!(not(any(target_os = "ios", target_family = "wasm")));
+        let sidebar = look().rewards && width >= if desktop_home { 930. } else { 900. };
         let page_size = if width < 800. { ty::SECTION } else { ty::PAGE };
         let chapters = if desktop_home {
-            viewport().columns(420., usize::from(look().chapters))
+            viewport().columns(368., usize::from(look().chapters))
         } else {
             viewport().columns(280., usize::from(look().chapters))
         };
-        #[cfg(target_os = "macos")]
+        #[cfg(not(any(target_os = "ios", target_family = "wasm")))]
         let started = self.current_started || self.last_completed.is_some() || completed > 0;
-        #[cfg(not(target_os = "macos"))]
+        #[cfg(any(target_os = "ios", target_family = "wasm"))]
         let started = self.started || n > 0;
         let start_label =
             lesson_action_label(completed == path_total, started, self.retry && !l.done);
-        #[cfg(not(target_os = "macos"))]
+        #[cfg(any(target_os = "ios", target_family = "wasm"))]
         let area = if sidebar {
             width - layout::SIDEBAR - space::MD
         } else {
@@ -160,9 +163,9 @@ impl Dashboard<'_> {
         };
         let short_height = viewport().height < layout::COMPACT_HEIGHT;
         let compact_hero = narrow && short_height;
-        #[cfg(not(target_os = "macos"))]
+        #[cfg(any(target_os = "ios", target_family = "wasm"))]
         let squeezed_hero = short_height && width < 900.;
-        #[cfg(not(target_os = "macos"))]
+        #[cfg(any(target_os = "ios", target_family = "wasm"))]
         let dial = |compact: bool| {
             let width = if narrow {
                 (area * 0.27).clamp(108., 150.)
@@ -192,13 +195,13 @@ impl Dashboard<'_> {
                 self.reduce_motion,
             )
         };
-        #[cfg(not(target_os = "macos"))]
+        #[cfg(any(target_os = "ios", target_family = "wasm"))]
         let visual = if compact_hero || desktop_home {
             None
         } else {
             Some(dial(squeezed_hero))
         };
-        #[cfg(not(target_os = "macos"))]
+        #[cfg(any(target_os = "ios", target_family = "wasm"))]
         let compact_metadata = || {
             if narrow {
                 format!(
@@ -219,17 +222,22 @@ impl Dashboard<'_> {
                 )
             }
         };
-        #[cfg(not(target_os = "macos"))]
+        #[cfg(any(target_os = "ios", target_family = "wasm"))]
         let practiced = previous_completed(ls, at).map(|title| {
             txt(format!("Practiced · {title}"), ty::META, colors().soft)
                 .min_w_0()
                 .max_w_full()
         });
-        #[cfg(target_os = "macos")]
+        #[cfg(not(any(target_os = "ios", target_family = "wasm")))]
         let active = {
-            let roomy = width >= 760. && !short_height;
-            let size = if width < 760. { ty::SECTION } else { ty::PAGE };
+            let available = if sidebar {
+                width - layout::SIDEBAR - space::MD
+            } else {
+                width
+            };
+            let roomy = available >= 500.;
             let purpose = self.purpose;
+            let (symbol, tone) = emblem(self.path_id);
             let continuity = if l.done {
                 None
             } else if self.retry {
@@ -243,50 +251,53 @@ impl Dashboard<'_> {
             let context = col()
                 .flex_1()
                 .min_w_0()
-                .gap(px(space::SM))
-                .child(title(l.title.to_owned(), size).min_w_0())
-                .child(txt(
-                    format!(
-                        "{} · {}",
-                        course_kind(self.path_id, c.id, c.project),
-                        c.title
-                    ),
-                    ty::CONTROL,
-                    colors().soft,
+                .gap(px(space::XS))
+                .child(
+                    row()
+                        .gap(px(space::XS))
+                        .child(icon(symbol, mark::MEDIUM, tone))
+                        .child(
+                            txt(c.title.to_owned(), ty::CONTROL, colors().soft)
+                                .flex_1()
+                                .min_w_0(),
+                        ),
+                )
+                .child(title(
+                    l.title.to_owned(),
+                    if available > 850. {
+                        ty::PAGE
+                    } else {
+                        ty::SECTION
+                    },
                 ))
                 .child(txt(
                     format!(
-                        "Chapter {} · {} · Lesson {} of {}",
+                        "Chapter {} · {}   /   Lesson {} of {}",
                         ch + 1,
                         h.title,
                         at + 1,
                         ls.len()
                     ),
-                    ty::CONTROL,
+                    ty::META,
                     colors().soft,
                 ))
-                .when(roomy && !purpose.trim().is_empty(), |v| {
-                    v.child(txt(
-                        purpose.to_owned(),
-                        if self.large {
-                            ty::READING_LARGE
-                        } else {
-                            ty::BODY
-                        },
-                        colors().ink,
-                    ))
+                .when(!purpose.trim().is_empty(), |v| {
+                    v.child(
+                        txt(
+                            purpose.to_owned(),
+                            if self.large {
+                                ty::READING_LARGE
+                            } else {
+                                ty::BODY
+                            },
+                            colors().ink,
+                        )
+                        .max_w(px(640.))
+                        .mt(px(space::XXS)),
+                    )
                 })
-                .when(roomy, |v| {
-                    v.when_some(continuity.clone(), |v, text| {
-                        v.child(txt(text, ty::CONTROL, colors().soft))
-                    })
-                    .when_some(self.upcoming_project, |v, project| {
-                        v.child(txt(
-                            format!("Project ahead · {project}"),
-                            ty::CONTROL,
-                            colors().soft,
-                        ))
-                    })
+                .when_some(continuity, |v, text| {
+                    v.child(txt(text, ty::CONTROL, colors().soft))
                 });
             let action = button(cx, start_label, "arrow-right", (self.open)(at), true)
                 .relative()
@@ -294,21 +305,21 @@ impl Dashboard<'_> {
                 .min_h(px(layout::ACTION));
             #[cfg(feature = "visual-tests")]
             let action = smoke::companion::probe(action, start_label);
-            let art = roomy
-                .then(|| {
-                    let size = (width * 0.26).clamp(150., 245.);
-                    sampler::lesson_art(l.id, size).or_else(|| {
-                        (look().dots && n > 0).then(|| {
-                            orbit::dial(
-                                size,
-                                ls.iter().map(|step| step.done).collect(),
-                                at,
-                                self.reduce_motion,
-                            )
-                        })
-                    })
+            let art = roomy.then(|| {
+                let size = (available * 0.24).clamp(104., 228.);
+                sampler::lesson_art(l.id, size).unwrap_or_else(|| {
+                    if look().dots && n > 0 {
+                        orbit::dial(
+                            size,
+                            ls.iter().map(|step| step.done).collect(),
+                            at,
+                            self.reduce_motion,
+                        )
+                    } else {
+                        artwork::subject(self.path_id, size)
+                    }
                 })
-                .flatten();
+            });
             let mut actions = row()
                 .flex_wrap()
                 .gap(px(space::SM))
@@ -322,54 +333,42 @@ impl Dashboard<'_> {
                     actions = actions.child(link(cx, "Next lesson", (self.open)(at + 1)));
                 }
             }
-            col()
+            surface(col(), Level::Hero)
+                .rounded(px(look().corner(radius::CARD)))
+                .p(px(look().space(if narrow { space::MD } else { space::LG })))
                 .min_w_0()
-                .gap(px(look().space(if short_height {
-                    space::SM
-                } else {
-                    space::LG
-                })))
+                .gap(px(space::SM))
+                .when(sidebar, |v| v.flex_1())
                 .child(
                     row()
                         .items_center()
                         .gap(px(space::MD))
                         .child(context)
-                        .when_some(art, |v, art| v.child(art)),
+                        .children(art),
                 )
                 .child(actions)
-                .when(!roomy, |v| {
-                    v.when_some(continuity, |v, text| {
-                        v.child(txt(text, ty::CONTROL, colors().soft))
-                    })
-                    .when(!purpose.trim().is_empty(), |v| {
-                        v.child(txt(
-                            purpose.to_owned(),
-                            if self.large {
-                                ty::READING_LARGE
-                            } else {
-                                ty::BODY
-                            },
-                            colors().ink,
-                        ))
-                    })
-                    .when_some(self.upcoming_project, |v, project| {
-                        v.child(txt(
-                            format!("Project ahead · {project}"),
-                            ty::CONTROL,
-                            colors().soft,
-                        ))
-                    })
-                })
-                .when(look().dots && n > 0, |v| {
-                    v.child(txt(
-                        format!("{n} of {} lessons complete", ls.len()),
-                        ty::CONTROL,
-                        colors().soft,
-                    ))
+                .when_some(self.upcoming_project, |v, name| {
+                    v.child(
+                        row()
+                            .gap(px(space::XS))
+                            .child(icon("hammer", mark::SMALL, colors().soft))
+                            .child(
+                                txt(
+                                    format!(
+                                        "Project ahead · {}",
+                                        name.strip_prefix("Guided Project: ").unwrap_or(name)
+                                    ),
+                                    ty::META,
+                                    colors().soft,
+                                )
+                                .flex_1()
+                                .min_w_0(),
+                            ),
+                    )
                 })
                 .children(self.warmup)
         };
-        #[cfg(not(target_os = "macos"))]
+        #[cfg(any(target_os = "ios", target_family = "wasm"))]
         let active = if look().modern() {
             let action = button(cx, start_label, "arrow-right", (self.open)(at), true)
                 .relative()
@@ -819,43 +818,58 @@ impl Dashboard<'_> {
                     )
                 });
                 if desktop_home {
+                    let badge = material::surface(row(), Level::Well)
+                        .size(px(34.))
+                        .flex_none()
+                        .justify_center()
+                        .rounded(px(look().corner(10.)))
+                        .child(if done {
+                            div().child(icon("circle-check", mark::MEDIUM, colors().green))
+                        } else {
+                            material::number(format!("{chapter:02}"), ty::CONTROL, tint)
+                        });
                     line = line.child(
-                        button
-                            .min_h(px(38.))
-                            .flex_1()
-                            .min_w_0()
-                            .px(px(space::XS))
-                            .py(px(space::XS))
-                            .hover(|v| v.bg(rgb(colors().hover)))
-                            .child(
-                                row()
-                                    .items_center()
-                                    .gap(px(space::SM))
-                                    .child(
-                                        col()
-                                            .flex_1()
-                                            .min_w_0()
-                                            .child(title(v.title.to_owned(), ty::CONTROL))
-                                            .child(txt(
-                                                format!(
-                                                    "Chapter {chapter} · {}",
-                                                    if locked { "Later" } else { state }
-                                                ),
-                                                ty::META,
-                                                tint,
-                                            )),
-                                    )
-                                    .child(txt(
-                                        if count > 0 {
-                                            format!("{count} of {total}")
-                                        } else {
-                                            format!("{total} lessons")
-                                        },
-                                        ty::META,
-                                        colors().soft,
-                                    ))
-                                    .child(icon("chevron-right", mark::SMALL, colors().soft)),
-                            ),
+                        surface(
+                            button,
+                            if current {
+                                Level::Selected
+                            } else {
+                                Level::Panel
+                            },
+                        )
+                        .rounded(px(look().corner(radius::CONTROL)))
+                        .flex_1()
+                        .min_w_0()
+                        .px(px(space::SM))
+                        .py(px(space::XS))
+                        .hover(|v| {
+                            v.bg(rgb(colors().hover))
+                                .border_color(rgb(colors().selected_edge))
+                        })
+                        .child(
+                            row()
+                                .gap(px(space::SM))
+                                .child(badge)
+                                .child(
+                                    col()
+                                        .flex_1()
+                                        .min_w_0()
+                                        .child(title(v.title.to_owned(), ty::CONTROL))
+                                        .child(txt(
+                                            format!("{state}  ·  {count} of {total} lessons"),
+                                            ty::META,
+                                            tint,
+                                        )),
+                                )
+                                .when(current && width > 520., |v| {
+                                    v.child(div().w(px(68.)).child(bar(count, total, true)))
+                                })
+                                .child(icon(
+                                    if locked { "lock" } else { "chevron-right" },
+                                    mark::SMALL,
+                                    colors().soft,
+                                )),
+                        ),
                     );
                     continue;
                 }
@@ -968,28 +982,40 @@ impl Dashboard<'_> {
             let (k, total) = (v.done, v.total);
             if desktop_home {
                 bottom = bottom.child(
-                    tap(cx, v.title.to_owned(), v.syllabus.clone())
-                        .min_h(px(40.))
-                        .py(px(space::XS))
-                        .hover(|v| v.bg(rgb(colors().hover)))
-                        .child(
-                            row()
-                                .items_center()
-                                .gap(px(space::SM))
-                                .child(
-                                    col()
-                                        .flex_1()
-                                        .min_w_0()
-                                        .child(title(v.title.to_owned(), ty::CONTROL))
-                                        .child(txt(
-                                            course_kind(self.path_id, v.id, v.project),
-                                            ty::META,
-                                            colors().soft,
-                                        )),
-                                )
-                                .child(txt(format!("{k} of {total}"), ty::META, colors().soft))
-                                .child(icon("chevron-right", mark::SMALL, colors().soft)),
-                        ),
+                    surface(
+                        tap(cx, v.title.to_owned(), v.syllabus.clone()),
+                        if v.id == c.id {
+                            Level::Selected
+                        } else {
+                            Level::Panel
+                        },
+                    )
+                    .rounded(px(look().corner(radius::CONTROL)))
+                    .px(px(space::SM))
+                    .min_h(px(40.))
+                    .py(px(space::XS))
+                    .hover(|v| v.bg(rgb(colors().hover)))
+                    .child(
+                        row()
+                            .items_center()
+                            .gap(px(space::SM))
+                            .child(
+                                col()
+                                    .flex_1()
+                                    .min_w_0()
+                                    .child(title(v.title.to_owned(), ty::CONTROL))
+                                    .child(txt(
+                                        course_kind(self.path_id, v.id, v.project),
+                                        ty::META,
+                                        colors().soft,
+                                    )),
+                            )
+                            .when(!narrow, |v| {
+                                v.child(div().w(px(90.)).child(bar(k, total, true)))
+                            })
+                            .child(txt(format!("{k} of {total}"), ty::META, colors().soft))
+                            .child(icon("chevron-right", mark::SMALL, colors().soft)),
+                    ),
                 );
                 continue;
             }
@@ -1093,7 +1119,7 @@ impl Dashboard<'_> {
         let heading = if desktop_home {
             col()
                 .gap(px(space::TINY))
-                .child(txt(self.path_title.to_owned(), ty::CONTROL, colors().soft))
+                .child(title("Home", if narrow { ty::SECTION } else { ty::PAGE }))
                 .when_some(stage, |v, (i, total, stage_title)| {
                     v.child(txt(
                         format!("Study plan · Stage {} of {total} · {stage_title}", i + 1),
@@ -1150,7 +1176,7 @@ impl Dashboard<'_> {
                 ty::SECTION
             },
         );
-        let course_heading = if width < 760. {
+        let course_heading = if width < if desktop_home { 480. } else { 760. } {
             col()
                 .gap(px(space::XS))
                 .child(course)
@@ -1192,14 +1218,17 @@ impl Dashboard<'_> {
                 .child(link(cx, "Switch path", self.paths.clone()))
         };
         let masthead = if desktop_home {
+            let actions = row().flex_wrap().gap(px(space::SM)).child(link(
+                cx,
+                "Study plan",
+                self.plan.clone(),
+            ));
+            #[cfg(not(any(target_os = "ios", target_family = "wasm")))]
+            let actions = actions.child(self.path_menu);
             heading_actions(
                 heading,
-                row()
-                    .flex_wrap()
-                    .gap(px(space::SM))
-                    .child(link(cx, "Study plan", self.plan.clone()))
-                    .child(link(cx, "Switch path", self.paths.clone())),
-                width < 460.,
+                actions,
+                width < 480. || (stage.is_some() && width < 620.),
             )
         } else if let Some((i, total, stage_title)) = stage.filter(|_| compact_heading) {
             col()
@@ -1225,7 +1254,9 @@ impl Dashboard<'_> {
             heading_actions(heading, actions(compact_heading), stacked)
         };
         let mut page = col()
-            .gap(px(look().space(if compact_hero {
+            .gap(px(look().space(if desktop_home {
+                space::MD
+            } else if compact_hero {
                 space::XS
             } else if narrow {
                 space::SM
@@ -1270,38 +1301,7 @@ impl Dashboard<'_> {
                     .enumerate()
                     .map(|(i, (name, symbol))| {
                         if desktop_home {
-                            tap(cx, name, (self.overview)(i))
-                                .aria_selected(index == i)
-                                .flex()
-                                .items_center()
-                                .gap(px(space::XS))
-                                .h(px(layout::ACTION))
-                                .px(px(space::SM))
-                                .border_b_2()
-                                .border_color(rgb(if index == i {
-                                    colors().accent
-                                } else {
-                                    colors().edge
-                                }))
-                                .hover(|v| v.bg(rgb(colors().hover)))
-                                .child(
-                                    txt(
-                                        name,
-                                        ty::CONTROL,
-                                        if index == i {
-                                            colors().ink
-                                        } else {
-                                            colors().soft
-                                        },
-                                    )
-                                    .font_weight(
-                                        if index == i {
-                                            FontWeight::SEMIBOLD
-                                        } else {
-                                            FontWeight::NORMAL
-                                        },
-                                    ),
-                                )
+                            chip(cx, name, index == i, (self.overview)(i)).aria_selected(index == i)
                         } else {
                             surfaces::tab(
                                 cx,
@@ -1331,10 +1331,9 @@ impl Dashboard<'_> {
             };
             let panel = if desktop_home {
                 col()
-                    .gap(px(space::MD))
-                    .child(rule())
+                    .gap(px(space::SM))
                     .child(tabs)
-                    .child(inner)
+                    .child(material::reveal(("home-view", index), inner))
             } else {
                 surfaces::panel(
                     "overview",
@@ -1356,6 +1355,12 @@ impl Dashboard<'_> {
             return page;
         }
         page = page.child(chapters_view);
+        if desktop_home {
+            if look().rewards && !sidebar {
+                page = page.child((self.week)(width >= 700.));
+            }
+            return page;
+        }
         if sidebar {
             if look().overview {
                 page = page.child(rule()).child(
