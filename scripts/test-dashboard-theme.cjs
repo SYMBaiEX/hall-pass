@@ -327,7 +327,8 @@ test('only a correct submission counts toward a persistent weekly goal, includin
   await page.mouse.click(1152, 32) // Settings
   await page.waitForURL(/#Settings\//)
   await painted(page)
-  await page.mouse.click(605, 334) // Dashboard
+  await shot('settings-tabs')
+  await page.mouse.click(1048, 334) // Dashboard
   await painted(page)
   await page.mouse.click(1333, 647) // Streak and rewards
   await page.waitForFunction(() =>

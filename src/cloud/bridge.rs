@@ -746,7 +746,10 @@ fn apply_pass(
     day: NaiveDate,
     record_history: bool,
 ) {
-    p.completed.entry(official.credit.clone()).or_insert(day);
+    p.completed
+        .entry(official.credit.clone())
+        .and_modify(|first| *first = (*first).min(day))
+        .or_insert(day);
     p.points
         .entry(official.credit.clone())
         .or_insert(official.xp);
@@ -846,6 +849,25 @@ mod tests {
             "value":{"exerciseId":official.exercise.as_str(),"revision":official.revision.as_str()},
             "at":at(),
         })
+    }
+
+    #[test]
+    fn earlier_offline_pass_reconstructs_first_credit_without_duplicate_xp() -> Result<()> {
+        let official = official();
+        let later = day().succ_opt().unwrap();
+        let mut late_pass = pass(&official);
+        late_pass["at"] = json!(day_ms(later));
+        let mut p = Profile::default();
+        apply(&mut p, &[late_pass])?;
+        apply(&mut p, &[pass(&official)])?;
+        assert_eq!(p.completed[&official.credit], day());
+        assert_eq!(p.xp(), usize::from(official.xp));
+        assert_eq!(p.streak(later), 2);
+        assert_eq!(
+            p.reviews[&official.credit],
+            (later + chrono::Days::new(2), 2)
+        );
+        Ok(())
     }
 
     #[test]

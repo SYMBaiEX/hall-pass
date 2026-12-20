@@ -928,21 +928,12 @@ impl Workspace {
                 body = body
                     .child(self.profile_goal(cx))
                     .child(rule())
-                    .child(
-                        row().flex_wrap().gap(px(space::XS)).children(
-                            ["Colors", "Type & layout", "Workspace", "Dashboard", "Guide"]
-                                .into_iter()
-                                .enumerate()
-                                .map(|(i, label)| {
-                                    chip(
-                                        cx,
-                                        label,
-                                        self.settings_tab == i,
-                                        Act::Settings(appearance::Change::Tab(i)),
-                                    )
-                                }),
-                        ),
-                    )
+                    .child(appearance::controls::settings_tabs(
+                        cx,
+                        self.settings_tab,
+                        viewport().inner(),
+                        true,
+                    ))
                     .child(match self.settings_tab {
                         1 => appearance::controls::typography_panel(self.large, cx),
                         2 => col()
@@ -950,7 +941,7 @@ impl Workspace {
                             .child(title("Workspace", ty::SECTION))
                             .child(appearance::controls::workspace_layout(cx)),
                         3 => appearance::controls::home_panel(cx),
-                        4 => col()
+                        5 => col()
                             .gap(px(space::MD))
                             .child(
                                 row()

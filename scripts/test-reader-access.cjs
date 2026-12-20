@@ -306,7 +306,7 @@ test('the signed-in workspace reuses a live guide and respects motion changes', 
   },original)
   await page.goto(origin + '/workspace#Settings/general/0/')
   await page.waitForFunction(canvas => canvas.hidden, original)
-  await page.mouse.click(697,335)
+  await page.mouse.click(1240,335)
   await page.waitForFunction(canvas => canvas.offsetWidth > 90 && canvas.offsetWidth < 200, original)
   for (const [id,x] of [[1,500],[3,621],[4,687],[5,744],[0,445],[2,561]]) {
     await page.mouse.click(x,457)
@@ -407,7 +407,7 @@ test('the shared dashboard changes views without reloading and only fetches an u
   assert(!chapters.equals(courses) && !courses.equals(rewards) && !rewards.equals(chapters))
   await click(1275,235) // Set goal
   await page.waitForURL(/#Settings\//)
-  await click(601,335) // Dashboard
+  await click(1048,335) // Dashboard
   const appearance = () => page.evaluate(() => JSON.parse(
     localStorage.getItem(window.hpKey('hallpass.workspace.appearance'))))
   for (const expected of [false, true]) {
@@ -612,13 +612,13 @@ test('shared appearance panels persist per learner and the Guide switches all si
   await click(819,568) // Iris
   assert.equal((await read('appearance')).scheme, 'iris')
   await click(343,455) // Default
-  await click(497,335) // Workspace
+  await click(810,335) // Workspace
   await click(1327,539)
   await click(1325,592)
   await click(1254,648)
   const look = await read('appearance')
   assert.deepEqual([look.scheme,look.reading,look.reverse,look.editor],['default',56,true,16])
-  await click(694,335)
+  await click(1240,335)
   for (const [x, id] of [[502,'kip'],[630,'byte'],[693,'puff'],[750,'sol'],[443,'wisp'],[561,'luma']]) {
     await click(x,457)
     assert.equal((await read('crew')).selected,id)
