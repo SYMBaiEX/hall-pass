@@ -789,9 +789,44 @@ async function open() {
     const link = target ? ' <a href="'+url(id)+'#task">'+escape(label)+' “'+escape(target.title)+'” →</a>' : ''
     return '<p class="guide-next"><strong>'+escape(guide)+'</strong> · '+escape(hint)+link+'</p>'
   }
+  function lessonTwist() {
+    return window.hpLessonTwists?.find(item => revision && item.path === path.id &&
+      item.lesson === l.id && item.exercise === e.id && item.revision === revision)
+  }
+  function workedExplanation(twist) {
+    if (!twist || !Array.isArray(twist.steps) || !twist.steps.length) return ''
+    const tank = e.id === 'ge01-tank-change-checkpoint' && e.solution === '900'
+    return `<details class="tank-steps worked-explanation"><summary>See why</summary>
+      <p class="worked-progress" role="status">Step 1 of ${twist.steps.length}</p>
+      <ol>${twist.steps.map((step, index) => `<li class="worked-step"${index ? ' hidden' : ''}><span>${escape(step)}</span>${tank ? `<span class="worked-tank" data-tank-step="${index}" aria-hidden="true"><span></span></span>` : ''}</li>`).join('')}</ol>
+      <button type="button" class="btn worked-next"${twist.steps.length < 2 ? ' hidden' : ''}>Next step</button>
+    </details>`
+  }
+  function bindWorkedExplanation() {
+    const panel = result.querySelector('.worked-explanation')
+    if (!panel) return
+    const steps = [...panel.querySelectorAll('.worked-step')]
+    const progress = panel.querySelector('.worked-progress')
+    const next = panel.querySelector('.worked-next')
+    let visible = 1
+    progress.setAttribute('aria-label', `${progress.textContent}. ${steps[0].textContent}`)
+    next.onclick = () => {
+      if (visible >= steps.length) return
+      steps[visible++].hidden = false
+      progress.textContent = `Step ${visible} of ${steps.length}`
+      progress.setAttribute('aria-label', `${progress.textContent}. ${steps[visible - 1].textContent}`)
+      if (visible === steps.length) {
+        next.setAttribute('aria-disabled', 'true')
+        next.textContent = 'Steps complete'
+      }
+    }
+    panel.addEventListener('keydown', event => {
+      if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') event.stopPropagation()
+    })
+  }
   function showLessonTwist(onwardStep) {
     onwardStep.parentElement.querySelector('.lesson-twist')?.remove()
-    const twist = window.hpLessonTwists?.find(item => item.lesson === l.id && item.exercise === e.id)
+    const twist = lessonTwist()
     if (!twist) return
     const panel = document.createElement('section')
     panel.className = 'lesson-twist'
@@ -961,9 +996,9 @@ async function open() {
       record.textContent='Record practice'
       record.disabled=false
       const recovery = recovered ? '<p class="recovery-note">You revised your answer and got it right.</p>' : ''
-      const explanation = e.id === 'ge01-tank-change-checkpoint' && e.solution === '900'
-        ? '<details class="tank-steps"><summary>See why</summary><ol><li><strong>540 litres removed</strong><span>45 × 12 = 540</span></li><li><strong>740 litres remaining</strong><span>1,280 − 540 = 740</span></li><li><strong>900 litres after refill</strong><span>740 + 160 = 900</span></li></ol></details>' : ''
+      const explanation = workedExplanation(lessonTwist())
       showFeedback('<strong class="good">Correct</strong>'+recovery+prose(e.feedback)+explanation+'<p>Record your practice to save this result.</p>',{record:true},reveal)
+      bindWorkedExplanation()
       return
     }
     evaluation=null

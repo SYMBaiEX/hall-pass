@@ -271,6 +271,9 @@ impl Workspace {
             .map(|t| t.0)
             .unwrap_or(Dashboard);
         self.page = self.destination(self.page);
+        if self.page != Practice || !id.is_empty() {
+            self.recall.clear();
+        }
         if self.page == Practice && !id.is_empty() && self.catalog_filters.queue_origin.is_none() {
             self.catalog_filters.queue_origin = Some((self.path, self.course, self.lesson));
             self.catalog_filters.queue_order = self.practice_positions(cx);
@@ -582,6 +585,9 @@ impl Workspace {
                 go(url);
                 return;
             }
+        }
+        if self.page != Practice || !id.is_empty() {
+            self.recall.clear();
         }
         self.record_route(&id);
         cx.notify()

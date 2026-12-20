@@ -93,12 +93,22 @@ for item in samples:
 # Keep the guest and offline reader search rules identical without another request.
 search = Path('scripts/path-query.js').read_text()
 Path('public/orbit/paths.js').write_text(search + Path('orbit/paths.js').read_text())
-preview = Path('scripts/subject-preview.js').read_text()
-def with_preview(data, host):
-    return ';(() => {\n' + data + json.dumps(samples) + ';\n' + preview + '\n' + Path(host).read_text() + '\n})()\n'
+preview = '\n'.join(Path('scripts', name + '.js').read_text()
+                    for name in ('lab-models', 'field-labs', 'subject-preview'))
+for stylesheet in ('public/orbit/try-subject.css', '.study/catalog.css'):
+    with Path(stylesheet).open('a') as css:
+        css.write('\n' + Path('scripts/field-labs.css').read_text())
+def with_preview(data, host, private=''):
+    return ';(() => {\n' + data + json.dumps(samples) + ';\n' + private + preview + '\n' + Path(host).read_text() + '\n})()\n'
 Path('public/orbit/try-subject.js').write_text(with_preview('const examples = ', 'orbit/try-subject.js'))
-Path('.study/catalog.js').write_text(search + with_preview('window.hpExamples = ', 'catalog.js'))
 twists = json.loads(Path('../src/lesson_twists.json').read_text())
+for item in twists:
+    del item['nativeDigest']
+# Only a lesson result uses the worked solution. Review and the public sampler
+# do not need it, and neither should depend on the lesson reader being loaded.
+questions = [{k:v for k,v in t.items() if k != 'steps'} for t in twists]
+review = 'const reviewQuestions = ' + json.dumps(questions, separators=(',', ':')) + ';\n'
+Path('.study/catalog.js').write_text(search + with_preview('window.hpExamples = ', 'catalog.js', review))
 Path('.study/learn.js').write_text('window.hpLessonTwists = ' + json.dumps(twists) + ';\n' + Path('learn.js').read_text())
 PYTHON
 # The accessible lesson reader uses the same bundled thresholds and names as Rust and Wasm.

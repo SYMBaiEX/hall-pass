@@ -77,6 +77,16 @@
 #result .tank-steps li strong,#result .tank-steps li span{display:block;overflow-wrap:anywhere}
 #result .tank-steps li strong{color:var(--ink);font-size:inherit}
 #result .tank-steps li span{font-variant-numeric:tabular-nums}
+#result .worked-explanation summary{min-height:44px;display:list-item;align-content:center}
+#result .worked-progress{font-size:13px;color:var(--muted)}
+#result .worked-step[hidden],#result .worked-next[hidden]{display:none}
+#result .worked-next{min-height:44px;margin-top:8px}
+#result .worked-next[aria-disabled=true]{opacity:.6;cursor:default}
+#result .worked-tank{height:6px;border-radius:3px;background:var(--divider);margin-top:6px;overflow:hidden}
+#result .worked-tank>span{height:100%;background:var(--accent);border-radius:inherit;width:100%}
+#result .worked-tank[data-tank-step="1"]>span{width:57.8125%}
+#result .worked-tank[data-tank-step="2"]>span{width:70.3125%}
+.study.reading-large #result .worked-step{font-size:19px}
 #result .practice-detail{font-size:14px;color:var(--muted)}
 .task #onward{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-top:15px}
 .task #onward span{font:500 16px/1.3 var(--sans);letter-spacing:-.015em;flex:1 1 140px}
@@ -86,8 +96,10 @@
 .lesson-twist .twist-choices{display:grid;gap:8px}
 .lesson-twist .twist-choices button{min-height:44px;white-space:normal;text-align:left;justify-content:flex-start}
 .lesson-twist .twist-choices button[aria-pressed=true]{border-color:var(--accent)}
-.lesson-twist .twist-feedback[data-correct=true]{color:var(--success)}
-.lesson-twist .twist-feedback[data-correct=false]{color:var(--retry)}
+.lesson-twist .twist-feedback[data-correct=true]{color:var(--success);border-inline-start:3px solid var(--success);padding-inline-start:10px}
+.lesson-twist .twist-feedback[data-correct=false]{color:var(--retry);border-inline-start:3px solid var(--retry);padding-inline-start:10px}
+.lesson-twist .twist-feedback:empty{display:none}
+.lesson-twist>button{min-height:44px}
 .task:has(#result:is([data-outcome=checked],[data-outcome=recorded])) #check{background:var(--panel);color:var(--ink);border-color:var(--control-border);box-shadow:none}
 .task #recovery-edit{color:var(--ink);border-color:var(--accent)}
 .task :is(input,textarea,button,a):focus-visible,.tank input:focus-visible{outline:3px solid var(--focus);outline-offset:3px}

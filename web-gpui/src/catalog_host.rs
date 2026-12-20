@@ -81,6 +81,7 @@ impl Workspace {
         let search = cx.new(|cx| InputState::new(w, cx).placeholder("Search library"));
         cx.subscribe(&search, |v, _, event: &InputEvent, cx| {
             if matches!(event, InputEvent::Change) {
+                v.recall.clear();
                 v.catalog_filters.selection.page = 0;
                 v.catalog_filters.scroll.set_offset(Point::default());
                 cx.notify();
@@ -93,6 +94,7 @@ impl Workspace {
     pub(super) fn catalog_change(&mut self, change: Change, w: &mut Window, cx: &mut Cx) {
         let filters = &mut self.catalog_filters;
         if !matches!(change, Change::ShowPrerequisite(_)) {
+            self.recall.clear();
             filters.selection.page = 0;
             filters.scroll.set_offset(Point::default());
         }
@@ -431,11 +433,31 @@ impl Workspace {
             selection: self.catalog_filters.selection,
             scoped: None,
         };
+        let entries: Vec<_> = positions
+            .iter()
+            .filter_map(|&pos| {
+                let l = lesson_at(pos);
+                if !self.stats.done(l) || !self.stats.available(pos) {
+                    return None;
+                }
+                lesson_twist::index(&self.paths[pos.0].id, &l.id, &l.exercise_id)?;
+                Some(recall::Entry {
+                    lesson: l.id.clone(),
+                    exercise: l.exercise_id.clone(),
+                    revision: l.revision.clone(),
+                    path: self.paths[pos.0].id.clone(),
+                    title: l.title.clone(),
+                    due: self.queue_due(facts_at(pos)).is_some(),
+                    open: Act::Nav(Nav::Open(pos)),
+                })
+            })
+            .collect();
         view.practice(
             cx,
             &self.catalog_filters.exercise,
             positions.len(),
             offer.as_ref(),
+            recall::render(&self.recall, &entries, cx),
             row_at,
         )
     }

@@ -61,6 +61,7 @@ pub enum Act {
     Run,
     Hint,
     ExploreAnswer(lesson_twist::Action),
+    Recall(recall::Action),
     Reset,
     Review(usize, bool),
     Sample,
@@ -296,6 +297,14 @@ impl Workspace {
         cx.notify();
     }
     pub fn act(&mut self, a: Act, w: &mut Window, cx: &mut Cx) {
+        if let Act::Recall(action) = a {
+            if self.page == Page::Practice && self.practice.is_none() {
+                self.recall.apply(action);
+                self.catalog_filters.scroll.set_offset(Point::default());
+                cx.notify();
+            }
+            return;
+        }
         if let Act::Settings(change) = a {
             return self.customize(change, w, cx);
         }
@@ -527,6 +536,7 @@ impl Workspace {
             Act::Sample => s.sample = !s.sample,
             Act::Review(i, yes) => s.reviewed[i] = Some(yes),
             Act::Large
+            | Act::Recall(_)
             | Act::Settings(_)
             | Act::Chat(_)
             | Act::Nav(_)
@@ -828,7 +838,9 @@ impl Workspace {
                     .then(|| self.quest_plan().suggestion);
                 let feedback = Feedback {
                     report,
+                    path_id: &self.paths[self.path].id,
                     lesson_id: data["id"].as_str().unwrap_or_default(),
+                    revision: data["revision"].as_str().unwrap_or_default(),
                     insight: &state.insight,
                     exercise: e,
                     completed: recorded.then(|| feedback::Completion {

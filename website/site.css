@@ -728,6 +728,39 @@ body.info h1,
   padding: 18px 0;
   border-bottom: 1px solid var(--edge);
 }
+.teacher-warmups {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin: 28px 0 20px;
+}
+.teacher-warmup {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+  padding: clamp(18px, 2.5vw, 24px);
+  border: 1px solid var(--edge);
+  border-radius: var(--round);
+  background: var(--surface);
+}
+.teacher-warmup h2 {
+  margin: 0;
+  font-size: clamp(21px, 2.3vw, 27px);
+}
+.teacher-warmup p {
+  font-size: 16px;
+  line-height: 1.5;
+  margin: 8px 0;
+}
+.teacher-warmup :is(.btn, .btn-primary) {
+  margin-top: auto;
+}
+@media (max-width: 620px) {
+  .teacher-warmups {
+    grid-template-columns: 1fr;
+  }
+}
 .reading > details summary {
   cursor: pointer;
   font-weight: 500;
