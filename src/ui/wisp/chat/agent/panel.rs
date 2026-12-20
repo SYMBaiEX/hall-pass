@@ -3,21 +3,59 @@ use super::*;
 fn act(control: Control) -> Act {
     Act::Settings(appearance::Change::Agent(control))
 }
+fn selector(
+    cx: &Cx,
+    id: &'static str,
+    title: &'static str,
+    items: Vec<(String, bool, Act)>,
+) -> Div {
+    let label = txt(title, ty::BODY, colors().ink).font_weight(FontWeight::SEMIBOLD);
+    if cfg!(target_os = "macos") {
+        let value = items.iter().find(|(_, selected, _)| *selected).map_or_else(
+            || format!("Choose {}", title.to_lowercase()),
+            |item| item.0.clone(),
+        );
+        let control = action_menu(cx, id, value, items);
+        #[cfg(feature = "visual-tests")]
+        let control = smoke::companion::probe(div().id(title).child(control), title);
+        row()
+            .justify_between()
+            .flex_wrap()
+            .gap(px(space::XS))
+            .child(label)
+            .child(control)
+    } else {
+        let mut choices = row().gap(px(space::XS)).flex_wrap();
+        for (name, selected, action) in items {
+            choices = choices.child(key_chip(cx, &name, selected, action));
+        }
+        col().gap(px(space::XS)).child(label).child(choices)
+    }
+}
+
 impl Chat {
+    #[cfg(target_os = "macos")]
+    pub(in crate::ui) fn discover_providers(&mut self) {
+        if !offline() {
+            self.agent.installed = native::installed();
+        }
+    }
+
     pub(in crate::ui) fn agent_settings(&self, cx: &Cx) -> Div {
         let c = colors();
         let a = &self.agent;
         let remote = a.remote();
-        let mut providers = row().gap(px(space::XS)).flex_wrap().child(key_chip(
-            cx,
-            "On device",
-            !remote,
-            act(Control::Local),
-        ));
+        let mut providers = vec![("On device".into(), !remote, act(Control::Local))];
         for (i, b) in BACKENDS.iter().enumerate().filter(|(_, b)| b.enabled()) {
-            providers = providers.child(key_chip(
-                cx,
-                b.label,
+            #[cfg(target_os = "macos")]
+            if matches!(b.id, "ollama" | "lmstudio")
+                && b.id != a.prefs.provider
+                && !a.installed.iter().any(|(id, _)| *id == b.id)
+            {
+                continue;
+            }
+            providers.push((
+                b.label.into(),
                 b.id == a.prefs.provider,
                 act(Control::Connect(i)),
             ));
@@ -26,13 +64,20 @@ impl Chat {
             "Practice with built-in questions and hints. Your messages stay on this device."
         } else if offline() {
             "Offline mode is on. Your guide uses local replies."
+        } else if a.prefs.provider != "codex" {
+            "Your server receives your message and up to three earlier exchanges with this provider. Check where your server runs the model. Lesson tools require Codex."
         } else {
             "ChatGPT uses your Codex account. It receives messages, your guide’s name, page or lesson ID, and requested lesson details or progress. Reopening a chat can include excerpts from three earlier AI exchanges."
         };
         let mut result = col()
+            .when(cfg!(target_os = "macos"), |v| {
+                material::surface(v, Level::Panel)
+                    .p(px(space::MD))
+                    .rounded(px(look().corner(radius::CARD)))
+                    .flex_none()
+            })
             .gap(px(space::SM))
-            .child(txt("Chat provider", ty::ROW_TITLE, c.ink).font_weight(FontWeight::SEMIBOLD))
-            .child(providers)
+            .child(selector(cx, "guide-provider", "Chat provider", providers))
             .child(txt(info, ty::META, c.soft))
             .when(a.save_error, |v| {
                 v.child(txt(
@@ -41,6 +86,39 @@ impl Chat {
                     c.red,
                 ))
             });
+        #[cfg(target_os = "macos")]
+        if !offline() {
+            let mut supported = Vec::new();
+            let mut other = Vec::new();
+            for &(id, name) in &a.installed {
+                if BACKENDS.iter().any(|b| b.id == id) {
+                    supported.push(name);
+                } else {
+                    other.push(name);
+                }
+            }
+            let note = if supported.is_empty() {
+                "Install Codex, Ollama or LM Studio to connect a model.".into()
+            } else {
+                format!("Found on this Mac  ·  {}", supported.join(", "))
+            };
+            result = result.child(txt(note, ty::META, c.soft));
+            if !other.is_empty() {
+                result = result.child(txt(
+                    format!(
+                        "{} installed. Guide can’t connect to {} yet.",
+                        other.join(" and "),
+                        if other.len() > 1 {
+                            "these apps"
+                        } else {
+                            "this app"
+                        }
+                    ),
+                    ty::META,
+                    c.soft,
+                ));
+            }
+        }
         if !remote {
             return result;
         }
@@ -84,39 +162,38 @@ impl Chat {
         if a.models.is_empty() {
             return result;
         }
-        let mut models = row().flex_wrap().gap(px(space::XXS));
-        for (i, m) in a.models.iter().enumerate() {
-            models = models.child(key_chip(
-                cx,
-                &m.label,
-                m.id == a.prefs.model,
-                act(Control::Model(i)),
-            ));
-        }
+        let models = a
+            .models
+            .iter()
+            .enumerate()
+            .map(|(i, m)| {
+                (
+                    m.label.clone(),
+                    m.id == a.prefs.model,
+                    act(Control::Model(i)),
+                )
+            })
+            .collect();
         result = result
             .child(rule())
-            .child(txt("Model", ty::BODY, c.ink).font_weight(FontWeight::SEMIBOLD))
-            .child(models);
+            .child(selector(cx, "guide-model", "Model", models));
         if let Some(m) = a.models.iter().find(|m| m.id == a.prefs.model)
             && !m.efforts.is_empty()
         {
-            let mut efforts = row().flex_wrap().gap(px(space::XXS));
-            for (i, e) in m.efforts.iter().enumerate() {
-                efforts = efforts.child(key_chip(
-                    cx,
-                    e,
-                    *e == a.prefs.effort,
-                    act(Control::Effort(i)),
-                ));
-            }
+            let efforts = m
+                .efforts
+                .iter()
+                .enumerate()
+                .map(|(i, e)| (e.clone(), *e == a.prefs.effort, act(Control::Effort(i))))
+                .collect();
             result = result
-                .child(txt("Reasoning effort", ty::BODY, c.ink).font_weight(FontWeight::SEMIBOLD))
+                .child(rule())
+                .child(selector(cx, "guide-effort", "Reasoning effort", efforts))
                 .child(txt(
                     "Higher effort gives your guide more time to think through a question.",
                     ty::META,
                     c.soft,
-                ))
-                .child(efforts);
+                ));
         }
         result
     }
@@ -138,7 +215,7 @@ impl Chat {
         let c = colors();
         let label = if a.remote() {
             a.models.iter().find(|m| m.id == a.prefs.model).map_or_else(
-                || "ChatGPT".into(),
+                || a.backend().map_or("On device", |b| b.label).into(),
                 |m| {
                     if a.prefs.effort.is_empty() {
                         m.label.clone()
@@ -224,10 +301,9 @@ impl Agent {
 }
 
 impl Hall {
-    pub(in crate::ui::wisp::chat) fn rich_reply(&self, cx: &Cx, turn: &Turn, compact: bool) -> Div {
-        use gpui_component::clipboard::Clipboard;
+    pub(in crate::ui::wisp::chat) fn reply_frame(&self, turn: &Turn, compact: bool) -> Div {
         let c = colors();
-        let mut reply = col()
+        col()
             .min_w_0()
             .flex_none()
             .gap(px(space::SM))
@@ -256,6 +332,12 @@ impl Hall {
                         }),
                 )
             })
+    }
+    pub(in crate::ui::wisp::chat) fn rich_reply(&self, cx: &Cx, turn: &Turn, compact: bool) -> Div {
+        use gpui_component::clipboard::Clipboard;
+        let c = colors();
+        let mut reply = self
+            .reply_frame(turn, compact)
             .child(reader::rich(&turn.reply, self.p.large));
         let mut prompts = row().gap(px(space::XS)).flex_wrap();
         let mut has_prompt = false;

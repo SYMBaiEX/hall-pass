@@ -61,11 +61,19 @@ impl Ink {
             return;
         }
         let mut times = self.times.to_vec();
-        times.resize(text.len(), ms.saturating_sub(dialogue::THINK_MS) as f32);
+        let now = ms.saturating_sub(dialogue::THINK_MS) as f32;
+        times.truncate(text.len());
+        let start = text.floor_char_boundary(times.len());
+        times.truncate(start);
+        let incoming = &text[start..];
+        let step = 16. / incoming.chars().count().max(1) as f32;
+        for (i, ch) in incoming.chars().enumerate() {
+            times.resize(times.len() + ch.len_utf8(), now + i as f32 * step);
+        }
         self.times = times.into();
     }
     pub fn simple(text: &str) -> bool {
-        !text.is_empty() && text.len() <= 720 && !text.contains(['*', '`', '#', '$', '[', '\n'])
+        !text.is_empty() && text.len() <= 4096 && !text.contains(['*', '`', '#', '$', '[', '\n'])
     }
     pub fn voiced(&self, ms: u64, turn: &Turn) -> u64 {
         let Some(t) = ms.checked_sub(dialogue::THINK_MS) else {
@@ -161,6 +169,28 @@ impl Ink {
                 }
             }
         }
+    }
+
+    pub fn track(&self, body: Div, last: Option<(TextLayout, usize)>) -> Div {
+        let destination = self.destination.clone();
+        body.relative().child(
+            canvas(
+                move |bounds, w, _| {
+                    let tip = last
+                        .and_then(|(layout, len)| {
+                            Some(
+                                layout.position_for_index(len)?
+                                    + point(px(6.), layout.line_height() * 0.55),
+                            )
+                        })
+                        .unwrap_or_else(|| bounds.bottom_left());
+                    destination.set(w.content_mask().bounds.contains(&tip).then_some(tip));
+                },
+                |_, _, _, _| (),
+            )
+            .absolute()
+            .inset_0(),
+        )
     }
 
     pub fn measure(&self, text: &str, type_size: u16) -> Div {
@@ -299,6 +329,18 @@ impl Chat {
             && !(stage.is_some() && self.editing());
         let ink = self.ink.clone();
         let elapsed = self.elapsed();
+        let waiting = self.agent.streaming()
+            && self
+                .agent
+                .pending
+                .as_ref()
+                .is_some_and(|t| t.reply.is_empty());
+        let formatted = self.agent.streaming()
+            && self
+                .agent
+                .pending
+                .as_ref()
+                .is_some_and(|t| !Ink::simple(&t.reply));
         let crew = look().crew;
         canvas(
             |_, _, _| (),
@@ -307,6 +349,10 @@ impl Chat {
                     return;
                 }
                 if let Some(t) = elapsed.checked_sub(dialogue::THINK_MS) {
+                    if waiting || formatted {
+                        ink.cast(t % dialogue::THINK_MS, None, crew, w);
+                        return;
+                    }
                     ink.paint(t, crew, w);
                 } else {
                     let origin = stage.and_then(|drift| {
@@ -329,8 +375,21 @@ impl Chat {
 mod tests {
     use super::{Choice, Ink, Turn, dialogue::THINK_MS};
     #[test]
+    fn burst_letters_have_distinct_onsets_and_keep_utf8_clusters() {
+        let mut ink = Ink::default();
+        ink.update_stream("A🌙B", THINK_MS + 10);
+        assert!(ink.times[0] < ink.times[1]);
+        assert_eq!(ink.times[1], ink.times[4]);
+        assert!(ink.times[4] < ink.times[5]);
+        let first = ink.times.clone();
+        ink.update_stream("A🌙B finished", THINK_MS + 30);
+        assert_eq!(&ink.times[..6], first.as_ref());
+    }
+
+    #[test]
     fn letter_timing_and_voice_share_the_pause() {
         let t = Turn {
+            provider: None,
             offers: vec![],
             sent_at: None,
             question: String::new(),

@@ -147,6 +147,13 @@ impl Palette {
         let lift = mix(panel, ink, 4);
         let hover = mix(panel, ink, 9);
         let tone = |value| readable(value, hover, letter);
+        let subject = |enamel, standard| {
+            tone(if cfg!(target_os = "macos") {
+                enamel
+            } else {
+                standard
+            })
+        };
         let accent = tone(a.accent.unwrap_or(seed));
         let soft = mix(ink, panel, if high { 11 } else { 26 });
         let second = tone(second);
@@ -222,14 +229,14 @@ impl Palette {
             progress_bottom: mix(second, panel, 23),
             glow_amber: (accent << 8) | 70,
             glow_blue: (second << 8) | 75,
-            ledger: tone(0x89cfbc),
-            quantum: tone(0x8cbdea),
-            ai: tone(0xc2a5ed),
-            stack: tone(0xe8ae7c),
-            vibe: tone(0xf2acc6),
-            agentic: tone(0x87d4e0),
-            computing: tone(0xd4cf87),
-            humanities: tone(0xb0bdff),
+            ledger: subject(0xffe897, 0x89cfbc),
+            quantum: subject(0xd8c5ff, 0x8cbdea),
+            ai: subject(0xf6b1d0, 0xc2a5ed),
+            stack: subject(0xa9efce, 0xe8ae7c),
+            vibe: subject(0xffb0ef, 0xf2acc6),
+            agentic: subject(0xcbf785, 0x87d4e0),
+            computing: subject(0xffae82, 0xd4cf87),
+            humanities: subject(0xffcd8c, 0xb0bdff),
             flame,
             ember_top: mix(panel, flame, 12),
             ember_bottom: mix(panel, flame, 5),

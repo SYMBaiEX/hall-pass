@@ -7,6 +7,7 @@ use std::ops::Range;
 
 #[derive(Default)]
 struct Passage {
+    end: Option<(TextLayout, usize)>,
     text: String,
     styles: Vec<(Range<usize>, HighlightStyle)>,
     code_fonts: Vec<(Range<usize>, SharedString)>,
@@ -16,12 +17,16 @@ struct Passage {
 impl Passage {
     fn take(&mut self) -> StyledText {
         self.inline_math.clear();
-        StyledText::new(std::mem::take(&mut self.text))
+        let len = self.text.len();
+        let text = StyledText::new(std::mem::take(&mut self.text))
             .with_highlights(std::mem::take(&mut self.styles))
-            .with_font_family_overrides(std::mem::take(&mut self.code_fonts))
+            .with_font_family_overrides(std::mem::take(&mut self.code_fonts));
+        self.end = Some((text.layout().clone(), len));
+        text
     }
 
     fn take_inline(&mut self, em: f32, leading: f32) -> Div {
+        self.end = None;
         inline_flow(
             std::mem::take(&mut self.text),
             std::mem::take(&mut self.styles),
@@ -283,6 +288,12 @@ pub(super) fn guided_body(body: &str, large: bool) -> Div {
 }
 
 pub(super) fn rich(body: &str, large: bool) -> Div {
+    rich_layout(body, large).0
+}
+
+// Let the Guide position the pen on the actual shaped text, even when
+// Markdown delimiters, a heading or inline code change the glyph offsets.
+pub(super) fn rich_layout(body: &str, large: bool) -> (Div, Option<(TextLayout, usize)>) {
     let size = if large {
         ty::READING_LARGE
     } else {
@@ -449,7 +460,8 @@ pub(super) fn rich(body: &str, large: bool) -> Div {
             _ => {}
         }
     }
-    line.text_block(page, &mut blocks, em, leading)
+    let page = line.text_block(page, &mut blocks, em, leading);
+    (page, line.end)
 }
 
 fn reading_figure(kind: Kind, source: &str, large: bool) -> Div {

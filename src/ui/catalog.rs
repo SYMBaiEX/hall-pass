@@ -308,7 +308,13 @@ impl<P: Progress> View<'_, P> {
                 "Explore"
             };
             let (symbol, color) = emblem(&m.id);
-            let art_width = if compact { 88. } else { 104. };
+            let art_width = if compact {
+                88.
+            } else if cfg!(target_os = "macos") {
+                120.
+            } else {
+                104.
+            };
             let tile = tap(
                 cx,
                 format!("{label} {} · {details}", m.title),
@@ -330,11 +336,9 @@ impl<P: Progress> View<'_, P> {
                     Level::Panel
                 },
             ))
-            .when(!cfg!(target_os = "macos"), |v| {
-                v.border_1()
-                    .shadow(material::contact())
-                    .border_color(rgb(mix(colors().edge, color, 12)))
-            })
+            .border_1()
+            .shadow(material::contact())
+            .border_color(rgb(mix(colors().edge, color, 12)))
             .when(current, |v| {
                 v.border_1().border_color(rgb(colors().selected_edge))
             })
@@ -514,7 +518,10 @@ impl<P: Progress> View<'_, P> {
         }
         page.children(tile_rows_with_gap(
             paths,
-            viewport().columns(layout::PATH_TILE_MIN, 2),
+            viewport().columns(
+                layout::PATH_TILE_MIN,
+                if cfg!(target_os = "macos") { 3 } else { 2 },
+            ),
             if compact { space::SM } else { space::MD },
         ))
     }
@@ -545,6 +552,11 @@ impl<P: Progress> View<'_, P> {
         };
         let compact = compact_catalog();
         let mut heading = col()
+            .when(cfg!(target_os = "macos"), |v| {
+                material::surface(v, Level::Hero)
+                    .rounded(px(look().corner(radius::CARD)))
+                    .p(px(look().space(space::MD)))
+            })
             .gap(px(if compact { space::XXS } else { space::SM }))
             .child(self.host.back_link(cx, None))
             .child(
@@ -651,7 +663,11 @@ impl<P: Progress> View<'_, P> {
                     .flex_wrap()
                     .gap(px(if compact { space::XS } else { space::SM }))
                     .child(title(
-                        "Courses",
+                        if cfg!(target_os = "macos") {
+                            "My courses"
+                        } else {
+                            "Courses"
+                        },
                         if compact { ty::SECTION } else { ty::PAGE },
                     ))
                     .child(link(
@@ -866,43 +882,46 @@ impl<P: Progress> View<'_, P> {
                 filters: None,
             },
             |slice| {
-                let mut list = if cfg!(target_os = "macos") {
-                    col().gap(px(space::XXS))
-                } else {
-                    card().overflow_hidden()
-                };
+                let grouped = cfg!(target_os = "macos") && !scoped && query_empty;
+                let mut list = col().gap(px(look().space(space::SM)));
                 let mut group = None;
+                let mut panel = card().overflow_hidden();
                 for (i, r) in rows[slice].iter().copied().enumerate() {
-                    if cfg!(target_os = "macos")
-                        && !scoped
-                        && query_empty
-                        && group != Some(r.path.id.as_str())
-                    {
+                    if grouped && group != Some(r.path.id.as_str()) {
+                        if group.is_some() {
+                            list = list.child(panel);
+                            panel = card().overflow_hidden();
+                        }
                         group = Some(r.path.id.as_str());
-                        list = list.child(
-                            title(
-                                if preferred.as_deref() == Some(r.path.id.as_str()) {
-                                    format!("{} · Current path", r.path.title)
-                                } else {
-                                    r.path.title.clone()
-                                },
-                                ty::ROW_TITLE,
-                            )
-                            .pt(px(if i == 0 { space::XS } else { space::LG }))
-                            .pb(px(space::XS)),
+                        let current = preferred.as_deref() == group;
+                        panel = panel.child(
+                            row()
+                                .gap(px(space::SM))
+                                .bg(material::fill(Level::Tile))
+                                .px(px(look().space(space::MD)))
+                                .py(px(space::XS))
+                                .child(
+                                    title(r.path.title.clone(), ty::ROW_TITLE)
+                                        .min_w_0()
+                                        .flex_1(),
+                                )
+                                .when(current, |v| {
+                                    v.child(tag("route", "Current path", colors().soft))
+                                }),
                         );
-                    } else if i > 0 {
-                        list = list.child(rule())
                     }
-                    list = list.child(self.course_row(
+                    if i > 0 || grouped {
+                        panel = panel.child(rule());
+                    }
+                    panel = panel.child(self.course_row(
                         cx,
                         r,
                         scoped,
                         preferred.as_deref(),
                         query_empty,
-                    ))
+                    ));
                 }
-                list
+                if grouped { list.child(panel) } else { panel }
             },
         )
     }
@@ -1167,28 +1186,25 @@ impl<P: Progress> View<'_, P> {
         .gap(px(if compact { space::SM } else { space::MD }))
         .min_w_0()
         .flex_1()
-        .when(
-            viewport().inner() > 420. && !cfg!(target_os = "macos"),
-            |v| {
-                v.child(
-                    material::surface(row(), Level::Well)
-                        .size(px(if compact {
-                            COMPACT_ROW_ICON
-                        } else {
-                            layout::CALL_TO_ACTION
-                        }))
-                        .justify_center()
-                        .flex_none()
-                        .border_color(rgb(mix(colors().edge, color, 22)))
-                        .rounded(px(look().corner(radius::CHIP)))
-                        .child(icon(
-                            if c.project { "hammer" } else { symbol },
-                            if compact { mark::MEDIUM } else { mark::LARGE },
-                            color,
-                        )),
-                )
-            },
-        )
+        .when(viewport().inner() > 420., |v| {
+            v.child(
+                material::surface(row(), Level::Well)
+                    .size(px(if compact || cfg!(target_os = "macos") {
+                        COMPACT_ROW_ICON
+                    } else {
+                        layout::CALL_TO_ACTION
+                    }))
+                    .justify_center()
+                    .flex_none()
+                    .border_color(rgb(mix(colors().edge, color, 22)))
+                    .rounded(px(look().corner(radius::CHIP)))
+                    .child(icon(
+                        if c.project { "hammer" } else { symbol },
+                        if compact { mark::MEDIUM } else { mark::LARGE },
+                        color,
+                    )),
+            )
+        })
         .child(details);
         let action_button = button(
             cx,
@@ -1222,7 +1238,7 @@ impl<P: Progress> View<'_, P> {
             |v| v.border_color(rgb(colors().selected_edge)),
         )
         .aria_label(format!("{action} · {}", next.title));
-        let action_button = if compact {
+        let action_button = if compact || cfg!(target_os = "macos") {
             action_button.h(px(if cfg!(target_os = "macos") {
                 34.
             } else {
@@ -1283,20 +1299,21 @@ impl<P: Progress> View<'_, P> {
         } else {
             row().gap(px(space::XL)).child(name).child(progress)
         };
-        line.px(px(look().space(if compact {
+        line.px(px(look().space(if compact || cfg!(target_os = "macos") {
             space::SM
         } else {
             space::LG
         })))
         .py(px(look().space(if compact {
             space::TINY
+        } else if cfg!(target_os = "macos") {
+            space::XS
         } else {
             space::SM
         })))
-        .when(
-            !cfg!(target_os = "macos") && r.started && r.completed < r.total,
-            |v| v.bg(material::fill(Level::Tile)),
-        )
+        .when(r.started && r.completed < r.total, |v| {
+            v.bg(material::fill(Level::Tile))
+        })
         .hover(|h| h.bg(rgb(colors().hover)))
     }
     pub fn syllabus(&self, id: &str, course: &str, explained_lock: Option<&str>, cx: &Cx) -> Div {
@@ -1315,7 +1332,7 @@ impl<P: Progress> View<'_, P> {
         let required = self.progress.prerequisite(m, next);
         let compact = viewport().inner() < 720.;
         let cramped = viewport().height < 600.;
-        let dense = compact || cramped;
+        let dense = compact || cramped || cfg!(target_os = "macos");
         let heading = if dense {
             col()
                 .gap(px(space::XXS))
@@ -1325,7 +1342,7 @@ impl<P: Progress> View<'_, P> {
             intro(&c.title, &c.description)
         };
         let mut v = col()
-            .gap(px(look().space(if cramped {
+            .gap(px(look().space(if cramped || cfg!(target_os = "macos") {
                 space::XS
             } else if compact {
                 space::SM
@@ -1437,8 +1454,19 @@ impl<P: Progress> View<'_, P> {
                         ),
                 )
             });
-        let padding = look().space(if compact { space::MD } else { space::LG });
-        let row_y = if cramped {
+        if cfg!(target_os = "macos") {
+            v = col().gap(px(look().space(space::SM))).child(
+                material::surface(v, Level::Hero)
+                    .rounded(px(look().corner(radius::CARD)))
+                    .p(px(look().space(space::MD))),
+            );
+        }
+        let padding = look().space(if compact || cfg!(target_os = "macos") {
+            space::MD
+        } else {
+            space::LG
+        });
+        let row_y = if cramped || cfg!(target_os = "macos") {
             space::TINY
         } else if compact {
             space::XS
@@ -1446,13 +1474,12 @@ impl<P: Progress> View<'_, P> {
             space::SM
         };
         for (i, h) in c.chapters.iter().enumerate() {
-            let mut panel = if cfg!(target_os = "macos") {
-                col()
-            } else {
-                card().overflow_hidden()
-            };
+            let mut panel = card().overflow_hidden();
             panel = panel.child(
                 row()
+                    .when(cfg!(target_os = "macos"), |v| {
+                        v.bg(material::fill(Level::Tile))
+                    })
                     .px(px(padding))
                     .py(px(row_y))
                     .gap(px(space::SM))
@@ -1463,7 +1490,7 @@ impl<P: Progress> View<'_, P> {
                             } else {
                                 format!("{}.   {}", i + 1, h.title)
                             },
-                            if compact {
+                            if compact || cfg!(target_os = "macos") {
                                 ty::ROW_TITLE
                             } else {
                                 ty::CARD_TITLE
@@ -1513,7 +1540,11 @@ impl<P: Progress> View<'_, P> {
                                     .child(
                                         txt(
                                             format!("{}.{}    {}", i + 1, j + 1, l.title),
-                                            ty::READING,
+                                            if cfg!(target_os = "macos") {
+                                                ty::BODY
+                                            } else {
+                                                ty::READING
+                                            },
                                             colors().soft,
                                         )
                                         .flex_1()
@@ -1565,7 +1596,11 @@ impl<P: Progress> View<'_, P> {
                 };
                 let name = txt(
                     format!("{}.{}    {}", i + 1, j + 1, l.title),
-                    ty::READING,
+                    if cfg!(target_os = "macos") {
+                        ty::BODY
+                    } else {
+                        ty::READING
+                    },
                     colors().ink,
                 );
                 panel = panel.child(rule()).child(
@@ -1573,6 +1608,10 @@ impl<P: Progress> View<'_, P> {
                         cx,
                         l.title.clone(),
                         self.host.destination(Destination::Study(m, l)),
+                    )
+                    .when(
+                        cfg!(target_os = "macos") && !self.progress.done(m, l) && l.id == next.id,
+                        |v| v.bg(material::fill(Level::Selected)),
                     )
                     .px(px(padding))
                     .py(px(row_y))

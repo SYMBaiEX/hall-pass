@@ -38,7 +38,7 @@ impl Default for Preferences {
 }
 impl Preferences {
     pub fn reconcile(&mut self, models: &[Model]) {
-        if self.model.is_empty() {
+        if self.model.is_empty() && !matches!(self.provider.as_str(), "ollama" | "lmstudio") {
             self.model = DEFAULT_MODEL.into();
         }
         if let Some(model) = models.iter().find(|m| m.id == self.model)
@@ -139,6 +139,25 @@ mod tests {
             default_effort: "medium".into(),
         }
     }
+    #[test]
+    fn local_servers_require_an_explicit_model_and_do_not_inherit_effort() {
+        let mut p = Preferences {
+            provider: "ollama".into(),
+            model: String::new(),
+            effort: String::new(),
+        };
+        let mut local = model("tiny");
+        local.efforts.clear();
+        local.default_effort.clear();
+        p.reconcile(std::slice::from_ref(&local));
+        assert!(p.model.is_empty());
+        p.model = "tiny".into();
+        p.effort = "high".into();
+        p.reconcile(&[local]);
+        assert_eq!(p.model, "tiny");
+        assert!(p.effort.is_empty());
+    }
+
     #[test]
     fn luna_default_never_silently_selects_another_model() {
         let mut p: Preferences = serde_json::from_str(r#"{"provider":"codex"}"#).unwrap();

@@ -309,6 +309,10 @@ impl Hall {
             Change::Toggle => {
                 settings.open = !settings.open;
                 if settings.open {
+                    #[cfg(target_os = "macos")]
+                    if settings.tab == CHAT_TAB {
+                        self.chat.discover_providers();
+                    }
                     settings.sync_color_inputs(true, true, w, cx);
                     settings.before = w.focused(cx);
                     w.focus(&settings.focus, cx);
@@ -322,6 +326,10 @@ impl Hall {
             Change::Tab(idx) => {
                 settings.error.clear();
                 settings.tab = idx;
+                #[cfg(target_os = "macos")]
+                if idx == CHAT_TAB && settings.open {
+                    self.chat.discover_providers();
+                }
                 return;
             }
             Change::Apply(value) => value,

@@ -16,6 +16,8 @@ pub(super) struct Turn {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub offers: Vec<Offer>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub provider: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sent_at: Option<chrono::DateTime<chrono::Utc>>,
     pub question: String,
     pub reply: String,
@@ -338,6 +340,7 @@ impl Provider for Scripted {
             _ => unreachable!("only dialogue choices produce turns"),
         };
         Turn {
+            provider: None,
             offers: vec![],
             sent_at: None,
             question: if input.is_empty() { question } else { input }.into(),
@@ -379,6 +382,7 @@ mod tests {
     #[test]
     fn reveal_whole_words() {
         let t = Turn {
+            provider: None,
             offers: vec![],
             sent_at: None,
             question: "Hello".into(),

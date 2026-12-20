@@ -346,14 +346,10 @@ impl State {
             ));
         #[cfg(all(feature = "visual-tests", not(target_family = "wasm")))]
         let header = probe(header, "back-example", 1);
-        let surface = if cfg!(target_os = "macos") {
-            col()
-        } else {
-            material::surface(col(), Level::Hero)
-        };
+        let surface = material::surface(col(), Level::Hero);
         surface
             .p(px(if cfg!(target_os = "macos") {
-                space::XS
+                space::SM
             } else if compact || short {
                 space::MD
             } else {
@@ -659,15 +655,11 @@ impl State {
         #[cfg(all(feature = "visual-tests", not(target_family = "wasm")))]
         let tabs = probes(tabs, &["topic-0", "topic-1", "topic-2", "topic-3"]);
         if self.in_experiment() {
-            let surface = if cfg!(target_os = "macos") {
-                col()
-            } else {
-                material::surface(col(), Level::Hero)
-            };
+            let surface = material::surface(col(), Level::Hero);
             return surface
                 .min_w_0()
                 .p(px(if cfg!(target_os = "macos") {
-                    space::XS
+                    space::SM
                 } else if small {
                     space::MD
                 } else {
@@ -689,7 +681,7 @@ impl State {
         };
         let heading = title(
             self.heading(),
-            if compact_mac || small {
+            if cfg!(target_os = "macos") || small {
                 ty::SECTION
             } else {
                 ty::HERO
@@ -697,13 +689,21 @@ impl State {
         );
         let prompt = txt(
             self.prompt(),
-            if compact_mac { ty::BODY } else { ty::ANSWER },
+            if cfg!(target_os = "macos") {
+                ty::BODY
+            } else {
+                ty::ANSWER
+            },
             c.ink,
         )
         .max_w(px(590.));
         let mut work = col()
             .min_w_0()
-            .gap(px(if compact_mac { space::XS } else { space::SM }))
+            .gap(px(if cfg!(target_os = "macos") {
+                space::XS
+            } else {
+                space::SM
+            }))
             .when(!narrow, |v| v.flex_1())
             .child(tabs);
         if compact_mac {
@@ -787,15 +787,11 @@ impl State {
             c.soft,
         )));
 
-        let surface = if cfg!(target_os = "macos") {
-            row()
-        } else {
-            material::surface(row(), Level::Hero)
-        };
+        let surface = material::surface(row(), Level::Hero);
         surface
             .min_w_0()
             .p(px(if cfg!(target_os = "macos") {
-                space::XS
+                space::SM
             } else if small {
                 space::MD
             } else {
@@ -815,7 +811,7 @@ impl State {
                             0.30
                         })
                     .min(if cfg!(target_os = "macos") {
-                        360.
+                        297.
                     } else {
                         315.
                     }),

@@ -123,7 +123,6 @@ impl Hall {
                         }),
                 )
             })
-            .when(cfg!(target_os = "macos"), |v| v.child(rule()))
             .child(market_view::listings(tools));
         let local_source = checkout().is_some();
         let included = !local_source
@@ -255,8 +254,8 @@ impl Hall {
         if items.is_empty() {
             return page.child(market_view::empty(cx, Act::ClearFilters));
         }
-        let columns = if cfg!(target_os = "macos") && width < 760. {
-            1
+        let columns = if cfg!(target_os = "macos") {
+            viewport().columns(390., 3)
         } else {
             viewport().columns(layout::PATH_TILE_MIN, 2)
         };

@@ -113,19 +113,34 @@ impl Medal {
         let finish = self.finish();
         let unlocked = finish == Finish::Earned;
         let next = finish == Finish::Next;
-        let highlighted = unlocked || next;
+        let square = cfg!(target_os = "macos");
+        let highlighted = unlocked || (next && !square);
         let (marker, shade) = self.marker();
         let edge = if open || unlocked {
             self.color
-        } else if next {
+        } else if next && !square {
             mix(colors().edge, self.color, 76)
         } else {
             colors().edge
         };
         let fill = mix(colors().panel, self.color, if unlocked { 14 } else { 10 });
-        let stamp = self
-            .image(layout::BADGE)
-            .when(!highlighted, |v| v.opacity(0.68));
+        let stamp = if square {
+            badge(
+                self.track.symbol,
+                self.index,
+                if unlocked {
+                    Finish::Earned
+                } else {
+                    Finish::Locked
+                },
+                36.,
+            )
+        } else {
+            self.image(layout::BADGE)
+        }
+        .when(!highlighted, |v| {
+            v.opacity(if square { 0.72 } else { 0.68 })
+        });
         col()
             .id(("medal", i))
             .tab_index(0)
@@ -140,10 +155,12 @@ impl Medal {
             ))
             .items_center()
             .flex_none()
-            .w(px(layout::BADGE + space::SM))
+            .when(square, |v| v.size(px(48.)).justify_center())
+            .when(!square, |v| {
+                v.w(px(layout::BADGE + space::SM)).py(px(space::XS))
+            })
             .cursor_pointer()
             .gap(px(space::XS))
-            .py(px(space::XS))
             .rounded(px(look().corner(radius::CHIP)))
             .border_1()
             .border_color(rgb(edge))
@@ -183,30 +200,32 @@ impl Medal {
                 }
             })
             .child(stamp)
-            .child(txt(
-                self.tier.name,
-                ty::LABEL,
-                if highlighted {
-                    self.color
-                } else {
-                    quiet_text()
-                },
-            ))
-            .child(
-                row()
-                    .items_center()
-                    .gap(px(space::TINY))
-                    .child(icon(marker, mark::SMALL, shade))
-                    .child(material::number(
-                        self.tier.goal.to_string(),
-                        ty::LABEL,
-                        if highlighted {
-                            colors().ink
-                        } else {
-                            quiet_text()
-                        },
-                    )),
-            )
+            .when(!square, |v| {
+                v.child(txt(
+                    self.tier.name,
+                    ty::LABEL,
+                    if highlighted {
+                        self.color
+                    } else {
+                        quiet_text()
+                    },
+                ))
+                .child(
+                    row()
+                        .items_center()
+                        .gap(px(space::TINY))
+                        .child(icon(marker, mark::SMALL, shade))
+                        .child(material::number(
+                            self.tier.goal.to_string(),
+                            ty::LABEL,
+                            if highlighted {
+                                colors().ink
+                            } else {
+                                quiet_text()
+                            },
+                        )),
+                )
+            })
     }
 }
 
@@ -286,7 +305,16 @@ impl RenderOnce for MedalCard {
             .child(
                 row()
                     .gap(px(space::SM))
-                    .child(badge(track.symbol, 0, Finish::Emblem, layout::TRACK))
+                    .child(badge(
+                        track.symbol,
+                        0,
+                        Finish::Emblem,
+                        if cfg!(target_os = "macos") {
+                            40.
+                        } else {
+                            layout::TRACK
+                        },
+                    ))
                     .child(
                         col()
                             .flex_1()
@@ -322,7 +350,14 @@ impl RenderOnce for MedalCard {
 }
 
 pub fn grid(collection: &Achievements) -> Div {
-    let columns = viewport().columns(TRACK_MIN_WIDTH, layout::CHAPTER_COLUMNS);
+    let columns = viewport().columns(
+        if cfg!(target_os = "macos") {
+            318.
+        } else {
+            TRACK_MIN_WIDTH
+        },
+        layout::CHAPTER_COLUMNS,
+    );
     let mut view = col().gap(px(look().space(space::MD)));
     for group in collection.tracks.chunks(columns) {
         view = view.child(
