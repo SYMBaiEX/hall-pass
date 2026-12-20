@@ -19,16 +19,16 @@ menus = {
     'Resources': [
         ('book', 'Field notes', '/blog', 'Stories behind the lessons'),
         ('sync', 'Sync and backup', '/sync', 'Take your progress with you'),
-        ('download', 'Installation', '/install', 'Set up your Mac'),
+        ('download', 'Installation', '/install', 'Set up your desktop'),
         ('code', 'Create a course', '/create-course', 'Teach a subject you know'),
         ('history', 'Release notes', '/releases', 'See what changed'),
         ('help', 'Common questions', '/faq', 'Accounts, pricing and updates'),
     ],
 }
 groups = {
-    'Product': [('Study desk', '/study-desk'), ('Mac app', '/desktop'), ('Sync and backup', '/sync'), ('Pricing', '/pricing'), ('Cloud plan', '/billing')],
+    'Product': [('Study desk', '/study-desk'), ('Desktop app', '/desktop'), ('Sync and backup', '/sync'), ('Pricing', '/pricing'), ('Cloud plan', '/billing')],
     'Learn': [('Free lesson', '/sample-lesson'), ('Learning paths', '/paths'), ('Companions', '/companions'), ('Create a course', '/create-course'), ('For teachers', '/teachers')],
-    'Resources': [('Field notes', '/blog'), ('Study guide', '/study-guide'), ('Install on Mac', '/install'), ('FAQ', '/faq'), ('Get help', '/help')],
+    'Resources': [('Field notes', '/blog'), ('Study guide', '/study-guide'), ('Desktop downloads', '/install'), ('FAQ', '/faq'), ('Get help', '/help')],
     'Open source': [('GitHub ↗', repo), ('Connect via MCP', '/connect-mcp'), ('Releases', '/releases'), ('Architecture ↗', source + '/docs/ARCHITECTURE.md')],
 }
 

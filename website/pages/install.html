@@ -1,15 +1,15 @@
 <article class="reading">
-  <h1>Install Hall Pass for Mac</h1>
+  <h1>Download Hall Pass</h1>
   <p class="lead">
-    Hall Pass includes the editor, language runtimes and tests. Choose the paths you want in Marketplace, then study offline without an account.
+    Hall Pass includes the editor, language runtimes and tests. Choose the paths you want in Explore, then study offline without an account.
   </p>
   <p>
-    First, check which Mac you have. Open the Apple menu and choose <strong>About This Mac</strong>.
-    Match the chip or processor name to a tab below.
+    Choose your operating system. Mac downloads support Apple silicon. The Windows and Linux previews are unsigned and save work locally.
   </p>
-  <div data-switch="Your Mac">
-    <section id="silicon" data-label="Apple silicon">
-      <p>If you see an Apple M-series chip, download the Mac installer.</p>
+  <p><a href="/learn">Use Hall Pass in your browser</a> with a Cloud account, or <a href="/sample-lesson">try a free lesson</a>.</p>
+  <div data-switch="Operating system" data-desktop-platform>
+    <section id="silicon" data-label="Mac">
+      <p>Open the Apple menu and choose <strong>About This Mac</strong>. If you see an Apple M-series chip, download the notarized Mac installer.</p>
       <div class="actions">
         <a
           class="btn-primary"
@@ -42,7 +42,7 @@
         <a href="/sync">set up Hall Pass Cloud</a> to continue in your browser too.
       </p>
       <p>
-        Open <strong>Marketplace</strong> while online and choose <strong>Install</strong> beside a path. Try General Education for a first lesson in arithmetic. Reinstalling a path brings back your saved work. Read the example and try
+        Open <strong>Explore</strong> while online and choose <strong>Install</strong> beside a path. Try General Education for a first lesson in arithmetic. Reinstalling a path brings back your saved work. Read the example and try
         the task. Press <kbd>⌘ Return</kbd> to check your draft. When you’re ready, press
         <kbd>⇧ ⌘ Return</kbd> to submit.
       </p>
@@ -62,16 +62,45 @@
         <a class="btn" href="https://github.com/SYMBaiEX/hall-pass#build-from-source">Build from source ↗</a>
       </div>
     </section>
-    <section id="intel" data-label="Intel">
+    <section id="windows" data-label="Windows">
+      <h2>Windows x64 preview</h2>
+      <p>Free, unsigned portable build for x64 Windows with Direct3D 11 support. It includes Python for lessons and the Visual C++ runtime DLLs. Your work stays on this device.</p>
+      <div class="actions">
+        <a class="btn-primary" href="https://github.com/SYMBaiEX/hall-pass/releases/download/v0.1.31/Hall-Pass-0.1.31-windows-x86_64.zip">Download Windows ZIP ↓</a>
+        <a class="btn" href="https://github.com/SYMBaiEX/hall-pass/releases/tag/v0.1.31">Release notes ↗</a>
+      </div>
+      <p>To verify your download, get the <a href="https://github.com/SYMBaiEX/hall-pass/releases/download/v0.1.31/Hall-Pass-0.1.31-windows-x86_64.zip.sha256">SHA-256 checksum</a>. In PowerShell, run <code>Get-FileHash</code> on the ZIP and compare the SHA-256 values.</p>
+      <h3>Open Hall Pass</h3>
+      <ol>
+        <li>Extract the entire ZIP into a folder you can write to.</li>
+        <li>Open the extracted <strong>Hall Pass</strong> folder and double-click <strong>Hall Pass.exe</strong>. Keep its DLLs and bundled folders beside it.</li>
+        <li>On a fresh setup, open <strong>Explore</strong> without an internet connection to install any of the nine included paths. If the catalog shows a newer version, reconnect to install it. Installed lessons work offline.</li>
+      </ol>
+      <p>For a manual update, quit Hall Pass and extract the new ZIP. Keep your saved work in <code>%LOCALAPPDATA%\Hall Pass</code>. See the bundled <code>README.txt</code> for package details.</p>
+    </section>
+    <section id="linux" data-label="Linux">
+      <h2>Linux x86_64 preview</h2>
+      <p>Free, unsigned portable build targeting Ubuntu 24.04 x86_64, with a Wayland or X11 desktop and Vulkan graphics. Python is bundled for lessons. Your work stays on this device.</p>
+      <div class="actions">
+        <a class="btn-primary" href="https://github.com/SYMBaiEX/hall-pass/releases/download/v0.1.31/Hall-Pass-0.1.31-linux-x86_64.tar.gz">Download Linux archive ↓</a>
+        <a class="btn" href="https://github.com/SYMBaiEX/hall-pass/releases/tag/v0.1.31">Release notes ↗</a>
+      </div>
+      <p>To verify your download, save the <a href="https://github.com/SYMBaiEX/hall-pass/releases/download/v0.1.31/Hall-Pass-0.1.31-linux-x86_64.tar.gz.sha256">SHA-256 checksum</a> in the same folder as the archive. Open a terminal there and run the following command.</p>
+      <pre><code>sha256sum --check Hall-Pass-0.1.31-linux-x86_64.tar.gz.sha256</code></pre>
+      <h3>Open Hall Pass</h3>
+      <ol>
+        <li>Extract the entire archive.</li>
+        <li>From the extracted <strong>Hall-Pass</strong> folder, run <code>./hall-pass</code>. Keep the bin and Resources folders beside it.</li>
+        <li>On a fresh setup, open <strong>Explore</strong> without an internet connection to install any of the nine included paths. If the catalog shows a newer version, reconnect to install it. Installed lessons work offline.</li>
+      </ol>
+      <p>For a manual update, quit Hall Pass and extract the new archive. Keep your saved work under <code>~/.local/share/Hall Pass</code> (the default location). See the bundled <code>README.txt</code> for troubleshooting and package details.</p>
+    </section>
+    <section id="intel" data-label="Intel Mac">
       <h2>Use the browser on an Intel Mac</h2>
       <p>
         The installer requires Apple silicon. On an Intel Mac, try the free Python lesson without an
-        account or study in your browser with <a href="/pricing">Hall Pass Cloud</a>.
+        account or study in your browser using the links above.
       </p>
-      <div class="actions">
-        <a class="btn-primary" href="/sample-lesson">Try a free lesson</a>
-        <a class="btn" href="/learn">Study in your browser</a>
-      </div>
     </section>
   </div>
 </article>
