@@ -177,6 +177,7 @@ final class HallPassUITests: XCTestCase {
     }
 
     // GPUI exposes only the visible portion of a scrolling page to XCTest.
+    @discardableResult
     private func scrollToControl(_ label: String, minimumHeight: CGFloat = 15) -> XCUIElement {
         let target = find(label)
         let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.76))

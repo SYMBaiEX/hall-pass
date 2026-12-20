@@ -172,7 +172,7 @@ impl Hall {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{Profile, parse, path_started, today};
 
     #[test]
     fn work_in_one_path_does_not_start_another() {
