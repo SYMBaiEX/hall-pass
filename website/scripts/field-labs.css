@@ -283,7 +283,6 @@
   min-width: 0;
   padding: 12px 14px;
   border: 1px solid #4a4a4a;
-  border-left: 3px solid var(--lab-accent);
   border-radius: 10px;
   background: #191919;
   color: var(--lab-ink);
