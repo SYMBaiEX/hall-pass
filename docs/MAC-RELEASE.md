@@ -101,11 +101,38 @@ before attempting publication. Preserve the previous public release,
 avoid overwriting assets or reusing a published tag, and never publish an
 incomplete draft manually.
 
-After publication, confirm `gh release view --json tagName,assets` returns
-the intended tag with all nine assets. Download the public packages,
-their checksums and the appcast in a fresh directory. Verify the package
-digests and confirm the live appcast signature, version, build number and
-versioned ZIP URL against the signed Mac release.
+### Check what learners receive
+
+In the clean checkout used for signing, run this check while the two native
+artifacts are still available. Use the same desktop workflow run ID as
+publication. Keep the packaged Python at `.build/python/bin/python3.15`
+and all five files in `dist/notarized/`.
+
+```sh
+npm run mac:check-live -- RUN_ID "/path/to/previous/Hall Pass.app"
+```
+
+The check verifies the signed update and notarized installer. It uses GitHub CLI to read
+the release, tag, native run and artifacts. It downloads the nine published
+files and the latest DMG and appcast without GitHub credentials. They must
+match the verified packages byte for byte. A changed tag, run attempt,
+release or digest fails the check.
+
+The app path is optional. Use the previous notarized app from its release
+ZIP. The check verifies the app's signing team, notarization and update
+key before loading its Sparkle framework in a temporary process. Sparkle
+must discover the expected version, build and ZIP URL in an information-only
+check. This does not launch the learner app or install the update. Omit
+the path to check just the downloads and signatures.
+
+If the check fails, inspect the reported version, run and URLs. Recheck
+after a delayed public download becomes available. The command never
+creates, edits or republishes a release.
+
+After verifying delivery, update the site's links and checksums in
+[`install.html`](../website/pages/install.html), [release history](../website/pages/releases.html),
+[README](../README.md) and [browser checks](../scripts/test-public-shell.cjs).
+Keep links to previous downloads in release history.
 
 The website links to the latest DMG. Sparkle checks
 [the latest feed](https://github.com/SYMBaiEX/hall-pass/releases/latest/download/appcast.xml)
