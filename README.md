@@ -6,9 +6,11 @@
 
 [Watch on YouTube](https://www.youtube.com/watch?v=E3wgwAXLH1A) · [Watch with transcript](https://hallpasslabs.com/#watch) · [Try the lesson without an account](https://hallpasslabs.com/sample-lesson) · [Explore the paths](https://hallpasslabs.com/paths) · [Film credits](website/orbit/credits.txt)
 
-The Mac app in this source tree starts with four examples you can try before installing a course. Pump water out of a tank, compare weather forecasts, draw a flower or work out a search strategy. Choose from nine paths and 927 lessons in [Hall Pass Marketplace](https://github.com/SYMBaiEX/hall-pass-marketplace). Install just the paths you want, then study offline without an account or API key. Optional [Hall Pass Cloud](https://hallpasslabs.com/pricing) lets you sync progress and compatible drafts when you reconnect and continue in your browser.
+Try a question before you choose a course. Pump water out of a tank, compare weather forecasts, draw a flower or work out a search strategy. Choose from nine paths and 927 lessons in [Hall Pass Marketplace](https://github.com/SYMBaiEX/hall-pass-marketplace). Install just the paths you want, then study offline without an account or API key.
 
-**iPhone and iPad.** [Build the native app from source](ios/README.md) for iOS or iPadOS 17 or later. It shares the Mac app’s GPUI workspace and includes the Marketplace so you can choose a path and study offline from the first launch. [Compare Mac, mobile and browser features](docs/APP-PARITY.md).
+**[Get Hall Pass for Mac, Windows or Linux](https://hallpasslabs.com/install)** · [Release files and checksums](https://github.com/SYMBaiEX/hall-pass/releases/tag/v0.1.31)
+
+**iPhone and iPad** · [Build the native app from source](ios/README.md) for iOS or iPadOS 17 or later. It shares the desktop GPUI workspace and includes the Marketplace for offline study from the first launch. [Compare desktop, mobile and browser features](docs/APP-PARITY.md).
 
 ![The current lesson and chapter list on Mac](docs/experience/evidence/after-home.png)
 
@@ -20,20 +22,28 @@ The Mac app in this source tree starts with four examples you can try before ins
 
 ## Start learning
 
-[Download Hall Pass for Mac](https://github.com/SYMBaiEX/hall-pass/releases/latest/download/Hall-Pass-macOS-arm64.dmg) · Apple silicon · [Release notes and checksum](https://github.com/SYMBaiEX/hall-pass/releases/latest)
+| Platform | Download | First session |
+| --- | --- | --- |
+| Mac with Apple silicon | [Notarized DMG](https://github.com/SYMBaiEX/hall-pass/releases/latest/download/Hall-Pass-macOS-arm64.dmg) | Open a sample immediately. Go online to install a path, then work offline. |
+| Windows x64 with Direct3D 11 | [Portable ZIP](https://github.com/SYMBaiEX/hall-pass/releases/download/v0.1.31/Hall-Pass-0.1.31-windows-x86_64.zip) | Extract the whole folder and open `Hall Pass.exe`. |
+| Linux x86_64 with Vulkan, targeting Ubuntu 24.04 | [Portable archive](https://github.com/SYMBaiEX/hall-pass/releases/download/v0.1.31/Hall-Pass-0.1.31-linux-x86_64.tar.gz) | Extract the whole folder, open `Hall-Pass` and run `./hall-pass`. |
 
-Hall Pass is signed with Developer ID and notarized by Apple. Open the DMG in Downloads and drag **Hall Pass** onto **Applications**. Eject the disk in Finder, then launch Hall Pass from Applications. If you’re updating, quit Hall Pass first and choose **Replace** when prompted. Your installed modules, drafts and progress stay on your Mac. If you used a bundled path in a previous version, install that path from Marketplace to reopen your work.
+Windows and Linux are **unsigned previews**. Follow the [verification and setup steps](https://hallpasslabs.com/install), keep the bundled folders together and download updates manually. Start offline on a fresh setup to install any of the nine bundled paths. If Explore has already found a newer version, reconnect to install it. Installed lessons work offline. Work stays on your device. For cross-device study, optional [Hall Pass Cloud](https://hallpasslabs.com/pricing) syncs eligible progress and compatible drafts between the Mac and browser.
+
+On Mac, open the DMG in Downloads and drag **Hall Pass** onto **Applications**. Eject the disk in Finder, then launch Hall Pass from Applications. If you’re updating, quit Hall Pass first and choose **Replace** when prompted. Your installed modules, drafts and progress stay on your Mac. If you used a bundled path in a previous version, install that path from Explore to reopen your work.
 
 ![Hall Pass installer in Finder](docs/screens/installer.png)
 
 **Updates.** If you have 0.1.16 or earlier, install the new DMG once. Starting with 0.1.17, the official build checks GitHub daily on macOS 12 or later and installs downloaded updates on quit. Use **Hall Pass → Check for Updates…** or change your preferences in **Settings → Workspace**. On macOS 11, use the DMG for future versions. Source builds and `HALL_PASS_OFFLINE=1` skip Sparkle.
 
-In this source build the Marketplace is called **Explore**. Published releases may show the earlier labels.
+### Your first lesson
+
+In Hall Pass 0.1.31, **Explore** opens the Marketplace. Older releases may call this **Marketplace**.
 
 1. Open **Explore** and try a question, or scroll to **All paths**, choose a path and select **Install**. Try **Field Notes** for a short course or **Computer Science** for a longer sequence. Each install includes the courses and projects in that path. The [self-study guide](https://github.com/SYMBaiEX/hall-pass-marketplace/blob/main/curriculum/STUDY.md) suggests starting points and a five-hour week.
 2. Start a subject in **My paths** or follow the combined **Study plan**. Each passing submission unlocks the next lesson. You can browse future syllabi and revisit completed work. Checking an answer alone does not unlock the next lesson. Select the **gear** to adjust reading size. Save a bookmark or write a private note.
-3. Read the example, then try the assignment. **Check answer** or **Run** checks the current draft. **Submit** checks it again and saves the attempt. The first passing submission earns XP. You can retry freely. Use **⌘ Return** and **⇧ ⌘ Return** in the workspace.
-4. Open **[Guide](docs/screens/guide-page.png)** to choose and name a companion, ask what to study next or take a quick quiz. For optional [ChatGPT replies](docs/GUIDE-INTEGRATION.md), choose **Settings → Chat → ChatGPT via Codex**. The default ChatGPT model is GPT-6 Luna. Search for **Practice** with the magnifying glass to revisit missed exercises, review work due today or filter by topic. The avatar opens **Profile**. Check the activity calendar, completed courses and projects. In **Achievements**, select a medal to [keep its requirements open](docs/screens/pinned.png). Choose [Certificates](docs/screens/certificates.png) to save a PDF or open an unfinished path.
+3. Read the example, then try the assignment. **Check answer** or **Run** checks the current draft. **Submit** checks it again and saves the attempt. The first passing submission earns XP. You can retry freely. To check, press **⌘ Return** on Mac or **Ctrl+Enter** on Windows and Linux. Hold **Shift** with the same shortcut to submit.
+4. Tap **[Guide](docs/screens/guide-page.png)** to choose and name a companion, ask what to study next or take a quick quiz. On Mac, you can enable [ChatGPT replies](docs/GUIDE-INTEGRATION.md) in **Settings → Chat → ChatGPT via Codex**. The initial chat model is GPT-6 Luna. Search for **Practice** with the magnifying glass to revisit missed exercises, review work due today or filter by topic. Your avatar opens **Profile** with the activity calendar, completed courses and projects. In **Achievements**, select a medal to [keep its requirements open](docs/screens/pinned.png). Choose [Certificates](docs/screens/certificates.png) to save a PDF or open an unfinished path.
 5. Return to **Explore** to add, update or remove paths. Removing a path preserves your work. **New module** saves a starter to edit. **Import module** checks a local JSON package. **Modules folder** opens the watched directory.
 
 [Paths](docs/screens/paths.png) · [Courses](docs/screens/courses.png) · [Practice](docs/screens/practice.png) · [Settings](docs/screens/settings.png) · [Results](docs/screens/results.png) · [Level up](docs/screens/level-up.png) · [Profile](docs/screens/profile.png) · [Achievements](docs/screens/awards.png) · [Marketplace](docs/screens/market.png)
@@ -82,6 +92,8 @@ Each Monday starts a new set of goals. Study on three days, earn six daily stars
 
 The bottom bar shows today’s XP and your streak. Wider windows also show lessons passed today and how much XP you need for the next level.
 
+On Windows and Linux, choose a web player to open it in your browser. On iPhone and iPad, links open the music app or its web player. The following playback controls are for Mac.
+
 1. On macOS, open [Study music](docs/screens/music.png) at the lower left and choose **Spotify** or **Apple Music**. Choosing Spotify or starting a song from its library remembers that player on this Mac. Next launch, the study bar reads the current song without opening Spotify or starting playback. Choosing Apple Music, disconnecting or removing Study music clears that preference. If the app is closed, choose **Start in background**.
 2. Allow Hall Pass to control that app if macOS asks. You can change this later under **System Settings → Privacy & Security → Automation**.
 3. Select the song in the bottom bar to open the [mini player](docs/screens/music-player.png). Hover over the cover or Tab to the controls to pause, resume or skip. When paused, the controls stay visible. Select the service name to switch players or **Disconnect**. Disconnecting leaves your music running.
@@ -96,7 +108,7 @@ Choose **Spotify library** or expand the mini player to open the [music library]
 
 To remove or restore the built-in music plugin, open [Settings → Workspace → Interface plugins](docs/screens/workspace-settings.png). Removing it disconnects the player and keeps your pinned links and study stats.
 
-Hall Pass stores only the Spotify refresh token in the local macOS Keychain. **Disconnect player** stops the remote and keeps your sign-in. Choose **Spotify library → Sign out** or remove the plugin to delete the saved sign-in. If Keychain access is denied, the app can only keep a new sign-in until you quit. Hall Pass never writes music credentials or listening history into your profile. On iPhone and iPad, music links open the service’s app or web player. Music services may need a subscription or internet access. Lessons still work offline.
+Hall Pass stores only the Spotify refresh token in the local macOS Keychain. **Disconnect player** stops the remote and keeps your sign-in. Choose **Spotify library → Sign out** or remove the plugin to delete the saved sign-in. If Keychain access is denied, the app can only keep a new sign-in until you quit. Hall Pass never writes music credentials or listening history into your profile. Music services may need a subscription or internet access. Lessons still work offline.
 
 ## Set up your workspace
 

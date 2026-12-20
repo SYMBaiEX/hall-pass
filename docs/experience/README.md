@@ -2,13 +2,23 @@
 
 Hall Pass is a free, open-source place to try a subject and keep learning on your own device. Start with something you can work out. Show why it worked. Keep a place to return to. A teenager exploring a field and an adult changing careers share that need. Teachers and families need a safe way to evaluate it. Experienced learners need direct access to the editor, notebooks, search and review.
 
-## Decision tests
+## What to prioritize
 
-1. Within ten seconds a newcomer should see a question they can answer without choosing a level, installing a path, or identifying themselves on Mac. Within five minutes they should have tried an idea, revised it if needed, and found the related lesson. These are targets pending human observation.
-2. Tomorrow's invitation is a specific unfinished lesson, saved work or something worth practicing again. Preserve one-action resume, free switching, notes, search and advanced tools. Put options after the first useful action. Show the consequence of a choice with words and a change in the work itself.
-3. Use actual interests to suggest a direction. A question about weather can lead to a prediction project and data analysis. A drawing can introduce programming. Never infer an aptitude, age or occupation from a click. Let the learner change their mind without losing work.
-4. Separate exploration, private checks, recorded practice and independently verified assessment. Give a correction, an explanation and another chance. Keep sound opt-in for new effects. Avoid countdowns, public rankings, lost streak warnings, rewards for clicking and forced tours.
-5. Keep the local loop complete, including practice, feedback, authoring and export. Charge for operating services. Avoid a parallel classroom product inside every learner's navigation.
+| Decision | Test it against a real learner |
+| --- | --- |
+| 1 · Promise | Someone who has never taken a programming class can try several subjects, then follow one as far as they want. |
+| 2 · Difference | A working example leads straight into a lesson the learner can install, keep offline, revise and extend. They can leave the platform with their work. |
+| 3 · Audience | Design first for self-directed beginners, from secondary school students to adults changing careers. Teachers, families and experienced practitioners need ways to evaluate, extend and share that same experience. |
+| 4 · First ten seconds | A newcomer can point to the question and what they can change. On desktop they can try it before selecting a level, installing a path or signing in. |
+| 5 · First five minutes | Try a prediction, see what happened, explain a correction and find the related lesson. These time targets still need human observation. |
+| 6 · Tomorrow | Name a question worth coming back to. Home opens the unfinished lesson in one action. Practice brings a difficult idea back later. |
+| 7 · Exploration | Show four questions with a way to compare and return. Keep each experiment intact while switching. Make all nine paths reachable beyond the examples. |
+| 8 · Depth | A beginner can use the example and retry advice. A practitioner can go straight to search, editing, notes or review with the keyboard. |
+| 9 · Relevance | Follow an interest in weather into a prediction project and data analysis, or use drawing to try programming. Never infer aptitude, age or occupation from a click. |
+| 10 · Funding | Keep local practice, feedback, authoring and export free. Charge for operating services. Use [measured workload and support costs](RESEARCH.md) to decide what a managed pilot would need. |
+| 11 · Emphasize | Keep the current question, draft state, specific feedback and next lesson in view. Show what changed and why. |
+| 12 · Simplify | Keep advanced package management inside Explore, detailed rewards under Achievements and school setup outside the everyday study flow. Make sound optional and respect reduced motion. |
+| 13 · Avoid | Skip mandatory placement tests, countdowns, public rankings, lost-streak warnings and rewards for clicking. Never turn a self-reported attempt into evidence of independently verified mastery. |
 
 ## Baseline on 7b7418a
 
@@ -61,6 +71,12 @@ We compared independently rendered sequences from arrival through home, discover
 | Evaluate as a guest | [Home](evidence/before-public.png) · [lesson](evidence/before-flower.png) | [Free lesson first](evidence/after-public.png) · [desktop](evidence/after-flower.png) · [phone](evidence/phone-flower.png). Keep sign-in separate. |
 | Prepare a class | [Teacher](evidence/before-class-select.png) · [learner](evidence/before-class-learner.png) | [Preview](evidence/after-class-select.png) · [write](evidence/after-class-learner.png). Bring Create and the first response into the tested viewport. |
 
+### A clear place to stop
+
+After the tank exercise, the [saved result](evidence/submitted.png) shows the arithmetic, the submitted answer and what the learner earned. The learner can recognize the mistake they corrected and see that the next lesson is *Units Are Part of the Number*. [Home](evidence/home/browser-return.png) shows that today's practice is complete and keeps the new lesson one action away. [Hiding rewards](evidence/home/browser-rewards-off.png) leaves the lesson and return action intact. Practice remains available for review.
+
+Use these two views as the end of a study session. A learner can stop after understanding an answer. Avoid an extra exit prompt, an inferred session timer or a demand to reach the daily star limit. In a classroom trial, ask learners to name the idea they practiced, where their work was saved and what they would try after a break. If they need the teacher to reconstruct the session, test an optional recap of the problems they worked on.
+
 ## Integration order
 
 1. [#139](https://github.com/SYMBaiEX/hall-pass/pull/139) merged. Bound browser requests and preserve the parent of an acknowledged Mac draft before advancing the history cursor. No migration. Keep the current gateway with draft receipts.
@@ -85,9 +101,23 @@ We compared independently rendered sequences from arrival through home, discover
 20. [#157](https://github.com/SYMBaiEX/hall-pass/pull/157) merged. Run the shared learning workspace natively on iPhone and iPad. The documented simulator journeys exercise Guide, intentional keyboard use, retry and relaunch, path comparison, themes and saved progress. See [iOS UI regression tests](../../ios/UITests/README.md) and [the design review](DESIGN-REVIEW.md). Physical device use and managed classroom operation require separate evaluation.
 21. [#158](https://github.com/SYMBaiEX/hall-pass/pull/158) merged. Retire draft recovery controls and listeners with their Cloud client on account handoff. Exercise the lifecycle with local browser fixtures.
 22. [#159](https://github.com/SYMBaiEX/hall-pass/pull/159) merged. Preserve export feedback when local writes fail and slow automatic retries. Keep pending work available for explicit recovery.
-23. [#160](https://github.com/SYMBaiEX/hall-pass/pull/160) candidate. Keep the reader stylesheet at a stable `/learn.css` URL while stamping the worker for CSS changes. Actual Chrome replaced the worker after an explicit update against a synthetic earlier stylesheet, with the GPUI revision unchanged. The installed course, 115 completions and an exact Unicode draft survived restart, offline restore, reload and lesson navigation. Browser update scheduling against a live deployment remains unverified.
-24. [#161](https://github.com/SYMBaiEX/hall-pass/pull/161) candidate. Add native Windows and Linux packages, pinned runtime resources and offline exercise checks. Verify packages and real windows on the target runners before release.
-25. [#162](https://github.com/SYMBaiEX/hall-pass/pull/162) candidate. Add an unattended local cutover drill and release checks. The rebased candidate passed both Mac-first and browser-first delivery against a rollback web client using disposable Chrome, SQLite and loopback SpacetimeDB. Both orders preserved draft 901, the next lesson, the six-day weekly goal, 10 XP, one star, rank 1, quests and medals through retry and repeat submission. The genuine system browser and Keychain, hosted restoration and public delivery require separate verification.
+23. [#160](https://github.com/SYMBaiEX/hall-pass/pull/160) merged. Keep the reader stylesheet at a stable `/learn.css` URL while stamping the worker for CSS changes. Actual Chrome replaced the worker after an explicit update against a synthetic earlier stylesheet, with the GPUI revision unchanged. The installed course, 115 completions and an exact Unicode draft survived restart, offline restore, reload and lesson navigation. Browser update scheduling against a live deployment remains unverified.
+24. [#161](https://github.com/SYMBaiEX/hall-pass/pull/161) merged. Add native Windows and Linux packages, pinned runtime resources and offline exercise checks. Both runners started a real GPUI window from the extracted package and exercised lesson grading.
+25. [#162](https://github.com/SYMBaiEX/hall-pass/pull/162) merged. Add an unattended local cutover drill and release checks. The integrated revision passed both Mac-first and browser-first delivery against a rollback web client using disposable Chrome, SQLite and loopback SpacetimeDB. Both orders preserved draft 901, the next lesson, the six-day weekly goal, 10 XP, one star, rank 1, quests and medals through retry and repeat submission. The genuine system browser and Keychain, hosted restoration and public delivery require separate verification.
+26. [#163](https://github.com/SYMBaiEX/hall-pass/pull/163) merged. Stage the signed Mac installers and update feed alongside the two portable packages, then verify the complete draft and source revision before publication. The [release guide](../MAC-RELEASE.md) explains the checks.
+27. [#164](https://github.com/SYMBaiEX/hall-pass/pull/164) merged. Lead with Start or Continue on Home and show the weekly goal before rewards. Keep the current lesson title legible on a phone and the Submit disclosure visible above its keyboard. The shared browser editor now replaces the whole answer with either Command+A or Ctrl+A. See [the design reviews](DESIGN-REVIEW.md) and [the Wisp recording comparison](evidence/ios/evidence.md).
+28. [#165](https://github.com/SYMBaiEX/hall-pass/pull/165) merged. Let the Windows and Linux previews install a path from the bundled catalog without an internet connection. Explicitly selected sources stay separate. Both [native package jobs](https://github.com/SYMBaiEX/hall-pass/actions/runs/50550103893) passed.
+29. [#166](https://github.com/SYMBaiEX/hall-pass/pull/166) merged. Verify the release with isolated profiles and the exact marketplace snapshot. Version 0.1.31 corresponds to Mac build 34 and internal TestFlight build 2. The Mac installer and update passed Apple notarization. All eight iOS simulator UI cases passed before TestFlight distribution.
+30. [#167](https://github.com/SYMBaiEX/hall-pass/pull/167) merged. Show the platform selector on the public [download page](https://hallpasslabs.com/install) and keep the selected platform after a keyboard skip and reload. All 18 production Chrome checks passed at 320 and 1366 px. Separate tests simulated four operating systems to check defaults, selection, reload and Back.
+31. [#168](https://github.com/SYMBaiEX/hall-pass/pull/168) merged. Add a [read-only release check](../MAC-RELEASE.md) for the published files and previous Mac client. All 11 public verification tests and 21 publisher tests passed locally. We ran the live check against the signed 0.1.30 app and the published 0.1.31 release.
+
+## Distribution checks
+
+The [0.1.31 release](https://github.com/SYMBaiEX/hall-pass/releases/tag/v0.1.31) combines the signed Mac installer, update ZIP and appcast with unsigned Windows and Linux local previews. In the [tag builds](https://github.com/SYMBaiEX/hall-pass/actions/runs/50554425549), 44 Windows tests and 45 Linux tests passed, with one ignored on each platform. Both opened an extracted GPUI app, verified all nine bundled paths and tested offline installation, restart and JavaScript, TypeScript, Python and SQL grading. The Ubuntu 24.04 runner used Xvfb. Physical Windows and Linux hardware and Wayland need separate coverage.
+
+Windows and Linux keep progress locally and require manual updates. Their [packaging script](../../scripts/install-desktop-python.py) pins Wasmtime 48.0.12 and an [archived CPython 3.12.0 WASI build](https://github.com/vmware-archive/webassembly-language-runtimes/releases/tag/python%2F3.12.0%2B20231211-040d5a6). That interpreter predates later Python fixes. Update the interpreter and rerun the course and timeout checks before recommending a managed rollout.
+
+The release matched commit [1e6b8e8](https://github.com/SYMBaiEX/hall-pass/commit/1e6b8e875de03debf9a9f8f0a86c4f2dd00805a4). All nine versioned files and the latest DMG and appcast passed anonymous download and checksum checks. The previous signed app's Sparkle framework found the correct build 34 ZIP by querying the live feed. This verified discovery only. The installer contains the same signed app and an Applications shortcut. We checked its layout metadata and artwork, without completing a Finder drag or an in-place update.
 
 ## Acceptance record
 
@@ -101,13 +131,34 @@ Local, synthetic and automated except where marked as visual inspection. Counts 
 | D · Teacher | Public no-account demonstration and separate fictional teacher/learner revision pass. 13 Python tests plus Chrome. The Create button bottom moved from 1229 to 736 px at 1240 × 800. Response starts at 738 instead of 1200 px at 375 × 800. | Real enrollment, shared-device policy, privacy review, rosters, managed hosting and school operations remain outside this pilot. |
 | E · Offline | Isolated Mac installs, removes and restores a path offline with a local catalog. Browser offline, staged reply interruption, new edits after reopen and duplicate replay covered in [systems tests](SYSTEMS.md). | Test extended outages and physical device reconnection against a release environment. |
 | F · Accessible study | Keyboard retry and focus, standard reader, [Parchment](evidence/parchment.png), [high contrast](evidence/contrast.png), seven schemes × three styles, larger type, reduced motion, restart and representative contrast tests. Mac resize covered 11 destinations at 480 × 440, 840 × 540, 1030 × 640 and 1320 × 890. | Physical screen readers, touch, zoom, full contrast coverage and classroom hardware still need evaluation. |
-| G · Existing learner | Offline v0.1.26 Field Notes package upgraded from 1.0.0 to 1.0.1 in a temporary home. Appearance restart, profile and draft tests, local synthetic sign-in with history, lesson locks, Guide preferences and fallback draft restore. | Test a signed app update and long-lived profiles with consent. No real profiles or live billing used. |
+| G · Existing learner | The signed Mac 0.1.30 and 0.1.31 command-line clients both listed a custom two-lesson module in a temporary home. Synthetic progress, drafts, notes and preferences stayed byte-identical. The separate [upgrade test](../../scripts/test-marketplace-upgrade.sh) read a v0.1.26 installation and upgraded Field Notes from 1.0.0 to 1.0.1. | Check an in-place Sparkle update and longer-lived profiles with consent. The command-line test establishes file retention only. No live billing used. |
 
 ### Reproduce
 
-- Mac with the pinned Marketplace and project dependencies. Run `cargo test --locked` (279 passed, 15 opt-in or ignored) and `cargo clippy --locked --all-targets -- -D warnings`. Run `bash scripts/test-marketplace-upgrade.sh` with the release binary. Run `bash scripts/smoke.sh` for marketplace, standard, appearance and resize using temporary profiles. The appearance check deliberately exercises a Python diagnostic.
-- Build the release web pair per [web instructions](../../web-gpui/README.md), check asset hashes and run `node scripts/test-web-bindings.mjs`. Run `npm test --prefix website` to rebuild the private archive too (94 passed, nine skipped). From the root run `node --test --test-concurrency=1 scripts/test-{first-study,learn,reader-access,web-marketplace,cloud-offline,gpui-web,public-shell,dashboard,workspace-entry,orbit,platform}.cjs` in a shell with brace expansion and local Chrome. Use [the local identity fixture](../CLOUD.md#verification) for `node scripts/test-gpui-shell.cjs`.
-- During the first client integration, in three fresh Chrome contexts per width, the local first-study fixture took 205–229 ms at 1400 px and 168–175 ms at 390 px from navigation to a visible canvas element. An immediate screenshot loop after the wrong click detected retry text in 47–66 ms and 37–39 ms respectively, including capture and pixel checks. These development samples exclude network and sign-in. Canvas presence precedes readiness. They do not establish a speedup, real-world time to comprehension or a phone hardware benchmark.
+- Mac with the pinned Marketplace and project dependencies. Run `cargo test --release --locked --offline --no-fail-fast` with local loopback available (323 passed, 18 opt-in or ignored) and `cargo clippy --release --locked --offline --all-targets --features visual-tests -- -D warnings`. Run `bash scripts/test-marketplace-upgrade.sh` with the release binary. Run `bash scripts/smoke.sh` for marketplace, standard, appearance and resize using temporary profiles. The appearance check deliberately exercises a Python diagnostic.
+- Build the release web pair per [web instructions](../../web-gpui/README.md), check asset hashes and run `node scripts/test-web-bindings.mjs`. Run `npm test --prefix website` to rebuild the private archive too (94 passed on the release tag, 95 after #167, nine skipped in each run). Run `HP_BROWSER=chrome node --test --test-concurrency=1 scripts/test-{dashboard-theme,first-study,public-shell,public-accessibility,learn,reader-access,web-marketplace,cloud-client,cloud-offline,cloud-recovery,device-data,classroom}.cjs` in a shell with brace expansion and local Chrome (122 passed). Run `node scripts/test-email-flow.cjs` for registration and recovery in the browser and the Mac callback. Use [the local identity fixture](../CLOUD.md#verification) for `node scripts/test-gpui-shell.cjs`.
+- In six fresh Chrome launches with the 0.1.31 local site, we timed the first sampled frame that showed both a usable Pump button and eight litres of water. A single click showed six litres in all six runs. These times include screenshot transfer and are upper bounds on when the action and response became visible. Both viewport sizes used the same Mac while simulator tests ran. We used a synthetic account, local assets, no installed paths and a blocked service worker. This measures neither public network performance nor time to comprehension.
+
+| Viewport | Runs | Navigation to usable example | Click to visible change |
+| --- | --- | --- | --- |
+| 1400 × 880 | 3 | 836–884 ms | 69–82 ms |
+| 390 × 844 | 3 | 340–406 ms | 45–60 ms |
+
+### Running a longer session
+
+In Chrome 159 we repeated the arithmetic exercise 60 times in 12 minutes 21 seconds on the 0.1.31 browser build. Each cycle went from Home to the lesson, changed the draft, checked the feedback and returned via Back. The run alternated 30 incorrect and 30 correct answers, with 20 visits to the study plan. A single final Submit earned 10 XP and one star, cleared the missed item and offered the next lesson. Every draft and response matched. Chrome recorded no uncaught page errors or failed local network requests. The fixture deliberately returned HTTP 503 for Cloud API calls to exercise local study without sync.
+
+On a 48 GB M5 Pro Mac the median time from opening the lesson to the first painted view was 41.5 ms. From observed draft persistence to the feedback pixel check it was 60 ms. The main WebAssembly memory grew from 17 MiB to 18.06 MiB and stayed there from the fifth cycle. Renderer process memory started at 400 MiB, peaked at 415 MiB and ended at 362 MiB after 20 seconds idle. This local fixture excludes live network, Cloud and GPU measurements. Neither a short peak nor the end value establishes long-term memory behavior.
+
+For comparison over time, six automated Mac runs used the native 0.1.31 visual test binary with warm system caches, offline data and separate profiles. Timing starts at launch and includes settling, rendering and observing the first screenshot file. Sampling a process every 50–60 ms can miss peaks. The launch numbers include different setup steps from the browser run.
+
+| First native screen | Two runs through first capture | Peak resident process memory over the short journey |
+| --- | --- | --- |
+| Explore, no paths installed | 627–642 ms | 306–323 MiB including path installation |
+| Home, fixture installs all paths | 921–931 ms | 202–212 MiB |
+| Home, previously installed library | 868–874 ms | 209–210 MiB |
+
+The signed Mac 0.1.31 app also opened a copy of a synthetic 0.1.30 profile offline. **Continue learning** opened the second of two lessons with the previous answer of 24. **My notes** showed the saved note and Settings retained graphite Default. The floating Wisp opened the full Guide. This exercise used the signed update contents in isolation and did not replace an installed application.
 
 ### Instructor trials
 
