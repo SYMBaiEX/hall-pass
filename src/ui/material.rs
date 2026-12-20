@@ -29,6 +29,19 @@ pub fn fill(level: Level) -> Background {
     let c = colors();
     let lift = |amount| mix(c.panel, c.ink, amount);
     let white = look().scheme.light();
+    if cfg!(target_os = "macos") {
+        // Keep the work surface legible without making each nested row look
+        // like another raised card. Reserve directional light for real depth.
+        return match level {
+            Frame => rgb(c.nav).into(),
+            Hero => light(lift(if white { 3 } else { 7 }), c.panel, 150.),
+            Panel => rgb(c.panel).into(),
+            Tile => rgb(lift(2)).into(),
+            Selected => rgb(c.selected).into(),
+            Well => rgb(c.deep).into(),
+            Floating => light(lift(4), c.panel, 160.),
+        };
+    }
     match level {
         Frame => light(mix(c.nav, c.ink, 2), c.nav, 180.),
         Hero => light(
@@ -63,6 +76,9 @@ pub fn shade(dy: f32, blur: f32, spread: f32, opacity: u32) -> BoxShadow {
 }
 
 pub fn contact() -> Vec<BoxShadow> {
+    if cfg!(target_os = "macos") {
+        return vec![shade(1., 3., -1., 76)];
+    }
     vec![shade(1., 1., 0., 106), shade(3., 5., -2., 84)]
 }
 pub fn surface<T: Styled>(v: T, level: Level) -> T {
@@ -74,6 +90,13 @@ pub fn surface<T: Styled>(v: T, level: Level) -> T {
         _ => c.edge,
     };
     let v = v.bg(fill(level)).border_1().border_color(rgb(edge));
+    if cfg!(target_os = "macos") {
+        return match level {
+            Floating => v.shadow(vec![shade(3., 8., -2., 136), shade(10., 24., -4., 144)]),
+            Hero => v.shadow(vec![shade(2., 7., -2., 84)]),
+            _ => v,
+        };
+    }
     match level {
         Floating => v.shadow(vec![shade(4., 8., -2., 160), shade(16., 40., -4., 178)]),
         Hero => v.shadow(vec![shade(2., 3., 0., 150), shade(10., 23., -6., 142)]),

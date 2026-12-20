@@ -336,6 +336,8 @@ pub(super) fn start(w: &Window, cx: &mut Cx) {
             })
             .unwrap();
         act(cx, Act::Go(Page::Study(pump.clone())));
+        #[cfg(target_os = "macos")]
+        act(cx, Act::LessonStage(mac::Stage::Exercise));
         act(cx, Act::Input("900 L".into()));
         super::engineering::check(&this, cx, false, false, 0).await;
         capture(cx, "numeric-format").await;

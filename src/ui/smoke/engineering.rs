@@ -177,6 +177,10 @@ pub(super) async fn check(
         .update(|w, cx| {
             this.update(cx, |v, cx| {
                 let before = (v.p.xp(), v.p.history.len());
+                #[cfg(target_os = "macos")]
+                if v.lesson_stage != mac::Stage::Exercise {
+                    v.act(Act::LessonStage(mac::Stage::Exercise), w, cx);
+                }
                 v.act(Act::Run(submit), w, cx);
                 assert_eq!(v.busy, v.review.is_empty());
                 before
@@ -338,6 +342,16 @@ pub(super) fn start(w: &Window, cx: &mut Cx, academy: bool) {
             ) {
                 capture(cx, &id).await;
             }
+            // The learner can arrive on the overview or reader first. The
+            // following fixture operates on the visible exercise workspace.
+            #[cfg(target_os = "macos")]
+            cx.update(|w, cx| {
+                this.update(cx, |v, cx| {
+                    v.act(Act::LessonStage(mac::Stage::Exercise), w, cx)
+                })
+                .unwrap()
+            })
+            .unwrap();
             if e.code() {
                 check(&this, cx, false, false, 0).await;
                 if id == "prompt-card" {

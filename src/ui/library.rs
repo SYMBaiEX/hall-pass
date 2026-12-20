@@ -46,6 +46,13 @@ impl catalog::Host for Hall {
     fn exercise(&self, l: &Lesson) -> (&'static str, usize) {
         (l.exercise.label(), l.exercise.xp as usize)
     }
+    #[cfg(target_os = "macos")]
+    fn current_path(&self) -> Option<String> {
+        let next = self.lib.next(&self.p)?;
+        self.lib
+            .lookup(&next)
+            .map(|(module, _, _, _)| module.id.clone())
+    }
 }
 
 impl Hall {

@@ -192,7 +192,7 @@ impl Hall {
         };
         let width = viewport().width;
         let compact_outline = width < COMPACT_OUTLINE;
-        let combined_outline = width < nav::SPLIT;
+        let combined_outline = width < nav::SPLIT || cfg!(target_os = "macos");
         let mut chapters = vec![];
         let mut lessons = vec![];
         let mut outline = vec![];
@@ -262,6 +262,73 @@ impl Hall {
                 )));
                 outline.extend(chapter_lessons.into_iter().map(MenuEntry::Target));
             }
+        }
+
+        // On Mac the same four waypoints stay under the pointer when moving
+        // between reading, a worked example and an exercise. The outline
+        // retains chapter jumps without repeating the page title.
+        #[cfg(target_os = "macos")]
+        if self.lesson_stage != mac::Stage::Exercise
+            || (!l.exercise.portfolio() && self.notebook.is_none())
+        {
+            let compact = width < 850.;
+            let available = if compact { width - 237. } else { width - 627. };
+            let line = format!(
+                "{}  ·  Lesson {} of {}",
+                h.title,
+                lesson_number,
+                h.lessons.len()
+            );
+            let menu = selector(
+                cx,
+                "outline",
+                line,
+                format!("{} · {} · {}", c.title, h.title, l.title),
+                available.clamp(122., 385.),
+                outline,
+            );
+            let route = row()
+                .min_w_0()
+                .gap(px(space::XS))
+                .child(nav_icon(cx, "Back", "arrow-left", Act::Back))
+                .child(nav_icon(
+                    cx,
+                    "Course syllabus",
+                    "book-open",
+                    Act::Go(Page::Syllabus(m.id.clone(), c.id.clone())),
+                ))
+                .child(menu)
+                .child(div().flex_1().min_w_0())
+                .when(pos > 0, |v| {
+                    v.child(nav_icon(
+                        cx,
+                        "Previous lesson",
+                        "chevron-left",
+                        Act::Go(Page::Study(seq[pos - 1].clone())),
+                    ))
+                })
+                .when(next.0 == "Next", |v| {
+                    v.child(nav_icon(cx, "Next lesson", "chevron-right", next.1.clone()))
+                })
+                .when((planned || practicing) && next.0 != "Next", |v| {
+                    v.child(nav_icon(cx, next.0, "list", next.1.clone()))
+                });
+            let steps = self.stage_tabs(l, cx);
+            let bar = if compact {
+                col().child(route.h(px(44.))).child(steps.justify_center())
+            } else {
+                row()
+                    .child(route.flex_1())
+                    .child(steps)
+                    .h(px(nav::bar_height()))
+            };
+            return (
+                bar.flex_none()
+                    .px(px(space::SM))
+                    .border_b_1()
+                    .border_color(rgb(colors().edge)),
+                next,
+            );
         }
 
         let visible = dot_range(current, lessons.len());

@@ -1,0 +1,337 @@
+//! Private Mac-only overview of the learning studio at two viewport sizes.
+use super::{engineering::capture, *};
+
+pub(super) fn start(w: &Window, cx: &mut Cx) {
+    cx.spawn_in(w, async move |this, cx| {
+        let act = |cx: &mut AsyncWindowContext, action| {
+            cx.update(|w, cx| this.update(cx, |v, cx| v.act(action, w, cx)).unwrap())
+                .unwrap()
+        };
+        let math = "org.hallpass.general/ge01-arithmetic-with-meaning";
+        let python = "org.hallpass.web/python-hello-night-shift";
+        let (path, course) = this
+            .update(cx, |v, _| {
+                assert!(!v.lib.modules.is_empty());
+                assert!(v.p.history.is_empty() && v.p.completed.is_empty());
+                let (m, c, _, _) = v.lib.lookup(math).expect("installed General Education");
+                assert!(v.lib.lookup(python).is_some(), "installed Python lesson");
+                (m.id.clone(), c.id.clone())
+            })
+            .unwrap();
+        for (width, height) in [(1320., 870.), (560., 610.)] {
+            let viewport = size(px(width), px(height));
+            cx.update(|w, _| w.resize(viewport)).unwrap();
+            cx.background_executor()
+                .timer(Duration::from_millis(230))
+                .await;
+            cx.update(|w, _| assert_eq!(w.viewport_size(), viewport))
+                .unwrap();
+            let prefix = format!("mac-studio-{width}x{height}");
+            for (name, page) in [
+                ("explore", Page::Shop),
+                ("home", Page::Home),
+                ("paths", Page::Paths),
+                ("courses", Page::Courses),
+                ("path", Page::Map(path.clone())),
+                ("syllabus", Page::Syllabus(path.clone(), course.clone())),
+                ("practice", Page::Practice),
+                ("plan", Page::Plan),
+            ] {
+                act(cx, Act::Go(page.clone()));
+                this.update(cx, |v, _| assert_eq!(v.page, page)).unwrap();
+                capture(cx, &format!("{prefix}-{name}")).await;
+            }
+            for (name, lesson) in [("math", math), ("python", python)] {
+                // Choose the subject directly, not through the cross-path plan.
+                act(cx, Act::Go(Page::Paths));
+                act(cx, Act::Go(Page::Study(lesson.into())));
+                this.update(cx, |v, _| {
+                    assert_eq!(v.page, Page::Study(lesson.into()));
+                    if width == 1320. && name == "math" {
+                        assert!(
+                            v.lesson_stage == mac::Stage::Overview,
+                            "fresh first lesson did not open in Overview"
+                        );
+                    }
+                })
+                .unwrap();
+                for (stage_name, stage) in [
+                    ("orientation", mac::Stage::Overview),
+                    ("read", mac::Stage::Read),
+                    ("example", mac::Stage::Example),
+                    ("exercise", mac::Stage::Exercise),
+                ] {
+                    if !(width == 1320. && name == "math" && stage == mac::Stage::Overview) {
+                        act(cx, Act::LessonStage(stage));
+                    }
+                    this.update(cx, |v, _| {
+                        assert!(v.lesson_stage == stage, "incorrect lesson stage");
+                    })
+                    .unwrap();
+                    capture(cx, &format!("{prefix}-{name}-{stage_name}")).await;
+                    if name == "math" && stage == mac::Stage::Overview && width == 1320. {
+                        for litres in [6, 4, 2, 3, 8] {
+                            act(cx, Act::TryPump);
+                            this.update(cx, |v, _| {
+                                assert_eq!(v.reader_session.pump.litres(), litres);
+                                assert!(v.p.drafts.is_empty() && v.report.is_none());
+                            })
+                            .unwrap();
+                            if litres == 3 {
+                                capture(cx, &format!("{prefix}-math-refilled")).await;
+                            }
+                        }
+                    }
+                    if name == "math" && stage == mac::Stage::Example {
+                        if width == 1320. {
+                            act(cx, Act::PredictStep);
+                            for digit in ["1", "6", "8"] {
+                                display::key(cx, digit);
+                            }
+                            this.update(cx, |v, cx| {
+                                assert_eq!(
+                                    v.reader_session.smoke_prediction_input(cx).as_deref(),
+                                    Some("168")
+                                );
+                                assert_eq!(v.example_part, 1);
+                            })
+                            .unwrap();
+                            capture(cx, &format!("{prefix}-math-prediction")).await;
+                            display::key(cx, "enter");
+                            this.update(cx, |v, _| {
+                                assert_eq!(v.example_part, 2);
+                                assert_eq!(
+                                    v.reader_session.smoke_prediction(),
+                                    Some((1, "168".into()))
+                                );
+                            })
+                            .unwrap();
+                            capture(cx, &format!("{prefix}-math-prediction-reviewed")).await;
+                        } else {
+                            act(cx, Act::ExamplePart(2));
+                        }
+                        this.update(cx, |v, _| {
+                            assert_eq!(v.example_part, 2);
+                            assert!(v.report.is_none());
+                        })
+                        .unwrap();
+                        capture(cx, &format!("{prefix}-math-second-step")).await;
+                        act(cx, Act::ExamplePart(usize::MAX));
+                        this.update(cx, |v, _| {
+                            assert!(v.lesson_stage == mac::Stage::Example);
+                            assert_eq!(
+                                v.example_part, 4,
+                                "fixture contains four worked example paragraphs"
+                            );
+                            assert!(v.report.is_none());
+                        })
+                        .unwrap();
+                        capture(cx, &format!("{prefix}-math-full-example")).await;
+                    }
+                }
+                if name == "math" {
+                    act(cx, Act::LessonStage(mac::Stage::Read));
+                    act(cx, Act::Run(true));
+                    this.update(cx, |v, _| {
+                        assert!(v.lesson_stage == mac::Stage::Exercise);
+                        assert!(v.report.is_none() && !v.busy);
+                        assert!(v.p.history.is_empty() && v.p.completed.is_empty());
+                    })
+                    .unwrap();
+                    capture(cx, &format!("{prefix}-math-shortcut-exercise")).await;
+                }
+            }
+            if width == 1320. {
+                display::key(cx, "cmd-k");
+                cx.update(|w, cx| {
+                    this.update(cx, |v, cx| {
+                        assert!(v.finder.open);
+                        v.finder
+                            .input
+                            .update(cx, |s, cx| s.set_value("workshop", w, cx));
+                        cx.notify();
+                    })
+                    .unwrap()
+                })
+                .unwrap();
+                capture(cx, &format!("{prefix}-workshop-search")).await;
+                display::key(cx, "enter");
+            } else {
+                act(cx, Act::Go(Page::Shop));
+                act(cx, Act::OpenWorkshop);
+            }
+            this.update(cx, |v, _| assert!(v.workshop_open)).unwrap();
+            capture(cx, &format!("{prefix}-workshop")).await;
+            use mac::workshop::{Action, PreviewStage, Section};
+            if width == 1320. {
+                act(cx, Act::Workshop(Action::Starter));
+                this.update(cx, |v, _| {
+                    assert!(!v.finder.open);
+                    let (count, lesson) = v.workshop.as_ref().unwrap().selected_lesson();
+                    assert_eq!(count, 1);
+                    assert_eq!(lesson.id, "elapsed");
+                })
+                .unwrap();
+            }
+            for (name, section) in [
+                ("path-details", Section::Path),
+                ("lesson-form", Section::Lesson),
+                ("preview", Section::Preview),
+            ] {
+                act(cx, Act::Workshop(Action::Section(section)));
+                this.update(cx, |v, _| {
+                    assert!(v.workshop_open);
+                    let studio = v.workshop.as_ref().unwrap();
+                    assert!(studio.snapshot() == (true, section));
+                    if section == Section::Preview {
+                        // Reopening the same draft should restore where we left it.
+                        let expected = if width == 1320. {
+                            PreviewStage::Opening
+                        } else {
+                            PreviewStage::Exercise
+                        };
+                        assert_eq!(studio.preview_stage(), expected);
+                    }
+                })
+                .unwrap();
+                if section == Section::Preview && width != 1320. {
+                    act(cx, Act::Workshop(Action::PreviewOpening));
+                }
+                capture(cx, &format!("{prefix}-workshop-{name}")).await;
+            }
+            for (name, action, preview) in [
+                ("preview-read", Action::PreviewRead, PreviewStage::Reading),
+                (
+                    "preview-exercise",
+                    Action::PreviewExercise,
+                    PreviewStage::Exercise,
+                ),
+            ] {
+                act(cx, Act::Workshop(action));
+                this.update(cx, |v, _| {
+                    assert!(v.workshop_open);
+                    let studio = v.workshop.as_ref().unwrap();
+                    assert!(studio.snapshot() == (true, Section::Preview));
+                    assert_eq!(studio.preview_stage(), preview);
+                })
+                .unwrap();
+                capture(cx, &format!("{prefix}-workshop-{name}")).await;
+            }
+            if width == 560. {
+                cx.update(|w, cx| {
+                    this.update(cx, |_, cx| {
+                        mac::workshop::Studio::check_imported_text(w, cx)
+                    })
+                    .unwrap()
+                })
+                .unwrap();
+                let edit = |cx: &mut AsyncWindowContext, action| act(cx, Act::Workshop(action));
+                edit(cx, Action::DuplicateLesson);
+                this.update(cx, |v, _| {
+                    let (count, copy) = v.workshop.as_ref().unwrap().selected_lesson();
+                    assert_eq!(count, 2);
+                    assert_ne!(copy.id, "elapsed");
+                    assert_eq!(copy.exercise.solution, "25");
+                })
+                .unwrap();
+                edit(cx, Action::RequestRemoveLesson);
+                edit(cx, Action::CancelRemoveLesson);
+                edit(cx, Action::RemoveLesson);
+                this.update(cx, |v, _| {
+                    assert_eq!(v.workshop.as_ref().unwrap().selected_lesson().0, 2)
+                })
+                .unwrap();
+                edit(cx, Action::RequestRemoveLesson);
+                edit(cx, Action::RemoveLesson);
+                edit(cx, Action::AddChoiceLesson);
+                cx.update(|w, cx| {
+                    this.update(cx, |v, cx| {
+                        v.workshop
+                            .as_ref()
+                            .unwrap()
+                            .enter_choices("15\n25\n30", w, cx);
+                    })
+                    .unwrap()
+                })
+                .unwrap();
+                edit(cx, Action::ChooseSolution(1));
+                edit(cx, Action::Section(Section::Preview));
+                edit(cx, Action::PreviewExercise);
+                edit(cx, Action::PreviewChoice(0));
+                this.update(cx, |v, _| {
+                    let (count, choice) = v.workshop.as_ref().unwrap().selected_lesson();
+                    assert_eq!(count, 2);
+                    assert_eq!(choice.exercise.kind, "pick");
+                    assert_eq!(choice.exercise.solution, "25");
+                })
+                .unwrap();
+                capture(cx, &format!("{prefix}-workshop-choices")).await;
+            }
+            act(cx, Act::CloseWorkshop);
+            this.update(cx, |v, _| {
+                assert!(!v.workshop_open);
+                if width == 1320. {
+                    assert_eq!(v.page, Page::Study(python.into()));
+                    assert_eq!(v.lesson_stage, mac::Stage::Exercise);
+                } else {
+                    assert_eq!(v.page, Page::Shop);
+                }
+            })
+            .unwrap();
+            act(cx, Act::Go(Page::Guide));
+            this.update(cx, |v, _| assert_eq!(v.page, Page::Guide))
+                .unwrap();
+            capture(cx, &format!("{prefix}-guide")).await;
+
+            this.update(cx, |v, _| {
+                assert!(v.p.history.is_empty() && v.p.completed.is_empty());
+                assert_eq!(v.p.xp(), 0);
+            })
+            .unwrap();
+        }
+        // Record one real learning journey after the read-only overview captures.
+        cx.update(|w, _| w.resize(size(px(1320.), px(870.))))
+            .unwrap();
+        act(cx, Act::Go(Page::Paths));
+        act(cx, Act::Go(Page::Study(math.into())));
+        act(cx, Act::LessonStage(mac::Stage::Exercise));
+        let award = this
+            .update(cx, |v, _| {
+                let (_, _, _, lesson) = v.lib.lookup(math).unwrap();
+                lesson.exercise.xp
+            })
+            .unwrap();
+        act(cx, Act::Input("901".into()));
+        engineering::check(&this, cx, true, false, 0).await;
+        capture(cx, "mac-studio-first-math-wrong").await;
+        act(cx, Act::Input("900".into()));
+        engineering::check(&this, cx, false, true, 0).await;
+        capture(cx, "mac-studio-first-math-corrected").await;
+        engineering::check(&this, cx, true, true, award).await;
+        capture(cx, "mac-studio-first-math-win").await;
+        let next = this
+            .update(cx, |v, _| {
+                let (m, _, _, lesson) = v.lib.lookup(math).unwrap();
+                assert!(v.p.done(m, lesson) && !v.p.unresolved_miss(m, lesson));
+                assert_eq!((v.p.xp(), v.p.history.len()), (usize::from(award), 2));
+                let next = v.lib.next(&v.p).unwrap();
+                assert_ne!(next, math);
+                next
+            })
+            .unwrap();
+        act(cx, Act::Go(Page::Study(next.clone())));
+        this.update(cx, |v, _| {
+            assert_eq!(v.page, Page::Study(next));
+            // The second lesson is in the same chapter, so skip its introduction.
+            assert_eq!(v.lesson_stage, mac::Stage::Read);
+            assert!(v.report.is_none());
+            assert_eq!((v.p.xp(), v.p.history.len()), (usize::from(award), 2));
+        })
+        .unwrap();
+        capture(cx, "mac-studio-first-math-next").await;
+        std::fs::write(home().join("complete"), "mac-studio").unwrap();
+        println!("Captured the Mac study studio at wide and compact sizes");
+        cx.update(|_, cx| cx.quit()).unwrap();
+    })
+    .detach();
+}

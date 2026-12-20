@@ -111,7 +111,12 @@ impl WeeklyProgress {
         let days = self.studied.iter().filter(|&&done| done).count();
         let (tier, league) = achievements::league_for_xp(self.xp);
         let mut week = row().justify_between();
-        for (i, day) in ["M", "T", "W", "T", "F", "S", "S"].into_iter().enumerate() {
+        let day_names = if cfg!(target_os = "macos") {
+            ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"]
+        } else {
+            ["M", "T", "W", "T", "F", "S", "S"]
+        };
+        for (i, day) in day_names.into_iter().enumerate() {
             let today = i == self.today_index;
             let done = self.studied[i];
             week = week.child(
@@ -168,6 +173,37 @@ impl WeeklyProgress {
                             }),
                     ),
             )
+        }
+        if cfg!(target_os = "macos") {
+            // Home should lead with the work. Keep the optional goal and calendar
+            // together as a compact secondary section, without ranks or chests.
+            let summary = col()
+                .min_w_0()
+                .gap(px(space::XS))
+                .child(title(self.heading(), ty::SMALL_TITLE))
+                .child(txt(self.goal_label(days), ty::CONTROL, colors().ink))
+                .child(
+                    row()
+                        .flex_wrap()
+                        .gap(px(space::SM))
+                        .child(link(cx, "Set goal", set_goal))
+                        .child(link(cx, "Medals", medals)),
+                )
+                .when(!self.has_credit(), |v| {
+                    v.child(txt(self.guidance(), ty::META, colors().soft))
+                });
+            let week = week.w_full().max_w(px(280.));
+            return col().gap(px(space::SM)).child(rule()).child(if two_column {
+                // Leave the trailing edge clear for the floating desktop companion.
+                row()
+                    .items_center()
+                    .gap(px(space::LG))
+                    .pr(px(120.))
+                    .child(summary.flex_1())
+                    .child(week.flex_none())
+            } else {
+                col().gap(px(space::SM)).child(summary).child(week)
+            });
         }
         let header = if self.streak == 0 {
             row()

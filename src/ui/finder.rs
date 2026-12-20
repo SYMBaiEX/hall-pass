@@ -76,6 +76,28 @@ fn page_match(page: &Page, alias: &'static str, query: &str) -> Option<&'static 
     (label.to_lowercase().contains(query) || alias.to_lowercase().contains(query)).then_some(label)
 }
 
+#[cfg(target_os = "macos")]
+fn workshop_match(query: &str) -> bool {
+    let keywords = [
+        "workshop",
+        "author",
+        "authoring",
+        "create",
+        "creation",
+        "draft",
+        "course",
+        "courses",
+    ];
+    let terms: Vec<_> = query
+        .split_whitespace()
+        .filter(|term| !matches!(*term, "a" | "the" | "new" | "my"))
+        .collect();
+    !terms.is_empty()
+        && terms.iter().all(|term| {
+            term.len() >= 3 && keywords.iter().any(|keyword| keyword.starts_with(*term))
+        })
+}
+
 struct Entry {
     label: String,
     detail: String,
@@ -263,6 +285,15 @@ impl FinderHost {
         }
         if q.is_empty() {
             return entries;
+        }
+        #[cfg(target_os = "macos")]
+        if workshop_match(&q) {
+            entries.push(Entry::new(
+                "Course workshop",
+                "Create or edit a course draft",
+                "pencil",
+                Act::OpenWorkshop,
+            ));
         }
         #[cfg(target_family = "wasm")]
         let (modules, index, progress) = (&self.paths, &self.catalog_index, self);

@@ -255,6 +255,8 @@ pub(super) async fn run(this: WeakEntity<Hall>, cx: &mut AsyncWindowContext) {
             this.update(cx, |v, _| assert_eq!(v.page, Page::Study(lesson.into())))
                 .unwrap();
             capture(cx, "first-lesson").await;
+            #[cfg(target_os = "macos")]
+            act(cx, Act::LessonStage(mac::Stage::Exercise));
             act(cx, Act::Input("900".into()));
             act(cx, Act::Bookmark);
             act(cx, Act::Go(Page::Shop));

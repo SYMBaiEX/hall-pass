@@ -18,6 +18,8 @@ mod ambient;
 mod artwork;
 mod components;
 mod insignia;
+#[cfg(target_os = "macos")]
+mod mac;
 mod material;
 use material::Level;
 mod desk;
@@ -327,6 +329,20 @@ struct BrowseFilters {
 
 #[derive(Clone)]
 enum Act {
+    #[cfg(target_os = "macos")]
+    LessonStage(mac::Stage),
+    #[cfg(target_os = "macos")]
+    TryPump,
+    #[cfg(target_os = "macos")]
+    ExamplePart(usize),
+    #[cfg(target_os = "macos")]
+    PredictStep,
+    #[cfg(target_os = "macos")]
+    OpenWorkshop,
+    #[cfg(target_os = "macos")]
+    CloseWorkshop,
+    #[cfg(target_os = "macos")]
+    Workshop(mac::workshop::Action),
     Chat(wisp::Choice),
     GuideDraft(String),
     ToggleSidebar,
@@ -394,6 +410,10 @@ enum Act {
     Motion,
 }
 struct Visit {
+    #[cfg(target_os = "macos")]
+    lesson_stage: mac::Stage,
+    #[cfg(target_os = "macos")]
+    example_part: usize,
     show_task: bool,
     offset: Point<Pixels>,
     page: Page,
@@ -429,6 +449,16 @@ fn resume_exercise(
 }
 
 struct Hall {
+    #[cfg(target_os = "macos")]
+    lesson_stage: mac::Stage,
+    #[cfg(target_os = "macos")]
+    example_part: usize,
+    #[cfg(target_os = "macos")]
+    workshop: Option<mac::workshop::Studio>,
+    #[cfg(target_os = "macos")]
+    workshop_open: bool,
+    #[cfg(target_os = "macos")]
+    reader_session: mac::ReaderSession,
     chat: wisp::Chat,
     landmarks: wisp::Landmarks,
     settings: appearance::Settings,
@@ -542,9 +572,10 @@ impl Hall {
             .unwrap_or_default();
         let read_error = record.is_err();
         let mut p = record.unwrap_or_default();
-        // A new learner starts at the first prerequisite. A selected path
-        // or any submission history always wins over this initial suggestion.
-        if !read_error && p.active.is_empty() && p.history.is_empty() {
+        // On Mac, committing to a subject means following that path. The
+        // cross-subject route starts only when the learner opens a plan step.
+        if !cfg!(target_os = "macos") && !read_error && p.active.is_empty() && p.history.is_empty()
+        {
             p.in_plan = true;
         }
         let search = cx.new(|cx| InputState::new(w, cx).placeholder("Search by name or topic…"));
@@ -568,6 +599,16 @@ impl Hall {
         w.focus(&focus, cx);
         let cloud = cloud::CloudUi::new(&p);
         let mut view = Self {
+            #[cfg(target_os = "macos")]
+            lesson_stage: Default::default(),
+            #[cfg(target_os = "macos")]
+            example_part: 1,
+            #[cfg(target_os = "macos")]
+            workshop: None,
+            #[cfg(target_os = "macos")]
+            workshop_open: false,
+            #[cfg(target_os = "macos")]
+            reader_session: Default::default(),
             landmarks: Default::default(),
             settings: appearance::Settings::new(w, cx),
             chat: wisp::Chat::new(w, cx),
@@ -806,6 +847,10 @@ impl Hall {
         self.replace(Library::scan())
     }
     fn reset_workspace(&mut self) {
+        #[cfg(target_os = "macos")]
+        {
+            self.reader_session = Default::default();
+        }
         self.cloud.open_draft = Default::default();
         self.reading = None;
         self.narration.stop();
@@ -850,6 +895,10 @@ impl Hall {
     ) {
         if self.blocked(&page, self.p.in_plan, cx) {
             return;
+        }
+        #[cfg(target_os = "macos")]
+        if self.workshop_open {
+            self.close_workshop(w, cx);
         }
         if self.page == page {
             return;
@@ -896,6 +945,10 @@ impl Hall {
         if !matches!((&self.page, &page), (Page::Study(_), Page::Study(_))) {
             let study = matches!(self.page, Page::Study(_));
             self.trail.push(Visit {
+                #[cfg(target_os = "macos")]
+                lesson_stage: self.lesson_stage,
+                #[cfg(target_os = "macos")]
+                example_part: self.example_part,
                 show_task: self.show_task,
                 offset: self.scroll.offset(),
                 page: self.page.clone(),
@@ -939,6 +992,12 @@ impl Hall {
                 return;
             };
             self.p.active = id.clone();
+            #[cfg(target_os = "macos")]
+            {
+                self.lesson_stage = mac::entry_stage(&self.p, m, l);
+                self.show_task = self.lesson_stage == mac::Stage::Exercise;
+                self.example_part = 1;
+            }
             #[cfg(target_os = "ios")]
             {
                 // Choose a pane only on entry. A resize, keyboard change or
@@ -1244,6 +1303,12 @@ impl Hall {
             Page::Syllabus(id, c) => self.syllabus(id, c, cx),
             Page::Guide => self.guide_page(cx),
             Page::Practice => self.practice(cx),
+            #[cfg(target_os = "macos")]
+            Page::Shop if self.workshop_open => self
+                .workshop
+                .as_ref()
+                .map(|studio| studio.render_sized(cx, self.p.large))
+                .unwrap_or_else(div),
             Page::Shop => self.market(cx),
             Page::Awards | Page::Certificates => self.awards(cx),
             Page::Profile => self.profile(cx),

@@ -315,7 +315,12 @@ impl State {
         change: fn(State) -> Act,
         target: impl Fn(&str) -> Destination,
     ) -> Div {
-        let compact = viewport().inner() < 660.;
+        let compact = viewport().inner()
+            < if cfg!(target_os = "macos") {
+                760.
+            } else {
+                660.
+            };
         let short = !compact && viewport().height < 760.;
         let spacing = if short { space::XS } else { space::SM };
         let art_width = if short { 64. } else { 88. };
@@ -341,8 +346,15 @@ impl State {
             ));
         #[cfg(all(feature = "visual-tests", not(target_family = "wasm")))]
         let header = probe(header, "back-example", 1);
-        material::surface(col(), Level::Hero)
-            .p(px(if compact || short {
+        let surface = if cfg!(target_os = "macos") {
+            col()
+        } else {
+            material::surface(col(), Level::Hero)
+        };
+        surface
+            .p(px(if cfg!(target_os = "macos") {
+                space::XS
+            } else if compact || short {
                 space::MD
             } else {
                 space::XL
@@ -606,9 +618,15 @@ impl State {
         }
         let sample = &SAMPLES[self.index];
         let width = viewport().inner();
-        let narrow = width < 650.;
+        let narrow = width
+            < if cfg!(target_os = "macos") {
+                760.
+            } else {
+                650.
+            };
         let small = width < 490.;
-        let beside_tabs = narrow && width >= 336. && viewport().height < 560.;
+        let compact_mac = cfg!(target_os = "macos") && narrow;
+        let beside_tabs = !compact_mac && narrow && width >= 336. && viewport().height < 560.;
         let c = colors();
         let tabs = row()
             .flex_wrap()
@@ -641,9 +659,20 @@ impl State {
         #[cfg(all(feature = "visual-tests", not(target_family = "wasm")))]
         let tabs = probes(tabs, &["topic-0", "topic-1", "topic-2", "topic-3"]);
         if self.in_experiment() {
-            return material::surface(col(), Level::Hero)
+            let surface = if cfg!(target_os = "macos") {
+                col()
+            } else {
+                material::surface(col(), Level::Hero)
+            };
+            return surface
                 .min_w_0()
-                .p(px(if small { space::MD } else { space::XL }))
+                .p(px(if cfg!(target_os = "macos") {
+                    space::XS
+                } else if small {
+                    space::MD
+                } else {
+                    space::XL
+                }))
                 .gap(px(space::SM))
                 .rounded(px(look().corner(radius::CARD)))
                 .child(tabs)
@@ -658,23 +687,53 @@ impl State {
         } else {
             tabs
         };
+        let heading = title(
+            self.heading(),
+            if compact_mac || small {
+                ty::SECTION
+            } else {
+                ty::HERO
+            },
+        );
+        let prompt = txt(
+            self.prompt(),
+            if compact_mac { ty::BODY } else { ty::ANSWER },
+            c.ink,
+        )
+        .max_w(px(590.));
         let mut work = col()
             .min_w_0()
-            .gap(px(space::SM))
+            .gap(px(if compact_mac { space::XS } else { space::SM }))
             .when(!narrow, |v| v.flex_1())
-            .child(tabs)
-            .when(narrow && !beside_tabs, |v| {
-                v.child(row().justify_center().child(illustration(
-                    sample,
-                    self.visual_state(),
-                    if viewport().height < 650. { 90. } else { 144. },
-                )))
-            })
-            .child(title(
-                self.heading(),
-                if small { ty::SECTION } else { ty::HERO },
-            ))
-            .child(txt(self.prompt(), ty::ANSWER, c.ink).max_w(px(590.)));
+            .child(tabs);
+        if compact_mac {
+            let art = if width < 420. { 104. } else { 136. };
+            work = work.child(
+                row()
+                    .items_center()
+                    .gap(px(space::SM))
+                    .child(
+                        col()
+                            .min_w_0()
+                            .flex_1()
+                            .gap(px(space::XS))
+                            .child(heading)
+                            .child(prompt),
+                    )
+                    .child(illustration(sample, self.visual_state(), art)),
+            );
+        } else {
+            work = work
+                .when(narrow && !beside_tabs, |v| {
+                    v.child(row().justify_center().child(illustration(
+                        sample,
+                        self.visual_state(),
+                        if viewport().height < 650. { 90. } else { 144. },
+                    )))
+                })
+                .child(heading)
+                .child(prompt);
+        }
         work = self.question(cx, work, reduced, change);
         if self.solved() {
             let mut next = target(&sample.path).render(cx);
@@ -719,14 +778,29 @@ impl State {
             probes(footer, &["compare", "experiment"])
         };
         work = work.child(footer.child(txt(
-            "Try as often as you like. This example isn’t saved.",
+            if cfg!(target_os = "macos") {
+                "Private practice · nothing saved"
+            } else {
+                "Try as often as you like. This example isn’t saved."
+            },
             ty::META,
             c.soft,
         )));
 
-        material::surface(row(), Level::Hero)
+        let surface = if cfg!(target_os = "macos") {
+            row()
+        } else {
+            material::surface(row(), Level::Hero)
+        };
+        surface
             .min_w_0()
-            .p(px(if small { space::MD } else { space::XL }))
+            .p(px(if cfg!(target_os = "macos") {
+                space::XS
+            } else if small {
+                space::MD
+            } else {
+                space::XL
+            }))
             .gap(px(space::LG))
             .rounded(px(look().corner(radius::CARD)))
             .child(work.when(narrow, |v| v.w_full()))
@@ -734,7 +808,17 @@ impl State {
                 v.child(illustration(
                     sample,
                     self.visual_state(),
-                    (width * 0.30).min(315.),
+                    (width
+                        * if cfg!(target_os = "macos") {
+                            0.38
+                        } else {
+                            0.30
+                        })
+                    .min(if cfg!(target_os = "macos") {
+                        360.
+                    } else {
+                        315.
+                    }),
                 ))
             })
     }
@@ -876,6 +960,14 @@ fn pathway(cx: &Cx, name: String, label: &str, act: Act) -> Div {
         1,
     );
     controls
+}
+
+#[cfg(target_os = "macos")]
+pub(super) fn tank_art(litres: u8, width: f32) -> Option<Div> {
+    SAMPLES
+        .iter()
+        .find(|s| s.art == "tank")
+        .map(|item| illustration(item, litres.min(8), width))
 }
 
 pub fn lesson_art(lesson: &str, width: f32) -> Option<Div> {

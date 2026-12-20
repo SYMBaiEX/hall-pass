@@ -197,7 +197,15 @@ pub(super) fn styled_button(
     symbol: &str,
     gold: bool,
 ) -> Stateful<Div> {
-    let round = pills() || (!look().flat() && look().corners != appearance::Corners::Square);
+    let native_mac = cfg!(target_os = "macos");
+    let round = !native_mac
+        && (pills() || (!look().flat() && look().corners != appearance::Corners::Square));
+    let corner = look().corner(radius::CONTROL);
+    let corner = if native_mac && look().corners == appearance::Corners::Auto {
+        corner.min(10.)
+    } else {
+        corner
+    };
     let c = if gold {
         colors().on_primary
     } else {
@@ -220,21 +228,36 @@ pub(super) fn styled_button(
             layout::ACTION_INSET
         }))
         .when(round, |v| v.rounded_full())
-        .when(!round, |v| v.rounded(px(look().corner(radius::CONTROL))))
+        .when(!round, |v| v.rounded(px(corner)))
         .border_1()
         .border_color(rgb(if gold {
             colors().primary_edge
         } else {
             colors().control_edge
         }))
-        .bg(if gold {
+        .bg(if native_mac {
+            let c = colors();
+            rgb(if gold {
+                c.primary_top
+            } else {
+                mix(c.control_bottom, c.control_top, 25)
+            })
+            .into()
+        } else if gold {
             grad(colors().primary_top, colors().primary_bottom)
         } else {
             grad(colors().control_top, colors().control_bottom)
         })
-        .shadow(material::contact())
+        .when(!native_mac, |v| v.shadow(material::contact()))
         .hover(move |h| {
-            h.bg(if gold {
+            h.bg(if native_mac {
+                rgb(if gold {
+                    colors().primary_hover
+                } else {
+                    colors().control_hover
+                })
+                .into()
+            } else if gold {
                 grad(colors().primary_top, colors().primary_hover)
             } else {
                 grad(colors().control_hover, colors().control_top)
@@ -246,7 +269,9 @@ pub(super) fn styled_button(
             }))
         })
         .active(move |h| {
-            h.bg(if gold {
+            h.bg(if native_mac && gold {
+                rgb(colors().primary_bottom).into()
+            } else if gold {
                 grad(colors().primary_bottom, colors().primary_top)
             } else {
                 material::fill(Level::Well)
@@ -279,15 +304,20 @@ pub fn link(cx: &Cx, t: &str, a: Act) -> Stateful<Div> {
 pub fn chip(cx: &Cx, t: &str, on: bool, a: Act) -> Stateful<Div> {
     let c = colors();
     let light = look().scheme.light();
-    let selected = grad(
-        mix(c.panel, c.accent, if light { 20 } else { 30 }),
-        mix(c.panel, c.accent, if light { 12 } else { 18 }),
-    );
+    let native_mac = cfg!(target_os = "macos");
+    let selected = if native_mac {
+        rgb(c.selected).into()
+    } else {
+        grad(
+            mix(c.panel, c.accent, if light { 20 } else { 30 }),
+            mix(c.panel, c.accent, if light { 12 } else { 18 }),
+        )
+    };
     tap(cx, t.to_owned(), a)
         .aria_selected(on)
         .flex_none()
         .rounded(px(look().corner(radius::CHIP)))
-        .when(pills(), |v| v.rounded_full())
+        .when(!native_mac && pills(), |v| v.rounded_full())
         .px(px(space::SM))
         .py(px(space::XXS))
         .border_1()
@@ -297,7 +327,7 @@ pub fn chip(cx: &Cx, t: &str, on: bool, a: Act) -> Stateful<Div> {
         } else {
             material::fill(Level::Well)
         })
-        .when(on, |v| v.shadow(material::contact()))
+        .when(on && !native_mac, |v| v.shadow(material::contact()))
         .hover(|s| s.border_color(rgb(c.accent)))
         .child(
             txt(t.to_owned(), ty::CONTROL, if on { c.ink } else { c.soft })

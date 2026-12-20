@@ -28,6 +28,19 @@ impl Tools<'_> {
             lab_available,
             error,
         } = self;
+        let native_mac = cfg!(target_os = "macos");
+        if native_mac {
+            left = left.child(
+                col()
+                    .w_full()
+                    .min_w_0()
+                    .gap(px(look().space(space::XS)))
+                    .child(title(name.to_owned(), title_size).min_w_0())
+                    .when_some(project, |v, label| {
+                        v.child(txt(label, ty::META, colors().soft))
+                    }),
+            );
+        }
         if compact {
             let mut aids = vec![
                 (
@@ -55,8 +68,35 @@ impl Tools<'_> {
             left = left.child(
                 row()
                     .gap(px(space::XS))
-                    .child(title(name.to_owned(), title_size).flex_1().min_w_0())
+                    .when(!native_mac, |v| {
+                        v.child(title(name.to_owned(), title_size).flex_1().min_w_0())
+                    })
                     .child(action_menu(cx, "lesson-aids", "Lesson tools".into(), aids)),
+            );
+        } else if native_mac {
+            left = left.child(
+                row()
+                    .gap(px(space::XS))
+                    .flex_wrap()
+                    .items_center()
+                    .child(mac_tool(
+                        cx,
+                        if bookmarked { "Bookmarked" } else { "Bookmark" },
+                        bookmarked,
+                        Act::Bookmark,
+                    ))
+                    .child(mac_tool(cx, "My notes", show_notes, Act::Notes))
+                    .when(lab_available, |v| {
+                        v.child(mac_tool(cx, "Python lab", lab, Act::Notebook))
+                    })
+                    .when_some(speech, |v, (playing, _)| {
+                        v.child(mac_tool(
+                            cx,
+                            if playing { "Stop reading" } else { "Listen" },
+                            playing,
+                            Act::Narrate,
+                        ))
+                    }),
             );
         } else {
             left = left.child(
@@ -97,11 +137,33 @@ impl Tools<'_> {
         if let Some(message) = error {
             left = left.child(txt(message, ty::META, colors().red));
         }
-        if !compact {
+        if !compact && !native_mac {
             left = left.child(title(name.to_owned(), title_size).min_w_0());
         }
         left
     }
+}
+
+fn mac_tool(cx: &Cx, label: &str, selected: bool, action: Act) -> Stateful<Div> {
+    let c = colors();
+    key_tap(cx, label.to_owned(), action)
+        .aria_selected(selected)
+        .flex_none()
+        .flex()
+        .items_center()
+        .min_h(px(36.))
+        .px(px(space::SM))
+        .rounded(px(look().corner(radius::CONTROL)))
+        .when(selected, |v| v.bg(rgb(c.selected)))
+        .hover(|v| v.bg(rgb(c.hover)))
+        .child(
+            txt(
+                label.to_owned(),
+                ty::CONTROL,
+                if selected { c.ink } else { c.soft },
+            )
+            .font_weight(FontWeight::MEDIUM),
+        )
 }
 
 pub(super) fn listen(compact: bool, playing: bool, failed: bool, cx: &Cx) -> Div {
@@ -127,6 +189,7 @@ pub(super) fn listen(compact: bool, playing: bool, failed: bool, cx: &Cx) -> Div
                     .rounded(px(look().corner(radius::CHIP)))
                     .px(px(space::XS))
                     .py(px(space::XXS))
+                    .when(cfg!(target_os = "macos"), |v| v.min_h(px(36.)))
                     .hover(|v| v.bg(rgb(colors().hover)))
                     .child(icon("audio-lines", mark::SMALL, colors().soft))
                     .child(

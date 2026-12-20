@@ -24,7 +24,11 @@ pub(super) fn heading(compact: bool) -> Div {
             space::MD
         })))
         .child(title(
-            "Explore a subject",
+            if cfg!(target_os = "macos") {
+                "Explore"
+            } else {
+                "Explore a subject"
+            },
             if short { ty::SECTION } else { ty::PAGE },
         ))
 }
@@ -125,11 +129,15 @@ pub(super) fn result(
         Some(example) if columns > 1 => (
             listing,
             Some(
-                card()
-                    .id("market-example")
-                    .min_w_0()
-                    .p(px(look().space(space::MD)))
-                    .child(example),
+                (if cfg!(target_os = "macos") {
+                    col()
+                } else {
+                    card()
+                })
+                .id("market-example")
+                .min_w_0()
+                .p(px(look().space(space::MD)))
+                .child(example),
             ),
         ),
         Some(example) => (listing.child(rule()).child(example), None),
@@ -147,14 +155,36 @@ pub(super) fn listing(
     cx: &Cx,
 ) -> Stateful<Div> {
     let origin = if info.official() {
-        "OFFICIAL"
+        if cfg!(target_os = "macos") {
+            "Official"
+        } else {
+            "OFFICIAL"
+        }
+    } else if cfg!(target_os = "macos") {
+        "Community"
     } else {
         "COMMUNITY"
     };
     let c = colors();
     let (symbol, tint) = shared::emblem(info.id);
 
-    let heading = if compact {
+    let heading = if cfg!(target_os = "macos") {
+        col()
+            .min_w_0()
+            .flex_1()
+            .gap(px(space::TINY))
+            .child(title(info.title.to_owned(), ty::ROW_TITLE))
+            .child(txt(
+                format!(
+                    "{} · {} · {} · {origin}",
+                    info.difficulty,
+                    info.category,
+                    duration_label(info.minutes)
+                ),
+                ty::META,
+                c.soft,
+            ))
+    } else if compact {
         col()
             .min_w_0()
             .flex_1()
@@ -193,7 +223,12 @@ pub(super) fn listing(
     } else {
         description
     };
-    let mut panel = card()
+    let surface = if cfg!(target_os = "macos") {
+        col().border_b_1().border_color(rgb(c.edge))
+    } else {
+        card()
+    };
+    let mut panel = surface
         .id(SharedString::from(format!("path-{}", info.id)))
         .min_w_0()
         .p(px(look().space(if compact {
@@ -202,13 +237,18 @@ pub(super) fn listing(
             space::LG
         })))
         .gap(px(if compact { space::XS } else { space::SM }))
-        .hover(move |s| s.border_color(rgb(c.strong_edge)))
+        .when(!cfg!(target_os = "macos"), |v| {
+            v.hover(move |s| s.border_color(rgb(c.strong_edge)))
+        })
         .child(
             row()
                 .gap(px(space::XS))
                 .child(heading)
                 .when(look().modern() && !compact, |v| {
-                    v.child(artwork::subject(info.id, 110.))
+                    v.child(artwork::subject(
+                        info.id,
+                        if cfg!(target_os = "macos") { 60. } else { 110. },
+                    ))
                 })
                 .when(!look().modern() && !compact, |v| {
                     v.child(icon(symbol, mark::PATH, tint))

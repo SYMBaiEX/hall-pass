@@ -102,7 +102,28 @@ impl Library {
             }
         }
         let current = self.lookup(active);
-        let m = current.map(|t| t.0).or_else(|| self.modules.first())?;
+        let chosen = current.map(|t| t.0);
+        #[cfg(target_os = "macos")]
+        let chosen = chosen.or_else(|| {
+            // Installation order is alphabetical. It is not a curriculum.
+            // Honor a previous submission first if a now-missing path was active.
+            p.history
+                .iter()
+                .rev()
+                .find_map(|(id, _, _)| self.lookup(id).map(|item| item.0))
+                .or_else(|| {
+                    [
+                        "org.hallpass.general",
+                        "org.hallpass.web",
+                        "org.hallpass.cs",
+                        "org.hallpass.ai",
+                    ]
+                    .into_iter()
+                    .find_map(|id| self.modules.iter().find(|m| m.id == id))
+                })
+                .or_else(|| self.modules.iter().find(|m| m.difficulty == "Beginner"))
+        });
+        let m = chosen.or_else(|| self.modules.first())?;
         m.ordered()
             .find(|l| !p.done(m, l))
             .or_else(|| current.map(|t| t.3))

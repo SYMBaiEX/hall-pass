@@ -6,6 +6,8 @@ mod display;
 mod engineering;
 mod flow;
 mod lighting;
+#[cfg(target_os = "macos")]
+mod mac_studio;
 mod marketplace_check;
 mod player;
 mod quests;
@@ -136,6 +138,10 @@ pub(super) fn start(w: &Window, cx: &mut Cx) {
     }
     if mode == "marketplace" {
         return cx.spawn_in(w, marketplace_check::run).detach();
+    }
+    #[cfg(target_os = "macos")]
+    if mode == "mac-studio" {
+        return mac_studio::start(w, cx);
     }
     if mode == "quests" {
         return quests::start(w, cx);

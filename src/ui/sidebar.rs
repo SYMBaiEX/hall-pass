@@ -258,14 +258,21 @@ impl Hall {
         .justify_center()
         .size(px(layout::ACTION))
         .rounded(px(look().corner(radius::CONTROL)))
-        .when(pills(), |v| v.rounded_full())
+        .when(!cfg!(target_os = "macos") && pills(), |v| v.rounded_full())
         .border_1()
         .border_color(rgb(c.control_edge))
-        .bg(grad(c.control_top, c.control_bottom))
-        .shadow(material::contact())
+        .when(cfg!(target_os = "macos"), |v| v.bg(rgb(c.control_top)))
+        .when(!cfg!(target_os = "macos"), |v| {
+            v.bg(grad(c.control_top, c.control_bottom))
+                .shadow(material::contact())
+        })
         .hover(move |h| {
-            h.bg(grad(c.control_hover, c.control_top))
-                .border_color(rgb(c.selected_edge))
+            let h = h.border_color(rgb(c.selected_edge));
+            if cfg!(target_os = "macos") {
+                h.bg(rgb(c.hover))
+            } else {
+                h.bg(grad(c.control_hover, c.control_top))
+            }
         })
         .tooltip(move |w, cx| {
             gpui_component::tooltip::Tooltip::new("Close navigation").build(w, cx)
