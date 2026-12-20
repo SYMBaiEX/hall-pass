@@ -311,19 +311,6 @@ pub(in crate::ui) fn opening(
     {
         arc = arc.child(txt(description.to_owned(), reading, palette.soft));
     }
-    if !c.project
-        && let Some(project) = upcoming_project(m, c)
-    {
-        let mut project_info = col()
-            .mt(px(space::SM))
-            .gap(px(space::TINY))
-            .child(txt("Later in this path", ty::META, palette.soft))
-            .child(title(project.title.clone(), ty::SMALL_TITLE));
-        if let Some(description) = excerpt(&project.description, 200) {
-            project_info = project_info.child(txt(description.to_owned(), reading, palette.soft));
-        }
-        arc = arc.child(project_info);
-    }
     if let Some((next, relation)) = continuation(m, c, h, l) {
         arc = arc.child(
             col()
@@ -338,6 +325,19 @@ pub(in crate::ui) fn opening(
             reading,
             palette.soft,
         ));
+    }
+    if !c.project
+        && let Some(project) = upcoming_project(m, c)
+    {
+        let mut project_info = col()
+            .mt(px(space::SM))
+            .gap(px(space::TINY))
+            .child(txt("Later in this path", ty::META, palette.soft))
+            .child(title(project.title.clone(), ty::SMALL_TITLE));
+        if let Some(description) = excerpt(&project.description, 200) {
+            project_info = project_info.child(txt(description.to_owned(), reading, palette.soft));
+        }
+        arc = arc.child(project_info);
     }
     if let Some(source) = l.sources.first() {
         let host = url::Url::parse(&source.url)

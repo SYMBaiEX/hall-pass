@@ -685,6 +685,49 @@ impl Document {
         guidance
     }
 
+    fn editor_location(&self, error: &anyhow::Error) -> Option<String> {
+        let details = format!("{error:#}");
+        // The native validator identifies its failing records by kind and id.
+        // Use exact tokens to distinguish lesson-1 from lesson-10.
+        let tokens: Vec<_> = details.split_whitespace().collect();
+        let refers_to = |kind: &str, id: &str| {
+            tokens.windows(2).any(|pair| {
+                pair[0] == kind && pair[1].trim_matches(['\'', '"', ',', ':', ';', '.']) == id
+            })
+        };
+        for (i, course) in self.module.courses.iter().enumerate() {
+            for (j, chapter) in course.chapters.iter().enumerate() {
+                for (k, lesson) in chapter.lessons.iter().enumerate() {
+                    if refers_to("lesson", &lesson.id) || refers_to("exercise", &lesson.exercise.id)
+                    {
+                        return Some(format!(
+                            "Lesson editor, course {} / chapter {} / lesson {}{}",
+                            i + 1,
+                            j + 1,
+                            k + 1,
+                            if lesson.title.trim().is_empty() {
+                                String::new()
+                            } else {
+                                format!(" ({})", lesson.title)
+                            }
+                        ));
+                    }
+                }
+                if refers_to("chapter", &chapter.id) {
+                    return Some(format!(
+                        "Path details, course {} / chapter {}",
+                        i + 1,
+                        j + 1
+                    ));
+                }
+            }
+            if refers_to("course", &course.id) {
+                return Some(format!("Path details, course {}", i + 1));
+            }
+        }
+        None
+    }
+
     pub(super) fn export_bytes(&self) -> Result<Vec<u8>> {
         let module = &self.module;
         let missing = [
@@ -696,19 +739,30 @@ impl Document {
             ("difficulty", &module.difficulty),
         ];
         for (label, value) in missing {
-            ensure!(!value.trim().is_empty(), "Fill in the {label}");
+            ensure!(
+                !value.trim().is_empty(),
+                "Path details — fill in the {label}"
+            );
         }
         ensure!(
             module.objectives.iter().any(|item| !item.trim().is_empty()),
-            "Add at least one learning objective"
+            "Path details — add at least one learning objective"
         );
         ensure!(
-            self.text.minutes_value()? > 0,
-            "Enter the estimated total course minutes"
+            self.text
+                .minutes_value()
+                .context("Path details — estimated minutes")?
+                > 0,
+            "Path details — enter the estimated total course minutes"
         );
         let bytes = serde_json::to_vec_pretty(module).context("Could not prepare the module")?;
         // Use the exact import rules; validation never runs a code exercise.
-        content::parse(&bytes, false).context("Check these module requirements")?;
+        if let Err(error) = content::parse(&bytes, false) {
+            let location = self.editor_location(&error);
+            return Err(
+                error.context(location.unwrap_or_else(|| "Check the module requirements".into()))
+            );
+        }
         Ok(bytes)
     }
 
@@ -770,6 +824,25 @@ mod tests {
         fields.hint = "Test hint".into();
         fields.feedback = "Test feedback".into();
         document.apply(fields).unwrap();
+    }
+
+    #[test]
+    fn failed_export_names_editor_position_and_leaves_draft_intact() {
+        let mut document = Document::new();
+        let error = document.export_bytes().unwrap_err();
+        assert!(format!("{error:#}").contains("Path details"));
+        finish_selected(&mut document, "First");
+        document.add_lesson().unwrap();
+        finish_selected(&mut document, "Second");
+        let mut fields = document.snapshot();
+        fields.solution.clear();
+        document.apply(fields).unwrap();
+        let before = document.draft_bytes().unwrap();
+        let error = document.export_bytes().unwrap_err();
+        let detail = format!("{error:#}");
+        assert!(detail.contains("Lesson editor, course 1 / chapter 1 / lesson 2 (Second)"));
+        assert!(detail.contains("solution"));
+        assert_eq!(document.draft_bytes().unwrap(), before);
     }
 
     #[test]

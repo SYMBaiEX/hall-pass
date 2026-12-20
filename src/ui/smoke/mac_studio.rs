@@ -36,11 +36,63 @@ pub(super) fn start(w: &Window, cx: &mut Cx) {
                 ("syllabus", Page::Syllabus(path.clone(), course.clone())),
                 ("practice", Page::Practice),
                 ("plan", Page::Plan),
+                ("profile", Page::Profile),
+                ("awards", Page::Awards),
+                ("certificates", Page::Certificates),
             ] {
                 act(cx, Act::Go(page.clone()));
                 this.update(cx, |v, _| assert_eq!(v.page, page)).unwrap();
                 capture(cx, &format!("{prefix}-{name}")).await;
             }
+            act(cx, Act::Go(Page::Home));
+            act(cx, Act::Finder);
+            this.update(cx, |v, _| assert!(v.finder.open)).unwrap();
+            capture(cx, &format!("{prefix}-finder")).await;
+            cx.update(|w, cx| {
+                this.update(cx, |v, cx| {
+                    v.finder
+                        .input
+                        .update(cx, |s, cx| s.set_value("arithmetic", w, cx));
+                    cx.notify();
+                })
+                .unwrap()
+            })
+            .unwrap();
+            capture(cx, &format!("{prefix}-finder-search")).await;
+            display::key(cx, "escape");
+            this.update(cx, |v, _| assert!(!v.finder.open)).unwrap();
+
+            use appearance::Change;
+            act(cx, Act::Settings(Change::Toggle));
+            for (tab, name) in [
+                (0, "colors"),
+                (1, "type"),
+                (2, "workspace"),
+                (3, "dashboard"),
+                (4, "ambient"),
+                (5, "guide"),
+                (6, "chat"),
+            ] {
+                act(cx, Act::Settings(Change::Tab(tab)));
+                this.update(cx, |v, _| assert!(v.settings.open && v.settings.tab == tab))
+                    .unwrap();
+                capture(cx, &format!("{prefix}-settings-{name}")).await;
+            }
+            act(cx, Act::Settings(Change::Toggle));
+            this.update(cx, |v, _| assert!(!v.settings.open)).unwrap();
+
+            act(cx, Act::Music(music::Control::Panel));
+            this.update(cx, |v, _| assert!(v.player.open)).unwrap();
+            capture(cx, &format!("{prefix}-music-sources")).await;
+            this.update(cx, |v, cx| v.player.example("playing", cx))
+                .unwrap();
+            this.update(cx, |v, _| assert!(v.player.open && v.player.sample().1))
+                .unwrap();
+            capture(cx, &format!("{prefix}-music-playing")).await;
+            act(cx, Act::Music(music::Control::Panel));
+            act(cx, Act::Music(music::Control::Disconnect));
+            this.update(cx, |v, _| assert!(!v.player.open)).unwrap();
+
             for (name, lesson) in [("math", math), ("python", python)] {
                 // Choose the subject directly, not through the cross-path plan.
                 act(cx, Act::Go(Page::Paths));
@@ -282,6 +334,12 @@ pub(super) fn start(w: &Window, cx: &mut Cx) {
             this.update(cx, |v, _| assert_eq!(v.page, Page::Guide))
                 .unwrap();
             capture(cx, &format!("{prefix}-guide")).await;
+            act(cx, Act::Go(Page::Home));
+            capture(cx, &format!("{prefix}-wisp-home")).await;
+            companion::click(cx, "Wisp");
+            capture(cx, &format!("{prefix}-wisp-popover")).await;
+            act(cx, Act::Finder); // Opening Finder closes the floating guide.
+            display::key(cx, "escape");
 
             this.update(cx, |v, _| {
                 assert!(v.p.history.is_empty() && v.p.completed.is_empty());
@@ -289,6 +347,53 @@ pub(super) fn start(w: &Window, cx: &mut Cx) {
             })
             .unwrap();
         }
+        // Keep the original first-visit captures before choosing the default guide.
+        cx.update(|w, _| w.resize(size(px(1320.), px(870.))))
+            .unwrap();
+        act(cx, Act::Go(Page::Home));
+        capture(cx, "mac-studio-guide-entry-home").await;
+        companion::click(cx, "Wisp");
+        capture(cx, "mac-studio-guide-entry-popover").await;
+        companion::click(cx, "Open Guide");
+        this.update(cx, |v, _| assert_eq!(v.page, Page::Guide))
+            .unwrap();
+        capture(cx, "mac-studio-guide-entry-choice").await;
+        companion::click(cx, "Start with Wisp");
+        assert_eq!(look().crew.selected, wisp::Character::Wisp);
+        this.update(cx, |v, _| {
+            assert_eq!(v.page, Page::Guide);
+            assert_eq!(v.chat.name(wisp::Character::Wisp), "Wisp");
+        })
+        .unwrap();
+        capture(cx, "mac-studio-guide-default-chat").await;
+        companion::click(cx, "Quiz me");
+        this.update(cx, |v, _| {
+            assert_eq!(v.page, Page::Guide);
+            assert_eq!(v.chat.topic, wisp::Choice::Quiz(0));
+            assert!(v.p.history.is_empty() && v.p.completed.is_empty());
+            assert_eq!(v.p.xp(), 0);
+        })
+        .unwrap();
+        cx.background_executor()
+            .timer(Duration::from_millis(600))
+            .await;
+        capture(cx, "mac-studio-guide-default-help").await;
+
+        // Both routes into the same installed path must return to their own origin.
+        for (name, origin) in [("explore", Page::Shop), ("my-paths", Page::Paths)] {
+            act(cx, Act::Go(origin.clone()));
+            act(cx, Act::BrowsePath(path.clone()));
+            this.update(cx, |v, _| {
+                assert_eq!(v.page, Page::Map(path.clone()));
+                assert_eq!(v.trail.last().map(|visit| &visit.page), Some(&origin));
+            })
+            .unwrap();
+            capture(cx, &format!("mac-studio-breadcrumb-from-{name}")).await;
+            companion::click(cx, "Catalog breadcrumb");
+            this.update(cx, |v, _| assert_eq!(v.page, origin)).unwrap();
+            capture(cx, &format!("mac-studio-breadcrumb-return-{name}")).await;
+        }
+
         // Record one real learning journey after the read-only overview captures.
         cx.update(|w, _| w.resize(size(px(1320.), px(870.))))
             .unwrap();
@@ -329,6 +434,59 @@ pub(super) fn start(w: &Window, cx: &mut Cx) {
         })
         .unwrap();
         capture(cx, "mac-studio-first-math-next").await;
+
+        for (width, height) in [(1320., 870.), (560., 610.)] {
+            let prefix = format!("mac-studio-{width}x{height}");
+            cx.update(|w, _| w.resize(size(px(width), px(height))))
+                .unwrap();
+            act(cx, Act::Go(Page::Profile));
+            capture(cx, &format!("{prefix}-profile-after-win")).await;
+            act(cx, Act::Go(Page::Awards));
+            MEDAL.set(None);
+            capture(cx, &format!("{prefix}-awards-after-win")).await;
+            let mut opened = false;
+            for _ in 0..8 {
+                let target = cx
+                    .update(|w, cx| {
+                        MEDAL.set(None);
+                        w.refresh();
+                        w.draw(cx).clear(cx);
+                        MEDAL.get().and_then(|(center, pinned)| {
+                            let size = w.viewport_size();
+                            (center.y > px(layout::SHORT_HEADER)
+                                && center.y < size.height - px(layout::STUDY_BAR))
+                            .then_some((center - point(size.width / 2., size.height / 2.), pinned))
+                        })
+                    })
+                    .unwrap();
+                if let Some((delta, pinned)) = target {
+                    if pinned != Some(2) {
+                        display::click(cx, delta.x.into(), delta.y.into());
+                    }
+                    capture(cx, &format!("{prefix}-medal-details")).await;
+                    opened = MEDAL.get().is_some_and(|(_, pinned)| pinned == Some(2));
+                    break;
+                }
+                cx.update(|w, cx| {
+                    let size = w.viewport_size();
+                    w.dispatch_event(
+                        PlatformInput::Scroll(ScrollEvent {
+                            position: point(size.width / 2., size.height * 0.7),
+                            delta: ScrollDelta::Pixels(point(px(0.), px(-280.))),
+                            ..Default::default()
+                        }),
+                        cx,
+                    );
+                })
+                .unwrap();
+                cx.background_executor()
+                    .timer(Duration::from_millis(80))
+                    .await;
+            }
+            if !opened {
+                println!("Scholar detail unavailable at {width}x{height}");
+            }
+        }
         std::fs::write(home().join("complete"), "mac-studio").unwrap();
         println!("Captured the Mac study studio at wide and compact sizes");
         cx.update(|_, cx| cx.quit()).unwrap();

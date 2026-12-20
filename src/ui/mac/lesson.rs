@@ -334,7 +334,7 @@ impl Hall {
                             ))
                             .child(txt(guess.clone(), size, c.ink))
                             .child(txt(
-                                "Compare it with the step you just uncovered. What changed?",
+                                "Compare it with the explanation you uncovered. Did it match your prediction?",
                                 ty::BODY,
                                 c.soft,
                             )),

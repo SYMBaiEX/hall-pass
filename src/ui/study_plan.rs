@@ -59,7 +59,7 @@ impl Plan<'_> {
                 col()
                     .gap(px(space::XS))
                     .child(row().justify_between().child(guide).child(shortcut))
-                    .child(tip),
+                    .when(!mac, |v| v.child(tip)),
             )
         } else {
             (
@@ -67,11 +67,11 @@ impl Plan<'_> {
                 row()
                     .gap(px(space::SM))
                     .child(guide)
-                    .child(tip.flex_1().min_w_0()),
+                    .when(!mac, |v| v.child(tip.flex_1().min_w_0())),
             )
         };
         let introduction = if mac {
-            "An optional route across the subjects you have installed. Each stage has a purpose and a next lesson. Finish the earlier stages to unlock the later ones."
+            "Study across your installed subjects if you choose. Finish each stage to unlock the next."
         } else {
             "These stages follow your installed paths. Finish each lesson to unlock the next. You can also study a path on its own."
         };
@@ -159,9 +159,11 @@ impl Plan<'_> {
             let label = if locked {
                 "Locked"
             } else if finished {
-                "Review"
+                if mac { "Review stage" } else { "Review" }
             } else if done > 0 {
-                "Continue"
+                if mac { "Continue plan" } else { "Continue" }
+            } else if mac {
+                if i == 0 { "Start plan" } else { "Start stage" }
             } else {
                 "Start"
             };
@@ -214,13 +216,17 @@ impl Plan<'_> {
                         } else if finished {
                             format!("Review · {path} · {lesson}")
                         } else {
-                            format!("Opens · {path} · {lesson}")
+                            format!("Next lesson · {path} · {lesson}")
                         },
                         ty::CONTROL,
                         colors().ink,
                     ))
                     .child(txt(
-                        format!("{done} of {total} lessons complete"),
+                        if done == 0 {
+                            format!("{total} lessons")
+                        } else {
+                            format!("{done} of {total} lessons complete")
+                        },
                         ty::META,
                         colors().soft,
                     ));
@@ -246,7 +252,7 @@ impl Plan<'_> {
                                 colors().soft,
                             ))
                         })
-                        .child(title("Work toward", ty::ROW_TITLE))
+                        .child(title("Stage goal", ty::ROW_TITLE))
                         .child(txt(
                             checkpoint.to_owned(),
                             if self.large {

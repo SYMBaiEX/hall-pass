@@ -34,7 +34,15 @@ impl catalog::Host for Hall {
     fn back_link(&self, cx: &Cx, path: Option<&Module>) -> Stateful<Div> {
         match path {
             Some(m) => self.back_to(cx, &m.title, Page::Map(m.id.clone())),
-            None => self.back_to(cx, "All paths", Page::Paths),
+            None => self.back_to(
+                cx,
+                if cfg!(target_os = "macos") {
+                    "My paths"
+                } else {
+                    "All paths"
+                },
+                Page::Paths,
+            ),
         }
     }
     fn link_to_path(&self) -> bool {
@@ -109,10 +117,31 @@ impl Hall {
     fn back_to(&self, cx: &Cx, label: &str, page: Page) -> Stateful<Div> {
         let (text, act) = match self.trail.last().map(|v| &v.page) {
             Some(Page::Courses) => ("Back to courses", Act::Back),
-            Some(Page::Paths) => ("All paths", Act::Back),
-            Some(Page::Home) => ("Dashboard", Act::Back),
+            Some(Page::Paths) => (
+                if cfg!(target_os = "macos") {
+                    "Back to my paths"
+                } else {
+                    "All paths"
+                },
+                Act::Back,
+            ),
+            Some(Page::Home) => (
+                if cfg!(target_os = "macos") {
+                    "Back to home"
+                } else {
+                    "Dashboard"
+                },
+                Act::Back,
+            ),
             Some(Page::Practice) => ("Practice", Act::Back),
-            Some(Page::Shop) => ("Marketplace", Act::Back),
+            Some(Page::Shop) => (
+                if cfg!(target_os = "macos") {
+                    "Back to Explore"
+                } else {
+                    "Marketplace"
+                },
+                Act::Back,
+            ),
             Some(Page::Study(_)) => ("Back to lesson", Act::Back),
             Some(Page::Plan) => ("Study plan", Act::Back),
             Some(Page::Map(_)) => (label, Act::Back),
@@ -167,7 +196,12 @@ impl Hall {
         let (heading, reason, action, symbol, color) = match offer {
             practice::Recommendation::RetryMissed { count, .. } => (
                 format!("Retry missed · {count}"),
-                "Try your most recent miss again".to_owned(),
+                if cfg!(target_os = "macos") {
+                    "Try your most recent missed answer again"
+                } else {
+                    "Try your most recent miss again"
+                }
+                .to_owned(),
                 "Start retry",
                 "rotate-ccw",
                 colors().flame,
@@ -175,6 +209,8 @@ impl Hall {
             practice::Recommendation::ReviewDue { since, .. } => {
                 let when = if *since < today() {
                     format!("Overdue since {since}")
+                } else if cfg!(target_os = "macos") {
+                    "Ready to review today".to_owned()
                 } else {
                     "Returned today".to_owned()
                 };

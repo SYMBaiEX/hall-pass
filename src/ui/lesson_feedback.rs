@@ -128,7 +128,27 @@ impl Feedback<'_> {
         } else {
             colors().accent
         };
-        let (status, mut announcement) = result_status(r.pass, self.receipt);
+        let (mut status, mut announcement) = result_status(r.pass, self.receipt);
+        if cfg!(target_os = "macos") {
+            match (r.pass, self.receipt) {
+                (true, Receipt::Check) => {
+                    status = "Correct · not submitted".into();
+                    announcement =
+                        "Correct. Submit practice to record your pass, or keep editing.".into();
+                }
+                (false, Receipt::Check) => {
+                    status = "Try again · not submitted".into();
+                }
+                (true, Receipt::Saved { xp: 0, .. }) => {
+                    announcement =
+                        "Review saved. Your first correct submission already earned XP.".into();
+                }
+                (true, Receipt::Saved { xp, milestone }) => {
+                    announcement = format!("{milestone}. Practice saved. {xp} XP awarded.");
+                }
+                _ => {}
+            }
+        }
         let retry_choice = e.kind == "pick" && !r.pass && matches!(self.receipt, Receipt::Check);
         if retry_choice {
             announcement = "Nothing was submitted. Choose another answer to try again.".into();
@@ -166,6 +186,12 @@ impl Feedback<'_> {
                     )
                     .children(next),
             )
+            .when(cfg!(target_os = "macos") && r.pass && matches!(self.receipt, Receipt::Check), |v| {
+                v.child(txt("Submit practice to record your pass. You can keep editing first.", ty::CONTROL, colors().soft))
+            })
+            .when(cfg!(target_os = "macos") && matches!(self.receipt, Receipt::Unsaved), |v| {
+                v.child(txt("Your attempt could not be saved. Keep this lesson open and submit again to retry.", ty::CONTROL, colors().ink))
+            })
             .when(correction, |v| {
                 v.child(txt(
                     "You revised your answer and got it right.",
@@ -204,6 +230,20 @@ impl Feedback<'_> {
         // The options are still right above the result. Editing a single choice
         // means tapping another one, so this needs no separate editor controls.
         if retry_choice {
+            if cfg!(target_os = "macos") && !e.hint.trim().is_empty() {
+                info = info.child(
+                    row().child(
+                        key_button(
+                            cx,
+                            if self.hint { "Hide hint" } else { "Show hint" },
+                            "lightbulb",
+                            toggle_hint,
+                            false,
+                        )
+                        .aria_expanded(self.hint),
+                    ),
+                );
+            }
             return if self.hint && !e.hint.trim().is_empty() {
                 info.child(rich(&e.hint, self.large))
             } else {
