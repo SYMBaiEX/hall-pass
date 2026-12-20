@@ -39,7 +39,7 @@ const RECEIPT_BADGE: f32 = 28.;
 const RECEIPT_LINE: f32 = 18.;
 const HIDDEN_LINE: f32 = 15.;
 const SHOWN_MEDALS: usize = 2;
-fn receipt_text(m: &Unlock, size: f32, line: f32) -> Div {
+fn receipt_text(index: usize, m: &Unlock, size: f32, line: f32) -> Stateful<Div> {
     let c = colors();
     let separator = "  ·  ";
     let text = format!("{}{}{}", m.name, separator, m.reason);
@@ -47,11 +47,13 @@ fn receipt_text(m: &Unlock, size: f32, line: f32) -> Div {
     let name_end = m.name.len();
     let reason_start = name_end + separator.len();
     div()
+        .id(("receipt-text", index))
+        .role(Role::Paragraph)
+        .aria_label(format!("{}. {}", m.name, m.reason))
         .min_w_0()
         .text_size(px(size))
         .text_color(rgb(c.soft))
         .line_height(px(line))
-        .truncate()
         .child(StyledText::new(text).with_highlights(vec![
             (
                 0..name_end,
@@ -85,7 +87,7 @@ fn medal_row(index: usize, m: &Unlock) -> Stateful<Div> {
             Finish::Earned,
             RECEIPT_BADGE,
         ))
-        .child(receipt_text(m, ty::CONTROL as f32, RECEIPT_LINE))
+        .child(receipt_text(index, m, ty::CONTROL as f32, RECEIPT_LINE).flex_1())
 }
 
 fn more_row(hidden: &[Unlock]) -> Stateful<Div> {
@@ -95,7 +97,6 @@ fn more_row(hidden: &[Unlock]) -> Stateful<Div> {
         .map(|m| format!("{}. {}", m.name, m.reason))
         .collect::<Vec<_>>()
         .join("; ");
-    let detailed = viewport().width >= 740.;
     row()
         .id(("receipt-more-medals", count))
         .role(Role::Group)
@@ -119,6 +120,7 @@ fn more_row(hidden: &[Unlock]) -> Stateful<Div> {
         .child(
             col()
                 .min_w_0()
+                .flex_1()
                 .gap(px(1.))
                 .child(
                     txt(format!("+{count} more"), ty::META, colors().soft)
@@ -126,13 +128,11 @@ fn more_row(hidden: &[Unlock]) -> Stateful<Div> {
                         .line_height(px(RECEIPT_LINE))
                         .truncate(),
                 )
-                .when(detailed, |details| {
-                    details.children(
-                        hidden
-                            .iter()
-                            .map(|m| receipt_text(m, ty::META as f32, HIDDEN_LINE)),
-                    )
-                }),
+                .children(
+                    hidden.iter().enumerate().map(|(i, m)| {
+                        receipt_text(SHOWN_MEDALS + i, m, ty::META as f32, HIDDEN_LINE)
+                    }),
+                ),
         )
 }
 

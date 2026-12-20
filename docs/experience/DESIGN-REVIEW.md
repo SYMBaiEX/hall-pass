@@ -79,3 +79,21 @@ In a synthetic browser exercise, marking every item Met left the work unsubmitte
 The studio shows Now playing or Paused only for the matching track and provider. The fixtures cover idle, error, a different track and another provider. These checks use a simulated player and never control a learner’s music.
 
 [Clipped list](evidence/study-controls/list-before.png) · [Revised list](evidence/study-controls/list-after.png) · [End of list](evidence/study-controls/list-end.png) · [Paused track](evidence/study-controls/studio-paused.png)
+
+## CD-11 · Return to a missed lesson
+
+Home offers **Retry lesson** when the current lesson has an unresolved attempt. A check of 901 in the arithmetic lesson restored that answer on the next visit. Correcting it to 900 earned credit once. The following visit offered **Continue learning**. The Mac smoke journey clicked the rendered action at 1320 and 480 pixels. Chrome also checked the stored draft, goal and stars on reload.
+
+[Mac compact Home](evidence/recovery/mac-retry.png) · [Browser after a missed check](evidence/recovery/browser-retry.png)
+
+## CD-12 · Read an award on a phone
+
+The transient study bar shows a medal, a short message and earned XP. The receipt keeps the full award names and reasons. On the iPhone 17 Pro simulator, the Python result wrapped the Code artisan reason onto a second line. The controls remained separate from Music and Wisp.
+
+[Previous result](evidence/ios/19-iphone17pro-submitted-result.png) · [Readable receipt](evidence/recovery/phone-receipt.png)
+
+## CD-13 · Switch subjects without losing a draft
+
+Work in AI leaves the first General Education action at **Start learning**. The standard reader can resume a compatible saved draft in a selected subject. Successfully opening another lesson takes priority, while a failed load keeps the previous selection. The Chrome test covered this round trip, a locked lesson and an older revision, using a synthetic learner.
+
+[Fresh subject after switching](evidence/recovery/browser-new-subject.png)

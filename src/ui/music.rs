@@ -1462,7 +1462,9 @@ impl Hall {
                 })
         };
         if let Some(reward) = reward {
-            return bar.child(reward.when(touch, |v| v.mr_0().max_w(px(width * 0.5))));
+            return bar.child(reward.when(touch, |v| {
+                v.mr_0().when(width >= 740., |v| v.max_w(px(width * 0.5)))
+            }));
         }
         let date = today();
         let metrics_width = if touch {

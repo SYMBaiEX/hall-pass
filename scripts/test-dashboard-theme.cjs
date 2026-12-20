@@ -216,6 +216,36 @@ test('compact Paths clears an empty search once with Enter or Space', async t =>
   }
 })
 
+test('work in another subject leaves the fresh Home action and destination intact', async t => {
+  const browser = await chromium.launch({ channel: 'chrome', args: ['--enable-unsafe-swiftshader'] })
+  t.after(() => browser.close())
+  const page = await dashboard(browser)
+  await home(page)
+  // These controls are painted on the same GPUI canvas. Compare only the
+  // action text, excluding the moving artwork and any activity on the right.
+  const action = () => page.screenshot({ clip: { x: 327, y: 351, width: 99, height: 23 } })
+  const fresh = await action()
+  const previous = 'ml-first-what-makes-a-system-learn'
+  await page.evaluate(previous => {
+    const save = (key, value) => localStorage.setItem(window.hpKey(key), JSON.stringify(value))
+    save('hallpass.library.v1', ['org.hallpass.general', 'org.hallpass.ai'])
+    save('hallpass.practice.v1', { last: previous, completed: [previous] })
+    localStorage.setItem(window.hpKey('hallpass.workspace.path'), 'general')
+    history.replaceState(null, '', '/dashboard')
+  }, previous)
+  await page.reload()
+  await page.waitForURL(/#Dashboard\/general\/0\/$/)
+  await page.locator('#workspace-loading').waitFor({ state: 'detached' })
+  await painted(page)
+  assert.equal(await page.evaluate(() => window.hpLibrary.installedIds().size), 2)
+  assert.ok(fresh.equals(await action()), 'Activity elsewhere should not change Start learning')
+  if (process.env.HP_SHOTS) await page.screenshot({path: process.env.HP_SHOTS + '/fresh-after-switch.png'})
+  await page.mouse.click(350, 363)
+  await page.waitForURL('**/dashboard#Dashboard/general/0/ge01-arithmetic-with-meaning')
+  assert.deepEqual(await page.evaluate(() => JSON.parse(
+    localStorage.getItem(window.hpKey('hallpass.practice.v1'))).completed), [previous])
+})
+
 test('only a correct submission counts toward a persistent weekly goal, including with rewards hidden', async t => {
   const browser = await chromium.launch({ channel: 'chrome', args: ['--enable-unsafe-swiftshader'] })
   t.after(() => browser.close())
@@ -252,6 +282,8 @@ test('only a correct submission counts toward a persistent weekly goal, includin
   await home(page)
   assert.equal((await progress()).goal, 5)
   await shot('five-days-reloaded')
+  const action = () => page.screenshot({ clip: { x: 327, y: 351, width: 99, height: 23 } })
+  const firstAction = await action()
 
   // Check an incorrect answer and choose Retry later. The wrong answer is
   // retained for practice, but it cannot be submitted for completion credit.
@@ -283,6 +315,7 @@ test('only a correct submission counts toward a persistent weekly goal, includin
   assert.equal(wrong.streak, 0)
   assert.equal(wrong.stars, 0)
   await shot('wrong-reloaded')
+  assert.ok(!firstAction.equals(await action()), 'A pending retry must replace Start learning')
 
   // Reopen the saved exercise, correct it, and Submit.
   await Promise.all([

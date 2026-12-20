@@ -1,5 +1,17 @@
 use super::*;
 
+fn path_started(profile: &Profile, module: &Module) -> bool {
+    let (active, _) = profile.resume_position();
+    module.ordered().any(|lesson| {
+        module.uid(lesson) == active
+            || profile.done(module, lesson)
+            || profile.started(module, lesson)
+    }) || profile.history.iter().any(|(uid, _, _)| {
+        uid.split_once('/')
+            .is_some_and(|(path, _)| path == module.id)
+    })
+}
+
 impl Hall {
     pub fn dashboard(&self, cx: &Cx) -> Div {
         let Some(key) = self.lib.next(&self.p) else {
@@ -64,7 +76,8 @@ impl Hall {
                     }
                 })
                 .collect(),
-            started: self.lib.lookup(&self.p.active).is_some(),
+            started: path_started(&self.p, m),
+            retry: !self.p.done(m, l) && self.p.unresolved_miss(m, l),
             stage,
             warmup: stage.map(|(i, ..)| self.warmup(i, l, cx)),
             bridge_open: stage.is_some_and(|(i, ..)| self.bridge == Some(i)),
@@ -154,5 +167,42 @@ impl Hall {
             )
         });
         dashboard::warmup(cx, i, Act::Bridge(i), body)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Profile, parse, path_started, today};
+
+    #[test]
+    fn work_in_one_path_does_not_start_another() {
+        let first = parse(include_bytes!("../../templates/starter.json"), false).unwrap();
+        let mut second = first.clone();
+        second.id = "example.second".into();
+        let lesson = first.ordered().next().unwrap();
+        let mut profile = Profile::default();
+
+        assert!(!path_started(&profile, &first));
+        assert!(!path_started(&profile, &second));
+
+        profile.active = first.uid(lesson);
+        assert!(path_started(&profile, &first));
+        assert!(!path_started(&profile, &second));
+
+        profile.active.clear();
+        profile.set_draft(&first, lesson, "synthetic answer".into());
+        assert!(path_started(&profile, &first));
+        assert!(!path_started(&profile, &second));
+
+        profile.drafts.clear();
+        profile.submit(&first, lesson, false, today());
+        assert!(path_started(&profile, &first));
+        assert!(!path_started(&profile, &second));
+        assert!(profile.unresolved_miss(&first, lesson));
+
+        profile.submit(&first, lesson, true, today());
+        assert!(path_started(&profile, &first));
+        assert!(!path_started(&profile, &second));
+        assert!(!profile.unresolved_miss(&first, lesson));
     }
 }

@@ -26,7 +26,7 @@ window.HallPass.register('/catalog.js', signal => {
   const library = window.hpLibrary
   let directory
   let paths, all, active, recent, access
-  const done = new Set(), missed = new Set()
+  const done = new Set(), missed = new Set(), drafted = new Set()
   const retryMode = () => new URLSearchParams(location.search).get('retry') === '1'
   let progressDirty = true
   const toLesson = lesson => '/learn?id=' + encodeURIComponent(lesson.id)
@@ -107,7 +107,7 @@ window.HallPass.register('/catalog.js', signal => {
     const next = p.records.find(r => !access.get(r.lesson.id).done)
     const returning = recent?.path === p
     const target = next || (returning ? recent : p.records[0])
-    const start = !returning && next === p.records[0]
+    const start = !returning && next === p.records[0] && !drafted.has(next.lesson.id) && !missed.has(next.lesson.id)
     text.append(el('h2',null,p.title),el('p',null,p.description))
     const actions = el('div','actions')
     const label = start ? 'Start path' : (next ? 'Continue' : 'Review') + ' · ' + target.lesson.title
@@ -495,27 +495,34 @@ window.HallPass.register('/catalog.js', signal => {
   }
   function readProgress() {
     progressDirty = false
-    let progress
+    let progress, selected
     try {
       progress = JSON.parse(localStorage.getItem(window.hpKey('hallpass.practice.v1')))
+      if (hosted) selected = localStorage.getItem(window.hpKey('hallpass.workspace.path'))
     } catch { /* Private storage may be unavailable. */ }
     access = window.hpAccess(paths, progress)
     done.clear()
     missed.clear()
+    drafted.clear()
     const last = all.find(r => r.lesson.id === progress?.last)
     recent = last
     // GPUI saves a draft on edit, before a submission sets the last lesson.
+    // Its selected path can differ from the last recorded lesson.
+    const selectedPath = paths.find(path => path.slug === selected)
     let newest = -Infinity
     for (const record of all) {
       const {lesson} = record
       const entry = access.get(lesson.id)
       if (entry.done) done.add(lesson.id)
       if (progress?.missed?.[lesson.id] === lesson.revision) missed.add(lesson.id)
-      if (last || entry.done || entry.required) continue
+      if (entry.done || entry.required) continue
       const draft = progress?.drafts?.[lesson.id]
       if (!draft || draft.started === false || draft.exerciseId !== lesson.exerciseId ||
           draft.revision !== lesson.revision || typeof draft.text !== 'string' || !draft.text.trim()) continue
       const saved = typeof draft.savedAt === 'string' ? Date.parse(draft.savedAt) : NaN
+      if (!Number.isFinite(saved)) continue
+      drafted.add(lesson.id)
+      if (last && (!selectedPath || last.path === selectedPath || record.path !== selectedPath)) continue
       if (saved > newest) {
         newest = saved
         recent = record
@@ -525,7 +532,7 @@ window.HallPass.register('/catalog.js', signal => {
     if (recent) {
       const required = access.get(recent.lesson.id).required
       const lesson = required || recent.lesson
-      const label = required ? 'Required first' : last ? 'Last opened' : 'Saved draft'
+      const label = required ? 'Required first' : recent === last ? 'Last opened' : 'Saved draft'
       $('resume').append(el('div','index-label',label),link(lesson.title+' →',null,toLesson(lesson)))
     }
   }

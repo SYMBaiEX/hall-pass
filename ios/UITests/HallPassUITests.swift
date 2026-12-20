@@ -177,12 +177,13 @@ final class HallPassUITests: XCTestCase {
     }
 
     // GPUI exposes only the visible portion of a scrolling page to XCTest.
-    private func scrollToControl(_ label: String) -> XCUIElement {
+    @discardableResult
+    private func scrollToControl(_ label: String, minimumHeight: CGFloat = 15) -> XCUIElement {
         let target = find(label)
         let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.76))
         let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.36))
         for _ in 0..<7 {
-            if target.exists && target.isHittable && target.frame.height >= 15 { break }
+            if target.exists && target.isHittable && target.frame.height >= minimumHeight { break }
             start.press(forDuration: 0.1, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.3)
         }
         return visible(label)
@@ -402,8 +403,27 @@ final class HallPassUITests: XCTestCase {
         visible("Run").tap()
         visible("Correct.*")
         visible("Submit").tap()
-        visible("Lesson complete.*You practiced Hello, night shift.*Up next, Let Python calculate.*")
+        visible("Lesson complete.*30 XP awarded.*You practiced Hello, night shift.*Up next, Let Python calculate.*")
+        let reward = visible(".*Plus 30 XP.*").frame
+        let music = visible("Study music").frame
+        let guide = visible("Wisp, your Hall Pass guide").frame
+        XCTAssertLessThanOrEqual(music.maxX, reward.minX + 1)
+        XCTAssertLessThanOrEqual(reward.maxX, guide.minX + 1)
         capture("Submitted result")
+
+        // The durable receipt exposes every reward, including the wrap of longer reasons.
+        scrollToControl("Daily stars +1/3")
+        scrollToControl("Scholar.*Bronze[.] Passed 1 lesson")
+        let codingReward = scrollToControl("Code artisan.*Bronze[.] Solved 1 coding exercise", minimumHeight: 35)
+        XCTAssertGreaterThanOrEqual(codingReward.frame.height, 35)
+        capture("Readable earned rewards")
+        let next = find("Next")
+        let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.36))
+        let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.76))
+        for _ in 0..<7 {
+            if next.exists && next.isHittable { break }
+            start.press(forDuration: 0.1, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.3)
+        }
         visible("Next").tap()
         visible("Let Python calculate")
     }
