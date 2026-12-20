@@ -218,7 +218,13 @@ pub fn panel(
                         .child(txt(rank.name, ty::BODY, c.xp())),
                 ),
         )
-        .child(bar(progress, goal, true))
+        .child(goal_bar(
+            "companion-rank",
+            "Rank progress",
+            progress,
+            goal,
+            true,
+        ))
         .child(title(hint, ty::CONTROL))
         .child(RankStrip {
             lessons,
@@ -276,7 +282,7 @@ pub fn panel(
                             ty::CONTROL,
                             if done { c.green } else { c.ink },
                         ))
-                        .child(bar(q.count, q.goal, true)),
+                        .child(goal_bar(symbol, q.title, q.count, q.goal, true)),
                 ),
         );
         quests = quests.child(step_view(step, resolved, role, cx));

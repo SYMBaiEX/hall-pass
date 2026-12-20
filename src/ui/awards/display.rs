@@ -12,7 +12,7 @@ pub(super) struct Record {
 
 impl Record {
     pub(super) fn new(p: &Profile, id: &str, date: NaiveDate) -> Self {
-        let student = if p.name.is_empty() {
+        let student = if p.name.trim().is_empty() {
             "Learner"
         } else {
             &p.name
@@ -80,6 +80,48 @@ impl Preview {
     }
 }
 
+/// Show the same engraving before the first award without creating a credential
+/// or letting the sample reach the export action.
+#[cfg(target_os = "macos")]
+#[derive(IntoElement)]
+struct SampleSheet;
+
+#[cfg(target_os = "macos")]
+impl RenderOnce for SampleSheet {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let preview = window.use_keyed_state("sample-sheet", cx, |_, cx| {
+            Preview::load(
+                Record {
+                    student: "Sample Learner".into(),
+                    label: "Computer Science · v1.2.0".into(),
+                    id: "org.hallpass.cs".into(),
+                    date: NaiveDate::from_ymd_opt(2026, 12, 15).unwrap(),
+                },
+                cx,
+            )
+        });
+        let width = if viewport().inner() < CERTIFICATE_INLINE {
+            102.
+        } else {
+            186.
+        };
+        row()
+            .flex_none()
+            .justify_center()
+            .w(px(width))
+            .h(px(width * 210. / 297.))
+            .when_some(preview.read(cx).image.clone(), |v, sheet| {
+                v.child(material::reveal(
+                    "sample-arrival",
+                    div()
+                        .size_full()
+                        .shadow(vec![material::shade(4., 9., 0., 115)])
+                        .child(img(sheet).size_full().object_fit(ObjectFit::Contain)),
+                ))
+            })
+    }
+}
+
 #[derive(IntoElement)]
 struct Earned {
     record: Record,
@@ -100,10 +142,11 @@ impl RenderOnce for Earned {
         });
         let state = preview.read(cx);
         let expanded = state.expanded;
-        let vertical = expanded || width < CERTIFICATE_INLINE;
+        let beside = expanded && width >= layout::SUMMARY_WIDTH;
+        let vertical = (expanded && !beside) || width < CERTIFICATE_INLINE;
         let padding = look().space(space::LG);
         let c = colors();
-        let side_actions = width >= layout::SUMMARY_WIDTH;
+        let side_actions = width >= layout::SUMMARY_WIDTH && !beside;
         let mut actions = if side_actions {
             col().flex_none()
         } else {
@@ -112,8 +155,13 @@ impl RenderOnce for Earned {
         .gap(px(space::SM))
         .child(save);
         // Reserve the sheet's full footprint while the worker prepares the image.
-        let w = if expanded {
-            (width - 2. * padding - space::XS).min(594.)
+        let w = if beside {
+            // Leave room for the header, study bar and name reminder, and
+            // keep enough width for the record and both controls alongside.
+            let fit = (viewport().height - 430.) * 297. / 210.;
+            fit.clamp(400., 850.).min(width - 3. * padding - 290.)
+        } else if expanded {
+            (width - 2. * padding - space::XS).min(740.)
         } else {
             (width * 0.24).clamp(224., 286.)
         };
@@ -153,6 +201,12 @@ impl RenderOnce for Earned {
                 smoke::CERT_PREVIEW.set(bounds.get(1).map(|button| (button.center(), expanded)));
             })
         });
+        #[cfg(target_os = "macos")]
+        let paper = if expanded {
+            material::reveal(("earned-sheet", key), paper)
+        } else {
+            paper.into_any_element()
+        };
         let (subject, code) = certificate::title_and_code(&record.label, &record.id);
         let text = col()
             .min_w_0()
@@ -242,6 +296,7 @@ pub(super) fn collection(mut view: Div, hall: &Hall, cx: &Cx) -> Div {
             credit_size,
             colors().soft,
         ));
+    let sample = cfg!(target_os = "macos") && empty && viewport().inner() >= 420.;
     let heading = row()
         .gap(px(if compact_hero {
             space::XS
@@ -250,17 +305,21 @@ pub(super) fn collection(mut view: Div, hall: &Hall, cx: &Cx) -> Div {
         } else {
             space::MD
         }))
-        .child(hall.item(
-            3,
-            if compact_hero {
-                mark::DIPLOMA * 0.54
-            } else if compact {
-                mark::DIPLOMA * 0.72
-            } else {
-                mark::DIPLOMA
-            },
-        ))
+        .when(!sample, |v| {
+            v.child(hall.item(
+                3,
+                if compact_hero {
+                    mark::DIPLOMA * 0.54
+                } else if compact {
+                    mark::DIPLOMA * 0.72
+                } else {
+                    mark::DIPLOMA
+                },
+            ))
+        })
         .child(intro.flex_1());
+    #[cfg(target_os = "macos")]
+    let heading = heading.when(sample, |v| v.child(SampleSheet));
     view = view.child(if empty {
         material::surface(heading, Level::Hero)
             .p(px(look().space(if compact {
@@ -275,6 +334,20 @@ pub(super) fn collection(mut view: Div, hall: &Hall, cx: &Cx) -> Div {
     } else {
         heading.mt(px(space::SM))
     });
+    #[cfg(target_os = "macos")]
+    if !empty && p.name.trim().is_empty() {
+        view = view.child(
+            row()
+                .flex_wrap()
+                .gap(px(space::SM))
+                .child(txt(
+                    "Your PDF will say “Learner” until you add your name.",
+                    ty::CONTROL,
+                    colors().soft,
+                ))
+                .child(link(cx, "Edit profile", Act::Go(Page::Profile))),
+        );
+    }
     let mut earned: Vec<_> = p.credentials.iter().collect();
     earned.sort_by_key(|(_, date)| std::cmp::Reverse(**date));
     for (id, date) in earned {
@@ -312,7 +385,7 @@ mod tests {
         assert_eq!(award.label, "Field Notes · v1.0.0");
         assert!(award.pdf().unwrap().starts_with(b"%PDF-"));
         let image = award.clone().image().expect("real certificate thumbnail");
-        assert_eq!(image.as_bytes(0).unwrap().len(), 594 * 420 * 4);
+        assert_eq!(image.as_bytes(0).unwrap().len(), 1188 * 840 * 4);
         profile.name = "Sam".into();
         assert_ne!(
             gpui::hash(&award),

@@ -64,6 +64,47 @@ pub(super) fn start(w: &Window, cx: &mut Cx) {
                 this.update(cx, |v, _| assert_eq!(v.page, page)).unwrap();
                 settle_pane(cx).await;
                 capture(cx, &format!("{prefix}-{name}")).await;
+                if page == Page::Plan {
+                    for (label, open) in [("Study tips", true), ("Stages", false)] {
+                        companion::click(cx, label);
+                        this.update(cx, |v, _| assert_eq!(v.show_guide, open))
+                            .unwrap();
+                        if open {
+                            settle_pane(cx).await;
+                            capture(cx, &format!("{prefix}-study-tips")).await;
+                        }
+                    }
+                }
+                if page == Page::Plan && width < 1000. {
+                    act(cx, Act::Go(Page::Study(math.into())));
+                    this.update(cx, |v, _| {
+                        assert!(v.p.in_plan);
+                        assert_eq!(v.page, Page::Study(math.into()));
+                        assert_eq!(v.queue, v.plan_queue());
+                    })
+                    .unwrap();
+                }
+                if page == Page::Practice && width > 1000. {
+                    for (label, expected) in
+                        [("History", "History"), ("Missed", "Missed"), ("All", "")]
+                    {
+                        companion::click(cx, label);
+                        this.update(cx, |v, _| {
+                            assert_eq!(v.filter, expected);
+                            assert_eq!(v.selection.page, 0);
+                        })
+                        .unwrap();
+                    }
+                }
+                if page == Page::Awards {
+                    for (label, target) in [
+                        ("Certificates", Page::Certificates),
+                        ("Medals", Page::Awards),
+                    ] {
+                        companion::click(cx, label);
+                        this.update(cx, |v, _| assert_eq!(v.page, target)).unwrap();
+                    }
+                }
                 if page == Page::Paths {
                     companion::click(cx, "In progress");
                     this.update(cx, |v, _| {

@@ -85,27 +85,42 @@ impl Awards<'_> {
         } else {
             page_gap
         };
+        #[cfg(target_os = "macos")]
         let tabs = row()
-            .flex_wrap()
-            .gap(px(space::SM))
-            .child(chip(cx, "Medals", !certs, awards))
-            .child(chip(
+            .child(mac::kit::segments(
                 cx,
-                &format!("Certificates  ·  {}", count),
-                certs,
-                certificates,
+                "achievements-view",
+                vec![
+                    ("Medals", "Medals and weekly quests".into(), !certs, awards),
+                    (
+                        "Certificates",
+                        format!("Certificates, {count} earned"),
+                        certs,
+                        certificates,
+                    ),
+                ],
             ))
-            .when(!certs, |v| {
-                v.child(txt(
-                    if compact {
-                        "Select a medal."
-                    } else {
-                        "Select a medal to see how to earn it."
-                    },
-                    ty::CONTROL,
-                    colors().soft,
-                ))
+            .when(certs, |v| {
+                v.child(txt(format!("{count} earned"), ty::CONTROL, colors().soft))
             });
+        #[cfg(not(target_os = "macos"))]
+        let tabs = row().child(chip(cx, "Medals", !certs, awards)).child(chip(
+            cx,
+            &format!("Certificates  ·  {}", count),
+            certs,
+            certificates,
+        ));
+        let tabs = tabs.flex_wrap().gap(px(space::SM)).when(!certs, |v| {
+            v.child(txt(
+                if compact {
+                    "Select a medal."
+                } else {
+                    "Select a medal to see how to earn it."
+                },
+                ty::CONTROL,
+                colors().soft,
+            ))
+        });
         let view = col()
             .gap(px(page_gap))
             .child(col().gap(px(header_gap)).child(heading).child(tabs));
@@ -149,7 +164,13 @@ pub(super) fn progress(cx: &Cx, name: &str, n: usize, total: usize, destination:
             div()
                 .flex_1()
                 .min_w(px(layout::CERT_PROGRESS))
-                .child(bar(n, total, true)),
+                .child(goal_bar(
+                    ("certificate-goal", next_id()),
+                    name,
+                    n,
+                    total,
+                    true,
+                )),
         )
         .child(open);
     let line = if stacked { col() } else { row() };

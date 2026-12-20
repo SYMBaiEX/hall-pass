@@ -95,7 +95,13 @@ impl Medal {
                     .child(title(self.label(), ty::SMALL_TITLE).flex_1().min_w_0()),
             )
             .child(tag(marker, self.status(), shade))
-            .child(bar(self.track.count, self.tier.goal, earned))
+            .child(goal_bar(
+                "medal-detail",
+                &self.label(),
+                self.track.count,
+                self.tier.goal,
+                earned,
+            ))
             .child(
                 col()
                     .gap(px(space::TINY))
@@ -335,7 +341,13 @@ impl RenderOnce for MedalCard {
                                     )),
                             )
                             .child(txt(summary, ty::META, colors().soft))
-                            .child(bar(track.count, current.goal, true)),
+                            .child(goal_bar(
+                                "track-progress",
+                                track.title,
+                                track.count,
+                                current.goal,
+                                true,
+                            )),
                     ),
             )
             .child(
@@ -364,14 +376,13 @@ pub fn grid(collection: &Achievements) -> Div {
         layout::CHAPTER_COLUMNS,
     );
     let mut view = col().gap(px(look().space(space::MD)));
-    for group in collection.tracks.chunks(columns) {
-        view = view.child(
-            row()
-                .items_stretch()
-                .gap(px(look().space(space::MD)))
-                .children(group.iter().copied().map(MedalCard))
-                .children((group.len()..columns).map(|_| div().flex_1().min_w_0())),
-        );
+    for (index, group) in collection.tracks.chunks(columns).enumerate() {
+        let line = row()
+            .items_stretch()
+            .gap(px(look().space(space::MD)))
+            .children(group.iter().copied().map(MedalCard))
+            .children((group.len()..columns).map(|_| div().flex_1().min_w_0()));
+        view = view.child(material::settle_row(("medal-row", index), index, line));
     }
     view
 }

@@ -312,7 +312,13 @@ impl Hall {
                                     .font_weight(FontWeight::BOLD),
                                 ),
                         )
-                        .child(bar(value, target, met))
+                        .child(goal_bar(
+                            SharedString::from(label.to_owned()),
+                            label,
+                            value,
+                            target,
+                            met,
+                        ))
                 };
                 page = page.child(cap("STRUCTURE CHECK").flex_none()).child(
                     row()

@@ -157,7 +157,13 @@ impl Identity {
                         .font_weight(FontWeight::BOLD),
                     ),
             )
-            .child(bar(progress, XP_PER_LEVEL, true))
+            .child(goal_bar(
+                "profile-level",
+                "XP toward next level",
+                progress,
+                XP_PER_LEVEL,
+                true,
+            ))
             .when(!short, |v| {
                 v.child(txt(
                     format!(

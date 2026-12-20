@@ -104,6 +104,18 @@ pub fn motion() -> bool {
     }
 }
 
+pub fn settle_row(id: impl Into<ElementId>, index: usize, content: Div) -> AnyElement {
+    #[cfg(target_os = "macos")]
+    {
+        mac::motion::settle(id, index, content)
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = (id, index);
+        content.into_any_element()
+    }
+}
+
 pub fn reveal(id: impl Into<ElementId>, content: Div) -> AnyElement {
     if !motion() {
         return content.into_any_element();

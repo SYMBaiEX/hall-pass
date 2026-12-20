@@ -2177,6 +2177,34 @@ impl<P: Progress> View<'_, P> {
             layout::SEARCH
         };
         if wide {
+            #[cfg(target_os = "macos")]
+            let filters = mac::kit::segments(
+                cx,
+                "practice-filters",
+                PRACTICE_FILTERS
+                    .into_iter()
+                    .map(|name| {
+                        let label = if name.is_empty() { "All" } else { name };
+                        (
+                            label,
+                            format!("{label} exercises"),
+                            name == filter,
+                            Change::PracticeFilter(name.into()).into(),
+                        )
+                    })
+                    .collect(),
+            );
+            #[cfg(not(target_os = "macos"))]
+            let filters = row().child(
+                row()
+                    .flex_wrap()
+                    .p(px(space::TINY))
+                    .gap(px(space::TINY))
+                    .rounded(px(look().corner(radius::CONTROL)))
+                    .when(pills(), |v| v.rounded_full())
+                    .bg(material::fill(Level::Frame))
+                    .children(filter_buttons),
+            );
             view = view
                 .child(
                     row()
@@ -2188,18 +2216,7 @@ impl<P: Progress> View<'_, P> {
                         )
                         .child(self.practice_subject_menu(cx)),
                 )
-                .child(
-                    row().child(
-                        row()
-                            .flex_wrap()
-                            .p(px(space::TINY))
-                            .gap(px(space::TINY))
-                            .rounded(px(look().corner(radius::CONTROL)))
-                            .when(pills(), |v| v.rounded_full())
-                            .bg(material::fill(Level::Frame))
-                            .children(filter_buttons),
-                    ),
-                );
+                .child(filters);
         } else if compact_practice_queue() {
             view = view.child(search_field(self.search, "Search exercises", search_height));
         } else {
@@ -2413,6 +2430,12 @@ impl<P: Progress> View<'_, P> {
                         ),
                     )
                 }
+                #[cfg(target_os = "macos")]
+                let queue = div().child(mac::motion::settle(
+                    SharedString::from(format!("practice-{filter}-{}", self.selection.page)),
+                    0,
+                    queue,
+                ));
                 queue
             },
         )

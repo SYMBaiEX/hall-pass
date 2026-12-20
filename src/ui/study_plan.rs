@@ -35,6 +35,26 @@ impl Plan<'_> {
             if narrow { ty::SECTION } else { ty::PAGE },
         );
         let shortcut = link(cx, self.shortcut.0, self.shortcut.1);
+        #[cfg(target_os = "macos")]
+        let guide = mac::kit::segments(
+            cx,
+            "study-plan-view",
+            vec![
+                (
+                    "Stages",
+                    "Study plan stages".into(),
+                    !self.show_guide,
+                    self.toggle_guide.clone(),
+                ),
+                (
+                    "Study tips",
+                    "Study tips".into(),
+                    self.show_guide,
+                    self.toggle_guide.clone(),
+                ),
+            ],
+        );
+        #[cfg(not(target_os = "macos"))]
         let guide = button(
             cx,
             if self.show_guide {
@@ -87,9 +107,37 @@ impl Plan<'_> {
         #[cfg(target_os = "macos")]
         {
             let completed = self.stages.iter().filter(|s| s.done == s.total).count();
-            page = page.child(row().flex_wrap().gap(px(space::SM))
-                .child(txt(format!("{completed} of {} stages complete · Finish a stage to unlock the next.", self.stages.len()), ty::CONTROL, colors().soft))
-                .child(link(cx, "Choose a path", Act::Go(Page::Paths))));
+            if !self.show_guide && !self.stages.is_empty() {
+                let total = self.stages.len();
+                page = page.child(
+                    row()
+                        .gap(px(space::SM))
+                        .child(mac::kit::goal_ring(
+                            "plan-total",
+                            format!("{completed} of {total} stages complete"),
+                            completed,
+                            total,
+                            32.,
+                        ))
+                        .child(
+                            col()
+                                .flex_1()
+                                .min_w_0()
+                                .child(title(
+                                    format!("{completed} of {total} stages complete"),
+                                    ty::CONTROL,
+                                ))
+                                .when(completed < total, |v| {
+                                    v.child(txt(
+                                        "Finish a stage to unlock the next.",
+                                        ty::META,
+                                        colors().soft,
+                                    ))
+                                }),
+                        )
+                        .child(link(cx, "Choose a path", Act::Go(Page::Paths))),
+                );
+            }
         }
         if !mac {
             page = page.child(txt("These stages follow your installed paths. Finish each lesson to unlock the next. You can also study a path on its own.", ty::BODY, colors().ink).max_w(px(780.)));
@@ -133,15 +181,19 @@ impl Plan<'_> {
                                 )),
                         )
                         .when(open, |v| {
-                            v.child(
-                                lesson::rich(body, self.large)
-                                    .px(px(look().space(space::MD)))
-                                    .pb(px(look().space(space::MD))),
-                            )
+                            let detail = lesson::rich(body, self.large)
+                                .px(px(look().space(space::MD)))
+                                .pb(px(look().space(space::MD)));
+                            #[cfg(target_os = "macos")]
+                            let detail = material::reveal(("study-tip", i), detail);
+                            v.child(detail)
                         }),
                 );
             }
             page = page.child(row().child(link(cx, "Back to my stages", self.toggle_guide)));
+            if mac {
+                return page;
+            }
         }
         let count = self.stages.len();
         for (i, stage) in self.stages.into_iter().enumerate() {
@@ -259,7 +311,7 @@ impl Plan<'_> {
                         ty::META,
                         colors().soft,
                     ))
-                    .child(bar(done, total, active));
+                    .child(goal_bar(("stage-progress", key), name, done, total, active));
                 let status = row()
                     .gap(px(space::MD))
                     .child(
@@ -325,7 +377,7 @@ impl Plan<'_> {
                         v.child(material::reveal(("stage-details", key), details))
                     })
                     .children(warmup);
-                page = page.child(stage_panel);
+                page = page.child(material::settle_row(("plan-stage", key), i, stage_panel));
                 continue;
             }
             let name = title(

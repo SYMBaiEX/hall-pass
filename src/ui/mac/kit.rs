@@ -181,9 +181,25 @@ pub(in crate::ui) fn ring(
     total: usize,
     size: f32,
 ) -> impl IntoElement {
+    goal_ring(
+        id,
+        format!("{name}, {done} of {total} lessons completed"),
+        done,
+        total,
+        size,
+    )
+}
+
+pub(in crate::ui) fn goal_ring(
+    id: impl Into<ElementId>,
+    label: String,
+    done: usize,
+    total: usize,
+    size: f32,
+) -> impl IntoElement {
     let complete = done == total && total > 0;
     ProgressCircle::new(id)
-        .accessibility_label(format!("{name}, {done} of {total} lessons completed"))
+        .accessibility_label(label)
         .size(px(size))
         .flex_none()
         .color(rgb(if done == 0 {
