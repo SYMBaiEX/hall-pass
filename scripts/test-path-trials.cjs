@@ -180,7 +180,11 @@ async function journey(browser, width) {
       // site shell alive and that browser history revisits the same attempt.
       await page.goto(origin + '/teachers')
       await page.evaluate(() => { window.teacherHeader = document.querySelector('.topbar') })
-      await page.getByRole('link', {name:'Open the tank warm-up', exact:true}).press('Enter')
+      const mathLab = page.getByRole('link', {name:'Open math lab', exact:true})
+      assert.equal(await mathLab.getAttribute('href'), '/paths#lab-math')
+      const example = page.getByRole('link', {name:'tank example', exact:true})
+      assert.equal(await example.getAttribute('href'), '/paths#try-math')
+      await example.press('Enter')
       await page.waitForURL(origin + '/paths#try-math')
       await trial.getByRole('heading', {name:'How much water is left?'}).waitFor()
       assert(await page.evaluate(() => window.teacherHeader === document.querySelector('.topbar')),
