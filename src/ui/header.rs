@@ -7,7 +7,7 @@ use material::Level;
 const SEARCH_TRIGGER: f32 = 190.;
 
 pub(super) fn avatar_side() -> f32 {
-    if viewport().width < 700. {
+    if cfg!(target_os = "macos") || viewport().width < 700. {
         34.
     } else {
         mark::USER
@@ -63,6 +63,12 @@ impl Header {
         if viewport().editing_landscape() {
             return div().hidden();
         }
+        let native_mac = cfg!(target_os = "macos");
+        let (leading_accessory, trailing_accessory) = if native_mac {
+            (self.accessory, None)
+        } else {
+            (None, self.accessory)
+        };
         let xp = self.xp;
         let wide = viewport().width > layout::WIDE;
         let width = viewport().width;
@@ -84,7 +90,9 @@ impl Header {
             } else {
                 look().space(space::XL)
             }))
-            .gap(px(if condensed {
+            .gap(px(if native_mac {
+                if condensed { space::XS } else { space::MD }
+            } else if condensed {
                 space::SM
             } else if wide {
                 layout::NAV_GAP
@@ -121,7 +129,7 @@ impl Header {
                                 space::SM
                             }))
                             .when(search_expanded, |v| {
-                                v.w(px(SEARCH_TRIGGER))
+                                v.w(px(if native_mac { 170. } else { SEARCH_TRIGGER }))
                                     .px(px(space::SM))
                                     .border_1()
                                     .border_color(rgb(colors().edge))
@@ -157,10 +165,12 @@ impl Header {
                                                 .h(px(20.))
                                                 .min_w(px(28.))
                                                 .px(px(space::XXS))
-                                                .rounded(px(look().corner(radius::CHIP)))
-                                                .border_1()
-                                                .border_color(rgb(colors().edge))
-                                                .bg(rgb(colors().panel))
+                                                .when(!native_mac, |v| {
+                                                    v.rounded(px(look().corner(radius::CHIP)))
+                                                        .border_1()
+                                                        .border_color(rgb(colors().edge))
+                                                        .bg(rgb(colors().panel))
+                                                })
                                                 .child(txt(shortcut, ty::LABEL, colors().soft)),
                                         )
                                     })
@@ -172,12 +182,15 @@ impl Header {
                     .flex()
                     .items_center()
                     .gap(px(space::XS))
-                    .child(artwork::brand(mark::BRAND))
+                    .when(native_mac, |v| v.flex_none().min_h(px(layout::ACTION)))
+                    .child(artwork::brand(if native_mac { 29. } else { mark::BRAND }))
                     .when(wordmark, |logo| {
                         logo.child(
                             title(
                                 "Hall Pass",
-                                if wide {
+                                if native_mac {
+                                    ty::SMALL_TITLE
+                                } else if wide {
                                     ty::SECTION
                                 } else if compact {
                                     ty::SMALL_TITLE
@@ -188,9 +201,10 @@ impl Header {
                             .text_color(rgb(colors().brand)),
                         )
                     }),
-            );
+            )
+            .children(leading_accessory);
         el.child(div().flex_1())
-            .children(self.accessory)
+            .children(trailing_accessory)
             .child(
                 self.settings
                     .flex()
@@ -206,21 +220,31 @@ impl Header {
                     .flex()
                     .items_center()
                     .gap(px(space::SM))
+                    .when(native_mac, |v| {
+                        v.rounded(px(look().corner(radius::CONTROL)))
+                            .hover(|h| h.bg(rgb(colors().hover)))
+                    })
                     .when(show_xp, |v| {
                         v.child(
                             col()
                                 .flex_none()
                                 .gap(px(space::TINY))
-                                .w(px(layout::NAV_PROGRESS + 2. * space::SM))
+                                .w(px(if native_mac {
+                                    layout::NAV_PROGRESS
+                                } else {
+                                    layout::NAV_PROGRESS + 2. * space::SM
+                                }))
                                 .min_h(px(mark::USER))
                                 .justify_center()
-                                .px(px(space::SM))
                                 .py(px(space::TINY))
-                                .rounded(px(look().corner(radius::CHIP)))
-                                .when(pills(), |v| v.rounded_full())
-                                .border_1()
-                                .border_color(rgb(colors().control_edge))
-                                .bg(material::fill(Level::Well))
+                                .when(!native_mac, |v| {
+                                    v.px(px(space::SM))
+                                        .rounded(px(look().corner(radius::CHIP)))
+                                        .when(pills(), |v| v.rounded_full())
+                                        .border_1()
+                                        .border_color(rgb(colors().control_edge))
+                                        .bg(material::fill(Level::Well))
+                                })
                                 .child(
                                     row()
                                         .justify_between()
@@ -230,7 +254,11 @@ impl Header {
                                                 ty::META,
                                                 colors().ink,
                                             )
-                                            .font_weight(FontWeight::BOLD),
+                                            .font_weight(if native_mac {
+                                                FontWeight::MEDIUM
+                                            } else {
+                                                FontWeight::BOLD
+                                            }),
                                         )
                                         .child(txt(format!("{xp} XP"), ty::META, colors().xp())),
                                 )
@@ -244,11 +272,14 @@ impl Header {
                     .child(
                         div()
                             .border_1()
-                            .border_color(rgb(if self.profile_active {
-                                colors().accent
-                            } else {
-                                colors().selected_edge
-                            }))
+                            .border_color(rgba(0))
+                            .when(self.profile_active || !native_mac, |v| {
+                                v.border_color(rgb(if self.profile_active {
+                                    colors().accent
+                                } else {
+                                    colors().selected_edge
+                                }))
+                            })
                             .rounded_full()
                             .child(self.avatar),
                     ),

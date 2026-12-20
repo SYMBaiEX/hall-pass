@@ -9,6 +9,7 @@ function createSubjectPreview({examples, describe, target, announce, headerBotto
   }
   const freshAttempt = () => ({minutes:0, answer:null, twist:false, twistAnswer:null})
   const attempts = examples.map(freshAttempt)
+  const experiments = examples.map(() => ({}))
   function tankLevel(attempt) {
     if (attempt.twist) return attempt.twistAnswer === null ? 3 : [7,1,5][attempt.twistAnswer]
     return attempt.answer === null ? 8 - 2 * attempt.minutes : [2,3,5][attempt.answer]
@@ -52,6 +53,7 @@ function createSubjectPreview({examples, describe, target, announce, headerBotto
       if (transition === 'question' || key === 'back' || key.startsWith('topic')) {
         next.scrollIntoView({block:'start',behavior:'instant'})
       }
+      if (key.startsWith('work')) choice?.scrollIntoView({block:'nearest',behavior:'instant'})
       if (choice && (key.startsWith('option') || key === 'pump')) {
         // Keep the reader's install, open and resume actions alongside the
         // choice even when that row wraps on a phone.
@@ -75,11 +77,14 @@ function createSubjectPreview({examples, describe, target, announce, headerBotto
       button.dataset.choice = key
       return button
     }
-    function select(i, manual=true) {
+    function select(i, manual=true, lab=false) {
       view.index = i
       view.comparing = false
-      update('topic'+i, examples[i].title + ' ' + (attempts[i].twist ? examples[i].twist.prompt : examples[i].prompt))
-      if (manual) selected?.(i)
+      view.lab = lab
+      const item = examples[i]
+      update('topic'+i, lab ? fieldLabModel(item.topic).title :
+        item.title + ' ' + (attempts[i].twist ? item.twist.prompt : item.prompt))
+      if (manual) selected?.(i, lab)
     }
     function trial(i) {
       const {answer,minutes,twist,twistAnswer} = attempts[i]
@@ -94,7 +99,24 @@ function createSubjectPreview({examples, describe, target, announce, headerBotto
       examples.forEach((sample,i) => {
         const row = el('article','sample-row')
         const details = el('div')
-        details.append(el('h3',null,sample.goal),el('p',null,sample.work),el('small',null,describe(i)))
+        details.append(el('small','sample-role',sample.role),el('h3',null,sample.goal),
+          el('p',null,sample.work),el('small',null,describe(i)))
+        const open = view.workOpen === i
+        const label = open ? 'Hide the work' : 'See the work'
+        const toggle = control(label, 'work'+i, () => {
+          view.workOpen = open ? null : i
+          update('work'+i, open ? sample.role : sample.tryAtWork)
+        }, 'sample-disclosure')
+        toggle.setAttribute('aria-label',label+' · '+sample.topic)
+        toggle.setAttribute('aria-expanded',String(open))
+        const job = el('dl','sample-job')
+        job.id = 'work-'+sample.topic.toLowerCase()
+        toggle.setAttribute('aria-controls',job.id)
+        job.hidden = !open
+        for (const [name, value] of [
+          ['At work',sample.tryAtWork], ['Project',sample.project], ['Start with',sample.start],
+        ]) job.append(el('dt',null,name),el('dd',null,value))
+        details.append(toggle,job)
         const actions = el('div','sample-line')
         actions.append(trial(i))
         target(actions,i,view,control)
@@ -104,11 +126,31 @@ function createSubjectPreview({examples, describe, target, announce, headerBotto
       return panel
     }
     examples.forEach(({topic}, i) => {
-      const button = control(topic,'topic'+i,()=>select(i),'sample-topic')
+      const button = control(topic,'topic'+i,()=>select(i,true,!!view.lab),'sample-topic')
       button.id = 'try-' + topic.toLowerCase()
       button.setAttribute('aria-pressed',i === example)
       tabs.append(button)
     })
+    if (view.lab) {
+      const actions = el('div','sample-line')
+      target(actions,example,view,control)
+      const lab = createFieldLab({
+        topic:item.topic, state:experiments[example], actions, announce,
+        back:() => {
+          view.lab = false
+          update('experiment',round.title,'question')
+          selected?.(example,false)
+        },
+      })
+      lab.id = 'lab-'+item.topic.toLowerCase()
+      const title = lab.querySelector('.lab-title')
+      title.tabIndex = -1
+      title.dataset.choice = 'experiment-title'
+      work.classList.add('sample-laboratory')
+      work.append(tabs,lab)
+      panel.append(work)
+      return panel
+    }
     const drawing = illustration(item,attempt)
     const heading = el('h2', null, round.title)
     const prompt = el('div','sample-prompt')
@@ -169,6 +211,11 @@ function createSubjectPreview({examples, describe, target, announce, headerBotto
       work.append(actions)
     }
     const footer = el('div','sample-line')
+    footer.append(control('Try an experiment','experiment',()=>{
+      view.lab = true
+      update('experiment-title',fieldLabModel(item.topic).title,'question')
+      selected?.(example,true)
+    }))
     footer.append(control('Compare paths','compare',()=>{
       view.comparing = true
       update('back','Compare paths')

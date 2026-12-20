@@ -65,6 +65,7 @@ pub fn cap(t: impl Into<SharedString>) -> Div {
     txt(t, ty::LABEL, colors().accent).font_weight(FontWeight::BOLD)
 }
 
+#[cfg(not(target_os = "macos"))]
 pub struct LessonHeading<'a> {
     pub path: &'a str,
     pub lesson: &'a str,
@@ -74,6 +75,7 @@ pub struct LessonHeading<'a> {
     pub chapter: &'a str,
     pub area: f32,
 }
+#[cfg(not(target_os = "macos"))]
 impl LessonHeading<'_> {
     pub fn render(
         self,

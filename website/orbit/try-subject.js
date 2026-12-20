@@ -5,18 +5,25 @@ window.PublicSite.register('/orbit/try-subject.js', (signal) => {
   const stage = section.querySelector('.trial-stage')
   const share = section.querySelector('.trial-share')
   const status = section.querySelector('.trial-announcement')
-  const slugs = new Map(examples.map((item, i) => ['#try-' + item.topic.toLowerCase(), i]))
+  const slugs = new Map(examples.flatMap((item, index) => {
+    const slug = item.topic.toLowerCase()
+    return [['#try-' + slug, { index, lab: false }], ['#lab-' + slug, { index, lab: true }]]
+  }))
   const pathBySubject = examples.map((item) =>
     [...document.querySelectorAll('.path-plate')].find((plate) => item.path.endsWith('.' + plate.dataset.slug))
   )
-  const topicHash = (i) => '#try-' + examples[i].topic.toLowerCase()
-  const indexForHash = () => slugs.get(location.hash)
-  const view = { index: indexForHash() ?? 0, comparing: false }
+  const topicHash = (i, lab = false) => (lab ? '#lab-' : '#try-') + examples[i].topic.toLowerCase()
+  const fragmentForHash = () => slugs.get(location.hash)
+  const view = {
+    ...(fragmentForHash() || { index: 0, lab: false }),
+    comparing: false,
+  }
 
   const fallback = document.createElement('label')
   fallback.className = 'trial-share-fallback'
   fallback.hidden = true
-  fallback.textContent = 'Copy this question link'
+  const fallbackLabel = document.createTextNode('')
+  fallback.append(fallbackLabel)
   const field = document.createElement('input')
   field.inputMode = 'url'
   field.readOnly = true
@@ -29,15 +36,18 @@ window.PublicSite.register('/orbit/try-subject.js', (signal) => {
     status.textContent = message
   }
   function linkForTopic() {
-    return new URL('/paths' + topicHash(view.index), location.origin).href
+    return new URL('/paths' + topicHash(view.index, view.lab), location.origin).href
   }
   function refreshShare() {
     shareVersion++
     fallback.hidden = true
+    share.textContent = view.lab ? 'Copy experiment link' : 'Copy question link'
+    fallbackLabel.textContent = view.lab ? 'Copy this experiment link' : 'Copy this question link'
     field.value = linkForTopic()
   }
-  function selected(i) {
-    if (location.hash !== topicHash(i)) history.pushState(history.state, '', topicHash(i))
+  function selected(i, lab = false) {
+    const hash = topicHash(i, lab)
+    if (location.hash !== hash) history.pushState(history.state, '', hash)
     refreshShare()
   }
   function headerBottom() {
@@ -80,31 +90,35 @@ window.PublicSite.register('/orbit/try-subject.js', (signal) => {
   function reveal() {
     const previous = document.activeElement
     requestAnimationFrame(() => {
-      if (signal.aborted || indexForHash() === undefined || previous !== document.activeElement) return
-      stage.querySelector('[data-choice="topic' + view.index + '"]')?.focus({ preventScroll: true })
+      if (signal.aborted || !fragmentForHash() || previous !== document.activeElement) return
+      const focus = view.lab
+        ? stage.querySelector('.lab-title')
+        : stage.querySelector('[data-choice="topic' + view.index + '"]')
+      if (view.lab && focus) focus.tabIndex = -1
+      focus?.focus({ preventScroll: true })
       section.scrollIntoView({ block: 'start', behavior: 'instant' })
     })
   }
   function onHashChange() {
-    const fragmentIndex = indexForHash()
-    const index = location.hash ? fragmentIndex : 0
-    if (index === undefined) return
-    if (view.index !== index || view.comparing) {
-      view.index = index
-      view.comparing = false
+    const fragment = fragmentForHash()
+    const destination = location.hash ? fragment : { index: 0, lab: false }
+    if (!destination) return
+    if (view.index !== destination.index || view.lab !== destination.lab || view.comparing) {
+      Object.assign(view, destination, { comparing: false })
       mount()
-      announce(examples[index].topic + ' example')
+      announce(examples[view.index].topic + (view.lab ? ' experiment' : ' example'))
     }
-    if (fragmentIndex !== undefined) reveal()
+    if (fragment) reveal()
   }
   share.onclick = async () => {
     const url = linkForTopic()
+    const kind = view.lab ? 'Experiment' : 'Question'
     const version = ++shareVersion
     try {
       await navigator.clipboard.writeText(url)
       if (signal.aborted || version !== shareVersion) return
       fallback.hidden = true
-      announce('Question link copied.', true)
+      announce(kind + ' link copied.', true)
     } catch {
       if (signal.aborted || version !== shareVersion) return
       field.value = url
@@ -117,5 +131,5 @@ window.PublicSite.register('/orbit/try-subject.js', (signal) => {
   window.addEventListener('hashchange', onHashChange, { signal })
   mount()
   section.querySelector('.trial-tools').hidden = false
-  if (indexForHash() !== undefined) reveal()
+  if (fragmentForHash()) reveal()
 })

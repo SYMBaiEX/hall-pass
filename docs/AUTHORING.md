@@ -7,6 +7,20 @@ A v1 module is one UTF-8 JSON file containing the courses, lessons, exercises, w
 - The [module schema](https://github.com/SYMBaiEX/hall-pass-marketplace/blob/main/schemas/module.schema.json) and [catalog schema](https://github.com/SYMBaiEX/hall-pass-marketplace/blob/main/schemas/catalog.schema.json) support editor validation.
 - [The parser](../src/content.rs), [grader](../src/grade.rs) and [library](../src/store.rs) define the v1 rules.
 
+## Start with the Mac course workshop
+
+From the Mac source build, press **⌘K** and search for **Course workshop**, or choose **Explore → Module tools → Course workshop**. On narrow windows the menu is **Tools**. Pick **Use example lesson** for an editable copy of Reading Intervals, **Blank draft** to start from scratch, or **Open draft or module** to work from a local JSON file.
+
+1. In **Path details**, describe what the learner will do and why. Name the course and first chapter. Fill in the attribution, license and estimated time.
+2. In **Lesson editor**, give the learner a situation to picture. Explain the first idea in plain language. Use **First principles** to introduce unfamiliar terms or the origin of a method. Put supporting sources in the module when making historical claims.
+3. Break a worked example at the points where a learner could predict the next step. Separate those steps with blank lines. Keep a diagram, formula or code block inside its matching fences. Pick a different input for the exercise, give a hint about the next decision, and explain the answer in feedback.
+4. Use **Add lesson** to write a short answer, add a multiple-choice question or copy the current lesson. Set the correct choice explicitly. Move lessons within a chapter. In a compact window, use **Show sequence** first. A copy gets new lesson and exercise IDs. Removing the only lesson in a chapter also removes that chapter, and an empty course is removed with it.
+5. Use **Learner preview** to check the opening, reading, example and exercise. Preview is private. It never runs code, grades an answer or awards credit. Imported code, lab and portfolio exercises retain their original files, tests and rubrics. Use the module JSON to edit those details.
+6. **Save draft** keeps incomplete work and the current lesson. Save before quitting or switching accounts. Reopen the draft to continue with the same identity. Opening an installable module creates an independent copy with a new local module ID.
+7. **File → Validate module** checks whether the draft can be imported. **Export module** validates again and writes a separate JSON file. Both saves require a new filename. Keep drafts outside the installed Modules folder. Install the exported file with **Explore → Module tools → Import module** and run the exercise before sharing.
+
+The [Mac walkthrough](experience/MAC-STUDIO.md) shows what the learner sees at each step.
+
 ## Try it in a fresh profile
 
 Run these commands from the client root on a development Mac. The first setup fetches the [pinned Marketplace](../marketplace.lock). The app then uses a temporary library and the linked source with networking disabled. The first `list` should print nothing. `marketplace list` should show available paths without installing them.
@@ -29,7 +43,7 @@ cp templates/starter.json "$HALL_PASS_HOME/my-lesson.json"
 
 In **Paths**, open Reading Intervals. Run `30`, then `25`. Submit the passing answer to earn 10 XP. Submit again to verify that the total stays the same. In Field Notes, the starter for **Keep the zero days** drops zeros. Fix it, then check that its three output lines agree with the expected values. Try **Summarize both gardens** with `COUNT(mm)`. Quit and relaunch in the same shell to verify your drafts and progress. Run `unset HALL_PASS_HOME HALL_PASS_MARKETPLACE_DIR HALL_PASS_OFFLINE` before launching with your usual profile.
 
-For a new course, choose **Marketplace → Module tools → New module** and save your starter in Documents. Edit your ID, attribution and lesson. To bring it into your library, choose **Marketplace → Module tools → Import module** and select a JSON file. **Modules folder** opens the install directory. The default on macOS is `~/Library/Application Support/Hall Pass/Modules`. Keep working copies outside this directory. Import checks compatibility and replaces an installed copy atomically. Use a newer compatible version for any changes to an installed file. A last-known-good copy protects an existing module if a direct replacement is malformed or incompatible. The Marketplace shows the file and cause. Removing the original from the watched directory unloads it and retires its cached copy on the next scan. Progress remains keyed to stable IDs.
+To edit raw JSON on Mac, choose **Explore → Module tools → Save starter JSON…** and save your starter in Documents. On earlier builds this action is **New module**. Edit your ID, attribution and lesson. Use **Import module** to bring the JSON file into your library. **Modules folder** opens the install directory. The default on macOS is `~/Library/Application Support/Hall Pass/Modules`. Keep working copies outside this directory. Import checks compatibility and replaces an installed copy atomically. Use a newer compatible version for any changes to an installed file. A last-known-good copy protects an existing module if a direct replacement is malformed or incompatible. The Marketplace shows the file and cause. Removing the original from the watched directory unloads it and retires its cached copy on the next scan. Progress remains keyed to stable IDs.
 
 ## Build your own path
 

@@ -26,9 +26,14 @@ pub(super) struct Plan<'a> {
 
 impl Plan<'_> {
     pub(super) fn render(self, cx: &Cx) -> Div {
-        let narrow = viewport().inner() < 620.;
+        let mac = cfg!(target_os = "macos");
+        let narrow = viewport().inner() < if mac { 760. } else { 620. };
         let heading = title(
-            "Your study plan",
+            if mac {
+                "Study plan across subjects"
+            } else {
+                "Your study plan"
+            },
             if narrow { ty::SECTION } else { ty::PAGE },
         );
         let shortcut = link(cx, self.shortcut.0, self.shortcut.1);
@@ -65,14 +70,45 @@ impl Plan<'_> {
                     .child(tip.flex_1().min_w_0()),
             )
         };
-        let introduction = "These stages follow your installed paths. Finish each lesson to unlock the next. You can also study a path on its own.";
+        let introduction = if mac {
+            "An optional route across the subjects you have installed. Each stage has a purpose and a next lesson. Finish the earlier stages to unlock the later ones."
+        } else {
+            "These stages follow your installed paths. Finish each lesson to unlock the next. You can also study a path on its own."
+        };
         let mut page = col()
             .gap(px(look().space(if narrow { space::SM } else { space::MD })))
             .child(heading)
             .child(txt(introduction, ty::BODY, colors().ink).max_w(px(780.)))
             .child(actions);
+        #[cfg(target_os = "macos")]
+        {
+            page = page.child(
+                row()
+                    .flex_wrap()
+                    .gap(px(space::SM))
+                    .child(txt(
+                        "Prefer to stay with one subject?",
+                        ty::CONTROL,
+                        colors().soft,
+                    ))
+                    .child(link(cx, "Choose a path", Act::Go(Page::Paths))),
+            );
+        }
         if self.show_guide {
             for (i, &(heading, body)) in STUDY_TIPS.iter().enumerate() {
+                let body = if mac {
+                    match i {
+                        0 => {
+                            "Install a subject in **Explore**. The optional cross-subject plan groups related courses here. Removing a path keeps your work, and reinstalling brings it back."
+                        }
+                        5 => {
+                            "Open **My paths** and choose a subject to study it on its own. You keep credit for finished lessons when you return to the plan."
+                        }
+                        _ => body,
+                    }
+                } else {
+                    body
+                };
                 let open = self.guide_sections.contains(&i);
                 page = page.child(
                     card()
@@ -105,6 +141,7 @@ impl Plan<'_> {
             page = page.child(row().child(link(cx, "Back to my stages", self.toggle_guide)));
         }
         let count = self.stages.len();
+        let mut previous_stage: Option<&str> = None;
         for (i, stage) in self.stages.into_iter().enumerate() {
             let Stage {
                 name,
@@ -149,9 +186,81 @@ impl Plan<'_> {
                     control
                 };
                 row().child(action)
+            } else if mac {
+                row().child(txt(
+                    "Complete earlier stages first",
+                    ty::CONTROL,
+                    colors().soft,
+                ))
             } else {
                 tag("lock", label, colors().soft)
             };
+            if mac {
+                let context = col()
+                    .min_w_0()
+                    .gap(px(space::XS))
+                    .child(txt(
+                        format!("Stage {} of {count}", i + 1),
+                        ty::CONTROL,
+                        colors().soft,
+                    ))
+                    .child(title(
+                        name.to_owned(),
+                        if narrow { ty::CARD_TITLE } else { ty::SECTION },
+                    ))
+                    .child(txt(
+                        if locked {
+                            format!("Upcoming · {path} · {lesson}")
+                        } else if finished {
+                            format!("Review · {path} · {lesson}")
+                        } else {
+                            format!("Opens · {path} · {lesson}")
+                        },
+                        ty::CONTROL,
+                        colors().ink,
+                    ))
+                    .child(txt(
+                        format!("{done} of {total} lessons complete"),
+                        ty::META,
+                        colors().soft,
+                    ));
+                let destination = if narrow {
+                    context.child(action)
+                } else {
+                    row()
+                        .items_center()
+                        .gap(px(space::MD))
+                        .child(context.flex_1())
+                        .child(action.flex_none())
+                };
+                page = page.child(
+                    col()
+                        .min_w_0()
+                        .gap(px(space::SM))
+                        .child(rule())
+                        .child(destination)
+                        .when_some(previous_stage, |v, previous| {
+                            v.child(txt(
+                                format!("Follows · {previous}"),
+                                ty::META,
+                                colors().soft,
+                            ))
+                        })
+                        .child(title("Work toward", ty::ROW_TITLE))
+                        .child(txt(
+                            checkpoint.to_owned(),
+                            if self.large {
+                                ty::READING_LARGE
+                            } else {
+                                ty::BODY
+                            },
+                            colors().ink,
+                        ))
+                        .children(warmup),
+                );
+                previous_stage = Some(name);
+                continue;
+            }
             let name = title(
                 name.to_owned(),
                 if narrow { ty::CARD_TITLE } else { ty::SECTION },

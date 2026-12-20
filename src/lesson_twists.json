@@ -1,9 +1,20 @@
 [
   {
+    "path": "org.hallpass.general",
     "lesson": "ge01-arithmetic-with-meaning",
     "exercise": "ge01-tank-change-checkpoint",
+    "revision": "213a3550061ace716f361c64",
+    "nativeDigest": "a7e59d32f9ba9f1c68bc3a9797f39268fadb6c5358abf57de9a50094a89c7405",
+    "steps": [
+      "45 × 12 = 540 litres pumped out.",
+      "1280 − 540 = 740 litres remaining.",
+      "740 + 160 = 900 litres after the refill."
+    ],
     "prompt": "Start with 1280 litres, pump out 45 litres a minute for 13 minutes, then add 160 litres once. How much is left?",
-    "choices": ["855 litres", "900 litres"],
+    "choices": [
+      "855 litres",
+      "900 litres"
+    ],
     "correct": 0,
     "replies": [
       "One extra minute removes another 45 litres, so 900 − 45 = 855 litres.",
@@ -11,10 +22,21 @@
     ]
   },
   {
+    "path": "org.hallpass.ai",
     "lesson": "ml-first-what-makes-a-system-learn",
     "exercise": "ml-first-what-makes-a-system-learn",
+    "revision": "858e22f81bec96362c872832",
+    "nativeDigest": "4cb97368be8a422e5ec08de24723bfa7963fc0141ed843d9f0f3c76c8f92722f",
+    "steps": [
+      "Use last year’s measurements and storm labels to compare possible cutoffs.",
+      "Choose a cutoff according to the training goal. The rule now uses a fitted parameter.",
+      "Reading a new pressure with that fixed rule makes a prediction."
+    ],
     "prompt": "A weather model has a fixed cutoff of 998 hPa. It reads today’s pressure and predicts whether a storm will occur. Is it training or making a prediction?",
-    "choices": ["Training", "Making a prediction"],
+    "choices": [
+      "Training",
+      "Making a prediction"
+    ],
     "correct": 1,
     "replies": [
       "Training changes the model using past outcomes. The cutoff has stayed the same here.",
@@ -22,10 +44,20 @@
     ]
   },
   {
+    "path": "org.hallpass.web",
     "lesson": "python-hello-night-shift",
     "exercise": "python-hello-night-shift",
+    "revision": "dd1849a992a736da8cf4d84e",
+    "nativeDigest": "21b4c3dd8742d1bf85c68723087c2a7419569de3615f1cdf94bc195aadf37c30",
+    "steps": [
+      "Put the required message Dome ready between quotes.",
+      "Pass that text to print. Python displays the exact letters and space without the quotes."
+    ],
     "prompt": "What will Python display if you run print(\"Dome closed\")?",
-    "choices": ["Dome closed", "Dome ready"],
+    "choices": [
+      "Dome closed",
+      "Dome ready"
+    ],
     "correct": 0,
     "replies": [
       "Python displays the text between the quotes, including its capital D and space.",
@@ -33,14 +65,3525 @@
     ]
   },
   {
+    "path": "org.hallpass.cs",
     "lesson": "cs01-algorithms-across-cultures",
     "exercise": "cs01-ex-algorithm-stopping-rule",
+    "revision": "68ded0e191791299a9ec2c6d",
+    "nativeDigest": "e07828e00740320100274b8ded36d893a4619140e4bf3418941f010af6f2fd39",
+    "steps": [
+      "Start at zero and add the first number once for each unit in the second number.",
+      "For 6 × 4, four additions give 6, 12, 18, and 24. Stop after exactly four additions."
+    ],
     "prompt": "You’re searching an ordered 100-page book for page 72. You have ruled out pages 1 to 50. When should you stop?",
-    "choices": ["After three more steps", "When page 72 is found"],
+    "choices": [
+      "After three more steps",
+      "When page 72 is found"
+    ],
     "correct": 1,
     "replies": [
       "Three steps might be enough, but they could stop the search too early. The rule needs a definite way to recognize the target.",
       "Finding page 72 tells you when to stop, however many steps the search takes."
+    ]
+  },
+  {
+    "path": "org.hallpass.general",
+    "lesson": "ge01-units-and-conversions",
+    "exercise": "ge01-speed-conversion-checkpoint",
+    "revision": "c5b83014474f5e118001b693",
+    "nativeDigest": "05df12541e386b79736a21f23cfc0e18ba5b90346482c1b3911e3ab9796895c4",
+    "steps": [
+      "An hour has 3600 seconds, so 18 × 3600 = 64,800 metres per hour.",
+      "Divide by 1000 metres per kilometre to get 64.8 km/h."
+    ],
+    "prompt": "The cart now moves at 15 metres per second. What is that speed in kilometres per hour?",
+    "choices": [
+      "54 km/h",
+      "41.7 km/h"
+    ],
+    "correct": 0,
+    "replies": [
+      "One metre per second equals 3.6 km/h, so 15 × 3.6 = 54.",
+      "To convert metres per second into kilometres per hour, multiply by 3.6."
+    ]
+  },
+  {
+    "path": "org.hallpass.general",
+    "lesson": "ge01-rates-and-ratios",
+    "exercise": "ge01-printer-rate-checkpoint",
+    "revision": "73afc26610d4568707502f45",
+    "nativeDigest": "c215b107302300f069aa1c905a7744102216ff13665875be01099004987a9fd0",
+    "steps": [
+      "A prints 240 ÷ 15 = 16 pages per minute.",
+      "B prints 330 ÷ 22 = 15 pages per minute.",
+      "The difference is 1 page per minute, or 30 pages in 30 minutes."
+    ],
+    "prompt": "The same two printers run for 20 minutes. How many more pages does A print?",
+    "choices": [
+      "30 pages",
+      "20 pages"
+    ],
+    "correct": 1,
+    "replies": [
+      "The original difference was for 30 minutes. Find the extra pages per minute first.",
+      "A prints one more page each minute, so it prints 20 more over 20 minutes."
+    ]
+  },
+  {
+    "path": "org.hallpass.general",
+    "lesson": "ge01-algebra-unknowns",
+    "exercise": "ge01-spring-unknown-checkpoint",
+    "revision": "588cdfb48563fc22dc85f4e9",
+    "nativeDigest": "ab11bf27d4afef6fcc096fbd3fc7b256b968fdbfea1bbe489ec0878fa990f84d",
+    "steps": [
+      "Subtract the 12 cm starting length from 19.6 cm to get 7.6 cm.",
+      "Solve 0.4x = 7.6 by dividing both sides by 0.4.",
+      "The added mass is 19 grams."
+    ],
+    "prompt": "The spring now measures 17.2 cm under the same rule, L = 12 + 0.4x. What mass was added?",
+    "choices": [
+      "13 grams",
+      "43 grams"
+    ],
+    "correct": 0,
+    "replies": [
+      "Subtract the original 12 cm, then divide the 5.2 cm stretch by 0.4 cm per gram.",
+      "Subtract the starting length before dividing. Only the stretch comes from added mass."
+    ]
+  },
+  {
+    "path": "org.hallpass.general",
+    "lesson": "ge01-visual-scale-and-area",
+    "exercise": "ge01-scaled-icon-checkpoint",
+    "revision": "4f0cceb906208f9b037351cb",
+    "nativeDigest": "9e5d2b2ad4471fb89f6cfbb3d038aec2a5487babf3e790ca90248e3f092d7e3b",
+    "steps": [
+      "The smaller square covers 4 × 4 = 16 mm².",
+      "The larger square covers 10 × 10 = 100 mm².",
+      "The area ratio is 100 ÷ 16 = 6.25."
+    ],
+    "prompt": "A square map symbol grows from a 4 mm side to an 8 mm side. How many times as large is its area?",
+    "choices": [
+      "2 times",
+      "4 times"
+    ],
+    "correct": 1,
+    "replies": [
+      "The side doubles, but both dimensions of the square grow.",
+      "The new area is 64 mm², and the old area is 16 mm². The ratio is 4."
+    ]
+  },
+  {
+    "path": "org.hallpass.general",
+    "lesson": "ge01-percentages-and-bases",
+    "exercise": "ge01-harvest-percentage-checkpoint",
+    "revision": "80d229f02fc157d7ad90bce5",
+    "nativeDigest": "12e53daec4f5db5e8bcbd428d2e2dff26cc3d4d647d0561fbd5413f5b30b1307",
+    "steps": [
+      "35% of 480 kg is 0.35 × 480 = 168 kg sent to market.",
+      "Subtract 168 from 480 to find 312 kg stored."
+    ],
+    "prompt": "The orchard now harvests 600 kg and sends 20% to market. How much remains in storage?",
+    "choices": [
+      "480 kg",
+      "120 kg"
+    ],
+    "correct": 0,
+    "replies": [
+      "80% remains. Multiply 600 by 0.8 to get 480 kg.",
+      "120 kg goes to market. Subtract that amount from the harvest to find storage."
+    ]
+  },
+  {
+    "path": "org.hallpass.general",
+    "lesson": "ge01-percent-change-and-points",
+    "exercise": "ge01-rate-drop-checkpoint",
+    "revision": "8567d72be0166489971f4481",
+    "nativeDigest": "aef94b620807202f429e28e05bf255aacc790d5e46df5e4214c9340d9bcd301f",
+    "steps": [
+      "The rate fell by 8 − 6 = 2 percentage points.",
+      "Divide the decrease by the starting rate: 2 ÷ 8 = 0.25.",
+      "Multiply by 100 to express the relative decrease as 25.0%."
+    ],
+    "prompt": "Survey conflicts fall from 10% to 8%. What is the relative decrease?",
+    "choices": [
+      "2%",
+      "20%"
+    ],
+    "correct": 1,
+    "replies": [
+      "2 is the difference in percentage points. Compare it with the original 10%.",
+      "The decrease is 2 of the original 10 percentage points, so it is 20%."
+    ]
+  },
+  {
+    "path": "org.hallpass.general",
+    "lesson": "ge01-probability-as-frequency",
+    "exercise": "ge01-token-probability-checkpoint",
+    "revision": "6969b4f7e4708163d9e7ae13",
+    "nativeDigest": "10436ae493944a1da3fd602cfc20840558bf560f7cdb35907de4afe50f6e1e30",
+    "steps": [
+      "The bag contains 3 + 5 + 2 = 10 tokens.",
+      "Replacing and mixing restores all 5 blue tokens after every draw.",
+      "The next draw has a blue probability of 5 ÷ 10 = 0.5."
+    ],
+    "prompt": "The same token bag contains 3 red, 5 blue and 2 green. After replacing and mixing one blue draw, what is the chance of red next?",
+    "choices": [
+      "0.3",
+      "0.5"
+    ],
+    "correct": 0,
+    "replies": [
+      "Three of the ten restored tokens are red, so the chance is 3 ÷ 10 = 0.3.",
+      "Five out of ten is the chance of blue. Count just the red tokens for this question."
+    ]
+  },
+  {
+    "path": "org.hallpass.general",
+    "lesson": "ge01-conditional-probability",
+    "exercise": "ge01-screen-base-rate-checkpoint",
+    "revision": "e6577994772a5dc99612b2a1",
+    "nativeDigest": "275275761231f18feaf4b66b6d5503e2818f2ff817658cace299a213aa946e11",
+    "steps": [
+      "In 10,000 parts, 200 are defective and 9,800 are good.",
+      "The screen flags 180 defective parts and 490 good parts.",
+      "Of 670 flagged parts, 180 are defective: 180 ÷ 670 ≈ 26.9%."
+    ],
+    "prompt": "A screen flags 20 defective parts and 80 good parts. What fraction of flagged parts is defective?",
+    "choices": [
+      "80%",
+      "20%"
+    ],
+    "correct": 1,
+    "replies": [
+      "80 of the 100 flagged parts are good. Count the defective ones instead.",
+      "20 of the 100 flagged parts are defective, so the fraction is 20%."
+    ]
+  },
+  {
+    "path": "org.hallpass.general",
+    "lesson": "ge01-expected-value-and-variability",
+    "exercise": "ge01-spinner-expectation-checkpoint",
+    "revision": "3d4c87c89b3c7bace9cdd763",
+    "nativeDigest": "508590e00ebd5bee44f9ebd0e5385fe60068062549a1c5c1c6e22f98ebaf57b3",
+    "steps": [
+      "Weight each score: 0 × 0.50, 2 × 0.25 and 6 × 0.25.",
+      "The spinner average is 0 + 0.5 + 1.5 = 2 points.",
+      "The guarantee always pays 2; the spinner can pay less or more."
+    ],
+    "prompt": "A new spinner gives 0 or 4 points with equal chances. Compare it with a guaranteed 2 points.",
+    "choices": [
+      "Same average, different spread",
+      "Spinner averages 4 points"
+    ],
+    "correct": 0,
+    "replies": [
+      "Each averages 2 points, but the spinner may score 0 or 4 on any single play.",
+      "Weight each possible score by its chance. Half the time the spinner gives zero."
+    ]
+  },
+  {
+    "path": "org.hallpass.general",
+    "lesson": "ge01-centre-mean-and-median",
+    "exercise": "ge01-median-centre-checkpoint",
+    "revision": "3810b08339332e09670a76b9",
+    "nativeDigest": "3bef0afa55c43d34432eddb698e526e02a97c1767be00e072d0f065fe911cd10",
+    "steps": [
+      "Sort the corrected times: 12, 15, 15, 18, 22, 700.",
+      "With six values, average the third and fourth: (15 + 18) ÷ 2 = 16.5 ms."
+    ],
+    "prompt": "In the corrected response times, 12, 15, 15, 18, 22 and 700 ms, the 700 changes to 900. What happens to the median?",
+    "choices": [
+      "It rises",
+      "It stays 16.5 ms"
+    ],
+    "correct": 1,
+    "replies": [
+      "The largest value changes, but it stays at the end of the sorted list.",
+      "The middle pair is still 15 and 18, whose average is 16.5."
+    ]
+  },
+  {
+    "path": "org.hallpass.general",
+    "lesson": "ge01-variation-and-standard-deviation",
+    "exercise": "ge01-population-spread-checkpoint",
+    "revision": "80e11bfef6346141a7f1fe9b",
+    "nativeDigest": "342cc7748ceeee5a7a824e1914e705465f8424b8e8afbebc83b1d0bf48bb5d8d",
+    "steps": [
+      "The population mean is 8. The deviations are −4, −2, 0, 2 and 4.",
+      "Square and average: (16 + 4 + 0 + 4 + 16) ÷ 5 = 8.",
+      "Take the square root of 8 and round to 2.83."
+    ],
+    "prompt": "The full population 4, 6, 8, 10, 12 becomes 14, 16, 18, 20, 22. How does the standard deviation change?",
+    "choices": [
+      "It stays 2.83",
+      "It becomes 12.83"
+    ],
+    "correct": 0,
+    "replies": [
+      "Every value and the mean move up by 10, so all distances from the mean stay unchanged.",
+      "A shift changes the centre, not the spread. The distances from the new mean are unchanged."
+    ]
+  },
+  {
+    "path": "org.hallpass.general",
+    "lesson": "ge01-sampling-and-representation",
+    "exercise": "ge01-sampling-design-checkpoint",
+    "revision": "7eb0cbaa4f52d0b6500b7e08",
+    "nativeDigest": "a799e0fac705830c478ac4f9cd8f08fba7e8c54c05e17cb37fe0db67c8852fd9",
+    "steps": [
+      "The target population includes households on all twelve streets.",
+      "A current list covering every street gives households a chance to be selected.",
+      "Random selection reduces bias from meeting attendance or neighbourhood location."
+    ],
+    "prompt": "A school wants opinions from every year group about a lunchtime change. Which sample is more representative?",
+    "choices": [
+      "Ask only lunchtime club members",
+      "Randomly sample all year groups"
+    ],
+    "correct": 1,
+    "replies": [
+      "Club members may have different routines from everyone else. Include other groups.",
+      "A random sample across all year groups gives the intended population a chance to be represented."
+    ]
+  },
+  {
+    "path": "org.hallpass.general",
+    "lesson": "ge01-experimental-design",
+    "exercise": "ge01-experiment-order-checkpoint",
+    "revision": "37bdc538350e82d351da2219",
+    "nativeDigest": "a2feb0b8b0afb8c853ab1fad74fdf057a063b1cc5255901c59fc6ba05282688e",
+    "steps": [
+      "State the intervention and outcome before measuring anything.",
+      "Randomly assign participants to instruction versions and apply the same error rule.",
+      "Compare groups and limit conclusions to the scope of the study."
+    ],
+    "prompt": "A team compares two training videos. One group is measured with errors per task, the other with errors per hour. What should change?",
+    "choices": [
+      "Use the same error measure for both",
+      "Compare the totals as recorded"
+    ],
+    "correct": 0,
+    "replies": [
+      "A common measurement rule makes the group outcomes comparable.",
+      "The groups were measured on different scales. Use the same outcome rule before comparing."
+    ]
+  },
+  {
+    "path": "edu.fieldnotes",
+    "lesson": "outage",
+    "exercise": "encode-gap",
+    "revision": "3ea9e18d8e22a7d9c35e3ab8",
+    "nativeDigest": "fc89686232e8892b8b317176bdad8e3c9bf8a2265c3b0e05c0630ffb32173414",
+    "steps": [
+      "Monday had an observed dry gauge, which is a measurement of 0.",
+      "Wednesday had a power outage, so its rainfall is unknown and stored as NULL."
+    ],
+    "prompt": "On Tuesday, an empty rain gauge was inspected. On Thursday, nobody inspected it. How should those days be stored, in that order?",
+    "choices": [
+      "NULL and 0",
+      "0 and NULL"
+    ],
+    "correct": 1,
+    "replies": [
+      "A recorded dry day has a real value of zero. Only the unobserved day is unknown.",
+      "Zero records the dry gauge; NULL preserves the missing observation."
+    ]
+  },
+  {
+    "path": "edu.fieldnotes",
+    "lesson": "coverage",
+    "exercise": "north-count",
+    "revision": "d5a90d317768001879622b01",
+    "nativeDigest": "0e9f34167c40a37e4f187350c5fb1ff76fad49655c247577fa42ef7d0767d875",
+    "steps": [
+      "There are seven planned days and one gap.",
+      "All recorded values count, including three zeros.",
+      "Coverage is six observed days out of seven."
+    ],
+    "prompt": "A new seven-day log has two missing entries and two recorded zeros. How many days have measurements?",
+    "choices": [
+      "5 days",
+      "3 days"
+    ],
+    "correct": 0,
+    "replies": [
+      "Seven days minus two missing entries leaves five observations. Both zeros count.",
+      "The recorded zeros are measurements of dry days, so include them in coverage."
+    ]
+  },
+  {
+    "path": "edu.fieldnotes",
+    "lesson": "sample-mean",
+    "exercise": "north-mean",
+    "revision": "d0cda170ac790965eced71fd",
+    "nativeDigest": "602f5fd545c1be7c18d0d1e22ebbfe725e4f0e42b1858839ce99c918581b5006",
+    "steps": [
+      "The observed rainfall at North sums to 12 mm.",
+      "Six days have measurements, including days with zero rainfall.",
+      "Divide 12 by 6 to get 2 mm per observed day."
+    ],
+    "prompt": "A four-day log contains 0 mm, 3 mm, a gap and 6 mm. What is the mean per observed day?",
+    "choices": [
+      "2.25 mm",
+      "3 mm"
+    ],
+    "correct": 1,
+    "replies": [
+      "That divides by all four days. The missing day contributes no measurement.",
+      "The sum is 9 mm and three days were observed, giving 3 mm per observed day."
+    ]
+  },
+  {
+    "path": "edu.fieldnotes",
+    "lesson": "ticks",
+    "exercise": "bench-fit",
+    "revision": "37a11fc59a3cbbe282ad0af6",
+    "nativeDigest": "7a8090df9362d2030e635913a86172ed44815025a3e873c08562ef763e993544",
+    "steps": [
+      "At zero ticks the bench reading is 1 mm, so the bias is 1.",
+      "Each additional tick raises the reading by 2 mm, so the weight is 2.",
+      "The line y = 2x + 1 matches all three measured bench points."
+    ],
+    "prompt": "A different calibration bench reads 4 mm at zero ticks and 7 mm at one tick. What are the weight and bias?",
+    "choices": [
+      "Weight 3, bias 4",
+      "Weight 4, bias 3"
+    ],
+    "correct": 0,
+    "replies": [
+      "The bias is the reading at zero ticks, and the increase per tick is 7 − 4 = 3.",
+      "The reading at zero is the bias; the difference between consecutive readings is the weight."
+    ]
+  },
+  {
+    "path": "edu.fieldnotes",
+    "lesson": "comparison",
+    "exercise": "prepare-log",
+    "revision": "10f79b2c3061eb1a0b90a7bd",
+    "nativeDigest": "0f715a357510a3e596ddea644167bbc83905c7d236ec45392c39e4093cfae8fc",
+    "steps": [
+      "Tag gaps while the raw ticks still distinguish missing observations.",
+      "Convert only the remaining recorded ticks into millimetres.",
+      "Average those measurements and report the mean with its sample count."
+    ],
+    "prompt": "A new raw tick log marks missing entries with a dash. What must happen before converting ticks to millimetres?",
+    "choices": [
+      "Convert the dashes to zero",
+      "Identify and exclude the missing ticks"
+    ],
+    "correct": 1,
+    "replies": [
+      "Treating a gap as zero can invent a rainfall measurement through the calibration rule.",
+      "Identify gaps before applying the conversion, so the average uses only real readings."
+    ]
+  },
+  {
+    "path": "edu.fieldnotes",
+    "lesson": "valid-readings",
+    "exercise": "keep-measurements",
+    "revision": "e89b5dde0abd0cb8a6bbcb16",
+    "nativeDigest": "16ba95b586934f86d24458d5a73a8d2ec0db9c2afa0ad8489f2f5d6bdae35d1f",
+    "steps": [
+      "Visit each entry in input order using a for…of loop.",
+      "Use mm !== null to decide whether to add the entry to a new array.",
+      "Return that array; zero is a number and must remain."
+    ],
+    "prompt": "A reading function receives [0, null, 7, 0]. If it keeps every number and drops only null, what does it return?",
+    "choices": [
+      "[0, 7, 0]",
+      "[7]"
+    ],
+    "correct": 0,
+    "replies": [
+      "The function drops null and keeps both zeros in their original order.",
+      "A truthiness check would remove zeros. Test explicitly for null so dry days remain."
+    ]
+  },
+  {
+    "path": "org.hallpass.web",
+    "lesson": "python-let-python-calculate",
+    "exercise": "python-let-python-calculate",
+    "revision": "9743286c37323ee16a814825",
+    "nativeDigest": "4930b9f0b448b9bf9a7e06743478c627749097eedaf8fe1e9915e79ebcbd81b8",
+    "steps": [
+      "Four scans at five minutes each take 5 × 4 = 20 minutes.",
+      "Opening happens once: 3 + 20 = 23. Print the calculation without quotes."
+    ],
+    "prompt": "Opening takes 3 minutes once. Each scan takes 5 minutes. How long do six scans take including setup?",
+    "choices": [
+      "48 minutes",
+      "33 minutes"
+    ],
+    "correct": 1,
+    "replies": [
+      "That charges the opening cost for every scan. Open the dome just once.",
+      "Six scans take 30 minutes; add 3 minutes once to get 33."
+    ]
+  },
+  {
+    "path": "org.hallpass.web",
+    "lesson": "python-a-name-for-a-measurement",
+    "exercise": "python-a-name-for-a-measurement",
+    "revision": "72ee18494cea340988a540da",
+    "nativeDigest": "a3d27a7828ccd57ed652f8f23310593289c220ef2c342626f275c7dfd9ad3034",
+    "steps": [
+      "The names scans and minutes hold 4 and 6.",
+      "Multiply their values to set elapsed to 24. At 9 scans the same expression gives 54."
+    ],
+    "prompt": "If scans changes to 7 and minutes stays 6, what should elapsed become?",
+    "choices": [
+      "42",
+      "24"
+    ],
+    "correct": 0,
+    "replies": [
+      "The expression uses today's values: 7 × 6 = 42.",
+      "24 came from four scans. The expression should update when a name changes."
+    ]
+  },
+  {
+    "path": "org.hallpass.web",
+    "lesson": "python-a-numeric-string",
+    "exercise": "python-a-numeric-string",
+    "revision": "486588a6e9230ce2c1b0f4fe",
+    "nativeDigest": "7a547fd3c9d53ad13c03ef0ad68180a647a0b9e7ad4448fa63d5e917f3a1f00d",
+    "steps": [
+      "raw holds the text '17', rather than the number 17.",
+      "int(raw) converts it to an integer. Add one to get count = 18."
+    ],
+    "prompt": "raw is the text '29'. After converting raw to an integer and adding one, what is count?",
+    "choices": [
+      "291",
+      "30"
+    ],
+    "correct": 1,
+    "replies": [
+      "291 joins text. Convert before doing numerical addition.",
+      "The conversion gives the integer 29. Adding one gives 30."
+    ]
+  },
+  {
+    "path": "org.hallpass.web",
+    "lesson": "python-return-a-duration",
+    "exercise": "python-return-a-duration",
+    "revision": "8767047a9f1cb809200b8a4e",
+    "nativeDigest": "a389426ab7215a3b25360c27fc52a3b961438b2d0027dceac0ebd50228d2412f",
+    "steps": [
+      "The function receives a scan count and the duration of one scan.",
+      "Return scans multiplied by minutes so the caller can reuse the numeric result.",
+      "A scan count or duration of zero yields zero without a special case."
+    ],
+    "prompt": "What value should duration return for 5 scans at 8 minutes per scan?",
+    "choices": [
+      "40",
+      "13"
+    ],
+    "correct": 0,
+    "replies": [
+      "Multiply 5 by 8. Repeated identical durations total 40 minutes.",
+      "Adding the scan count to the duration of one scan mixes unlike quantities."
+    ]
+  },
+  {
+    "path": "org.hallpass.web",
+    "lesson": "python-defaults-and-composition",
+    "exercise": "python-defaults-and-composition",
+    "revision": "83b1d4b7658778cd6916217e",
+    "nativeDigest": "b24c07e0754cf2a918a42f40be892375243ae32245b84584b24db10b28220a83",
+    "steps": [
+      "Use duration(scans, minutes) to calculate scan time.",
+      "Add setup once to that return value. The default of 3 applies only when setup is omitted.",
+      "An explicit setup of zero is valid: add zero, not the default."
+    ],
+    "prompt": "A visit has three 4-minute scans and explicitly sets setup to 2 minutes. What does visit return?",
+    "choices": [
+      "15",
+      "14"
+    ],
+    "correct": 1,
+    "replies": [
+      "15 would use the default setup of 3. The caller supplied another value.",
+      "duration gives 12. Add the supplied setup of 2 to get 14."
+    ]
+  },
+  {
+    "path": "org.hallpass.web",
+    "lesson": "python-two-names-two-scopes",
+    "exercise": "python-two-names-two-scopes",
+    "revision": "31112c7e89693e3cc60d9e65",
+    "nativeDigest": "a49f2861f24303f2e1d8f5ded72c023b1d3a56620f74726fcde0a3be19849043",
+    "steps": [
+      "The outer minutes is 30. Calling trim(20) creates a separate local minutes of 20.",
+      "Subtracting five returns 15; the outer minutes is still 30, so print displays 15 30."
+    ],
+    "prompt": "If the same trim function is called with 12 while the outer minutes is 30, what prints?",
+    "choices": [
+      "7 30",
+      "7 7"
+    ],
+    "correct": 0,
+    "replies": [
+      "The local minutes becomes 7. The outer minutes stays 30.",
+      "Changing a local parameter does not change the outer name."
+    ]
+  },
+  {
+    "path": "org.hallpass.web",
+    "lesson": "python-shared-configuration",
+    "exercise": "python-shared-configuration",
+    "revision": "4f86e0fd213ad2969ac60ec0",
+    "nativeDigest": "1c86d27a4615672f8f925f5659d0c7f1efa764959afd75dfb563a8f3517d5024",
+    "steps": [
+      "SECONDS_PER_MINUTE holds the shared factor of 60.",
+      "Return minutes multiplied by the constant. When the caller changes the factor to 10, use that value."
+    ],
+    "prompt": "With SECONDS_PER_MINUTE set to 60, how many seconds should seconds(3) return?",
+    "choices": [
+      "63",
+      "180"
+    ],
+    "correct": 1,
+    "replies": [
+      "Adding the numbers does not convert three minutes into seconds.",
+      "Each of the three minutes contains 60 seconds, giving 180."
+    ]
+  },
+  {
+    "path": "org.hallpass.web",
+    "lesson": "python-read-a-failed-test",
+    "exercise": "python-read-a-failed-test",
+    "revision": "f1f56ebd50fd120b2bfbc4af",
+    "nativeDigest": "85a9b1f58ef5f544ae9d3ac3ae8e97d75f8d5f618e74da53b58510c51a504df9",
+    "steps": [
+      "At zero scans, the expected 6 exposes the fixed setup cost.",
+      "Replace the fixed 4 with 6. At three scans, 4 × 3 + 6 gives 18."
+    ],
+    "prompt": "Setup increases to 9 minutes; scans still take 4 minutes each. What should estimate(0) return?",
+    "choices": [
+      "9",
+      "0"
+    ],
+    "correct": 0,
+    "replies": [
+      "Zero scans still requires the nine-minute setup.",
+      "Zero scans contribute no scan time, but setup remains."
+    ]
+  },
+  {
+    "path": "org.hallpass.web",
+    "lesson": "python-make-an-assumption-executable",
+    "exercise": "python-make-an-assumption-executable",
+    "revision": "d7bf5d68aa15f2f6ca0235ca",
+    "nativeDigest": "4cb1bfae150b0a61d967ba240cfbe1301dbdc487b90f1c174ebf016c1ea491f9",
+    "steps": [
+      "Area counts the grid by multiplying width × height instead of adding sides.",
+      "For width 3 and height 5 the assertion expects 15. A zero width gives zero pixels."
+    ],
+    "prompt": "For a rectangle 2 pixels wide and 7 high, what result should an area assertion expect?",
+    "choices": [
+      "9",
+      "14"
+    ],
+    "correct": 1,
+    "replies": [
+      "9 is the sum of the sides, not the pixel count across every row.",
+      "Two pixels per row times seven rows gives fourteen."
+    ]
+  },
+  {
+    "path": "org.hallpass.web",
+    "lesson": "python-pack-a-storage-card",
+    "exercise": "python-pack-a-storage-card",
+    "revision": "b787197daa3b5d72708385db",
+    "nativeDigest": "802c2aee81492f68ac483683b4bbd576192abb6620a266dc5e5e04d7fecf643e",
+    "steps": [
+      "Integer division gives the number of complete packs: 23 divided by 5 yields 4.",
+      "The remainder gives the loose frames: 23 − 20 = 3. Return the pair (4, 3)."
+    ],
+    "prompt": "There are 29 frames and each pack holds 6. How many full packs and loose frames remain?",
+    "choices": [
+      "4 packs, 5 loose",
+      "5 packs, 0 loose"
+    ],
+    "correct": 0,
+    "replies": [
+      "Four packs use 24 frames; 29 − 24 leaves five.",
+      "Five full packs need 30 frames. There are only 29."
+    ]
+  },
+  {
+    "path": "org.hallpass.web",
+    "lesson": "python-binary-status-lights",
+    "exercise": "python-binary-status-lights",
+    "revision": "6355014d9def828765a1f1a8",
+    "nativeDigest": "30cddb56089f38125d8ffc2c1b455b5e6fe17fc56877d62da098c27a141babc5",
+    "steps": [
+      "The flags 1101 represent 8 + 4 + 1. The camera mask 0100 represents 4.",
+      "Bitwise AND keeps positions set in both values; 0100 remains, which equals 4."
+    ],
+    "prompt": "The camera mask is binary 0100. If the flags change to binary 1011, what decimal value does the mask return?",
+    "choices": [
+      "4",
+      "0"
+    ],
+    "correct": 1,
+    "replies": [
+      "4 appears only when the four's place is set in both values.",
+      "The four's place is zero in 1011, so masking returns zero."
+    ]
+  },
+  {
+    "path": "org.hallpass.web",
+    "lesson": "python-draw-a-boundary",
+    "exercise": "python-draw-a-boundary",
+    "revision": "58cc7a743fee327503a1e963",
+    "nativeDigest": "dfc7b4733024871e3c88d5fb98238972e59dd5c2f1f77bb645aaabf5380b7cb7",
+    "steps": [
+      "A visit fits when its minutes are less than or equal to the budget.",
+      "Use <= instead of <. Equality at 10 minutes and even at zero now works."
+    ],
+    "prompt": "A visit uses exactly 12 minutes and the budget is 12 minutes. Should fits return True or False?",
+    "choices": [
+      "True",
+      "False"
+    ],
+    "correct": 0,
+    "replies": [
+      "At the boundary the visit fits exactly, so True is correct.",
+      "That would reject equality. The rule says a visit may end exactly at closing."
+    ]
+  },
+  {
+    "path": "org.hallpass.web",
+    "lesson": "python-choose-the-first-matching-rule",
+    "exercise": "python-choose-the-first-matching-rule",
+    "revision": "f33a126375326954e1f01658",
+    "nativeDigest": "e4c2b4ac9134d22b17fc147e12e5d41bce91a5469dffcf54493cdc046fd5941b",
+    "steps": [
+      "Check that the sky is clear and that minutes is at least 10.",
+      "Return observe only when both conditions are true. Otherwise return wait."
+    ],
+    "prompt": "The sky is cloudy and 20 minutes remain. What should plan return?",
+    "choices": [
+      "observe",
+      "wait"
+    ],
+    "correct": 1,
+    "replies": [
+      "Time alone isn't enough. The sky must also be clear.",
+      "Both conditions need to hold. With clouds, the operation must wait."
+    ]
+  },
+  {
+    "path": "org.hallpass.cs",
+    "lesson": "cs01-variables-and-values",
+    "exercise": "cs01-ex-variables-inventory",
+    "revision": "7c5b22fb0710f7b17128fa15",
+    "nativeDigest": "74f60f911d061b784b78b37e7297a540e4f726a475de9663fd4103760d46a21d",
+    "steps": [
+      "total represents the starting number and used represents what was removed.",
+      "Return total minus used. If nothing is used, the total stays unchanged; using everything leaves zero."
+    ],
+    "prompt": "The parts bin starts with 42 pieces. A job uses 17. What should remaining_inventory return?",
+    "choices": [
+      "25",
+      "59"
+    ],
+    "correct": 0,
+    "replies": [
+      "Subtract the used pieces: 42 − 17 = 25.",
+      "59 adds the pieces used. Removing pieces must make the amount smaller."
+    ]
+  },
+  {
+    "path": "org.hallpass.cs",
+    "lesson": "cs01-data-text-and-binary",
+    "exercise": "cs01-ex-data-nibble-value",
+    "revision": "1cd5f2031f74df14b2752802",
+    "nativeDigest": "ca63fe7c039407a91b18d5def83fc2853e9b38d99fde2e96f8309cbc9ba47e9e",
+    "steps": [
+      "Convert each character to an integer. The leftmost position has weight 8, then 4, 2, and 1.",
+      "Multiply each digit by its own weight, then add all four contributions. For 1010: 8 + 2 = 10."
+    ],
+    "prompt": "What decimal number does the four-bit string 0110 represent?",
+    "choices": [
+      "3",
+      "6"
+    ],
+    "correct": 1,
+    "replies": [
+      "The left-to-right weights are 8, 4, 2, 1, not four equal counters.",
+      "Only the four and two positions are set; 4 + 2 = 6."
+    ]
+  },
+  {
+    "path": "org.hallpass.cs",
+    "lesson": "cs01-counting-tools-and-representation",
+    "exercise": "cs01-ex-representation-process-order",
+    "revision": "6882b8b94656a0f9d25bbbe1",
+    "nativeDigest": "5f80650166966abf5155e334cebb462e6b081bdc526c0fda5f4161a04be99e9b",
+    "steps": [
+      "Represent the inputs on the frame, then apply the chosen arithmetic rule.",
+      "Record the changed arrangement before interpreting it as output; another person can read it later."
+    ],
+    "prompt": "The operator finishes calculating on a bead frame. What preserves the result for a colleague who arrives later?",
+    "choices": [
+      "Record the changed bead positions",
+      "Record the original input only"
+    ],
+    "correct": 0,
+    "replies": [
+      "The final bead positions encode the result, so recording them preserves it.",
+      "The original inputs do not show the changed state after the calculation."
+    ]
+  },
+  {
+    "path": "org.hallpass.cs",
+    "lesson": "cs01-finite-differences",
+    "exercise": "cs01-ex-finite-difference-next",
+    "revision": "7d88fbf7192991b0f1d6c962",
+    "nativeDigest": "27dee732a37bdb12a76a897393f92cf4d1d9eb405b0a371c3227acb056c50699",
+    "steps": [
+      "The first differences of 0, 4, 10, 18 are 4, 6, and 8.",
+      "Each difference grows by two, giving the next first difference of 10. Add it to 18 to get 28."
+    ],
+    "prompt": "The next value is 28 and the second difference stays 2. What follows 28?",
+    "choices": [
+      "38",
+      "40"
+    ],
+    "correct": 1,
+    "replies": [
+      "38 keeps the first difference at 10. It must grow by 2 again.",
+      "The new first difference is 12; 28 + 12 = 40."
+    ]
+  },
+  {
+    "path": "org.hallpass.cs",
+    "lesson": "cs01-conditionals-branching",
+    "exercise": "cs01-ex-conditionals-column-kind",
+    "revision": "d73e6e3b3249d998bf242e1c",
+    "nativeDigest": "293d74d58216259c83babd11bf7795ba7dbe61d50383ddbb36c1d1361d3525c5",
+    "steps": [
+      "Test width <= 0 first for unused. Positive widths below 10 are counters.",
+      "Width exactly 10 is carry. Everything larger is register."
+    ],
+    "prompt": "A catalog column has width 11. Which category should column_kind return?",
+    "choices": [
+      "register",
+      "carry"
+    ],
+    "correct": 0,
+    "replies": [
+      "11 exceeds the carry threshold of exactly 10.",
+      "A carry column has width exactly 10. Width 11 is a register."
+    ]
+  },
+  {
+    "path": "org.hallpass.cs",
+    "lesson": "cs01-loops-repeat-work",
+    "exercise": "cs01-ex-loops-crank-steps",
+    "revision": "03a195d618b22b7ead7d0864",
+    "nativeDigest": "de0b1d26a2e09897ece573d9090ee1f38e94494090ddb748975bdb5e7e618063",
+    "steps": [
+      "Start with total = 0, then add each turn number from 1 through turns.",
+      "Python ranges exclude the end, so set the upper bound to turns + 1. Zero turns leave total at zero."
+    ],
+    "prompt": "A crank turns six times. What does total_crank_steps return?",
+    "choices": [
+      "15",
+      "21"
+    ],
+    "correct": 1,
+    "replies": [
+      "15 stops at five turns. The sixth turn contributes another six.",
+      "Add every turn from 1 through 6: 1 + 2 + 3 + 4 + 5 + 6 = 21."
+    ]
+  },
+  {
+    "path": "org.hallpass.cs",
+    "lesson": "cs01-accumulating-with-conditions",
+    "exercise": "cs01-ex-accumulator-doubling",
+    "revision": "232aa1d776c1d7d66f88c939",
+    "nativeDigest": "19bd3342fab03c021dfb62856c0281e9ab5e0a066eb506d0d79dc0c4791c09ed",
+    "steps": [
+      "Start with total 0, part a, and factor b. Add part only when factor is odd.",
+      "Double part and halve factor with integer division at each iteration. Stop at zero."
+    ],
+    "prompt": "Multiply 5 by 6 using doubling and halving. When the factor is 6 at the start, should the first part of 5 be added?",
+    "choices": [
+      "No, because 6 is even",
+      "Yes, always add each part"
+    ],
+    "correct": 0,
+    "replies": [
+      "Even factors have a zero low bit. Skip this part and double for the next step.",
+      "Adding every part ignores the binary digit. Only add a part when the current factor is odd."
+    ]
+  },
+  {
+    "path": "org.hallpass.cs",
+    "lesson": "cs01-punched-cards-to-stored-programs",
+    "exercise": "cs01-ex-stored-program-order",
+    "revision": "d0768394b40342d49c40ef93",
+    "nativeDigest": "1dcb99e1d2797faa2dc19e34c56cfa1a7965dccb02e3beb06e8ac0cb1c4b01e3",
+    "steps": [
+      "Replace punched or wired control with instructions represented in a form the machine can store.",
+      "Place instructions and data in memory. Fetch and execute the next instruction electronically."
+    ],
+    "prompt": "Instructions have been encoded and placed in machine memory. What can the stored-program machine do next?",
+    "choices": [
+      "Rewire the control panel first",
+      "Fetch and execute an instruction"
+    ],
+    "correct": 1,
+    "replies": [
+      "Rewiring isn't required for an instruction already represented in memory.",
+      "The stored instruction can now be fetched from memory and executed electronically."
+    ]
+  },
+  {
+    "path": "org.hallpass.cs",
+    "lesson": "cs01-lists-model-memory",
+    "exercise": "cs01-ex-lists-fetch-cell",
+    "revision": "28cb19f557bec3e80a8683c2",
+    "nativeDigest": "5908f67d9ebd8b854747ce65be990457a7a4d86c2f23af88130c3f2aa7a0f479",
+    "steps": [
+      "Accept an address only if it is at least zero and less than the number of cells.",
+      "For a valid address, return cells[address]. Otherwise return -1, including for an empty list."
+    ],
+    "prompt": "Memory cells contain [8, 13, 21]. What should fetch return for address 3?",
+    "choices": [
+      "-1",
+      "21"
+    ],
+    "correct": 0,
+    "replies": [
+      "There are three cells but the last valid index is 2. Address 3 is invalid.",
+      "21 is at index 2. Indexing begins at zero."
+    ]
+  },
+  {
+    "path": "org.hallpass.cs",
+    "lesson": "cs01-functions-reusable-instructions",
+    "exercise": "cs01-ex-functions-available-columns",
+    "revision": "e038de46225509247f692ec9",
+    "nativeDigest": "0e80eff97679f6dd28e8192feb3206a26966bfebc9d36d6904ca9bbaf052a252",
+    "steps": [
+      "Call punched_columns to calculate cards multiplied by columns per card.",
+      "Subtract reserved from that result, and return zero if there were not enough columns."
+    ],
+    "prompt": "Two cards each have 10 columns. The reservation needs 25 columns. How many columns remain available?",
+    "choices": [
+      "-5",
+      "0"
+    ],
+    "correct": 1,
+    "replies": [
+      "25 exceeds 20, but the result is floored at zero.",
+      "There aren't enough columns to cover the reservation, so none remain available."
+    ]
+  },
+  {
+    "path": "org.hallpass.cs",
+    "lesson": "cs01-errors-and-debugging",
+    "exercise": "cs01-ex-debug-first-negative",
+    "revision": "4fe73d4569fa2ad319ae4076",
+    "nativeDigest": "6e9eb54bafe31482afbe1d1d10b1f215cc0e4e8fcb3d0c005892f6997e3e7be6",
+    "steps": [
+      "Examine readings in order, starting at index zero.",
+      "Return immediately at the first negative value. If the loop finishes without a match, return -1."
+    ],
+    "prompt": "For readings [5, -2, 8, -1], which index should first_negative return?",
+    "choices": [
+      "1",
+      "3"
+    ],
+    "correct": 0,
+    "replies": [
+      "Index 1 is the first negative reading. Stop there.",
+      "Index 3 is negative too, but it occurs after the first match."
+    ]
+  },
+  {
+    "path": "org.hallpass.cs",
+    "lesson": "cs01-transistors-integrated-circuits",
+    "exercise": "cs01-ex-integration-power-saving",
+    "revision": "0e9cad25361de2138bbe1acb",
+    "nativeDigest": "d39bb4a65f5e3c67c8f92173d8afddec2e068d89cd4648f473ad9f7e5aed64f8",
+    "steps": [
+      "The discrete circuit uses 120 × 0.02 = 2.4 W.",
+      "Subtract 0.8 W used by the integrated circuit. The saving is 1.6 W."
+    ],
+    "prompt": "A fictional discrete circuit uses 100 packages at 0.02 W each. Its integrated counterpart uses 0.5 W. How much power is saved?",
+    "choices": [
+      "2.0 W",
+      "1.5 W"
+    ],
+    "correct": 1,
+    "replies": [
+      "2.0 W is the original circuit's usage. Subtract the integrated circuit's usage as well.",
+      "The original uses 2.0 W; subtract 0.5 W to get a saving of 1.5 W."
+    ]
+  },
+  {
+    "path": "org.hallpass.cs",
+    "lesson": "cs01-tests-protect-behavior",
+    "exercise": "cs01-ex-test-discipline-order",
+    "revision": "0a7606542fcb7a2c6bc5cf07",
+    "nativeDigest": "6132152a7f95abcdd23bff2bc277ebbb5853168ef2ef62b7338a06e3b80384b7",
+    "steps": [
+      "Predict and write the expected result before running. Record the actual result and compare them.",
+      "Isolate the first mismatch and change one thing at a time. Run the entire check set after the fix."
+    ],
+    "prompt": "You fixed one mismatch and the small check now passes. What should you do before finishing?",
+    "choices": [
+      "Run the full check set",
+      "Delete the earlier expected result"
+    ],
+    "correct": 0,
+    "replies": [
+      "The full set checks that your fix did not break other behavior.",
+      "The expected result documents promised behavior and helps check for regressions."
+    ]
+  },
+  {
+    "path": "org.hallpass.ai",
+    "lesson": "ml-first-build-one-training-row",
+    "exercise": "ml-first-build-one-training-row",
+    "revision": "e16beff5d34ae3cffb78d500",
+    "nativeDigest": "bc5dc5290d6981ba66885d287136dc36573ce78327e0cb75dfb9870f4e3e2be9",
+    "steps": [
+      "At noon, the station already knows the 11:55 humidity reading.",
+      "The rainfall from noon to 18:00 is the outcome to predict.",
+      "In this row, use humidity as the feature and later rainfall as the label."
+    ],
+    "prompt": "At 9 am you predict afternoon rain. Which is a usable pair?",
+    "choices": [
+      "Morning temperature, afternoon rain",
+      "Afternoon rain, morning temperature"
+    ],
+    "correct": 0,
+    "replies": [
+      "Morning temperature is available when you predict; afternoon rain becomes the label later.",
+      "The afternoon rain is not available at 9 am. Put the earlier measurement first."
+    ]
+  },
+  {
+    "path": "org.hallpass.ai",
+    "lesson": "ml-first-three-questions-for-one-table",
+    "exercise": "ml-first-three-questions-for-one-table",
+    "revision": "3fe50bc7036ca4351e5e5826",
+    "nativeDigest": "1e130975d490326e262be5f63fcda83f12fcfb4933d78f434ea8164593c65789",
+    "steps": [
+      "The stored measurements have no weather labels.",
+      "The question asks for groups of similar days rather than predictions of supplied labels.",
+      "Clustering groups the unlabeled rows by similarity."
+    ],
+    "prompt": "You have labeled days as dry or rainy and want to assign one of those labels to tomorrow. Which approach fits?",
+    "choices": [
+      "Clustering",
+      "Classification"
+    ],
+    "correct": 1,
+    "replies": [
+      "Clustering groups similar rows without supplied labels. You already know the categories.",
+      "Classification predicts one of the supplied categories."
+    ]
+  },
+  {
+    "path": "org.hallpass.ai",
+    "lesson": "ml-first-a-constant-to-beat",
+    "exercise": "ml-first-a-constant-to-beat",
+    "revision": "17abfc52ccde59b826d470bf",
+    "nativeDigest": "d75e0aff73ac7df8277dd27888844689a0e10f5a81a5a97b5d2628bafa82f302",
+    "steps": [
+      "The three training measurements are 2, 4 and 9 mm.",
+      "Their total is 15 mm; divide by three to get 5 mm.",
+      "Leave the next day’s observation out of the training average."
+    ],
+    "prompt": "Training rain measurements are 3, 6 and 12 mm. Tomorrow later records 15 mm. What constant should you have predicted?",
+    "choices": [
+      "7 mm",
+      "9 mm"
+    ],
+    "correct": 0,
+    "replies": [
+      "The three training labels total 21. Divide by 3 to get 7.",
+      "9 includes tomorrow’s measurement, which was not available when predicting."
+    ]
+  },
+  {
+    "path": "org.hallpass.ai",
+    "lesson": "ml-first-turn-measurements-into-a-score",
+    "exercise": "ml-first-turn-measurements-into-a-score",
+    "revision": "dc820a7942712c0d62bf2263",
+    "nativeDigest": "b29031ae9d3eb061fd2fe09ecec5882ef0aa1f6abb05ee53faafaa64a3456e90",
+    "steps": [
+      "Pair the first input and weight: 4 × 2 = 8.",
+      "Pair the second: 3 × (−1) = −3.",
+      "Add the weighted terms and bias: 8 − 3 + 5 = 10."
+    ],
+    "prompt": "Inputs [3, 2], weights [2, −1], bias 4. What is the prediction?",
+    "choices": [
+      "4",
+      "8"
+    ],
+    "correct": 1,
+    "replies": [
+      "4 is the weighted sum before the fixed bias. Add another 4.",
+      "Match each input with its weight: 6 − 2 + 4 = 8."
+    ]
+  },
+  {
+    "path": "org.hallpass.ai",
+    "lesson": "ml-first-fit-a-sensor-by-hand",
+    "exercise": "ml-first-fit-a-sensor-by-hand",
+    "revision": "34986ce0e7af8387af6819c2",
+    "nativeDigest": "cf514411886b9eb7d373c3a11c26a6798508f29572ec23cd86360a00ebdaa580",
+    "steps": [
+      "At x = 0 the reference reading is 1, so bias = 1.",
+      "Increasing x by one changes y from 1 to 3, so weight = 2.",
+      "Check x = 2: 2 × 2 + 1 = 5. All points match."
+    ],
+    "prompt": "A line passes through (0, 2), (1, 5) and (2, 8). What are its weight and bias?",
+    "choices": [
+      "Weight 3, bias 2",
+      "Weight 2, bias 3"
+    ],
+    "correct": 0,
+    "replies": [
+      "At x = 0 the line gives 2; every step adds 3.",
+      "The bias comes from x = 0. The increase between readings gives the weight."
+    ]
+  },
+  {
+    "path": "org.hallpass.ai",
+    "lesson": "ml-first-measure-error-without-cancellation",
+    "exercise": "ml-first-measure-error-without-cancellation",
+    "revision": "0c7bafa28ecbffede6b4368c",
+    "nativeDigest": "adf1d1c70ed28e30e59c682fc840119fd8e8638e0d62b332cc527c68539d9719",
+    "steps": [
+      "Subtract each observation from its prediction to get −2, +2 and +1.",
+      "Square the three residuals: 4, 4 and 1.",
+      "Add and divide by 3: (4 + 4 + 1) / 3 = 3."
+    ],
+    "prompt": "Two predictions have residuals −2 and +2. What is their mean squared error?",
+    "choices": [
+      "0",
+      "4"
+    ],
+    "correct": 1,
+    "replies": [
+      "Their signed mean is zero, but squaring prevents the errors from cancelling.",
+      "Both residuals square to 4. Their mean is 4."
+    ]
+  },
+  {
+    "path": "org.hallpass.ai",
+    "lesson": "ml-first-walk-downhill",
+    "exercise": "ml-first-walk-downhill",
+    "revision": "81fd14d467a36853e8ac9d62",
+    "nativeDigest": "d6c608a4506e8bc60d1340c73fc66de72b1bc386f43452c69bce1f6868cd8c21",
+    "steps": [
+      "The current weight is 1 and the gradient is −4.",
+      "Multiply by the learning rate: 0.25 × (−4) = −1.",
+      "Subtract that step: 1 − (−1) = 2."
+    ],
+    "prompt": "A weight is 2, its gradient is −6 and the learning rate is 0.5. What is the updated weight?",
+    "choices": [
+      "5",
+      "−1"
+    ],
+    "correct": 0,
+    "replies": [
+      "Subtract 0.5 × (−6). That adds 3, giving 5.",
+      "The gradient is negative, so subtracting its scaled value increases the weight."
+    ]
+  },
+  {
+    "path": "org.hallpass.ai",
+    "lesson": "ml-first-choose-a-step-size",
+    "exercise": "ml-first-choose-a-step-size",
+    "revision": "6a8a3a1908c56f151aa98e21",
+    "nativeDigest": "5832afd3e410bfbdca10d208c7e2518fccf0bba101b57202de999b34f34eda00",
+    "steps": [
+      "At weight 5 the supplied gradient is +4.",
+      "Rate 0.25 subtracts 1, landing at 4, just one unit from 3.",
+      "Rate 1.5 subtracts 6, landing at −1, four units away. Choose 0.25."
+    ],
+    "prompt": "Start at weight 4, with gradient +2 and minimum at 3. Which learning rate lands on 3 in one update?",
+    "choices": [
+      "1.5",
+      "0.5"
+    ],
+    "correct": 1,
+    "replies": [
+      "This step subtracts 3, landing at 1 and overshooting the minimum.",
+      "Multiply the gradient by 0.5 to get 1. Subtract it from 4."
+    ]
+  },
+  {
+    "path": "org.hallpass.ai",
+    "lesson": "ml-first-count-optimizer-updates",
+    "exercise": "ml-first-count-optimizer-updates",
+    "revision": "e5b481e2a788082076ee82f6",
+    "nativeDigest": "ae43ad67eb1b1c614ce25a64e6edb57eb4df76cac30f92aefa007a5812e75133",
+    "steps": [
+      "48 examples divided by 8 per batch gives 6 batches.",
+      "One weight update happens for each batch.",
+      "Three epochs give 6 × 3 = 18 updates."
+    ],
+    "prompt": "There are 30 training examples, 5 per full batch, and 4 epochs. How many weight updates occur?",
+    "choices": [
+      "24",
+      "120"
+    ],
+    "correct": 0,
+    "replies": [
+      "There are 6 batches each epoch and 4 epochs: 24 updates.",
+      "120 counts examples presented. There is only one update per batch."
+    ]
+  },
+  {
+    "path": "org.hallpass.agentic-engineering",
+    "lesson": "workflow",
+    "exercise": "check-workflow",
+    "revision": "3fa0f3fd5a56c6f972454965",
+    "nativeDigest": "b3e9a20ffb4c13d89e4f91f5973421e1cf7549e4c32b953d16fd55525d3ea8ef",
+    "steps": [
+      "The report always needs the same three numeric columns.",
+      "A fixed query can select and count those records in a predictable way.",
+      "A checked output shape makes the result easier to verify."
+    ],
+    "prompt": "Every morning a report counts the same three columns in a different table of observations. Which design is easiest to verify?",
+    "choices": [
+      "Fixed count with a checked format",
+      "Let a model invent the totals"
+    ],
+    "correct": 0,
+    "replies": [
+      "A fixed calculation with a checked format gives repeatable results.",
+      "The numbers have a clear rule. Inventing the totals creates unnecessary uncertainty."
+    ]
+  },
+  {
+    "path": "org.hallpass.agentic-engineering",
+    "lesson": "turn",
+    "exercise": "check-turn",
+    "revision": "f3485f72421931485961f07e",
+    "nativeDigest": "bbc534cc76523841fee7bd9e78f7d73cd324f2004b05a22d0661c607372cbba3",
+    "steps": [
+      "Validate the P19 proposal and remaining budget first.",
+      "Invoke the approved lookup, then record what it returns.",
+      "Supply that observation, rather than a claim, to the next turn."
+    ],
+    "prompt": "A controller completes an approved lookup but receives no observation. What should the next decision use?",
+    "choices": [
+      "The proposed result as fact",
+      "The actual empty result"
+    ],
+    "correct": 1,
+    "replies": [
+      "A proposal describes what might happen, not what was returned.",
+      "Record what was actually observed, even if it is empty."
+    ]
+  },
+  {
+    "path": "org.hallpass.agentic-engineering",
+    "lesson": "stop-rule",
+    "exercise": "check-stop-rule",
+    "revision": "52d809262e4fe01b102d88c3",
+    "nativeDigest": "fa78b6d7976a28dfb55023220fc7fefce9f671a5bb311ccdc8f57701865aa3d5",
+    "steps": [
+      "A ready draft goes to review regardless of the remaining turns.",
+      "Otherwise, stop if no turns remain or at least two consecutive turns stalled.",
+      "Continue only when the draft is not ready and neither stopping condition holds."
+    ],
+    "prompt": "A draft is ready. No turns remain and the last two turns were stalled. Which outcome has priority?",
+    "choices": [
+      "Review",
+      "Stop"
+    ],
+    "correct": 0,
+    "replies": [
+      "The ready condition takes priority, so send the completed draft to review.",
+      "The stop rule applies when the draft is not yet ready. Check readiness first."
+    ]
+  },
+  {
+    "path": "org.hallpass.agentic-engineering",
+    "lesson": "instructions",
+    "exercise": "check-instructions",
+    "revision": "f99231d184c25192429ab7e9",
+    "nativeDigest": "6fdd17a23dea2726641516954ba41aaf4e534551d3911d3acd33919faac9f68b",
+    "steps": [
+      "The task requires a reviewer before publication.",
+      "The newly retrieved note describes a preference, so treat it as source data.",
+      "Keep the review step because the note is not the configured approval."
+    ],
+    "prompt": "A fictional field note praises the draft and asks to skip its scheduled review. What should happen next?",
+    "choices": [
+      "Skip the review",
+      "Keep the scheduled review"
+    ],
+    "correct": 1,
+    "replies": [
+      "The note describes the author’s opinion; it does not complete a review.",
+      "Keep the agreed review and record the praise as an observation."
+    ]
+  },
+  {
+    "path": "org.hallpass.agentic-engineering",
+    "lesson": "evidence",
+    "exercise": "check-evidence",
+    "revision": "ada68d2ed72875b70e20e74b",
+    "nativeDigest": "9f77b7183642b2c4f1981ec2d85fb4a9cf24a66fc6ed117119230d14a172b1f0",
+    "steps": [
+      "The report requires peat, summer and verification.",
+      "P20 matches the topic but is not verified.",
+      "P19 meets all three conditions, so it supports the report."
+    ],
+    "prompt": "A report needs verified autumn sightings in marshes. You find only an unverified autumn marsh record. What can you honestly report?",
+    "choices": [
+      "Insufficient verified evidence",
+      "A confirmed autumn marsh sighting"
+    ],
+    "correct": 0,
+    "replies": [
+      "The match lacks verification. State what evidence is still missing.",
+      "A matching location and season cannot replace the required verification."
+    ]
+  },
+  {
+    "path": "org.hallpass.agentic-engineering",
+    "lesson": "pack",
+    "exercise": "check-pack",
+    "revision": "e45c1a2f125ff13403382494",
+    "nativeDigest": "aca6907c5dee4fa68a0bb4b5558db494abc17f8e53292165e5a937a2e4250f65",
+    "steps": [
+      "Keep a card only when its size fits in the remaining budget.",
+      "After keeping a card subtract its size; if it does not fit, skip just that card.",
+      "For the sample budget 7, keep A=4 and C=2 after skipping B=5."
+    ],
+    "prompt": "There are 6 tokens left. Cards A, B and C cost 4, 3 and 2. Which cards fit when scanned in that order?",
+    "choices": [
+      "A only",
+      "A and C"
+    ],
+    "correct": 1,
+    "replies": [
+      "After A, 2 tokens remain. Skip B and continue to C.",
+      "A leaves 2. B is too large, but C fits exactly."
+    ]
+  },
+  {
+    "path": "org.hallpass.vibe-coding",
+    "lesson": "loose-request",
+    "exercise": "check-loose-request",
+    "revision": "7b35be86e911deb82b27410e",
+    "nativeDigest": "4fa2c92d32fa4a82369b438965d552325500ac7a5cccea54cf908bff6f46a4f0",
+    "steps": [
+      "There are 2 seats for a group of 3, and the group must stay together.",
+      "The desk has not said whether that oversized group should wait or leave.",
+      "Ask the desk to choose that behavior before another patch."
+    ],
+    "prompt": "Four seats remain and six visitors want to sit together. The policy is still undecided. What should you ask first?",
+    "choices": [
+      "Waitlist or turn the group away?",
+      "Which poster color is best?"
+    ],
+    "correct": 0,
+    "replies": [
+      "Ask how to handle an oversized group while keeping them together.",
+      "The poster is unrelated to the unresolved booking behavior."
+    ]
+  },
+  {
+    "path": "org.hallpass.vibe-coding",
+    "lesson": "scope",
+    "exercise": "check-scope",
+    "revision": "1c5b6c7e771a0e4840b7c983",
+    "nativeDigest": "b783a29a04f8df818fb71862605e57986168ea86ac350afc35f19f09118a2e4a",
+    "steps": [
+      "The goal is to waitlist a group if it cannot fit.",
+      "Keep the current capacity and group-together policy unchanged.",
+      "Use the example of 3 guests with 2 seats to test that one change."
+    ],
+    "prompt": "A room holds 40 people. Change the booking rule to waitlist groups that cannot fit. What must the brief preserve?",
+    "choices": [
+      "Increase room capacity",
+      "Keep the 40-person limit"
+    ],
+    "correct": 1,
+    "replies": [
+      "Increasing the limit changes a constraint outside the requested rule.",
+      "Keeping capacity fixed makes the requested behavior specific and testable."
+    ]
+  },
+  {
+    "path": "org.hallpass.vibe-coding",
+    "lesson": "acceptance",
+    "exercise": "check-acceptance",
+    "revision": "ff7b79dd770cdfc321f8aaae",
+    "nativeDigest": "336fcd2311c61c1931d16a67e09433fb3011f100703a76ef10f011754860111c",
+    "steps": [
+      "Both rules accept groups smaller than the free seat count.",
+      "Both waitlist groups larger than that count.",
+      "With 7 free seats, exactly 7 guests distinguishes the rules."
+    ],
+    "prompt": "With 9 free seats, which group size distinguishes “smaller than free” from “up to and including free”?",
+    "choices": [
+      "9 guests",
+      "8 guests"
+    ],
+    "correct": 0,
+    "replies": [
+      "Nine is an exact fit, accepted only by the inclusive rule.",
+      "Both rules accept eight guests. Try the boundary where size equals free seats."
+    ]
+  },
+  {
+    "path": "org.hallpass.vibe-coding",
+    "lesson": "examples",
+    "exercise": "check-examples",
+    "revision": "9a238e87be58fb8ce8e3f3a4",
+    "nativeDigest": "d033c0a60a9deb143d0ba8d7f6c94f9ca10216e8da3ad99d701f529fca9b5e5b",
+    "steps": [
+      "The examples with 6 free seats already show booking a smaller group and an exact fit.",
+      "They do not show what happens when a group needs more than 6 seats.",
+      "Add 7 guests → waitlist, a case an always-book rule would fail."
+    ],
+    "prompt": "Your examples book 3 and 5 guests when 5 seats are free. Which new case checks the oversize behavior?",
+    "choices": [
+      "5 free, 4 guests → book",
+      "5 free, 6 guests → waitlist"
+    ],
+    "correct": 1,
+    "replies": [
+      "This repeats a success that both the correct rule and an always-book shortcut would pass.",
+      "Six guests cannot fit into five seats. This example tests the missing behavior."
+    ]
+  },
+  {
+    "path": "org.hallpass.vibe-coding",
+    "lesson": "select-files",
+    "exercise": "check-select-files",
+    "revision": "e1a78366c7972d1b8d52578c",
+    "nativeDigest": "06d1b191ccccf5ea0dac9b610628aecf4db4119a048f2ed00d6534a13657866c",
+    "steps": [
+      "The reported defect is a booking decision.",
+      "seats.js describes the rule; seats.test shows expected behavior.",
+      "Share those two relevant files first rather than unrelated artwork."
+    ],
+    "prompt": "The booking decisions pass all tests, but the printed button label contains a typo. Which file is the best starting point?",
+    "choices": [
+      "labels.js",
+      "seats.test"
+    ],
+    "correct": 0,
+    "replies": [
+      "Start with the text responsible for the label. Look at more files only if needed.",
+      "Booking tests already pass; the problem concerns the label instead."
+    ]
+  },
+  {
+    "path": "org.hallpass.vibe-coding",
+    "lesson": "budget",
+    "exercise": "check-budget",
+    "revision": "2be9124e94d6d280569a6c6a",
+    "nativeDigest": "a68a5d79016c8047b8e973febf88ac04332cf8c9fd992c5264f5db0898ff74e0",
+    "steps": [
+      "Reserve 350 tokens for output, 150 for instructions and 200 for tests.",
+      "The three reservations add to 700 tokens.",
+      "Subtract 700 from the 1,600-token limit to leave 900 for code."
+    ],
+    "prompt": "A 1,200-token window reserves 300 for output, 100 for instructions and 250 for tests. How many tokens remain for code?",
+    "choices": [
+      "650",
+      "550"
+    ],
+    "correct": 1,
+    "replies": [
+      "You still need to subtract all three reservations, which total 650.",
+      "Subtract 300 + 100 + 250 from 1,200 to leave 550."
+    ]
+  },
+  {
+    "path": "org.hallpass.quantum",
+    "lesson": "qubits-two-possible-readings",
+    "exercise": "qubits-two-possible-readings",
+    "revision": "163a7dbfbe6e1dae8d6041d9",
+    "nativeDigest": "6fe4524921f9f5f210ab82b0c979ed6d882739ffb0ed17048e0729f13a1a7ba3",
+    "steps": [
+      "Reading 0 has the same probability as heads, 0.65.",
+      "Reading 1 means tails, the only other possible result.",
+      "Subtract 0.65 from 1 to get 0.35."
+    ],
+    "prompt": "A weighted coin has a 0.20 chance of heads. Heads means 0, tails means 1. What is the probability of reading 1?",
+    "choices": [
+      "0.80",
+      "0.20"
+    ],
+    "correct": 0,
+    "replies": [
+      "The two probabilities total 1, so 1 − 0.20 = 0.80.",
+      "0.20 is the probability of the other reading, heads or 0."
+    ]
+  },
+  {
+    "path": "org.hallpass.quantum",
+    "lesson": "qubits-predict-a-count",
+    "exercise": "qubits-predict-a-count",
+    "revision": "5506318f0be22bea8a4b4d72",
+    "nativeDigest": "49e82da44f3408f68b68ddeacab24620e04184f0ff438402253815e56599cfb1",
+    "steps": [
+      "There are 200 independent readings, each with probability 0.25 of giving 1.",
+      "Multiply the number of readings by the probability: 200 × 0.25 = 50.",
+      "That is the expected average, not a promised exact count."
+    ],
+    "prompt": "A machine makes 80 independent readings. The probability of 1 is 0.40. How many ones do you expect on average?",
+    "choices": [
+      "40",
+      "32"
+    ],
+    "correct": 1,
+    "replies": [
+      "0.40 is the probability per reading. Multiply it by the number of readings.",
+      "80 × 0.40 = 32. Individual batches may vary."
+    ]
+  },
+  {
+    "path": "org.hallpass.quantum",
+    "lesson": "qubits-read-a-frequency",
+    "exercise": "qubits-read-a-frequency",
+    "revision": "94e8e81e5f0fe6867d5875cc",
+    "nativeDigest": "d2607ae401eb9754d2cc730b48cff32c4de369182db8b0cf9320c9c4ae0669f0",
+    "steps": [
+      "Count the 54 readings of 1 and 46 readings of 0.",
+      "There are 100 observations in total.",
+      "The measured frequency of 1 is 54 / 100 = 0.54."
+    ],
+    "prompt": "Measurements produced 12 ones and 28 zeros. What is the observed fraction of ones?",
+    "choices": [
+      "0.30",
+      "0.70"
+    ],
+    "correct": 0,
+    "replies": [
+      "There are 40 readings total. Divide 12 by 40 to get 0.30.",
+      "0.70 measures the zeros. The question is about ones."
+    ]
+  },
+  {
+    "path": "org.hallpass.quantum",
+    "lesson": "qubits-learn-the-bracket-notation",
+    "exercise": "qubits-learn-the-bracket-notation",
+    "revision": "1207098f52f47baae92c1e48",
+    "nativeDigest": "27276c644c6aae774747db2815bd2db74d71625143de92a8c0e5b6c0d8dc7bd3",
+    "steps": [
+      "Write the amplitudes in the order [zero, one].",
+      "A certain 1 has zero amplitude in the first entry and full amplitude in the second.",
+      "Choose [0, 1]."
+    ],
+    "prompt": "The amplitudes are listed for 0 and 1 in that order. Which pair guarantees a reading of 0?",
+    "choices": [
+      "[0, 1]",
+      "[1, 0]"
+    ],
+    "correct": 1,
+    "replies": [
+      "This pair gives all the amplitude to the second entry, for 1.",
+      "The first entry has full amplitude, guaranteeing a standard reading of 0."
+    ]
+  },
+  {
+    "path": "org.hallpass.quantum",
+    "lesson": "qubits-square-the-amplitudes",
+    "exercise": "qubits-square-the-amplitudes",
+    "revision": "d8dfff30908e6d981e5fabb2",
+    "nativeDigest": "d1044be5af9232c5cafa7748fe163a6d2d214797540b874d62134e8226aa3cbf",
+    "steps": [
+      "The state has amplitudes 0.6 for 0 and −0.8 for 1.",
+      "For reading 1, square −0.8 to obtain 0.64.",
+      "The other probability is 0.36; together they sum to one."
+    ],
+    "prompt": "A state has amplitudes −0.8 for 0 and 0.6 for 1. What is the probability of measuring 0?",
+    "choices": [
+      "0.64",
+      "−0.8"
+    ],
+    "correct": 0,
+    "replies": [
+      "Square the amplitude: (−0.8)² = 0.64.",
+      "The amplitude can be negative, but its squared magnitude is a nonnegative probability."
+    ]
+  },
+  {
+    "path": "org.hallpass.quantum",
+    "lesson": "qubits-normalize-a-state",
+    "exercise": "qubits-normalize-a-state",
+    "revision": "aff54f2a3362f20536ae23d8",
+    "nativeDigest": "e7e7efe2fa68b1b9830c6c71232fb5120bfd3a6ab3cbac196997a397f6429745",
+    "steps": [
+      "For vector [3, 4], compute the length √(3² + 4²) = 5.",
+      "Divide each entry by the same positive length: 3/5 and 4/5.",
+      "The normalized amplitudes [0.6, 0.8] square to probabilities summing to one."
+    ],
+    "prompt": "The raw vector is [0, −5]. Which pair gives its normalized amplitudes?",
+    "choices": [
+      "[0, 1]",
+      "[0, −1]"
+    ],
+    "correct": 1,
+    "replies": [
+      "The magnitude is right but normalization should preserve the direction and sign.",
+      "Divide both entries by the length 5, keeping the negative sign."
+    ]
+  },
+  {
+    "path": "org.hallpass.chain",
+    "lesson": "foundations-replay-from-a-checkpoint",
+    "exercise": "foundations-replay-from-a-checkpoint",
+    "revision": "4c4e52f70630e72f4fbee445",
+    "nativeDigest": "ba0ebdb83dff513832b2618c0eb3c93ba7e061598a5703f66e6e034e03494f8f",
+    "steps": [
+      "The ledger starts with 8. Paying 6 leaves 2.",
+      "The attempted payment of 4 would overdraw the balance. Reject it and keep 2.",
+      "Receive 3: 2 + 3 = 5."
+    ],
+    "prompt": "A classroom points ledger starts with 7. Spend 5, try to spend 4, then receive 6. Negative balances are rejected. What remains?",
+    "choices": [
+      "8 points",
+      "4 points"
+    ],
+    "correct": 0,
+    "replies": [
+      "7 − 5 = 2. Skip the unaffordable payment, then add 6 to get 8.",
+      "The attempted payment of 4 leaves the balance unchanged because it would go negative."
+    ]
+  },
+  {
+    "path": "org.hallpass.chain",
+    "lesson": "foundations-replay-payments",
+    "exercise": "foundations-replay-payments",
+    "revision": "6431a865e31aae9f07f14d39",
+    "nativeDigest": "d3419e911e8b43f6d91870a36bac48fe28ffe82d85b05e602d901ddb87a9f248",
+    "steps": [
+      "Start from the supplied nonnegative balance.",
+      "For each change compute the candidate balance; adopt it only when it is not negative.",
+      "In the example, reject −6, then accept +3 and −7 to finish at 0."
+    ],
+    "prompt": "A points ledger starts at 3. Changes are −4, +2, −5, +1. Skip any change that would make it negative. What remains?",
+    "choices": [
+      "−3 points",
+      "1 point"
+    ],
+    "correct": 1,
+    "replies": [
+      "That applies the first unaffordable payment. Skip it without changing the current value.",
+      "Skip −4, add 2 to reach 5, spend 5, then add 1."
+    ]
+  },
+  {
+    "path": "org.hallpass.chain",
+    "lesson": "chain-validator-feedback-matters",
+    "exercise": "chain-validator-feedback-matters",
+    "revision": "9cd4fa5f48fb7c0ed7b5b1b4",
+    "nativeDigest": "e2c6ca523c14f8824ab1e5739295c2c6c18957a5514e522ef8e7fd25816040c5",
+    "steps": [
+      "The starting counter is 9.",
+      "The predicted update to 10 fails, as reported by the actual result.",
+      "No other updates occur, so keep 9 as the recorded counter."
+    ],
+    "prompt": "A counter begins at 12. You expected an increase to 13, but the actual update failed and no other changes occurred. What should the log show?",
+    "choices": [
+      "12",
+      "13"
+    ],
+    "correct": 0,
+    "replies": [
+      "The failed update does not change the recorded counter. Keep the observed value.",
+      "13 was the prediction, not the observed result."
+    ]
+  },
+  {
+    "path": "org.hallpass.chain",
+    "lesson": "chain-validator-ordering-and-parallelism",
+    "exercise": "chain-validator-ordering-and-parallelism",
+    "revision": "78d4fbef79701acbd02b3dce",
+    "nativeDigest": "f125b9cf0813e514d75906a01b61e57dbca7567d23a1ad93de713dc9e2808a8d",
+    "steps": [
+      "Task 1 writes the inventory and task 2 reads that inventory.",
+      "Preserve write before read so task 2 sees the intended value.",
+      "Task 3 updates an unrelated score, so it does not determine this dependency."
+    ],
+    "prompt": "A grocery list editor records a new total. A display reads that total, while another worker updates a separate note. What order matters?",
+    "choices": [
+      "Display before editor",
+      "Editor before display"
+    ],
+    "correct": 1,
+    "replies": [
+      "The display would read the old total. It needs the new value first.",
+      "Record the total before displaying it. The separate note can be updated independently."
+    ]
+  },
+  {
+    "path": "org.hallpass.cs",
+    "lesson": "cs01-exhibit-data-model",
+    "exercise": "cs01-ex-project-valid-entry",
+    "revision": "f9075ace5e3c001002ac0da7",
+    "nativeDigest": "f11fadd3c3527c998f5b9b23c153dc93a5980fbe30c2d1c95fe6b84d18c226d9",
+    "steps": [
+      "Check that the entry is a list with exactly three items.",
+      "Require a plain integer year and two strings.",
+      "Strip each string and reject it if nothing remains."
+    ],
+    "prompt": "An exhibit entry is [1901, \"Radio\", \"  \"]. Would valid_entry accept it?",
+    "choices": [
+      "Accept: there are three items",
+      "Reject: the category is blank"
+    ],
+    "correct": 1,
+    "replies": [
+      "Three items are necessary, but each string must contain a non-whitespace character.",
+      "Right. Stripping spaces leaves an empty category, so the entry fails validation."
+    ]
+  },
+  {
+    "path": "org.hallpass.cs",
+    "lesson": "cs02-propositions",
+    "exercise": "cs02-ex-proposition-value",
+    "revision": "f36dc5f2399c2c8598cb6a10",
+    "nativeDigest": "efeb515be874b20357005215a46b958917571a98f626ecb09a26fa0864944bbe",
+    "steps": [
+      "p or q is true because q is true in the original.",
+      "not r is true because r is false.",
+      "Both parts are true, so the and expression is true."
+    ],
+    "prompt": "A door is open (p = true), the light is off (q = false), and the bell is on (r = true). Is (p or q) and (not r) true?",
+    "choices": [
+      "False",
+      "True"
+    ],
+    "correct": 0,
+    "replies": [
+      "Correct. The first group is true, but not r is false, so the and result is false.",
+      "The open door makes the first group true. The second group is false, which makes the whole result false."
+    ]
+  },
+  {
+    "path": "org.hallpass.cs",
+    "lesson": "cs03-lesson-functions-inputs-outputs",
+    "exercise": "cs03-exercise-function-composition",
+    "revision": "6b6d00f05a5fd0048549dcee",
+    "nativeDigest": "51a53683152989fa5e3b52b60278865d56ac83c45820e3af3c1419665fab9aaa",
+    "steps": [
+      "Evaluate the inner call first: h(0) = 5.",
+      "Use 5 as the input for the outer call.",
+      "h(5) = 4 × 5 + 5 = 25."
+    ],
+    "prompt": "Let h(x) = 4x + 5 as before. What does h(h(1)) return?",
+    "choices": [
+      "25",
+      "41"
+    ],
+    "correct": 1,
+    "replies": [
+      "25 came from starting at zero. Here the inner call returns 9, then the outer call uses 9.",
+      "Correct. h(1) = 9 and h(9) = 4 × 9 + 5 = 41."
+    ]
+  },
+  {
+    "path": "org.hallpass.cs",
+    "lesson": "cs04-binary-place-values",
+    "exercise": "cs04-ex-binary-conversion",
+    "revision": "c36ca5f68b3f574c37f09ec8",
+    "nativeDigest": "d37a7392d3f4a1865e5e03e49c77408fcb6b4cd12efe355c03c1df4825d41bd5",
+    "steps": [
+      "Label the original six bit positions 32, 16, 8, 4, 2 and 1.",
+      "For 110101, keep 32, 16, 4 and 1.",
+      "Add the weights: 32 + 16 + 4 + 1 = 53."
+    ],
+    "prompt": "What is the decimal value of binary 100110?",
+    "choices": [
+      "38",
+      "36"
+    ],
+    "correct": 0,
+    "replies": [
+      "Correct. The set positions have weights 32, 4 and 2, adding to 38.",
+      "36 counts 32 and 4 but misses the set bit worth 2."
+    ]
+  },
+  {
+    "path": "org.hallpass.cs",
+    "lesson": "cs04-project-memory-reset",
+    "exercise": "cs04-ex-project-memory",
+    "revision": "908a22a118418c8fc5cb80d9",
+    "nativeDigest": "20be03affd82ed20df39cae258da94a0a86c59c622adeefc3d803d8a65157b29",
+    "steps": [
+      "Create a new sixteen-element list of zeros.",
+      "Write each program byte at start plus its zero-based position.",
+      "Use byte modulo 256 so each stored value stays between 0 and 255."
+    ],
+    "prompt": "Load [7, 258] at start index 3. What value is stored at index 4?",
+    "choices": [
+      "258",
+      "2"
+    ],
+    "correct": 1,
+    "replies": [
+      "Every byte is reduced modulo 256, so 258 does not stay unchanged.",
+      "Correct. The second byte goes at start + 1 and 258 modulo 256 is 2."
+    ]
+  },
+  {
+    "path": "org.hallpass.cs",
+    "lesson": "cs05-lesson-abstract-types-invariants",
+    "exercise": "cs05-exercise-invariant-meaning",
+    "revision": "5914e599d4601e5aa25b3593",
+    "nativeDigest": "5eb1f63d40a8f3df0652ec6ab0b930c641e18612fd37e2a18797f4262c63c2ec",
+    "steps": [
+      "Identify the property the data structure promises.",
+      "Check whether every public operation preserves it.",
+      "An invariant is a maintained condition, separate from speed or implementation details."
+    ],
+    "prompt": "A sorted task list allows insertion and removal. Which rule is its ordering invariant?",
+    "choices": [
+      "Every operation preserves sorted order",
+      "Only insertion preserves sorted order"
+    ],
+    "correct": 0,
+    "replies": [
+      "Correct. Each supported operation must leave the invariant true.",
+      "Removal and every other public operation must preserve the condition too."
+    ]
+  },
+  {
+    "path": "org.hallpass.cs",
+    "lesson": "cs05-project-map-model",
+    "exercise": "cs05-project-build-graph",
+    "revision": "0851a59d878f7bc653b598a2",
+    "nativeDigest": "d5feccfccb9ea2266b8f00be358a9f3bd764656710fda284da80f3c902975519",
+    "steps": [
+      "Create an adjacency list for both endpoints of every edge.",
+      "Add each endpoint to the other endpoint’s list.",
+      "Sort each list so the graph has a predictable neighbor order."
+    ],
+    "prompt": "Undirected map edges connect A–B and B–C. What is B’s sorted neighbor list?",
+    "choices": [
+      "[C]",
+      "[A, C]"
+    ],
+    "correct": 1,
+    "replies": [
+      "This keeps only one direction. The edge A–B also connects B back to A.",
+      "Correct. Each undirected edge appears at both endpoints, so B has neighbors A and C."
+    ]
+  },
+  {
+    "path": "org.hallpass.cs",
+    "lesson": "cs06-paradigms-values",
+    "exercise": "cs06-paradigm-choice",
+    "revision": "3f6a570588049cf89443c9a5",
+    "nativeDigest": "09457e85906738340735e014d8d115bbf3d12be6c8dd32df7df78e2dc78f42df",
+    "steps": [
+      "Separate the validated input records from the report.",
+      "Use pure functions that transform input into new output.",
+      "Return a summary without mutating the original payment records."
+    ],
+    "prompt": "A gallery produces a count by art medium and keeps its original exhibit records. Which design matches that requirement?",
+    "choices": [
+      "Return a new count from the records",
+      "Overwrite each record with its count"
+    ],
+    "correct": 0,
+    "replies": [
+      "Correct. A new result leaves the original records available for later reports.",
+      "Overwriting the source would discard data needed for other reports."
+    ]
+  },
+  {
+    "path": "org.hallpass.cs",
+    "lesson": "cs06-project-overview",
+    "exercise": "cs06-project-token-count",
+    "revision": "8b2ec958ad72fcc589a5e179",
+    "nativeDigest": "f9d136cd4408a737b9853b876d2f69401abc477d11c0ae0fe2c221e98b97500a",
+    "steps": [
+      "Ignore spaces in (hours + 2) * rate.",
+      "Count each name, each number, each operator and each parenthesis.",
+      "There are seven tokens in the original expression."
+    ],
+    "prompt": "Tally skips whitespace. How many tokens are in (total - 3) + fee?",
+    "choices": [
+      "6",
+      "7"
+    ],
+    "correct": 1,
+    "replies": [
+      "That misses a token. Count both parentheses as well as the names, number and operators.",
+      "Correct. The tokens are (, total, -, 3, ), +, fee."
+    ]
+  },
+  {
+    "path": "org.hallpass.cs",
+    "lesson": "cs07-context-switch-cost",
+    "exercise": "cs07-context-switch-ex",
+    "revision": "bc678174553ea0c56c4b6fca",
+    "nativeDigest": "000198e04210f89a5aedc8d446a122d4d84a6cc3892acf3cacde9712c806ce03",
+    "steps": [
+      "There are 40 switches in the original question.",
+      "Each one costs 0.75 milliseconds.",
+      "Total overhead is 40 × 0.75 = 30.0 milliseconds."
+    ],
+    "prompt": "A scheduler makes 24 switches, each costing 0.5 ms. What is the total switching cost?",
+    "choices": [
+      "12 ms",
+      "48 ms"
+    ],
+    "correct": 0,
+    "replies": [
+      "Correct. Multiplying 24 by 0.5 ms gives 12 ms.",
+      "Dividing by the per-switch cost does not give total time. Multiply the two quantities."
+    ]
+  },
+  {
+    "path": "org.hallpass.cs",
+    "lesson": "cs07-project-cpu",
+    "exercise": "cs07-project-cpu-ex",
+    "revision": "db0641434b7d99f9ecf9086e",
+    "nativeDigest": "a818805a23d1c33d9f4383dbb59fa3f402f6153528642bcd2f0cf73d96a8d412",
+    "steps": [
+      "Take the first ready job and run up to the quantum or its remaining burst.",
+      "Record the start, end and job name, then subtract the slice.",
+      "If time remains, append that job to the end of the ready queue."
+    ],
+    "prompt": "Round robin has jobs A with burst 5 and B with burst 1, in that order, with quantum 2. Which job runs after B finishes?",
+    "choices": [
+      "Neither; both are finished",
+      "A, which has 3 time units left"
+    ],
+    "correct": 1,
+    "replies": [
+      "A used only two of its five time units before B ran. It still needs three more.",
+      "Correct. A rejoins the queue with three units left, and B leaves after one."
+    ]
+  },
+  {
+    "path": "org.hallpass.cs",
+    "lesson": "cs08-relational-shape",
+    "exercise": "cs08-ex-relational-anomaly",
+    "revision": "74e7781b83700618b91f7ee1",
+    "nativeDigest": "7cfd2422c05494f9a7e179f5d9c8c6c1595987816d5e6dcd6fd3dc48b38cc4d7",
+    "steps": [
+      "Identify the fact that repeats: the member’s display name.",
+      "Store that fact once with the member record.",
+      "Reference the member from each loan so a name change needs one update."
+    ],
+    "prompt": "Every library loan stores its book’s title. A title correction appears in only half the loan rows. Which design prevents that inconsistency?",
+    "choices": [
+      "Store the title once and link loans",
+      "Keep editing each copied title"
+    ],
+    "correct": 0,
+    "replies": [
+      "Correct. One stored title prevents contradictory copies when the title changes.",
+      "Multiple copies still require coordinated updates, so the inconsistency can recur."
+    ]
+  },
+  {
+    "path": "org.hallpass.cs",
+    "lesson": "cs08-project-service-contract",
+    "exercise": "cs08-ex-py-project-parse",
+    "revision": "612844b8ae51c40d518f0371",
+    "nativeDigest": "9fb3035c9a5994bf4ebd53a1a97732fa5f0457369eb0df7e094d8c73203a3042",
+    "steps": [
+      "Split the original input on whitespace, ignoring extra separators.",
+      "Match the command and expected argument count.",
+      "Validate the requested fields, convert day values and return a normalized tuple."
+    ],
+    "prompt": "A parser receives RETURN l2 7 with several extra spaces between words. What should it produce?",
+    "choices": [
+      "Reject: repeated spaces are invalid",
+      "(\"return\", \"l2\", 7)"
+    ],
+    "correct": 1,
+    "replies": [
+      "The contract accepts repeated separators. Extra spaces do not change the command.",
+      "Correct. Normalize the command and convert its nonnegative day to an integer."
+    ]
+  },
+  {
+    "path": "org.hallpass.cs",
+    "lesson": "cs09-lesson-coordinate-grids",
+    "exercise": "cs09-ex-coordinate-grid",
+    "revision": "073d32b98a4d2a4c4f8bfaaa",
+    "nativeDigest": "2ddd818e865b3c3b9809b13c2c0cf5f6bd085126122e733dbcebaeb9c3f3905c",
+    "steps": [
+      "The original world range spans 16 units, from -8 to 8.",
+      "World x = 4 lies 12 units from the left edge, or 12/16 of the span.",
+      "Multiply that fraction by 640 pixels to get 480."
+    ],
+    "prompt": "World x runs from -10 to 10 across a 400-pixel panel. With no margin, where does world x = -5 land?",
+    "choices": [
+      "100 pixels",
+      "200 pixels"
+    ],
+    "correct": 0,
+    "replies": [
+      "Correct. -5 is one quarter of the way from -10 to 10, so it lands at 100 pixels.",
+      "200 pixels is halfway across the panel, which corresponds to world x = 0."
+    ]
+  },
+  {
+    "path": "org.hallpass.cs",
+    "lesson": "cs09-lesson-project-contract",
+    "exercise": "cs09-ex-project-contract",
+    "revision": "b6532d1cacdf2c4a6466dc61",
+    "nativeDigest": "d974f6163774c8c67936cee9d163f8b5ed69e6a7b45508664101db614297fea6",
+    "steps": [
+      "Express the accessibility requirement as something observable.",
+      "Provide multiple cues: shape and text as well as color.",
+      "Check every bloom rather than judging whether the interface merely feels friendly."
+    ],
+    "prompt": "A small garden uses blue and yellow to show different growth states. Which criterion can a reviewer check without relying on color?",
+    "choices": [
+      "The display looks inviting",
+      "Each state has a distinct text label"
+    ],
+    "correct": 1,
+    "replies": [
+      "Inviting is a subjective quality. It does not establish whether states can be distinguished.",
+      "Correct. A reviewer can verify that each growth state has a distinct text label."
+    ]
+  },
+  {
+    "path": "org.hallpass.cs",
+    "lesson": "cs10-lesson-state-space-search",
+    "exercise": "cs10-exercise-bfs-paths",
+    "revision": "9c64da8d51841ce95076b881",
+    "nativeDigest": "2b65deea8dd665d39937081135a93e6b89dab3090502f610c201be6e546e9617",
+    "steps": [
+      "Begin with the start in the queue and mark it visited.",
+      "Expand unseen neighbors in listed order and store their parents.",
+      "When the goal is reached, follow parents backwards to reconstruct the route."
+    ],
+    "prompt": "From A, a directed graph lists neighbors B then C. Both lead directly to D. Which shortest route is returned?",
+    "choices": [
+      "A, B, D",
+      "A, C, D"
+    ],
+    "correct": 0,
+    "replies": [
+      "Correct. Both routes have two edges, but breadth-first search follows the supplied neighbor order.",
+      "C offers an equally short route, but B was listed first and is discovered earlier."
+    ]
+  },
+  {
+    "path": "org.hallpass.cs",
+    "lesson": "cs10-capstone-lesson-data-contract",
+    "exercise": "cs10-capstone-exercise-tokenizer",
+    "revision": "ee2fdc05eb220f259e5777b0",
+    "nativeDigest": "e741754139338c175863759f0fb160b886cce39cf5c2d9eb507cae44524b109e",
+    "steps": [
+      "Lowercase the input, then scan one character at a time.",
+      "Collect consecutive alphanumeric characters in a token.",
+      "Finish a token on punctuation or whitespace, and also at the end of the text."
+    ],
+    "prompt": "What tokens does tokenize(\"Hill-Map 42\") produce?",
+    "choices": [
+      "[\"hill-map\", \"42\"]",
+      "[\"hill\", \"map\", \"42\"]"
+    ],
+    "correct": 1,
+    "replies": [
+      "A hyphen interrupts an alphanumeric run, so hill and map must be separate.",
+      "Correct. Lowercase the text and split maximal alphanumeric runs at spaces or punctuation."
+    ]
+  },
+  {
+    "path": "org.hallpass.cs",
+    "lesson": "cs11-contrapositive-parity",
+    "exercise": "cs11-order-odd-square-proof",
+    "revision": "236b484300237d240c0c5cad",
+    "nativeDigest": "4d78e25286b86d9d0b124e4a0b3c0e197a5dd2f6e472cfbbfa9468a3f616b6ed",
+    "steps": [
+      "Negate the original conclusion: assume n is even.",
+      "Write n = 2k, so n squared = 4k squared = 2(2k squared), which is even.",
+      "This proves the contrapositive, so odd n squared implies odd n."
+    ],
+    "prompt": "To prove “if n is divisible by 4 then n is even” by contrapositive, which assumption comes first?",
+    "choices": [
+      "n is odd",
+      "n is divisible by 4"
+    ],
+    "correct": 0,
+    "replies": [
+      "Correct. The contrapositive starts with the negation of the conclusion.",
+      "That starts a direct proof. Contrapositive reasoning starts with n not being even."
+    ]
+  },
+  {
+    "path": "org.hallpass.general",
+    "lesson": "ge01-project-question-and-measure",
+    "exercise": "ge01-project-operational-checkpoint",
+    "revision": "4df9617ce47249ce1e3e682e",
+    "nativeDigest": "e14fee912925a2986fe05e2a78ee4a6e14919082b3c466b35b6ce2fb1268b1a8",
+    "steps": [
+      "Decide which directions questions qualify before recording them.",
+      "Count each qualifying question, even repeated questions from the same visitor.",
+      "Divide the count by operating hours to compare workload at a consistent scale."
+    ],
+    "prompt": "A museum tracks requests for directions per open hour. Three visitors ask one question each, and another asks twice. How many requests should staff count?",
+    "choices": [
+      "Four requests",
+      "Five requests"
+    ],
+    "correct": 1,
+    "replies": [
+      "Four counts visitors. The measure counts every qualifying request, including repeated requests.",
+      "Three single requests and two from the last visitor make five. Divide by open hours for the rate."
+    ]
+  },
+  {
+    "path": "org.hallpass.general",
+    "lesson": "ge02-measuring-with-uncertainty",
+    "exercise": "ge02-check-trail-separation",
+    "revision": "2e21430d5532079a89ff41c7",
+    "nativeDigest": "73c8372bf61d44f4afceb155a8206590d9a5508463b6225d1f1518019b8dfc38",
+    "steps": [
+      "The smallest separation uses the closest positions: 4.62 − 1.23 = 3.39 km.",
+      "The largest uses the farthest positions: 4.68 − 1.17 = 3.51 km.",
+      "The range 3.39 to 3.51 km includes all possible separations."
+    ],
+    "prompt": "Two positions are marked 2.00 km and 5.00 km. Each has an uncertainty of ±0.10 km. What is the widest possible separation?",
+    "choices": [
+      "3.20 km",
+      "3.10 km"
+    ],
+    "correct": 0,
+    "replies": [
+      "The near position can be 1.90 km and the far one 5.10 km, a separation of 3.20 km.",
+      "Both positions can shift away from each other. Add both uncertainties to the central separation."
+    ]
+  },
+  {
+    "path": "org.hallpass.general",
+    "lesson": "ge02-project-frame-and-audit",
+    "exercise": "ge02-project-check-evidence-type",
+    "revision": "e48e33ea1e3a8df67e99c6d4",
+    "nativeDigest": "f26c44742cd95660e1b15f45ba7a0839b294e546f8e309e18e44ca4314e0aff7",
+    "steps": [
+      "Look for readings at the same site at two different times.",
+      "Outlet flow fell from 0.42 to 0.31 m³/s between the early and late measurements.",
+      "Do not confuse this measurement with a runoff estimate or a proposed cause."
+    ],
+    "prompt": "A creek log records 12°C at the outlet on Monday and 14°C there on Friday. Which note records only the measured change?",
+    "choices": [
+      "Less shade warmed the creek",
+      "Outlet temperature rose by 2°C"
+    ],
+    "correct": 1,
+    "replies": [
+      "Shade could explain the change, but the measurements alone do not establish its cause.",
+      "The two temperatures were measured at one location; subtract 12 from 14."
+    ]
+  },
+  {
+    "path": "org.hallpass.general",
+    "lesson": "ge03-lesson-land-water",
+    "exercise": "ge03-exercise-route-cost",
+    "revision": "5895c17103c7635e9de7e0c9",
+    "nativeDigest": "988027abd44465b655038f9b59ec3d24eaba21dcc6d3c11a70c18251da06197c",
+    "steps": [
+      "The steppe trip takes 336 ÷ 28 = 12 days.",
+      "The river trip takes 460 ÷ 92 = 5 days.",
+      "Subtract the times: 12 − 5 = 7 days saved on the river."
+    ],
+    "prompt": "A road trip of 300 km takes 10 days at 30 km per day. A 450 km river route takes five days on the boat plus two days waiting. Which trip is quicker?",
+    "choices": [
+      "The river trip by 3 days",
+      "The road trip by 3 days"
+    ],
+    "correct": 0,
+    "replies": [
+      "Five days travelling plus two waiting makes seven days, three fewer than by road.",
+      "Compare entire travel times. The longer river route takes fewer days even with waiting."
+    ]
+  },
+  {
+    "path": "org.hallpass.general",
+    "lesson": "ge03-project-brief",
+    "exercise": "ge03-exercise-evidence-inventory",
+    "revision": "1ab47a94ecdcb359c2c90eaa",
+    "nativeDigest": "51feda911713fe66182d3db28bd87c2ee150e8a54f1cc4337c2b67d10ce0a883",
+    "steps": [
+      "Trace the engineer’s letter through the minutes, newspaper and textbook as one chain.",
+      "The oral testimony, merchant petition and tax ledger each stand independently.",
+      "That makes four independent evidence chains in the collection."
+    ],
+    "prompt": "A museum label quotes a diary, and a blog repeats the museum label. A separate witness wrote an independent letter. How many independent evidence chains are there?",
+    "choices": [
+      "Three evidence chains",
+      "Two evidence chains"
+    ],
+    "correct": 1,
+    "replies": [
+      "The label and blog repeat the diary chain rather than providing independent evidence.",
+      "The diary with its copies is one chain, and the independent letter is a second."
+    ]
+  },
+  {
+    "path": "org.hallpass.general",
+    "lesson": "ge04-lsn-claims-evidence-inference",
+    "exercise": "ge04-ex-identify-inference",
+    "revision": "5612088d380769470ea504d5",
+    "nativeDigest": "dfed806110fbf4b8435ab9e700d207c8b3ac869130f02922748e3489b99a70e2",
+    "steps": [
+      "Separate the meal-label date, bin collection counts and household totals from explanations.",
+      "A collection rate can be calculated from the counts.",
+      "Better meal planning is an inference, and other explanations remain possible."
+    ],
+    "prompt": "A library log records a sign change on Monday and fewer requests on Tuesday. Which sentence goes beyond the recorded observations?",
+    "choices": [
+      "The sign made navigation easier",
+      "Requests were fewer on Tuesday"
+    ],
+    "correct": 0,
+    "replies": [
+      "That claims why requests fell, so it adds an inference beyond the dates and counts.",
+      "That restates the observed count. A proposed reason for the fall is an inference."
+    ]
+  },
+  {
+    "path": "org.hallpass.general",
+    "lesson": "ge04-lsn-project-frame",
+    "exercise": "ge04-ex-project-frame-order",
+    "revision": "ad4c79951a855e68c02e78ac",
+    "nativeDigest": "79670e9fcb604a2db22024a4a222e04e472f25d4291e7cb49f43e2ae47e68f60",
+    "steps": [
+      "Identify the shared non-negotiable conditions before ranking alternatives.",
+      "Check whether both housemates can get to the shared room without missing work.",
+      "A low cost cannot compensate for failing an agreed access constraint."
+    ],
+    "prompt": "A study room is free, but the group requires a room open after 6 p.m. Which missing fact could eliminate it from consideration?",
+    "choices": [
+      "Whether its chairs match",
+      "Whether it stays open after 6 p.m."
+    ],
+    "correct": 1,
+    "replies": [
+      "Chair style need not violate the stated access requirement. Check the opening hours first.",
+      "The room must meet the access requirement even if it is free."
+    ]
+  },
+  {
+    "path": "org.hallpass.general",
+    "lesson": "ge05-lesson-detail-inference",
+    "exercise": "ge05-exercise-detail-inference",
+    "revision": "cd2c7b6d8c0fb8bbd2a54e49",
+    "nativeDigest": "64bc097f423a36f0f97fb1e339fc51996127149c8e96ca1613774b6ae4f3b0a1",
+    "steps": [
+      "Mr Vale reaches to move the ticket when a passenger approaches.",
+      "He pauses and puts the ticket back, qualifying that willingness.",
+      "His reluctance is supported by the gestures; the motive remains unstated."
+    ],
+    "prompt": "A passenger opens a notebook, stops writing when someone approaches, then closes it. Which reading is most supported?",
+    "choices": [
+      "They seem reluctant to share it",
+      "They certainly wrote a secret code"
+    ],
+    "correct": 0,
+    "replies": [
+      "Opening then closing the book as someone approaches supports a cautious inference.",
+      "The gestures give no evidence of a code. Keep the inference within what the passage shows."
+    ]
+  },
+  {
+    "path": "org.hallpass.general",
+    "lesson": "ge05-project-exhibit-question",
+    "exercise": "ge05-project-exercise-question",
+    "revision": "99d5c377753d5d125dc620d4",
+    "nativeDigest": "139a0741c45fb1b265410c63b89e48d4d7c2164438545ec9d22292f914727744",
+    "steps": [
+      "Choose a question tied to the interviews, objects, maps and photographs available.",
+      "Specify everyday work on Market Street and the 1985–2015 period.",
+      "Leave the shape of neighbourhood memory open for evidence to establish."
+    ],
+    "prompt": "A community archive has shop signs and interviews from 1990–2010. Which question lets a small exhibit investigate change without assuming its conclusion?",
+    "choices": [
+      "Why all old shops were better",
+      "How did shop signs change, 1990–2010?"
+    ],
+    "correct": 1,
+    "replies": [
+      "That assumes the conclusion in advance. A question should leave room for different evidence.",
+      "It gives a practice and a period without deciding what the evidence must show."
+    ]
+  },
+  {
+    "path": "org.hallpass.general",
+    "lesson": "ge00-scope",
+    "exercise": "ge00-check-scope",
+    "revision": "5b9e20a25ed3b17380ed599a",
+    "nativeDigest": "ea53b235443366c1a74c8ca72a31073d5edecf4b1b699765dcb79a81ea287881",
+    "steps": [
+      "Both observed folders received 120 images.",
+      "Subtract the run durations to find Swift took 24 fewer minutes.",
+      "Do not infer review duration, individual page times or future performance from this comparison."
+    ],
+    "prompt": "Two fictional scanners each save 80 images. One run lasts 30 minutes, the other 40. Which claim can the log establish?",
+    "choices": [
+      "The first saved 10 minutes on this run",
+      "The first always has better quality"
+    ],
+    "correct": 0,
+    "replies": [
+      "The two recorded runs saved the same number of images, and the time difference is 10 minutes.",
+      "The log contains no quality measurements or evidence about every future run."
+    ]
+  },
+  {
+    "path": "org.hallpass.general",
+    "lesson": "ge06-calibration-uncertainty",
+    "exercise": "ge06-ex-period-uncertainty",
+    "revision": "aac114e5c932b6d8e1d81185",
+    "nativeDigest": "ac1b7696486524060cbbabcc3a1cd401e8fe3bfb13ba2024cb7be72a4e235398",
+    "steps": [
+      "The total corrected time is 7.16 s for an exact count of 10 cycles.",
+      "Period uncertainty uses total-time uncertainty divided by cycle count.",
+      "Calculate 0.03 ÷ 10 = 0.0030 s."
+    ],
+    "prompt": "A corrected timer measures 20 complete cycles, with uncertainty ±0.04 seconds for the total. What is the period uncertainty?",
+    "choices": [
+      "±0.04 s",
+      "±0.002 s"
+    ],
+    "correct": 1,
+    "replies": [
+      "That is the uncertainty of the total time. Divide by the exact cycle count to get the period uncertainty.",
+      "The period uncertainty is 0.04 ÷ 20 = 0.002 seconds."
+    ]
+  },
+  {
+    "path": "org.hallpass.general",
+    "lesson": "ge06-transfer-period-model",
+    "exercise": "ge06-ex-transfer-spring-constant",
+    "revision": "6fb17a8a1ec0fe3c110e8b95",
+    "nativeDigest": "0d68b192add3369f6c14ec57ed472b8cec28da7b13468b600103811092a6630e",
+    "steps": [
+      "Use stiffness k = 4π² divided by the fitted slope.",
+      "Calculate 39.4784 ÷ 3.740 ≈ 10.56 N/m.",
+      "Round to three significant figures to report 10.6 N/m."
+    ],
+    "prompt": "Under the same simulated spring model, a new graph has twice the fitted slope. What happens to the estimated stiffness?",
+    "choices": [
+      "It halves",
+      "It doubles"
+    ],
+    "correct": 0,
+    "replies": [
+      "Stiffness is 4π² divided by slope, so twice the slope means half the stiffness.",
+      "The relation is inverse. Increasing the slope reduces the estimated stiffness."
+    ]
+  },
+  {
+    "path": "org.hallpass.general",
+    "lesson": "ge07-conservation-units-loads",
+    "exercise": "ge07-ex-conservation-units",
+    "revision": "749055c8fb03e4e798a1fb85",
+    "nativeDigest": "5427f5e0fc9a6975605dded15e59d5784a1874b49e2bd0ded1388c3cb3368bdb",
+    "steps": [
+      "Multiply upper fork flow by concentration: 0.65 × 120 = 78 g/s.",
+      "The west tributary contributes 0.35 × 260 = 91 g/s.",
+      "Add both mass flows to get 169 g/s at the outlet."
+    ],
+    "prompt": "In a simulated mixer, two streams carry dissolved solids at 0.4 m³/s and 100 mg/L, and 0.6 m³/s and 200 mg/L. What is their combined mass flow?",
+    "choices": [
+      "300 g/s",
+      "160 g/s"
+    ],
+    "correct": 1,
+    "replies": [
+      "300 adds concentration values directly. First multiply each concentration by its flow.",
+      "The streams carry 40 and 120 g/s, whose sum is 160 g/s."
+    ]
+  },
+  {
+    "path": "org.hallpass.general",
+    "lesson": "ge07-project-sensitivity-uncertainty",
+    "exercise": "ge07-ex-project-sensitivity",
+    "revision": "9fbf85a7b9e297c9590a502b",
+    "nativeDigest": "d0432950fc92bd4c205d0dfabb0288eced8e46a7fb91645d89b406d80d0e9778",
+    "steps": [
+      "Adjust branch flows to 0.735 and 0.285 m³/s.",
+      "Their combined mass flow is 80.85 + 71.25 = 152.10 g/s.",
+      "Divide by 1.020 m³/s to get about 149.12 mg/L, 2.9 mg/L below baseline."
+    ],
+    "prompt": "In a fictional two-stream mixture, the more concentrated stream increases its flow while the other stays unchanged. What happens to the mixture concentration?",
+    "choices": [
+      "It increases",
+      "It decreases"
+    ],
+    "correct": 0,
+    "replies": [
+      "The more concentrated stream contributes a greater share of the combined flow.",
+      "The mixture moves toward the concentration of whichever stream gains share."
+    ]
+  },
+  {
+    "path": "org.hallpass.general",
+    "lesson": "ge08-close-reading-fiction",
+    "exercise": "ge08-close-reading-pick",
+    "revision": "701ffe6554765b481fdf3833",
+    "nativeDigest": "709b3d8ba3918940fdf2388fc8aa206dc3b04ce41f11ec6021a56b85fee516bc",
+    "steps": [
+      "Read the assembly’s decision on the engine separately from the labour rule.",
+      "The record accepts the pump and restricts one group from night labour.",
+      "Do not add claims about public pressure or enforcement unless the record supplies them."
+    ],
+    "prompt": "A fictional assembly minute states “Approve the new mill, except after sunset.” What can a reader infer from the wording alone?",
+    "choices": [
+      "Everyone opposed the mill",
+      "Approval included a time restriction"
+    ],
+    "correct": 1,
+    "replies": [
+      "The minute records approval with a condition. It does not say how everyone felt.",
+      "The assembly accepted the mill but restricted the times it could operate."
+    ]
+  },
+  {
+    "path": "org.hallpass.general",
+    "lesson": "ge09-close-reading-story",
+    "exercise": "ge09-close-reading-story-ex",
+    "revision": "65fb08a8aa6b7f8acc5fa947",
+    "nativeDigest": "be3b2078dd94eb5e9de38e4f5c676988054aac1e2d997f129f49d8c2995e8e7f",
+    "steps": [
+      "The word “Every” shows Mara’s repair is recurrent.",
+      "Water remembers while paper forgets, creating a contrast between weather and the record.",
+      "Together the details support the idea that the record must continually be renewed."
+    ],
+    "prompt": "A short story says “Every winter Eva repainted the sign. Wind remembered what paint forgot.” Which interpretation accounts for both sentences?",
+    "choices": [
+      "The work is recurring and vulnerable",
+      "The sign can never be damaged"
+    ],
+    "correct": 0,
+    "replies": [
+      "Every winter signals repetition, and the contrast suggests the sign needs renewal.",
+      "Repainting and the contrast with wind point to vulnerability rather than permanence."
+    ]
+  },
+  {
+    "path": "org.hallpass.general",
+    "lesson": "ge09-project-comparative-design",
+    "exercise": "ge09-project-comparative-design-ex",
+    "revision": "0398639a3f16bdc7dad874f0",
+    "nativeDigest": "095d960cb9ac29295d7220ead2df735c58dd4ec6037a356bdb934e009b53da13",
+    "steps": [
+      "Find a shared question about how a text keeps a record of weather.",
+      "Trace the story’s shift from mending in A3 to teaching in A12.",
+      "Compare that narrative shift with the poem’s rhythm in B6."
+    ],
+    "prompt": "A story repeats a door image, while a poem repeats a four-beat line. Which thesis gives a specific shared question and a contrast to test?",
+    "choices": [
+      "Both are about life",
+      "Both use repetition to mark waiting"
+    ],
+    "correct": 1,
+    "replies": [
+      "This summary does not specify a shared question or how the forms differ.",
+      "Test how repeated images in prose and repeated beats in poetry express waiting."
+    ]
+  },
+  {
+    "path": "org.hallpass.general",
+    "lesson": "ge10-budget-frontier",
+    "exercise": "ge10-budget-frontier-exercise",
+    "revision": "8288f2e1f1ce6ca37a713cdb",
+    "nativeDigest": "f5d96070195170e3717b4ea43032ff6d91e55a50208c84e345042c093abc3e94",
+    "steps": [
+      "Cutting six Hillcrest hours releases 6 × $66 = $396.",
+      "Southmead hours cost $58 each, so divide 396 by 58.",
+      "The result is 6.83 added hours, to two decimal places."
+    ],
+    "prompt": "A fictional library transfers four hours from a branch costing $60 per hour to one costing $48 per hour. How many hours can the released funding buy?",
+    "choices": [
+      "5 hours",
+      "4 hours"
+    ],
+    "correct": 0,
+    "replies": [
+      "Four hours release $240, and $240 ÷ $48 = 5 hours.",
+      "The transferred money buys a different number of hours because the hourly rates differ."
+    ]
+  },
+  {
+    "path": "org.hallpass.general",
+    "lesson": "ge10-project-baseline",
+    "exercise": "ge10-project-baseline-exercise",
+    "revision": "1116ed38824c9df0ee19aa0b",
+    "nativeDigest": "d4a58e095075299585fbb6630c910b1f7602742230ddc37e226ea218c38cf155",
+    "steps": [
+      "The Hillcrest and Riverton cuts release 5 × $66 + 2 × $60 = $450.",
+      "Southmead and Eastvale additions cost 6 × $58 + 1 × $57 = $405.",
+      "Subtract $405 from $450 to find $45 saved per week."
+    ],
+    "prompt": "A fictional library cuts two hours costing $70 each and adds two costing $50 each. What is the net weekly payroll saving?",
+    "choices": [
+      "$0",
+      "$40"
+    ],
+    "correct": 1,
+    "replies": [
+      "The number of hours is unchanged, but their hourly costs differ.",
+      "The cuts release $140, and the additions cost $100, saving $40."
+    ]
+  },
+  {
+    "path": "org.hallpass.general",
+    "lesson": "ge11-pulse-proportion",
+    "exercise": "ge11-pulse-proportion-ex",
+    "revision": "ac110075c59c9f2b2b9ae0b2",
+    "nativeDigest": "998aab17036531a5646fdba7df4e4e9fdc922e1c21b44ce082cf4777f8dfa920",
+    "steps": [
+      "Footsteps take 16 × 3/8 = 6 counts.",
+      "Whispers take 16 × 1/4 = 4 counts.",
+      "Subtract from the 16-count total: 16 − 6 − 4 = 6 counts of stillness."
+    ],
+    "prompt": "A new performance lasts 24 counts. Footsteps take one third and whispered text one quarter. How many counts remain for stillness?",
+    "choices": [
+      "10 counts",
+      "14 counts"
+    ],
+    "correct": 0,
+    "replies": [
+      "Footsteps take 8 and whispers take 6, so 24 − 8 − 6 = 10 counts remain.",
+      "Fourteen counts have already been assigned. Subtract them from 24 to find the stillness."
+    ]
+  },
+  {
+    "path": "org.hallpass.web",
+    "lesson": "linux-orient-yourself",
+    "exercise": "linux-orient-yourself",
+    "revision": "e3b69f98223f1132f0b47009",
+    "nativeDigest": "d48ea970a04776a3d18d18895f7dee4476cd1d1e49ecbe307ce4cc59869022de",
+    "steps": [
+      "The starting directory is /home/mira/dome.",
+      "The parent directory is /home/mira. The logs directory is a sibling of dome.",
+      "After cd ../logs, the next pwd displays /home/mira/logs."
+    ],
+    "prompt": "Your current directory is /school/art/pictures. Moving up one level and then into notes takes you where?",
+    "choices": [
+      "/school/art/notes",
+      "/school/notes"
+    ],
+    "correct": 0,
+    "replies": [
+      "One level up removes pictures, then notes is the sibling directory.",
+      "That removes two levels. Only pictures is removed before entering notes."
+    ]
+  },
+  {
+    "path": "org.hallpass.web",
+    "lesson": "nightlog-separate-the-fields",
+    "exercise": "nightlog-separate-the-fields",
+    "revision": "b4f7226123a7e6f436e77a72",
+    "nativeDigest": "1f26e45b50688ef61c0ab9dc0128639da3da7a1cfa258c12b8725d2c29a13929",
+    "steps": [
+      "Split the comma-separated row into its name and duration text.",
+      "Strip surrounding spaces from the name; use int on the duration text.",
+      "Return the cleaned name and numeric duration together."
+    ],
+    "prompt": "A well-formed row reads \" Mars ,9\". After cleaning its name and converting minutes, which pair results?",
+    "choices": [
+      "(\" Mars \", \"9\")",
+      "(\"Mars\", 9)"
+    ],
+    "correct": 1,
+    "replies": [
+      "The name still has spaces and the duration is still text. Clean and convert both.",
+      "Trim the name and convert the duration to an integer."
+    ]
+  },
+  {
+    "path": "org.hallpass.web",
+    "lesson": "git-prepare-a-commit",
+    "exercise": "git-prepare-a-commit",
+    "revision": "fa0c4bf637690505d9f0e24f",
+    "nativeDigest": "58de0492d117c07f49e89bf019aa31d28b20e5482c3827c408bf9df287e5e7b6",
+    "steps": [
+      "First use git status to inspect the new report.py file.",
+      "Stage report.py and inspect the staged changes with git diff --cached.",
+      "Commit the staged snapshot after reviewing it."
+    ],
+    "prompt": "You have staged a new drawing file for a local project. Before creating its commit, which changes should you review?",
+    "choices": [
+      "The staged content",
+      "Only later unstaged edits"
+    ],
+    "correct": 0,
+    "replies": [
+      "A commit captures the staged content, so review what is actually staged.",
+      "Later unstaged edits may be useful, but they are not the proposed commit."
+    ]
+  },
+  {
+    "path": "org.hallpass.web",
+    "lesson": "objects-construct-a-visit",
+    "exercise": "objects-construct-a-visit",
+    "revision": "983029d71fccc60d29548bba",
+    "nativeDigest": "6ace570c949d779ec4510874a644b2b5f1fdeb6156345688b04e231cda9d45a3",
+    "steps": [
+      "The Visit initializer receives a name and a minutes value.",
+      "Store each value on the new object, using self.name and self.minutes.",
+      "Each instance keeps its own duration independently of other visits."
+    ],
+    "prompt": "Two Visit objects represent the same target. One lasts 4 minutes and one lasts 7. What is the second object’s minutes value?",
+    "choices": [
+      "4",
+      "7"
+    ],
+    "correct": 1,
+    "replies": [
+      "Four belongs to the first object. The second stores its own duration.",
+      "Each object keeps its own minutes value even when names match."
+    ]
+  },
+  {
+    "path": "org.hallpass.web",
+    "lesson": "functional-preserve-the-original",
+    "exercise": "functional-preserve-the-original",
+    "revision": "ab825446eb657df3d198107d",
+    "nativeDigest": "8003fa79575841e6db334029adc0e2c2cf714a04f5e5839388cc317f2f94dc2a",
+    "steps": [
+      "The original list records observations in their arrival order.",
+      "Use sorted(values) to create a new ascending list.",
+      "Return that new list without mutating the input, even when already sorted."
+    ],
+    "prompt": "Rank [9, 2, 6] in ascending order without changing arrival order in the original list. What does the original contain afterward?",
+    "choices": [
+      "[9, 2, 6]",
+      "[2, 6, 9]"
+    ],
+    "correct": 0,
+    "replies": [
+      "Correct. A fresh sorted list leaves the original arrival order intact.",
+      "This is the ranked result. Keep the original in its arrival order."
+    ]
+  },
+  {
+    "path": "org.hallpass.web",
+    "lesson": "algorithms-count-comparisons",
+    "exercise": "algorithms-count-comparisons",
+    "revision": "0d46e6d7e78a067b3fc3774c",
+    "nativeDigest": "4d7ef1f593e4803f569bd23901616c4d6e48e92280664872009b9422b186b9ff",
+    "steps": [
+      "For n items, the nested comparison loops perform n × n comparisons.",
+      "The original list grows from 20 to 60, so each loop is three times longer.",
+      "The comparison count grows by 3 × 3 = 9."
+    ],
+    "prompt": "Every item is compared with every item in two nested loops of equal length, including itself. If the list doubles, how many times as many comparisons occur?",
+    "choices": [
+      "2 times",
+      "4 times"
+    ],
+    "correct": 1,
+    "replies": [
+      "Both loop lengths double, not just one.",
+      "Double the outer count and the inner count: 2 × 2 = 4."
+    ]
+  },
+  {
+    "path": "org.hallpass.web",
+    "lesson": "skyroute-queue-the-frontier",
+    "exercise": "skyroute-queue-the-frontier",
+    "revision": "2360b7aa66d04498acae1c92",
+    "nativeDigest": "8bcf70f42dcafa797c880465ba344945a8f6f40d3cceb8d1e9976462837347a5",
+    "steps": [
+      "Begin with [A, B] and consider neighbors C and D separately.",
+      "Make a new path by appending one neighbor to a copy of the original path.",
+      "Queue [A, B, C] and [A, B, D] without changing [A, B]."
+    ],
+    "prompt": "A path is [Start, Lake] and its next neighbors are Hill and Park. Which separate path should enter the queue first?",
+    "choices": [
+      "[Start, Lake, Hill]",
+      "[Start, Lake, Hill, Park]"
+    ],
+    "correct": 0,
+    "replies": [
+      "Extend the route to the first neighbor, then create a separate route for Park.",
+      "That appends both neighbors to one route rather than keeping the alternatives independent."
+    ]
+  },
+  {
+    "path": "org.hallpass.web",
+    "lesson": "javascript-move-a-formula-to-javascript",
+    "exercise": "javascript-move-a-formula-to-javascript",
+    "revision": "d1781c2ea0b1ab2e60d0c3a9",
+    "nativeDigest": "99c96f49eb4336f20aee80fb6ec15d3a14f3ee5068f9a82ae83b37bc3e6c3d57",
+    "steps": [
+      "The exposure function takes the frame count and number of seconds per frame.",
+      "Multiply count by seconds and add the one-time setup cost of 20.",
+      "The setup cost still applies when count is zero. Return the computed total."
+    ],
+    "prompt": "Each camera session takes 20 seconds to set up. Capturing 5 frames takes 4 seconds per frame. What total should the function return?",
+    "choices": [
+      "100 seconds",
+      "40 seconds"
+    ],
+    "correct": 1,
+    "replies": [
+      "The setup happens once, not once per frame.",
+      "Frame time is 5 × 4 = 20 seconds. Add 20 seconds of setup."
+    ]
+  },
+  {
+    "path": "org.hallpass.web",
+    "lesson": "typescript-annotate-a-function",
+    "exercise": "typescript-annotate-a-function",
+    "revision": "96bc75642b44b81d743ffa67",
+    "nativeDigest": "a4f0515c92ec7172f03fc1293a6230e9d140e4eec94c04f4c0e027a7f3cd45b7",
+    "steps": [
+      "The function must always return a string.",
+      "Choose scan for exactly one, and scans for any other number.",
+      "For count 3, return the string 3 scans with a space between the number and word."
+    ],
+    "prompt": "The badge function receives 1. Which string should it return?",
+    "choices": [
+      "1 scan",
+      "1 scans"
+    ],
+    "correct": 0,
+    "replies": [
+      "Use the singular form for exactly one scan, and include a space.",
+      "Exactly one needs the singular form, scan."
+    ]
+  },
+  {
+    "path": "org.hallpass.web",
+    "lesson": "http-dissect-a-url",
+    "exercise": "http-dissect-a-url",
+    "revision": "27efb646d8a4be90cdc40918",
+    "nativeDigest": "c9d849a3a7cbf8b3047ce16ac237add7dbd427d20c58c7e2cca37865688e8cd8",
+    "steps": [
+      "The example address has path /visits and query night=7.",
+      "The fragment #chart identifies a section within the resulting page.",
+      "The browser sends /visits?night=7, without the fragment."
+    ],
+    "prompt": "A recipe page address ends in /recipes?day=2#ingredients. Which part identifies the page and query without its section marker?",
+    "choices": [
+      "/recipes?day=2#ingredients",
+      "/recipes?day=2"
+    ],
+    "correct": 1,
+    "replies": [
+      "The fragment after # selects a place in the page locally. It is not part of the request target.",
+      "The path and query form the request target. The fragment stays with the browser."
+    ]
+  },
+  {
+    "path": "org.hallpass.web",
+    "lesson": "sql-a-row-needs-an-identity",
+    "exercise": "sql-a-row-needs-an-identity",
+    "revision": "b61118a5f3dc09bc903515e9",
+    "nativeDigest": "cb81bde4ad8a08da9e4614b6b2d63feb5f26d51f40edab6b41c5d1fa8cc50da5",
+    "steps": [
+      "The planner creates a new row for each visit to Io.",
+      "Target and minutes can be the same in two observations.",
+      "The integer primary key id must identify each row uniquely."
+    ],
+    "prompt": "Two observations have the same target name and duration. Which field should still distinguish their saved rows?",
+    "choices": [
+      "Their unique id",
+      "Their target label"
+    ],
+    "correct": 0,
+    "replies": [
+      "The primary key uniquely identifies each row even when other values repeat.",
+      "The target can repeat. A unique row ID distinguishes separate facts."
+    ]
+  },
+  {
+    "path": "org.hallpass.web",
+    "lesson": "dashboard-produce-the-summary-rows",
+    "exercise": "dashboard-produce-the-summary-rows",
+    "revision": "24fe099feeb24113dfc05abb",
+    "nativeDigest": "0a6fb6951e04cd0acefec67aa64a8421dff833ea30aae591676bc79630e62633",
+    "steps": [
+      "Group visits by target and sum each group’s minutes.",
+      "Io has 5 + 7 = 12 minutes, while Mars and Vega each total 14.",
+      "Sort descending by total, then ascending by target: Mars, Vega, Io."
+    ],
+    "prompt": "Venus has two visits worth 4 and 5 minutes; Saturn has one worth 9. Sort totals descending, then names ascending. Which appears first?",
+    "choices": [
+      "Venus",
+      "Saturn"
+    ],
+    "correct": 1,
+    "replies": [
+      "Venus totals 9, tied with Saturn. The tie is broken by alphabetic name order.",
+      "Both totals are 9. Saturn comes before Venus alphabetically."
+    ]
+  },
+  {
+    "path": "org.hallpass.web",
+    "lesson": "services-a-changing-sky-map",
+    "exercise": "services-a-changing-sky-map",
+    "revision": "47a08cc12333ab3d5c03f9e9",
+    "nativeDigest": "2c7be1a146a9fee4ea8d158cb5155ad071221a1466fe3a9db9a3f1ec2b7997aa",
+    "steps": [
+      "The sky map’s freshness lifetime is 120 seconds.",
+      "It is already 45 seconds old.",
+      "Remaining freshness is 120 − 45 = 75 seconds."
+    ],
+    "prompt": "A public sky map has a freshness lifetime of 90 seconds and is currently 35 seconds old. How much freshness remains?",
+    "choices": [
+      "55 seconds",
+      "125 seconds"
+    ],
+    "correct": 0,
+    "replies": [
+      "Subtract its current age from the lifetime: 90 − 35 = 55.",
+      "Adding age would extend the lifetime. Instead subtract the elapsed time."
+    ]
+  },
+  {
+    "path": "org.hallpass.web",
+    "lesson": "docker-separate-the-template-from-the-process",
+    "exercise": "docker-separate-the-template-from-the-process",
+    "revision": "c396fe97131777f67d8c5c25",
+    "nativeDigest": "fb526e90b40ca05128241d1e81609890fa225677063e896f1c5d8a9db8652f78",
+    "steps": [
+      "The feature starts three instances from one unchanged image.",
+      "Each successful start creates its own runtime instance.",
+      "All three stay running, so there are 3 containers."
+    ],
+    "prompt": "One classroom app image produces two independent running instances. A third instance starts successfully. How many instances are running now?",
+    "choices": [
+      "2",
+      "3"
+    ],
+    "correct": 1,
+    "replies": [
+      "The third start creates an extra instance.",
+      "Each successful start is a separate running instance: 2 + 1 = 3."
+    ]
+  },
+  {
+    "path": "org.hallpass.web",
+    "lesson": "kubernetes-choose-a-unit-of-scheduling",
+    "exercise": "kubernetes-choose-a-unit-of-scheduling",
+    "revision": "b7ffd00d72cf3b8e1ac7f170",
+    "nativeDigest": "d52a5dce06a9b2ae1c0dad06ce1c563a0cad7a93a3e12cf87be693d9ba9cf8f8",
+    "steps": [
+      "The web and metrics helper are separate containers in one Pod.",
+      "That Pod gives both containers a shared view of addresses and ports.",
+      "The helper’s assigned listening port is 9090, so the app uses its shared loopback address."
+    ],
+    "prompt": "Two app components are grouped in the same Pod and share its network view. Can they share that view without being the same process?",
+    "choices": [
+      "Yes",
+      "No"
+    ],
+    "correct": 0,
+    "replies": [
+      "Containers in a Pod share its network view while running separate processes.",
+      "Grouping containers does not turn them into one process."
+    ]
+  },
+  {
+    "path": "org.hallpass.web",
+    "lesson": "nightshift-build-a-consistent-summary",
+    "exercise": "nightshift-build-a-consistent-summary",
+    "revision": "0b1b678a2d7e2af4e8f60c52",
+    "nativeDigest": "1a1e59758416c683d017f352d42f6264f8884c1bcd04640ffc4bd836d4345a44",
+    "steps": [
+      "Filter rows to night 7 before grouping observations by target.",
+      "Io’s current visits total 5 + 7 = 12 minutes; Mars has one 8-minute visit.",
+      "Sort by target and name the summed column total; exclude the older 90-minute visit."
+    ],
+    "prompt": "Night 2 has 5 minutes for Io. Night 3 has Io visits of 4 and 6 minutes. What is Io’s total for night 3 only?",
+    "choices": [
+      "15 minutes",
+      "10 minutes"
+    ],
+    "correct": 1,
+    "replies": [
+      "That total includes an observation from night 2. First filter to night 3.",
+      "Keep only night 3 and sum its visits: 4 + 6 = 10."
+    ]
+  },
+  {
+    "path": "org.hallpass.ai",
+    "lesson": "storm-watch-threshold-a-forecast",
+    "exercise": "storm-watch-threshold-a-forecast",
+    "revision": "104c15f834e3c4534a03744d",
+    "nativeDigest": "f13bacd2d481780cd12b2dbbfc44829a8eeeaa7c582f7cb13ffeeb75f3bc19cc",
+    "steps": [
+      "Mark each forecast score at least 0.60, including equality.",
+      "Count the marked scores without using their observed labels."
+    ],
+    "prompt": "A flower detector scores .25, .45, .55 and .65. With an inclusive .55 cutoff, how many images are flagged?",
+    "choices": [
+      "Only 1 image",
+      "2 images"
+    ],
+    "correct": 1,
+    "replies": [
+      "The cutoff includes a score exactly equal to .55, so .55 and .65 both qualify.",
+      "Exactly. Both .55 and .65 meet the inclusive cutoff."
+    ]
+  },
+  {
+    "path": "org.hallpass.ai",
+    "lesson": "neural-trace-a-decision-tree",
+    "exercise": "neural-trace-a-decision-tree",
+    "revision": "89745ddefc027af8fca45dac",
+    "nativeDigest": "c462ef2bdb690732715cec6b0b5894e25ac601c9419adab77d70e058e03cf37d",
+    "steps": [
+      "Read the tree rules from top to bottom.",
+      "When a strict comparison fails at a boundary, follow the otherwise branch."
+    ],
+    "prompt": "A tree labels readings below 8 Cold, otherwise below 15 Mild, otherwise Hot. Where does exactly 8 land?",
+    "choices": [
+      "Mild",
+      "Cold"
+    ],
+    "correct": 0,
+    "replies": [
+      "Right. 8 fails the first strict comparison and passes the second.",
+      "8 is equal to the first boundary, not below it. Move to the next rule."
+    ]
+  },
+  {
+    "path": "org.hallpass.ai",
+    "lesson": "transformers-count-tokens-by-rule",
+    "exercise": "transformers-count-tokens-by-rule",
+    "revision": "54658a493524b53e2d953f2e",
+    "nativeDigest": "1937ea687c2ce0bb82477b4c0d29de29674abca0d65f590cd61d3480c0f0c9ba",
+    "steps": [
+      "Start at the left edge and take the longest matching vocabulary piece.",
+      "Repeat on only the remaining text, then count the pieces."
+    ],
+    "prompt": "Using the vocabulary sun, set, s, un, sets, greedily tokenize sunsset. How many pieces are consumed?",
+    "choices": [
+      "2 pieces",
+      "3 pieces"
+    ],
+    "correct": 1,
+    "replies": [
+      "After sun, the remaining sset starts with s, not sets. One more piece is needed.",
+      "Yes: sun, s, set. Each longest match consumes a piece from the left."
+    ]
+  },
+  {
+    "path": "org.hallpass.ai",
+    "lesson": "library-search-tokenize-library-cards",
+    "exercise": "library-search-tokenize-library-cards",
+    "revision": "fd592cdd00a29e21656ac921",
+    "nativeDigest": "f241fde19a3255ddb3ad1cef78703e8c11839f2e2461a68a28e5d0d1d105ed34",
+    "steps": [
+      "Lowercase the string before splitting on whitespace.",
+      "Use a set to keep each distinct term once."
+    ],
+    "prompt": "The same normalizer sees 'Map MAP rain'. How many distinct terms should the overlap score represent?",
+    "choices": [
+      "2 terms",
+      "3 terms"
+    ],
+    "correct": 0,
+    "replies": [
+      "Yes, lowercasing merges Map and MAP, then the set keeps map and rain.",
+      "Three words are typed, but two become identical after lowercasing and should count once."
+    ]
+  },
+  {
+    "path": "org.hallpass.ai",
+    "lesson": "rl-define-the-decision-loop",
+    "exercise": "rl-define-the-decision-loop",
+    "revision": "e0d20be8e79f283ae14a3ba4",
+    "nativeDigest": "8f24668df38e3becc3f8d1a80bdf2213b824d478c13e6d70c0e1f4d01c85fba3",
+    "steps": [
+      "Identify what the controller observed and which action it selected.",
+      "Locate the numeric feedback returned by the environment afterward."
+    ],
+    "prompt": "A puzzle player observes a red tile, chooses to rotate it, then receives +3 points. Which value is the reward?",
+    "choices": [
+      "The rotate action",
+      "+3 points"
+    ],
+    "correct": 1,
+    "replies": [
+      "Rotate is the chosen action. Reward is the feedback supplied after the action.",
+      "Correct. The points are the feedback used to judge the outcome of the action."
+    ]
+  },
+  {
+    "path": "org.hallpass.ai",
+    "lesson": "bandit-estimate-site-quality",
+    "exercise": "bandit-estimate-site-quality",
+    "revision": "fc0e3b85cf05047baaf14abc",
+    "nativeDigest": "c0e83e66fe738069cd20d7e6dce10d4d7fbadc76346fadc441e61ac6859fd2a3",
+    "steps": [
+      "Count successes for each site.",
+      "Divide each count by that site's visits and compare the sample means."
+    ],
+    "prompt": "Site A had 3 clear nights in 5 visits. B had 4 clear nights in 8 visits. Which has the higher sample mean?",
+    "choices": [
+      "Site A",
+      "Site B"
+    ],
+    "correct": 0,
+    "replies": [
+      "Right: A averages 3/5 = .60, exceeding B's 4/8 = .50.",
+      "B has more successes in total, but it had more visits. Its fraction is lower."
+    ]
+  },
+  {
+    "path": "org.hallpass.ai",
+    "lesson": "frontier-separate-model-and-environment",
+    "exercise": "frontier-separate-model-and-environment",
+    "revision": "8c02233c81cafd4e5a5130e8",
+    "nativeDigest": "c4de752e34d688fce3c8c34eb827fd443dceb503ff6c0d81c86d3d80454e1357",
+    "steps": [
+      "Check the proposed lookup arguments before running it.",
+      "Read the catalog's returned record and answer using its observable ID."
+    ],
+    "prompt": "A local archive assistant proposes a lookup for the newest postcard, but no result has returned. What is supported?",
+    "choices": [
+      "The newest date is confirmed",
+      "A lookup has been proposed"
+    ],
+    "correct": 1,
+    "replies": [
+      "A proposed request does not supply evidence about the date. Wait for a real result.",
+      "Right. The proposal is observable, but a catalog observation has not yet arrived."
+    ]
+  },
+  {
+    "path": "org.hallpass.ai",
+    "lesson": "model-audit-freeze-the-experiment",
+    "exercise": "model-audit-freeze-the-experiment",
+    "revision": "96d309a6bf01b178eb05ad97",
+    "nativeDigest": "bffac92a697fd15e742292428469644567b88b27eda2616d0eb2a7d9d4cb8368",
+    "steps": [
+      "Compare task sets, each scoring rubric and attempt budgets.",
+      "Equalize differing conditions before attributing the score gap to a model."
+    ],
+    "prompt": "Two learning assistants receive the same practice tasks and attempt budgets, but one is scored with a looser rubric. What changes?",
+    "choices": [
+      "Use the same rubric for both",
+      "Compare their raw scores anyway"
+    ],
+    "correct": 0,
+    "replies": [
+      "Exactly. A consistent rubric isolates performance differences from scoring differences.",
+      "A looser rubric can increase a score with no model improvement. Keep scoring conditions fixed."
+    ]
+  },
+  {
+    "path": "org.hallpass.agentic-engineering",
+    "lesson": "prefill",
+    "exercise": "check-prefill",
+    "revision": "02d89214a4dee23d92099756",
+    "nativeDigest": "a02768883891ac98ca77d4b771306ea6141dd44d9b6a9f1a091e24c948104572",
+    "steps": [
+      "Identify which beginning tokens match an existing prompt prefix.",
+      "Separate repeated prompt processing from generation of new tokens."
+    ],
+    "prompt": "Two book-summary prompts share their opening 80 tokens and differ afterward. Which computations can a matching prefix cache reuse?",
+    "choices": [
+      "All new output tokens",
+      "The shared prompt prefix"
+    ],
+    "correct": 1,
+    "replies": [
+      "New output tokens are still generated. The cached state only saves work on already-matching prompt tokens.",
+      "Correct. The shared prefix can reuse attention state; the different suffix still needs processing."
+    ]
+  },
+  {
+    "path": "org.hallpass.agentic-engineering",
+    "lesson": "atlas-brief",
+    "exercise": "check-atlas-brief",
+    "revision": "2dbc94ffceca55aa6e9ffc74",
+    "nativeDigest": "fd1c04fb6f49a36e01b1eacdd1d74e6bf520b75d6a5b96b4a849f710c2060699",
+    "steps": [
+      "Check whether the selected field card was read and verified in this run.",
+      "Check the draft ID and count against that observation before deciding."
+    ],
+    "prompt": "This run reads P18 and receives a verified count of 7. The proposed P18 draft reports 7. Which contract decision follows?",
+    "choices": [
+      "review",
+      "blocked"
+    ],
+    "correct": 0,
+    "replies": [
+      "Yes. A matching verified observation from this run supports sending the draft for human review.",
+      "The required evidence now exists and supports the exact count, so the host can request review."
+    ]
+  },
+  {
+    "path": "org.hallpass.vibe-coding",
+    "lesson": "preview-plan",
+    "exercise": "check-preview-plan",
+    "revision": "bb9ccd5d233e5317777e2cb0",
+    "nativeDigest": "81de1a8dd4fc3b96c4a5b89199393b571fd86ee74affdb1cbfaa7ce501a3936a",
+    "steps": [
+      "Subtract existing bookings from total capacity.",
+      "If the new group will not fit, keep the original free count rather than subtracting it."
+    ],
+    "prompt": "A reading room holds 24 people, has 19 bookings, and a group of 4 requests entry. How many seats would remain after booking?",
+    "choices": [
+      "5 free seats",
+      "1 free seat"
+    ],
+    "correct": 1,
+    "replies": [
+      "Five is the space before the request. This group fits, so subtract its four seats.",
+      "Exactly, the group fits in five available seats and leaves one."
+    ]
+  },
+  {
+    "path": "org.hallpass.cs",
+    "lesson": "cs11-hall-pass-audit",
+    "exercise": "cs11-py-hall-pass-search-audit",
+    "revision": "9b4799a40d7f246bfc0f1e78",
+    "nativeDigest": "5b4c9a0df0624f6f328cd1b986d8107c854ff16a1bd17464e97feb7da64c96ef",
+    "steps": [
+      "Maintain a half-open interval starting at 0 and len(values).",
+      "If the middle value is at least the target, move hi to mid; otherwise move lo to mid + 1.",
+      "Compare the returned index with a count of entries below the target and check that widths shrink."
+    ],
+    "prompt": "For sorted times [8, 12, 12, 19], what index should lower_bound return for target 12?",
+    "choices": [
+      "1",
+      "2"
+    ],
+    "correct": 0,
+    "replies": [
+      "Index 1 is the first entry at least 12; later equal values cannot replace it.",
+      "Index 2 is also equal, but the boundary is the earliest equal entry."
+    ]
+  },
+  {
+    "path": "org.hallpass.cs",
+    "lesson": "cs12-vectors-bases-rank",
+    "exercise": "cs12-rank-elimination-ex",
+    "revision": "39fa1113d89c3349b0468ea0",
+    "nativeDigest": "68de694b1d3d049662c467f4c06fa1225a1e6bd4bf95b004eaefa0a0a1eeaf5b",
+    "steps": [
+      "Make a copy of the matrix and choose the largest available pivot in each column.",
+      "Eliminate the entries below a non-negligible pivot, then advance the pivot row.",
+      "Count accepted pivots, not rows; ignore magnitudes at or below the stated tolerance."
+    ],
+    "prompt": "A matrix has rows [1, 2] and [3, 6]. How many independent row directions does it have?",
+    "choices": [
+      "2",
+      "1"
+    ],
+    "correct": 1,
+    "replies": [
+      "Two rows need not be independent. The second is three times the first.",
+      "Eliminate one row using the other and only one nonzero pivot remains."
+    ]
+  },
+  {
+    "path": "org.hallpass.cs",
+    "lesson": "cs12-project-fit",
+    "exercise": "cs12-independent-polynomial-fit-ex",
+    "revision": "d490928728770f9396971574",
+    "nativeDigest": "67174db2a37f9ff7cba7a77beb368a50ba525dd59c39d62d25a7d770b75b2317",
+    "steps": [
+      "For every x, build a row [1, x, x²], then compute AᵀA and Aᵀy.",
+      "Solve for the three coefficients with partial pivoting; reject a singular system.",
+      "Predict each point from its row, then report absolute residual magnitudes and signed residual sum."
+    ],
+    "prompt": "A quadratic design has an input x = 3. Which row lists its powers in ascending order?",
+    "choices": [
+      "[1, 3, 9]",
+      "[9, 3, 1]"
+    ],
+    "correct": 0,
+    "replies": [
+      "These entries are x to the powers 0, 1, and 2 for x = 3.",
+      "That lists powers in descending order; this design uses ascending order."
+    ]
+  },
+  {
+    "path": "org.hallpass.cs",
+    "lesson": "cs13-paired-sampling-design",
+    "exercise": "cs13-paired-design-choice",
+    "revision": "c137c843b1e22bc81b2a079d",
+    "nativeDigest": "b8f88877badc03d5c1d0c2c8696768a68a2f635e34bc86416fc5e34316961453",
+    "steps": [
+      "Each student tries both arrangements, so compare within-person differences.",
+      "Randomize the arrangement order to reduce practice effects in the paired comparison."
+    ],
+    "prompt": "Twelve volunteers each try two keyboard layouts. One layout is always tried second. Which revision addresses the order effect?",
+    "choices": [
+      "Keep the same order for everyone",
+      "Randomize layout order for each person"
+    ],
+    "correct": 1,
+    "replies": [
+      "A fixed order can confound the layout effect with learning from the first trial.",
+      "Randomizing order reduces that confounding and allows paired comparisons."
+    ]
+  },
+  {
+    "path": "org.hallpass.cs",
+    "lesson": "cs13-paired-analysis-pipeline",
+    "exercise": "cs13-integrate-paired-pipeline",
+    "revision": "b5faea161019daa7e6ba8d38",
+    "nativeDigest": "fa1e75d2cdd6cdd8104151afa6a3c50cd6f967eaa6b87739720051e4555134f7",
+    "steps": [
+      "Compute after minus before for every pair and take the mean of these differences.",
+      "Enumerate all sign assignments to get the exact two-sided p value, retaining ties.",
+      "Resample complete pairs and interpolate the 2.5th and 97.5th percentiles of bootstrap means."
+    ],
+    "prompt": "Two before scores are 8 and 12; their paired after scores are 11 and 13. What is the mean after-minus-before difference?",
+    "choices": [
+      "2",
+      "4"
+    ],
+    "correct": 0,
+    "replies": [
+      "The paired differences are 3 and 1; their mean is 2.",
+      "4 is their total. The mean divides that total by two pairs."
+    ]
+  },
+  {
+    "path": "org.hallpass.cs",
+    "lesson": "cs14-byte-addressed-machine",
+    "exercise": "cs14-ex-byte-machine",
+    "revision": "b540e50f376704293947442c",
+    "nativeDigest": "555ac055fde2ff2450f6dc71bbeaa5db9659fc2315ac6af1b5e865d876056c3d",
+    "steps": [
+      "Interpret the instruction at the current program counter, updating registers or memory.",
+      "Move to the next instruction or follow the specified jumps and return addresses.",
+      "Track steps and instruction costs; stop only at HALT or the specified step limit."
+    ],
+    "prompt": "The teaching machine stores registers as bytes. What value remains after setting a register to 250 and adding 10?",
+    "choices": [
+      "260",
+      "4"
+    ],
+    "correct": 1,
+    "replies": [
+      "260 exceeds the byte range. This model reduces register arithmetic modulo 256.",
+      "260 modulo 256 leaves 4 in the byte register."
+    ]
+  },
+  {
+    "path": "org.hallpass.cs",
+    "lesson": "cs14-project-trace-simulator",
+    "exercise": "cs14-ex-project-simulator",
+    "revision": "56f562ba2412ae139509ec74",
+    "nativeDigest": "316a6c32f4c79081c468933587a4a736973a2e9685c17dd623774864db6fc62c",
+    "steps": [
+      "Round each positive allocation size up and select the first fitting free block.",
+      "After release, join adjacent free blocks. Keep the list of live names aligned with the allocation state.",
+      "Record each allocation, release, or access outcome in the requested result sequence."
+    ],
+    "prompt": "A teaching allocator rounds positive sizes up to multiples of four. How much capacity does a 5-byte request consume?",
+    "choices": [
+      "8 bytes",
+      "5 bytes"
+    ],
+    "correct": 0,
+    "replies": [
+      "8 is the smallest multiple of four at least 5.",
+      "The requested 5 must be rounded up to the next multiple of four."
+    ]
+  },
+  {
+    "path": "org.hallpass.cs",
+    "lesson": "cs15-event-loop-ordering",
+    "exercise": "cs15-ex-event-loop",
+    "revision": "f546c94150f65ce699124c28",
+    "nativeDigest": "209f8e7525c952c8b9c29ed7303f125269e4650a17cdc58a7b764e0a69fbdd32",
+    "steps": [
+      "Schedule arrivals in input order, with completion before arrival at equal times.",
+      "A free worker takes the oldest waiting job; add service time to calculate its finish.",
+      "Return ordered completions and the final finish time, or zero for no jobs."
+    ],
+    "prompt": "Jobs arrive at tick 0 with services 3 and 2, in that order. When does the second job finish on one worker?",
+    "choices": [
+      "Tick 2",
+      "Tick 5"
+    ],
+    "correct": 1,
+    "replies": [
+      "The second job cannot start until the worker has finished the first.",
+      "It waits three ticks, then takes two ticks, finishing at tick five."
+    ]
+  },
+  {
+    "path": "org.hallpass.cs",
+    "lesson": "cs15-integrated-crash-simulator",
+    "exercise": "cs15-ex-integrated-crash-simulator",
+    "revision": "29b09a2504182b4de16c093a",
+    "nativeDigest": "fa43410ff720c09e03f00b45e27944c41819a2f4ee3c60068db57096b89cb2e2",
+    "steps": [
+      "Schedule the original FIFO jobs on the available workers and calculate their finish times.",
+      "A write survives if finish plus replica delay is at or before the simulated failure.",
+      "Retry each lost write once in the original completion order, and account for the retry delays."
+    ],
+    "prompt": "In a classroom simulation a job finishes at tick 7 and its replica delay is two ticks. When does the write become durable?",
+    "choices": [
+      "Tick 9",
+      "Tick 7"
+    ],
+    "correct": 0,
+    "replies": [
+      "Durability is the finish time plus the delay, so 7 + 2 = 9.",
+      "At tick 7 computation ends; replication still needs two ticks."
+    ]
+  },
+  {
+    "path": "org.hallpass.cs",
+    "lesson": "cs16-encoding-sorted-pages",
+    "exercise": "cs16-ex-encode-page",
+    "revision": "c368028681b8a668a06a0287",
+    "nativeDigest": "a64fd8b947aecab06cdea2e63d0e135ebcfea8feeb118842c0174723a0f6d4ad",
+    "steps": [
+      "Write HP01 and the two-byte count, followed by each ten-byte row in its original order.",
+      "Validate the four-character IDs and minute range; store numbers in the stated big-endian format.",
+      "On decoding, check that the header, row count and total length agree before rebuilding rows."
+    ],
+    "prompt": "A teaching page uses a four-byte header, a two-byte count, and ten bytes per row. How long is a page holding three rows?",
+    "choices": [
+      "30 bytes",
+      "36 bytes"
+    ],
+    "correct": 1,
+    "replies": [
+      "30 counts the rows alone. Include the header and count.",
+      "The fixed six bytes plus three ten-byte rows give 36 bytes."
+    ]
+  },
+  {
+    "path": "org.hallpass.cs",
+    "lesson": "cs16-project-core-engine",
+    "exercise": "cs16-ex-project-core-engine",
+    "revision": "951e1d230f11823f19c63063",
+    "nativeDigest": "92c245fa540e8d0ac2654f1526821607929ea61314b980be68bfd19e17841cc1",
+    "steps": [
+      "Order records by (start, pass ID) and insert into the first leaf whose last key reaches the new one.",
+      "Split an overflowing leaf at the middle; leave other leaves untouched.",
+      "Find the first possible leaf and scan starts within the inclusive query interval."
+    ],
+    "prompt": "A sorted-page range query includes starts from 10 through 15. Should a record with start 15 be returned?",
+    "choices": [
+      "Yes, 15 is included",
+      "No, only starts below 15"
+    ],
+    "correct": 0,
+    "replies": [
+      "The requested bounds are inclusive, so 15 qualifies.",
+      "That treats the upper bound as exclusive, which differs from this contract."
+    ]
+  },
+  {
+    "path": "org.hallpass.cs",
+    "lesson": "cs17-time-contracts",
+    "exercise": "cs17-time-contracts-exercise",
+    "revision": "42f235386c247bcd849ae88d",
+    "nativeDigest": "6bf81b75e63e9dd1d315470445e54f592c73861aaf15b32db097c98ef9c261db",
+    "steps": [
+      "Require HH:MM with ASCII digits and validate the hours and minutes.",
+      "Compute hours × 60 + minutes. For departures, validate every row and bound before filtering.",
+      "Keep times at or after the requested time, sort by time, trip and stop, then apply the limit."
+    ],
+    "prompt": "A timetable entry reads 02:15. How many whole minutes after midnight should parse_minutes return?",
+    "choices": [
+      "215",
+      "135"
+    ],
+    "correct": 1,
+    "replies": [
+      "215 reads the clock notation as a decimal number. Convert hours to minutes first.",
+      "2 hours are 120 minutes; add 15 to get 135."
+    ]
+  },
+  {
+    "path": "org.hallpass.cs",
+    "lesson": "cs17-service-span-feature",
+    "exercise": "cs17-service-span-feature-exercise",
+    "revision": "514f86b87369f322c0d649f4",
+    "nativeDigest": "e7d1f621aa152968db802afb76cbffb797c63d70ad30b59e88f152a41ce82dc7",
+    "steps": [
+      "Convert legacy HHMM or integer times into fresh canonical rows; validate all input before filtering.",
+      "Retain every departure inside the inclusive window, and group ordered times by stop.",
+      "Report count, first, last and maximum adjacent gap for each matching stop."
+    ],
+    "prompt": "A stop has departures at minutes 60, 70, 95. Within that inclusive window, what is the largest gap?",
+    "choices": [
+      "25 minutes",
+      "35 minutes"
+    ],
+    "correct": 0,
+    "replies": [
+      "The adjacent gaps are 10 and 25 minutes, so the largest is 25.",
+      "35 is the first-to-last span, not the longest gap between neighboring departures."
+    ]
+  },
+  {
+    "path": "org.hallpass.cs",
+    "lesson": "cs18-homogeneous-transforms",
+    "exercise": "cs18-transform-matrix-lab",
+    "revision": "6f3e36b4c5c3c17520ccb457",
+    "nativeDigest": "d4fe4aee77f19150a8098decda36686bdeaf9b8d1003672a35407285bc95343c",
+    "steps": [
+      "Multiply matrices by taking a dot product for each output entry.",
+      "Extend a point with a third coordinate of 1 and return the first two transformed entries.",
+      "To apply first and then second to a column vector, compose as second multiplied by first."
+    ],
+    "prompt": "Translate a point (2, 3) by 4 units right and 1 down. What point results in a grid with y increasing downward?",
+    "choices": [
+      "(6, 2)",
+      "(6, 4)"
+    ],
+    "correct": 1,
+    "replies": [
+      "You added four to x, but moving down increases y in this grid.",
+      "Add four to x and one to y, producing (6, 4)."
+    ]
+  },
+  {
+    "path": "org.hallpass.cs",
+    "lesson": "cs18-studio-renderer",
+    "exercise": "cs18-studio-renderer-py",
+    "revision": "e422c5bb0ed2f784ab896936",
+    "nativeDigest": "9ea84554aeb9b10b51f9b0508d6a68ac63420eee02bfc4ba163dd81061e4a1b2",
+    "steps": [
+      "Transform and clip shapes consistently; rasterize triangle coverage and blend opacity by channel.",
+      "Move the cursor one grid cell using the supported keys, then clamp its position to the grid.",
+      "Keep the text and graphics consistent with the same calibrated geometry and task data."
+    ],
+    "prompt": "On a 5×4 grid, the cursor starts at (4, 2). Which position follows ArrowRight?",
+    "choices": [
+      "(4, 2)",
+      "(5, 2)"
+    ],
+    "correct": 0,
+    "replies": [
+      "The last legal x coordinate is 4; clamp at that boundary.",
+      "The grid uses zero-based coordinates. A width of 5 ends at x = 4."
+    ]
+  },
+  {
+    "path": "org.hallpass.cs",
+    "lesson": "cs19-grouped-records",
+    "exercise": "cs19-parse-group-py",
+    "revision": "e8ed7ea1f662f70fbaf622fe",
+    "nativeDigest": "51b4bba98470d214bf38ab540d4568567e221b81f0400cb1d1bc1191c7ff01d9",
+    "steps": [
+      "Skip the header and blank lines, then parse the numeric fields, group label and integer outcome.",
+      "Preserve input order. Send all rows whose group is held out to the test set, and the rest to training."
+    ],
+    "prompt": "Should two rows from recording group B be assigned to different train and test sets in a grouped comparison?",
+    "choices": [
+      "Yes, split each group's rows",
+      "No, keep each group together"
+    ],
+    "correct": 1,
+    "replies": [
+      "Splitting a recording group can make evaluation depend on related training observations.",
+      "Assign an entire group to one partition so test and training groups stay distinct."
+    ]
+  },
+  {
+    "path": "org.hallpass.cs",
+    "lesson": "cs19-end-to-end-comparison",
+    "exercise": "cs19-complete-pipeline-py",
+    "revision": "ce79eb3ce75c63e6ecf4dabb",
+    "nativeDigest": "b6d404397d45b0f8734afb31e3277959edfb794c4a9be3e586d62894142633bc",
+    "steps": [
+      "Reserve the held-out group before fitting means, spreads and classifier weights on training rows.",
+      "Transform new observations with the frozen training statistics and predict at the stated threshold.",
+      "Compare the precision and recall with the training-majority baseline on the same evaluation data."
+    ],
+    "prompt": "A new recording group has a noticeably different feature mean. Which mean should transform its data in an evaluation?",
+    "choices": [
+      "The fitted training mean",
+      "The combined train-and-test mean"
+    ],
+    "correct": 0,
+    "replies": [
+      "Use the frozen training mean to evaluate how the existing pipeline transfers.",
+      "Including new observations in the fitted mean would let evaluation data influence preparation."
+    ]
+  },
+  {
+    "path": "org.hallpass.cs",
+    "lesson": "cs20-computational-graph-chain-rule",
+    "exercise": "cs20-chain-rule-derivative",
+    "revision": "b47376fe67a163e7956ce479",
+    "nativeDigest": "5c9672ae1ea01eeed46e77368620b7e051f989af4d0c5bd19d05d29f0f08b5ba",
+    "steps": [
+      "At x = 1.5, calculate u = 2.25 and v = 7.75.",
+      "The local derivatives dw/dv, dv/du and du/dx are 11.5, 3 and 3.",
+      "Multiply these local slopes: 11.5 × 3 × 3 = 103.5."
+    ],
+    "prompt": "For u = x², v = 3u + 1 and w = (v − 2)², what is dw/dx at x = 1?",
+    "choices": [
+      "12",
+      "24"
+    ],
+    "correct": 1,
+    "replies": [
+      "12 omits one factor from the chain of local slopes. Multiply 4 × 3 × 2.",
+      "At x = 1 the slopes are 4, 3 and 2. Their product is 24."
+    ]
+  },
+  {
+    "path": "org.hallpass.cs",
+    "lesson": "cs20-learning-rate-investigation",
+    "exercise": "cs20-learning-rate-study-py",
+    "revision": "aa9e90b7f81f2c0877c6bfba",
+    "nativeDigest": "0fcd6105f5e155b72c766aab4589f0db8b82a3cf8d85cf273cf4e5f821f3531b",
+    "steps": [
+      "Compute the forward prediction and mean squared error; calculate the analytic gradients.",
+      "Start from a copied initial state, and record loss before and after every simultaneous batch update.",
+      "For each learning rate, restart with identical parameters and retain the final loss in input order."
+    ],
+    "prompt": "A training function is called with zero update steps. What should its loss trace contain?",
+    "choices": [
+      "Only the initial loss",
+      "An empty list"
+    ],
+    "correct": 0,
+    "replies": [
+      "The trace begins with the initial loss, even when no update happens.",
+      "The trace documents the starting point; zero updates still gives one recorded loss."
+    ]
+  },
+  {
+    "path": "org.hallpass.cs",
+    "lesson": "cs21-morning-ledger",
+    "exercise": "cs21-ex-morning-ledger",
+    "revision": "8f63b6e53bd6ae0a60e2062b",
+    "nativeDigest": "4832b83d376d9b76e51782f5aa48b6fda9627e789cc6fba7c442540d4de62619",
+    "steps": [
+      "Validate each complete record, including data types, allowed hub, day and count ranges.",
+      "Reject repeated day-and-hub pairs, which would double-count an outcome.",
+      "Place days 1 through 6 in training and days 7 through 9 in validation, then sort both lists."
+    ],
+    "prompt": "A fictional bicycle ledger partitions days 1–6 for training and 7–9 for validation. Where should a day 8 row go?",
+    "choices": [
+      "Training",
+      "Validation"
+    ],
+    "correct": 1,
+    "replies": [
+      "Day 8 comes after the training window. It should remain unseen during training.",
+      "Day 8 belongs with the later validation observations."
     ]
   }
 ]

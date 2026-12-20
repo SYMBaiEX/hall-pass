@@ -8,7 +8,7 @@ thread_local! {
 }
 
 #[cfg(all(feature = "visual-tests", not(target_family = "wasm")))]
-fn probe(row: Div, label: &'static str, index: usize) -> Div {
+pub(super) fn probe(row: Div, label: &'static str, index: usize) -> Div {
     row.on_children_prepainted(move |bounds, _, _| {
         TRIAL_BUTTONS.with_borrow_mut(|items| {
             items.insert(label, bounds[index]);
@@ -33,6 +33,11 @@ struct Sample {
     topic: String,
     goal: String,
     work: String,
+    role: String,
+    #[serde(rename = "tryAtWork")]
+    try_at_work: String,
+    project: String,
+    start: String,
     art: String,
     title: String,
     prompt: String,
@@ -69,7 +74,10 @@ struct Attempt {
 pub struct State {
     index: usize,
     comparing: bool,
+    work_open: Option<usize>,
     attempts: [Attempt; SAMPLE_COUNT],
+    experiments: [experiment::State; SAMPLE_COUNT],
+    experiment_open: [bool; SAMPLE_COUNT],
 }
 
 impl State {
@@ -86,6 +94,55 @@ impl State {
             comparing: false,
             ..self
         }
+    }
+
+    fn select_example(self, index: usize) -> Self {
+        self.select(index).show_experiment(false)
+    }
+
+    fn show_experiment(mut self, open: bool) -> Self {
+        self.experiment_open[self.index] = open;
+        self
+    }
+
+    fn with_experiment(mut self, state: experiment::State) -> Self {
+        self.experiments[self.index] = state;
+        self
+    }
+
+    fn in_experiment(self) -> bool {
+        self.experiment_open[self.index]
+    }
+
+    fn experiment_view(
+        self,
+        cx: &Cx,
+        change: impl Fn(State) -> Act + Copy + 'static,
+        target: Div,
+    ) -> Div {
+        self.experiments[self.index].render(
+            &SAMPLES[self.index].topic,
+            cx,
+            move |state| change(self.with_experiment(state)),
+            change(self.show_experiment(false)),
+            target,
+        )
+    }
+
+    fn experiment_button(self, cx: &Cx, change: impl Fn(State) -> Act) -> Stateful<Div> {
+        button(
+            cx,
+            "Try an experiment",
+            "",
+            change(self.show_experiment(true)),
+            false,
+        )
+        .min_h(px(44.))
+    }
+
+    fn toggle_work(mut self, index: usize) -> Self {
+        self.work_open = (self.work_open != Some(index)).then_some(index);
+        self
     }
 
     fn attempt(self) -> Attempt {
@@ -129,11 +186,20 @@ impl State {
         )
     }
 
+    #[cfg(all(feature = "visual-tests", not(target_family = "wasm")))]
+    pub(super) fn test_experiment(self) -> (bool, [i32; 2]) {
+        (
+            self.in_experiment(),
+            self.experiments[self.index].test_values(&SAMPLES[self.index].topic),
+        )
+    }
+
     pub fn apply(&mut self, next: Self, scroll: &ScrollHandle) {
         // Bring a new question into view without discarding the other answers.
         if self.comparing != next.comparing
             || self.index != next.index
             || self.attempt().twist != next.attempt().twist
+            || self.in_experiment() != next.in_experiment()
         {
             scroll.set_offset(Point::default());
         }
@@ -249,7 +315,12 @@ impl State {
         change: fn(State) -> Act,
         target: impl Fn(&str) -> Destination,
     ) -> Div {
-        let compact = viewport().inner() < 660.;
+        let compact = viewport().inner()
+            < if cfg!(target_os = "macos") {
+                760.
+            } else {
+                660.
+            };
         let short = !compact && viewport().height < 760.;
         let spacing = if short { space::XS } else { space::SM };
         let art_width = if short { 64. } else { 88. };
@@ -270,13 +341,20 @@ impl State {
                 cx,
                 "Back to example",
                 "arrow-left",
-                change(self.select(self.index)),
+                change(self.select_example(self.index)),
                 false,
             ));
         #[cfg(all(feature = "visual-tests", not(target_family = "wasm")))]
         let header = probe(header, "back-example", 1);
-        material::surface(col(), Level::Hero)
-            .p(px(if compact || short {
+        let surface = if cfg!(target_os = "macos") {
+            col()
+        } else {
+            material::surface(col(), Level::Hero)
+        };
+        surface
+            .p(px(if cfg!(target_os = "macos") {
+                space::XS
+            } else if compact || short {
                 space::MD
             } else {
                 space::XL
@@ -286,36 +364,68 @@ impl State {
             .child(header)
             .child(txt("Try any example in this session.", ty::CONTROL, c.soft))
             .children(SAMPLES.iter().enumerate().map(|(index, item)| {
-                let trial = self.select(index);
+                let trial = self.select_example(index);
                 let (detail, actions) = target(&item.path).comparison_actions(cx, trial, change);
                 let goal = title(item.goal.clone(), ty::ROW_TITLE);
                 let path = txt(detail, ty::CONTROL, c.soft);
                 let description = txt(item.work.clone(), ty::BODY, c.ink);
+                let role = txt(item.role.clone(), ty::CONTROL, c.ink);
                 let task = col()
                     .min_w_0()
                     .gap(px(space::TINY))
                     .when(!compact, |v| v.flex_1());
                 let task = if short {
                     task.child(row().flex_wrap().gap(px(space::SM)).child(goal).child(path))
+                        .child(role)
                         .child(description)
                 } else {
-                    task.child(goal).child(description).child(path)
+                    task.child(goal).child(role).child(description).child(path)
                 };
-                col().gap(px(spacing)).child(rule()).child(
-                    div()
-                        .flex()
-                        .gap(px(space::SM))
-                        .when(compact, |v| v.flex_col())
-                        .when(!compact, |v| {
-                            v.items_center().child(illustration(
-                                item,
-                                trial.visual_state(),
-                                art_width,
-                            ))
-                        })
-                        .child(task)
-                        .child(actions),
-                )
+                let expanded = self.work_open == Some(index);
+                let label = if expanded {
+                    "Hide the work"
+                } else {
+                    "See the work"
+                };
+                let disclosure = button(cx, label, "", change(self.toggle_work(index)), false)
+                    .min_h(px(44.))
+                    .aria_label(format!("{label} · {}", item.topic))
+                    .aria_expanded(expanded);
+                let controls = col()
+                    .gap(px(space::XS))
+                    .child(actions)
+                    .child(row().child(disclosure));
+                col()
+                    .gap(px(spacing))
+                    .child(rule())
+                    .child(
+                        div()
+                            .flex()
+                            .gap(px(space::SM))
+                            .when(compact, |v| v.flex_col())
+                            .when(!compact, |v| {
+                                v.items_center().child(illustration(
+                                    item,
+                                    trial.visual_state(),
+                                    art_width,
+                                ))
+                            })
+                            .child(task)
+                            .child(controls),
+                    )
+                    .when(expanded, |row| {
+                        row.child(
+                            col()
+                                .min_w_0()
+                                .gap(px(space::XS))
+                                .child(title("At work", ty::ROW_TITLE))
+                                .child(txt(item.try_at_work.clone(), ty::BODY, c.ink))
+                                .child(title("Project", ty::ROW_TITLE))
+                                .child(txt(item.project.clone(), ty::BODY, c.ink))
+                                .child(title("Start with", ty::ROW_TITLE))
+                                .child(txt(item.start.clone(), ty::BODY, c.ink)),
+                        )
+                    })
             }))
     }
 
@@ -324,6 +434,8 @@ impl State {
     fn with_attempts(self, trial: Self) -> Self {
         Self {
             attempts: trial.attempts,
+            experiments: trial.experiments,
+            experiment_open: trial.experiment_open,
             ..self
         }
     }
@@ -338,7 +450,12 @@ impl State {
         let index = SAMPLES.iter().position(|s| s.path == id)?;
         let sample = &SAMPLES[index];
         let trial = self.select(index);
-        let update = |s| change(self.with_attempts(s));
+        let update = move |s| change(self.with_attempts(s));
+        // The search result already supplies its install/open controls next
+        // to the sampler, so an embedded experiment needs no second target.
+        if trial.in_experiment() {
+            return Some(trial.experiment_view(cx, update, div()));
+        }
         let work = col()
             .min_w_0()
             .gap(px(space::XS))
@@ -353,6 +470,7 @@ impl State {
             trial
                 .question(cx, work, reduced, update)
                 .children(trial.twist_controls(cx, update))
+                .child(row().child(trial.experiment_button(cx, update)))
                 .when(trial.changed(), |v| {
                     let controls = row().child(button(
                         cx,
@@ -500,9 +618,15 @@ impl State {
         }
         let sample = &SAMPLES[self.index];
         let width = viewport().inner();
-        let narrow = width < 650.;
+        let narrow = width
+            < if cfg!(target_os = "macos") {
+                760.
+            } else {
+                650.
+            };
         let small = width < 490.;
-        let beside_tabs = narrow && width >= 336. && viewport().height < 560.;
+        let compact_mac = cfg!(target_os = "macos") && narrow;
+        let beside_tabs = !compact_mac && narrow && width >= 336. && viewport().height < 560.;
         let c = colors();
         let tabs = row()
             .flex_wrap()
@@ -534,6 +658,26 @@ impl State {
             }));
         #[cfg(all(feature = "visual-tests", not(target_family = "wasm")))]
         let tabs = probes(tabs, &["topic-0", "topic-1", "topic-2", "topic-3"]);
+        if self.in_experiment() {
+            let surface = if cfg!(target_os = "macos") {
+                col()
+            } else {
+                material::surface(col(), Level::Hero)
+            };
+            return surface
+                .min_w_0()
+                .p(px(if cfg!(target_os = "macos") {
+                    space::XS
+                } else if small {
+                    space::MD
+                } else {
+                    space::XL
+                }))
+                .gap(px(space::SM))
+                .rounded(px(look().corner(radius::CARD)))
+                .child(tabs)
+                .child(self.experiment_view(cx, change, target(&sample.path).render(cx)));
+        }
         // Keep the pump and answers in reach when the window is short.
         let tabs = if beside_tabs {
             row()
@@ -543,30 +687,60 @@ impl State {
         } else {
             tabs
         };
+        let heading = title(
+            self.heading(),
+            if compact_mac || small {
+                ty::SECTION
+            } else {
+                ty::HERO
+            },
+        );
+        let prompt = txt(
+            self.prompt(),
+            if compact_mac { ty::BODY } else { ty::ANSWER },
+            c.ink,
+        )
+        .max_w(px(590.));
         let mut work = col()
             .min_w_0()
-            .gap(px(space::SM))
+            .gap(px(if compact_mac { space::XS } else { space::SM }))
             .when(!narrow, |v| v.flex_1())
-            .child(tabs)
-            .when(narrow && !beside_tabs, |v| {
-                v.child(row().justify_center().child(illustration(
-                    sample,
-                    self.visual_state(),
-                    if viewport().height < 650. { 90. } else { 144. },
-                )))
-            })
-            .child(title(
-                self.heading(),
-                if small { ty::SECTION } else { ty::HERO },
-            ))
-            .child(txt(self.prompt(), ty::ANSWER, c.ink).max_w(px(590.)));
+            .child(tabs);
+        if compact_mac {
+            let art = if width < 420. { 104. } else { 136. };
+            work = work.child(
+                row()
+                    .items_center()
+                    .gap(px(space::SM))
+                    .child(
+                        col()
+                            .min_w_0()
+                            .flex_1()
+                            .gap(px(space::XS))
+                            .child(heading)
+                            .child(prompt),
+                    )
+                    .child(illustration(sample, self.visual_state(), art)),
+            );
+        } else {
+            work = work
+                .when(narrow && !beside_tabs, |v| {
+                    v.child(row().justify_center().child(illustration(
+                        sample,
+                        self.visual_state(),
+                        if viewport().height < 650. { 90. } else { 144. },
+                    )))
+                })
+                .child(heading)
+                .child(prompt);
+        }
         work = self.question(cx, work, reduced, change);
         if self.solved() {
             let mut next = target(&sample.path).render(cx);
             if sample.path == "org.hallpass.ai"
                 && let Some(index) = SAMPLES.iter().position(|s| s.path == "org.hallpass.web")
             {
-                let coding = self.select(index);
+                let coding = self.select_example(index);
                 let related = row().child(
                     button(cx, &coding.trial_label(), "", change(coding), false).min_h(px(44.)),
                 );
@@ -596,21 +770,37 @@ impl State {
                 false,
             ));
         }
+        let footer = footer.child(self.experiment_button(cx, change));
         #[cfg(all(feature = "visual-tests", not(target_family = "wasm")))]
         let footer = if self.changed() {
-            probes(footer, &["compare", "reset"])
+            probes(footer, &["compare", "reset", "experiment"])
         } else {
-            probe(footer, "compare", 0)
+            probes(footer, &["compare", "experiment"])
         };
         work = work.child(footer.child(txt(
-            "Try as often as you like. This example isn’t saved.",
+            if cfg!(target_os = "macos") {
+                "Private practice · nothing saved"
+            } else {
+                "Try as often as you like. This example isn’t saved."
+            },
             ty::META,
             c.soft,
         )));
 
-        material::surface(row(), Level::Hero)
+        let surface = if cfg!(target_os = "macos") {
+            row()
+        } else {
+            material::surface(row(), Level::Hero)
+        };
+        surface
             .min_w_0()
-            .p(px(if small { space::MD } else { space::XL }))
+            .p(px(if cfg!(target_os = "macos") {
+                space::XS
+            } else if small {
+                space::MD
+            } else {
+                space::XL
+            }))
             .gap(px(space::LG))
             .rounded(px(look().corner(radius::CARD)))
             .child(work.when(narrow, |v| v.w_full()))
@@ -618,7 +808,17 @@ impl State {
                 v.child(illustration(
                     sample,
                     self.visual_state(),
-                    (width * 0.30).min(315.),
+                    (width
+                        * if cfg!(target_os = "macos") {
+                            0.38
+                        } else {
+                            0.30
+                        })
+                    .min(if cfg!(target_os = "macos") {
+                        360.
+                    } else {
+                        315.
+                    }),
                 ))
             })
     }
@@ -762,6 +962,14 @@ fn pathway(cx: &Cx, name: String, label: &str, act: Act) -> Div {
     controls
 }
 
+#[cfg(target_os = "macos")]
+pub(super) fn tank_art(litres: u8, width: f32) -> Option<Div> {
+    SAMPLES
+        .iter()
+        .find(|s| s.art == "tank")
+        .map(|item| illustration(item, litres.min(8), width))
+}
+
 pub fn lesson_art(lesson: &str, width: f32) -> Option<Div> {
     let path = match lesson {
         "ge01-arithmetic-with-meaning" => "org.hallpass.general",
@@ -861,6 +1069,11 @@ mod tests {
     #[test]
     fn samples_have_feedback_for_every_choice() {
         for item in SAMPLES.iter() {
+            assert!(
+                [&item.role, &item.try_at_work, &item.project, &item.start]
+                    .iter()
+                    .all(|value| !value.is_empty())
+            );
             assert_eq!(item.choices.len(), item.replies.len());
             assert!(item.correct < item.choices.len());
             assert!(item.replies.iter().all(|v| !v.is_empty()));
@@ -881,15 +1094,28 @@ mod tests {
         scroll.set_offset(point(px(0.), px(-240.)));
         state.apply(state.compare(), &scroll);
         assert_eq!(scroll.offset().y, px(0.));
+        state = state.toggle_work(0);
+        assert_eq!(state.work_open, Some(0));
+        state = state.toggle_work(1);
+        assert_eq!(state.work_open, Some(1));
         scroll.set_offset(point(px(0.), px(-180.)));
         state.apply(state.select(1), &scroll);
         assert_eq!(scroll.offset().y, px(0.));
         assert_eq!(state.trial_label(), "Try AI");
+        assert_eq!(state.work_open, Some(1));
+        state = state.toggle_work(1);
+        assert_eq!(state.work_open, None);
         state = state.update(0, Some(1));
         assert_eq!(state.trial_label(), "Review AI");
         state = state.select(0);
         assert_eq!(state.litres(), 2);
         assert_eq!(state.attempt().answer, Some(0));
+        let exploring = state.show_experiment(true);
+        assert!(exploring.in_experiment());
+        assert!(!exploring.select(1).in_experiment());
+        assert!(exploring.select(1).select(0).in_experiment());
+        assert!(!exploring.show_experiment(false).in_experiment());
+        assert_eq!(exploring.show_experiment(false).attempt().answer, Some(0));
         assert_eq!(state.trial_label(), "Resume Math");
         state = state.reset();
         assert_eq!(state.trial_label(), "Try Math");

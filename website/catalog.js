@@ -100,6 +100,200 @@ window.HallPass.register('/catalog.js', signal => {
     }
     return box
   }
+  // Quick review is a private, mount-scoped round. Only an explicit lesson link
+  // leaves it. Revalidate the current profile and installed catalog before showing
+  // or accepting a question, including after a cross-tab progress change.
+  const reviewActor = document.body.dataset.actor
+  const bank = typeof reviewQuestions === 'undefined' ? [] : reviewQuestions
+  const reviewSeen = new Map()
+  let reviewRound = null
+
+  function reviewDate(value) {
+    if (typeof value !== 'string' && !(value instanceof Date)) return null
+    const date = new Date(value)
+    if (!value || !Number.isFinite(date.getTime())) return null
+    return Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86400000
+  }
+  function reviewDay(value) {
+    if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return null
+    const stamp = Date.parse(value + 'T00:00:00Z')
+    return Number.isFinite(stamp) && new Date(stamp).toISOString().slice(0,10) === value ? stamp / 86400000 : null
+  }
+  function dueReview(state, question, today) {
+    const id = question.lesson
+    const status = state.statuses?.[id]
+    const schedule = state.scheduleDates?.[id]
+    const dates = [reviewDate(status?.firstAt), reviewDate(status?.at)]
+    if (schedule?.revision === question.revision && Array.isArray(schedule.dates))
+      dates.push(...schedule.dates.map(reviewDay))
+    for (const [day, row] of Object.entries(state.reviews || {})) {
+      if (row?.[id] === question.revision) dates.push(reviewDay(day))
+    }
+    let due = null, gap = 0
+    for (const date of [...new Set(dates.filter(date => date !== null && date <= today))].sort((a,b)=>a-b)) {
+      if (due !== null && date < due) continue
+      gap = Math.min(30, Math.max(1, gap * 2))
+      due = date + gap
+    }
+    return due !== null && due <= today ? due : null
+  }
+  function reviewCandidates(path) {
+    if (!path || signal.aborted || document.body.dataset.actor !== reviewActor) return []
+    let state
+    try {
+      state = JSON.parse(localStorage.getItem(window.hpKey('hallpass.practice.v1')))
+    } catch { return [] }
+    if (!state) return []
+    const installed = library.installed(directory)
+    const module = installed.find(item => item.id === path.id)
+    if (!module) return []
+    const available = window.hpAccess(installed, state)
+    const records = new Map(module.courses.flatMap(course=>course.chapters.flatMap(chapter=>chapter.lessons.map(lesson=>[lesson.id,lesson]))))
+    const today = reviewDate(new Date())
+    return bank.flatMap(question => {
+      const lesson = records.get(question.lesson)
+      const entry = available.get(question.lesson)
+      if (question.path !== module.id || !lesson || !entry?.done || entry.required ||
+          !lesson.revision || question.revision !== lesson.revision ||
+          question.exercise !== lesson.exerciseId || state.versions?.[lesson.id] !== lesson.revision) return []
+      return [{question, title:lesson.title, due:dueReview(state,question,today)}]
+    })
+  }
+  function reviewScope() {
+    const params = new URLSearchParams(location.search)
+    if (params.has('marketplace') || query.value.trim() || retryMode()) return null
+    return active
+  }
+  function eligibleRound() {
+    const scope = reviewScope()
+    if (!reviewRound || !scope || scope.id !== reviewRound.path) return false
+    const valid = new Set(reviewCandidates(scope).map(item=>item.question.lesson))
+    return reviewRound.items.every(item=>valid.has(item.question.lesson))
+  }
+  function stopReview(message = 'Quick review ended.', restoreFocus = true) {
+    reviewRound = null
+    syllabus.querySelector('.quick-review')?.remove()
+    let start = syllabus.querySelector('[data-quick-review]')
+    const scope = reviewScope()
+    if (start && (!scope || !reviewCandidates(scope).length)) {
+      start.remove()
+      start = null
+    }
+    if (restoreFocus) (start || query).focus({preventScroll:true})
+    $('announce').textContent = message
+  }
+  function startReview(path, candidates) {
+    const scope = path.id
+    let seen = reviewSeen.get(scope)
+    if (!seen || candidates.every(item=>seen.has(item.question.lesson))) {
+      seen = new Set()
+      reviewSeen.set(scope, seen)
+    }
+    const items = candidates.slice().sort((a,b) =>
+      Number(seen.has(a.question.lesson)) - Number(seen.has(b.question.lesson)) ||
+      (a.due ?? Infinity) - (b.due ?? Infinity)).slice(0,5)
+    for (const item of items) seen.add(item.question.lesson)
+    reviewRound = {path:path.id, items, index:0, answer:null, gaps:[]}
+    renderReview('heading')
+  }
+  function renderReview(focus) {
+    if (!eligibleRound()) return stopReview('Your available lessons changed. Quick review ended.')
+    const round = reviewRound
+    const panel = el('section','quick-review')
+    panel.setAttribute('aria-label','Quick review')
+    const heading = el('h3',null,'Quick review')
+    heading.tabIndex = -1
+    const controls = el('div','review-head')
+    const stop = action('Stop review','btn',()=>stopReview())
+    stop.dataset.reviewFocus = 'stop'
+    controls.append(heading,stop)
+    panel.append(controls)
+    const footer = el('div','review-actions')
+    function safe(run) {
+      return event => {
+        if (!eligibleRound()) {
+          event?.preventDefault()
+          return stopReview('Your available lessons changed. Quick review ended.')
+        }
+        run()
+      }
+    }
+    function next() {
+      const item = round.items[round.index]
+      if (round.answer !== item.question.correct) round.gaps.push(item)
+      round.index++
+      round.answer = null
+      renderReview('heading')
+    }
+    if (round.index === round.items.length) {
+      panel.append(el('p','review-summary',round.gaps.length
+        ? 'A few questions are worth another try.' : 'You’ve revisited each question in this round.'))
+      if (round.gaps.length) {
+        const gaps = el('ul','review-gaps')
+        for (const item of round.gaps) gaps.append(el('li',null,item.title))
+        panel.append(gaps)
+        const retry = action('Retry gaps','btn-primary',safe(()=>{
+          round.items = round.gaps
+          round.gaps = []
+          round.index = 0
+          round.answer = null
+          renderReview('heading')
+        }))
+        retry.dataset.reviewFocus = 'retry'
+        footer.append(retry)
+      }
+      const finish = action('Finish review','btn',()=>stopReview('Quick review finished.'))
+      finish.dataset.reviewFocus = 'finish'
+      footer.append(finish)
+    } else {
+      const item = round.items[round.index]
+      const question = item.question
+      const solved = round.answer === question.correct
+      panel.append(el('p','review-position','Question '+(round.index+1)+' of '+round.items.length),
+        el('p','review-source',item.title),el('p','review-prompt',question.prompt))
+      const choices = el('div','review-choices')
+      choices.setAttribute('role','group')
+      choices.setAttribute('aria-label','Choose an answer')
+      question.choices.forEach((choice,index)=>{
+        const button = action(choice,'btn',safe(()=>{
+          if (round.answer === question.correct) return
+          round.answer = index
+          renderReview('option'+index)
+          $('announce').textContent = (index===question.correct?'Correct. ':'Try again. ')+question.replies[index]
+        }))
+        button.dataset.reviewChoice = 'option'+index
+        button.dataset.reviewFocus = 'option'+index
+        button.setAttribute('aria-pressed',round.answer===index)
+        if (solved) button.setAttribute('aria-disabled','true')
+        choices.append(button)
+      })
+      panel.append(choices)
+      if (round.answer !== null) {
+        panel.append(el('p','review-feedback '+(solved?'review-correct':'review-retry'),
+          (solved?'Correct. ':'Try again. ')+question.replies[round.answer]))
+        const onward = action(solved?'Next':'Next for now',solved?'btn-primary':'btn',safe(next))
+        onward.dataset.reviewFocus = 'next'
+        footer.append(onward)
+      }
+      const open = link('Open lesson →','btn',toLesson({id:question.lesson}))
+      open.dataset.reviewFocus = 'open'
+      open.onclick = safe(()=>{ reviewRound = null })
+      footer.append(open)
+    }
+    panel.append(footer,el('small','review-note','Private practice. Answers are not saved and do not earn progress or XP.'))
+    const previous = syllabus.querySelector('.quick-review')
+    if (previous) previous.replaceWith(panel)
+    else syllabus.querySelector('.plate')?.after(panel)
+    if (focus === 'heading') {
+      heading.focus({preventScroll:true})
+      panel.scrollIntoView({block:'start',behavior:'instant'})
+      $('announce').textContent = round.index === round.items.length
+        ? 'Quick review round complete.'
+        : 'Question '+(round.index+1)+' of '+round.items.length+'. '+round.items[round.index].question.prompt
+    } else if (focus) {
+      (panel.querySelector('[data-review-focus="'+focus+'"]') || heading).focus({preventScroll:true})
+    }
+  }
   function showPath(courseId) {
     const p = active
     const header = el('div','plate')
@@ -112,6 +306,16 @@ window.HallPass.register('/catalog.js', signal => {
     const actions = el('div','actions')
     const label = start ? 'Start path' : (next ? 'Continue' : 'Review') + ' · ' + target.lesson.title
     actions.append(link(label + ' →','btn btn-primary',toLesson(target.lesson)))
+    const candidates = reviewCandidates(p)
+    if (candidates.length) {
+      const review = action('Quick review','btn',()=>{
+        if (eligibleRound()) return renderReview('heading')
+        const fresh = reviewCandidates(p)
+        if (fresh.length) startReview(p,fresh)
+      })
+      review.dataset.quickReview = ''
+      actions.append(review)
+    }
     if (!next) text.append(el('span', 'index-label', 'Path complete'))
     const req = el('details','requirements')
     req.append(el('summary',null,'Prerequisites'),el('p',null,p.prerequisites.join(' · ') || 'No prior experience needed.'))
@@ -122,14 +326,21 @@ window.HallPass.register('/catalog.js', signal => {
     title.append(el('h3',null,'Syllabus'),el('span',null,p.courses.length+' courses & projects · '+p.records.length+' lessons'))
     const list = el('div','courses')
     p.courses.forEach((c,i) => list.append(courseBlock(c,i,c.id===courseId)))
+    const focusedReview = document.activeElement?.closest('.quick-review')
+      ? document.activeElement.dataset.reviewFocus || 'heading' : null
     syllabus.replaceChildren(header,title,list)
     if (hosted) {
       const manage = el('div','manage-path')
       manage.append(link('Browse Marketplace','peek',marketURL),installButton(p, true))
       syllabus.append(manage)
     }
-    if (courseId) list.querySelector('details[open]')?.scrollIntoView({block:'start'})
-    $('announce').textContent = p.title + ' syllabus'
+    if (reviewRound) {
+      if (eligibleRound()) renderReview(focusedReview)
+      else stopReview('Your available lessons changed. Quick review ended.',!!focusedReview)
+    } else {
+      if (courseId) list.querySelector('details[open]')?.scrollIntoView({block:'start'})
+      $('announce').textContent = p.title + ' syllabus'
+    }
   }
   function search() {
     const words = query.value.trim().toLowerCase().split(/\s+/)
@@ -312,7 +523,7 @@ window.HallPass.register('/catalog.js', signal => {
     query.value = (params.get('q') || '').slice(0,100)
     if (hosted) {
       const requested = !active && directory.find(p => p.slug === params.get('path'))
-      if (params.has('marketplace') || requested || !paths.length) return market(requested)
+      if (params.has('marketplace') || requested || !paths.length) { reviewRound = null; return market(requested) }
       $('main').querySelector('h1').textContent = 'Curriculum'
       $('main').querySelector('aside').hidden = false
       document.title = 'Curriculum · Hall Pass'
@@ -328,7 +539,7 @@ window.HallPass.register('/catalog.js', signal => {
       if (!retry && !query.value && a.dataset.slug===active.slug) a.setAttribute('aria-current','page')
       else a.removeAttribute('aria-current')
     }
-    if (retry || query.value.trim()) search()
+    if (retry || query.value.trim()) { reviewRound = null; search() }
     else showPath(params.get('course'))
   }
   function updateQuery() {
@@ -426,6 +637,13 @@ window.HallPass.register('/catalog.js', signal => {
     window.addEventListener('hp-library-change',refreshLibrary,{signal})
     window.addEventListener('hp-cloud-change', () => {
       progressDirty = true
+      if (reviewRound && !eligibleRound()) stopReview('Your available lessons changed. Quick review ended.')
+      refreshWhenIdle()
+    }, {signal})
+    window.addEventListener('storage',event=>{
+      if (event.key !== window.hpKey('hallpass.practice.v1') && event.key !== null) return
+      progressDirty = true
+      if (reviewRound && !eligibleRound()) stopReview('Your available lessons changed. Quick review ended.')
       refreshWhenIdle()
     }, {signal})
     $('main').addEventListener('focusout', () => {

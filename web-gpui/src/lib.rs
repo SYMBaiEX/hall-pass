@@ -36,6 +36,8 @@ mod dashboard;
 mod dashboard_week;
 #[path = "../../src/ui/desk.rs"]
 mod desk;
+#[path = "../../src/ui/experiment.rs"]
+mod experiment;
 #[path = "../../src/ui/figure.rs"]
 mod figure;
 #[path = "../../src/ui/finder.rs"]
@@ -66,6 +68,8 @@ mod profile_host;
 mod profile_tokens;
 #[path = "../../src/ui/profile_view.rs"]
 mod profile_view;
+#[path = "../../src/ui/recall.rs"]
+mod recall;
 #[path = "../../src/ui/sampler.rs"]
 mod sampler;
 mod shell;
@@ -167,6 +171,8 @@ struct Lesson {
     id: String,
     title: String,
     revision: String,
+    #[serde(default, rename = "exerciseId")]
+    exercise_id: String,
 }
 struct Workspace {
     market: market_host::Market,
@@ -186,6 +192,7 @@ struct Workspace {
     notice: String,
 
     practice: Option<practice::Practice>,
+    recall: recall::State,
     generation: usize,
     large: bool,
     paths: Vec<Path>,
@@ -215,6 +222,7 @@ pub fn start(catalog: &str, state: &str, listings: &str) -> Result<(), String> {
         settings_tab: 0,
         accent_hex: None,
         practice: None,
+        recall: Default::default(),
         page: Page::Dashboard,
         drawer: false,
         collapsed: false,

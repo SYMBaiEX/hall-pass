@@ -1,6 +1,8 @@
 [
   {
     "path":"org.hallpass.general", "topic":"Math", "art":"tank",
+    "role":"Research technician", "tryAtWork":"Time two walking routes, then compare fair, repeated measurements.",
+    "project":"Guided Project: Evaluate a Wayfinding Claim", "start":"Arithmetic with measured quantities, then units and comparison.",
     "goal":"Explain a measurement", "work":"Start with arithmetic. Use field observations and data to defend a conclusion.",
     "title":"How much water is left?",
     "prompt":"A tank holds 8 litres. A pump drains 2 litres a minute for 3 minutes. You pour 1 litre back in.",
@@ -16,6 +18,8 @@
   },
   {
     "path":"org.hallpass.ai", "topic":"AI", "art":"rain",
+    "role":"Data analyst", "tryAtWork":"Check a storm warning against observed weather and investigate false alarms.",
+    "project":"Build a Storm Alert", "start":"Distinguish training from prediction, then use Python and basic arithmetic.",
     "goal":"Improve a forecast", "work":"Compare predictions with observations. Start with arithmetic and learn Python before the first project.",
     "title":"A missed storm",
     "prompt":"Two weather apps miss a storm. Which one learns from its mistake?",
@@ -31,6 +35,8 @@
   },
   {
     "path":"org.hallpass.web", "topic":"Coding", "art":"flower",
+    "role":"Software developer", "tryAtWork":"Turn a pile of observation records into a night-shift report.",
+    "project":"Build a Night Log", "start":"Print a message and calculate a value in Python. No coding experience needed.",
     "goal":"Build a night-sky log", "work":"Start with your first Python printout. Turn observations into a web app and test each step.",
     "title":"Can a loop draw a flower?",
     "prompt":"A pen draws a circle and turns. It repeats 24 times. How far should it turn each time to make one full turn?",
@@ -46,6 +52,8 @@
   },
   {
     "path":"org.hallpass.cs", "topic":"Logic", "art":"search",
+    "role":"Software engineer", "tryAtWork":"Use the order of dates to narrow a search through historical records.",
+    "project":"Guided Project: Computing-History Exhibit", "start":"Whole numbers, fractions and basic algebra. General Education can refresh them.",
     "goal":"Build a decision tool", "work":"Break a search into steps and test your rules on new cases. You’ll use fractions and basic algebra.",
     "title":"How would you find page 72?",
     "prompt":"A 100-page book is open at page 50. Which pages can you rule out in one step?",

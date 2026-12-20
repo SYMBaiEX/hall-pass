@@ -229,17 +229,55 @@ fn inline_flow(
         }))
 }
 
+const FIRST_CHECK_SPLIT: &str = concat!(
+    "Scroll this side to **Your task** below the example. Use **My notes** above for scratch work. ",
+    "On the other side enter just the final number, with no letters or commas. ",
+    "**Run** lets you check a guess. If you see **Try again**, use **Get a hint** and check which ",
+    "amount repeats. You can edit and run again. When it passes, **Submit** records the completion ",
+    "and earns points. Choose **Next** to continue."
+);
+
 /// The original first check describes a desktop split view and the old Run button.
 /// Keep the bundled lesson intact and present instructions that work in both layouts.
 pub(super) fn lesson_body(body: &str, large: bool) -> Div {
-    if let Some(intro) = body.strip_suffix(concat!(
-        "Scroll this side to **Your task** below the example. Use **My notes** above for scratch work. ",
-        "On the other side enter just the final number, with no letters or commas. ",
-        "**Run** lets you check a guess. If you see **Try again**, use **Get a hint** and check which ",
-        "amount repeats. You can edit and run again. When it passes, **Submit** records the completion ",
-        "and earns points. Choose **Next** to continue."
-    )) {
-        return rich(&format!("{intro}Enter just the final number, without letters or commas. **Check** gives feedback. If you need a hint, think about which amount repeats. You can edit and check again. **Submit** records your practice. Choose **Next** to keep going."), large);
+    if let Some(intro) = body.strip_suffix(FIRST_CHECK_SPLIT) {
+        return rich(
+            &format!(
+                "{intro}Enter just the final number, without letters or commas. **Check** gives feedback. If you need a hint, think about which amount repeats. You can edit and check again. **Submit** records your practice. Choose **Next** to keep going."
+            ),
+            large,
+        );
+    }
+    rich(body, large)
+}
+
+/// Only the guided Mac reader needs to adapt directions written for the old
+/// split workspace. Match complete, known guidance rather than changing words
+/// like “left” or “right” that also describe the subject being taught.
+#[cfg(target_os = "macos")]
+pub(super) fn guided_body(body: &str, large: bool) -> Div {
+    if let Some(intro) = body.strip_suffix(FIRST_CHECK_SPLIT) {
+        return rich(
+            &format!(
+                "{intro}When you're ready, open the exercise. Use **My notes** in the lesson tools for scratch work. Enter just the final number, without letters or commas. **Check** gives feedback. If you need a hint, think about which amount repeats. You can edit and check again. **Submit** records your practice. Choose **Next** to keep going."
+            ),
+            large,
+        );
+    }
+    let guidance = [
+        (
+            "On the right, `main.py` is the file you can edit. Press **Run** before touching it. Look below the buttons.",
+            "In the exercise, `main.py` is the file you can edit. Run the starter before touching it, then open **Results** to compare the output.",
+        ),
+        (
+            "Open **Tests · read only**. This time the check runs `print(elapsed)` after your lines.",
+            "In the exercise, open **Tests** (read only). This time the check runs `print(elapsed)` after your lines.",
+        ),
+    ];
+    for (original, guided) in guidance {
+        if let Some((before, after)) = body.split_once(original) {
+            return rich(&format!("{before}{guided}{after}"), large);
+        }
     }
     rich(body, large)
 }
@@ -255,6 +293,13 @@ pub(super) fn rich(body: &str, large: bool) -> Div {
     let mut page = col()
         .min_w_0()
         .gap(px(space::SM))
+        .when(cfg!(target_os = "macos"), |v| {
+            // Keep a comfortable reading measure even with the work pane closed;
+            // its width scales with the selected reading type size.
+            v.w_full()
+                .max_w(px(em * 40.))
+                .gap(px(look().space(space::MD)))
+        })
         .text_size(px(size as f32))
         .when(look().serif, |v| {
             v.font_family(ty::DISPLAY_FONT)
@@ -282,18 +327,30 @@ pub(super) fn rich(body: &str, large: bool) -> Div {
             Event::DisplayMath(s) => {
                 page = line
                     .text_block(page, &mut blocks, em, leading)
-                    .child(figure(Kind::Formula, &s, large));
+                    .child(reading_figure(Kind::Formula, &s, large));
                 blocks += 1;
             }
             Event::Start(Tag::Heading { .. } | Tag::CodeBlock(_)) => {
                 page = line.text_block(page, &mut blocks, em, leading);
             }
             Event::End(TagEnd::Heading(level)) => {
-                let (size, before) = match level {
-                    pulldown_cmark::HeadingLevel::H1 | pulldown_cmark::HeadingLevel::H2 => {
-                        (ty::SECTION, space::SM)
+                let major = matches!(
+                    level,
+                    pulldown_cmark::HeadingLevel::H1 | pulldown_cmark::HeadingLevel::H2
+                );
+                let (size, before) = if cfg!(target_os = "macos") {
+                    if major {
+                        (if large { ty::SECTION } else { ty::CARD_TITLE }, space::MD)
+                    } else {
+                        (
+                            if large { ty::CARD_TITLE } else { ty::ROW_TITLE },
+                            space::SM,
+                        )
                     }
-                    _ => (ty::CARD_TITLE, space::XS),
+                } else if major {
+                    (ty::SECTION, space::SM)
+                } else {
+                    (ty::CARD_TITLE, space::XS)
                 };
                 let content: AnyElement = if line.inline_math.is_empty() {
                     line.take().into_any_element()
@@ -305,7 +362,11 @@ pub(super) fn rich(body: &str, large: bool) -> Div {
                     div()
                         .when(blocks > 0, |v| v.mt(px(look().space(before))))
                         .font_family(look().display())
-                        .font_weight(FontWeight::BOLD)
+                        .font_weight(if cfg!(target_os = "macos") {
+                            FontWeight::SEMIBOLD
+                        } else {
+                            FontWeight::BOLD
+                        })
                         .text_size(px(size as f32))
                         .line_height(relative(ty::DISPLAY_LEADING))
                         .child(content),
@@ -314,8 +375,10 @@ pub(super) fn rich(body: &str, large: bool) -> Div {
             }
             Event::End(TagEnd::CodeBlock) => {
                 page = page.child(match fence.take() {
-                    Some(kind) => figure(kind, &line.text, large),
-                    None if look().modern() => example(line.text.trim_end_matches('\n'), large),
+                    Some(kind) => reading_figure(kind, &line.text, large),
+                    None if cfg!(target_os = "macos") || look().modern() => {
+                        example(line.text.trim_end_matches('\n'), large)
+                    }
                     None => block(line.text.trim_end_matches('\n')),
                 });
                 blocks += 1;
@@ -368,6 +431,8 @@ pub(super) fn rich(body: &str, large: bool) -> Div {
                             color: Some(
                                 rgb(if literal {
                                     colors().code
+                                } else if cfg!(target_os = "macos") {
+                                    colors().ink
                                 } else {
                                     colors().accent
                                 })
@@ -387,9 +452,22 @@ pub(super) fn rich(body: &str, large: bool) -> Div {
     line.text_block(page, &mut blocks, em, leading)
 }
 
+fn reading_figure(kind: Kind, source: &str, large: bool) -> Div {
+    figure(kind, source, large).when(cfg!(target_os = "macos"), |v| {
+        let margin = look().space(space::XS);
+        v.mt(px(margin)).mb(px(margin))
+    })
+}
+
 #[cfg(not(target_family = "wasm"))]
 pub(super) fn example(text: &str, large: bool) -> Div {
-    let size = if large { ty::READING } else { ty::CONTROL };
+    let size = if cfg!(target_os = "macos") {
+        if large { ty::READING_LARGE } else { ty::BODY }
+    } else if large {
+        ty::READING
+    } else {
+        ty::CONTROL
+    };
     let content: SharedString = text.to_owned().into();
     col()
         .w_full()
@@ -398,16 +476,29 @@ pub(super) fn example(text: &str, large: bool) -> Div {
         .rounded(px(look().corner(radius::CONTROL)))
         .border_1()
         .border_color(rgb(colors().edge))
+        .when(cfg!(target_os = "macos"), |v| {
+            v.max_w(px((size as f32 + 1.) * 40.))
+                .rounded(px(look().corner(radius::CONTROL)))
+        })
         .child(
             row()
                 .justify_between()
                 .px(px(space::SM))
                 .py(px(space::XXS))
-                .when(look().modern(), |v| {
+                .when(look().modern() && !cfg!(target_os = "macos"), |v| {
                     v.gap(px(space::XS))
                         .child(icon("code-xml", mark::MEDIUM, colors().soft))
                 })
-                .child(cap("EXAMPLE").when(look().modern(), |v| v.flex_1()))
+                .when(cfg!(target_os = "macos"), |v| {
+                    v.items_center().min_h(px(36.)).child(
+                        txt("Example", ty::CONTROL, colors().soft)
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .flex_1(),
+                    )
+                })
+                .when(!cfg!(target_os = "macos"), |v| {
+                    v.child(cap("EXAMPLE").when(look().modern(), |v| v.flex_1()))
+                })
                 .child(
                     Clipboard::new(("copy-example", next_id()))
                         .accessibility_label("Copy example")
@@ -421,7 +512,10 @@ pub(super) fn example(text: &str, large: bool) -> Div {
             mono(content)
                 .min_w_0()
                 .text_size(px(size as f32))
-                .p(px(space::SM)),
+                .p(px(space::SM))
+                .when(cfg!(target_os = "macos"), |v| {
+                    v.p(px(look().space(space::MD)))
+                }),
         )
 }
 
@@ -433,7 +527,13 @@ pub(super) fn block(body: &str) -> Div {
         .bg(material::fill(Level::Well))
         .border_1()
         .border_color(rgb(colors().edge))
-        .child(mono(body.to_owned()).min_w_0())
+        .child(
+            mono(body.to_owned())
+                .min_w_0()
+                .when(cfg!(target_os = "macos"), |v| {
+                    v.text_size(px(ty::BODY as f32))
+                }),
+        )
 }
 
 #[cfg(target_family = "wasm")]

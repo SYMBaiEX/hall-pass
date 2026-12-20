@@ -960,6 +960,12 @@ impl Hall {
     }
 
     fn prepare_profile_switch(&mut self) {
+        self.recall.clear();
+        #[cfg(target_os = "macos")]
+        {
+            self.workshop_open = false;
+            self.workshop = None;
+        }
         self.cloud.generation += 1;
         self.cloud.syncing = false;
         self.cloud.pending_ops = 0;

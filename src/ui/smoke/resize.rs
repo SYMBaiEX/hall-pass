@@ -219,6 +219,8 @@ async fn home_retry(this: &WeakEntity<Hall>, cx: &mut AsyncWindowContext) {
     this.update(cx, |v, _| assert_eq!(v.page, Page::Study(first.clone())))
         .unwrap();
 
+    #[cfg(target_os = "macos")]
+    act(cx, Act::LessonStage(mac::Stage::Exercise));
     act(cx, Act::Input("901".into()));
     engineering::check(this, cx, true, false, 0).await;
     act(cx, Act::Go(Page::Home));

@@ -1,5 +1,7 @@
 # A first question worth answering
 
+The [Mac walkthrough](MAC-STUDIO.md) shows how an opening question develops into a worked example, independent practice and a reusable course draft.
+
 Hall Pass is a free, open-source place to try a subject and keep learning on your own device. Start with something you can work out. Show why it worked. Keep a place to return to. A teenager exploring a field and an adult changing careers share that need. Teachers and families need a safe way to evaluate it. Experienced learners need direct access to the editor, notebooks, search and review.
 
 ## Try a question, then change one thing

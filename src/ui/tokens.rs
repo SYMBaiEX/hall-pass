@@ -86,12 +86,14 @@ pub mod effect {
     pub const REVEAL_MS: u64 = 180;
     pub const STONE_INTENSITY: f64 = 1.;
     pub const GLOW: f32 = 10.;
+    #[cfg(not(target_os = "macos"))]
     pub const NODE_GLOW: f32 = 16.;
 }
 pub mod radius {
     pub const CHIP: f32 = 6.;
     pub const CONTROL: f32 = 7.;
     pub const TAB: f32 = 18.;
+    #[cfg(not(target_os = "macos"))]
     pub const FEATURE: f32 = 25.;
     pub const CARD: f32 = 9.;
 }
@@ -116,8 +118,11 @@ pub mod layout {
     pub const CERT_PROGRESS: f32 = 150.;
     pub const COURSE_PROGRESS: f32 = 136.;
     pub const TRACK: f32 = 54.;
+    #[cfg(not(target_os = "macos"))]
     pub const TRACK_LINE: f32 = 7.;
+    #[cfg(not(target_os = "macos"))]
     pub const NODE: f32 = 37.;
+    #[cfg(not(target_os = "macos"))]
     pub const ACTIVE_NODE: f32 = 48.;
     pub const CALENDAR_DAY: f32 = 25.;
     pub const TODAY_DOT: f32 = 7.;

@@ -15,7 +15,11 @@ impl Hall {
         } else {
             (
                 "What would you like to learn?",
-                "Choose a path in the Marketplace. Install it once and study offline on this device.",
+                if cfg!(target_os = "macos") {
+                    "Try a short question in Explore or install a path. Once installed, you can study offline."
+                } else {
+                    "Choose a path in the Marketplace. Install it once and study offline on this device."
+                },
             )
         };
         col().gap(px(space::LG)).child(title(page, ty::PAGE)).child(
@@ -28,7 +32,11 @@ impl Hall {
                 .child(txt(detail, ty::BODY, colors().soft))
                 .child(row().pt(px(space::XS)).child(button(
                     cx,
-                    "Browse Marketplace",
+                    if cfg!(target_os = "macos") {
+                        "Explore paths"
+                    } else {
+                        "Browse Marketplace"
+                    },
                     "arrow-right",
                     Act::Go(Page::Shop),
                     true,
@@ -83,6 +91,11 @@ impl Hall {
                 if compact { "Tools" } else { "Module tools" }.into(),
                 vec![
                     ("Import module".into(), false, Act::Import),
+                    #[cfg(target_os = "macos")]
+                    ("Course workshop".into(), false, Act::OpenWorkshop),
+                    #[cfg(target_os = "macos")]
+                    ("Save starter JSON…".into(), false, Act::Template),
+                    #[cfg(not(target_os = "macos"))]
                     ("New module".into(), false, Act::Template),
                     #[cfg(not(target_os = "ios"))]
                     ("Modules folder".into(), false, Act::OpenFolder),
@@ -95,6 +108,13 @@ impl Hall {
             && self.difficulty.is_empty()
             && self.filter.is_empty();
         let mut page = market_view::heading(compact)
+            .when(cfg!(target_os = "macos") && unfiltered && !short, |v| {
+                v.child(txt(
+                    "Try a question, then install a path when you’re ready.",
+                    ty::BODY,
+                    colors().soft,
+                ))
+            })
             .when(unfiltered, |v| {
                 v.child(
                     self.sample
@@ -103,6 +123,7 @@ impl Hall {
                         }),
                 )
             })
+            .when(cfg!(target_os = "macos"), |v| v.child(rule()))
             .child(market_view::listings(tools));
         let local_source = checkout().is_some();
         let included = !local_source
@@ -210,7 +231,7 @@ impl Hall {
             cx,
             compact,
         );
-        let items = marketplace::browse(
+        let mut items = marketplace::browse(
             &self.catalog,
             &self.lib,
             marketplace::Search {
@@ -220,10 +241,25 @@ impl Hall {
                 filter: &self.filter,
             },
         );
+        if cfg!(target_os = "macos") && unfiltered {
+            // The four subjects demonstrated above provide clear first steps.
+            // Keep the registry order for other paths and all filtered results.
+            items.sort_by_key(|item| match item.info.id {
+                "org.hallpass.general" => 0,
+                "org.hallpass.web" => 1,
+                "org.hallpass.cs" => 2,
+                "org.hallpass.ai" => 3,
+                _ => 4,
+            });
+        }
         if items.is_empty() {
             return page.child(market_view::empty(cx, Act::ClearFilters));
         }
-        let columns = viewport().columns(layout::PATH_TILE_MIN, 2);
+        let columns = if cfg!(target_os = "macos") && width < 760. {
+            1
+        } else {
+            viewport().columns(layout::PATH_TILE_MIN, 2)
+        };
         page.children(library::tile_rows(
             items.iter().flat_map(|item| {
                 let id = item.info.id;

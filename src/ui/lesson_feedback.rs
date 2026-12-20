@@ -98,7 +98,9 @@ impl Completion<'_> {
 
 pub(super) struct Feedback<'a> {
     pub report: &'a Report,
+    pub path_id: &'a str,
     pub lesson_id: &'a str,
+    pub revision: &'a str,
     pub insight: &'a lesson_twist::Insight,
     pub exercise: &'a Exercise,
     pub completed: Option<Completion<'a>>,
@@ -179,7 +181,9 @@ impl Feedback<'_> {
             .when(r.pass && !matches!(self.receipt, Receipt::Unsaved), |v| {
                 v.children(self.insight.panel(
                     cx,
+                    self.path_id,
                     self.lesson_id,
+                    self.revision,
                     e,
                     self.completed.is_some(),
                     self.large,

@@ -43,6 +43,7 @@ impl Hall {
         )
     }
     pub fn reset_results(&mut self) {
+        self.recall.clear();
         self.selection.page = 0;
         self.scroll.set_offset(Point::default());
     }

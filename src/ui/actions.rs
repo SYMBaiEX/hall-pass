@@ -191,7 +191,7 @@ impl Hall {
         }
     }
 
-    fn focus_answer(&mut self, w: &mut Window, cx: &mut Cx) {
+    pub(super) fn focus_answer(&mut self, w: &mut Window, cx: &mut Cx) {
         self.show_task = true;
         let Some((_, _, _, l)) = self.lib.lookup(&self.p.active) else {
             return;
@@ -249,6 +249,10 @@ impl Hall {
 
     pub(super) fn act(&mut self, a: Act, w: &mut Window, cx: &mut Cx) {
         use Act::*;
+        #[cfg(target_os = "macos")]
+        if self.finder.open && matches!(a, OpenWorkshop) {
+            self.toggle_finder(w, cx);
+        }
         if self.finder.open && !matches!(a, Finder | Pick(_) | SearchCourses(_)) {
             return;
         }
@@ -261,6 +265,28 @@ impl Hall {
             self.msg = "Wait for the current installation to finish, then try again.".into();
             cx.notify();
             return;
+        }
+        #[cfg(target_os = "macos")]
+        let a = if self.workshop_open && matches!(a, Back | CloseWorkshop) {
+            if !self.close_workshop(w, cx) {
+                return;
+            }
+            // Command-K opened the workshop on top of another page.
+            Back
+        } else {
+            a
+        };
+        #[cfg(target_os = "macos")]
+        if matches!(&self.page, Page::Study(_)) && self.lesson_stage != mac::Stage::Exercise {
+            // Keyboard shortcuts from a reading page can open an exercise,
+            // but must never submit, check, or change a hidden answer.
+            if matches!(a, Run(_) | File(_) | Input(_) | Review(_, _) | Reset) {
+                self.change_stage(mac::Stage::Exercise, w, cx);
+                return;
+            }
+            if matches!(a, Notebook | ShowTask(true) | EditAnswer) {
+                self.change_stage(mac::Stage::Exercise, w, cx);
+            }
         }
         if matches!(a, Run(_) | File(_)) {
             self.show_task = true;
@@ -279,6 +305,42 @@ impl Hall {
             self.toggle_sidebar(w, cx);
         }
         match a {
+            #[cfg(target_os = "macos")]
+            LessonStage(stage) => self.change_stage(stage, w, cx),
+            #[cfg(target_os = "macos")]
+            TryPump => {
+                if self.lesson_stage == mac::Stage::Overview && matches!(self.page, Page::Study(_))
+                {
+                    self.reader_session.pump.advance();
+                }
+            }
+            #[cfg(target_os = "macos")]
+            ExamplePart(part) => self.show_example_part(part, w, cx),
+            #[cfg(target_os = "macos")]
+            PredictStep => self.predict_step(w, cx),
+            #[cfg(target_os = "macos")]
+            OpenWorkshop => {
+                if !self.workshop_open {
+                    let position = (self.page == Page::Shop).then(|| self.scroll.offset());
+                    if self.page != Page::Shop {
+                        self.go(Page::Shop, w, cx);
+                    }
+                    self.workshop
+                        .get_or_insert_with(|| mac::workshop::Studio::new(w, cx))
+                        .explore_position = position;
+                    self.workshop_open = true;
+                    self.scroll.set_offset(Point::default());
+                }
+                w.focus(&self.focus, cx);
+            }
+            #[cfg(target_os = "macos")]
+            CloseWorkshop => {}
+            #[cfg(target_os = "macos")]
+            Workshop(action) => {
+                if self.workshop_open {
+                    self.workshop_action(action, w, cx);
+                }
+            }
             Chat(choice) => self.chat_choice(choice, w, cx),
             GuideDraft(text) => {
                 self.chat.composer.update(cx, |s, cx| {
@@ -360,7 +422,15 @@ impl Hall {
                         self.queue = visit.queue;
                         self.p.in_plan = visit.plan;
                     }
+                    #[cfg(target_os = "macos")]
+                    let restore = matches!(visit.page, Page::Study(_));
                     self.go_with_pane(visit.page, Some(visit.show_task), w, cx);
+                    #[cfg(target_os = "macos")]
+                    if restore && matches!(self.page, Page::Study(_)) {
+                        self.lesson_stage = visit.lesson_stage;
+                        self.example_part = visit.example_part;
+                        self.show_task = visit.show_task;
+                    }
                     self.scroll.set_offset(visit.offset);
                     self.trail = prev;
                 } else {
@@ -637,6 +707,12 @@ impl Hall {
                 }
             }
             Sample(state) => self.sample.apply(state, &self.scroll),
+            Recall(action) => {
+                if self.page == Page::Practice {
+                    self.recall.apply(action);
+                    self.scroll.set_offset(Point::default());
+                }
+            }
             Details(id) => {
                 self.expanded_listing = (self.expanded_listing.as_ref() != Some(&id)).then_some(id);
             }

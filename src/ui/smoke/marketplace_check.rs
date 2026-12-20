@@ -92,6 +92,19 @@ pub(super) async fn run(this: WeakEntity<Hall>, cx: &mut AsyncWindowContext) {
     click(cx, "answer-0");
     check(cx, (0, false, 3, Some(0), None, false, false));
     capture(cx, "try-again").await;
+    let experiment = |cx: &mut AsyncWindowContext, expected| {
+        this.update(cx, |v, _| assert_eq!(v.sample.test_experiment(), expected))
+            .unwrap();
+        check(cx, (0, false, 3, Some(0), None, false, false));
+    };
+    click(cx, "experiment");
+    experiment(cx, (true, [3, 4]));
+    capture(cx, "sample-experiment").await;
+    click(cx, "experiment-plus");
+    experiment(cx, (true, [4, 4]));
+    capture(cx, "sample-experiment-adjusted").await;
+    click(cx, "experiment-back");
+    experiment(cx, (false, [4, 4]));
     click(cx, "compare");
     capture(cx, "compare-paths").await;
     click(cx, "back-example");
@@ -242,6 +255,8 @@ pub(super) async fn run(this: WeakEntity<Hall>, cx: &mut AsyncWindowContext) {
             this.update(cx, |v, _| assert_eq!(v.page, Page::Study(lesson.into())))
                 .unwrap();
             capture(cx, "first-lesson").await;
+            #[cfg(target_os = "macos")]
+            act(cx, Act::LessonStage(mac::Stage::Exercise));
             act(cx, Act::Input("900".into()));
             act(cx, Act::Bookmark);
             act(cx, Act::Go(Page::Shop));

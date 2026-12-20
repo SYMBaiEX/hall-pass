@@ -126,6 +126,11 @@ impl Hall {
     }
 
     fn compact_task_prompt(&self, e: &Exercise, cx: &Cx) -> Div {
+        // A desktop window can scroll the full prompt. Keep it legible and
+        // independent of the reader's First principles disclosure.
+        if cfg!(target_os = "macos") {
+            return rich(&e.task, self.p.large);
+        }
         let expanded = self.primer_open.unwrap_or(false);
         compact_exercise_prompt(
             e,
@@ -163,10 +168,25 @@ impl Hall {
             return div();
         };
         let e = &l.exercise;
-        let (nav, next) = self.lesson_toolbar(m, c, h, l, cx);
+        #[cfg(target_os = "macos")]
+        if matches!(
+            self.lesson_stage,
+            mac::Stage::Overview | mac::Stage::Example
+        ) {
+            return self.guided_page(m, c, h, l, None, cx);
+        }
+        #[cfg(target_os = "macos")]
+        let reading_only = self.lesson_stage == mac::Stage::Read;
+        #[cfg(not(target_os = "macos"))]
+        let reading_only = false;
         let narrow = nav::stacked();
         let short = nav::work_height() < 450.;
-        let compact = nav::read_width() < 510.;
+        let read_width = if reading_only {
+            viewport().inner()
+        } else {
+            nav::read_width()
+        };
+        let compact = read_width < 510.;
         let tight = compact && short;
         let reading = if self.p.large {
             ty::READING_LARGE
@@ -184,157 +204,192 @@ impl Hall {
         let mut left = col()
             .flex_none()
             .min_w_0()
-            .p(px(nav::inset(nav::read_width())))
+            .p(px(nav::inset(read_width)))
             .gap(px(if tight { space::SM } else { nav::gap() }));
-        left = lesson_tools::Tools {
-            name: &l.title,
-            title_size,
-            compact,
-            project: c.project.then(|| course_label(m, c)),
-            bookmarked,
-            notes: &self.notes,
-            show_notes: self.show_notes,
-            lab: self.notebook.is_some(),
-            listen: None,
-            lab_available: cfg!(any(
-                target_os = "macos",
-                target_os = "ios",
-                windows,
-                target_os = "linux"
-            )),
-            error: None,
-        }
-        .render(left, cx);
-        if !l.primer.is_empty() {
-            let default_open = look().primers && !(short && narrow);
-            let expanded = self.primer_open.unwrap_or(default_open);
-            let toggle = if short && narrow {
-                self.disclosure_toggle(default_open, "First principles", cx)
-            } else {
-                key_tap(cx, "First principles", Act::Primer)
-            };
-            left = left.child(
-                col()
-                    .gap(px(if compact { space::XS } else { space::SM }))
-                    .border_l_2()
-                    .border_color(rgb(colors().lilac))
-                    .bg(rgb(colors().panel))
-                    .px(px(space::SM))
-                    .py(px(if compact { space::XS } else { space::SM }))
-                    .child(
-                        toggle
-                            .aria_expanded(expanded)
-                            .flex()
-                            .items_center()
-                            .gap(px(space::XS))
-                            .child(icon("book-open", mark::MEDIUM, colors().lilac))
-                            .child(
-                                txt("First principles", ty::BODY, colors().lilac)
-                                    .font_weight(FontWeight::SEMIBOLD)
-                                    .flex_1(),
-                            )
-                            .child(icon(
-                                if expanded {
-                                    "chevron-up"
-                                } else {
-                                    "chevron-down"
-                                },
-                                mark::MEDIUM,
-                                colors().soft,
-                            )),
-                    )
-                    .when(expanded, |v| v.child(rich(&l.primer, self.p.large))),
-            );
-        }
-        let task_first = short && narrow && !e.portfolio();
-        if e.portfolio() {
-            left = self.task(left, e, cx).child(rule());
-        } else if task_first {
-            left = self.task(left, e, cx);
-        }
-        left = left.child(super::reader::lesson_body(&l.body, self.p.large));
-        let has_media = l.assets.iter().any(|id| {
-            m.assets
-                .iter()
-                .any(|a| &a.id == id && matches!(a.kind.as_str(), "mp4" | "wav"))
-        });
-        if !has_media && !l.example.is_empty() {
-            left = left.child(example(&l.example, self.p.large))
-        }
-        for a in l
-            .assets
-            .iter()
-            .filter_map(|id| m.assets.iter().find(|a| a.id == *id))
+        // Skip expensive rich text, formulas and media for a hidden reader.
+        // Writing and notebooks can still switch panes in a compact window.
+        if !cfg!(target_os = "macos")
+            || reading_only
+            || !narrow
+            || e.portfolio()
+            || self.notebook.is_some()
         {
-            let mut item = col().gap(px(space::XS));
-            match a.kind.as_str() {
-                "mp4" | "wav" => {
-                    item = recording::controls(
-                        cx,
-                        a.kind == "mp4",
-                        Act::SaveAsset(a.id.clone(), true),
-                        Some(Act::SaveAsset(a.id.clone(), false)),
-                        if cfg!(target_os = "ios") {
-                            "Play here or save a copy to Files."
-                        } else {
-                            "Opens in your local media player."
-                        },
-                    );
-                }
-                "png" => {
-                    if let Ok(b) = STANDARD.decode(&a.data) {
-                        item = item.child(
-                            img(Arc::new(Image::from_bytes(ImageFormat::Png, b)))
-                                .w_full()
-                                .max_h(px(layout::FIGURE_MAX))
-                                .object_fit(ObjectFit::Contain),
-                        )
-                    }
-                }
-                "diagram" => item = item.child(block(&a.data)),
-                _ => item = item.child(rich(&a.data, self.p.large)),
+            left = lesson_tools::Tools {
+                name: &l.title,
+                title_size,
+                compact,
+                project: c.project.then(|| course_label(m, c)),
+                bookmarked,
+                notes: &self.notes,
+                show_notes: self.show_notes,
+                lab: self.notebook.is_some(),
+                listen: None,
+                lab_available: cfg!(any(
+                    target_os = "macos",
+                    target_os = "ios",
+                    windows,
+                    target_os = "linux"
+                )),
+                error: None,
             }
-            left = left.child(item.child(txt(a.caption.clone(), ty::CONTROL, colors().soft)))
-        }
-        if has_media && !l.example.is_empty() {
-            left = left.child(example(&l.example, self.p.large));
-        }
-        if !e.portfolio() && !task_first {
-            left = self.task(left, e, cx);
-        }
-        if narrow && self.notebook.is_none() {
-            left = left.child(row().child(key_button(
-                cx,
-                if e.portfolio() {
-                    "Open writing studio"
+            .render(left, cx);
+            if !l.primer.is_empty() {
+                let default_open = look().primers && !(short && narrow);
+                let expanded = self.primer_open.unwrap_or(default_open);
+                let toggle = if short && narrow {
+                    self.disclosure_toggle(default_open, "First principles", cx)
                 } else {
-                    "Open exercise"
-                },
-                "arrow-right",
-                Act::ShowTask(true),
-                true,
-            )));
+                    key_tap(cx, "First principles", Act::Primer)
+                };
+                left = left.child(
+                    col()
+                        .gap(px(if compact { space::XS } else { space::SM }))
+                        .when(cfg!(target_os = "macos"), |v| {
+                            v.border_1()
+                                .border_color(rgb(colors().edge))
+                                .rounded(px(radius::CONTROL))
+                        })
+                        .when(!cfg!(target_os = "macos"), |v| {
+                            v.border_l_2().border_color(rgb(colors().lilac))
+                        })
+                        .bg(rgb(colors().panel))
+                        .px(px(space::SM))
+                        .py(px(if compact { space::XS } else { space::SM }))
+                        .child(
+                            toggle
+                                .aria_expanded(expanded)
+                                .flex()
+                                .items_center()
+                                .gap(px(space::XS))
+                                .child(icon("book-open", mark::MEDIUM, colors().lilac))
+                                .child(
+                                    txt("First principles", ty::BODY, colors().lilac)
+                                        .font_weight(FontWeight::SEMIBOLD)
+                                        .flex_1(),
+                                )
+                                .child(icon(
+                                    if expanded {
+                                        "chevron-up"
+                                    } else {
+                                        "chevron-down"
+                                    },
+                                    mark::MEDIUM,
+                                    colors().soft,
+                                )),
+                        )
+                        .when(expanded, |v| v.child(rich(&l.primer, self.p.large))),
+                );
+            }
+            let task_first = short && narrow && !e.portfolio();
+            if !reading_only && e.portfolio() {
+                left = self.task(left, e, cx).child(rule());
+            } else if !reading_only && task_first {
+                left = self.task(left, e, cx);
+            }
+            #[cfg(target_os = "macos")]
+            let prose = if reading_only || narrow {
+                reader::guided_body(&l.body, self.p.large)
+            } else {
+                reader::lesson_body(&l.body, self.p.large)
+            };
+            #[cfg(not(target_os = "macos"))]
+            let prose = reader::lesson_body(&l.body, self.p.large);
+            left = left.child(prose);
+            let has_media = l.assets.iter().any(|id| {
+                m.assets
+                    .iter()
+                    .any(|a| &a.id == id && matches!(a.kind.as_str(), "mp4" | "wav"))
+            });
+            if !reading_only && !has_media && !l.example.is_empty() {
+                left = left.child(example(&l.example, self.p.large))
+            }
+            for a in l
+                .assets
+                .iter()
+                .filter_map(|id| m.assets.iter().find(|a| a.id == *id))
+            {
+                let mut item = col().gap(px(space::XS));
+                match a.kind.as_str() {
+                    "mp4" | "wav" => {
+                        item = recording::controls(
+                            cx,
+                            a.kind == "mp4",
+                            Act::SaveAsset(a.id.clone(), true),
+                            Some(Act::SaveAsset(a.id.clone(), false)),
+                            if cfg!(target_os = "ios") {
+                                "Play here or save a copy to Files."
+                            } else {
+                                "Opens in your local media player."
+                            },
+                        );
+                    }
+                    "png" => {
+                        #[cfg(target_os = "macos")]
+                        let source = self.reader_session.illustration(a);
+                        #[cfg(not(target_os = "macos"))]
+                        let source = STANDARD
+                            .decode(&a.data)
+                            .ok()
+                            .map(|b| Arc::new(Image::from_bytes(ImageFormat::Png, b)));
+                        if let Some(source) = source {
+                            item = item.child(
+                                img(source)
+                                    .w_full()
+                                    .max_h(px(layout::FIGURE_MAX))
+                                    .object_fit(ObjectFit::Contain),
+                            )
+                        }
+                    }
+                    "diagram" => item = item.child(block(&a.data)),
+                    _ => item = item.child(rich(&a.data, self.p.large)),
+                }
+                left = left.child(item.child(txt(a.caption.clone(), ty::CONTROL, colors().soft)))
+            }
+            if !reading_only && has_media && !l.example.is_empty() {
+                left = left.child(example(&l.example, self.p.large));
+            }
+            if !reading_only && !e.portfolio() && !task_first {
+                left = self.task(left, e, cx);
+            }
+            if !reading_only && narrow && self.notebook.is_none() {
+                left = left.child(row().child(key_button(
+                    cx,
+                    if e.portfolio() {
+                        "Open writing studio"
+                    } else {
+                        "Open exercise"
+                    },
+                    "arrow-right",
+                    Act::ShowTask(true),
+                    true,
+                )));
+            }
+            if !l.sources.is_empty() {
+                left = left.child(rule()).child(cap("SOURCES"));
+            }
+            for src in &l.sources {
+                let name = url::Url::parse(&src.url)
+                    .ok()
+                    .and_then(|u| u.host_str().map(str::to_owned))
+                    .unwrap_or_default();
+                let label = format!("{name}   ·   Checked {}   {}", src.checked, src.revision);
+                left = left.child(
+                    key_tap(cx, label.clone(), Act::Link(src.url.clone()))
+                        .flex()
+                        .items_center()
+                        .gap(px(space::XS))
+                        .min_w_0()
+                        .hover(|link| link.bg(rgb(colors().hover)))
+                        .child(txt(label, ty::CONTROL, colors().soft).flex_1().min_w_0())
+                        .child(icon("chevron-right", mark::SMALL, colors().soft)),
+                )
+            }
         }
-        if !l.sources.is_empty() {
-            left = left.child(rule()).child(cap("SOURCES"));
+        #[cfg(target_os = "macos")]
+        if reading_only {
+            return self.guided_page(m, c, h, l, Some(left), cx);
         }
-        for src in &l.sources {
-            let name = url::Url::parse(&src.url)
-                .ok()
-                .and_then(|u| u.host_str().map(str::to_owned))
-                .unwrap_or_default();
-            let label = format!("{name}   ·   Checked {}   {}", src.checked, src.revision);
-            left = left.child(
-                key_tap(cx, label.clone(), Act::Link(src.url.clone()))
-                    .flex()
-                    .items_center()
-                    .gap(px(space::XS))
-                    .min_w_0()
-                    .hover(|link| link.bg(rgb(colors().hover)))
-                    .child(txt(label, ty::CONTROL, colors().soft).flex_1().min_w_0())
-                    .child(icon("chevron-right", mark::SMALL, colors().soft)),
-            )
-        }
+        let (nav, next) = self.lesson_toolbar(m, c, h, l, cx);
         if self.notebook.is_some() {
             return self.lesson_panes(id, nav, left, self.notebook_view(e, height, cx));
         }
@@ -417,13 +472,18 @@ impl Hall {
             }))
             .when(!viewport().editing_landscape(), |v| v.child(header))
             .when(!narrow, |v| v.child(exercise_prompt(e, self.p.large)))
-            .when(narrow && !e.code() && !inline_result, |v| {
-                if compact_workspace {
-                    v.child(self.compact_task_prompt(e, cx))
-                } else {
-                    v.child(rich(&e.task, self.p.large))
-                }
-            });
+            .when(
+                narrow
+                    && (!e.code() || (cfg!(target_os = "macos") && !results && !feedback_first))
+                    && !inline_result,
+                |v| {
+                    if compact_workspace {
+                        v.child(self.compact_task_prompt(e, cx))
+                    } else {
+                        v.child(rich(&e.task, self.p.large))
+                    }
+                },
+            );
         let workspace = |height| {
             if e.code() {
                 self.code(e, height, code_status, None, cx)
@@ -477,7 +537,9 @@ impl Hall {
             };
             let feedback = Feedback {
                 report: r,
+                path_id: &m.id,
                 lesson_id: &l.id,
+                revision: lesson_twist::native_revision(&m.id, &l.id, e),
                 insight: &self.insight,
                 exercise: e,
                 completed: recorded.then_some(feedback::Completion {
@@ -570,7 +632,24 @@ impl Hall {
             right = right.child(controls());
         }
         if narrow && e.code() {
-            right = self.task(right, e, cx);
+            if cfg!(target_os = "macos") && !results && !feedback_first {
+                right = right.child(row().child(key_button(
+                    cx,
+                    if self.show_hint {
+                        "Hide hint"
+                    } else {
+                        "Get a hint"
+                    },
+                    "lightbulb",
+                    Act::Hint,
+                    false,
+                )));
+                if self.show_hint {
+                    right = right.child(rich(&e.hint, self.p.large));
+                }
+            } else {
+                right = self.task(right, e, cx);
+            }
         }
         if dock_controls {
             right = right.pb(px(STUDY_BAR_CLEARANCE));
@@ -766,7 +845,13 @@ impl Hall {
         lesson_panes::Panes {
             lesson_key: id,
             work_key,
-            show_task: self.show_task,
+            show_task: self.show_task
+                || (cfg!(target_os = "macos")
+                    && self.notebook.is_none()
+                    && self
+                        .lib
+                        .lookup(id)
+                        .is_some_and(|(_, _, _, l)| !l.exercise.portfolio())),
             reviewing: !self.review.is_empty() && self.notebook.is_none(),
         }
         .render(nav, left, right, dock)

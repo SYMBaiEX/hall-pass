@@ -12,9 +12,49 @@ fn path_started(profile: &Profile, module: &Module) -> bool {
     })
 }
 
+#[cfg(target_os = "macos")]
+fn lesson_purpose(lesson: &Lesson, course: &Course) -> String {
+    // The opening prose gives the learner context without exposing the answer.
+    // Skip headings, code and markup rather than displaying their raw syntax.
+    let prose = lesson
+        .body
+        .split("\n\n")
+        .map(str::trim)
+        .find(|part| {
+            !part.is_empty()
+                && !part.starts_with(['#', '-', '>', '|'])
+                && !part.contains(['`', '[', '<', '$'])
+                && !part.contains("**")
+        })
+        .unwrap_or(&course.description);
+    let mut excerpt = String::new();
+    for sentence in prose.split_inclusive(['.', '?', '!']).take(2) {
+        let sentence = sentence.trim();
+        if excerpt.chars().count() + sentence.chars().count() > 160 {
+            break;
+        }
+        if !excerpt.is_empty() {
+            excerpt.push(' ');
+        }
+        excerpt.push_str(sentence);
+    }
+    if excerpt.is_empty() {
+        let words = prose.split_whitespace().collect::<Vec<_>>();
+        excerpt = words.iter().take(20).copied().collect::<Vec<_>>().join(" ");
+        if words.len() > 20 {
+            excerpt.push('…');
+        }
+    }
+    excerpt
+}
+
 impl Hall {
     pub fn dashboard(&self, cx: &Cx) -> Div {
         let Some(key) = self.lib.next(&self.p) else {
+            #[cfg(target_os = "macos")]
+            if self.lib.modules.is_empty() {
+                return self.empty_home(cx);
+            }
             return self.empty_library("Dashboard", cx);
         };
         let (m, c, _, l) = self.lib.lookup(&key).unwrap();
@@ -39,6 +79,8 @@ impl Hall {
                 };
                 (i, study::installed_stages(&self.lib).count(), title)
             });
+        #[cfg(target_os = "macos")]
+        let purpose = lesson_purpose(l, c);
         let ls = c.lessons();
         let at = ls.iter().position(|p| p.id == l.id).unwrap();
         dashboard::Dashboard {
@@ -78,6 +120,30 @@ impl Hall {
                 .collect(),
             started: path_started(&self.p, m),
             retry: !self.p.done(m, l) && self.p.unresolved_miss(m, l),
+            #[cfg(target_os = "macos")]
+            purpose: &purpose,
+            #[cfg(target_os = "macos")]
+            upcoming_project: if c.project {
+                None
+            } else {
+                m.courses
+                    .iter()
+                    .skip_while(|course| course.id != c.id)
+                    .skip(1)
+                    .find(|course| course.project)
+                    .map(|course| course.title.as_str())
+            },
+            #[cfg(target_os = "macos")]
+            current_started: self.p.started(m, l),
+            #[cfg(target_os = "macos")]
+            last_completed: m
+                .ordered()
+                .take_while(|step| step.id != l.id)
+                .filter(|step| self.p.done(m, step))
+                .last()
+                .map(|step| step.title.as_str()),
+            #[cfg(target_os = "macos")]
+            large: self.p.large,
             stage,
             warmup: stage.map(|(i, ..)| self.warmup(i, l, cx)),
             bridge_open: stage.is_some_and(|(i, ..)| self.bridge == Some(i)),
@@ -102,6 +168,59 @@ impl Hall {
         }
         .render(cx)
     }
+    #[cfg(target_os = "macos")]
+    fn empty_home(&self, cx: &Cx) -> Div {
+        let width = viewport().inner();
+        let roomy = width >= 700. && viewport().height >= layout::COMPACT_HEIGHT;
+        let restoring = !self.p.active.is_empty()
+            || !self.p.history.is_empty()
+            || !self.p.completed.is_empty()
+            || !self.p.drafts.is_empty();
+        let (heading, detail, action) = if restoring {
+            (
+                "Pick up where you left off",
+                "Reinstall your path to continue from your saved work on this device.",
+                "Find your path",
+            )
+        } else {
+            (
+                "What would you like to learn?",
+                "Start with a short, interactive question. When you find a subject you like, choose and install its learning path.",
+                "Try a subject",
+            )
+        };
+        let context = col()
+            .flex_1()
+            .min_w_0()
+            .gap(px(space::SM))
+            .child(title(heading, if roomy { ty::PAGE } else { ty::SECTION }))
+            .child(txt(detail, if self.p.large { ty::READING_LARGE } else { ty::BODY }, colors().ink))
+            .child(row().pt(px(space::XS)).child(button(
+                cx,
+                action,
+                "arrow-right",
+                Act::Go(Page::Shop),
+                true,
+            ).min_h(px(layout::ACTION))))
+            .child(txt(
+                "Examples and installed lessons work offline. Some paths need a connection to install.",
+                ty::CONTROL,
+                colors().soft,
+            ));
+        col()
+            .gap(px(space::LG))
+            .child(title("Home", if roomy { ty::PAGE } else { ty::SECTION }))
+            .child(
+                row()
+                    .items_center()
+                    .gap(px(space::LG))
+                    .child(context)
+                    .when(roomy, |v| {
+                        v.child(artwork::brand((width * 0.23).clamp(112., 192.)))
+                    }),
+            )
+    }
+
     pub(super) fn plan_queue(&self) -> Vec<String> {
         study::route(&self.lib).map(|(m, l)| m.uid(l)).collect()
     }
