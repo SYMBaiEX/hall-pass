@@ -214,6 +214,47 @@ impl Hall {
             self.tab
         };
         let shell = |body: Div| {
+            #[cfg(target_os = "macos")]
+            if e.files.is_empty() {
+                let results_label = outcome.map_or("Results".to_owned(), |(_, label, _, _)| {
+                    format!("Results, {label}")
+                });
+                let segments = mac::kit::segments(
+                    cx,
+                    "editor-source-tabs",
+                    vec![
+                        (
+                            "Editor",
+                            format!("Edit main.{ext}"),
+                            self.tab == 0,
+                            Act::File(0),
+                        ),
+                        (
+                            setup,
+                            format!("{setup}, read only"),
+                            self.tab == 1,
+                            Act::File(1),
+                        ),
+                        ("Results", results_label, results, Act::File(2)),
+                    ],
+                );
+                let label = outcome.map(|(_, label, color, _)| txt(label, ty::META, color));
+                return col()
+                    .gap(px(space::XS))
+                    .child(
+                        row()
+                            .flex_wrap()
+                            .justify_between()
+                            .gap(px(space::XS))
+                            .child(segments)
+                            .children(label),
+                    )
+                    .child(
+                        material::surface(col(), Level::Well)
+                            .rounded(px(look().corner(radius::CONTROL)))
+                            .child(material::reveal(("editor-pane", selected), body)),
+                    );
+            }
             if modern {
                 surfaces::panel(
                     "source-tabs",

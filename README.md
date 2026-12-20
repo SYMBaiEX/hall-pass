@@ -8,7 +8,7 @@
 
 Try a question before you choose a course. Pump water out of a tank, compare weather forecasts, draw a flower or work out a search strategy. Choose from nine paths and 927 lessons in [Hall Pass Marketplace](https://github.com/SYMBaiEX/hall-pass-marketplace). Install just the paths you want, then study offline without an account or API key.
 
-**[Get Hall Pass for Mac, Windows or Linux](https://hallpasslabs.com/install)** · [Release files and checksums](https://github.com/SYMBaiEX/hall-pass/releases/tag/v0.1.33)
+**[Get Hall Pass for Mac, Windows or Linux](https://hallpasslabs.com/install)** · [Release files and checksums](https://github.com/SYMBaiEX/hall-pass/releases/tag/v0.1.34)
 
 **iPhone and iPad** · [Build the native app from source](ios/README.md) for iOS or iPadOS 17 or later. It shares the desktop GPUI workspace and includes the Marketplace for offline study from the first launch. [Compare desktop, mobile and browser features](docs/APP-PARITY.md).
 
@@ -25,8 +25,8 @@ Try a question before you choose a course. Pump water out of a tank, compare wea
 | Platform | Download | First session |
 | --- | --- | --- |
 | Mac with Apple silicon | [Notarized DMG](https://github.com/SYMBaiEX/hall-pass/releases/latest/download/Hall-Pass-macOS-arm64.dmg) | Open a sample immediately. Go online to install a path, then work offline. |
-| Windows x64 with Direct3D 11 | [Portable ZIP](https://github.com/SYMBaiEX/hall-pass/releases/download/v0.1.33/Hall-Pass-0.1.33-windows-x86_64.zip) | Extract the whole folder and open `Hall Pass.exe`. |
-| Linux x86_64 with Vulkan, targeting Ubuntu 24.04 | [Portable archive](https://github.com/SYMBaiEX/hall-pass/releases/download/v0.1.33/Hall-Pass-0.1.33-linux-x86_64.tar.gz) | Extract the whole folder, open `Hall-Pass` and run `./hall-pass`. |
+| Windows x64 with Direct3D 11 | [Portable ZIP](https://github.com/SYMBaiEX/hall-pass/releases/download/v0.1.34/Hall-Pass-0.1.34-windows-x86_64.zip) | Extract the whole folder and open `Hall Pass.exe`. |
+| Linux x86_64 with Vulkan, targeting Ubuntu 24.04 | [Portable archive](https://github.com/SYMBaiEX/hall-pass/releases/download/v0.1.34/Hall-Pass-0.1.34-linux-x86_64.tar.gz) | Extract the whole folder, open `Hall-Pass` and run `./hall-pass`. |
 
 Windows and Linux are **unsigned previews**. Follow the [verification and setup steps](https://hallpasslabs.com/install), keep the bundled folders together and download updates manually. Start offline on a fresh setup to install any of the nine bundled paths. If Explore has already found a newer version, reconnect to install it. Installed lessons work offline. Work stays on your device. For cross-device study, optional [Hall Pass Cloud](https://hallpasslabs.com/pricing) syncs eligible progress and compatible drafts between the Mac and browser.
 
@@ -38,7 +38,7 @@ On Mac, open the DMG in Downloads and drag **Hall Pass** onto **Applications**. 
 
 ### Your first lesson
 
-In Hall Pass 0.1.33, **Explore** opens the Marketplace. Older releases may call this **Marketplace**.
+In Hall Pass 0.1.34, **Explore** opens the Marketplace. Older releases may call this **Marketplace**.
 
 On Mac, open a lesson with a guided question, read its explanation and step through the worked example. Check your answer privately, then submit when ready to record practice. Explore the local [Course workshop](docs/experience/MAC-STUDIO.md) to author and preview a lesson.
 

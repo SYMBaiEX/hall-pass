@@ -95,12 +95,13 @@ pub fn panel(
     let content = if reduced {
         body.into_any_element()
     } else {
-        body.with_animation(
-            (id, selected),
-            Animation::new(Duration::from_millis(effect::REVEAL_MS)).with_easing(ease_in_out),
-            |v, t| v.opacity(0.76 + t * 0.24),
-        )
-        .into_any_element()
+        let animation = Animation::new(Duration::from_millis(effect::REVEAL_MS));
+        #[cfg(target_os = "macos")]
+        let animation = animation.with_easing(mac::motion::reveal);
+        #[cfg(not(target_os = "macos"))]
+        let animation = animation.with_easing(ease_in_out);
+        body.with_animation((id, selected), animation, |v, t| v.opacity(0.76 + t * 0.24))
+            .into_any_element()
     };
     col()
         .relative()

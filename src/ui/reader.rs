@@ -307,6 +307,19 @@ pub(super) fn rich(body: &str, large: bool) -> Div {
 // Let the Guide position the pen on the actual shaped text, even when
 // Markdown delimiters, a heading or inline code change the glyph offsets.
 pub(super) fn rich_layout(body: &str, large: bool) -> (Div, Option<(TextLayout, usize)>) {
+    rich_layout_impl(body, large, false)
+}
+
+#[cfg(not(target_family = "wasm"))]
+pub(super) fn streaming_layout(body: &str, large: bool) -> (Div, Option<(TextLayout, usize)>) {
+    rich_layout_impl(body, large, true)
+}
+
+fn rich_layout_impl(
+    body: &str,
+    large: bool,
+    streaming: bool,
+) -> (Div, Option<(TextLayout, usize)>) {
     let size = if large {
         ty::READING_LARGE
     } else {
@@ -335,13 +348,24 @@ pub(super) fn rich_layout(body: &str, large: bool) -> (Div, Option<(TextLayout, 
     let mut lists = Vec::new();
     let (mut bold, mut ital) = (0i32, 0i32);
     let mut fence = None;
-    for ev in Parser::new_ext(body, Options::ENABLE_MATH) {
+    for (ev, range) in Parser::new_ext(body, Options::ENABLE_MATH).into_offset_iter() {
         match ev {
             Event::Start(Tag::CodeBlock(CodeBlockKind::Fenced(lang))) => {
                 page = line.text_block(page, &mut blocks, em, leading);
-                fence = match lang.trim() {
-                    "tex" | "latex" | "math" => Some(Kind::Formula),
-                    "mermaid" => Some(Kind::Diagram),
+                // pulldown-cmark treats EOF as a closing fence. During a
+                // response, only render a figure once its closing line exists.
+                let source = &body[range.clone()];
+                let opener = source.lines().next().unwrap_or("").trim_start();
+                let marker = opener.chars().next().unwrap_or('`');
+                let length = opener.chars().take_while(|&ch| ch == marker).count();
+                let closed = source.lines().skip(1).last().is_some_and(|line| {
+                    let line = line.trim();
+                    length >= 3 && line.len() >= length && line.chars().all(|ch| ch == marker)
+                });
+                fence = match (streaming && !closed, lang.trim()) {
+                    (true, _) => None,
+                    (_, "tex" | "latex" | "math") => Some(Kind::Formula),
+                    (_, "mermaid") => Some(Kind::Diagram),
                     _ => None,
                 };
             }
@@ -445,6 +469,25 @@ pub(super) fn rich_layout(body: &str, large: bool) -> (Div, Option<(TextLayout, 
             | Event::Code(ref s)
             | Event::InlineHtml(ref s)
             | Event::Html(ref s) => {
+                // An opener at the streaming frontier can be reclassified
+                // as formatting on the next token. Avoid briefly flashing
+                // the raw delimiter when it is the start of an inline span.
+                if streaming
+                    && matches!(ev, Event::Text(_))
+                    && !s.is_empty()
+                    && s.chars().all(|ch| matches!(ch, '*' | '_' | '`' | '$'))
+                    && !body[..range.start].ends_with('\\')
+                    && body[..range.start]
+                        .chars()
+                        .next_back()
+                        .is_none_or(|ch| ch.is_whitespace() || matches!(ch, '(' | '['))
+                    && body[range.end..]
+                        .chars()
+                        .next()
+                        .is_none_or(|ch| !ch.is_whitespace())
+                {
+                    continue;
+                }
                 let from = line.text.len();
                 line.text.push_str(s);
                 let literal = matches!(ev, Event::Code(_));

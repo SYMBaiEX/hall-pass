@@ -215,10 +215,11 @@ struct Delivery {
     target: String,
     last: u64,
     done: bool,
+    backlog: bool,
 }
 impl Delivery {
     fn writing(&self) -> bool {
-        self.done || !self.target.is_empty()
+        self.done || self.backlog
     }
 
     fn advance(&mut self, visible: &mut String, ms: u64, animate: bool) -> (bool, bool) {
@@ -227,6 +228,7 @@ impl Delivery {
             if changed {
                 visible.clone_from(&self.target);
             }
+            self.backlog = false;
             return (changed, self.done);
         }
         if ms < dialogue::THINK_MS {
@@ -247,8 +249,10 @@ impl Delivery {
         let rest = &self.target[visible.len()..];
         if !rest.is_empty() {
             let dt = ms.saturating_sub(self.last).clamp(1, 40) as usize;
-            // Increase throughput on large bursts without growing a long queue.
-            let count = (dt * (1 + rest.len() / 56)).div_ceil(9);
+            // Bound individual bursts, while letting a final-only response
+            // catch up faster than a provider's ordinary token cadence.
+            let rate = (90 + rest.len() / 3).min(480);
+            let count = (dt * rate).div_ceil(1000);
             let end = rest
                 .char_indices()
                 .nth(count)
@@ -257,11 +261,8 @@ impl Delivery {
             self.last = ms;
             changed = true;
         }
-        let delay = if ink::Ink::simple(visible) {
-            ink::SETTLE
-        } else {
-            0
-        };
+        self.backlog = *visible != self.target;
+        let delay = ink::SETTLE;
         (
             changed,
             self.done && *visible == self.target && ms >= self.last + delay,
@@ -442,6 +443,7 @@ impl Hall {
                         delivery.target.clear();
                     }
                     delivery.target.push_str(&text);
+                    delivery.backlog = true;
                     a.last_delta = Some(Instant::now());
                     a.status = "Writing…";
                 }
@@ -482,6 +484,7 @@ impl Hall {
                 changed |= advanced;
                 if advanced {
                     chat.ink.update_stream(&turn.reply, ms);
+                    chat.agent.last_delta = Some(Instant::now());
                 }
                 if settled {
                     let id = look().crew.selected;
@@ -507,7 +510,9 @@ impl Hall {
                 chat.spoken.get_mut().abort_stream();
             }
             chat.pulse.update(cx, |_, cx| cx.notify());
-            if self.page == Page::Guide || self.settings.open {
+            if self.settings.open
+                || (self.page == Page::Guide && (finished || !cfg!(target_os = "macos")))
+            {
                 cx.notify()
             }
         }
