@@ -157,3 +157,12 @@ button.install-play[type='button'] {
     rotate: 15deg;
   }
 }
+
+p#path-handoff {
+  max-width: 62ch;
+  margin: 12px 0 18px;
+  color: var(--ink);
+  font-size: 16px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
