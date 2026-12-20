@@ -42,8 +42,14 @@ for (const page of ['workspace', 'learn']) {
 }
 // A CSS-only update should not force another Wasm download.
 const readerCSS = createHash('sha256').update(await readFile('.study/learn.css')).digest('hex').slice(0, 16)
+// Catalog contains the compiled subject previews. Revise the worker for both
+// assets independently of the GPUI/Wasm cache identity.
+const catalog = createHash('sha256')
+for (const path of ['.study/catalog.js', '.study/catalog.css']) catalog.update(await readFile(path))
+const catalogRevision = catalog.digest('hex').slice(0, 16)
 await stamp('public/offline-worker.js', [
   ['// Reader CSS revision: unstamped', '// Reader CSS revision: ' + readerCSS],
+  ['// Catalog revision: unstamped', '// Catalog revision: ' + catalogRevision],
   ["const GPUI_QUERY = ''", "const GPUI_QUERY = '" + revision + "'"],
 ])
 

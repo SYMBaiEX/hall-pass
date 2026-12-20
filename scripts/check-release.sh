@@ -48,7 +48,7 @@ python3 -B scripts/test-marketplace.py
 # runner_limits and the four website/server suites from cloud:test.
 npm run cloud:test:fixtures
 node scripts/test-account.cjs
-node --test scripts/test-device-data.cjs scripts/test-reader-access.cjs scripts/test-web-marketplace.cjs scripts/test-guide-speech.cjs
+node --test scripts/test-device-data.cjs scripts/test-reader-access.cjs scripts/test-web-marketplace.cjs scripts/test-path-trials.cjs scripts/test-guide-speech.cjs
 # Run real Chrome journeys serially before the local Cloud cutover.
 # The canvas checks require WebGPU and must fail if the renderer is unavailable.
 node --test scripts/test-first-study.cjs

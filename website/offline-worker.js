@@ -55,6 +55,7 @@ const STATIC_RESOURCES = [
 const STATIC_SET = new Set(STATIC_RESOURCES)
 const GPUI_QUERY = '' // Stamped by scripts/revision-dashboard.mjs on every site build.
 // Reader CSS revision: unstamped
+// Catalog revision: unstamped
 const GPUI_FILES = new Set(['/shell.js', '/workspace.js', '/learn.js', '/gpui/hall.js', '/gpui/hall_bg.wasm', '/gpui/math.js',
   '/orbit/workspace-guide.js', '/orbit/guide-worker.js', '/orbit/guide.wasm', '/orbit/guide-speech.js'])
 
@@ -580,7 +581,7 @@ self.addEventListener('install', (event) => {
       // Cache.addAll is atomic, so an interrupted upgrade keeps the previous
       // bundle usable without clearing anyone's downloaded paths.
       if (await sharedReady()) {
-        const bundle = ['/identity.js', '/learn.css']
+        const bundle = ['/identity.js', '/learn.css', '/catalog.js', '/catalog.css']
         for (const path of GPUI_FILES) {
           const key = bundled(path)
           if (!GPUI_QUERY || !(await cache.match(absolute(key)))) bundle.push(key)

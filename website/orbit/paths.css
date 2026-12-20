@@ -239,3 +239,45 @@
     gap: 9px;
   }
 }
+
+.course-map .path-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 14px;
+  min-width: 0;
+  padding: 10px 0;
+}
+
+.course-map .path-actions a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  min-width: 0;
+  max-width: 100%;
+  padding: 8px 0;
+  font-size: 14px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.course-map .path-actions .path-desktop {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.course-map .path-actions .path-cloud {
+  color: var(--muted);
+}
+
+.course-map .path-actions a:hover {
+  color: white;
+}
+
+.course-map .path-actions a:focus-visible {
+  outline: 2px solid white;
+  outline-offset: 3px;
+  border-radius: 4px;
+}

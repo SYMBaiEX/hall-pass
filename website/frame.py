@@ -12,7 +12,7 @@ menus = {
     'Learn': [
         ('desk', 'Study desk', '/study-desk', 'See a lesson in progress'),
         ('terminal', 'Try a free lesson', '/sample-lesson', 'Turn a circle into a flower'),
-        ('layers', 'Learning paths', '/paths', 'Explore the Marketplace catalog'),
+        ('layers', 'Learning paths', '/paths', 'Try a subject or find a course'),
         ('book', 'Study guide', '/study-guide', 'Plan your first hour'),
         ('class', 'For teachers', '/teachers', 'Review a sample answer'),
     ],
@@ -111,7 +111,10 @@ def path_plates():
           </summary>
           <div class="course-map">
             <ol tabindex="0" aria-label="{escape(path['title'])} course order">{titles}</ol>
-            <a href="/curriculum?path={slug}">View in Hall Pass →</a>
+            <div class="path-actions">
+              <a class="path-desktop" href="/install?path={escape(slug)}">Study free on desktop</a>
+              <a class="path-cloud" href="/curriculum?path={escape(slug)}">View in Hall Pass Cloud</a>
+            </div>
           </div>
         </details>""")
     return ''.join(cards)
@@ -134,6 +137,20 @@ def film_transcript():
 
 def include(match):
     fragment = Path('components', match[1] + '.html').read_text()
+    if match[1] == 'try-subject':
+        # Keep shared questions reachable if the interactive script never loads.
+        questions = []
+        for item in json.loads(Path('../src/samples.json').read_text()):
+            answer = item['correct']
+            choices = ''.join(f'<li>{escape(label)}</li>' for label in item['choices'])
+            questions.append(f"""<details id="try-{escape(item['topic'].lower())}">
+              <summary>{escape(item['topic'])} · {escape(item['title'])}</summary>
+              <p>{escape(item['prompt'])}</p><ul>{choices}</ul>
+              <details><summary>Check your answer</summary>
+                <p><strong>{escape(item['choices'][answer])}.</strong> {escape(item['replies'][answer])}</p>
+              </details>
+            </details>""")
+        fragment = fragment.replace('<!-- starter-questions -->', ''.join(questions))
     if match[1] == 'subjects':
         fragment = fragment.replace('<!-- plates -->', path_plates())
     if match[1] == 'launch-film':
@@ -151,6 +168,7 @@ component_assets = {
     'questions': (),
     'schools': ('landing.css', 'orbit/review.css', 'orbit/review.js'),
     'subjects': ('landing.css', 'orbit/paths.css', 'orbit/paths.js'),
+    'try-subject': ('landing.css', 'orbit/try-subject.css', 'orbit/try-subject.js'),
 }
 component_pattern = re.compile(r'<!-- include:([a-z-]+) -->')
 
@@ -271,4 +289,8 @@ for page, html in pages.items():
     assert html.count('<!-- footer -->') == 1
     html = html.replace('<!-- header -->', header).replace('<!-- footer -->', footer)
     html = html.replace('<!-- lesson-count -->', str(lesson_count)).replace('<!-- path-count -->', str(len(catalog)))
+    if route == '/install':
+        starts = [{'slug': slug, 'title': item['title'], 'course': item['courses'][0]['title']}
+                  for slug, item in catalog.items()]
+        html = html.replace('<!-- path-starts -->', escape(json.dumps(starts, ensure_ascii=False)))
     page.write_text(mark_current(html, route, section))

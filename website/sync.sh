@@ -82,7 +82,8 @@ mv "$guest" public
 
 # Only the authenticated server may read this directory.
 cp *.css *.js learn.html workspace.html curriculum.html profile.html settings.html lab.html .study/
-# Include the exact native examples and drawings in the cached HTML reader.
+# Share only the four practice examples and their drawings with the public
+# directory. Installation, lesson data and recorded progress stay in the reader.
 python3 -B - <<'PYTHON'
 from pathlib import Path
 import json
@@ -92,7 +93,11 @@ for item in samples:
 # Keep the guest and offline reader search rules identical without another request.
 search = Path('scripts/path-query.js').read_text()
 Path('public/orbit/paths.js').write_text(search + Path('orbit/paths.js').read_text())
-Path('.study/catalog.js').write_text(search + 'window.hpExamples = ' + json.dumps(samples) + ';\n' + Path('catalog.js').read_text())
+preview = Path('scripts/subject-preview.js').read_text()
+def with_preview(data, host):
+    return ';(() => {\n' + data + json.dumps(samples) + ';\n' + preview + '\n' + Path(host).read_text() + '\n})()\n'
+Path('public/orbit/try-subject.js').write_text(with_preview('const examples = ', 'orbit/try-subject.js'))
+Path('.study/catalog.js').write_text(search + with_preview('window.hpExamples = ', 'catalog.js'))
 twists = json.loads(Path('../src/lesson_twists.json').read_text())
 Path('.study/learn.js').write_text('window.hpLessonTwists = ' + json.dumps(twists) + ';\n' + Path('learn.js').read_text())
 PYTHON

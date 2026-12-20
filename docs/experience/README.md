@@ -4,9 +4,15 @@ Hall Pass is a free, open-source place to try a subject and keep learning on you
 
 ## Try a question, then change one thing
 
+Visit [Learning paths](https://hallpasslabs.com/paths) to try [Math](https://hallpasslabs.com/paths#try-math), [AI](https://hallpasslabs.com/paths#try-ai), [Coding](https://hallpasslabs.com/paths#try-coding) or [Logic](https://hallpasslabs.com/paths#try-logic). The illustrations respond to your choices. Use **Compare paths** to change subjects and come back. **Copy question link** shares just the starting question for that subject. Answers stay on the current page and disappear on reload.
+
+To try this with a group, open [the teacher activity](https://hallpasslabs.com/teachers). Ask everyone to make a prediction before switching on the pump. Try changing the order of the refill and the pump. Ask what changed in the calculation.
+
+Follow the subject into its course list. Choose **Study free on desktop** for the download and the name of the first course, or **View in Hall Pass Cloud** to open the same path with a Cloud account.
+
 Open [the public drawing lesson](https://hallpasslabs.com/sample-lesson) without an account. Keep 24 circles and change the turn to 15 degrees. The gap closes. Try 45 circles and work out the new angle, then return to the first flower or find the Python course.
 
-In Explore, try Math, AI, Coding or Logic. Each answer changes the illustration. A second question changes one condition. Switching subjects and coming back preserves each experiment for that session. None of these experiments records practice.
+In the app, open **Explore** to try the same four subjects. None of these experiments records practice.
 
 In a single-choice lesson, select an answer to get feedback. Change your choice to try again. Only submit when ready to record practice. A restored draft waits for your input. The first four featured lessons offer an extra question after a correct submission. It earns no additional credit. Home shows the next lesson alongside a reminder of what you practiced.
 
@@ -120,6 +126,11 @@ Use these two views as the end of a study session. A learner can stop after unde
 29. [#166](https://github.com/SYMBaiEX/hall-pass/pull/166) merged. Verify the release with isolated profiles and the exact marketplace snapshot. Version 0.1.31 corresponds to Mac build 34 and internal TestFlight build 2. The Mac installer and update passed Apple notarization. All eight iOS simulator UI cases passed before TestFlight distribution.
 30. [#167](https://github.com/SYMBaiEX/hall-pass/pull/167) merged. Show the platform selector on the public [download page](https://hallpasslabs.com/install) and keep the selected platform after a keyboard skip and reload. All 18 production Chrome checks passed at 320 and 1366 px. Separate tests simulated four operating systems to check defaults, selection, reload and Back.
 31. [#168](https://github.com/SYMBaiEX/hall-pass/pull/168) merged. Add a [read-only release check](../MAC-RELEASE.md) for the published files and previous Mac client. All 11 public verification tests and 21 publisher tests passed locally. We ran the live check against the signed 0.1.30 app and the published 0.1.31 release.
+32. [#169](https://github.com/SYMBaiEX/hall-pass/pull/169) documented the newcomer journeys and desktop release evidence.
+33. [#170](https://github.com/SYMBaiEX/hall-pass/pull/170) restored keyboard recovery on the active path and clarified review and playback controls.
+34. [#138](https://github.com/SYMBaiEX/hall-pass/pull/138) brought browser and Mac settings closer together, preserved earlier credit and improved offline recordings.
+35. [#171](https://github.com/SYMBaiEX/hall-pass/pull/171) let Home distinguish a fresh subject, a retry and a continuation. A compatible draft can reopen in its own subject.
+36. [#172](https://github.com/SYMBaiEX/hall-pass/pull/172) made the illustrations respond to choices, added optional follow-up questions and separated immediate feedback from recording a single-choice attempt.
 
 ## Distribution checks
 

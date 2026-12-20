@@ -1,6 +1,19 @@
 // Enhance the still walkthrough on the landing page, in the SPA and in the local art board.
 ;(() => {
   function mount(signal) {
+    // Resolve the public path from the same catalog that generated the directory.
+    // Platform selection uses the fragment, leaving the path in the URL on reload.
+    const handoff = document.querySelector('#path-handoff')
+    const requested = new URLSearchParams(location.search).getAll('path')
+    if (handoff && requested.length === 1) {
+      const path = JSON.parse(handoff.dataset.starts).find(entry => entry.slug === requested[0])
+      if (path) {
+        handoff.querySelector('[data-path-title]').textContent = path.title
+        handoff.querySelector('[data-first-course]').textContent = path.course
+        document.querySelector('[data-browser-study]').href = '/curriculum?path=' + encodeURIComponent(path.slug)
+        handoff.hidden = false
+      }
+    }
     for (const demo of document.querySelectorAll('.install-demo')) {
       if (demo.querySelector('.install-path')) continue
       const motion = matchMedia('(prefers-reduced-motion: reduce)')

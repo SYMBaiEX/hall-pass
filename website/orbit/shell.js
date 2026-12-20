@@ -27,6 +27,7 @@
     '/sign-in.js',
     '/orbit/companions.js',
     '/orbit/paths.js',
+    '/orbit/try-subject.js',
     '/orbit/drawing.js',
     '/orbit/film.js',
     '/orbit/manual.js',
@@ -177,7 +178,8 @@
     const url = new URL(link.getAttribute('href'), location.href)
     if (url.origin !== location.origin || !routes.has(url.pathname) || url.hash === '#account')
       return
-    if (url.search && url.pathname !== '/sample-lesson') return
+    const installPath = url.pathname === '/install' && url.searchParams.size === 1 && url.searchParams.has('path')
+    if (url.search && url.pathname !== '/sample-lesson' && !installPath) return
     if (url.pathname + url.search === current) {
       request?.abort()
       if (url.hash) return

@@ -58,7 +58,7 @@ jobs:
           node scripts/test-dashboard.cjs
           node scripts/test-pickers.cjs
           node --test scripts/test-device-data.cjs scripts/test-reader-access.cjs
-          node --test scripts/test-web-marketplace.cjs
+          node --test scripts/test-web-marketplace.cjs scripts/test-path-trials.cjs
           node scripts/test-drawing-demo.cjs
       - name: Check the anonymous sample and keyboard navigation in Chromium
         run: node scripts/test-public-accessibility.cjs
