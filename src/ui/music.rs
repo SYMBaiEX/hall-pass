@@ -1229,7 +1229,7 @@ impl Hall {
             return panel.child(p.studio_panel(cx));
         }
         if p.browser.visible() {
-            return panel.child(p.playlist_panel(cx));
+            return panel.child(p.playlist_panel(cx, max_height));
         }
         if let Some(service) = p.service
             && p.ready()

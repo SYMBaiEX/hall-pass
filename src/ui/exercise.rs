@@ -128,7 +128,7 @@ impl Hall {
         let file_tab = |name: &str, symbol: &str, index, essential: bool| {
             let action = Act::File(index);
             if modern {
-                let tab = surfaces::tab(
+                surfaces::tab(
                     cx,
                     name,
                     if width < 415. && !essential {
@@ -137,10 +137,9 @@ impl Hall {
                         symbol
                     },
                     self.tab == index,
-                    action.clone(),
+                    action,
                     true,
-                );
-                key_operable(cx, tab, action)
+                )
             } else {
                 key_chip(cx, name, self.tab == index, action)
             }

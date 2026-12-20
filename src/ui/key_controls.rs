@@ -8,6 +8,8 @@ pub(super) fn activation_press(key: &str, modifiers: Modifiers, held: bool) -> b
     activation_key(key, &modifiers) && !held
 }
 
+// Use this only for controls without an on_click handler. GPUI's click
+// handler already activates a focused control on Enter/Space key release.
 pub(super) fn key_operable(cx: &Cx, control: Stateful<Div>, act: Act) -> Stateful<Div> {
     control.on_key_down(cx.listener(move |s, e: &KeyDownEvent, w, cx| {
         if activation_key(e.keystroke.key.as_str(), &e.keystroke.modifiers) {

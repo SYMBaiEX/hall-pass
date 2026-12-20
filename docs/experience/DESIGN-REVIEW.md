@@ -55,3 +55,27 @@
 The browser measurement sampled the composited background behind the caption by temporarily hiding only its text and calculating the contrast of its #ddd foreground across the actual text-line bounds. At 320, 390, 768, 1180 and 1440 px, the minimum measured ratios improved from 1.46, 1.91, 1.39, 1.87 and 1.83 to 5.91, 6.91, 5.73, 6.79 and 6.71 respectively. Each exceeds 4.5:1 across the measured caption region. The Cloud captions retained their original measured contrast of at least 5.51:1. No horizontal overflow was detected at these widths. The paired captures confirm improved legibility without losing the price or platform-neutral download action. These measurements cover the caption and its background.
 
 [Caption before](evidence/downloads/caption-before.png), [Caption after](evidence/downloads/caption-after.png).
+
+## CD-08 · P2 · Keyboard recovery after an empty search
+
+**Closed in source.** At 390 × 844, clearing a search could send a learner from Learning paths to Courses. The application dispatched the action on key down. GPUI also issued a click on release, by which time the layout had changed. Clickable controls now have a single activation path. The focus outline paints its inner surface last so transparent links keep readable text in the selected theme.
+
+The [browser test](../../scripts/test-dashboard-theme.cjs) presses Tab twice from a no-match search, holds Enter or Space, releases it and checks both the route and the rendered result. Separate browser checks at 390 and 1400 pixels covered held Space, Ctrl+Enter and moving focus before release. On Mac, the [navigation smoke](../../src/ui/smoke/flow.rs) clicks the rendered Clear filters and Clear search controls. Both restore the unfiltered list on the same page.
+
+[Empty search](evidence/study-controls/paths-empty.png) · [Unexpected page change](evidence/study-controls/paths-before.png) · [Low contrast after the first fix](evidence/study-controls/focus-before.png) · [Final focus and restored results](evidence/study-controls/paths-after.png)
+
+## CD-09 · P2 · Writing review on short screens
+
+**Closed in source.** Writing review now separates criteria marked Met, marked Revise and still unreviewed. It says when editing resets those marks. A failed save or structure check takes priority over the hint. At 480 × 440 the initial change pushed the actions under the study bar. The first correction clipped the instruction. The final review at 480 × 440, 840 × 540 and 1320 × 890 confirmed the instruction, Edit draft and Submit were readable and the draft survived a return trip.
+
+In a synthetic browser exercise, marking every item Met left the work unsubmitted. Recording the self-review preserved the draft and produced a single self-review receipt. The learner still judges their own work. A structure check does not grade the reasoning.
+
+[Original](evidence/study-controls/review-before.png) · [Unreviewed](evidence/study-controls/review-after.png) · [One item to revise](evidence/study-controls/review-revise.png)
+
+## CD-10 · P2 · Playlist controls and track status
+
+**Closed in source.** The playlist now keeps its count outside the scrolling rows and sizes itself to the enclosing player. On short panels each title and artist share a line. The [Mac smoke](../../src/ui/smoke/player.rs) clicks the third visible track at each size, checks the selected track ID and verifies the count is above the study bar. It also scrolls to and selects the sixth track at 480 × 440. Screenshot review covered Default and Blue at all three sizes.
+
+The studio shows Now playing or Paused only for the matching track and provider. The fixtures cover idle, error, a different track and another provider. These checks use a simulated player and never control a learner’s music.
+
+[Clipped list](evidence/study-controls/list-before.png) · [Revised list](evidence/study-controls/list-after.png) · [End of list](evidence/study-controls/list-end.png) · [Paused track](evidence/study-controls/studio-paused.png)
