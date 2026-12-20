@@ -220,6 +220,8 @@ function mockNetwork() {
     }
     let body = 'asset:' + url.pathname
     if (url.pathname === '/learn.css' && network.readerCSS) body = network.readerCSS
+    else if (url.pathname === '/catalog.js' && network.catalogJS) body = network.catalogJS
+    else if (url.pathname === '/catalog.css' && network.catalogCSS) body = network.catalogCSS
     else if (url.pathname === '/offline.html') body = '<!doctype html><title>Offline</title>You’re offline'
     else if (url.pathname === '/manifest.webmanifest') body = await source('website/manifest.webmanifest')
     else if (['/workspace', '/dashboard', '/learn', '/curriculum', '/settings'].includes(url.pathname))
@@ -358,6 +360,8 @@ test('CSS-only deployment changes the worker stamp and keeps the old worker styl
     const stamp = path.resolve('website/scripts/revision-dashboard.mjs')
     const files = {
       '.study/shell.js': '',
+      '.study/catalog.js': 'original preview',
+      '.study/catalog.css': '.preview {}',
       '.study/learn.js': "import('/gpui/math.js'); import('/gpui/hall.js'); await init()",
       '.study/workspace.js': "import('/gpui/math.js'); import('/gpui/hall.js'); await init()",
       '.study/learn.html': '<link rel="stylesheet" href="/learn.css"><script src="/learn.js"></script>',
@@ -371,8 +375,8 @@ test('CSS-only deployment changes the worker stamp and keeps the old worker styl
       'public/orbit/guide.wasm': '',
       'public/offline-worker.js': await source('website/offline-worker.js'),
     }
-    async function build(css) {
-      for (const [name, contents] of Object.entries({ ...files, '.study/learn.css': css })) {
+    async function build(css, catalog = {}) {
+      for (const [name, contents] of Object.entries({ ...files, '.study/learn.css': css, ...catalog })) {
         const dest = path.join(fixture, name)
         await fs.mkdir(path.dirname(dest), { recursive: true })
         await fs.writeFile(dest, contents)
@@ -390,6 +394,13 @@ test('CSS-only deployment changes the worker stamp and keeps the old worker styl
     assert.notEqual(old.worker, next.worker)
     assert.equal(old.worker.replace(/Reader CSS revision: [a-f0-9]{16}/, ''),
       next.worker.replace(/Reader CSS revision: [a-f0-9]{16}/, ''))
+    for (const [name, contents] of [['.study/catalog.js', 'new shared sampler preview'], ['.study/catalog.css', '.preview { color: red }']]) {
+      const updated = await build('.study { padding: 20px }', { [name]: contents })
+      assert.equal(next.html, updated.html)
+      assert.notEqual(next.worker, updated.worker)
+      assert.equal(next.worker.replace(/Catalog revision: [a-f0-9]{16}/, ''),
+        updated.worker.replace(/Catalog revision: [a-f0-9]{16}/, ''))
+    }
   } finally {
     await fs.rm(fixture, { recursive: true, force: true })
   }
@@ -437,6 +448,39 @@ test('a CSS-only update retains the stable stylesheet through failure and retrie
     assert.equal(await response.text(), current)
   }
   assert.equal((await fireFetch(next, ORIGIN + '/learn')).status, 200)
+  assert.equal((await fireFetch(next, ORIGIN + '/gpui/hall_bg.wasm' + revision)).status, 200)
+})
+
+test('catalog-only upgrade atomically refreshes preview assets without downloading Wasm', async () => {
+  const { network, fetchImpl } = mockNetwork()
+  const revision = '?gpui=1234567890abcdef'
+  const old = loadWorker(fetchImpl)
+  await evaluateRevision(old, revision, 'reader-css')
+  network.catalogJS = 'old generated preview'
+  network.catalogCSS = '.preview { padding: 10px }'
+  const enabled = await message(old, { type: 'hp-offline-enable', paths: ['org.hallpass.general'], actor: ACTOR, version: '2026.12.18-cloud.1' })
+  assert.equal(enabled.message.type, 'hp-offline-ready')
+  const cache = await old.caches.open('hallpass-offline-shared-2026.12.18-cloud.1')
+  const js = ORIGIN + '/catalog.js'
+  const css = ORIGIN + '/catalog.css'
+
+  const next = loadWorker(fetchImpl)
+  next.context.caches = old.caches
+  await evaluateRevision(next, revision, 'reader-css')
+  network.catalogJS = 'new generated shared sampler preview'
+  network.catalogCSS = '.preview { padding: 20px }'
+  network.requests.length = 0
+  network.authFailures.add('/catalog.css')
+  await assert.rejects(lifecycle(next, 'install'))
+  assert.equal(await (await cache.match(js)).text(), 'old generated preview')
+  assert.equal(await (await cache.match(css)).text(), '.preview { padding: 10px }')
+  network.authFailures.clear()
+  await lifecycle(next, 'install')
+  await lifecycle(next, 'activate')
+  assert(!network.requests.some(path => path.includes('.wasm')))
+  network.online = false
+  assert.equal(await (await fireFetch(next, js)).text(), network.catalogJS)
+  assert.equal(await (await fireFetch(next, css)).text(), network.catalogCSS)
   assert.equal((await fireFetch(next, ORIGIN + '/gpui/hall_bg.wasm' + revision)).status, 200)
 })
 

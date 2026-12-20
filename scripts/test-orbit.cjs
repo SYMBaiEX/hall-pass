@@ -499,10 +499,17 @@ async function checkLanding(browser, width, mode) {
   }
   assert(await hero.evaluate((v) => v.paused))
   const catalog = require('../website/.study/data/catalog.json')
-  const paths = await page.locator('.subjects details .course-map a').evaluateAll(
-    links => links.map(link => link.getAttribute('href')),
-  )
-  assert.deepEqual(paths.sort(), catalog.map(path => '/curriculum?path=' + path.slug).sort())
+  for (const [selector, label, prefix] of [
+    ['a.path-desktop', 'Study free on desktop', '/install?path='],
+    ['a.path-cloud', 'View in Hall Pass Cloud', '/curriculum?path='],
+  ]) {
+    // Most path details are collapsed here. Verify all generated destinations,
+    // not just the links exposed in the currently expanded card.
+    const links = page.locator('.subjects details .course-map ' + selector)
+    const paths = await links.evaluateAll(nodes => nodes.map(link => link.getAttribute('href')))
+    assert.deepEqual(paths.sort(), catalog.map(path => prefix + path.slug).sort(), label)
+    assert((await links.allTextContents()).every(text => text.trim() === label), label)
+  }
   for (const shot of ['home', 'code', 'market', 'awards', 'guide-recommendation', 'web-gpui']) {
     const tab = page.locator(`[data-shot="${shot}"]`)
     await tab.click()
