@@ -97,3 +97,21 @@ The transient study bar shows a medal, a short message and earned XP. The receip
 Work in AI leaves the first General Education action at **Start learning**. The standard reader can resume a compatible saved draft in a selected subject. Successfully opening another lesson takes priority, while a failed load keeps the previous selection. The Chrome test covered this round trip, a locked lesson and an older revision, using a synthetic learner.
 
 [Fresh subject after switching](evidence/recovery/browser-new-subject.png)
+
+## CD-14 · A picture that responds to the answer
+
+A learner who just closed a flower with 24 circles now has only 12. Reusing 15 degrees draws half a flower. Changing to 30 closes it, and the equation explains why. On a phone, moving the refill before the pump changes the water level. The learner can move between topics, revisit the original question or start over without recording progress.
+
+[Mac half turn](evidence/practice/half-turn.jpg) · [Mac full turn](evidence/practice/full-turn.jpg) · [iPhone refill](evidence/practice/refill.jpg) · [Public drawing lesson](evidence/practice/public-flower.png)
+
+## CD-15 · Room to change an answer
+
+A first choice gets a hint about what to look for. A revised choice gets an explanation and an explicit way to record it. The learner keeps the same answer controls in place. A draft can survive a reload without counting as a submission. The phone screenshots show the standard reader at 390 pixels.
+
+[First choice](evidence/practice/first-choice.png) · [Revised choice](evidence/practice/revised-choice.png)
+
+## CD-16 · What did I just learn?
+
+After a correct submission, try the same situation with a single change. The extra minute of pumping takes another 45 litres out of the tank. The practice result stays at one lesson and one award. Returning Home shows the previous lesson under Practiced and a direction for the next one.
+
+[An extra minute](evidence/practice/recorded.png) · [Home after reloading](evidence/practice/practiced.jpg)

@@ -60,6 +60,7 @@ pub enum Act {
     EditAnswer,
     Run,
     Hint,
+    ExploreAnswer(lesson_twist::Action),
     Reset,
     Review(usize, bool),
     Sample,
@@ -88,6 +89,7 @@ pub struct Practice {
     data: serde_json::Value,
     fields: Option<Fields>,
     report: Option<grade::Report>,
+    insight: lesson_twist::Insight,
     saved: bool,
     awarded_xp: u16,
     milestones: Vec<reward_receipt::Unlock>,
@@ -125,8 +127,13 @@ impl Practice {
     pub(super) fn lab_open(&self) -> bool {
         self.notebook.is_some()
     }
-    pub fn prepare(&mut self, large: bool, w: &mut Window, cx: &mut Cx) {
-        if self.fields.is_some() || self.data.is_null() || self.failed {
+    pub fn prepare(&mut self, large: bool, reduced: bool, w: &mut Window, cx: &mut Cx) {
+        let reduce_motion = reduced || cx.reduce_motion();
+        if let Some(fields) = self.fields.as_mut() {
+            fields.p.reduce_motion = reduce_motion;
+            return;
+        }
+        if self.data.is_null() || self.failed {
             return;
         }
         let Ok(e) = serde_json::from_value::<Exercise>(self.data["exercise"].clone()) else {
@@ -168,7 +175,7 @@ impl Practice {
                 .default_value(self.data["notes"].as_str().unwrap_or_default().to_owned())
         });
         let key = format!("notes.{}", self.data["id"].as_str().unwrap_or_default());
-        let subscriptions = vec![
+        let mut subscriptions = vec![
             cx.subscribe(&notes, move |v, field, event: &InputEvent, cx| {
                 if matches!(event, InputEvent::Change)
                     && let Some(s) = &mut v.practice
@@ -177,10 +184,15 @@ impl Practice {
                     cx.notify();
                 }
             }),
-            cx.subscribe(&entry, |v, _, event: &InputEvent, cx| v.edited(event, cx)),
             cx.subscribe(&editor, |v, _, event: &InputEvent, cx| v.edited(event, cx)),
             cx.subscribe(&writing, |v, _, event: &InputEvent, cx| v.edited(event, cx)),
         ];
+        // A pick uses the hidden field only for its draft. Act::Input handles
+        // the tap explicitly so no delayed edit erases the private result.
+        if e.kind != "pick" {
+            subscriptions
+                .push(cx.subscribe(&entry, |v, _, event: &InputEvent, cx| v.edited(event, cx)));
+        }
         self.fields = Some(Fields {
             entry,
             editor,
@@ -191,7 +203,7 @@ impl Practice {
             _subscriptions: subscriptions,
             p: Preferences {
                 large,
-                reduce_motion: cx.reduce_motion(),
+                reduce_motion,
             },
         });
     }
@@ -216,7 +228,9 @@ impl Practice {
             "Try again. Edit your answer or open the hint."
         }
     }
-    fn finish(&mut self, report: grade::Report) {
+    fn finish(&mut self, report: grade::Report, input: &str) {
+        self.insight
+            .checked(&self.fields.as_ref().unwrap().exercise, input, &report);
         self.running = false;
         self.report = Some(report);
         // Echo the learner-facing summary, never code execution output.
@@ -474,9 +488,32 @@ impl Workspace {
                 }
             }
             Act::Input(value) => {
+                if e.kind == "pick" {
+                    if !e.options.contains(&value)
+                        || (s.report.is_some() && f.entry.read(cx).value().as_str() == value)
+                    {
+                        return;
+                    }
+                    let result = evaluate(e, &value);
+                    s.insight.checked(e, &value, &result);
+                    s.hint = !result.pass && !e.hint.trim().is_empty();
+                    f.entry
+                        .update(cx, |field, cx| field.set_value(value, w, cx));
+                    self.edited(&InputEvent::Change, cx);
+                    if let Some(s) = &mut self.practice {
+                        s.report = Some(result);
+                    }
+                    cx.notify();
+                    return;
+                }
                 f.entry
                     .update(cx, |field, cx| field.set_value(value, w, cx));
                 self.edited(&InputEvent::Change, cx);
+            }
+            Act::ExploreAnswer(action) => {
+                if s.report.as_ref().is_some_and(|report| report.pass) {
+                    s.insight.activate(action);
+                }
             }
             Act::Hint => {
                 s.hint = !s.hint;
@@ -530,6 +567,7 @@ impl Workspace {
                     self.stats = stats;
                     self.progress = progress;
                     s.saved = true;
+                    s.insight = Default::default();
                     s.data["retryLater"] = false.into();
                     s.retry_error = false;
                     s.draft_status = "Practice recorded on this device.";
@@ -593,7 +631,7 @@ impl Workspace {
                                     .as_string()
                                     .ok_or_else(|| anyhow::anyhow!("Missing output"))
                             });
-                            s.finish(report);
+                            s.finish(report, &input);
                             cx.notify();
                         })
                         .ok();
@@ -601,7 +639,7 @@ impl Workspace {
                     .detach();
                 } else {
                     let report = evaluate(e, &input);
-                    s.finish(report);
+                    s.finish(report, &input);
                 }
             }
         }
@@ -790,6 +828,8 @@ impl Workspace {
                     .then(|| self.quest_plan().suggestion);
                 let feedback = Feedback {
                     report,
+                    lesson_id: data["id"].as_str().unwrap_or_default(),
+                    insight: &state.insight,
                     exercise: e,
                     completed: recorded.then(|| feedback::Completion {
                         title: data["title"].as_str().unwrap_or_default(),
@@ -861,7 +901,7 @@ impl Workspace {
                         "{words} words · {paragraphs} qualifying paragraphs"
                     )));
             } else {
-                work = work.child(fields.lab(e, cx));
+                work = work.child(fields.lab(e, state.report.as_ref().map(|r| r.pass), cx));
             }
             let label = if state.running {
                 "Running…"
@@ -877,7 +917,9 @@ impl Workspace {
             let mut actions = row()
                 .flex_wrap()
                 .gap(px(space::XS))
-                .child(key_button(cx, label, "", Act::Run, !state.correct()))
+                .when(e.kind != "pick" || state.report.is_none(), |v| {
+                    v.child(key_button(cx, label, "", Act::Run, !state.correct()))
+                })
                 .when(!portfolio && state.can_record(), |v| {
                     v.child(
                         key_button(cx, "Submit practice", "check", Act::Record, true)

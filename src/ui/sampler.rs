@@ -16,6 +16,17 @@ fn probe(row: Div, label: &'static str, index: usize) -> Div {
     })
 }
 
+#[cfg(all(feature = "visual-tests", not(target_family = "wasm")))]
+fn probes(row: Div, labels: &'static [&'static str]) -> Div {
+    row.on_children_prepainted(move |bounds, _, _| {
+        TRIAL_BUTTONS.with_borrow_mut(|items| {
+            for (label, bound) in labels.iter().zip(bounds) {
+                items.insert(*label, bound);
+            }
+        });
+    })
+}
+
 #[derive(serde::Deserialize)]
 struct Sample {
     path: String,
@@ -29,6 +40,16 @@ struct Sample {
     correct: usize,
     replies: Vec<String>,
     next: String,
+    twist: Twist,
+}
+
+#[derive(serde::Deserialize)]
+struct Twist {
+    title: String,
+    prompt: String,
+    choices: Vec<String>,
+    correct: usize,
+    replies: Vec<String>,
 }
 
 const SAMPLE_COUNT: usize = 4;
@@ -40,6 +61,8 @@ static SAMPLES: LazyLock<[Sample; SAMPLE_COUNT]> = LazyLock::new(|| {
 struct Attempt {
     answer: Option<u8>,
     minutes: u8,
+    twist: bool,
+    twist_answer: Option<u8>,
 }
 
 #[derive(Clone, Copy, Default)]
@@ -70,14 +93,48 @@ impl State {
     }
 
     pub(super) fn update(mut self, minutes: u8, answer: Option<u8>) -> Self {
-        self.attempts[self.index] = Attempt { minutes, answer };
+        let attempt = &mut self.attempts[self.index];
+        if attempt.twist {
+            attempt.twist_answer = answer;
+        } else {
+            attempt.minutes = minutes.min(3);
+            attempt.answer = answer;
+        }
         self
     }
 
+    pub(super) fn with_twist(mut self, twist: bool) -> Self {
+        if self.solved() {
+            self.attempts[self.index].twist = twist;
+        }
+        self
+    }
+
+    pub(super) fn reset(mut self) -> Self {
+        self.attempts[self.index] = Attempt::default();
+        self
+    }
+
+    #[cfg(all(feature = "visual-tests", not(target_family = "wasm")))]
+    pub(super) fn test_state(self) -> (usize, bool, u8, Option<u8>, Option<u8>, bool, bool) {
+        let attempt = self.attempt();
+        (
+            self.index,
+            attempt.twist,
+            attempt.minutes,
+            attempt.answer,
+            attempt.twist_answer,
+            self.solved(),
+            self.round_solved(),
+        )
+    }
+
     pub fn apply(&mut self, next: Self, scroll: &ScrollHandle) {
-        // A choice near the bottom of the comparison can replace the list
-        // with a much shorter example. Bring the new question back into view.
-        if self.comparing != next.comparing || self.index != next.index {
+        // Bring a new question into view without discarding the other answers.
+        if self.comparing != next.comparing
+            || self.index != next.index
+            || self.attempt().twist != next.attempt().twist
+        {
             scroll.set_offset(Point::default());
         }
         *self = next;
@@ -87,18 +144,98 @@ impl State {
         self.attempt().answer.map(usize::from) == Some(SAMPLES[self.index].correct)
     }
 
-    fn litres(self) -> u8 {
-        if self.solved() {
-            3
+    fn answer(self) -> Option<usize> {
+        let attempt = self.attempt();
+        if attempt.twist {
+            attempt.twist_answer
         } else {
-            8 - 2 * self.attempt().minutes
+            attempt.answer
+        }
+        .map(usize::from)
+    }
+
+    fn round_solved(self) -> bool {
+        let sample = &SAMPLES[self.index];
+        self.answer()
+            == Some(if self.attempt().twist {
+                sample.twist.correct
+            } else {
+                sample.correct
+            })
+    }
+
+    fn heading(self) -> &'static str {
+        let sample = &SAMPLES[self.index];
+        if self.attempt().twist {
+            &sample.twist.title
+        } else {
+            &sample.title
         }
     }
 
+    fn prompt(self) -> &'static str {
+        let sample = &SAMPLES[self.index];
+        if self.attempt().twist {
+            &sample.twist.prompt
+        } else {
+            &sample.prompt
+        }
+    }
+
+    fn litres(self) -> u8 {
+        let attempt = self.attempt();
+        if attempt.twist {
+            self.answer()
+                .and_then(|i| [7, 1, 5].get(i).copied())
+                .unwrap_or(3)
+        } else {
+            self.answer()
+                .and_then(|i| [2, 3, 5].get(i).copied())
+                .unwrap_or(8 - 2 * attempt.minutes)
+        }
+    }
+
+    fn visual_state(self) -> u8 {
+        if SAMPLES[self.index].art == "tank" {
+            return self.litres();
+        }
+        self.answer()
+            .map(|i| (if self.attempt().twist { 4 } else { 1 }) + i as u8)
+            .unwrap_or(0)
+    }
+
+    fn changed(self) -> bool {
+        let attempt = self.attempt();
+        attempt.minutes != 0 || attempt.answer.is_some() || attempt.twist_answer.is_some()
+    }
+
+    fn twist_controls(self, cx: &Cx, change: impl Fn(State) -> Act) -> Option<Div> {
+        if !self.solved() {
+            return None;
+        }
+        let twist = self.attempt().twist;
+        let controls = row().flex_wrap().gap(px(space::XS)).child(button(
+            cx,
+            if twist {
+                "Back to example"
+            } else {
+                "Try a twist"
+            },
+            if twist { "arrow-left" } else { "" },
+            change(self.with_twist(!twist)),
+            false,
+        ));
+        #[cfg(all(feature = "visual-tests", not(target_family = "wasm")))]
+        let controls = probe(controls, if twist { "back-example" } else { "twist" }, 0);
+        Some(controls)
+    }
+
     fn trial_label(self) -> String {
-        let verb = if self.solved() {
+        let attempt = self.attempt();
+        let finished = self.solved() && (!attempt.twist || self.round_solved());
+        let verb = if finished {
             "Review"
-        } else if self.attempt().answer.is_some() || self.attempt().minutes > 0 {
+        } else if self.changed() {
             "Resume"
         } else {
             "Try"
@@ -117,6 +254,27 @@ impl State {
         let spacing = if short { space::XS } else { space::SM };
         let art_width = if short { 64. } else { 88. };
         let c = colors();
+        let header = row()
+            .flex_wrap()
+            .justify_between()
+            .gap(px(space::XS))
+            .child(title(
+                if compact {
+                    "Compare paths"
+                } else {
+                    "What would you like to do?"
+                },
+                ty::SECTION,
+            ))
+            .child(button(
+                cx,
+                "Back to example",
+                "arrow-left",
+                change(self.select(self.index)),
+                false,
+            ));
+        #[cfg(all(feature = "visual-tests", not(target_family = "wasm")))]
+        let header = probe(header, "back-example", 1);
         material::surface(col(), Level::Hero)
             .p(px(if compact || short {
                 space::MD
@@ -125,27 +283,7 @@ impl State {
             }))
             .gap(px(spacing))
             .rounded(px(look().corner(radius::CARD)))
-            .child(
-                row()
-                    .flex_wrap()
-                    .justify_between()
-                    .gap(px(space::XS))
-                    .child(title(
-                        if compact {
-                            "Compare paths"
-                        } else {
-                            "What would you like to do?"
-                        },
-                        ty::SECTION,
-                    ))
-                    .child(button(
-                        cx,
-                        "Back to example",
-                        "arrow-left",
-                        change(self.select(self.index)),
-                        false,
-                    )),
-            )
+            .child(header)
             .child(txt("Try any example in this session.", ty::CONTROL, c.soft))
             .children(SAMPLES.iter().enumerate().map(|(index, item)| {
                 let trial = self.select(index);
@@ -169,8 +307,11 @@ impl State {
                         .gap(px(space::SM))
                         .when(compact, |v| v.flex_col())
                         .when(!compact, |v| {
-                            v.items_center()
-                                .child(illustration(item, trial.litres(), art_width))
+                            v.items_center().child(illustration(
+                                item,
+                                trial.visual_state(),
+                                art_width,
+                            ))
                         })
                         .child(task)
                         .child(actions),
@@ -187,7 +328,13 @@ impl State {
         }
     }
 
-    pub fn search_example(self, id: &str, cx: &Cx, change: fn(State) -> Act) -> Option<Div> {
+    pub fn search_example(
+        self,
+        id: &str,
+        cx: &Cx,
+        reduced: bool,
+        change: fn(State) -> Act,
+    ) -> Option<Div> {
         let index = SAMPLES.iter().position(|s| s.path == id)?;
         let sample = &SAMPLES[index];
         let trial = self.select(index);
@@ -198,68 +345,103 @@ impl State {
             .child(
                 row()
                     .gap(px(space::SM))
-                    .child(illustration(sample, trial.litres(), 64.))
-                    .child(
-                        title(sample.title.clone(), ty::ROW_TITLE)
-                            .min_w_0()
-                            .flex_1(),
-                    ),
+                    .child(illustration(sample, trial.visual_state(), 64.))
+                    .child(title(trial.heading(), ty::ROW_TITLE).min_w_0().flex_1()),
             )
-            .child(txt(sample.prompt.clone(), ty::BODY, colors().ink));
-        let attempt = trial.attempt();
+            .child(txt(trial.prompt(), ty::BODY, colors().ink));
         Some(
             trial
-                .question(cx, work, update)
-                .when(attempt.minutes > 0 || attempt.answer.is_some(), |v| {
-                    v.child(row().child(button(
+                .question(cx, work, reduced, update)
+                .children(trial.twist_controls(cx, update))
+                .when(trial.changed(), |v| {
+                    let controls = row().child(button(
                         cx,
                         "Start over",
                         "rotate-ccw",
-                        update(trial.update(0, None)),
+                        update(trial.reset()),
                         false,
-                    )))
+                    ));
+                    #[cfg(all(feature = "visual-tests", not(target_family = "wasm")))]
+                    let controls = probe(controls, "reset", 0);
+                    v.child(controls)
                 })
                 .child(txt("This example isn’t saved.", ty::META, colors().soft)),
         )
     }
 
-    fn question(self, cx: &Cx, mut work: Div, change: impl Fn(State) -> Act) -> Div {
+    fn question(self, cx: &Cx, mut work: Div, reduced: bool, change: impl Fn(State) -> Act) -> Div {
         let c = colors();
         let sample = &SAMPLES[self.index];
-        let Attempt { minutes, answer } = self.attempt();
-        let answer = answer.map(usize::from);
-        let tank = sample.art == "tank";
-        if tank && !self.solved() {
+        let attempt = self.attempt();
+        let answer = self.answer();
+        let solved = self.round_solved();
+        let (options, replies) = if attempt.twist {
+            (&sample.twist.choices, &sample.twist.replies)
+        } else {
+            (&sample.choices, &sample.replies)
+        };
+        if sample.art == "tank" {
             let mut controls = row().gap(px(space::SM)).flex_wrap();
-            if minutes < 3 {
+            if !attempt.twist && !self.solved() && attempt.minutes < 3 {
                 controls = controls.child(button(
                     cx,
                     "Pump for 1 minute",
                     "play",
-                    change(self.update(minutes + 1, None)),
-                    true,
+                    change(self.update(attempt.minutes + 1, None)),
+                    false,
                 ));
+                #[cfg(all(feature = "visual-tests", not(target_family = "wasm")))]
+                {
+                    controls = probe(controls, "pump", 0);
+                }
             }
-            let status = if minutes == 3 {
-                "After 3 minutes  ·  8 − (2 × 3) = 2 litres".into()
-            } else if minutes == 0 {
+            let litres = self.litres();
+            let volume = format!("{litres} {}", if litres == 1 { "litre" } else { "litres" });
+            let status = if solved {
+                if attempt.twist {
+                    "Refill, then pump"
+                } else {
+                    "Pump, then refill"
+                }
+                .into()
+            } else if answer.is_some() {
+                format!("Your prediction · {volume}")
+            } else if attempt.twist {
+                "Start with 3 litres".into()
+            } else if attempt.minutes == 0 {
                 "Start with 8 litres".into()
             } else {
-                format!("8 − 2 × {} = {} litres", minutes, self.litres())
+                format!(
+                    "After {} {} · {volume}",
+                    attempt.minutes,
+                    if attempt.minutes == 1 {
+                        "minute"
+                    } else {
+                        "minutes"
+                    }
+                )
             };
             work = work.child(controls.child(message("pump-level", status, c.soft)));
         }
         let mut choices = row().flex_wrap().gap(px(space::XS));
-        for (i, option) in sample.choices.iter().enumerate() {
+        for (i, option) in options.iter().enumerate() {
             let selected = answer == Some(i);
             let tone = c.flame;
-            if self.solved() {
+            if solved {
                 if selected {
-                    choices = choices.child(
-                        row()
-                            .h(px(layout::ACTION))
-                            .child(title(option.clone(), ty::ANSWER)),
-                    );
+                    choices = choices.child(row().h(px(layout::ACTION)).child(title(
+                        if sample.art == "tank" {
+                            let calculation = if attempt.twist {
+                                "3 + 4 − 2"
+                            } else {
+                                "8 − (2 × 3) + 1"
+                            };
+                            format!("{calculation} = {option}")
+                        } else {
+                            option.clone()
+                        },
+                        ty::ANSWER,
+                    )));
                 }
                 continue;
             }
@@ -268,7 +450,7 @@ impl State {
                     cx,
                     option,
                     "",
-                    change(self.update(minutes, Some(i as u8))),
+                    change(self.update(attempt.minutes, Some(i as u8))),
                     false,
                 )
                 .aria_selected(selected)
@@ -277,21 +459,27 @@ impl State {
                 }),
             );
         }
+        #[cfg(all(feature = "visual-tests", not(target_family = "wasm")))]
+        let choices = if !solved {
+            probes(choices, &["answer-0", "answer-1", "answer-2"])
+        } else {
+            choices
+        };
         work = work.child(choices);
         if let Some(answer) = answer {
-            let good = self.solved();
-            let tone = if good { c.green } else { c.flame };
+            let tone = if solved { c.green } else { c.flame };
             work = work.child(
                 row()
                     .gap(px(space::XS))
                     .items_start()
-                    .child(icon(
-                        if good { "circle-check" } else { "lightbulb" },
+                    .child(answer_mark(
+                        solved,
                         mark::LARGE,
                         tone,
+                        reduced || cx.reduce_motion(),
                     ))
                     .child(
-                        message("sample-result", sample.replies[answer].clone(), tone)
+                        message("sample-result", replies[answer].clone(), tone)
                             .flex_1()
                             .min_w_0(),
                     ),
@@ -303,6 +491,7 @@ impl State {
     pub fn render(
         self,
         cx: &Cx,
+        reduced: bool,
         change: fn(State) -> Act,
         target: impl Fn(&str) -> Destination,
     ) -> Div {
@@ -310,7 +499,6 @@ impl State {
             return self.comparison(cx, change, target);
         }
         let sample = &SAMPLES[self.index];
-        let Attempt { minutes, answer } = self.attempt();
         let width = viewport().inner();
         let narrow = width < 650.;
         let small = width < 490.;
@@ -344,12 +532,14 @@ impl State {
                     .font_weight(FontWeight::SEMIBOLD),
                 )
             }));
+        #[cfg(all(feature = "visual-tests", not(target_family = "wasm")))]
+        let tabs = probes(tabs, &["topic-0", "topic-1", "topic-2", "topic-3"]);
         // Keep the pump and answers in reach when the window is short.
         let tabs = if beside_tabs {
             row()
                 .gap(px(space::XS))
                 .child(tabs.min_w_0().flex_1())
-                .child(illustration(sample, self.litres(), 72.))
+                .child(illustration(sample, self.visual_state(), 72.))
         } else {
             tabs
         };
@@ -361,16 +551,16 @@ impl State {
             .when(narrow && !beside_tabs, |v| {
                 v.child(row().justify_center().child(illustration(
                     sample,
-                    self.litres(),
+                    self.visual_state(),
                     if viewport().height < 650. { 90. } else { 144. },
                 )))
             })
             .child(title(
-                sample.title.clone(),
+                self.heading(),
                 if small { ty::SECTION } else { ty::HERO },
             ))
-            .child(txt(sample.prompt.clone(), ty::ANSWER, c.ink).max_w(px(590.)));
-        work = self.question(cx, work, change);
+            .child(txt(self.prompt(), ty::ANSWER, c.ink).max_w(px(590.)));
+        work = self.question(cx, work, reduced, change);
         if self.solved() {
             let mut next = target(&sample.path).render(cx);
             if sample.path == "org.hallpass.ai"
@@ -388,6 +578,7 @@ impl State {
                 .child(txt(sample.next.clone(), ty::BODY, c.ink))
                 .child(next);
         }
+        work = work.children(self.twist_controls(cx, change));
         let footer = row().flex_wrap().gap(px(space::XS)).child(button(
             cx,
             "Compare paths",
@@ -395,18 +586,22 @@ impl State {
             change(self.compare()),
             false,
         ));
-        #[cfg(all(feature = "visual-tests", not(target_family = "wasm")))]
-        let footer = probe(footer, "compare", 0);
         let mut footer = footer;
-        if minutes != 0 || answer.is_some() {
+        if self.changed() {
             footer = footer.child(button(
                 cx,
                 "Start over",
                 "rotate-ccw",
-                change(self.update(0, None)),
+                change(self.reset()),
                 false,
             ));
         }
+        #[cfg(all(feature = "visual-tests", not(target_family = "wasm")))]
+        let footer = if self.changed() {
+            probes(footer, &["compare", "reset"])
+        } else {
+            probe(footer, "compare", 0)
+        };
         work = work.child(footer.child(txt(
             "Try as often as you like. This example isn’t saved.",
             ty::META,
@@ -422,7 +617,7 @@ impl State {
             .when(!narrow, |v| {
                 v.child(illustration(
                     sample,
-                    self.litres(),
+                    self.visual_state(),
                     (width * 0.30).min(315.),
                 ))
             })
@@ -545,7 +740,7 @@ impl Destination {
 }
 
 fn pathway(cx: &Cx, name: String, label: &str, act: Act) -> Div {
-    row()
+    let controls = row()
         .flex_wrap()
         .gap(px(space::SM))
         .child(title(name.clone(), ty::ROW_TITLE))
@@ -553,7 +748,18 @@ fn pathway(cx: &Cx, name: String, label: &str, act: Act) -> Div {
             button(cx, label, "arrow-right", act, true)
                 .min_h(px(44.))
                 .aria_label(format!("{label} · {name}")),
-        )
+        );
+    #[cfg(all(feature = "visual-tests", not(target_family = "wasm")))]
+    let controls = probe(
+        controls,
+        if label == "Open lesson" {
+            "open"
+        } else {
+            "install"
+        },
+        1,
+    );
+    controls
 }
 
 pub fn lesson_art(lesson: &str, width: f32) -> Option<Div> {
@@ -567,10 +773,16 @@ pub fn lesson_art(lesson: &str, width: f32) -> Option<Div> {
     SAMPLES
         .iter()
         .find(|sample| sample.path == path)
-        .map(|item| illustration(item, 8, width.min(270.)))
+        .map(|item| {
+            illustration(
+                item,
+                if item.art == "tank" { 8 } else { 0 },
+                width.min(270.),
+            )
+        })
 }
 
-fn diagram(art: &str, litres: u8, ink: u32) -> String {
+fn diagram(art: &str, state: u8, ink: u32) -> String {
     let template = match art {
         "tank" => include_str!("../../Art/FieldGuide/tank.svg"),
         "rain" => include_str!("../../Art/FieldGuide/rain.svg"),
@@ -581,18 +793,24 @@ fn diagram(art: &str, litres: u8, ink: u32) -> String {
     let svg = template.replace("currentColor", &format!("#{ink:06x}"));
     if art == "tank" {
         // One 15-unit tick per litre. Move the entire surface inside the vessel clip.
-        let drop = 15 * (8 - litres);
+        let drop = 15 * (8 - state);
         svg.replace("translate(0 0)", &format!("translate(0 {drop})"))
+    } else if state > 0 {
+        svg.replace(r#"id="view-0" opacity="1""#, r#"id="view-0" opacity="0""#)
+            .replace(
+                &format!(r#"id="view-{state}" opacity="0""#),
+                &format!(r#"id="view-{state}" opacity="1""#),
+            )
     } else {
         svg
     }
 }
 
-fn illustration(item: &'static Sample, litres: u8, width: f32) -> Div {
+fn illustration(item: &'static Sample, state: u8, width: f32) -> Div {
     type Images = HashMap<(&'static str, u8, u32), Arc<RenderImage>>;
     thread_local! { static ART: RefCell<Images> = RefCell::new(HashMap::new()); }
     let ink = colors().ink;
-    let level = if item.art == "tank" { litres } else { 0 };
+    let level = state;
     let image = ART.with_borrow_mut(|images| {
         images
             .entry((&item.art, level, ink))
@@ -626,8 +844,9 @@ mod tests {
             .ink
         };
         for item in SAMPLES.iter() {
-            let dark = diagram(&item.art, 8, ink(Scheme::Default));
-            let light = diagram(&item.art, 8, ink(Scheme::Paper));
+            let state = if item.art == "tank" { 8 } else { 0 };
+            let dark = diagram(&item.art, state, ink(Scheme::Default));
+            let light = diagram(&item.art, state, ink(Scheme::Paper));
             assert_ne!(dark, light);
             for svg in [dark, light] {
                 usvg::Tree::from_str(&svg, &usvg::Options::default()).unwrap();
@@ -645,6 +864,10 @@ mod tests {
             assert_eq!(item.choices.len(), item.replies.len());
             assert!(item.correct < item.choices.len());
             assert!(item.replies.iter().all(|v| !v.is_empty()));
+            assert_eq!(item.twist.choices.len(), item.twist.replies.len());
+            assert!((2..=3).contains(&item.twist.choices.len()));
+            assert!(item.twist.correct < item.twist.choices.len());
+            assert!(item.twist.replies.iter().all(|v| !v.is_empty()));
             assert!(matches!(
                 item.art.as_str(),
                 "tank" | "rain" | "flower" | "search"
@@ -665,10 +888,10 @@ mod tests {
         state = state.update(0, Some(1));
         assert_eq!(state.trial_label(), "Review AI");
         state = state.select(0);
-        assert_eq!(state.litres(), 4);
+        assert_eq!(state.litres(), 2);
         assert_eq!(state.attempt().answer, Some(0));
         assert_eq!(state.trial_label(), "Resume Math");
-        state = state.update(0, None);
+        state = state.reset();
         assert_eq!(state.trial_label(), "Try Math");
         assert!(state.select(1).solved());
         assert!(!State::default().select(1).solved());
@@ -687,7 +910,7 @@ mod tests {
         let after = previous.with_attempts(trial);
         assert!(after.comparing);
         assert_eq!(after.index, previous.index);
-        assert_eq!(after.litres(), 4);
+        assert_eq!(after.litres(), 2);
         assert!(after.select(ai).solved());
         assert!(!previous.select(ai).solved());
     }
@@ -705,5 +928,62 @@ mod tests {
         assert!(step.solved());
         assert_eq!(step.litres(), 3);
         assert_eq!(State::default().litres(), 8);
+    }
+
+    #[test]
+    fn optional_twist_keeps_first_win_and_both_answers_until_reset() {
+        let base = State::default();
+        assert!(!base.with_twist(true).attempt().twist);
+        let wrong = base.update(3, Some(2));
+        assert_eq!(wrong.litres(), 5);
+        assert!(!wrong.solved());
+        let solved = wrong.update(3, Some(1));
+        let twist = solved.with_twist(true);
+        assert!(twist.solved());
+        assert!(!twist.round_solved());
+        assert_eq!(twist.trial_label(), "Resume Math");
+        assert_eq!(twist.with_twist(false).trial_label(), "Review Math");
+        assert_eq!(twist.litres(), 3);
+        let wrong = twist.update(0, Some(0));
+        assert_eq!(wrong.litres(), 7);
+        assert!(wrong.solved());
+        assert!(!wrong.round_solved());
+        assert_eq!(wrong.trial_label(), "Resume Math");
+        let correct = wrong.update(0, Some(2));
+        assert!(correct.round_solved());
+        assert_eq!(correct.trial_label(), "Review Math");
+        assert_eq!(correct.litres(), 5);
+        let back = correct.with_twist(false);
+        assert_eq!(back.answer(), Some(1));
+        assert_eq!(back.litres(), 3);
+        let returned = back.select(1).select(0).with_twist(true);
+        assert_eq!(returned.answer(), Some(2));
+        assert!(returned.round_solved());
+        let reset = returned.reset();
+        assert!(!reset.changed());
+        assert!(!reset.solved());
+        assert_eq!(reset.litres(), 8);
+    }
+
+    #[test]
+    fn prediction_art_selects_round_specific_view() {
+        let ink = super::tokens::color::Palette::new(Default::default()).ink;
+        for (index, item) in SAMPLES.iter().enumerate().skip(1) {
+            let base = State::default().select(index);
+            assert_eq!(base.visual_state(), 0);
+            let solved = base.update(0, Some(item.correct as u8));
+            assert_eq!(solved.visual_state(), 1 + item.correct as u8);
+            let twist = solved.with_twist(true);
+            assert_eq!(twist.visual_state(), 0);
+            for answer in 0..item.twist.choices.len() {
+                let selected = twist.update(0, Some(answer as u8));
+                let state = 4 + answer as u8;
+                assert_eq!(selected.visual_state(), state);
+                let svg = diagram(&item.art, state, ink);
+                assert!(svg.contains(&format!(r#"id="view-{state}" opacity="1""#)));
+                assert!(svg.contains(r#"id="view-0" opacity="0""#));
+                usvg::Tree::from_str(&svg, &usvg::Options::default()).unwrap();
+            }
+        }
     }
 }

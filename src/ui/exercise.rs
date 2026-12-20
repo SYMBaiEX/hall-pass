@@ -282,7 +282,7 @@ impl Hall {
             ))
         })
     }
-    pub(super) fn lab(&self, e: &Exercise, cx: &Cx) -> Div {
+    pub(super) fn lab(&self, e: &Exercise, checked: Option<bool>, cx: &Cx) -> Div {
         let input = self.entry.read(cx).value();
         let s = input.as_str();
         let mut v = col().min_w_0().gap(px(space::SM));
@@ -291,18 +291,30 @@ impl Hall {
         match kind {
             "pick" => {
                 for (i, o) in e.options.iter().enumerate() {
+                    let selected = o == s;
+                    let result = checked.filter(|_| selected);
+                    let tint = match result {
+                        Some(true) => colors().green,
+                        Some(false) => colors().flame,
+                        None if selected => colors().accent,
+                        None => colors().edge,
+                    };
+                    let control = key_tap(cx, o.clone(), Act::Input(o.clone()));
+                    #[cfg(all(feature = "visual-tests", not(target_family = "wasm")))]
+                    let control = match i {
+                        0 => smoke::companion::probe(control, "Quick choice 0"),
+                        1 => smoke::companion::probe(control, "Quick choice 1"),
+                        2 => smoke::companion::probe(control, "Quick choice 2"),
+                        _ => control,
+                    };
                     v = v.child(
-                        key_tap(cx, o.clone(), Act::Input(o.clone()))
-                            .aria_selected(o == s)
+                        control
+                            .aria_selected(selected)
                             .min_w_0()
                             .rounded(px(look().corner(radius::CARD)))
                             .border_1()
-                            .border_color(rgb(if o == s {
-                                colors().accent
-                            } else {
-                                colors().edge
-                            }))
-                            .bg(rgb(if o == s {
+                            .border_color(rgb(tint))
+                            .bg(rgb(if selected {
                                 colors().selected
                             } else {
                                 colors().panel
@@ -312,7 +324,15 @@ impl Hall {
                             .child(
                                 row()
                                     .gap(px(space::SM))
-                                    .child(jewel(o == s, false, mark::MEDIUM as f32))
+                                    .child(match result {
+                                        Some(pass) => answer_mark(
+                                            pass,
+                                            mark::MEDIUM,
+                                            tint,
+                                            self.p.reduce_motion || cx.reduce_motion(),
+                                        ),
+                                        None => jewel(false, selected, mark::MEDIUM as f32),
+                                    })
                                     .child(
                                         txt(
                                             format!("{}   {}", (b'A' + i as u8) as char, o),

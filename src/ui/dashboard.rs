@@ -84,6 +84,15 @@ pub(super) fn heading_actions(heading: Div, actions: Div, stacked: bool) -> Div 
     }
 }
 
+fn previous_completed<'a>(lessons: &[Step<'a>], at: usize) -> Option<&'a str> {
+    lessons
+        .get(..at)?
+        .iter()
+        .rev()
+        .find(|step| step.done)
+        .map(|step| step.title)
+}
+
 fn lesson_action_label(completed: bool, started: bool, retry: bool) -> &'static str {
     if completed {
         "Review path"
@@ -139,10 +148,19 @@ impl Dashboard<'_> {
             } else {
                 (area * 0.39).max(170.)
             };
-            if !look().rewards
-                && let Some(art) = sampler::lesson_art(l.id, width)
-            {
-                return art;
+            if let Some(art) = sampler::lesson_art(l.id, width) {
+                return col()
+                    .flex_none()
+                    .items_center()
+                    .gap(px(space::XS))
+                    .child(art)
+                    .when(look().rewards && n > 0, |v| {
+                        v.child(txt(
+                            format!("{n} of {} complete", ls.len()),
+                            ty::META,
+                            colors().soft,
+                        ))
+                    });
             }
             orbit::dial(
                 width,
@@ -176,6 +194,11 @@ impl Dashboard<'_> {
                 )
             }
         };
+        let practiced = previous_completed(ls, at).map(|title| {
+            txt(format!("Practiced · {title}"), ty::META, colors().soft)
+                .min_w_0()
+                .max_w_full()
+        });
         let active = if look().modern() {
             let action = button(cx, start_label, "arrow-right", (self.open)(at), true)
                 .relative()
@@ -344,7 +367,7 @@ impl Dashboard<'_> {
                 );
                 desk::active_lesson(cx, lead, visual, sidebar, narrow, at, steps)
             };
-            active_panel.children(self.warmup)
+            active_panel.children(practiced).children(self.warmup)
         } else {
             let mut rail = row()
                 .relative()
@@ -561,6 +584,7 @@ impl Dashboard<'_> {
                         .when_some(visual, |v, visual| v.child(visual)),
                 )
                 .when(look().dots, |v| v.child(rail))
+                .children(practiced)
                 .children(self.warmup)
         };
         let mut chapter_grid = col().gap(px(space::SM));
@@ -1111,7 +1135,42 @@ pub(super) fn warmup_content(
 
 #[cfg(test)]
 mod tests {
-    use super::lesson_action_label;
+    use super::{Step, lesson_action_label, previous_completed};
+
+    #[test]
+    fn practiced_names_the_previous_completed_lesson_in_course_order() {
+        let steps = [
+            Step {
+                id: "first",
+                title: "First",
+                done: true,
+                xp: 10,
+            },
+            Step {
+                id: "second",
+                title: "Second",
+                done: false,
+                xp: 10,
+            },
+            Step {
+                id: "third",
+                title: "Third",
+                done: true,
+                xp: 10,
+            },
+            Step {
+                id: "fourth",
+                title: "Fourth",
+                done: false,
+                xp: 10,
+            },
+        ];
+        assert_eq!(previous_completed(&steps, 0), None);
+        assert_eq!(previous_completed(&steps, 1), Some("First"));
+        assert_eq!(previous_completed(&steps, 2), Some("First"));
+        assert_eq!(previous_completed(&steps, 3), Some("Third"));
+        assert_eq!(previous_completed(&steps, 9), None);
+    }
 
     #[test]
     fn current_lesson_action_reflects_the_path_and_pending_retry() {

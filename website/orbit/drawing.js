@@ -9,8 +9,16 @@ window.PublicSite.register('/orbit/drawing.js', (signal) => {
   const next = demo.querySelector('#continue')
   const pattern = demo.querySelector('#guide-pattern')
   const home = document.body.classList.contains('home')
+  const sample = location.pathname === '/sample-lesson'
+  const challenge = demo.querySelector('#drawing-challenge')
+  const challengePrompt = demo.querySelector('#drawing-challenge-prompt')
+  const challengeStart = demo.querySelector('#drawing-challenge-start')
+  const course = demo.querySelector('#drawing-course')
+  let guidedChallenge = false
+  let previousPattern
+  let challengeCount = 45
   // A shared exercise must set both inputs together. Keep the HTML defaults for Reset.
-  if (location.pathname === '/sample-lesson') {
+  if (sample) {
     const params = new URLSearchParams(location.search)
     function readNumber(name, input) {
       const values = params.getAll(name)
@@ -70,6 +78,23 @@ window.PublicSite.register('/orbit/drawing.js', (signal) => {
     }
   })
 
+  function updateChallenge(complete = false) {
+    if (!sample) return
+    challenge.hidden = !guidedChallenge && !complete
+    course.hidden = !guidedChallenge || !complete
+    if (!guidedChallenge) challengeCount = count.valueAsNumber === 45 ? 12 : 45
+    const wrongCount = guidedChallenge && count.valueAsNumber !== challengeCount
+    const prompt = guidedChallenge
+      ? wrongCount
+        ? 'For this puzzle, set the number of circles back to ' + challengeCount + '.'
+        : complete
+          ? 'You used the same rule with a different number of petals. Keep experimenting, or take it into Python.'
+          : 'Fit ' + challengeCount + ' circles into one full turn. Change the turn angle to reach 360°.'
+      : 'You closed the gap! Can you use the same rule to fit ' + challengeCount + ' circles into one turn?'
+    if (challengePrompt.textContent !== prompt) challengePrompt.textContent = prompt
+    challengeStart.textContent = guidedChallenge ? 'Return to first flower' : 'Try ' + challengeCount + ' circles'
+  }
+
   function draw(animate = false) {
     for (const update of steppers) update()
     cancelAnimationFrame(frame)
@@ -81,6 +106,7 @@ window.PublicSite.register('/orbit/drawing.js', (signal) => {
       needle.style.display = 'none'
       track.setAttribute('stroke-dasharray', '0 360')
       label.textContent = '—'
+      updateChallenge()
       return
     }
     const n = count.valueAsNumber
@@ -97,8 +123,14 @@ window.PublicSite.register('/orbit/drawing.js', (signal) => {
         : delta < 0
           ? n + ' turns of ' + angle + '° leave a ' + -delta + '° gap.'
           : 'You went ' + delta + '° past a full turn. Try a smaller number.'
-    next.hidden = delta !== 0
+    const wrongCount = guidedChallenge && n !== challengeCount
+    if (wrongCount) {
+      feedback.value = n + ' × ' + angle + '° = ' + total + '°. This puzzle needs ' + challengeCount + ' circles.'
+    }
+    const complete = delta === 0 && !wrongCount
+    next.hidden = !complete || guidedChallenge
     pattern.hidden = !home || next.hidden
+    updateChallenge(complete)
 
     // Turtle starts heading right, sweeps counterclockwise, then turns in place.
     curves.replaceChildren()
@@ -163,6 +195,22 @@ window.PublicSite.register('/orbit/drawing.js', (signal) => {
   }
   plot.onlostpointercapture = () => (drag = null)
 
+  challengeStart.onclick = () => {
+    untouched = false
+    guidedChallenge = !guidedChallenge
+    if (guidedChallenge) {
+      previousPattern = [count.value, turn.value]
+      count.value = challengeCount
+      turn.value = challengeCount === 45 ? 7 : 25
+    } else {
+      count.value = previousPattern[0]
+      turn.value = previousPattern[1]
+    }
+    draw()
+    turn.focus()
+    reply(challengePrompt.textContent, 1)
+  }
+
   form.oninput = () => {
     untouched = false
     draw()
@@ -171,10 +219,11 @@ window.PublicSite.register('/orbit/drawing.js', (signal) => {
     event.preventDefault()
     untouched = false
     draw(true)
-    reply(feedback.value, next.hidden ? 1 : 3)
+    reply(feedback.value, next.hidden && course.hidden ? 1 : 3)
   }
   form.onreset = () => {
     window.hpSpeech?.stop()
+    guidedChallenge = false
     untouched = false
     if (hint.getAttribute('aria-expanded') === 'true') hint.click()
     // Native reset restores the inputs after this event's microtasks have run.

@@ -2,6 +2,16 @@
 
 Hall Pass is a free, open-source place to try a subject and keep learning on your own device. Start with something you can work out. Show why it worked. Keep a place to return to. A teenager exploring a field and an adult changing careers share that need. Teachers and families need a safe way to evaluate it. Experienced learners need direct access to the editor, notebooks, search and review.
 
+## Try a question, then change one thing
+
+Open [the public drawing lesson](https://hallpasslabs.com/sample-lesson) without an account. Keep 24 circles and change the turn to 15 degrees. The gap closes. Try 45 circles and work out the new angle, then return to the first flower or find the Python course.
+
+In Explore, try Math, AI, Coding or Logic. Each answer changes the illustration. A second question changes one condition. Switching subjects and coming back preserves each experiment for that session. None of these experiments records practice.
+
+In a single-choice lesson, select an answer to get feedback. Change your choice to try again. Only submit when ready to record practice. A restored draft waits for your input. The first four featured lessons offer an extra question after a correct submission. It earns no additional credit. Home shows the next lesson alongside a reminder of what you practiced.
+
+[See the screen review](DESIGN-REVIEW.md#cd-14--a-picture-that-responds-to-the-answer) or [run the focused checks](../VERIFICATION.md#a-short-development-pass). The screenshots show what the software does. Observe new learners separately to learn whether they can find and explain each step.
+
 ## What to prioritize
 
 | Decision | Test it against a real learner |

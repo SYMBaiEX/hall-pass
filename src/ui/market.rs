@@ -98,7 +98,9 @@ impl Hall {
             .when(unfiltered, |v| {
                 v.child(
                     self.sample
-                        .render(cx, Act::Sample, |id| self.sample_target(id)),
+                        .render(cx, self.p.reduce_motion, Act::Sample, |id| {
+                            self.sample_target(id)
+                        }),
                 )
             })
             .child(market_view::listings(tools));
@@ -250,7 +252,8 @@ impl Hall {
                     cx,
                 );
                 let example = if item.info.exact(&text) {
-                    self.sample.search_example(id, cx, Act::Sample)
+                    self.sample
+                        .search_example(id, cx, self.p.reduce_motion, Act::Sample)
                 } else {
                     None
                 };

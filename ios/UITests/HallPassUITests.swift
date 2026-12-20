@@ -305,8 +305,7 @@ final class HallPassUITests: XCTestCase {
     func testCompareAndResume() {
         XCTAssertTrue(visible("Try Math").isSelected)
         visible("Pump for 1 minute").tap()
-        let level = "8 − 2 × 1 = 6 litres"
-        visible(level)
+        visible("After 1 minute · 6 litres")
         visible("2 litres").tap()
         let hint = "After all 3 minutes, 2 litres remain.*"
         visible(hint)
@@ -324,7 +323,7 @@ final class HallPassUITests: XCTestCase {
         visible("Back to example")
         visible("Review AI")
         visible("Resume Math").tap()
-        visible(level)
+        visible("Your prediction · 2 litres")
         XCTAssertTrue(visible("2 litres").isSelected)
         visible(hint)
         capture("Math trial restored")
@@ -344,6 +343,99 @@ final class HallPassUITests: XCTestCase {
         visible("Level 1")
         visible("0 XP")
         capture("No XP from examples")
+
+        // The AI sample already has a solved attempt. Revisit Explore, install
+        // its real first lesson, and practice by selecting answers directly.
+        let explore = find("Explore")
+        if !explore.exists || !explore.isHittable { visible("Expand sidebar").tap() }
+        visible("Explore").tap()
+        sampleControl("Review AI").tap()
+        sampleControl("Install AI path · Artificial Intelligence").tap()
+        sampleControl("Open lesson · Artificial Intelligence").tap()
+        visible("What makes a system learn[?]")
+        visible("Exercise").tap()
+        let wrong = "Ringing the bell with a fixed cutoff"
+        let correct = "Choosing a cutoff using last year's labeled storms"
+        let choice = visible(wrong)
+        let correctPosition = visible(correct).frame.midY
+        choice.tap()
+        XCTAssertTrue(visible(wrong).isSelected)
+        XCTAssertEqual(visible(correct).frame.midY, correctPosition, accuracy: 2)
+        visible("Nothing was submitted[.] Choose another answer to try again[.]")
+        capture("AI answer instant retry")
+        visible(correct).tap()
+        XCTAssertTrue(visible(correct).isSelected)
+        XCTAssertEqual(visible(correct).frame.midY, correctPosition, accuracy: 2)
+        visible("Correct[.] Submit to record your practice, or keep editing[.] You revised your answer and got it right[.]")
+        capture("AI answer corrected")
+        visible("Submit( practice)?").tap()
+        visible("Lesson complete.*10 XP awarded.*")
+        capture("AI practice recorded")
+    }
+
+    // A sample can grow after feedback, or shrink when the twist opens. Search
+    // the one scrolling Explore surface in both directions using actual touches.
+    private func sampleControl(_ label: String) -> XCUIElement {
+        let target = find(label)
+        let top = app.coordinate(withNormalizedOffset: CGVector(dx: 0.50, dy: 0.30))
+        let bottom = app.coordinate(withNormalizedOffset: CGVector(dx: 0.50, dy: 0.72))
+        for (start, end) in [(bottom, top), (top, bottom), (bottom, top)] {
+            for _ in 0..<5 {
+                if target.exists && target.isHittable && target.frame.height >= 15 {
+                    return target
+                }
+                start.press(forDuration: 0.1, thenDragTo: end,
+                            withVelocity: .slow, thenHoldForDuration: 0.25)
+            }
+        }
+        return visible(label)
+    }
+
+    // scripts/ios-ui-test.sh --sampler or --sampler-small, on a fresh local learner.
+    func testSamplerTransferToLesson() {
+        XCTAssertTrue(visible("Try Math").isSelected)
+        visible("How much water is left[?]")
+        capture("Sampler first launch")
+        sampleControl("Pump for 1 minute").tap()
+        sampleControl("After 1 minute · 6 litres")
+        sampleControl("2 litres").tap()
+        sampleControl("Your prediction · 2 litres")
+        XCTAssertTrue(sampleControl("2 litres").isSelected)
+        sampleControl("After all 3 minutes, 2 litres remain.*")
+        capture("Sampler first retry")
+        sampleControl("3 litres").tap()
+        sampleControl("Exactly.*tank to 3 litres.*")
+        sampleControl("Install path · General Education")
+        sampleControl("Try a twist").tap()
+        sampleControl("What if you refill first[?]")
+        sampleControl("Start with 3 litres")
+        sampleControl("1 litre").tap()
+        XCTAssertTrue(sampleControl("1 litre").isSelected)
+        sampleControl("Your prediction · 1 litre")
+        sampleControl("That would work without the refill[.] Add 4 litres before the pump starts[.]")
+        capture("Sampler twist retry")
+        sampleControl("Install path · General Education")
+        sampleControl("5 litres").tap()
+        sampleControl("3 [+] 4 − 2 = 5 litres")
+        let transferFeedback = "You tracked both changes[.] The level rose from 3 to 7 litres, then fell to 5[.]"
+        sampleControl(transferFeedback)
+        capture("Sampler twist solved")
+        sampleControl("Back to example").tap()
+        sampleControl("Exactly.*tank to 3 litres.*")
+        sampleControl("Try a twist").tap()
+        sampleControl("3 [+] 4 − 2 = 5 litres")
+        sampleControl(transferFeedback)
+        XCTAssertFalse(find("1 litre").exists)
+        capture("Sampler twist restored")
+
+        visible("0 of 3 daily stars · Open study plan")
+        sampleControl("Install path · General Education").tap()
+        sampleControl("Open lesson · General Education").tap()
+        visible("Arithmetic as a Model of Change")
+        visible("Exercise")
+        capture("Sampler to first lesson")
+        visible("View your profile").tap()
+        visible("0 XP")
     }
 
     private func captureCodeEntry(_ name: String) -> CGRect {

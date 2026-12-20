@@ -113,6 +113,28 @@ pub fn icon(name: &str, s: u16, color: u32) -> Svg {
         .text_color(rgb(color))
         .flex_none()
 }
+/// Reserve the full hit-row height. Only the success glyph settles into place.
+pub(super) fn answer_mark(pass: bool, size: u16, tone: u32, reduced: bool) -> Div {
+    let side = size as f32;
+    let slot = row().justify_center().flex_none().size(px(side));
+    let glyph = icon(if pass { "circle-check" } else { "lightbulb" }, size, tone);
+    if !pass || reduced {
+        return slot.child(glyph);
+    }
+    slot.child(glyph.with_animation(
+        "correct-answer-mark",
+        Animation::new(Duration::from_millis(effect::REVEAL_MS)).with_easing(ease_in_out),
+        move |v, t| {
+            let scale = if t < 0.7 {
+                0.72 + 0.52 * t
+            } else {
+                1.0 + 0.28 * (1.0 - t)
+            };
+            v.size(px(side * scale))
+        },
+    ))
+}
+
 pub fn tag(icon_name: &str, t: impl Into<SharedString>, color: u32) -> Div {
     row()
         .gap(px(space::XS))

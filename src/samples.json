@@ -6,7 +6,13 @@
     "prompt":"A tank holds 8 litres. A pump drains 2 litres a minute for 3 minutes. You pour 1 litre back in.",
     "choices":["2 litres","3 litres","5 litres"], "correct":1,
     "replies":["After all 3 minutes, 2 litres remain. What happens when you pour 1 litre back in?","Exactly. The pump took 6 litres, leaving 2. Adding 1 brings the tank to 3 litres.","The pump runs for all 3 minutes. Take out 2 litres three times, then add 1."],
-    "next":"Try the same idea with a bigger tank. You’ll use arithmetic to check measurements in science and engineering."
+    "twist":{
+      "title":"What if you refill first?",
+      "prompt":"Start with your 3 litres. Pour in 4 more, then run the pump for 1 minute at 2 litres a minute. How much stays in the tank?",
+      "choices":["7 litres","1 litre","5 litres"], "correct":2,
+      "replies":["That’s the level just after the pour. Now let the pump run for one minute.","That would work without the refill. Add 4 litres before the pump starts.","You tracked both changes. The level rose from 3 to 7 litres, then fell to 5."]
+    },
+    "next":"Try the same idea with a bigger tank in General Education."
   },
   {
     "path":"org.hallpass.ai", "topic":"AI", "art":"rain",
@@ -15,7 +21,13 @@
     "prompt":"Two weather apps miss a storm. Which one learns from its mistake?",
     "choices":["One saves the report","One adjusts its predictions"], "correct":1,
     "replies":["A log keeps evidence. What would have to change for that evidence to affect the next forecast?","Yes. The second app uses the missed storm to change how it predicts the next one."],
-    "next":"Start with predictions and basic arithmetic. Data analysts test predictions against real observations. The Coding example leads to Python from Scratch when you’re ready for projects."
+    "twist":{
+      "title":"Checking the forecast",
+      "prompt":"The app predicts rain tomorrow. How can you check whether that new forecast holds up?",
+      "choices":["Compare it with tomorrow’s weather","Count saved reports"], "correct":0,
+      "replies":["You tested a prediction against what happened. Repeat that check over many days to see if the app improved.","A count tells you how much the app saved. What would tell you if it got the weather right?"]
+    },
+    "next":"Test predictions like a data analyst, or try writing a program in Coding."
   },
   {
     "path":"org.hallpass.web", "topic":"Coding", "art":"flower",
@@ -24,7 +36,13 @@
     "prompt":"A pen draws a circle and turns. It repeats 24 times. How far should it turn each time to make one full turn?",
     "choices":["15 degrees","12 degrees","30 degrees"], "correct":0,
     "replies":["You closed the pattern. 24 turns of 15° make exactly 360°.","That makes 288°. There’s a gap of 72°. Try a slightly larger turn.","That makes 720°, so the pen goes around twice. Try half the angle."],
-    "next":"Start with Python from Scratch. No coding experience needed. Software developers use loops to automate repeated work."
+    "twist":{
+      "title":"A flower with 12 circles",
+      "prompt":"Use half as many circles this time. What turn will take the pen around exactly once?",
+      "choices":["15 degrees","30 degrees","60 degrees"], "correct":1,
+      "replies":["The pen only made half a turn. What angle would take it twice as far?","The flower closes again. Half as many circles need twice the turn. 12 × 30° = 360°.","The pen traced the petals twice. Halve the angle to make one turn."]
+    },
+    "next":"Write your first program in Python from Scratch. No coding experience needed."
   },
   {
     "path":"org.hallpass.cs", "topic":"Logic", "art":"search",
@@ -33,6 +51,12 @@
     "prompt":"A 100-page book is open at page 50. Which pages can you rule out in one step?",
     "choices":["Pages 51 to 100","Pages 1 to 50"], "correct":1,
     "replies":["Page 72 is still in that half. Which pages have numbers too small to be the answer?","Right. Every number up to 50 is too small. You cut the search in half."],
-    "next":"See how computer scientists turn a search strategy into an algorithm. Review fractions and basic algebra in General Education if needed."
+    "twist":{
+      "title":"Turn to page 75",
+      "prompt":"You’ve narrowed it to pages 51 to 100. Which pages can you rule out now and still find page 72?",
+      "choices":["Pages 75 to 100","Pages 51 to 75"], "correct":0,
+      "replies":["You’ve narrowed 100 pages to 24. Only pages 51 to 74 can still hold your target.","That removes page 72 too. Keep the part of the book with smaller page numbers than 75."]
+    },
+    "next":"Turn a search like this into an algorithm in Computer Science."
   }
 ]

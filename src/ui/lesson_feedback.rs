@@ -98,6 +98,8 @@ impl Completion<'_> {
 
 pub(super) struct Feedback<'a> {
     pub report: &'a Report,
+    pub lesson_id: &'a str,
+    pub insight: &'a lesson_twist::Insight,
     pub exercise: &'a Exercise,
     pub completed: Option<Completion<'a>>,
     pub input: &'a str,
@@ -125,6 +127,14 @@ impl Feedback<'_> {
             colors().accent
         };
         let (status, mut announcement) = result_status(r.pass, self.receipt);
+        let retry_choice = e.kind == "pick" && !r.pass && matches!(self.receipt, Receipt::Check);
+        if retry_choice {
+            announcement = "Nothing was submitted. Choose another answer to try again.".into();
+        }
+        let correction = r.pass && self.insight.corrected();
+        if correction {
+            announcement.push_str(" You revised your answer and got it right.");
+        }
         if let Some(done) = &self.completed {
             announcement.push_str(&format!(" You practiced {}.", done.title));
             if let Some((_, next_title)) = done.next {
@@ -154,7 +164,27 @@ impl Feedback<'_> {
                     )
                     .children(next),
             )
+            .when(correction, |v| {
+                v.child(txt(
+                    "You revised your answer and got it right.",
+                    if self.large {
+                        ty::READING_LARGE
+                    } else {
+                        ty::BODY
+                    },
+                    colors().ink,
+                ))
+            })
             .when(r.pass, |v| v.child(rich(&e.feedback, self.large)))
+            .when(r.pass && !matches!(self.receipt, Receipt::Unsaved), |v| {
+                v.children(self.insight.panel(
+                    cx,
+                    self.lesson_id,
+                    e,
+                    self.completed.is_some(),
+                    self.large,
+                ))
+            })
             .when_some(
                 self.completed.as_ref().and_then(Completion::separate_title),
                 |v, title| {
@@ -167,6 +197,23 @@ impl Feedback<'_> {
                 },
             )
             .children(stars.map(daily_stars));
+        // The options are still right above the result. Editing a single choice
+        // means tapping another one, so this needs no separate editor controls.
+        if retry_choice {
+            return if self.hint && !e.hint.trim().is_empty() {
+                info.child(rich(&e.hint, self.large))
+            } else {
+                info.child(txt(
+                    "Choose another answer to try again.",
+                    if self.large {
+                        ty::READING_LARGE
+                    } else {
+                        ty::BODY
+                    },
+                    colors().ink,
+                ))
+            };
+        }
         if !r.pass {
             let compact = nav::work_width() < 520.;
             let mut actions = row()
@@ -219,7 +266,7 @@ impl Feedback<'_> {
             let recovery = col()
                 .id("failure-recovery")
                 .gap(px(space::SM))
-                .child(guidance)
+                .when(e.kind != "pick" || !self.hint, |v| v.child(guidance))
                 .child(actions)
                 .when(self.hint && !e.hint.trim().is_empty(), |v| {
                     v.child(
@@ -248,7 +295,8 @@ impl Feedback<'_> {
             if r.pass || diff.expected.contains('\n') || diff.actual.contains('\n') {
                 info = info.child(comparison(diff, !matches!(self.receipt, Receipt::Check)));
             }
-        } else if !r.output.is_empty()
+        } else if e.kind != "pick"
+            && !r.output.is_empty()
             && (r.pass || e.kind != "answer" || answer_format_advice(e, self.input).is_none())
         {
             info = info.child(if e.code() && !r.pass {

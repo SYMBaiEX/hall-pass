@@ -1,0 +1,46 @@
+[
+  {
+    "lesson": "ge01-arithmetic-with-meaning",
+    "exercise": "ge01-tank-change-checkpoint",
+    "prompt": "Start with 1280 litres, pump out 45 litres a minute for 13 minutes, then add 160 litres once. How much is left?",
+    "choices": ["855 litres", "900 litres"],
+    "correct": 0,
+    "replies": [
+      "One extra minute removes another 45 litres, so 900 − 45 = 855 litres.",
+      "900 litres was the result after 12 minutes. Take away another 45 litres for the extra minute."
+    ]
+  },
+  {
+    "lesson": "ml-first-what-makes-a-system-learn",
+    "exercise": "ml-first-what-makes-a-system-learn",
+    "prompt": "A weather model has a fixed cutoff of 998 hPa. It reads today’s pressure and predicts whether a storm will occur. Is it training or making a prediction?",
+    "choices": ["Training", "Making a prediction"],
+    "correct": 1,
+    "replies": [
+      "Training changes the model using past outcomes. The cutoff has stayed the same here.",
+      "It applies the rule to new data without changing the cutoff. That’s inference."
+    ]
+  },
+  {
+    "lesson": "python-hello-night-shift",
+    "exercise": "python-hello-night-shift",
+    "prompt": "What will Python display if you run print(\"Dome closed\")?",
+    "choices": ["Dome closed", "Dome ready"],
+    "correct": 0,
+    "replies": [
+      "Python displays the text between the quotes, including its capital D and space.",
+      "That was your earlier message. Look at the new text between the quotes."
+    ]
+  },
+  {
+    "lesson": "cs01-algorithms-across-cultures",
+    "exercise": "cs01-ex-algorithm-stopping-rule",
+    "prompt": "You’re searching an ordered 100-page book for page 72. You have ruled out pages 1 to 50. When should you stop?",
+    "choices": ["After three more steps", "When page 72 is found"],
+    "correct": 1,
+    "replies": [
+      "Three steps might be enough, but they could stop the search too early. The rule needs a definite way to recognize the target.",
+      "Finding page 72 tells you when to stop, however many steps the search takes."
+    ]
+  }
+]

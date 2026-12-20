@@ -49,6 +49,8 @@ mod header;
 mod lesson_panes;
 #[path = "../../src/ui/lesson_tools.rs"]
 mod lesson_tools;
+#[path = "../../src/ui/lesson_twist.rs"]
+mod lesson_twist;
 mod market_host;
 #[path = "../../src/market_query.rs"]
 mod market_query;
@@ -292,7 +294,7 @@ impl Render for Workspace {
         Viewport::update(w.viewport_size());
         reset_ids();
         if let Some(state) = &mut self.practice {
-            state.prepare(self.large, w, cx);
+            state.prepare(self.large, self.progress["reduceMotion"] == true, w, cx);
             return col()
                 .capture_key_down(cx.listener(|s, e: &KeyDownEvent, w, cx| {
                     let mods = e.keystroke.modifiers;

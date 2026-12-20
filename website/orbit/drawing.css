@@ -209,3 +209,19 @@
     margin: 14px 0 20px;
   }
 }
+
+.drawing-challenge:not([hidden]) {
+  display: grid;
+  justify-items: start;
+  gap: 10px;
+  margin-top: 16px;
+}
+.drawing-challenge p {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.5;
+  color: #ddd;
+}
+#console #drawing-challenge-start {
+  border: 1px solid var(--edge);
+}

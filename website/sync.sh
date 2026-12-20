@@ -93,6 +93,8 @@ for item in samples:
 search = Path('scripts/path-query.js').read_text()
 Path('public/orbit/paths.js').write_text(search + Path('orbit/paths.js').read_text())
 Path('.study/catalog.js').write_text(search + 'window.hpExamples = ' + json.dumps(samples) + ';\n' + Path('catalog.js').read_text())
+twists = json.loads(Path('../src/lesson_twists.json').read_text())
+Path('.study/learn.js').write_text('window.hpLessonTwists = ' + json.dumps(twists) + ';\n' + Path('learn.js').read_text())
 PYTHON
 # The accessible lesson reader uses the same bundled thresholds and names as Rust and Wasm.
 { printf 'window.hpRewardRules = '; cat ../src/rewards.json; printf ';\n'; cat shell.js; } > .study/shell.js
