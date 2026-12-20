@@ -8,7 +8,7 @@
 
 Try a question before you choose a course. Pump water out of a tank, compare weather forecasts, draw a flower or work out a search strategy. Choose from nine paths and 927 lessons in [Hall Pass Marketplace](https://github.com/SYMBaiEX/hall-pass-marketplace). Install just the paths you want, then study offline without an account or API key.
 
-**[Get Hall Pass for Mac, Windows or Linux](https://hallpasslabs.com/install)** · [Release files and checksums](https://github.com/SYMBaiEX/hall-pass/releases/tag/v0.1.31)
+**[Get Hall Pass for Mac, Windows or Linux](https://hallpasslabs.com/install)** · [Release files and checksums](https://github.com/SYMBaiEX/hall-pass/releases/tag/v0.1.32)
 
 **iPhone and iPad** · [Build the native app from source](ios/README.md) for iOS or iPadOS 17 or later. It shares the desktop GPUI workspace and includes the Marketplace for offline study from the first launch. [Compare desktop, mobile and browser features](docs/APP-PARITY.md).
 
@@ -25,8 +25,8 @@ Try a question before you choose a course. Pump water out of a tank, compare wea
 | Platform | Download | First session |
 | --- | --- | --- |
 | Mac with Apple silicon | [Notarized DMG](https://github.com/SYMBaiEX/hall-pass/releases/latest/download/Hall-Pass-macOS-arm64.dmg) | Open a sample immediately. Go online to install a path, then work offline. |
-| Windows x64 with Direct3D 11 | [Portable ZIP](https://github.com/SYMBaiEX/hall-pass/releases/download/v0.1.31/Hall-Pass-0.1.31-windows-x86_64.zip) | Extract the whole folder and open `Hall Pass.exe`. |
-| Linux x86_64 with Vulkan, targeting Ubuntu 24.04 | [Portable archive](https://github.com/SYMBaiEX/hall-pass/releases/download/v0.1.31/Hall-Pass-0.1.31-linux-x86_64.tar.gz) | Extract the whole folder, open `Hall-Pass` and run `./hall-pass`. |
+| Windows x64 with Direct3D 11 | [Portable ZIP](https://github.com/SYMBaiEX/hall-pass/releases/download/v0.1.32/Hall-Pass-0.1.32-windows-x86_64.zip) | Extract the whole folder and open `Hall Pass.exe`. |
+| Linux x86_64 with Vulkan, targeting Ubuntu 24.04 | [Portable archive](https://github.com/SYMBaiEX/hall-pass/releases/download/v0.1.32/Hall-Pass-0.1.32-linux-x86_64.tar.gz) | Extract the whole folder, open `Hall-Pass` and run `./hall-pass`. |
 
 Windows and Linux are **unsigned previews**. Follow the [verification and setup steps](https://hallpasslabs.com/install), keep the bundled folders together and download updates manually. Start offline on a fresh setup to install any of the nine bundled paths. If Explore has already found a newer version, reconnect to install it. Installed lessons work offline. Work stays on your device. For cross-device study, optional [Hall Pass Cloud](https://hallpasslabs.com/pricing) syncs eligible progress and compatible drafts between the Mac and browser.
 
@@ -38,12 +38,14 @@ On Mac, open the DMG in Downloads and drag **Hall Pass** onto **Applications**. 
 
 ### Your first lesson
 
-In Hall Pass 0.1.31, **Explore** opens the Marketplace. Older releases may call this **Marketplace**.
+In Hall Pass 0.1.32, **Explore** opens the Marketplace. Older releases may call this **Marketplace**.
+
+On Mac, open a lesson with a guided question, read its explanation and step through the worked example. Check your answer privately, then submit when ready to record practice. Explore the local [Course workshop](docs/experience/MAC-STUDIO.md) to author and preview a lesson.
 
 1. Open **Explore** and try a question, or scroll to **All paths**, choose a path and select **Install**. Try **Field Notes** for a short course or **Computer Science** for a longer sequence. Each install includes the courses and projects in that path. The [self-study guide](https://github.com/SYMBaiEX/hall-pass-marketplace/blob/main/curriculum/STUDY.md) suggests starting points and a five-hour week.
 2. Start a subject in **My paths** or follow the combined **Study plan**. Each passing submission unlocks the next lesson. You can browse future syllabi and revisit completed work. Checking an answer alone does not unlock the next lesson. Select the **gear** to adjust reading size. Save a bookmark or write a private note.
 3. Read the example, then try the assignment. **Check answer** or **Run** checks the current draft. **Submit** checks it again and saves the attempt. The first passing submission earns XP. You can retry freely. To check, press **⌘ Return** on Mac or **Ctrl+Enter** on Windows and Linux. Hold **Shift** with the same shortcut to submit.
-4. Tap **[Guide](docs/screens/guide-page.png)** to choose and name a companion, ask what to study next or take a quick quiz. On Mac, you can enable [ChatGPT replies](docs/GUIDE-INTEGRATION.md) in **Settings → Chat → ChatGPT via Codex**. The initial chat model is GPT-6 Luna. Search for **Practice** with the magnifying glass to revisit missed exercises, review work due today or filter by topic. Your avatar opens **Profile** with the activity calendar, completed courses and projects. In **Achievements**, select a medal to [keep its requirements open](docs/screens/pinned.png). Choose [Certificates](docs/screens/certificates.png) to save a PDF or open an unfinished path.
+4. Open **[Guide](docs/screens/guide-page.png)** to ask what to study next or take a quick quiz. On your first Mac visit, select **Start with Wisp** or choose and name another companion. On Mac, you can enable [ChatGPT replies](docs/GUIDE-INTEGRATION.md) in **Settings → Chat → ChatGPT via Codex**. The initial chat model is GPT-6 Luna. Search for **Practice** with the magnifying glass to revisit missed exercises, review work due today or filter by topic. Your avatar opens **Profile** with the activity calendar, completed courses and projects. In **Achievements**, select a medal to [keep its requirements open](docs/screens/pinned.png). Choose [Certificates](docs/screens/certificates.png) to save a PDF or open an unfinished path.
 5. Return to **Explore** to add, update or remove paths. Removing a path preserves your work. **New module** saves a starter to edit. **Import module** checks a local JSON package. **Modules folder** opens the watched directory.
 
 [Paths](docs/screens/paths.png) · [Courses](docs/screens/courses.png) · [Practice](docs/screens/practice.png) · [Settings](docs/screens/settings.png) · [Results](docs/screens/results.png) · [Level up](docs/screens/level-up.png) · [Profile](docs/screens/profile.png) · [Achievements](docs/screens/awards.png) · [Marketplace](docs/screens/market.png)
