@@ -121,10 +121,16 @@ function updateStorageNote() {
   const note = find('#storage')
   if (note) note.textContent = storageText()
 }
-function saveLast(id) {
+function saveLast(id, slug) {
   const state = read()
   state.last = id
-  write(state)
+  if (write(state) && synced) {
+    // An opened lesson supersedes a previous GPUI subject. Loading and
+    // prerequisite failures return before this point and leave it intact.
+    try {
+      localStorage.setItem(window.hpKey('hallpass.workspace.path'), slug)
+    } catch { /* The lesson itself was saved even if the preference failed. */ }
+  }
   updateStorageNote()
 }
 function statusFor(state, id, revision) {
@@ -436,7 +442,7 @@ async function open() {
       </div>
     </div>`
   renderLessonMath(find('#lesson-start'))
-  saveLast(l.id)
+  saveLast(l.id, path.slug)
   if (intro) wireTank()
   if (l.assets?.length) Promise.all(l.assets.map(id=>load('assets/'+path.slug+'-'+encodeURIComponent(id)))).then(assets=>{
     find('#assets').innerHTML = assets.filter(a=>l.assets.includes(a.id)).map(a=>

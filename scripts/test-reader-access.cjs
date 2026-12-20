@@ -962,6 +962,21 @@ test('Curriculum restores a valid draft in the selected second subject, preservi
   assert.equal(await action.getAttribute('href'), '/learn?id=' + general[1].id)
   assert.match(await action.innerText(), /Continue · Units Are Part of the Number/i)
 
+  // Opening a different subject in the reader wins over the previous GPUI selection.
+  // The fixture rejects the first load of General, which must not change resume.
+  await page.goto(origin + '/learn?id=' + general[0].id)
+  await page.locator('#retry-lesson').waitFor()
+  const chosen = () => page.evaluate(() => localStorage.getItem(window.hpKey('hallpass.workspace.path')))
+  assert.equal(await chosen(), 'ai')
+  await page.locator('#retry-lesson').click()
+  await page.locator('#lesson-start').waitFor()
+  assert.equal(await chosen(), 'general')
+  await page.goto(origin + '/curriculum')
+  assert.equal(await selected.inputValue(), 'general')
+  assert.equal(await resume.getAttribute('href'), '/learn?id=' + general[0].id)
+  assert.equal(await page.evaluate(id => JSON.parse(localStorage.getItem(
+    window.hpKey('hallpass.practice.v1'))).drafts[id]?.text, ai[0].id), draft.text)
+
   // Do not resume a stale or locked draft, or override an actual same-subject visit.
   await save({...state, drafts:{[ai[0].id]:{...draft, revision:'older'}, [ai[1].id]:{
     ...draft, exerciseId:ai[1].exerciseId, revision:ai[1].revision,
