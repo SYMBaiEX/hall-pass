@@ -5,6 +5,7 @@
     "mac:sign": "bash scripts/release-macos.sh sign",
     "mac:release": "bash scripts/release-macos.sh release",
     "mac:publish": "bash scripts/publish-macos.sh",
+    "mac:check-live": "bash scripts/check-published.sh",
     "mac:finish": "bash scripts/release-macos.sh finish",
     "cloud:dev": "sh scripts/cloud-local.sh",
     "cloud:desktop": "HP_ORIGIN=http://127.0.0.1:7402 cargo run --release --locked --bin hall-pass",

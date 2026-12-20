@@ -30,6 +30,7 @@ if [[ -z $publisher_python ]]; then
   exit 1
 fi
 "$publisher_python" -ISB scripts/test-publish-desktop.py
+"$publisher_python" -ISB scripts/test-verify-public-release.py
 node scripts/test-web-bindings.mjs
 HP_RELEASE_WASM=1 HP_GPUI_OUT="$temp" sh scripts/build-web-gpui.sh
 node scripts/test-web-bindings.mjs "$temp"
