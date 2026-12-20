@@ -452,10 +452,10 @@ pub(super) fn drawing(topic: &str, goal: u8, values: [i32; 2], width: f32) -> Di
         palette: c.signature(),
     };
     let image = PLATE.with_borrow_mut(|plate| {
-        if let Some((cached, image)) = plate.as_ref() {
-            if *cached == key {
-                return image.clone();
-            }
+        if let Some((cached, image)) = plate.as_ref()
+            && *cached == key
+        {
+            return image.clone();
         }
         let image = artwork::raster(&svg, WIDTH as u32, HEIGHT as u32, false);
         *plate = Some((key, image.clone()));

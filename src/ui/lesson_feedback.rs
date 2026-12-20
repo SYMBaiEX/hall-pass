@@ -207,8 +207,7 @@ impl Feedback<'_> {
             .when(r.pass && !matches!(self.receipt, Receipt::Unsaved), |v| {
                 v.children(self.insight.panel(
                     cx,
-                    self.path_id,
-                    self.lesson_id,
+                    (self.path_id, self.lesson_id),
                     self.revision,
                     e,
                     self.completed.is_some(),

@@ -494,30 +494,6 @@ impl RubricProgress {
     }
 }
 
-#[cfg(test)]
-mod rubric_progress_tests {
-    use super::RubricProgress;
-
-    #[test]
-    fn progress_distinguishes_unreviewed_and_revise() {
-        let incomplete = RubricProgress::new(&[Some(true), None]);
-        assert_eq!(incomplete.summary(), "1 met · 0 to revise · 1 unreviewed");
-        assert!(incomplete.guidance().contains("unreviewed"));
-        assert!(!incomplete.all_met());
-
-        let revise = RubricProgress::new(&[Some(true), Some(false), None]);
-        assert_eq!(revise.summary(), "1 met · 1 to revise · 1 unreviewed");
-        assert!(revise.guidance().contains("Edit your draft"));
-        assert!(!revise.all_met());
-
-        let complete = RubricProgress::new(&[Some(true), Some(true)]);
-        assert_eq!(complete.summary(), "All 2 met");
-        assert!(complete.all_met());
-        assert!(complete.guidance().contains("before submitting"));
-        assert!(!RubricProgress::new(&[]).all_met());
-    }
-}
-
 pub(super) fn rubric_items(e: &Exercise, review: &[Option<bool>], large: bool, cx: &Cx) -> Div {
     let mut list = col().gap(px(space::XS)).flex_none();
     for (index, criterion) in e.options.iter().enumerate() {
@@ -580,4 +556,28 @@ pub(super) fn rubric_items(e: &Exercise, review: &[Option<bool>], large: bool, c
         );
     }
     list
+}
+
+#[cfg(test)]
+mod rubric_progress_tests {
+    use super::RubricProgress;
+
+    #[test]
+    fn progress_distinguishes_unreviewed_and_revise() {
+        let incomplete = RubricProgress::new(&[Some(true), None]);
+        assert_eq!(incomplete.summary(), "1 met · 0 to revise · 1 unreviewed");
+        assert!(incomplete.guidance().contains("unreviewed"));
+        assert!(!incomplete.all_met());
+
+        let revise = RubricProgress::new(&[Some(true), Some(false), None]);
+        assert_eq!(revise.summary(), "1 met · 1 to revise · 1 unreviewed");
+        assert!(revise.guidance().contains("Edit your draft"));
+        assert!(!revise.all_met());
+
+        let complete = RubricProgress::new(&[Some(true), Some(true)]);
+        assert_eq!(complete.summary(), "All 2 met");
+        assert!(complete.all_met());
+        assert!(complete.guidance().contains("before submitting"));
+        assert!(!RubricProgress::new(&[]).all_met());
+    }
 }

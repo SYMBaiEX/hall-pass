@@ -119,8 +119,7 @@ impl Insight {
     pub(super) fn panel(
         &self,
         cx: &Cx,
-        path: &str,
-        lesson: &str,
+        (path, lesson): (&str, &str),
         revision: &str,
         exercise: &Exercise,
         recorded: bool,
