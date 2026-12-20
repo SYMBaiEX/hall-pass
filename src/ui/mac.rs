@@ -6,6 +6,7 @@ pub(super) mod kit;
 mod lesson;
 pub(super) mod motion;
 mod orientation;
+pub(super) mod tank;
 pub(super) mod workshop;
 
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
@@ -65,6 +66,10 @@ impl Hall {
         self.show_task = stage == Stage::Exercise;
         if self.show_task && self.notebook.is_none() && self.report.is_none() {
             self.focus_answer(w, cx);
+        } else if stage == Stage::Example
+            && let Some(input) = &self.reader_session.input
+        {
+            input.update(cx, |input, cx| input.focus(w, cx));
         } else {
             w.focus(&self.focus, cx);
         }

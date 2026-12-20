@@ -227,6 +227,19 @@ pub(super) fn search_field(search: &Entity<InputState>, label: &'static str, hei
     )
 }
 
+fn course_kind_menu(cx: &Cx, kinds: [(Kind, &'static str); 3], selected: Kind) -> Div {
+    let label = kinds.iter().find(|(kind, _)| *kind == selected).unwrap().1;
+    div().child(action_menu(
+        cx,
+        "course-kinds",
+        label.into(),
+        kinds
+            .into_iter()
+            .map(|(kind, name)| (name.to_owned(), kind == selected, Change::Kind(kind).into()))
+            .collect(),
+    ))
+}
+
 impl<P: Progress> View<'_, P> {
     fn query(&self, cx: &Cx) -> String {
         self.search.read(cx).value().trim().to_lowercase()
@@ -257,7 +270,15 @@ impl<P: Progress> View<'_, P> {
     }
     pub fn paths(&self, cx: &Cx) -> Div {
         let q = self.query(cx);
-        let results = self.results(cx);
+        let saved = cfg!(target_os = "macos") && self.selection.status == Status::Saved;
+        // A path can be underway even when the last course studied is
+        // complete. Bookmarks, in contrast, match individual lessons.
+        let results = if cfg!(target_os = "macos") && self.selection.status == Status::Started {
+            self.index
+                .search(self.modules, &self.progress, &q, "", Selection::default())
+        } else {
+            self.results(cx)
+        };
         let compact = compact_catalog();
         let mut paths = Vec::new();
         let modules = self.modules.iter().collect::<Vec<_>>();
@@ -280,11 +301,19 @@ impl<P: Progress> View<'_, P> {
             let n = path.iter().filter(|l| self.progress.done(m, l)).count();
             let complete = n == path.len();
             #[cfg(target_os = "macos")]
+            if self.selection.status == Status::Started
+                && (complete || (n == 0 && !path.iter().any(|l| self.progress.started(m, l))))
+            {
+                continue;
+            }
+            #[cfg(target_os = "macos")]
             let current = q.is_empty() && current_path.as_deref() == Some(m.id.as_str());
             #[cfg(not(target_os = "macos"))]
             let current = false;
             let count_projects = m.courses.iter().filter(|c| c.project).count();
-            let details = if q.is_empty() {
+            let details = if saved {
+                count(hits.len(), "bookmarked lesson", "bookmarked lessons")
+            } else if q.is_empty() {
                 format!(
                     "{}  ·  {}  ·  {}",
                     count(m.courses.len() - count_projects, "course", "courses"),
@@ -298,7 +327,9 @@ impl<P: Progress> View<'_, P> {
                     first.hit.map_or(&first.course.title, |l| &l.title)
                 )
             };
-            let label = if complete {
+            let label = if saved {
+                "View bookmarks"
+            } else if complete {
                 "Review"
             } else if n > 0 {
                 "Continue"
@@ -413,7 +444,7 @@ impl<P: Progress> View<'_, P> {
                             .flex_1()
                             .min_w_0()
                             .gap(px(space::XS))
-                            .when(n > 0, |v| {
+                            .when(n > 0 && !saved, |v| {
                                 v.child(
                                     txt(
                                         format!("{}% complete", n * 100 / path.len()),
@@ -428,10 +459,15 @@ impl<P: Progress> View<'_, P> {
                                 )
                                 .child(div().flex_1().min_w_0().child(bar(n, path.len(), true)))
                             })
-                            .when(n == 0, |v| {
+                            .when(n == 0 || saved, |v| {
                                 v.child(
                                     txt(
-                                        if q.is_empty() {
+                                        if saved {
+                                            first
+                                                .hit
+                                                .map_or(&first.course.title, |l| &l.title)
+                                                .clone()
+                                        } else if q.is_empty() {
                                             format!("Start with {}", m.courses[0].title)
                                         } else {
                                             m.difficulty.clone()
@@ -455,6 +491,12 @@ impl<P: Progress> View<'_, P> {
                         tag("arrow-right", label, colors().accent).flex_none()
                     }),
             );
+            #[cfg(all(target_os = "macos", feature = "visual-tests"))]
+            let tile = if saved && paths.is_empty() {
+                smoke::companion::probe(tile, "bookmarked-path")
+            } else {
+                tile
+            };
             paths.push(tile)
         }
         let mut page = col()
@@ -513,17 +555,52 @@ impl<P: Progress> View<'_, P> {
                         .flex_none(),
                     ),
             );
+        #[cfg(target_os = "macos")]
+        {
+            let options = [
+                (Status::All, "All paths"),
+                (Status::Started, "In progress"),
+                (Status::Saved, "Bookmarked"),
+            ];
+            page = page.child(mac::kit::segments(
+                cx,
+                "path-filter",
+                options
+                    .into_iter()
+                    .map(|(value, name)| {
+                        (
+                            name,
+                            name.to_owned(),
+                            self.selection.status == value,
+                            Change::Status(value).into(),
+                        )
+                    })
+                    .collect(),
+            ));
+        }
         if paths.is_empty() {
             page = page.child(self.no_matches(cx, "paths"));
         }
-        page.children(tile_rows_with_gap(
+        let grid = tile_rows_with_gap(
             paths,
             viewport().columns(
                 layout::PATH_TILE_MIN,
                 if cfg!(target_os = "macos") { 3 } else { 2 },
             ),
             if compact { space::SM } else { space::MD },
-        ))
+        );
+        #[cfg(target_os = "macos")]
+        let grid = grid.into_iter().enumerate().map(|(row, strip)| {
+            mac::motion::settle(
+                (
+                    SharedString::from(format!("paths-{}", self.selection.status as usize)),
+                    row,
+                ),
+                row,
+                strip,
+            )
+        });
+        page.children(grid)
     }
 
     pub fn map(&self, id: &str, cx: &Cx) -> Div {
@@ -623,6 +700,16 @@ impl<P: Progress> View<'_, P> {
                 },
             ));
         #[cfg(target_os = "macos")]
+        {
+            heading = heading.child(mac::kit::progress(
+                "path-progress",
+                m.title.clone(),
+                done,
+                lessons.len(),
+                colors().green,
+            ));
+        }
+        #[cfg(target_os = "macos")]
         if done < lessons.len() {
             heading = heading.child(detail_meta(
                 if let Some(step) = required {
@@ -694,6 +781,18 @@ impl<P: Progress> View<'_, P> {
             None if self.scoped.is_some() => "Browse your other installed paths.",
             None => "Explore to find another path to install.",
         };
+        #[cfg(target_os = "macos")]
+        let (heading, detail) = match (noun, searching, self.selection.status) {
+            ("paths", false, Status::Saved) => (
+                "No bookmarks yet".to_owned(),
+                "Select Bookmark in a lesson to find its path here.",
+            ),
+            ("paths", false, Status::Started) => (
+                "No paths in progress".to_owned(),
+                "Open a lesson from All paths to get started.",
+            ),
+            _ => (heading, detail),
+        };
         card()
             .gap(px(space::SM))
             .p(px(space::LG))
@@ -732,10 +831,11 @@ impl<P: Progress> View<'_, P> {
         let preferred = self.host.current_path();
         #[cfg(not(target_os = "macos"))]
         let preferred: Option<String> = None;
+        let saved = cfg!(target_os = "macos") && self.selection.status == Status::Saved;
         let mut seen = BTreeSet::new();
         let rows = results
             .iter()
-            .filter(|r| seen.insert((r.path.id.as_str(), r.course.id.as_str())))
+            .filter(|r| saved || seen.insert((r.path.id.as_str(), r.course.id.as_str())))
             .collect::<Vec<_>>();
         let selected = self.selection;
         let all = rows.len();
@@ -791,46 +891,45 @@ impl<P: Progress> View<'_, P> {
                 })
                 .collect(),
         ));
-        let kind_label = [
+        let kinds = [
             (Kind::All, "All types"),
             (Kind::Courses, "Courses"),
             (Kind::Projects, "Projects"),
-        ]
-        .iter()
-        .find(|(kind, _)| *kind == selected.kind)
-        .unwrap()
-        .1;
-        let kinds = if cfg!(target_os = "macos") || viewport().inner() < 890. {
-            div().child(action_menu(
+        ];
+        #[cfg(target_os = "macos")]
+        let kinds = if viewport().inner() >= 980. {
+            mac::kit::segments(
                 cx,
-                "course-kinds",
-                kind_label.into(),
-                [
-                    (Kind::All, "All types"),
-                    (Kind::Courses, "Courses"),
-                    (Kind::Projects, "Projects"),
-                ]
-                .into_iter()
-                .map(|(kind, name)| {
-                    (
-                        name.to_owned(),
+                "course-types",
+                kinds
+                    .into_iter()
+                    .map(|(kind, label)| {
+                        (
+                            label,
+                            label.to_owned(),
+                            selected.kind == kind,
+                            Change::Kind(kind).into(),
+                        )
+                    })
+                    .collect(),
+            )
+        } else {
+            course_kind_menu(cx, kinds, selected.kind)
+        };
+        #[cfg(not(target_os = "macos"))]
+        let kinds = if viewport().inner() < 890. {
+            course_kind_menu(cx, kinds, selected.kind)
+        } else {
+            row()
+                .gap(px(space::TINY))
+                .children(kinds.into_iter().map(|(kind, name)| {
+                    chip(
+                        cx,
+                        if kind == Kind::All { "All" } else { name },
                         kind == selected.kind,
                         Change::Kind(kind).into(),
                     )
-                })
-                .collect(),
-            ))
-        } else {
-            row().gap(px(space::TINY)).children(
-                [
-                    (Kind::All, "All"),
-                    (Kind::Courses, "Courses"),
-                    (Kind::Projects, "Projects"),
-                ]
-                .map(|(kind, name)| {
-                    chip(cx, name, kind == selected.kind, Change::Kind(kind).into())
-                }),
-            )
+                }))
         };
         let clear = selected.kind != Kind::All
             || selected.status != Status::All
@@ -878,7 +977,7 @@ impl<P: Progress> View<'_, P> {
             clear,
             page_view,
             Paging {
-                noun: "results",
+                noun: if saved { "bookmarks" } else { "results" },
                 filters: None,
             },
             |slice| {
@@ -913,13 +1012,20 @@ impl<P: Progress> View<'_, P> {
                     if i > 0 || grouped {
                         panel = panel.child(rule());
                     }
-                    panel = panel.child(self.course_row(
-                        cx,
-                        r,
-                        scoped,
-                        preferred.as_deref(),
-                        query_empty,
-                    ));
+                    let course = self.course_row(cx, r, scoped, preferred.as_deref(), query_empty);
+                    #[cfg(target_os = "macos")]
+                    let course = mac::motion::settle(
+                        (
+                            SharedString::from(format!(
+                                "courses-{}-{}-{}",
+                                selected.status as usize, selected.kind as usize, selected.page
+                            )),
+                            i,
+                        ),
+                        i,
+                        course,
+                    );
+                    panel = panel.child(course);
                 }
                 if grouped { list.child(panel) } else { panel }
             },
@@ -940,7 +1046,13 @@ impl<P: Progress> View<'_, P> {
         let start = page * PER_PAGE;
         let end = (start + PER_PAGE).min(all);
         let compact = compact_catalog();
+        let numbered =
+            cfg!(target_os = "macos") && viewport().inner() >= 820. && paging.filters.is_none();
         let pager = || {
+            #[cfg(target_os = "macos")]
+            if numbered {
+                return mac::kit::pages(cx, page, pages);
+            }
             row()
                 .items_center()
                 .gap(px(if compact { space::TINY } else { space::XS }))
@@ -1052,7 +1164,7 @@ impl<P: Progress> View<'_, P> {
         page_view = page_view.child(summary);
         page_view
             .child(render(start..end))
-            .when(pages > 1 && !compact, |v| {
+            .when(pages > 1 && !compact && !numbered, |v| {
                 v.child(
                     row()
                         .justify_end()
@@ -1081,6 +1193,52 @@ impl<P: Progress> View<'_, P> {
         query_empty: bool,
     ) -> Div {
         let (m, c) = (r.path, r.course);
+        #[cfg(target_os = "macos")]
+        if self.selection.status == Status::Saved
+            && let Some(lesson) = r.hit
+        {
+            let locked = self.progress.prerequisite(m, lesson).is_some();
+            let action = if locked {
+                Destination::Syllabus(m, c)
+            } else {
+                Destination::Study(m, lesson)
+            };
+            let verb = if locked {
+                "View prerequisite"
+            } else {
+                "Open lesson"
+            };
+            let control = tap(
+                cx,
+                format!("{verb} · {} · {}", lesson.title, c.title),
+                self.host.destination(action),
+            )
+            .flex()
+            .items_center()
+            .gap(px(space::SM))
+            .w_full()
+            .px(px(space::MD))
+            .py(px(space::SM))
+            .hover(|v| v.bg(rgb(colors().hover)))
+            .child(icon(
+                if locked { "lock" } else { "book-open" },
+                mark::MEDIUM,
+                colors().soft,
+            ))
+            .child(
+                col()
+                    .flex_1()
+                    .min_w_0()
+                    .gap(px(space::TINY))
+                    .child(title(lesson.title.clone(), ty::SMALL_TITLE))
+                    .child(txt(c.title.clone(), ty::META, colors().soft)),
+            )
+            .when(!compact_catalog(), |v| {
+                v.child(txt(verb, ty::CONTROL, colors().soft))
+            })
+            .child(icon("chevron-right", mark::SMALL, colors().soft));
+            return div().child(control);
+        }
         let (symbol, color) = emblem(&m.id);
         let compact = compact_catalog();
         let dense_progress = compact && viewport().inner() < 740.;
@@ -1437,7 +1595,22 @@ impl<P: Progress> View<'_, P> {
                         }
                     }),
             )
-            .child(bar(n, ls.len(), true))
+            .child({
+                #[cfg(target_os = "macos")]
+                {
+                    mac::kit::progress(
+                        "course-completion",
+                        c.title.clone(),
+                        n,
+                        ls.len(),
+                        colors().green,
+                    )
+                }
+                #[cfg(not(target_os = "macos"))]
+                {
+                    bar(n, ls.len(), true)
+                }
+            })
             .when_some(required, |v, l| {
                 v.child(
                     row()
@@ -1475,14 +1648,33 @@ impl<P: Progress> View<'_, P> {
         };
         for (i, h) in c.chapters.iter().enumerate() {
             let mut panel = card().overflow_hidden();
+            let header = row()
+                .when(cfg!(target_os = "macos"), |v| {
+                    v.bg(material::fill(Level::Tile))
+                })
+                .px(px(padding))
+                .py(px(row_y))
+                .gap(px(space::SM));
+            #[cfg(target_os = "macos")]
+            let completed = h
+                .lessons
+                .iter()
+                .filter(|l| self.progress.done(m, l))
+                .count();
+            #[cfg(target_os = "macos")]
+            let header = header.child(mac::kit::ring(
+                ("chapter-progress", i),
+                &h.title,
+                completed,
+                h.lessons.len(),
+                24.,
+            ));
+            #[cfg(target_os = "macos")]
+            let progress = format!("{completed} of {} complete", h.lessons.len());
+            #[cfg(not(target_os = "macos"))]
+            let progress = count(h.lessons.len(), "lesson", "lessons");
             panel = panel.child(
-                row()
-                    .when(cfg!(target_os = "macos"), |v| {
-                        v.bg(material::fill(Level::Tile))
-                    })
-                    .px(px(padding))
-                    .py(px(row_y))
-                    .gap(px(space::SM))
+                header
                     .child(
                         title(
                             if cfg!(target_os = "macos") {
@@ -1499,25 +1691,7 @@ impl<P: Progress> View<'_, P> {
                         .min_w_0()
                         .flex_1(),
                     )
-                    .child(
-                        txt(
-                            if cfg!(target_os = "macos") {
-                                format!(
-                                    "{} of {} complete",
-                                    h.lessons
-                                        .iter()
-                                        .filter(|l| self.progress.done(m, l))
-                                        .count(),
-                                    h.lessons.len()
-                                )
-                            } else {
-                                count(h.lessons.len(), "lesson", "lessons")
-                            },
-                            ty::CONTROL,
-                            colors().soft,
-                        )
-                        .flex_none(),
-                    ),
+                    .child(txt(progress, ty::CONTROL, colors().soft).flex_none()),
             );
             for (j, l) in h.lessons.iter().enumerate() {
                 if let Some(prerequisite) = self.progress.prerequisite(m, l) {
@@ -1566,24 +1740,26 @@ impl<P: Progress> View<'_, P> {
                         // Only this second action may fetch a lesson. Resolve it from
                         // current progress so a sync cannot leave stale guidance.
                         let action = format!("Open “{}” first", prerequisite.title);
-                        panel = panel.child(
-                            tap(
-                                cx,
-                                action.clone(),
-                                self.host.destination(Destination::Study(m, prerequisite)),
-                            )
-                            .bg(material::fill(Level::Selected))
-                            .px(px(padding))
-                            .py(px(space::SM))
-                            .hover(|s| s.bg(rgb(colors().hover)))
-                            .child(
-                                row()
-                                    .gap(px(space::SM))
-                                    .child(icon("book-open", mark::SMALL, colors().accent))
-                                    .child(txt(action, ty::BODY, colors().ink).flex_1().min_w_0())
-                                    .child(icon("arrow-right", mark::SMALL, colors().accent)),
-                            ),
+                        let disclosure = tap(
+                            cx,
+                            action.clone(),
+                            self.host.destination(Destination::Study(m, prerequisite)),
+                        )
+                        .bg(material::fill(Level::Selected))
+                        .px(px(padding))
+                        .py(px(space::SM))
+                        .hover(|s| s.bg(rgb(colors().hover)))
+                        .child(
+                            row()
+                                .gap(px(space::SM))
+                                .child(icon("book-open", mark::SMALL, colors().accent))
+                                .child(txt(action, ty::BODY, colors().ink).flex_1().min_w_0())
+                                .child(icon("arrow-right", mark::SMALL, colors().accent)),
                         );
+                        #[cfg(target_os = "macos")]
+                        let disclosure =
+                            material::reveal(("prerequisite", j), div().child(disclosure));
+                        panel = panel.child(disclosure);
                     }
                     continue;
                 }

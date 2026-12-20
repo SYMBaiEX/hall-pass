@@ -427,8 +427,14 @@ impl Hall {
             }
             BrowsePath(id) => {
                 let query = self.query(cx);
+                let saved = cfg!(target_os = "macos")
+                    && self.page == Page::Paths
+                    && self.selection.status == catalog::Status::Saved;
                 self.go(Page::Map(id), w, cx);
                 self.clear_filters(query, w, cx);
+                if saved {
+                    self.selection.status = catalog::Status::Saved;
+                }
             }
             SearchCourses(query) => {
                 if self.finder.open {
@@ -438,7 +444,13 @@ impl Hall {
                 self.clear_filters(query, w, cx);
                 self.search.update(cx, |s, cx| s.focus(w, cx));
             }
-            ClearFilters => self.clear_filters(String::new(), w, cx),
+            ClearFilters => {
+                self.clear_filters(String::new(), w, cx);
+                // The Clear button disappears. Restore a live Browse focus
+                // target so keyboard shortcuts still reach the page.
+                #[cfg(target_os = "macos")]
+                w.focus(&self.focus, cx);
+            }
             ShowPrerequisite(id) => self.explained_lock = id,
             Kind(kind) => {
                 self.selection.kind = kind;

@@ -65,44 +65,25 @@ impl<'a> Example<'a> {
     pub(super) fn render(&self, code: bool, large: bool) -> Div {
         let c = colors();
         let (prior, current) = self.visible.split_at(self.start);
-        col()
+        material::surface(col(), Level::Panel)
+            .rounded(px(look().corner(radius::CARD)))
+            .p(px(look().space(space::MD)))
             .w_full()
             .min_w_0()
-            .gap(px(space::MD))
+            .gap(px(space::SM))
             .when(self.total > 1, |v| {
-                let rail =
-                    if self.total <= 12 {
-                        row().flex_1().min_w_0().gap(px(space::TINY)).children(
-                            (1..=self.total).map(|i| {
-                                div().h(px(3.)).flex_1().rounded_full().bg(rgb(
-                                    if i <= self.number {
-                                        c.ink
-                                    } else {
-                                        c.strong_edge
-                                    },
-                                ))
-                            }),
-                        )
-                    } else {
-                        div().flex_1().h(px(3.)).bg(rgb(c.strong_edge)).child(
-                            div()
-                                .h_full()
-                                .w(relative(self.number as f32 / self.total as f32))
-                                .bg(rgb(c.ink)),
-                        )
-                    };
+                let label = format!("Step {} of {}", self.number, self.total);
                 v.child(
                     row()
-                        .gap(px(space::SM))
-                        .child(
-                            txt(
-                                format!("Step {} of {}", self.number, self.total),
-                                ty::CONTROL,
-                                c.soft,
-                            )
-                            .font_weight(FontWeight::MEDIUM),
-                        )
-                        .child(rail),
+                        .gap(px(space::MD))
+                        .child(title(label.clone(), ty::CONTROL).flex_none())
+                        .child(div().flex_1().min_w_0().child(kit::progress(
+                            "example-progress",
+                            label,
+                            self.number,
+                            self.total,
+                            c.lilac,
+                        ))),
                 )
             })
             .child(if code {
@@ -115,25 +96,21 @@ impl<'a> Example<'a> {
                     .min_w_0()
                     .gap(px(space::SM))
                     .when(!prior.is_empty(), |v| {
-                        v.child(
-                            reader::rich(prior, large)
-                                .pl(px(space::MD + 2.))
-                                .opacity(0.84),
-                        )
+                        v.child(reader::rich(prior, large).px(px(space::SM)))
                     })
-                    .child(
+                    .child(material::reveal(
+                        ("example-step", self.number),
                         reader::rich(current, large)
-                            .border_l_2()
-                            .border_color(rgb(c.lilac))
-                            .pl(px(space::MD))
-                            .py(px(space::TINY)),
-                    )
+                            .rounded(px(look().corner(radius::CONTROL)))
+                            .bg(rgb(mix(c.panel, c.lilac, 10)))
+                            .p(px(space::SM)),
+                    ))
             })
     }
 }
 
 impl Stage {
-    fn label(self, compact: bool) -> &'static str {
+    pub(in crate::ui) fn label(self, compact: bool) -> &'static str {
         match (self, compact) {
             (Self::Overview, true) => "Intro",
             (Self::Overview, _) => "Overview",
@@ -147,47 +124,27 @@ impl Stage {
 
 impl Hall {
     pub(in crate::ui) fn stage_tabs(&self, l: &Lesson, cx: &Cx) -> Div {
-        let c = colors();
-        let width = viewport().inner();
-        let compact = width < 510.;
-        let actions = row()
-            .gap(px(if compact { 0. } else { space::XS }))
-            .children(
-                [
-                    Stage::Overview,
-                    Stage::Read,
-                    Stage::Example,
-                    Stage::Exercise,
-                ]
-                .into_iter()
-                .filter(|&s| s != Stage::Example || !l.example.trim().is_empty())
-                .map(|stage| {
-                    let current = stage == self.lesson_stage;
-                    key_tap(cx, stage.label(false), Act::LessonStage(stage))
-                        .aria_selected(current)
-                        .h(px(40.))
-                        .flex()
-                        .items_center()
-                        .justify_center()
-                        .px(px(if compact { space::XS } else { space::SM }))
-                        .border_b_2()
-                        .border_color(rgb(if current { c.ink } else { c.deep }))
-                        .hover(|s| s.bg(rgb(c.hover)))
-                        .child(
-                            txt(
-                                stage.label(compact),
-                                ty::CONTROL,
-                                if current { c.ink } else { c.soft },
-                            )
-                            .font_weight(if current {
-                                FontWeight::SEMIBOLD
-                            } else {
-                                FontWeight::NORMAL
-                            }),
-                        )
-                }),
-            );
-        actions.flex_none()
+        let compact = viewport().inner() < 510.;
+        let options = [
+            Stage::Overview,
+            Stage::Read,
+            Stage::Example,
+            Stage::Exercise,
+        ]
+        .into_iter()
+        .filter(|&s| s != Stage::Example || !l.example.trim().is_empty())
+        .map(|stage| {
+            (
+                stage.label(compact),
+                stage.label(false).to_owned(),
+                stage == self.lesson_stage,
+                Act::LessonStage(stage),
+            )
+        })
+        .collect();
+        kit::segments(cx, "lesson-stages", options)
+            .flex_none()
+            .h(px(40.))
     }
 
     pub(in crate::ui) fn guided_page(
@@ -251,7 +208,7 @@ impl Hall {
             .w_full()
             .flex_none()
             .items_center()
-            .child(content)
+            .child(motion::settle(SharedString::from(id.clone()), 0, content))
             .pb(px(layout::PAGE_BOTTOM));
         col()
             .min_w_0()
@@ -325,7 +282,9 @@ impl Hall {
                 self.reader_session.prediction.as_ref(),
                 |v, (step, guess)| {
                     v.child(
-                        col()
+                        material::surface(col(), Level::Tile)
+                            .rounded(px(look().corner(radius::CONTROL)))
+                            .p(px(space::SM))
                             .gap(px(space::XS))
                             .child(txt(
                                 format!("Your prediction after step {step}"),

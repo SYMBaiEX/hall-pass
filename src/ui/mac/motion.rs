@@ -34,9 +34,48 @@ pub(in crate::ui) fn medal_scale(seconds: f32) -> f32 {
     0.4 + 0.6 * unit(SUCCESS, seconds / 0.58)
 }
 
+// Stagger the first few rows by one frame each, then finish together.
+// Fade in place so a click on a newly filtered result always hits its target.
+fn row_phase(index: usize, t: f32) -> f32 {
+    let delay = index.min(4) as f32 * 0.07;
+    reveal(((t - delay) / (1. - delay)).clamp(0., 1.))
+}
+
+pub(in crate::ui) fn settle(
+    id: impl Into<super::ElementId>,
+    index: usize,
+    content: super::Div,
+) -> super::AnyElement {
+    use super::*;
+    if !material::motion() {
+        return content.into_any_element();
+    }
+    content
+        .with_animation(
+            id,
+            Animation::new(Duration::from_millis(230)),
+            move |v, t| v.opacity(0.6 + row_phase(index, t) * 0.4),
+        )
+        .into_any_element()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn late_rows_start_later_and_finish_on_the_same_frame() {
+        assert!(row_phase(0, 0.2) > row_phase(3, 0.2));
+        for row in [0, 2, 4, usize::MAX] {
+            assert_eq!(row_phase(row, 0.), 0.);
+            assert_eq!(row_phase(row, 1.), 1.);
+            for frame in 1..=60 {
+                assert!(
+                    row_phase(row, frame as f32 / 60.) >= row_phase(row, (frame - 1) as f32 / 60.)
+                );
+            }
+        }
+    }
 
     #[test]
     fn reversing_a_drawer_carries_velocity_and_stays_inside_the_window() {

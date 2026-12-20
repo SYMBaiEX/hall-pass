@@ -35,7 +35,11 @@ pub(in crate::ui) fn choices(
     options: Vec<(String, bool, Act)>,
 ) -> Div {
     let controls = ButtonGroup::new(name)
-        .when(appearance::controls::compact_viewport(), |g| g.small())
+        .when(name == "Lesson tools", |g| g.multiple(true))
+        .when(
+            name == "Lesson tools" || appearance::controls::compact_viewport(),
+            |g| g.small(),
+        )
         .children(
             options
                 .into_iter()
@@ -55,10 +59,10 @@ pub(in crate::ui) fn choices(
         .id(SharedString::from(format!("choices-{name}")))
         .child(controls);
     #[cfg(feature = "visual-tests")]
-    let group = if name == "Interface" {
-        smoke::companion::probe(group, "interface-style")
-    } else {
-        group
+    let group = match name {
+        "Interface" => smoke::companion::probe(group, "interface-style"),
+        "Lesson tools" => smoke::companion::probe(group, "lesson-notes"),
+        _ => group,
     };
     div().child(group)
 }
@@ -126,4 +130,85 @@ pub(in crate::ui) fn weekly_goal(cx: &Cx, current: usize) -> Div {
     #[cfg(feature = "visual-tests")]
     let slot = smoke::companion::probe(slot, "weekly-goal");
     div().child(slot)
+}
+
+/// Keep the order and actions together. Optional stages (e.g. Example) can
+/// disappear without changing which action a keyboard selection dispatches.
+pub(in crate::ui) fn segments(
+    cx: &Cx,
+    id: &'static str,
+    options: Vec<(&'static str, String, bool, Act)>,
+) -> Div {
+    use gpui_component::tab::Tab;
+    let current = options.iter().position(|o| o.2).unwrap_or(0);
+    let tabs = TabBar::new(id)
+        .segmented()
+        .when(viewport().inner() < 510., |t| t.small())
+        .children(options.iter().map(|(label, description, _, _)| {
+            let label = *label;
+            let content = div().child(label);
+            #[cfg(feature = "visual-tests")]
+            let content = content.on_children_prepainted(move |bounds, _, _| {
+                smoke::companion::remember(label, bounds[0].center());
+            });
+            Tab::new().aria_label(description.clone()).child(content)
+        }))
+        .selected_index(current)
+        .on_click(cx.listener(move |h, i: &usize, w, cx| {
+            if let Some((_, _, false, action)) = options.get(*i) {
+                h.act(action.clone(), w, cx)
+            }
+        }));
+    row().child(div().child(tabs))
+}
+
+pub(in crate::ui) fn pages(cx: &Cx, page: usize, total: usize) -> Div {
+    let pager = gpui_component::pagination::Pagination::new("library-pages")
+        .small()
+        .visible_pages(5)
+        .total_pages(total)
+        .current_page(page + 1)
+        .on_click(cx.listener(|h, p: &usize, w, cx| {
+            h.act(catalog::Change::Results(p.saturating_sub(1)).into(), w, cx)
+        }));
+    row().child(pager)
+}
+
+pub(in crate::ui) fn ring(
+    id: impl Into<ElementId>,
+    name: &str,
+    done: usize,
+    total: usize,
+    size: f32,
+) -> impl IntoElement {
+    let complete = done == total && total > 0;
+    ProgressCircle::new(id)
+        .accessibility_label(format!("{name}, {done} of {total} lessons completed"))
+        .size(px(size))
+        .flex_none()
+        .color(rgb(if done == 0 {
+            colors().soft
+        } else {
+            colors().green
+        }))
+        .value(100. * done as f32 / total.max(1) as f32)
+        .when(complete, |v| {
+            v.child(icon("check", mark::SMALL, colors().green))
+        })
+}
+
+pub(in crate::ui) fn progress(
+    id: impl Into<ElementId>,
+    name: String,
+    done: usize,
+    total: usize,
+    color: u32,
+) -> Div {
+    div().w_full().child(
+        gpui_component::progress::Progress::new(id)
+            .accessibility_label(name)
+            .small()
+            .color(rgb(if done == 0 { colors().soft } else { color }))
+            .value(100. * done as f32 / total.max(1) as f32),
+    )
 }
