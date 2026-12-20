@@ -60,6 +60,7 @@ Run `sh website/sync.sh` before the browser checks. These use Node, Playwright a
 | `node scripts/test-classroom.cjs` | Private due dates, lost response, feedback, linked revision comparison and learner separation |
 | `python3 -B -m unittest discover -s classroom -t .` | Local HTTP and SQLite behavior including concurrent delivery |
 | `bash scripts/smoke.sh navigation` | Compact desktop task, reset cancellation with Escape, exact answer recovery and practice queue |
+| `bash scripts/smoke.sh mac-studio` | Mac chapter openings, pump controls, example predictions, keyboard navigation, course workshop, wrong answer, correction, credit and continuation at 1320 × 870 and 560 × 610 |
 
 These checks use synthetic work. Assistive technology and first-time learner studies still need human review.
 
