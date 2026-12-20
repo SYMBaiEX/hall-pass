@@ -305,6 +305,39 @@ async function check(browser, width, reduced = false) {
     '/',
   ]) {
     await visit(path)
+    if (path === '/install') {
+      const chooser = page.getByRole('group', { name: 'Operating system' })
+      const browserStudy = page.locator('main').getByRole('link', { name: 'Use Hall Pass in your browser' })
+      const sample = page.locator('main').getByRole('link', { name: 'try a free lesson', exact: true })
+      const release = 'https://github.com/SYMBaiEX/hall-pass/releases/'
+      const platforms = [
+        ['Mac', 'silicon', release + 'latest/download/Hall-Pass-macOS-arm64.dmg'],
+        ['Windows', 'windows', release + 'download/v0.1.31/Hall-Pass-0.1.31-windows-x86_64.zip'],
+        ['Linux', 'linux', release + 'download/v0.1.31/Hall-Pass-0.1.31-linux-x86_64.tar.gz'],
+        ['Intel Mac', 'intel', null],
+      ]
+      const first = chooser.getByRole('button', {name:'Mac', exact:true})
+      await first.waitFor()
+      await first.press('Enter')
+      for (const [index, [label, id, download]] of platforms.entries()) {
+        if (index) await page.keyboard.press('ArrowRight')
+        const choice = chooser.getByRole('button', {name:label, exact:true})
+        const panel = page.locator('#' + id)
+        await panel.waitFor()
+        assert.equal(await choice.getAttribute('aria-pressed'), 'true')
+        assert(await choice.evaluate(el => el === document.activeElement))
+        assert(await browserStudy.isVisible())
+        assert(await sample.isVisible())
+        assert.equal(await browserStudy.getAttribute('href'), '/learn')
+        assert.equal(await sample.getAttribute('href'), '/sample-lesson')
+        if (download) assert.equal(await panel.locator('.actions .btn-primary').first().getAttribute('href'), download)
+        if (id === 'windows' || id === 'linux') {
+          assert.equal(await panel.getByRole('link', {name:'SHA-256 checksum'}).getAttribute('href'), download + '.sha256')
+          assert.equal(await panel.getByRole('link', {name:'Release notes'}).getAttribute('href'), release + 'tag/v0.1.31')
+        }
+        assert(await page.evaluate(() => document.body.scrollWidth <= innerWidth), label)
+      }
+    }
     if (path === '/desktop') {
       await page.locator('[data-image=code]').press('ArrowRight')
       await page.locator('[data-image=home][aria-pressed=true]').waitFor()
@@ -450,9 +483,103 @@ async function check(browser, width, reduced = false) {
   )
   await page.close()
 }
+async function checkPlatformDefaults(browser) {
+  const cases = [
+    ['Windows', {platform:'Windows', mobile:false}, 'Win32', 'Windows NT 10.0', 'windows'],
+    ['Linux', {platform:'Linux', mobile:false}, 'Linux x86_64', 'X11; Linux x86_64', 'linux'],
+    ['Legacy Windows', undefined, 'Win32', 'Windows NT 10.0', 'windows'],
+    ['Legacy Linux', undefined, 'Linux x86_64', 'X11; Linux x86_64', 'linux'],
+    ['Android', {platform:'Android', mobile:true}, 'Linux armv8l', 'Android; Mobile', 'silicon'],
+    ['Linux mobile hint', {platform:'Linux', mobile:true}, 'Linux x86_64', 'Linux x86_64', 'silicon'],
+    ['Legacy Android', undefined, 'Linux x86_64', 'Linux; Android', 'silicon'],
+    ['ChromeOS', undefined, 'Linux x86_64', 'X11; CrOS x86_64', 'silicon'],
+    ['Mac', {platform:'macOS', mobile:false}, 'MacIntel', 'Macintosh', 'silicon'],
+    ['Unknown', undefined, '', 'Unknown', 'silicon'],
+  ]
+  async function local(page) {
+    await page.route('**/*', route => {
+      const url = new URL(route.request().url())
+      if (url.origin !== origin) return route.abort()
+      if (url.pathname === '/auth/options') return route.fulfill({json:{signedIn:false}})
+      const file = 'website/public' + url.pathname + (url.pathname.includes('.') ? '' : '.html')
+      return fs.existsSync(file) ? route.fulfill({path:file}) : route.fulfill({status:404,body:''})
+    })
+  }
+  async function selected(page, id) {
+    const buttons = page.getByRole('group', {name:'Operating system'}).locator('button')
+    await buttons.first().waitFor()
+    assert.equal(await page.locator('[data-desktop-platform] button[aria-pressed=true]').getAttribute('aria-controls'), id)
+    assert(await page.locator('#' + id).isVisible())
+  }
+  for (const [name, hints, platform, agent, expected] of cases) {
+    const page = await browser.newPage({viewport:{width:390,height:844},reducedMotion:'reduce'})
+    await page.addInitScript(({hints, platform, agent}) => {
+      Object.defineProperty(navigator, 'userAgentData', {value:hints, configurable:true})
+      Object.defineProperty(navigator, 'platform', {value:platform, configurable:true})
+      Object.defineProperty(navigator, 'userAgent', {value:agent, configurable:true})
+    }, {hints, platform, agent})
+    await local(page)
+    await page.goto(origin + '/install')
+    await selected(page, expected)
+    assert.equal(new URL(page.url()).hash, '', name)
+    if (name === 'Windows' || name === 'Linux') {
+      // Skip to content is an unrelated fragment, but the detected platform
+      // must still be used when that URL is opened or refreshed.
+      await page.locator('.hp-skip').press('Enter')
+      await page.waitForURL(origin + '/install#page-title')
+      await selected(page, expected)
+      await page.reload()
+      await selected(page, expected)
+      await page.goto(origin + '/pricing')
+      await page.goto(origin + '/install#page-title')
+      await selected(page, expected)
+
+      // In-page navigation must preserve an explicitly chosen platform,
+      // and Back must restore its platform fragment.
+      const other = expected === 'windows' ? 'linux' : 'windows'
+      await page.locator('[data-desktop-platform] button[aria-controls=' + other + ']').press('Enter')
+      await selected(page, other)
+      await page.locator('.hp-skip').press('Enter')
+      await page.waitForURL(origin + '/install#page-title')
+      await selected(page, other)
+      await page.goBack()
+      await page.waitForURL(origin + '/install#' + other)
+      await selected(page, other)
+
+      for (const [hash, id] of [['windows','windows'],['linux','linux'],['silicon','silicon'],['intel','intel'],['updates','silicon']]) {
+        await page.goto(origin + '/install#' + hash)
+        await selected(page,id)
+        assert.equal(new URL(page.url()).hash, '#' + hash)
+      }
+      await page.goto(origin + '/pricing')
+      await page.locator('.passes .pass').first().getByRole('link',{name:'Choose your desktop download'}).click()
+      await page.waitForURL(origin + '/install')
+      await selected(page, expected)
+      await page.locator('[data-desktop-platform] button[aria-controls=windows]').press('Home')
+      await selected(page,'silicon')
+      await page.goBack()
+      await page.waitForURL(origin + '/pricing')
+      await page.goForward()
+      await page.waitForURL(origin + '/install#silicon')
+      await selected(page,'silicon')
+      await page.goto(origin + '/releases')
+      await page.locator('[data-switch] [aria-pressed=true]').waitFor()
+      assert.equal(await page.locator('[data-switch] [aria-pressed=true]').getAttribute('aria-controls'),'v0.1.31')
+    }
+    await page.close()
+  }
+  const unscripted = await browser.newPage({javaScriptEnabled:false})
+  await local(unscripted)
+  await unscripted.goto(origin + '/install')
+  for(const id of ['silicon','windows','linux','intel']) assert(await unscripted.locator('#'+id).isVisible())
+  await unscripted.close()
+  console.log('Installation platform defaults, explicit anchors, keyboard/Back and unscripted access passed')
+}
+
 ;(async () => {
   const browser = await chromium.launch({ channel: 'chrome', args: ['--enable-unsafe-swiftshader'] })
   try {
+    await checkPlatformDefaults(browser)
     await check(browser, 1440)
     await check(browser, 390)
     await check(browser, 320, true)

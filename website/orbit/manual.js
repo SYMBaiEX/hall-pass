@@ -3,8 +3,25 @@ window.PublicSite.register('/orbit/manual.js', (signal) => {
   const article = document.querySelector('.reading, [data-plan-guide]')
   if (!article) return
 
+  function desktopPlatform() {
+    const hints = navigator.userAgentData
+    const agent = navigator.userAgent
+    if (hints?.mobile || /Android|Mobile|Tablet|CrOS/i.test(agent)) return null
+    if (hints?.platform === 'Windows') return 'windows'
+    if (hints?.platform === 'Linux' && hints.mobile === false) return 'linux'
+    if (hints?.platform) return null
+    // Older browsers expose a coarse legacy platform string. Exclude mobile
+    // and ChromeOS above; the Linux package still lists its supported architecture.
+    if (/^Win(32|64)$/.test(navigator.platform)) return 'windows'
+    if (/^Linux (x86_64|i[3-6]86|aarch64)$/.test(navigator.platform) &&
+        /\b(?:X11|Linux)\b/.test(agent)) return 'linux'
+    return null
+  }
+
   for (const group of article.querySelectorAll('[data-switch]')) {
     const panels = [...group.querySelectorAll(':scope > [data-label]')]
+    const platform = group.hasAttribute('data-desktop-platform') ? desktopPlatform() : null
+    const initial = panels.find(panel => panel.id === platform) || panels[0]
     const bar = document.createElement('div')
     bar.className = 'instrument-head'
     bar.textContent = group.dataset.switch
@@ -46,9 +63,9 @@ window.PublicSite.register('/orbit/manual.js', (signal) => {
         choose(panel)
         if (anchor !== panel) anchor.scrollIntoView()
         else group.scrollIntoView()
-      } else if (!location.hash) choose(panels[0])
+      } else if (!location.hash) choose(initial)
     }
-    choose(panels[0])
+    choose(initial)
     followLink()
     window.addEventListener('hashchange', followLink, { signal })
   }
