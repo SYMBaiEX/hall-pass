@@ -72,6 +72,11 @@ fn main() -> Result<()> {
             }
         }
         Some("install") => println!("{}", Library::scan().install(&local(), &read(path()?)?)?),
+        Some("research") => {
+            let query = args[2..].join(" ");
+            let sources = research::search(&query)?;
+            println!("{}", serde_json::to_string_pretty(&sources)?);
+        }
         Some("marketplace") => marketplace_command(&args[2..])?,
         Some("audit" | "test-marketplace") => {
             let packages = args.get(2).map(PathBuf::from).unwrap_or_else(|| {
@@ -118,7 +123,7 @@ fn main() -> Result<()> {
             }
         }
         Some("help" | "--help") => println!(
-            "hall-pass [validate FILE | install FILE | list | schema | registry-schema | check-registry FILE | marketplace [list | install ID | remove ID] | audit [PACKAGES] | test-marketplace [PACKAGES]]"
+            "hall-pass [research QUERY | validate FILE | install FILE | list | schema | registry-schema | check-registry FILE | marketplace [list | install ID | remove ID] | audit [PACKAGES] | test-marketplace [PACKAGES]]"
         ),
         Some(x) if !x.starts_with("-psn") => anyhow::bail!("Unknown command. Try --help"),
         #[cfg(feature = "desktop")]

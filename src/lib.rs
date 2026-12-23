@@ -17,6 +17,7 @@ pub mod market_query;
 pub mod marketplace;
 pub mod practice;
 pub mod registry;
+pub mod research;
 pub mod store;
 pub use content::*;
 pub use store::*;

@@ -45,6 +45,24 @@ In **Paths**, open Reading Intervals. Run `30`, then `25`. Submit the passing an
 
 To edit raw JSON on Mac, choose **Explore → Module tools → Save starter JSON…** and save your starter in Documents. On earlier builds this action is **New module**. Edit your ID, attribution and lesson. Use **Import module** to bring the JSON file into your library. **Modules folder** opens the install directory. The default on macOS is `~/Library/Application Support/Hall Pass/Modules`. Keep working copies outside this directory. Import checks compatibility and replaces an installed copy atomically. Use a newer compatible version for any changes to an installed file. A last-known-good copy protects an existing module if a direct replacement is malformed or incompatible. The Marketplace shows the file and cause. Removing the original from the watched directory unloads it and retires its cached copy on the next scan. Progress remains keyed to stable IDs.
 
+## Discover sources with Exa
+
+The Hall Pass authoring CLI includes optional [Exa web search](https://exa.ai/docs/search).
+Set `EXA_API_KEY` in your shell to enable it. A research request sends only
+the query you type and returns up to five HTTPS source candidates with titles and
+relevant highlights as JSON.
+
+```sh
+"$hp" research "official documentation of Python list comprehensions"
+```
+
+Review the original pages, confirm that they support the lesson, and record the
+URL and the date you actually checked it in the lesson's `sources` array.
+Search results are candidates for editorial review. The command does not install
+or edit a lesson, share learner progress, or create a citation automatically.
+It is disabled when `HALL_PASS_OFFLINE=1`. Existing lessons continue to work
+offline without an Exa key.
+
 ## Build your own path
 
 Start from the template and choose a fresh module ID before distributing your work. Teach one skill per lesson. Show a worked example with different inputs from the test. Make the task self-contained, specify units and include enough information to solve it offline. Give a hint that moves the learner forward and feedback explaining why the answer works.

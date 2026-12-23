@@ -180,7 +180,7 @@ For iPhone and iPad, follow the [native iOS build guide](ios/README.md). The Xco
 
 In the Mac source build, press **⌘K** and search for **Course workshop**. Start with a working example, preview it as a learner and save an unfinished draft or export an installable module. See the [Mac walkthrough](docs/experience/MAC-STUDIO.md).
 
-Use the [authoring guide](docs/AUTHORING.md), [starter](templates/starter.json), [schema](https://github.com/SYMBaiEX/hall-pass-marketplace/blob/main/schemas/module.schema.json) and [complete example](https://github.com/SYMBaiEX/hall-pass-marketplace/blob/main/packages/edu.fieldnotes.json). Drop a valid file into the Modules folder while Hall Pass is running. The same parser and grader handle community and official paths.
+Use the [authoring guide](docs/AUTHORING.md), [starter](templates/starter.json), [schema](https://github.com/SYMBaiEX/hall-pass-marketplace/blob/main/schemas/module.schema.json) and [complete example](https://github.com/SYMBaiEX/hall-pass-marketplace/blob/main/packages/edu.fieldnotes.json). Drop a valid file into the Modules folder while Hall Pass is running. The same parser and grader handle community and official paths. For online curriculum research, use the optional [Exa source discovery command](docs/AUTHORING.md#discover-sources-with-exa).
 
 The executable doubles as a CLI. To build only the CLI with no GPUI dependency, use the commands below. That build shares the same output filename as the desktop binary. Re-run the packaging script to build the app again.
 
