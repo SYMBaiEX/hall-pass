@@ -1,5 +1,6 @@
 {
   "cleanUrls": true,
+  "git": { "deploymentEnabled": { "**": false, "main": true } },
   "functions": { "api/portal.js": { "includeFiles": "server/content.bin" } },
   "buildCommand": "sh sync.sh",
   "outputDirectory": "public",
