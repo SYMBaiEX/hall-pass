@@ -52,7 +52,6 @@ Use Chrome with hardware WebGPU, Rust with the wasm32-unknown-unknown target, Py
 
 ```sh
 npm ci
-npm ci --prefix website
 sh website/sync.sh
 npm ci --prefix experiments/wisp-vgpu --ignore-scripts
 npm run build --prefix experiments/wisp-vgpu

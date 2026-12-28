@@ -11,7 +11,7 @@ import woff2 from 'wawoff2'
 const cache = new URL('../.vercel/cache/public-media/', import.meta.url)
 const recipe = createHash('sha256')
   .update(await readFile(new URL(import.meta.url)))
-  .update(await readFile(new URL('../package-lock.json', import.meta.url)))
+  .update(await readFile(new URL('../../package-lock.json', import.meta.url)))
   .update(JSON.stringify(sharp.versions))
 let reused = 0
 async function encode(name, source, convert) {

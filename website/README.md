@@ -8,9 +8,15 @@ For SpacetimeAuth and cross-device sync, follow the [cloud setup guide](../docs/
 - `website/.study/` contains the lesson index, individual exercises, desktop tour, screenshots and test fixtures. Keep it outside any public file server. The local Rust service checks the session before sending study pages or data.
 - The Vercel build generates a private `server/content.bin` archive and its `server/content.js` index for the Node function in `api/portal.js`. Keep this bundle private. The function checks the database session on each protected request. Signed-out readers see the demo and sign-in dialog. The public repository and offline Mac edition remain open.
 
+## Deployments
+
+The website and the static music callback are separate npm workspaces. Run `npm ci` at the repository root to install both with the browser test tools. The website reads the pinned packages and fonts from its own `node_modules` and shared files outside this folder. Keep the workspace lock at the repository root and check the asset build after dependency updates.
+
+Vercel can skip the music callback on website-only changes. Keep the callback independent of other packages. Its production project also compares `music-auth/` against the last production revision before installing anything. Run `node scripts/check-callback.mjs` to verify the return flow locally.
+
 ## Public site
 
-Install the website dependencies with `npm ci --prefix website` and run `sh website/sync.sh` from the repo root before previewing. The build inserts the shared navigation and footer from `frame.html` and `frame.py` into the marketing pages and generated journal. Edit the source pages, then rebuild. Run `node scripts/test-public-shell.cjs`, `node scripts/test-orbit.cjs` and `node scripts/test-workspace-entry.cjs` with Playwright and Chrome installed.
+Install the website dependencies with `npm ci --workspace hall-pass-web` and run `sh website/sync.sh` from the repo root before previewing. The build inserts the shared navigation and footer from `frame.html` and `frame.py` into the marketing pages and generated journal. Edit the source pages, then rebuild. Run `node scripts/test-public-shell.cjs`, `node scripts/test-orbit.cjs` and `node scripts/test-workspace-entry.cjs` with Playwright and Chrome installed.
 
 Run `CHECK=1 node scripts/benchmark-public.cjs website/public` for cold-load budgets, idle layout counts and GPU resource checks. See the [website benchmarks](PERFORMANCE.md) for the scenarios and before/after results. The build compresses the public preview gallery and fonts without changing the offline app assets.
 

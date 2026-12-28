@@ -31,7 +31,7 @@ wait_for() {
   exit 1
 }
 
-if [ ! -d website/node_modules/jose ]; then npm --prefix website ci; fi
+if [ ! -d website/node_modules/jose ]; then npm ci; fi
 sh website/sync.sh
 python3 website/server/bundle.py
 if ! curl -sf --max-time 1 http://127.0.0.1:3700/v1/ping >/dev/null; then

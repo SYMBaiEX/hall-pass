@@ -2,6 +2,7 @@
   "cleanUrls": true,
   "git": { "deploymentEnabled": { "**": false, "main": true } },
   "functions": { "api/portal.js": { "includeFiles": "server/content.bin" } },
+  "installCommand": "npm ci --workspace hall-pass-web --ignore-scripts --no-fund --no-audit",
   "buildCommand": "sh sync.sh",
   "outputDirectory": "public",
   "rewrites": [

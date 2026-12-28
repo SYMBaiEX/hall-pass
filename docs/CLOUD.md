@@ -34,7 +34,6 @@ Use Node 22 or newer, npm, Python 3, Rust, OpenSSL, curl, Chrome for tests and a
 ```sh
 rustup target add wasm32-unknown-unknown
 npm ci
-npm --prefix website ci
 sh scripts/spacetime-local.sh install
 ```
 

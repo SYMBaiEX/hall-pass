@@ -39,7 +39,7 @@ jobs:
           node scripts/test-guide-packed.cjs
           node --check music-auth/return.js
           node scripts/check-callback.mjs
-          npm ci --prefix website --ignore-scripts
+          npm ci --ignore-scripts
           npm test --prefix website
           python3 -B scripts/test-security.py
           test -s website/public/delete-account.html
@@ -50,7 +50,6 @@ jobs:
           test ! -e website/public/learn.html
       - name: Verify email sign-in on web and the Mac callback
         run: |
-          npm ci --ignore-scripts
           npx --no-install playwright install --with-deps chromium
           npm run test:email
           node --test scripts/test-cloud-client.cjs scripts/test-cloud-recovery.cjs scripts/test-cloud-offline.cjs scripts/test-cloud-lab.cjs
