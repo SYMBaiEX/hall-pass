@@ -6,9 +6,10 @@ import { join } from 'node:path'
 import sharp from 'sharp'
 import woff2 from 'wawoff2'
 
-// Cache only public encodings, outside both the deployed and private trees.
+// Keep encodings at the repository root. The website is an npm workspace,
+// so its own .vercel directory is discarded on a fresh checkout.
 // A changed source, encoder, recipe or damaged cache entry requires a fresh encode.
-const cache = new URL('../.vercel/cache/public-media/', import.meta.url)
+const cache = new URL('../../.vercel/cache/public-media/', import.meta.url)
 const recipe = createHash('sha256')
   .update(await readFile(new URL(import.meta.url)))
   .update(await readFile(new URL('../../package-lock.json', import.meta.url)))
@@ -63,8 +64,7 @@ for (const entry of await readdir(output, { recursive: true })) {
   await writeFile(page, next)
 }
 
-// Serialize the full-resolution conversions to bound build memory on CI.
-for (const file of files) {
+async function screenshot(file) {
   const source = join(showcase, file)
   const dest = source.replace(/\.png$/, '.webp')
   const webp = await encode(file + '.webp', await readFile(source), async bytes => {
@@ -76,6 +76,11 @@ for (const file of files) {
   })
   await writeFile(dest, webp)
   if (!originals.has(file)) await unlink(source)
+}
+
+// Bound the number of full-resolution images in memory on a two-core builder.
+for (let i = 0; i < files.length; i += 2) {
+  await Promise.all(files.slice(i, i + 2).map(screenshot))
 }
 
 // Reuse the exact font weights and glyph coverage of the offline app. Later
