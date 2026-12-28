@@ -8,11 +8,12 @@ import sharp from 'sharp'
 
 test('public media encodings are reused and invalidate on damage or change', async t => {
   const website = fileURLToPath(new URL('../', import.meta.url))
-  const root = await mkdtemp(join(website, '.asset-check-'))
-  t.after(() => rm(root, { recursive: true, force: true }))
+  const fixture = await mkdtemp(join(website, '.asset-check-'))
+  const root = join(fixture, 'website')
+  t.after(() => rm(fixture, { recursive: true, force: true }))
   for (const dir of ['scripts', 'site/showcase', 'site/orbit', 'site/media']) await mkdir(join(root, dir), { recursive: true })
   await copyFile(join(website, 'scripts/marketing-assets.mjs'), join(root, 'scripts/marketing-assets.mjs'))
-  await writeFile(join(root, 'package-lock.json'), '{}')
+  await writeFile(join(fixture, 'package-lock.json'), '{}')
   const font = 'Geist-Regular.ttf'
   await copyFile(join(website, '../Vendor/Geist', font), join(root, 'site/media', font))
   await writeFile(join(root, 'site/base.css'), "@font-face{font-family:Geist;src:url('/media/Geist-Regular.ttf')}")
@@ -31,6 +32,6 @@ test('public media encodings are reused and invalidate on damage or change', asy
   await writeFile(join(root, '.vercel/cache/public-media/photo.png.webp'), 'broken')
   assert.deepEqual(await build('red', 1), cold)
   assert.notDeepEqual(await build('blue', 1), cold)
-  await writeFile(join(root, 'package-lock.json'), '{"lockfileVersion":3}')
+  await writeFile(join(fixture, 'package-lock.json'), '{"lockfileVersion":3}')
   await build('blue', 0)
 })

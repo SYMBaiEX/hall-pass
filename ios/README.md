@@ -9,7 +9,7 @@ Use an Apple Silicon Mac with full Xcode 26 or later selected for command-line b
 ```sh
 rustup target add aarch64-apple-ios aarch64-apple-ios-sim
 python3 -B scripts/marketplace.py setup
-npm --prefix website ci --omit=dev
+npm ci --workspace hall-pass-web --omit=dev
 cargo fetch --locked --target aarch64-apple-ios --target aarch64-apple-ios-sim
 ```
 

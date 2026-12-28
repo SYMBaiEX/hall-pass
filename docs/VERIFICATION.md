@@ -22,7 +22,7 @@ python3 -B scripts/marketplace.py verify
 cargo test --locked --no-default-features --test registry --test modules
 ```
 
-On a development Mac, run `cargo test --locked --test registry --test modules` to include Cloud profile isolation and pending work. Run `bash scripts/smoke.sh marketplace` in a desktop session to exercise the empty library, install and removal through GPUI. For the browser check, provision Node dependencies with `npm ci --ignore-scripts` and `npm ci --prefix website --ignore-scripts`, then run `sh website/sync.sh`, `python3 -B scripts/test-marketplace.py` and `node --test scripts/test-web-marketplace.cjs` with Chrome installed. [The browser test](../scripts/test-web-marketplace.cjs) uses isolated local data and intercepts network requests.
+On a development Mac, run `cargo test --locked --test registry --test modules` to include Cloud profile isolation and pending work. Run `bash scripts/smoke.sh marketplace` in a desktop session to exercise the empty library, install and removal through GPUI. For the browser check, provision Node dependencies with `npm ci --ignore-scripts`, then run `sh website/sync.sh`, `python3 -B scripts/test-marketplace.py` and `node --test scripts/test-web-marketplace.cjs` with Chrome installed. [The browser test](../scripts/test-web-marketplace.cjs) uses isolated local data and intercepts network requests.
 
 ### Live public catalog and offline restart
 

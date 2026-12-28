@@ -1,10 +1,9 @@
 # Public website performance
 
-Run this check at the repository root on macOS or Linux with Chrome installed. Use Node and npm compatible with the website lockfile. The last command starts an ephemeral loopback server and exits nonzero if the performance checks fail.
+Run this check at the repository root on macOS or Linux with Chrome installed. Use Node and npm compatible with the repository lockfile. The last command starts an ephemeral loopback server and exits nonzero if the performance checks fail.
 
 ```sh
 npm ci
-npm ci --prefix website
 sh website/sync.sh
 CHECK=1 node scripts/benchmark-public.cjs website/public 3
 ```

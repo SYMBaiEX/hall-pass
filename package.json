@@ -1,6 +1,8 @@
 {
   "name": "hall-pass-desktop",
   "private": true,
+  "packageManager": "npm@11.20.0",
+  "workspaces": ["website", "music-auth"],
   "scripts": {
     "mac:sign": "bash scripts/release-macos.sh sign",
     "mac:release": "bash scripts/release-macos.sh release",
