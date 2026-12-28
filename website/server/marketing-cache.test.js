@@ -28,8 +28,10 @@ test('public media encodings are reused and invalidate on damage or change', asy
     return bytes
   }
   const cold = await build('red', 0)
+  // A fresh workspace only receives the cache from the repository root.
+  await rm(join(root, '.vercel'), { recursive: true, force: true })
   assert.deepEqual(await build('red', 2), cold)
-  await writeFile(join(root, '.vercel/cache/public-media/photo.png.webp'), 'broken')
+  await writeFile(join(fixture, '.vercel/cache/public-media/photo.png.webp'), 'broken')
   assert.deepEqual(await build('red', 1), cold)
   assert.notDeepEqual(await build('blue', 1), cold)
   await writeFile(join(fixture, 'package-lock.json'), '{"lockfileVersion":3}')
