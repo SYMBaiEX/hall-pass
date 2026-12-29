@@ -210,6 +210,15 @@ impl Hall {
             .items_center()
             .child(motion::settle(SharedString::from(id.clone()), 0, content))
             .pb(px(layout::PAGE_BOTTOM));
+        #[cfg(feature = "visual-tests")]
+        let page = page.relative().child(
+            canvas(
+                |b, _, _| smoke::READER_TOP.set(Some(b.top())),
+                |_, _, _, _| (),
+            )
+            .absolute()
+            .inset_0(),
+        );
         col()
             .min_w_0()
             .min_h_0()

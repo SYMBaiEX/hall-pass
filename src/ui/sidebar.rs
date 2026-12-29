@@ -58,6 +58,10 @@ impl Sidebar {
             close: cx.focus_handle(),
         }
     }
+    #[cfg(target_os = "macos")]
+    pub(super) fn settled(&self) -> bool {
+        self.fade.is_none() && !self.drawer
+    }
     pub fn expanded(&self) -> bool {
         if docked() {
             !look().sidebar_collapsed
@@ -390,9 +394,10 @@ impl Hall {
                 Some(self.p.active.clone())
             };
             if let Some((module, _, _, _)) = key.as_deref().and_then(|id| self.lib.lookup(id)) {
-                let path = module.path();
-                let total = path.len();
-                let count = self.p.count(module, &path);
+                let (total, count) = module.ordered().fold((0, 0), |(total, count), l| {
+                    let completed = count < self.p.completed.len() && self.p.done(module, l);
+                    (total + 1, count + usize::from(completed))
+                });
 
                 panel = panel.child(div().flex_1()).child(desk::current_path(
                     cx,

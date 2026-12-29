@@ -6,6 +6,8 @@ pub(super) mod kit;
 mod lesson;
 pub(super) mod motion;
 mod orientation;
+mod panels;
+pub(super) use panels::Panels;
 pub(super) mod tank;
 pub(super) mod workshop;
 

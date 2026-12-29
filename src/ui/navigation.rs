@@ -139,6 +139,54 @@ fn dot_range(current: usize, count: usize) -> std::ops::Range<usize> {
     start..(start + nav::DOT_LIMIT).min(count)
 }
 
+// Only the two neighbors need owned keys. Borrow the unlocked lesson IDs
+// for the toolbar rather than allocating every UID on each reader repaint.
+struct LessonRoute<'a> {
+    pos: usize,
+    total_steps: usize,
+    previous: Option<String>,
+    following: Option<String>,
+    allowed: HashSet<&'a str>,
+}
+
+impl<'a> LessonRoute<'a> {
+    fn queued(seq: &'a [String], pos: usize, limit: usize, m: &Module) -> Self {
+        let visible = &seq[..limit.min(seq.len())];
+        Self {
+            pos,
+            total_steps: seq.len(),
+            previous: pos.checked_sub(1).map(|i| seq[i].clone()),
+            following: seq
+                .get(pos + 1)
+                .filter(|key| visible.contains(key))
+                .cloned(),
+            allowed: visible
+                .iter()
+                .filter_map(|id| {
+                    let (module, lesson) = id.split_once('/')?;
+                    (module == m.id).then_some(lesson)
+                })
+                .collect(),
+        }
+    }
+
+    fn course(p: &Profile, m: &'a Module, current: &Lesson) -> Self {
+        let path = m.path();
+        let pos = path.iter().position(|v| v.id == current.id).unwrap_or(0);
+        let limit = path.iter().take_while(|v| p.done(m, v)).count() + 1;
+        Self {
+            pos,
+            total_steps: path.len(),
+            previous: pos.checked_sub(1).map(|i| m.uid(path[i])),
+            following: path
+                .get(pos + 1)
+                .filter(|_| pos + 1 < limit)
+                .map(|v| m.uid(v)),
+            allowed: path.iter().take(limit).map(|v| v.id.as_str()).collect(),
+        }
+    }
+}
+
 impl Hall {
     pub(super) fn lesson_toolbar(
         &self,
@@ -150,33 +198,31 @@ impl Hall {
     ) -> (Div, (&'static str, Act)) {
         // Keep the selected plan or practice order stable after successful submissions.
         let uid = m.uid(l);
-        let practicing = self.queue.contains(&uid);
+        let queued = self.queue.iter().position(|id| id == &uid);
+        let practicing = queued.is_some();
         let planned = practicing && self.p.in_plan;
-        // Borrow the existing queue. A plan can contain hundreds of lessons.
-        let path;
-        let seq = if practicing {
-            &self.queue
+        let route = if let Some(pos) = queued {
+            let limit = if planned {
+                study::route(&self.lib)
+                    .take_while(|(path, step)| self.p.done(path, step))
+                    .count()
+                    + 1
+            } else {
+                self.queue.len()
+            };
+            LessonRoute::queued(&self.queue, pos, limit, m)
         } else {
-            path = m.ordered().map(|step| m.uid(step)).collect::<Vec<_>>();
-            &path
+            LessonRoute::course(&self.p, m, l)
         };
-        let limit = if planned {
-            study::route(&self.lib)
-                .take_while(|(path, step)| self.p.done(path, step))
-                .count()
-                + 1
-        } else if practicing {
-            seq.len()
-        } else {
-            m.ordered().take_while(|step| self.p.done(m, step)).count() + 1
-        };
-        let allowed: HashSet<_> = seq.iter().take(limit).map(String::as_str).collect();
-        let pos = seq.iter().position(|id| id == &uid).unwrap_or(0);
-        let next = if let Some(k) = seq
-            .get(pos + 1)
-            .filter(|k| allowed.contains(k.as_str()) && self.p.done(m, l))
-        {
-            ("Next", Act::Go(Page::Study(k.clone())))
+        let LessonRoute {
+            pos,
+            total_steps,
+            previous,
+            following,
+            allowed,
+        } = route;
+        let next = if let Some(k) = following.filter(|_| self.p.done(m, l)) {
+            ("Next", Act::Go(Page::Study(k)))
         } else if planned {
             ("Study plan", Act::Go(Page::Plan))
         } else if practicing {
@@ -208,10 +254,10 @@ impl Hall {
             let mut total = 0;
             let mut chapter_lessons = vec![];
             for (i, lesson) in chapter.lessons.iter().enumerate() {
-                let key = m.uid(lesson);
-                if !allowed.contains(key.as_str()) {
+                if !allowed.contains(lesson.id.as_str()) {
                     continue;
                 }
+                let key = m.uid(lesson);
                 let passed = self.p.done(m, lesson);
                 total += 1;
                 first.get_or_insert_with(|| key.clone());
@@ -299,12 +345,12 @@ impl Hall {
                 ))
                 .child(menu)
                 .child(div().flex_1().min_w_0())
-                .when(pos > 0, |v| {
+                .when_some(previous, |v, key| {
                     v.child(nav_icon(
                         cx,
                         "Previous lesson",
                         "chevron-left",
-                        Act::Go(Page::Study(seq[pos - 1].clone())),
+                        Act::Go(Page::Study(key)),
                     ))
                 })
                 .when(next.0 == "Next", |v| {
@@ -392,9 +438,9 @@ impl Hall {
             ""
         };
         let count_label = if narrow && compact_outline {
-            format!("{}/{}", pos + 1, seq.len())
+            format!("{}/{}", pos + 1, total_steps)
         } else {
-            format!("{position}{} / {}", pos + 1, seq.len())
+            format!("{position}{} / {}", pos + 1, total_steps)
         };
         let count = txt(count_label, ty::META, colors().soft)
             .whitespace_nowrap()
@@ -460,7 +506,7 @@ impl Hall {
         let outline_detail = format!(
             "{position_context} · {} of {} · {}",
             pos + 1,
-            seq.len(),
+            total_steps,
             l.title
         );
         if compact_outline {
@@ -507,8 +553,8 @@ impl Hall {
         if compact_outline {
             bar = bar.child(div().flex_1().min_w_0());
         }
-        if pos > 0 {
-            let previous = Act::Go(Page::Study(seq[pos - 1].clone()));
+        if let Some(key) = previous {
+            let previous = Act::Go(Page::Study(key));
             if compact {
                 bar = bar.child(nav_icon(cx, "Previous", "chevron-left", previous));
             } else {
@@ -553,6 +599,44 @@ mod tests {
         COMPACT_OUTLINE, COMPACT_PICKER_MIN, MEDIUM_PICKER_MIN, MEDIUM_TOOLBAR_CHROME,
         compact_chrome, compact_picker_width, dot_range, layout, medium_picker_width, nav,
     };
+
+    #[test]
+    fn lesson_neighbors_respect_locks_and_queued_subject_boundaries() {
+        use super::LessonRoute;
+        use hall_pass::{Module, Profile, today};
+        let mut m: Module =
+            serde_json::from_str(include_str!("../../templates/starter.json")).unwrap();
+        let lessons = &mut m.courses[0].chapters[0].lessons;
+        let mut other = lessons[0].clone();
+        other.id = "next".into();
+        other.exercise.id = "next-check".into();
+        lessons.truncate(1);
+        lessons.push(other);
+        let first = m.ordered().next().unwrap();
+        let second = m.ordered().nth(1).unwrap();
+        let mut p = Profile::default();
+        let start = LessonRoute::course(&p, &m, first);
+        assert_eq!((start.pos, start.total_steps), (0, 2));
+        assert!(start.previous.is_none() && start.following.is_none());
+        assert_eq!(start.allowed, [first.id.as_str()].into());
+        p.submit(&m, first, true, today());
+        assert_eq!(
+            LessonRoute::course(&p, &m, first).following,
+            Some(m.uid(second))
+        );
+        let end = LessonRoute::course(&p, &m, second);
+        assert_eq!(end.previous, Some(m.uid(first)));
+        assert!(end.following.is_none());
+        let queue = [m.uid(first), "other/next".into(), m.uid(second)];
+        let plan = LessonRoute::queued(&queue, 0, 2, &m);
+        assert_eq!(plan.following.as_deref(), Some("other/next"));
+        assert_eq!(plan.allowed, [first.id.as_str()].into());
+        assert!(LessonRoute::queued(&queue, 0, 1, &m).following.is_none());
+        let review = LessonRoute::queued(&queue, 2, queue.len(), &m);
+        assert_eq!(review.previous.as_deref(), Some("other/next"));
+        assert_eq!(review.allowed.len(), 2);
+        assert!(review.following.is_none());
+    }
 
     #[test]
     fn compact_outline_leaves_room_for_back_syllabus_and_both_arrows() {

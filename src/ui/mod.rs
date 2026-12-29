@@ -92,9 +92,21 @@ actions!(
 pub fn run() {
     #[cfg(target_os = "ios")]
     chrome::ios_access::install();
-    gpui_platform::application()
+    #[cfg(target_os = "macos")]
+    let (application, fonts) = {
+        // The small Guide surface uses the same font IDs, fallback fonts and
+        // CoreText rasterizer as the window that shaped the transcript.
+        let platform = gpui_platform::current_platform(false);
+        let fonts = platform.text_system();
+        (Application::with_platform(platform), fonts)
+    };
+    #[cfg(not(target_os = "macos"))]
+    let application = gpui_platform::application();
+    application
         .with_assets(gpui_kit_assets::AllAssets)
-        .run(|cx| {
+        .run(move |cx| {
+            #[cfg(target_os = "macos")]
+            cx.set_global(wisp::InkFonts(fonts));
             // UIKit doesn't expose desktop font families through font-kit. Register
             // a GPUI fallback before the component library probes the system fonts.
             #[cfg(target_os = "ios")]
@@ -498,6 +510,8 @@ struct Hall {
     player: music::Player,
     plugins: plugins::Plugins,
     sidebar: sidebar::Sidebar,
+    #[cfg(target_os = "macos")]
+    panels: mac::Panels,
     busy: bool,
     submitting: bool,
     refresh: bool,
@@ -649,6 +663,8 @@ impl Hall {
             player: music::Player::new(w, cx),
             plugins: plugins::Plugins::load(),
             sidebar: sidebar::Sidebar::new(cx),
+            #[cfg(target_os = "macos")]
+            panels: mac::Panels::new(cx),
             busy: false,
             submitting: false,
             refresh: false,
@@ -1173,22 +1189,52 @@ impl Render for Hall {
         Viewport::update(workspace_size(w));
         #[cfg(target_os = "ios")]
         Viewport::set_keyboard_visible(w.insets().ime.bottom > px(0.));
-        self.landmarks.clear();
         reset_ids();
         let extent = self
             .sidebar
             .extent(w, self.p.reduce_motion || cx.reduce_motion(), cx);
         let docked = sidebar::docked();
         let width = if docked { sidebar::width(extent) } else { 0. };
-        let header = self.header(cx);
-        let content = Viewport::with_sidebar(width, || self.frame(cx));
+        #[cfg(target_os = "macos")]
+        let panels = mac::Panels::active(self, w).then_some(&self.panels);
+        #[cfg(target_os = "macos")]
+        let cached =
+            panels.filter(|_| docked && self.sidebar.settled() && self.celebration.is_none());
+        #[cfg(target_os = "macos")]
+        if cached.is_some() {
+            self.landmarks.clear_lesson();
+        } else {
+            self.landmarks.clear();
+        }
+        #[cfg(not(target_os = "macos"))]
+        self.landmarks.clear();
+        let header = || self.header(cx).into_any_element();
+        let content = || {
+            Viewport::with_sidebar(width, || self.frame(cx))
+                .flex_1()
+                .min_w_0()
+                .w_auto()
+                .into_any_element()
+        };
+        let sidebar = || self.sidebar_panel(extent, cx).into_any_element();
+        let player = || self.study_bar(w, cx).into_any_element();
+        #[cfg(target_os = "macos")]
+        let (header, content, sidebar, player) = (
+            cached.map_or_else(header, mac::Panels::header),
+            panels.map_or_else(content, |parts| parts.page(width)),
+            (width > 0.).then(|| cached.map_or_else(sidebar, mac::Panels::sidebar)),
+            cached.map_or_else(player, mac::Panels::player),
+        );
+        #[cfg(not(target_os = "macos"))]
+        let (header, content, sidebar, player) =
+            (header(), content(), (width > 0.).then(sidebar), player());
         let body = div()
             .flex()
             .relative()
             .flex_1()
             .min_h_0()
             .w_full()
-            .when(width > 0., |v| {
+            .when_some(sidebar, |v, sidebar| {
                 v.child(
                     div()
                         .flex_none()
@@ -1196,10 +1242,10 @@ impl Render for Hall {
                         .h_full()
                         .overflow_hidden()
                         .when(cfg!(target_os = "ios"), |v| v.opacity(extent))
-                        .child(self.sidebar_panel(extent, cx)),
+                        .child(sidebar),
                 )
             })
-            .child(content.flex_1().min_w_0().w_auto())
+            .child(content)
             .when(!docked && extent > 0., |v| {
                 v.child(modal_layer(
                     "sidebar-layer",
@@ -1261,7 +1307,7 @@ impl Render for Hall {
             }))
             .child(header)
             .child(body)
-            .child(self.study_bar(w, cx))
+            .child(player)
             .when(self.player.open, |v| {
                 v.child(modal_layer("player-layer", self.player_panel(w, cx)))
             })

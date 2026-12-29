@@ -1,5 +1,5 @@
-//! Move only the two lights into Core Animation. Grain, controls and the Guide
-//! remain in GPUI. The workspace and its preview have separate view handles.
+//! Retain the two lights and their physical-pixel film together. The workspace
+//! and its preview have separate view handles.
 use super::*;
 use objc2::{rc::Retained, runtime::AnyObject};
 use std::ffi::c_void;
@@ -7,6 +7,7 @@ use std::ffi::c_void;
 unsafe extern "C" {
     fn hp_light_view(base: u32) -> *mut AnyObject;
     fn hp_light_add(view: *mut c_void, bgra: *const u8, side: usize, waves: *const Wave) -> bool;
+    fn hp_light_film(view: *mut c_void, bgra: *const u8, side: usize) -> bool;
     fn hp_light_timing(view: *const AnyObject, phase: f64, rate: f64, power: f32);
 }
 
@@ -14,6 +15,7 @@ unsafe extern "C" {
 struct PaletteKey {
     base: u32,
     tint: u32,
+    film: bool,
 }
 
 struct Layer {
@@ -28,7 +30,8 @@ impl Layer {
         // reference to a fresh, unattached NSView. GPUI also retains it on success.
         let owner = unsafe { Retained::from_raw(hp_light_view(key.base)) }?;
         let ptr = std::ptr::NonNull::from(&*owner).cast();
-        for (field, waves) in sprites(key.tint, key.base).0.iter().zip(&FIELDS) {
+        let (fields, film) = sprites(key.tint, key.base);
+        for (field, waves) in fields.iter().zip(&FIELDS) {
             let bytes = field.as_bytes(0)?;
             let side = effect::AMBIENT_FIELD as usize;
             if bytes.len() != side * side * 4 {
@@ -37,6 +40,16 @@ impl Layer {
             // SAFETY: the native code copies the pixels and all five waves
             // before returning. Only the view outlives this call.
             if !unsafe { hp_light_add(ptr.as_ptr(), bytes.as_ptr(), side, waves.as_ptr()) } {
+                return None;
+            }
+        }
+        if key.film {
+            let bytes = film.as_bytes(0)?;
+            let side = effect::FILM_TILE as usize;
+            // SAFETY: the native image copies the checked BGRA slice synchronously.
+            if bytes.len() != side * side * 4
+                || !unsafe { hp_light_film(ptr.as_ptr(), bytes.as_ptr(), side) }
+            {
                 return None;
             }
         }
@@ -119,6 +132,7 @@ impl Backdrop {
         let key = PaletteKey {
             base: c.bg,
             tint: c.glow_tint,
+            film: look().texture,
         };
         if self.key.as_ref() != Some(&key) {
             // A still theme needs no compositor allocation. Cache attach

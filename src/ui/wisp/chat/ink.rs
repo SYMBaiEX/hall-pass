@@ -17,6 +17,33 @@ impl SkyPainter for Window {
     }
 }
 
+pub(in super::super) trait InkPainter: SkyPainter {
+    fn glyph(
+        &mut self,
+        at: Point<Pixels>,
+        font: FontId,
+        id: GlyphId,
+        size: Pixels,
+        color: Option<Hsla>,
+    );
+}
+impl InkPainter for Window {
+    fn glyph(
+        &mut self,
+        at: Point<Pixels>,
+        font: FontId,
+        id: GlyphId,
+        size: Pixels,
+        color: Option<Hsla>,
+    ) {
+        let _ = if let Some(color) = color {
+            self.paint_glyph(at, font, id, size, color)
+        } else {
+            self.paint_emoji(at, font, id, size)
+        };
+    }
+}
+
 pub(in super::super) fn glint(
     w: &mut impl SkyPainter,
     at: Point<Pixels>,
@@ -236,13 +263,20 @@ impl Ink {
     }
 
     #[cfg(not(target_family = "wasm"))]
-    fn write_rich(&self, elapsed: u64, last_delta: Option<Instant>, crew: Crew, w: &mut Window) {
+    fn write_rich(
+        &self,
+        elapsed: u64,
+        last_delta: Option<Instant>,
+        crew: Crew,
+        offset: Point<Pixels>,
+        w: &mut impl SkyPainter,
+    ) {
         let Some(target) = self.destination.get() else {
             self.pen.set(None);
             return;
         };
         let now = Instant::now();
-        let point = self.follow(target, now);
+        let point = self.follow(target, now) - offset;
         let age = last_delta.map_or(0., |last| now.saturating_duration_since(last).as_secs_f32());
         let fade = (1. - age / (SETTLE as f32 / 1000.)).clamp(0., 1.);
         let phase = elapsed as f32 * 0.018;
@@ -295,9 +329,9 @@ impl Ink {
                 .inset_0(),
             )
     }
-    pub(super) fn paint(&self, ms: u64, crew: Crew, w: &mut Window) {
+    fn paint(&self, ms: u64, crew: Crew, surface: Point<Pixels>, w: &mut impl InkPainter) {
         let view = self.layout.borrow();
-        let Some((layout, mask)) = view.as_ref() else {
+        let Some((layout, _)) = view.as_ref() else {
             return;
         };
         let c = colors();
@@ -307,105 +341,148 @@ impl Ink {
         let mut top = origin.y;
         let mut start = 0;
         let mut head = None;
-        w.with_content_mask(Some(*mask), |w| {
-            for line in layout.line_layouts() {
-                let raw = &line.unwrapped_layout;
-                let mut baseline = top + (height + raw.ascent - raw.descent) / 2.;
-                let mut wrap = line.wrap_boundaries.iter().peekable();
-                let mut anchor = px(0.);
-                for (ri, run) in raw.runs.iter().enumerate() {
-                    for (gi, g) in run.glyphs.iter().enumerate() {
-                        if wrap
-                            .peek()
-                            .is_some_and(|b| b.run_ix == ri && b.glyph_ix == gi)
-                        {
-                            wrap.next();
-                            anchor = g.position.x;
-                            baseline += height;
-                        }
-                        let index = start + g.index;
-                        let Some(&at) = self.times.get(index) else {
-                            continue;
-                        };
-                        let age = ms as f32 - at;
-                        if age < 0. {
-                            continue;
-                        }
-                        let t = (age / SETTLE as f32).min(1.);
-                        let u = 1. - t;
-                        let x = origin.x + (g.position.x - anchor);
-                        let y = baseline + g.position.y;
-                        let from = point(x, y);
-                        if age < SETTLE as f32 {
-                            head = Some((from, age));
-                        }
-                        let offset = if t >= 1. {
-                            Point::default()
-                        } else {
-                            let curl = (index as f32 * 0.61).sin();
-                            // Only the arriving letters move. Keep the shaped line,
-                            // the speech clock and the pen endpoint independent.
-                            #[cfg(target_os = "macos")]
-                            let travel = 1. - crate::ui::mac::motion::reveal(t);
-                            #[cfg(not(target_os = "macos"))]
-                            let travel = u * u;
-                            point(
-                                px(travel * (6. + 3. * curl)),
-                                px(travel * (8. + 4. * curl)
-                                    - 2.7 * (t * std::f32::consts::PI).sin()),
-                            )
-                        };
-                        let ink = mix(c.ink, accent, (u * 74.) as u32);
-                        if g.is_emoji {
-                            let _ = w.paint_emoji(from + offset, run.font_id, g.id, raw.font_size);
-                        } else {
-                            let alpha = (t * 2.6).min(1.);
-                            let _ = w.paint_glyph(
-                                from + offset,
-                                run.font_id,
-                                g.id,
-                                raw.font_size,
-                                rgb(ink).opacity(alpha).into(),
-                            );
-                        }
+        for line in layout.line_layouts() {
+            let raw = &line.unwrapped_layout;
+            let mut baseline = top + (height + raw.ascent - raw.descent) / 2.;
+            let mut wrap = line.wrap_boundaries.iter().peekable();
+            let mut anchor = px(0.);
+            for (ri, run) in raw.runs.iter().enumerate() {
+                for (gi, g) in run.glyphs.iter().enumerate() {
+                    if wrap
+                        .peek()
+                        .is_some_and(|b| b.run_ix == ri && b.glyph_ix == gi)
+                    {
+                        wrap.next();
+                        anchor = g.position.x;
+                        baseline += height;
                     }
+                    let index = start + g.index;
+                    let Some(&at) = self.times.get(index) else {
+                        continue;
+                    };
+                    let age = ms as f32 - at;
+                    if age < 0. {
+                        continue;
+                    }
+                    let t = (age / SETTLE as f32).min(1.);
+                    let u = 1. - t;
+                    let x = origin.x + (g.position.x - anchor);
+                    let y = baseline + g.position.y;
+                    let from = point(x, y);
+                    if age < SETTLE as f32 {
+                        head = Some((from, age));
+                    }
+                    let offset = if t >= 1. {
+                        Point::default()
+                    } else {
+                        let curl = (index as f32 * 0.61).sin();
+                        // Only the arriving letters move. Keep the shaped line,
+                        // the speech clock and the pen endpoint independent.
+                        #[cfg(target_os = "macos")]
+                        let travel = 1. - crate::ui::mac::motion::reveal(t);
+                        #[cfg(not(target_os = "macos"))]
+                        let travel = u * u;
+                        point(
+                            px(travel * (6. + 3. * curl)),
+                            px(travel * (8. + 4. * curl) - 2.7 * (t * std::f32::consts::PI).sin()),
+                        )
+                    };
+                    let ink = mix(c.ink, accent, (u * 74.) as u32);
+                    let color = (!g.is_emoji).then(|| rgb(ink).opacity((t * 2.6).min(1.)).into());
+                    w.glyph(from + offset, run.font_id, g.id, raw.font_size, color);
                 }
-                start += line.len() + 1;
-                top += line.size(height).height;
             }
-            if let Some((point_at, age)) = head {
-                // A single moving pen point with short-lived, dye-colored sparks.
-                let fade = pen_opacity(age);
-                let time = ms as f32 * 0.001;
-                let tip = point_at + point(px(8.), px(-6.));
-                #[cfg(target_os = "macos")]
-                let tip = self.follow(tip, Instant::now());
+            start += line.len() + 1;
+            top += line.size(height).height;
+        }
+        if let Some((point_at, age)) = head {
+            // A single moving pen point with short-lived, dye-colored sparks.
+            let fade = pen_opacity(age);
+            let time = ms as f32 * 0.001;
+            let tip = point_at + point(px(8.), px(-6.));
+            #[cfg(target_os = "macos")]
+            let tip = self.follow(tip, Instant::now());
+            let tip = tip - surface;
+            glint(
+                w,
+                tip,
+                6.2 + 1.7 * (time * 21.).sin(),
+                mix(c.ink, accent, 33),
+                0.94 * fade,
+            );
+            for i in 0..5 {
+                let v = (time * 3.3 + i as f32 * 0.21).fract();
+                let phase = time * 4. + i as f32 * 2.4;
+                let at = tip
+                    + point(
+                        px(v * (phase.cos() * 20. - 7.)),
+                        px(v * (phase.sin() * 13. - 8.)),
+                    );
                 glint(
                     w,
-                    tip,
-                    6.2 + 1.7 * (time * 21.).sin(),
-                    mix(c.ink, accent, 33),
-                    0.94 * fade,
+                    at,
+                    2.7 * (1. - v),
+                    mix(c.ink, accent, 64),
+                    0.85 * (1. - v) * fade,
                 );
-                for i in 0..5 {
-                    let v = (time * 3.3 + i as f32 * 0.21).fract();
-                    let phase = time * 4. + i as f32 * 2.4;
-                    let at = tip
-                        + point(
-                            px(v * (phase.cos() * 20. - 7.)),
-                            px(v * (phase.sin() * 13. - 8.)),
-                        );
-                    glint(
-                        w,
-                        at,
-                        2.7 * (1. - v),
-                        mix(c.ink, accent, 64),
-                        0.85 * (1. - v) * fade,
-                    );
-                }
             }
-        });
+        }
     }
+}
+
+#[cfg(not(target_family = "wasm"))]
+#[derive(Clone)]
+pub(in super::super) struct Writing {
+    ink: Ink,
+    crew: Crew,
+    formatted: bool,
+    pub last_delta: Option<Instant>,
+    elapsed: u64,
+    sampled: Instant,
+}
+#[cfg(not(target_family = "wasm"))]
+impl Writing {
+    pub fn paint(&self, offset: Point<Pixels>, w: &mut impl InkPainter) {
+        let t = self.elapsed + self.sampled.elapsed().as_millis() as u64;
+        if self.formatted {
+            self.ink
+                .write_rich(t, self.last_delta, self.crew, offset, w);
+        } else {
+            self.ink.paint(t, self.crew, offset, w);
+        }
+    }
+    #[cfg(target_os = "macos")]
+    pub fn region(&self, w: &Window) -> Option<Bounds<Pixels>> {
+        let region = if self.formatted {
+            // The pen breaks its trail beyond 100 × 14 points. Reserve its
+            // full reach and glints, even as the cursor wraps onto a new line.
+            let tip = self.ink.destination.get()?;
+            let reach = point(px(122.), px(27.));
+            Bounds::from_corners(tip - reach, tip + reach)
+        } else {
+            let view = self.ink.layout.borrow();
+            let (layout, mask) = view.as_ref()?;
+            layout.bounds().dilate(px(42.)).intersect(&mask.bounds)
+        };
+        let region = region.intersect(&Bounds::new(Point::default(), w.viewport_size()));
+        cover(region, w.scale_factor())
+    }
+}
+
+// GPUI covers fractional content masks outwards. Rounding to the closest
+// pixel here could shave a row of pixels from a partially scrolled glyph.
+#[cfg(target_os = "macos")]
+fn cover(region: Bounds<Pixels>, scale: f32) -> Option<Bounds<Pixels>> {
+    (!region.is_empty()).then(|| {
+        Bounds::from_corners(
+            region
+                .origin
+                .map(|p| px((f32::from(p) * scale).floor() / scale)),
+            region
+                .bottom_right()
+                .map(|p| px((f32::from(p) * scale).ceil() / scale)),
+        )
+    })
 }
 
 #[cfg(not(target_family = "wasm"))]
@@ -414,6 +491,7 @@ impl Chat {
         &self,
         reduced: bool,
         stage: Option<V>,
+        _owner: WeakEntity<Companion>,
     ) -> impl IntoElement + use<> {
         let slot = self.slot.clone();
         let live = (self.typing.is_some() || self.agent.streaming())
@@ -439,19 +517,43 @@ impl Chat {
         let crew = look().crew;
         canvas(
             |_, _, _| (),
-            move |_, _, w, _| {
+            move |_, _, w, _cx| {
+                let elapsed = elapsed + sampled.elapsed().as_millis() as u64;
+                let writing = elapsed
+                    .checked_sub(dialogue::THINK_MS)
+                    .filter(|_| live && !waiting)
+                    .map(|elapsed| Writing {
+                        ink: ink.clone(),
+                        crew,
+                        formatted,
+                        last_delta,
+                        elapsed,
+                        sampled: Instant::now(),
+                    });
+                #[cfg(target_os = "macos")]
+                if stage.is_some() {
+                    let separate = _owner
+                        .update(_cx, |s, cx| s.overlay.layout_ink(writing.as_ref(), w, cx))
+                        .unwrap_or(false);
+                    if separate {
+                        return;
+                    }
+                    // The cast crosses both panes. Use GPUI for that arc, for
+                    // compact layouts without a stage, and on drawable failure.
+                    if live && w.is_window_active() && w.is_visible() {
+                        w.request_animation_frame();
+                    }
+                }
                 if !live {
                     return;
                 }
-                let elapsed = elapsed + sampled.elapsed().as_millis() as u64;
-                if let Some(t) = elapsed.checked_sub(dialogue::THINK_MS) {
-                    if waiting {
-                        ink.cast(t % dialogue::THINK_MS, None, crew, w);
-                    } else if formatted {
-                        ink.write_rich(t, last_delta, crew, w);
-                    } else {
-                        ink.paint(t, crew, w);
-                    }
+                if let Some(writing) = writing {
+                    let mask = (!formatted)
+                        .then(|| ink.layout.borrow().as_ref().map(|(_, m)| *m))
+                        .flatten();
+                    w.with_content_mask(mask, |w| writing.paint(Point::default(), w));
+                } else if let Some(t) = elapsed.checked_sub(dialogue::THINK_MS) {
+                    ink.cast(t % dialogue::THINK_MS, None, crew, w);
                 } else {
                     let origin = stage.and_then(|drift| {
                         let (b, mask) = slot.0.get()?;
@@ -472,6 +574,25 @@ impl Chat {
 #[cfg(test)]
 mod tests {
     use super::{Choice, Ink, Turn, dialogue::THINK_MS};
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn ink_mask_covers_partially_scrolled_pixels_at_both_scales() {
+        use gpui::{Bounds, point, px};
+        let start = point(px(12.75), px(3.25));
+        let end = point(px(28.125), px(41.625));
+        let region = Bounds::from_corners(start, end);
+        for (scale, top_left, bottom_right) in [
+            (1., point(px(12.), px(3.)), point(px(29.), px(42.))),
+            (2., point(px(12.5), px(3.)), point(px(28.5), px(42.))),
+        ] {
+            assert_eq!(
+                super::cover(region, scale),
+                Some(Bounds::from_corners(top_left, bottom_right))
+            );
+            assert!(super::cover(Bounds::from_corners(start, start), scale).is_none());
+        }
+    }
 
     #[cfg(target_os = "macos")]
     #[test]

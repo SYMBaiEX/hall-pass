@@ -10,6 +10,8 @@ use super::*;
 use dialogue::Turn;
 use gpui_component::input::{InputGroup, InputGroupAddon};
 use history::{Book, Edit};
+#[cfg(target_os = "macos")]
+pub(super) use ink::{InkPainter, Writing};
 pub(super) use ink::{SkyPainter, glint};
 use rig::Emotion;
 #[cfg(target_os = "macos")]
@@ -288,6 +290,11 @@ impl Chat {
 
     pub(super) fn writing(&self) -> bool {
         self.typing.is_some() || self.agent.streaming()
+    }
+
+    #[cfg(target_os = "macos")]
+    pub(super) fn casting(&self) -> bool {
+        self.writing() && self.elapsed() < dialogue::THINK_MS
     }
 
     fn elapsed(&self) -> u64 {
