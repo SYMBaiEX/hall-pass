@@ -1,6 +1,22 @@
 //! Live, draggable Guide portrait and the depth markers it moves past.
 use super::*;
 
+// A single sweep through the chart's stars, timed to the gesture.
+fn shimmer((mood, age): (Emotion, f32), angle: f32) -> f32 {
+    use std::f32::consts::TAU;
+    let strength = match mood {
+        Emotion::Greeting => 0.68,
+        Emotion::Celebrating => 1.,
+        _ => return 0.,
+    };
+    let delay = (angle + 1.2).rem_euclid(TAU) / TAU * 0.65;
+    let t = (age - delay) / 0.48;
+    if !(0. ..1.).contains(&t) {
+        return 0.;
+    }
+    strength * (4. * t * (1. - t)).powi(2)
+}
+
 // A celestial chart behind the rig. Its slow parallax follows the same
 // clock as the cape, including pause and reduced-motion behavior.
 fn chart(w: &mut Window, mid: Point<Pixels>, side: f32, drift: V, time: f32, tint: u32) {
@@ -110,19 +126,13 @@ impl Companion {
             if self.body.pose().phase != 0. {
                 self.body = Rig::default();
             }
+            self.flight = flight::Flight::default();
             self.body.pause(false, V(0.45, -0.27, 0.));
         }
         self.renderer.stream = awake;
-        let drift = if awake {
-            self.flight.offset
-        } else {
-            V::default()
-        };
-        let image = self.image(
-            w,
-            (side * w.scale_factor()).clamp(200., 576.) as usize,
-            crew,
-        );
+        let drift = self.flight.offset;
+        self.renderer.prepare();
+        let image = self.image(w, self.stage_resolution(side, w.scale_factor()), crew);
         let entity = cx.weak_entity();
         let stars = mix(colors().soft, crew.color(), 44);
         let time = self.body.pose().phase;
@@ -143,8 +153,9 @@ impl Companion {
                     smoke::companion::remember("Portrait origin", mid);
                 }
                 w.with_content_mask(Some(mask), |w| {
+                    let ink = colors().ink;
                     if side >= 210. {
-                        chart(w, mid, side, drift, time, mix(stars, colors().ink, 22));
+                        chart(w, mid, side, drift, time, mix(stars, ink, 22));
                     }
                     // Slow foreground and distant particles give a depth reference.
                     for i in 0..12 {
@@ -158,12 +169,17 @@ impl Companion {
                                 px(angle.sin() * radius - drift.1 * side * shift),
                             );
                         let twinkle = (time * 1.87 + phase).sin() * 0.5 + 0.5;
+                        let flash = if awake && !dragging {
+                            shimmer(cue, angle)
+                        } else {
+                            0.
+                        };
                         glint(
                             w,
                             at,
-                            1.8 + twinkle.powi(4) * 4.6,
-                            stars,
-                            0.32 + 0.54 * twinkle,
+                            1.8 + twinkle.powi(4) * 4.6 + flash * (side * 0.018).min(7.),
+                            mix(stars, ink, (flash * 70.) as u32),
+                            (0.32 + 0.54 * twinkle + flash * 0.55).min(1.),
                         );
                     }
                     let _ = w.paint_image(area, area, Corners::default(), image, 0, false);
@@ -237,5 +253,24 @@ impl Companion {
         )
         .absolute()
         .inset_0()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Emotion, shimmer};
+
+    #[test]
+    fn shimmer_travels_once_and_settles_before_the_gesture_ends() {
+        let first = -1.2;
+        let later = first + std::f32::consts::PI;
+        for mood in [Emotion::Greeting, Emotion::Celebrating] {
+            assert_eq!(shimmer((mood, 0.), first), 0.);
+            assert!(shimmer((mood, 0.24), first) > 0.6);
+            assert_eq!(shimmer((mood, 0.24), later), 0.);
+            assert!(shimmer((mood, 0.56), later) > 0.6);
+            assert_eq!(shimmer((mood, 1.2), later), 0.);
+        }
+        assert_eq!(shimmer((Emotion::Idle, 0.24), first), 0.);
     }
 }

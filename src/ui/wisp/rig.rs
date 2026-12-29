@@ -49,7 +49,7 @@ impl V {
 pub const COLS: usize = 65;
 pub const ROWS: usize = 14;
 const N: usize = COLS * ROWS;
-const DT: f32 = 1. / 120.;
+pub(super) const DT: f32 = 1. / 120.;
 
 fn rest(i: usize) -> V {
     let v = (i / COLS) as f32 / (ROWS - 1) as f32;
@@ -113,15 +113,30 @@ pub enum Emotion {
 // The stage supplies seconds since the cue. Feed targets through the existing
 // springs so the head, limbs and cloth can settle even if a cue is interrupted.
 impl Emotion {
+    // Let the gesture finish even if the reply is still streaming.
+    pub(super) fn gesture(t: f32) -> f32 {
+        let remaining = (1. - t / 1.6).clamp(0., 1.);
+        remaining * remaining * (3. - 2. * remaining)
+    }
     fn expression(self, t: f32, look: V) -> (f32, f32, V) {
+        let gesture = Self::gesture(t);
+        let contact = V(0.06, 0.04, 0.);
         match self {
             Self::Idle => (CHEER, 0., look),
             Self::Thinking => (0.14, -0.19, V(0.48, -0.87, 0.)),
-            Self::Listening => (0.48, 0.10, V(0.82, 0.54, 0.)),
-            Self::Curious => (0.56, 0.21, V(0.85, 0.04, 0.)),
-            Self::Encouraging => (0.52, -0.12, V(0.36, 0.35 * (t * 7.).sin(), 0.)),
-            Self::Celebrating => (1., 0.19 * (t * 10.).sin(), V(0.2, -0.29, 0.)),
-            Self::Greeting => (0.84, 0.13 * (t * 7.).sin(), V(0.15, 0.1, 0.)),
+            Self::Listening => (0.48, 0.10, V(0.38, 0.34, 0.)),
+            Self::Curious => (
+                0.56,
+                0.16 * gesture,
+                contact.mix(V(0.68, 0.08, 0.), gesture),
+            ),
+            Self::Encouraging => (
+                0.56,
+                -0.12 * gesture,
+                contact + V(0.12, 0.35 * (t * 7.).sin(), 0.) * gesture,
+            ),
+            Self::Celebrating => (1., 0.19 * (t * 10.).sin() * gesture, contact),
+            Self::Greeting => (0.84, 0.13 * (t * 7.).sin() * gesture, contact),
         }
     }
 }
@@ -137,6 +152,8 @@ pub struct Rig {
     speed: V,
     roll_speed: f32,
     release: f32,
+    reaction_blink: f32,
+    previous_cue: Emotion,
     remainder: f32,
     current: Pose,
     last: Pose,
@@ -170,6 +187,8 @@ impl Default for Rig {
             speed: V::default(),
             roll_speed: 0.,
             release: 0.,
+            reaction_blink: 0.,
+            previous_cue: Emotion::Idle,
             remainder: 0.,
             current: resting,
             last: resting,
@@ -194,24 +213,27 @@ impl Rig {
         self.current.speech = V::default();
         self.articulation = V::default();
         self.release = 0.;
+        self.reaction_blink = 0.;
+        self.previous_cue = self.cue.0;
         self.current.blink = 0.;
         self.last = self.current;
     }
     // Positions and rates are independent of the monitor refresh rate.
     pub fn advance(&mut self, seconds: f32, velocity: V, look: V, grab: bool, orb: bool) {
         self.remainder += seconds.clamp(0., 0.08);
-        while self.remainder >= DT {
-            self.remainder -= DT;
+        // A 90 Hz frame can land a few float ulps below a tick boundary.
+        while self.remainder + 1e-7 >= DT {
+            self.remainder = (self.remainder - DT).max(0.);
             self.last = self.current;
-            self.step(velocity, look, grab, orb);
+            let beat = (self.cue.1 - self.remainder).max(0.);
+            self.step(velocity, look, grab, orb, beat);
         }
     }
-    fn step(&mut self, velocity: V, look: V, grab: bool, orb: bool) {
+    fn step(&mut self, velocity: V, look: V, grab: bool, orb: bool, beat: f32) {
         self.current.phase += DT;
         let t = self.current.phase;
         let input = (velocity * 0.001).cap(1.);
-        // Brief glances lead the slower tilt of the helmet.
-        let glance = (t * 1.28).sin().max(0.).powi(14);
+
         // Eyes acquire a target quickly. The head follows with a slower response.
         let dart = (t * 2.05 + 0.47 * (t * 1.24).sin()).sin().max(0.).powi(24);
         let attentive = matches!(
@@ -219,14 +241,21 @@ impl Rig {
             Emotion::Thinking | Emotion::Listening | Emotion::Curious | Emotion::Encouraging
         );
         let V(jaw, round, _) = self.articulation;
+        let speaking = jaw.max(round).max(self.current.speech.0);
+        let idle = self.cue.0 == Emotion::Idle && !grab;
+        let glance = if idle { (1. - speaking) * dart } else { 0. };
         let want = V(jaw, round, u8::from(attentive) as f32);
         // Syllables need a quick seal between vowels. Keep the slower
         // listening expression independent of the jaw at the fixed 120 Hz step.
         let previous = self.current.speech;
         self.current.speech = previous.mix(want, 0.43);
         self.current.speech.2 = previous.2 + (want.2 - previous.2) * 0.185;
-        let (joy, tilt, look) = self.cue.0.expression(self.cue.1, look.cap(1.));
-        let focus = (look + V(0.21 * (t * 1.61).cos(), -0.24, 0.) * dart).cap(1.);
+        let (joy, tilt, look) = if grab {
+            Emotion::Idle.expression(0., look.cap(1.))
+        } else {
+            self.cue.0.expression(beat, look.cap(1.))
+        };
+        let focus = (look + V(0.21 * (t * 1.61).cos(), -0.24, 0.) * glance).cap(1.);
         self.current.focus = self.current.focus.mix(focus, 0.32);
         // After release the cheeks lift, then the mouth and eyelids relax.
         if grab {
@@ -238,19 +267,21 @@ impl Rig {
             0.
         } else {
             let after_release = self.release * 4. * (1. - self.release);
-            let smile = (t * 1.11 - 0.32).sin().max(0.).powi(10);
+            let smile = if idle {
+                (t * 1.11 - 0.32).sin().max(0.).powi(10)
+            } else {
+                0.
+            };
             after_release.max((joy + 0.34 * smile).min(1.) * (1. - self.current.held))
         };
         self.current.delight += (happy - self.current.delight) * 0.12;
-        let attention = look + V(0.14 * (t * 2.17).sin(), -0.22, 0.) * glance;
-        self.current.gaze = self.current.gaze.mix(attention.cap(1.), 0.115);
+        self.current.gaze = self.current.gaze.mix(focus, 0.115);
         self.current.held += (u8::from(grab) as f32 - self.current.held) * 0.12;
         self.current.orb += (u8::from(orb) as f32 - self.current.orb) * 0.115;
         // Fast close, a brief hold, and a slower reopening. Vary the
         // interval without changing the fixed-step simulation or using RNG.
         let clock = (t + 0.23 * (t * 1.49).sin() + 0.18 * (t * 0.5).sin()) % 4.27;
-        let eyelid = |at: f32| {
-            let dt = clock - at;
+        let eyelid = |dt: f32| {
             let u = (1.
                 - if dt < 0. {
                     -dt / 0.079
@@ -260,16 +291,30 @@ impl Rig {
             .clamp(0., 1.);
             u * u * (3. - 2. * u)
         };
-        self.current.blink = eyelid(2.65).max(if (t * 0.5).sin() < 0. {
-            eyelid(3.02)
+        let natural = eyelid(clock - 2.65).max(if (t * 0.5).sin() < 0. {
+            eyelid(clock - 3.02)
         } else {
             0.
         });
+        // Blink on a change of attention or a firm pickup. Finish an
+        // existing blink before starting another one.
+        if self.reaction_blink <= 0.
+            && self.current.blink < 0.05
+            && ((grab && self.last.held < 0.1)
+                || (!grab
+                    && self.previous_cue == Emotion::Thinking
+                    && self.cue.0 != Emotion::Thinking))
+        {
+            self.reaction_blink = 0.25;
+        }
+        self.previous_cue = self.cue.0;
+        self.reaction_blink = (self.reaction_blink - DT).max(0.);
+        self.current.blink = natural.max(eyelid(0.171 - self.reaction_blink));
         // A damped torsional spring hangs the body from the helmet.
-        let angle =
-            0.032 * self.current.speech.0 + tilt + input.0 * 0.33 + 0.073 * (t * 1.8 + 2.2).sin()
-                - self.current.gaze.0 * 0.193
-                + 0.042 * (t * 3.1).sin();
+        let sway = if idle { 1. } else { 0.35 };
+        let angle = 0.032 * self.current.speech.0 + tilt + input.0 * 0.33
+            - self.current.gaze.0 * 0.193
+            + sway * (0.073 * (t * 1.8 + 2.2).sin() + 0.042 * (t * 3.1).sin());
         self.roll_speed += ((angle - self.current.roll) * 128. - self.roll_speed * 10.) * DT;
         self.current.roll += self.roll_speed * DT;
         let tail = V(
@@ -370,6 +415,29 @@ mod tests {
                 _ => unreachable!(),
             }
         }
+    }
+
+    #[test]
+    fn a_reply_reacquires_eye_contact_and_finishes_its_gesture() {
+        let mut rig = Rig {
+            cue: (Emotion::Thinking, 0.),
+            ..Rig::default()
+        };
+        let pointer = V(-1., 0., 0.);
+        for _ in 0..48 {
+            rig.advance(DT, V::default(), pointer, false, false);
+        }
+        let mut peak: f32 = 0.;
+        for tick in 1..=216 {
+            rig.cue = (Emotion::Curious, tick as f32 * DT);
+            rig.advance(DT, V::default(), pointer, false, false);
+            peak = peak.max(rig.pose().blink);
+        }
+        assert!(peak > 0.95);
+        assert!(rig.pose().focus.len() < 0.1 && rig.pose().gaze.len() < 0.1);
+        assert_eq!(rig.pose().blink, 0.);
+        rig.advance(DT, V::default(), pointer, true, false);
+        assert!(rig.current.focus.0 < -0.2);
     }
 
     #[test]

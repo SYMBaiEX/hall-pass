@@ -37,6 +37,27 @@ fn reward_max_width(viewport_width: f32) -> f32 {
     preferred.min(inside_window.max(0.))
 }
 
+// Let the completed track register before the next one starts filling.
+#[cfg(target_os = "macos")]
+fn level_crossing(previous: usize, total: usize, t: f32) -> (usize, f32) {
+    let threshold = (previous / XP_PER_LEVEL + 1) * XP_PER_LEVEL;
+    let to_level = threshold - previous;
+    let remainder = total - threshold;
+    let added = if t < 0.4 {
+        (to_level as f32 * mac::motion::reveal(t / 0.4)).round() as usize
+    } else if t < 0.55 {
+        to_level
+    } else {
+        to_level + (remainder as f32 * mac::motion::reveal((t - 0.55) / 0.45)).round() as usize
+    };
+    let progress = if added == to_level && t < 0.55 {
+        1.
+    } else {
+        ((previous + added) % XP_PER_LEVEL) as f32 / XP_PER_LEVEL as f32
+    };
+    (added, progress)
+}
+
 impl Celebration {
     pub fn earned(
         xp: u16,
@@ -59,6 +80,14 @@ impl Celebration {
 
     pub fn receipt(&self) -> impl Iterator<Item = Stateful<Div>> + use<'_> {
         reward_receipt::receipt(&self.medals)
+    }
+
+    // The dock shares this saved event's clock, even across redraws and
+    // successive medal cards. An unsaved submission has no celebration.
+    #[cfg(target_os = "macos")]
+    pub(super) fn companion_beat(&self) -> Option<f32> {
+        let t = self.start.elapsed().as_secs_f32() / 0.85;
+        (t < 1.).then_some(t)
     }
 
     fn interval(&self) -> f32 {
@@ -158,6 +187,21 @@ impl Celebration {
         };
         let added = (self.xp as f32 * (1. - (1. - t).powi(3))).round() as usize;
         let progress = ((previous + added) % XP_PER_LEVEL) as f32 / XP_PER_LEVEL as f32;
+        #[cfg(target_os = "macos")]
+        let (added, progress) = if promoted && !reduced && look().modern() {
+            level_crossing(previous, self.total, t)
+        } else {
+            (added, progress)
+        };
+        // Fade the old level's full stripe before resetting its width.
+        #[cfg(target_os = "macos")]
+        let fill_opacity = if promoted && !reduced && look().modern() {
+            ((t - 0.55).abs() / 0.08).min(1.)
+        } else {
+            1.
+        };
+        #[cfg(not(target_os = "macos"))]
+        let fill_opacity = 1.;
         let tempo = if reduced { 2. } else { age };
         let size = match finish {
             Finish::Emblem => 38.,
@@ -279,6 +323,7 @@ impl Celebration {
                                             .h_full()
                                             .rounded_full()
                                             .bg(rgb(c.xp()))
+                                            .opacity(fill_opacity)
                                             .w(relative(progress)),
                                     ),
                             ),
@@ -360,6 +405,23 @@ mod tests {
         Celebration, Journey, Profile, REWARD_COMPACT_WIDTH, REWARD_DESKTOP_WIDTH,
         REWARD_EDGE_MARGIN, REWARD_MEDIUM_WIDTH, reward_max_width, today,
     };
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn crossing_a_level_holds_the_full_track_and_lands_on_the_saved_total() {
+        let level = super::XP_PER_LEVEL;
+        for remainder in [0, 17] {
+            let sample = |t| super::level_crossing(level - 3, level + remainder, t);
+            assert_eq!(sample(0.), (0, (level - 3) as f32 / level as f32));
+            assert_eq!(sample(0.45), (3, 1.));
+            assert_eq!(sample(1.), (3 + remainder, remainder as f32 / level as f32));
+            for frame in 1..=120 {
+                let (added, fill) = sample(frame as f32 / 120.);
+                assert!(added >= sample((frame - 1) as f32 / 120.).0);
+                assert!((0.0..=1.0).contains(&fill));
+            }
+        }
+    }
 
     #[test]
     fn reward_width_tightens_by_breakpoint_and_stays_inside_the_window() {

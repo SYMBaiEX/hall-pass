@@ -3,7 +3,13 @@
 use super::*;
 use std::cell::RefCell;
 
-pub(super) fn glint(w: &mut Window, at: Point<Pixels>, radius: f32, ink: u32, alpha: f32) {
+pub(in super::super) fn glint(
+    w: &mut Window,
+    at: Point<Pixels>,
+    radius: f32,
+    ink: u32,
+    alpha: f32,
+) {
     if radius > 3. {
         let mut star = PathBuilder::fill();
         let p = |x: f32, y: f32| at + point(px(radius * x), px(radius * y));
@@ -33,6 +39,12 @@ pub(super) fn glint(w: &mut Window, at: Point<Pixels>, radius: f32, ink: u32, al
 }
 
 pub(super) const SETTLE: u64 = 215;
+
+fn pen_opacity(age: f32) -> f32 {
+    let remaining = ((SETTLE as f32 - age) / (SETTLE as f32 - 75.)).clamp(0., 1.);
+    remaining * remaining * (3. - 2. * remaining)
+}
+
 type InkLayout = (TextLayout, ContentMask<Pixels>);
 #[cfg(not(target_family = "wasm"))]
 type PenFrame = (Point<Pixels>, Instant);
@@ -189,19 +201,14 @@ impl Ink {
         }
     }
 
-    // Follow a shaped Markdown endpoint on the display clock. Reflows and
-    // scroll jumps reset the pen rather than dragging it across old messages.
+    // Share one pen between plain and formatted text. Break the trail on
+    // line wraps, scroll jumps and pauses so it never crosses older replies.
     #[cfg(not(target_family = "wasm"))]
-    fn write_rich(&self, elapsed: u64, last_delta: Option<Instant>, crew: Crew, w: &mut Window) {
-        let Some(target) = self.destination.get() else {
-            self.pen.set(None);
-            return;
-        };
-        let now = Instant::now();
+    fn follow(&self, target: Point<Pixels>, now: Instant) -> Point<Pixels> {
         let point = self.pen.get().map_or(target, |(from, last)| {
             let seconds = now.saturating_duration_since(last).as_secs_f32();
             let delta = target - from;
-            if seconds > 0.25 || f32::from(delta.y).abs() > 24. || f32::from(delta.x).abs() > 100. {
+            if seconds > 0.25 || f32::from(delta.y).abs() > 14. || f32::from(delta.x).abs() > 100. {
                 return target;
             }
             #[cfg(target_os = "macos")]
@@ -211,6 +218,17 @@ impl Ink {
             from + delta * fraction
         });
         self.pen.set(Some((point, now)));
+        point
+    }
+
+    #[cfg(not(target_family = "wasm"))]
+    fn write_rich(&self, elapsed: u64, last_delta: Option<Instant>, crew: Crew, w: &mut Window) {
+        let Some(target) = self.destination.get() else {
+            self.pen.set(None);
+            return;
+        };
+        let now = Instant::now();
+        let point = self.follow(target, now);
         let age = last_delta.map_or(0., |last| now.saturating_duration_since(last).as_secs_f32());
         let fade = (1. - age / (SETTLE as f32 / 1000.)).clamp(0., 1.);
         let phase = elapsed as f32 * 0.018;
@@ -304,8 +322,8 @@ impl Ink {
                         let x = origin.x + (g.position.x - anchor);
                         let y = baseline + g.position.y;
                         let from = point(x, y);
-                        if age < 75. {
-                            head = Some(from);
+                        if age < SETTLE as f32 {
+                            head = Some((from, age));
                         }
                         let offset = if t >= 1. {
                             Point::default()
@@ -341,16 +359,19 @@ impl Ink {
                 start += line.len() + 1;
                 top += line.size(height).height;
             }
-            if let Some(point_at) = head {
+            if let Some((point_at, age)) = head {
                 // A single moving pen point with short-lived, dye-colored sparks.
+                let fade = pen_opacity(age);
                 let time = ms as f32 * 0.001;
                 let tip = point_at + point(px(8.), px(-6.));
+                #[cfg(target_os = "macos")]
+                let tip = self.follow(tip, Instant::now());
                 glint(
                     w,
                     tip,
                     6.2 + 1.7 * (time * 21.).sin(),
                     mix(c.ink, accent, 33),
-                    0.94,
+                    0.94 * fade,
                 );
                 for i in 0..5 {
                     let v = (time * 3.3 + i as f32 * 0.21).fract();
@@ -365,7 +386,7 @@ impl Ink {
                         at,
                         2.7 * (1. - v),
                         mix(c.ink, accent, 64),
-                        0.85 * (1. - v),
+                        0.85 * (1. - v) * fade,
                     );
                 }
             }
@@ -437,6 +458,31 @@ impl Chat {
 #[cfg(test)]
 mod tests {
     use super::{Choice, Ink, Turn, dialogue::THINK_MS};
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn pen_glides_between_letters_and_snaps_to_new_lines_or_scroll_positions() {
+        use gpui::{point, px};
+        use std::time::{Duration, Instant};
+        let ink = Ink::default();
+        let start = Instant::now();
+        let at = |ms| start + Duration::from_millis(ms);
+        let p = |x, y| point(px(x), px(y));
+        assert_eq!(ink.follow(p(1., 0.), start), p(1., 0.));
+        let step = ink.follow(p(26., 0.), at(8));
+        assert!(step.x > px(1.) && step.x < px(26.));
+        assert_eq!(ink.follow(p(1., 20.), at(16)), p(1., 20.));
+        assert_eq!(ink.follow(p(184., 20.), at(24)), p(184., 20.));
+        assert_eq!(ink.follow(p(200., 20.), at(300)), p(200., 20.));
+    }
+
+    #[test]
+    fn pen_fades_between_letters_and_vanishes_at_settle() {
+        assert_eq!(super::pen_opacity(75.), 1.);
+        assert!(super::pen_opacity(100.) > super::pen_opacity(150.));
+        assert_eq!(super::pen_opacity(super::SETTLE as f32), 0.);
+    }
+
     #[test]
     fn burst_letters_have_distinct_onsets_and_keep_utf8_clusters() {
         let mut ink = Ink::default();

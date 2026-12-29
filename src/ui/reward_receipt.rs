@@ -74,6 +74,23 @@ fn receipt_text(index: usize, m: &Unlock, size: f32, line: f32) -> Stateful<Div>
 }
 
 fn medal_row(index: usize, m: &Unlock) -> Stateful<Div> {
+    let badge = insignia::badge(m.symbol, m.tier, Finish::Earned, RECEIPT_BADGE);
+    #[cfg(target_os = "macos")]
+    let badge = if look().modern() && material::motion() {
+        let key = SharedString::from(format!("earned-{}-{}-{index}", m.symbol, m.tier));
+        let animation = Animation::new(Duration::from_millis(320)).with_easing(mac::motion::reveal);
+        let stamp = badge.with_animation(key, animation, move |v, t| {
+            let phase = ((t - index as f32 * 0.25) / (1. - index as f32 * 0.25)).max(0.);
+            v.size(px(RECEIPT_BADGE * (0.8 + 0.2 * phase)))
+        });
+        row()
+            .justify_center()
+            .flex_none()
+            .size(px(RECEIPT_BADGE))
+            .child(stamp)
+    } else {
+        badge
+    };
     row()
         .id(("receipt-medal", index))
         .role(Role::Group)
@@ -81,12 +98,7 @@ fn medal_row(index: usize, m: &Unlock) -> Stateful<Div> {
         .flex_none()
         .min_w_0()
         .gap(px(space::XS))
-        .child(insignia::badge(
-            m.symbol,
-            m.tier,
-            Finish::Earned,
-            RECEIPT_BADGE,
-        ))
+        .child(badge)
         .child(receipt_text(index, m, ty::CONTROL as f32, RECEIPT_LINE).flex_1())
 }
 

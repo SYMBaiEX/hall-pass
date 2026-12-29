@@ -10,7 +10,7 @@ use super::*;
 use dialogue::Turn;
 use gpui_component::input::{InputGroup, InputGroupAddon};
 use history::{Book, Edit};
-use ink::glint;
+pub(super) use ink::glint;
 use rig::Emotion;
 use std::cell::RefCell;
 use std::{collections::HashMap, path::Path};
@@ -884,6 +884,21 @@ impl Hall {
             } else {
                 format!("{name} · {}", chat.provider_status())
             });
+            // The popover already names the companion. Keep the full
+            // context in the tooltip and accessibility label at narrow sizes.
+            let caption = if cfg!(target_os = "macos") && self.page != Page::Guide {
+                if typing || streaming {
+                    status.clone()
+                } else if lesson.is_some() {
+                    "Current lesson".into()
+                } else if chat.agent.remote() {
+                    chat.provider_status().into()
+                } else {
+                    "On-device replies".into()
+                }
+            } else {
+                status.clone()
+            };
             row()
                 .gap(px(space::XS))
                 .when(self.page == Page::Guide, |v| {
@@ -907,11 +922,12 @@ impl Hall {
                     },
                 )
                 .child(
-                    txt(status.clone(), ty::META, c.soft)
+                    txt(caption, ty::META, c.soft)
                         .flex_1()
                         .min_w_0()
                         .truncate()
                         .id("guide-chat-title")
+                        .aria_label(status.clone())
                         .tooltip(move |w, cx| {
                             gpui_component::tooltip::Tooltip::new(status.clone()).build(w, cx)
                         }),
@@ -960,11 +976,18 @@ impl Hall {
                                 } else if self.page == Page::Guide {
                                     let rank =
                                         achievements::Journey::rank_for(self.p.completed.len());
-                                    format!(
-                                        "{name}  ·  {}  ·  {}",
-                                        achievements::Journey::ranks()[rank].name,
-                                        chat.provider_status()
-                                    )
+                                    let provider =
+                                        if cfg!(target_os = "macos") && !chat.agent.remote() {
+                                            "On-device replies"
+                                        } else {
+                                            chat.provider_status()
+                                        };
+                                    let rank = achievements::Journey::ranks()[rank].name;
+                                    if heading == name {
+                                        format!("{rank}  ·  {provider}")
+                                    } else {
+                                        format!("{name}  ·  {rank}  ·  {provider}")
+                                    }
                                 } else if chat.book.current().is_some() {
                                     format!("{name}  ·  {}", chat.provider_status())
                                 } else {

@@ -60,8 +60,8 @@ fn interaction(frame: usize, this: &WeakEntity<Hall>, cx: &mut AsyncWindowContex
         _ => {}
     }
 }
-// Two real submissions on a fresh profile. The first earns three medals and
-// the second earns only XP. The player stays disconnected throughout.
+// Each path's opening lesson is available without seeding credit. The first
+// submission earns a multi-medal receipt, the second earns only XP.
 fn rewards(frame: usize, this: &WeakEntity<Hall>, cx: &mut AsyncWindowContext) {
     if !matches!(frame, 6 | 18 | 32 | 172 | 182 | 195 | 224) {
         return;
@@ -73,13 +73,20 @@ fn rewards(frame: usize, this: &WeakEntity<Hall>, cx: &mut AsyncWindowContext) {
                     assert_eq!(v.celebration.as_ref().unwrap().receipt().count(), 3)
                 }
                 let id = if frame == 6 {
-                    "org.hallpass.cs/cs05-probe-film"
+                    "org.hallpass.web/python-hello-night-shift"
                 } else {
-                    "org.hallpass.chain/chain-receipt-make-a-leaf"
+                    "org.hallpass.general/ge01-arithmetic-with-meaning"
                 };
                 let answer = v.lib.lookup(id).unwrap().3.exercise.solution.clone();
                 v.act(Act::Go(Page::Study(id.into())), w, cx);
-                v.editor.update(cx, |e, cx| e.replace_all(answer, w, cx));
+                assert_eq!(v.page, Page::Study(id.into()));
+                #[cfg(target_os = "macos")]
+                v.act(Act::LessonStage(mac::Stage::Exercise), w, cx);
+                if frame == 6 {
+                    v.editor.update(cx, |e, cx| e.replace_all(answer, w, cx));
+                } else {
+                    v.act(Act::Input(answer), w, cx);
+                }
             }
             18 | 182 => v.act(Act::ToggleSidebar, w, cx),
             32 | 195 => v.act(Act::Run(true), w, cx),
@@ -238,7 +245,11 @@ async fn run(this: WeakEntity<Hall>, cx: &mut AsyncWindowContext) {
         }
         cx.update(|w, _| w.resize(size(px(width), px(height))))
             .unwrap();
-        wait(cx, 450).await;
+        // Both short Home windows use the parked orb. Let the move
+        // between its footer and side positions finish before sampling.
+        let parked = !guide_page && height < layout::COMPACT_HEIGHT;
+        wait(cx, if parked { 950 } else { 450 }).await;
+        let dock = parked.then(|| companion::locate(crew.selected.name()));
         let refresh = cx.update(|w, cx| w.refresh_interval(cx)).unwrap();
         METAL_FRAMES.set(0);
         WISP_FRAMES.set(0);
@@ -276,7 +287,20 @@ async fn run(this: WeakEntity<Hall>, cx: &mut AsyncWindowContext) {
             assert_eq!(ticks, 0)
         } else if active {
             assert!(ticks > 0);
-            assert!(frames > 0, "Wisp must animate with the background");
+            if let Some(at) = dock {
+                let drift = companion::locate(crew.selected.name()) - at;
+                // The spring can retain a fractional point of settling error.
+                assert!(
+                    drift.x.abs() < px(0.5) && drift.y.abs() < px(0.5),
+                    "Moving dock {drift:?}"
+                );
+                assert_eq!(frames, 0, "A rested orb should reuse its texture");
+            } else {
+                assert!(
+                    frames > 0,
+                    "An active guide must animate with the background"
+                );
+            }
         }
     }
     if guide_page {

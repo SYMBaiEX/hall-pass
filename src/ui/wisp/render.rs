@@ -277,6 +277,21 @@ impl Renderer {
     pub(super) fn vertices(&self) -> &[Vertex] {
         &self.vertices
     }
+    pub(super) fn prepare(&mut self) {
+        if !self.attempted {
+            self.attempted = true;
+            #[cfg(target_os = "macos")]
+            {
+                #[cfg(feature = "visual-tests")]
+                let force_cpu = std::env::var_os("HALL_PASS_SOFTWARE_GUIDE").is_some();
+                #[cfg(not(feature = "visual-tests"))]
+                let force_cpu = false;
+                if !force_cpu {
+                    self.metal = super::metal::Metal::new();
+                }
+            }
+        }
+    }
     pub fn accelerated(&self) -> bool {
         #[cfg(target_family = "wasm")]
         {
@@ -590,13 +605,18 @@ impl Renderer {
         static LARGE: LazyLock<Vec<V>> = LazyLock::new(|| sphere(22));
         static SMALL: LazyLock<Vec<V>> = LazyLock::new(|| sphere(12));
         static HERO: LazyLock<Vec<V>> = LazyLock::new(|| sphere(48));
-        let (k, points) = if r.1 > 0.18 || r.0 > 0.26 {
-            (48, &*HERO)
-        } else if r.1 > 0.08 {
-            (22, &*LARGE)
-        } else {
-            (12, &*SMALL)
-        };
+        static PORTRAIT: LazyLock<Vec<V>> = LazyLock::new(|| sphere(80));
+        // Only large, exposed curves need extra rings on the full Guide.
+        let (k, points) =
+            if cfg!(target_os = "macos") && self.side >= 640 && (r.1 > 0.27 || r.0 > 0.36) {
+                (80, &*PORTRAIT)
+            } else if r.1 > 0.18 || r.0 > 0.26 {
+                (48, &*HERO)
+            } else if r.1 > 0.08 {
+                (22, &*LARGE)
+            } else {
+                (12, &*SMALL)
+            };
         self.mesh(k + 1, k / 2 + 1, m, true, |i, j| {
             let n = points[j * (k + 1) + i];
             pos + V(n.0 * r.0, n.1 * r.1, n.2 * r.2)
@@ -707,6 +727,13 @@ impl Renderer {
                                                 * 62.)
                                             .max(0.)
                                             * 0.65);
+                            // The upper lid shades a dark pupil. A band of
+                            // amber catches the light just inside the iris.
+                            let band =
+                                |at: f32, width: f32| (1. - ((iris - at) / width).powi(2)).max(0.);
+                            pupil = pupil
+                                + V(81., 45., 13.) * (band(0.56, 0.25) * (py + 0.27).clamp(0., 1.));
+                            let sclera = sclera * (1. - 0.17 * (-y * 1.8).clamp(0., 1.));
                             let inner = sclera.mix(pupil, ((0.84 - iris) * 11.).clamp(0., 1.));
                             ink = rim.mix(
                                 inner,
@@ -787,8 +814,16 @@ impl Renderer {
 }
 fn clasp(f: &mut Renderer, emerge: f32) {
     let p = C + (V(0., 0.026, 0.491) - C) * emerge;
+    // A raised bezel and alternating facets keep the star readable
+    // against both dark velvet and a learner's light custom dye.
+    #[cfg(target_os = "macos")]
+    f.oval(
+        p - V(0., 0., 0.018) * emerge,
+        V(0.079, 0.079, 0.022) * emerge,
+        Mat::Gold,
+    );
     let tip = Vertex {
-        p: f.world(p + V(0., 0., 0.052) * emerge),
+        p: f.world(p + V(0., 0., 0.062) * emerge),
         c: WHITE,
     };
     for i in 0..10 {
@@ -803,9 +838,14 @@ fn clasp(f: &mut Renderer, emerge: f32) {
 
         let a = edge(i);
         let b = edge(i + 1);
+        let facet = if i % 2 == 0 {
+            V(255., 225., 141.)
+        } else {
+            V(224., 139., 44.)
+        };
         let scale = |v: Vertex| Vertex {
             p: v.p.mix(tip.p, 0.165),
-            c: V(253., 185., 87.) + WHITE * ((i as f32 * 2.5).cos() * 0.17),
+            c: facet + WHITE * ((i as f32 * 2.5).cos() * 0.11),
         };
         let (a1, b1) = (scale(a), scale(b));
         f.tri(a, b, a1, Mat::Gold, false);
@@ -865,19 +905,7 @@ impl Renderer {
             ((dye >> 8) & 255) as f32,
             (dye & 255) as f32,
         );
-        if !f.attempted {
-            f.attempted = true;
-            #[cfg(target_os = "macos")]
-            {
-                #[cfg(feature = "visual-tests")]
-                let force_cpu = std::env::var_os("HALL_PASS_SOFTWARE_GUIDE").is_some();
-                #[cfg(not(feature = "visual-tests"))]
-                let force_cpu = false;
-                if !force_cpu {
-                    f.metal = super::metal::Metal::new();
-                }
-            }
-        }
+        f.prepare();
         if !f.accelerated() {
             f.depth.resize(side * side, 0.);
             f.depth.fill(-10000.);
@@ -967,6 +995,21 @@ impl Renderer {
                     let at = (u * (COLS - 1) as f32).round() as usize;
                     (fold(body.cloth((ROWS - 1) * COLS + at)), 0.012 * emerge)
                 });
+                // Inset gilt cord. Follow the draped panels (including a
+                // turned-up hem) instead of projecting a line over the cloth.
+                #[cfg(target_os = "macos")]
+                f.tube(Mat::Gold, COLS - 1, V(0., 1., 0.), |u| {
+                    let x = (u * (COLS - 1) as f32).round() as usize;
+                    let at = (ROWS - 2) * COLS + x;
+                    let tangent = body.cloth(at + usize::from(x + 1 < COLS))
+                        - body.cloth(at - usize::from(x > 0));
+                    let drop = body.cloth(at + COLS) - body.cloth(at - COLS);
+                    let surface = body.cloth(at).mix(body.cloth(at + COLS), 0.17);
+                    (
+                        fold(surface + tangent.cross(drop).unit() * 0.004),
+                        0.0055 * emerge,
+                    )
+                });
                 for edge in [0, COLS - 1] {
                     f.tube(Mat::Velvet, ROWS - 1, V(0., 0., 1.), |u| {
                         let j = (u * (ROWS - 1) as f32).round() as usize;
@@ -982,7 +1025,8 @@ impl Renderer {
                             let a = f.world(prev);
                             let b = f.world(p);
                             if f.accelerated() {
-                                let n = V(-(a.1 - b.1), a.0 - b.0, 0.).unit() * 0.62;
+                                let width = (f.scale * 0.0045 * emerge).max(0.52);
+                                let n = V(-(a.1 - b.1), a.0 - b.0, 0.).unit() * width;
                                 let point = |p: V| Vertex {
                                     p: p + V(0., 0., 1.),
                                     c: GOLD,
@@ -990,8 +1034,9 @@ impl Renderer {
                                 f.tri(point(a - n), point(a + n), point(b + n), Mat::Gold, false);
                                 f.tri(point(a - n), point(b + n), point(b - n), Mat::Gold, false);
                             } else {
-                                for i in 0..24 {
-                                    let q = a.mix(b, i as f32 / 24.);
+                                let steps = (a - b).len().ceil() as usize;
+                                for i in 0..steps {
+                                    let q = a.mix(b, i as f32 / steps as f32);
                                     let (x, y) = (q.0 as usize, q.1 as usize);
                                     if x < side && y < side {
                                         f.put(y * side + x, q.2 + 1., GOLD)
