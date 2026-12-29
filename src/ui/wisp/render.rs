@@ -977,36 +977,45 @@ impl Renderer {
                     let a = x as f32 * TAU / 88. + PI;
                     (a.sin(), a.cos(), a * 7., (a * 3. + t * 3.).sin())
                 });
-                f.mesh(89, 26, Mat::Silk, false, |x, y| {
-                    let (sin, cos, angle, ripple) = slices[x];
+                // The 89 vertices in a row share the same height and curl.
+                // Only the angular ripple varies around the circumference.
+                let skirt: [_; 26] = std::array::from_fn(|y| {
                     let curl = (y as f32 - 20.).max(0.) * PI / 5.;
                     let h = (y as f32 / 20.).min(1.);
-                    let wave = (angle + 0.92 * (2. * t - h * 1.35).sin()).cos();
+                    (h, 0.92 * (2. * t - h * 1.35).sin(), curl.sin(), curl.cos())
+                });
+                f.mesh(89, 26, Mat::Silk, false, |x, y| {
+                    let (sin, cos, angle, ripple) = slices[x];
+                    let (h, offset, lift, bend) = skirt[y];
+                    let wave = (angle + offset).cos();
                     let r = 0.219 + 0.171 * h * h + 0.064 * h * wave
                         - 0.034 * rig.held
-                        - 0.027 * (1. - curl.cos());
+                        - 0.027 * (1. - bend);
                     fold(
                         V(
                             sin * r,
-                            -0.11
-                                + h * (0.643 + 0.025 * wave + 0.054 * ripple)
-                                + 0.031 * curl.sin(),
+                            -0.11 + h * (0.643 + 0.025 * wave + 0.054 * ripple) + 0.031 * lift,
                             cos * r * 0.95,
                         ) + rig.swing * h.powi(2),
                     )
                 });
+                let longitude: [_; 23] =
+                    std::array::from_fn(|x| (x as f32 * TAU / 22. + PI).sin_cos());
+                let latitude: [_; 14] = std::array::from_fn(|y| {
+                    let (sin, cos) = ((y as f32 / 13. - 0.5) * PI).sin_cos();
+                    let h = sin * 0.5 + 0.5;
+                    (sin, h, 0.119 * cos * (1.17 - 0.48 * h))
+                });
                 for sign in [-1., 1.] {
+                    let kick = (t * 2.35 + 0.42).cos() * sign;
                     f.mesh(23, 14, Mat::Silk, true, |x, y| {
-                        let a = x as f32 * TAU / 22. + PI;
-                        let b = (y as f32 / 13. - 0.5) * PI;
-                        let h = b.sin() * 0.5 + 0.5;
-                        let kick = (t * 2.35 + 0.42).cos() * sign;
-                        let r = 0.119 * b.cos() * (1.17 - 0.48 * h);
+                        let (sin, cos) = longitude[x];
+                        let (lift, h, r) = latitude[y];
                         fold(
                             V(
-                                sign * (0.113 - 0.038 * h) + a.sin() * r,
-                                0.485 + 0.241 * b.sin() + kick * 0.079 * h,
-                                0.055 + a.cos() * r - 0.158 * h * h + kick * 0.086 * h,
+                                sign * (0.113 - 0.038 * h) + sin * r,
+                                0.485 + 0.241 * lift + kick * 0.079 * h,
+                                0.055 + cos * r - 0.158 * h * h + kick * 0.086 * h,
                             ) + rig.swing * (0.87 + h * 0.26),
                         )
                     });

@@ -1,6 +1,7 @@
 //! Wisp's local space uses one half-frame as its unit. +Y is down, +Z faces the camera.
 use std::f32::consts::PI;
 use std::ops::{Add, Mul, Sub};
+use std::sync::LazyLock;
 #[derive(Clone, Copy, Default, Debug, PartialEq)]
 #[repr(C)]
 pub struct V(pub f32, pub f32, pub f32);
@@ -63,7 +64,45 @@ fn rest(i: usize) -> V {
     V(r * a.sin(), y, r * a.cos() * (0.989 - 0.155 * v))
 }
 
-struct Edge(usize, usize, f32);
+// Indices and rest length fit in eight bytes. Three solver sweeps
+// per tick reuse the same ordered strip of constraints.
+const _: () = assert!(N <= u16::MAX as usize);
+struct Edge(u16, u16, f32);
+
+static PATTERN: LazyLock<[V; N]> = LazyLock::new(|| std::array::from_fn(rest));
+
+// The constraint solver updates both endpoints in place. Running neighboring
+// edges consecutively serializes the square roots. Assign each stitch to the
+// earliest batch after both endpoints' previous stitches. This preserves the
+// exact operation order at every vertex while exposing independent arithmetic.
+// The topology is common to all frames and companions.
+static STITCHES: LazyLock<Vec<Edge>> = LazyLock::new(|| {
+    let pattern = &*PATTERN;
+    let mut next = [0; N];
+    let mut batches: Vec<Vec<Edge>> = Vec::new();
+    for i in 0..N {
+        for (x, y) in [(1, 0), (0, 1), (1, 1), (-1, 1)] {
+            let col = (i % COLS) as i32 + x;
+            if !(0..COLS as i32).contains(&col) || i / COLS + y >= ROWS {
+                continue;
+            }
+            let j = (i / COLS + y) * COLS + col as usize;
+            // The sewn collar never moves. Every retained edge has
+            // at least one free endpoint, always the second one.
+            if j >= COLS {
+                let step = next[i].max(next[j]);
+                next[i] = step + 1;
+                next[j] = step + 1;
+                if step == batches.len() {
+                    batches.push(Vec::new());
+                }
+                batches[step].push(Edge(i as u16, j as u16, (pattern[i] - pattern[j]).len()));
+            }
+        }
+    }
+    batches.into_iter().flatten().collect()
+});
+
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Pose {
     pub phase: f32,
@@ -147,8 +186,7 @@ pub struct Rig {
     pub simulate_cape: bool,
     cape: [V; N],
     previous: [V; N],
-    pattern: [V; N],
-    edges: Vec<Edge>,
+
     speed: V,
     roll_speed: f32,
     release: f32,
@@ -160,18 +198,7 @@ pub struct Rig {
 }
 impl Default for Rig {
     fn default() -> Self {
-        let pattern = std::array::from_fn(rest);
-        let mut edges = vec![];
-        for i in 0..N {
-            for (x, y) in [(1, 0), (0, 1), (1, 1), (-1, 1)] {
-                let col = (i % COLS) as i32 + x;
-                if !(0..COLS as i32).contains(&col) || i / COLS + y >= ROWS {
-                    continue;
-                }
-                let j = (i / COLS + y) * COLS + col as usize;
-                edges.push(Edge(i, j, (pattern[i] - pattern[j]).len()));
-            }
-        }
+        let pattern = *PATTERN;
         let resting = Pose {
             delight: CHEER,
             ..Pose::default()
@@ -182,8 +209,6 @@ impl Default for Rig {
             simulate_cape: true,
             cape: pattern,
             previous: pattern,
-            pattern,
-            edges,
             speed: V::default(),
             roll_speed: 0.,
             release: 0.,
@@ -329,40 +354,37 @@ impl Rig {
         }
         // Each panel has independent mass. The top row is sewn to the collar.
         // Restoring forces preserve the tailored flare, then solve warp, weft and shear.
-        for i in 0..N {
-            let p = self.pattern[i];
-            if i < COLS {
-                self.cape[i] = p;
-                continue;
+        let pattern = &*PATTERN;
+        self.cape[..COLS].copy_from_slice(&pattern[..COLS]);
+        for row in 1..ROWS {
+            let v = row as f32 / (ROWS - 1) as f32;
+            let swing = self.current.swing * (v * v * 0.53);
+            let flutter = 0.02 * (t * 2. - v * 3.).sin();
+            for i in row * COLS..(row + 1) * COLS {
+                let p = pattern[i];
+                let wind = V(
+                    -input.0 * 28. - self.roll_speed * 1.4,
+                    4. - input.1 * 22.,
+                    (t * 3. + p.0 * 6.).sin() * 3.,
+                );
+                let goal =
+                    p + swing + V(flutter, 0.024 * (t * 3. - v * 4. + p.0 * 6.).sin(), 0.) * v;
+                let at = self.cape[i];
+                let accel = (goal - at) * 175. + wind * v;
+                self.cape[i] = at + (at - self.previous[i]) * 0.937 + accel * (DT * DT);
+                self.previous[i] = at;
             }
-            let v = (i / COLS) as f32 / (ROWS - 1) as f32;
-            let wind = V(
-                -input.0 * 28. - self.roll_speed * 1.4,
-                4. - input.1 * 22.,
-                (t * 3. + p.0 * 6.).sin() * 3.,
-            );
-            let goal = p
-                + self.current.swing * (v * v * 0.53)
-                + V(
-                    0.02 * (t * 2. - v * 3.).sin(),
-                    0.024 * (t * 3. - v * 4. + p.0 * 6.).sin(),
-                    0.,
-                ) * v;
-            let at = self.cape[i];
-            let accel = (goal - at) * 175. + wind * v;
-            self.cape[i] = at + (at - self.previous[i]) * 0.937 + accel * (DT * DT);
-            self.previous[i] = at;
         }
+        let edges = &*STITCHES;
         for _ in 0..3 {
-            for &Edge(i, j, d) in &self.edges {
+            for &Edge(i, j, d) in edges {
+                let (i, j) = (usize::from(i), usize::from(j));
                 let delta = self.cape[j] - self.cape[i];
                 let correction = delta * ((1. - d / delta.len().max(1e-6)) * 0.39);
                 if i >= COLS {
                     self.cape[i] = self.cape[i] + correction;
                 }
-                if j >= COLS {
-                    self.cape[j] = self.cape[j] - correction;
-                }
+                self.cape[j] = self.cape[j] - correction;
             }
         }
     }
@@ -371,6 +393,36 @@ impl Rig {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn batched_stitches_preserve_original_order_at_every_vertex() {
+        let mut actual = vec![vec![]; N];
+        for &Edge(a, b, d) in STITCHES.iter() {
+            let (i, j) = (usize::from(a), usize::from(b));
+            assert_eq!(d, (PATTERN[i] - PATTERN[j]).len());
+            actual[i].push(j);
+            actual[j].push(i);
+        }
+        // Row-major reference order, omitting only pinned-to-pinned edges.
+        let mut expected = vec![vec![]; N];
+        for i in 0..N {
+            let x = i % COLS;
+            for j in [
+                (x + 1 < COLS).then_some(i + 1),
+                Some(i + COLS),
+                (x + 1 < COLS).then_some(i + COLS + 1),
+                (x > 0).then_some(i + COLS - 1),
+            ]
+            .into_iter()
+            .flatten()
+            .filter(|j| (COLS..N).contains(j))
+            {
+                expected[i].push(j);
+                expected[j].push(i);
+            }
+        }
+        assert_eq!(actual, expected);
+    }
+
     #[test]
     fn eyes_lead_the_head_and_release_expression_settles() {
         let mut rig = Rig::default();
@@ -447,7 +499,7 @@ mod tests {
             rig.advance(1. / 60., V(1100., -450., 0.), V::default(), true, false);
         }
         assert!(rig.current.held > 0.95 && rig.current.roll > 0.2 && rig.current.swing.0 < -0.12);
-        assert!((rig.cape[N - 1] - rig.pattern[N - 1]).len() > 0.03);
+        assert!((rig.cape[N - 1] - PATTERN[N - 1]).len() > 0.03);
         for _ in 0..120 {
             rig.advance(1. / 60., V::default(), V::default(), false, false);
         }
@@ -457,7 +509,7 @@ mod tests {
                 && rig.current.roll.abs() < 0.13
         );
         for (i, p) in rig.cape.iter().enumerate() {
-            assert!((*p - rig.pattern[i]).len() < if i < COLS { 1e-6 } else { 0.19 });
+            assert!((*p - PATTERN[i]).len() < if i < COLS { 1e-6 } else { 0.19 });
         }
     }
     #[test]

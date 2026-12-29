@@ -2,7 +2,7 @@ use super::{controls::*, *};
 use tokens::settings as ui;
 
 impl Hall {
-    fn ambient_panel(&self, phase: f32, cx: &Cx) -> Div {
+    fn ambient_panel(&self, light: Option<Div>, cx: &Cx) -> Div {
         use ambient::{Glow, Intensity, Speed};
         let compact = compact_viewport();
         let a = look();
@@ -81,7 +81,7 @@ impl Hall {
                     .bg(rgb(colors().bg))
                     .border_1()
                     .border_color(rgb(colors().edge))
-                    .when(g.enabled, |v| v.child(ambient::surface(phase)))
+                    .children(light)
                     .px(px(if compact { space::SM } else { space::MD }))
                     .justify_between()
                     .child(title(a.scheme.label(), ty::ROW_TITLE))
@@ -470,7 +470,7 @@ impl Hall {
             )
             .when(!cfg!(target_os = "macos"), |v| v.child(flag(cx, "Reduce motion", self.p.reduce_motion, Act::Motion)))
     }
-    pub(in crate::ui) fn settings_panel(&self, phase: f32, cx: &Cx) -> Div {
+    pub(in crate::ui) fn settings_panel(&self, light: Option<Div>, cx: &Cx) -> Div {
         let close = Act::Settings(Change::Toggle);
         let view = viewport();
         let compact_chrome = compact_viewport();
@@ -529,7 +529,7 @@ impl Hall {
             1 => typography_panel(self.p.large, cx),
             2 => self.workspace_panel(cx),
             3 => home_panel(cx),
-            AMBIENT_TAB => self.ambient_panel(phase, cx),
+            AMBIENT_TAB => self.ambient_panel(light, cx),
             5 => self.guide_panel(height < 540., cx),
             #[cfg(target_os = "macos")]
             CHAT_TAB => col()

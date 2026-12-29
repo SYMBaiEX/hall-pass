@@ -2931,7 +2931,7 @@ dependencies = [
 
 [[package]]
 name = "hall-pass"
-version = "0.1.35"
+version = "0.1.36"
 dependencies = [
  "anyhow",
  "base64 0.22.1",
@@ -2946,6 +2946,7 @@ dependencies = [
  "gpui-component",
  "gpui-kit-assets",
  "gpui_platform",
+ "gpui_platform_apple",
  "gpui_platform_ios",
  "image",
  "libc",
@@ -2958,6 +2959,7 @@ dependencies = [
  "open",
  "png 0.18.1",
  "pulldown-cmark",
+ "raw-window-handle",
  "resvg 0.49.0",
  "rquickjs",
  "rune-motion",

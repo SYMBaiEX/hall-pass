@@ -1,6 +1,8 @@
 //! Window-space lighting. Only the placement and opacity of cached sprites move.
 //! The foreground stays in its own GPUI view and receives all input.
 use super::*;
+#[cfg(target_os = "macos")]
+mod compositor;
 use appearance::Scheme;
 use serde::{Deserialize, Serialize};
 use std::{cell::RefCell, collections::BTreeMap, time::Instant};
@@ -114,13 +116,22 @@ pub fn sync_motion(cx: &mut App, preference: bool) {
 #[derive(Default)]
 struct Clock {
     phase: f64,
-    last: Option<Instant>,
+    last: Option<(Instant, Speed)>,
 }
 impl Clock {
+    // A retained light can move for minutes between GPUI frames. Settle its
+    // elapsed time at the previous speed before changing or pausing playback.
+    #[cfg(any(test, target_os = "macos"))]
+    fn settle(&mut self, now: Instant) {
+        if let Some((last, speed)) = self.last.take() {
+            self.phase += now.duration_since(last).as_secs_f64() * speed.rate();
+        }
+    }
+
     fn advance(&mut self, now: Instant, active: bool, speed: Speed) -> f32 {
         if active {
-            if let Some(last) = self.last.replace(now) {
-                // Discard long gaps such as sleep or a suspended window.
+            if let Some((last, _)) = self.last.replace((now, speed)) {
+                // A GPUI-rendered light did not move during a long gap.
                 self.phase += now.duration_since(last).as_secs_f64().min(0.25) * speed.rate();
             }
         } else {
@@ -137,7 +148,7 @@ impl Render for SettingsLayer {
     fn render(&mut self, w: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         Viewport::update(workspace_size(w));
         reset_ids();
-        self.0.update(cx, |hall, cx| hall.settings_panel(0., cx))
+        self.0.update(cx, |hall, cx| hall.settings_panel(None, cx))
     }
 }
 
@@ -146,14 +157,34 @@ pub struct Stage {
     companion: Entity<wisp::Companion>,
     hall: Entity<Hall>,
     clock: Clock,
+    #[cfg(target_os = "macos")]
+    backdrop: compositor::Backdrop,
+    #[cfg(target_os = "macos")]
+    preview: compositor::Backdrop,
     refresh_on_show: bool,
     #[cfg(target_os = "ios")]
     status_style: Option<gpui_platform_ios::StatusBarContentStyle>,
 }
 impl Stage {
+    fn pause_lights(&mut self) {
+        #[cfg(target_os = "macos")]
+        {
+            if self.backdrop.running() {
+                self.clock.settle(Instant::now());
+            }
+            self.backdrop.pause(self.clock.phase);
+            self.preview.pause(self.clock.phase);
+        }
+    }
+
     pub fn new(hall: Entity<Hall>, w: &mut Window, cx: &mut Context<Self>) -> Self {
-        cx.observe_window_activation(w, |_, _, cx| cx.notify())
-            .detach();
+        cx.observe_window_activation(w, |stage, w, cx| {
+            if !w.is_window_active() {
+                stage.pause_lights();
+            }
+            cx.notify()
+        })
+        .detach();
         // A hidden window receives no frames. Keep a pending refresh across
         // occlusion so the cached workspace is rebuilt as soon as it is visible.
         cx.subscribe_in(&hall, w, |stage, _, _: &cloud::ProfileSynced, w, _| {
@@ -169,7 +200,9 @@ impl Stage {
         })
         .detach();
         cx.observe_window_visibility(w, |stage, visibility, w, cx| {
-            if visibility.is_visible() && std::mem::take(&mut stage.refresh_on_show) {
+            if !visibility.is_visible() {
+                stage.pause_lights();
+            } else if std::mem::take(&mut stage.refresh_on_show) {
                 w.refresh();
             }
             cx.notify();
@@ -183,6 +216,10 @@ impl Stage {
             companion: cx.new(|cx| wisp::Companion::new(hall.clone(), w, cx)),
             hall,
             clock: Clock::default(),
+            #[cfg(target_os = "macos")]
+            backdrop: compositor::Backdrop::default(),
+            #[cfg(target_os = "macos")]
+            preview: compositor::Backdrop::default(),
             refresh_on_show: false,
             #[cfg(target_os = "ios")]
             status_style: None,
@@ -261,13 +298,29 @@ impl Render for Stage {
             && !cx.reduce_motion()
             && w.is_visible()
             && w.is_window_active();
-        let phase = self.clock.advance(Instant::now(), moving, g.speed);
+        let now = Instant::now();
+        #[cfg(target_os = "macos")]
+        if self.backdrop.running() {
+            self.clock.settle(now);
+        }
+        let phase = self.clock.advance(now, moving, g.speed);
+        let settings = &self.hall.read(cx).settings;
+        let preview = settings.open && settings.tab == appearance::AMBIENT_TAB;
+        #[cfg(target_os = "macos")]
+        let (native, sample) = (
+            self.backdrop
+                .show(g.enabled, moving, self.clock.phase, w, cx),
+            self.preview
+                .show(preview && g.enabled, moving, self.clock.phase, w, cx),
+        );
+        #[cfg(not(target_os = "macos"))]
+        let (native, sample): (Option<NativeView>, Option<NativeView>) = (None, None);
         if moving {
             #[cfg(feature = "visual-tests")]
             smoke::MOTION.set(smoke::MOTION.get() + 1);
-            // Pace the whole animated scene on one platform display link. Hall
-            // stays cached unless the workspace itself has been invalidated.
-            w.request_animation_frame();
+            if native.is_none() || (preview && sample.is_none()) {
+                w.request_animation_frame();
+            }
         }
         // Cached display lists omit AccessKit nodes on reused frames in GPUI 0.3.
         let accessible = cfg!(target_os = "ios") && w.is_a11y_active();
@@ -275,7 +328,7 @@ impl Render for Stage {
             .relative()
             .size_full()
             .bg(rgb(colors().bg))
-            .when(g.enabled, |v| v.child(surface(phase)))
+            .when(g.enabled, |v| v.child(background(phase, native)))
             .when_else(
                 accessible,
                 |v| v.child(self.hall.clone()),
@@ -290,11 +343,12 @@ impl Render for Stage {
             .child(self.companion.clone())
             // The preview shares the window clock without invalidating the lesson.
             .when(self.hall.read(cx).settings.open, |v| {
-                let panel = if self.hall.read(cx).settings.tab == appearance::AMBIENT_TAB {
+                let panel = if preview {
                     Viewport::update(workspace_size(w));
                     reset_ids();
+                    let light = g.enabled.then(|| background(phase, sample));
                     self.hall
-                        .update(cx, |hall, cx| hall.settings_panel(phase, cx))
+                        .update(cx, |hall, cx| hall.settings_panel(light, cx))
                         .into_any_element()
                 } else if accessible {
                     self.settings.clone().into_any_element()
@@ -395,30 +449,41 @@ fn sprites(tint: u32, base: u32) -> ([Arc<RenderImage>; 2], Arc<RenderImage>) {
     })
 }
 
-struct Light {
-    x: f32,
-    y: f32,
-    width: f32,
-    height: f32,
-    alpha: f32,
+// Shared by the GPUI fallback, the Settings preview and Core Animation.
+// The five waves are center x/y, width/height and opacity respectively.
+#[derive(Clone, Copy)]
+#[repr(C)]
+struct Wave(f32, f32, f32, f32);
+impl Wave {
+    fn at(self, phase: f32) -> f32 {
+        self.0 + self.1 * (phase * self.2 + self.3).sin()
+    }
 }
-fn lights(t: f32) -> [Light; 2] {
+const COS: f32 = std::f32::consts::FRAC_PI_2;
+const FIELDS: [[Wave; 5]; 2] = [
     [
-        Light {
-            x: 0.68 + 0.215 * (t * 0.094).sin(),
-            y: 0.08 + 0.19 * (t * 0.077).sin(),
-            width: 1.24 + 0.13 * (t * 0.115).sin(),
-            height: 1.18 + 0.18 * (t * 0.071).cos(),
-            alpha: 0.86 + 0.14 * (t * 0.156 + 0.4).sin(),
-        },
-        Light {
-            x: 0.22 + 0.235 * (t * 0.066 + 2.9).sin(),
-            y: 0.83 + 0.15 * (t * 0.108 + 1.2).cos(),
-            width: 1.31 + 0.17 * (t * 0.087).cos(),
-            height: 1.26 + 0.21 * (t * 0.055).sin(),
-            alpha: 0.81 + 0.19 * (t * 0.124 + 1.8).sin(),
-        },
-    ]
+        Wave(0.68, 0.215, 0.094, 0.),
+        Wave(0.08, 0.19, 0.077, 0.),
+        Wave(1.24, 0.13, 0.115, 0.),
+        Wave(1.18, 0.18, 0.071, COS),
+        Wave(0.86, 0.14, 0.156, 0.4),
+    ],
+    [
+        Wave(0.22, 0.235, 0.066, 2.9),
+        Wave(0.83, 0.15, 0.108, 1.2 + COS),
+        Wave(1.31, 0.17, 0.087, COS),
+        Wave(1.26, 0.21, 0.055, 0.),
+        Wave(0.81, 0.19, 0.124, 1.8),
+    ],
+];
+impl Intensity {
+    fn power(self) -> f32 {
+        match self {
+            Self::Low => 0.43,
+            Self::Medium => 0.70,
+            Self::High => 1.,
+        }
+    }
 }
 
 // Limit the source color itself. Blending any number of translucent
@@ -436,53 +501,54 @@ pub fn resolved_tint(a: appearance::Appearance, c: &Palette) -> u32 {
         .unwrap_or(c.bg)
 }
 
-pub fn surface(phase: f32) -> Div {
+fn background(phase: f32, native: Option<NativeView>) -> Div {
     let a = look();
     let g = a.glow();
     let c = colors();
     let (fields, grain) = sprites(c.glow_tint, c.bg);
-    let power = match g.intensity {
-        Intensity::Low => 0.43,
-        Intensity::Medium => 0.70,
-        Intensity::High => 1.,
-    };
+    let power = g.intensity.power();
     let mut layer = div().absolute().inset_0().size_full().overflow_hidden();
-    for (light, texture) in lights(phase).into_iter().zip(fields) {
-        layer = layer.child(
-            div()
-                .absolute()
-                .inset_0()
-                .size_full()
-                .opacity(power * light.alpha)
-                .child(
-                    canvas(
-                        |_, _, _| (),
-                        move |area, (), w, _| {
-                            let size = size(
-                                area.size.width * light.width,
-                                area.size.height * light.height,
-                            );
-                            let center = area.origin
-                                + point(area.size.width * light.x, area.size.height * light.y);
-                            let bounds = Bounds::new(
-                                center - point(size.width / 2., size.height / 2.),
-                                size,
-                            );
-                            let _ = w.paint_image(
-                                bounds,
-                                bounds,
-                                Corners::default(),
-                                texture,
-                                0,
-                                false,
-                            );
-                        },
-                    )
+    if let Some(native) = native {
+        // The transparent hitbox shields the passive NSView from all input.
+        layer = layer
+            .child(native)
+            .child(div().absolute().inset_0().size_full().occlude());
+    } else {
+        for (waves, texture) in FIELDS.into_iter().zip(fields) {
+            let [x, y, width, height, alpha] = waves.map(|v| v.at(phase));
+            layer = layer.child(
+                div()
                     .absolute()
                     .inset_0()
-                    .size_full(),
-                ),
-        );
+                    .size_full()
+                    .opacity(power * alpha)
+                    .child(
+                        canvas(
+                            |_, _, _| (),
+                            move |area, (), w, _| {
+                                let size = size(area.size.width * width, area.size.height * height);
+                                let center =
+                                    area.origin + point(area.size.width * x, area.size.height * y);
+                                let bounds = Bounds::new(
+                                    center - point(size.width / 2., size.height / 2.),
+                                    size,
+                                );
+                                let _ = w.paint_image(
+                                    bounds,
+                                    bounds,
+                                    Corners::default(),
+                                    texture,
+                                    0,
+                                    false,
+                                );
+                            },
+                        )
+                        .absolute()
+                        .inset_0()
+                        .size_full(),
+                    ),
+            );
+        }
     }
     // Stationary, physical-pixel grain attenuates the moving light. No noise
     // is sampled on the CPU during animation, and dark pixels stay dark.
@@ -537,6 +603,20 @@ mod tests {
         assert_eq!(clock.advance(at(200), false, Speed::Brisk), 0.1);
         assert_eq!(clock.advance(at(9000), true, Speed::Brisk), 0.1);
         assert_eq!(clock.advance(at(9100), true, Speed::Brisk), 0.34);
+    }
+
+    #[test]
+    fn retained_light_accounts_for_quiet_frames_but_never_hidden_time() {
+        let mut clock = Clock::default();
+        let t = Instant::now();
+        let at = |secs| t + Duration::from_secs(secs);
+        clock.advance(t, true, Speed::Slow);
+        clock.settle(at(30));
+        assert_eq!(clock.advance(at(30), true, Speed::Brisk), 30.);
+        clock.settle(at(35));
+        assert_eq!(clock.advance(at(3600), true, Speed::Slow), 42.);
+        clock.settle(at(3601));
+        assert_eq!(clock.advance(at(3601), false, Speed::Slow), 43.);
     }
 
     #[test]

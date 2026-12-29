@@ -7,9 +7,9 @@ export HALL_PASS_HOME="$(mktemp -d "$PWD/.build/visual.XXXXXX")"
 export HALL_PASS_MARKETPLACE_DIR="$PWD/marketplace"
 export HALL_PASS_REGISTRY="" HALL_PASS_SMOKE="${1:-standard}" HALL_PASS_OFFLINE=1
 case "$HALL_PASS_SMOKE" in
-  mac-studio) [[ "$(uname -s)" == Darwin ]] || { echo "mac-studio needs macOS." >&2; exit 1; } ;;
+  mac-studio|energy) [[ "$(uname -s)" == Darwin ]] || { echo "$HALL_PASS_SMOKE needs macOS." >&2; exit 1; } ;;
   marketplace|cloud|cloud-reveal|quests|wisp|standard|engineering|academy|appearance|ambient|music|navigation|resize|all) ;;
-  *) echo "Usage: $0 [mac-studio|marketplace|cloud|cloud-reveal|quests|wisp|standard|engineering|academy|appearance|ambient|music|navigation|resize|all]" >&2; exit 1 ;;
+  *) echo "Usage: $0 [mac-studio|energy|marketplace|cloud|cloud-reveal|quests|wisp|standard|engineering|academy|appearance|ambient|music|navigation|resize|all]" >&2; exit 1 ;;
 esac
 echo "$HALL_PASS_HOME"
 touch "$HALL_PASS_HOME/.test-profile"
@@ -47,6 +47,33 @@ if [ -n "${HALL_PASS_BUNDLE:-}" ]; then
   plutil -replace CFBundleIdentifier -string "org.hallpass.qa.$(basename "$HALL_PASS_HOME")" "$dest/Contents/Info.plist"
   codesign --sign - --force --deep "$dest"
   cd "$HALL_PASS_HOME"
+fi
+if [[ "$HALL_PASS_SMOKE" == energy ]]; then
+  # LaunchServices gives the benchmark a real foreground window even when
+  # launched by a task runner without terminal focus.
+  if [[ -z "${HALL_PASS_BUNDLE:-}" ]]; then
+    dest="$HALL_PASS_HOME/QA.app"
+    mkdir -p "$dest/Contents/MacOS"
+    cp "$run" "$dest/Contents/MacOS/Hall Pass"
+    plist="$dest/Contents/Info.plist"
+    plutil -create xml1 "$plist"
+    plutil -insert CFBundleExecutable -string "Hall Pass" "$plist"
+    plutil -insert CFBundleIdentifier -string "org.hallpass.qa.$(basename "$HALL_PASS_HOME")" "$plist"
+    plutil -insert CFBundlePackageType -string APPL "$plist"
+    plutil -insert NSHighResolutionCapable -bool true "$plist"
+    codesign --sign - --force "$dest"
+  fi
+  log="$HALL_PASS_HOME/energy.log"
+  open -n -W --stdout "$log" --stderr "$HALL_PASS_HOME/energy.err" \
+    --env PATH=/usr/bin:/bin --env "HALL_PASS_HOME=$HALL_PASS_HOME" \
+    --env "HALL_PASS_MARKETPLACE_DIR=$HALL_PASS_MARKETPLACE_DIR" \
+    --env HALL_PASS_OFFLINE=1 --env HALL_PASS_REGISTRY= --env HALL_PASS_SMOKE=energy \
+    --env "HALL_PASS_NATIVE_LIGHT=${HALL_PASS_NATIVE_LIGHT:-1}" \
+    --env "HALL_PASS_PORTRAIT_LAYER=${HALL_PASS_PORTRAIT_LAYER:-1}" \
+    --env "HALL_PASS_ENERGY_CASES=${HALL_PASS_ENERGY_CASES:-}" "$dest"
+  cat "$log" "$HALL_PASS_HOME/energy.err"
+  test -f "$HALL_PASS_HOME/complete"
+  exit
 fi
 passes=(first restart)
 case "$HALL_PASS_SMOKE" in mac-studio|marketplace|cloud|cloud-reveal|quests|wisp|resize|ambient|navigation) passes=(first);; music) if [[ "$(uname -s)" != Darwin ]]; then passes=(first); fi;; esac

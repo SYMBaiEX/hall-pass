@@ -3,6 +3,8 @@ use super::*;
 use std::cell::Cell;
 pub(super) mod companion;
 mod display;
+#[cfg(target_os = "macos")]
+mod energy;
 mod engineering;
 mod flow;
 mod lighting;
@@ -154,6 +156,10 @@ pub(super) fn start(w: &Window, cx: &mut Cx) {
     }
     if mode == "navigation" {
         return flow::start(w, cx);
+    }
+    #[cfg(target_os = "macos")]
+    if mode == "energy" {
+        return cx.spawn_in(w, energy::run).detach();
     }
     if mode == "ambient" {
         return lighting::start(w, cx);

@@ -155,6 +155,24 @@ A separate network test fetched and decoded all four public study covers. The na
 
 An authorized focus test reproduced the window switch with Spotify’s native playTrack command. With the targeted Web API request, Hall Pass stayed in front across six samples and Spotify for Mac reported the selected Flow State track playing. A test double verifies that polling and playback commands leave a closed app alone.
 
+### Mac idle energy and animation
+
+Run `bash scripts/smoke.sh energy` on a Mac with the display awake. Leave the isolated test window in front and keep the pointer still. The benchmark samples each screen for three seconds after a 1.3-second warmup. It uses a 1320 × 890 window, with a 1030 × 640 Home case to exercise the parked Guide and live resize.
+
+```sh
+# Compare both renderers in the same release build.
+export HALL_PASS_ENERGY_CASES=courses,lesson,ambient,compact,home,guide,still
+HALL_PASS_NATIVE_LIGHT=0 HALL_PASS_PORTRAIT_LAYER=0 bash scripts/smoke.sh energy
+HALL_PASS_NATIVE_LIGHT=1 HALL_PASS_PORTRAIT_LAYER=0 bash scripts/smoke.sh energy
+HALL_PASS_NATIVE_LIGHT=1 bash scripts/smoke.sh energy
+```
+
+Clear `HALL_PASS_ENERGY_CASES` to include Practice, Achievements, Settings, Paths, Study plan, Explore, Certificates and Profile. Repeat interrupted cases. The script flags any focus or visibility change with `active=false` and exits unsuccessfully for an incomplete run. Compare runs with the same system motion preference, power source and display refresh rate.
+
+CPU is a percentage of one core. The mW estimate comes from the change in the process energy counter. Interrupt wakeups, millions of instructions, animated GPUI stage draws, workspace rebuilds and new portraits are reported per second. These counters exclude work attributed to WindowServer, the display and other processes. Use a separate battery rundown for whole-device runtime.
+
+With native composition active, a settled orb should need no new portraits or continuous stage draws. The benchmark checks the live presentation layers for movement, correct scale after resize and a frozen position under Reduce Motion. On Home and Guide, it verifies that exactly one visible portrait layer matches the display scale, that the portrait keeps animating without driving full-window redraws, and that the layer disappears under Reduce Motion. Set `HALL_PASS_PORTRAIT_LAYER=0` to compare the same animation drawn in the main window. Portrait counts measure generated images, not physical screen refreshes. The image-based smoke tests normally use GPUI lighting because GPUI snapshots omit native views. Use `HALL_PASS_NATIVE_LIGHT=1 HALL_PASS_PORTRAIT_LAYER=1 bash scripts/smoke.sh wisp` for interaction checks with the native layer present.
+
 ### Ambient background
 
 Run `CARGO_NET_OFFLINE=true scripts/smoke.sh ambient` separately with an active, unobscured window. The [appearance test](../src/ui/smoke/display.rs) clicks [Bronze](screens/bronze.png) and checks that **Reset background** restores Silver. The [ambient scenario](../src/ui/smoke/lighting.rs) samples movement before any recording. It tests static texture, the off switch, reduced motion and resuming, then captures all seven themes with high intensity enabled.

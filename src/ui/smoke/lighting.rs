@@ -286,7 +286,15 @@ async fn run(this: WeakEntity<Hall>, cx: &mut AsyncWindowContext) {
         if reduced {
             assert_eq!(ticks, 0)
         } else if active {
-            assert!(ticks > 0);
+            // Use the actual attachment. A failed native light still needs
+            // GPUI ticks, even if the portrait is parked or on its own layer.
+            #[cfg(target_os = "macos")]
+            let native = energy::lights().0 == 1;
+            #[cfg(not(target_os = "macos"))]
+            let native = false;
+            if !native {
+                assert!(ticks > 0, "GPUI lighting stopped");
+            }
             if let Some(at) = dock {
                 let drift = companion::locate(crew.selected.name()) - at;
                 // The spring can retain a fractional point of settling error.

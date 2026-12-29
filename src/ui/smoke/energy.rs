@@ -1,0 +1,211 @@
+//! Compare release builds in the same foreground window with a disposable profile.
+//! Process energy excludes the display, WindowServer and other system costs.
+use super::*;
+use std::time::Instant;
+
+#[derive(Default)]
+#[repr(C)]
+struct Counters {
+    energy_nj: u64,
+    wakeups: u64,
+    instructions: u64,
+    cpu_seconds: f64,
+}
+impl Counters {
+    fn read() -> Self {
+        unsafe extern "C" {
+            fn hp_process_counters(out: *mut Counters) -> bool;
+        }
+        let mut counters = Self::default();
+        // SAFETY: the native function writes one repr(C) value and retains no pointers.
+        assert!(unsafe { hp_process_counters(&mut counters) });
+        counters
+    }
+}
+
+fn portraits() -> i32 {
+    unsafe extern "C" {
+        fn hp_visible_portraits() -> i32;
+    }
+    // SAFETY: this inspects the key window's layers synchronously on the main thread.
+    unsafe { hp_visible_portraits() }
+}
+
+pub(super) fn lights() -> (i32, [f64; 8]) {
+    unsafe extern "C" {
+        fn hp_light_sample(out: *mut f64) -> i32;
+    }
+    let mut positions = [0.; 8];
+    // SAFETY: this runs on the main thread. The probe writes two x/y pairs per view for at most two views.
+    let count = unsafe { hp_light_sample(positions.as_mut_ptr()) };
+    (count, positions)
+}
+
+async fn wait(cx: &AsyncWindowContext, ms: u64) {
+    cx.background_executor()
+        .timer(Duration::from_millis(ms))
+        .await;
+}
+
+pub(super) async fn run(this: WeakEntity<Hall>, cx: &mut AsyncWindowContext) {
+    cx.update(|w, _| w.resize(size(px(1320.), px(890.))))
+        .unwrap();
+    let act = |cx: &mut AsyncWindowContext, a| {
+        cx.update(|w, cx| this.update(cx, |v, cx| v.act(a, w, cx)).unwrap())
+            .unwrap()
+    };
+    let active = |cx: &mut AsyncWindowContext| {
+        cx.update(|w, _| w.is_window_active() && w.is_visible())
+            .unwrap()
+    };
+    let original = look();
+    assert!(original.glow().enabled && original.glow().animate);
+    let lesson = "org.hallpass.general/ge01-arithmetic-with-meaning";
+    let changes = std::rc::Rc::new(Cell::new(0));
+    let activity = changes.clone();
+    cx.update(|w, cx| {
+        this.update(cx, |_, cx| {
+            cx.observe_window_activation(w, move |_, _, _| activity.set(activity.get() + 1))
+                .detach();
+            let visibility = changes.clone();
+            cx.observe_window_visibility(w, move |_, _, _, _| visibility.set(visibility.get() + 1))
+                .detach();
+        })
+        .unwrap()
+    })
+    .unwrap();
+    let cases = std::env::var("HALL_PASS_ENERGY_CASES")
+        .ok()
+        .filter(|s| !s.is_empty());
+    let native = std::env::var("HALL_PASS_NATIVE_LIGHT").as_deref() != Ok("0");
+    let layered = std::env::var("HALL_PASS_PORTRAIT_LAYER").as_deref() != Ok("0");
+    let reduced = cx.update(|_, cx| cx.reduce_motion()).unwrap();
+    println!("Mac foreground benchmark native={native} layered={layered} system_reduced={reduced}");
+    let mut measured = 0;
+    let mut valid = true;
+    for (label, action) in [
+        ("courses", Act::Go(Page::Courses)),
+        ("lesson", Act::Go(Page::Study(lesson.into()))),
+        ("practice", Act::Go(Page::Practice)),
+        ("awards", Act::Go(Page::Awards)),
+        ("settings", Act::Settings(appearance::Change::Toggle)),
+        (
+            "ambient",
+            Act::Settings(appearance::Change::OpenTab(appearance::AMBIENT_TAB)),
+        ),
+        ("paths", Act::Go(Page::Paths)),
+        ("plan", Act::Go(Page::Plan)),
+        ("explore", Act::Go(Page::Shop)),
+        ("certificates", Act::Go(Page::Certificates)),
+        ("profile", Act::Go(Page::Profile)),
+        ("compact", Act::Go(Page::Home)),
+        ("home", Act::Go(Page::Home)),
+        ("guide", Act::Go(Page::Guide)),
+        ("still", Act::Motion),
+    ] {
+        if cases
+            .as_ref()
+            .is_some_and(|list| !list.split(',').any(|item| item == label))
+        {
+            continue;
+        }
+        measured += 1;
+        if label == "compact" {
+            cx.update(|w, _| w.resize(size(px(1030.), px(640.))))
+                .unwrap();
+        }
+        if label == "still" {
+            act(cx, Act::Go(Page::Guide));
+            // Let the native light attach even when running just this case.
+            wait(cx, 350).await;
+        }
+        act(cx, action);
+        wait(cx, 1300).await;
+        let focused = active(cx);
+        let epoch = changes.get();
+        let first = lights();
+        let initial_layers = portraits();
+        let before = (MOTION.get(), FOREGROUND.get(), WISP_FRAMES.get());
+        let start = Instant::now();
+        let a = Counters::read();
+        wait(cx, 3000).await;
+        let b = Counters::read();
+        let time = start.elapsed().as_secs_f64();
+        let focused = focused && active(cx) && epoch == changes.get();
+        valid &= focused;
+        let rate = |n: u64| n as f64 / time;
+        println!(
+            "energy {label} active={focused} cpu={:.2} mW={:.2} wakeups={:.1} Mips={:.1} stage={:.1} workspace={:.1} portraits={:.1}",
+            100. * (b.cpu_seconds - a.cpu_seconds) / time,
+            rate(b.energy_nj - a.energy_nj) / 1e6,
+            rate(b.wakeups - a.wakeups),
+            rate(b.instructions - a.instructions) / 1e6,
+            rate((MOTION.get() - before.0) as u64),
+            rate((FOREGROUND.get() - before.1) as u64),
+            rate((WISP_FRAMES.get() - before.2) as u64)
+        );
+        let expanded = matches!(label, "home" | "guide") && !reduced;
+        if focused {
+            let expected = i32::from(layered && expanded);
+            assert_eq!(
+                (initial_layers, portraits()),
+                (expected, expected),
+                "{label} portrait layer count or scale"
+            );
+            if expanded {
+                assert!(WISP_FRAMES.get() > before.2, "{label} portrait stopped");
+                if native && layered {
+                    assert!(MOTION.get() - before.0 < 30, "{label} repainted the window");
+                }
+            }
+        }
+        if focused && native && !reduced {
+            let last = lights();
+            let count = if label == "ambient" { 2 } else { 1 };
+            assert_eq!(
+                (first.0, last.0),
+                (count, count),
+                "{label} light layers and bounds"
+            );
+            for i in 0..2 * count as usize {
+                let delta =
+                    (first.1[i * 2] - last.1[i * 2]).hypot(first.1[i * 2 + 1] - last.1[i * 2 + 1]);
+                assert_eq!(
+                    delta > 0.01,
+                    label != "still",
+                    "{label} light {i}, delta {delta}"
+                );
+            }
+        }
+        if focused && !reduced {
+            let draws = MOTION.get() - before.0;
+            if !expanded {
+                assert_eq!(
+                    WISP_FRAMES.get(),
+                    before.2,
+                    "{label} regenerated an idle portrait"
+                );
+            }
+            if label == "still" || (native && !expanded) {
+                // Allow occasional pointer or system invalidations, but catch
+                // a light accidentally driving the window at display cadence.
+                assert!(draws < 30, "{label} kept redrawing");
+            } else if !native || !layered {
+                assert!(draws > 0, "{label} stopped drawing the GPUI fallback");
+            }
+        }
+        if label == "compact" {
+            cx.update(|w, _| w.resize(size(px(1320.), px(890.))))
+                .unwrap();
+        }
+        if matches!(label, "settings" | "ambient") {
+            act(cx, Act::Settings(appearance::Change::Toggle));
+        }
+    }
+    if valid && measured > 0 {
+        std::fs::write(home().join("complete"), "energy").unwrap();
+    } else {
+        eprintln!("Incomplete run. Only foreground samples marked active=true are usable.");
+    }
+    cx.update(|_, cx| cx.quit()).unwrap();
+}

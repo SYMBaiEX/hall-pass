@@ -23,15 +23,25 @@ impl Renderer {
         axis: V,
         path: impl Fn(f32) -> (V, f32),
     ) {
-        let rings: Vec<_> = (0..=segments)
-            .map(|i| path(i as f32 / segments as f32))
+        // Each cross section shares its tangent and basis. Build them once
+        // per ring, keeping the same sampling order and exact vertex math.
+        static CIRCLE: LazyLock<[(f32, f32); 11]> =
+            LazyLock::new(|| std::array::from_fn(|i| (i as f32 * TAU / 10.).sin_cos()));
+        let mut rings: Vec<_> = (0..=segments)
+            .map(|i| (path(i as f32 / segments as f32), V::default(), V::default()))
             .collect();
-        self.mesh(11, segments + 1, m, false, |i, j| {
-            let (center, r) = rings[j];
-            let dir = (rings[(j + 1).min(segments)].0 - rings[j.saturating_sub(1)].0).unit();
+        for j in 0..=segments {
+            let (next, _) = rings[(j + 1).min(segments)].0;
+            let (prev, _) = rings[j.saturating_sub(1)].0;
+            let dir = (next - prev).unit();
             let a = axis.cross(dir).unit();
-            let b = dir.cross(a);
-            let (s, c) = (i as f32 * TAU / 10.).sin_cos();
+            rings[j].1 = a;
+            rings[j].2 = dir.cross(a);
+        }
+        let circle = &*CIRCLE;
+        self.mesh(11, segments + 1, m, false, |i, j| {
+            let ((center, r), a, b) = rings[j];
+            let (s, c) = circle[i];
             center + (a * s + b * c) * r
         })
     }
