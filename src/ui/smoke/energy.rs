@@ -31,7 +31,7 @@ fn portraits() -> i32 {
     unsafe { hp_visible_portraits() }
 }
 
-fn lights() -> (i32, [f64; 8]) {
+pub(super) fn lights() -> (i32, [f64; 8]) {
     unsafe extern "C" {
         fn hp_light_sample(out: *mut f64) -> i32;
     }
@@ -176,15 +176,22 @@ pub(super) async fn run(this: WeakEntity<Hall>, cx: &mut AsyncWindowContext) {
                     "{label} light {i}, delta {delta}"
                 );
             }
+        }
+        if focused && !reduced {
+            let draws = MOTION.get() - before.0;
             if !expanded {
                 assert_eq!(
                     WISP_FRAMES.get(),
                     before.2,
                     "{label} regenerated an idle portrait"
                 );
+            }
+            if label == "still" || (native && !expanded) {
                 // Allow occasional pointer or system invalidations, but catch
                 // a light accidentally driving the window at display cadence.
-                assert!(MOTION.get() - before.0 < 30, "{label} kept redrawing");
+                assert!(draws < 30, "{label} kept redrawing");
+            } else if !native || !layered {
+                assert!(draws > 0, "{label} stopped drawing the GPUI fallback");
             }
         }
         if label == "compact" {
