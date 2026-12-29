@@ -221,7 +221,7 @@ float3 pearl(float3 n, constant Scene& s) {
         +ivory*(saturate(1.-(hx*hx+hy*hy)*19.)*1.8
                +saturate(1.-(sq(hx-.46*sign(a))+sq(hy-.63))*62.)*.65);
     // A warm limbal ring and upper eyelid shadow under the two catchlights.
-    pupil+=float3(41,22,7)*band(iris,.64,.17)*saturate(py+.17);
+    pupil+=float3(81,45,13)*band(iris,.56,.25)*saturate(py+.27);
     white*=1.-.17*saturate(-y*1.8);
     return mix(float3(54,31,31),mix(white,pupil,saturate((.84-iris)*11.)),
                saturate((.9-eye+y*.095)*7.)*saturate(open*2.));
@@ -271,8 +271,17 @@ kernel void lighting(texture2d<float,access::read> color [[texture(0)]],
                     uint2 p [[thread_position_in_grid]]) {
     if (p.x>=output.get_width() || p.y>=output.get_height()) return;
     uint2 q=p*2;
+    // The face lights are sometimes narrower than a final pixel.
+    // Cover all four subsamples so a moving lamp never blinks in and out
+    // just because it crossed the top-left tap.
+    float4 codes = round(255.*float4(color.read(q).a,color.read(q+uint2(1,0)).a,
+                                    color.read(q+uint2(0,1)).a,color.read(q+uint2(1,1)).a));
+    if(all(codes==0.)) {output.write(float4(0),p);return;}
+    float amber = dot(select(float4(0), float4(.25), codes==254.),float4(1));
+    float mint = dot(select(float4(0), float4(.25), codes==253.),float4(1));
+    float3 emission = amber*float3(1,.43,.07) + mint*float3(.09,1,.62);
     float z=depth.read(q);
-    if(z==0.) {output.write(float4(0),p);return;}
+    if(z==0.) {output.write(float4(emission,0),p);return;}
     float occlusion=0;
     for(uint i=0;i<8;++i){
         int2 offset=int2(round(taps[i]*float(output.get_width())))*2;
@@ -291,8 +300,6 @@ kernel void lighting(texture2d<float,access::read> color [[texture(0)]],
         float dz=depth.read(uint2(int2(q)+offset))-z;
         occlusion+=.46*saturate((dz/h-.78)*2.)*saturate(1.42-dz*4.);
     }
-    float code=round(255.*color.read(q).a);
-    float3 emission=code==254.?float3(1,.43,.07):(code==253.?float3(.09,1,.62):float3(0));
     output.write(float4(emission,occlusion*.125),p);
 }
 

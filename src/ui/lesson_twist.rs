@@ -235,15 +235,22 @@ fn worked_steps(twist: &Twist, tank: bool, revealed: usize, size: u16, cx: &Cx) 
                 .child(txt(text.clone(), size, c.ink));
             if tank {
                 let litres = [1280., 740., 900.][i];
-                step.child(
-                    div().w_full().rounded_full().bg(rgb(c.edge)).child(
-                        div()
-                            .h(px(6.))
-                            .rounded_full()
-                            .bg(rgb(c.accent))
-                            .w(relative(litres / 1280.)),
-                    ),
-                )
+                let fraction = litres / 1280.;
+                let fill = div()
+                    .h(px(6.))
+                    .rounded_full()
+                    .bg(rgb(c.accent))
+                    .w(relative(fraction));
+                #[cfg(target_os = "macos")]
+                if material::motion() && look().modern() {
+                    let animation =
+                        Animation::new(Duration::from_millis(280)).with_easing(mac::motion::reveal);
+                    let fill = fill.with_animation(("tank-step", i), animation, move |v, t| {
+                        v.w(relative(fraction * t))
+                    });
+                    return step.child(div().w_full().rounded_full().bg(rgb(c.edge)).child(fill));
+                }
+                step.child(div().w_full().rounded_full().bg(rgb(c.edge)).child(fill))
             } else {
                 step
             }

@@ -2,7 +2,7 @@
 //! the reader. The grip, gaze and cloth all use the same moving origin.
 use super::{
     Character,
-    rig::{Emotion, V},
+    rig::{DT, Emotion, V},
 };
 
 #[derive(Default)]
@@ -10,6 +10,11 @@ pub(super) struct Flight {
     pub offset: V,
     pub velocity: V,
     phase: f32,
+    remainder: f32,
+    previous: V,
+    previous_speed: V,
+    position: V,
+    speed: V,
 }
 fn path(id: Character, t: f32) -> V {
     use Character::*;
@@ -60,30 +65,35 @@ impl Flight {
         cursor: V,
         grip: Option<V>,
     ) {
-        let steps = (dt * 120.).ceil().max(1.);
-        let h = dt / steps;
-        for _ in 0..steps as usize {
-            self.phase += h;
+        self.remainder += dt.clamp(0., 0.08);
+        // A 90 Hz frame can land a few float ulps below a tick boundary.
+        while self.remainder + 1e-7 >= DT {
+            self.remainder = (self.remainder - DT).max(0.);
+            self.previous = self.position;
+            self.previous_speed = self.speed;
+            self.phase += DT;
             let t = self.phase;
-            let beat = cue.1;
+            let beat = (cue.1 - self.remainder).max(0.);
+            let gesture = Emotion::gesture(beat);
             let home = path(id, t + 0.44 * (t * 0.51).sin());
             let goal = grip.unwrap_or_else(|| {
                 let intent = match cue.0 {
                     Emotion::Idle => V::default(),
                     Emotion::Thinking => V(-0.062, -0.064, -0.04),
                     Emotion::Listening => V(0.087, 0.041, 0.061),
-                    Emotion::Greeting => V(0.06, -0.067 * (beat * 6.).sin(), 0.055),
-                    Emotion::Encouraging => V(0.071, 0.017 * (beat * 7.).sin(), 0.065),
+                    Emotion::Greeting => V(0.06, -0.067 * (beat * 6.).sin() * gesture, 0.055),
+                    Emotion::Encouraging => V(0.071, 0.036 * (beat * 7.).sin() * gesture, 0.065),
                     Emotion::Curious => V(0.064, -0.035, 0.026),
                     Emotion::Celebrating => V(
-                        0.043 * (beat * 7.).sin(),
-                        -0.185 * (beat * 5.).sin().abs() * (1. - beat / 2.),
+                        0.043 * (beat * 7.).sin() * gesture,
+                        -0.185 * (beat * 5.).sin().powi(2) * gesture,
                         0.081,
                     ),
                 };
                 let near = (1. - cursor.len()).max(0.);
                 let approach = cursor.cap(0.36) * (0.16 * near);
-                home * if cue.0 == Emotion::Idle { 1. } else { 0.57 } + intent + approach
+                let drift = if cue.0 == Emotion::Idle { 1. } else { 0.57 };
+                home * drift + intent + approach
             });
             let limits = match id {
                 Character::Luma | Character::Sol => V(0.085, 0.17, 0.09),
@@ -102,24 +112,58 @@ impl Flight {
             } else {
                 (43., 8.2)
             };
-            self.velocity = (self.velocity
-                + ((bounded(goal) - self.offset) * spring - self.velocity * drag) * h)
+            self.speed = (self.speed
+                + ((bounded(goal) - self.position) * spring - self.speed * drag) * DT)
                 .cap(if grip.is_some() { 2.6 } else { 0.85 });
-            let next = self.offset + self.velocity * h;
-            self.offset = bounded(next);
-            if next.0 != self.offset.0 {
-                self.velocity.0 *= -0.24;
+            let next = self.position + self.speed * DT;
+            self.position = bounded(next);
+            if next.0 != self.position.0 {
+                self.speed.0 *= -0.24;
             }
-            if next.1 != self.offset.1 {
-                self.velocity.1 *= -0.24;
+            if next.1 != self.position.1 {
+                self.speed.1 *= -0.24;
             }
         }
+        let fraction = self.remainder / DT;
+        self.offset = self.previous.mix(self.position, fraction);
+        self.velocity = self.previous_speed.mix(self.speed, fraction);
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::{Character, Emotion, Flight, V};
+    #[test]
+    fn gestures_and_grip_follow_the_same_path_across_refresh_rates() {
+        for &id in Character::ALL {
+            let simulate = |fps: usize| {
+                let mut flight = Flight::default();
+                let mut positions = Vec::new();
+                for frame in 1..=fps * 3 {
+                    let age = frame as f32 / fps as f32;
+                    let grip = (frame > fps && frame <= fps * 2).then_some(V(0.4, -0.3, 0.));
+                    flight.advance(
+                        1. / fps as f32,
+                        id,
+                        (Emotion::Celebrating, age),
+                        V::default(),
+                        grip,
+                    );
+                    if frame % (fps / 30) == 0 {
+                        positions.push(flight.offset);
+                    }
+                }
+                positions
+            };
+            let reference = simulate(120);
+            for fps in [30, 60, 90] {
+                for (a, b) in simulate(fps).iter().zip(&reference) {
+                    assert!((*a - *b).len() < 0.001, "{id:?} {fps} {a:?} {b:?}");
+                }
+            }
+        }
+    }
+
     #[test]
     fn stage_drifts_in_depth_and_recovers_after_drag() {
         for &id in Character::ALL {

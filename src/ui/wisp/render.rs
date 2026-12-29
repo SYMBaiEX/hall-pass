@@ -14,6 +14,12 @@ pub(super) struct Vertex {
     p: V,
     c: V,
 }
+pub(super) enum Frame {
+    Pixels(Vec<u8>, usize),
+    #[cfg(target_os = "macos")]
+    Surface(super::metal::Surface),
+}
+
 // Keep mesh and depth storage across draws. GPUI owns only the finished pixels.
 #[derive(Default)]
 pub(super) struct Renderer {
@@ -22,12 +28,15 @@ pub(super) struct Renderer {
     pub(super) web: WebMesh,
     #[cfg(target_os = "macos")]
     metal: Option<super::metal::Metal>,
+    #[cfg(target_os = "macos")]
+    copy_output: bool,
     attempted: bool,
     pub stream: bool,
     pub crew: Crew,
     primary: V,
     vertices: Vec<Vertex>,
-    indices: Vec<u32>,
+    #[cfg(target_os = "macos")]
+    layout: Vec<(u32, u32)>,
     visor: [f32; 4],
     head: [f32; 4],
     side: usize,
@@ -277,6 +286,21 @@ impl Renderer {
     pub(super) fn vertices(&self) -> &[Vertex] {
         &self.vertices
     }
+    pub(super) fn prepare(&mut self) {
+        if !self.attempted {
+            self.attempted = true;
+            #[cfg(target_os = "macos")]
+            {
+                #[cfg(feature = "visual-tests")]
+                let force_cpu = std::env::var_os("HALL_PASS_SOFTWARE_GUIDE").is_some();
+                #[cfg(not(feature = "visual-tests"))]
+                let force_cpu = false;
+                if !force_cpu {
+                    self.metal = super::metal::Metal::new();
+                }
+            }
+        }
+    }
     pub fn accelerated(&self) -> bool {
         #[cfg(target_family = "wasm")]
         {
@@ -429,11 +453,8 @@ impl Renderer {
                     return;
                 }
             }
-            #[cfg(not(target_family = "wasm"))]
-            {
-                let i = self.vertices.len() as u32;
-                self.indices.extend([i, i + 1, i + 2]);
-            }
+            #[cfg(target_os = "macos")]
+            self.layout.push((3, 1));
             self.vertices.extend([a, b, c]);
             return;
         }
@@ -505,7 +526,8 @@ impl Renderer {
         if gpu && !cfg!(target_family = "wasm") {
             // Negative red tags a grid vertex. Pack its coordinates and extents in
             // exact integers so the vertex shader can take adjacent differences.
-            let base = self.vertices.len() as u32;
+            #[cfg(target_os = "macos")]
+            self.layout.push((cols as u32, rows as u32));
             let tag = -(m as u8 as f32);
             for y in 0..rows {
                 for x in 0..cols {
@@ -514,11 +536,6 @@ impl Renderer {
                         p: self.world(f(x, y)),
                         c,
                     });
-                    if x > 0 && y > 0 {
-                        let d = base + (y * cols + x) as u32;
-                        let b = d - cols as u32;
-                        self.indices.extend([b - 1, b, d - 1, d, d - 1, b]);
-                    }
                 }
             }
             return;
@@ -590,13 +607,18 @@ impl Renderer {
         static LARGE: LazyLock<Vec<V>> = LazyLock::new(|| sphere(22));
         static SMALL: LazyLock<Vec<V>> = LazyLock::new(|| sphere(12));
         static HERO: LazyLock<Vec<V>> = LazyLock::new(|| sphere(48));
-        let (k, points) = if r.1 > 0.18 || r.0 > 0.26 {
-            (48, &*HERO)
-        } else if r.1 > 0.08 {
-            (22, &*LARGE)
-        } else {
-            (12, &*SMALL)
-        };
+        static PORTRAIT: LazyLock<Vec<V>> = LazyLock::new(|| sphere(80));
+        // Only large, exposed curves need extra rings on the full Guide.
+        let (k, points) =
+            if cfg!(target_os = "macos") && self.side >= 640 && (r.1 > 0.27 || r.0 > 0.36) {
+                (80, &*PORTRAIT)
+            } else if r.1 > 0.18 || r.0 > 0.26 {
+                (48, &*HERO)
+            } else if r.1 > 0.08 {
+                (22, &*LARGE)
+            } else {
+                (12, &*SMALL)
+            };
         self.mesh(k + 1, k / 2 + 1, m, true, |i, j| {
             let n = points[j * (k + 1) + i];
             pos + V(n.0 * r.0, n.1 * r.1, n.2 * r.2)
@@ -707,6 +729,13 @@ impl Renderer {
                                                 * 62.)
                                             .max(0.)
                                             * 0.65);
+                            // The upper lid shades a dark pupil. A band of
+                            // amber catches the light just inside the iris.
+                            let band =
+                                |at: f32, width: f32| (1. - ((iris - at) / width).powi(2)).max(0.);
+                            pupil = pupil
+                                + V(81., 45., 13.) * (band(0.56, 0.25) * (py + 0.27).clamp(0., 1.));
+                            let sclera = sclera * (1. - 0.17 * (-y * 1.8).clamp(0., 1.));
                             let inner = sclera.mix(pupil, ((0.84 - iris) * 11.).clamp(0., 1.));
                             ink = rim.mix(
                                 inner,
@@ -787,8 +816,16 @@ impl Renderer {
 }
 fn clasp(f: &mut Renderer, emerge: f32) {
     let p = C + (V(0., 0.026, 0.491) - C) * emerge;
+    // A raised bezel and alternating facets keep the star readable
+    // against both dark velvet and a learner's light custom dye.
+    #[cfg(target_os = "macos")]
+    f.oval(
+        p - V(0., 0., 0.018) * emerge,
+        V(0.079, 0.079, 0.022) * emerge,
+        Mat::Gold,
+    );
     let tip = Vertex {
-        p: f.world(p + V(0., 0., 0.052) * emerge),
+        p: f.world(p + V(0., 0., 0.062) * emerge),
         c: WHITE,
     };
     for i in 0..10 {
@@ -803,9 +840,14 @@ fn clasp(f: &mut Renderer, emerge: f32) {
 
         let a = edge(i);
         let b = edge(i + 1);
+        let facet = if i % 2 == 0 {
+            V(255., 225., 141.)
+        } else {
+            V(224., 139., 44.)
+        };
         let scale = |v: Vertex| Vertex {
             p: v.p.mix(tip.p, 0.165),
-            c: V(253., 185., 87.) + WHITE * ((i as f32 * 2.5).cos() * 0.17),
+            c: facet + WHITE * ((i as f32 * 2.5).cos() * 0.11),
         };
         let (a1, b1) = (scale(a), scale(b));
         f.tri(a, b, a1, Mat::Gold, false);
@@ -815,6 +857,25 @@ fn clasp(f: &mut Renderer, emerge: f32) {
 }
 impl Renderer {
     pub fn draw(&mut self, body: &Rig, side: usize, tint: u32) -> Vec<u8> {
+        match self.frame(body, side, tint, false) {
+            Frame::Pixels(pixels, width) => {
+                debug_assert_eq!(width, side);
+                pixels
+            }
+            #[cfg(target_os = "macos")]
+            Frame::Surface(_) => unreachable!("still artwork needs pixels"),
+        }
+    }
+
+    pub(super) fn frame(&mut self, body: &Rig, side: usize, tint: u32, live: bool) -> Frame {
+        self.prepare();
+        // A failed Metal submission can switch the current draw to software.
+        // Apply the same budget on that first retry as on later stage draws.
+        let side = if live && !self.accelerated() {
+            side.min(576)
+        } else {
+            side
+        };
         let rig = body.pose();
         let accent = V(
             (tint >> 16) as f32,
@@ -865,24 +926,12 @@ impl Renderer {
             ((dye >> 8) & 255) as f32,
             (dye & 255) as f32,
         );
-        if !f.attempted {
-            f.attempted = true;
-            #[cfg(target_os = "macos")]
-            {
-                #[cfg(feature = "visual-tests")]
-                let force_cpu = std::env::var_os("HALL_PASS_SOFTWARE_GUIDE").is_some();
-                #[cfg(not(feature = "visual-tests"))]
-                let force_cpu = false;
-                if !force_cpu {
-                    f.metal = super::metal::Metal::new();
-                }
-            }
-        }
         if !f.accelerated() {
             f.depth.resize(side * side, 0.);
             f.depth.fill(-10000.);
         }
-        f.indices.clear();
+        #[cfg(target_os = "macos")]
+        f.layout.clear();
         f.vertices.clear();
         f.visor = [0.; 4];
         f.head = [0.; 4];
@@ -907,7 +956,11 @@ impl Renderer {
                 f.web.params.extend([v.0, v.1, v.2, 0.]);
             }
         }
-        if !cfg!(target_family = "wasm") || !f.accelerated() {
+        #[cfg(target_os = "macos")]
+        let share = live && !f.copy_output && f.accelerated();
+        #[cfg(not(target_os = "macos"))]
+        let share = cfg!(target_family = "wasm") && f.accelerated();
+        if !share {
             f.pixels = vec![0; side * side * 4];
         }
         f.right = right;
@@ -967,6 +1020,21 @@ impl Renderer {
                     let at = (u * (COLS - 1) as f32).round() as usize;
                     (fold(body.cloth((ROWS - 1) * COLS + at)), 0.012 * emerge)
                 });
+                // Inset gilt cord. Follow the draped panels (including a
+                // turned-up hem) instead of projecting a line over the cloth.
+                #[cfg(target_os = "macos")]
+                f.tube(Mat::Gold, COLS - 1, V(0., 1., 0.), |u| {
+                    let x = (u * (COLS - 1) as f32).round() as usize;
+                    let at = (ROWS - 2) * COLS + x;
+                    let tangent = body.cloth(at + usize::from(x + 1 < COLS))
+                        - body.cloth(at - usize::from(x > 0));
+                    let drop = body.cloth(at + COLS) - body.cloth(at - COLS);
+                    let surface = body.cloth(at).mix(body.cloth(at + COLS), 0.17);
+                    (
+                        fold(surface + tangent.cross(drop).unit() * 0.004),
+                        0.0055 * emerge,
+                    )
+                });
                 for edge in [0, COLS - 1] {
                     f.tube(Mat::Velvet, ROWS - 1, V(0., 0., 1.), |u| {
                         let j = (u * (ROWS - 1) as f32).round() as usize;
@@ -982,7 +1050,8 @@ impl Renderer {
                             let a = f.world(prev);
                             let b = f.world(p);
                             if f.accelerated() {
-                                let n = V(-(a.1 - b.1), a.0 - b.0, 0.).unit() * 0.62;
+                                let width = (f.scale * 0.0045 * emerge).max(0.52);
+                                let n = V(-(a.1 - b.1), a.0 - b.0, 0.).unit() * width;
                                 let point = |p: V| Vertex {
                                     p: p + V(0., 0., 1.),
                                     c: GOLD,
@@ -990,8 +1059,9 @@ impl Renderer {
                                 f.tri(point(a - n), point(a + n), point(b + n), Mat::Gold, false);
                                 f.tri(point(a - n), point(b + n), point(b - n), Mat::Gold, false);
                             } else {
-                                for i in 0..24 {
-                                    let q = a.mix(b, i as f32 / 24.);
+                                let steps = (a - b).len().ceil() as usize;
+                                for i in 0..steps {
+                                    let q = a.mix(b, i as f32 / steps as f32);
                                     let (x, y) = (q.0 as usize, q.1 as usize);
                                     if x < side && y < side {
                                         f.put(y * side + x, q.2 + 1., GOLD)
@@ -1099,28 +1169,122 @@ impl Renderer {
                 pack(f.primary, rig.phase),
                 pack(rig.speech, 0.),
             ];
-            if !metal.draw(
+            match metal.draw(
                 side,
                 &scene,
                 &f.vertices,
-                &f.indices,
-                &mut f.pixels,
+                &f.layout,
+                (!share).then_some(f.pixels.as_mut_slice()),
                 f.stream,
             ) {
-                f.metal = None;
-                return f.draw(body, side, tint);
+                Ok(Some(surface)) => return Frame::Surface(surface),
+                Ok(None) => {}
+                Err(()) => {
+                    // Preserve full-quality Metal if only CoreVideo is unavailable.
+                    if share {
+                        f.copy_output = true;
+                    } else {
+                        f.metal = None;
+                    }
+                    return f.frame(body, side, tint, live);
+                }
             }
         }
         if !f.accelerated() {
             f.contacts();
         }
-        std::mem::take(&mut f.pixels)
+        Frame::Pixels(std::mem::take(&mut f.pixels), side)
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    #[cfg(target_os = "macos")]
+    fn shared_surfaces_match_readback_and_preserve_in_flight_frames() {
+        use objc2_core_video::*;
+        fn matches(surface: &CVPixelBuffer, side: usize, reference: &[u8]) {
+            assert_eq!(CVPixelBufferGetWidth(surface), side);
+            assert_eq!(CVPixelBufferGetHeight(surface), side);
+            assert_eq!(
+                CVPixelBufferGetPixelFormatType(surface),
+                kCVPixelFormatType_32BGRA
+            );
+            let flags = CVPixelBufferLockFlags::ReadOnly;
+            // SAFETY: Read only completed buffers. Each row has at least
+            // side*4 bytes and remains locked for the whole comparison.
+            let equal = unsafe {
+                assert_eq!(
+                    CVPixelBufferLockBaseAddress(surface, flags),
+                    kCVReturnSuccess
+                );
+                let stride = CVPixelBufferGetBytesPerRow(surface);
+                let base = CVPixelBufferGetBaseAddress(surface).cast::<u8>();
+                let equal = !base.is_null()
+                    && stride >= side * 4
+                    && reference.len() == side * side * 4
+                    && reference
+                        .chunks_exact(side * 4)
+                        .enumerate()
+                        .all(|(y, row)| {
+                            std::slice::from_raw_parts(base.add(y * stride), row.len()) == row
+                        });
+                assert_eq!(
+                    CVPixelBufferUnlockBaseAddress(surface, flags),
+                    kCVReturnSuccess
+                );
+                equal
+            };
+            assert!(
+                equal,
+                "shared surface differs from the original BGRA output"
+            );
+        }
+        let mut live = Renderer::default();
+        let mut copied = Renderer::default();
+        let mut rig = Rig::default();
+        for &id in Character::ALL {
+            live.crew = live.crew.pick(id);
+            copied.crew = live.crew;
+            let mut held = None;
+            for (side, stream) in [
+                (1152, false),
+                (1152, true),
+                (1152, true),
+                (1152, true),
+                (317, true),
+                (317, false),
+            ] {
+                live.stream = stream;
+                copied.stream = stream;
+                rig.advance(1. / 60., V(500., 300., 0.), V(-0.6, 0.3, 0.), stream, false);
+                let Frame::Surface(surface) = live.frame(&rig, side, 0xffbb66, true) else {
+                    panic!("no shared surface for {id:?}");
+                };
+                let reference = copied.draw(&rig, side, 0xffbb66);
+                assert!(copied.accelerated());
+                matches(&surface, side, &reference);
+                held.get_or_insert((surface, reference));
+            }
+            let (surface, reference) = held.unwrap();
+            matches(&surface, 1152, &reference);
+        }
+    }
+
+    #[test]
+    fn live_software_retry_keeps_its_pixel_budget() {
+        let mut renderer = Renderer::software(Crew::default());
+        match renderer.frame(&Rig::default(), 1152, 0xffbb66, true) {
+            Frame::Pixels(pixels, width) => {
+                assert_eq!(width, 576);
+                assert_eq!(pixels.len(), 576 * 576 * 4);
+            }
+            #[cfg(target_os = "macos")]
+            Frame::Surface(_) => panic!("software renderer returned a Metal surface"),
+        }
+    }
+
     #[test]
     #[cfg(target_os = "macos")]
     fn metal_matches_software() {

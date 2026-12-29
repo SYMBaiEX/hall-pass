@@ -164,14 +164,28 @@ impl Feedback<'_> {
             }
         }
         #[cfg(target_os = "macos")]
+        let result_key = SharedString::from(format!(
+            "result-{}-{}-{}",
+            self.lesson_id,
+            e.id,
+            match self.receipt {
+                Receipt::Check => "check",
+                Receipt::Unsaved => "unsaved",
+                Receipt::Saved { .. } => "saved",
+            }
+        ));
+        #[cfg(target_os = "macos")]
         let result = row()
             .gap(px(space::XS))
-            .child(answer_mark(
-                r.pass && !matches!(self.receipt, Receipt::Unsaved),
-                mark::LARGE,
-                color,
-                !material::motion(),
-            ))
+            .child(
+                answer_mark(
+                    r.pass && !matches!(self.receipt, Receipt::Unsaved),
+                    mark::LARGE,
+                    color,
+                    !material::motion(),
+                )
+                .id(result_key.clone()),
+            )
             .child(title(status, ty::CONTROL).text_color(rgb(color)));
         #[cfg(not(target_os = "macos"))]
         let result = tag(
@@ -214,7 +228,14 @@ impl Feedback<'_> {
                     colors().ink,
                 ))
             })
-            .when(r.pass, |v| v.child(rich(&e.feedback, self.large)))
+            .when(r.pass, |v| {
+                let explanation = rich(&e.feedback, self.large);
+                #[cfg(target_os = "macos")]
+                if look().modern() {
+                    return v.child(material::settle_row(result_key, 1, explanation));
+                }
+                v.child(explanation)
+            })
             .when(r.pass && !matches!(self.receipt, Receipt::Unsaved), |v| {
                 v.children(self.insight.panel(
                     cx,

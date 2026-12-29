@@ -1,4 +1,5 @@
-// Metal owns the color and depth attachments. GPUI's image atlas takes straight BGRA.
+// The Guide shares straight BGRA with GPUI. Still artwork can request a CPU copy.
+#import <CoreVideo/CoreVideo.h>
 #import <Foundation/Foundation.h>
 #import <Metal/Metal.h>
 #include <time.h>
@@ -15,6 +16,9 @@ double hp_cpu_seconds(void) { return (double)clock() / CLOCKS_PER_SEC; }
 @property id<MTLTexture> color, z, lighting, output;
 @property id<MTLComputePipelineState> light, resolve;
 @property id<MTLBuffer> vertices, indices;
+// ARC holds the CoreVideo objects across the one-frame producer pipeline.
+@property (nonatomic, strong) id pool, cache, frame, binding;
+@property NSUInteger poolSide;
 @end
 @implementation CompanionRenderer
 @end
@@ -72,7 +76,8 @@ void *hp_create(const char *src, size_t length) {
 }
 
 void hp_destroy(void *ptr) {
-    (void)CFBridgingRelease(ptr);
+    CompanionRenderer *r = CFBridgingRelease(ptr);
+    [r.pending waitUntilCompleted];
 }
 
 static id<MTLTexture> target(id<MTLDevice> device, NSUInteger side, MTLPixelFormat format, BOOL output) {
@@ -84,20 +89,54 @@ static id<MTLTexture> target(id<MTLDevice> device, NSUInteger side, MTLPixelForm
     return [device newTextureWithDescriptor:d];
 }
 
+// Each frame gets a distinct buffer until GPUI and both command queues
+// have finished with it. The pool recycles storage only after the last release.
+static bool surfaceTarget(CompanionRenderer *r, size_t side) {
+    if (!r.cache) {
+        CVMetalTextureCacheRef cache = NULL;
+        NSDictionary *usage = @{(__bridge NSString *)kCVMetalTextureUsage: @(MTLTextureUsageShaderWrite)};
+        if (CVMetalTextureCacheCreate(NULL, NULL, r.device, (__bridge CFDictionaryRef)usage, &cache)) return false;
+        r.cache = CFBridgingRelease(cache);
+    }
+    if (r.poolSide != side) {
+        CVPixelBufferPoolRef pool = NULL;
+        NSDictionary *attributes = @{
+            (__bridge NSString *)kCVPixelBufferWidthKey: @(side),
+            (__bridge NSString *)kCVPixelBufferHeightKey: @(side),
+            (__bridge NSString *)kCVPixelBufferPixelFormatTypeKey: @(kCVPixelFormatType_32BGRA),
+            (__bridge NSString *)kCVPixelBufferMetalCompatibilityKey: @YES,
+            (__bridge NSString *)kCVPixelBufferIOSurfacePropertiesKey: @{},
+        };
+        if (CVPixelBufferPoolCreate(NULL, NULL, (__bridge CFDictionaryRef)attributes, &pool)) return false;
+        r.pool = CFBridgingRelease(pool);
+        r.poolSide = side;
+    }
+    CVPixelBufferRef frame = NULL;
+    CVMetalTextureRef binding = NULL;
+    if (CVPixelBufferPoolCreatePixelBuffer(NULL, (__bridge CVPixelBufferPoolRef)r.pool, &frame)) return false;
+    r.frame = CFBridgingRelease(frame);
+    if (CVMetalTextureCacheCreateTextureFromImage(NULL, (__bridge CVMetalTextureCacheRef)r.cache,
+            frame, NULL, MTLPixelFormatBGRA8Unorm, side, side, 0, &binding)) return false;
+    r.binding = CFBridgingRelease(binding);
+    r.output = CVMetalTextureGetTexture(binding);
+    return r.output != nil;
+}
+
 bool hp_draw(void *ptr, size_t side, const void *uniforms, size_t uniformBytes,
-             const void *vertices, size_t bytes, const uint32_t *indices, size_t count, void *out, bool stream) {
+             const void *vertices, size_t bytes, const uint32_t *indices, size_t count, void *out, CVPixelBufferRef *surface, bool stream) {
     @autoreleasepool {
         CompanionRenderer *r = (__bridge CompanionRenderer *)ptr;
         // Consume the last pose before recycling its attachments and input buffers.
         // Only continuous animation can tolerate one frame of latency.
-        bool ready = stream && r.pending && r.output.width == side;
+        bool ready = stream && r.pending && r.output.width == side && (surface != NULL) == (r.frame != nil);
         if (r.pending) {
             if (r.pending.status != MTLCommandBufferStatusCompleted) [r.pending waitUntilCompleted];
             if (r.pending.status != MTLCommandBufferStatusCompleted) return false;
             r.pending = nil;
         }
-        if (ready) [r.output getBytes:out bytesPerRow:side*4 fromRegion:MTLRegionMake2D(0,0,side,side) mipmapLevel:0];
-        if (r.output.width != side) {
+        id previous = ready ? r.frame : nil;
+        if (ready && !surface) [r.output getBytes:out bytesPerRow:side*4 fromRegion:MTLRegionMake2D(0,0,side,side) mipmapLevel:0];
+        if (r.lighting.width != side) {
             r.color = target(r.device, side*2, MTLPixelFormatBGRA8Unorm, NO);
             r.z = target(r.device, side*2, MTLPixelFormatDepth32Float, NO);
             MTLTextureDescriptor *map = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:
@@ -105,17 +144,25 @@ bool hp_draw(void *ptr, size_t side, const void *uniforms, size_t uniformBytes,
             map.storageMode = MTLStorageModePrivate;
             map.usage = MTLTextureUsageShaderRead | MTLTextureUsageShaderWrite;
             r.lighting = [r.device newTextureWithDescriptor:map];
+        }
+        if (surface) {
+            if (!surfaceTarget(r, side)) return false;
+        } else if (r.frame || r.output.width != side) {
+            r.binding = nil;
+            r.frame = nil;
             r.output = target(r.device, side, MTLPixelFormatBGRA8Unorm, YES);
         }
         if (!r.color || !r.z || !r.lighting || !r.output) return false;
         if (count) {
             if (r.vertices.length < bytes)
                 r.vertices = [r.device newBufferWithLength:bytes options:MTLResourceStorageModeShared];
-            if (r.indices.length < count * 4)
+            if (r.indices.length < count * 4) {
+                if (!indices) return false;
                 r.indices = [r.device newBufferWithLength:count * 4 options:MTLResourceStorageModeShared];
+            }
             if (!r.vertices || !r.indices) return false;
             memcpy(r.vertices.contents, vertices, bytes);
-            memcpy(r.indices.contents, indices, count * 4);
+            if (indices) memcpy(r.indices.contents, indices, count * 4);
         }
 
         MTLRenderPassDescriptor *pass = [MTLRenderPassDescriptor renderPassDescriptor];
@@ -166,10 +213,12 @@ bool hp_draw(void *ptr, size_t side, const void *uniforms, size_t uniformBytes,
         [resolve endEncoding];
         [command commit];
         if (stream) r.pending = command;
-        if (ready) return true;
-        [command waitUntilCompleted];
-        if (command.status != MTLCommandBufferStatusCompleted) return false;
-        [r.output getBytes:out bytesPerRow:side*4 fromRegion:MTLRegionMake2D(0,0,side,side) mipmapLevel:0];
+        if (!ready) {
+            [command waitUntilCompleted];
+            if (command.status != MTLCommandBufferStatusCompleted) return false;
+            if (!surface) [r.output getBytes:out bytesPerRow:side*4 fromRegion:MTLRegionMake2D(0,0,side,side) mipmapLevel:0];
+        }
+        if (surface) *surface = (CVPixelBufferRef)CFBridgingRetain(ready ? previous : r.frame);
         return true;
     }
 }

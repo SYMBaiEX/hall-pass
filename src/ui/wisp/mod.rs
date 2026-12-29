@@ -92,10 +92,38 @@ const GUIDE_WIDTH: f32 = 348.;
 const GUIDE_GAP: f32 = 60.;
 #[derive(PartialEq)]
 struct FrameKey {
+    moving: bool,
     side: usize,
     accent: u32,
     pose: rig::Pose,
     crew: Crew,
+}
+#[derive(Clone)]
+enum Portrait {
+    Image(Arc<RenderImage>),
+    #[cfg(target_os = "macos")]
+    Surface(metal::Surface),
+}
+impl Portrait {
+    fn paint(self, w: &mut Window, area: Bounds<Pixels>) {
+        match self {
+            Self::Image(image) => {
+                let _ = w.paint_image(area, area, Corners::default(), image, 0, false);
+            }
+            #[cfg(target_os = "macos")]
+            Self::Surface(surface) => w.paint_surface(area, surface),
+        }
+    }
+
+    fn release(self, w: &mut Window) {
+        match self {
+            Self::Image(image) => {
+                let _ = w.drop_image(image);
+            }
+            #[cfg(target_os = "macos")]
+            Self::Surface(_) => {}
+        }
+    }
 }
 struct Grab {
     start: V,
@@ -180,12 +208,42 @@ fn clamp_companion(p: V, screen: V, r: f32, parked: bool) -> V {
         clamp(p, screen, r)
     }
 }
+// Scale the canvas independently of the texture. The cloth and face already
+// fold in the rig, so the outer frame should ease out of its dock too.
+#[cfg(target_os = "macos")]
+#[derive(Default)]
+struct Framing {
+    expanded: f32,
+    speed: f32,
+}
+
+#[cfg(target_os = "macos")]
+impl Framing {
+    const FULL: f32 = 174.;
+
+    fn advance(&mut self, side: f32, dt: f32, snap: bool) -> f32 {
+        let range = Self::FULL - MINI_SIDE;
+        let target = (side - MINI_SIDE) / range;
+        (self.expanded, self.speed) = if snap {
+            (target, 0.)
+        } else {
+            mac::motion::panel(self.expanded, self.speed, target, dt)
+        };
+        MINI_SIDE + range * self.expanded
+    }
+}
+
 fn hit_width(side: f32, orb: f32) -> f32 {
     (0.62 - 0.31 * orb) * side
 }
 fn hit_height(side: f32, orb: f32) -> f32 {
     hit_width(side, orb) * (1.13 - 0.13 * orb)
 }
+fn stage_pixels(side: f32, scale: f32) -> usize {
+    let pixels = (side * scale * 1.08).ceil() as usize;
+    pixels.clamp(192, 1_152).next_multiple_of(64)
+}
+
 fn mini_reach(orb: f32) -> f32 {
     hit_height(MINI_SIDE, orb) * 0.5 + MINI_EDGE
 }
@@ -215,6 +273,8 @@ pub(super) struct Companion {
     body: Rig,
     flight: flight::Flight,
     renderer: render::Renderer,
+    #[cfg(target_os = "macos")]
+    framing: Framing,
     center: V,
     velocity: V,
     home: Option<V>,
@@ -225,7 +285,7 @@ pub(super) struct Companion {
     panel: Panel,
     small: bool,
     page: Page,
-    texture: Option<(FrameKey, Arc<RenderImage>)>,
+    texture: Option<(FrameKey, Portrait)>,
 }
 impl Companion {
     pub fn new(hall: Entity<Hall>, w: &mut Window, cx: &mut Wcx) -> Self {
@@ -256,6 +316,8 @@ impl Companion {
             body: Rig::default(),
             flight: flight::Flight::default(),
             renderer: render::Renderer::default(),
+            #[cfg(target_os = "macos")]
+            framing: Framing::default(),
             center: V::default(),
             velocity: V::default(),
             home: None,
@@ -394,8 +456,19 @@ impl Companion {
         )
         .size_full()
     }
-    fn image(&mut self, w: &mut Window, side: usize, crew: Crew) -> Arc<RenderImage> {
-        let key = FrameKey {
+    fn stage_resolution(&self, side: f32, scale: f32) -> usize {
+        // Keep the fallback's pixel budget. Once Metal is active, cover the
+        // Retina backing area even on the forward part of a glide. Bucket by
+        // layout width, never by the animated depth, to reuse the attachments.
+        if cfg!(target_os = "macos") && self.renderer.accelerated() {
+            return stage_pixels(side, scale);
+        }
+        (side * scale).clamp(200., 576.) as usize
+    }
+
+    fn image(&mut self, w: &mut Window, side: usize, crew: Crew) -> Portrait {
+        let mut key = FrameKey {
+            moving: self.renderer.stream,
             side,
             accent: colors().accent,
             pose: self.body.pose(),
@@ -409,15 +482,21 @@ impl Companion {
         #[cfg(feature = "visual-tests")]
         let start = Instant::now();
         self.renderer.stream &= self.texture.as_ref().is_some_and(|(old, _)| {
-            old.crew == key.crew && old.accent == key.accent && old.side == side
+            old.moving && old.crew == key.crew && old.accent == key.accent && old.side == side
         });
         self.renderer.crew = key.crew;
-        let raw = self.renderer.draw(&self.body, side, key.accent);
-        let pixels =
-            image::RgbaImage::from_raw(side as u32, side as u32, raw).expect("BGRA surface");
-        let texture = Arc::new(RenderImage::new(vec![image::Frame::new(pixels)]));
+        let texture = match self.renderer.frame(&self.body, side, key.accent, true) {
+            render::Frame::Pixels(raw, width) => {
+                key.side = width;
+                let pixels = image::RgbaImage::from_raw(width as u32, width as u32, raw)
+                    .expect("BGRA surface");
+                Portrait::Image(Arc::new(RenderImage::new(vec![image::Frame::new(pixels)])))
+            }
+            #[cfg(target_os = "macos")]
+            render::Frame::Surface(frame) => Portrait::Surface(frame),
+        };
         if let Some((_, old)) = self.texture.replace((key, texture.clone())) {
-            let _ = w.drop_image(old);
+            old.release(w);
         }
         #[cfg(feature = "visual-tests")]
         {
@@ -438,7 +517,7 @@ impl Companion {
         mini: bool,
         w: &mut Window,
         cx: &mut Wcx,
-    ) -> (V, bool) {
+    ) -> (V, bool, f32) {
         let now = Instant::now();
         let dt = self
             .last
@@ -466,6 +545,11 @@ impl Companion {
         let parked = mini && compact_study(screen);
         let clearance = if parked {
             mini_reach(1.)
+        } else if cfg!(target_os = "macos") && !compact_study(screen) && awake {
+            // The parked orb sits much closer to the window edge. Moving the
+            // clamp to the full-size inset on click would teleport it by 44 pt.
+            let orb = self.body.pose().orb;
+            mini_reach(1.) + (58. - mini_reach(1.)) * (1. - orb)
         } else {
             reach(mini, self.body.pose().orb)
         };
@@ -544,7 +628,7 @@ impl Companion {
             0.
         };
         let center = self.center + V(0., bob, 0.);
-        (center, flying)
+        (center, flying, dt)
     }
 }
 impl Render for Companion {
@@ -562,7 +646,7 @@ impl Render for Companion {
             self.panel = Panel::Hidden;
             self.last = None;
             if let Some((_, old)) = self.texture.take() {
-                let _ = w.drop_image(old);
+                old.release(w);
             }
             return root;
         }
@@ -682,6 +766,10 @@ impl Render for Companion {
                 }
             }
         }
+        if cfg!(target_os = "macos") && mini && self.last.is_none() {
+            // Start in the dock instead of folding from an unpainted full pose.
+            self.body.pause(true, V(0.45, -0.55, 0.));
+        }
         let parked = mini && compact;
         let clearance = if parked {
             mini_reach(1.)
@@ -689,11 +777,20 @@ impl Render for Companion {
             reach(mini, self.body.pose().orb)
         };
         dest = clamp_companion(dest, screen, clearance, parked);
-        if mini && (docked || self.home.is_none()) && self.grab.is_none() {
+        let immediate = self.last.is_none()
+            || !w.is_visible()
+            || !w.is_window_active()
+            || hall.p.reduce_motion
+            || cx.reduce_motion();
+        if mini
+            && (docked || self.home.is_none())
+            && self.grab.is_none()
+            && (!cfg!(target_os = "macos") || compact || immediate)
+        {
             self.center = dest;
             self.velocity = V::default();
         }
-        let (center, flying) = self.update_pose(dest, screen, target, mini, w, cx);
+        let (center, flying, _dt) = self.update_pose(dest, screen, target, mini, w, cx);
         let side = if mini {
             MINI_SIDE
         } else if screen.0 < NARROW_WIDTH {
@@ -703,6 +800,21 @@ impl Render for Companion {
         } else {
             152.
         };
+        #[cfg(target_os = "macos")]
+        let (side, resolution) = {
+            let frame = self.framing.advance(side, _dt, immediate);
+            // Keep a stable render target throughout an interrupted expansion.
+            let texture_side = if mini && frame < MINI_SIDE + 0.5 {
+                MINI_SIDE
+            } else {
+                Framing::FULL
+            };
+            (
+                frame,
+                (texture_side * w.scale_factor()).ceil().clamp(144., 384.) as usize,
+            )
+        };
+        #[cfg(not(target_os = "macos"))]
         let resolution = (side * w.scale_factor()).clamp(140., 300.) as usize;
         self.renderer.stream = !self.hall.read(cx).p.reduce_motion
             && !cx.reduce_motion()
@@ -808,10 +920,49 @@ impl Render for Companion {
         }
         let entity = cx.weak_entity();
         let is_dragging = self.grab.is_some();
+        #[cfg(target_os = "macos")]
+        let beat = if mini && !is_dragging && !immediate && !flying && look().modern() {
+            self.hall
+                .read(cx)
+                .celebration
+                .as_ref()
+                .and_then(|reward| reward.companion_beat())
+        } else {
+            None
+        };
         let canvas = canvas(
             |_, _, _| (),
             move |area, _, w, _| {
-                let _ = w.paint_image(area, area, Corners::default(), texture, 0, false);
+                // Lift the illustration only. The parked guide keeps its
+                // keyboard focus, mouse target and place beside the footer.
+                #[cfg(target_os = "macos")]
+                let area = if let Some(t) = beat {
+                    w.request_animation_frame();
+                    let mut lifted = area;
+                    let hop = (t * std::f32::consts::PI * 1.6).min(std::f32::consts::PI);
+                    lifted.origin.y -= px(5. * hop.sin().powi(2));
+                    let inward = if area.center().x > w.viewport_size().width * 0.5 {
+                        -1.
+                    } else {
+                        1.
+                    };
+                    let tint = mix(colors().ink, look().crew.color(), 48);
+                    for (i, (x, y)) in [(18., -6.), (11., -17.), (-3., -21.)]
+                        .into_iter()
+                        .enumerate()
+                    {
+                        let phase = (t - i as f32 * 0.12) / 0.76;
+                        if (0. ..1.).contains(&phase) {
+                            let shine = (phase * std::f32::consts::PI).sin();
+                            let at = area.center() + point(px(inward * x), px(y - 8. * phase));
+                            chat::glint(w, at, 5. * shine, tint, shine);
+                        }
+                    }
+                    lifted
+                } else {
+                    area
+                };
+                texture.paint(w, area);
                 let handle = entity.clone();
                 w.on_mouse_event(move |e: &MouseUpEvent, phase, w, cx| {
                     if phase == DispatchPhase::Capture && e.button == MouseButton::Left {
@@ -960,6 +1111,33 @@ mod footer_tests {
     use super::{
         STUDY_BAR_FOCUS_MARGIN, STUDY_BAR_MUSIC_RESERVE, V, footer_reserve, mini_reach, study_lane,
     };
+
+    #[test]
+    fn guide_texture_tracks_backing_scale_without_resizing_on_every_pixel() {
+        assert_eq!(super::stage_pixels(48., 2.), 192);
+        assert_eq!(super::stage_pixels(412., 2.), 896);
+        assert_eq!(super::stage_pixels(413., 2.), 896);
+        assert_eq!(super::stage_pixels(565., 2.), 1152);
+        assert_eq!(super::stage_pixels(565., 3.), 1152);
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn opening_and_reversing_the_dock_keeps_its_size_continuous() {
+        use super::{Framing, MINI_SIDE};
+        let mut frame = Framing::default();
+        let first = frame.advance(Framing::FULL, 1. / 120., false);
+        assert!((MINI_SIDE..MINI_SIDE + 12.).contains(&first));
+        let mid = frame.advance(Framing::FULL, 0.04, false);
+        assert!((first..Framing::FULL).contains(&mid));
+        assert!((frame.advance(MINI_SIDE, 0., false) - mid).abs() < 0.01);
+        for _ in 0..60 {
+            frame.advance(MINI_SIDE, 1. / 120., false);
+        }
+        assert!(frame.expanded < 0.001);
+        assert_eq!(frame.advance(Framing::FULL, 0., true), Framing::FULL);
+        assert_eq!(frame.speed, 0.);
+    }
 
     #[test]
     fn compact_guide_keeps_clear_of_music_even_after_dragging() {

@@ -200,8 +200,9 @@ impl Renderer {
                     0.018,
                 ) - p.swing * (0.63 * u * u)
             };
-            self.tube(Dark, 14, Z, |u| (antenna(u), 0.018));
+            self.tube(Dark, 14, Z, |u| (antenna(u), 0.022 - 0.006 * u));
             self.oval(antenna(0.114), V(0.062, 0.038, 0.062), Gold);
+            self.oval(antenna(0.91), V(0.045, 0.04, 0.045), Trim);
             self.oval(antenna(1.), V(0.073, 0.075, 0.073), Enamel);
         } else {
             self.mesh(15, 41, Primary, false, |i, j| {
@@ -268,9 +269,10 @@ impl Renderer {
                 let x = if u < 0.5 { 1. - 4. * u } else { 4. * u - 3. };
                 eye(x).mix(point, p.held.max(p.speech.2))
             };
-            self.tube(Lamp, 22, Z, |u| (expression(u), 0.015));
+            let stroke = 0.015 + 0.003 * p.delight;
+            self.tube(Lamp, 24, Z, |u| (expression(u), stroke));
             for e in [0., 0.5] {
-                self.oval(expression(e), V(0.015, 0.015, 0.015), Lamp);
+                self.oval(expression(e), V(stroke, stroke, stroke), Lamp);
             }
             // Little twin reflections just below the edges of the display.
             let cheek = if puff { 0.69 } else { 1. };
@@ -335,18 +337,23 @@ impl Renderer {
         for j in 0..2 {
             let y = -0.146 + j as f32 * 0.042;
             self.oval(V(0., y, 0.023), V(0.338, 0.081, 0.323), Scarf);
-            self.mesh(37, 13, Scarf, false, |i, k| {
-                let u = i as f32 / 36.;
-                let v = k as f32 / 6. - 1.;
+            let ribbon = |u: f32, v: f32| {
                 let a = p.phase * 3.88 - 5.5 * u + 0.68 * j as f32;
                 let fold = (a + 0.9 * v).cos();
+                let lift = 0.346 - 0.183 * j as f32 + 0.056 * p.delight - 0.062 * p.held;
                 V(
-                    0.179 + 0.613 * u + 0.029 * v * v,
-                    y + v * (0.064 + 0.051 * u) - u * (0.346 - 0.183 * j as f32)
-                        + u * 0.073 * a.sin(),
-                    -0.054 + 0.103 * u * fold + 0.061 * (PI * v).cos() - 0.075 * j as f32,
+                    0.179 + 0.593 * u + 0.049 * v * v * u,
+                    y + v * (0.064 + 0.051 * u) - u * lift + u * 0.073 * (a + 0.42 * v).sin(),
+                    -0.054 + 0.103 * u * fold + 0.053 * (PI * v).cos() - 0.075 * j as f32,
                 ) + p.swing * (u * u * 0.36)
+            };
+            self.mesh(37, 13, Scarf, false, |i, k| {
+                ribbon(i as f32 / 36., k as f32 / 6. - 1.)
             });
+            // A rolled hem catches the light along the fluttering outer edge.
+            let edge = if j == 0 { -1. } else { 1. };
+            self.tube(Scarf, 36, Y, |u| (ribbon(u, edge), 0.009));
+            self.tube(Scarf, 12, X, |v| (ribbon(1., v * 2. - 1.), 0.009));
         }
         self.oval(V(0.253, -0.128, 0.115), V(0.114, 0.088, 0.107), Scarf);
     }
@@ -363,6 +370,11 @@ impl Renderer {
         };
         self.mesh(81, 71, Quilt, true, |i, j| {
             coat(i as f32 * TAU / 80. + PI, (j as f32 / 70. - 0.5) * PI)
+        });
+        // A rolled collar bridges the moving helmet and the top baffle.
+        self.tube(Quilt, 48, Y, |u| {
+            let (s, c) = (u * TAU).sin_cos();
+            (V(0.337 * s, -0.306 + 0.032 * c, 0.295 * c), 0.071)
         });
         // Webbing is a flat ribbon with rounded, topstitched edges. It bridges
         // the valleys between the down panels rather than following each fold.
@@ -413,19 +425,20 @@ impl Renderer {
         for s in [-1., 1.] {
             let x = 0.171 * s + p.focus.0 * 0.051;
             let y = -0.082 + p.focus.1 * 0.034 - 0.027 * p.delight;
-            let smile = p.delight.powi(3);
+            let smile = p.delight.powi(3) * (1. - p.held);
             let close = p.blink.max(smile);
-            // Keep the CRT pupils blocky. They fold into two stepped crescents.
+            // Slide each column into a single stepped arc. Both rows meet
+            // at the same height during a blink, even mid-smile.
             for i in [-1., 1.] {
                 for j in [-1., 0., 1.] {
-                    let dx = i * (0.021 + close * 0.012) + j * 0.047 * close;
-                    let dy = j * 0.05 * (1. - close) + (j * i).max(0.) * 0.043 * smile;
-                    cell(self, x + dx, y + dy, 0.026 - 0.006 * close);
+                    let dx = i * 0.021 * (1. - close) + j * 0.047 * close;
+                    let dy = j * 0.05 * (1. - close) + (j * j - 0.5) * 0.049 * smile;
+                    cell(self, x + dx, y + dy, 0.026 - 0.006 * close + 0.006 * p.held);
                 }
             }
             for offset in [0., 0.048] {
                 self.rounded(
-                    base + V(s * (0.213 + offset), 0.034, 0.433),
+                    base + V(s * (0.213 + offset), 0.034 - 0.021 * p.delight, 0.433),
                     V(0.018, 0.013, 0.007),
                     0.32,
                     Cheek,
@@ -488,7 +501,7 @@ impl Renderer {
         let V(jaw, round, _) = p.speech;
         // Keep the phosphor blocks but slide them continuously. A one-cell
         // jump barely separates the strokes at the small guide size.
-        let gap = (jaw * (0.172 - 0.052 * jaw) + p.held.round() * 0.037).min(0.120);
+        let gap = (jaw * (0.172 - 0.052 * jaw) + p.held * 0.037).min(0.120);
         let y = 0.103 + 0.014 * p.delight - 0.014 * round;
         let square = (jaw * 3.).min(1.);
         for k in -2i32..=2 {
@@ -510,6 +523,11 @@ impl Renderer {
             }
         }
         // Canted keyboard with an inset deck, offset rows and a single space bar.
+        let rim: [(f32, f32); 17] = std::array::from_fn(|i| {
+            let (s, c) = (i as f32 * TAU / 16.).sin_cos();
+            let scale = (s.powi(6) + c.powi(6)).powf(-1. / 6.);
+            (c * scale, s * scale)
+        });
         self.pivot(V(0., 0.252, 0.268) + p.swing * 0.102, 0.33, 0., 0., |f| {
             f.rounded(V::default(), V(0.43, 0.169, 0.155), 0.38, Cream);
             f.rounded(Z * 0.129, V(0.387, 0.135, 0.04), 0.32, Dark);
@@ -523,14 +541,25 @@ impl Renderer {
                         (1, -3) | (2, -3) | (2, -2) => Dark,
                         _ => Cream,
                     };
-                    let pressed =
-                        0.017 * (t * 5. + (k + row * 7) as f32 * 2.7).sin().max(0.).powi(12);
-                    f.rounded(
-                        V(k as f32 * 0.105, (row - 1) as f32 * 0.076, 0.18 - pressed),
-                        V(if row == 2 && k == 0 { 0.15 } else { 0.046 }, 0.031, 0.046),
-                        0.29,
-                        ink,
-                    );
+                    let phase = t * 5. - k as f32 * 0.95 - row as f32 * 1.83;
+                    let pressed = 0.021 * phase.sin().max(0.).powi(8) * (1. - p.held);
+                    let width = if row == 2 && k == 0 { 0.15 } else { 0.046 };
+                    let key = V(k as f32 * 0.105, (row - 1) as f32 * 0.076, 0.18 - pressed);
+                    // Profile from the buried stem, over the bevel, into the dish.
+                    let profile = [
+                        (1., -0.046),
+                        (1., 0.019),
+                        (0.95, 0.036),
+                        (0.8, 0.046),
+                        (0.6, 0.044),
+                        (0.32, 0.041),
+                        (0., 0.04),
+                    ];
+                    f.mesh(17, profile.len(), ink, false, |i, j| {
+                        let (radius, z) = profile[j];
+                        let (x, y) = rim[i];
+                        key + V(width * x * radius, 0.031 * y * radius, z)
+                    });
                 }
             }
         });
@@ -673,9 +702,15 @@ impl Renderer {
             let a = i as f32 * TAU / 160.;
             let b = (j as f32 / 24. - 0.5) * PI;
             let pulse = (t * 3. - a * 3.).sin();
-            let r = (0.686 + (0.071 + 0.016 * pulse) * (a * 10.).cos()) * b.cos();
+            let ray = (a * 10.).cos();
+            let r = (0.686 + (0.071 + 0.016 * pulse + 0.018 * p.delight) * ray) * b.cos();
             let theta = a + t * 0.19;
-            V(r * theta.cos(), r * theta.sin(), 0.208 * b.sin() - 0.064)
+            let curl = (0.028 * pulse + 0.035 * p.delight) * (1. + ray) * b.cos();
+            V(
+                r * theta.cos(),
+                r * theta.sin(),
+                0.208 * b.sin() - 0.064 + curl,
+            )
         });
         self.oval(V::default(), V(0.539, 0.539, 0.499), Sun);
         let face_z = |x: f32, y: f32| 0.499 * (1. - (x * x + y * y) / 0.539f32.powi(2)).sqrt();
@@ -709,7 +744,9 @@ impl Renderer {
                     );
                 });
             }
-            self.pivot(V(s * 0.291, -0.022, 0.42), 0., s * 0.55, 0., |f| {
+            let cheek_y = -0.022 - 0.024 * p.delight;
+            let cheek = V(s * 0.291, cheek_y, face_z(0.291, cheek_y) + 0.003);
+            self.pivot(cheek, 0., s * 0.55, 0., |f| {
                 f.oval(V::default(), V(0.074, 0.034, 0.014), Cheek);
                 for i in [-1., 1.] {
                     f.oval(V(i * 0.021, -0.008, 0.014), V(0.008, 0.008, 0.004), Silk);
@@ -729,12 +766,18 @@ impl Renderer {
             let y = (0.327 + 0.027 * (t * 2.).cos()) * a.sin();
             V(x * c - y * s, x * s + y * c, 0.828 * a.sin())
         };
-        self.tube(Dark, 96, Y, |u| (orbit(u), 0.051));
-        self.tube(Orbit, 96, Y, |u| (orbit(u) + Y * 0.013, 0.047));
-        self.tube(Gold, 96, Y, |u| (orbit(u) - Y * 0.042, 0.008));
-        let moon = orbit(t * 0.15 + 0.367);
+        self.tube(Orbit, 96, Y, |u| (orbit(u), 0.053));
+        // Follow the upper edge of the tilted ring in its normal plane.
+        let crest = |u: f32| {
+            let tangent = (orbit(u + 0.001) - orbit(u - 0.001)).unit();
+            orbit(u) + tangent.cross(Y.cross(tangent)).unit() * -0.051
+        };
+        self.tube(Gold, 96, Y, |u| (crest(u), 0.008));
+        let position = t * 0.15 + 0.367;
+        let moon = orbit(position);
         self.oval(moon, V(0.066, 0.066, 0.066), Gold);
-        self.sparkle(moon + Z * 0.063, 0.027 + 0.02 * (t * 4.).sin(), t);
+        self.oval(moon + Z * 0.048, V(0.043, 0.043, 0.02), Amber);
+        self.sparkle(moon + Z * 0.066, 0.034 + 0.009 * (t * 4.).sin(), t);
     }
     fn manta(&mut self, p: Pose) {
         let t = p.phase;
@@ -750,20 +793,23 @@ impl Renderer {
         let fin = |u: f32, v: f32| {
             let dir = tail(u + 0.003) - tail((u - 0.003).max(0.));
             let cross = V(-dir.1, dir.0, 0.).unit();
-            let w =
-                (0.054 + 0.105 * (1. - u).powi(4) + 0.064 * (1. - (u - 0.87).abs() * 7.).max(0.))
-                    * ((1. - u) * 10.).min(1.);
-            tail(u) + cross * (v * w) + Z * (w * (0.5 - 0.58 * v * v + v * (u * TAU + t).sin()))
+            let fan = (1. - ((u - 0.86) * 6.).powi(2)).max(0.);
+            let w = (0.054 + 0.105 * (1. - u).powi(4) + 0.071 * fan) * ((1. - u) * 10.).min(1.);
+            let twist = 0.68 * (u * TAU + t).sin();
+            tail(u) + cross * (v * w) + Z * (w * (0.5 - 0.58 * v * v + v * twist))
         };
         self.mesh(65, 13, Primary, false, |i, j| {
             fin(i as f32 / 64., j as f32 / 6. - 1.)
         });
-        self.tube(Primary, 52, Z, |u| (fin(u, 1.), 0.012));
-        self.sparkle(tail(0.87) + Z * 0.116, 0.076, t * 0.64);
+        self.tube(Primary, 52, Z, |u| (fin(u, 1.), 0.012 * (1. - u * u)));
+        // The light sits in the fin, including when the ribbon twists away.
+        let star = fin(0.86, 0.);
+        self.oval(star, V(0.064, 0.064, 0.027), Primary);
+        self.sparkle(star + Z * 0.024, 0.076, t * 0.64);
         for side in [-1., 1.] {
             // Rounded leading edge, swept-back tips, curved luminous markings.
             let wing = |u: f32, v: f32| {
-                let phase = t * 2.87 - u * 2.15 + side * 0.19;
+                let phase = t * 2.87 - u * 2.15 + side * 0.19 - 0.47 * v;
                 let flap = u * (0.144 * phase.sin() + 0.042 * p.held - 0.072 * p.delight);
                 let chord = (1. - u.powi(4)).max(0.).sqrt();
                 let bow = 0.081 * (u * PI).sin();
@@ -789,9 +835,9 @@ impl Renderer {
             self.tube(Lamp, 40, Z, |u| (wing(u, 0.056), 0.007));
             for k in 0..8 {
                 let center = 0.3 + 0.089 * k as f32;
-                self.mesh(11, 9, Lamp, false, |i, j| {
+                self.mesh(7, 9, Lamp, false, |i, j| {
                     let v = j as f32 * 0.125;
-                    let x = (i as f32 * 0.2 - 1.) * 0.034 * (PI * v).sin() * (1.3 - v);
+                    let x = (i as f32 / 3. - 1.) * 0.034 * (PI * v).sin() * (1.3 - v);
                     wing(center + x + 0.077 * (0.5 - v), 0.33 + 0.35 * v) + Z * 0.005
                 });
             }
@@ -823,9 +869,10 @@ impl Renderer {
         });
         for s in [-1., 1.] {
             self.tube(Primary, 22, Z, |u| {
+                let sway = (t * 2.87 - 1.4 * u + s * 0.19).sin() * 0.034;
                 (
                     c + V(
-                        s * (0.226 + 0.066 * (u * PI).sin() - 0.077 * u * u),
+                        s * (0.226 + 0.066 * (u * PI).sin() + (sway - 0.077) * u * u),
                         -0.14 - 0.247 * u + 0.056 * u * u,
                         0.02 + 0.085 * u,
                     ) + p.swing * (0.35 * u * u),
@@ -851,17 +898,13 @@ impl Renderer {
                         Amber,
                     );
                 }
-                f.oval(
-                    V(0.036 * s, 0.096 - 0.019 * p.delight, 0.003),
-                    V(0.062, 0.027, 0.012),
-                    Cheek,
-                );
+            });
+            let cheek_y = 0.082 - 0.019 * p.delight;
+            let cheek = c + V(0.26 * s, cheek_y, face_z(0.26, cheek_y) + 0.003);
+            self.pivot(cheek, -0.25, 0.43 * s, 0., |f| {
+                f.oval(V::default(), V(0.062, 0.027, 0.012), Cheek);
                 for i in [-1., 1.] {
-                    f.oval(
-                        V(0.036 * s + i * 0.018, 0.078, 0.006),
-                        V(0.006, 0.006, 0.004),
-                        Lamp,
-                    );
+                    f.oval(V(i * 0.018, -0.008, 0.011), V(0.006, 0.006, 0.004), Lamp);
                 }
             });
             for (x, y, r) in [
@@ -881,7 +924,7 @@ impl Renderer {
                 });
             }
         }
-        self.sparkle(c + V(0., -0.122, 0.292), 0.057, 0.19);
+        self.sparkle(c + V(0., -0.122, face_z(0., -0.122) + 0.006), 0.057, 0.19);
         self.laugh(
             c + V(0.015 * p.focus.0, 0.026 + 0.012 * p.focus.1, 0.317),
             0.103,
