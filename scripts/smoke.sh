@@ -69,6 +69,7 @@ if [[ "$HALL_PASS_SMOKE" == energy ]]; then
     --env "HALL_PASS_MARKETPLACE_DIR=$HALL_PASS_MARKETPLACE_DIR" \
     --env HALL_PASS_OFFLINE=1 --env HALL_PASS_REGISTRY= --env HALL_PASS_SMOKE=energy \
     --env "HALL_PASS_NATIVE_LIGHT=${HALL_PASS_NATIVE_LIGHT:-1}" \
+    --env "HALL_PASS_PORTRAIT_LAYER=${HALL_PASS_PORTRAIT_LAYER:-1}" \
     --env "HALL_PASS_ENERGY_CASES=${HALL_PASS_ENERGY_CASES:-}" "$dest"
   cat "$log" "$HALL_PASS_HOME/energy.err"
   test -f "$HALL_PASS_HOME/complete"

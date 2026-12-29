@@ -73,6 +73,7 @@ fn main() {
         }
         println!("cargo:rerun-if-changed=src/ui/mac/ambient.m");
         println!("cargo:rustc-link-lib=framework=QuartzCore");
+        println!("cargo:rerun-if-changed=src/ui/mac/portrait.m");
         let path = "src/ui/wisp/metal.m";
         let audio = "src/ui/wisp/audio.m";
         println!("cargo:rerun-if-changed={audio}");
@@ -82,6 +83,7 @@ fn main() {
             .file(path)
             .file(audio)
             .file("src/ui/mac/ambient.m")
+            .file("src/ui/mac/portrait.m")
             .flag("-fobjc-arc")
             .compile("companion");
         println!("cargo:rustc-link-lib=framework=Metal");

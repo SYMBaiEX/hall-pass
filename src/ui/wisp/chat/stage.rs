@@ -19,7 +19,7 @@ fn shimmer((mood, age): (Emotion, f32), angle: f32) -> f32 {
 
 // A celestial chart behind the rig. Its slow parallax follows the same
 // clock as the cape, including pause and reduced-motion behavior.
-fn chart(w: &mut Window, mid: Point<Pixels>, side: f32, drift: V, time: f32, tint: u32) {
+fn chart(w: &mut impl SkyPainter, mid: Point<Pixels>, side: f32, drift: V, time: f32, tint: u32) {
     use std::f32::consts::TAU;
     let center = mid - point(px(side * drift.0 * 0.07), px(side * drift.1 * 0.07));
     let orbit = |radius: f32, angle: f32, squash: f32| {
@@ -79,22 +79,78 @@ fn chart(w: &mut Window, mid: Point<Pixels>, side: f32, drift: V, time: f32, tin
     }
 }
 
+// The window and the small Mac layer paint the exact same paths and quads.
+#[derive(Clone, Copy)]
+pub(in crate::ui::wisp) struct Sky {
+    pub side: f32,
+    pub drift: V,
+    pub time: f32,
+    pub stars: u32,
+    pub cue: (Emotion, f32),
+    pub animate: bool,
+}
+impl Sky {
+    pub(in crate::ui::wisp) fn paint(self, w: &mut impl SkyPainter, mid: Point<Pixels>) {
+        let Self {
+            side,
+            drift,
+            time,
+            stars,
+            cue,
+            animate,
+        } = self;
+        let ink = colors().ink;
+        if side >= 210. {
+            chart(w, mid, side, drift, time, mix(stars, ink, 22));
+        }
+        // Slow foreground and distant particles give a depth reference.
+        for i in 0..12 {
+            let phase = i as f32 * 2.4;
+            let angle = phase + time * 0.051;
+            let radius = side * (0.39 + 0.084 * (phase * 3.).sin());
+            let shift = 0.12 + 0.18 * (phase * 5.).cos();
+            let at = mid
+                + point(
+                    px(angle.cos() * radius - drift.0 * side * shift),
+                    px(angle.sin() * radius - drift.1 * side * shift),
+                );
+            let twinkle = (time * 1.87 + phase).sin() * 0.5 + 0.5;
+            let flash = if animate { shimmer(cue, angle) } else { 0. };
+            glint(
+                w,
+                at,
+                1.8 + twinkle.powi(4) * 4.6 + flash * (side * 0.018).min(7.),
+                mix(stars, ink, (flash * 70.) as u32),
+                (0.32 + 0.54 * twinkle + flash * 0.55).min(1.),
+            );
+        }
+    }
+    pub(in crate::ui::wisp) fn area(self, mid: Point<Pixels>) -> Bounds<Pixels> {
+        let center = mid + point(px(self.side * self.drift.0), px(self.side * self.drift.1));
+        let span = px(self.side * (0.97 + self.drift.2));
+        Bounds::new(center - point(span / 2., span / 2.), size(span, span))
+    }
+}
+
 impl Companion {
-    // Hall owns layout and hit testing. Paint the live portrait in the stage
-    // using the slot's scroll clip so the conversation can stay cached.
-    pub(in crate::ui::wisp) fn stage_portrait(
+    pub(in crate::ui::wisp) fn stage_frame(
         &mut self,
         w: &mut Window,
         cx: &mut Wcx,
-    ) -> impl IntoElement + use<> {
+    ) -> (Sky, Portrait, bool) {
         let hall = self.hall.read(cx);
         let slot = hall.chat.slot.clone();
+        self.body.articulation = if w.is_window_active()
+            && w.is_visible()
+            && !hall.p.reduce_motion
+            && !cx.reduce_motion()
+        {
+            hall.chat.articulation(true)
+        } else {
+            hall.chat.silence();
+            V::default()
+        };
         let crew = hall.chat.preview();
-        let now = Instant::now();
-        let dt = self
-            .last
-            .replace(now)
-            .map_or(0., |last| (now - last).as_secs_f32().min(0.067));
         let dragging = self.grab.is_some();
         let awake = !hall.p.reduce_motion
             && !cx.reduce_motion()
@@ -110,83 +166,116 @@ impl Companion {
             .as_ref()
             .map(|g| (pointer + g.offset) * (1. / side));
         let cue = hall.chat.cue();
-        if awake {
-            self.flight
-                .advance(dt, crew.selected, cue, pointer * (1. / side), grip);
-            let gaze = pointer * (2.6 / side) - self.flight.offset * 2.6;
-            self.body.cue = cue;
-            self.body.simulate_cape = crew.selected == Character::Wisp;
-            self.body
-                .advance(dt, self.flight.velocity * side, gaze, grip.is_some(), false);
-            let g = look().glow();
-            if cfg!(target_os = "macos") || dragging || !g.enabled || !g.animate {
-                w.request_animation_frame();
+        #[cfg(target_os = "macos")]
+        let already_advanced = self.overlay.on_stage() && !dragging && !hall.chat.writing();
+        #[cfg(not(target_os = "macos"))]
+        let already_advanced = false;
+        if !already_advanced || !awake {
+            let now = Instant::now();
+            let dt = self
+                .last
+                .replace(now)
+                .map_or(0., |last| (now - last).as_secs_f32().min(0.067));
+            if awake {
+                self.flight
+                    .advance(dt, crew.selected, cue, pointer * (1. / side), grip);
+                let gaze = pointer * (2.6 / side) - self.flight.offset * 2.6;
+                self.body.cue = cue;
+                self.body.simulate_cape = crew.selected == Character::Wisp;
+                self.body
+                    .advance(dt, self.flight.velocity * side, gaze, grip.is_some(), false);
+            } else {
+                if self.body.pose().phase != 0. {
+                    self.body = Rig::default();
+                }
+                self.flight = flight::Flight::default();
+                self.body.pause(false, V(0.45, -0.27, 0.));
             }
-        } else {
-            if self.body.pose().phase != 0. {
-                self.body = Rig::default();
-            }
-            self.flight = flight::Flight::default();
-            self.body.pause(false, V(0.45, -0.27, 0.));
         }
         self.renderer.stream = awake;
         let drift = self.flight.offset;
         self.renderer.prepare();
         let image = self.image(w, self.stage_resolution(side, w.scale_factor()), crew);
+
+        let sky = Sky {
+            side,
+            drift,
+            time: self.body.pose().phase,
+            stars: mix(colors().soft, crew.color(), 44),
+            cue,
+            animate: awake && !dragging,
+        };
+        (sky, image, awake)
+    }
+    #[cfg(target_os = "macos")]
+    pub(in crate::ui::wisp) fn stage_slot(&self, cx: &App) -> Option<SlotBounds> {
+        self.hall.read(cx).chat.slot.0.get()
+    }
+
+    // Hall owns layout and hit testing. Paint the live portrait in the stage
+    // using the slot's scroll clip so the conversation can stay cached.
+    pub(in crate::ui::wisp) fn stage_portrait(
+        &mut self,
+        w: &mut Window,
+        cx: &mut Wcx,
+    ) -> impl IntoElement + use<> {
+        let slot = self.hall.read(cx).chat.slot.clone();
+        let (sky, image, awake) = self.stage_frame(w, cx);
+        #[cfg(not(target_os = "macos"))]
+        {
+            let g = look().glow();
+            if awake && (self.grab.is_some() || !g.enabled || !g.animate) {
+                w.request_animation_frame();
+            }
+        }
         let entity = cx.weak_entity();
-        let stars = mix(colors().soft, crew.color(), 44);
-        let time = self.body.pose().phase;
         canvas(
             |_, _, _| (),
-            move |_, _, w, _| {
+            move |_, _, w, _cx| {
+                // The slot's bounds and scroll mask are written during Hall
+                // prepaint. Only commit this frame after those are current.
                 let Some((b, mask)) = slot.0.get() else {
+                    #[cfg(target_os = "macos")]
+                    let _ = entity.update(_cx, |s, _| s.overlay.stop());
                     return;
                 };
                 let mid = b.center();
                 let side = f32::from(b.size.width);
-                let center = mid + point(px(side * drift.0), px(side * drift.1));
-                let span = px(side * (0.97 + drift.2));
-                let area = Bounds::new(center - point(span / 2., span / 2.), size(span, span));
+                let sky = Sky { side, ..sky };
+                let area = sky.area(mid);
                 #[cfg(feature = "visual-tests")]
                 {
-                    smoke::companion::remember("Live portrait", center);
+                    smoke::companion::remember("Live portrait", area.center());
                     smoke::companion::remember("Portrait origin", mid);
                 }
-                w.with_content_mask(Some(mask), |w| {
-                    let ink = colors().ink;
-                    if side >= 210. {
-                        chart(w, mid, side, drift, time, mix(stars, ink, 22));
-                    }
-                    // Slow foreground and distant particles give a depth reference.
-                    for i in 0..12 {
-                        let phase = i as f32 * 2.4;
-                        let angle = phase + time * 0.051;
-                        let radius = side * (0.39 + 0.084 * (phase * 3.).sin());
-                        let shift = 0.12 + 0.18 * (phase * 5.).cos();
-                        let at = mid
-                            + point(
-                                px(angle.cos() * radius - drift.0 * side * shift),
-                                px(angle.sin() * radius - drift.1 * side * shift),
-                            );
-                        let twinkle = (time * 1.87 + phase).sin() * 0.5 + 0.5;
-                        let flash = if awake && !dragging {
-                            shimmer(cue, angle)
-                        } else {
-                            0.
-                        };
-                        glint(
-                            w,
-                            at,
-                            1.8 + twinkle.powi(4) * 4.6 + flash * (side * 0.018).min(7.),
-                            mix(stars, ink, (flash * 70.) as u32),
-                            (0.32 + 0.54 * twinkle + flash * 0.55).min(1.),
-                        );
-                    }
-                    image.paint(w, area);
-                });
+                #[cfg(target_os = "macos")]
+                let separate = entity
+                    .update(_cx, |s, cx| {
+                        if awake && s.present_guide(sky, &image, w, cx) {
+                            return true;
+                        }
+                        s.overlay.stop();
+                        if awake {
+                            w.request_animation_frame();
+                        }
+                        false
+                    })
+                    .unwrap_or(false);
+                #[cfg(not(target_os = "macos"))]
+                let separate = false;
+                if !separate {
+                    w.with_content_mask(Some(mask), |w| {
+                        sky.paint(w, mid);
+                        image.paint(w, area);
+                    });
+                }
                 let take = entity.clone();
                 w.on_mouse_event(move |e: &MouseDownEvent, phase, w, cx| {
-                    let delta = pos(e.position) - pos(center);
+                    // The cached hit target follows the live flight even between layout passes.
+                    let Some(offset) = take.upgrade().map(|s| s.read(cx).flight.offset) else {
+                        return;
+                    };
+                    let delta = pos(e.position) - pos(mid) - V(offset.0, offset.1, 0.) * side;
                     if phase == DispatchPhase::Capture
                         && e.button == MouseButton::Left
                         && mask.bounds.contains(&e.position)

@@ -23,6 +23,14 @@ impl Counters {
     }
 }
 
+fn portraits() -> i32 {
+    unsafe extern "C" {
+        fn hp_visible_portraits() -> i32;
+    }
+    // SAFETY: this inspects the key window's layers synchronously on the main thread.
+    unsafe { hp_visible_portraits() }
+}
+
 fn lights() -> (i32, [f64; 8]) {
     unsafe extern "C" {
         fn hp_light_sample(out: *mut f64) -> i32;
@@ -70,8 +78,9 @@ pub(super) async fn run(this: WeakEntity<Hall>, cx: &mut AsyncWindowContext) {
         .ok()
         .filter(|s| !s.is_empty());
     let native = std::env::var("HALL_PASS_NATIVE_LIGHT").as_deref() != Ok("0");
+    let layered = std::env::var("HALL_PASS_PORTRAIT_LAYER").as_deref() != Ok("0");
     let reduced = cx.update(|_, cx| cx.reduce_motion()).unwrap();
-    println!("Mac foreground benchmark native={native} system_reduced={reduced}");
+    println!("Mac foreground benchmark native={native} layered={layered} system_reduced={reduced}");
     let mut measured = 0;
     let mut valid = true;
     for (label, action) in [
@@ -115,6 +124,7 @@ pub(super) async fn run(this: WeakEntity<Hall>, cx: &mut AsyncWindowContext) {
         let focused = active(cx);
         let epoch = changes.get();
         let first = lights();
+        let initial_layers = portraits();
         let before = (MOTION.get(), FOREGROUND.get(), WISP_FRAMES.get());
         let start = Instant::now();
         let a = Counters::read();
@@ -134,6 +144,21 @@ pub(super) async fn run(this: WeakEntity<Hall>, cx: &mut AsyncWindowContext) {
             rate((FOREGROUND.get() - before.1) as u64),
             rate((WISP_FRAMES.get() - before.2) as u64)
         );
+        let expanded = matches!(label, "home" | "guide") && !reduced;
+        if focused {
+            let expected = i32::from(layered && expanded);
+            assert_eq!(
+                (initial_layers, portraits()),
+                (expected, expected),
+                "{label} portrait layer count or scale"
+            );
+            if expanded {
+                assert!(WISP_FRAMES.get() > before.2, "{label} portrait stopped");
+                if native && layered {
+                    assert!(MOTION.get() - before.0 < 30, "{label} repainted the window");
+                }
+            }
+        }
         if focused && native && !reduced {
             let last = lights();
             let count = if label == "ambient" { 2 } else { 1 };
@@ -151,9 +176,7 @@ pub(super) async fn run(this: WeakEntity<Hall>, cx: &mut AsyncWindowContext) {
                     "{label} light {i}, delta {delta}"
                 );
             }
-            if matches!(label, "home" | "guide") {
-                assert!(WISP_FRAMES.get() > before.2, "{label} portrait stopped");
-            } else {
+            if !expanded {
                 assert_eq!(
                     WISP_FRAMES.get(),
                     before.2,

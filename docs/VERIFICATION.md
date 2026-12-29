@@ -162,7 +162,8 @@ Run `bash scripts/smoke.sh energy` on a Mac with the display awake. Leave the is
 ```sh
 # Compare both renderers in the same release build.
 export HALL_PASS_ENERGY_CASES=courses,lesson,ambient,compact,home,guide,still
-HALL_PASS_NATIVE_LIGHT=0 bash scripts/smoke.sh energy
+HALL_PASS_NATIVE_LIGHT=0 HALL_PASS_PORTRAIT_LAYER=0 bash scripts/smoke.sh energy
+HALL_PASS_NATIVE_LIGHT=1 HALL_PASS_PORTRAIT_LAYER=0 bash scripts/smoke.sh energy
 HALL_PASS_NATIVE_LIGHT=1 bash scripts/smoke.sh energy
 ```
 
@@ -170,7 +171,7 @@ Clear `HALL_PASS_ENERGY_CASES` to include Practice, Achievements, Settings, Path
 
 CPU is a percentage of one core. The mW estimate comes from the change in the process energy counter. Interrupt wakeups, millions of instructions, animated GPUI stage draws, workspace rebuilds and new portraits are reported per second. These counters exclude work attributed to WindowServer, the display and other processes. Use a separate battery rundown for whole-device runtime.
 
-With native composition active, a settled orb should need no new portraits or continuous stage draws. The benchmark checks the live presentation layers for movement, correct scale after resize and a frozen position under Reduce Motion. It also checks that expanded portraits keep animating. Portrait counts measure generated images, not physical screen refreshes. The image-based smoke tests normally use GPUI lighting because GPUI snapshots omit native views. Use `HALL_PASS_NATIVE_LIGHT=1 bash scripts/smoke.sh wisp` for interaction checks with the native layer present.
+With native composition active, a settled orb should need no new portraits or continuous stage draws. The benchmark checks the live presentation layers for movement, correct scale after resize and a frozen position under Reduce Motion. On Home and Guide, it verifies that exactly one visible portrait layer matches the display scale, that the portrait keeps animating without driving full-window redraws, and that the layer disappears under Reduce Motion. Set `HALL_PASS_PORTRAIT_LAYER=0` to compare the same animation drawn in the main window. Portrait counts measure generated images, not physical screen refreshes. The image-based smoke tests normally use GPUI lighting because GPUI snapshots omit native views. Use `HALL_PASS_NATIVE_LIGHT=1 HALL_PASS_PORTRAIT_LAYER=1 bash scripts/smoke.sh wisp` for interaction checks with the native layer present.
 
 ### Ambient background
 

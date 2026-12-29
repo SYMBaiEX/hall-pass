@@ -10,6 +10,9 @@ mod flight;
 mod guide;
 #[cfg(target_os = "macos")]
 mod metal;
+#[cfg(target_os = "macos")]
+mod overlay;
+
 mod render;
 mod rig;
 mod speech;
@@ -146,6 +149,7 @@ fn workspace_origin(w: &Window) -> Point<Pixels> {
 fn local_pos(p: Point<Pixels>, w: &Window) -> V {
     pos(p - workspace_origin(w))
 }
+const HOME_SIDE: f32 = 152.;
 const MINI_SIDE: f32 = 72.;
 const MINI_EDGE: f32 = 3.;
 const STUDY_CLEARANCE: f32 = layout::STUDY_BAR + 2.;
@@ -275,6 +279,8 @@ pub(super) struct Companion {
     renderer: render::Renderer,
     #[cfg(target_os = "macos")]
     framing: Framing,
+    #[cfg(target_os = "macos")]
+    overlay: overlay::Overlay,
     center: V,
     velocity: V,
     home: Option<V>,
@@ -318,6 +324,8 @@ impl Companion {
             renderer: render::Renderer::default(),
             #[cfg(target_os = "macos")]
             framing: Framing::default(),
+            #[cfg(target_os = "macos")]
+            overlay: overlay::Overlay::default(),
             center: V::default(),
             velocity: V::default(),
             home: None,
@@ -517,7 +525,23 @@ impl Companion {
         mini: bool,
         w: &mut Window,
         cx: &mut Wcx,
-    ) -> (V, bool, f32) {
+    ) -> (V, bool, f32, bool) {
+        // A display callback may have just drawn this pose before GPUI
+        // processed an unrelated invalidation. Reuse its exact sample.
+        #[cfg(target_os = "macos")]
+        if !mini
+            && self.panel == Panel::Hidden
+            && self.grab.is_none()
+            && self.page == Page::Home
+            && self.overlay.same_home(dest, screen)
+            && w.is_window_active()
+            && w.is_visible()
+            && !self.hall.read(cx).p.reduce_motion
+            && !cx.reduce_motion()
+        {
+            let bob = (self.body.pose().phase * 2.3).sin() * 3.;
+            return (self.center + V(0., bob, 0.), false, 0., true);
+        }
         let now = Instant::now();
         let dt = self
             .last
@@ -615,12 +639,6 @@ impl Companion {
                 self.grab.is_some(),
                 mini || flying,
             );
-            // On Mac the light can move without a single GPUI frame.
-            // Keep the rig on the display clock until the orb settles.
-            let glow = look().glow();
-            if cfg!(target_os = "macos") || !glow.enabled || !glow.animate {
-                w.request_animation_frame();
-            }
         }
         let bob = if awake && !resting && self.grab.is_none() {
             (self.body.pose().phase * 2.3).sin() * 3.
@@ -628,7 +646,7 @@ impl Companion {
             0.
         };
         let center = self.center + V(0., bob, 0.);
-        (center, flying, dt)
+        (center, flying, dt, awake && !resting)
     }
 }
 impl Render for Companion {
@@ -648,6 +666,8 @@ impl Render for Companion {
             if let Some((_, old)) = self.texture.take() {
                 old.release(w);
             }
+            #[cfg(target_os = "macos")]
+            self.overlay.stop();
             return root;
         }
         if self.page != hall.page {
@@ -679,12 +699,6 @@ impl Render for Companion {
         }
         if self.page == Page::Guide {
             let reduced = hall.p.reduce_motion || cx.reduce_motion();
-            self.body.articulation = if w.is_window_active() && w.is_visible() && !reduced {
-                hall.chat.articulation(true)
-            } else {
-                hall.chat.silence();
-                V::default()
-            };
             let ink = hall.chat.ink_layer(reduced, Some(self.flight.offset));
             return root.child(self.stage_portrait(w, cx)).child(ink);
         }
@@ -794,7 +808,7 @@ impl Render for Companion {
             self.center = dest;
             self.velocity = V::default();
         }
-        let (center, flying, _dt) = self.update_pose(dest, screen, target, mini, w, cx);
+        let (center, flying, _dt, animating) = self.update_pose(dest, screen, target, mini, w, cx);
         let side = if mini {
             MINI_SIDE
         } else if screen.0 < NARROW_WIDTH {
@@ -802,7 +816,7 @@ impl Render for Companion {
         } else if self.panel != Panel::Hidden {
             174.
         } else {
-            152.
+            HOME_SIDE
         };
         #[cfg(target_os = "macos")]
         let (side, resolution) = {
@@ -829,6 +843,32 @@ impl Render for Companion {
             && w.is_visible()
             && self.body.pose().orb < 0.99;
         let texture = self.image(w, resolution, look().crew);
+        #[cfg(target_os = "macos")]
+        let separate = animating
+            && !mini
+            && !flying
+            && self.present_home(
+                overlay::Home {
+                    dest,
+                    screen,
+                    side,
+                    resolution,
+                },
+                center,
+                &texture,
+                w,
+                cx,
+            );
+        #[cfg(not(target_os = "macos"))]
+        let separate = false;
+        #[cfg(target_os = "macos")]
+        if !separate {
+            self.overlay.stop();
+        }
+        let glow = look().glow();
+        if animating && !separate && (cfg!(target_os = "macos") || !glow.enabled || !glow.animate) {
+            w.request_animation_frame();
+        }
         let name = self.hall.read(cx).chat.name(look().crew.selected);
         let pose = self.body.pose();
         let hit = hit_width(side, pose.orb);
@@ -969,7 +1009,9 @@ impl Render for Companion {
                 } else {
                     area
                 };
-                texture.paint(w, area);
+                if !separate {
+                    texture.paint(w, area);
+                }
                 let handle = entity.clone();
                 w.on_mouse_event(move |e: &MouseUpEvent, phase, w, cx| {
                     if phase == DispatchPhase::Capture && e.button == MouseButton::Left {

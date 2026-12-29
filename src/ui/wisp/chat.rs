@@ -10,8 +10,10 @@ use super::*;
 use dialogue::Turn;
 use gpui_component::input::{InputGroup, InputGroupAddon};
 use history::{Book, Edit};
-pub(super) use ink::glint;
+pub(super) use ink::{SkyPainter, glint};
 use rig::Emotion;
+#[cfg(target_os = "macos")]
+pub(super) use stage::Sky;
 use std::cell::RefCell;
 use std::{collections::HashMap, path::Path};
 

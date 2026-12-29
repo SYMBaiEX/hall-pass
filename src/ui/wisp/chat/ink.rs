@@ -3,8 +3,22 @@
 use super::*;
 use std::cell::RefCell;
 
+// Guide stars and writing effects share their paths across both paint targets.
+pub(in super::super) trait SkyPainter {
+    fn paint_path(&mut self, path: gpui::Path, color: Rgba);
+    fn paint_quad(&mut self, quad: PaintQuad);
+}
+impl SkyPainter for Window {
+    fn paint_path(&mut self, path: gpui::Path, color: Rgba) {
+        Window::paint_path(self, path, color);
+    }
+    fn paint_quad(&mut self, quad: PaintQuad) {
+        Window::paint_quad(self, quad);
+    }
+}
+
 pub(in super::super) fn glint(
-    w: &mut Window,
+    w: &mut impl SkyPainter,
     at: Point<Pixels>,
     radius: f32,
     ink: u32,
