@@ -14,6 +14,12 @@ pub(super) struct Vertex {
     p: V,
     c: V,
 }
+pub(super) enum Frame {
+    Pixels(Vec<u8>, usize),
+    #[cfg(target_os = "macos")]
+    Surface(super::metal::Surface),
+}
+
 // Keep mesh and depth storage across draws. GPUI owns only the finished pixels.
 #[derive(Default)]
 pub(super) struct Renderer {
@@ -22,12 +28,15 @@ pub(super) struct Renderer {
     pub(super) web: WebMesh,
     #[cfg(target_os = "macos")]
     metal: Option<super::metal::Metal>,
+    #[cfg(target_os = "macos")]
+    copy_output: bool,
     attempted: bool,
     pub stream: bool,
     pub crew: Crew,
     primary: V,
     vertices: Vec<Vertex>,
-    indices: Vec<u32>,
+    #[cfg(target_os = "macos")]
+    layout: Vec<(u32, u32)>,
     visor: [f32; 4],
     head: [f32; 4],
     side: usize,
@@ -444,11 +453,8 @@ impl Renderer {
                     return;
                 }
             }
-            #[cfg(not(target_family = "wasm"))]
-            {
-                let i = self.vertices.len() as u32;
-                self.indices.extend([i, i + 1, i + 2]);
-            }
+            #[cfg(target_os = "macos")]
+            self.layout.push((3, 1));
             self.vertices.extend([a, b, c]);
             return;
         }
@@ -520,7 +526,8 @@ impl Renderer {
         if gpu && !cfg!(target_family = "wasm") {
             // Negative red tags a grid vertex. Pack its coordinates and extents in
             // exact integers so the vertex shader can take adjacent differences.
-            let base = self.vertices.len() as u32;
+            #[cfg(target_os = "macos")]
+            self.layout.push((cols as u32, rows as u32));
             let tag = -(m as u8 as f32);
             for y in 0..rows {
                 for x in 0..cols {
@@ -529,11 +536,6 @@ impl Renderer {
                         p: self.world(f(x, y)),
                         c,
                     });
-                    if x > 0 && y > 0 {
-                        let d = base + (y * cols + x) as u32;
-                        let b = d - cols as u32;
-                        self.indices.extend([b - 1, b, d - 1, d, d - 1, b]);
-                    }
                 }
             }
             return;
@@ -855,6 +857,25 @@ fn clasp(f: &mut Renderer, emerge: f32) {
 }
 impl Renderer {
     pub fn draw(&mut self, body: &Rig, side: usize, tint: u32) -> Vec<u8> {
+        match self.frame(body, side, tint, false) {
+            Frame::Pixels(pixels, width) => {
+                debug_assert_eq!(width, side);
+                pixels
+            }
+            #[cfg(target_os = "macos")]
+            Frame::Surface(_) => unreachable!("still artwork needs pixels"),
+        }
+    }
+
+    pub(super) fn frame(&mut self, body: &Rig, side: usize, tint: u32, live: bool) -> Frame {
+        self.prepare();
+        // A failed Metal submission can switch the current draw to software.
+        // Apply the same budget on that first retry as on later stage draws.
+        let side = if live && !self.accelerated() {
+            side.min(576)
+        } else {
+            side
+        };
         let rig = body.pose();
         let accent = V(
             (tint >> 16) as f32,
@@ -905,12 +926,12 @@ impl Renderer {
             ((dye >> 8) & 255) as f32,
             (dye & 255) as f32,
         );
-        f.prepare();
         if !f.accelerated() {
             f.depth.resize(side * side, 0.);
             f.depth.fill(-10000.);
         }
-        f.indices.clear();
+        #[cfg(target_os = "macos")]
+        f.layout.clear();
         f.vertices.clear();
         f.visor = [0.; 4];
         f.head = [0.; 4];
@@ -935,7 +956,11 @@ impl Renderer {
                 f.web.params.extend([v.0, v.1, v.2, 0.]);
             }
         }
-        if !cfg!(target_family = "wasm") || !f.accelerated() {
+        #[cfg(target_os = "macos")]
+        let share = live && !f.copy_output && f.accelerated();
+        #[cfg(not(target_os = "macos"))]
+        let share = cfg!(target_family = "wasm") && f.accelerated();
+        if !share {
             f.pixels = vec![0; side * side * 4];
         }
         f.right = right;
@@ -1144,28 +1169,122 @@ impl Renderer {
                 pack(f.primary, rig.phase),
                 pack(rig.speech, 0.),
             ];
-            if !metal.draw(
+            match metal.draw(
                 side,
                 &scene,
                 &f.vertices,
-                &f.indices,
-                &mut f.pixels,
+                &f.layout,
+                (!share).then_some(f.pixels.as_mut_slice()),
                 f.stream,
             ) {
-                f.metal = None;
-                return f.draw(body, side, tint);
+                Ok(Some(surface)) => return Frame::Surface(surface),
+                Ok(None) => {}
+                Err(()) => {
+                    // Preserve full-quality Metal if only CoreVideo is unavailable.
+                    if share {
+                        f.copy_output = true;
+                    } else {
+                        f.metal = None;
+                    }
+                    return f.frame(body, side, tint, live);
+                }
             }
         }
         if !f.accelerated() {
             f.contacts();
         }
-        std::mem::take(&mut f.pixels)
+        Frame::Pixels(std::mem::take(&mut f.pixels), side)
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    #[cfg(target_os = "macos")]
+    fn shared_surfaces_match_readback_and_preserve_in_flight_frames() {
+        use objc2_core_video::*;
+        fn matches(surface: &CVPixelBuffer, side: usize, reference: &[u8]) {
+            assert_eq!(CVPixelBufferGetWidth(surface), side);
+            assert_eq!(CVPixelBufferGetHeight(surface), side);
+            assert_eq!(
+                CVPixelBufferGetPixelFormatType(surface),
+                kCVPixelFormatType_32BGRA
+            );
+            let flags = CVPixelBufferLockFlags::ReadOnly;
+            // SAFETY: Read only completed buffers. Each row has at least
+            // side*4 bytes and remains locked for the whole comparison.
+            let equal = unsafe {
+                assert_eq!(
+                    CVPixelBufferLockBaseAddress(surface, flags),
+                    kCVReturnSuccess
+                );
+                let stride = CVPixelBufferGetBytesPerRow(surface);
+                let base = CVPixelBufferGetBaseAddress(surface).cast::<u8>();
+                let equal = !base.is_null()
+                    && stride >= side * 4
+                    && reference.len() == side * side * 4
+                    && reference
+                        .chunks_exact(side * 4)
+                        .enumerate()
+                        .all(|(y, row)| {
+                            std::slice::from_raw_parts(base.add(y * stride), row.len()) == row
+                        });
+                assert_eq!(
+                    CVPixelBufferUnlockBaseAddress(surface, flags),
+                    kCVReturnSuccess
+                );
+                equal
+            };
+            assert!(
+                equal,
+                "shared surface differs from the original BGRA output"
+            );
+        }
+        let mut live = Renderer::default();
+        let mut copied = Renderer::default();
+        let mut rig = Rig::default();
+        for &id in Character::ALL {
+            live.crew = live.crew.pick(id);
+            copied.crew = live.crew;
+            let mut held = None;
+            for (side, stream) in [
+                (1152, false),
+                (1152, true),
+                (1152, true),
+                (1152, true),
+                (317, true),
+                (317, false),
+            ] {
+                live.stream = stream;
+                copied.stream = stream;
+                rig.advance(1. / 60., V(500., 300., 0.), V(-0.6, 0.3, 0.), stream, false);
+                let Frame::Surface(surface) = live.frame(&rig, side, 0xffbb66, true) else {
+                    panic!("no shared surface for {id:?}");
+                };
+                let reference = copied.draw(&rig, side, 0xffbb66);
+                assert!(copied.accelerated());
+                matches(&surface, side, &reference);
+                held.get_or_insert((surface, reference));
+            }
+            let (surface, reference) = held.unwrap();
+            matches(&surface, 1152, &reference);
+        }
+    }
+
+    #[test]
+    fn live_software_retry_keeps_its_pixel_budget() {
+        let mut renderer = Renderer::software(Crew::default());
+        match renderer.frame(&Rig::default(), 1152, 0xffbb66, true) {
+            Frame::Pixels(pixels, width) => {
+                assert_eq!(width, 576);
+                assert_eq!(pixels.len(), 576 * 576 * 4);
+            }
+            #[cfg(target_os = "macos")]
+            Frame::Surface(_) => panic!("software renderer returned a Metal surface"),
+        }
+    }
+
     #[test]
     #[cfg(target_os = "macos")]
     fn metal_matches_software() {

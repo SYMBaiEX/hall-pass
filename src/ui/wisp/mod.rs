@@ -98,6 +98,33 @@ struct FrameKey {
     pose: rig::Pose,
     crew: Crew,
 }
+#[derive(Clone)]
+enum Portrait {
+    Image(Arc<RenderImage>),
+    #[cfg(target_os = "macos")]
+    Surface(metal::Surface),
+}
+impl Portrait {
+    fn paint(self, w: &mut Window, area: Bounds<Pixels>) {
+        match self {
+            Self::Image(image) => {
+                let _ = w.paint_image(area, area, Corners::default(), image, 0, false);
+            }
+            #[cfg(target_os = "macos")]
+            Self::Surface(surface) => w.paint_surface(area, surface),
+        }
+    }
+
+    fn release(self, w: &mut Window) {
+        match self {
+            Self::Image(image) => {
+                let _ = w.drop_image(image);
+            }
+            #[cfg(target_os = "macos")]
+            Self::Surface(_) => {}
+        }
+    }
+}
 struct Grab {
     start: V,
     offset: V,
@@ -258,7 +285,7 @@ pub(super) struct Companion {
     panel: Panel,
     small: bool,
     page: Page,
-    texture: Option<(FrameKey, Arc<RenderImage>)>,
+    texture: Option<(FrameKey, Portrait)>,
 }
 impl Companion {
     pub fn new(hall: Entity<Hall>, w: &mut Window, cx: &mut Wcx) -> Self {
@@ -439,8 +466,8 @@ impl Companion {
         (side * scale).clamp(200., 576.) as usize
     }
 
-    fn image(&mut self, w: &mut Window, side: usize, crew: Crew) -> Arc<RenderImage> {
-        let key = FrameKey {
+    fn image(&mut self, w: &mut Window, side: usize, crew: Crew) -> Portrait {
+        let mut key = FrameKey {
             moving: self.renderer.stream,
             side,
             accent: colors().accent,
@@ -458,12 +485,18 @@ impl Companion {
             old.moving && old.crew == key.crew && old.accent == key.accent && old.side == side
         });
         self.renderer.crew = key.crew;
-        let raw = self.renderer.draw(&self.body, side, key.accent);
-        let pixels =
-            image::RgbaImage::from_raw(side as u32, side as u32, raw).expect("BGRA surface");
-        let texture = Arc::new(RenderImage::new(vec![image::Frame::new(pixels)]));
+        let texture = match self.renderer.frame(&self.body, side, key.accent, true) {
+            render::Frame::Pixels(raw, width) => {
+                key.side = width;
+                let pixels = image::RgbaImage::from_raw(width as u32, width as u32, raw)
+                    .expect("BGRA surface");
+                Portrait::Image(Arc::new(RenderImage::new(vec![image::Frame::new(pixels)])))
+            }
+            #[cfg(target_os = "macos")]
+            render::Frame::Surface(frame) => Portrait::Surface(frame),
+        };
         if let Some((_, old)) = self.texture.replace((key, texture.clone())) {
-            let _ = w.drop_image(old);
+            old.release(w);
         }
         #[cfg(feature = "visual-tests")]
         {
@@ -613,7 +646,7 @@ impl Render for Companion {
             self.panel = Panel::Hidden;
             self.last = None;
             if let Some((_, old)) = self.texture.take() {
-                let _ = w.drop_image(old);
+                old.release(w);
             }
             return root;
         }
@@ -929,7 +962,7 @@ impl Render for Companion {
                 } else {
                     area
                 };
-                let _ = w.paint_image(area, area, Corners::default(), texture, 0, false);
+                texture.paint(w, area);
                 let handle = entity.clone();
                 w.on_mouse_event(move |e: &MouseUpEvent, phase, w, cx| {
                     if phase == DispatchPhase::Capture && e.button == MouseButton::Left {

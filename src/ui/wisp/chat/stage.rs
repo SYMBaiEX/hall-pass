@@ -182,7 +182,7 @@ impl Companion {
                             (0.32 + 0.54 * twinkle + flash * 0.55).min(1.),
                         );
                     }
-                    let _ = w.paint_image(area, area, Corners::default(), image, 0, false);
+                    image.paint(w, area);
                 });
                 let take = entity.clone();
                 w.on_mouse_event(move |e: &MouseDownEvent, phase, w, cx| {

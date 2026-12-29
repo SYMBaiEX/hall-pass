@@ -17,6 +17,8 @@ The packaging step collects license declarations, crate source links and availab
 
 ## iPhone and iPad
 
+Hall Pass uses a [modified copy of gpui_platform_apple 0.3.0](Vendor/gpui_platform_apple/README.md), copyright 2022–2025 Zed Industries, Inc. The Metal renderer supports transparent Guide surfaces. The [Apache 2.0 license](Vendor/gpui_platform_apple/LICENSE-APACHE) ships in the Mac app’s Vendor directory and in the iOS notices.
+
 Hall Pass uses a [modified copy of gpui_platform_ios 0.3.0](Vendor/gpui_platform_ios/README.md), copyright 2022–2025 Zed Industries, Inc. The patch connects UIKit accessibility, updates the layout when the keyboard changes, supports the Done key and preserves literal code input. The [Apache 2.0 license](Vendor/gpui_platform_ios/LICENSE-APACHE) ships in `Notices/GPUI-iOS.txt`.
 
 Hall Pass runs Python lessons and the notebook offline in a disposable WebKit worker. The app bundles five files from [Pyodide 0.27.7](https://github.com/pyodide/pyodide/tree/0.27.7), pinned in [package-lock.json](package-lock.json). Its WebAssembly runtime includes [CPython 3.12.7](https://github.com/python/cpython/tree/v3.12.7) and uses [Emscripten 3.1.58](https://github.com/emscripten-core/emscripten/tree/3.1.58). The bundled `Python/pyodide-lock.json` records those versions. The [runtime notices](ios/Notices/Python-runtime.txt) and license texts ship in `Notices/` at the root of the app bundle.

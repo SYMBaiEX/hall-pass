@@ -76,6 +76,7 @@ fn main() {
             .flag("-fobjc-arc")
             .compile("companion");
         println!("cargo:rustc-link-lib=framework=Metal");
+        println!("cargo:rustc-link-lib=framework=CoreVideo");
         println!("cargo:rustc-link-lib=framework=Foundation");
     }
 }
