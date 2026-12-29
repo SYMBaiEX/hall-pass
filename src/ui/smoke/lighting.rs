@@ -286,7 +286,10 @@ async fn run(this: WeakEntity<Hall>, cx: &mut AsyncWindowContext) {
         if reduced {
             assert_eq!(ticks, 0)
         } else if active {
-            assert!(ticks > 0);
+            // A parked orb needs no display ticks with native composition.
+            if !parked || std::env::var("HALL_PASS_NATIVE_LIGHT").as_deref() != Ok("1") {
+                assert!(ticks > 0);
+            }
             if let Some(at) = dock {
                 let drift = companion::locate(crew.selected.name()) - at;
                 // The spring can retain a fractional point of settling error.

@@ -65,6 +65,14 @@ fn main() {
     if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("macos")
         && std::env::var_os("CARGO_FEATURE_DESKTOP").is_some()
     {
+        if std::env::var_os("CARGO_FEATURE_VISUAL_TESTS").is_some() {
+            println!("cargo:rerun-if-changed=src/ui/smoke/energy.m");
+            cc::Build::new()
+                .file("src/ui/smoke/energy.m")
+                .compile("energy");
+        }
+        println!("cargo:rerun-if-changed=src/ui/mac/ambient.m");
+        println!("cargo:rustc-link-lib=framework=QuartzCore");
         let path = "src/ui/wisp/metal.m";
         let audio = "src/ui/wisp/audio.m";
         println!("cargo:rerun-if-changed={audio}");
@@ -73,6 +81,7 @@ fn main() {
         cc::Build::new()
             .file(path)
             .file(audio)
+            .file("src/ui/mac/ambient.m")
             .flag("-fobjc-arc")
             .compile("companion");
         println!("cargo:rustc-link-lib=framework=Metal");

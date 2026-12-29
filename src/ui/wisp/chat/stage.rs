@@ -119,7 +119,7 @@ impl Companion {
             self.body
                 .advance(dt, self.flight.velocity * side, gaze, grip.is_some(), false);
             let g = look().glow();
-            if dragging || !g.enabled || !g.animate {
+            if cfg!(target_os = "macos") || dragging || !g.enabled || !g.animate {
                 w.request_animation_frame();
             }
         } else {

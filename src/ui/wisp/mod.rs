@@ -615,10 +615,10 @@ impl Companion {
                 self.grab.is_some(),
                 mini || flying,
             );
-            // The stage already draws this layer on every ambient frame.
-            // Themes with stationary backgrounds need their own frame request.
+            // On Mac the light can move without a single GPUI frame.
+            // Keep the rig on the display clock until the orb settles.
             let glow = look().glow();
-            if !glow.enabled || !glow.animate {
+            if cfg!(target_os = "macos") || !glow.enabled || !glow.animate {
                 w.request_animation_frame();
             }
         }
@@ -690,7 +690,11 @@ impl Render for Companion {
         }
         let size = workspace_size(w);
         let screen = V(size.width.into(), size.height.into(), 0.);
-        let stops = hall.landmarks.stops(screen);
+        let stops = if self.panel == Panel::Hidden {
+            Vec::new()
+        } else {
+            hall.landmarks.stops(screen)
+        };
         let target = if let Panel::Tour(stop) = self.panel {
             stops.iter().find(|(id, _)| *id == stop).map(|(_, b)| *b)
         } else {
@@ -803,6 +807,9 @@ impl Render for Companion {
         #[cfg(target_os = "macos")]
         let (side, resolution) = {
             let frame = self.framing.advance(side, _dt, immediate);
+            if mini && !immediate && (frame > MINI_SIDE + 0.1 || (self.center - dest).len() > 0.1) {
+                w.request_animation_frame();
+            }
             // Keep a stable render target throughout an interrupted expansion.
             let texture_side = if mini && frame < MINI_SIDE + 0.5 {
                 MINI_SIDE
