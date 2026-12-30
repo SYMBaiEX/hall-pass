@@ -999,6 +999,9 @@ impl<P: Progress> View<'_, P> {
                                 .bg(material::fill(Level::Tile))
                                 .px(px(look().space(space::MD)))
                                 .py(px(space::XS))
+                                .when(viewport().inner() >= 560., |v| {
+                                    v.child(artwork::subject(&r.path.id, 64.))
+                                })
                                 .child(
                                     title(r.path.title.clone(), ty::ROW_TITLE)
                                         .min_w_0()
@@ -1248,7 +1251,19 @@ impl<P: Progress> View<'_, P> {
             &m.title
         };
         let separator = if compact { " · " } else { "  ·  " };
-        let info = if cfg!(target_os = "macos") {
+        let info = if cfg!(target_os = "macos") && viewport().inner() > 420. {
+            let kind = course_kind(&m.id, &c.id, c.project);
+            let lessons = count(r.total, "lesson", "lessons");
+            if context.eq_ignore_ascii_case(kind)
+                || c.title
+                    .get(..kind.len())
+                    .is_some_and(|prefix| prefix.eq_ignore_ascii_case(kind))
+            {
+                format!("{context}{separator}{lessons}")
+            } else {
+                format!("{context}{separator}{kind}{separator}{lessons}")
+            }
+        } else if cfg!(target_os = "macos") {
             format!(
                 "{} of {}{separator}{context}{separator}{}{separator}{}",
                 r.index + 1,
@@ -1356,11 +1371,21 @@ impl<P: Progress> View<'_, P> {
                     .flex_none()
                     .border_color(rgb(mix(colors().edge, color, 22)))
                     .rounded(px(look().corner(radius::CHIP)))
-                    .child(icon(
-                        if c.project { "hammer" } else { symbol },
-                        if compact { mark::MEDIUM } else { mark::LARGE },
-                        color,
-                    )),
+                    .when(cfg!(target_os = "macos"), |v| material::enamel(v, color))
+                    .when(cfg!(target_os = "macos") && !c.project, |v| {
+                        v.child(material::number(
+                            format!("{:02}", r.index + 1),
+                            ty::CONTROL,
+                            color,
+                        ))
+                    })
+                    .when(!cfg!(target_os = "macos") || c.project, |v| {
+                        v.child(icon(
+                            if c.project { "hammer" } else { symbol },
+                            if compact { mark::MEDIUM } else { mark::LARGE },
+                            color,
+                        ))
+                    }),
             )
         })
         .child(details);
@@ -1521,7 +1546,14 @@ impl<P: Progress> View<'_, P> {
                         ))
                     }),
             )
-            .child(heading)
+            .child(if cfg!(target_os = "macos") && !compact {
+                row()
+                    .gap(px(space::MD))
+                    .child(heading.flex_1().min_w_0())
+                    .child(artwork::subject(&m.id, 116.))
+            } else {
+                heading
+            })
             .when(cfg!(target_os = "macos"), |v| {
                 let position = m
                     .courses

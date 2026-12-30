@@ -255,7 +255,15 @@ impl Dashboard<'_> {
                 .child(
                     row()
                         .gap(px(space::XS))
-                        .child(icon(symbol, mark::MEDIUM, tone))
+                        .child(
+                            material::surface(row(), Level::Well)
+                                .size(px(30.))
+                                .flex_none()
+                                .justify_center()
+                                .rounded(px(look().corner(9.)))
+                                .map(|v| material::enamel(v, tone))
+                                .child(icon(symbol, mark::MEDIUM, tone)),
+                        )
                         .child(
                             txt(c.title.to_owned(), ty::CONTROL, colors().soft)
                                 .flex_1()
@@ -347,6 +355,21 @@ impl Dashboard<'_> {
                         .children(art),
                 )
                 .child(actions)
+                .when(look().dots && (2..=24).contains(&h.lessons.len()), |v| {
+                    let mut track = row().gap(px(space::TINY));
+                    for (i, step) in ls[h.lessons.clone()].iter().enumerate() {
+                        let current = h.lessons.start + i == at;
+                        let fill = if step.done {
+                            colors().green
+                        } else if current {
+                            tone
+                        } else {
+                            colors().strong_edge
+                        };
+                        track = track.child(div().flex_1().h(px(4.)).rounded_full().bg(rgb(fill)));
+                    }
+                    v.child(track.mt(px(space::TINY)))
+                })
                 .when_some(self.upcoming_project, |v, name| {
                     v.child(
                         row()
@@ -819,6 +842,10 @@ impl Dashboard<'_> {
                 });
                 if desktop_home {
                     let badge = material::surface(row(), Level::Well)
+                        .when(current && !done, |v| {
+                            let tone = emblem(self.path_id).1;
+                            material::enamel(v, tone)
+                        })
                         .size(px(34.))
                         .flex_none()
                         .justify_center()

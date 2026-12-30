@@ -253,11 +253,19 @@ pub(in crate::ui) fn opening(
             .child(text),
     };
 
+    let hero = material::surface(hero, Level::Hero)
+        .rounded(px(look().corner(radius::CARD)))
+        .p(px(if wide { space::LG } else { space::SM }));
     let mut guide = col()
         .min_w_0()
         .max_w(px(640.))
         .gap(px(space::XS))
-        .child(title("Try this first", ty::SMALL_TITLE))
+        .child(
+            row()
+                .gap(px(space::XS))
+                .child(icon("lightbulb", mark::MEDIUM, emblem(&m.id).1))
+                .child(title("Try this first", ty::SMALL_TITLE)),
+        )
         .child(txt(approach(m, l), reading, palette.ink));
     if let Some(note) = preparation(m, l) {
         guide = guide.child(
@@ -295,14 +303,23 @@ pub(in crate::ui) fn opening(
     let mut arc = col()
         .min_w_0()
         .gap(px(space::XS))
-        .child(title(
-            if c.project {
-                "Project you’re building"
-            } else {
-                "Course goal"
-            },
-            ty::SMALL_TITLE,
-        ))
+        .child(
+            row()
+                .gap(px(space::XS))
+                .child(icon(
+                    if c.project { "hammer" } else { "book-open" },
+                    mark::MEDIUM,
+                    emblem(&m.id).1,
+                ))
+                .child(title(
+                    if c.project {
+                        "Project you’re building"
+                    } else {
+                        "Course goal"
+                    },
+                    ty::SMALL_TITLE,
+                )),
+        )
         .when(c.title != l.title, |v| {
             v.child(txt(c.title.clone(), reading, palette.ink))
         });

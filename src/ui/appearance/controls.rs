@@ -573,6 +573,24 @@ pub(crate) fn settings_tabs(cx: &Cx, selected: usize, width: f32, top_tabs: bool
         (KEYS_TAB, "list-checks", "Shortcuts", true),
     ];
     #[cfg(target_os = "macos")]
+    if dense_tabs {
+        let label = entries
+            .iter()
+            .find(|e| e.0 == selected)
+            .map_or("Section", |e| e.2);
+        let choices = entries
+            .into_iter()
+            .map(|(i, _, name, _)| {
+                (
+                    name.to_owned(),
+                    selected == i,
+                    Act::Settings(Change::Tab(i)),
+                )
+            })
+            .collect();
+        return action_menu(cx, "settings-sections", label.to_owned(), choices).into_any_element();
+    }
+    #[cfg(target_os = "macos")]
     if top_tabs {
         let options = entries
             .iter()

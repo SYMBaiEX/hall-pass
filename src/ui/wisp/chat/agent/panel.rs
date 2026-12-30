@@ -316,7 +316,12 @@ impl Hall {
                 v.child(
                     row()
                         .gap(px(space::XS))
-                        .child(icon("sparkles", mark::SMALL, c.accent))
+                        .when(cfg!(target_os = "macos"), |v| {
+                            v.child(img(self.guide_image(look().crew)).size(px(26.)).flex_none())
+                        })
+                        .when(!cfg!(target_os = "macos"), |v| {
+                            v.child(icon("sparkles", mark::SMALL, c.accent))
+                        })
                         .child(
                             txt(
                                 self.chat.name(look().crew.selected).to_owned(),
