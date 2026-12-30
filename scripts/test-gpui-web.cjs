@@ -183,7 +183,7 @@ async function checkSyntax(page, language) {
     await page.mouse.click(853, 284) // Submit practice beside Check answer
     await page.waitForFunction(() => Object.keys(JSON.parse(localStorage.getItem('hallpass.practice.v1.local')).reviews || {}).length === 1)
     await page.waitForTimeout(680)
-    await page.mouse.click(1210, 707) // Study below the explanation and rewards
+    await page.mouse.click(1196, 754) // Study under Next with Kip, below the quest rewards
     await page.waitForURL('**/' + two.id, {timeout:5000})
     const reviewed = await page.evaluate(() => JSON.parse(localStorage.getItem('hallpass.practice.v1.local')))
     assert.deepEqual(reviewed.completed, [one.id])
