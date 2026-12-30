@@ -94,8 +94,28 @@ pub(super) struct Panes<'a> {
     pub reviewing: bool,
 }
 
+pub(super) fn reader(id: &str, left: Div) -> impl IntoElement {
+    col()
+        .flex_1()
+        .min_h_0()
+        .items_center()
+        .child(left.w_full().max_w(px(nav::READING_MAX)))
+        .map(|v| shared::scroll_pane(v, format!("lesson-{id}")))
+}
+
 impl Panes<'_> {
     pub fn render(self, nav: Div, left: Div, right: Div, dock: Option<Div>) -> Div {
+        let reader = reader(self.lesson_key, left);
+        self.with_reader(nav, reader, right, dock)
+    }
+
+    pub(super) fn with_reader(
+        self,
+        nav: Div,
+        reader: impl IntoElement,
+        right: Div,
+        dock: Option<Div>,
+    ) -> Div {
         let single = nav::stacked();
         let left_open = !single || !self.show_task;
         let right_open = !single || self.show_task;
@@ -110,14 +130,7 @@ impl Panes<'_> {
             })
             .when(single, |v| v.flex_1())
             .when(!left_open, |v| v.hidden())
-            .child(
-                col()
-                    .flex_1()
-                    .min_h_0()
-                    .items_center()
-                    .child(left.w_full().max_w(px(nav::READING_MAX)))
-                    .map(|v| shared::scroll_pane(v, format!("lesson-{}", self.lesson_key))),
-            );
+            .child(reader);
         let scroll = col()
             .flex_1()
             .min_h_0()

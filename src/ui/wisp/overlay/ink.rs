@@ -9,6 +9,7 @@ pub(super) struct Sheet {
     layer: Option<Layer>,
     writing: Option<Writing>,
     glyphs: Glyphs,
+    settled: bool,
     failed: bool,
 }
 
@@ -24,7 +25,15 @@ impl Sheet {
         if self.failed {
             return false;
         }
-        let Some(region) = writing.region(w) else {
+        let previous = self
+            .layer
+            .as_ref()
+            .and_then(|layer| layer.frame)
+            .filter(|(_, scale, height)| {
+                *scale == w.scale_factor() && *height == w.viewport_size().height
+            })
+            .map(|(bounds, _, _)| bounds);
+        let Some(region) = writing.region(w, previous) else {
             self.hide();
             return true;
         };
@@ -47,6 +56,7 @@ impl Sheet {
             return false;
         }
         self.writing = Some(writing.clone());
+        self.settled = false;
         self.draw(cx)
     }
 
@@ -57,6 +67,13 @@ impl Sheet {
         let Some((region, scale, _)) = layer.frame else {
             return false;
         };
+        // Draw the final stationary pose once. During a provider pause the
+        // drawable stays in place. New onsets or a layout wake it immediately.
+        let settled = writing.settled();
+        if self.settled && settled {
+            return true;
+        }
+        self.settled = settled;
         let atlas = layer.renderer.sprite_atlas();
         if atlas.take_glyphs_invalidated() || self.glyphs.len() >= 4096 {
             self.glyphs.clear();

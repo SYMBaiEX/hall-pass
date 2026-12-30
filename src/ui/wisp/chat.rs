@@ -828,8 +828,12 @@ impl Hall {
                     } else {
                         ty::READING
                     } + if look().serif { 2 } else { 0 };
+                    #[cfg(target_os = "macos")]
+                    let text = chat.ink.stream_text(&t.reply);
+                    #[cfg(not(target_os = "macos"))]
+                    let text = &t.reply;
                     chat.ink
-                        .measure(&t.reply, size)
+                        .measure(text, size)
                         .when(look().serif, |v| v.font_family(ty::DISPLAY_FONT))
                         .line_height(relative(look().leading as f32 / 100.))
                         .w_full()
@@ -1350,6 +1354,13 @@ impl Hall {
         }
     }
 
+    pub(in crate::ui) fn guide_aside(&self, side: f32, week: bool, cx: &Cx) -> Div {
+        col()
+            .min_h_0()
+            .child(self.guide_stage(side, cx).flex_1().min_h_0())
+            .when(week, |v| v.child(self.guide_week(cx)))
+    }
+
     pub(in crate::ui) fn guide_page(&self, cx: &Cx) -> Div {
         let editing = self.chat.editing();
         let first_visit = cfg!(target_os = "macos") && !self.chat.configured;
@@ -1409,17 +1420,17 @@ impl Hall {
                 })
                 .child(content.when(!editing, |v| v.flex_1().min_h_0()))
         } else {
+            #[cfg(target_os = "macos")]
+            let aside = self.panels.guide_aside(side, week).map_or_else(
+                || self.guide_aside(side, week, cx),
+                |panel| col().min_h_0().child(panel),
+            );
+            #[cfg(not(target_os = "macos"))]
+            let aside = self.guide_aside(side, week, cx);
             div()
                 .flex()
                 .gap(px(pad))
-                .child(
-                    col()
-                        .w(px(left))
-                        .flex_none()
-                        .min_h_0()
-                        .child(self.guide_stage(side, cx).flex_1().min_h_0())
-                        .when(week, |v| v.child(self.guide_week(cx))),
-                )
+                .child(aside.w(px(left)).flex_none())
                 .child(content.flex_1().min_w_0())
         };
         col()

@@ -163,22 +163,16 @@ impl Hall {
         )
     }
 
-    pub fn study(&self, id: &str, height: f32, cx: &Cx) -> Div {
-        let Some((m, c, h, l)) = self.lib.lookup(id) else {
-            return div();
-        };
+    pub(super) fn lesson_reader(
+        &self,
+        id: &str,
+        m: &Module,
+        c: &Course,
+        l: &Lesson,
+        reading_only: bool,
+        cx: &Cx,
+    ) -> Div {
         let e = &l.exercise;
-        #[cfg(target_os = "macos")]
-        if matches!(
-            self.lesson_stage,
-            mac::Stage::Overview | mac::Stage::Example
-        ) {
-            return self.guided_page(m, c, h, l, None, cx);
-        }
-        #[cfg(target_os = "macos")]
-        let reading_only = self.lesson_stage == mac::Stage::Read;
-        #[cfg(not(target_os = "macos"))]
-        let reading_only = false;
         let narrow = nav::stacked();
         let short = nav::work_height() < 450.;
         let read_width = if reading_only {
@@ -188,11 +182,6 @@ impl Hall {
         };
         let compact = read_width < 510.;
         let tight = compact && short;
-        let reading = if self.p.large {
-            ty::READING_LARGE
-        } else {
-            ty::READING
-        };
         let title_size = if tight {
             ty::ROW_TITLE
         } else if compact {
@@ -385,6 +374,41 @@ impl Hall {
                 )
             }
         }
+        left
+    }
+
+    pub fn study(&self, id: &str, height: f32, cx: &Cx) -> Div {
+        let Some((m, c, h, l)) = self.lib.lookup(id) else {
+            return div();
+        };
+        let e = &l.exercise;
+        #[cfg(target_os = "macos")]
+        if matches!(
+            self.lesson_stage,
+            mac::Stage::Overview | mac::Stage::Example
+        ) {
+            return self.guided_page(m, c, h, l, None, cx);
+        }
+        #[cfg(target_os = "macos")]
+        let reading_only = self.lesson_stage == mac::Stage::Read;
+        #[cfg(not(target_os = "macos"))]
+        let reading_only = false;
+        let narrow = nav::stacked();
+        let short = nav::work_height() < 450.;
+        let reading = if self.p.large {
+            ty::READING_LARGE
+        } else {
+            ty::READING
+        };
+        #[cfg(target_os = "macos")]
+        let deferred = self.panels.split_reader.get();
+        #[cfg(not(target_os = "macos"))]
+        let deferred = false;
+        let left = if deferred {
+            div()
+        } else {
+            self.lesson_reader(id, m, c, l, reading_only, cx)
+        };
         #[cfg(target_os = "macos")]
         if reading_only {
             return self.guided_page(m, c, h, l, Some(left), cx);
@@ -891,7 +915,7 @@ impl Hall {
         {
             work_key.push_str(&format!("-check-{}", self.epoch));
         }
-        lesson_panes::Panes {
+        let panes = lesson_panes::Panes {
             lesson_key: id,
             work_key,
             show_task: self.show_task
@@ -902,8 +926,12 @@ impl Hall {
                         .lookup(id)
                         .is_some_and(|(_, _, _, l)| !l.exercise.portfolio())),
             reviewing: !self.review.is_empty() && self.notebook.is_none(),
+        };
+        #[cfg(target_os = "macos")]
+        if self.panels.split_reader.get() {
+            return panes.with_reader(nav, self.panels.reader(), right, dock);
         }
-        .render(nav, left, right, dock)
+        panes.render(nav, left, right, dock)
     }
     fn read_task_button(&self, compact: bool, cx: &Cx) -> Option<Div> {
         narration::Narration::available()

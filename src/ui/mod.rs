@@ -1130,7 +1130,11 @@ impl Hall {
                     &self.editor,
                     |s, field, ev: &InputEvent, cx| {
                         if matches!(ev, InputEvent::Change) {
-                            s.changed(field.read(cx).value().to_string(), cx)
+                            s.edit_draft(
+                                field.read(cx).value().to_string(),
+                                cfg!(target_os = "macos"),
+                                cx,
+                            )
                         }
                     },
                 ));
@@ -1157,6 +1161,23 @@ impl Hall {
         }
     }
     fn changed(&mut self, value: String, cx: &mut Cx) {
+        self.edit_draft(value, false, cx);
+    }
+
+    fn edit_draft(&mut self, value: String, editor: bool, cx: &mut Cx) {
+        // The editor notifies its own view on every keystroke. Only invalidate
+        // the surrounding panels when an edit also changes their visible state.
+        let mut local = editor
+            && matches!(&self.page, Page::Study(id) if id == &self.p.active)
+            && self.notebook.is_none()
+            && self.tab == 0
+            && self.show_task
+            && self.review.is_empty()
+            && self.confirm.is_empty()
+            && !self.busy
+            && !self.submitting
+            && self.report.is_none()
+            && self.celebration.is_none();
         // If a split workspace narrows while editing, keep the active draft visible.
         self.show_task = true;
         self.review.fill(None);
@@ -1165,17 +1186,25 @@ impl Hall {
             self.tab = 0;
         }
         if let Some((m, _, _, l)) = self.lib.lookup(&self.p.active) {
+            local = local && l.exercise.code() && (self.p.done(m, l) || self.p.started(m, l));
             if self.cloud.open_draft.edit(&mut self.p, m, l, value) {
+                local = false;
                 self.msg = "Editing a separate copy. Choose which draft to keep in Profile.".into();
             }
+            // Clearing the draft or restoring starter text can change navigation.
+            local = local && (self.p.done(m, l) || self.p.started(m, l));
             self.schedule_draft(cx);
+        } else {
+            local = false;
         }
         self.epoch += 1;
         self.busy = false;
         self.submitting = false;
         self.report = None;
         self.celebration = None;
-        cx.notify()
+        if !local {
+            cx.notify();
+        }
     }
 }
 impl Render for Hall {
@@ -1196,7 +1225,7 @@ impl Render for Hall {
         let docked = sidebar::docked();
         let width = if docked { sidebar::width(extent) } else { 0. };
         #[cfg(target_os = "macos")]
-        let panels = mac::Panels::active(self, w).then_some(&self.panels);
+        let panels = self.panels.configure(self, w);
         #[cfg(target_os = "macos")]
         let cached =
             panels.filter(|_| docked && self.sidebar.settled() && self.celebration.is_none());

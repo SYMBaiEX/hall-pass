@@ -6,4 +6,6 @@ Hall Pass disables publishing in Cargo.toml. The build script locates GPUI in th
 
 The window renderer’s `draw` method also exposes its existing success result through `try_draw`. Hall Pass uses that result to return a companion to the window when its smaller Metal layer cannot present a frame.
 
+When the first batch of native views clears the entire window, the renderer folds that transparent erase into the initial Metal clear. A clipped backdrop or a later native view still draws normally.
+
 When upstream supports equivalent transparent surfaces and fallible layer drawing, remove the Cargo patch and this directory, refresh the lockfile and check the six live portraits, a clipped portrait, motion after resize, and transparent edges against the readback path.
