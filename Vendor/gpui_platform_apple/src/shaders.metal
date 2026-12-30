@@ -45,10 +45,11 @@ float radians(float degrees);
 struct PreparedBackground {
   float4 color0 [[flat]];
   float4 color1 [[flat]];
+  float3 gradient [[flat]];
   uint tag [[flat]];
 };
 
-PreparedBackground prepare_background(Background background);
+PreparedBackground prepare_background(Background background, Bounds_ScaledPixels bounds);
 float dither_offset(float2 position);
 float4 background_color(PreparedBackground prepared, Background background,
                         Bounds_ScaledPixels bounds, float2 position);
@@ -96,8 +97,8 @@ vertex QuadFragmentInput quad_vertex(
       to_device_position_impl(clipped.position, viewport_size);
   device_position.z = quad_depth(quad_id, *depth_scale);
   float4 border_color = hsla_to_rgba(quad.border_color);
-  bool simple = !is_shaped(quad) && quad.background.tag == 0u;
-  PreparedBackground background = prepare_background(quad.background);
+  bool simple = !is_shaped(quad);
+  PreparedBackground background = prepare_background(quad.background, quad.bounds);
 
   return QuadFragmentInput{
       quad_id | (simple ? SIMPLE_PRIMITIVE_FLAG : 0u),
@@ -109,13 +110,17 @@ vertex QuadFragmentInput quad_vertex(
 fragment float4 quad_fragment(QuadFragmentInput input [[stage_in]],
                               constant Quad *quads
                               [[buffer(QuadInputIndex_Quads)]]) {
-  if ((input.quad_id & SIMPLE_PRIMITIVE_FLAG) != 0u) {
+  bool simple = (input.quad_id & SIMPLE_PRIMITIVE_FLAG) != 0u;
+  if (simple && input.background.tag == 0u) {
     return input.background.color0;
   }
 
-  Quad quad = quads[input.quad_id];
+  Quad quad = quads[input.quad_id & ~SIMPLE_PRIMITIVE_FLAG];
   float4 background = background_color(input.background, quad.background,
                                        quad.bounds, input.position.xy);
+  if (simple) {
+    return background;
+  }
   bool unrounded = !has_rounded_corners(quad.corner_radii);
 
   float2 size = float2(quad.bounds.size.width, quad.bounds.size.height);
@@ -800,7 +805,7 @@ vertex PathTileFragmentInput path_tile_vertex(
       tile_id,
       float4(tile.curves_top_left.x, tile.curves_top_left.y,
              tile.curves_bottom_right.x, tile.curves_bottom_right.y),
-      prepare_background(paint.color)};
+      prepare_background(paint.color, paint.bounds)};
 }
 
 // Solves a*t^2 + b*t + c = 0 for the root in [0, 1] on a monotone piece.
@@ -1232,12 +1237,41 @@ float4 over(float4 below, float4 above) {
   return float4(premultiplied / (alpha == 0.0 ? 1.0 : alpha), alpha);
 }
 
-PreparedBackground prepare_background(Background background) {
+PreparedBackground prepare_background(Background background, Bounds_ScaledPixels bounds) {
   PreparedBackground prepared;
   prepared.tag = background.tag;
   prepared.color1 = float4(0.0);
+  prepared.gradient = float3(0.0);
 
   if (background.tag == 1u) {
+    // The gradient depends on the original bounds, never the clipped
+    // vertex or sample. Share its coefficients across all covered pixels.
+    float2 size = float2(bounds.size.width, bounds.size.height);
+    // -90 degrees to match the CSS gradient angle.
+    float radians = (fmod(background.gradient_angle_or_pattern_height, 360.0) - 90.0) *
+                    (M_PI_F / 180.0);
+    float2 direction = float2(cos(radians), sin(radians));
+    // Expand the short side to be the same as the long side
+    if (size.x > size.y) {
+      direction.y *= size.y / size.x;
+    } else {
+      direction.x *= size.x / size.y;
+    }
+    float extent = abs(direction.x) > abs(direction.y) ? size.x : size.y;
+    float direction_length = length(direction);
+    float span = background.colors[1].percentage - background.colors[0].percentage;
+    // The half-extent term is exactly half of `extent`, so the
+    // position-independent part reduces to this.
+    float offset = 0.5 - background.colors[0].percentage;
+    // t = dot(position - center, gradient.xy) + gradient.z
+    if (direction_length != 0.0 && extent != 0.0) {
+      if (span == 0.0) {
+        const float STEP = 1e30;
+        prepared.gradient = float3(direction / (direction_length * extent) * STEP, offset * STEP);
+      } else {
+        prepared.gradient = float3(direction / (direction_length * extent * span), offset / span);
+      }
+    }
     prepared.color0 = hsla_to_rgba(background.colors[0].color);
     prepared.color1 = hsla_to_rgba(background.colors[1].color);
     // Interpolating in Oklab means converting the endpoints once rather
@@ -1274,37 +1308,8 @@ float4 background_color(PreparedBackground prepared, Background background,
 
   switch (prepared.tag) {
     case 1: {
-      // -90 degrees to match the CSS gradient angle.
-      float radians = (fmod(background.gradient_angle_or_pattern_height, 360.0) - 90.0) *
-                      (M_PI_F / 180.0);
-      float2 direction = float2(cos(radians), sin(radians));
-
-      // Expand the short side to be the same as the long side
-      if (size.x > size.y) {
-        direction.y *= size.y / size.x;
-      } else {
-        direction.x *= size.x / size.y;
-      }
-
-      float extent = abs(direction.x) > abs(direction.y) ? size.x : size.y;
-      float direction_length = length(direction);
-      float span = background.colors[1].percentage - background.colors[0].percentage;
-      // The half-extent term is exactly half of `extent`, so the
-      // position-independent part reduces to this.
-      float offset = 0.5 - background.colors[0].percentage;
-
-      // t = dot(position - center, gradient.xy) + gradient.z
-      float3 gradient = float3(0.0);
-      if (direction_length != 0.0 && extent != 0.0) {
-        if (span == 0.0) {
-          const float STEP = 1e30;
-          gradient = float3(direction / (direction_length * extent) * STEP, offset * STEP);
-        } else {
-          gradient = float3(direction / (direction_length * extent * span), offset / span);
-        }
-      }
       float2 center = origin + size * 0.5;
-      float t = saturate(dot(position - center, gradient.xy) + gradient.z);
+      float t = saturate(dot(position - center, prepared.gradient.xy) + prepared.gradient.z);
       color = mix(prepared.color0, prepared.color1, t);
       if (background.color_space == 1u) {
         color = oklab_to_srgb(color);

@@ -23,6 +23,8 @@ thread_local! {
     pub(super) static SCHOLAR_COUNT: Cell<Option<(usize, bool)>> = const { Cell::new(None) };
     pub(super) static FOREGROUND: Cell<usize> = const { Cell::new(0) };
     #[cfg(target_os = "macos")]
+    pub(super) static INK_EXTENSIONS: Cell<usize> = const { Cell::new(0) };
+    #[cfg(target_os = "macos")]
     pub(super) static INK_FRAMES: Cell<usize> = const { Cell::new(0) };
     #[cfg(target_os = "macos")]
     pub(super) static READER_TOP: Cell<Option<Pixels>> = const { Cell::new(None) };

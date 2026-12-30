@@ -75,7 +75,7 @@ d803dd56a317b817a126f5f344acdebb77ef90223fa1a9cd941a57420590abdf  src/ui/viewpor
 1fb652b8e7be502a30da541e154356aa2a915b6fbf2494e8d9f896f70d2d5a23  src/ui/wisp/chat/choices.rs
 189861b848915a24852426030f68d40c615d2a808ec468dbab09839ebfc02443  src/ui/wisp/chat/dialogue.rs
 037fcb138f85e0be99344bdd4dcfec1d61c3569095651a36c81ecfd9099fc494  src/ui/wisp/chat/history.rs
-da6e15f70f2306ee8ffa5e62decbf10e52b50e24e3a64503582e278eabe54a8f  src/ui/wisp/chat/ink.rs
+51019d1429d0604d810b04f209ce0cfe1043cd42222d4e45bb7615147fa739a8  src/ui/wisp/chat/ink.rs
 6adf4944bd69383ae029e91afb7625214897ef05716d0b661fe0230dfe772833  src/ui/wisp/chat/panel.rs
 38d4598b79f1dc6a756e7c511c4ab0b77953b024712efca90895e612b267bdab  src/ui/wisp/crew.rs
 e77cd63432c55bbfa597a15aff006eda4dd05252af9d7751f9c58b938a2094e7  src/ui/wisp/render.rs
@@ -176,5 +176,5 @@ e6400d431f0430d2e4929fa10e13efa7adb15d0c450579340af0202e57038b62  web-guide/src/
 6f4ed24fcdd47508569c36186730f3c49828348c4b8d498a74448e5796c6ff80  web-guide/src/stage/speech_abi.rs
 6cf21162c3fab033b8a739b77a2cea18abfd5049d9f279bacb9acc9f7dfbccbb  web-guide/src/stage/topology.rs
 3e240c83b8653324b6e5fd37c9032861d9a380bc82ce8d85038d1e0052f46dd7  website/gpui/hall.js
-7348f38ee1f182e4de93dbc66e9ab9d481544e265c2906a0fc457f1e071cdc7b  website/gpui/hall_bg.wasm
+94c18f1a78c8843a0c5e2e189d989cf455e286ed3e4faf6352a7ce38040d92a8  website/gpui/hall_bg.wasm
 964b8150913196a1b06935e0e32594020eacbc19b4eb8c487e7b20a464c0bbb0  website/orbit/guide.wasm
